@@ -1,7 +1,7 @@
 <template>
   <!-- woke: the instant price check for an exchange item poe.ninja prices: a small card by
        the item instead of the window (WOKEPOET-480). Space opens the window and searches. -->
-  <div ref="el" :class="[$style.anchor, { [$style.flipped]: flipped }]" :style="anchorStyle" data-testid="instant-ninja-card" data-w-window-sized>
+  <div ref="el" :class="[$style.anchor, { [$style.flipped]: flipped, [$style.reach]: reach }]" :style="anchorStyle" data-testid="instant-ninja-card" data-w-window-sized>
     <!-- The card by the mouse with its graph box under it, the related lists beside
          them (Guy's pick L2, 2026-11-25); left of the mouse, the lists go on the far side. -->
     <div :class="$style.main" data-main>
@@ -32,7 +32,7 @@
       <!-- The item's own verdict, where it has one (Stacked Deck: open or sell). -->
       <section v-if="$slots.verdict" :class="$style.block"><slot name="verdict" /></section>
       <!-- A divination card: what its full set gives and is worth, then where it drops. -->
-      <section v-if="isCard" :class="$style.block"><CardSetLine :name="item.info.refName" :chaos="info?.chaos ?? null" /></section>
+      <section v-if="isCard" :class="$style.block"><CardSetLine :name="item.info.refName" :chaos="info?.chaos ?? null" @check="$emit('check', $event)" /></section>
       <section v-if="isCard" :class="$style.block"><CardDrops :name="item.info.refName" compact /></section>
       <!-- Live offers only add something when poe.ninja's price is in doubt (Guy, 2026-11-25:
            "not sure price check actually even matters"). Space and the hotkey again always work. -->
@@ -66,7 +66,7 @@
     </div>
     </div>
     <!-- Related items (the item's family, what drops it), as beside the window. -->
-    <div :class="$style.lists"><slot /></div>
+    <div :class="$style.lists" data-lists><slot /></div>
   </div>
 </template>
 
@@ -80,6 +80,7 @@ import { isCorpse } from '../shared/corpses'
 import { loadTipCorpse } from '../ui/tooltip/item-tip'
 import type { TipCorpse } from '../ui/tooltip/tip-content'
 import type { RateSide } from './ninja-first'
+import type { PriceCheckInput } from '../ui/tooltip/item-menu-logic'
 import { instantCardKey, onKeyboardFocusedControl } from './instant-card-key'
 import { useNinjaDoubt } from './use-ninja-doubt'
 import { doubtText } from './ninja-trust'
@@ -114,6 +115,8 @@ const emit = defineEmits<{
   close: []
   /** Where the card ended up, in the overlay's CSS px, so the mouse can be tracked into it. */
   placed: [rect: DOMRect]
+  /** A price check of something the card names (a card's reward). */
+  check: [input: PriceCheckInput]
 }>()
 
 // Keeps clear of the cursor and the game's own tooltip, which opens up and to the right of it.
@@ -340,9 +343,27 @@ function shownRect (node: HTMLElement): DOMRect | null {
   return new DOMRect(left, top, right - left, bottom - top)
 }
 
+// The lists reach down to the graph box's bottom only when they nearly do on
+// their own (Guy's pick C, 2026-11-29): a short list (a card's few rows) ends
+// after its rows, with no empty box under them.
+const REACH_SHARE = 2 / 3
+const reach = shallowRef(false)
+function measureReach () {
+  const node = el.value
+  const main = node?.querySelector<HTMLElement>('[data-main]')
+  const lists = node?.querySelector<HTMLElement>('[data-lists]')
+  if (!node || !main || !lists || !lists.offsetHeight) { reach.value = false; return }
+  // Their own height, unstretched: measured and put back before the next paint.
+  node.setAttribute('data-fit-probe', '')
+  const own = lists.getBoundingClientRect().height
+  node.removeAttribute('data-fit-probe')
+  reach.value = own >= main.getBoundingClientRect().height * REACH_SHARE
+}
+
 async function placeAndReport () {
   // The widget can still be display:none in the flush that mounts the card.
   await new Promise(resolve => requestAnimationFrame(resolve))
+  measureReach()
   place()
   await nextTick()
   const rect = el.value && shownRect(el.value)
@@ -362,7 +383,17 @@ onMounted(() => {
   for (const child of el.value!.children) resize.observe(child)
   const aside = el.value!.querySelector('[data-aside]')
   if (aside) resize.observe(aside)
-  stopKids = () => kids.disconnect()
+  // Folding a group, or a group loading late, changes the lists' rows without
+  // changing their box while they reach down: measure again then.
+  let queued = false
+  const rows = new MutationObserver(() => {
+    if (queued) return
+    queued = true
+    requestAnimationFrame(() => { queued = false; placeAndReport() })
+  })
+  const lists = el.value!.querySelector('[data-lists]')
+  if (lists) rows.observe(lists, { childList: true, subtree: true })
+  stopKids = () => { kids.disconnect(); rows.disconnect() }
 })
 watch(() => props.at, placeAndReport)
 onUnmounted(() => {
@@ -388,15 +419,20 @@ onUnmounted(() => {
   --w-tip-bg: #060504;
 }
 /* The boxes meet edge to edge (Guy, 2026-11-25, "corners all touching"): the lists are
-   as tall as the card and its graph box, the card and graph box as wide as each other.
-   .main keeps its own height, which place() keeps by the mouse. */
-.anchor { align-items: stretch; }
+   as tall as the card and its graph box when they nearly are already (.reach, set by
+   measureReach); a short list ends after its rows (Guy's pick C, 2026-11-29). The card
+   and graph box are as wide as each other. .main keeps its own height, which place()
+   keeps by the mouse. */
+.anchor.reach { align-items: stretch; }
 .main { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: var(--w-instant-gap); }
 .flipped .main { align-items: flex-end; }
 .lists { display: flex; flex-direction: column; gap: var(--w-instant-gap); min-height: 0; max-height: 100%; }
 .lists:empty { display: none; }
 /* The last list grows to the bottom of the graph box. */
-.lists > :last-child { flex-grow: 1; }
+.reach .lists > :last-child { flex-grow: 1; }
+/* measureReach reads the lists' own height. */
+.anchor[data-fit-probe] { align-items: flex-start; }
+.anchor[data-fit-probe] .lists > :last-child { flex-grow: 0; }
 .card {
   zoom: calc(var(--w-ui-size, 1) * var(--w-instant-scale, 1));
   --tip: var(--w-r-normal);
