@@ -83,7 +83,7 @@ const zones = computed(() => {
 .bar.drag { cursor: ew-resize; }
 .seg {
   display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-  font-size: var(--w-fs-xs); font-family: var(--w-head); color: #111; opacity: .7; transition: flex-basis .12s;
+  font-size: var(--w-fs-xs); font-family: var(--w-head); color: #111; text-shadow: none; opacity: .7; transition: flex-basis .12s;
 }
 .seg:first-child { color: #ddd; }
 .seg.cur { opacity: 1; box-shadow: inset 0 0 0 1px var(--w-fg); }

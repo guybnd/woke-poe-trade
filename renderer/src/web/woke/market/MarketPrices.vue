@@ -14,7 +14,7 @@
     <div :class="$style.main">
       <div :class="$style.tools">
         <WSearchField v-model="query" :things="category ? category.label : 'prices'" class="grow" />
-        <WSegmented v-model="unit" title="Show values in chaos or divines" :options="[{ value: 'chaos', label: 'c' }, { value: 'div', label: 'div' }]" />
+        <WOrbToggle v-model="unit" :options="['chaos', 'div']" />
         <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" />
         <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
         <WChip clickable :active="config.priceSkipThin" title="Leave out items poe.ninja had no price for on 3 or more of the last 7 days. Their prices are easy to fake."
@@ -72,7 +72,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { ninjaArt } from './ninja-icons'
-import { WChip, WDelta, WEmpty, WIcon, WPrice, WSegmented, WSkeleton, WSpark, itemArt, ninjaIcon, openMenu, vItemTip, formatSigned } from '../ui'
+import { WChip, WDelta, WEmpty, WIcon, WOrbToggle, WPrice, WSegmented, WSkeleton, WSpark, itemArt, ninjaIcon, openMenu, vItemTip, formatSigned } from '../ui'
 import type { MenuEntry } from '../ui/layer'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
 import WSortHead from '../ui/WSortHead.vue'

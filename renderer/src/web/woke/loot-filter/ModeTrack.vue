@@ -26,19 +26,24 @@ function click (o: ModeOption, e: MouseEvent) {
 </script>
 
 <style module>
-.track { display: inline-flex; border: 1px solid var(--w-frame, #5a4630); border-radius: var(--w-r-sm); overflow: hidden; }
+/* T1 "inlaid bronze" (Guy 2026-11-29), as .w-seg in controls.css, with the
+   picked choice lit in its own tone. */
+.track { display: inline-flex; padding: 1px; border-radius: 2px; background: linear-gradient(#8a6a3a, #4a3418); box-shadow: 0 0 0 1px #000; overflow: hidden; }
 .opt {
   display: inline-flex; align-items: center; gap: 5px;
-  padding: 2px 10px; background: none; border: 0; border-left: 1px solid var(--w-line);
-  color: var(--w-dim); font-size: var(--w-fs-sm); cursor: pointer; white-space: nowrap;
+  min-height: calc(22px * var(--w-text-scale, 1)); padding: 0 9px;
+  background: linear-gradient(#211a12, #16110c); border: 0; border-left: 1px solid #000;
+  color: #a89878; font-family: var(--w-label); font-size: var(--w-fs-md); letter-spacing: 0.03em; cursor: pointer; white-space: nowrap;
 }
 .opt:first-child { border-left: 0; }
-.opt:hover { color: var(--w-fg); background: var(--w-panel-2); }
-.opt i { font-size: .9em; }
-.compact .opt { padding: 2px 8px; }
+.opt:hover { color: #e6d2a8; }
+.opt i { font-size: .85em; }
+.compact .opt { padding: 0 8px; }
 .car { font-size: .75em; opacity: .75; }
-.lit { font-weight: 600; }
-.gold { color: var(--w-gold-hi, var(--w-gold)); background: color-mix(in srgb, var(--w-gold) 16%, transparent); box-shadow: inset 0 -2px 0 var(--w-gold); }
-.up { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 14%, transparent); box-shadow: inset 0 -2px 0 var(--w-up); }
-.down { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 14%, transparent); box-shadow: inset 0 -2px 0 var(--w-down); }
+.gold, .up, .down { background: linear-gradient(#3a2a16, #241a0e); }
+.gold { color: #f2d38c; text-shadow: 0 0 6px rgba(240, 190, 90, 0.45); box-shadow: inset 0 -1px 0 var(--w-gold); }
+.up { color: #a8e090; text-shadow: 0 0 6px rgba(140, 220, 110, 0.4); box-shadow: inset 0 -1px 0 var(--w-up); }
+.down { color: #ef9a88; text-shadow: 0 0 6px rgba(230, 110, 90, 0.4); box-shadow: inset 0 -1px 0 var(--w-down); }
+/* A step's own look (Always show · Big): its label colours, no glow. */
+.lit { font-weight: 600; text-shadow: none; }
 </style>
