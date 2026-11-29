@@ -428,7 +428,8 @@ const modSearch = shallowRef<{ mod: typeof import('./mod-index'), index: ModLine
 let modLoading = false
 let modGen = 0
 function loadModIndex () {
-  if (modSearch.value || modLoading) return
+  // woke: the mod index reads PoE 1's uniques.
+  if (modSearch.value || modLoading || isPoe2Data()) return
   modLoading = true
   // A read started before a data update is dropped.
   const mine = modGen
@@ -1032,7 +1033,9 @@ function liveAnswer (q: string): string | null {
 // ---- results ----
 const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: boolean, note?: string }>>(() => {
   if (!open.value) return []
-  if (helpOpen.value) return cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+  // woke: the examples are PoE 1's (mageblood, valdo, vaults...).
+  const examples = () => isPoe2Data() ? [] : cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+  if (helpOpen.value) return examples()
   const items = snapshot.value?.items ?? []
   // Nothing typed yet: your recent lookups, then things to try.
   if (!queryOk.value) {
@@ -1046,7 +1049,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
     return [
       ...(saved.length ? [{ label: 'Saved', entries: saved }] : []),
       ...(recent.length ? [{ label: 'Recent', entries: recent }] : []),
-      ...cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+      ...examples()
     ]
   }
   const q = query.value
@@ -1246,7 +1249,8 @@ function orNull<T> (p: Promise<T>): Promise<T | null> {
   return p.catch(() => null)
 }
 function loadDetailPack () {
-  if (detailPack.value || detailLoading) return
+  // woke: unique details are PoE 1's.
+  if (detailPack.value || detailLoading || isPoe2Data()) return
   detailLoading = true
   // A read started before a data update is dropped.
   const mine = detailGen
@@ -1825,6 +1829,8 @@ function start (text: string) {
   wm.show(props.config.wmId)
   focusInput(true)
   whenIdle(gameItems)
+  // woke: the rest is PoE 1's data, for answers PoE 2 doesn't give.
+  if (isPoe2Data()) return
   whenIdle(loadCards)
   whenIdle(loadDrops)
   whenIdle(loadGems)
@@ -1879,7 +1885,7 @@ watch(searchRequest, (request) => {
 watch(wm.active, (active) => { if (active && open.value) focusInput(true) })
 // A new "Try: …" in the empty box each open (hidden-features audit, P5).
 const opens = shallowRef(Math.floor(Math.random() * 8))
-const placeholder = computed(() => placeholderFor(opens.value))
+const placeholder = computed(() => isPoe2Data() ? 'Search items' : placeholderFor(opens.value))
 watch(open, (now) => {
   if (now) opens.value++
   if (now) focusInput(true)
