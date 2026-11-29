@@ -302,13 +302,13 @@ function atMenu (el: HTMLElement) {
   const pick = (v: string) => { setAt(v); el.focus() }
   openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
     { separator: true, heading: 'Always show, at' },
-    { label: it.value?.fixed != null ? 'Its set step' : 'Its price · at least Small', checked: atStep.value === 'price', action: () => { pick('price') } },
+    { label: it.value?.fixed != null && secMode.value !== 'auto' ? 'Its set step' : 'Its price · at least Small', checked: atStep.value === 'price', action: () => { pick('price') } },
     ...([1, 2, 3, 4, 5] as const).map(n => ({ label: CSTEP_NAMES[n], labelStyle: stepCss(n), checked: atStep.value === String(n), action: () => { pick(String(n)) } }))
   ])
 }
 function setAt (v: string) {
   if (v !== 'price') put({ step: Number(v) as CStep, supply: undefined, priced: undefined })
-  else if (it.value?.fixed != null) put({ step: undefined, supply: undefined, priced: undefined })
+  else if (it.value?.fixed != null && secMode.value !== 'auto') put({ step: undefined, supply: undefined, priced: undefined })
   else put({ step: undefined, supply: 1, priced: undefined })
 }
 const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null, null, null, null, null])
@@ -579,7 +579,9 @@ function put (patch: Partial<ItemEdit>) {
   setEdit(Object.fromEntries(Object.entries({ ...edit.value, ...patch }).filter(([, v]) => v !== undefined)) as ItemEdit)
 }
 function setMode (v: string) {
-  const fx = it.value?.fixed
+  // The fixed step only counts while the section isn't By price (fixedOf):
+  // under By price, Always show is the price's step, at least Small.
+  const fx = secMode.value === 'auto' ? undefined : it.value?.fixed
   // A row with a fixed step (no price): Always, or Shows back on, returns
   // to it; By price leaves it.
   if (fx && (v === 'always' || (v === 'auto' && mode.value === 'off'))) put({ step: undefined, supply: undefined, priced: undefined })
