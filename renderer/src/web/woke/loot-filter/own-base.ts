@@ -24,6 +24,7 @@ import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { parseFilter } from './parse'
 import { MAP_BANDS } from './map-floor'
 import { baseRankTable } from './base-ranks'
+import { FIVELINK_LOOK, SIXLINK_LOOK } from './unique-classes'
 
 export const OWN_REST_TYPE = 'woke->rest'
 
@@ -61,17 +62,28 @@ const UNIQUE_SPECIALS: Array<[tier: string, conds: string[]]> = [
   ['5link', ['LinkedSockets 5']],
   ['vestige', ['Vestigial True']]
 ]
+// 6-links green, 5-links cyan (Guy 2026-11-29, as the Loot tab's 6-links
+// section); the other specials white on the unique brown.
+function specialLook (tier: string): string[] {
+  const l = tier === '6link' ? SIXLINK_LOOK : tier === '5link' ? FIVELINK_LOOK : null
+  if (!l) return ['\tSetTextColor 255 255 255 255', '\tSetBorderColor 255 255 255 255', '\tSetBackgroundColor 175 96 37 255', '\tMinimapIcon 1 Brown Star']
+  const six = tier === '6link'
+  return [
+    `\tSetTextColor ${rgba(l.text)} 255`,
+    `\tSetBorderColor ${rgba(l.edge)} 255`,
+    `\tSetBackgroundColor ${rgba(l.bg)} 255`,
+    six ? '\tPlayEffect Green' : '\tPlayEffect Cyan Temp',
+    six ? '\tMinimapIcon 0 Green Star' : '\tMinimapIcon 1 Cyan Star'
+  ]
+}
 export function ownUniqueSpecials (): FilterBlock[] {
   return parseFilter(UNIQUE_SPECIALS.flatMap(([tier, conds]) => [
     `Show # $type->uniques $tier->own${tier}`,
     '\tRarity Unique',
     ...conds.map(c => `\t${c}`),
     '\tSetFontSize 45',
-    '\tSetTextColor 255 255 255 255',
-    '\tSetBorderColor 255 255 255 255',
-    '\tSetBackgroundColor 175 96 37 255',
+    ...specialLook(tier),
     '\tPlayAlertSound 3 300',
-    '\tMinimapIcon 1 Brown Star',
     ''
   ]).join('\n')).blocks
 }

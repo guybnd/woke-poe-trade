@@ -8,7 +8,7 @@ import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-weights'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
-import { OWN_REST_TYPE, ownBaseText } from '@/web/woke/loot-filter/own-base'
+import { OWN_REST_TYPE, ownBaseText, ownUniqueSpecials } from '@/web/woke/loot-filter/own-base'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { neverSink } from '../helpers/neversink'
@@ -102,5 +102,11 @@ describe('our own filter skeleton', () => {
     expect(hat(hideout, 45).visibility).toBe('Show')
     expect(hat(hideout, 62).visibility).toBe('Hide')
     expect(hat(compose(true), 45).visibility).toBe('Hide')
+  })
+  it('6-linked uniques green, 5-linked cyan (Guy 2026-11-29)', () => {
+    const look = (tier: string) => Object.fromEntries(ownUniqueSpecials().find(b => b.tier === tier)!.actions.map(a => [a.key, a.args.join(' ')]))
+    expect(look('own6link')).toMatchObject({ SetBorderColor: '130 235 130 255', SetBackgroundColor: '53 13 13 255', PlayEffect: 'Green', MinimapIcon: '0 Green Star' })
+    expect(look('own5link')).toMatchObject({ SetBorderColor: '0 240 190 255', SetBackgroundColor: '53 13 13 255', PlayEffect: 'Cyan Temp', MinimapIcon: '1 Cyan Star' })
+    expect(look('ownsynth')).toMatchObject({ SetBackgroundColor: '175 96 37 255' })
   })
 })

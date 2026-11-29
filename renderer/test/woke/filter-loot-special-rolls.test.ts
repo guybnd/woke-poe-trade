@@ -63,11 +63,12 @@ describe('special unique rolls on the Loot tab', () => {
     const six = hit('Vaal Regalia', { socketGroups: ['RRRRRR'] } as Partial<ItemFacts>)
     expect(six).toMatchObject({ type: CURRENCY_TYPE, tier: 's4' })
     const act = (k: string) => six?.actions.find(a => a.key === k)?.args.join(' ')
-    expect(act('SetBackgroundColor')).toBe('175 96 37 255')
-    expect(act('SetTextColor')).toBe('255 255 255 255')
-    expect(act('PlayEffect')).toBe('White')
+    expect(act('SetBackgroundColor')).toBe('53 13 13 255')
+    expect(act('SetTextColor')).toBe('175 96 37 255')
+    expect(act('PlayEffect')).toBe('Green')
+    expect(act('SetBorderColor')).toBe('130 235 130 255')
     // Tabula too, whatever its 6-link market says.
-    expect(hit('Simple Robe', { socketGroups: ['RRRRRR'] } as Partial<ItemFacts>)?.actions.find(a => a.key === 'SetBackgroundColor')?.args.join(' ')).toBe('175 96 37 255')
+    expect(hit('Simple Robe', { socketGroups: ['RRRRRR'] } as Partial<ItemFacts>)?.actions.find(a => a.key === 'SetBackgroundColor')?.args.join(' ')).toBe('53 13 13 255')
     // Kaom's Heart at 0.1c: under the line, hidden.
     const kaom = hit('Glorious Plate', { socketGroups: [] } as Partial<ItemFacts>)
     expect(kaom).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Hide' })
