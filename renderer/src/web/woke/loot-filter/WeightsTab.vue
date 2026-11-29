@@ -119,6 +119,11 @@ Only this profile. Your own rules, build rules and presets still win." />
               </span>
             </div>
           </template>
+          <button type="button" :class="$style.fold" :aria-expanded="legendOpen" data-goto-spot="rare-legend" @click="legendOpen = !legendOpen">
+            <i :class="legendOpen ? 'fas fa-caret-down' : 'fas fa-caret-right'" /> <b>Legend</b>
+            <span class="w-faint">· every look a rare can get, and which edge wins</span>
+          </button>
+          <RareLegend v-if="legendOpen" :look="w.look" :bases="bases" :swatch="LOOK_SWATCH" />
         </div>
       </div>
 
@@ -174,10 +179,12 @@ Only this profile. Your own rules, build rules and presets still win." />
 <script setup lang="ts">
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
-import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef, watch } from 'vue'
 import { WButton, WChip, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
+import RareLegend from './RareLegend.vue'
+import { rareLegendAsk } from './gear-drag'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { matchItem } from './match'
@@ -201,8 +208,8 @@ const emit = defineEmits<{ 'open-ranks': [] }>()
 const w = computed(() => props.config.presets.weights)
 // The game's label colour for each rarity.
 const TEXT_OF: Record<string, Colour> = { Rare: [255, 255, 119, 255], Magic: [136, 136, 255, 255], Normal: [200, 200, 200, 255] }
-// Beam is blue in the filter (red is kept for sure-profit drops).
-const STEP_CSS = ['#3a3a3a', '#8a8a8a', '#d8d877', '#29d2a0', '#5a9cff']
+// The steps' colours: Big is purple in the filter (red is kept for sure-profit drops).
+const STEP_CSS = ['#3a3a3a', '#8a8a8a', '#d8d877', '#29d2a0', '#a05ae6']
 
 const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fromPoints(p).toPrecision(4))))
 const needPoints = computed({
@@ -649,6 +656,8 @@ function dropLook (ch: LookCol, at: number | null) {
 }
 function unuseLook (k: LookKey) { setLook(without(k)) }
 const lookOpen = ref(false)
+const legendOpen = ref(Date.now() - rareLegendAsk.value < 15_000)
+watch(rareLegendAsk, () => { legendOpen.value = true })
 const addTo = ref<LookChannel | null>(null)
 function addLook (ch: LookChannel, k: LookKey) {
   const next = without(k)
