@@ -460,17 +460,24 @@ const priceFrom = computed(() => {
 const typing = ref(false)
 const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
+// The box opens on the price rounded to 3 figures, so leaving it as it was
+// (blur or Enter) keeps poe.ninja's price: it never pins the rounded one.
+let opened = ''
+const shown3 = (c: number) => String(Number(c.toPrecision(3)))
 function editPrice () {
-  priceDraft.value = String(Number(base.value.toPrecision(3)))
+  priceDraft.value = opened = shown3(base.value)
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })
 }
 function savePrice () {
   if (!typing.value) return
   typing.value = false
-  const v = Number(priceDraft.value)
-  if (!(v > 0) || v === base.value) return
-  put({ price: v === raw.value?.chaos ? undefined : v })
+  const text = String(priceDraft.value).trim()
+  const v = Number(text)
+  if (text === opened || !(v > 0)) return
+  // Typing poe.ninja's price as it shows is poe.ninja's price again.
+  const ninja = raw.value?.chaos
+  put({ price: ninja != null && ninja > 0 && shown3(v) === shown3(ninja) ? undefined : v })
 }
 
 // The bias, set by dragging the needle (Guy's M4): for the item, or its

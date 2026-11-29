@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Alt+F card: clicking the price and leaving it as it was (click away or Enter) no longer saves the rounded price as your own; poe.ninja keeps pricing it. Typing poe.ninja's price as shown also counts as poe.ninja's.
 - Path of Exile 2, first step (experimental): with the experimental rows shown, Settings › Install has a Game choice (Auto, PoE 1, PoE 2). In PoE 2 the overlay finds PoE 2's window, Client.txt, game settings and filter folder, and lists only the tools that work there so far. Auto picks the game you have running and restarts the app when you start the other one. PoE 1 stays the default and nothing changes for it.
 - Loot filter, Alt+F card: while you have unsaved changes, the footer names the last one ("Unsaved: ...") and shows an Undo button with its Ctrl+Z chip.
 - Loot filter: sound previews now play as loud as the game would, scaled by the game's own Master and Item filter alert volumes (Options › Sound), instead of at full volume.
