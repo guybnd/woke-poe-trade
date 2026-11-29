@@ -17,7 +17,7 @@ describe('Always on page', () => {
     expect(l.shown.find(g => g.id === 'sections')!.rows.find(r => r.cat === 'essences')!.mine).toBe(true)
     // Boss drops and chase uniques are Always by default: listed, not yours to reset.
     expect(l.shown.find(g => g.id === 'sections')!.rows.some(r => r.cat === 'uniqboss' && !r.mine)).toBe(true)
-    expect(shown.floors).toEqual(['Any unique, 6-link'])
+    expect(l.shown.find(g => g.id === 'floors')!.rows.map(r => r.cat)).toEqual(['uniqlinks'])
     expect(shown.own).toEqual(['Divine Orb', 'Orb of Fusing', 'Scroll of Wisdom'])
     const hidden = Object.fromEntries(l.hidden.map(g => [g.id, g.rows.map(r => r.name)]))
     expect(hidden.sections).toEqual(['Tattoos'])

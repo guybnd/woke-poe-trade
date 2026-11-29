@@ -47,7 +47,7 @@ import LevellingTab from './LevellingTab.vue'
 import PresetsTab from './PresetsTab.vue'
 import OwnRulesPage from './OwnRulesPage.vue'
 import AlwaysOnPage from './AlwaysOnPage.vue'
-import { alwaysCount, alwaysLists } from './always-on'
+import { alwaysLists, mineCount } from './always-on'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { LootKind } from './currency-weights'
@@ -114,11 +114,13 @@ const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
 
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''
-  if (id === 'always') return props.config.presets.currency.on ? String(alwaysCount(alwaysLists(props.config.presets.currency, props.store.currencyItems.value).shown) || '') : ''
+  if (id === 'always') return props.config.presets.currency.on && mine.value ? String(mine.value) : ''
   if (id === 'recipes' || id === 'levelling') return ''
   return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? 'On' : 'Off'
 }
 
+// The Always on row's count: what you set yourself there.
+const mine = computed(() => mineCount(alwaysLists(props.config.presets.currency, props.store.currencyItems.value)))
 const sel = ref<ClassId>('currency')
 const focusItem = ref<string | null>(null)
 watch(() => props.focus, f => {

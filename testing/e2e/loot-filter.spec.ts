@@ -2000,7 +2000,7 @@ test('Always on: lists Always sections and rows you set, and Reset takes one bac
   await page.locator('[data-loot-class="always"]').click()
   const always = page.locator('[data-always-on]')
   await expect(always).toBeVisible()
-  await expect(always.locator('[data-always-group="sections"]')).toContainText('Boss drops')
+  await expect(always.locator('[data-always-row="sec:uniqboss"]')).toContainText('by default')
   await expect(always.locator('[data-always-row="step:Divine Orb"]')).toContainText('Tink')
   await overlay.snap('always on page')
   await always.locator('[data-always-tab="hidden"]').click()

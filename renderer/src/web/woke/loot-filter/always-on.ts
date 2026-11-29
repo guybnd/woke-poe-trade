@@ -19,6 +19,9 @@ export interface AlwaysRow {
   // Yours to reset; false for a section that's Always by default.
   mine: boolean
   reset: 'mode' | 'step' | 'min' | 'supply' | null
+  // Its page can be opened from here (not special gear, nor an item the
+  // priced list doesn't have).
+  open: boolean
 }
 export interface AlwaysGroup { id: string, name: string, rows: AlwaysRow[] }
 
@@ -34,23 +37,35 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'>, ite
     .map(x => {
       const mine = c.catMode?.[x.id] != null
       const n = count.get(x.id)
-      return { key: `sec:${x.id}`, name: catName(x.id), item: null, cat: x.id, kind: kindOf(x.id), why: `${mine ? 'set by you' : 'by default'}${n ? ` · ${n} item${n === 1 ? '' : 's'}` : ''}`, step: null, mine, reset: mine ? 'mode' : null }
+      return { key: `sec:${x.id}`, name: catName(x.id), item: null, cat: x.id, kind: kindOf(x.id), why: `${mine ? 'set by you' : 'by default'}${n ? ` · ${n} item${n === 1 ? '' : 's'}` : ''}`, step: null, mine, reset: mine ? 'mode' : null, open: true }
     })
   const own: AlwaysRow[] = []
   const hid: AlwaysRow[] = []
   for (const [name, e] of Object.entries(c.items ?? {})) {
     const it = byName.get(name)
     const cat = it?.cat ?? ''
-    const base = { name, item: name, cat, kind: cat ? kindOf(cat) : 'currency' as LootKind, mine: true }
-    if (e.step === 0) hid.push({ ...base, key: `hid:${name}`, why: 'own step: Hidden', step: null, reset: 'step' })
-    else if (e.step != null) own.push({ ...base, key: `step:${name}`, why: `own step: ${CSTEP_NAMES[e.step]}`, step: e.step, reset: 'step' })
+    const kind: LootKind = cat ? kindOf(cat) : 'currency'
+    const base = { name, item: name, cat, kind, mine: true, open: !!cat && kind !== 'special' }
+    // A step of its own wins over everything else on the row.
+    if (e.step === 0) { hid.push({ ...base, key: `hid:${name}`, why: 'own step: Hidden', step: null, reset: 'step' }); continue }
+    if (e.step != null) { own.push({ ...base, key: `step:${name}`, why: `own step: ${CSTEP_NAMES[e.step]}`, step: e.step, reset: 'step' }); continue }
+    const off = cat !== '' && sectionMode(c, cat) === 'off'
     if (e.min) own.push({ ...base, key: `min:${name}`, why: 'Collecting: every stack', step: e.min, reset: 'min' })
-    if (e.supply != null) own.push({ ...base, key: `sup:${name}`, why: e.supply === 1 ? 'supply: every stack' : `supply: from ${e.supply}`, step: 1, reset: 'supply' })
+    // A supply under an Off section only shows at 1 (every stack).
+    if (e.supply != null && (!off || e.supply === 1)) own.push({ ...base, key: `sup:${name}`, why: e.supply === 1 ? 'supply: every stack' : `supply: from ${e.supply}`, step: 1, reset: 'supply' })
   }
-  // Floors a row has of its own (6-linked uniques at Big), until you price it.
-  const floors: AlwaysRow[] = items
-    .filter(it => it.floor && c.items?.[it.name]?.price == null)
-    .map(it => ({ key: `floor:${it.name}`, name: it.name, item: it.name, cat: it.cat, kind: kindOf(it.cat), why: `at least ${CSTEP_NAMES[it.floor!]}`, step: it.floor!, mine: false, reset: null }))
+  // Floors a row has of its own (6-linked uniques at Big), one row per
+  // section: they hold until you set its price, step or Collecting, or turn
+  // the section Off.
+  const floorBy = new Map<string, { step: CStep, n: number }>()
+  for (const it of items) {
+    const e = c.items?.[it.name]
+    if (!it.floor || e?.price != null || e?.step != null || e?.min || sectionMode(c, it.cat) === 'off') continue
+    const f = floorBy.get(it.cat)
+    if (f) f.n++
+    else floorBy.set(it.cat, { step: it.floor, n: 1 })
+  }
+  const floors: AlwaysRow[] = [...floorBy].map(([cat, f]) => ({ key: `floor:${cat}`, name: catName(cat), item: null, cat, kind: kindOf(cat), why: `at least ${CSTEP_NAMES[f.step]} · ${f.n} row${f.n === 1 ? '' : 's'}`, step: f.step, mine: false, reset: null, open: kindOf(cat) !== 'special' }))
   const sortRows = (l: AlwaysRow[]) => l.sort((a, b) => a.name.localeCompare(b.name))
   const groups = (list: Array<[string, string, AlwaysRow[]]>) => list.filter(([, , rows]) => rows.length).map(([id, name, rows]) => ({ id, name, rows: sortRows(rows) }))
   return {
@@ -62,7 +77,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'>, ite
 // Takes one thing back to what Strictness and prices decide.
 export function resetAlways (c: Pick<CurrencySettings, 'catMode' | 'items'>, r: AlwaysRow) {
   if (r.reset === 'mode') {
-    c.catMode = Object.fromEntries(Object.entries(c.catMode).filter(([k]) => k !== r.cat))
+    c.catMode = Object.fromEntries(Object.entries(c.catMode ?? {}).filter(([k]) => k !== r.cat))
     return
   }
   if (!r.item || !r.reset) return
@@ -74,3 +89,5 @@ export function resetAlways (c: Pick<CurrencySettings, 'catMode' | 'items'>, r: 
 }
 
 export const alwaysCount = (l: readonly AlwaysGroup[]): number => l.reduce((a, g) => a + g.rows.length, 0)
+// What you set yourself, for the rail's count.
+export const mineCount = (l: { shown: readonly AlwaysGroup[], hidden: readonly AlwaysGroup[] }): number => [...l.shown, ...l.hidden].reduce((a, g) => a + g.rows.filter(r => r.mine).length, 0)

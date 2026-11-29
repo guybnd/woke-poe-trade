@@ -14,8 +14,10 @@
     <section v-for="g in groups" :key="g.id" :class="$style.group" :data-always-group="g.id">
       <div :class="$style.gh"><span>{{ g.name }}</span><span class="w-faint">{{ g.rows.length }}</span></div>
       <div v-for="r in g.rows" :key="r.key" :class="$style.row" :data-always-row="r.key">
-        <button v-if="r.item" v-item-tip="{ name: r.item }" type="button" :class="$style.name" :title="`Open ${r.item} on its page`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
-        <button v-else type="button" :class="$style.name" data-no-item-tip="a section's name, not an item" :title="`Open ${r.name}`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
+        <button v-if="r.item && r.open" v-item-tip="{ name: r.item }" type="button" :class="$style.name" :title="`Open ${r.item} on its page`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
+        <span v-else-if="r.item" v-item-tip="{ name: r.item }" :class="$style.name">{{ r.item }}</span>
+        <button v-else-if="r.open" type="button" :class="$style.name" data-no-item-tip="a section's name, not an item" :title="`Open ${r.name}`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
+        <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item">{{ r.name }}</span>
         <span class="w-faint text-xs" :class="$style.why">{{ PAGE[r.kind] ?? r.kind }} · {{ r.why }}</span>
         <span v-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }">{{ CSTEP_NAMES[r.step] }}</span>
         <span v-else :class="$style.step">{{ tab === 'shown' ? 'Always' : 'Hidden' }}</span>
