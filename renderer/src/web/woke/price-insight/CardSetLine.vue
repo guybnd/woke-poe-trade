@@ -5,7 +5,7 @@
     <div :class="$style.head">Full set of {{ tip.n }} gives</div>
     <template v-for="(line, l) in lines" :key="l">
       <!-- Click: check the reward, as its row in the side list did (Guy's pick B, 2026-11-29). -->
-      <button v-if="l === 0 && reward" type="button" :class="[$style.reward, $style.check]" v-item-tip="{ name: reward.name, count: reward.count > 1 ? reward.count : undefined }" data-testid="instant-card-set-reward" @click="check">
+      <button v-if="l === 0 && reward && checkable" type="button" :class="[$style.reward, $style.check]" v-item-tip="{ name: reward.name, count: reward.count > 1 ? reward.count : undefined }" data-testid="instant-card-set-reward" @click="check">
         <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
       </button>
       <div v-else :class="$style.reward">
@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { ITEM_BY_REF } from '@/assets/data'
 import { loadTipItems } from '../ui/tooltip/item-tip'
 import { parseMarkup } from '../ui/tooltip/tip-content'
 import { cardReward } from '../ui/tooltip/card-tip-extras'
@@ -53,6 +54,8 @@ watch(() => props.name, (name) => {
 
 const lines = computed(() => tip.value ? parseMarkup(tip.value.d, 'text') : [])
 const reward = computed(() => cardReward(tip.value ?? undefined))
+// A random unique ("Weapon", "Ring") names no item: nothing to check.
+const checkable = computed(() => !!reward.value && !!ITEM_BY_REF(reward.value.ns, reward.value.name)?.length)
 const price = usePrice()
 const fmt = (c: number) => formatChaos(c, price.divine.value)
 const setChaos = computed(() => tip.value && props.chaos != null && props.chaos > 0 ? props.chaos * tip.value.n : null)

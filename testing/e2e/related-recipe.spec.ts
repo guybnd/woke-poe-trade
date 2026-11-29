@@ -145,7 +145,7 @@ test('side window: Dawnbreaker drops from the invitation, a click, with the boss
   await expect(side.locator('[data-item-row]', { hasText: 'Dawnbreaker' })).toHaveCount(0)
 })
 
-test('instant card: a card's Full set line stands in for the Full stack group, and checks the reward', async ({ overlay }) => {
+test("instant card: a card's Full set line stands in for the Full stack group, and checks the reward", async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/card-the-doctor.txt')
   const card = overlay.page.getByTestId('instant-ninja-card')
@@ -164,18 +164,20 @@ test('instant card: the side list ends after its rows, or reaches the graph box 
   await overlay.boot()
   await overlay.copyItem('items/essence-deafening-misery.txt')
   const card = overlay.page.getByTestId('instant-ninja-card')
-  await expect(card.locator('.w-pc-side [data-item-row]').first()).toBeVisible({ timeout: 20_000 })
-  // Guy's pick C (2026-11-29): no empty box under a short list.
+  const side = card.locator('.w-pc-side')
+  await expect(side.locator('[data-item-row]').first()).toBeVisible({ timeout: 20_000 })
+  // Guy's pick C (2026-11-29): a short list gets no empty box under it. Folding
+  // every group leaves only their headings: the list must shrink to them.
+  for (const head of await side.locator('[data-related-head][aria-expanded="true"]').all()) await head.click()
+  await expect(side.locator('[data-related-head][aria-expanded="true"]')).toHaveCount(0)
+  // The folded list is short beside the card, and ends after its headings: only
+  // its own footer lines may sit under the last one, not an empty box.
   await expect.poll(() => card.evaluate((node) => {
     const main = node.querySelector('[data-main]')!.getBoundingClientRect()
     const lists = node.querySelector('[data-lists]')!.getBoundingClientRect()
-    const last = node.querySelector('[data-lists] > :last-child')!
-    const content = Math.max(...[...last.querySelectorAll('*')].map(e => e.getBoundingClientRect().bottom))
-    const reaches = Math.abs(lists.bottom - main.bottom) < 2
-    const fits = lists.bottom - content < 12
-    // Stretched only when its rows alone come to 2/3 of the card column's height.
-    return fits || (reaches && content - lists.top >= main.height * 2 / 3)
-  })).toBe(true)
+    const last = Math.max(...[...node.querySelectorAll('[data-lists] [data-related-head]')].map(e => e.getBoundingClientRect().bottom))
+    return { short: last - lists.top < main.height * 2 / 3, fits: lists.bottom - last < 40 }
+  })).toEqual({ short: true, fits: true })
 })
 
 test('side window: a card shows what its full stack gives, and the gain', async ({ overlay }) => {

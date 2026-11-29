@@ -383,7 +383,17 @@ onMounted(() => {
   for (const child of el.value!.children) resize.observe(child)
   const aside = el.value!.querySelector('[data-aside]')
   if (aside) resize.observe(aside)
-  stopKids = () => kids.disconnect()
+  // Folding a group, or a group loading late, changes the lists' rows without
+  // changing their box while they reach down: measure again then.
+  let queued = false
+  const rows = new MutationObserver(() => {
+    if (queued) return
+    queued = true
+    requestAnimationFrame(() => { queued = false; placeAndReport() })
+  })
+  const lists = el.value!.querySelector('[data-lists]')
+  if (lists) rows.observe(lists, { childList: true, subtree: true })
+  stopKids = () => { kids.disconnect(); rows.disconnect() }
 })
 watch(() => props.at, placeAndReport)
 onUnmounted(() => {
