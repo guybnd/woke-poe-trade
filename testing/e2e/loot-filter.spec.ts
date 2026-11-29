@@ -1557,6 +1557,25 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await overlay.snap('equipment tab, special gear')
 })
 
+test('Rare weights: an identified rare counts its base rank (Guy, 2026-11-29)', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/rare-ring.txt', 'Alt + F')
+  await expect(page.getByText('Filter rule for this item')).toBeVisible()
+  // Its rank is a part of the score, on the name line and as a row, with the rank picks on the base.
+  await expect(page.locator('[data-score-base-rank]')).toBeVisible()
+  await expect(page.locator('[data-score-rank-row]')).toBeVisible()
+  const pts = async () => Number((await page.locator('[data-score-pts] b').innerText()).replace(/[^\d.-]/g, ''))
+  const before = await pts()
+  await page.locator('[data-score-rank="x1"]').click()
+  await expect(page.locator('[data-score-base-rank]')).toHaveText('Exotic base, top')
+  expect(await pts()).toBeGreaterThan(before)
+  await overlay.snap('score card, identified rare')
+})
+
 test('Rare weights: Alt + F on a utility flask opens the same score card', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))

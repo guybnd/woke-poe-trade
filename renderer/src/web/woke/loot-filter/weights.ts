@@ -260,15 +260,6 @@ export function idUnmarked (m: Record<WeightKey, number>): FilterCondition[] {
   const links = (['l4', 'l5', 'l6'] as WeightKey[]).find(k => up.includes(k))
   return [...(links ? MARK_NOT[links]! : []), ...up.filter(k => !k.startsWith('l')).flatMap(k => MARK_NOT[k]!)]
 }
-// Whether this identified item scores by a mark instead of its mods.
-export function idMarked (it: WeightItem, m: Record<WeightKey, number>): boolean {
-  const up = upMarks(m).filter(k => MARK_NOT[k])
-  const has = termsOf(it)
-  const links = (['l4', 'l5', 'l6'] as WeightKey[]).find(k => up.includes(k))
-  if (links && it.links >= Number(links.slice(1))) return true
-  return up.some(k => !k.startsWith('l') && has.includes(k))
-}
-
 // ---- Look channels: border, background, text colour ----------------------
 // Each channel is a ranked list (settings.look): the first thing on it an
 // item has paints that channel. Steps set loudness only. Written as Continue
@@ -398,6 +389,17 @@ export function countedTerms (it: WeightItem, mult: Record<WeightKey, number>): 
 
 export function weightOf (it: WeightItem, mult: Record<WeightKey, number>): number {
   return countedTerms(it, mult).reduce((w, k) => w * mult[k], 1)
+}
+
+// An identified rare (Guy, 2026-11-29): its base rank adds to its mods, as a
+// good base with bad mods can still be worth picking up. A mark that counts
+// (quality, fractured...) counts instead of the mods when it's worth more:
+// adding both would take thousands of rules. `mods`: the mods' multiplier.
+// No drop tier, item level or corruption.
+export function idRareParts (it: WeightItem, mods: number, mult: Record<WeightKey, number>): { mark: WeightKey | null, byMark: boolean, weight: number } {
+  const mark = countedTerms(it, mult).find(k => MARK_KEYS.has(k)) ?? null
+  const byMark = !!mark && mult[mark] > mods
+  return { mark, byMark, weight: mult[it.rank] * mult.idr * (byMark ? mult[mark!] : mods) }
 }
 
 // ---- Compiling to filter rules ----------------------------------------------
@@ -730,42 +732,6 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
     }
   }
 
-  // A base set to Always hide (Guy's R1 card): its rares hide before any
-  // score rule sees them.
-  const baseOff = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'off')
-  if (baseOff.length) emit([c('Rarity', '', ['Rare']), c('BaseType', '==', baseOff)], 0, 'always hide: these bases')
-  // Identified gear: its mods' points over the rarity's own, loudest step
-  // first. A rare that reaches no step hides with the rest at the end; magic
-  // goes on to the base rules below (its base can still make it worth it).
-  // An item with a mark that counts (6-link, influence, fractured...) skips
-  // these and scores like an unidentified one, so its mark is never lost.
-  const ptsOf = (x: number) => x > 0 ? 10 * Math.log2(x) : -Infinity
-  const unmarked = idUnmarked(m)
-  for (const g of ids) {
-    const levels = g.levels.map(l => l.pts)
-    for (const rarity of ['Rare', 'Magic'] as IdRarity[]) {
-      const own = ptsOf(m[rarity === 'Rare' ? 'idr' : 'idm'])
-      for (const step of [4, 3, 2, 1] as Step[]) {
-        const at = atOf(step)
-        if (step < 4 && at === atOf((step + 1) as Step)) continue
-        // Magic needs one counted mod at least (its rarity alone is its base's call).
-        const need = rarity === 'Magic' ? Math.max(ptsOf(at) - own, 1e-3) : ptsOf(at) - own
-        for (const counts of minimalCounts(levels, need, MAX_MODS[rarity])) {
-          const n = counts[counts.length - 1]
-          // Magic its rarity alone shows is left to its base's rules.
-          if (rarity === 'Magic' && !n) continue
-          emit([c('Rarity', '', [rarity]), T('Identified'), c('Class', '==', g.classes), ...unmarked, ...(rarity === 'Magic' && m.w86 > 1 ? [c('ItemLevel', '<', [86])] : []), ...countConds(g, counts)], step, `identified ${rarity.toLowerCase()}, ${n} mod${n === 1 ? '' : 's'}`)
-        }
-      }
-      // Great mod pinned: one is enough for Small (louder ones went above).
-      const k = g.levels.filter(l => l.pts >= ptsOf(m.ig1) - 1e-6).length
-      if (w.always.includes('ig1') && k) {
-        const counts = g.levels.slice(0, k).map((_, j) => j === k - 1 ? 1 : 0)
-        emit([c('Rarity', '', [rarity]), T('Identified'), c('Class', '==', g.classes), ...unmarked, ...countConds({ ...g, levels: g.levels.slice(0, k) }, counts)], 1, `identified ${rarity.toLowerCase()}, always: ${WEIGHT_LABEL.ig1.toLowerCase()}`)
-      }
-    }
-  }
-
   const ss = splits(bases, m)
   // Pinned rows ("always show"): what reaches a Hide with one of them shows
   // Small instead (louder ones were shown above already).
@@ -790,6 +756,116 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
     }
     emit(pre, 0, note)
   }
+  const ups = MARKS.filter(x => up.includes(x.key)).sort((p, q) => m[q.key] - m[p.key])
+  // A base set to Always hide (Guy's R1 card): its rares hide before any
+  // score rule sees them.
+  const baseOff = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'off')
+  if (baseOff.length) emit([c('Rarity', '', ['Rare']), c('BaseType', '==', baseOff)], 0, 'always hide: these bases')
+  const ptsOf = (x: number) => x > 0 ? 10 * Math.log2(x) : -Infinity
+  // Identified rares (Guy, 2026-11-29): their base rank's points plus their
+  // mods', or plus their biggest mark's when that's more (idRareParts),
+  // loudest step first. Each rule counts one rank and the mods or one mark,
+  // so it never counts more than the item has. Ranks worth more than a
+  // plain base first, then the lighter ones (each hides what it didn't show,
+  // so the plain rules don't count it heavier), then the plain ones. What
+  // shows nowhere hides with the rest.
+  if (ids.length) {
+    const own = ptsOf(m.idr)
+    const idc = [c('Rarity', '', ['Rare']), T('Identified')]
+    const marks = [
+      ...ups.map(x => ({ conds: [...x.yes, F('Corrupted'), F('Mirrored')], pts: ptsOf(m[x.key]), note: WEIGHT_LABEL[x.key].toLowerCase() })),
+      { conds: [] as FilterCondition[], pts: 0, note: '' }
+    ]
+    // Base rank only (size and age are about an unidentified base's rolls).
+    const byF = new Map<number, { names: string[], keys: WeightKey[] }>()
+    for (const r of ['x1', 'x2', 'r1', 'r2', 'r3', 'rj'] as WeightKey[]) {
+      const names = bases.filter(x => x.rank === r).map(x => x.name)
+      if (!names.length || m[r] === m.r0) continue
+      const g = byF.get(m[r]) ?? { names: [], keys: [] }
+      g.names.push(...names)
+      g.keys.push(r)
+      byF.set(m[r], g)
+    }
+    const groups = [...byF.entries()].sort((x, y) => y[0] - x[0]).map(([f, g]) => ({ conds: [c('BaseType', '==', g.names)], factor: f, note: g.keys.map(k => WEIGHT_LABEL[k].toLowerCase()).join(', ') }))
+    const plain = { conds: [] as FilterCondition[], factor: m.r0, note: '' }
+    // A rule for some classes lists only their bases (none: no rule).
+    const clsOf = new Map(bases.map(x => [x.name, x.cls]))
+    const inClasses = (gconds: FilterCondition[], classes: readonly string[]): FilterCondition[] | null => {
+      if (!gconds.length) return []
+      const names = gconds[0].values.filter(n => classes.includes(clsOf.get(n) ?? ''))
+      return names.length ? [c('BaseType', '==', names)] : null
+    }
+    const k1 = (g: IdGroup) => g.levels.filter(l => l.pts >= ptsOf(m.ig1) - 1e-6).length
+    const rules = (gconds: FilterCondition[], gpts: number, gnote: string) => {
+      const done = new Set<number>()
+      for (const step of [4, 3, 2, 1] as Step[]) {
+        const at = atOf(step)
+        if (step < 4 && at === atOf((step + 1) as Step)) continue
+        marks.forEach((mk, i) => {
+          if (done.has(i)) return
+          const need = ptsOf(at) - own - gpts - mk.pts
+          const note = ['identified rare', gnote, mk.note].filter(Boolean).join(', ')
+          // The base and mark alone are enough: any mods.
+          if (need <= 1e-9) { emit([...idc, ...gconds, ...mk.conds], step, note); done.add(i); return }
+          if (mk.pts) return
+          for (const g of ids) {
+            const gc = inClasses(gconds, g.classes)
+            if (!gc) continue
+            for (const counts of minimalCounts(g.levels.map(l => l.pts), need, MAX_MODS.Rare)) {
+              const n = counts[counts.length - 1]
+              emit([...idc, c('Class', '==', g.classes), ...gc, ...mk.conds, ...countConds(g, counts)], step, `${note}, ${n} mod${n === 1 ? '' : 's'}`)
+            }
+          }
+        })
+      }
+      // Great mod pinned: one is enough for Small (louder ones went above).
+      if (!w.always.includes('ig1')) return
+      for (const g of ids) {
+        const k = k1(g)
+        const gc = inClasses(gconds, g.classes)
+        if (k && gc) emit([...idc, c('Class', '==', g.classes), ...gc, ...countConds({ ...g, levels: g.levels.slice(0, k) }, g.levels.slice(0, k).map((_, j) => j === k - 1 ? 1 : 0))], 1, `identified rare, always: ${WEIGHT_LABEL.ig1.toLowerCase()}`)
+      }
+    }
+    const heavy = groups.filter(p => p.factor > plain.factor)
+    const light = groups.filter(p => p.factor < plain.factor)
+    for (const p of heavy) rules(p.conds, ptsOf(p.factor), p.note)
+    for (const p of light) {
+      rules(p.conds, ptsOf(p.factor), p.note)
+      hide([...idc, ...p.conds], `identified rare, ${p.note}`)
+    }
+    rules([], ptsOf(plain.factor), '')
+  }
+  // Identified magic: its mods' points over the rarity's own, loudest step
+  // first; what doesn't show goes on to the base rules below (its base can
+  // still make it worth it). An item with a mark that counts (6-link,
+  // influence, fractured...) skips these and scores like an unidentified
+  // one, so its mark is never lost.
+  const unmarked = idUnmarked(m)
+  for (const g of ids) {
+    const levels = g.levels.map(l => l.pts)
+    for (const rarity of ['Magic'] as IdRarity[]) {
+      const own = ptsOf(m[rarity === 'Rare' ? 'idr' : 'idm'])
+      for (const step of [4, 3, 2, 1] as Step[]) {
+        const at = atOf(step)
+        if (step < 4 && at === atOf((step + 1) as Step)) continue
+        // Magic needs one counted mod at least (its rarity alone is its base's call).
+        const need = rarity === 'Magic' ? Math.max(ptsOf(at) - own, 1e-3) : ptsOf(at) - own
+        for (const counts of minimalCounts(levels, need, MAX_MODS[rarity])) {
+          const n = counts[counts.length - 1]
+          // Magic its rarity alone shows is left to its base's rules.
+          if (rarity === 'Magic' && !n) continue
+          emit([c('Rarity', '', [rarity]), T('Identified'), c('Class', '==', g.classes), ...unmarked, ...(rarity === 'Magic' && m.w86 > 1 ? [c('ItemLevel', '<', [86])] : []), ...countConds(g, counts)], step, `identified ${rarity.toLowerCase()}, ${n} mod${n === 1 ? '' : 's'}`)
+        }
+      }
+      // Great mod pinned: one is enough for Small (louder ones went above).
+      const k = g.levels.filter(l => l.pts >= ptsOf(m.ig1) - 1e-6).length
+      if (w.always.includes('ig1') && k) {
+        const counts = g.levels.slice(0, k).map((_, j) => j === k - 1 ? 1 : 0)
+        emit([c('Rarity', '', [rarity]), T('Identified'), c('Class', '==', g.classes), ...unmarked, ...countConds({ ...g, levels: g.levels.slice(0, k) }, counts)], 1, `identified ${rarity.toLowerCase()}, always: ${WEIGHT_LABEL.ig1.toLowerCase()}`)
+      }
+    }
+  }
+
   const rareDims = dimsFor(RARE_TIERS)
   const walkSplits = (list: Split[], i: number, prefix: FilterCondition[], start: number, notes: string[], dims = rareDims) => {
     if (i === list.length) { part(prefix, start, notes.filter(Boolean).join(', '), dims); return }
@@ -805,7 +881,6 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
   }
   // Rares with a mark over ×1 (not corrupted or mirrored), biggest mark
   // first. One that doesn't show here is never heavier further down.
-  const ups = MARKS.filter(x => up.includes(x.key)).sort((p, q) => m[q.key] - m[p.key])
   ups.forEach((x, i) => {
     walkSplits([ss[0], ...ss.slice(3)], 0, [...x.yes, F('Corrupted'), F('Mirrored')], m[x.key], [WEIGHT_LABEL[x.key].toLowerCase()])
     // A pinned mark, after its last rules: whatever has it and wasn't shown
@@ -817,14 +892,6 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
     }
     bare.add(x.key)
   })
-  // Identified rares with a mark: as unidentified ones (no drop tier).
-  if (ids.length) {
-    const idRare: Split = { parts: [{ conds: [c('Rarity', '', ['Rare']), T('Identified')], factor: m.wr, note: 'identified', tiers: RARE_TIERS, noTier: true }] }
-    for (const x of ups) {
-      if (!MARK_NOT[x.key]) continue
-      walkSplits([idRare, ...ss.slice(3)], 0, [...x.yes, F('Corrupted'), F('Mirrored')], m[x.key], [WEIGHT_LABEL[x.key].toLowerCase()])
-    }
-  }
   // The rest (no mark counts): rares, then white and magic, whose plain
   // crafting bases (not the exotic ones) take their own cut.
   const [rare, ...low] = ss[0].parts

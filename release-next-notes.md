@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Rare weights: an identified rare now counts its base rank on top of its mods, so a good base (an exotic one, say) with weak mods can still show. A mark that counts (quality 24%+, fractured, 6-link...) counts instead of the mods when it's worth more. The Alt+F card shows the rank and lets you change it, as for unidentified rares.
 - Loot filter, Loot tab: 164 items that no longer drop are gone from the lists (old Ancestor tattoos, Breachstones and Breach splinters, old Maven's Invitations, Sacrifice and Mortal fragments, Unrelenting emblems, Settlers runes, Mercenary leftovers and the like). Divination cards stay. If one of them turns up with a poe.ninja price again, it gets its row back.
 - Loot filter, Alt+F card: clicking the price and leaving it as it was (click away or Enter) no longer saves the rounded price as your own; poe.ninja keeps pricing it.
 - Loot filter, Alt+F card: the Decides line and the sentence under the ruler are gone. Hover the status (Shows · Decent, Hidden...) for why it lands there and what sets it; click it to open the item on the Loot tab.

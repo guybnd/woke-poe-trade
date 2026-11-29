@@ -11,7 +11,7 @@
     <div v-if="view" :class="$style.body" :data-score-flask="flask ? '' : undefined" data-score-card>
       <div :class="$style.hd">
         <span :class="$style.nm" data-no-item-tip="the item the player is checking, named in its own price check">{{ facts.name }}
-          <small>{{ metaText }}<template v-if="!view.id"> · <b data-score-base-rank>{{ view.rankLabel }}</b> base<WInfo :text="RANK_HELP" /><button v-if="wasLabel" type="button" :class="$style.link" :title="`Back to ${wasLabel}`" data-score-rank-reset @click="setRank(got!.row.was!)">↺</button></template></small>
+          <small>{{ metaText }}<template v-if="view.rankLabel"> · <b data-score-base-rank>{{ view.rankLabel }}</b> base<WInfo :text="RANK_HELP" /><button v-if="wasLabel" type="button" :class="$style.link" :title="`Back to ${wasLabel}`" data-score-rank-reset @click="setRank(rankRow!.was!)">↺</button></template></small>
         </span>
         <button type="button" :class="$style.go" data-score-go @click="tune"><span :class="$style.cap">G</span>Go to rule ›</button>
       </div>
@@ -55,21 +55,21 @@
         </span>
         <b :class="$style.verdict" :style="{ color: shownStep ? STEP_CSS[Math.max(1, shownStep)] : 'var(--w-down, #c46a5a)' }" data-score-answer>{{ shownStep ? `Shows · ${STEP_SHORT[shownStep]}` : 'Hidden' }}</b>
         <span class="grow" />
-        <span :class="$style.score" data-score-pts><b>{{ pointsText(shownPts) }} pts</b> <small class="w-faint">score</small><WInfo v-if="view.id" :text="SCORE_ID_HELP" /><WInfo v-else :text="SCORE_HELP" /></span>
+        <span :class="$style.score" data-score-pts><b>{{ pointsText(shownPts) }} pts</b> <small class="w-faint">score</small><WInfo v-if="view.id && view.rankLabel" :text="SCORE_IDR_HELP" /><WInfo v-else-if="view.id" :text="SCORE_ID_HELP" /><WInfo v-else :text="SCORE_HELP" /></span>
       </div>
 
       <ScoreRuler :pts="shownPts" :line="view.line" :loud="view.loud" :step="rawStep" :drag="canDrag" @drag="dragTo" @drop="dropAt" />
 
       <div v-if="decides" :class="$style.decides" data-score-decides><span :class="$style.tag">Decides</span><span>{{ decides }}</span></div>
 
-      <div v-if="level === 'base' && !view.id" :class="$style.ranks" role="group" aria-label="Base rank">
+      <div v-if="level === 'base' && view.rankLabel" :class="$style.ranks" role="group" aria-label="Base rank">
         <button v-for="r in view.ranks" :key="r.key" type="button" :class="$style.lane" :aria-pressed="r.key === shownRank" :style="{ '--dot': STEP_CSS[r.step] }"
           :title="`${r.label}: lands ${STEP_SHORT[r.step]} (${pointsText(r.pts)})`" :data-score-rank="r.key" @click="setRank(r.key)">{{ r.label }}</button>
       </div>
 
       <div :class="$style.terms" data-no-item-tip="the parts of the item's score; the item itself is named in the card title">
         <div :class="$style.sh">Score<WInfo :text="PARTS_HELP" /></div>
-        <template v-if="!view.id">
+        <template v-if="view.rankLabel">
           <div :class="[$style.term, $style.opener]" data-score-rank-row data-score-open="rank" @click="toggle('rank')">
             <i class="fas fa-shield-alt" aria-hidden="true" />
             <span class="grow" :title="flask ? 'Flask rank, this base' : 'Base rank, this base'">{{ view.rankLabel }}<small> · {{ flask ? 'Flask rank' : 'Base rank' }}</small><i :class="['fas', open === 'rank' ? 'fa-caret-up' : 'fa-caret-down', $style.caret]" aria-hidden="true" /></span>
@@ -77,7 +77,7 @@
           </div>
           <ScoreSection v-if="open === 'rank'" :rows="sectionRows('rank')" :step-to="stepTo" :edit="level === 'all' && !flask" :pick="level === 'base'" @bump="bump" @pick="k => setRank(k as RankKey)" />
         </template>
-        <div v-else-if="!view.rows.length" class="w-faint text-xs" data-score-no-mods>No mod names in the copied item: copy it with Ctrl+Alt+C.</div>
+        <div v-if="view.id && !facts.explicitModNames?.length" class="w-faint text-xs" data-score-no-mods>No mod names in the copied item: copy it with Ctrl+Alt+C.</div>
         <template v-for="(t, ti) in view.rows" :key="`${t.key}-${ti}`">
           <div :class="[$style.term, { [$style.off]: !t.counts, [$style.opener]: t.tunable }]" :data-score-term="t.key" :data-score-open="t.tunable ? t.key : undefined" @click="t.tunable && toggle(t.key)">
             <i :class="t.icon" aria-hidden="true" />
@@ -118,7 +118,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, stepFor, stepOf, termsOf, weightOf } from './weights'
+import { MULT_STEPS, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, stepFor, stepOf, termsOf, weightOf } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -160,6 +160,8 @@ const altfTour = ref(!hintsOff() && !isHintDone(ALTF_TOUR))
 
 const w = computed(() => props.config.presets.weights)
 const got = computed(() => weightRow(props.store, props.config, props.facts))
+// An identified rare's base (its rank adds to its mods).
+const gotId = computed(() => weightRow(props.store, props.config, props.facts, true))
 // A utility flask the Equipment tab's Flasks scores: rank × quality × item level.
 const FLASK_LABEL: Partial<Record<RankKey, string>> = { r1: 'Top', r2: 'Good', r3: 'Low', rj: "Don't care" }
 const flaskBase = computed(() => !got.value && props.match.final?.block.tier?.startsWith('flask') ? props.facts.baseType ?? props.facts.name : null)
@@ -186,7 +188,7 @@ interface View { id?: boolean, pts: number, line: number, loud: number[], step: 
 const idItem = computed(() => {
   const f = props.facts
   if (!w.value.on || !f.identified || (f.itemLevel ?? 0) < 68 || !f.itemClass || !GEAR_CLASSES.includes(f.itemClass)) return null
-  if (f.rarity === 'Rare') return got.value ? null : 'Rare' as const
+  if (f.rarity === 'Rare') return 'Rare' as const
   // Magic decided by its mods (it may go on to its base's rule instead).
   return f.rarity === 'Magic' && /: identified magic/.test(props.match.final?.block.comment ?? '') ? 'Magic' as const : null
 })
@@ -200,18 +202,25 @@ const view = computed<View | null>(() => {
     const m = w.value.mult
     const bonus: WeightKey = idr === 'Rare' ? 'idr' : 'idm'
     const mods = itemMods(affixTable.value, props.facts.itemClass!, props.facts.explicitModNames, driverSeed.value, m)
-    const weight = mods.reduce((x, d) => x * (d.key ? m[d.key] : 1), m[bonus])
+    const modsW = mods.reduce((x, d) => x * (d.key ? m[d.key] : 1), 1)
+    // A rare: its base rank, plus its mods or its mark, whichever is more.
+    const it = idr === 'Rare' ? gotId.value?.it ?? null : null
+    const parts = it ? idRareParts(it, modsW, m) : null
+    const weight = parts ? parts.weight : m[bonus] * modsW
     const rows: Row[] = [
       { key: bonus, icon: ID_ICON, label: WEIGHT_LABEL[bonus], group: 'Rarity', pts: points(m[bonus]), counts: true, tunable: true, title: `Shared by every ${WEIGHT_LABEL[bonus].toLowerCase()}` },
+      ...(parts?.mark ? [{ key: parts.mark, icon: GROUP_OF[parts.mark]?.icon ?? '', label: WEIGHT_LABEL[parts.mark], group: parts.byMark ? 'instead of the mods' : 'mods count instead', pts: points(m[parts.mark]), counts: parts.byMark, tunable: true, title: 'A mark counts instead of the mods when it\'s worth more' }] : []),
       ...mods.map(d => {
         const line = d.text.split('\n')[0]
         const what = d.tier ? `T${d.tier} ${line}` : 'not in the mod data'
         return d.key
-          ? { key: d.key, icon: ID_ICON, label: d.name, group: what, pts: points(m[d.key]), counts: true, tunable: true, title: `${WEIGHT_LABEL[d.key]}: shared by every item with one` }
+          ? { key: d.key, icon: ID_ICON, label: d.name, group: what, pts: points(m[d.key]), counts: !parts?.byMark, tunable: true, title: `${WEIGHT_LABEL[d.key]}: shared by every item with one` }
           : { key: `mod:${d.name}`, icon: ID_ICON, label: d.name, group: what, pts: 0, counts: false, tunable: false, title: d.tier > 3 ? 'Tier 4 and lower add nothing' : 'Not on the price check\'s list of valuable mods' }
       })
     ]
-    return { id: true, pts: points(weight), line: points(need), loud: w.value.loud.map(points), step: stepOf(weight, need, w.value.loud), rank: 'r0', rankLabel: '', rankPts: 0, ranks: [], rows }
+    const step = (x: number) => stepOf(x, need, w.value.loud)
+    const ranks = it ? RANK_KEYS.map(key => { const x = idRareParts({ ...it, rank: key }, modsW, m).weight; return { key, label: WEIGHT_LABEL[key], pts: points(x), step: step(x) } }) : []
+    return { id: true, pts: points(weight), line: points(need), loud: w.value.loud.map(points), step: step(weight), rank: it?.rank ?? 'r0', rankLabel: it ? WEIGHT_LABEL[it.rank] : '', rankPts: it ? points(m[it.rank]) : 0, ranks, rows }
   }
   if (got.value) {
     const { it } = got.value
@@ -281,7 +290,8 @@ const lookWhy = computed(() => {
   })
   return [...out, { ch: 'size', name: 'Size, sound', why: `${STEP_SHORT[v.step]} step`, css: 'transparent' }]
 })
-const wasLabel = computed(() => got.value?.row.was ? WEIGHT_LABEL[got.value.row.was] : null)
+const rankRow = computed(() => got.value?.row ?? gotId.value?.row ?? null)
+const wasLabel = computed(() => rankRow.value?.was ? WEIGHT_LABEL[rankRow.value.was] : null)
 const pinnedBy = computed(() => {
   const v = view.value
   if (!got.value || !v || v.step !== 1 || v.pts >= v.line) return null
@@ -317,7 +327,7 @@ const shownPts = computed(() => dragged.value?.pts ?? view.value?.pts ?? 0)
 // Where its score lands, and where it lands once Show it has its say.
 const rawStep = computed(() => dragged.value?.step ?? view.value?.step ?? 0)
 const shownStep = computed(() => baseMode.value === 'off' ? 0 : baseMode.value === 'always' ? Math.max(1, rawStep.value) : rawStep.value)
-const canDrag = computed(() => level.value === 'base' && !!view.value && !view.value.id && view.value.ranks.length > 1 && baseMode.value === 'auto')
+const canDrag = computed(() => level.value === 'base' && !!view.value && !!view.value.rankLabel && view.value.ranks.length > 1 && baseMode.value === 'auto')
 function dragTo (p: number) {
   const rs = view.value?.ranks ?? []
   let best: RankKey | null = null
@@ -364,14 +374,17 @@ const LINE_HELP = 'Where showing starts, for every one. Under it, it hides.'
 const SCORE_HELP = `Rares have no market price, so the filter scores them: each part adds or takes points.
 - +10 is twice as good, -10 half.
 - It shows from the line up; the louder steps start further right.`
-const SCORE_ID_HELP = "An identified item scores by its mods: each mod on the price check's list of valuable mods adds by its tier. Its base rank doesn't count."
+const SCORE_ID_HELP = "An identified magic item scores by its mods: each mod on the price check's list of valuable mods adds by its tier."
+const SCORE_IDR_HELP = `An identified rare scores by its base rank plus its mods.
+- Each mod on the price check's list of valuable mods adds by its tier.
+- A mark (quality, fractured...) counts instead of the mods when it's worth more.`
 const PARTS_HELP = `Every part of the score. Click one to see all its options.
 - On the top level of the rule path, ‹ › changes an option for every one with it.
 - The base rank's options pick this base's rank.`
 const signOf = (p: number) => p > 0.5 ? 'plus' : p < -0.5 ? 'minus' : 'zero'
 
 function setRank (r: RankKey) {
-  if (got.value) setWeightRank(props.config, got.value.row, r)
+  if (rankRow.value) setWeightRank(props.config, rankRow.value, r)
   else if (flaskBase.value) w.value.ranks = { ...w.value.ranks, [flaskBase.value]: r }
 }
 // A row's multiplier, one step of the editor's up or down. It changes every
