@@ -218,10 +218,12 @@ export function rollDrops (areaLevel: number, seed: number, count = 60): Drop[] 
 
 // Every kind of drop in the table once per rarity it can have, for checking
 // what a rule catches (not weighted: a rare ring counts as much as a scroll).
-export function everyDrop (areaLevel: number): Drop[] {
+// `inArea`: only what drops at that area level (the Preview's Every step pile).
+export function everyDrop (areaLevel: number, inArea = false): Drop[] {
   const out: Drop[] = []
   const r = rng(areaLevel)
   for (const e of TABLE) {
+    if (inArea && !(areaLevel >= firstArea(e) && (e.max == null || areaLevel <= e.max))) continue
     if (e.map) {
       for (const name of MAP_NAMES.slice(0, 3)) {
         for (const rarity of ['Normal', 'Magic', 'Rare'] as const) {

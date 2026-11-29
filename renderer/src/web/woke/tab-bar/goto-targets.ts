@@ -27,7 +27,7 @@ export const GOTO_SPOTS = {
   'woke-net-worth': { 'per-hour': 'holdings', 'faustus-box': 'holdings', 'worth-selling': 'holdings', 'still-cheapest': 'listed', 'stale': 'listed', 'past-runs': 'runs' },
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
   'woke-pob-builds': { import: 'builds' },
-  'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor' }
+  'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor' }
 } as const satisfies { [T in keyof typeof GOTO_TARGETS]?: Record<string, keyof typeof GOTO_TARGETS[T]> }
 
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
@@ -39,6 +39,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-filter-own-filter': 'own-filter',
   'loot-filter-classic-palette': 'palette',
   'loot-filter-rare-legend': 'rare-legend',
+  'loot-filter-preview-steps': 'preview-steps',
   'loot-filter-legend-hub': 'loot-legend',
   'loot-filter-equip-tinctures': 'equip-tinctures',
   'loot-filter-loot-on': 'loot-on',

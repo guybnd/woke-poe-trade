@@ -41,6 +41,13 @@ test('preview drops a pile of loot through the filter, and compares with NeverSi
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: 'Preview' }).click()
+  // Every step by default: a few drops from each step, counted per step.
+  await expect(page.getByRole('button', { name: 'Every step' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText(/^Hidden \d+$/).first()).toBeVisible()
+  await expect(page.getByText(/\d+ of \d+ shown/).first()).toBeVisible()
+  await page.waitForTimeout(1500)
+  await overlay.snap('loot shower, every step, T16')
+  await page.getByRole('button', { name: 'Real pile' }).click()
   await expect(page.getByText(/\d+ of 40 shown/).first()).toBeVisible()
   // Let the labels finish falling.
   await page.waitForTimeout(1500)
@@ -477,6 +484,7 @@ test('search: any item, drawn by the filter; on Preview it lands on the ground, 
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: 'Preview' }).click()
+  await page.getByRole('button', { name: 'Real pile' }).click()
   const box = page.getByPlaceholder('Find any item, or paste one')
   const options = page.getByRole('listbox').getByRole('option')
   // A unique no rule names: it still comes up, under its own name.
@@ -914,6 +922,7 @@ test('back from a rule returns to the same pile, by button and by the mouse back
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: 'Preview' }).click()
+  await page.getByRole('button', { name: 'Real pile' }).click()
   await page.locator('[data-preview-area]').click()
   await page.getByRole('menuitemcheckbox', { name: 'Acts', exact: true }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()

@@ -469,7 +469,7 @@ const props = defineProps<{
   // Group/tier to show first (from the sample card).
   focus?: { type: string, tier: string } | null
   // A tab to show (from the dock card). A new object each time.
-  openTab?: { tab: 'prices' | 'currency' | 'changes' | 'gear' | 'weights' } | null
+  openTab?: { tab: 'prices' | 'currency' | 'changes' | 'gear' | 'weights' | 'preview' } | null
 }>()
 
 const emit = defineEmits<{ (e: 'close' | 'tab-opened'): void, (e: 'paste-item', text: string): void }>()

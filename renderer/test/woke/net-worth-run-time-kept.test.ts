@@ -20,9 +20,9 @@ describe('a past run whose Client.txt days are gone', () => {
   })
 
   it('a read with play in it wins, and a live run (nothing kept) keeps its away time', () => {
-    const read = { ms: { map: H, play: 0, hub: 0, off: H }, fights: 1 }
+    const read = { ms: { map: H, play: 0, hub: 0, off: H }, fights: 1, maps: 0 }
     expect(timeOrKept(read, kept)).toBe(read)
-    const away = { ms: { map: 0, play: 0, hub: 0, off: 2 * H }, fights: 0 }
+    const away = { ms: { map: 0, play: 0, hub: 0, off: 2 * H }, fights: 0, maps: 0 }
     expect(timeOrKept(away, undefined)).toBe(away)
     expect(timeOrKept(null, kept)?.ms).toEqual(kept)
   })
@@ -31,7 +31,7 @@ describe('a past run whose Client.txt days are gone', () => {
 describe('a past run whose Client.txt lost some of its days', () => {
   it('keeps the time Stop saved when it has more play than the read', () => {
     const kept = { map: 3 * H, play: 0, hub: H, off: 0 }
-    const partial = { ms: { map: H, play: 0, hub: 0, off: 3 * H }, fights: 0 }
+    const partial = { ms: { map: H, play: 0, hub: 0, off: 3 * H }, fights: 0, maps: 0 }
     expect(timeOrKept(partial, kept, true)?.ms).toEqual(kept)
     // The live run's glance doesn't win over a read with play in it.
     expect(timeOrKept(partial, kept)).toBe(partial)
