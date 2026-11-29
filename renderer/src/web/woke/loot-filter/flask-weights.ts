@@ -94,6 +94,12 @@ export function compileFlasks (w: WeightSettings): FilterBlock[] {
   return out
 }
 
+// Rare weights' loudness, but the flasks' own map icon: a pink raindrop for
+// flasks and tinctures (Guy 2026-11-29: one icon per class; gear is the hexagon).
+export function flaskActions (step: Step): ReturnType<typeof stepActions> {
+  return stepActions(step).map(x => x.key === 'MinimapIcon' ? { ...x, args: [x.args[0], 'Pink', 'Raindrop'] } : x)
+}
+
 function block (tier: string, step: Step, conds: FilterCondition[], note: string): FilterBlock {
   return {
     kind: 'block',
@@ -105,7 +111,7 @@ function block (tier: string, step: Step, conds: FilterCondition[], note: string
     type: WEIGHT_TYPE,
     tier: `${tier}${step}`,
     conditions: conds,
-    actions: stepActions(step),
+    actions: flaskActions(step),
     continue: false,
     section: '[[0050]] Rare weights (woke)',
     subsection: '',

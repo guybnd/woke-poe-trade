@@ -28,6 +28,10 @@
       <b :class="$style.minVal" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
       <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
       <StrictnessMenu :store="store" :config="config" />
+      <select :value="c.palette ?? 'classic'" :class="$style.sel2" aria-label="Palette" data-goto-spot="palette" :title="PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc" data-loot-palette
+        @change="setPalette(($event.target as HTMLSelectElement).value as Palette)">
+        <option v-for="p in PALETTES" :key="p.id" :value="p.id" :title="p.desc">🎨 {{ p.name }}</option>
+      </select>
       <span class="flex-1" />
       <button v-if="!allOpen" type="button" :class="$style.allPrices" :title="`Where each step starts, after Strictness: ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to open the ruler`" data-loot-all-prices @click="allOpen = true">
         <span v-for="p in allPrices" :key="p.step" :class="{ [$style.allOff]: p.off }" :title="p.off ? `${p.name}: off everywhere` : `${p.name} from ${p.price}`"><LabelPreview :text="p.name" :actions="[]" :style-override="currencyFullLook(p.step, sampleCat, c)" visibility="Show" :extras="false" :scale="0.6" /></span>
@@ -243,8 +247,8 @@ import type { LootFilterWidget } from './widget'
 import { levelsOn } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
 import { toggleNotAvg } from './currency-settings'
-import { MAP_STYLES } from './currency-weights'
-import type { MapStyle } from './currency-weights'
+import { MAP_STYLES, PALETTES } from './currency-weights'
+import type { MapStyle, Palette } from './currency-weights'
 import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn } from './currency-weights'
 import { LEVEL_NAMES } from './strictness'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
@@ -613,6 +617,11 @@ const SIZE_CUTS = [
 function setChaseLook (id: string) {
   c.value.chaseLook = id
   setCatLook('uniqchase', null)
+}
+// The palette (Guy 2026-11-29): Classic, the default, or Colourful.
+function setPalette (id: Palette) {
+  if (id === 'classic') delete c.value.palette
+  else c.value.palette = id
 }
 // The special maps style, one for every map kind; the tinted card is the default.
 function setMapLook (id: MapStyle) {
