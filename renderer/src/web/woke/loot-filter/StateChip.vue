@@ -139,7 +139,7 @@ onBeforeUnmount(() => close(false))
 </script>
 
 <style module>
-.ico { width: 12px; text-align: center; font-size: 10px; flex: none; }
+.ico { width: 12px; text-align: center; font-size: var(--w-fs-xs); flex: none; }
 .wrap { display: inline-flex; flex: none; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: calc(22px * var(--w-text-scale, 1)); padding: 0 7px; border: 1px solid transparent; border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: var(--w-fs-sm); white-space: nowrap; cursor: pointer; }
 .chip:hover, .chip[aria-expanded='true'] { border-color: var(--w-line); background: var(--w-panel-2); color: var(--w-fg); }
