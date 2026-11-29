@@ -154,3 +154,50 @@ test('no art to read: the picker, dearest first, no poe.ninja price for rolled j
     fakeApp.game.cursor = saved
   }
 })
+
+test('art that names no unique (a chat link): the picker, no best match', async ({ overlay, fakeApp }) => {
+  fakeApp.site.reply = (url) => {
+    const png = iconPng(url)
+    return png ? { status: 200, body: png } : null
+  }
+  const saved = fakeApp.game.screen
+  const savedCursor = fakeApp.game.cursor
+  try {
+    await overlay.boot()
+    // The mouse on the game window, but over an empty slot: a square is kept and matches nothing.
+    fakeApp.game.cursor = { x: 300, y: 600 }
+    screenWith(fakeApp.game, null, { x: 300, y: 600 })
+    await overlay.copyItem(UNID_CRIMSON)
+    const panel = overlay.widget('price-check')
+    const picker = panel.getByTestId('unid-picker')
+    await expect(picker.getByTestId('unid-guess-note')).toHaveText('Not clear from the art: pick one.')
+    await expect(picker).not.toContainText('best match')
+    await expect(picker.locator('button').nth(0)).toContainText('Thread of Hope')
+    await expect(panel.getByTestId('unid-guess')).toHaveCount(0)
+  } finally {
+    fakeApp.site.reply = null
+    fakeApp.game.screen = saved
+    fakeApp.game.cursor = savedCursor
+  }
+})
+
+test('the influence names the unique: a Shaper unid Prismatic Jewel is Sublime Vision', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem([
+    'Item Class: Jewels',
+    'Rarity: Unique',
+    'Prismatic Jewel',
+    '--------',
+    'Item Level: 84',
+    '--------',
+    'Unidentified',
+    '--------',
+    'Shaper Item',
+    '--------',
+    'Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.'
+  ].join('\n'))
+  const panel = overlay.widget('price-check')
+  await expect(panel).toContainText('Sublime Vision')
+  await expect(panel.getByTestId('unid-picker')).toHaveCount(0)
+  await expect(panel).not.toContainText('The Anima Stone')
+})

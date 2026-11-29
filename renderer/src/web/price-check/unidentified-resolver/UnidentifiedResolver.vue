@@ -54,6 +54,7 @@ import { exactDetailsId } from '../trends/getDetailsId'
 import { hostRequest } from '@/web/woke/shared/host'
 import { useUnidPrice } from '@/web/woke/shared/price'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
+import { narrowByInfluence } from '@/web/woke/shared/unique-influences'
 
 // poecdn icon links carry the item's size: /gen/image/<base64 of [.., .., { w, h }]>/...
 function oneSlotIcon (url: string): boolean {
@@ -67,7 +68,9 @@ function oneSlotIcon (url: string): boolean {
   }
 }
 
-type Guess = { state: 'reading' } | { state: 'none' } | { state: 'ranked', order: string[], sure: boolean }
+// 'unsure': the art was read but named no unique clearly (a chat link, art
+// half off the slot): the picker, dearest first, with no best match.
+type Guess = { state: 'reading' } | { state: 'none' } | { state: 'unsure' } | { state: 'ranked', order: string[] }
 
 export default defineComponent({
   directives: { itemTip: vItemTip },
@@ -105,7 +108,8 @@ export default defineComponent({
           }
         }
       }
-      return possible
+      // "Shaper Item" and the like rule out the uniques that never carry it.
+      return narrowByInfluence(possible, from.influences)
     })
 
     function select (info: BaseType, byYou: boolean) {
@@ -147,10 +151,15 @@ export default defineComponent({
             guess.value = { state: 'none' }
             return
           }
+          // A weak guess is no guess: a wrong "best match" misleads more than none.
           const order = res.ranked.map(r => r.name)
-          guess.value = { state: 'ranked', order, sure: res.sure }
           const best = list.find(c => c.refName === order[0])
-          if (res.sure && best) select(best, false)
+          if (!res.sure || !best) {
+            guess.value = { state: 'unsure' }
+            return
+          }
+          guess.value = { state: 'ranked', order }
+          select(best, false)
         })
         .catch(() => {
           if (id === ask && origin.value === item) guess.value = { state: 'none' }
@@ -205,7 +214,7 @@ export default defineComponent({
     const note = computed(() => {
       const g = guess.value
       if (g.state === 'reading') return 'Reading the art…'
-      if (g.state === 'ranked' && !g.sure) return 'Not sure from the art: best matches first.'
+      if (g.state === 'unsure') return 'Not clear from the art: pick one.'
       return null
     })
 
