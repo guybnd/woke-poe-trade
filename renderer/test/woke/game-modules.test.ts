@@ -23,6 +23,9 @@ describe('tools in PoE 2', () => {
     const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }
     expect(m.isWidgetTypeOn(config, 'woke-atlas-strategies')).toBe(false)
     expect(m.isWidgetTypeOn(config, 'woke-regex-library')).toBe(true)
+    // Hidden tools are off for direct checks too (hotkeys, price check strips).
+    expect(m.isModuleOn(config, 'map-mods')).toBe(false)
+    expect(m.isModuleOn(config, 'apt-price-check')).toBe(false)
   })
 
   it('keeps an opt-in tool that joins later off the list', async () => {
@@ -30,6 +33,13 @@ describe('tools in PoE 2', () => {
     m.hideForGame('poe2')
     m.addModule({ id: 'net-worth', name: 'Net worth', description: '', group: 'economy', widgetTypes: ['woke-net-worth'], icon: { fa: '' }, needs: [], optIn: true })
     expect(m.MODULES.some(x => x.id === 'net-worth')).toBe(false)
+  })
+
+  it('a fresh config made in PoE 2 still gets the first preset for PoE 1', async () => {
+    const m = await load()
+    m.hideForGame('poe2')
+    const config = m.ensureWokeConfig({ widgets: [] })
+    expect(config.woke.off).toContain('scarab-flip')
   })
 
   it('a preset picked in PoE 2 keeps PoE 1 tools that were off', async () => {

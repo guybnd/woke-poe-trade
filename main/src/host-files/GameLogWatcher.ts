@@ -5,7 +5,7 @@ import { app } from 'electron'
 import { findGameLogs } from '../woke/game-log-finder'
 import { ServerEvents } from '../server'
 import { Logger } from '../RemoteLogger'
-import { activeGame, gameInfo, gameOfPath, logOfExe } from '../woke/game'
+import { activeGame, gameInfo, gameOfPath, isOtherGamePath, logOfExe } from '../woke/game'
 
 // woke: in the active game's folder (game.ts), so PoE 2 looks in its own.
 export function possibleLogPaths (): string[] {
@@ -30,8 +30,10 @@ export function runningGameLog (): Promise<string | null> {
     execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command',
       '(Get-Process PathOfExile* -ErrorAction SilentlyContinue).Path'
     ], { windowsHide: true, timeout: 10_000 }, (err, stdout) => {
-      // woke: both games' exes are PathOfExile*: take the active game's.
-      const exe = err ? undefined : stdout.split(/\r?\n/).map(l => l.trim()).find(l => l && gameOfPath(l) === activeGame())
+      // woke: both games' exes are PathOfExile*: the active game's first,
+      // else one in a folder of the player's own naming.
+      const exes = err ? [] : stdout.split(/\r?\n/).map(l => l.trim()).filter(l => l && !isOtherGamePath(l))
+      const exe = exes.find(l => gameOfPath(l) === activeGame()) ?? exes[0]
       resolve(exe ? logOfExe(exe) : null)
     })
   })

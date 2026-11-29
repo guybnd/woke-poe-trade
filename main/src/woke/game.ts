@@ -40,17 +40,26 @@ export function gameOfTitle (title: string): Game | null {
   return null
 }
 
-// The game a file or folder path belongs to: anything under a
-// "Path of Exile 2" folder is PoE 2's, the rest PoE 1's.
-export function gameOfPath (p: string): Game {
-  return p.split(/[\\/]/).some(part => part.toLowerCase() === GAMES.poe2.folder.toLowerCase()) ? 'poe2' : 'poe1'
+// The game a file or folder path belongs to, by a "Path of Exile 2" or
+// "Path of Exile" folder in it. null: a folder of the player's own naming.
+export function gameOfPath (p: string): Game | null {
+  const parts = p.split(/[\\/]/).map(part => part.toLowerCase())
+  if (parts.includes(GAMES.poe2.folder.toLowerCase())) return 'poe2'
+  if (parts.includes(GAMES.poe1.folder.toLowerCase())) return 'poe1'
+  return null
+}
+
+// Plainly the other game's (a folder of the player's own naming isn't).
+export function isOtherGamePath (p: string): boolean {
+  const g = gameOfPath(p)
+  return g != null && g !== active
 }
 
 // A path saved in config for the other game reads as "find it" here, so a
 // Client.txt picked while playing PoE 1 isn't tailed while playing PoE 2.
 export function pathForActiveGame (p: string | null | undefined): string {
   if (!p) return ''
-  return gameOfPath(p) === active ? p : ''
+  return isOtherGamePath(p) ? '' : p
 }
 
 // The overlay's window title. The PoE 1 default becomes PoE 2's; a title the
@@ -74,11 +83,11 @@ export function gamesInTasklist (csv: string): Game[] {
 }
 
 // Games with a window open now. Windows only; empty elsewhere or on error.
-export function runningGames (): Promise<Game[]> {
+export function runningGames (timeoutMs = 10_000): Promise<Game[]> {
   if (process.platform !== 'win32') return Promise.resolve([])
   return new Promise((resolve) => {
     execFile('tasklist', ['/V', '/FI', 'IMAGENAME eq PathOfExile*', '/FO', 'CSV', '/NH'],
-      { windowsHide: true, timeout: 10_000 }, (err, stdout) => {
+      { windowsHide: true, timeout: timeoutMs }, (err, stdout) => {
         resolve(err ? [] : gamesInTasklist(stdout))
       })
   })
@@ -94,8 +103,10 @@ export function pickGame (choice: GameChoice, running: Game[], last: Game | null
 
 // While the overlay's game isn't running, check now and then whether the
 // other one is, and call onOther once if so (auto restarts the app for it).
-// Never runs while attached: a game in front costs nothing.
+// Never runs while attached: a game in front costs nothing. wanted() is read
+// on every tick, so switching to or from auto needs no restart.
 export function watchForOtherGame (opts: {
+  wanted: () => boolean
   onAttach: (cb: () => void) => void
   onDetach: (cb: () => void) => void
   onOther: (game: Game) => void
@@ -105,6 +116,7 @@ export function watchForOtherGame (opts: {
   let done = false
   const stop = () => { if (timer) clearInterval(timer); timer = null }
   const check = async () => {
+    if (!opts.wanted()) return
     const running = await runningGames()
     const other = running.find(g => g !== active)
     if (other && !running.includes(active) && !done) {

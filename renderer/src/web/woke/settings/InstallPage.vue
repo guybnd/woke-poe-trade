@@ -14,7 +14,7 @@
     </w-setting-section>
     <w-setting-section v-if="experimentalUnlocked" title="Game">
       <w-setting-row label="Game" :show-hint="true"
-        :hint="gameRestartNeeded ? (prefs?.canRestart ? 'Takes effect after a restart.' : 'Takes effect when the development build restarts.') : 'Auto follows the game you start. PoE 2 support is early: most tools are hidden there.'">
+        :hint="gameRestartNeeded ? 'Takes effect after a restart.' : 'Auto follows the game you start. PoE 2 support is early: most tools are hidden there.'">
         <w-segmented :model-value="prefs?.game ?? 'poe1'" :options="GAME_OPTIONS" @update:model-value="set({ game: $event as Prefs['game'] })" />
         <w-button v-if="gameRestartNeeded && prefs?.canRestart" size="sm" @click="hostRequest('app-restart', null)">Restart now</w-button>
       </w-setting-row>

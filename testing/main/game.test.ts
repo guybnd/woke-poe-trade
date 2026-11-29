@@ -12,10 +12,10 @@ describe('game of a window title or path', () => {
     expect(gameOfTitle('Path of Exile Wiki - Chrome')).toBeNull()
   })
 
-  it('reads PoE 2 from its folder, anything else as PoE 1', () => {
+  it('reads either game from its folder, and knows a renamed one isn\'t plain', () => {
     expect(gameOfPath('D:\\SteamLibrary\\steamapps\\common\\Path of Exile 2\\PathOfExileSteam.exe')).toBe('poe2')
     expect(gameOfPath('C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile\\logs\\Client.txt')).toBe('poe1')
-    expect(gameOfPath('E:\\Games\\PoE\\PathOfExile.exe')).toBe('poe1')
+    expect(gameOfPath('E:\\Games\\PoE\\PathOfExile.exe')).toBeNull()
   })
 })
 
@@ -66,6 +66,8 @@ describe('paths and titles follow the active game', () => {
     expect(pathForActiveGame(poe2)).toBe(poe2)
     expect(pathForActiveGame(poe1)).toBe('')
     expect(pathForActiveGame(null)).toBe('')
+    // A folder of the player's own naming is kept in either game.
+    expect(pathForActiveGame('D:\\Games\\PoE2\\logs\\Client.txt')).toBe('D:\\Games\\PoE2\\logs\\Client.txt')
   })
 })
 

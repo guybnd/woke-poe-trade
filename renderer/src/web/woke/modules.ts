@@ -211,10 +211,16 @@ const optInIds = reactive(new Set<string>())
 // and only then.
 // Modules the current game has (game.ts). Others are taken off every list,
 // opt-in ones that join later included.
+// They count as off everywhere (hotkeys, price check strips, Ctrl+Space),
+// and presets still decide them for the other game (hiddenByGame).
 let moduleAllowed: (id: string) => boolean = () => true
+const hiddenByGame: ModuleDef[] = []
 export function limitModules (allowed: (id: string) => boolean) {
   moduleAllowed = allowed
-  for (const m of MODULES.filter(m => !allowed(m.id))) removeModule(m.id)
+  for (const m of MODULES.filter(m => !allowed(m.id))) {
+    if (!m.optIn) hiddenByGame.push(m)
+    removeModule(m.id)
+  }
 }
 
 export function addModule (def: ModuleDef, after?: string) {
@@ -240,6 +246,7 @@ export function removeModule (id: string) {
 }
 
 export function isModuleOn (config: ConfigLike, id: string): boolean {
+  if (!moduleAllowed(id)) return false
   if (optInIds.has(id)) return true
   return !config.woke?.off.includes(id)
 }
@@ -270,7 +277,7 @@ export function modulesNeeding (config: ConfigLike, need: ModuleNeed): ModuleDef
 function presetOff (preset: Preset): string[] {
   return preset.on === 'all'
     ? []
-    : MODULES.filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
+    : [...MODULES, ...hiddenByGame].filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
 }
 
 export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, preset: Preset) {

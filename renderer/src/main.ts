@@ -23,7 +23,7 @@ const isSetupWindow = window.location.hash === '#setup'
   await Promise.all([
     perfTimeAsync('Startup: load settings', initConfig()),
     isSetupWindow ? Promise.resolve() : loadPersonal(),
-    isSetupWindow ? Promise.resolve() : loadGame()
+    loadGame()
   ])
   tidyPersonal(AppConfig())
   // woke: these two don't depend on each other, so load them side by side.

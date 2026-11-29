@@ -27,7 +27,7 @@ import { initSetup, maybeOpenSetup, openSetupWindow, refreshSetupIcon, savedAppI
 import { setAppIcon } from './woke/app-icon'
 import { saveBeforeQuit } from './woke/quit-flush'
 import { guardWebContents } from './woke/web-guard'
-import { appPrefs, setAppPrefs, restartApp } from './woke/app-prefs'
+import { appPrefs, setAppPrefs, restartApp, canRestartApp } from './woke/app-prefs'
 import { activeGame, GAMES, pathForActiveGame, pickGame, runningGames, setActiveGame, watchForOtherGame, windowTitleFor } from './woke/game'
 import { setRunAsAdminLog, startElevatedIfChosen } from './woke/run-as-admin'
 import { lockAfterWait } from './woke/wait-starter'
@@ -61,7 +61,7 @@ app.on('ready', async () => {
   // woke: which game this start is for (game.ts), before anything reads a
   // game folder or attaches to a window. Auto asks which game is running.
   const gameChoice = appPrefs().game
-  setActiveGame(pickGame(gameChoice, gameChoice === 'auto' ? await runningGames() : [], appPrefs().lastGame))
+  setActiveGame(pickGame(gameChoice, gameChoice === 'auto' ? await runningGames(4000) : [], appPrefs().lastGame))
   if (appPrefs().lastGame !== activeGame()) setAppPrefs({ lastGame: activeGame() })
   perfMark(`game ${activeGame()}`)
   // woke: before any window: webviews locked down, links only to the browser.
@@ -94,18 +94,22 @@ app.on('ready', async () => {
   poeWindow.onDetach(() => { appTray.setStatus('waiting') })
   // woke: on auto, the other game starting while this one isn't running
   // restarts the app for it (the overlay attaches to one window for good).
-  if (gameChoice === 'auto') {
-    watchForOtherGame({
-      onAttach: (cb) => { poeWindow.onAttach(cb) },
-      onDetach: (cb) => { poeWindow.onDetach(cb) },
-      onOther: (game) => {
+  watchForOtherGame({
+    wanted: () => appPrefs().game === 'auto',
+    onAttach: (cb) => { poeWindow.onAttach(cb) },
+    onDetach: (cb) => { poeWindow.onDetach(cb) },
+    onOther: (game) => {
+      setAppPrefs({ lastGame: game })
+      if (canRestartApp()) {
         logger.write(`info [game] ${GAMES[game].title} is running: restarting for it`)
-        setAppPrefs({ lastGame: game })
         appTray.notify(`Switching to ${GAMES[game].title}`, 'The overlay restarts for the game you started.')
         restartApp()
+      } else {
+        logger.write(`info [game] ${GAMES[game].title} is running; this copy can't restart itself`)
+        appTray.notify(`${GAMES[game].title} is running`, 'Quit and start the app again to use the overlay with it.')
       }
-    })
-  }
+    }
+  })
   // Says it worked only once the page has actually taken the new key.
   let resetWaiting: ReturnType<typeof setTimeout> | undefined
   eventPipe.onEventAnyClient('CLIENT->MAIN::update-host-config', (cfg) => {
