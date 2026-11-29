@@ -152,6 +152,8 @@ export interface WokeOps {
   'ocr-check': Op<NoArgs, { ok: boolean, message: string | null }>
   'hotkey-failures': Op<NoArgs, { failed: string[] }>
   'game-binds': Op<NoArgs, Json[]>
+  // Which game this start is for (main/src/woke/game.ts), and the Settings choice.
+  'game': Op<NoArgs, { game: 'poe1' | 'poe2', choice: 'auto' | 'poe1' | 'poe2' }>
   'lab-layout-image': Op<{ url: string }, string | null>
   'path-stat': Op<{ path?: string | null }, WokePathStat>
   'browse-path': Op<{ kind?: 'file' | 'dir', title?: string, defaultPath?: string, extensions?: string[] }, string | null>

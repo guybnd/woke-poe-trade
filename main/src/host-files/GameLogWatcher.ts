@@ -5,17 +5,21 @@ import { app } from 'electron'
 import { findGameLogs } from '../woke/game-log-finder'
 import { ServerEvents } from '../server'
 import { Logger } from '../RemoteLogger'
+import { activeGame, gameInfo, gameOfPath, isOtherGamePath, logOfExe } from '../woke/game'
 
-export const POSSIBLE_PATH =
-  (process.platform === 'win32') ? [
-    'C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile\\logs\\Client.txt',
-    'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile\\logs\\Client.txt'
+// woke: in the active game's folder (game.ts), so PoE 2 looks in its own.
+export function possibleLogPaths (): string[] {
+  const { folder } = gameInfo()
+  return (process.platform === 'win32') ? [
+    `C:\\Program Files (x86)\\Grinding Gear Games\\${folder}\\logs\\Client.txt`,
+    `C:\\Program Files (x86)\\Steam\\steamapps\\common\\${folder}\\logs\\Client.txt`
   ] : (process.platform === 'linux') ? [
-    path.join(app.getPath('home'), '.wine/drive_c/Program Files (x86)/Grinding Gear Games/Path of Exile/logs/Client.txt'),
-    path.join(app.getPath('home'), '.local/share/Steam/steamapps/common/Path of Exile/logs/Client.txt')
+    path.join(app.getPath('home'), `.wine/drive_c/Program Files (x86)/Grinding Gear Games/${folder}/logs/Client.txt`),
+    path.join(app.getPath('home'), `.local/share/Steam/steamapps/common/${folder}/logs/Client.txt`)
   ] : (process.platform === 'darwin') ? [
     path.join(app.getPath('home'), 'Library/Caches/com.GGG.PathOfExile/Logs/Client.txt')
   ] : []
+}
 
 // woke: the game can be installed anywhere (another Steam library, another
 // drive), so ask the running game where it is. Runs once at startup and once
@@ -24,10 +28,13 @@ export function runningGameLog (): Promise<string | null> {
   if (process.platform !== 'win32') return Promise.resolve(null)
   return new Promise((resolve) => {
     execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-      '(Get-Process PathOfExile* -ErrorAction SilentlyContinue | Select-Object -First 1).Path'
+      '(Get-Process PathOfExile* -ErrorAction SilentlyContinue).Path'
     ], { windowsHide: true, timeout: 10_000 }, (err, stdout) => {
-      const exe = err ? '' : stdout.trim()
-      resolve(exe ? path.join(path.dirname(exe), 'logs', 'Client.txt') : null)
+      // woke: both games' exes are PathOfExile*: the active game's first,
+      // else one in a folder of the player's own naming.
+      const exes = err ? [] : stdout.split(/\r?\n/).map(l => l.trim()).filter(l => l && !isOtherGamePath(l))
+      const exe = exes.find(l => gameOfPath(l) === activeGame()) ?? exes[0]
+      resolve(exe ? logOfExe(exe) : null)
     })
   })
 }

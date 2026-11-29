@@ -4,6 +4,7 @@ import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { relaunchArgs } from './update-install'
+import { isGame, isGameChoice, type Game, type GameChoice } from './game'
 
 export interface AppPrefs {
   // The setup window has been shown once (finished or closed).
@@ -31,9 +32,17 @@ export interface AppPrefs {
   // Start elevated (a UAC prompt each launch). Offered only when Path of Exile
   // runs as admin (run-as-admin.ts). Off by default.
   alwaysAdmin: boolean
+  // Which game the overlay is for (game.ts): auto, PoE 1 or PoE 2. Read once
+  // at start; a change restarts the app.
+  game: GameChoice
+  // The game the last start picked, for auto when no game is running.
+  lastGame: Game | null
 }
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false }
+type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
+const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
+
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'poe1', lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 
@@ -50,9 +59,11 @@ export function appPrefs (): AppPrefs {
       const saved = JSON.parse(fs.readFileSync(file(), 'utf8')) as Record<string, unknown> | null
       prefs = { ...DEFAULTS }
       // Booleans only: a hand-edited "false" string would read as on.
-      for (const key of Object.keys(DEFAULTS) as Array<keyof AppPrefs>) {
+      for (const key of BOOL_KEYS()) {
         if (typeof saved?.[key] === 'boolean') prefs[key] = saved[key] as boolean
       }
+      if (isGameChoice(saved?.game)) prefs.game = saved.game
+      if (isGame(saved?.lastGame)) prefs.lastGame = saved.lastGame
       if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
     } catch {
       prefs = { ...DEFAULTS }
@@ -63,9 +74,11 @@ export function appPrefs (): AppPrefs {
 
 export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
   const next = { ...appPrefs() }
-  for (const key of Object.keys(DEFAULTS) as Array<keyof AppPrefs>) {
-    if (typeof patch[key] === 'boolean') next[key] = patch[key]
+  for (const key of BOOL_KEYS()) {
+    if (typeof patch[key] === 'boolean') next[key] = patch[key] as boolean
   }
+  if (isGameChoice(patch.game)) next.game = patch.game
+  if (isGame(patch.lastGame)) next.lastGame = patch.lastGame
   if (typeof patch.gpuDrawing === 'boolean') next.gpuDrawingChosen = true
   prefs = next
   for (const fn of listeners) fn(next)

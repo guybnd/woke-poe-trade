@@ -209,8 +209,22 @@ const optInIds = reactive(new Set<string>())
 
 // Opt-in modules (the stash reader, personal.ts) join the list when turned on,
 // and only then.
+// Modules the current game has (game.ts). Others are taken off every list,
+// opt-in ones that join later included.
+// They count as off everywhere (hotkeys, price check strips, Ctrl+Space),
+// and presets still decide them for the other game (hiddenByGame).
+let moduleAllowed: (id: string) => boolean = () => true
+const hiddenByGame: ModuleDef[] = []
+export function limitModules (allowed: (id: string) => boolean) {
+  moduleAllowed = allowed
+  for (const m of MODULES.filter(m => !allowed(m.id))) {
+    if (!m.optIn) hiddenByGame.push(m)
+    removeModule(m.id)
+  }
+}
+
 export function addModule (def: ModuleDef, after?: string) {
-  if (MODULES.some(m => m.id === def.id)) return
+  if (MODULES.some(m => m.id === def.id) || !moduleAllowed(def.id)) return
   const at = after ? MODULES.findIndex(m => m.id === after) : -1
   MODULES.splice(at >= 0 ? at + 1 : MODULES.length, 0, def)
   if (def.optIn) optInIds.add(def.id)
@@ -232,6 +246,7 @@ export function removeModule (id: string) {
 }
 
 export function isModuleOn (config: ConfigLike, id: string): boolean {
+  if (!moduleAllowed(id)) return false
   if (optInIds.has(id)) return true
   return !config.woke?.off.includes(id)
 }
@@ -262,12 +277,14 @@ export function modulesNeeding (config: ConfigLike, need: ModuleNeed): ModuleDef
 function presetOff (preset: Preset): string[] {
   return preset.on === 'all'
     ? []
-    : MODULES.filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
+    : [...MODULES, ...hiddenByGame].filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
 }
 
 export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, preset: Preset) {
-  const aptOff = config.woke.off.filter(id => id.startsWith('apt-'))
-  config.woke.off = [...aptOff, ...presetOff(preset)]
+  // Kept as they are: APT features, and modules not listed in this game
+  // (game.ts), so a preset picked in PoE 2 leaves PoE 1's tools alone.
+  const kept = config.woke.off.filter(id => id.startsWith('apt-') || !MODULES.some(m => m.id === id))
+  config.woke.off = [...kept, ...presetOff(preset)]
 }
 
 // A fresh config starts on this preset (veteran critique, Guy's pick C2,

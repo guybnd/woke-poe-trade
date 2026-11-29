@@ -12,6 +12,13 @@
         <w-toggle :model-value="!!prefs?.autoUpdate" :disabled="!prefs?.canAutoUpdate" @update:model-value="set({ autoUpdate: $event })" />
       </w-setting-row>
     </w-setting-section>
+    <w-setting-section v-if="experimentalUnlocked" title="Game">
+      <w-setting-row label="Game" :show-hint="true"
+        :hint="gameRestartNeeded ? 'Takes effect after a restart.' : 'Auto follows the game you start. PoE 2 support is early: most tools are hidden there.'">
+        <w-segmented :model-value="prefs?.game ?? 'poe1'" :options="GAME_OPTIONS" @update:model-value="set({ game: $event as Prefs['game'] })" />
+        <w-button v-if="gameRestartNeeded && prefs?.canRestart" size="sm" @click="hostRequest('app-restart', null)">Restart now</w-button>
+      </w-setting-row>
+    </w-setting-section>
     <w-setting-section title="Windows">
       <w-setting-row label="Start with Windows" :disabled="!prefs?.canOpenAtLogin">
         <w-toggle :model-value="!!prefs?.openAtLogin" :disabled="!prefs?.canOpenAtLogin" @update:model-value="set({ openAtLogin: $event })" />
@@ -49,7 +56,8 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { WButton, WSettingRow, WSettingSection, WToggle } from '../ui'
+import { WButton, WSegmented, WSettingRow, WSettingSection, WToggle } from '../ui'
+import { experimentalUnlocked } from '../personal'
 import { hostRequest } from '../shared/host'
 import { checkLine, runUpdateCheck, updateCheck } from './update-check'
 import { openDiscord, openReportDialog } from '../app/report'
@@ -64,10 +72,19 @@ interface Prefs {
   gpuDrawing: boolean
   gpuDrawingNow: boolean
   canRestart: boolean
+  game: 'auto' | 'poe1' | 'poe2'
+  gameNow: 'poe1' | 'poe2'
 }
+const GAME_OPTIONS = [
+  { value: 'auto', label: 'Auto', title: 'The game that is running, else the last one played' },
+  { value: 'poe1', label: 'PoE 1' },
+  { value: 'poe2', label: 'PoE 2' }
+]
 const prefs = shallowRef<Prefs | null>(null)
 const error = shallowRef<string | null>(null)
 const line = computed(() => updateCheck.value.result ? checkLine(updateCheck.value.result) : null)
+// Auto keeps this start's game when nothing says otherwise yet.
+const gameRestartNeeded = computed(() => prefs.value != null && prefs.value.game !== 'auto' && prefs.value.game !== prefs.value.gameNow)
 const restartNeeded = computed(() => prefs.value != null && prefs.value.gpuDrawing !== prefs.value.gpuDrawingNow)
 ;(hostRequest('setup-prefs', null) as Promise<Prefs>).then(p => { prefs.value = p }).catch(e => { error.value = String(e) })
 

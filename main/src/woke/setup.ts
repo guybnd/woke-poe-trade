@@ -10,6 +10,7 @@ import { appPrefs, canRestartApp, restartApp, setAppPrefs } from './app-prefs'
 import type { AppPrefs } from './app-prefs'
 import { findGameLogs } from './game-log-finder'
 import { migration } from './user-data'
+import { activeGame } from './game'
 import { registerWokeHandler } from './index'
 import { dismissCrashes, noteRendererError, noteUiTrace, openCrashFolder, openReport, pendingCrash } from './crash-reports'
 import { openWebLink } from './web-guard'
@@ -88,6 +89,8 @@ function prefsView () {
     ...appPrefs(),
     // What this run started with; gpuDrawing is what the next start uses.
     gpuDrawingNow: GPU_AT_START,
+    // The game this start is for; game is what the next start uses.
+    gameNow: activeGame(),
     canRestart: canRestartApp(),
     openAtLogin: canStartWithWindows() ? app.getLoginItemSettings().openAtLogin : false,
     canOpenAtLogin: canStartWithWindows(),
@@ -113,7 +116,7 @@ export function initSetup (appUpdater: AppUpdater) {
   registerWokeHandler('setup-prefs-set', async (patch: Partial<AppPrefs> & { openAtLogin?: boolean }) => {
     // The stash reader switches only through personal-set, which starts and
     // stops it too. Starting as admin only from its own popup and the tray.
-    const { experimental: _e, stashReader: _s, alwaysAdmin: _a, ...rest } = patch ?? {}
+    const { experimental: _e, stashReader: _s, alwaysAdmin: _a, lastGame: _l, ...rest } = patch ?? {}
     setAppPrefs(rest)
     if (typeof patch.autoUpdate === 'boolean') appUpdater.setAutoDownload(patch.autoUpdate)
     if (typeof patch.openAtLogin === 'boolean' && canStartWithWindows()) {
