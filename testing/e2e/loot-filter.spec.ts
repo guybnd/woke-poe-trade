@@ -2049,7 +2049,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
 // Our own filter has no Rules page (WOKEPOET-763, Guy's pick A): a Preview
 // label and a search pick open the item's own Loot row, as Alt+F's Go to rule
 // does, never the old tier editor.
-test('our own filter: a Preview label or a search pick opens the item's Loot row, not the old tier editor', async ({ overlay, fakeApp }) => {
+test('our own filter: a Preview label or a search pick opens its Loot row, not the old tier editor', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
