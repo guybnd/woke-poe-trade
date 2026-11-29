@@ -37,7 +37,8 @@ import { poeColour, shapeGlyph } from './colours'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
-const props = defineProps<{ config: LootFilterWidget, store: LootFilterStore }>()
+// `start`: the class to open on (a Loot page's Legend link).
+const props = defineProps<{ config: LootFilterWidget, store: LootFilterStore, start?: string | null }>()
 
 type Kind = LootKind | 'rares'
 const NAMES: Array<[Kind, string]> = [['currency', 'Currency'], ['uniques', 'Uniques'], ['cards', 'Cards'], ['fragments', 'Fragments'], ['gems', 'Gems'], ['jewels', 'Jewels'], ['maps', 'Maps'], ['special', 'Special gear'], ['rares', 'Rare gear'], ['league', 'League'], ['flasks', 'Flasks'], ['gold', 'Gold']]
@@ -45,7 +46,7 @@ const KINDS = NAMES.map(([id, name]) => {
   const ic = id === 'rares' ? { color: 'Green', shape: 'Hexagon' } : id === 'gold' ? { color: 'Yellow', shape: 'Cross' } : id === 'maps' ? { color: 'White', shape: 'Square' } : CLASS_ICON[id]
   return { id, name, glyph: ic ? shapeGlyph(ic.shape) : '', colour: ic ? poeColour(ic.color) : 'inherit' }
 })
-const kind = ref<Kind>('currency')
+const kind = ref<Kind>((NAMES.some(n => n[0] === props.start) ? props.start : 'currency') as Kind)
 const rarityNote = computed(() => kind.value !== 'rares' && cats.value.some(c => rarityTextOn(1, c.id, props.config.presets.currency)))
 const kindName = computed(() => NAMES.find(n => n[0] === kind.value)?.[1] ?? '')
 const STEPS: CStep[] = [1, 2, 3, 4, 5]

@@ -65,7 +65,7 @@
     <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
       <span :class="$style.ownHead">
         <b>{{ PAGE_LABEL }}</b>
-        <button type="button" :class="$style.legendBtn" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open data-goto-spot="loot-legend" @click="askLegend()"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
+        <button type="button" :class="$style.legendBtn" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
         <span v-if="!c.rulers[kind] && c.offBy[kind] == null" class="w-faint text-xs">as All loot: drag a handle or click a dot to change it for {{ KIND_NAME[kind] }} only</span>
         <span v-else class="text-xs">its own, over All loot{{ c.rulers[kind] ? '; Strictness still moves it' : '' }}</span>
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>

@@ -1685,12 +1685,14 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
   await overlay.snap('loot section rows, wide')
   await page.locator('[data-loot-ground-open]').click()
+  // Its own tab (pick D): a Loot page's link opens it on that class.
   await page.locator('[data-currency-page-ruler] [data-loot-legend-open]').click()
+  await expect(page.getByRole('tab', { name: /^Legend/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
   await page.locator('[data-legend-kind="rares"]').click()
   await expect(page.locator('[data-rare-legend]')).toBeVisible()
   await overlay.snap('loot legend')
-  await page.locator('[data-filter-help-close]').click()
+  await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-loot-legend]')).toHaveCount(0)
 })
 
@@ -1997,7 +1999,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-loot-strict-maps]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /^NeverSink/ })).toHaveCount(0)
   // Our own filter's window: Loot, Gear, Style, Preview and History, no file tabs.
-  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^History/])
+  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^Legend/, /^History/])
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
   // All loot opens as its full ruler and folds when its name is pressed; the
