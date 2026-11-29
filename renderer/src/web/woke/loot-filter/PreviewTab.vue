@@ -1,7 +1,7 @@
 <template>
   <div :class="$style.wrap" class="w-scroll" data-filter-preview>
     <div :class="$style.head">
-      <WSegmented :model-value="String(area)" :options="areaOptions" title="Area level the pile drops in" @update:model-value="v => area = Number(v)" />
+      <WDropChip :model-value="String(area)" :options="areaOptions" title="Area level the pile drops in" data-preview-area @update:model-value="v => area = Number(v)" />
       <WSelect :model-value="compare" :options="compareOptions" style="width: 14rem;" aria-label="Compare with" @update:model-value="v => compare = String(v)" />
       <WToggle v-model="showHidden">Show hidden</WToggle>
       <span class="grow" />
@@ -60,7 +60,7 @@
 
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, reactive, ref, shallowRef, watch } from 'vue'
-import { WBanner, WButton, WChip, WInfo, WSegmented, WSelect, WSkeleton, WToggle, itemRefFromName, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
+import { WBanner, WButton, WChip, WDropChip, WInfo, WSelect, WSkeleton, WToggle, itemRefFromName, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
 import type { ItemTipRef } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
@@ -104,8 +104,8 @@ const showHidden = ref(true)
 const compare = ref('off')
 
 const areaOptions = computed(() => {
-  const list = [
-    { value: '45', label: 'Acts' },
+  const list: Array<{ value: string, label: string, icon?: string }> = [
+    { value: '45', label: 'Acts', icon: 'fas fa-map' },
     { value: '68', label: 'T1' },
     { value: '77', label: 'T10' },
     { value: '83', label: 'T16' }

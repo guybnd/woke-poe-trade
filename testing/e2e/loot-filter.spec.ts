@@ -46,7 +46,8 @@ test('preview drops a pile of loot through the filter, and compares with NeverSi
   await page.waitForTimeout(1500)
   await overlay.snap('loot shower, T16')
 
-  await page.getByRole('button', { name: 'Acts', exact: true }).click()
+  await page.locator('[data-preview-area]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Acts', exact: true }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()
   await expect(page.getByText(/\d+ of 40 shown/).first()).toBeVisible()
 
@@ -913,7 +914,8 @@ test('back from a rule returns to the same pile, by button and by the mouse back
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: 'Preview' }).click()
-  await page.getByRole('button', { name: 'Acts', exact: true }).click()
+  await page.locator('[data-preview-area]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Acts', exact: true }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()
   const labels = page.locator('[class*="_drop_"]')
@@ -1735,14 +1737,16 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // default the step its reward's price reaches (By price).
   await page.locator('[data-loot-class="recipes"]').click()
   const six = page.locator('[data-loot-recipe="six"]')
-  const byPrice = six.locator('[data-recipe-auto]')
-  await expect(byPrice).toHaveAttribute('aria-pressed', 'true')
-  await six.getByRole('button', { name: 'Normal' }).click()
-  await expect(six.getByRole('button', { name: 'Normal', pressed: true })).toBeVisible()
-  await expect(byPrice).toHaveAttribute('aria-pressed', 'false')
+  // One step button per recipe; a click opens the list (Guy's audit R1).
+  const step = six.locator('[data-recipe-step-chip]')
+  await expect(step).toHaveAttribute('data-recipe-step', 'auto')
+  await step.click()
+  await page.getByRole('menuitemcheckbox', { name: 'Normal' }).click()
+  await expect(step).toHaveAttribute('data-recipe-step', '2')
   await overlay.snap('loot tab, recipes')
-  await byPrice.click()
-  await expect(byPrice).toHaveAttribute('aria-pressed', 'true')
+  await step.click()
+  await page.getByRole('menuitemcheckbox', { name: /^By price/ }).click()
+  await expect(step).toHaveAttribute('data-recipe-step', 'auto')
   // Levelling: where the Loot looks apply (everywhere by default) and the
   // currency that shows while levelling, each with its item tooltip.
   await page.locator('[data-loot-class="levelling"]').click()
@@ -1758,7 +1762,8 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await overlay.snap('loot tab, levelling')
   await gate.getByRole('button', { name: 'Everywhere' }).click()
   // The build template: Bow keeps bows and evasion; a chip turns one on.
-  await page.locator('[data-levelling-build]').getByRole('button', { name: 'Bow' }).click()
+  await page.locator('[data-levelling-build-type]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Bow' }).click()
   const defences = page.locator('[data-levelling-defences]')
   await expect(defences.getByRole('button', { name: 'Evasion', pressed: true })).toBeVisible()
   await expect(defences.getByRole('button', { name: 'Armour', pressed: false })).toBeVisible()
@@ -1766,7 +1771,8 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(defences.getByRole('button', { name: 'Armour', pressed: true })).toBeVisible()
   await expect(page.locator('[data-levelling-weapons]').getByRole('button', { name: 'Bows', pressed: true })).toBeVisible()
   await overlay.snap('loot tab, levelling build')
-  await page.locator('[data-levelling-build]').getByRole('button', { name: 'Auto (PoB)' }).click()
+  await page.locator('[data-levelling-build-type]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Auto (PoB)' }).click()
   await page.locator('[data-loot-class="currency"]').click()
   // All loot is one line until opened (Guy 2026-11-28): its step prices show folded.
   const allOpenBtn = page.locator('[data-loot-all-open]')

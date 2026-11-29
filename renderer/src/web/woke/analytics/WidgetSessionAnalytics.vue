@@ -15,7 +15,7 @@
         <div class="flex flex-wrap items-center gap-1">
           <WSegmented v-model="config.range" :options="rangeOptions" />
           <span class="text-xs w-dim ml-2">Show in</span>
-          <WSegmented v-model="config.unit" :options="unitOptions" />
+          <WOrbToggle v-model="config.unit" :options="['chaos', 'div']" />
           <span class="text-xs w-dim ml-2">Per hour of</span>
           <RateTimePick />
           <span v-if="config.unit === 'div' && !divineNow" class="text-xs" style="color: var(--w-warn);" title="Sessions saved without a divine rate need today's poe.ninja prices">Waiting for poe.ninja prices.</span>
@@ -231,7 +231,7 @@ import Widget from '@/web/overlay/Widget.vue'
 import { formatDuration, NO_PRICE } from '../ui/format'
 import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
-import { WInfo, WPanel, WTabs, WSegmented, WButton, WEmpty, WChip, WSpark, WIcon, WBanner, WSkeleton, WLineActs, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
+import { WInfo, WPanel, WTabs, WSegmented, WOrbToggle, WButton, WEmpty, WChip, WSpark, WIcon, WBanner, WSkeleton, WLineActs, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import WBackLink from '../ui/WBackLink.vue'
 import LootChip from './LootChip.vue'
 import { useWindowKeys } from '../ui/window-keys'
@@ -341,7 +341,6 @@ watch(tabOptions, (opts) => {
   if (!opts.some(o => o.value === tab.value)) tab.value = opts[0].value as typeof tab.value
 }, { immediate: true })
 const rangeOptions = [{ value: '7d', label: '7 days' }, { value: 'league', label: 'League' }, { value: 'all', label: 'All' }]
-const unitOptions = [{ value: 'div', label: 'div' }, { value: 'chaos', label: 'chaos' }]
 
 // Re-read when the window opens, in case another copy of the app saved.
 watch(() => props.config.wmWants, (wants) => { if (wants === 'show') store.load(true) }, { immediate: true })

@@ -2,7 +2,7 @@
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <WPanel :title="config.wmTitle || 'Wickerman'" :icon="ninjaArt('Viscera', ICON_VISCERA)" :updated="pricesUpdated" :fresh-min="40" :stale-min="180" width="38rem" max-height="70vh" resizable>
       <div :class="$style.bar">
-        <WSegmented v-model="config.slot" :options="SLOTS" />
+        <WDropChip v-model="config.slot" :options="SLOTS" title="Slot" />
         <span class="ml-auto w-dim w-num text-xs">{{ rows.length }}</span>
       </div>
       <div :class="$style.bar">
@@ -60,7 +60,7 @@ import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { computed, inject, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { WEmpty, WInfo, WPanel, WPrice, WSegmented } from '../ui'
+import { WDropChip, WEmpty, WInfo, WPanel, WPrice } from '../ui'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { popupAnchor } from '../ui/window-anchor'
@@ -84,7 +84,7 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 props.config.slot ??= 'all'
 
 const SLOTS = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'All slots', icon: 'fas fa-child' },
   { value: 'Head', label: 'Head' },
   { value: 'Torso', label: 'Torso' },
   { value: 'Upper Limb', label: 'Upper' },

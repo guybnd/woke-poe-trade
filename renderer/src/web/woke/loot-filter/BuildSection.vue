@@ -5,7 +5,7 @@
   <div :class="$style.wrap" data-build-section>
     <div :class="$style.row" data-levelling-build>
       <span :class="$style.lab">Build type</span>
-      <WSegmented :model-value="w.archetype" :options="ARCH" role="group" aria-label="Build type" @update:model-value="setArchetype" />
+      <WDropChip :model-value="w.archetype" :options="ARCH" title="Build type" data-levelling-build-type @update:model-value="setArchetype" />
       <span :class="$style.lab" style="min-width: 0;">Armour</span>
       <div :class="$style.chips" style="flex: 0 1 auto;" data-levelling-defences>
         <WChip v-for="d in DEFENCE_CHIPS" :key="d.bit" clickable :active="(defs & d.bit) !== 0" :aria-pressed="(defs & d.bit) !== 0" @click="toggleDef(d.bit)">{{ d.label }}</WChip>
@@ -46,7 +46,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WChip, WInfo, WSegmented } from '../ui'
+import { WChip, WDropChip, WInfo } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterWidget } from './widget'
 import type { LootFilterStore } from './store'
@@ -64,7 +64,8 @@ const input = computed(() => props.store.buildInput.value)
 
 // The gear template (pick "weapons" A and Guy's note: templates by build
 // type). Shared with the Presets tab's "only weapons for" switch.
-const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key, label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label }))
+const ARCH_ICONS: Record<string, string> = { auto: 'fas fa-file-code', caster: 'fas fa-hat-wizard', melee: 'fas fa-hand-fist', bow: 'fas fa-bullseye', minion: 'fas fa-skull' }
+const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key, label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label, icon: ARCH_ICONS[a.key] }))
 const kept = computed(() => archetypeClasses(p.value, input.value?.weaponClasses ?? null) ?? WEAPON_CLASSES)
 const defs = computed(() => lvDefences(c.value, w.value, input.value?.rareBases ?? []))
 function setArchetype (v: string) {
