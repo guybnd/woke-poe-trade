@@ -1423,6 +1423,9 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await card.locator('[data-currency-card-at-4]').click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Big')
   await expect(card.locator('[data-currency-card-mode-always]')).toBeVisible()
+  // The footer names the last change beside Undo (Guy's U2).
+  await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
   // Ctrl + Z on the card undoes it.
   await page.keyboard.press('Control+z')
   await expect(page.locator('[data-currency-card-now]')).not.toContainText('Big')
