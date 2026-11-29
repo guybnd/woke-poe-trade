@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, reactive, ref, shallowRef, watch } from 'vue'
-import { WBanner, WButton, WChip, WDropChip, WInfo, WSelect, WSkeleton, WToggle, itemRefFromName, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
+import { WBanner, WButton, WChip, WDropChip, WInfo, WSegmented, WSelect, WSkeleton, WToggle, itemRefFromName, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
 import type { ItemTipRef } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
@@ -82,7 +82,7 @@ import { poeColour, shapeGlyph } from './colours'
 import { LEVEL_NAMES } from './strictness'
 import { ruleLabel } from './parse'
 import { canPreview, playSound, soundLabel } from './sounds'
-import { stepCounts, stepOf, stepPile } from './step-pile'
+import { knownStep, stepCounts, stepPile } from './step-pile'
 import { CSTEP_NAMES } from './currency-settings'
 
 const props = defineProps<{
@@ -186,13 +186,18 @@ const pickDrops = computed<Drop[]>(() => {
   })
 })
 // Searched items first, so they find room on the ground before the pile.
-// Every step picks by the step each drop lands on in your filter, so it
-// follows the filter (not the comparison).
-const pile = computed(() => {
+// Every step picks by the step each drop lands on in your filter (not the
+// comparison's). Picked on a reroll, a new area or mode, and when the tab
+// shows again: not on every edit, so a drop you just hid stays on the
+// ground, and edits on other tabs cost nothing here.
+const pile = shallowRef<Drop[]>([])
+watch([seed, area, mode, active, () => props.store.doc.value != null], () => {
+  if (!active.value) return
   const doc = props.store.doc.value
-  if (mode.value === 'real' || !doc) return rollDrops(area.value, seed.value, DROPS)
-  return stepPile(doc, area.value, seed.value, props.store.currencyItems.value)
-})
+  pile.value = mode.value === 'real' || !doc
+    ? rollDrops(area.value, seed.value, DROPS)
+    : stepPile(doc, area.value, seed.value, props.store.currencyItems.value)
+}, { immediate: true })
 const drops = computed(() => [...pickDrops.value, ...pile.value])
 
 // Ground widths, measured so labels lay out to the real space.
@@ -299,7 +304,7 @@ function dropTip (d: ShownDrop): ItemTipRef | null {
 function describe (d: ShownDrop): string {
   const f = d.drop.facts
   const bits = [`${f.name !== d.drop.label ? `${f.name}
-` : ''}${d.visibility === 'Hide' ? 'Hidden' : CSTEP_NAMES[stepOf(d)]} by ${ruleName(d)}`]
+` : ''}${d.visibility === 'Hide' ? 'Hidden' : knownStep(d) != null ? CSTEP_NAMES[knownStep(d)!] : 'Shown'} by ${ruleName(d)}`]
   bits.push(`${f.rarity ?? ''} ${f.itemClass ?? ''}${f.mapTier ? `, tier ${f.mapTier}` : ''}${f.socketGroups ? `, sockets ${f.socketGroups.join('-')}` : ''}`.trim())
   if (d.look.sound) bits.push(soundLabel(d.look.sound.id))
   if (d.look.effect) bits.push(`${d.look.effect.color} beam${d.look.effect.temp ? ' on drop' : ''}`)

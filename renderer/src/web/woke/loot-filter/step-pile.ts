@@ -11,6 +11,8 @@ import type { ShownDrop } from './shower'
 import { BASE_FACTS } from './base-facts'
 import { kindOf } from './currency-weights'
 import type { CStep, CurrencyItem } from './currency-weights'
+import { WEIGHT_TYPE } from './weight-settings'
+import { filterClasses } from './item-search'
 import { seededRandom as rng } from '../shared/numbers'
 
 // Drops wanted per step, Hidden first.
@@ -19,12 +21,27 @@ export const STEP_QUOTA: readonly number[] = [6, 6, 6, 5, 4, 3]
 // Candidates tried at most, so a filter with no Tink rule can't stall it.
 const MAX_TRIES = 900
 
-// Which step a shown drop is on: a woke step rule says (tier s1..s5);
-// any other rule is judged by how loud its look is.
-export function stepOf (d: ShownDrop): CStep {
+// Rare weights' own steps (Hidden, Small, Normal, Big sound, Beam) on the
+// Loot tab's: a Beam rare is the loudest gear gets, so Tink.
+const WEIGHT_STEP: readonly CStep[] = [0, 1, 2, 4, 5]
+
+// The step a woke rule puts a drop on, or null for any other rule.
+export function knownStep (d: ShownDrop): CStep | null {
   if (d.visibility === 'Hide') return 0
-  const m = d.type?.startsWith('woke->') ? /^s([1-5])$/.exec(d.tier ?? '') : null
-  if (m) return Number(m[1]) as CStep
+  if (!d.type?.startsWith('woke->')) return null
+  // Faint shows a hidden pile faintly: the Loot tab counts it as Off.
+  if (d.tier === 'faint') return 0
+  const m = /^s([0-5])$/.exec(d.tier ?? '')
+  if (!m) return null
+  const n = Number(m[1])
+  return d.type === WEIGHT_TYPE ? WEIGHT_STEP[Math.min(4, n)] : n as CStep
+}
+
+// Which step a shown drop is on: a woke step rule says; any other rule is
+// judged by how loud its look is.
+export function stepOf (d: ShownDrop): CStep {
+  const known = knownStep(d)
+  if (known != null) return known
   const fs = d.look.fontSize ?? 32
   const score = (d.look.effect ? 2 : 0) + (d.look.sound ? 1 : 0) + (fs >= 40 ? 1 : 0) + (fs >= 45 ? 1 : 0)
   return Math.min(5, 1 + score) as CStep
@@ -33,14 +50,20 @@ export function stepOf (d: ShownDrop): CStep {
 // Loot tab rows that are one plain item: currency, fragments, cards and
 // unique bases (no gem bands, map rows or extra conditions).
 const PLAIN = new Set(['currency', 'fragments', 'cards', 'uniques'])
+// Unique rows that need more than a plain unique drop (Foulborn, replica,
+// special and 6-linked rows).
+const ODD_UNIQUES = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
 
-function itemDrops (items: readonly CurrencyItem[], area: number, firstId: number): Array<{ drop: Drop, worth: number }> {
+function itemDrops (items: readonly CurrencyItem[], area: number, firstId: number, classes: Map<string, string>): Array<{ drop: Drop, worth: number }> {
   const out: Array<{ drop: Drop, worth: number }> = []
   for (const it of items) {
     const kind = kindOf(it.cat)
-    if (!PLAIN.has(kind) || it.conds?.length || it.bts?.length || it.type === 'gold') continue
+    if (!PLAIN.has(kind) || ODD_UNIQUES.has(it.cat) || it.conds?.length || it.bts?.length || it.type === 'gold') continue
     const unique = kind === 'uniques'
     const base = it.bt ?? it.name
+    // A unique row's class is a placeholder and a fragment row's can list
+    // several: the class the filter gives the base, else the first named.
+    const cls = classes.get(base) ?? (unique ? undefined : it.cls.split('|')[0])
     const [w, h] = it.size?.split('x').map(Number) ?? [1, 1]
     const full = Math.max(1, it.full || 1)
     const stacks = unique ? [1] : [...new Set([1, Math.min(full, 4), Math.min(full, 12), full])]
@@ -52,7 +75,7 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
           label: n > 1 ? `${n}x ${base}` : base,
           facts: {
             name: base,
-            itemClass: it.cls,
+            itemClass: cls,
             baseType: base,
             rarity: unique ? 'Unique' : 'Normal',
             itemLevel: area,
@@ -78,8 +101,8 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
 export function stepPile (doc: FilterDoc, area: number, seed: number, items: readonly CurrencyItem[], quota: readonly number[] = STEP_QUOTA): Drop[] {
   const r = rng(seed * 104729 + area)
   const cands = [
-    ...everyDrop(area).map(drop => ({ drop, worth: 0 })),
-    ...itemDrops(items, area, 50000)
+    ...everyDrop(area, true).map(drop => ({ drop, worth: 0 })),
+    ...itemDrops(items, area, 50000, filterClasses(doc))
   ]
   // Six groups by worth, each shuffled; one from each in turn.
   cands.sort((a, b) => a.worth - b.worth)

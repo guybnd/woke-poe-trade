@@ -36,6 +36,13 @@ describe('every step pile', () => {
     expect(counts[0] / pile.length).toBeLessThan(0.4)
   })
 
+  it('drops only what drops at that area level', () => {
+    const t16 = stepPile(DOC, 83, 5, ITEMS).map(d => d.facts.baseType)
+    expect(t16).not.toContain('Small Life Flask')
+    const acts = stepPile(DOC, 45, 5, ITEMS)
+    expect(acts.some(d => d.facts.mapTier != null)).toBe(false)
+  })
+
   it('shows each label once and gives ids in order', () => {
     const pile = stepPile(DOC, 83, 4, ITEMS)
     expect(new Set(pile.map(d => d.label)).size).toBe(pile.length)
@@ -46,6 +53,10 @@ describe('every step pile', () => {
     expect(stepOf(shown({ visibility: 'Hide' }))).toBe(0)
     expect(stepOf(shown({ type: 'woke->currency', tier: 's4' }))).toBe(4)
     expect(stepOf(shown({ type: 'currency', tier: 's4' }))).toBe(1)
+    // Rare weights' Beam is the loudest gear gets; faint shows what's Off.
+    expect(stepOf(shown({ type: 'woke->weights', tier: 's4' }))).toBe(5)
+    expect(stepOf(shown({ type: 'woke->weights', tier: 's3' }))).toBe(4)
+    expect(stepOf(shown({ type: 'woke->currency', tier: 'faint' }))).toBe(0)
     expect(stepOf(shown({ look: { effect: { color: 'Red', temp: false }, sound: { id: '1', volume: 300 }, fontSize: 45 } }))).toBe(5)
   })
 })
