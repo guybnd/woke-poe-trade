@@ -6,7 +6,8 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, stepOf } from '@/web/woke/loot-filter/weights'
+import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, idRareParts, stepOf } from '@/web/woke/loot-filter/weights'
+import { pastedRare } from '@/web/woke/loot-filter/weight-samples'
 import type { BaseRow, WeightSettings } from '@/web/woke/loot-filter/weights'
 import { DEFAULT_SEED, MAX_MODS, classSeed, idGroups, itemMods, minimalCounts, modKey, seedIndex } from '@/web/woke/loot-filter/id-mods'
 import type { AffixTable, IdGroup } from '@/web/woke/loot-filter/id-mods'
@@ -104,7 +105,8 @@ describe('identified mods', () => {
       const bases = filterBases(doc).filter((b): b is BaseRow & { cls: string } => !!b.cls && !!TABLE.classes[b.cls])
       const compiled = applyWeights(doc, w, bases, groups)!
       const idRules = compiled.blocks.filter(b => /identified/.test(b.comment ?? ''))
-      expect(idRules.length).toBeLessThan(2000)
+      // Rares count their base rank too: a set of rules per rank.
+      expect(idRules.length).toBeLessThan(3000)
       for (let n = 0; n < 800; n++) {
         const row = bases[Math.floor(r() * bases.length)]
         const rarity = r() < 0.7 ? 'Rare' : 'Magic'
@@ -117,7 +119,8 @@ describe('identified mods', () => {
         const facts = { name: row.name, baseType: row.name, itemClass: row.cls, rarity, itemLevel: 84, areaLevel: 83, width: row.width, height: row.height, identified: true, corrupted: false, corruptedMods: 0, mirrored: false, influences: [], socketGroups: [], quality: 0, memoryStrands: 0, fractured: false, synthesised: false, fated: false, anyEnchantment: false, crucibleTree: false, exarchTier: 0, eaterTier: 0, explicitModNames: names } as unknown as ItemFacts
         // Its score as the card counts it, the names the rules can't tell apart left out.
         const counted = itemMods(TABLE, row.cls, names, DEFAULT_SEED, w.mult).filter(x => listed.includes(x.name))
-        const score = pts(w.mult[rarity === 'Rare' ? 'idr' : 'idm']) + counted.reduce((s, x) => s + x.pts, 0)
+        // A rare adds its base rank (Guy, 2026-11-29).
+        const score = pts(w.mult[rarity === 'Rare' ? 'idr' : 'idm']) + (rarity === 'Rare' ? pts(w.mult[row.rank]) : 0) + counted.reduce((s, x) => s + x.pts, 0)
         const want = stepOf(Math.pow(2, score / 10) * (1 + 1e-9), w.need, w.loud)
         const res = matchItem(doc, facts)
         // Magic that only its rarity would show is left to its base.
@@ -131,27 +134,30 @@ describe('identified mods', () => {
     }
   })
 
-  it('an identified item with a mark that counts scores by it, not by its mods', () => {
+  it('an identified rare scores by its base rank plus its mods, or its mark when that is more', () => {
     const doc = parseFilter(SEMI)
     const w = on()
     const groups = idGroups(TABLE, DEFAULT_SEED, w.mult)
     const bases = filterBases(doc)
     applyWeights(doc, w, bases, groups)
-    const row = bases.find(b => b.cls === 'Body Armours' && b.rank === 'r0' && b.width === 2 && !b.old)!
-    const facts = (extra: object) => ({ name: row.name, baseType: row.name, itemClass: 'Body Armours', rarity: 'Rare', itemLevel: 84, areaLevel: 83, width: row.width, height: row.height, identified: true, corrupted: false, corruptedMods: 0, mirrored: false, influences: [], socketGroups: [], quality: 0, memoryStrands: 0, fractured: false, synthesised: false, fated: false, anyEnchantment: false, crucibleTree: false, exarchTier: 0, eaterTier: 0, explicitModNames: ['of the Genius'], ...extra }) as unknown as ItemFacts
-    // Plain mods, no mark: hidden.
-    expect(matchItem(doc, facts({})).visibility).toBe('Hide')
-    // A 6-link (×32) shows.
-    const six = matchItem(doc, facts({ socketGroups: ['RRRRRR'] }))
-    expect(six.final?.block.type).toBe(WEIGHT_TYPE)
-    expect(six.visibility).toBe('Show')
-    // Each mark scores it as an unidentified tier 1 one would.
-    const unid = (extra: object) => facts({ identified: false, unidentifiedItemTier: 1, explicitModNames: [], ...extra })
-    for (const extra of [{ socketGroups: ['RRRRRR'] }, { socketGroups: ['RRRRR'] }, { fractured: true }, { influences: ['shaper'] }, { quality: 28 }, { synthesised: true }]) {
-      const a = matchItem(doc, facts(extra))
-      const b = matchItem(doc, unid(extra))
-      expect(a.visibility, JSON.stringify(extra)).toBe(b.visibility)
-      expect(a.final?.block.tier, JSON.stringify(extra)).toBe(b.final?.block.tier)
+    const ofRank = (rank: string) => bases.find(b => b.cls === 'Body Armours' && b.rank === rank)!
+    const facts = (row: BaseRow, extra: object = {}) => ({ name: row.name, baseType: row.name, itemClass: 'Body Armours', rarity: 'Rare', itemLevel: 84, areaLevel: 83, width: row.width, height: row.height, identified: true, corrupted: false, corruptedMods: 0, mirrored: false, influences: [], socketGroups: [], quality: 0, memoryStrands: 0, fractured: false, synthesised: false, fated: false, anyEnchantment: false, crucibleTree: false, exarchTier: 0, eaterTier: 0, explicitModNames: ['of the Genius'], ...extra }) as unknown as ItemFacts
+    const want = (f: ItemFacts) => {
+      const mods = itemMods(TABLE, 'Body Armours', f.explicitModNames, DEFAULT_SEED, w.mult).reduce((x, d) => x * (d.key ? w.mult[d.key] : 1), 1)
+      return `s${stepOf(idRareParts(pastedRare(f, bases)!.it, mods, w.mult).weight * (1 + 1e-9), w.need, w.loud)}`
+    }
+    const tier = (f: ItemFacts) => { const r = matchItem(doc, f); return r.visibility === 'Hide' ? 's0' : r.final?.block.tier }
+    // Plain base, plain mods, no mark: hidden. The same mods on a top exotic base show.
+    expect(matchItem(doc, facts(ofRank('r0'))).visibility).toBe('Hide')
+    expect(want(facts(ofRank('x1')))).not.toBe('s0')
+    for (const rank of ['x1', 'x2', 'r1', 'r2', 'r3', 'r0']) {
+      const row = ofRank(rank)
+      if (!row) continue
+      expect(tier(facts(row)), rank).toBe(want(facts(row)))
+      // Each mark: the mark counts when it's worth more than the mods.
+      for (const extra of [{ socketGroups: ['RRRRRR'] }, { socketGroups: ['RRRRR'] }, { fractured: true }, { influences: ['shaper'] }, { quality: 28 }, { synthesised: true }]) {
+        expect(tier(facts(row, extra)), `${rank} ${JSON.stringify(extra)}`).toBe(want(facts(row, extra)))
+      }
     }
   })
 
