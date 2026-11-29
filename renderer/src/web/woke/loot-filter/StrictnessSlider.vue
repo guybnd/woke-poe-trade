@@ -1,0 +1,71 @@
+<template>
+  <span :class="$style.lab">Strictness</span>
+  <input type="range" min="0" max="6" step="1" :value="dragLvl ?? lvlNow" :class="$style.range" aria-label="Strictness" :aria-valuetext="LEVEL_NAMES[dragLvl ?? lvlNow]" :title="strictLine"
+    @input="dragLvl = Number(($event.target as HTMLInputElement).value)"
+    @change="setLevel(Number(($event.target as HTMLInputElement).value))">
+  <b :class="$style.val" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
+  <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
+  <StrictnessMenu :store="store" :config="config" />
+</template>
+
+<script setup lang="ts">
+// The one Strictness control (Guy's H1, 2026-11-28), on the Loot tab's All
+// loot card and the Gear tab's Score (Guy's A, 2026-11-29): one value, so
+// it moves Loot's step prices and the Gear line together. With the filter's
+// level ours to set it sets that level (the Maps ladder and the in-game
+// hotkeys step the same one); on a filter file's own level it sets a
+// multiplier the Gear line follows too (store.lineLevel).
+import { computed, ref } from 'vue'
+import { WButton, toast } from '../ui'
+import StrictnessMenu from './StrictnessMenu.vue'
+import type { LootFilterStore } from './store'
+import type { LootFilterWidget } from './widget'
+import { levelsOn } from './widget'
+import { levelOf, shownLevel, strictMult } from './currency-weights'
+import { LEVEL_NAMES } from './strictness'
+import { lineAt } from './weight-settings'
+
+const props = defineProps<{
+  store: LootFilterStore
+  config: LootFilterWidget
+}>()
+
+const c = computed(() => props.config.presets.currency)
+const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
+const lvlNow = computed(() => shownLevel(c.value, props.store.doc.value?.strictness ?? null))
+const dragLvl = ref<number | null>(null)
+async function setLevel (n: number) {
+  const ns = props.config.neversink
+  if (!levelsOn(props.config)) {
+    dragLvl.value = null
+    c.value.mult = n === level.value ? null : strictMult(n)
+    return
+  }
+  c.value.mult = null
+  if (n === ns.level) { dragLvl.value = null; return }
+  const auto = props.config.strictAuto
+  const wasPaused = auto.paused
+  if (auto.on) auto.paused = true
+  const undo = await props.store.setLevel(n).catch(() => null)
+  dragLvl.value = null
+  if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}`, { undo: () => { auto.paused = wasPaused; undo() } })
+}
+// The Gear line at that level, in points (×2 = +10).
+function gearLine (n: number) {
+  const p = Math.round(10 * Math.log2(lineAt(props.config.presets.weights.need, n)))
+  return p > 0 ? `+${p}` : String(p)
+}
+// What moving it does, as the slider's hover text only (Guy 2026-11-29:
+// the line under it was "sloptext").
+const strictLine = computed(() => {
+  const n = dragLvl.value ?? lvlNow.value
+  const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
+  return `${n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`}; Gear line ${gearLine(n)}`
+})
+</script>
+
+<style module>
+.lab { color: #e2d3ad; font-size: var(--w-fs-sm); }
+.range { width: min(22rem, 100%); accent-color: var(--w-accent, #c8a565); }
+.val { font-size: var(--w-fs-sm); color: var(--w-accent, #c8a565); min-width: 6.5em; font-variant-numeric: tabular-nums; }
+</style>

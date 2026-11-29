@@ -22,21 +22,11 @@ import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from '.
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
 import type { IdGroup, IdRarity } from './id-mods'
 
-export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, defaultWeights, normalizeWeights } from './weight-settings'
+export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, defaultWeights, normalizeWeights, lineAt, needAt, withLine } from './weight-settings'
 
 // Kept out of weight-settings (startup JS): only the Rare weights tab uses them.
 // The steps a multiplier moves through.
 export const MULT_STEPS = [0, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7, 0.85, 1, 1.2, 1.4, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 128]
-// Strictness stages named like NeverSink's, at the default multipliers.
-export const STAGES: Array<{ label: string, need: number }> = [
-  { label: 'Soft', need: 0.25 },
-  { label: 'Regular', need: 1 },
-  { label: 'Semi-strict', need: 2 },
-  { label: 'Strict', need: 4 },
-  { label: 'Very strict', need: 8 },
-  { label: 'Uber', need: 16 },
-  { label: 'Uber+', need: 48 }
-]
 // The range one multiplier may take, given the others.
 export function multRange (mult: Record<WeightKey, number>, key: WeightKey): [number, number] {
   let lo = MARK_ROWS.includes(key) || ID_ROWS.includes(key) ? 1 : 0

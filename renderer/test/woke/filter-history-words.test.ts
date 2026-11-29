@@ -43,7 +43,7 @@ describe('stepChanges', () => {
     const b = settings()
     const a = settings(p => { p.weights.need = 6; p.weights.mult.l6 = 80 })
     const t = texts(b, a)
-    expect(t).toContain('Rare gear · score needed to show 4 → 6')
+    expect(t).toContain('Rare gear · Gear line (at Strict) 4 → 6')
     expect(t.some(x => /^Rare gear · .* weight \d+ → 80$/.test(x))).toBe(true)
   })
 

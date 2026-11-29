@@ -177,7 +177,9 @@ export const NEED_MAX = 1024
 
 export interface WeightSettings {
   on: boolean
-  // The weight a rare needs to show.
+  // The weight a rare needs to show at Strict. Strictness moves it (Guy's
+  // A, 2026-11-29): lineAt gives the line in use, ×2 a level like the
+  // stages, so a line dragged off its stage stays a bias over Strictness.
   need: number
   mult: Record<WeightKey, number>
   // Rows whose gear always shows (at least Small), whatever its score.
@@ -273,7 +275,43 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 4
+export const WEIGHTS_V = 5
+
+// The line at each strictness level (Soft to Uber plus) with `need` at its
+// default: NeverSink's stage names, 10 points (×2) a level.
+export const STAGE_NEED: readonly number[] = [0.25, 1, 2, 4, 8, 16, 48]
+// `need` is the line at Strict.
+const REF_LEVEL = 3
+const clampLine = (n: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(n.toPrecision(4))))
+// The saved line at Strict may go further than the line itself, so every
+// line in range can be reached at every level (Soft is ÷16, Uber plus ×12).
+export const SAVED_NEED_MIN = NEED_MIN / 16
+export const SAVED_NEED_MAX = NEED_MAX * 16
+const clampSaved = (n: number) => Math.min(SAVED_NEED_MAX, Math.max(SAVED_NEED_MIN, Number(n.toPrecision(4))))
+const stage = (level: number) => STAGE_NEED[Math.max(0, Math.min(STAGE_NEED.length - 1, Math.round(level)))]
+// The line in use at this strictness level.
+export function lineAt (need: number, level: number): number {
+  return clampLine(need * stage(level) / STAGE_NEED[REF_LEVEL])
+}
+// The saved `need` that puts the line at `line` at this level.
+export function needAt (line: number, level: number): number {
+  return clampSaved(line * STAGE_NEED[REF_LEVEL] / stage(level))
+}
+// The settings with the line in use at this level.
+export function withLine<T extends { need: number }> (w: T, level: number): T {
+  const need = lineAt(w.need, level)
+  return need === w.need ? w : { ...w, need }
+}
+// v5, once on load: a line saved before it followed Strictness was the line
+// at the level then in use; keep it there, as a bias over that level.
+// A stored profile's settings stay as saved until it's switched to, so it
+// gets a mark (dropped by normalizeWeights) that it was moved.
+export function lineFollowsOnce (raw: unknown, level: number) {
+  const w = raw as { need?: unknown, v?: unknown, lineMoved?: unknown } | undefined
+  if (!w || typeof w !== 'object' || w.lineMoved === true || typeof w.need !== 'number' || !Number.isFinite(w.need) || (typeof w.v === 'number' && w.v >= 5)) return
+  w.need = needAt(w.need, level)
+  w.lineMoved = true
+}
 
 // The rows a pin (always show) can go on: ones a rule can name on their own.
 export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'qual', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
@@ -324,7 +362,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
     on: typeof w?.on === 'boolean' ? w.on : false,
-    need: ok(w?.need, NEED_MIN, NEED_MAX) ? w.need : d.need,
+    need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...LOUD_DEFAULT],
     always: Array.isArray(w?.always) ? [...new Set(w.always.filter(k => PIN_ROWS.has(k)))] : [],

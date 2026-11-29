@@ -21,13 +21,7 @@
     <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
       <button type="button" :class="$style.allFold" :aria-expanded="allOpen" :title="`All loot: every page and section, unless a section has its own${ownCount ? ` (${ownCount} on this page have their own)` : ''}. Click to ${allOpen ? 'fold' : 'open'} the ruler`" data-loot-all-open @click="allOpen = !allOpen"><i class="fas text-xs" :class="allOpen ? 'fa-chevron-down' : 'fa-chevron-right'" /> <b>All loot</b></button>
-      <span :class="$style.minLab">Strictness</span>
-      <input type="range" min="0" max="6" step="1" :value="dragLvl ?? lvlNow" :class="$style.range" aria-label="Strictness" :aria-valuetext="LEVEL_NAMES[dragLvl ?? lvlNow]" :title="strictLine"
-        @input="dragLvl = Number(($event.target as HTMLInputElement).value)"
-        @change="setLevel(Number(($event.target as HTMLInputElement).value))">
-      <b :class="$style.minVal" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
-      <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
-      <StrictnessMenu :store="store" :config="config" />
+      <StrictnessSlider :store="store" :config="config" />
       <select :value="c.palette ?? 'classic'" :class="$style.sel2" aria-label="Palette" data-goto-spot="palette" :title="PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc" data-loot-palette
         @change="setPalette(($event.target as HTMLSelectElement).value as Palette)">
         <option v-for="p in PALETTES" :key="p.id" :value="p.id" :title="p.desc">🎨 {{ p.name }}</option>
@@ -225,7 +219,7 @@
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
 import { computed, nextTick, ref, watch } from 'vue'
-import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, toast, vItemTip } from '../ui'
+import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
 import CurrencyPile from './CurrencyPile.vue'
 import { lootTipRef } from './base-tip'
 import { clusterPricesFor } from './cluster-ninja'
@@ -239,14 +233,13 @@ import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import LabelPreview from './LabelPreview.vue'
 import StyleEditor from './StyleEditor.vue'
 import StepRuler from './StepRuler.vue'
-import StrictnessMenu from './StrictnessMenu.vue'
+import StrictnessSlider from './StrictnessSlider.vue'
 import { allOpen } from './all-open'
 import { groundOpen } from './ground-open'
 import { ICON_SHAPES, POE_COLOURS, shapeGlyph } from './colours'
 import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { levelsOn } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
 import { toggleNotAvg } from './currency-settings'
 import { MAP_STYLES, PALETTES } from './currency-weights'
@@ -254,7 +247,6 @@ import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn } from './currency-weights'
-import { LEVEL_NAMES } from './strictness'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -490,37 +482,6 @@ const stepEdit = ref<CStep | null>(null) // 0 is Faint
 const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
 const mult = computed(() => c.value.mult ?? strictMult(level.value))
 const eff = computed(() => scaled(c.value, props.store.doc.value?.strictness ?? null))
-// Strictness by its level's name (Guy's H1: no multiplier shown): yours, or
-// the nearest level to a multiplier set before the levels.
-const lvlNow = computed(() => c.value.mult == null ? level.value : [0, 1, 2, 3, 4, 5, 6].reduce((a, n) => Math.abs(Math.log(strictMult(n) / c.value.mult!)) < Math.abs(Math.log(strictMult(a) / c.value.mult!)) ? n : a, 0))
-const dragLvl = ref<number | null>(null)
-// One Strictness control (H1): with the filter's level ours to set, the
-// slider sets it (the Maps ladder and the in-game hotkeys step the same
-// level) and the Loot prices follow; on a filter file's own level it sets
-// the Loot prices alone.
-async function setLevel (n: number) {
-  const ns = props.config.neversink
-  if (!levelsOn(props.config)) {
-    dragLvl.value = null
-    c.value.mult = n === level.value ? null : strictMult(n)
-    return
-  }
-  c.value.mult = null
-  if (n === ns.level) { dragLvl.value = null; return }
-  const auto = props.config.strictAuto
-  const wasPaused = auto.paused
-  if (auto.on) auto.paused = true
-  const undo = await props.store.setLevel(n).catch(() => null)
-  dragLvl.value = null
-  if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}`, { undo: () => { auto.paused = wasPaused; undo() } })
-}
-// What moving it does, as the slider's hover text only (Guy 2026-11-29:
-// the line under it was "sloptext").
-const strictLine = computed(() => {
-  const n = dragLvl.value ?? lvlNow.value
-  const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
-  return n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`
-})
 const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? ['orbs', 'essences', 'oils', 'fossils', 'catalysts']
 // The colours the step ruler shows.
 const sampleCat = ref(SAMPLE_CATS[0])
@@ -780,10 +741,8 @@ function chaosText (v: number): string {
 .whole { display: inline-flex; align-items: center; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-xs); }
 .sel2 { max-width: 7.5rem; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: inherit; padding: 0 4px; }
 .minLab { color: #e2d3ad; font-size: var(--w-fs-sm); }
-.range { width: min(22rem, 100%); accent-color: var(--w-accent, #c8a565); }
 .hidChip { font-size: var(--w-fs-xs); color: var(--w-dim); background: var(--w-panel); border: 1px solid var(--w-line); border-radius: 10px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
 .hidChip:hover { color: var(--w-accent, #c8a565); }
-.minVal { font-size: var(--w-fs-sm); color: var(--w-accent, #c8a565); min-width: 6.5em; font-variant-numeric: tabular-nums; }
 .catSample { display: inline-flex; pointer-events: none; }
 .lookLab { white-space: nowrap; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); }
 .offTog { display: flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); cursor: pointer; }

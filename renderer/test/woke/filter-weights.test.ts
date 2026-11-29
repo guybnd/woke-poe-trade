@@ -288,7 +288,7 @@ describe('rare weights', () => {
 
   it('normalizes saved settings', () => {
     expect(normalizeWeights(undefined)).toEqual(defaultWeights())
-    const w = normalizeWeights({ on: true, need: 9999, mult: { r1: -3, t5: 12 } as never })
+    const w = normalizeWeights({ on: true, need: 99999, mult: { r1: -3, t5: 12 } as never })
     expect(w.on).toBe(true)
     expect(w.need).toBe(defaultWeights().need)
     expect(w.mult.r1).toBe(defaultWeights().mult.r1)
