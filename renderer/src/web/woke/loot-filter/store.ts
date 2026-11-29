@@ -99,14 +99,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Loot settings saved while every step price moved with Strictness: once
   // the filter's level is known, the steps stay where they are at it and
   // only the min price a slot follows Strictness from then on.
-  watch([doc, () => cfg().presets.currency.slotV], () => {
-    if (doc.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)
-  }, { immediate: true })
   // Currency weights (beta): rules written, characters, and the priced items.
   const currencyRules = ref(0)
   const currencyChars = ref(0)
   const currencyItems = shallowRef<CurrencyItem[]>([])
   const loading = ref(false)
+  // Not mid-load: a profile switch shows the old doc's level until its own loads.
+  watch([doc, loading, () => cfg().presets.currency.slotV], () => {
+    if (doc.value && !loading.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)
+  }, { immediate: true })
   const saving = ref(false)
   const error = ref<string | null>(null)
   // Rules from the active PoB build; part of what "unsaved" compares.

@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest'
 import { SLOT_FLOOR, defaultCurrency, scaled, slotFollows, slotMult, slotsOf, stacksFor } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { mergeParts } from '@/web/woke/loot-filter/share-parts'
+import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
 
 const LV = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
 const uniq = (chaos: number, size: string) => ({ name: 'Kaom\'s Heart', cls: 'Rarity Unique', type: 'uniques', tier: 't3', cat: 'uniqplain', chaos, full: 1, size }) as CurrencyItem
@@ -55,5 +57,15 @@ describe('per slot', () => {
     expect(dflt.from).toEqual([1, 3, 10, 60])
     expect(normalizeCurrency(undefined).slotV).toBe(1)
     expect(normalizeCurrency(old).slotV).toBe(1)
+  })
+  it('an old share code is moved to per slot before it is merged, so no page mixes scales', () => {
+    const mine = defaultPresets()
+    const old = normalizePresets({ currency: { on: true, line: 0.3, from: [1.6, 3.2, 10, 60], rulers: { uniqplain: [0.5, 2, 4, 8, 100] } } } as never)
+    expect(old.currency.slotV).toBe(0)
+    const out = mergeParts(mine, old, ['uniques'], () => null, LV[4])
+    expect(out.currency.slotV).toBe(1)
+    // 0.5 at Very strict was 0.775c shown; per slot it still is.
+    expect(scaled(out.currency, LV[4]).rulers.uniqplain[0]).toBeCloseTo(0.775, 2)
+    expect(out.currency.rulers.uniqplain.slice(1)).toEqual([3.1, 6.2, 12.4, 155])
   })
 })

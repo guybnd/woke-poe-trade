@@ -9,7 +9,7 @@ export const CURRENCY_TYPE = 'woke->currency'
 // The line: a pile worth less than this (in chaos, after the stack bias) hides.
 // Per slot the line is Semi-strict's Small, so a line you lowered at Uber
 // plus can sit under 0.1c (Guy's F1, 2026-11-29).
-export const LINE_MIN = 0.02
+export const LINE_MIN = 0.01
 export const LINE_MAX = 10
 // A Price bias, in % of the price (Guy 2026-11-28: 0.2 to 3x, 5% steps or 1%):
 // a section's (every item in it) or an item's own.
@@ -214,7 +214,9 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(typeof c?.chaseLook === 'string' && /^[A-Z][0-9]$/.test(c.chaseLook) ? { chaseLook: c.chaseLook } : {}),
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
-    slotV: c == null || c.slotV === 1 ? 1 : 0,
+    // Saved before per slot: only a line, steps or rulers of your own need
+    // moving (at the filter's level, by the store); the defaults just follow.
+    slotV: c == null || c.slotV === 1 || (num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length ? 1 : 0,
     gold: Array.isArray(c?.gold) && c.gold.length === 5 && c.gold.every((g, i) => int(g, 1, 1e7) != null && (!i || g >= c.gold![i - 1])) ? [...c.gold] : d.gold
   }
 }
