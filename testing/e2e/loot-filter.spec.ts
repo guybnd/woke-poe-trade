@@ -1999,7 +1999,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-loot-strict-maps]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /^NeverSink/ })).toHaveCount(0)
   // Our own filter's window: Loot, Gear, Style, Preview and History, no file tabs.
-  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^History/])
+  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^Legend/, /^History/])
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
   // All loot opens as its full ruler and folds when its name is pressed; the
