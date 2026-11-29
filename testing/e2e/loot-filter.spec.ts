@@ -1656,6 +1656,26 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   const page = overlay.page
   await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-currency-ladder]').first()).toBeVisible()
+  // Guy's R2: each part of a section row sits in a fixed column, so the rows line up.
+  const lefts = async (sel: string) => await page.locator(`[data-currency-cat] ${sel}`).evaluateAll(els => els.slice(0, 6).map(e => Math.round(e.getBoundingClientRect().left)))
+  for (const sel of ['[data-currency-ladder]', '[data-currency-bar]', '[data-loot-section-mode]']) {
+    const xs = await lefts(sel)
+    expect(xs.length, sel).toBeGreaterThan(3)
+    expect(new Set(xs).size, `${sel} at ${xs.join(', ')}`).toBe(1)
+  }
+  await expect(page.locator('[data-loot-col-head]')).toContainText('When they show')
+  // Guy's L2: the swatches name their steps, and hovering shows each look.
+  await expect(page.locator('[data-currency-ladder]').first()).toHaveText('SNDBT')
+  await page.locator('[data-currency-ladder]').first().hover()
+  await expect(page.locator('[data-currency-ladder-card]')).toContainText('Tink')
+  await overlay.snap('loot section rows')
+  await page.mouse.move(0, 0)
+  await expect(page.locator('[data-currency-ladder-card]')).toHaveCount(0)
+  // With room (the drops preview folded) the bar shows; it drops out on a narrow page.
+  await page.locator('[data-loot-ground-fold]').click()
+  await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
+  await overlay.snap('loot section rows, wide')
+  await page.locator('[data-loot-ground-open]').click()
   await page.locator('[data-currency-page-ruler] [data-loot-legend-open]').click()
   await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
   await page.locator('[data-legend-kind="rares"]').click()
@@ -1923,10 +1943,10 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   const oilChip = oils.locator('[data-loot-section-mode]').getByRole('button')
   await oilChip.click()
   await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
-  await expect(oils).toContainText(/(^|\D)0 of \d+ show/)
+  await expect(oils).toContainText(/(^|\D)0 of \d+/)
   await overlay.snap('loot tab, oils section chip menu')
   await page.getByRole('menuitemradio', { name: /^By price/ }).click()
-  await expect(oils).not.toContainText(/(^|\D)0 of \d+ show/)
+  await expect(oils).not.toContainText(/(^|\D)0 of \d+/)
   // A penalty: oils count under their price, and the chip says so.
   await page.locator('[data-state-chip-bias] [data-bias-range]').fill('80')
   await expect(oilChip).toHaveAccessibleName(/price bias 80%/)
