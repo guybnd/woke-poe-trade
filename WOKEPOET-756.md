@@ -14,9 +14,16 @@ history:
     user: Agent
     date: '2026-11-29T11:55:46.234Z'
     comment: Created ticket.
+    id: a-2026-11-29t11-55-46-234z
+  - type: activity
+    user: Agent
+    date: '2026-11-29T12:00:28.217Z'
+    comment: Updated description.
+    id: a-2026-11-29t12-00-28-217z
 ---
-Later cleanup Guy asked for (2026-11-29), after the shared map tracker lands.
+Later cleanup Guy asked for (2026-11-29). WOKEPOET-755 only fixed the Runs count (Client.txt via run-time.ts, max with map history).
 
+- One shared map tracker: Client.txt becomes "maps run" in four places with their own same-map rules: session-story/map-log.ts (live, only while the Session story widget runs; feeds map history, glance bar, toast, run summary bars), net-worth/play-time.ts (re-reads via game-log-range, recent-16 keys), drop-counter (live, last map only, countNewMap), death-recap/death-log.ts. Make one headless tracker in shared/ that runs whenever the game log is read and saves map-history; the others read it.
 - Session story and Net worth import each other (story uses stash gains: gains.ts/spend.ts/glance ledgerKey; Net worth uses map history, nights, SESSION_STORY_TYPE). Move the shared bits to shared/.
 - Session analytics embeds MapHistory.vue and DeckHistory.vue, and session-story/stacked-decks import analytics helpers back (inRange, AnalyticsRange, formatSessionDate). Use a tab registry or move helpers to shared/.
 - The retired Farming module's session store (analytics/store.ts, main session-store.ts) is still read by Session analytics and session-story/nights.ts. Decide whether to keep it read-only or retire it.

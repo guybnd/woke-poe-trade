@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -25,6 +25,15 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-11-29T11:55:52.289Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-29T12:00:19.153Z'
+    comment: >-
+      Scoped down: Runs now count maps from Client.txt via run-time.ts (same
+      rule as Net worth's per hour), the larger of that and map history. The
+      full single tracker for Session story / Drop counter / Death recap moved
+      to WOKEPOET-756. Branch woke/map-runs.
+    id: a-2026-11-29t12-00-19-153z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
