@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-731
 title: 'PoE2 2: item data + parser (from Exiled Exchange 2)'
-status: Todo
+status: Done
 priority: High
 effort: L
 assignee: unassigned
@@ -63,6 +63,52 @@ history:
       fixtures (Precursor tablets missing in data). Waiting CI then merge +
       finish.
     id: a-2026-11-29t07-36-52-808z
+  - type: comment
+    user: Agent
+    comment: >-
+      **Merged**: PoE2 data (PR 1132) and PoE2 item reader, safe B (PR 1143).
+      26/27 PoE2 fixtures read; Precursor tablets missing from data.
+    date: '2026-11-29T13:41:33.712Z'
+    completionComment: true
+    id: c-2026-11-29t13-41-33-712z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-11-29T13:41:33.712Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      PoE2 data (PR 1132) + PoE2 item reader, safe B (PR 1143): per-game step
+      lists, PoE1 list untouched, PoE2 steps and wording sheet; 26/27 PoE2
+      fixtures. Release notes updated.
+    completionComment: true
+    date: '2026-11-29T13:41:39.812Z'
+    id: c-2026-11-29t13-41-39-812z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-29T13:41:41.105Z'
 needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1143'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 Pick A: borrow EE2's (MIT) PoE2 data and parser changes, credit it. English only (~5-10 MB). Own pipeline later.
