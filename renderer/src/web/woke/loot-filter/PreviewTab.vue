@@ -23,6 +23,7 @@
         <b>{{ side.title }}</b>
         <span class="w-dim text-xs w-num">{{ side.sum.shown }} of {{ drops.length }} shown · {{ side.sum.beams }} beam{{ side.sum.beams === 1 ? '' : 's' }} · {{ side.sum.sounds }} with sound</span>
         <span v-if="side.diff" class="text-xs" style="color: var(--w-accent);">· {{ side.diff }}</span>
+        <span v-if="side.sum.levelling" :class="$style.lvNote" title="Shown by levelling rules below area level 68, whatever the strictness" data-preview-levelling>🌱 {{ side.sum.levelling }} kept by levelling, whatever the strictness</span>
         <span v-if="mode === 'steps'" :class="$style.steps" class="text-xs w-num">
           <span v-for="(n, s) in side.steps" :key="s" :class="{ 'w-faint': !n }" :title="n ? `${n} on ${CSTEP_NAMES[s]}` : `Nothing in this pile lands on ${CSTEP_NAMES[s]}`">{{ CSTEP_NAMES[s] }} {{ n }}</span>
         </span>
@@ -39,6 +40,7 @@
           v-item-tip="dropTip(d.shown)" :title="dropTip(d.shown) ? undefined : describe(d.shown)" @click="clickDrop(d.shown)" @contextmenu="dropMenu($event, d.shown)">
           <LabelPreview :text="d.shown.drop.label" :actions="[]" :style-override="d.shown.look" :visibility="d.shown.visibility" :extras="false"
             :scale="SCALE" :default-text="defaultTextColour(d.shown.drop.facts)" />
+          <i v-if="d.shown.levelling" :class="$style.lvBadge" aria-hidden="true">🌱</i>
         </span>
         <div :class="$style.minimap" aria-label="Minimap icons">
           <template v-for="d in side.placed" :key="'m' + d.shown.drop.id">
@@ -301,6 +303,8 @@ function dropTip (d: ShownDrop): ItemTipRef | null {
   return tip
 }
 
+// Why a drop shows below maps whatever the strictness (Guy 2026-11-29).
+const LV_NOTE = '🌱 Kept by levelling: below area level 68 (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.'
 function describe (d: ShownDrop): string {
   const f = d.drop.facts
   const bits = [`${f.name !== d.drop.label ? `${f.name}
@@ -308,6 +312,8 @@ function describe (d: ShownDrop): string {
   bits.push(`${f.rarity ?? ''} ${f.itemClass ?? ''}${f.mapTier ? `, tier ${f.mapTier}` : ''}${f.socketGroups ? `, sockets ${f.socketGroups.join('-')}` : ''}`.trim())
   if (d.look.sound) bits.push(soundLabel(d.look.sound.id))
   if (d.look.effect) bits.push(`${d.look.effect.color} beam${d.look.effect.temp ? ' on drop' : ''}`)
+  if (d.look.icon) bits.push(`Map icon: ${d.look.icon.color} ${d.look.icon.shape.toLowerCase()}`)
+  if (d.levelling) bits.push(LV_NOTE)
   return bits.join('\n')
 }
 
@@ -378,6 +384,8 @@ function dropMenu (e: MouseEvent, d: ShownDrop) {
     repeating-radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 7px),
     linear-gradient(160deg, #24221d, #191814 60%, #1f1d18);
 }
+.lvNote { font-size: var(--w-fs-xs); color: #b8d48a; }
+.lvBadge { position: absolute; top: -6px; right: -6px; font-size: 0.7em; font-style: normal; pointer-events: none; }
 .drop {
   position: absolute;
   /* Flex, so no line box makes it taller than the label it was laid out for. */

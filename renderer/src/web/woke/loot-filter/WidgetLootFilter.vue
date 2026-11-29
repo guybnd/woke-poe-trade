@@ -90,6 +90,7 @@ import SampleCard from './SampleCard.vue'
 import { WEIGHT_TYPE as WEIGHT_TYPE_ID } from './weight-settings'
 import FilterEditor from './FilterEditor.vue'
 import { useGoto } from '../tab-bar/goto'
+import { askLegend } from './legend-ask'
 import { askGearRanks, askRareLegend } from './gear-drag'
 import { useLootFilter } from './store'
 import { isValidEdit } from './edits'
@@ -192,7 +193,7 @@ const lootSpot = (tier: string) => () => { openEditor(); focus.value = { type: '
 // (cat:sg...) opens on the Equipment tab.
 useGoto(props.config, 'woke-loot-filter', {
   editor: openEditor,
-  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'league-always': lootSpot('lgchron'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('jewplain'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } } }
+  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'league-always': lootSpot('lgchron'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('jewplain'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } } }
 })
 
 // A change Claude suggested, applied from the Suggestions card: added like an
