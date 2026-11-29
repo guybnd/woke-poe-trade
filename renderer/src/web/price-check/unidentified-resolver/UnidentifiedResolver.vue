@@ -5,8 +5,8 @@
     <img :src="strip.icon" :class="$style.stripIcon" alt="" />
     <span v-item-tip="{ name: strip.refName }" :class="$style.stripName">{{ strip.name }}</span>
     <span v-if="!strip.byYou" :class="$style.star" tabindex="0" data-testid="unid-guess-star"
-      :title="`Guessed from the art: ${candidates.length} ${baseType} uniques compared`">*</span>
-    <span v-else :class="$style.star" :title="`Your pick of ${candidates.length} ${baseType} uniques`">✓</span>
+      :title="strip.why">*</span>
+    <span v-else :class="$style.star" :title="strip.why">✓</span>
     <span class="flex-1" />
     <button type="button" :class="$style.change" data-testid="unid-guess-change" @click="listOpen = !listOpen">
       {{ listOpen ? 'Close' : 'Change' }}
@@ -54,6 +54,7 @@ import { exactDetailsId } from '../trends/getDetailsId'
 import { hostRequest } from '@/web/woke/shared/host'
 import { useUnidPrice } from '@/web/woke/shared/price'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
+import { narrowByInfluence } from '@/web/woke/shared/unique-influences'
 
 // poecdn icon links carry the item's size: /gen/image/<base64 of [.., .., { w, h }]>/...
 function oneSlotIcon (url: string): boolean {
@@ -67,7 +68,9 @@ function oneSlotIcon (url: string): boolean {
   }
 }
 
-type Guess = { state: 'reading' } | { state: 'none' } | { state: 'ranked', order: string[], sure: boolean }
+// 'unsure': the art was read but named no unique clearly (a chat link, art
+// half off the slot): the picker, dearest first, with no best match.
+type Guess = { state: 'reading' } | { state: 'none' } | { state: 'unsure' } | { state: 'ranked', order: string[] }
 
 export default defineComponent({
   directives: { itemTip: vItemTip },
@@ -86,13 +89,15 @@ export default defineComponent({
     const made = shallowRef<{ item: ParsedItem, byYou: boolean } | null>(null)
     const guess = ref<Guess>({ state: 'none' })
     const listOpen = ref(false)
+    const baseType = computed(() => origin.value?.info.name ?? '')
     let ask = 0
 
     function isUnidUnique (item: ParsedItem | null): item is ParsedItem {
       return item != null && item.rarity === ItemRarity.Unique && item.isUnidentified && !item.info.unique
     }
 
-    const candidates = computed<BaseType[]>(() => {
+    // Every unique on the base, for the Change list.
+    const onBase = computed<BaseType[]>(() => {
       const from = origin.value
       if (!from) return []
       const baseType = from.info.refName
@@ -107,6 +112,8 @@ export default defineComponent({
       }
       return possible
     })
+    // The ones it can be: "Shaper Item" and the like rule out the uniques that never carry it.
+    const candidates = computed<BaseType[]>(() => narrowByInfluence(onBase.value, origin.value?.influences ?? []))
 
     function select (info: BaseType, byYou: boolean) {
       if (!origin.value) return
@@ -130,6 +137,7 @@ export default defineComponent({
       origin.value = item
       const list = candidates.value
       if (list.length === 1) {
+        guess.value = { state: 'none' }
         select(list[0], false)
         return
       }
@@ -147,10 +155,15 @@ export default defineComponent({
             guess.value = { state: 'none' }
             return
           }
+          // A weak guess is no guess: a wrong "best match" misleads more than none.
           const order = res.ranked.map(r => r.name)
-          guess.value = { state: 'ranked', order, sure: res.sure }
           const best = list.find(c => c.refName === order[0])
-          if (res.sure && best) select(best, false)
+          if (!res.sure || !best) {
+            guess.value = { state: 'unsure' }
+            return
+          }
+          guess.value = { state: 'ranked', order }
+          select(best, false)
         })
         .catch(() => {
           if (id === ask && origin.value === item) guess.value = { state: 'none' }
@@ -180,16 +193,19 @@ export default defineComponent({
     // Best match first when the art was read, else the dearest first.
     const rows = computed(() => {
       const g = guess.value
-      const list = candidates.value.map(info => {
+      // Ruled out by influence: still in the Change list, last.
+      const fits = new Set(candidates.value)
+      const list = onBase.value.map(info => {
         const p = price(info)
         return { info, chaos: p?.chaos ?? 0, price: p?.text ?? null, best: false }
       })
+      const out = (info: BaseType) => fits.has(info) ? 0 : 1
       if (g.state === 'ranked') {
         const rank = (name: string) => { const i = g.order.indexOf(name); return i < 0 ? 999 : i }
-        list.sort((a, b) => rank(a.info.refName) - rank(b.info.refName))
+        list.sort((a, b) => out(a.info) - out(b.info) || rank(a.info.refName) - rank(b.info.refName))
         if (list.length) list[0].best = true
       } else {
-        list.sort((a, b) => b.chaos - a.chaos)
+        list.sort((a, b) => out(a.info) - out(b.info) || b.chaos - a.chaos)
       }
       return list
     })
@@ -198,14 +214,20 @@ export default defineComponent({
 
     const strip = computed(() => {
       const m = made.value
-      if (!m || m.item !== props.item || candidates.value.length < 2) return null
-      return { icon: m.item.info.icon, name: m.item.info.name, refName: m.item.info.refName, byYou: m.byYou }
+      if (!m || m.item !== props.item || onBase.value.length < 2) return null
+      const byInfluence = candidates.value.length === 1
+      const why = m.byYou
+        ? `Your pick of ${onBase.value.length} ${baseType.value} uniques`
+        : byInfluence
+          ? `The only ${baseType.value} unique with this influence`
+          : `Guessed from the art: ${candidates.value.length} ${baseType.value} uniques compared`
+      return { icon: m.item.info.icon, name: m.item.info.name, refName: m.item.info.refName, byYou: m.byYou, why }
     })
 
     const note = computed(() => {
       const g = guess.value
       if (g.state === 'reading') return 'Reading the art…'
-      if (g.state === 'ranked' && !g.sure) return 'Not sure from the art: best matches first.'
+      if (g.state === 'unsure') return 'Not clear from the art: pick one.'
       return null
     })
 
@@ -220,7 +242,7 @@ export default defineComponent({
       note,
       listOpen,
       currentRef: computed(() => props.item?.info.refName),
-      baseType: computed(() => origin.value?.info.name ?? ''),
+      baseType,
       select
     }
   }
