@@ -784,13 +784,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     ns.level = next
     // A multiplier set on a filter file's own level would keep Loot where it
     // was while the hotkeys and the ladder move the level: ours decides now.
-    cfg().presets.currency.mult = null
+    const cur = cfg().presets.currency
+    const hadMult = cur.mult
+    cur.mult = null
+    // Not saved: the multiplier comes back with the level (levelNotSwitched).
+    const keep = () => { if (hadMult != null && cfg().activeProfile === profile && cur.mult == null) cur.mult = hadMult }
     await load()
     // A newer switch (a second key press) saves its own level. Going by the switch,
     // not the level: A, B, A has this load's rules out of date with the level right.
     if (mine !== levelSwitch || cfg().activeProfile !== profile) return null
-    if (!doc.value || !await save({ auto: opts.auto })) return null
-    return () => { setLevel(before).catch(() => {}) }
+    if (!doc.value || !await save({ auto: opts.auto })) { keep(); return null }
+    return () => { setLevel(before).then(keep).catch(() => {}) }
   }
 
   // Hotkey / button: one step, which pauses the ladder until you resume it.

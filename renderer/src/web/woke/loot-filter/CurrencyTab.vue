@@ -260,6 +260,7 @@ import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
+import { alwaysLists } from './always-on'
 import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
@@ -302,7 +303,7 @@ Only this profile. Your own rules, build rules and presets still win.`
 const c = computed(() => props.config.presets.currency)
 // Pages and sections whose steps or ruler win over All loot (Guy's K2): said
 // on the All loot line, a click opens Always on.
-const ownAll = computed(() => new Set([...Object.keys(c.value.offBy ?? {}).filter(k => k !== 'all'), ...Object.keys(c.value.rulers ?? {})]).size)
+const ownAll = computed(() => alwaysLists(c.value, props.store.currencyItems.value).shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
 const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
 

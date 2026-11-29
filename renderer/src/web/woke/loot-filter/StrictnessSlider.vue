@@ -19,6 +19,7 @@
 import { computed, inject, ref } from 'vue'
 import { WButton, toast } from '../ui'
 import { alwaysLists, mineCount } from './always-on'
+import { runNotes } from './run-notes'
 import StrictnessMenu from './StrictnessMenu.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -39,7 +40,7 @@ const dragLvl = ref<number | null>(null)
 // The overrides chip (Guy's B2): opens the Loot tab's Always on page, where
 // it's offered (not on the Gear tab).
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
-const mine = computed(() => mineCount(alwaysLists(c.value, props.store.currencyItems.value)))
+const mine = computed(() => c.value.on ? mineCount(alwaysLists(c.value, props.store.currencyItems.value)) : 0)
 async function setLevel (n: number) {
   const ns = props.config.neversink
   if (!levelsOn(props.config)) {
@@ -59,10 +60,9 @@ async function setLevel (n: number) {
 }
 // Said once a run (Guy's B2): what you set by hand stays where it is. And
 // a switch saves the file, so unsaved edits went with it: say so.
-let noted = false
 function levelNote (overrides: number, hadEdits: boolean): string {
   const out: string[] = []
-  if (overrides && !noted) { noted = true; out.push(`your ${overrides} override${overrides === 1 ? '' : 's'} stay as they are`) }
+  if (overrides && openAlways && !runNotes.overrides) { runNotes.overrides = true; out.push(`your ${overrides} override${overrides === 1 ? '' : 's'} stay as they are`) }
   if (hadEdits) out.push('your unsaved edits were saved with it')
   return out.length ? `. ${out.join('; ').replace(/^./, x => x.toUpperCase())}.` : ''
 }
