@@ -300,7 +300,10 @@ export function ownGearHideFrom (doc: FilterDoc, lv: FilterCondition[] | null): 
   const b = doc.blocks.find(b => b.type === OWN_REST_TYPE && b.tier === 'plaingear')
   if (!b) return
   const ge = lv?.find(c => c.key === 'AreaLevel' && c.op === '>=')
-  const from = !lv ? 68 : ge ? Number(ge.values[0]) : null
+  // Levelling everywhere starts at area level 2 (hideouts are 1): plain gear
+  // still hides everywhere then, the hideout too; only the act 8 gate (60)
+  // moves it.
+  const from = !lv ? 68 : ge && Number(ge.values[0]) >= 60 ? Number(ge.values[0]) : null
   b.conditions = b.conditions.filter(c => c.key !== 'AreaLevel')
   if (from != null) b.conditions.unshift({ key: 'AreaLevel', op: '>=', count: null, values: [String(from)] })
   b.dirty = true

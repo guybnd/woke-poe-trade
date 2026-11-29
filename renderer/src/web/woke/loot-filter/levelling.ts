@@ -2,8 +2,8 @@
 // page /mnt/project-files/levelling-filter/design.html).
 //
 // Gate (pick A): the Loot tab's rules apply everywhere by default, not only
-// at area level 68+. The hideout is always area level 60 (Guy's Client.txt),
-// so before this it fell through to NeverSink's levelling looks. Below maps a
+// at area level 68+. Hideouts are area level 1 (Guy 2026-11-29; 60 was
+// wrong), where the levelling layer doesn't apply. Below maps a
 // levelling layer then keeps what a leveller needs visible even when the
 // price line would hide it (floors): supplies (pick B, with a per-item
 // switch), uniques at least Normal (pick A), gems at Normal early (pick A).
