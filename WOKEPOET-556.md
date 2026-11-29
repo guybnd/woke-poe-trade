@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-556
 title: Mercenary Warrant support ladder
-status: In Progress
+status: Backlog
 priority: None
 effort: None
 assignee: unassigned
@@ -77,6 +77,36 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-11-24t12-47-39-512z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merc in-map reader (parked by Guy 2026-11-30). Goal: one key press with a
+      merc's panel open prices its warrant before you duel. Panel: build name,
+      level and the six skill names are text (OCR works). Supports are icons
+      only, with tier as a Roman numeral. Each skill has 6–11 possible supports
+      (stats.ndjson mercenary.supports). The trade API names supports and tiers
+      but has no support icons (E:\Git\woke\scratch-merc\warrant-fetch.json).
+      Options: A) extract support icons from game files once and ship them
+      (recommended, ~1 day, redo when a league adds supports); B) self-learning
+      icon crops labelled on later Ctrl+C (weak at first); C) skills only
+      (quick, misses what drives value); D) drop it. Considerations: one press
+      only, no stepping through supports; most warrants ~5c, so value is in
+      specific combos; no searches without a key press; lazy-load for the
+      startup JS budget. Done so far: support ladder #864 built, then removed in
+      #878 (any single support +0 against a 5c floor); merc skill rows got the
+      gem tooltip. Mockups: https://claude.ai/artifact/A6ajETUWPTs94s154TKhSX
+    date: '2026-11-29T14:46:08.613Z'
+    selfAttested: true
+    summary: >-
+      Merc in-map reader parked by Guy 2026-11-30; options A (ship support
+      icons, recommended) / B / C / D; mockups linked.
+    pin: true
+    id: c-2026-11-29t14-46-08-613z
+  - type: status_change
+    from: In Progress
+    to: Backlog
+    user: Agent
+    date: '2026-11-29T14:46:09.129Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/864'
 needsAction: null
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
