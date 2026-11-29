@@ -165,7 +165,7 @@ describe('in words', () => {
     }
     expect(describeStep(cur({}), cur({ 'Omen of Amelioration': { supply: 1 } }))).toBe('Omen of Amelioration: Always show')
     expect(describeStep(cur({}), cur({ 'Omen of Amelioration': { step: 0 } }))).toBe('Omen of Amelioration: Always hide')
-    expect(describeStep(cur({ 'Omen of Amelioration': { step: 0 } }), cur({}))).toBe('Omen of Amelioration: By price')
+    expect(describeStep(cur({ 'Omen of Amelioration': { step: 0 } }), cur({}))).toBe('Omen of Amelioration: Show it back to its default')
     expect(describeStep(cur({}), cur({ 'Omen of Amelioration': { price: 5 } }))).toBe('Omen of Amelioration: changed its own settings')
     expect(describeStep(cur({}), cur({ A: { step: 0 }, B: { step: 0 } }))).toBe('Changed currency weights')
     const line = cur({})

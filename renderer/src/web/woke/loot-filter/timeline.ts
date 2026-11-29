@@ -292,8 +292,11 @@ function currencyItemStep (before: CurrencyPart, after: CurrencyPart): string | 
   const n = names[0]
   const e = b?.[n]
   const was = a?.[n]
-  const mode = (x: typeof e) => x?.step === 0 ? 'Always hide' : (x?.step ?? 0) > 0 || (x?.supply === 1 && x.step == null) ? 'Always show' : 'By price'
-  if (mode(e) !== mode(was)) return `${n}: ${mode(e)}`
+  // Only what its own edit says: with none, a row follows its section or its
+  // fixed step, which this can't see, so that's named as such.
+  const mode = (x: typeof e) => x?.step === 0 ? 'Always hide' : (x?.step ?? 0) > 0 || (x?.supply === 1 && x.step == null) ? 'Always show' : x?.priced ? 'By price' : null
+  const now = mode(e)
+  if (now !== mode(was)) return `${n}: ${now ?? 'Show it back to its default'}`
   return `${n}: changed its own settings`
 }
 

@@ -574,6 +574,22 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     rebuild()
   }
 
+  // Back to a copy taken earlier (an Alt+F card's own Undo). The change is
+  // observed like any other, so it reads as an undo when it is one.
+  function restoreSettings (to: Settings) {
+    const c = cfg()
+    const copy = JSON.parse(JSON.stringify(to)) as Settings
+    c.edits = copy.edits
+    c.rules = copy.rules
+    c.presets = normalizePresets(copy.presets)
+    c.priceTiers.moves = copy.moves
+    c.priceTiers.locks = copy.locks
+    clearUndoToasts()
+    rebuild()
+    clearTimeout(settleTimer)
+    settle()
+  }
+
   const undoStep = () => { settle(); if (timeline.value.at > 0) goToStep(timeline.value.at - 1) }
   const redoStep = () => { settle(); if (timeline.value.at < timeline.value.steps.length) goToStep(timeline.value.at + 1) }
 
@@ -1402,6 +1418,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     goToStep,
     // The change being gathered becomes its step now (a key pressed before it settles).
     settleSteps: () => { if (settleTimer) settle() },
+    settingsNow: copySettings,
+    restoreSettings,
+    describeChange: (before: Settings, after: Settings) => describeStep(before, after, sourceLook),
     undoStep,
     redoStep,
     // Undo steps and save points (their own file, not the settings).
