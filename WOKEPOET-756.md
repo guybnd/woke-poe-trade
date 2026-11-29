@@ -20,6 +20,21 @@ history:
     date: '2026-11-29T12:00:28.217Z'
     comment: Updated description.
     id: a-2026-11-29t12-00-28-217z
+  - type: comment
+    user: Agent
+    comment: >-
+      Related fix (branch fix/hideout-stat): Net worth panel's Hideout stat read
+      0m while the time bar said 1h 08m. Not caused by PR 1165. Cause: the
+      Hideout tile showed playRate's hubOnlyMs (hideout time in reads with no
+      map since the read before), but stash reads only fire on entering the
+      hideout, so a hideout stay always shares its read with the next map and
+      hubOnlyMs is ~always 0. The tile now shows hubMs (same as the bar); Stash
+      in hideout shows a dash unless hubOnlyMs >= 1 min. For the untangle:
+      hubOnly*/hubChaos is near-dead under hideout-entry reads; a real "stash
+      change in hideout" needs a read on leaving the hideout (or another split).
+    date: '2026-11-29T14:42:19.351Z'
+    selfAttested: true
+    id: c-2026-11-29t14-42-19-351z
 ---
 Later cleanup Guy asked for (2026-11-29). WOKEPOET-755 only fixed the Runs count (Client.txt via run-time.ts, max with map history).
 
