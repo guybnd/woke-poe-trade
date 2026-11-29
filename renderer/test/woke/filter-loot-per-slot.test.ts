@@ -62,7 +62,7 @@ describe('per slot', () => {
     const mine = defaultPresets()
     const old = normalizePresets({ currency: { on: true, line: 0.3, from: [1.6, 3.2, 10, 60], rulers: { uniqplain: [0.5, 2, 4, 8, 100] } } } as never)
     expect(old.currency.slotV).toBe(0)
-    const out = mergeParts(mine, old, ['uniques'], () => null, LV[4])
+    const out = mergeParts(mine, old, ['uniques'], () => undefined, LV[4])
     expect(out.currency.slotV).toBe(1)
     // 0.5 at Very strict was 0.775c shown; per slot it still is.
     expect(scaled(out.currency, LV[4]).rulers.uniqplain[0]).toBeCloseTo(0.775, 2)
