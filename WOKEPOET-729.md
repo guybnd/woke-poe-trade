@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -25,11 +25,36 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-11-29T00:18:18.272Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-29T00:20:16.706Z'
+    comment: >-
+      Audit done, branch poe2 pushed. Plan + picks for Guy:
+      https://claude.ai/artifact/BQqomoSTan2kKzcsjq69pZ
+    id: a-2026-11-29t00-20-16-706z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy to pick on the plan page:
+      https://claude.ai/artifact/BQqomoSTan2kKzcsjq69pZ (app shape, first
+      version, first release scope, data source).
+    date: '2026-11-29T00:20:19.944Z'
+    id: c-2026-11-29t00-20-19-944z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-11-29T00:20:19.944Z'
+    comment: >-
+      Guy to pick on the plan page:
+      https://claude.ai/artifact/BQqomoSTan2kKzcsjq69pZ (app shape, first
+      version, first release scope, data source).
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-11-29T00:18:18.272Z'
   expiresAt: '2026-11-29T00:48:18.272Z'
+swimlane: require-input
 ---
 Branch `poe2` (worktree E:\Git\woke\wt\poe2) off master a6fab2416.
 
