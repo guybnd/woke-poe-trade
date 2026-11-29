@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-729
 title: 'PoE2 support: audit + plan (poe2 branch)'
-status: In Progress
+status: Todo
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -49,11 +49,17 @@ history:
       Guy to pick on the plan page:
       https://claude.ai/artifact/BQqomoSTan2kKzcsjq69pZ (app shape, first
       version, first release scope, data source).
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-29T00:49:07.448Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-29t00-49-07-448z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-29T00:49:07.451Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-29T00:18:18.272Z'
-  expiresAt: '2026-11-29T00:48:18.272Z'
 swimlane: require-input
 ---
 Branch `poe2` (worktree E:\Git\woke\wt\poe2) off master a6fab2416.
