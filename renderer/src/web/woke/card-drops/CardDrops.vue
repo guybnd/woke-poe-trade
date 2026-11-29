@@ -10,7 +10,8 @@
       <!-- One line on the small card: the first source, the rest on hover. -->
       <span v-if="compact && facts.other.length" :class="$style.more" :title="facts.other.join('\n')">{{ compactOther }}</span>
       <!-- How rare it is, by drop weight (Guy 2026-11-24): the full view has it in its head line. -->
-      <span v-if="compact && rarity" :class="[$style.more, $style.rarity]" :title="rarityWords(facts.oneIn!)" data-card-rarity>{{ rarity }}</span>
+      <!-- "1 in 178k" and a Stacked Deck: per deck opened, not per card in a map (Guy, 2026-11-29). -->
+      <span v-if="compact && rarity" :class="[$style.more, $style.rarity]" :title="rarityWords(facts.oneIn!)" data-card-rarity>{{ oneInText(facts.oneIn!) }}<img v-if="deckIcon" :src="deckIcon" alt="stacked decks" :class="$style.deck"><template v-else> stacked decks</template></span>
     </div>
     <template v-if="!compact">
       <div v-for="o in facts.other" :key="o" :class="$style.other">{{ o }}</div>
@@ -33,6 +34,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { WButton, WChip, vItemTip } from '../ui'
 import { formatChaos } from '../ui/format'
 import { usePrice } from '../shared/price'
+import { itemArt } from '../ui/game-icons'
 import { cardDropFacts, cardPageUrl, chanceWords, factLine, loadCardDrops, mapTip, mapsByChance, oneInText, rarityText, rarityWords } from './card-drops'
 import type { CardDropData } from './card-drops'
 
@@ -49,6 +51,7 @@ const { priceOf, divine } = usePrice()
 const price = (card: string) => priceOf(card, { ns: 'DIVINATION_CARD' })?.chaos ?? null
 
 const facts = computed(() => cardDropFacts(data.value, props.name))
+const deckIcon = itemArt({ name: 'Stacked Deck' })
 const compactOther = computed(() => {
   const other = facts.value?.other ?? []
   if (maps.value.length) return `+${other.length} more`
@@ -78,7 +81,8 @@ function open () {
 .tier { margin-left: 4px; color: var(--w-dim); font-size: var(--w-fs-sm); }
 .more { color: var(--w-dim); font-size: var(--w-fs-sm); }
 /* Set apart from the chips by space, not a dot that could start a wrapped row. */
-.rarity { margin-left: var(--w-s2); white-space: nowrap; }
+.rarity { margin-left: var(--w-s2); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+.deck { width: 1.5em; height: 1.5em; object-fit: contain; }
 .other { color: var(--w-text); }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s2); margin-top: 2px; }
 </style>

@@ -3,9 +3,15 @@
        game's colours, and the set's price against the reward's (Guy, 2026-11-28). -->
   <section v-if="tip" :class="$style.root" data-testid="instant-card-set" data-goto-spot="card-set">
     <div :class="$style.head">Full set of {{ tip.n }} gives</div>
-    <div v-for="(line, l) in lines" :key="l" :class="$style.reward" v-item-tip="l === 0 && reward ? { name: reward.name, count: reward.count > 1 ? reward.count : undefined } : null">
-      <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
-    </div>
+    <template v-for="(line, l) in lines" :key="l">
+      <!-- Click: check the reward, as its row in the side list did (Guy's pick B, 2026-11-29). -->
+      <button v-if="l === 0 && reward && checkable" type="button" :class="[$style.reward, $style.check]" v-item-tip="{ name: reward.name, count: reward.count > 1 ? reward.count : undefined }" data-testid="instant-card-set-reward" @click="check">
+        <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
+      </button>
+      <div v-else :class="$style.reward">
+        <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
+      </div>
+    </template>
     <div v-if="setText" :class="$style.sum" data-testid="instant-card-set-sum">
       <span>{{ tip.n }} cards <w-price-text :text="setText" /></span>
       <template v-if="rewardText">
@@ -18,17 +24,23 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
+import { ITEM_BY_REF } from '@/assets/data'
 import { loadTipItems } from '../ui/tooltip/item-tip'
 import { parseMarkup } from '../ui/tooltip/tip-content'
 import { cardReward } from '../ui/tooltip/card-tip-extras'
 import { usePrice } from '../shared/price'
 import { formatChaos } from '../ui/format'
 import { WPriceText, vItemTip } from '../ui'
+import type { PriceCheckInput } from '../ui/tooltip/item-menu-logic'
 
 const props = defineProps<{
   name: string
   /** The card's own price in chaos (poe.ninja's), if it has one. */
   chaos: number | null
+}>()
+const emit = defineEmits<{
+  /** A price check of the reward, for the price check window to open. */
+  check: [input: PriceCheckInput]
 }>()
 
 const tip = shallowRef<{ d: string, n: number } | null>(null)
@@ -42,6 +54,8 @@ watch(() => props.name, (name) => {
 
 const lines = computed(() => tip.value ? parseMarkup(tip.value.d, 'text') : [])
 const reward = computed(() => cardReward(tip.value ?? undefined))
+// A random unique ("Weapon", "Ring") names no item: nothing to check.
+const checkable = computed(() => !!reward.value && !!ITEM_BY_REF(reward.value.ns, reward.value.name)?.length)
 const price = usePrice()
 const fmt = (c: number) => formatChaos(c, price.divine.value)
 const setChaos = computed(() => tip.value && props.chaos != null && props.chaos > 0 ? props.chaos * tip.value.n : null)
@@ -59,12 +73,25 @@ const gain = computed(() => {
   if (pct === 0) return { text: 'even', up: true }
   return { text: `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, up: pct > 0 }
 })
+
+// Loaded on the click: the price check path isn't needed until then.
+let seq = 0
+async function check () {
+  const r = reward.value
+  if (!r) return
+  const mine = ++seq
+  const { priceCheckRequest } = await import('../ui/tooltip/item-price-check')
+  const input = await priceCheckRequest({ name: r.name, rarity: r.ns === 'UNIQUE' ? 'unique' : undefined }).catch(() => null)
+  if (input && mine === seq && reward.value === r) emit('check', input)
+}
 </script>
 
 <style module>
 .root { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: calc(15px * var(--w-text-scale, 1)); text-align: center; }
 .head { color: var(--w-dim); }
 .reward { font-size: calc(17px * var(--w-text-scale, 1)); line-height: 1.3; }
+.check { font: inherit; font-size: calc(17px * var(--w-text-scale, 1)); background: none; border: 0; padding: 0; cursor: pointer; text-align: center; }
+.check:hover span, .check:focus-visible span { text-decoration: underline; text-underline-offset: 3px; }
 .sum { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; color: var(--w-dim); margin-top: 2px; }
 .dot { color: var(--w-faint); }
 .t-label { color: var(--w-faint); }

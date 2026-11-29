@@ -31,7 +31,7 @@ test('a div card says which maps it drops in, and a map chip lists its cards', a
   await panel.getByRole('button', { name: /The Doctor/ }).first().click()
   const drops = panel.locator('[data-card-drops]')
   await expect(drops).toContainText('Drops in')
-  await expect(drops).toContainText('Area level 75+ · 1 in 121k cards')
+  await expect(drops).toContainText('Area level 75+ · 1 in 121k stacked decks')
   const chip = drops.locator('[data-card-drop-map]', { hasText: 'Waste Pool' })
   await expect(chip).toContainText('T8')
   await expect(drops.locator('[data-card-drop-map]', { hasText: 'Burial Chambers' })).toBeVisible()
@@ -65,7 +65,7 @@ test('a map name lists the cards that drop there, dearest first', async ({ overl
   await doctor.hover()
   await expect(overlay.page.getByRole('tooltip')).toContainText('Headhunter')
   // The card's own tooltip ends with how rare it is.
-  await expect(overlay.page.getByRole('tooltip')).toContainText('Rarity: 1 in 121k cards, by drop weight')
+  await expect(overlay.page.getByRole('tooltip')).toContainText('Rarity: 1 in 121k stacked decks, by drop weight')
   await overlay.snap('card-drops-map')
 })
 
@@ -77,6 +77,6 @@ test('the price check of a div card shows where it drops', async ({ overlay }) =
   await expect(drops).toContainText('Drops:')
   await expect(drops.locator('[data-card-drop-map]', { hasText: 'Waste Pool' })).toBeVisible()
   // How rare it is among all cards, by drop weight.
-  await expect(drops.locator('[data-card-rarity]')).toHaveText('1 in 121k cards')
+  await expect(drops.locator('[data-card-rarity]')).toHaveText('1 in 121k')
   await overlay.snap('card-drops-price-check')
 })
