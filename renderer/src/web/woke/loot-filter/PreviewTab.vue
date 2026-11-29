@@ -22,7 +22,7 @@
         <b>{{ side.title }}</b>
         <span class="w-dim text-xs w-num">{{ side.sum.shown }} of {{ drops.length }} shown · {{ side.sum.beams }} beam{{ side.sum.beams === 1 ? '' : 's' }} · {{ side.sum.sounds }} with sound</span>
         <span v-if="side.diff" class="text-xs" style="color: var(--w-accent);">· {{ side.diff }}</span>
-        <span v-if="side.sum.levelling" :class="$style.lvNote" :title="LV_NOTE" data-preview-levelling>🌱 {{ side.sum.levelling }} kept by levelling, whatever the strictness</span>
+        <span v-if="side.sum.levelling" :class="$style.lvNote" title="Shown by levelling rules below area level 68, whatever the strictness" data-preview-levelling>🌱 {{ side.sum.levelling }} kept by levelling, whatever the strictness</span>
         <WSkeleton v-if="side.loading" :rows="1" :value="false" style="width: 6rem;" />
       </div>
       <div :ref="el => setGround(side.key, el as HTMLElement | null)" :key="`${side.key}-${seed}-${area}`" :class="$style.ground" :style="{ height: `${side.height}px` }">
