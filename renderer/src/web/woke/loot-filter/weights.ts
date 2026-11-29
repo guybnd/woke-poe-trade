@@ -74,9 +74,10 @@ export function stepActions (step: Step): FilterAction[] {
     case 0: return [a('SetFontSize', 18), a('DisableDropSound', 'True')]
     case 1: return [a('SetFontSize', 32)]
     case 2: return [a('SetFontSize', 38)]
-    case 3: return [a('SetFontSize', 42), a('PlayAlertSound', 3, 300), a('MinimapIcon', 1, 'Cyan', 'Hexagon')]
+    // One map icon for gear (Guy 2026-11-29): a yellow hexagon, beam to match.
+    case 3: return [a('SetFontSize', 42), a('PlayAlertSound', 3, 300), a('MinimapIcon', 1, 'Yellow', 'Hexagon')]
     // Not red: red beams are kept for sure-profit drops (Guy 2026-11-27).
-    case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 1, 300), a('PlayEffect', 'Blue'), a('MinimapIcon', 0, 'Blue', 'Hexagon')]
+    case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 1, 300), a('PlayEffect', 'Yellow'), a('MinimapIcon', 0, 'Yellow', 'Hexagon')]
   }
 }
 
@@ -280,8 +281,19 @@ const mark = (k: WeightKey, yes: FilterCondition[], rgb: [number, number, number
 // Exotic bases' text (Guy, 2026-11-28): the valuable ones (rank x1, worth
 // about a divine or more) apart from the rest (x2).
 export const EXOTIC_RGB: Record<'x1' | 'x2', [number, number, number]> = { x1: [255, 50, 200], x2: [255, 120, 180] }
-export interface ExoticLists { x1: string[], x2: string[] }
-const ANY_EXOTIC: ExoticLists = { x1: ['x'], x2: ['x'] }
+// The ranked bases' lists (x1, x2 exotic; r1-r3, rj your ranks).
+export interface ExoticLists { x1: string[], x2: string[], r1?: string[], r2?: string[], r3?: string[], rj?: string[] }
+const ANY_EXOTIC: ExoticLists = { x1: ['x'], x2: ['x'], r1: ['x'], r2: ['x'], r3: ['x'], rj: ['x'] }
+// The base rank in the text colour (Guy 2026-11-29): each rarity its own
+// tints, rank 1 strongest. Rares gold to olive, magic blues, whites greys;
+// no rank is the last but one, Don't care the dimmest.
+type Tint = Record<'r1' | 'r2' | 'r3' | 'r0' | 'rj', [number, number, number]>
+export const RANK_TINT: Record<WeightRarity, Tint> = {
+  Rare: { r1: [255, 165, 0], r2: [255, 210, 40], r3: [255, 255, 119], r0: [190, 180, 60], rj: [150, 140, 50] },
+  Magic: { r1: [60, 100, 255], r2: [100, 130, 255], r3: [136, 136, 255], r0: [120, 120, 200], rj: [100, 100, 160] },
+  Normal: { r1: [255, 255, 255], r2: [225, 225, 225], r3: [200, 200, 200], r0: [150, 150, 150], rj: [110, 110, 110] }
+}
+const RANKED = ['rj', 'r3', 'r2', 'r1'] as const
 // Guy's pick (2026-11-28, E1 + "border and white background, tink style"):
 // a valuable exotic gets magenta text and border on white, above every other
 // look row in every channel.
@@ -310,14 +322,23 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'exotop': return exotic.x1.length ? [{ conds: [c('BaseType', '==', exotic.x1)], rgb: op(EXOTIC_TOP[ch]), has: (it: WeightItem) => it.rank === 'x1' }] : []
     case 'exotic': return (['x2', 'x1'] as const).filter(r => exotic[r].length)
       .map(r => ({ conds: [c('BaseType', '==', exotic[r])], rgb: op(EXOTIC_RGB[r]), has: (it: WeightItem) => it.rank === r }))
-    case 'rarity': return (['Normal', 'Magic', 'Rare'] as WeightRarity[]).map(r => ({ conds: [c('Rarity', '', [r])], rgb: ch === 'bg' ? RARITY_BG[r] : RARITY_TEXT[r], has: (it: WeightItem) => rarityOf(it) === r }))
+    // Text: the rarity's tint for an unranked base, then each rank's (the
+    // last an item meets wins). The background keeps the plain rarity colour.
+    case 'rarity': return (['Normal', 'Magic', 'Rare'] as WeightRarity[]).flatMap(r => ch !== 'text'
+      ? [{ conds: [c('Rarity', '', [r])], rgb: ch === 'bg' ? RARITY_BG[r] : RARITY_TEXT[r], has: (it: WeightItem) => rarityOf(it) === r }]
+      : [
+          { conds: [c('Rarity', '', [r])], rgb: op(RANK_TINT[r].r0), has: (it: WeightItem) => rarityOf(it) === r },
+          ...RANKED.filter(k => exotic[k]?.length).map(k => ({ conds: [c('Rarity', '', [r]), c('BaseType', '==', exotic[k]!)], rgb: op(RANK_TINT[r][k]), has: (it: WeightItem) => rarityOf(it) === r && it.rank === k }))
+        ])
   }
 }
 const LOOK_ACTION: Record<LookChannel, string> = { border: 'SetBorderColor', bg: 'SetBackgroundColor', text: 'SetTextColor' }
 // The score step's colour per channel (none: the step doesn't paint it).
 const STEP_PAINT: Record<LookChannel, Array<RGBA | null>> = {
   border: [null, null, null, null, null],
-  bg: [null, [35, 35, 35, 230], [20, 20, 0, 255], [0, 75, 30, 255], [0, 45, 110, 255]],
+  // Big: dark purple (Guy 2026-11-29: "blue isn't the right color for big
+  // rares"; the edge stays for a special mark only).
+  bg: [null, [35, 35, 35, 230], [20, 20, 0, 255], [0, 75, 30, 255], [47, 0, 74, 255]],
   text: [null, null, null, [0, 240, 190, 255], [255, 255, 255, 255]]
 }
 const paint = (ch: LookChannel, rgb: RGBA) => a(LOOK_ACTION[ch], ...rgb)
@@ -602,7 +623,8 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
   const perStep = [0, 0, 0, 0, 0]
   let chars = 0
   const look = withTop(w.look)
-  const exotic: ExoticLists = { x1: bases.filter(b => b.rank === 'x1').map(b => b.name), x2: bases.filter(b => b.rank === 'x2').map(b => b.name) }
+  const named = (r: string) => bases.filter(b => b.rank === r).map(b => b.name)
+  const exotic: ExoticLists = { x1: named('x1'), x2: named('x2'), r1: named('r1'), r2: named('r2'), r3: named('r3'), rj: named('rj') }
   // Where the step rules paint a channel themselves ('score' on its list),
   // rows ranked above it: an item that has one gets that colour instead. A
   // rule that can't tell is split: first the ones that have it, then the rest.
