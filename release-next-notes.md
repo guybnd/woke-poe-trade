@@ -1,5 +1,6 @@
 # Next release notes
 
+- Path of Exile 2 (experimental): the app now ships PoE 2's item and stat data (from Exiled Exchange 2, credited under Settings › Credits) and loads it only when it runs for PoE 2.
 - Loot filter, Gear weights test drops: the rank chip before a drop's name (R1, R–...) now opens a small menu with each rank's icon, name and points, and a Filter's rank reset when you changed it. A click or right-click on it no longer changes the rank by itself.
 - Loot filter, Rare weights: an identified rare now counts its base rank on top of its mods, so a good base (an exotic one, say) with weak mods can still show. A mark that counts (quality 24%+, fractured, 6-link...) counts instead of the mods when it's worth more. The Alt+F card shows the rank and lets you change it, as for unidentified rares.
 - Loot filter, Loot tab: 164 items that no longer drop are gone from the lists (old Ancestor tattoos, Breachstones and Breach splinters, old Maven's Invitations, Sacrifice and Mortal fragments, Unrelenting emblems, Settlers runes, Mercenary leftovers and the like). Divination cards stay. If one of them turns up with a poe.ninja price again, it gets its row back.

@@ -27,6 +27,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Code and data we use',
     credits: [
       { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI', use: 'Source for ported features: betrayal rewards, plus town and map tracker rules.', license: 'MIT' },
+      { name: 'Exiled Exchange 2', url: 'https://github.com/Kvan7/Exiled-Exchange-2', use: 'Path of Exile 2 item and stat data.', license: 'MIT' },
       { name: 'exile-leveling', url: 'https://github.com/HeartofPhos/exile-leveling', use: 'The campaign route, area data and gem sources.', license: 'MIT' },
       { name: 'GemCheck', url: 'https://github.com/Lebedevsd/GemCheck', use: 'Transfigured gem colours and the Divine Font maths.', license: 'MIT' },
       { name: 'NeverSink filter', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', use: 'The loot filter base and its alert sounds.', license: 'MIT' },

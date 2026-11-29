@@ -5,6 +5,13 @@ import { buildItemIndexes, buildStatIndexes } from './build-indexes'
 export * from './interfaces'
 
 export let ITEM_DROP: DropEntry[]
+
+// woke: PoE 2's item and stat data (Exiled Exchange 2's, English only) sits in
+// data/poe2/en. Set before init by web/woke/game.ts (WOKEPOET-731).
+let DATA_GAME: 'poe1' | 'poe2' = 'poe1'
+export function useGameData (game: 'poe1' | 'poe2') { DATA_GAME = game }
+export const isPoe2Data = () => DATA_GAME === 'poe2'
+const langDir = (language: string) => DATA_GAME === 'poe2' ? 'poe2/en' : language
 export let CLIENT_STRINGS: TranslationDict
 export let CLIENT_STRINGS_REF: TranslationDict
 export let APP_PATRONS: Array<{ from: string, months: number, style: number }>
@@ -78,9 +85,9 @@ function itemNamesFromLines (items: Generator<BaseType>) {
 async function loadItems (language: string) {
   // woke: the three files load side by side (they were fetched one by one).
   const [ndjson, namesBuf, refNamesBuf] = await Promise.all([
-    fetch(`${import.meta.env.BASE_URL}data/${language}/items.ndjson`).then(r => r.text()),
-    fetch(`${import.meta.env.BASE_URL}data/${language}/items-name.index.bin`).then(r => r.arrayBuffer()),
-    fetch(`${import.meta.env.BASE_URL}data/${language}/items-ref.index.bin`).then(r => r.arrayBuffer())
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items.ndjson`).then(r => r.text()),
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items-name.index.bin`).then(r => r.arrayBuffer()),
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items-ref.index.bin`).then(r => r.arrayBuffer())
   ])
   useItems(ndjson, new Uint32Array(namesBuf), new Uint32Array(refNamesBuf))
 }
@@ -117,9 +124,9 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
 async function loadStats (language: string) {
   // woke: side by side, as in loadItems.
   const [ndjson, refBuf, matcherBuf] = await Promise.all([
-    fetch(`${import.meta.env.BASE_URL}data/${language}/stats.ndjson`).then(r => r.text()),
-    fetch(`${import.meta.env.BASE_URL}data/${language}/stats-ref.index.bin`).then(r => r.arrayBuffer()),
-    fetch(`${import.meta.env.BASE_URL}data/${language}/stats-matcher.index.bin`).then(r => r.arrayBuffer())
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/stats.ndjson`).then(r => r.text()),
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/stats-ref.index.bin`).then(r => r.arrayBuffer()),
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/stats-matcher.index.bin`).then(r => r.arrayBuffer())
   ])
   useStats(ndjson, new Uint32Array(refBuf), new Uint32Array(matcherBuf))
 }
@@ -209,13 +216,20 @@ export function stat (text: string) {
 export async function init (lang: string) {
   // woke: everything loads side by side; it used to be ten requests in a row.
   await Promise.all([
-    import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/en/client_strings.js`).then(m => { CLIENT_STRINGS_REF = m.default }),
+    import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${langDir('en')}/client_strings.js`).then(m => { CLIENT_STRINGS_REF = m.default }),
     fetch(`${import.meta.env.BASE_URL}data/item-drop.json`).then(r => r.json()).then(d => { ITEM_DROP = d }),
     fetch(`${import.meta.env.BASE_URL}data/patrons.json`).then(r => r.json()).then(d => { APP_PATRONS = d }),
     loadForLang(lang)
   ])
 
-  validateStats(DELAYED_STAT_VALIDATION, lang)
+  // woke: PoE 2's data lacks many of PoE 1's stats that code names up front;
+  // the tools using them are hidden there, so a missing one is only logged.
+  if (DATA_GAME === 'poe2') {
+    const missing = [...DELAYED_STAT_VALIDATION].filter(text => !STAT_BY_REF_V2(text))
+    if (missing.length) console.info(`[data] PoE 2 data lacks ${missing.length} PoE 1 stats`)
+  } else {
+    validateStats(DELAYED_STAT_VALIDATION, lang)
+  }
   for (const text of DELAYED_STAT_VALIDATION) CHECKED_STATS.add(text)
   DELAYED_STAT_VALIDATION.clear()
 }
@@ -274,7 +288,7 @@ export function useLiveData (lang: string, items: string, stats: string) {
 
 export async function loadForLang (lang: string) {
   await Promise.all([
-    import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${lang}/client_strings.js`).then(m => { CLIENT_STRINGS = m.default }),
+    import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${langDir(lang)}/client_strings.js`).then(m => { CLIENT_STRINGS = m.default }),
     loadItems(lang),
     loadStats(lang)
   ])

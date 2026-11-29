@@ -8,7 +8,8 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export function makeIndexFiles () {
-  const LANGUAGES = ['en', 'ru', 'cmn-Hant', 'ko']
+  // poe2/en: PoE 2's data (Exiled Exchange 2's, WOKEPOET-731).
+  const LANGUAGES = ['en', 'ru', 'cmn-Hant', 'ko', 'poe2/en']
 
   for (const lang of LANGUAGES) {
     const lineStarts = {

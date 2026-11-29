@@ -2,7 +2,7 @@
 // and checks its hashes; here it goes through the same checks as bundled data,
 // and is only used if it passes. Anything going wrong leaves the data as it was.
 import { MainProcess } from '@/web/background/IPC'
-import { useLiveData } from '@/assets/data'
+import { isPoe2Data, useLiveData } from '@/assets/data'
 import { hostRequest } from '../shared/host'
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
@@ -86,7 +86,8 @@ async function apply (language: string, version: number) {
 // Data downloaded on an earlier run. Before anything needs it, at startup and
 // after a language change (which goes back to the bundled data).
 export async function useDownloadedData (language: string) {
-  if (!MainProcess.isElectron) return
+  // PoE 2's data ships with the app only for now (WOKEPOET-731).
+  if (!MainProcess.isElectron || isPoe2Data()) return
   inUse = null
   setShared(null)
   latestRequest++
@@ -129,7 +130,7 @@ function leagueStart (): number | null {
 
 // Every 6 hours, or every 30 minutes in the picked league's first two weeks.
 export function startLiveDataChecks (getLanguage: () => string, leagueStartedAt: () => number | null = () => null) {
-  if (!MainProcess.isElectron) return
+  if (!MainProcess.isElectron || isPoe2Data()) return
   currentLanguage = getLanguage
   startedAtOf = leagueStartedAt
   tick = () => {
