@@ -1877,7 +1877,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
   // All loot opens as its full ruler and folds when its name is pressed; the
-  // page's ground sits beside its own ruler (Guy's V1).
+  // page's ground sits in a side panel beside it (Guy's S1).
   await expect(page.locator('[data-loot-all-open]')).toHaveAttribute('aria-expanded', 'true')
   const ruler = await page.locator('[data-currency-page-ruler]').boundingBox()
   const ground = await page.locator('[data-loot-page-preview]').boundingBox()
@@ -1885,6 +1885,11 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await page.locator('[data-loot-all-open]').click()
   await expect(page.locator('[data-loot-all-prices]')).toBeVisible()
   await page.locator('[data-loot-all-open]').click()
+  // The ground is its own panel and folds to a strip (Guy's S1).
+  await page.locator('[data-loot-ground-fold]').click()
+  await expect(page.locator('[data-currency-pile]')).toHaveCount(0)
+  await page.locator('[data-loot-ground-open]').click()
+  await expect(page.locator('[data-currency-pile]')).toBeVisible()
   await page.getByRole('tab', { name: /^Style/ }).click()
   await expect(page.locator('[data-loot-look]')).toBeVisible()
   await overlay.snap('style tab')
