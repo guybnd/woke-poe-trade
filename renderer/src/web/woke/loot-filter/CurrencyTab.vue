@@ -200,15 +200,15 @@
     <slot name="after" />
   </div>
   <aside v-if="PILES[kind] || baseItems.length" :class="[$style.side, { [$style.shut]: !groundOpen }]" data-loot-page-preview>
-    <button v-if="!groundOpen" type="button" :class="$style.strip" title="Open the ground: how this page's loot drops as it is now" aria-label="Open On the ground" data-loot-ground-open @click="groundOpen = true">
-      <i class="fas fa-chevron-left text-xs" aria-hidden="true" /><span>On the ground</span>
+    <button v-if="!groundOpen" type="button" :class="$style.strip" title="Open the drops preview: how this page's loot drops as it is now" aria-label="Open Drops preview" data-loot-ground-open @click="groundOpen = true">
+      <i class="fas fa-chevron-left text-xs" aria-hidden="true" /><span>Drops preview</span>
     </button>
     <div v-else :class="$style.sideIn" class="w-scroll">
       <MapsPile v-if="PILES[kind]" :doc="store.doc.value" :priced="pricedNames" :pile="PILES[kind]!.pile" :hint="PILES[kind]!.hint" @go="goTo">
-        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the ground to a strip" aria-label="Fold On the ground" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
+        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
       </MapsPile>
       <CurrencyPile v-else :items="items" :cfg="eff" :faint="faintActive" :tip="tipOf" @go="goTo">
-        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the ground to a strip" aria-label="Fold On the ground" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
+        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
       </CurrencyPile>
     </div>
   </aside>

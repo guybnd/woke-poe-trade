@@ -4,7 +4,7 @@
        a mix of every kind of map, each run through the filter as it is now. -->
   <div :class="$style.wrap">
     <div :class="$style.bar">
-      <b :class="$style.title">On the ground</b>
+      <b :class="$style.title">Drops preview</b>
       <slot name="bar" />
       <WButton size="sm" variant="ghost" icon="fas fa-dice" @click="seed++">Drop a new pile</WButton>
       <WChip clickable :active="ghosts" @click="ghosts = !ghosts">Show hidden, struck through</WChip>
