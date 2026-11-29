@@ -253,6 +253,7 @@ import { useI18nNs } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import { requestTradeResultList, requestResults, createTradeRequest, clearTradeCache, PricingResult, SearchResult } from './pathofexile-trade'
 import { getTradeEndpoint, preventQueueCreation, RATE_LIMIT_RULES } from './common'
+import { forActiveGame, tradeSitePath } from './poe2-trade'
 import { clearDriverCaches } from '@/web/woke/price-insight/drivers'
 import { measuredDrivers } from '@/web/woke/price-insight/check-state'
 import { AppConfig, rootFontPx } from '@/web/Config'
@@ -674,8 +675,8 @@ export default defineComponent({
 
     function makeTradeLink () {
       return (searchResult.value)
-        ? `https://${getTradeEndpoint()}/trade/search/${props.filters.trade.league}/${searchResult.value.id}`
-        : `https://${getTradeEndpoint()}/trade/search/${props.filters.trade.league}?q=${JSON.stringify(createTradeRequest(props.filters, props.stats))}`
+        ? `https://${getTradeEndpoint()}${tradeSitePath('search', props.filters.trade.league)}/${searchResult.value.id}`
+        : `https://${getTradeEndpoint()}${tradeSitePath('search', props.filters.trade.league)}?q=${JSON.stringify(forActiveGame(createTradeRequest(props.filters, props.stats)))}`
     }
 
     const { t } = useI18nNs('trade_result')

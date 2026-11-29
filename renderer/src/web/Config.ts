@@ -1,6 +1,7 @@
 import { reactive as deepReactive, shallowRef, toRaw, watch } from 'vue'
 import { configForDisk } from './woke/shared/config-disk'
 import { Host } from '@/web/background/IPC'
+import { isPoe2Data } from '@/assets/data'
 import { HostConfig, ShortcutAction } from '@ipc/types'
 import type * as widget from './overlay/widgets'
 import { wokeGlobalShortcuts, wokeShortcutsFor } from './woke/shortcuts'
@@ -175,7 +176,8 @@ export async function initConfig () {
 
 export function poeWebApi () {
   const { language, useIntlSite } = AppConfig()
-  if (useIntlSite) {
+  // woke: PoE 2's trade site and its English-only data (WOKEPOET-732).
+  if (useIntlSite || isPoe2Data()) {
     return 'www.pathofexile.com'
   }
   switch (language) {

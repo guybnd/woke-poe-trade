@@ -350,8 +350,11 @@ export function filterPseudo (ctx: FiltersCreationContext) {
       }
     }
 
+    // woke: PoE 2's data lacks some of PoE 1's pseudo stats; PoE 1 has them all.
+    const pseudoStat = pseudoStatByRef(rule.pseudo)
+    if (!pseudoStat) continue
     const filter = calculatedStatToFilter({
-      stat: pseudoStatByRef(rule.pseudo)!,
+      stat: pseudoStat,
       type: ModifierType.Pseudo,
       sources: sources
     }, ctx.searchInRange, ctx.item)
