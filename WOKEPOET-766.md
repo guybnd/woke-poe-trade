@@ -1,0 +1,52 @@
+---
+id: WOKEPOET-766
+title: 'Loot filter: the Legend is its own tab, next to Preview'
+status: Done
+priority: None
+effort: None
+assignee: unassigned
+tags:
+  - loot-filter
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-11-29T15:08:41.085Z'
+    comment: Created ticket.
+    id: a-2026-11-29t15-08-41-085z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged: Legend tab after Preview on every filter; Loot page links open it
+      on their class; ? page back to tiles.
+    completionComment: true
+    date: '2026-11-29T15:08:53.751Z'
+    id: c-2026-11-29t15-08-53-751z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-29T15:08:54.455Z'
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1173'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
+---
+Guy picked D on https://claude.ai/artifact/KNwQYwx7oTo4LEh1bp3m6a. PR https://github.com/guybnd/woke-poe-trade/pull/1173 merged.
