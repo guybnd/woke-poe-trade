@@ -384,7 +384,7 @@ const cardParts = computed<LabelPart[]>(() => {
   const out: LabelPart[] = [
     { key: 'ground', text: `${step} · ${price}`, colour: look.background ? cssColour(look.background) : undefined, tip: `Box and size: the ${step} step, from its price` },
     { key: 'edge', text: catName.value, colour: look.border ? cssColour(look.border) : undefined, tip: `Edge: the ${catName.value} section` },
-    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: rarity ? undefined : look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
+    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
   ]
   if (look.icon) out.push({ key: 'icon', text: `${look.icon.color} ${look.icon.shape.toLowerCase()}`, glyph: shapeGlyph(look.icon.shape), colour: poeColour(look.icon.color), tip: `Map icon: ${look.icon.color} ${look.icon.shape}` })
   return out

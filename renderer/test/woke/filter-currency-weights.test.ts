@@ -6,7 +6,7 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, ALL_CATEGORIES, applyCurrency, categoryOf, currencyItems, defaultCurrency, minStack, normalizeCurrency, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts, subgroupOf, currencyLook, levelOf, strictMult, scaled, tierGuess, divineChaos, withEdit, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, ALL_CATEGORIES, applyCurrency, categoryOf, currencyItems, defaultCurrency, minStack, normalizeCurrency, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts, subgroupOf, currencyLook, currencyFullLook, levelOf, strictMult, scaled, tierGuess, divineChaos, withEdit, kindOf } from '@/web/woke/loot-filter/currency-weights'
 import { normalizeItemEdit } from '@/web/woke/loot-filter/currency-settings'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
@@ -398,6 +398,11 @@ describe('currency weights', () => {
     expect(currencyLook(3, 'jewplain', c).background?.slice(0, 3)).toEqual([90, 15, 65])
     expect(icon(3, 'sgveil')).toMatchObject({ color: 'White', shape: 'Hexagon' })
     expect(icon(3, 'lgheist')).toMatchObject({ color: 'Grey', shape: 'Pentagon' })
+    // Previews show the text the game draws: the items' rarity colour (Legend, header strips, cards).
+    expect(currencyFullLook(2, 'uniqplain', c).text?.slice(0, 3)).toEqual([175, 96, 37])
+    expect(currencyFullLook(3, 'jewabyss', c).text?.slice(0, 3)).toEqual([255, 255, 119])
+    expect(currencyFullLook(3, 'lgchron', c).text?.slice(0, 3)).toEqual([170, 158, 130])
+    expect(currencyFullLook(5, 'uniqplain', c).text?.slice(0, 3)).toEqual([255, 0, 0])
     expect(normalizeCurrency({ palette: 'vivid' } as never).palette).toBe('vivid')
     expect(normalizeCurrency({ palette: 'bogus' } as never).palette).toBeUndefined()
     const doc = parseFilter(SEMI)

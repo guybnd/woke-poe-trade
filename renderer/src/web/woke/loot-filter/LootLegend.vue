@@ -9,7 +9,8 @@
       </button>
     </div>
     <RareLegend v-if="kind === 'rares'" :look="config.presets.weights.look" :bases="bases" />
-    <div v-else :class="$style.grid" role="table" data-no-item-tip="section names, not items" :aria-label="`How ${kindName} look`">
+    <div v-if="rarityNote" :class="$style.note" data-legend-rarity-note>Text: each item's own rarity colour, <b style="color: #c8c8c8">white</b>, <b style="color: #8888ff">magic</b>, <b style="color: #ffff77">rare</b>, <b style="color: #af6025">unique</b>; shown here in the usual one.</div>
+    <div v-if="kind !== 'rares'" :class="$style.grid" role="table" data-no-item-tip="section names, not items" :aria-label="`How ${kindName} look`">
       <div :class="$style.row" role="row">
         <span role="columnheader" />
         <span v-for="s in STEPS" :key="s" role="columnheader" class="w-faint">{{ CSTEP_NAMES[s] }}</span>
@@ -29,7 +30,7 @@
 import { computed, ref } from 'vue'
 import LabelPreview from './LabelPreview.vue'
 import RareLegend from './RareLegend.vue'
-import { ALL_CATEGORIES, CLASS_ICON, CSTEP_NAMES, currencyFullLook, kindOf } from './currency-weights'
+import { ALL_CATEGORIES, CLASS_ICON, CSTEP_NAMES, currencyFullLook, kindOf, rarityTextOn } from './currency-weights'
 import type { CStep, LootKind } from './currency-weights'
 import { filterBases } from './weights'
 import { poeColour, shapeGlyph } from './colours'
@@ -45,6 +46,7 @@ const KINDS = NAMES.map(([id, name]) => {
   return { id, name, glyph: ic ? shapeGlyph(ic.shape) : '', colour: ic ? poeColour(ic.color) : 'inherit' }
 })
 const kind = ref<Kind>('currency')
+const rarityNote = computed(() => kind.value !== 'rares' && cats.value.some(c => rarityTextOn(1, c.id, props.config.presets.currency)))
 const kindName = computed(() => NAMES.find(n => n[0] === kind.value)?.[1] ?? '')
 const STEPS: CStep[] = [1, 2, 3, 4, 5]
 const cats = computed(() => ALL_CATEGORIES.filter(c => kindOf(c.id) === kind.value))
@@ -68,6 +70,7 @@ const bases = computed(() => {
 .grid { display: grid; grid-template-columns: max-content repeat(5, max-content); gap: 4px 10px; align-items: center; overflow-x: auto; font-size: var(--w-fs-xs); }
 .row { display: contents; }
 .name { color: var(--w-dim); }
+.note { font-size: var(--w-fs-xs); color: var(--w-dim); }
 .cell { display: inline-flex; align-items: center; gap: 3px; }
 .cell i { font-style: normal; }
 </style>

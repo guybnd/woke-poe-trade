@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter: the Legend, the section header strips and every Loot tab preview now show the text colour the game draws, the item's rarity colour (unique brown, rare yellow, magic blue; currency tan in league sections), the same as the filter.
 - Loot filter: a Legend shows every class's looks from Small to Tink, each with its map icon, drawn from your own settings. Open it from the Legend button on any Loot page or the ? in the filter window (Rare gear has its own tab there). Each Loot section header also shows a small strip of its five looks. The Alt+F card now names each part of the label under it (the step and price, the edge, the text colour, the map icon), and Preview marks with a 🌱 every drop the levelling rules keep or make louder, with a count at the top.
 - Loot filter: click the sound mark (the speaker or note) on any label in the editor to hear that sound, at the game's volume. It doesn't open the row.
 - Loot filter: hideouts (area level 1: Kingsmarch, the Menagerie, the Keepers' hideout) no longer count as levelling, so the levelling floors that keep supplies and every unique visible stop there. A hideout now follows your Loot prices and strictness, so cheap uniques and Portal Scrolls hide on a strict filter. The 'From the hideout' gate is now called 'From act 8' (area level 60 and up).

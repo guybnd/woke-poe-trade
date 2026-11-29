@@ -1238,8 +1238,20 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
 }
 
 // The whole look of a pile, for the tab's previews.
+// The text colour the game draws for a section's items when a rule sets
+// none (rarityText): its usual rarity, for previews (Legend, header strips,
+// cards, piles), so they show what the game shows (Guy 2026-11-29: text says
+// the rarity, in every section).
+const GAME_RARE: Rgb = [255, 255, 119]
+const GAME_TEXT: Record<string, Rgb> = { uniques: [175, 96, 37], jewels: GAME_RARE, special: GAME_RARE, flasks: [136, 136, 255], league: [170, 158, 130] }
+const RARE_LEAGUE = new Set(['lgheist', 'lgexped', 'lgheistgear'])
+export function gameTextOf (cat: string): Rgb {
+  return RARE_LEAGUE.has(cat) ? GAME_RARE : GAME_TEXT[kindOf(cat)] ?? [200, 200, 200]
+}
 export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>): StylePatch {
-  return { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
+  const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
+  if (rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat), 255]
+  return look
 }
 
 export interface CurrencyCompiled {
