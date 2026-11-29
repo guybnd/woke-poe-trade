@@ -1286,7 +1286,8 @@ const RARITY_KINDS = new Set<LootKind>(['uniques', 'jewels', 'special', 'flasks'
 export function rarityText (blocks: FilterBlock[], cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette'>>): void {
   for (const b of blocks) {
     const cat = catOf.get(b)
-    if (!cat || b.visibility !== 'Show' || ownText.has(b) || cfg.cats[cat]?.text || !classicOf(cat, cfg) || !RARITY_KINDS.has(kindOf(cat))) continue
+    // Tink keeps its red text.
+    if (!cat || b.visibility !== 'Show' || b.tier === 's5' || ownText.has(b) || cfg.cats[cat]?.text || !classicOf(cat, cfg) || !RARITY_KINDS.has(kindOf(cat))) continue
     b.actions = b.actions.filter(x => x.key !== 'SetTextColor')
   }
 }
