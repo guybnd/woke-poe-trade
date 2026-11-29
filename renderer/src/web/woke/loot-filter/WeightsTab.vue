@@ -184,6 +184,7 @@ import { WButton, WChip, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
 import RareLegend from './RareLegend.vue'
+import { LOOK_SWATCH } from './look-swatch'
 import { rareLegendAsk } from './gear-drag'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -592,27 +593,6 @@ const changed = computed(() => {
 })
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
-const LOOK_SWATCH: Record<LookKey, string> = {
-  qual: '#ff7ad9',
-  synth: '#6eaaff',
-  fract: '#ffffff',
-  infl: '#be78ff',
-  eld: '#ff9628',
-  abyss: '#3cc88c',
-  ench: '#b4e1ff',
-  l6: '#ebffeb',
-  cruc: '#ff6e3c',
-  strand: '#78e6e6',
-  l5: '#82eb82',
-  fated: '#ffcd82',
-  mirr: '#a0c8ff',
-  corr: '#d22828',
-  tier: 'linear-gradient(90deg,#5a501e,#968228,#d2b432,#ffd700)',
-  exotic: 'linear-gradient(90deg,#ff78b4,#ff32c8)',
-  exotop: '#ffffff',
-  rarity: 'linear-gradient(90deg,#ffa500,#ffff77,#beb43c,#3c64ff,#8888ff)',
-  score: 'linear-gradient(90deg,#232323,#141400,#004b1e,#2f004a)'
-}
 const dragKey = ref<LookKey | null>(null)
 const dragOver = ref<LookCol | null>(null)
 function lookList (ch: LookCol): LookKey[] {

@@ -350,7 +350,7 @@
     <!-- The tutorial (filter-tour.ts): the first-open tour, and the ? page. -->
     <TourCard v-if="tourOn" :key="tourRun" :steps="FILTER_TOUR_STEPS" :tour="FILTER_TOUR" label="Loot filter tour" :scope="`#widget-${config.wmId} `"
       :replay="tourReplay" spot need-first data-filter-tour @end="endTour" />
-    <FilterHelp v-if="helpOpen" :config="config" :top="headHeight" @close="helpOpen = false" @replay="replayTour" @show="showMe" />
+    <FilterHelp v-if="helpOpen" :key="helpLegend ? `legend${legendAsk}` : 'tiles'" :config="config" :store="store" :legend="helpLegend" :top="headHeight" @close="helpOpen = false; helpLegend = false" @replay="replayTour" @show="showMe" />
 
     <template #footer>
       <!-- Unsaved (as on the Atlas tree): a gold frame, a stamp and a bigger
@@ -412,6 +412,7 @@ const LootTab = defineAsyncComponent(() => import('./LootTab.vue'))
 // The tutorial loads when it shows.
 const TourCard = defineAsyncComponent(() => import('../shared/TourCard.vue'))
 const FilterHelp = defineAsyncComponent(() => import('./FilterHelp.vue'))
+import { legendAsk } from './legend-ask'
 import { FILTER_HELP, FILTER_TOUR, FILTER_TOUR_STEPS, SAMPLE_ITEM } from './filter-tour'
 import type { HelpTile } from './filter-tour'
 import { hintsOff, isHintDone, overlayOpen, retireHint } from '../shared/hints'
@@ -1495,6 +1496,9 @@ const panel = ref<InstanceType<typeof WPanel> | null>(null)
 const tourRun = ref(0)
 const tourReplay = ref(false)
 const helpOpen = ref(false)
+// A Loot page's Legend button opens it on the Legend.
+const helpLegend = ref(false)
+watch(legendAsk, at => { if (Date.now() - at < 15_000) { helpLegend.value = true; helpOpen.value = true } }, { immediate: true })
 // Read once a run: the last card retires it, and stays up until closed.
 const tourWanted = ref(!isHintDone(FILTER_TOUR))
 const tourOn = computed(() => tourWanted.value && overlayOpen.value && ours.value && !!props.store.doc.value && props.config.wmWants === 'show' && !helpOpen.value &&

@@ -71,6 +71,7 @@
     <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
       <span :class="$style.ownHead">
         <b>{{ PAGE_LABEL }}</b>
+        <button type="button" :class="$style.legendBtn" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open data-goto-spot="loot-legend" @click="askLegend()"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
         <span v-if="!c.rulers[kind] && c.offBy[kind] == null" class="w-faint text-xs">as All loot: drag a handle or click a dot to change it for {{ KIND_NAME[kind] }} only</span>
         <span v-else class="text-xs">its own, over All loot{{ c.rulers[kind] ? '; Strictness still moves it' : '' }}</span>
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
@@ -103,6 +104,7 @@
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :item="g.cat.art" size="sm" />
         <span :class="$style.catName">{{ g.cat.name }}</span>
+        <span :class="$style.ladStrip" :title="`${g.cat.name}: how Small to Tink look`" data-currency-ladder><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)" /></span>
         <span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
         <span v-if="c.rulers[g.cat.id]" :class="$style.edited">own ruler</span>
         <span :class="$style.count">{{ g.shown }} of {{ g.all }} show</span>
@@ -248,6 +250,8 @@ import { levelsOn } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
 import { toggleNotAvg } from './currency-settings'
 import { MAP_STYLES, PALETTES } from './currency-weights'
+import { cssColour } from './label-style'
+import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn } from './currency-weights'
 import { LEVEL_NAMES } from './strictness'
@@ -635,6 +639,13 @@ function setCatIcon (id: string, p: { shape?: string, color?: string }) {
 const hexOf = (rgb: number[]) => '#' + rgb.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('')
 const rgbOf = (hex: string): [number, number, number] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 
+// The section's look from Small to Tink, as a strip on its header (Guy
+// 2026-11-29, idea 8).
+const LADDER_STEPS = [1, 2, 3, 4, 5] as const
+function miniLook (s: 1 | 2 | 3 | 4 | 5, cat: string) {
+  const l = currencyFullLook(s, cat, c.value)
+  return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent' }
+}
 function setBias (cat: string, v: number) {
   const next = Object.fromEntries(Object.entries(c.value.bias).filter(([k]) => k !== cat))
   if (v !== 100) next[cat] = v
@@ -757,6 +768,10 @@ function chaosText (v: number): string {
 .catName { font-size: var(--w-fs-sm); color: #e2d3ad; white-space: nowrap; }
 /* One row of dots, cut off when the header is crowded (a squeezed wrap made
    one dot a line and the header as tall as the category). */
+.legendBtn { font-size: var(--w-fs-xs); color: var(--w-dim); padding: 0 6px; }
+.legendBtn:hover { color: var(--w-accent); }
+.ladStrip { display: inline-flex; gap: 2px; flex: none; }
+.ladStrip i { width: 14px; height: 8px; border: 1.5px solid transparent; display: block; }
 .dots { display: flex; gap: 2px; flex-wrap: nowrap; overflow: hidden; max-width: 10rem; min-width: 0; flex: 0 1 auto; }
 .dots i { width: 7px; height: 7px; border-radius: 1px; display: block; flex: none; }
 .subHead { display: flex; align-items: center; gap: 8px; padding: 3px 2px; margin-top: 2px; border-bottom: 1px solid var(--w-line); }
