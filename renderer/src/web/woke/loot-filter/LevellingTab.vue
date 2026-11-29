@@ -61,7 +61,8 @@ import type { LootFilterStore } from './store'
 
 const props = defineProps<{ config: LootFilterWidget, store: LootFilterStore }>()
 const c = computed(() => props.config.presets.currency)
-const INFO = `The Loot tab's rules for acts 1 to 10 and hideouts. Hideouts are area level 1, where the levelling rules don't apply: there your Loot prices and strictness decide.
+const INFO = `The Loot tab's rules for acts 1 to 10 and hideouts.
+- Hideouts are area level 1: no levelling rules there, your Loot prices and strictness decide.
 - Everywhere: one look from Act 1 to the endgame.
 - Levelling rules keep supplies, uniques and gems visible below maps when their price would hide them.
 - They stop at area level 68 by themselves: no filter to switch.`
