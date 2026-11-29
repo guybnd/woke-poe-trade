@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-730
 title: 'PoE2 1: game switch (detect game, PoE2 folders, hide PoE1-only tools)'
-status: Ready
+status: Done
 priority: High
 effort: M
 assignee: unassigned
@@ -51,6 +51,39 @@ history:
     to: Ready
     user: Agent
     date: '2026-11-29T01:31:31.869Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1131: experimental PoE1/PoE2/Auto game switch; PoE2 paths and
+      window; non-ported tools hidden in PoE2. Release note added; no other docs
+      needed.
+    completionComment: true
+    date: '2026-11-29T03:37:05.646Z'
+    id: c-2026-11-29t03-37-05-646z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-29T03:37:06.168Z'
 needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1131'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 Guy's picks: one app + game switch (A), 0.5 now (B). Auto-detect running game, no prompt; Settings PoE1/PoE2 choice. PoE2 log/config/filter folders. PoE1-only modules hidden in PoE2. PoE2 data never loads in PoE1.
