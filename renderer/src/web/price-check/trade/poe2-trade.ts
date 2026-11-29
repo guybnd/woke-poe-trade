@@ -99,7 +99,8 @@ export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeReq
 export function poe2Leagues (json: unknown): string[] {
   const result = (json as { result?: Array<{ id?: unknown, realm?: unknown }> } | null)?.result ?? []
   return result
-    .filter(l => typeof l.id === 'string' && (l.realm == null || l.realm === 'poe2'))
+    .filter(l => typeof l.id === 'string' && l.realm === 'poe2')
     .map(l => l.id as string)
     .filter(id => !/hardcore|\bHC\b|SSF/i.test(id))
+    .sort((a, b) => Number(b === 'Standard') - Number(a === 'Standard'))
 }

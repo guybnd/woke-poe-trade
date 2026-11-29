@@ -131,6 +131,7 @@ import { ItemFilters } from './filters/interfaces.js'
 import { configModelValue, configProp, findWidget } from '../settings/utils.js'
 import type { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { useLeagues } from '../background/Leagues'
+import { isPoe2Data } from '@/assets/data'
 import { priceView } from '@/web/woke/price-insight/view'
 
 export default defineComponent({
@@ -143,14 +144,22 @@ export default defineComponent({
     const leagues = useLeagues()
     const { t } = useI18nNs('price_check')
 
+    // woke: PoE 2's league is its own (background/Leagues.ts), so PoE 1's pick stays.
+    const poe2 = isPoe2Data()
+    const currentLeague = () => poe2 ? leagues.selectedId.value : props.config.leagueId
+    const setLeague = (value: string | undefined) => {
+      if (poe2) leagues.selectedId.value = value
+      else props.config.leagueId = value
+    }
+
     return {
       t,
-      leagueId: configModelValue(() => props.config, 'leagueId'),
+      leagueId: poe2 ? computed<string | undefined>({ get: currentLeague, set: setLeague }) : configModelValue(() => props.config, 'leagueId'),
       customLeagueId: computed<string>({
-        get: () => !leagues.list.value.some(league => league.id === props.config.leagueId)
-          ? props.config.leagueId ?? ''
+        get: () => !leagues.list.value.some(league => league.id === currentLeague())
+          ? currentLeague() ?? ''
           : '',
-        set: (value) => { props.config.leagueId = value }
+        set: (value) => { setLeague(value) }
       }),
       accountName: configModelValue(() => props.config, 'accountName'),
       showSeller: configModelValue(() => configWidget.value, 'showSeller'),
@@ -202,7 +211,7 @@ export default defineComponent({
       }),
       leagues,
       onlineFilter: {
-        get league () { return props.config.leagueId! },
+        get league () { return currentLeague()! },
         get offline () { return false },
         get listed () { return null },
         get onlineInLeague () { return false },

@@ -656,7 +656,8 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     applyFlaskHybridMod(ctx)
   }
 
-  const hasEmptyModifier = showHasEmptyModifier(ctx)
+  // woke: PoE 1's open-affix search; PoE 2's data has no stats for it.
+  const hasEmptyModifier = isPoe2Data() ? false : showHasEmptyModifier(ctx)
   if (hasEmptyModifier !== false) {
     ctx.filters.push({
       tradeId: ['item.has_empty_modifier'],
