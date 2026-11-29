@@ -124,7 +124,7 @@ describe('rare weights', () => {
     expect(new Set(all).size).toBe(all.length)
   })
 
-  it('tints the text by base rank per rarity, Big on dark purple, one yellow hexagon (Guy 2026-11-29)', () => {
+  it('tints the text by base rank per rarity, Big on dark purple, hexagon in the step colour (Guy 2026-11-29)', () => {
     const doc = parseFilter(SEMI)
     const bases = filterBases(doc).filter(b => b.cls && BASE_FACTS[b.name])
     const { it } = randomRare(rng(5), bases)
@@ -138,8 +138,8 @@ describe('rare weights', () => {
     expect(text('Rare', 'x2')).toBe('255 120 180 255')
     const big = weightLook({ ...it, rarity: 'Rare', rank: 'r2', corruption: 'no' } as WeightItem, w.look, 4)
     expect(big.find(a => a.key === 'SetBackgroundColor')?.args.join(' ')).toBe('47 0 74 255')
-    expect(big.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Yellow', 'Hexagon'])
-    expect(big.find(a => a.key === 'PlayEffect')?.args).toEqual(['Yellow'])
+    expect(big.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Purple', 'Hexagon'])
+    expect(big.find(a => a.key === 'PlayEffect')?.args).toEqual(['Purple'])
   })
   for (const need of [0.25, 2, 4, 16, 64]) {
     it(`every rare lands on its weight's step (line ${need})`, () => {
