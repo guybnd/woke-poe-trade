@@ -1461,7 +1461,9 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
   // Ctrl + Z on the card undoes it.
   await page.keyboard.press('Control+z')
-  await expect(page.locator('[data-currency-card-now]')).not.toContainText('Big')
+  // (12 Chaos is 12c: Big from 10c on every level now, so the pile itself
+  // stays Big; the undone part is the step set by hand.)
+  await expect(card.locator('[data-currency-card-mode-always]')).not.toHaveText('Always show · Big')
 })
 
 test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
@@ -1685,12 +1687,14 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
   await overlay.snap('loot section rows, wide')
   await page.locator('[data-loot-ground-open]').click()
+  // Its own tab (pick D): a Loot page's link opens it on that class.
   await page.locator('[data-currency-page-ruler] [data-loot-legend-open]').click()
+  await expect(page.getByRole('tab', { name: /^Legend/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
   await page.locator('[data-legend-kind="rares"]').click()
   await expect(page.locator('[data-rare-legend]')).toBeVisible()
   await overlay.snap('loot legend')
-  await page.locator('[data-filter-help-close]').click()
+  await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-loot-legend]')).toHaveCount(0)
 })
 
@@ -1859,12 +1863,13 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(page.getByRole('group', { name: 'Where each step starts', exact: true })).toBeVisible()
   await expect(page.locator('[data-currency-pile]')).toBeVisible()
   await expect(page.locator('[data-currency-cat="orbs"]')).toBeVisible()
-  // Strictness by level name (Guy's H1): one level up, every step's price 25% higher.
+  // Strictness by level name (Guy's H1): one level up, the min price a slot
+  // goes to Strict's 0.42c; the louder steps stay at their prices (Guy's F1).
   await page.getByRole('slider', { name: 'Strictness' }).fill('3')
   await expect(page.locator('[data-currency-strict-level]')).toHaveText('Strict')
-  await expect(page.locator('[data-currency-strict-level]')).toHaveAttribute('title', /^Steps \+25%, every page(; Gear line [+-]?\d+)?$/)
+  await expect(page.locator('[data-currency-strict-level]')).toHaveAttribute('title', /^Loot shows from 0\.42c a slot(; Gear line [+-]?\d+)?$/)
   // The steps sit on one price ruler; a handle's value is the price after Strictness.
-  await expect(page.getByRole('spinbutton', { name: 'Normal from this many chaos', exact: true })).toHaveValue('1.3')
+  await expect(page.getByRole('spinbutton', { name: 'Normal from this many chaos', exact: true })).toHaveValue('1')
   await expect(page.locator('[data-currency-cat="orbs"] [data-loot-section-mode]').getByRole('button')).toHaveAccessibleName('Orbs: By price estimate')
   await page.waitForTimeout(500)
   await overlay.snap('currency weights tab')
@@ -1984,6 +1989,27 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   expect(label).toBeTruthy()
 })
 
+// The Always on page (Guy's A1, 2026-11-29): what Strictness and prices don't
+// decide, in one list, with Reset on what you set.
+test('Always on: lists Always sections and rows you set, and Reset takes one back', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, items: { 'Divine Orb': { step: 5 }, 'Portal Scroll': { step: 0 } }, catMode: { tattoos: 'off' } } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await page.locator('[data-loot-class="always"]').click()
+  const always = page.locator('[data-always-on]')
+  await expect(always).toBeVisible()
+  await expect(always.locator('[data-always-row="sec:uniqboss"]')).toContainText('by default')
+  await expect(always.locator('[data-always-row="step:Divine Orb"]')).toContainText('Tink')
+  await overlay.snap('always on page')
+  await always.locator('[data-always-tab="hidden"]').click()
+  await expect(always.locator('[data-always-row="sec:tattoos"]')).toBeVisible()
+  await expect(always.locator('[data-always-row="hid:Portal Scroll"]')).toBeVisible()
+  await always.locator('[data-always-row="hid:Portal Scroll"]').getByRole('button', { name: 'Reset' }).click()
+  await expect(always.locator('[data-always-row="hid:Portal Scroll"]')).toHaveCount(0)
+})
+
 // NeverSink retired (Guy's full cut, 2026-11-28): with no filter file at all,
 // our own filter loads, strictness works on it, and a save writes our file.
 test('our own filter: no file needed, strictness on the Loot tab, saved as our file', async ({ overlay, fakeApp }) => {
@@ -1997,7 +2023,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-loot-strict-maps]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /^NeverSink/ })).toHaveCount(0)
   // Our own filter's window: Loot, Gear, Style, Preview and History, no file tabs.
-  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^History/])
+  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^Legend/, /^History/])
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
   // All loot opens as its full ruler and folds when its name is pressed; the

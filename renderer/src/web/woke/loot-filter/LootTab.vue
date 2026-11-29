@@ -21,6 +21,7 @@
       </template>
     </nav>
     <OwnRulesPage v-if="sel === 'own'" :store="store" :config="config" :class="$style.main" />
+    <AlwaysOnPage v-else-if="sel === 'always'" :store="store" :config="config" :class="$style.main" @open="openAt" />
     <CurrencyTab v-else-if="PRICED.has(sel)" :key="sel" :kind="lootKind" :store="store" :config="config" :focus-item="focusItem" top-to="[data-loot-all-top]" :class="$style.main">
       <template v-if="sel === 'maps'" #extra><MapsTab :config="config" /></template>
       <template v-if="sel === 'jewels'" #after><JewelsTab :store="store" :config="config" @open-rule="r => emit('open-rule', r)" @open-unique="openUnique" /></template>
@@ -45,6 +46,8 @@ import RecipesTab from './RecipesTab.vue'
 import LevellingTab from './LevellingTab.vue'
 import PresetsTab from './PresetsTab.vue'
 import OwnRulesPage from './OwnRulesPage.vue'
+import AlwaysOnPage from './AlwaysOnPage.vue'
+import { alwaysLists, mineCount } from './always-on'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { LootKind } from './currency-weights'
@@ -66,10 +69,10 @@ const emit = defineEmits<{
 // The classes, in the order Guy picked (round 1 and 2 mockups), each with an
 // item's art that stands for it (Guy 2026-11-28: "this needs icons").
 type Ns = 'ITEM' | 'UNIQUE' | 'GEM' | 'DIVINATION_CARD'
-type ClassId = 'own' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'recipes' | 'levelling'
+type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'recipes' | 'levelling'
 interface Row { id: ClassId, name: string, art?: string, ns?: Ns, fa: string }
 const GROUPS: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
-  { id: 'own', name: '', rows: [{ id: 'own', name: 'Your rules', fa: 'fas fa-sliders-h' }] },
+  { id: 'own', name: '', rows: [{ id: 'own', name: 'Your rules', fa: 'fas fa-sliders-h' }, { id: 'always', name: 'Always on', fa: 'fas fa-thumbtack' }] },
   {
     id: 'drops',
     name: 'Currency & drops',
@@ -104,29 +107,39 @@ const GROUPS: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> 
 
 // Classes prices decide already: one engine and one switch for both.
 const PRICED = new Set<ClassId>(['currency', 'gold', 'fragments', 'cards', 'uniques', 'gems', 'maps', 'jewels', 'league', 'flasks'])
-const SPOT: Partial<Record<ClassId, string>> = { gold: 'loot-gold', levelling: 'loot-levelling', flasks: 'loot-flasks' }
+const SPOT: Partial<Record<ClassId, string>> = { always: 'loot-always', gold: 'loot-gold', levelling: 'loot-levelling', flasks: 'loot-flasks' }
 // Presets that still mean something, on the page they belong to.
 const RECIPE_PRESETS: ReadonlyArray<keyof Presets> = ['chaosRecipe']
 const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
 
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''
+  if (id === 'always') return props.config.presets.currency.on && mine.value ? String(mine.value) : ''
   if (id === 'recipes' || id === 'levelling') return ''
   return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? 'On' : 'Off'
 }
 
+// The Always on row's count: what you set yourself there.
+const mine = computed(() => mineCount(alwaysLists(props.config.presets.currency, props.store.currencyItems.value)))
 const sel = ref<ClassId>('currency')
 const focusItem = ref<string | null>(null)
 watch(() => props.focus, f => {
   // Cleared between two jumps to the same row, so the second one scrolls too.
   if (!f) { focusItem.value = null; return }
   if (f === 'own') { sel.value = 'own'; focusItem.value = null; return }
+  if (f === 'always') { sel.value = 'always'; focusItem.value = null; return }
   const at = lootFocus(f)
   // Special gear lives on the Gear tab.
   if (!at || at.cls === 'special') return
   sel.value = at.cls
   focusItem.value = at.item
 }, { immediate: true })
+// A row on Always on opens on its own page.
+function openAt (at: { kind: LootKind, item: string | null }) {
+  if (!PRICED.has(at.kind as ClassId)) return
+  sel.value = at.kind as ClassId
+  focusItem.value = at.item
+}
 // A unique jewel opens on the Uniques page, which owns it (Guy's U1).
 function openUnique (name: string) {
   sel.value = 'uniques'

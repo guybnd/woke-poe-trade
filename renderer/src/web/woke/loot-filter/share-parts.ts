@@ -7,7 +7,7 @@
 import type { Presets } from './presets'
 import { defaultPresets, normalizePresets } from './presets'
 import type { CurrencySettings } from './currency-settings'
-import { ALL_CATEGORIES, RECIPES, kindOf } from './currency-weights'
+import { ALL_CATEGORIES, RECIPES, kindOf, slotFollows } from './currency-weights'
 
 export const SHARE_PARTS = [
   { key: 'loot', label: 'All loot: ruler, steps, bias' },
@@ -60,7 +60,7 @@ const FIELD_PAGE: Partial<Record<keyof CurrencySettings, SharePart>> = {
   notAvg: 'uniques'
 }
 // Never shared: worked out on the fly.
-const SKIP_FIELDS = new Set(['sizeOn'])
+const SKIP_FIELDS = new Set(['sizeOn', 'estLine'])
 // Loot fields keyed by section even though they look like plain objects of
 // settings: none so far. Fields keyed by step ('steps') are All loot.
 const BY_STEP = new Set(['steps'])
@@ -77,7 +77,17 @@ export function partOfPreset (k: string): SharePart | null {
 const clone = <T>(x: T): T => x === undefined ? x : JSON.parse(JSON.stringify(x))
 const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 
-function mergeCurrency (base: CurrencySettings, from: CurrencySettings, parts: ReadonlySet<SharePart>, catOf: CatOf): CurrencySettings {
+// Settings saved before per slot (an old share code, say) moved to it at this
+// level first, so no page mixes the two price scales.
+function perSlot (c: CurrencySettings, strictness: string | null): CurrencySettings {
+  if (c.slotV === 1) return c
+  const out = clone(c)
+  slotFollows(out, strictness)
+  return out
+}
+function mergeCurrency (base0: CurrencySettings, from0: CurrencySettings, parts: ReadonlySet<SharePart>, catOf: CatOf, strictness: string | null): CurrencySettings {
+  const base = perSlot(base0, strictness)
+  const from = perSlot(from0, strictness)
   const b = base as unknown as Record<string, unknown>
   const f = from as unknown as Record<string, unknown>
   const out: Record<string, unknown> = {}
@@ -117,7 +127,7 @@ function mergeCurrency (base: CurrencySettings, from: CurrencySettings, parts: R
 
 // `base` with the given parts taken from `from`. Edits, own rules and locked
 // tiers ('changes') aren't presets: the caller moves those.
-export function mergeParts (base: Presets, from: Presets, parts: Iterable<SharePart>, catOf: CatOf): Presets {
+export function mergeParts (base: Presets, from: Presets, parts: Iterable<SharePart>, catOf: CatOf, strictness: string | null = null): Presets {
   const set = new Set(parts)
   const b = base as unknown as Record<string, unknown>
   const f = from as unknown as Record<string, unknown>
@@ -128,7 +138,7 @@ export function mergeParts (base: Presets, from: Presets, parts: Iterable<ShareP
     const src = set.has(part) ? f : b
     if (src[k] !== undefined) out[k] = clone(src[k])
   }
-  out.currency = mergeCurrency(base.currency, from.currency, set, catOf)
+  out.currency = mergeCurrency(base.currency, from.currency, set, catOf, strictness)
   return normalizePresets(out as Partial<Presets>)
 }
 

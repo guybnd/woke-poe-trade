@@ -16,7 +16,7 @@ const REGULAR = neverSink('1-REGULAR')
 // Plain uniques and Foulborn ones priced apart: a plain Leather Belt is a
 // Headhunter, a Foulborn one is cheap; a Foulborn Paua Amulet is valuable.
 const PLAIN: Record<string, number> = { 'Leather Belt': 9000, 'Paua Amulet': 1 }
-const FOUL: Record<string, number> = { 'Leather Belt': 0.1, 'Paua Amulet': 2000 }
+const FOUL: Record<string, number> = { 'Leather Belt': 0.05, 'Paua Amulet': 2000 }
 const lookup: PriceLookup = (g, base) => {
   if (!g.unique) return base === 'Divine Orb' ? { chaos: 160, thin: false } : null
   const t = g.foulborn ? FOUL : PLAIN
@@ -30,7 +30,7 @@ describe('Foulborn uniques on the Loot tab', () => {
   it('reads bases from NeverSink\'s Foulborn tiers, priced by their Foulborn lines', () => {
     const items = new Map(currencyItems(parseFilter(REGULAR), lookup).filter(i => i.cat === 'uniqfoul').map(i => [i.name, i]))
     expect(items.get('Foulborn Paua Amulet')).toMatchObject({ bt: 'Paua Amulet', chaos: 2000, est: false })
-    expect(items.get('Foulborn Leather Belt')?.chaos).toBe(0.1)
+    expect(items.get('Foulborn Leather Belt')?.chaos).toBe(0.05)
     expect(kindOf('uniqfoul')).toBe('uniques')
     expect(items.size).toBeGreaterThan(100)
   })

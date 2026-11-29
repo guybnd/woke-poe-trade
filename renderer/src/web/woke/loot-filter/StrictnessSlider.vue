@@ -21,7 +21,7 @@ import StrictnessMenu from './StrictnessMenu.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { levelsOn } from './widget'
-import { levelOf, shownLevel, strictMult } from './currency-weights'
+import { levelOf, shownLevel, slotMult, strictMult } from './currency-weights'
 import { LEVEL_NAMES } from './strictness'
 import { lineOf } from './weight-settings'
 
@@ -60,7 +60,10 @@ function gearLine (n: number) {
 const strictLine = computed(() => {
   const n = dragLvl.value ?? lvlNow.value
   const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
-  return `${n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`}${props.config.presets.weights.on ? `; Gear line ${gearLine(n)}` : ''}`
+  // Per slot: one min price a slot (a 2x4 needs 8 of them); steps stay put.
+  const at = c.value.line * slotMult(n)
+  const slot = `Loot shows from ${Number(at.toPrecision(2))}c a slot`
+  return `${c.value.slotV === 1 ? slot : n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`}${props.config.presets.weights.on ? `; Gear line ${gearLine(n)}` : ''}`
 })
 </script>
 
