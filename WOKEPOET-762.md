@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-762
 title: Instant card side list fits its rows; card drops chip per stacked deck
-status: In Progress
+status: Todo
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -25,11 +25,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-11-29T14:28:08.319Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-29T14:58:11.734Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-29t14-58-11-734z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-29T14:58:11.739Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-29T14:28:08.319Z'
-  expiresAt: '2026-11-29T14:58:08.319Z'
 ---
 Guy 2026-11-29: Full stack side panel beside a divination card's instant card stretched to the graph box with nothing in it, and repeats the card's Full set line.
 
