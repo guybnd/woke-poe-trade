@@ -103,6 +103,7 @@
     <label v-if="LV_KINDS.has(kindOf(it.cat))" :class="$style.line" data-currency-card-levelling>
       <input type="checkbox" :checked="!!lvCurrencyOf(cfg, it.name)" @change="setLvCurrency(cfg, it.name, !lvCurrencyOf(cfg, it.name))"> <span class="text-xs">Levelling: shows as at least Normal below maps</span>
     </label>
+    <div v-if="sizeLine" class="text-xs w-dim" data-currency-card-size>{{ sizeLine }}</div>
     <div v-if="floorLine" class="text-xs w-dim" data-currency-card-floor>{{ floorLine }}</div>
     <div :class="$style.fold">
       <WFoldHead fold="alt-f.currency-more" :class="$style.foldHead"><span>Own stack and look</span></WFoldHead>
@@ -315,6 +316,19 @@ const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null,
 const off = computed(() => it.value ? offSteps(it.value, cfg.value) : [])
 const now = computed<CStep>(() => stepOfPile(stacks.value, props.stack, off.value))
 const starts = computed(() => stepStarts(eff.value, it.value?.cat ?? ''))
+// The size cut in force (Strict and up, or set on): a big base counts for
+// less, so the card's steps and the filter's agree (a 2x2 unique at 5c
+// counted 3.75c, hid with Normal off, and Can be said Decent).
+const cut = computed(() => it.value && edit.value.step == null && fixed.value == null ? sizeCutNow(it.value, eff.value) : 1)
+const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price at this Strictness (Loot › Size cut).` : '')
+// Who turns a step off for this item: its section, its page, or All loot.
+const PAGE_NAMES: Record<string, string> = { currency: 'Currency', fragments: 'Fragments', cards: 'Cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', gold: 'Gold' }
+const offWho = computed(() => {
+  const c = it.value?.cat ?? ''
+  if (cfg.value.offBy[c]) return catName.value
+  const k = kindOf(c)
+  return cfg.value.offBy[k] ? PAGE_NAMES[k] ?? 'All loot' : 'All loot'
+})
 
 // Rules the Loot tab writes that aren't an item's price step (Guy's picks
 // alt-f-hides and alt-f-floors, 2026-11-28): say which one caught it.
@@ -351,7 +365,7 @@ function stepAt (v: number): CStep {
 const liveWorth = computed(() => {
   const i = it.value
   if (!i) return 0
-  const cut = sizeCutNow(i, cfg.value)
+  const cut = sizeCutNow(i, eff.value)
   return pileWorth({ chaos: base.value * liveMult.value * cut, full: i.full }, pile.value, eff.value.from[1])
 })
 // Drops never stack past a full stack; a stash pile can, and the rules
@@ -373,7 +387,7 @@ const rows = computed<Row[]>(() => {
   const i = it.value
   if (!i) return []
   // The stack each step starts at; while the bias drags, at the dragged price.
-  const live = dragging.value ? { chaos: base.value * liveMult.value * sizeCutNow(i, cfg.value), full: i.full } : null
+  const live = dragging.value ? { chaos: base.value * liveMult.value * sizeCutNow(i, eff.value), full: i.full } : null
   return ([1, 2, 3, 4, 5] as CStep[]).map(s => {
     const look = currencyFullLook(s, i.cat, cfg.value)
     return {
@@ -426,10 +440,10 @@ const whyLine = computed(() => {
   if (secHides.value) return `${catName.value}: Always hide`
   const s = shown.value
   if (fixed.value != null) return s ? `Set step: ${CSTEP_NAMES[s]} (no price can judge it)` : ''
-  const w = `Counts ${chaosText(liveWorth.value)}${biased.value ? ' with bias' : ''}`
+  const w = `Counts ${chaosText(liveWorth.value)}${[biased.value ? 'bias' : '', cut.value < 1 ? `${it.value?.size} size cut` : ''].filter(Boolean).map((x, n) => n ? ` and ${x}` : ` with ${x}`).join('')}`
   if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}` : `${w} → ${CSTEP_NAMES[s]}`
   const p = pileStep.value
-  if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${layer.value === 'sec' && cfg.value.offBy[i.cat] ? catName.value : 'All loot'} turns off`
+  if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${offWho.value} turns off`
   return `${w}, under Small (${chaosText(starts.value[0])})${isFaint.value ? ': faint' : ''}`
 })
 // What decides it (the gold line): the item's own say, its section's, or All loot.
@@ -449,7 +463,7 @@ const decides = computed(() => {
     return `${catName.value} (${bits.filter(Boolean).join(', ') || 'its own settings'})`
   }
   const offs = off.value.filter(x => x > 0)
-  return shown.value === 0 && offs.length ? `All loot (${names(offs)} off)` : 'All loot'
+  return shown.value === 0 && offs.length ? `${offWho.value} (${names(offs)} off)` : 'All loot'
 })
 // What the rule path's level shows on Show it: its own say, or (the item)
 // its section's while it has none.
@@ -513,7 +527,7 @@ function dragAt (e: PointerEvent) {
   const i = it.value
   if (!el || !i) return
   const box = el.getBoundingClientRect()
-  const now = pileWorth({ chaos: base.value * itemPct.value / 100 * sizeCutNow(i, cfg.value), full: i.full }, pile.value, eff.value.from[1])
+  const now = pileWorth({ chaos: base.value * itemPct.value / 100 * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1])
   if (!(now > 0) || !box.width) return
   const from = level.value === 'item' ? itemPct.value : secPct.value
   const pct = Math.min(BIAS_MAX, Math.max(BIAS_MIN, Math.round(from * worthAt((e.clientX - box.left) / box.width * 100) / now / 5) * 5))
@@ -554,11 +568,11 @@ const canBe = computed<CanBe[]>(() => {
   const m = liveMult.value
   const out: CanBe[] = list.map(u => {
     const p = sum && u.counted ? w(u.tier) / sum * 100 : 0
-    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop }
+    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m * cut.value), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop }
   }).sort((a, b) => b.chaos - a.chaos)
   const avg = base.value * m
   const at = out.findIndex(u => u.chaos < avg)
-  out.splice(at < 0 ? out.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg), chance: '', counted: true, chase: false, out: false })
+  out.splice(at < 0 ? out.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg * cut.value), chance: '', counted: true, chase: false, out: false })
   return out
 })
 watch(() => canBe.value.length > 0, v => emit('uniques', v), { immediate: true })
