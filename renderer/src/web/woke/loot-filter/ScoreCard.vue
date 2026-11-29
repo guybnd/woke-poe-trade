@@ -44,20 +44,15 @@
       </div>
 
       <div :class="$style.status">
-        <span :class="$style.lookWrap" tabindex="0" data-score-look>
+        <!-- The label parts pop up on hover of the label or its answer only (Guy 2026-11-30). -->
+        <span :class="$style.lookWrap" tabindex="0" data-parts-hover data-score-look>
           <LabelPreview :text="facts.baseType ?? facts.name" :actions="match.actions" :visibility="shownStep ? 'Show' : 'Hide'" :scale="1.05" />
-          <span v-if="lookWhy.length" :class="$style.why" role="tooltip" data-score-look-why>
-            <span v-for="l in lookWhy" :key="l.ch" :class="$style.whyRow">
-              <i :class="[$style.sw, $style[`sw_${l.ch}`]]" :style="{ '--c': l.css }" aria-hidden="true" />
-              <b>{{ l.name }}</b><span>{{ l.why }}</span>
-            </span>
-          </span>
+          <b :class="$style.verdict" :style="{ color: shownStep ? STEP_CSS[Math.max(1, shownStep)] : 'var(--w-down, #c46a5a)' }" data-score-answer>{{ shownStep ? `Shows · ${STEP_SHORT[shownStep]}` : 'Hidden' }}</b>
+          <LabelParts v-if="labelParts.length" :parts="labelParts" />
         </span>
-        <b :class="$style.verdict" :style="{ color: shownStep ? STEP_CSS[Math.max(1, shownStep)] : 'var(--w-down, #c46a5a)' }" data-score-answer>{{ shownStep ? `Shows · ${STEP_SHORT[shownStep]}` : 'Hidden' }}</b>
         <span class="grow" />
         <span :class="$style.score" data-score-pts><b>{{ pointsText(shownPts) }} pts</b> <small class="w-faint">score</small><WInfo v-if="view.id && view.rankLabel" :text="SCORE_IDR_HELP" /><WInfo v-else-if="view.id" :text="SCORE_ID_HELP" /><WInfo v-else :text="SCORE_HELP" /></span>
       </div>
-      <LabelParts v-if="labelParts.length" :parts="labelParts" />
 
       <ScoreRuler :pts="shownPts" :line="view.line" :loud="view.loud" :step="rawStep" :drag="canDrag" @drag="dragTo" @drop="dropAt" />
 
@@ -301,8 +296,8 @@ const lookWhy = computed(() => {
   })
   return [...out, { ch: 'size', name: 'Size, sound', why: `${STEP_SHORT[v.step]} step`, css: 'transparent' }]
 })
-// The same, always shown under the label (Guy 2026-11-29, idea 9): a chip
-// per part, its colour first, and the map icon.
+// The same as chips (Guy 2026-11-29, idea 9): a chip per part, its colour
+// first, and the map icon, in a pop-up on hover of the label or its answer.
 const PART_KEY: Record<string, string> = { border: 'edge', bg: 'ground', text: 'text', size: 'size' }
 const labelParts = computed<LabelPart[]>(() => {
   const v = view.value
@@ -468,16 +463,7 @@ function tune () {
 
 <style module>
 .body { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; }
-.lookWrap { position: relative; display: inline-flex; outline: none; }
-.why { display: none; position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; flex-direction: column; gap: 2px; padding: 6px 8px; min-width: 15rem; background: #15120e; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); box-shadow: 0 4px 12px rgb(0 0 0 / 60%); font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
-.lookWrap:hover .why, .lookWrap:focus .why { display: flex; }
-.whyRow { display: flex; align-items: center; gap: 6px; }
-.whyRow b { color: var(--w-fg); font-weight: 400; min-width: 5.5em; }
-.sw { width: 14px; height: 10px; flex: none; border-radius: 2px; }
-.sw_border { border: 2px solid var(--c); }
-.sw_bg { background: var(--c); outline: 1px solid var(--w-border); }
-.sw_text { background: var(--c); height: 3px; }
-.sw_size { visibility: hidden; }
+.lookWrap { position: relative; display: inline-flex; align-items: center; gap: 8px; outline: none; }
 .lineRow b { color: var(--w-fg); font-weight: 400; min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; }
 .range { flex: 1; min-width: 6rem; accent-color: var(--w-accent); }
 .terms { display: flex; flex-direction: column; gap: 1px; background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 4px 6px; }

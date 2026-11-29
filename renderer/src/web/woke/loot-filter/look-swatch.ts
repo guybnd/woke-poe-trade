@@ -18,8 +18,9 @@ export const LOOK_SWATCH: Record<LookKey, string> = {
   mirr: '#a0c8ff',
   corr: '#d22828',
   tier: 'linear-gradient(90deg,#5a501e,#968228,#d2b432,#ffd700)',
+  i86: '#beff00',
   exotic: 'linear-gradient(90deg,#ff78b4,#ff32c8)',
   exotop: '#ffffff',
   rarity: 'linear-gradient(90deg,#ffa500,#ffff77,#beb43c,#3c64ff,#8888ff)',
-  score: 'linear-gradient(90deg,#232323,#141400,#004b1e,#2f004a)'
+  score: 'linear-gradient(90deg,#232323,#141400,#003a48,#2f004a)'
 }

@@ -214,7 +214,7 @@ export const RANK_KEYS: readonly RankKey[] = ['x1', 'x2', 'r1', 'r2', 'r3', 'r0'
 export type LookChannel = 'border' | 'bg' | 'text'
 export type LookKey =
   | 'qual' | 'synth' | 'fract' | 'infl' | 'eld' | 'abyss' | 'ench' | 'l6' | 'cruc' | 'strand' | 'l5' | 'fated' | 'mirr'
-  | 'corr' | 'tier' | 'exotic' | 'rarity' | 'score'
+  | 'corr' | 'tier' | 'i86' | 'exotic' | 'rarity' | 'score'
   // Valuable exotic bases' Tink look (Guy, 2026-11-28): always first in
   // every channel, never on the tab's lists (weights.ts withTop).
   | 'exotop'
@@ -239,6 +239,7 @@ export const LOOK_LABEL: Record<LookKey, string> = {
   mirr: 'Mirrored',
   corr: 'Corrupted',
   tier: 'Drop tier',
+  i86: 'Item level 86',
   exotic: 'Exotic base',
   rarity: 'Rarity',
   score: 'Score step',
@@ -251,7 +252,9 @@ export const LOOK_KEYS = (Object.keys(LOOK_LABEL) as LookKey[]).filter(k => k !=
 export const LOOK_DEFAULT: Readonly<Record<LookChannel, readonly LookKey[]>> = {
   border: ['qual', 'synth', 'fract', 'infl', 'eld', 'abyss', 'ench', 'l6', 'cruc', 'strand', 'l5', 'fated', 'mirr', 'corr', 'tier'],
   bg: ['score'],
-  text: ['exotic', 'rarity']
+  // Item level 86 first (Guy 2026-11-29): the base name already tells the
+  // rank, nothing on the label tells 86.
+  text: ['i86', 'exotic', 'rarity']
 }
 const lookDefault = (): Record<LookChannel, LookKey[]> => ({ border: [...LOOK_DEFAULT.border], bg: [...LOOK_DEFAULT.bg], text: [...LOOK_DEFAULT.text] })
 
@@ -279,7 +282,7 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 4
+export const WEIGHTS_V = 5
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -347,6 +350,11 @@ function lookV4 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Reco
   if (![...out.border, ...out.bg, ...out.text].includes('tier')) out.border.push('tier')
   return out
 }
+// v5 (Guy 2026-11-29): Item level 86 joins the text colour first, once.
+function lookV5 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
+  if ((v ?? 0) >= 5 || [...l.border, ...l.bg, ...l.text].includes('i86')) return l
+  return { border: [...l.border], bg: [...l.bg], text: ['i86', ...l.text] }
+}
 export function normalizeWeights (w: Partial<WeightSettings> | undefined): WeightSettings {
   const d = defaultWeights()
   const ok = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
@@ -377,7 +385,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...LOUD_DEFAULT],
     always: Array.isArray(w?.always) ? [...new Set(w.always.filter(k => PIN_ROWS.has(k)))] : [],
-    look: lookV4(normalizeLook(w?.look), w?.v),
+    look: lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,

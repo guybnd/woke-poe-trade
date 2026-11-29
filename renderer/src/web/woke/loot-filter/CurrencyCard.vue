@@ -26,10 +26,14 @@
     </div>
 
     <div :class="$style.verdict">
-      <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
-      <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
-        <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
-        <WInfo v-if="allHides" :text="ALL_HELP" />
+      <!-- The label parts pop up on hover of the label or its answer only. -->
+      <span :class="$style.head" tabindex="0" data-parts-hover data-currency-card-head>
+        <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
+        <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
+          <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
+          <WInfo v-if="allHides" :text="ALL_HELP" />
+        </span>
+        <LabelParts v-if="cardParts.length" :parts="cardParts" />
       </span>
       <span class="grow" />
       <span :class="$style.price" data-currency-card-price>
@@ -46,7 +50,6 @@
         <WInfo :text="PRICE_HELP" />
       </span>
     </div>
-    <LabelParts v-if="cardParts.length" :parts="cardParts" />
 
     <div v-if="mode !== 'off'" :class="$style.ruler" data-currency-card-ruler>
       <div v-if="markAt != null" :class="$style.markRow">
@@ -673,6 +676,7 @@ function chaosText (v: number): string {
 .cr.ro { color: var(--w-dim); border: 1px dashed var(--w-line); cursor: help; }
 .line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--w-fs-sm); }
 .verdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.head { position: relative; display: inline-flex; align-items: center; gap: 10px; outline: none; }
 .big { font-family: var(--w-head); font-size: var(--w-fs-lg); }
 .up { color: var(--w-up); }
 .down { color: var(--w-down); }

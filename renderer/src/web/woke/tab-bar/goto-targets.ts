@@ -38,6 +38,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-filter-discard': 'editor-footer',
   'loot-filter-own-filter': 'own-filter',
   'loot-filter-classic-palette': 'palette',
+  'loot-filter-ilvl86-lime': 'rare-legend',
   'loot-filter-rare-legend': 'rare-legend',
   'loot-filter-preview-steps': 'preview-steps',
   'loot-filter-gear-strictness': 'gear-strictness',
