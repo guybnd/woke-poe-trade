@@ -38,13 +38,13 @@ import { parseClipboard } from '@/parser'
 import { filterClasses, itemCatalog, searchFacts, searchItems } from './item-search'
 import type { SearchItem } from './item-search'
 import { ruleLabel } from './parse'
-import type { FilterDoc } from './parse'
+import type { FilterBlock, FilterDoc } from './parse'
 
 // `drop`: a pick lands on the Preview ground instead of opening its rule.
 const props = defineProps<{ modelValue: string, doc: FilterDoc | null, areaLevel: number, drop?: boolean }>()
 const emit = defineEmits<{
   (e: 'update:modelValue', v: string): void
-  (e: 'open-rule', rule: { type: string, tier: string | null, base: string }): void
+  (e: 'open-rule', rule: { type: string, tier: string | null, base: string, facts?: ItemFacts, block?: FilterBlock }): void
   (e: 'drop-item', pick: { item: SearchItem, rarity: FilterRarity, facts?: ItemFacts }): void
 }>()
 
@@ -159,7 +159,10 @@ function pick (r: Row | undefined) {
   }
   const block = r.match.final?.block
   if (!block?.type) return
-  emit('open-rule', { type: block.type, tier: block.tier ?? null, base: r.item.baseType })
+  // The item and the block that caught it: on our own filter a Loot step
+  // rule opens the item's own row.
+  const facts = r.facts ?? searchFacts(r.item, { areaLevel: props.areaLevel, rarity: rarity.value, classes: classes.value })
+  emit('open-rule', { type: block.type, tier: block.tier ?? null, base: r.item.baseType, facts, block })
 }
 
 function onFocusOut (e: FocusEvent) {

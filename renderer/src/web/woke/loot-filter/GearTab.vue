@@ -295,7 +295,8 @@ import { tierLabel } from './names'
 import StyleEditor from './StyleEditor.vue'
 import { applyStyle as applyStyleTo, readStyle } from './edits'
 import type { StylePatch } from './edits'
-import type { FilterAction } from './parse'
+import type { FilterAction, FilterBlock } from './parse'
+import type { ItemFacts } from './item-facts'
 import { clickOf, togglePick } from '../shared/picks'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { canDrop, dragSet, dropMoves } from './gear-drop'
@@ -309,7 +310,7 @@ const props = defineProps<{
   // The editor's Drop tiers tab is the table, its Base ranks tab the ranks.
   view: 'table' | 'ranks'
 }>()
-const emit = defineEmits<{ (e: 'open-rule', rule: { type: string, tier: string | null, base?: string }): void }>()
+const emit = defineEmits<{ (e: 'open-rule', rule: { type: string, tier: string | null, base?: string, facts?: ItemFacts, block?: FilterBlock }): void }>()
 
 const useCss = useCssModule()
 const RARITIES: GearRarity[] = ['magic', 'rare']
@@ -626,7 +627,7 @@ const pile = computed(() => {
       colour: defaultTextColour(d.facts),
       why: `${hidden ? 'Hidden' : 'Shown'} by ${by}`,
       gear: rule?.type === GEAR_TYPE,
-      rule: rule?.type ? { type: rule.type, tier: rule.tier, base: d.facts.baseType } : null,
+      rule: rule?.type ? { type: rule.type, tier: rule.tier, base: d.facts.baseType, facts: d.facts, block: rule } : null,
       title: `${d.facts.rarity} ${d.facts.baseType}, item level ${d.facts.itemLevel}`
     }
   })
