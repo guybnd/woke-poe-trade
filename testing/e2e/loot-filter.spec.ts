@@ -2046,6 +2046,37 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-filter-discard]')).toHaveCount(0)
 })
 
+// Our own filter has no Rules page (WOKEPOET-763, Guy's pick A): a Preview
+// label and a search pick open the item's own Loot row, as Alt+F's Go to rule
+// does, never the old tier editor.
+test('our own filter: a Preview label or a search pick opens the item's Loot row, not the old tier editor', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  const oldEditor = page.getByPlaceholder('Filter groups')
+  const box = page.getByPlaceholder('Find any item, or paste one')
+  await page.getByRole('tab', { name: /^Preview/ }).click()
+  await box.fill('divine orb')
+  await expect(page.getByRole('listbox').getByRole('option').first()).toContainText(/currency/i)
+  await box.press('Enter')
+  const picked = page.locator('[class*="_picked_"]').filter({ hasText: 'Divine Orb' })
+  await expect(picked).toBeVisible()
+  await picked.dispatchEvent('click')
+  await expect(page.getByRole('tab', { name: /^Loot/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('[data-currency-item="Divine Orb"]')).toBeVisible()
+  await expect(oldEditor).toHaveCount(0)
+  await expect(page.locator('[data-back-link]')).toHaveText('Preview')
+
+  // The search box off Preview opens the row too.
+  await page.getByRole('tab', { name: /^Style/ }).click()
+  await box.fill('chaos orb')
+  await box.press('Enter')
+  await expect(page.getByRole('tab', { name: /^Loot/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('[data-currency-item="Chaos Orb"]')).toBeVisible()
+  await expect(oldEditor).toHaveCount(0)
+})
+
 test('tutorial: the first window shows a six-card tour, ? explains each part with Show me, and the first Alt + F has three cards', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.boot({ tips: true, widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
