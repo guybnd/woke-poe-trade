@@ -165,7 +165,7 @@ import { registry } from '@/web/overlay/widget-registry'
 import { AppConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
-import { ITEM_BY_REF, ITEMS_ITERATOR, STAT_BY_REF_V2, STATS_ITERATOR } from '@/assets/data'
+import { ITEM_BY_REF, ITEMS_ITERATOR, STAT_BY_REF_V2, STATS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { notableOils, oilNames } from '@/web/price-check/filters/pseudo/anointments'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import type { BaseType } from '@/assets/data/interfaces'
@@ -428,7 +428,8 @@ const modSearch = shallowRef<{ mod: typeof import('./mod-index'), index: ModLine
 let modLoading = false
 let modGen = 0
 function loadModIndex () {
-  if (modSearch.value || modLoading) return
+  // woke: the mod index reads PoE 1's uniques.
+  if (modSearch.value || modLoading || isPoe2Data()) return
   modLoading = true
   // A read started before a data update is dropped.
   const mine = modGen
@@ -957,7 +958,9 @@ function flipsConfig (): ScarabFlipWidget | null {
   return (config.widgets.find(w => w.wmType === SCARAB_FLIP_TYPE) as ScarabFlipWidget | undefined) ?? null
 }
 const netWorthWidget = () => AppConfig().widgets.find(w => w.wmType === NET_WORTH_TYPE) as { staleDays?: number, countListed?: boolean } | undefined
-const lookups = computed(() => [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
+// woke: PoE 2 answers what works there (WOKEPOET-732): sums, currency, saved
+// lines and hotkeys. The rest read PoE 1's bosses, cards, tree and tools.
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {
@@ -1030,7 +1033,9 @@ function liveAnswer (q: string): string | null {
 // ---- results ----
 const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: boolean, note?: string }>>(() => {
   if (!open.value) return []
-  if (helpOpen.value) return cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+  // woke: the examples are PoE 1's (mageblood, valdo, vaults...).
+  const examples = () => isPoe2Data() ? [] : cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+  if (helpOpen.value) return examples()
   const items = snapshot.value?.items ?? []
   // Nothing typed yet: your recent lookups, then things to try.
   if (!queryOk.value) {
@@ -1044,7 +1049,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
     return [
       ...(saved.length ? [{ label: 'Saved', entries: saved }] : []),
       ...(recent.length ? [{ label: 'Recent', entries: recent }] : []),
-      ...cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+      ...examples()
     ]
   }
   const q = query.value
@@ -1244,7 +1249,8 @@ function orNull<T> (p: Promise<T>): Promise<T | null> {
   return p.catch(() => null)
 }
 function loadDetailPack () {
-  if (detailPack.value || detailLoading) return
+  // woke: unique details are PoE 1's.
+  if (detailPack.value || detailLoading || isPoe2Data()) return
   detailLoading = true
   // A read started before a data update is dropped.
   const mine = detailGen
@@ -1823,6 +1829,8 @@ function start (text: string) {
   wm.show(props.config.wmId)
   focusInput(true)
   whenIdle(gameItems)
+  // woke: the rest is PoE 1's data, for answers PoE 2 doesn't give.
+  if (isPoe2Data()) return
   whenIdle(loadCards)
   whenIdle(loadDrops)
   whenIdle(loadGems)
@@ -1877,7 +1885,7 @@ watch(searchRequest, (request) => {
 watch(wm.active, (active) => { if (active && open.value) focusInput(true) })
 // A new "Try: …" in the empty box each open (hidden-features audit, P5).
 const opens = shallowRef(Math.floor(Math.random() * 8))
-const placeholder = computed(() => placeholderFor(opens.value))
+const placeholder = computed(() => isPoe2Data() ? 'Search items' : placeholderFor(opens.value))
 watch(open, (now) => {
   if (now) opens.value++
   if (now) focusInput(true)

@@ -10,6 +10,7 @@ import { latestSnapshots } from './db'
 import { itemKey } from './types'
 import { countedPrices } from './parse'
 import type { PriceItem, Snapshot } from './types'
+import { isPoe2Data } from '@/assets/data'
 
 const usePriceIndexState = createGlobalState(() => {
   const collector = useCollectorState()
@@ -19,7 +20,8 @@ const usePriceIndexState = createGlobalState(() => {
   let seq = 0
   watch([leagues.selectedId, collector.revision], async ([league]) => {
     const mine = ++seq
-    if (!league) { raw.value = null; return }
+    // woke: saved snapshots are PoE 1's, by league name alone (PoE 2 has a Standard too).
+    if (!league || isPoe2Data()) { raw.value = null; return }
     let snap: Snapshot | null = null
     try {
       snap = (await latestSnapshots(league, 1))[0] ?? null
