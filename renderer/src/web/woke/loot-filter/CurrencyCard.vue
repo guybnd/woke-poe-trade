@@ -17,8 +17,9 @@
         <WInfo :text="LEVEL_HELP" />
       </div>
       <div :class="$style.line">
-        <span class="w-dim">Show it</span>
-        <ModeTrack :model-value="levelMode" :options="MODES" data-currency-card-mode @update:model-value="setLevelMode" />
+        <button type="button" :class="$style.lblBtn" :title="iconsOnly ? 'Show the words' : 'Icons only'" :aria-pressed="iconsOnly" data-currency-card-mode-compact @click="iconsOnly = !iconsOnly">Show it</button>
+        <ModeTrack :model-value="levelMode" :options="MODES" :compact="iconsOnly" data-currency-card-mode @update:model-value="setLevelMode" />
+        <span v-if="iconsOnly" class="text-xs" data-currency-card-mode-name>{{ MODE_WORDS[levelMode as keyof typeof MODE_WORDS] }}</span>
         <WInfo :text="MODE_HELP" />
       </div>
       <div v-if="level === 'item' && mode === 'always'" :class="$style.line" data-currency-card-at>
@@ -171,6 +172,8 @@ const props = defineProps<{
 const emit = defineEmits<{ 'open-tab': [cat: string, name: string], 'open-rule': [tier: string], 'place': [p: { cat: string, catName: string, name: string } | null], 'uniques': [listed: boolean], 'row': [has: boolean] }>()
 
 const open = reactive({ more: useFold('alt-f.currency-more') })
+// Click "Show it" to switch the choices to icons only and back (Guy's S1/S4).
+const iconsOnly = useFold('alt-f.mode-icons')
 // What a Change for level sets: Always hide, By price estimate, Always show
 // (Guy 2026-11-28: plain words, the same on the Loot tab's chips).
 const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By price' : MODE_WORDS[v], title: MODE_WORDS[v], icon: MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
@@ -593,6 +596,8 @@ function chaosText (v: number): string {
 </script>
 
 <style module>
+.lblBtn { background: none; border: 0; padding: 0; font: inherit; color: var(--w-dim); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lblBtn:hover { color: var(--w-fg); }
 .card { display: flex; flex-direction: column; gap: 8px; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--w-fs-sm); }
