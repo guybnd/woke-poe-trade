@@ -1393,7 +1393,7 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await page.mouse.move(box.x + box.width * 0.95, box.y + box.height / 2, { steps: 4 })
   await page.mouse.up()
   await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
-  await expect(card.locator('[data-currency-card-decides]')).toContainText('Chaos Orb:')
+  await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-decides', /^Chaos Orb \(/)
   await card.locator('[data-currency-card-bias-reset]').click()
   await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
   // A typed price, at the price.
@@ -1404,16 +1404,21 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.locator('[data-currency-card-now]')).toContainText('Tink')
   await card.locator('[data-currency-card-price-reset]').click()
   await expect(card.locator('[data-currency-card-price]')).not.toContainText('yours')
+  // Clicking "Show it" switches the choices to icons only and back.
+  await card.locator('[data-currency-card-mode-compact]').click()
+  await expect(card.locator('[data-currency-card-mode-name]')).toHaveText('By price estimate')
+  await card.locator('[data-currency-card-mode-compact]').click()
+  await expect(card.locator('[data-currency-card-mode-name]')).toHaveCount(0)
   // Always hide, just this item.
   await card.locator('[data-currency-card-mode-off]').click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
-  await expect(card.locator('[data-currency-card-why]')).toContainText('Always hide')
+  await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
   await overlay.snap('currency card, off')
   await card.locator('[data-currency-card-mode-auto]').click()
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
   await card.locator('[data-currency-card-mode-off]').click()
-  await expect(page.locator('[data-currency-card-why]')).toContainText('Orbs is set to Always hide')
+  await expect(page.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Orbs: Always hide')
   await card.locator('[data-currency-card-level="item"]').click()
   await expect(card.locator('[data-currency-card-level-note]')).toContainText('Follows Orbs')
   await card.locator('[data-currency-card-mode-always]').click()
@@ -1423,6 +1428,9 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await card.locator('[data-currency-card-at-4]').click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Big')
   await expect(card.locator('[data-currency-card-mode-always]')).toBeVisible()
+  // The footer names the last change beside Undo (Guy's U2).
+  await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
   // Ctrl + Z on the card undoes it.
   await page.keyboard.press('Control+z')
   await expect(page.locator('[data-currency-card-now]')).not.toContainText('Big')
@@ -1519,6 +1527,22 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(page.getByText('Your ranks')).toBeVisible()
   await page.waitForTimeout(800)
   await overlay.snap('rare weights tab')
+  // A test drop's rank chip opens a menu (Guy's pick A); a stray right-click
+  // changes nothing, and the rank changes only once one is picked.
+  const chip = page.locator('[data-rank-pick]').first()
+  const base = (await chip.getAttribute('title'))!.split(':')[0]
+  const own = page.locator('[data-weights-own-ranks]')
+  await chip.click({ button: 'right' })
+  await expect(page.locator('[data-rank-pick-menu]')).toHaveCount(0)
+  await expect(own).not.toContainText(base)
+  await chip.click()
+  const menu = page.locator('[data-rank-pick-menu]')
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(7)
+  await expect(own).not.toContainText(base)
+  await overlay.snap('rare weights tab, rank menu')
+  await menu.getByRole('menuitemradio', { name: /Don't care/ }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(own).toContainText(base)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
   // Flasks score on the same line: base rank × quality × item level.
@@ -1552,6 +1576,25 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await veiled.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   await expect(veiled.locator('[data-currency-item="Fractured with a veiled mod"]')).toContainText('Big')
   await overlay.snap('equipment tab, special gear')
+})
+
+test('Rare weights: an identified rare counts its base rank (Guy, 2026-11-29)', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/rare-ring.txt', 'Alt + F')
+  await expect(page.getByText('Filter rule for this item')).toBeVisible()
+  // Its rank is a part of the score, on the name line and as a row, with the rank picks on the base.
+  await expect(page.locator('[data-score-base-rank]')).toBeVisible()
+  await expect(page.locator('[data-score-rank-row]')).toBeVisible()
+  const pts = async () => Number((await page.locator('[data-score-pts] b').innerText()).replace(/[^\d.-]/g, ''))
+  const before = await pts()
+  await page.locator('[data-score-rank="x1"]').click()
+  await expect(page.locator('[data-score-base-rank]')).toHaveText('Exotic base, top')
+  expect(await pts()).toBeGreaterThan(before)
+  await overlay.snap('score card, identified rare')
 })
 
 test('Rare weights: Alt + F on a utility flask opens the same score card', async ({ overlay, fakeApp }) => {
@@ -1734,7 +1777,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // Strictness by level name (Guy's H1): one level up, every step's price 25% higher.
   await page.getByRole('slider', { name: 'Strictness' }).fill('3')
   await expect(page.locator('[data-currency-strict-level]')).toHaveText('Strict')
-  await expect(page.locator('[data-currency-strict-line]')).toContainText('25% higher')
+  await expect(page.locator('[data-currency-strict-level]')).toHaveAttribute('title', 'Steps +25%, every page')
   // The steps sit on one price ruler; a handle's value is the price after Strictness.
   await expect(page.getByRole('spinbutton', { name: 'Normal from this many chaos', exact: true })).toHaveValue('1.3')
   await expect(page.locator('[data-currency-cat="orbs"] [data-loot-section-mode]').getByRole('button')).toHaveAccessibleName('Orbs: By price estimate')
@@ -1757,10 +1800,9 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // A category folds open; an item opens its editor under it.
   await page.locator('[data-currency-cat="orbs"] [aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   // Guy's H1: the ruler is All loot's, its dots turn a step off everywhere;
-  // Strictness shows its level's name and one line on what it does.
+  // Strictness shows its level's name; what it does is its hover text.
   await expect(page.locator('[data-currency-all-steps]')).toContainText('All loot')
   await expect(page.locator('[data-currency-step-dot="1"]').first()).toHaveAttribute('aria-checked', 'true')
-  await expect(page.locator('[data-currency-strict-line]')).toContainText('all pages and sections')
   // A section's own Steps row turns a step off there only, and follows the ruler again on undo.
   const orbSteps = page.locator('[data-currency-cat="orbs"] [data-currency-cat-steps]')
   await orbSteps.getByRole('checkbox', { name: 'Show Normal in Orbs' }).uncheck()
@@ -1874,7 +1916,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
   // All loot opens as its full ruler and folds when its name is pressed; the
-  // page's ground sits beside its own ruler (Guy's V1).
+  // page's ground sits in a side panel beside it (Guy's S1).
   await expect(page.locator('[data-loot-all-open]')).toHaveAttribute('aria-expanded', 'true')
   const ruler = await page.locator('[data-currency-page-ruler]').boundingBox()
   const ground = await page.locator('[data-loot-page-preview]').boundingBox()
@@ -1882,6 +1924,11 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await page.locator('[data-loot-all-open]').click()
   await expect(page.locator('[data-loot-all-prices]')).toBeVisible()
   await page.locator('[data-loot-all-open]').click()
+  // The ground is its own panel and folds to a strip (Guy's S1).
+  await page.locator('[data-loot-ground-fold]').click()
+  await expect(page.locator('[data-currency-pile]')).toHaveCount(0)
+  await page.locator('[data-loot-ground-open]').click()
+  await expect(page.locator('[data-currency-pile]')).toBeVisible()
   await page.getByRole('tab', { name: /^Style/ }).click()
   await expect(page.locator('[data-loot-look]')).toBeVisible()
   await overlay.snap('style tab')

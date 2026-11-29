@@ -17,8 +17,9 @@
         <WInfo :text="LEVEL_HELP" />
       </div>
       <div :class="$style.line">
-        <span class="w-dim">Show it</span>
-        <WSegmented :model-value="levelMode" :options="MODES" data-currency-card-mode @update:model-value="setLevelMode" />
+        <button type="button" :class="$style.lblBtn" :title="iconsOnly ? 'Show the words' : 'Icons only'" :aria-pressed="iconsOnly" data-currency-card-mode-compact @click="iconsOnly = !iconsOnly">Show it</button>
+        <ModeTrack :model-value="levelMode" :options="MODES" :compact="iconsOnly" data-currency-card-mode @update:model-value="setLevelMode" />
+        <span v-if="iconsOnly" class="text-xs" data-currency-card-mode-name>{{ MODE_WORDS[levelMode as keyof typeof MODE_WORDS] }}</span>
         <WInfo :text="MODE_HELP" />
       </div>
       <div v-if="level === 'item' && mode === 'always'" :class="$style.line" data-currency-card-at>
@@ -32,8 +33,8 @@
     <div :class="$style.verdict">
       <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg)" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
       <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
-        <template v-if="allHides"><button type="button" :class="$style.why" :title="`${decides}. Click to open it on the Loot tab.`" data-currency-card-all @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button> <WInfo :text="ALL_HELP" /></template>
-        <template v-else>{{ verdict }}</template>
+        <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
+        <WInfo v-if="allHides" :text="ALL_HELP" />
       </span>
       <span class="grow" />
       <span :class="$style.price" data-currency-card-price>
@@ -73,7 +74,6 @@
         <span class="w-faint">· {{ level === 'item' ? it.name : `every item in ${catName}` }} · drag the needle</span>
       </div>
     </div>
-    <div class="text-xs w-dim" data-currency-card-why>{{ whyLine }}</div>
 
     <div v-if="canBe.length" :class="$style.uq" data-currency-card-uniques>
       <div :class="$style.uqHead"><span>Can be</span><WInfo :text="UNIQUES_HELP" /></div>
@@ -102,10 +102,6 @@
       </template>
     </div>
 
-    <div v-if="decides && layer !== 'all'" :class="$style.decides" data-currency-card-decides>
-      <span :class="$style.tag">Decides</span><span class="grow">{{ decides }}</span>
-      <button v-if="ownRuler" type="button" :class="$style.link" data-currency-card-ruler-open @click="emit('open-tab', it.cat, it.name)">Open on Loot tab ›</button>
-    </div>
     <label v-if="kindOf(it.cat) === 'cards'" :class="$style.line" data-currency-card-collect>
       <input type="checkbox" :checked="!!edit.min" @change="toggleCollect"> <span class="text-xs">Collecting: every stack shows as at least Normal</span>
     </label>
@@ -130,10 +126,13 @@ import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { WButton, WInfo, WPrice, WSegmented } from '../ui'
 import LabelPreview from './LabelPreview.vue'
-import { MODE_WORDS } from './section-modes'
+import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
+import ModeTrack from './ModeTrack.vue'
+import type { ModeOption } from './ModeTrack.vue'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
+import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
@@ -173,9 +172,11 @@ const props = defineProps<{
 const emit = defineEmits<{ 'open-tab': [cat: string, name: string], 'open-rule': [tier: string], 'place': [p: { cat: string, catName: string, name: string } | null], 'uniques': [listed: boolean], 'row': [has: boolean] }>()
 
 const open = reactive({ more: useFold('alt-f.currency-more') })
+// Click "Show it" to switch the choices to icons only and back (Guy's S1/S4).
+const iconsOnly = useFold('alt-f.mode-icons')
 // What a Change for level sets: Always hide, By price estimate, Always show
 // (Guy 2026-11-28: plain words, the same on the Loot tab's chips).
-const MODES = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: MODE_WORDS[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
+const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By price' : MODE_WORDS[v], title: MODE_WORDS[v], icon: MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
 const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
 - **Always show**: at least Small, whatever the price.
@@ -402,18 +403,20 @@ function rawStepAt (v: number): CStep {
 const pileStep = computed<CStep>(() => dragging.value ? rawStepAt(liveWorth.value) : stepOfPile(stacks.value, props.stack))
 const names = (xs: number[]) => xs.map(n => CSTEP_NAMES[n]).join(xs.length === 2 ? ' and ' : ', ')
 const biased = computed(() => liveMult.value !== 1 || secPct.value !== 100)
+// Why it lands where it does, terse (Guy 2026-11-29: no wordy lines; it's
+// the verdict's hover now, with what sets it).
 const whyLine = computed(() => {
   const i = it.value
   if (!i) return ''
-  if (mode.value === 'off') return `Always hide: ${i.name} never shows in maps.`
-  if (secHides.value) return `${catName.value} is set to Always hide.`
+  if (mode.value === 'off') return 'Always hide'
+  if (secHides.value) return `${catName.value}: Always hide`
   const s = shown.value
-  if (fixed.value != null) return s ? `A set step, ${CSTEP_NAMES[s]}: a filter can't see what it would be worth.` : ''
-  const w = `Counts ${chaosText(liveWorth.value)}${biased.value ? ' with your bias' : ''}`
-  if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}, whatever the price.` : `${w}, which lands on ${CSTEP_NAMES[s]}.`
+  if (fixed.value != null) return s ? `Set step: ${CSTEP_NAMES[s]} (no price can judge it)` : ''
+  const w = `Counts ${chaosText(liveWorth.value)}${biased.value ? ' with bias' : ''}`
+  if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}` : `${w} → ${CSTEP_NAMES[s]}`
   const p = pileStep.value
-  if (p !== 0) return `${w}, which lands on ${CSTEP_NAMES[p]}, and ${layer.value === 'sec' && cfg.value.offBy[i.cat] ? catName.value : 'All loot'} turns ${CSTEP_NAMES[p]} off.`
-  return `${w}, under where Small starts (${chaosText(starts.value[0])})${isFaint.value ? ', so it shows faint' : ''}.`
+  if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${layer.value === 'sec' && cfg.value.offBy[i.cat] ? catName.value : 'All loot'} turns off`
+  return `${w}, under Small (${chaosText(starts.value[0])})${isFaint.value ? ': faint' : ''}`
 })
 // What decides it (the gold line): the item's own say, its section's, or All loot.
 const decides = computed(() => {
@@ -423,21 +426,22 @@ const decides = computed(() => {
   if (layer.value === 'item') {
     const bits = [mode.value === 'always' && e.supply === 1 ? 'Always show' : '', e.price != null ? `your ${chaosText(e.price)} price` : '', e.mult != null ? `your ${itemPct.value}% bias` : '',
       e.step != null && e.step !== 0 ? `set to ${CSTEP_NAMES[e.step]}` : '', e.step === 0 ? 'Always hide' : '', e.min ? 'Collecting' : '', e.supply != null && e.supply > 1 ? `always from a stack of ${e.supply}` : '', e.look ? 'its own look' : '']
-    return `${i.name}: ${bits.filter(Boolean).join(', ') || 'your settings'}`
+    return `${i.name} (${bits.filter(Boolean).join(', ') || 'your settings'})`
   }
   if (layer.value === 'sec') {
     const c = cfg.value
     const offBy = c.offBy[i.cat] ?? []
     const bits = [secMode.value !== 'auto' ? MODE_WORDS[secMode.value as keyof typeof MODE_WORDS] : '', ownRuler.value ? 'its own ruler' : '', c.bias[i.cat] != null ? `a ${secPct.value}% bias` : '', offBy.length ? `${names(offBy)} off` : '']
-    return `${catName.value}: ${bits.filter(Boolean).join(', ') || 'its own settings'}`
+    return `${catName.value} (${bits.filter(Boolean).join(', ') || 'its own settings'})`
   }
   const offs = off.value.filter(x => x > 0)
-  return shown.value === 0 && offs.length ? `All loot: ${names(offs)} ${offs.length > 1 ? 'are' : 'is'} off` : 'All loot: its steps and Strictness'
+  return shown.value === 0 && offs.length ? `All loot (${names(offs)} off)` : 'All loot'
 })
 // What the rule path's level shows on Show it: its own say, or (the item)
 // its section's while it has none.
 // All loot hides it: "Hidden" says why on hover and opens the Loot tab
 // (Guy 2026-11-28: no separate All loot line).
+const verdictTip = computed(() => `${whyLine.value ? `${whyLine.value}. ` : ''}Set by ${decides.value}. Click to open it on the Loot tab.`)
 const allHides = computed(() => layer.value === 'all' && shown.value === 0 && verdict.value === 'Hidden')
 const levelMode = computed(() => level.value === 'sec' || mode.value === 'auto' ? secMode.value : mode.value)
 function setLevelMode (v: string) {
@@ -460,17 +464,17 @@ const priceFrom = computed(() => {
 const typing = ref(false)
 const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
+let opened = ''
 function editPrice () {
-  priceDraft.value = String(Number(base.value.toPrecision(3)))
+  priceDraft.value = opened = openText(base.value)
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })
 }
 function savePrice () {
   if (!typing.value) return
   typing.value = false
-  const v = Number(priceDraft.value)
-  if (!(v > 0) || v === base.value) return
-  put({ price: v === raw.value?.chaos ? undefined : v })
+  const next = priceAfterEdit(opened, priceDraft.value, raw.value?.chaos)
+  if (next !== 'keep') put({ price: next ?? undefined })
 }
 
 // The bias, set by dragging the needle (Guy's M4): for the item, or its
@@ -592,6 +596,8 @@ function chaosText (v: number): string {
 </script>
 
 <style module>
+.lblBtn { background: none; border: 0; padding: 0; font: inherit; color: var(--w-dim); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lblBtn:hover { color: var(--w-fg); }
 .card { display: flex; flex-direction: column; gap: 8px; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--w-fs-sm); }
@@ -611,8 +617,6 @@ function chaosText (v: number): string {
 .link { background: none; border: none; padding: 0; color: var(--w-gold); font-size: var(--w-fs-xs); cursor: pointer; white-space: nowrap; }
 .link:hover { text-decoration: underline; }
 .biasRow { display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: wrap; font-size: var(--w-fs-sm); }
-.decides { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-left: 3px solid var(--w-gold); background: color-mix(in srgb, var(--w-gold) 10%, transparent); font-size: var(--w-fs-sm); }
-.tag { font-size: var(--w-fs-xs); text-transform: uppercase; letter-spacing: .06em; color: #000; background: var(--w-gold); padding: 0 5px; border-radius: 2px; }
 .drag { cursor: ew-resize; touch-action: none; user-select: none; }
 .grab { width: 4px !important; margin-left: -2px !important; }
 .ruler { display: flex; flex-direction: column; gap: 3px; }

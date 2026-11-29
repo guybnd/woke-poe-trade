@@ -1,4 +1,7 @@
 <template>
+  <!-- The page on the left, its ground in a side panel on the right that
+       folds to a strip (Guy's S1, 2026-11-29). -->
+  <div :class="$style.shell">
   <div :class="$style.wrap" class="w-scroll">
     <div :class="$style.top" data-goto-spot="loot-on">
       <WToggle v-model="c.on">{{ kind === 'currency' ? 'Prices decide endgame currency' : `Prices decide endgame currency and ${KIND_NAME[kind]}` }}</WToggle>
@@ -31,7 +34,6 @@
       </button>
     </div>
     <template v-if="allOpen">
-    <div class="w-faint text-xs" data-currency-strict-line>{{ strictLine }}</div>
     <StepRuler main toggles :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
       @edit="s => stepEdit = s" @set="setShown" @toggle="toggleAll" />
     </template>
@@ -61,33 +63,23 @@
     </div>
     </Teleport>
 
-    <!-- The page's ruler with its ground beside it (Guy's V1, 2026-11-28):
-         the drilldown on the left, how this page's loot drops on the right. -->
-    <div :class="$style.pageRow">
-      <div :class="$style.pageLeft">
-        <!-- The category's own bar (Guy 2026-11-28: "1 bar at the top for all loot, then one per category that override it"): a full ruler, All loot's until you drag a handle or click a dot here. -->
-        <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
-          <span :class="$style.ownHead">
-            <b>{{ PAGE_LABEL }}</b>
-            <span v-if="!c.rulers[kind] && c.offBy[kind] == null" class="w-faint text-xs">as All loot: drag a handle or click a dot to change it for {{ KIND_NAME[kind] }} only</span>
-            <span v-else class="text-xs">its own, over All loot{{ c.rulers[kind] ? '; Strictness still moves it' : '' }}</span>
-            <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
-            <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's ruler`" :aria-label="`${PAGE_LABEL} back to All loot's ruler`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
-          </span>
-          <StepRuler toggles :page="kind" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
-            @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" />
-        </div>
+    <!-- The category's own bar (Guy 2026-11-28: "1 bar at the top for all loot, then one per category that override it"): a full ruler, All loot's until you drag a handle or click a dot here. -->
+    <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
+      <span :class="$style.ownHead">
+        <b>{{ PAGE_LABEL }}</b>
+        <span v-if="!c.rulers[kind] && c.offBy[kind] == null" class="w-faint text-xs">as All loot: drag a handle or click a dot to change it for {{ KIND_NAME[kind] }} only</span>
+        <span v-else class="text-xs">its own, over All loot{{ c.rulers[kind] ? '; Strictness still moves it' : '' }}</span>
+        <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
+        <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's ruler`" :aria-label="`${PAGE_LABEL} back to All loot's ruler`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
+      </span>
+      <StepRuler toggles :page="kind" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
+        @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" />
+    </div>
 
-        <!-- Gold has no price: its page's ruler steps piles by size. -->
-        <div v-if="kind === 'gold'" :class="$style.goldRuler">
-          <span :class="$style.lookLab">Pile size for each step</span>
-          <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="setGold" />
-        </div>
-      </div>
-      <div :class="$style.pagePreview" class="w-scroll" data-loot-page-preview>
-        <MapsPile v-if="PILES[kind]" :doc="store.doc.value" :priced="pricedNames" :pile="PILES[kind]!.pile" :hint="PILES[kind]!.hint" @go="goTo" />
-        <CurrencyPile v-else-if="baseItems.length" :items="items" :cfg="eff" :faint="faintActive" :tip="tipOf" @go="goTo" />
-      </div>
+    <!-- Gold has no price: its page's ruler steps piles by size. -->
+    <div v-if="kind === 'gold'" :class="$style.goldRuler">
+      <span :class="$style.lookLab">Pile size for each step</span>
+      <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="setGold" />
     </div>
 
     <slot name="extra" />
@@ -206,6 +198,20 @@
     </div>
     <slot name="after" />
   </div>
+  <aside v-if="PILES[kind] || baseItems.length" :class="[$style.side, { [$style.shut]: !groundOpen }]" data-loot-page-preview>
+    <button v-if="!groundOpen" type="button" :class="$style.strip" title="Open the drops preview: how this page's loot drops as it is now" aria-label="Open Drops preview" data-loot-ground-open @click="groundOpen = true">
+      <i class="fas fa-chevron-left text-xs" aria-hidden="true" /><span>Drops preview</span>
+    </button>
+    <div v-else :class="$style.sideIn" class="w-scroll">
+      <MapsPile v-if="PILES[kind]" :doc="store.doc.value" :priced="pricedNames" :pile="PILES[kind]!.pile" :hint="PILES[kind]!.hint" @go="goTo">
+        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
+      </MapsPile>
+      <CurrencyPile v-else :items="items" :cfg="eff" :faint="faintActive" :tip="tipOf" @go="goTo">
+        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
+      </CurrencyPile>
+    </div>
+  </aside>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -229,6 +235,7 @@ import StyleEditor from './StyleEditor.vue'
 import StepRuler from './StepRuler.vue'
 import StrictnessMenu from './StrictnessMenu.vue'
 import { allOpen } from './all-open'
+import { groundOpen } from './ground-open'
 import { ICON_SHAPES, POE_COLOURS, shapeGlyph } from './colours'
 import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
@@ -499,12 +506,12 @@ async function setLevel (n: number) {
   dragLvl.value = null
   if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}`, { undo: () => { auto.paused = wasPaused; undo() } })
 }
-// What moving it does, in one line (Guy 2026-11-28).
+// What moving it does, as the slider's hover text only (Guy 2026-11-29:
+// the line under it was "sloptext").
 const strictLine = computed(() => {
   const n = dragLvl.value ?? lvlNow.value
   const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
-  const at = n === 2 ? 'Semi-strict: every step price as you set it' : `${LEVEL_NAMES[n]}: every step price ${p}% ${n > 2 ? 'higher, so less shows' : 'lower, so more shows'}`
-  return `${at}. It moves all pages and sections together, own rulers too.`
+  return n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`
 })
 const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? ['orbs', 'essences', 'oils', 'fossils', 'catalysts']
 // The colours the step ruler shows.
@@ -703,23 +710,28 @@ function chaosText (v: number): string {
 .allPrices { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; }
 .allPrices > span { display: inline-flex; pointer-events: none; }
 .allOff { opacity: .45; text-decoration: line-through; }
-.pageRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
-.pageLeft { flex: 1 1 36rem; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-/* The ruler needs 34rem; the ground takes the rest and scrolls past 18rem. */
-.pagePreview { flex: 1 1 16rem; min-width: 0; max-height: 18rem; overflow-y: auto; }
-.pageLeft:empty, .pagePreview:empty { display: none; }
+.shell { display: flex; flex: 1 1 auto; min-height: 0; max-height: min(40rem, calc(78vh / var(--w-ui-scale, 1))); }
+:global([data-w-sized]) .shell { max-height: none; }
+/* The ground's own panel: full height beside the page, scrolls on its own. */
+.side { flex: 0 1 22rem; min-width: 14rem; display: flex; border-left: 1px solid var(--w-line); background: var(--w-panel); }
+.side.shut { flex-basis: auto; min-width: 0; }
+.sideIn { flex: 1 1 auto; min-width: 0; padding: 6px 8px 10px; }
+.strip { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 5px; background: none; border: 0; color: var(--w-accent, #c8a565); cursor: pointer; font-family: var(--w-font-display, inherit); }
+.strip:hover { background: var(--w-panel-2); }
+.strip span { writing-mode: vertical-rl; }
+.fold { order: -1; }
 .pageCard { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 2px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .allCard { display: flex; flex-direction: column; gap: 6px; padding: 5px 10px; border: 1px solid var(--w-accent, #c8a565); border-radius: var(--w-r-sm); background: var(--w-panel); }
 .wrap {
-  max-height: min(40rem, calc(78vh / var(--w-ui-scale, 1)));
   flex: 1 1 auto;
+  /* The ruler needs 34rem: on a narrow window the ground panel gives way first. */
+  min-width: min(36rem, 100%);
   min-height: 0;
   padding: 6px var(--w-pad) 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-:global([data-w-sized]) .wrap { max-height: none; }
 .top, .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .search {
   flex: 0 1 12rem;
