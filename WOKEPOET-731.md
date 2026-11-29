@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -52,6 +52,17 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-11-29T04:08:38.437Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-29T07:36:52.808Z'
+    comment: >-
+      Data merged (PR 1132). Guy picked safe B. Reader PR
+      https://github.com/guybnd/woke-poe-trade/pull/1143: Parser.ts
+      useGameReader hook, parser/poe2/steps.ts list built from POE1_STEPS, PoE2
+      client strings via renderer/scripts/build-poe2-client-strings.mjs. 26/27
+      fixtures (Precursor tablets missing in data). Waiting CI then merge +
+      finish.
+    id: a-2026-11-29t07-36-52-808z
 needsAction: null
 ---
 Pick A: borrow EE2's (MIT) PoE2 data and parser changes, credit it. English only (~5-10 MB). Own pipeline later.
