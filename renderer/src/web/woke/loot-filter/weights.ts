@@ -311,7 +311,8 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'qual': return ([[24, [200, 110, 175]], [26, [235, 115, 200]], [28, [255, 122, 217]], [30, [255, 60, 210]]] as Array<[number, [number, number, number]]>)
       .map(([q, rgb]) => ({ conds: [c('Quality', '>=', [q])], rgb: op(rgb), has: (it: WeightItem) => it.quality >= q }))
     case 'synth': return [mark('synth', [T('SynthesisedItem')], [110, 170, 255])]
-    case 'fract': return [mark('fract', [T('FracturedItem')], [215, 180, 110])]
+    // White (Guy 2026-11-29): the old tan read like the drop tier's gold.
+    case 'fract': return [mark('fract', [T('FracturedItem')], [255, 255, 255])]
     case 'infl': return [mark('infl', [c('HasInfluence', '', INFLUENCES)], [190, 120, 255])]
     case 'eld': return [mark('eld', [c('HasSearingExarchImplicit', '>=', [1])], [255, 150, 40]), mark('eld', [c('HasEaterOfWorldsImplicit', '>=', [1])], [255, 150, 40])]
     case 'abyss': return [mark('abyss', [c('SocketGroup', '', ['A'])], [60, 200, 140])]
@@ -322,6 +323,8 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'l5': return [mark('l5', [c('LinkedSockets', '', [5])], [0, 240, 190])]
     case 'fated': return [mark('fated', [T('Fated')], [255, 205, 130])]
     case 'mirr': return [mark('mirr', [T('Mirrored')], [160, 200, 255])]
+    // Drop tier 2 to 5 (5 the best): a gold edge, stronger each tier.
+    case 'tier': return ([2, 3, 4, 5] as const).map(n => ({ conds: [c('UnidentifiedItemTier', '>=', [n])], rgb: op(TIER_EDGE[n]), has: (it: WeightItem) => it.tier >= n }))
     case 'corr': return [{ conds: [T('Corrupted')], rgb: ch === 'border' ? [210, 40, 40, 255] : [90, 0, 0, 255], has: it => it.corruption !== 'no' }]
     case 'exotop': return exotic.x1.length ? [{ conds: [c('BaseType', '==', exotic.x1)], rgb: op(EXOTIC_TOP[ch]), has: (it: WeightItem) => it.rank === 'x1' }] : []
     case 'exotic': return (['x2', 'x1'] as const).filter(r => exotic[r].length)
@@ -336,6 +339,7 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
         ])
   }
 }
+const TIER_EDGE: Record<2 | 3 | 4 | 5, [number, number, number]> = { 2: [90, 80, 30], 3: [150, 130, 40], 4: [210, 180, 50], 5: [255, 215, 0] }
 const LOOK_ACTION: Record<LookChannel, string> = { border: 'SetBorderColor', bg: 'SetBackgroundColor', text: 'SetTextColor' }
 // The score step's colour per channel (none: the step doesn't paint it).
 const STEP_PAINT: Record<LookChannel, Array<RGBA | null>> = {

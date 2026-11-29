@@ -588,7 +588,7 @@ type LookCol = LookChannel | 'unused'
 const LOOK_SWATCH: Record<LookKey, string> = {
   qual: '#ff7ad9',
   synth: '#6eaaff',
-  fract: '#d7b46e',
+  fract: '#ffffff',
   infl: '#be78ff',
   eld: '#ff9628',
   abyss: '#3cc88c',
@@ -599,7 +599,8 @@ const LOOK_SWATCH: Record<LookKey, string> = {
   l5: '#82eb82',
   fated: '#ffcd82',
   mirr: '#a0c8ff',
-  corr: '#5a0000',
+  corr: '#d22828',
+  tier: 'linear-gradient(90deg,#5a501e,#968228,#d2b432,#ffd700)',
   exotic: 'linear-gradient(90deg,#ff78b4,#ff32c8)',
   exotop: '#ffffff',
   rarity: 'linear-gradient(90deg,#ffa500,#ffff77,#beb43c,#3c64ff,#8888ff)',

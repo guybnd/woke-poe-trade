@@ -208,7 +208,7 @@ export const RANK_KEYS: readonly RankKey[] = ['x1', 'x2', 'r1', 'r2', 'r3', 'r0'
 export type LookChannel = 'border' | 'bg' | 'text'
 export type LookKey =
   | 'qual' | 'synth' | 'fract' | 'infl' | 'eld' | 'abyss' | 'ench' | 'l6' | 'cruc' | 'strand' | 'l5' | 'fated' | 'mirr'
-  | 'corr' | 'exotic' | 'rarity' | 'score'
+  | 'corr' | 'tier' | 'exotic' | 'rarity' | 'score'
   // Valuable exotic bases' Tink look (Guy, 2026-11-28): always first in
   // every channel, never on the tab's lists (weights.ts withTop).
   | 'exotop'
@@ -232,16 +232,19 @@ export const LOOK_LABEL: Record<LookKey, string> = {
   fated: 'Fated',
   mirr: 'Mirrored',
   corr: 'Corrupted',
+  tier: 'Drop tier',
   exotic: 'Exotic base',
   rarity: 'Rarity',
   score: 'Score step',
   exotop: 'Valuable exotic'
 }
 export const LOOK_KEYS = (Object.keys(LOOK_LABEL) as LookKey[]).filter(k => k !== 'exotop')
-// Guy's order (look channels page, 2026-11-27).
+// Guy's order (look channels page, 2026-11-27). Corrupted is an edge under
+// the marks, keeping the step's ground, and drop tier a gold edge under that
+// (Guy 2026-11-29: corrupted "looks all too samey" on a red ground).
 export const LOOK_DEFAULT: Readonly<Record<LookChannel, readonly LookKey[]>> = {
-  border: ['qual', 'synth', 'fract', 'infl', 'eld', 'abyss', 'ench', 'l6', 'cruc', 'strand', 'l5', 'fated', 'mirr'],
-  bg: ['corr', 'score'],
+  border: ['qual', 'synth', 'fract', 'infl', 'eld', 'abyss', 'ench', 'l6', 'cruc', 'strand', 'l5', 'fated', 'mirr', 'corr', 'tier'],
+  bg: ['score'],
   text: ['exotic', 'rarity']
 }
 const lookDefault = (): Record<LookChannel, LookKey[]> => ({ border: [...LOOK_DEFAULT.border], bg: [...LOOK_DEFAULT.bg], text: [...LOOK_DEFAULT.text] })
@@ -270,7 +273,7 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 3
+export const WEIGHTS_V = 4
 
 // The rows a pin (always show) can go on: ones a rule can name on their own.
 export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'qual', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
@@ -283,6 +286,18 @@ export const ID_ROWS: WeightKey[] = ['ig1', 'ig2', 'ig3', 'idr', 'idm']
 // never worth less than a lower one.
 export const ORDERED_ROWS: WeightKey[][] = [['t1', 't2', 't3', 't4', 't5'], ['mt1', 'mt2', 'mt3', 'mt4', 'mt5'], ['i68', 'i75', 'i83', 'i86'], ['ig3', 'ig2', 'ig1']]
 
+// v4 (Guy 2026-11-29): Corrupted moves from the background to the end of
+// the edges, and Drop tier joins the edges last, once.
+function lookV4 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
+  if ((v ?? 0) >= 4) return l
+  const out = { border: [...l.border], bg: [...l.bg], text: [...l.text] }
+  if (out.bg.includes('corr')) {
+    out.bg = out.bg.filter(k => k !== 'corr')
+    if (!out.border.includes('corr')) out.border.push('corr')
+  }
+  if (![...out.border, ...out.bg, ...out.text].includes('tier')) out.border.push('tier')
+  return out
+}
 export function normalizeWeights (w: Partial<WeightSettings> | undefined): WeightSettings {
   const d = defaultWeights()
   const ok = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
@@ -313,7 +328,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...LOUD_DEFAULT],
     always: Array.isArray(w?.always) ? [...new Set(w.always.filter(k => PIN_ROWS.has(k)))] : [],
-    look: normalizeLook(w?.look),
+    look: lookV4(normalizeLook(w?.look), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,

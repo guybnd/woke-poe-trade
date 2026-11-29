@@ -144,6 +144,19 @@ describe('rare weights', () => {
     const top = weightLook({ ...it, rarity: 'Rare', rank: 'x1' }, w.look, 2)
     expect(top.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Red', 'Hexagon'])
     expect(top.find(a => a.key === 'PlayEffect')?.args).toEqual(['Red'])
+    // Drop tier: a gold edge from tier 2; fractured white; corrupted a red edge on the step ground.
+    const plain = { ...it, rarity: 'Rare' as const, rank: 'r2' as const, corruption: 'no' as const, quality: 0, fractured: false, synthesised: false, influenced: false, eldritch: false, abyssal: false, enchanted: false, links: 0, crucible: false, strands: 0, fated: false, mirrored: false }
+    const at = (x: Partial<WeightItem>, k: string) => weightLook({ ...plain, ...x }, w.look, 2).find(a => a.key === k)?.args.join(' ')
+    expect(at({ tier: 1 }, 'SetBorderColor')).toBeUndefined()
+    expect(at({ tier: 5 }, 'SetBorderColor')).toBe('255 215 0 255')
+
+    expect(at({ tier: 5, fractured: true }, 'SetBorderColor')).toBe('255 255 255 255')
+    expect(at({ tier: 1, corruption: 'plain' }, 'SetBorderColor')).toBe('210 40 40 255')
+    expect(at({ tier: 1, corruption: 'plain' }, 'SetBackgroundColor')).toBe('20 20 0 255')
+    // Saved looks move once: Corrupted off the background onto the edges, Drop tier added.
+    const old = normalizeWeights({ look: { border: ['qual', 'fract'], bg: ['corr', 'score'], text: ['exotic', 'rarity'] }, v: 3 } as never).look
+    expect(old).toEqual({ border: ['qual', 'fract', 'corr', 'tier'], bg: ['score'], text: ['exotic', 'rarity'] })
+    expect(normalizeWeights({ look: { border: [], bg: ['corr', 'score'], text: [] }, v: 4 } as never).look.bg).toEqual(['corr', 'score'])
   })
   for (const need of [0.25, 2, 4, 16, 64]) {
     it(`every rare lands on its weight's step (line ${need})`, () => {
@@ -162,7 +175,7 @@ describe('rare weights', () => {
         expect(res.visibility === 'Hide').toBe(want === 0)
         // Border, background and text colour as the look channels say, as the tab shows them.
         if (want > 0) {
-          for (const key of ['SetBorderColor', 'SetBackgroundColor', 'SetTextColor', 'MinimapIcon', 'PlayEffect']) {
+          for (const key of ['SetBorderColor', 'SetBackgroundColor', 'SetTextColor', 'MinimapIcon', 'PlayEffect', 'SetFontSize']) {
             const col = (acts: Array<{ key: string, args: string[] }>) => JSON.stringify(acts.filter(x => x.key === key).pop()?.args ?? null)
             expect(col(res.actions), `${key} ${JSON.stringify(it)}`).toBe(col(weightLook(it, w.look, want)))
           }
