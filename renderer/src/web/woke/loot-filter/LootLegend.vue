@@ -1,0 +1,73 @@
+<template>
+  <!-- One legend for everything (Guy 2026-11-29, idea 7): each class's
+       sections from Small to Tink with their map icon, from your own Loot
+       settings; Rare gear has its own legend. -->
+  <div :class="$style.wrap" data-loot-legend>
+    <div :class="$style.tabs" role="tablist">
+      <button v-for="k in KINDS" :key="k.id" type="button" role="tab" :aria-selected="kind === k.id" :class="[$style.tab, { [$style.on]: kind === k.id }]" :data-legend-kind="k.id" @click="kind = k.id">
+        <i :style="{ color: k.colour }" aria-hidden="true">{{ k.glyph }}</i> {{ k.name }}
+      </button>
+    </div>
+    <RareLegend v-if="kind === 'rares'" :look="config.presets.weights.look" :bases="bases" />
+    <div v-else :class="$style.grid" role="table" data-no-item-tip="section names, not items" :aria-label="`How ${kindName} look`">
+      <div :class="$style.row" role="row">
+        <span role="columnheader" />
+        <span v-for="s in STEPS" :key="s" role="columnheader" class="w-faint">{{ CSTEP_NAMES[s] }}</span>
+      </div>
+      <div v-for="cat in cats" :key="cat.id" :class="$style.row" role="row" :data-legend-cat="cat.id">
+        <span role="rowheader" :class="$style.name">{{ cat.name }}</span>
+        <span v-for="s in STEPS" :key="s" role="cell" :class="$style.cell">
+          <LabelPreview :text="cat.name" :actions="[]" :style-override="currencyFullLook(s, cat.id, config.presets.currency)" visibility="Show" :extras="false" :scale="0.6" />
+          <i v-if="iconOf(s, cat.id)" :style="{ color: iconOf(s, cat.id)!.colour }" :title="iconOf(s, cat.id)!.name" aria-hidden="true">{{ iconOf(s, cat.id)!.glyph }}</i>
+        </span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import LabelPreview from './LabelPreview.vue'
+import RareLegend from './RareLegend.vue'
+import { ALL_CATEGORIES, CLASS_ICON, CSTEP_NAMES, currencyFullLook, kindOf } from './currency-weights'
+import type { CStep, LootKind } from './currency-weights'
+import { filterBases } from './weights'
+import { poeColour, shapeGlyph } from './colours'
+import type { LootFilterStore } from './store'
+import type { LootFilterWidget } from './widget'
+
+const props = defineProps<{ config: LootFilterWidget, store: LootFilterStore }>()
+
+type Kind = LootKind | 'rares'
+const NAMES: Array<[Kind, string]> = [['currency', 'Currency'], ['uniques', 'Uniques'], ['cards', 'Cards'], ['fragments', 'Fragments'], ['gems', 'Gems'], ['jewels', 'Jewels'], ['maps', 'Maps'], ['special', 'Special gear'], ['rares', 'Rare gear'], ['league', 'League'], ['flasks', 'Flasks'], ['gold', 'Gold']]
+const KINDS = NAMES.map(([id, name]) => {
+  const ic = id === 'rares' ? { color: 'Green', shape: 'Hexagon' } : id === 'gold' ? { color: 'Yellow', shape: 'Cross' } : id === 'maps' ? { color: 'White', shape: 'Square' } : CLASS_ICON[id]
+  return { id, name, glyph: ic ? shapeGlyph(ic.shape) : '', colour: ic ? poeColour(ic.color) : 'inherit' }
+})
+const kind = ref<Kind>('currency')
+const kindName = computed(() => NAMES.find(n => n[0] === kind.value)?.[1] ?? '')
+const STEPS: CStep[] = [1, 2, 3, 4, 5]
+const cats = computed(() => ALL_CATEGORIES.filter(c => kindOf(c.id) === kind.value))
+function iconOf (s: CStep, cat: string) {
+  const ic = currencyFullLook(s, cat, props.config.presets.currency).icon
+  return ic ? { glyph: shapeGlyph(ic.shape), colour: poeColour(ic.color), name: `${ic.color} ${ic.shape}` } : null
+}
+const bases = computed(() => {
+  if (props.store.weightBases.value.length) return props.store.weightBases.value
+  const doc = props.store.doc.value
+  return doc ? filterBases(doc, props.config.presets.weights.ranks) : []
+})
+</script>
+
+<style module>
+.wrap { display: flex; flex-direction: column; gap: 8px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tab { font-size: var(--w-fs-xs); padding: 2px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: var(--w-dim); background: var(--w-panel-2); }
+.tab i { font-style: normal; }
+.on { color: var(--w-accent); border-color: var(--w-accent); }
+.grid { display: grid; grid-template-columns: max-content repeat(5, max-content); gap: 4px 10px; align-items: center; overflow-x: auto; font-size: var(--w-fs-xs); }
+.row { display: contents; }
+.name { color: var(--w-dim); }
+.cell { display: inline-flex; align-items: center; gap: 3px; }
+.cell i { font-style: normal; }
+</style>

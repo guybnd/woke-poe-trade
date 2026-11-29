@@ -590,6 +590,28 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     settle()
   }
 
+  // The newest undo step in effect (0: none), so the footer can list what
+  // came after the last save.
+  const stepTsNow = () => timeline.value.steps[timeline.value.at - 1]?.ts ?? 0
+  // Your changes since the last save, newest first, as the undo list words them.
+  const unsavedSteps = computed(() => {
+    const t = timeline.value
+    const from = cfg().savedStepTs ?? 0
+    return t.steps.slice(0, t.at).filter(x => x.ts > from).map(x => ({ ts: x.ts, label: x.label })).reverse()
+  })
+  // The newest step Undo takes back, or null.
+  const lastStep = computed(() => timeline.value.steps[timeline.value.at - 1]?.label ?? null)
+  // Back to what the last save wrote (Guy's F1): one step, so Undo brings it
+  // all back. Null when there's no save to go back to.
+  function discardUnsaved (): (() => void) | null {
+    const to = cfg().savedSettings
+    if (!to) return null
+    settle()
+    const before = copySettings()
+    restoreSettings(to)
+    return () => restoreSettings(before)
+  }
+
   const undoStep = () => { settle(); if (timeline.value.at > 0) goToStep(timeline.value.at - 1) }
   const redoStep = () => { settle(); if (timeline.value.at < timeline.value.steps.length) goToStep(timeline.value.at + 1) }
 
@@ -1230,7 +1252,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         source: sourceStamp(baseText.value),
         edits: cfg().edits,
         moves: cfg().priceTiers.moves,
-        version: doc.value.version
+        version: doc.value.version,
+        settings: copySettings(),
+        stepTs: stepTsNow()
       }
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
@@ -1250,6 +1274,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedExtraSig = written.extra
       cfg().savedClusterSig = written.cluster
       cfg().savedUserSig = written.user
+      cfg().savedSettings = written.settings
+      cfg().savedStepTs = written.stepTs
       pushHistory(written.edits, written.moves)
       cfg().lastVersion = written.version
       lastSaved.value = Date.now()
@@ -1422,6 +1448,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     restoreSettings,
     describeChange: (before: Settings, after: Settings) => describeStep(before, after, sourceLook),
     undoStep,
+    unsavedSteps,
+    lastStep,
+    discardUnsaved,
     redoStep,
     // Undo steps and save points (their own file, not the settings).
     timeline,
