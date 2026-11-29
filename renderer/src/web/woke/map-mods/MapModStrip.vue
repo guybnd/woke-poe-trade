@@ -136,7 +136,7 @@
           <span v-else :class="$style.rateGap" />
           <!-- Guy (2026-11-24): rare-only map mods are yellow in game and worth filtering for. -->
           <span v-if="isRareOnly(row)" :class="$style.rareIcon" title="Rare-only map mod" />
-          <span v-mod-tip="modTip(row)" :class="[$style.text, { 'w-dim': row.mod.rating === 'ok' && !row.filter?.disabled }]">{{ row.mod.text }}</span>
+          <span v-mod-tip="modTip(row)" :class="[$style.text, { 'w-dim': row.mod.rating === 'ok' && !row.filter }]">{{ row.mod.text }}</span>
           <!-- Guy (2026-11-24): any Evocator (or buried Sentinel) does the job, so Has and Not
                take all three until unticked. A tick box with a fixed label, left of the switches
                so they stay in one column ("which one am I clicking for?"). -->
@@ -842,12 +842,16 @@ const picked = computed(() => {
 .unfold { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 4px; padding: 3px 0; font-size: var(--w-fs-sm); color: var(--w-fg); border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); }
 .unfold:hover { background: var(--w-chip-ground); border-style: solid; }
 .unfold .fas { font-size: var(--w-fs-xs); color: var(--w-accent); }
-.mod { display: flex; align-items: center; gap: 6px; font-size: var(--w-fs-sm); padding: 1px 2px; border-radius: var(--w-r-sm); }
+/* Guy's pick B (2026-11-29): a row set to Has or Not is tinted whole, with a solid edge on its left. */
+.mod { display: flex; align-items: center; gap: 6px; font-size: var(--w-fs-sm); padding: 1px 2px; border-radius: var(--w-r-sm); border-left: 3px solid transparent; }
 .mod[title] { cursor: pointer; }
 .mod[title]:hover { background: var(--w-chip-ground); }
+.mod.has { background: color-mix(in srgb, var(--w-up) 11%, transparent); border-left-color: var(--w-up); }
+.mod.not { background: color-mix(in srgb, var(--w-down) 11%, transparent); border-left-color: var(--w-down); }
+.mod.has[title]:hover { background: color-mix(in srgb, var(--w-up) 19%, transparent); }
+.mod.not[title]:hover { background: color-mix(in srgb, var(--w-down) 19%, transparent); }
 .text { flex: 1; min-width: 0; }
-.has .text { color: var(--w-up); }
-.not .text { color: var(--w-down); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--w-down) 50%, transparent); }
+.not .text { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--w-down) 60%, transparent); }
 .seg { flex: none; display: inline-flex; border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm); overflow: hidden; }
 .seg button { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; font-size: var(--w-fs-xs); color: var(--w-dim); border-left: 1px solid var(--w-line); }
 .seg button:first-child { border-left: 0; }
@@ -887,7 +891,8 @@ const picked = computed(() => {
 .anyOf { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); color: var(--w-dim); cursor: pointer; white-space: nowrap; }
 .anyOf input { margin: 0; accent-color: var(--w-accent); cursor: pointer; }
 .anyOf:hover, .anyOfOn { color: var(--w-fg); }
-.rareOnly:not(.has):not(.not) .text { color: var(--w-r-rare); }
+/* Guy (2026-11-29): rare-only mods (Mirage, Evocator, Shaper-Touched...) keep their gold in every state, gold as in game. */
+.rareOnly .text { color: #e3b95a; }
 .rareIcon { flex: none; width: 14px; height: 14px; background: url('/images/rareonly.png') center / contain no-repeat; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: var(--w-r-sm); background: var(--w-panel-3); }
 .dot.deadly { background: var(--w-down); }
