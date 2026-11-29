@@ -6,6 +6,7 @@ import { shallowRef } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { hostRequest } from './shared/host'
 import { limitModules } from './modules'
+import { useGameData } from '@/assets/data'
 
 export type Game = 'poe1' | 'poe2'
 export type GameChoice = 'auto' | Game
@@ -33,4 +34,5 @@ export async function loadGame (): Promise<void> {
     gameChoice.value = r.choice
   } catch {}
   hideForGame(activeGame.value)
+  useGameData(activeGame.value)
 }
