@@ -1,0 +1,112 @@
+// PoE 2's item reader (parser/poe2/steps.ts, WOKEPOET-731) on real PoE 2
+// copies (testing/fixtures/poe2, from Exiled Exchange 2's tests).
+import { describe, it, expect, beforeAll } from 'vitest'
+import * as Data from '@/assets/data'
+import { fixture, fixtureFiles, parseItem } from '../helpers/game-data'
+import { ItemCategory, ItemRarity } from '@/parser'
+import { POE1_STEPS, useGameReader } from '@/parser/Parser'
+import { buildSteps, POE2_READER } from '@/parser/poe2/steps'
+
+const read = (name: string) => parseItem(fixture(`poe2/${name}.txt`))
+
+beforeAll(async () => {
+  Data.useGameData('poe2')
+  await Data.init('en')
+  useGameReader(POE2_READER)
+})
+
+describe('PoE 2 copies', () => {
+  // Precursor tablets aren't in the data yet.
+  const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
+
+  it('reads every copy but the known gaps, with no mod left unread', () => {
+    for (const f of fixtureFiles('poe2', '.txt').filter(f => !KNOWN_GAPS.has(f))) {
+      const item = parseItem(fixture(`poe2/${f}`))
+      expect(item.info, f).toBeTruthy()
+      // A waystone mod the data lacks is the one allowed miss.
+      if (f !== 'RareMap.txt') expect(item.unknownModifiers.map(u => u.text), f).toEqual([])
+    }
+  })
+
+  it('reads a rare bow: base, rarity, item level, mods', () => {
+    const item = read('RareItem')
+    expect(item.rarity).toBe(ItemRarity.Rare)
+    expect(item.info.refName).toBe('Rider Bow')
+    expect(item.category).toBe(ItemCategory.Bow)
+    expect(item.itemLevel).toBe(80)
+    expect(item.statsByType.length).toBe(5)
+  })
+
+  it('reads rune sockets and what the runes give apart from the mods', () => {
+    const item = read('HighDamageRareItem')
+    expect(item.runeSockets).toBe(2)
+    expect(item.runeMods).toEqual(['36% increased Physical Damage'])
+    expect(item.unknownModifiers).toEqual([])
+  })
+
+  it('reads Spirit and the granted skill', () => {
+    const item = read('SpectreIncSpirit')
+    expect(item.spirit).toBe(152)
+    expect(item.grantedSkills).toEqual(['Level 17 Purity of Lightning'])
+  })
+
+  it('reads a waystone: tier on the base, and its numbers', () => {
+    const item = read('RareMapFakeAllProps')
+    expect(item.category).toBe(ItemCategory.Map)
+    expect(item.info.refName).toBe('Waystone (Tier 16)')
+    expect(item.mapTier).toBe(16)
+    expect(item.waystone).toEqual({ revives: 0, packSize: 20, magicMonsters: 30, rareMonsters: 71, dropChance: 90, itemRarity: 17, monsterRarity: 32, effectiveness: 45 })
+  })
+
+  it('names PoE 2 classes our way where they mean the same', () => {
+    expect(read('MagicItem').category).toBe(ItemCategory.TwoHandedMace)
+    expect(read('MetaSkillGem').category).toBe(ItemCategory.Gem)
+  })
+
+  it('reads an unidentified item\'s tier', () => {
+    const item = read('UnidentifiedTier')
+    expect(item.isUnidentified).toBe(true)
+    expect(item.unidentifiedTier).toBe(4)
+  })
+
+  it('flags fractured items, with or without the mod marked', () => {
+    expect(read('FracturedItem').isFractured).toBe(true)
+    expect(read('FracturedItemNoModMarked').isFractured).toBe(true)
+    expect(read('RareItem').isFractured).toBeFalsy()
+  })
+
+  it('reads desecrated mods as the prefixes and suffixes they are, and flags the item', () => {
+    for (const name of ['BowThreeAugments', 'ItemAllTheModifierTypes', 'NewExplicitTypeDefinitions', 'ArmourHighValueRareItem']) {
+      const item = read(name)
+      expect(item.isDesecrated, name).toBe(true)
+      expect(item.unknownModifiers, name).toEqual([])
+    }
+    expect(read('RareItem').isDesecrated).toBeFalsy()
+  })
+})
+
+describe('PoE 1 is untouched', () => {
+  it('the PoE 2 wording sheet has every PoE 1 key, of the same type', async () => {
+    const poe1 = (await import('../../public/data/en/client_strings.js')).default as unknown as Record<string, unknown>
+    const poe2 = Data.CLIENT_STRINGS as unknown as Record<string, unknown>
+    for (const [key, value] of Object.entries(poe1)) {
+      const kind = (v: unknown) => v instanceof RegExp ? 'regexp' : Array.isArray(v) ? 'array' : typeof v
+      expect(kind(poe2[key]), key).toBe(kind(value))
+    }
+  })
+
+  it('builds PoE 2\'s list from PoE 1\'s without changing it', () => {
+    const before = [...POE1_STEPS]
+    buildSteps()
+    expect(POE1_STEPS).toEqual(before)
+  })
+
+  // Last: it puts PoE 1's data back.
+  it('reads a PoE 1 copy as before once the PoE 2 reader is off', async () => {
+    useGameReader(null)
+    Data.useGameData('poe1')
+    await Data.init('en')
+    const item = parseItem(fixture('items/' + fixtureFiles('items', '.txt')[0]))
+    expect(item.info).toBeTruthy()
+  })
+})

@@ -108,6 +108,14 @@ export interface ParsedItem {
   // 3.30's Fated mark: the copy puts "Fated " before the base ("Fated Lathi").
   isFated?: boolean
   isVestigial?: boolean
+  // PoE 2 (parser/poe2/steps.ts): rune and soul core sockets, what the
+  // socketed ones give, the skill the base grants, Spirit, and a waystone's numbers.
+  runeSockets?: number
+  runeMods?: string[]
+  grantedSkills?: string[]
+  isDesecrated?: boolean
+  spirit?: number
+  waystone?: { revives?: number, packSize?: number, magicMonsters?: number, rareMonsters?: number, dropChance?: number, itemRarity?: number, monsterRarity?: number, effectiveness?: number }
   dustEquivalent?: number
   statsByType: StatCalculated[]
   newMods: ParsedModifier[]

@@ -20,16 +20,17 @@ type SectionParseResult =
   | 'SECTION_SKIPPED'
   | 'PARSER_SKIPPED'
 
-type ParserFn = (section: string[], item: ParserState) => SectionParseResult
-type VirtualParserFn = (item: ParserState) => Result<never, string> | void
+export type ParserFn = (section: string[], item: ParserState) => SectionParseResult
+export type VirtualParserFn = (item: ParserState) => Result<never, string> | void
+export type ParserStep = ParserFn | { virtual: VirtualParserFn }
 
-interface ParserState extends ParsedItem {
+export interface ParserState extends ParsedItem {
   name: string
   baseType: string | undefined
   infoVariants: BaseType[]
 }
 
-const parsers: Array<ParserFn | { virtual: VirtualParserFn }> = [
+const parsers: ParserStep[] = [
   parseUnidentified,
   { virtual: parseSuperior },
   { virtual: parseFoulborn },
@@ -96,6 +97,30 @@ const parsers: Array<ParserFn | { virtual: VirtualParserFn }> = [
 
 const VALUE_AUGMENTED = ' (augmented)'
 
+// woke: PoE 2's reader (parser/poe2/steps.ts, WOKEPOET-731) is PoE 1's step
+// list with some steps swapped, dropped or added, plus a pass over the text
+// first. It is set only when the overlay runs for PoE 2; PoE 1 never loads it.
+export interface GameReader {
+  steps: ParserStep[]
+  prepare: (sections: string[][]) => void
+}
+let gameReader: GameReader | null = null
+export function useGameReader (reader: GameReader | null) { gameReader = reader }
+// The steps PoE 2's list is built from, matched by their function.
+export const POE1_STEPS: readonly ParserStep[] = parsers
+export const STEP = {
+  parseMapTier,
+  parseFoulborn,
+  parseFated,
+  parseVestigial,
+  findInDatabase,
+  parseMap,
+  parseSockets,
+  parseModifiers,
+  parseHeistContract,
+  parseHeistBlueprint
+}
+
 // woke: 3.30 item text marks skill and keyword links ("Trigger Level 10
 // [VoidGaze|Void Gaze] when...") with a zero-width space in the copy, which
 // no stat matcher has.
@@ -105,6 +130,7 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
   clipboard = clipboard.replace(ZERO_WIDTH_SPACE, '')
   try {
     let sections = itemTextToSections(clipboard)
+    gameReader?.prepare(sections)
     // woke: poe.ninja puts "Searing Exarch Item" in a section of its own, which
     // would be left empty for parsers that read its first line.
     sections.forEach(parseEldritchItem)
@@ -122,7 +148,7 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
     parsed.value.rawText = clipboard
 
     // each section can be parsed at most by one parser
-    for (const parser of parsers) {
+    for (const parser of (gameReader?.steps ?? parsers)) {
       if (typeof parser === 'object') {
         const error = parser.virtual(parsed.value)
         if (error) return error
