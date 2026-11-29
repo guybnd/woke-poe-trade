@@ -35,4 +35,9 @@ export async function loadGame (): Promise<void> {
   } catch {}
   hideForGame(activeGame.value)
   useGameData(activeGame.value)
+  // PoE 2's item reader, as its own chunk: PoE 1 never loads it.
+  if (activeGame.value === 'poe2') {
+    const [{ POE2_READER }, { useGameReader }] = await Promise.all([import('@/parser/poe2/steps'), import('@/parser/Parser')])
+    useGameReader(POE2_READER)
+  }
 }
