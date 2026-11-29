@@ -1065,7 +1065,7 @@ function discard () {
 interface RuleJump { type: string, tier: string | null, base?: string, facts?: ItemFacts | null, block?: FilterBlock | null, levelling?: boolean }
 
 function openRule (rule: RuleJump) {
-  if (ours.value) { rememberPlace(); openOwn(rule).catch(() => {}); return }
+  if (ours.value) { openOwn(rule, true).catch(() => {}); return }
   if (rule.tier) jumpTo(rule.type, rule.tier, rule.base)
   else { rememberPlace(); search.value = ''; tab.value = 'rules'; selectGroup(rule.type) }
 }
@@ -1120,8 +1120,10 @@ function openOnTab (f: { type: string, tier: string | null }): boolean {
 // that owns the item: a Loot step rule on the item's own row, as Alt+F's Go to
 // rule does, levelling on Loot › Levelling, your rules on Your rules, the
 // look on Style. A rule with no page of its own says so and stays put.
-async function openOwn (r: RuleJump) {
-  search.value = ''
+// A newer jump wins over one still loading the Loot row lookup.
+let jumpSeq = 0
+async function openOwn (r: RuleJump, remember = false) {
+  const seq = ++jumpSeq
   let type = r.type
   let tier = r.tier
   let block = r.block ?? null
@@ -1131,10 +1133,14 @@ async function openOwn (r: RuleJump) {
   if (made) { type = made.type; tier = made.tier; block = block && { ...block, type, tier } }
   if (r.levelling || type === 'woke->levelling' || type === 'woke->build') { type = CURRENCY_TYPE; tier = 'levelling' } else if (type === CURRENCY_TYPE && /^s[0-5]$/.test(tier ?? '') && r.facts && block) {
     const { lootPlaceOf } = await import('./loot-place')
+    if (seq !== jumpSeq) return
     const p = lootPlaceOf(props.store, r.facts, block)
     if (p) tier = `cat:${p.cat}:${p.name}`
   }
   if (type === RULE_TYPE) { type = CURRENCY_TYPE; tier = 'own' }
+  const lands = type === LOOK_RULE_TYPE || type === GEAR_TYPE || type === WEIGHT_TYPE || type === CURRENCY_TYPE
+  // Back and a cleared search only when it goes somewhere.
+  if (lands) { if (remember) rememberPlace(); search.value = '' }
   if (type === LOOK_RULE_TYPE) { tab.value = 'style'; return }
   if (openOnTab({ type, tier })) return
   toast(`${ruleLabel(r.type, r.tier)} has no page of its own`, { anchor: panel.value?.el })

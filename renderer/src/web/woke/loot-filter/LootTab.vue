@@ -118,7 +118,8 @@ function stateOf (id: ClassId): string {
 const sel = ref<ClassId>('currency')
 const focusItem = ref<string | null>(null)
 watch(() => props.focus, f => {
-  if (!f) return
+  // Cleared between two jumps to the same row, so the second one scrolls too.
+  if (!f) { focusItem.value = null; return }
   if (f === 'own') { sel.value = 'own'; focusItem.value = null; return }
   const at = lootFocus(f)
   // Special gear lives on the Gear tab.
