@@ -14,7 +14,7 @@ import { archetypeClasses } from './presets'
 import type { Presets } from './presets'
 import { WEAPON_CLASSES } from './build-rules'
 import { allGearBases, baseInfo } from './gear-bases'
-import { lvConds } from './levelling'
+import { lvConds, lvGate } from './levelling'
 import { baseRankTable } from './base-ranks'
 
 export const LV_GEAR_TYPE = 'woke->levelling'
@@ -318,7 +318,7 @@ const NS_LEVELLING = new Set(['Hide outdated leveling flasks', 'Leveling - Utili
 const NS_LAST_LAYERS = /^(Hide All known|Show All unknown)/i
 export function retireNeverSinkLevelling (doc: { blocks: FilterBlock[] }, cfg: CurrencySettings): number {
   if (!lvConds(cfg)) return 0
-  const fromHideout = lvConds(cfg)!.some(x => x.key === 'AreaLevel' && x.op === '>=')
+  const fromHideout = lvGate(cfg) === 1
   let n = 0
   for (const b of doc.blocks) {
     if (b.added || b.disabled || !NS_LEVELLING.has(b.section.replace(/^\[\[\d+\]\]\s*/, '')) || NS_LAST_LAYERS.test(b.subsection)) continue
