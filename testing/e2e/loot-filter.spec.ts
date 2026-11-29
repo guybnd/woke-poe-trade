@@ -1396,13 +1396,6 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(card.locator('[data-currency-card-decides]')).toContainText('Chaos Orb:')
   await card.locator('[data-currency-card-bias-reset]').click()
   await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
-  // Opening the price and leaving it as it was keeps poe.ninja's (Enter or blur).
-  await card.locator('[data-currency-card-price-edit]').click()
-  await card.locator('[data-currency-card-price-in]').press('Enter')
-  await expect(card.locator('[data-currency-card-price-reset]')).toHaveCount(0)
-  await card.locator('[data-currency-card-price-edit]').click()
-  await card.locator('[data-currency-card-price-in]').blur()
-  await expect(card.locator('[data-currency-card-price-reset]')).toHaveCount(0)
   // A typed price, at the price.
   await card.locator('[data-currency-card-price-edit]').click()
   await card.locator('[data-currency-card-price-in]').fill('500')

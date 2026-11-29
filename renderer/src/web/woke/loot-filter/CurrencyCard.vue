@@ -134,6 +134,7 @@ import { MODE_WORDS } from './section-modes'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
+import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
@@ -460,24 +461,17 @@ const priceFrom = computed(() => {
 const typing = ref(false)
 const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
-// The box opens on the price rounded to 3 figures, so leaving it as it was
-// (blur or Enter) keeps poe.ninja's price: it never pins the rounded one.
 let opened = ''
-const shown3 = (c: number) => String(Number(c.toPrecision(3)))
 function editPrice () {
-  priceDraft.value = opened = shown3(base.value)
+  priceDraft.value = opened = openText(base.value)
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })
 }
 function savePrice () {
   if (!typing.value) return
   typing.value = false
-  const text = String(priceDraft.value).trim()
-  const v = Number(text)
-  if (text === opened || !(v > 0)) return
-  // Typing poe.ninja's price as it shows is poe.ninja's price again.
-  const ninja = raw.value?.chaos
-  put({ price: ninja != null && ninja > 0 && shown3(v) === shown3(ninja) ? undefined : v })
+  const next = priceAfterEdit(opened, priceDraft.value, raw.value?.chaos)
+  if (next !== 'keep') put({ price: next ?? undefined })
 }
 
 // The bias, set by dragging the needle (Guy's M4): for the item, or its
