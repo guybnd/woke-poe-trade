@@ -2,7 +2,7 @@
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
-import { shownLevel } from './currency-weights'
+import { shownLevel, slotFollows } from './currency-weights'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
@@ -95,6 +95,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // filter has, once that's known.
   watch([doc, () => cfg().presets.weights.lineV], () => {
     if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, lineLevel.value)
+  }, { immediate: true })
+  // Loot settings saved while every step price moved with Strictness: once
+  // the filter's level is known, the steps stay where they are at it and
+  // only the min price a slot follows Strictness from then on.
+  watch([doc, () => cfg().presets.currency.slotV], () => {
+    if (doc.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)
   }, { immediate: true })
   // Currency weights (beta): rules written, characters, and the priced items.
   const currencyRules = ref(0)
