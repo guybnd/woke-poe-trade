@@ -21,6 +21,16 @@ history:
     date: '2026-11-29T05:32:03.262Z'
     selfAttested: true
     id: c-2026-11-29t05-32-03-262z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy picked B (tint + left edge). Plus: rare-only rows (Mirage, Delirium,
+      Sentinel, Evocator…) keep gold text in every state, gold like in game, not
+      lemon #ffff77. Mock v3 shows #e3b95a (a guess). Waiting on "build".
+    date: '2026-11-29T05:35:43.440Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-11-29t05-35-43-440z
 ---
 > **TL;DR:** In the map price check's Trade search mod list, a row set to Has or Not should be coloured as a whole row, not just its text/toggle. Mocks first; nothing built until Guy says build.
 
