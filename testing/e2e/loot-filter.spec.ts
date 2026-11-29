@@ -1393,7 +1393,7 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await page.mouse.move(box.x + box.width * 0.95, box.y + box.height / 2, { steps: 4 })
   await page.mouse.up()
   await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
-  await expect(card.locator('[data-currency-card-decides]')).toContainText('Chaos Orb:')
+  await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-decides', /^Chaos Orb \(/)
   await card.locator('[data-currency-card-bias-reset]').click()
   await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
   // A typed price, at the price.
@@ -1407,13 +1407,13 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   // Always hide, just this item.
   await card.locator('[data-currency-card-mode-off]').click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
-  await expect(card.locator('[data-currency-card-why]')).toContainText('Always hide')
+  await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
   await overlay.snap('currency card, off')
   await card.locator('[data-currency-card-mode-auto]').click()
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
   await card.locator('[data-currency-card-mode-off]').click()
-  await expect(page.locator('[data-currency-card-why]')).toContainText('Orbs is set to Always hide')
+  await expect(page.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Orbs: Always hide')
   await card.locator('[data-currency-card-level="item"]').click()
   await expect(card.locator('[data-currency-card-level-note]')).toContainText('Follows Orbs')
   await card.locator('[data-currency-card-mode-always]').click()
