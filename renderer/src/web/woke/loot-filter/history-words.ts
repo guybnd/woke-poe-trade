@@ -172,7 +172,7 @@ function currencyChanges (b: Partial<CurrencySettings>, a: Partial<CurrencySetti
     const s = (v?: string) => v === 'on' ? 'On' : v === 'off' ? 'Off' : 'Auto'
     out.push({ tab: L, key: 'cur.sizeCut', where: 'Uniques', what: 'size cut', from: s(b.sizeCut), to: s(a.sizeCut) })
   }
-  const known = new Set(['on', 'line', 'from', 'mult', 'bias', 'catMode', 'rulers', 'offBy', 'items', 'steps', 'cats', 'faint', 'mapFrom', 'gold', 'chaseLook', 'mapLook', 'palette', 'notAvg', 'sizeCut', 'sizeOn'])
+  const known = new Set(['on', 'line', 'from', 'mult', 'bias', 'catMode', 'rulers', 'offBy', 'items', 'steps', 'cats', 'faint', 'mapFrom', 'gold', 'chaseLook', 'mapLook', 'palette', 'notAvg', 'sizeCut', 'sizeOn', 'slotV', 'estLine'])
   for (const k of keysOf(b, a)) {
     if (!known.has(k)) out.push(...leaves(L, `cur.${k}`, 'Loot tab', (b as Record<string, unknown>)[k], (a as Record<string, unknown>)[k], [k]))
   }

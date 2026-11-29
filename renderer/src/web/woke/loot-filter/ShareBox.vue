@@ -191,7 +191,7 @@ async function asNew () {
   const parts = [...picked.value]
   const p = addProfile(props.config, unusedName(s.name ?? 'Shared'), 'blank')
   const d = p.data!
-  d.presets = mergeParts(d.presets ?? defaultPresets(), s.presets, parts, codeCatOf)
+  d.presets = mergeParts(d.presets ?? defaultPresets(), s.presets, parts, codeCatOf, props.store.doc.value?.strictness ?? null)
   // Loot pages without All loot: their Loot tab switch comes along, or they'd do nothing.
   if (!parts.includes('loot') && parts.some(k => LOOT_PAGES.has(k))) d.presets.currency.on = s.presets.currency.on
   if (picked.value.has('changes')) {
@@ -211,7 +211,7 @@ function intoCurrent () {
   if (!s) return
   const parts = [...picked.value]
   const undo = props.store.changeWithUndo(c => {
-    c.presets = mergeParts(c.presets, s.presets, parts, codeCatOf)
+    c.presets = mergeParts(c.presets, s.presets, parts, codeCatOf, props.store.doc.value?.strictness ?? null)
     if (parts.includes('changes')) {
       const f = fresh(s)
       c.edits = f.edits

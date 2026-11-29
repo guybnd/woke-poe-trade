@@ -39,7 +39,7 @@ import { replicaBases, uniquesOnBase } from '../shared/uniques-on-base'
 import { SPECIAL_CATEGORIES, SPECIAL_IDS, SPECIAL_LOOK, SPECIAL_MODES, SPECIAL_ROWS, retireSpecial, specialAnchor } from './special-gear'
 import { BLIGHT_TYPE, MAP_CATEGORIES, MAP_IDS, MAP_KINDS, MAP_LOOK, MAP_MODES, SPECIAL_MAPS, SPECIAL_MAP_CATS } from './map-classes'
 import type { GemBand, GemLine } from './gem-classes'
-import { CURRENCY_TYPE, CSTEP_NAMES } from './currency-settings'
+import { CURRENCY_TYPE, CSTEP_NAMES, LINE_MAX, LINE_MIN, defaultCurrency } from './currency-settings'
 import { LV_GEMS_UNTIL, LV_UNIQUE_STEP, gateConds, lvConds, lvCurrencyOf } from './levelling'
 import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import { itemSource } from './own-lists'
@@ -848,9 +848,45 @@ export function shownLevel (c: Pick<CurrencySettings, 'mult'>, strictness: strin
   if (m == null) return levelOf(strictness)
   return [0, 1, 2, 3, 4, 5, 6].reduce((a, n) => Math.abs(Math.log(strictMult(n) / m)) < Math.abs(Math.log(strictMult(a) / m)) ? n : a, 0)
 }
-// The settings as they apply: every step's price × the multiplier (the
-// player's own, or the filter's strictness).
+// The min price a slot of the inventory has to be worth to show, by level
+// (Guy's pick F1, 2026-11-29): 0.2c at Semi-strict, about ×2.1 a level, so
+// at Uber plus a 1x1 shows from 4c and a 2x4 unique from 32c.
+export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
+const SLOT_REF = SLOT_FLOOR[2]
+// What the saved Small price (the line) is multiplied by at this level.
+export const slotMult = (level: number): number => SLOT_FLOOR[Math.max(0, Math.min(6, level))] / SLOT_REF
+// The slots an item takes: a unique or special base's size, else one.
+export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
+  const m = /^(\d)x(\d)$/.exec(it.size ?? '')
+  return m ? Number(m[1]) * Number(m[2]) : 1
+}
+// Once, when the filter's level is known: settings saved while every step
+// price moved with Strictness are moved so each step you set starts where it
+// did at that level (for a one-slot item), and from then on only Small
+// follows it. A line or steps left at the defaults take the new ladder.
+export function slotFollows (c: CurrencySettings, strictness: string | null) {
+  if (c.slotV === 1) return
+  const level = shownLevel(c, strictness)
+  const m = c.mult ?? strictMult(level)
+  const k = m / slotMult(level)
+  const r3 = (n: number) => Number(n.toPrecision(3))
+  // Untouched defaults just take the new ladder; your own prices stay put.
+  const d = defaultCurrency()
+  if (c.line !== d.line) c.line = Math.min(LINE_MAX, Math.max(LINE_MIN, r3(c.line * k)))
+  if (c.from.some((f, i) => f !== d.from[i])) c.from = c.from.map(f => r3(f * m)) as CurrencySettings['from']
+  c.rulers = Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => r3(v * (i ? m : k)))]))
+  c.slotV = 1
+}
+// The settings as they apply. Per slot (slotV 1): Small (the line, and each
+// section ruler's first price) × the level's slot floor; the louder steps
+// stay at their prices. Before (slotV 0): every step's price × the
+// multiplier, with the size cut.
 export function scaled (c: CurrencySettings, strictness: string | null): CurrencySettings {
+  if (c.slotV === 1) {
+    const k = slotMult(shownLevel(c, strictness))
+    const g = c.mult ?? strictMult(levelOf(strictness))
+    return { ...c, sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold: g === 1 ? c.gold : c.gold.map(v => Math.max(1, Math.round(v * g))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
+  }
   const m = c.mult ?? strictMult(levelOf(strictness))
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
   const sizeOn = c.sizeCut === 'on' || (c.sizeCut !== 'off' && m >= 1.25)
@@ -929,6 +965,22 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   const cut = sizeCutNow(it, c)
   const worth = cut < 1 ? { ...it, chaos: it.chaos * cut } : it
   const out = it.type === 'gold' ? [...c.gold] as Array<number | null> : stepStarts(c, it.cat).map(at => minStack(worth, at, c.from[1]))
+  // Per slot: under the min price a slot, no step shows (a 2x3 needs 6 times
+  // Small's price), whatever its price says.
+  // A guess (no price yet) is held to the line before Strictness at most.
+  // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
+  if (c.slotV === 1 && it.est && c.estLine != null && it.type !== 'gold' && it.type !== 'maps') {
+    const at = minStack(worth, stepStarts({ ...c, line: c.estLine }, it.cat)[0], c.from[1])
+    if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
+  }
+  // A guessed price never hides an item for its size, and a unique base is
+  // judged by the dearest unique that drops on it (its average is often a
+  // cheap one's): the floor only hides what can't be worth its slots.
+  if (c.slotV === 1 && it.type !== 'gold' && !it.est && slotsOf(it) > 1) {
+    const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
+    const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
+    for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
+  }
   const supply = e?.supply ?? (it.free || mode === 'always' ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
