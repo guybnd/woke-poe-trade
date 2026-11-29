@@ -5,7 +5,7 @@
       <b :class="$style.title">Drops preview</b>
       <slot name="bar" />
       <WButton size="sm" variant="ghost" icon="fas fa-dice" @click="seed++">Drop a new pile</WButton>
-      <WChip clickable :active="ghosts" @click="ghosts = !ghosts">Show hidden, struck through</WChip>
+      <WChip clickable :active="ghosts" title="Also show the drops the filter hides, struck through" @click="ghosts = !ghosts">Show filtered</WChip>
       <span class="w-dim text-xs w-num">{{ hiddenCount }} of {{ drops.length }} hidden · click a label to open its item</span>
     </div>
     <div ref="groundEl" :class="$style.ground" :style="{ height: `${placed.height}px` }" data-currency-pile>
