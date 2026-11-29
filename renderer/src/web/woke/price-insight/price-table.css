@@ -126,6 +126,19 @@
 .w-pc-age { color: var(--w-dim); font-size: var(--w-fs-sm); text-align: right; white-space: nowrap; }
 .w-pc-age-inner { display: inline-flex; align-items: center; gap: 5px; }
 
+/* Hovering a Listed time names its seller on each of their rows. The name sits
+ * over the time, right-aligned within its cell, so no column moves. Repeated
+ * classes outrank the row hover tint, so the hovered row is blue too. */
+.w-pc-table tbody td.w-pc-age-seller { position: relative; }
+:root .w-pc-table tbody tr.w-pc-same-seller.w-pc-same-seller.w-pc-same-seller > td { background: color-mix(in srgb, var(--w-info) 14%, transparent); }
+.w-pc-table tbody tr.w-pc-same-seller > td.w-pc-age > :not(.w-pc-seller-over) { opacity: 0; } /* not visibility: a hidden time stops getting the pointer */
+.w-pc-seller-over {
+  position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%);
+  max-width: calc(100% - 1rem); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; pointer-events: none;
+  color: var(--w-info);
+}
+
 /* Rows the verdict's fair range is built from get a gold edge. */
 .w-pc-table tbody tr.w-pc-in-range td:first-child { box-shadow: inset 2px 0 0 var(--w-accent); }
 .w-pc-table tbody tr.w-pc-in-range .w-pc-amount { color: var(--w-accent); }
