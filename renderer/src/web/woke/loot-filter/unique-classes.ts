@@ -25,8 +25,12 @@ export const UNIQUE_CATEGORIES: LootCategory[] = [
   { id: 'uniqlinks', name: '6-links', art: 'Vaal Regalia' }
 ]
 export const SIXLINK_CAT = 'uniqlinks'
-// White on the unique brown, white edge (the look NeverSink gave 6-links).
-export const SIXLINK_LOOK = { text: [255, 255, 255] as [number, number, number], edge: [255, 255, 255] as [number, number, number], bg: [175, 96, 37] as [number, number, number] }
+// NeverSink's 6-link unique look, brown on maroon, with the edge and beam
+// green (Guy 2026-11-29: "looks like normal items"; picked A, then swapped
+// the colours with 5-links, which are cyan). Your own colour is the edge.
+export const SIXLINK_LOOK = { text: [175, 96, 37] as [number, number, number], edge: [130, 235, 130] as [number, number, number], bg: [53, 13, 13] as [number, number, number] }
+// 5-linked uniques: the same, one notch quieter, the edge and flash beam cyan.
+export const FIVELINK_LOOK = { text: [175, 96, 37] as [number, number, number], edge: [0, 240, 190] as [number, number, number], bg: [53, 13, 13] as [number, number, number] }
 export const UNIQUE_IDS = new Set(UNIQUE_CATEGORIES.map(x => x.id))
 
 // The unique brown, a shade per fold.
@@ -43,7 +47,7 @@ export const UNIQUE_LOOK: Record<string, { text: [number, number, number], color
   uniqfoul: { text: [190, 110, 200], color: 'Purple', shape: 'Star' },
   uniqspec: { text: [230, 160, 80], color: 'Brown', shape: 'Star' },
   uniqrep: { text: [235, 120, 90], color: 'Orange', shape: 'Star' },
-  uniqlinks: { text: [255, 255, 255], color: 'White', shape: 'Star' }
+  uniqlinks: { text: [130, 235, 130], color: 'Green', shape: 'Star' }
 }
 
 // Boss-only bases show whatever they are (Guy: "boss-only likely always on"),

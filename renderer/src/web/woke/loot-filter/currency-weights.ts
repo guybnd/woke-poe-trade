@@ -1210,7 +1210,7 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     const t = c.cats[cat]?.text
     Object.assign(out, {
       fontSize: own.fontSize ?? 45,
-      text: col(t ?? SIXLINK_LOOK.text),
+      text: col(SIXLINK_LOOK.text),
       border: col(t ?? SIXLINK_LOOK.edge),
       background: col(SIXLINK_LOOK.bg)
     })
