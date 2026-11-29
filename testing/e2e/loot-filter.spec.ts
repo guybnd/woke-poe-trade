@@ -1557,6 +1557,12 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(own).toContainText(base)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
+  // The Legend (Guy 2026-11-29): every look a rare can get, real bases per rank, and which edge wins.
+  await page.getByRole('button', { name: /Legend/ }).click()
+  const legend = page.locator('[data-rare-legend]')
+  await expect(legend.locator('[data-rare-legend-order]')).toContainText('Drop tier')
+  expect(await legend.locator('[role="cell"]').count()).toBeGreaterThan(30)
+  await overlay.snap('rare weights tab, legend')
   // Flasks score on the same line: base rank × quality × item level.
   await page.locator('[data-equip-class="flasks"]').click()
   const qs = page.locator('[data-equip-flask="Quicksilver Flask"]')
