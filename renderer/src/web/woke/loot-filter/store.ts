@@ -2,7 +2,7 @@
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
-import { shownLevel } from './currency-weights'
+import { shownLevel, slotFollows } from './currency-weights'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
@@ -96,11 +96,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   watch([doc, () => cfg().presets.weights.lineV], () => {
     if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, lineLevel.value)
   }, { immediate: true })
+  // Loot settings saved while every step price moved with Strictness: once
+  // the filter's level is known, the steps stay where they are at it and
+  // only the min price a slot follows Strictness from then on.
   // Currency weights (beta): rules written, characters, and the priced items.
   const currencyRules = ref(0)
   const currencyChars = ref(0)
   const currencyItems = shallowRef<CurrencyItem[]>([])
   const loading = ref(false)
+  // Not mid-load: a profile switch shows the old doc's level until its own loads.
+  watch([doc, loading, () => cfg().presets.currency.slotV], () => {
+    if (doc.value && !loading.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)
+  }, { immediate: true })
   const saving = ref(false)
   const error = ref<string | null>(null)
   // Rules from the active PoB build; part of what "unsaved" compares.

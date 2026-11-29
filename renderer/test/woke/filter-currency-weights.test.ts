@@ -65,13 +65,13 @@ describe('currency weights', () => {
     }
   })
 
-  it('multiplies every step by the strictness', () => {
+  it('multiplies every step by the strictness (settings saved before per slot)', () => {
     expect(levelOf('4-VERYSTRICT')).toBe(4)
     expect(levelOf(null)).toBe(2)
     expect(strictMult(2)).toBe(1)
     expect(strictMult(3)).toBe(1.25)
     expect(strictMult(4)).toBe(1.55)
-    const c = defaultCurrency()
+    const c = { ...defaultCurrency(), slotV: 0 }
     expect(scaled(c, '2-SEMI-STRICT')).toBe(c)
     const s = scaled(c, '3-STRICT')
     expect(s.line).toBeCloseTo(0.25)
@@ -195,7 +195,11 @@ describe('currency weights', () => {
     expect(stepStarts(c, 'essences')).toEqual([1, 2, 4, 8, 100])
     expect(stepStarts(c, 'orbs')).toEqual([c.line, ...c.from.map(f => Math.max(c.line, f))])
     c.mult = 2
-    expect(scaled(c, null).rulers.essences).toEqual([2, 4, 8, 16, 200])
+    expect(scaled({ ...c, slotV: 0 }, null).rulers.essences).toEqual([2, 4, 8, 16, 200])
+    // Per slot only its Small follows Strictness (×2 is nearest Uber: 1.9c a slot).
+    const r = scaled(c, null).rulers.essences
+    expect(r[0]).toBeCloseTo(9.5)
+    expect(r.slice(1)).toEqual([2, 4, 8, 100])
     expect(normalizeCurrency(JSON.parse('{"rulers":{"essences":[1,2,4,8,100],"oils":[5,1,2,3,4],"orbs":[1,2]}}')).rulers).toEqual({ essences: [1, 2, 4, 8, 100] })
   })
 

@@ -8,7 +8,7 @@
       <WInfo :text="INFO" />
       <span class="w-faint text-xs">{{ statusText }}</span>
       <span class="flex-1" />
-      <span v-if="kind === 'uniques'" :class="$style.minLab" data-loot-size-cut title="Big uniques count part of their price: 2x2 75%, 2x3 60%, 2x4 50%. Chase and Always sections skip it.">Size cut
+      <span v-if="kind === 'uniques' && c.slotV !== 1" :class="$style.minLab" data-loot-size-cut title="Big uniques count part of their price: 2x2 75%, 2x3 60%, 2x4 50%. Chase and Always sections skip it.">Size cut
         <StateChip :model-value="c.sizeCut ?? 'auto'" :options="SIZE_CUTS" title="Size cut" dflt="auto" @update:model-value="v => c.sizeCut = v === 'auto' ? undefined : v as 'on' | 'off'" />
         <span class="w-faint text-xs">{{ eff.sizeOn ? 'on now' : 'off now' }}</span></span>
       <button type="button" :class="$style.hidChip" title="List the items that never show" data-currency-hidden @click="only = 'hidden'">{{ rows.length - shownCount }} of {{ rows.length }} never show</button>
@@ -65,7 +65,7 @@
     <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
       <span :class="$style.ownHead">
         <b>{{ PAGE_LABEL }}</b>
-        <button type="button" :class="$style.legendBtn" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open data-goto-spot="loot-legend" @click="askLegend()"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
+        <button type="button" :class="$style.legendBtn" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
         <span v-if="!c.rulers[kind] && c.offBy[kind] == null" class="w-faint text-xs">as All loot: drag a handle or click a dot to change it for {{ KIND_NAME[kind] }} only</span>
         <span v-else class="text-xs">its own, over All loot{{ c.rulers[kind] ? '; Strictness still moves it' : '' }}</span>
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
@@ -185,14 +185,19 @@
             </select></label>
         </div>
         <template v-for="r in (sg.name && !isOpen(`${g.cat.id}/${sg.name}`) ? [] : sg.rows)" :key="r.it.name">
-          <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
+          <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name, [$style.never]: r.never }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
             <span :class="$style.name"><input v-if="r.it.type !== 'gold'" type="checkbox" :class="$style.onBox" :checked="rowOn(r.it)" :disabled="rowLocked(r.it)" :aria-label="`Show ${rowName(r.it)}`"
               :title="rowTip(r.it)" :data-loot-unique-on="kind === 'uniques' ? '' : undefined" data-loot-row-on @click.stop="toggleOn(r.it.name)" @keydown.stop><button v-if="kind === 'cards'" type="button" :class="[$style.star, { [$style.starOn]: c.items[r.it.name]?.min }]" :aria-pressed="!!c.items[r.it.name]?.min"
-              :aria-label="`Collecting ${r.it.name}`" title="Collecting: every stack shows as at least Normal" data-loot-collect @click.stop="toggleCollect(r.it.name)" @keydown.stop><i class="fas fa-star" aria-hidden="true" /></button>{{ rowName(r.it) }}<span v-if="gemCorrupted(r.it)" :class="$style.corr" title="Corrupted: this price is for a corrupted gem of this level and quality"><WIcon currency="Vaal Orb" size="sm" />Corrupted</span><span v-if="r.it.top" :class="$style.uniqTop" :title="r.it.of && r.it.of > 1 ? `The most valuable of ${r.it.of} uniques that drop on it` : 'The unique that drops on it'"> · {{ r.it.top }}<template v-if="r.it.of && r.it.of > 1"> +{{ r.it.of - 1 }}</template></span><span v-if="r.it.avg && r.it.of && r.it.of > 1" :class="$style.uniqTop" :title="`Priced by an average drop: each of the ${r.it.of} uniques that drop on it, counted by how often it turns up`"> · average of {{ r.it.of }}</span><span v-if="r.it.uniques?.some(u => u.out)" :class="$style.uniqTop" title="You left these out of the average"> · left out: {{ r.it.uniques.filter(u => u.out).map(u => u.name).join(', ') }}</span><span v-if="r.it.chase" :class="$style.uniqTop" :title="`The rarest kind of unique (T0): it doesn't count in the average; the base shows in Chase uniques with its own look`"> · chase: {{ r.it.chase.map(x => `${x.name} ${chaosText(x.chaos)}`).join(', ') }}</span><span v-if="sizeCutNow(r.it, eff) < 1" :class="$style.uniqTop" :title="`Size cut: a ${r.it.size} item counts ${Math.round(sizeCutNow(r.it, eff) * 100)}% of its price`"> · {{ r.it.size }} · {{ Math.round(sizeCutNow(r.it, eff) * 100) }}%</span><span v-if="r.bias" :class="$style.edited"> · bias {{ r.bias }}</span><span v-else-if="r.edited" :class="$style.edited"> edited</span></span>
+              :aria-label="`Collecting ${r.it.name}`" title="Collecting: every stack shows as at least Normal" data-loot-collect @click.stop="toggleCollect(r.it.name)" @keydown.stop><i class="fas fa-star" aria-hidden="true" /></button>{{ rowName(r.it) }}<span v-if="gemCorrupted(r.it)" :class="$style.corr" title="Corrupted: this price is for a corrupted gem of this level and quality"><WIcon currency="Vaal Orb" size="sm" />Corrupted</span><span v-if="r.it.top" :class="$style.uniqTop" :title="r.it.of && r.it.of > 1 ? `The most valuable of ${r.it.of} uniques that drop on it` : 'The unique that drops on it'"> · {{ r.it.top }}<template v-if="r.it.of && r.it.of > 1"> +{{ r.it.of - 1 }}</template></span><span v-if="r.it.avg && r.it.of && r.it.of > 1" :class="$style.uniqTop" :title="`Priced by an average drop: each of the ${r.it.of} uniques that drop on it, counted by how often it turns up`"> · average of {{ r.it.of }}</span><span v-if="r.it.uniques?.some(u => u.out)" :class="$style.uniqTop" title="You left these out of the average"> · left out: {{ r.it.uniques.filter(u => u.out).map(u => u.name).join(', ') }}</span><span v-if="r.it.chase" :class="$style.uniqTop" :title="`The rarest kind of unique (T0): it doesn't count in the average; the base shows in Chase uniques with its own look`"> · chase: {{ r.it.chase.map(x => `${x.name} ${chaosText(x.chaos)}`).join(', ') }}</span><span v-if="c.slotV === 1 && slotsOf(r.it) > 1" :class="$style.uniqTop" :title="`Takes ${slotsOf(r.it)} slots: it shows from ${slotsOf(r.it)} times Small's price`"> · {{ r.it.size }}</span><span v-if="sizeCutNow(r.it, eff) < 1" :class="$style.uniqTop" :title="`Size cut: a ${r.it.size} item counts ${Math.round(sizeCutNow(r.it, eff) * 100)}% of its price`"> · {{ r.it.size }} · {{ Math.round(sizeCutNow(r.it, eff) * 100) }}%</span><span v-if="r.bias" :class="$style.edited"> · bias {{ r.bias }}</span><span v-else-if="r.edited" :class="$style.edited"> edited</span></span>
             <span :class="$style.price" :title="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null ? 'No price: a filter can\'t see which implicit or mods it has, so it shows at a set step. Set a step or price to change it' : r.it.type === 'gold' ? 'No price: the Gold ruler steps each pile by its size' : r.it.own ? 'Your price' : r.it.none ? 'No price on poe.ninja now or last league: always shows as at least Small. Set a step or price to change it' : r.it.free ? 'No price on poe.ninja: always shows as at least Small' : r.it.why ? `${r.it.why}. Set a step or price to change it` : r.it.est ? 'No usable price: a guess. Set a step or price to change it' : 'poe.ninja'">
               <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}<span v-if="r.it.est" :class="$style.est"> est.</span></template>
             </span>
-            <span :class="$style.pills">
+            <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
+              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off }" :style="{ width: `${r.widths![j]}%`, background: sg.step && !sg.off ? STEP_CSS[sg.step] : undefined }" :title="segText(sg, CSTEP_NAMES, r.under, r.why)" /></span>
+              <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
+              <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ Math.floor(r.it.full).toLocaleString() }}</span>
+            </span>
+            <span v-else :class="$style.pills">
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
             </span>
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
@@ -253,7 +258,8 @@ import { MAP_STYLES, PALETTES } from './currency-weights'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
-import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn } from './currency-weights'
+import { segText, segWidths, stackSegs } from './stack-bar'
+import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -306,7 +312,7 @@ function setGold (i: number, shown: number) {
 }
 function setShown (i: number, shown: number) {
   // The ruler shows the picked section's prices: take its Strictness off too.
-  const n = Number((shown / mult.value / catMult(c.value, sampleCat.value)).toPrecision(3))
+  const n = Number((shown / stepDiv(i) / catMult(c.value, sampleCat.value)).toPrecision(3))
   if (i === 0) {
     c.value.line = Math.min(LINE_MAX, Math.max(LINE_MIN, n))
     return
@@ -393,7 +399,17 @@ const rows = computed(() => items.value
     const stacks = stacksFor(it, eff.value)
     const edit = c.value.items[it.name]
     const off = offSteps(it, c.value)
-    return { it, one: stepOfPile(stacks, 1, off), shows: pileSteps(stacks, off).some(([, , hidden]) => !hidden), pills: pillsOf(stacks, edit, it, off), edited: edit != null, bias: biasText(edit?.mult) }
+    const pills = pillsOf(stacks, edit, it, off)
+    // The stack bar (Guy's C3): gold keeps its size chips; a step or Off set
+    // by hand keeps its words beside the bar.
+    const segs = it.type === 'gold' ? null : stackSegs(stacks, off, it.full)
+    // Words beside the bar when a rule, not the price, decides: a step or
+    // Off set by hand, a section off, a row's set step (jewels, special gear).
+    const ruled = stacks.every(k => k == null) && /set by you|section off/.test(pills[0]?.text ?? '')
+    const hand = edit?.step != null || ruled || fixedOf(it, edit, sectionMode(c.value, it.cat)) != null
+    const faint = faintActive.value && !forcedHidden(it, c.value)
+    const shows = pileSteps(stacks, off).some(([, , hidden]) => !hidden)
+    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint, under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
   })
   .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
@@ -488,6 +504,9 @@ const stepEdit = ref<CStep | null>(null) // 0 is Faint
 // The strictness multiplier: the player's own, or NeverSink's level's.
 const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
 const mult = computed(() => c.value.mult ?? strictMult(level.value))
+// What Strictness does to a ruler price: per slot only Small (0) follows it;
+// before, every step did.
+const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(shownLevel(c.value, props.store.doc.value?.strictness ?? null))) : mult.value
 const eff = computed(() => scaled(c.value, props.store.doc.value?.strictness ?? null))
 const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? ['orbs', 'essences', 'oils', 'fossils', 'catalysts']
 // The colours the step ruler shows.
@@ -528,7 +547,7 @@ function ownRuler (cat: string) {
 // The ruler hands back a price after Strictness: stored before it.
 function setOwn (cat: string, i: number, shown: number) {
   const r = [...(c.value.rulers[cat] ?? stepStarts(c.value, cat))]
-  r[i] = Math.min(1e6, Math.max(0.01, Number((shown / mult.value).toPrecision(3))))
+  r[i] = Math.min(1e6, Math.max(0.01, Number((shown / stepDiv(i)).toPrecision(3))))
   for (let j = i + 1; j < 5; j++) r[j] = Math.max(r[j], r[i])
   for (let j = i - 1; j >= 0; j--) r[j] = Math.min(r[j], r[i])
   setRuler(cat, r)
@@ -819,6 +838,13 @@ function chaosText (v: number): string {
 .price { text-align: right; font-variant-numeric: tabular-nums; }
 .est { color: var(--w-faint); font-size: var(--w-fs-xs); }
 .pills { display: flex; gap: 3px; flex-wrap: wrap; min-width: 0; }
+.stack { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.stackBar { display: flex; width: 9rem; height: 10px; border-radius: 2px; overflow: hidden; background: #2a261e; flex: none; }
+.stackBar i { display: block; height: 100%; min-width: 2px; }
+.stackBar i + i { border-left: 1px solid #191714; }
+.segOff { background: repeating-linear-gradient(135deg, #3a352b 0 3px, #2a261e 3px 6px); }
+.stackNote { font-size: var(--w-fs-xs); color: var(--w-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.never .name, .never .price { opacity: .5; }
 .pill { text-shadow: none; font-size: var(--w-fs-xs); padding: 0 5px; border-radius: 2px; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .edited { color: var(--w-accent, #c8a565); font-size: var(--w-fs-xs); }
 .uniqTop { color: #af6025; font-size: var(--w-fs-xs); }

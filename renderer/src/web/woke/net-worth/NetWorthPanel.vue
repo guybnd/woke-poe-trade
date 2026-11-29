@@ -127,9 +127,9 @@
             </div>
             <!-- Time with no map (crafting, selling) and sales: apart from the rate. -->
             <div v-if="!fold.perHour && hubRow" :class="[$style.tiles, $style.hubTiles]" data-hub-row>
-              <div title="Hideout and town time with no map between two stash reads: crafting, trading. Not in the per hour"><span :class="$style.caps">Hideout</span><b class="w-num">{{ span(hubRow.ms) }}</b></div>
+              <div :title="hubRow.tip"><span :class="$style.caps">Hideout</span><b class="w-num">{{ span(hubRow.ms) }}</b></div>
               <div :title="hubRow.soldTip"><span :class="$style.caps">Sold</span><b class="w-num" :class="tone(hubRow.soldChaos)">{{ hubRow.soldChaos ? signed(toDiv(hubRow.soldChaos)) : '0' }}<Coin :chaos="!divine" /></b></div>
-              <div title="What the stash did in that hideout time: orbs used, sales collected, things bought"><span :class="$style.caps">Stash in hideout</span><b class="w-num" :class="tone(hubRow.hubChaos)">{{ signed(toDiv(hubRow.hubChaos)) }}<Coin :chaos="!divine" /></b></div>
+              <div :title="hubRow.hubTip"><span :class="$style.caps">Stash in hideout</span><b class="w-num" :class="tone(hubRow.hubChaos)"><template v-if="hubRow.hubChaos != null">{{ signed(toDiv(hubRow.hubChaos)) }}<Coin :chaos="!divine" /></template><template v-else>—</template></b></div>
               <div title="The stash's whole change in the window, maps and hideout"><span :class="$style.caps">Net</span><b class="w-num" :class="tone(hubRow.netChaos)">{{ signed(toDiv(hubRow.netChaos)) }}<Coin :chaos="!divine" /></b></div>
             </div>
             <template v-if="splitTotal > 0 && !fold.perHour">
@@ -323,6 +323,7 @@ import { SECTIONS, hideBelowChaosOf, hideBelowOf, sectionOn, setSection, valueFl
 import type { NetWorthWidget, ReaderStatus } from './widget'
 import { UNREADABLE } from './tab-picker'
 import { RATE_WINDOWS, rateTip, shortSpan, span, startOfDay } from './play-time'
+import { hubTiles } from './hub-row'
 import { chartHOf, clampChartH, clampMidH, colWeights, dragCols, dragTop, edges, foldedOf, hasChartH, midHOf, toggleFold, topOf } from './layout'
 import type { ColId, FoldId, PanelLayout } from './layout'
 import SplitHandle from './SplitHandle.vue'
@@ -429,18 +430,17 @@ const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
   return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip: rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff) }
 })
-// Hideout time with no map and the window's sales, shown apart from the rate
-// (crafting, trading). Sales count at the time they sold.
+// The window's hideout time and sales (crafting, trading), hub-row.ts. Sales
+// count at the time they sold.
 const rateFrom = computed(() => { const at = rates.value.at; return rateWindow.value === 'today' ? startOfDay(at) : at - (RATE_WINDOWS.find(w => w.id === rateWindow.value)?.ms ?? 3_600_000) })
 const hubRow = computed(() => {
   const r = rateShown.value.r
   const sold = totals(salesInWindow(countedSales.value, rateFrom.value, rates.value.at), saleRates.value)
-  if (r.hubOnlyMs < 60_000 && !sold.count) return null
+  if (r.hubMs < 60_000 && !sold.count) return null
   return {
-    ms: r.hubOnlyMs,
+    ...hubTiles(r, rates.value.fromLog, rates.value.withHub || rates.value.withOff),
     soldChaos: sold.chaos,
     soldTip: `${sold.count} ${sold.count === 1 ? 'sale' : 'sales'} in the window, counted when they sold. Their currency reaches the stash when you collect it`,
-    hubChaos: r.hubChaos,
     netChaos: r.chaos
   }
 })
