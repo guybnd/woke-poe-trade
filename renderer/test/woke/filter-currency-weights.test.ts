@@ -375,7 +375,8 @@ describe('currency weights', () => {
     expect(currencyLook(3, 'essences', c).border).not.toEqual(orb[2].border)
     // Each class its own ladder.
     expect(currencyLook(3, 'cardcur', c).background?.slice(0, 3)).toEqual([0, 220, 240])
-    expect(currencyLook(4, 'uniqplain', c).text?.slice(0, 3)).toEqual([255, 255, 255])
+    expect(currencyLook(4, 'uniqplain', c).text?.slice(0, 3)).toEqual([175, 96, 37])
+    expect(currencyLook(4, 'uniqplain', c).background?.slice(0, 3)).toEqual([255, 255, 255])
     // One map icon per class; red stays Tink's.
     const icon = (s: 3 | 4 | 5, cat: string) => currencyLook(s, cat, c).icon
     expect(icon(3, 'essences')).toMatchObject({ color: 'Yellow', shape: 'Circle' })
@@ -392,10 +393,24 @@ describe('currency weights', () => {
     const mine = { ...c, cats: { ...c.cats, oils: { text: [10, 200, 20, 255] as [number, number, number, number], icon: { size: 1, color: 'Green', shape: 'Star' } } } }
     expect(currencyLook(1, 'oils', mine).text?.slice(0, 3)).toEqual([10, 200, 20])
     expect(currencyLook(3, 'oils', mine).icon).toMatchObject({ color: 'Green', shape: 'Star' })
+    // League steel, jewels rose, special gear a white hexagon (ideas 1-3).
+    expect(currencyLook(3, 'lgheist', c).background?.slice(0, 3)).toEqual([60, 75, 95])
+    expect(currencyLook(3, 'jewplain', c).background?.slice(0, 3)).toEqual([90, 15, 65])
+    expect(icon(3, 'sgveil')).toMatchObject({ color: 'White', shape: 'Hexagon' })
+    expect(icon(3, 'lgheist')).toMatchObject({ color: 'Grey', shape: 'Pentagon' })
     expect(normalizeCurrency({ palette: 'vivid' } as never).palette).toBe('vivid')
     expect(normalizeCurrency({ palette: 'bogus' } as never).palette).toBeUndefined()
     const doc = parseFilter(SEMI)
     applyCurrency(doc, c, lookup)
+    // Text says the rarity (idea 11): shown unique rules set no text colour, so the game draws its own; orbs keep theirs.
+    const shown = doc.blocks.filter(x => x.type === CURRENCY_TYPE && x.visibility === 'Show')
+    const uniq = shown.filter(x => x.comment.includes('uniqplain') && x.tier !== 's5')
+    const tink = shown.filter(x => x.comment.includes('uniqplain') && x.tier === 's5')
+    expect(tink.length).toBeGreaterThan(0)
+    expect(tink.every(x => x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
+    expect(uniq.length).toBeGreaterThan(0)
+    expect(uniq.every(x => !x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
+    expect(shown.filter(x => x.comment.includes('orbs')).every(x => x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
     expect(validateFilter(doc).map(p => p.message)).toEqual([])
   })
 
