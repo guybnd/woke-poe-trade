@@ -3,6 +3,7 @@ import { createGlobalState } from '@vueuse/core'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
+import { loadPoe2Overviews } from './poe2-ninja'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { isListedType, namespaceForType, slugForType } from '@/web/woke/market/types'
 
@@ -51,8 +52,7 @@ export const usePoeninja = createGlobalState(() => {
 
   async function load (force: boolean = false) {
     const league = leagues.selected.value
-    // woke: poe.ninja's PoE 2 prices aren't wired yet (WOKEPOET-732): none, not PoE 1's.
-    if (!league || !league.isPopular || league.realm !== 'pc-ggg' || isPoe2Data()) {
+    if (!league || !league.isPopular || league.realm !== 'pc-ggg') {
       // woke: a download for the previous league must not keep the spinner up.
       downloadController?.abort()
       downloadController = undefined
@@ -75,11 +75,17 @@ export const usePoeninja = createGlobalState(() => {
     downloadStartTime = Date.now()
     try {
       isLoading.value = true
-      const response = await Host.proxy(`poe.ninja/poe1/api/economy/current/dense/overviews?league=${league.id}&language=en`, {
-        signal: controller.signal
-      })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const jsonBlob = await response.text()
+      // woke: PoE 2's prices come a category at a time (poe2-ninja.ts).
+      let jsonBlob: string
+      if (isPoe2Data()) {
+        jsonBlob = await loadPoe2Overviews(league.id, url => Host.proxy(url, { signal: controller.signal }))
+      } else {
+        const response = await Host.proxy(`poe.ninja/poe1/api/economy/current/dense/overviews?league=${league.id}&language=en`, {
+          signal: controller.signal
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        jsonBlob = await response.text()
+      }
       // Replaced by a newer download, or the league changed to one without prices.
       if (downloadController !== controller || leagues.selected.value?.id !== league.id) return
 
@@ -149,7 +155,7 @@ export const usePoeninja = createGlobalState(() => {
         ...info,
         // woke: poe.ninja's category slug (types.ts typeForSlug).
         slug: url,
-        url: `https://poe.ninja/poe1/economy/${selectedLeagueToUrl()}/${url}/${denseInfoToDetailsId(info)}`
+        url: `https://poe.ninja/${isPoe2Data() ? 'poe2' : 'poe1'}/economy/${selectedLeagueToUrl()}/${url}/${denseInfoToDetailsId(info)}`
       }
     }
     return null
