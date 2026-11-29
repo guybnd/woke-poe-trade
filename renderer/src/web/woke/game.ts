@@ -36,8 +36,13 @@ export async function loadGame (): Promise<void> {
   hideForGame(activeGame.value)
   useGameData(activeGame.value)
   // PoE 2's item reader, as its own chunk: PoE 1 never loads it.
+  // A chunk that fails to load leaves PoE 1's reader; the overlay still opens.
   if (activeGame.value === 'poe2') {
-    const [{ POE2_READER }, { useGameReader }] = await Promise.all([import('@/parser/poe2/steps'), import('@/parser/Parser')])
-    useGameReader(POE2_READER)
+    try {
+      const [{ POE2_READER }, { useGameReader }] = await Promise.all([import('@/parser/poe2/steps'), import('@/parser/Parser')])
+      useGameReader(POE2_READER)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 item reader', e)
+    }
   }
 }

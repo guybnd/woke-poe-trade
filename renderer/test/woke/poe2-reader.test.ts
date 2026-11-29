@@ -47,7 +47,7 @@ describe('PoE 2 copies', () => {
   it('reads Spirit and the granted skill', () => {
     const item = read('SpectreIncSpirit')
     expect(item.spirit).toBe(152)
-    expect(item.grantedSkill).toBe('Level 17 Purity of Lightning')
+    expect(item.grantedSkills).toEqual(['Level 17 Purity of Lightning'])
   })
 
   it('reads a waystone: tier on the base, and its numbers', () => {
@@ -66,10 +66,27 @@ describe('PoE 2 copies', () => {
   it('reads an unidentified item\'s tier', () => {
     const item = read('UnidentifiedTier')
     expect(item.isUnidentified).toBe(true)
+    expect(item.unidentifiedTier).toBe(4)
+  })
+
+  it('flags fractured items, with or without the mod marked', () => {
+    expect(read('FracturedItem').isFractured).toBe(true)
+    expect(read('FracturedItemNoModMarked').isFractured).toBe(true)
+    expect(read('RareItem').isFractured).toBeFalsy()
+  })
+
+  it('reads desecrated mods as the prefixes and suffixes they are, and flags the item', () => {
+    for (const name of ['BowThreeAugments', 'ItemAllTheModifierTypes', 'NewExplicitTypeDefinitions', 'ArmourHighValueRareItem']) {
+      const item = read(name)
+      expect(item.isDesecrated, name).toBe(true)
+      expect(item.unknownModifiers, name).toEqual([])
+    }
+    expect(read('RareItem').isDesecrated).toBeFalsy()
   })
 })
 
 describe('PoE 1 is untouched', () => {
+
   it('the PoE 2 wording sheet has every PoE 1 key, of the same type', async () => {
     const poe1 = (await import('../../public/data/en/client_strings.js')).default as Record<string, unknown>
     const poe2 = Data.CLIENT_STRINGS as unknown as Record<string, unknown>
@@ -83,5 +100,14 @@ describe('PoE 1 is untouched', () => {
     const before = [...POE1_STEPS]
     buildSteps()
     expect(POE1_STEPS).toEqual(before)
+  })
+
+  // Last: it puts PoE 1's data back.
+  it('reads a PoE 1 copy as before once the PoE 2 reader is off', async () => {
+    useGameReader(null)
+    Data.useGameData('poe1')
+    await Data.init('en')
+    const item = parseItem(fixture('items/' + fixtureFiles('items', '.txt')[0]))
+    expect(item.info).toBeTruthy()
   })
 })

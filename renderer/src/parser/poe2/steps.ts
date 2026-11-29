@@ -12,18 +12,36 @@ const stepFn = (s: ParserStep): ParserFn | VirtualParserFn => typeof s === 'obje
 // ---------------------------------------------------------------- text pass
 
 // Without the advanced mod view, PoE 2 marks a mod's kind at the end of its
-// line. The (rune) lines get their own section and step; these two are read
-// as the mods they are, and the item's flags come from elsewhere ("Fractured
-// Item", the Desecrated header).
+// line; with it, a desecrated mod's header reads "{ Desecrated Prefix
+// Modifier ...", which the mod reader doesn't know. Both are taken off so the
+// mods read as the prefixes and suffixes they are. The item's flags are read
+// from the copy itself afterwards (markFracturedAndDesecrated).
 const LINE_MARKS = [' (desecrated)', ' (fractured)']
+const DESECRATED_HEADER = /^\{ Desecrated (Prefix|Suffix) Modifier/
 
 export function prepare (sections: string[][]) {
   for (const section of sections) {
     for (let i = 0; i < section.length; i++) {
       const mark = LINE_MARKS.find(m => section[i].endsWith(m))
       if (mark) section[i] = section[i].slice(0, -mark.length)
+      else section[i] = section[i].replace(DESECRATED_HEADER, '{ $1 Modifier')
     }
   }
+}
+
+// "Fractured Item" on a line of its own, a "(fractured)" mark, or a
+// "Fractured ... Modifier" header; "(desecrated)" or a "Desecrated ...
+// Modifier" header.
+const FRACTURED = /^(?:Fractured Item|.+ \(fractured\)|\{ Fractured (?:Prefix|Suffix) Modifier.*)$/m
+const DESECRATED = /^(?:.+ \(desecrated\)|\{ Desecrated (?:Prefix|Suffix) Modifier.*)$/m
+export function markFracturedAndDesecrated (item: ParserState) {
+  if (FRACTURED.test(item.rawText)) item.isFractured = true
+  if (DESECRATED.test(item.rawText)) item.isDesecrated = true
+}
+
+// The "Fractured Item" line, so no step reads it as a mod.
+export const parseFracturedLine: ParserFn = (section) => {
+  return section.length === 1 && section[0] === (_$.FRACTURED_ITEM ?? 'Fractured Item') ? 'SECTION_PARSED' : 'SECTION_SKIPPED'
 }
 
 // ---------------------------------------------------------------- steps
@@ -68,10 +86,12 @@ export const parseRuneMods: ParserFn = (section, item) => {
   return 'SECTION_PARSED'
 }
 
-// "Grants Skill: Level 17 Purity of Lightning" on sceptres, wands, staves.
+// "Grants Skill: Level 17 Purity of Lightning" on sceptres, wands, staves;
+// one line per skill.
 export const parseGrantedSkill: ParserFn = (section, item) => {
-  if (!_$.GRANTS_SKILL || !section[0]?.startsWith(_$.GRANTS_SKILL)) return 'SECTION_SKIPPED'
-  item.grantedSkill = section[0].slice(_$.GRANTS_SKILL.length).trim()
+  const prefix = _$.GRANTS_SKILL
+  if (!prefix || !section[0]?.startsWith(prefix)) return 'SECTION_SKIPPED'
+  item.grantedSkills = section.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim())
   return 'SECTION_PARSED'
 }
 
@@ -91,7 +111,8 @@ export const parseWaystone: ParserFn = (section, item) => {
   let found = false
   const has = (line: string, prefix: string | undefined) => !!prefix && line.startsWith(prefix)
   for (const line of section) {
-    if (has(line, _$.WAYSTONE_REVIVES)) { ws.revives = pct(line, _$.WAYSTONE_REVIVES); found = true }
+    if (has(line, _$.WAYSTONE_TIER)) { item.mapTier = parseInt(line.slice(_$.WAYSTONE_TIER!.length), 10); found = true }
+    else if (has(line, _$.WAYSTONE_REVIVES)) { ws.revives = pct(line, _$.WAYSTONE_REVIVES); found = true }
     else if (has(line, _$.WAYSTONE_PACK_SIZE)) { ws.packSize = pct(line, _$.WAYSTONE_PACK_SIZE); found = true }
     else if (has(line, _$.WAYSTONE_MAGIC_MONSTERS)) { ws.magicMonsters = pct(line, _$.WAYSTONE_MAGIC_MONSTERS); found = true }
     else if (has(line, _$.WAYSTONE_RARE_MONSTERS)) { ws.rareMonsters = pct(line, _$.WAYSTONE_RARE_MONSTERS); found = true }
@@ -114,7 +135,7 @@ const SWAP = new Map<unknown, ParserStep[]>([
   [STEP.parseMapTier, [{ virtual: parseWaystoneTier }]],
   [STEP.findInDatabase, [{ virtual: STEP.findInDatabase }, { virtual: normalizeCategory }]],
   [STEP.parseMap, [parseWaystone]],
-  [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill]]
+  [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill, parseFracturedLine]]
 ])
 
 export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserStep[] {
@@ -125,7 +146,7 @@ export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserSte
     const swap = SWAP.get(fn)
     out.push(...(swap ?? [step]))
   }
-  out.push({ virtual: parseSpirit })
+  out.push({ virtual: parseSpirit }, { virtual: markFracturedAndDesecrated })
   return out
 }
 

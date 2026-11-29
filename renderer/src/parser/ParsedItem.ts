@@ -112,7 +112,8 @@ export interface ParsedItem {
   // socketed ones give, the skill the base grants, Spirit, and a waystone's numbers.
   runeSockets?: number
   runeMods?: string[]
-  grantedSkill?: string
+  grantedSkills?: string[]
+  isDesecrated?: boolean
   spirit?: number
   waystone?: { revives?: number, packSize?: number, magicMonsters?: number, rareMonsters?: number, dropChance?: number, itemRarity?: number, monsterRarity?: number, effectiveness?: number }
   dustEquivalent?: number

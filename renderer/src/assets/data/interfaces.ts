@@ -272,6 +272,8 @@ export interface TranslationDict {
   CHAT_WEBTRADE_GEM: RegExp
   // PoE 2 only (data/poe2/en, parser/poe2/steps.ts)
   GRANTS_SKILL?: string
+  WAYSTONE_TIER?: string
+  FRACTURED_ITEM?: string
   WAYSTONE_REVIVES?: string
   WAYSTONE_PACK_SIZE?: string
   WAYSTONE_MAGIC_MONSTERS?: string
