@@ -613,17 +613,24 @@ const baseQuick = computed(() => {
 
 const lookSection = ref<HTMLElement | null>(null)
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
+// Undo here only takes back steps made on this card, for this item: older
+// steps in the editor's list (yesterday's rare weights) aren't this card's to
+// undo, and switching back to where it was is an undo already (observe), so
+// no step of the card's is left to offer.
+const openedAt = ref(Date.now())
+watch(() => props.facts, () => { openedAt.value = Date.now() })
+const cardStep = (i: number) => {
+  const s = props.store.timeline.value.steps[i]
+  return s && s.ts >= openedAt.value ? s : null
+}
 // The step Undo takes back, named in the footer.
-const lastStep = computed(() => {
-  const t = props.store.timeline.value
-  return t.steps[t.at - 1]?.label ?? ''
-})
-const canUndo = computed(() => props.store.dirty.value && props.store.timeline.value.at > 0)
+const lastStep = computed(() => cardStep(props.store.timeline.value.at - 1)?.label ?? '')
+const canUndo = computed(() => props.store.dirty.value && !!cardStep(props.store.timeline.value.at - 1))
 // Ctrl + Z / Ctrl + Y step through the same undo steps as the editor's
-// Changes tab, and Ctrl + S saves (Guy 2026-11-28).
+// Changes tab, those made on this card, and Ctrl + S saves (Guy 2026-11-28).
 const windowKeys = useWindowKeys(() => panel.value?.el, {
-  undo: () => { props.store.undoStep() },
-  redo: () => { props.store.redoStep() },
+  undo: () => { props.store.settleSteps(); if (cardStep(props.store.timeline.value.at - 1)) props.store.undoStep() },
+  redo: () => { props.store.settleSteps(); if (cardStep(props.store.timeline.value.at)) props.store.redoStep() },
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }

@@ -1400,6 +1400,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     lockItem,
     unmovePrice,
     goToStep,
+    // The change being gathered becomes its step now (a key pressed before it settles).
+    settleSteps: () => { if (settleTimer) settle() },
     undoStep,
     redoStep,
     // Undo steps and save points (their own file, not the settings).

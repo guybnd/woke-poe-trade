@@ -265,7 +265,7 @@ export function describeStep (before: Settings, after: Settings, lookOf: (type: 
     const was = (k: keyof Presets) => before.presets[k] ?? defaultPresets()[k]
     const key = (Object.keys(after.presets) as Array<keyof Presets>).find(k => !same(was(k), after.presets[k]))
     if (key === 'weights') parts.push(after.presets.weights.on ? (was('weights').on ? 'Changed rare weights' : 'Rare weights on') : 'Rare weights off')
-    else if (key === 'currency') parts.push(after.presets.currency.on ? (was('currency').on ? 'Changed currency weights' : 'Currency weights on') : 'Currency weights off')
+    else if (key === 'currency') parts.push(after.presets.currency.on ? (was('currency').on ? (currencyItemStep(was('currency'), after.presets.currency) ?? 'Changed currency weights') : 'Currency weights on') : 'Currency weights off')
     else if (key === 'gear') parts.push(after.presets.gear.on ? (was('gear').on ? 'Changed the Gear table' : 'Gear table on') : 'Gear back to NeverSink')
     else parts.push(key ? `Preset: ${PRESET_NAMES[key]} ${after.presets[key].on ? (was(key).on ? 'changed' : 'on') : 'off'}` : 'Changed presets')
   }
@@ -278,6 +278,23 @@ export function describeStep (before: Settings, after: Settings, lookOf: (type: 
       : `Let prices move ${listOf(freed, base)} again`)
   }
   return parts.join('; ') || 'Changed settings'
+}
+
+// One item's own Show it changed (an Alt+F card, the Loot tab): named, with
+// what it is now. Null when anything else in currency weights moved too.
+type CurrencyPart = Presets['currency']
+function currencyItemStep (before: CurrencyPart, after: CurrencyPart): string | null {
+  const { items: a, ...restA } = before
+  const { items: b, ...restB } = after
+  if (!same(restA, restB)) return null
+  const names = [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(n => !same(a?.[n], b?.[n]))
+  if (names.length !== 1) return null
+  const n = names[0]
+  const e = b?.[n]
+  const was = a?.[n]
+  const mode = (x: typeof e) => x?.step === 0 ? 'Always hide' : (x?.step ?? 0) > 0 || (x?.supply === 1 && x.step == null) ? 'Always show' : 'By price'
+  if (mode(e) !== mode(was)) return `${n}: ${mode(e)}`
+  return `${n}: changed its own settings`
 }
 
 export const PRESET_NAMES: Record<keyof Presets, string> = {

@@ -156,6 +156,23 @@ describe('in words', () => {
     expect(describeStep(settings(), settings({ locks: ['currency|Divine Orb'] }))).toBe('Kept Divine Orb where it is')
   })
 
+  it('names one currency item and its own Show it, not just currency weights', () => {
+    const cur = (items: Record<string, object>) => {
+      const p = defaultPresets()
+      p.currency.on = true
+      p.currency.items = items as typeof p.currency.items
+      return settings({ presets: p })
+    }
+    expect(describeStep(cur({}), cur({ 'Omen of Amelioration': { supply: 1 } }))).toBe('Omen of Amelioration: Always show')
+    expect(describeStep(cur({}), cur({ 'Omen of Amelioration': { step: 0 } }))).toBe('Omen of Amelioration: Always hide')
+    expect(describeStep(cur({ 'Omen of Amelioration': { step: 0 } }), cur({}))).toBe('Omen of Amelioration: By price')
+    expect(describeStep(cur({}), cur({ 'Omen of Amelioration': { price: 5 } }))).toBe('Omen of Amelioration: changed its own settings')
+    expect(describeStep(cur({}), cur({ A: { step: 0 }, B: { step: 0 } }))).toBe('Changed currency weights')
+    const line = cur({})
+    line.presets.currency.line = 3
+    expect(describeStep(cur({}), line)).toBe('Changed currency weights')
+  })
+
   it('a change that touches several parts names each', () => {
     const s = settings({ edits: [hide(1)], locks: ['x'] })
     expect(changedParts(settings(), s)).toEqual(['edits', 'locks'])
