@@ -15,11 +15,11 @@ export const activeGame = shallowRef<Game>('poe1')
 export const gameChoice = shallowRef<GameChoice>('poe1')
 
 // Tools that work in PoE 2. Each one joins as it's ported (WOKEPOET-729);
-// price check joins with PoE 2 item data and trade2 (WOKEPOET-731/732).
+// price check searches PoE 2's trade site (WOKEPOET-732).
 // PoE 1 only for good: Atlas, Flips, Disenchant, Scrying, Wickerman, Lab, Lab
 // gems, Megalomaniac, Forbidden pairs, Watcher's Eye, Essence scan, Stacked
 // decks, League mechanics, Challenges.
-export const POE2_TOOLS = new Set(['regex-library'])
+export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check'])
 
 export function hideForGame (game: Game) {
   if (game === 'poe2') limitModules(id => POE2_TOOLS.has(id))

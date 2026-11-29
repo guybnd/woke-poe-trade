@@ -2,6 +2,7 @@ import { shallowRef, watch, readonly } from 'vue'
 import { createGlobalState } from '@vueuse/core'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
+import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { isListedType, namespaceForType, slugForType } from '@/web/woke/market/types'
 
@@ -50,7 +51,8 @@ export const usePoeninja = createGlobalState(() => {
 
   async function load (force: boolean = false) {
     const league = leagues.selected.value
-    if (!league || !league.isPopular || league.realm !== 'pc-ggg') {
+    // woke: poe.ninja's PoE 2 prices aren't wired yet (WOKEPOET-732): none, not PoE 1's.
+    if (!league || !league.isPopular || league.realm !== 'pc-ggg' || isPoe2Data()) {
       // woke: a download for the previous league must not keep the spinner up.
       downloadController?.abort()
       downloadController = undefined

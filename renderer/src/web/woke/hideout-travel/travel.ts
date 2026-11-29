@@ -12,6 +12,7 @@
 import { shallowReactive } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
+import { tradeApiPath } from '@/web/price-check/trade/poe2-trade'
 
 export type TravelState =
   | { kind: 'sending' }
@@ -82,7 +83,7 @@ export async function travelToHideout (token: string): Promise<void> {
   if (prev?.kind === 'in-demand') body.continue = true
   travelStates.set(token, { kind: 'sending' })
   try {
-    const res = await Host.proxy(`${getTradeEndpoint()}/api/trade/whisper`, {
+    const res = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('whisper')}`, {
       method: 'POST',
       headers: {
         'Accept': 'application/json',

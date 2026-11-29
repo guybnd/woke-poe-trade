@@ -5,7 +5,7 @@ import { setProperty as propSet } from 'dot-prop'
 import { DateTime } from 'luxon'
 import { Host } from '@/web/background/IPC'
 import { TradeResponse, Account, getTradeEndpoint, adjustRateLimits, RATE_LIMIT_RULES, preventQueueCreation, throwIfRateLimited, throwIfRestricted, isOwnAccount } from './common'
-import { stat, STAT_BY_REF_V2, pseudoStatByRef } from '@/assets/data'
+import { stat, STAT_BY_REF_V2, pseudoStatByRef, isPoe2Data } from '@/assets/data'
 import { decodeFamilyFromSource as decodeMercenarySupports, SearchMode as MercSearchMode } from '../filters/pseudo/mercenary'
 import { RateLimiter } from './RateLimiter'
 import { kindToQuery } from '../filters/pseudo/map-kind'
@@ -13,6 +13,7 @@ import { ModifierType } from '@/parser/modifiers'
 import { Cache } from './Cache'
 import { listingTipItem, ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
+import { forActiveGame, poe2CategoryId, tradeApiPath } from './poe2-trade'
 
 export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Map, 'map'],
@@ -350,7 +351,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
 
   if (activeSearch.category) {
-    const id = activeSearch.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(activeSearch.category)
+    // woke: classes only PoE 2 has (crossbows, spears...) get PoE 2's ids.
+    const id = activeSearch.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(activeSearch.category) ?? poe2CategoryId(activeSearch.category)
     if (id) {
       propSet(query.filters, 'type_filters.filters.category.option', id)
     } else {
@@ -456,7 +458,9 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   for (const stat of stats) {
     if (stat.group || !stat.tradeId[0].startsWith('item.')) continue
 
-    if (stat.tradeId[0] === 'item.has_empty_modifier') {
+    // woke: PoE 1's open-affix search (crafted and total mod counts); PoE 2's
+    // data has no such pseudo stats.
+    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data()) {
       const TARGET_ID = {
         CRAFTED_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.CRAFTED_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],
         EMPTY_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],
@@ -874,13 +878,14 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
     // A penalty can start while this request waits for its slot.
     throwIfRestricted(RATE_LIMIT_RULES.SEARCH)
 
-    const response = await Host.proxy(`${getTradeEndpoint()}/api/trade/search/${leagueId}`, {
+    // woke: PoE 2's site at /trade2, with its own filter layout (poe2-trade.ts).
+    const response = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('search', leagueId)}`, {
       method: 'POST',
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(body)
+      body: JSON.stringify(forActiveGame(body))
     })
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers)
     throwIfRateLimited(RATE_LIMIT_RULES.SEARCH, response)
@@ -911,7 +916,7 @@ export async function requestResults (
     // A penalty can start while this request waits for its slot.
     throwIfRestricted(RATE_LIMIT_RULES.FETCH)
 
-    const response = await Host.proxy(`${getTradeEndpoint()}/api/trade/fetch/${resultIds.join(',')}?query=${queryId}`)
+    const response = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('fetch')}/${resultIds.join(',')}?query=${queryId}`)
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, response.headers)
     throwIfRateLimited(RATE_LIMIT_RULES.FETCH, response)
 

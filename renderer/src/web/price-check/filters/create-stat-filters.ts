@@ -18,7 +18,7 @@ import { decodeOils, applyAnointmentRules } from './pseudo/anointments'
 import { addClusterResPseudo } from './pseudo/cluster-res'
 import { markClusterSpots } from '@/web/woke/cluster-type/spots'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
-import { StatBetter } from '@/assets/data'
+import { StatBetter, isPoe2Data } from '@/assets/data'
 import { eldritchRoll } from '@/web/woke/price-insight/eldritch-roll'
 
 export interface FiltersCreationContext {
@@ -706,6 +706,9 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     }
   }
 
+  // woke: a PoE 2 stat can have no trade id of the kind PoE 1 rules expect
+  // (WOKEPOET-732); such a filter can't search, so it's left out.
+  if (isPoe2Data()) ctx.filters = ctx.filters.filter(f => f.tradeId != null)
   promoteFractured(ctx)
   // A fractured mod with no trade stat (3.30 granted skills) leads nothing:
   // that item is picked like any other.
