@@ -99,7 +99,7 @@ export function compileFlasks (w: WeightSettings, classic = true): FilterBlock[]
 // class; gear is the hexagon). Colourful keeps the gear icon.
 export function flaskActions (step: Step, classic = true): ReturnType<typeof stepActions> {
   if (!classic) return stepActions(step)
-  return stepActions(step).map(x => x.key === 'MinimapIcon' ? { ...x, args: [x.args[0], 'Pink', 'Raindrop'] } : x)
+  return stepActions(step).map(x => x.key === 'MinimapIcon' ? { ...x, args: [x.args[0], 'Pink', 'Raindrop'] } : x.key === 'PlayEffect' ? { ...x, args: ['Pink', ...x.args.slice(1)] } : x)
 }
 
 function block (tier: string, step: Step, conds: FilterCondition[], note: string, classic: boolean): FilterBlock {
