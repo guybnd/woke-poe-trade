@@ -18,20 +18,22 @@ function fakeStore (items: Record<string, object> = {}) {
   cur.locks = ['x']
   let settled = copy(cur)
   const settle = () => { timeline.value = observe(timeline.value, settled, cur, 'step'); settled = copy(cur) }
+  let pending = false
   const store = {
     timeline,
-    settleSteps: () => {},
+    settleSteps: () => { if (pending) { pending = false; settle() } },
     settingsNow: () => copy(cur),
     restoreSettings: (s: Settings) => { cur = copy(s); settle() },
     describeChange: () => 'a change'
   } as unknown as LootFilterStore
-  const set = (name: string, e?: object) => {
+  const set = (name: string, e?: object, wait = false) => {
     const next = copy(cur)
     const rest = Object.fromEntries(Object.entries(next.presets.currency.items).filter(([n]) => n !== name))
     if (e) rest[name] = e as never
     next.presets.currency.items = rest
     cur = next
-    settle()
+    if (wait) pending = true
+    else settle()
   }
   return { store, set, timeline, now: () => cur }
 }
@@ -72,6 +74,23 @@ describe('Alt+F card Undo', () => {
     u.undo()
     expect(f.now().locks).toEqual(['x'])
     expect(f.now().presets.currency.items.A).toEqual({ step: 0 })
+    scope.stop()
+  })
+
+  it('a key pressed before the change settles takes back that change, not the one before', () => {
+    const f = fakeStore()
+    const scope = effectScope()
+    const u = scope.run(() => useCardUndo(f.store, () => 'x'))!
+    f.set('X', { step: 0 })
+    f.set('X', { supply: 1 }, true)
+    u.undo()
+    expect(f.now().presets.currency.items.X).toEqual({ step: 0 })
+    u.redo()
+    expect(f.now().presets.currency.items.X).toEqual({ supply: 1 })
+    u.undo()
+    u.undo()
+    expect(f.now().presets.currency.items.X).toBeUndefined()
+    expect(u.canUndo.value).toBe(false)
     scope.stop()
   })
 

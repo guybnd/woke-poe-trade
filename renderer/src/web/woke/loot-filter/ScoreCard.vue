@@ -149,7 +149,7 @@ const emit = defineEmits<{
 // Ctrl + Z / Ctrl + Y step through this card's own changes (card-undo.ts),
 // as on the Alt+F card for the Loot tab (SampleCard), and Ctrl + S saves.
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
-const cardUndo = useCardUndo(props.store, () => props.facts)
+const cardUndo = useCardUndo(props.store, () => [props.facts, props.config])
 const windowKeys = useWindowKeys(() => panel.value?.el, {
   undo: () => { cardUndo.undo(); last.value = null },
   redo: cardUndo.redo,

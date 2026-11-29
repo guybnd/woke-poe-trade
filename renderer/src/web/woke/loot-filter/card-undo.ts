@@ -8,54 +8,67 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { LootFilterStore } from './store'
 import type { Settings } from './timeline'
 
-interface Mark { before: Settings, after: Settings, label: string }
+interface Mark { before: Settings, beforeKey: string, after: Settings, label: string }
 
 // Key order doesn't count: an item's own edit taken out and put back moves to
 // the end of its list, and it's still the same settings.
 const sorted = (_k: string, v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
   : v
-const same = (a: unknown, b: unknown) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted)
+const key = (s: Settings) => JSON.stringify(s, sorted)
 
+// `item` names what the card is for (the item, and the config it edits): when
+// it changes the list starts over, so a config swapped in from another window
+// is never written back over.
 export function useCardUndo (store: LootFilterStore, item: () => unknown) {
   const done = shallowRef<Mark[]>([])
   const undone = shallowRef<Mark[]>([])
   let seen: Settings | null = null
-  // Set while the card puts settings back, so that isn't a change of its own.
-  let restoring = false
+  let seenKey = ''
 
+  function look () {
+    seen = store.settingsNow()
+    seenKey = key(seen)
+  }
   function start () {
     // A change made just before the card opened becomes its step first.
     store.settleSteps()
-    seen = store.settingsNow()
+    look()
     done.value = []
     undone.value = []
   }
   start()
   watch(item, start)
 
-  const stop = watch(() => store.timeline.value, () => {
-    if (restoring || !seen) return
+  // A change becomes a step of the editor's list; the card keeps it too.
+  function check () {
+    if (!seen) return
     const now = store.settingsNow()
-    if (same(now, seen)) return
+    const nowKey = key(now)
+    if (nowKey === seenKey) return
     // Back to how it was before an earlier change: those changes cancel out,
     // so switching Show it away and back leaves nothing to undo.
-    const back = done.value.findIndex(m => same(m.before, now))
-    done.value = back >= 0 ? done.value.slice(0, back) : [...done.value, { before: seen, after: now, label: store.describeChange(seen, now) }]
+    const back = done.value.findIndex(m => m.beforeKey === nowKey)
+    done.value = back >= 0 ? done.value.slice(0, back) : [...done.value, { before: seen, beforeKey: seenKey, after: now, label: store.describeChange(seen, now) }]
     undone.value = []
     seen = now
-  })
+    seenKey = nowKey
+  }
+  const stop = watch(() => store.timeline.value, check, { flush: 'sync' })
   onScopeDispose(stop)
 
   function move (from: typeof done, to: typeof done, back: boolean) {
+    // A change still being gathered (a key pressed straight after it) is
+    // taken in first, so Undo takes back that one.
     store.settleSteps()
+    check()
     const m = from.value.at(-1)
     if (!m) return
     from.value = from.value.slice(0, -1)
     to.value = [...to.value, m]
-    restoring = true
-    try { store.restoreSettings(back ? m.before : m.after) } finally { restoring = false }
-    seen = store.settingsNow()
+    // What the card puts back isn't a change of its own.
+    seen = null
+    try { store.restoreSettings(back ? m.before : m.after) } finally { look() }
   }
 
   const last = computed(() => done.value.at(-1)?.label ?? '')

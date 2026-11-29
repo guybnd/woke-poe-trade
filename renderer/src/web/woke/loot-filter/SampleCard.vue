@@ -616,7 +616,7 @@ const lookSection = ref<HTMLElement | null>(null)
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
 // Undo here only takes back what was changed on this card, for this item
 // (card-undo.ts), never older steps of the editor's list.
-const cardUndo = useCardUndo(props.store, () => props.facts)
+const cardUndo = useCardUndo(props.store, () => [props.facts, props.config])
 const lastStep = cardUndo.last
 const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
 // Ctrl + Z / Ctrl + Y step through this card's changes, and Ctrl + S saves
