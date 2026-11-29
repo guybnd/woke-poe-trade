@@ -93,7 +93,7 @@ describe('loot shower', () => {
     expect(list.map(d => d.visibility)).toEqual(['Show', 'Show', 'Hide', 'Show'])
     expect(list[0].tier).toBe('t1exalted')
     expect(list[0].look.icon).toEqual({ size: 0, color: 'Red', shape: 'Star' })
-    expect(summarize(list)).toEqual({ shown: 3, hidden: 1, beams: 2, sounds: 1 })
+    expect(summarize(list)).toEqual({ shown: 3, hidden: 1, beams: 2, sounds: 1, levelling: 0 })
     expect(soundsOf(list)).toEqual([{ id: '6', volume: 300, count: 1 }])
   })
 

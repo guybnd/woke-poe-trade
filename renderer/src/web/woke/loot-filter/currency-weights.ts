@@ -1283,6 +1283,9 @@ function block (step: CStep, conds: FilterCondition[], note: string, look?: Item
 // brown; currency in a league section its own tan) with no extra rules.
 // Your own text colour wins.
 const RARITY_KINDS = new Set<LootKind>(['uniques', 'jewels', 'special', 'flasks', 'league'])
+// Whether a section's rule at this step leaves the text to the item's rarity.
+export const rarityTextOn = (step: CStep, cat: string, cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette'>>): boolean =>
+  step >= 1 && step <= 4 && !cfg.cats[cat]?.text && classicOf(cat, cfg) && RARITY_KINDS.has(kindOf(cat))
 export function rarityText (blocks: FilterBlock[], cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette'>>): void {
   for (const b of blocks) {
     const cat = catOf.get(b)

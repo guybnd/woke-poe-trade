@@ -1382,6 +1382,8 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.getByRole('button', { name: 'Open editor' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reload now' })).toHaveCount(0)
   await expect(page.locator('[data-currency-card-now]')).toContainText('Shows')
+  // Each part of the label named under it (Guy 2026-11-29, idea 9).
+  await expect(page.locator('[data-label-parts] [data-label-part="edge"]')).toBeVisible()
   // No old tier picker under it (Guy: "S3 Corpses").
   await expect(page.getByText('Pick a tier below to move it there.')).toHaveCount(0)
   await expect(page.getByText('By strictness')).toHaveCount(0)
@@ -1629,6 +1631,25 @@ test('Rare weights: Alt + F on a utility flask opens the same score card', async
   await card.locator('[data-score-rank="rj"]').click()
   await expect(card.locator('[data-score-answer]')).toContainText('Hidden')
   await overlay.snap('flask score card')
+})
+
+// The Legend (Guy 2026-11-29, idea 7): a Loot page header opens every
+// class's looks from Small to Tink, and each section header has its strip.
+test('Loot legend: the page header opens it, section headers show their ladder', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await expect(page.locator('[data-currency-ladder]').first()).toBeVisible()
+  await page.locator('[data-currency-page-ruler] [data-loot-legend-open]').click()
+  await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
+  await page.locator('[data-legend-kind="rares"]').click()
+  await expect(page.locator('[data-rare-legend]')).toBeVisible()
+  await overlay.snap('loot legend')
+  await page.locator('[data-filter-help-close]').click()
+  await expect(page.locator('[data-loot-legend]')).toHaveCount(0)
 })
 
 test('Currency weights: categories fold open, an item opens its editor, and the ground pile opens an item', async ({ overlay, fakeApp }) => {
