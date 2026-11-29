@@ -15,15 +15,19 @@ import type { CStep, CurrencySettings } from './currency-settings'
 
 // The last area level below maps (T1 is 68).
 export const LV_LAST = 67
-// The hideout's area level, whatever the character's level.
+// Hideouts (Kingsmarch, the Menagerie, the Keepers' one...) are area level 1
+// (Guy 2026-11-29): the levelling layer starts above it, so a hideout follows
+// the Loot prices and the strictness.
+export const LV_FIRST = 2
+// Where gate 1 starts: area level 60 (the Act 8 town, the Harbour Bridge).
 export const HIDEOUT_LEVEL = 60
 
 // Where the Loot tab's rules apply: 0 maps only (68+), 1 from the hideout
 // (60+: also the Act 8 town and the Harbour Bridge), 2 everywhere (default).
 export type LvGate = 0 | 1 | 2
 export const LV_GATES: ReadonlyArray<{ value: LvGate, label: string, note: string }> = [
-  { value: 2, label: 'Everywhere', note: 'From Act 1 to the endgame, the hideout too.' },
-  { value: 1, label: 'From the hideout', note: 'Area level 60 and up: the hideout, the Act 8 town and the Harbour Bridge, then maps.' },
+  { value: 2, label: 'Everywhere', note: 'From Act 1 to the endgame, hideouts too (area level 1, no levelling floor there).' },
+  { value: 1, label: 'From act 8', note: 'Area level 60 and up: the Act 8 town and the Harbour Bridge, then maps.' },
   { value: 0, label: 'Maps only', note: 'Area level 68 and up. Below that, and in the hideout, NeverSink decides.' }
 ]
 
@@ -60,7 +64,7 @@ export function lvConds (c: Mode, to = LV_LAST): FilterCondition[] | null {
   const g = lvGate(c)
   if (g === 0 || !lvOn(c)) return null
   if (g === 1 && to < HIDEOUT_LEVEL) return null
-  return [...(g === 1 ? [cond('AreaLevel', '>=', [HIDEOUT_LEVEL])] : []), cond('AreaLevel', '<=', [to])]
+  return [cond('AreaLevel', '>=', [g === 1 ? HIDEOUT_LEVEL : LV_FIRST]), cond('AreaLevel', '<=', [to])]
 }
 
 // Currency a leveller needs whatever it's worth (pick B). `stack`: from this
