@@ -35,6 +35,6 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-11-29T01:11:21.127Z'
-  expiresAt: '2026-11-29T01:41:21.127Z'
+  expiresAt: '2026-11-29T01:53:22.272Z'
 ---
 Guy's picks: one app + game switch (A), 0.5 now (B). Auto-detect running game, no prompt; Settings PoE1/PoE2 choice. PoE2 log/config/filter folders. PoE1-only modules hidden in PoE2. PoE2 data never loads in PoE1.
