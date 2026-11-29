@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -31,6 +31,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-11-29T03:37:35.352Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-29T03:45:07.132Z'
+    comment: >-
+      PoE2 data shipped on branch poe2-data (data/poe2/en, loader switch). Our
+      parser can't read PoE2 copy text (client_strings keys differ in type, e.g.
+      MAP_TIER). Asked Guy pick 5 on plan page
+      https://claude.ai/artifact/BQqomoSTan2kKzcsjq69pZ: A vendor EE2
+      parser+trade search into own folder feeding our UI (rec), B adapt our
+      parser, C vendor EE2 price check window.
+    id: a-2026-11-29t03-45-07-132z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
