@@ -1391,8 +1391,13 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.getByRole('button', { name: 'Open editor' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reload now' })).toHaveCount(0)
   await expect(page.locator('[data-currency-card-now]')).toContainText('Shows')
-  // Each part of the label named under it (Guy 2026-11-29, idea 9).
+  // Each part of the label named, only on hover of the label or its answer
+  // (Guy 2026-11-29 idea 9; 2026-11-30: never always shown).
+  await expect(page.locator('[data-label-parts]')).toBeHidden()
+  await page.locator('[data-currency-card-head]').hover()
   await expect(page.locator('[data-label-parts] [data-label-part="edge"]')).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(page.locator('[data-label-parts]')).toBeHidden()
   // No old tier picker under it (Guy: "S3 Corpses").
   await expect(page.getByText('Pick a tier below to move it there.')).toHaveCount(0)
   await expect(page.getByText('By strictness')).toHaveCount(0)
@@ -1499,9 +1504,10 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(page.locator('[data-score-ruler] [data-score-needle]')).toBeVisible()
   await expect(page.getByRole('button', { name: /NeverSink view/ })).toHaveCount(0)
   await overlay.snap('score card')
-  // Hovering the label says what sets its border, background and text.
-  await page.locator('[data-score-look]').hover()
-  await expect(page.locator('[data-score-look-why]')).toContainText('Background')
+  // Hovering the label or its answer says what sets each part; never shown otherwise.
+  await expect(page.locator('[data-label-parts]')).toBeHidden()
+  await page.locator('[data-score-answer]').hover()
+  await expect(page.locator('[data-label-parts] [data-label-part="ground"]')).toBeVisible()
   await overlay.snap('score card, why this look')
   // Show it on the base: Always hide hides it and says what decides.
   await page.locator('[data-score-mode-off]').click()
