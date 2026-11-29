@@ -126,16 +126,17 @@
 .w-pc-age { color: var(--w-dim); font-size: var(--w-fs-sm); text-align: right; white-space: nowrap; }
 .w-pc-age-inner { display: inline-flex; align-items: center; gap: 5px; }
 
-/* Hovering a Listed time names its seller on each of their rows. The name floats
- * over the time, right-aligned, so no column moves; a long name runs left over the row. */
-.w-pc-table tbody td.w-pc-age { position: relative; }
-.w-pc-table tbody tr.w-pc-same-seller > td { background: color-mix(in srgb, var(--w-info) 14%, transparent); }
-.w-pc-table tbody tr.w-pc-same-seller > td.w-pc-age > :not(.w-pc-seller-over) { visibility: hidden; }
+/* Hovering a Listed time names its seller on each of their rows. The name sits
+ * over the time, right-aligned within its cell, so no column moves. Repeated
+ * classes outrank the row hover tint, so the hovered row is blue too. */
+.w-pc-table tbody td.w-pc-age-seller { position: relative; }
+:root .w-pc-table tbody tr.w-pc-same-seller.w-pc-same-seller.w-pc-same-seller > td { background: color-mix(in srgb, var(--w-info) 14%, transparent); }
+.w-pc-table tbody tr.w-pc-same-seller > td.w-pc-age > :not(.w-pc-seller-over) { opacity: 0; } /* not visibility: a hidden time stops getting the pointer */
 .w-pc-seller-over {
   position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%);
-  padding-left: 6px; white-space: nowrap; pointer-events: none;
+  max-width: calc(100% - 1rem); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; pointer-events: none;
   color: var(--w-info);
-  background: color-mix(in srgb, var(--w-info) 14%, var(--w-panel-base));
 }
 
 /* Rows the verdict's fair range is built from get a gold edge. */

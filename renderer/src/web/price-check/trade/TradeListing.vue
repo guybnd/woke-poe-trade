@@ -193,15 +193,15 @@
                 <span v-else class="w-pc-age" style="text-align: left;">{{ showSeller === 'ign' ? row.lead.ign : row.lead.accountName }}</span>
               </td>
               <!-- woke: hovering the time names the seller on each of their rows, over the time so no column moves. -->
-              <td class="px-2 w-pc-age" :class="row.tone && `w-pc-age-${row.tone}`" data-seller-hover
-                @mouseenter="enterSeller(row.lead)"
-                @mouseleave="leaveSeller($event, row)">
+              <td class="px-2 w-pc-age w-pc-age-seller" :class="row.tone && `w-pc-age-${row.tone}`">
                 <span v-if="sellerHover && row.lead.accountName === sellerHover" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
                 <span v-if="!showSeller && row.lead.isMine" class="w-pc-you mr-1">{{ t('You') }}</span>
                 <span v-if="travelNote(travelState(row.lead.hideoutToken))" class="w-pc-travel-note"
                   :class="{ 'w-pc-travel-warn': travelNote(travelState(row.lead.hideoutToken))!.tone === 'warn' }"
                   :title="travelNote(travelState(row.lead.hideoutToken))!.title">{{ travelNote(travelState(row.lead.hideoutToken))!.text }}</span>
-                <span v-else class="w-pc-age-inner">
+                <span v-else class="w-pc-age-inner" data-seller-hover
+                  @mouseenter="enterSeller(row.lead)"
+                  @mouseleave="leaveSeller($event, row)">
                   <span :class="[$style.accountStatus, $style[row.status]]"></span>
                   <span>{{ improved && row.ageText ? row.ageText : row.lead.relativeDate }}</span>
                 </span>
@@ -245,7 +245,7 @@
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
 import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { hideTip, showTip } from '@/web/woke/ui/tooltip/tooltip'
+import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
 import { openItemMenu } from '@/web/woke/ui/tooltip/item-menu'
 import { pobMenuRef } from '@/web/woke/pob-builds/item-menu-ref'
 import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
@@ -922,7 +922,8 @@ export default defineComponent({
 
     // woke: the account whose Listed time is hovered; their rows show the name over the time.
     const sellerHover = shallowRef<string | null>(null)
-    watch(rows, () => { sellerHover.value = null })
+    // Rows recompute each minute and on loads: keep the names while that seller is still listed.
+    watch(rows, (list) => { if (sellerHover.value && !list.some(r => r.lead.accountName === sellerHover.value)) sellerHover.value = null })
     const showRowTip = (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) => {
       if (row.lead.tipItem) showTip(e, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
     }
@@ -936,10 +937,13 @@ export default defineComponent({
         hideTip()
       },
       leaveSeller (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
+        if (sellerHover.value == null) return
         sellerHover.value = null
         // Back on the same row's other cells: its item tooltip returns.
         const tr = (e.currentTarget as HTMLElement | null)?.closest('tr')
-        if (tr && e.relatedTarget instanceof Node && tr.contains(e.relatedTarget)) showRowTip(e, row)
+        if (tr && row.lead.tipItem && e.relatedTarget instanceof Node && tr.contains(e.relatedTarget)) {
+          showTipAt(tr, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
+        }
       },
       sellerShort: (lead: PricingResult) => lead.accountName.replace(/#\d+$/, ''),
       showSockets,
