@@ -3,7 +3,7 @@ id: WOKEPOET-738
 title: >-
   Price check: hover Listed time to show seller and highlight their other
   listings
-status: Require Input
+status: In Progress
 priority: None
 effort: None
 assignee: unassigned
@@ -23,6 +23,19 @@ history:
     date: '2026-11-29T05:40:25.745Z'
     selfAttested: true
     id: c-2026-11-29t05-40-25-745z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-11-29T11:45:06.644Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-29T11:45:11.346Z'
+    comment: >-
+      Guy picked B. Built on branch seller-hover (worktree wt\seller-hover);
+      review and CI running.
+    id: a-2026-11-29t11-45-11-346z
+needsAction: null
 ---
 > **TL;DR** Hovering a listing's Listed time shows the seller's account name, and that seller's other rows are highlighted. Mock first; build only on Guy's "build".
 
