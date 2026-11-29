@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Rare gear: one Strictness now moves Loot and Gear together. The Gear tab shows the same Strictness slider as All loot, and the Gear line follows it, 10 points a level (Strict +20, Very strict +30, Uber +40), so the Maps ladder and the stricter/looser hotkeys tighten rares too. Dragging the Gear line now sets your own bias over Strictness ("as Strictness +5"), with Default to drop it. Your weights don't change with the level. A Gear line you moved before stays where it is at your current strictness, as your bias; one you never moved just follows Strictness from now on.
 - Net worth, Runs: a run now counts its maps from Client.txt itself, the same way as Net worth's per hour, so runs no longer show 0 maps when Session story is off.
 - Loot filter, Preview: the pile now drops a few items from every step, Hidden, Small, Normal, Decent, Big and Tink, as your filter shows them, with a count per step beside the title. A Very strict filter at T16 no longer shows one label in a pile of hidden scrolls. Real pile, beside it, still drops loot as often as it really falls.
 - Loot filter: the Legend, the section header strips and every Loot tab preview now show the text colour the game draws, the item's rarity colour (unique brown, rare yellow, magic blue; white for most league items), the same as the filter.

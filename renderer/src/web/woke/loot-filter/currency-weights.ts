@@ -840,6 +840,14 @@ export function levelOf (strictness: string | null): number {
 export function strictMult (level: number): number {
   return Math.round(1.25 ** (level - 2) * 20) / 20
 }
+// The strictness level the Strictness slider shows: the filter's, or the
+// nearest level to a multiplier set by hand (a filter file's own level).
+// The Gear line follows it too (Guy's A, 2026-11-29).
+export function shownLevel (c: Pick<CurrencySettings, 'mult'>, strictness: string | null): number {
+  const m = c.mult
+  if (m == null) return levelOf(strictness)
+  return [0, 1, 2, 3, 4, 5, 6].reduce((a, n) => Math.abs(Math.log(strictMult(n) / m)) < Math.abs(Math.log(strictMult(a) / m)) ? n : a, 0)
+}
 // The settings as they apply: every step's price × the multiplier (the
 // player's own, or the filter's strictness).
 export function scaled (c: CurrencySettings, strictness: string | null): CurrencySettings {

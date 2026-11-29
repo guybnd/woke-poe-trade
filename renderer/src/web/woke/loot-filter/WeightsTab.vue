@@ -17,9 +17,12 @@ Only this profile. Your own rules, build rules and presets still win." />
         <span class="font-semibold text-sm">Score</span>
         <span class="text-xs w-dim">Every drop gets a score. Under the <b>Line</b> it's hidden. Over it, it shows, and gets bigger at <b>Normal</b>, <b>Big</b> and <b>Beam</b>. Drag the marks; the bars are {{ pile.length.toLocaleString() }} made-up map drops.</span>
       </div>
-      <div :class="$style.rulerTop">
-        <span class="text-xs w-faint">Line at</span>
-        <WChip v-for="st in STAGES" :key="st.label" clickable :active="Math.abs(points(st.need) - needPoints) < 0.5" :title="`Line at ${pointsText(points(st.need))}`" @click="w.need = st.need">{{ st.label }}</WChip>
+      <!-- One Strictness (Guy's A, 2026-11-29): the same slider as All loot; the Gear line follows it, and a dragged line is a bias over it. -->
+      <div :class="$style.rulerTop" data-gear-strictness data-goto-spot="gear-strictness">
+        <StrictnessSlider :store="store" :config="config" />
+        <span class="text-xs w-faint">Gear line</span>
+        <span class="text-xs" data-gear-line-bias :title="`The line is ${pointsText(needPoints)} at ${LEVEL_NAMES[lineLevel]}: where Strictness puts it${lineBias ? `, ${pointsText(lineBias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ lineBias ? ` ${pointsText(lineBias)}` : '' }}</span>
+        <WButton v-if="lineBias" size="sm" variant="ghost" icon="fas fa-undo" title="Gear line back to where Strictness puts it" @click="setLine(w, STAGE_NEED[lineLevel], lineLevel)">Default</WButton>
       </div>
       <div ref="track" :class="$style.track">
         <div :class="$style.hist" aria-hidden="true">
@@ -180,10 +183,12 @@ Only this profile. Your own rules, build rules and presets still win." />
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
 import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef, watch } from 'vue'
-import { WButton, WChip, WInfo, WToggle, vItemTip } from '../ui'
+import { WButton, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
 import RareLegend from './RareLegend.vue'
+import StrictnessSlider from './StrictnessSlider.vue'
+import { LEVEL_NAMES } from './strictness'
 import { LOOK_SWATCH } from './look-swatch'
 import { rareLegendAsk } from './gear-drag'
 import type { LootFilterStore } from './store'
@@ -194,7 +199,7 @@ import { readStyle } from './edits'
 import { poeColour } from './colours'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGES, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, needAt, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -213,9 +218,14 @@ const TEXT_OF: Record<string, Colour> = { Rare: [255, 255, 119, 255], Magic: [13
 const STEP_CSS = ['#3a3a3a', '#8a8a8a', '#d8d877', '#29d2a0', '#a05ae6']
 
 const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fromPoints(p).toPrecision(4))))
+// The line where Strictness puts it (store.lineLevel); drags set the saved
+// line at Strict, so they stay a bias over Strictness.
+const lineLevel = computed(() => props.store.lineLevel.value)
+const wl = computed(() => withLine(w.value, lineLevel.value))
+const lineBias = computed(() => Math.round(points(needAt(wl.value.need, lineLevel.value)) - points(STAGE_NEED[3])))
 const needPoints = computed({
-  get: () => points(w.value.need),
-  set: (p: number) => { if (Number.isFinite(p)) w.value.need = clampNeed(p) }
+  get: () => points(wl.value.need),
+  set: (p: number) => { if (Number.isFinite(p)) setLine(w.value, clampNeed(p), lineLevel.value) }
 })
 
 // The bases the filter's rules were written from; while off, read from the
@@ -231,7 +241,7 @@ type HandleKey = 'line' | 0 | 1 | 2
 // settings (and the filter build) change once on release.
 const drag = ref<{ key: HandleKey, p: number } | null>(null)
 const view = computed(() => {
-  const need = w.value.need
+  const need = wl.value.need
   const loud = [...w.value.loud]
   const d = drag.value
   if (!d) return { need, loud }
@@ -243,7 +253,7 @@ const pileWeights = computed(() => pile.value.map(p => weightOf(p.it, w.value.mu
 const pileSteps = computed(() => {
   const out = [0, 0, 0, 0, 0]
   const { need, loud } = view.value
-  if (!drag.value) for (const p of pile.value) out[stepFor(p.it, w.value)]++
+  if (!drag.value) for (const p of pile.value) out[stepFor(p.it, wl.value)]++
   else for (const x of pileWeights.value) out[stepOf(x, need, loud)]++
   return out
 })
@@ -327,7 +337,7 @@ const samples = computed(() => {
       row,
       terms,
       pts: points(weight),
-      step: stepFor(it, w.value),
+      step: stepFor(it, wl.value),
       other,
       ns: nsHit.final ? { actions: nsHit.final.block.actions, visibility: nsHit.visibility } : null
     }]
@@ -519,7 +529,7 @@ const zones = computed(() => {
 const handles = computed(() => {
   const need = points(view.value.need)
   return [
-    { key: 'line' as HandleKey, name: 'Line', p: Math.round(need), color: '#f3d48a', under: false, title: 'Drops under the line are hidden. Drag it, or pick a stage at the top right.' },
+    { key: 'line' as HandleKey, name: 'Line', p: Math.round(need), color: '#f3d48a', under: false, title: 'Drops under the line are hidden. Drag it to set the Gear line over Strictness; the Strictness slider still moves it.' },
     ...LOUD_NAMES.map((name, i) => {
       const p = Math.round(points(view.value.loud[i]))
       return { key: i as HandleKey, name, p, color: STEP_CSS[i + 2], under: p < need, title: p < need ? `${name} starts under the line, so drops get ${name} as soon as they pass the line` : `Drops scoring ${pointsText(p)} or more show as ${name}` }
@@ -656,6 +666,7 @@ function reset () {
   w.value.look = d.look
   w.value.ranks = {}
   w.value.need = d.need
+  w.value.lineV = d.lineV
   Object.assign(w.value.mult, d.mult)
   w.value.always = []
   w.value.loud = [...d.loud]
