@@ -17,6 +17,8 @@ export interface RunTime {
   // (play-time.ts): counted from Client.txt itself, so a run counts its maps
   // with Session story off too (it used to read 0).
   maps: number
+  // When the newest of those maps was opened (0: none).
+  lastMapAt?: number
 }
 
 // By the run's start: the live run and a past one opened in the Runs view
@@ -45,7 +47,8 @@ export async function runTimeIn (startAt: number, now: number): Promise<RunTime 
   keptBy.set(startAt, next)
   while (keptBy.size > KEEP) keptBy.delete(keptBy.keys().next().value!)
   const inRun = (at: number) => at >= startAt && at <= now
-  return { ms: timeIn(marksUntil(next.marks, now), startAt, now), fights: next.marks.fights.filter(inRun).length, maps: next.marks.maps.filter(inRun).length }
+  const maps = next.marks.maps.filter(inRun)
+  return { ms: timeIn(marksUntil(next.marks, now), startAt, now), fights: next.marks.fights.filter(inRun).length, maps: maps.length, lastMapAt: maps[maps.length - 1] ?? 0 }
 }
 
 // The read, unless the split kept with the run has more play in it: a past

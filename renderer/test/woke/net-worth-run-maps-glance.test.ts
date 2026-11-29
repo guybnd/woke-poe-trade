@@ -21,20 +21,26 @@ vi.mock('@/web/woke/shared/host', () => ({
 }))
 vi.mock('@/web/woke/ui/layer', () => ({ toast: () => {} }))
 vi.mock('@/web/woke/session-story/store', () => ({ readMapDay: async () => [], RECENT_MAPS_KEY: 'recent-maps', NIGHTS_COLLECTION: 'session-story', dayKey: (at: number) => String(Math.floor(at / 86_400_000)) }))
-vi.mock('@/web/woke/net-worth/run-time', () => ({ fightsIn: () => 0, runTimeIn: async () => ({ ms: { map: 3_000_000, play: 0, hub: 600_000, off: 0 }, fights: 0, maps: 4 }) }))
+vi.mock('@/web/woke/net-worth/run-time', () => ({ fightsIn: () => 0, runTimeIn: async () => ({ ms: { map: 3_000_000, play: 0, hub: 600_000, off: 0 }, fights: 0, maps: 4, lastMapAt: T0 + 1_800_000 }) }))
 vi.mock('@/web/woke/net-worth/prices', () => ({ ninjaPriceOf: () => () => null }))
 vi.mock('@/web/background/Prices', () => ({
   usePoeninja: () => ({ updatedAt: ref(1), xchgRate: ref(200), findPriceByQuery: () => null })
 }))
 vi.mock('@/web/background/IPC', () => ({ MainProcess: { onEvent: () => {} } }))
 
+const { runMapsNow } = await import('@/web/woke/session-story/glance-run')
 const { recordRunRead, stopRun, runsDoc } = await import('@/web/woke/net-worth/run-store')
 
 describe('run maps without Session story', () => {
   const points = [{ at: T0, chaos: 1000, divine: 200, byCategory: { currency: 1000, fragments: 0, cards: 0, gear: 0, other: 0 }, netChaos: null, top: [] }]
   it('the glance counts the maps Client.txt has', async () => {
     await recordRunRead('L', null, points, 200)
-    expect((docs.get('L-run-glance') as RunGlance).maps).toBe(4)
+    const g = docs.get('L-run-glance') as RunGlance
+    expect(g.maps).toBe(4)
+    // The open map, saved by Session story once it's over, isn't added again.
+    expect(g.lastMapAt).toBe(T0 + 1_800_000)
+    expect(runMapsNow({ ...g, startAt: g.startAt }, [{ enteredAt: T0 + 1_800_000, leftAt: T0 + 2_400_000 }])).toBe(4)
+    expect(runMapsNow({ ...g, startAt: g.startAt }, [{ enteredAt: T0 + 2_500_000, leftAt: T0 + 2_900_000 }])).toBe(5)
   })
   it('Stop keeps them', async () => {
     await stopRun('L', points, 200, 'r1')

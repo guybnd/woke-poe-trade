@@ -189,12 +189,16 @@ async function saveGlance (league: string, run: Run | null, points: readonly Led
     // The newest map counted: the glance bar adds the maps logged after it.
     const end = run.stoppedAt ?? now
     const counted = logged.filter(m => m.leftAt > run.startAt && m.enteredAt <= end)
-    const lastMapAt = counted.reduce((t, m) => Math.max(t, m.enteredAt), 0)
     // Profit runs to the last read, so its time does too (Start and edits
     // save the glance between reads).
     const timeTo = Math.max(run.startAt, points[points.length - 1]?.at ?? run.startAt)
     const spent = await runSpent(run.startAt, timeTo)
-    const maps = runMapCount(mapsIn(run, logged, now), spent?.maps) ?? 0
+    const history = mapsIn(run, logged, now)
+    const maps = runMapCount(history, spent?.maps) ?? 0
+    // Client.txt counts a map when it opens, map history once it's over:
+    // when Client.txt's count is the one used, the cut is its newest map, so
+    // the glance bar doesn't add that map again once Session story saves it.
+    const lastMapAt = maps > history && spent?.lastMapAt ? spent.lastMapAt : counted.reduce((t, m) => Math.max(t, m.enteredAt), 0)
     const fights = spent?.fights ?? 0
     const time = spent?.ms
     const t = runTotals(run, points, { maps, fights }, now, undefined, await glanceOutside(league, run))
