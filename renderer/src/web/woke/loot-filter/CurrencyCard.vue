@@ -294,7 +294,7 @@ const atStep = computed(() => (edit.value.step ?? 0) > 0 ? String(edit.value.ste
 function stepCss (n: CStep) {
   const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value)
   const border = look.border ? cssColour(look.border) : 'transparent'
-  return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}` }
+  return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}`, textShadow: 'none' }
 }
 function atMenu (el: HTMLElement) {
   const r = el.getBoundingClientRect()
@@ -645,6 +645,8 @@ function chaosText (v: number): string {
   height: 26px; display: flex; align-items: center; justify-content: center; padding: 0 6px;
   border: 1px solid transparent; font-size: var(--w-fs-md); font-family: var(--w-head); letter-spacing: .02em;
   white-space: nowrap; overflow: hidden;
+  /* Drawn in its step's look: the panel's dark lip smears dark text on a light fill. */
+  text-shadow: none;
 }
 .seg.off { opacity: .3; background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px); }
 .seg.past { opacity: .55; }
