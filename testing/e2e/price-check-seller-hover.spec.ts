@@ -57,8 +57,11 @@ test('pointing at a Listed time names the seller and lights up their rows', asyn
   await expect(overlay.page.getByRole('tooltip')).toBeHidden()
   await overlay.snap('seller hover')
 
+  // It holds while the pointer rests: the faded time still takes the pointer.
+  await overlay.page.waitForTimeout(400)
+  await expect(lit).toHaveCount(2)
+
   // Off the time, onto the price: the names go and the item tooltip returns.
-  // (It held through a moment on the cell: the hidden time still takes the pointer.)
   await rows.nth(0).locator('td').first().hover()
   await expect(lit).toHaveCount(0)
   await expect(overlay.page.getByRole('tooltip')).toBeVisible()
