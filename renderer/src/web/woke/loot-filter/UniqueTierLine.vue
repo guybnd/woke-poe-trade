@@ -26,7 +26,7 @@
       </div>
       <div v-if="tier?.dearest" :class="$style.ln">
         <span :class="$style.dim">{{ tier.dearest.setsTier ? 'Sets the tier:' : 'Best on base:' }}</span>
-        <span v-if="tier.dearest.name !== item.info.refName" v-item-tip="{ name: tier.dearest.name, type: tier.base }" :class="$style.uname">{{ tier.dearest.name }}</span>
+        <span v-if="tier.dearest.name !== item.info.refName" v-item-tip="{ name: tier.dearest.name }" :class="$style.uname">{{ tier.dearest.name }}</span>
         <span v-else :class="$style.dim">this one</span>
         <span v-if="price" :class="$style.price">{{ price.text }}<img :class="$style.coin" :src="price.coin" :alt="price.unit" :title="price.unit"></span>
       </div>
