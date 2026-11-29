@@ -57,6 +57,19 @@ describe('item tooltip rule', () => {
     expect(missing).toEqual([])
   })
 
+  // `type` is a poe.ninja row type ("UniqueAccessory"...). A base name there
+  // ("Leather Belt") makes the tooltip look the unique up as a plain item and
+  // show nothing; leave it out and the name finds the unique.
+  it('no v-item-tip passes a base name as its type', () => {
+    const bad: string[] = []
+    for (const { file, text } of files) {
+      for (const m of text.matchAll(/v-item-tip="[^"]*\btype: (?:it\.name|[\w.]+\.base)\b/g)) {
+        bad.push(`${file}:${text.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
   it('every data-no-item-tip says why', () => {
     const bare: string[] = []
     for (const { file, text } of files) {
