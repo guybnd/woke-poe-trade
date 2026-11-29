@@ -5,8 +5,13 @@
     <span v-if="extras && visibility !== 'Hide'" :class="$style.extras">
       <span v-if="style.effect" :title="`Beam: ${style.effect.color}${style.effect.temp ? ' (temporary)' : ''}`" :class="$style.beam" :style="{ background: poeColour(style.effect.color) }" />
       <span v-if="style.icon" :title="`Minimap: ${style.icon.color} ${style.icon.shape}`" :style="{ color: poeColour(style.icon.color) }">{{ shapeGlyph(style.icon.shape) }}</span>
-      <span v-if="style.sound" role="button" tabindex="0" :class="[$style.sound, 'w-dim']" data-label-sound
-        :title="`${soundLabel(style.sound.id)}, volume ${style.sound.volume}${canPreview(style.sound.id) ? ' (click to play)' : ''}`" :aria-label="`Play ${soundLabel(style.sound.id)}`"
+      <span v-if="style.sound && !canPreview(style.sound.id)" :title="`${soundLabel(style.sound.id)}, volume ${style.sound.volume}`" class="w-dim">
+        <i :class="isCustomSound(style.sound.id) ? 'fas fa-music' : 'fas fa-volume-up'" /><template v-if="!isCustomSound(style.sound.id)"> {{ style.sound.id }}</template>
+      </span>
+      <!-- Inside a row that is itself a button, a control of its own would be
+           hidden from screen readers: there it is a click target only. -->
+      <span v-else-if="style.sound" ref="soundEl" :role="inButton ? undefined : 'button'" :tabindex="inButton ? undefined : 0" :class="[$style.sound, 'w-dim']" data-label-sound
+        :title="`${soundLabel(style.sound.id)}, volume ${style.sound.volume} (click to play)`" :aria-label="inButton ? undefined : `Play ${soundLabel(style.sound.id)}`"
         @click.stop.prevent="play" @keydown.enter.stop.prevent="play" @keydown.space.stop.prevent="play">
         <i :class="isCustomSound(style.sound.id) ? 'fas fa-music' : 'fas fa-volume-up'" /><template v-if="!isCustomSound(style.sound.id)"> {{ style.sound.id }}</template>
       </span>
@@ -15,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { FilterAction } from './parse'
 import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from './edits'
 import type { Colour, StylePatch } from './edits'
@@ -41,13 +46,12 @@ const style = computed<StylePatch>(() => ({ ...readStyle(props.actions), ...(pro
 
 // Clicking the sound mark plays it; it never opens the row around it.
 const active = useActiveFilter()
+const soundEl = ref<HTMLElement | null>(null)
+const inButton = ref(false)
+watch(soundEl, (el) => { inButton.value = Boolean(el?.parentElement?.closest('button, [role="button"]')) })
 async function play () {
   const sound = style.value.sound
-  if (!sound) return
-  if (!canPreview(sound.id)) {
-    toast(`${soundLabel(sound.id)} can't be played here`)
-    return
-  }
+  if (!sound || !canPreview(sound.id)) return
   const failed = await playSound(sound.id, sound.volume, active.value?.config.folder ?? '')
   if (failed) toast(failed)
 }
