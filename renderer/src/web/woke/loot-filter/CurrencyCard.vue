@@ -133,7 +133,7 @@ import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
 import ModeTrack from './ModeTrack.vue'
 import type { ModeOption } from './ModeTrack.vue'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
+import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
@@ -366,8 +366,11 @@ const placeLine = computed(() => {
 // Where Open goes: the rule's own section, or Recipes for a recipe rule.
 const openTier = computed(() => /: recipe: /.test(props.note ?? '') ? 'recipes' : secRule.value ? `cat:${secRule.value[1]}:${props.name}` : props.tier && lootFocus(props.tier) ? props.tier : null)
 
+// Per slot: under Small's price times its slots, nothing shows.
+const slotFloor = computed(() => eff.value.slotV === 1 && it.value && it.value.type !== 'gold' ? starts.value[0] * slotsOf(it.value) : 0)
 // The step a worth gets by price alone (a step turned off hides it).
 function stepAt (v: number): CStep {
+  if (v < slotFloor.value) return 0
   for (let s = 5; s >= 1; s--) if (v >= starts.value[s - 1]) return off.value.includes(s) ? 0 : s as CStep
   return 0
 }
@@ -411,6 +414,13 @@ const cardParts = computed<LabelPart[]>(() => {
 })
 
 interface Row { step: CStep, at: number, off: boolean, from: number | null, css: Record<string, string> }
+// The pile a step starts at while the bias drags, never under the slot floor.
+function liveFrom (live: { chaos: number, full: number }, at: number): number | null {
+  const n = minStack(live, at, eff.value.from[1])
+  if (!slotFloor.value || n == null) return n
+  const f = minStack(live, slotFloor.value, eff.value.from[1])
+  return f == null ? null : Math.max(n, f)
+}
 const rows = computed<Row[]>(() => {
   const i = it.value
   if (!i) return []
@@ -422,7 +432,7 @@ const rows = computed<Row[]>(() => {
       step: s,
       at: starts.value[s - 1],
       off: off.value.includes(s),
-      from: live ? minStack(live, starts.value[s - 1], eff.value.from[1]) : stacks.value[s - 1],
+      from: live ? liveFrom(live, starts.value[s - 1]) : stacks.value[s - 1],
       css: { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), borderColor: look.border ? cssColour(look.border) : 'transparent' }
     }
   })

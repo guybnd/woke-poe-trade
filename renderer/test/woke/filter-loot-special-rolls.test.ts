@@ -16,7 +16,7 @@ const REGULAR = neverSink('1-REGULAR')
 const lookup: PriceLookup = (g, base) => {
   if (!g.unique) return ({ 'Divine Orb': 160, 'Orb of Fusing': 0.5 } as Record<string, number>)[base] != null ? { chaos: ({ 'Divine Orb': 160, 'Orb of Fusing': 0.5 } as Record<string, number>)[base], thin: false } : null
   if (g.links) return ({ 'Simple Robe': 2, 'Vaal Regalia': 400 } as Record<string, number>)[base] != null ? { chaos: ({ 'Simple Robe': 2, 'Vaal Regalia': 400 } as Record<string, number>)[base], thin: false, note: 'X' } : null
-  if (g.special) return base === 'Onyx Amulet' ? { chaos: 5000, thin: false, note: 'Impresence' } : base === 'Glorious Plate' ? { chaos: 0.1, thin: false, note: "Kaom's Heart" } : null
+  if (g.special) return base === 'Onyx Amulet' ? { chaos: 5000, thin: false, note: 'Impresence' } : base === 'Glorious Plate' ? { chaos: 0.05, thin: false, note: "Kaom's Heart" } : null
   return base === 'Vaal Regalia' ? { chaos: 1, thin: false } : base === 'Simple Robe' ? { chaos: 1, thin: false } : null
 }
 const unique = (baseType: string, more: Partial<ItemFacts> = {}): ItemFacts => ({
@@ -34,7 +34,7 @@ describe('special unique rolls on the Loot tab', () => {
     expect(items.get('Any unique, 6-link')).toMatchObject({ chaos: 10, floor: 4, cat: 'uniqlinks' })
     expect(items.get('Any unique, 6-link')?.bts).toContain('Vaal Regalia')
     expect(items.get('Onyx Amulet, Shaper and Elder')?.chaos).toBe(5000)
-    expect(items.get('Glorious Plate, no sockets')?.chaos).toBe(0.1)
+    expect(items.get('Glorious Plate, no sockets')?.chaos).toBe(0.05)
   })
 
   it('a special roll\'s best line counts, 6-link lines only for 6-links', () => {
@@ -69,7 +69,7 @@ describe('special unique rolls on the Loot tab', () => {
     expect(act('SetBorderColor')).toBe('130 235 130 255')
     // Tabula too, whatever its 6-link market says.
     expect(hit('Simple Robe', { socketGroups: ['RRRRRR'] } as Partial<ItemFacts>)?.actions.find(a => a.key === 'SetBackgroundColor')?.args.join(' ')).toBe('53 13 13 255')
-    // Kaom's Heart at 0.1c: under the line, hidden.
+    // Kaom's Heart at 0.05c: under the line, hidden.
     const kaom = hit('Glorious Plate', { socketGroups: [] } as Partial<ItemFacts>)
     expect(kaom).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Hide' })
     expect(kaom?.conditions.some(x => x.key === 'Sockets')).toBe(true)

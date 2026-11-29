@@ -7,7 +7,9 @@ import type { StylePatch } from './edits'
 export const CURRENCY_TYPE = 'woke->currency'
 
 // The line: a pile worth less than this (in chaos, after the stack bias) hides.
-export const LINE_MIN = 0.1
+// Per slot the line is Semi-strict's Small, so a line you lowered at Uber
+// plus can sit under 0.1c (Guy's F1, 2026-11-29).
+export const LINE_MIN = 0.01
 export const LINE_MAX = 10
 // A Price bias, in % of the price (Guy 2026-11-28: 0.2 to 3x, 5% steps or 1%):
 // a section's (every item in it) or an item's own.
@@ -96,6 +98,15 @@ export interface CurrencySettings {
   sizeCut?: 'on' | 'off'
   // Worked out by scaled() from sizeCut and the strictness; never saved.
   sizeOn?: boolean
+  // Per slot, worked out by scaled(); never saved: the line before
+  // Strictness, which a guessed price is held to (a guess never hides for
+  // being stricter than Semi-strict).
+  estLine?: number
+  // 1: Strictness sets a min price per inventory slot and the step prices
+  // stay where you put them (Guy's pick F1, 2026-11-29). 0: saved before,
+  // when every step price moved ×1.25 a level; the store moves it once
+  // (slotFollows) so nothing you see changes.
+  slotV: number
 }
 
 export type SectionMode = 'off' | 'auto' | 'always'
@@ -113,7 +124,7 @@ export function toggleNotAvg (c: Pick<CurrencySettings, 'notAvg'>, name: string)
 }
 
 export function defaultCurrency (): CurrencySettings {
-  return { on: false, line: 0.2, from: [1, 3, 10, 60], bias: {}, items: {}, steps: {}, cats: {}, offBy: { all: [] }, rulers: {}, mult: null, catMode: {}, faint: { on: false, until: FAINT_UNTIL }, mapFrom: 1, gold: [1, 500, 3000, 10000, 50000] }
+  return { on: false, line: 0.2, from: [1, 3, 10, 60], bias: {}, items: {}, steps: {}, cats: {}, offBy: { all: [] }, rulers: {}, mult: null, catMode: {}, faint: { on: false, until: FAINT_UNTIL }, mapFrom: 1, gold: [1, 500, 3000, 10000, 50000], slotV: 1 }
 }
 
 const NAME = /^[^"\n]{1,80}$/
@@ -207,6 +218,9 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(typeof c?.chaseLook === 'string' && /^[A-Z][0-9]$/.test(c.chaseLook) ? { chaseLook: c.chaseLook } : {}),
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
+    // Saved before per slot: only a line, steps or rulers of your own need
+    // moving (at the filter's level, by the store); the defaults just follow.
+    slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,
     gold: Array.isArray(c?.gold) && c.gold.length === 5 && c.gold.every((g, i) => int(g, 1, 1e7) != null && (!i || g >= c.gold![i - 1])) ? [...c.gold] : d.gold
   }
 }

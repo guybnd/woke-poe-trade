@@ -70,6 +70,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-filter-special-gear': 'loot-special',
   'loot-filter-recipes-by-price': 'recipes-by-price',
   'loot-filter-strictness-menu': 'loot-strictness',
+  'loot-filter-per-slot': 'loot-strictness',
   'loot-filter-identified-mods': 'id-mods'
 }
 
