@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-737
 title: Colour the whole Trade search mod row for Has / Not
-status: Require Input
+status: In Progress
 priority: None
 effort: XS
 assignee: unassigned
@@ -31,6 +31,12 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-11-29t05-35-43-440z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-11-29T07:38:32.986Z'
+needsAction: null
 ---
 > **TL;DR:** In the map price check's Trade search mod list, a row set to Has or Not should be coloured as a whole row, not just its text/toggle. Mocks first; nothing built until Guy says build.
 
