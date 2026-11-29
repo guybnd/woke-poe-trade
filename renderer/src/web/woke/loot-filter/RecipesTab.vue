@@ -14,8 +14,8 @@
       <span :class="$style.gives" class="w-dim text-xs">→ <span v-item-tip="{ name: r.art }">{{ r.gives }}</span><span v-if="r.worth != null" data-recipe-worth> · {{ chaosText(r.worth) }}</span></span>
       <span class="grow" />
       <LabelPreview v-if="r.step" :text="r.name" :actions="[]" :style-override="currencyFullLook(r.step, 'other', c)" visibility="Show" :extras="false" :scale="0.7" data-no-item-tip="a recipe's sample label, not an item" />
-      <WChip clickable :active="r.picked == null" :aria-pressed="r.picked == null" :class="$style.auto" :title="r.worth == null ? 'By price: waiting for prices' : 'By price: the step its reward\'s price reaches. Pick a step to set it by hand.'" data-recipe-auto @click="setRecipeStep(c, r.id, null)">By price</WChip>
-      <WSegmented :model-value="String(r.step)" :options="STEPS" role="group" :aria-label="`${r.name}: Off or the step it shows at`" @update:model-value="v => setRecipeStep(c, r.id, Number(v) as CStep)" />
+      <WDropChip :model-value="r.picked == null ? 'auto' : String(r.step)" :options="stepOptions(r)" :title="r.name" data-recipe-step-chip
+        @update:model-value="v => setRecipeStep(c, r.id, v === 'auto' ? null : Number(v) as CStep)" />
     </div>
     <p class="text-sm w-dim">{{ note }}</p>
     <slot />
@@ -24,7 +24,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WChip, WIcon, WInfo, WSegmented, WToggle, vItemTip } from '../ui'
+import { WDropChip, WIcon, WInfo, WToggle, vItemTip } from '../ui'
+import type { DropOption } from '../ui'
+import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
+import { cssColour } from './label-style'
 import LabelPreview from './LabelPreview.vue'
 import { CSTEP_NAMES, RECIPES, currencyFullLook, recipePicked, recipeStep, recipeWorth, scaled, setRecipeStep } from './currency-weights'
 import type { CStep } from './currency-weights'
@@ -39,7 +42,21 @@ const INFO = `Items worth vendoring for currency, shown in maps (area level 68+)
 - R-G-B Off also stops NeverSink's chromatic rules in maps.
 - Equipment and NeverSink's valuable rules come first, so a recipe never makes a better item quieter.
 - While levelling, the presets (6 sockets, vendor quality) still decide.`
-const STEPS = [0, 1, 2, 3, 4].map(s => ({ value: String(s), label: s ? CSTEP_NAMES[s] : 'Off' }))
+// One button per recipe (Guy's audit R1, 2026-11-29): By price, Off or a
+// step, drawn in that step's look; a click opens the list.
+function stepCss (s: CStep) {
+  const look = currencyFullLook(s, 'other', c.value)
+  const border = look.border ? cssColour(look.border) : 'transparent'
+  return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), borderColor: border }
+}
+function stepOptions (r: { step: CStep, picked: CStep | null | undefined, worth: number | null | undefined }): DropOption[] {
+  const auto = r.picked == null ? r.step : null
+  return [
+    { value: 'auto', label: `By price${auto ? ` · ${CSTEP_NAMES[auto]}` : auto === 0 ? ' · Off' : ''}`, icon: 'fas fa-coins', title: r.worth == null ? 'By price: waiting for prices' : "By price: the step its reward's price reaches", labelStyle: auto ? stepCss(auto) : undefined, attrs: { 'data-recipe-step': 'auto' } },
+    { value: '0', label: 'Off', icon: 'fas fa-eye-slash', attrs: { 'data-recipe-step': '0' } },
+    ...([1, 2, 3, 4] as const).map(s => ({ value: String(s), label: CSTEP_NAMES[s], icon: 'fas fa-thumbtack', title: `Always ${CSTEP_NAMES[s]}, whatever the price`, labelStyle: stepCss(s), attrs: { 'data-recipe-step': String(s) } }))
+  ]
+}
 const lookup = computed(() => props.store.prices.lootLookup.value)
 const eff = computed(() => scaled(c.value, props.store.doc.value?.strictness ?? null))
 const rows = computed(() => RECIPES.map(r => ({ ...r, picked: recipePicked(c.value, r.id), worth: recipeWorth(lookup.value, r.id, c.value.items), step: recipeStep(eff.value, r.id, lookup.value) })))
@@ -62,5 +79,4 @@ const note = computed(() => {
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 10px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .name { color: #e2d3ad; font-size: var(--w-fs-sm); min-width: 9em; }
 .gives { min-width: 10em; }
-.auto { font-size: var(--w-fs-xs); }
 </style>

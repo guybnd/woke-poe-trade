@@ -28,9 +28,9 @@ const props = withDefaults(defineProps<{ modelValue: Record<string, GroupMode> |
 const emit = defineEmits<{ (e: 'update:modelValue', v: Record<string, GroupMode>): void, (e: 'done'): void }>()
 
 const OPTIONS = [
-  { value: 'open', label: 'Open', title: 'Every result' },
-  { value: 'folded', label: 'Folded', title: `The top ${GROUP_CAP}, then "+N more"` },
-  { value: 'off', label: 'Off', title: 'Left out; the list end says so' }
+  { value: 'open', label: 'Open', title: 'Every result', icon: 'fas fa-list' },
+  { value: 'folded', label: 'Folded', title: `The top ${GROUP_CAP}, then "+N more"`, icon: 'fas fa-compress-alt' },
+  { value: 'off', label: 'Off', title: 'Left out; the list end says so', icon: 'fas fa-eye-slash', tone: 'down' as const }
 ]
 const changed = computed(() => Object.keys(props.modelValue ?? {}).length > 0)
 function set (id: string, mode: GroupMode) {

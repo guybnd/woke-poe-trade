@@ -92,5 +92,5 @@ function setRank (name: string, v: string) {
 .name { min-width: 0; display: flex; align-items: center; gap: 6px; color: #8888ff; font-size: var(--w-fs-sm); }
 .rank { justify-self: start; }
 .cell { text-align: center; }
-.pill { display: inline-block; padding: 0 6px; border-radius: 2px; font-size: var(--w-fs-xs); }
+.pill { text-shadow: none; display: inline-block; padding: 0 6px; border-radius: 2px; font-size: var(--w-fs-xs); }
 </style>

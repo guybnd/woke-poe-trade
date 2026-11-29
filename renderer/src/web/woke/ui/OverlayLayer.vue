@@ -163,6 +163,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .drawn {
   padding: 0 6px;
   font-family: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  /* A filter label's look: no shadow from the menu around it. */
+  text-shadow: none;
 }
 .backdrop { position: fixed; inset: 0; z-index: 1000; }
 .wrap { white-space: normal; line-height: 1.3; }

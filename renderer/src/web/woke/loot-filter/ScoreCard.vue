@@ -30,7 +30,7 @@
         </div>
         <div v-if="level === 'base' && canMode" :class="$style.line">
           <span class="w-dim">Show it</span>
-          <WSegmented :model-value="baseMode" :options="MODES" data-score-mode @update:model-value="setBaseMode" />
+          <ModeTrack :model-value="baseMode" :options="MODES" data-score-mode @update:model-value="setBaseMode" />
           <WInfo :text="MODE_HELP" />
         </div>
         <label v-if="level === 'all'" :class="$style.line">
@@ -110,7 +110,9 @@
 // Alt+F for an item Rare weights decide: its score, part by part, where it
 // lands against the line, and what to change to move it.
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
-import { WButton, WInfo, WPanel, WSegmented } from '../ui'
+import { WButton, WInfo, WPanel } from '../ui'
+import ModeTrack from './ModeTrack.vue'
+import type { ModeOption } from './ModeTrack.vue'
 import LabelPreview from './LabelPreview.vue'
 import ScoreRuler from './ScoreRuler.vue'
 import ScoreSection from './ScoreSection.vue'
@@ -126,13 +128,14 @@ import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
 import { FLASK_ILVL, FLASK_QUALITY, FLASK_RANKS, flaskLoud, flaskRank, flaskWeight } from './flask-weights'
 import type { BaseMode, RankKey } from './weight-settings'
-import { MODE_WORDS } from './section-modes'
+import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
 import { STEP_CSS, STEP_SHORT } from './score-steps'
 import { readStyle } from './edits'
 import { cssColour } from './label-style'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
+import { useCardUndo } from './card-undo'
 const TourCard = defineAsyncComponent(() => import('../shared/TourCard.vue'))
 
 const props = defineProps<{
@@ -145,12 +148,13 @@ const emit = defineEmits<{
   (e: 'open-editor', at?: { type: string, tier: string }): void
 }>()
 
-// Ctrl + Z / Ctrl + Y step through the editor's undo steps, as on the
-// Alt+F card for the Loot tab (SampleCard), and Ctrl + S saves.
+// Ctrl + Z / Ctrl + Y step through this card's own changes (card-undo.ts),
+// as on the Alt+F card for the Loot tab (SampleCard), and Ctrl + S saves.
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
+const cardUndo = useCardUndo(props.store, () => [props.facts, props.config])
 const windowKeys = useWindowKeys(() => panel.value?.el, {
-  undo: () => { props.store.undoStep() },
-  redo: () => { props.store.redoStep() },
+  undo: () => { cardUndo.undo(); last.value = null },
+  redo: cardUndo.redo,
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }
@@ -305,7 +309,8 @@ const baseName = computed(() => flaskBase.value ?? got.value?.row.name ?? (idIte
 const level = ref<'all' | 'base'>(baseName.value ? 'base' : 'all')
 // Show it is for a rare's base (flasks keep their rank only).
 const canMode = computed(() => !flask.value && props.facts.rarity === 'Rare' && !!baseName.value)
-const MODES = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By score' : MODE_WORDS[v], attrs: { [`data-score-mode-${v}`]: '' } }))
+// The currency card's track (Guy's R2, 2026-11-29): By score has a score icon, not price coins.
+const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By score' : MODE_WORDS[v], icon: v === 'auto' ? 'fas fa-star-half-alt' : MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-score-mode-${v}`]: '' } }))
 const baseMode = computed<'auto' | BaseMode>(() => (canMode.value && w.value.bases[baseName.value!]) || 'auto')
 function setBaseMode (v: string) {
   const name = baseName.value

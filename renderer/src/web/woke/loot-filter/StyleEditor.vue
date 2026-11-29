@@ -165,9 +165,9 @@ const emit = defineEmits<{
 
 // The game only takes Minimal in a Ruthless filter.
 const visibilityOptions = computed(() => [
-  { value: 'Show', label: 'Show' },
-  ...(active.value?.doc.value?.ruthless || props.visibility === 'Minimal' ? [{ value: 'Minimal', label: 'Minimal' }] : []),
-  { value: 'Hide', label: 'Hide' }
+  { value: 'Show', label: 'Show', icon: 'fas fa-eye', tone: 'up' as const },
+  ...(active.value?.doc.value?.ruthless || props.visibility === 'Minimal' ? [{ value: 'Minimal', label: 'Minimal', icon: 'fas fa-low-vision' }] : []),
+  { value: 'Hide', label: 'Hide', icon: 'fas fa-eye-slash', tone: 'down' as const }
 ])
 
 const colourRows = computed(() => [
