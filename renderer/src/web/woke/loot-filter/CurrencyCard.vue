@@ -298,10 +298,12 @@ function stepCss (n: CStep) {
 }
 function atMenu (el: HTMLElement) {
   const r = el.getBoundingClientRect()
+  // Focus back on the button after a pick, so the card's keys (Ctrl + Z) still work.
+  const pick = (v: string) => { setAt(v); el.focus() }
   openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
     { separator: true, heading: 'Always show, at' },
-    { label: it.value?.fixed != null ? 'Its set step' : 'Its price · at least Small', checked: atStep.value === 'price', action: () => { setAt('price') } },
-    ...([1, 2, 3, 4, 5] as const).map(n => ({ label: CSTEP_NAMES[n], labelStyle: stepCss(n), checked: atStep.value === String(n), action: () => { setAt(String(n)) } }))
+    { label: it.value?.fixed != null ? 'Its set step' : 'Its price · at least Small', checked: atStep.value === 'price', action: () => { pick('price') } },
+    ...([1, 2, 3, 4, 5] as const).map(n => ({ label: CSTEP_NAMES[n], labelStyle: stepCss(n), checked: atStep.value === String(n), action: () => { pick(String(n)) } }))
   ])
 }
 function setAt (v: string) {
