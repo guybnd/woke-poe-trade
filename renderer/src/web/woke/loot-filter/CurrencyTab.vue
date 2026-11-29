@@ -93,18 +93,24 @@
     </div>
 
     <div v-if="!rows.length" class="w-faint text-sm">{{ emptyText }}</div>
-    <div v-for="g in groups" v-else :key="g.cat.id" :class="$style.cat" :data-currency-cat="g.cat.id">
+    <div v-else :class="$style.colHead" aria-hidden="true" data-loot-col-head><span /><span /><span>Section</span><span>Looks</span><span :class="$style.num">Shows</span><span :class="$style.wide">By step</span><span>When they show</span></div>
+    <Teleport to="body">
+      <div v-if="ladTip" :class="$style.ladCard" :style="{ left: `${ladTip.x}px`, top: `${ladTip.y}px` }" data-currency-ladder-card data-no-item-tip="label look samples, not item rows">
+        <b>{{ ladTip.name }}: each step's look</b>
+        <div v-for="s in [5, 4, 3, 2, 1]" :key="s" :class="$style.ladLine">
+          <span>{{ CSTEP_NAMES[s] }}</span><span :class="$style.ladSample" :style="miniLook(s as 1 | 2 | 3 | 4 | 5, ladTip.cat)">{{ ladTip.sample }}</span><span :class="$style.num">{{ countOf(ladTip.steps[s] ?? 0, 'item') }}</span>
+        </div>
+      </div>
+    </Teleport>
+    <div v-for="g in groups" :key="g.cat.id" :class="$style.cat" :data-currency-cat="g.cat.id">
       <div :class="$style.catHead" role="button" tabindex="0" :aria-expanded="isOpen(g.cat.id)" :data-goto-spot="g.cat.id === 'lgchron' ? 'league-always' : g.cat.id === 'mapend' ? 'map-looks' : g.cat.id === 'jewplain' ? 'jewels-no-price' : g.cat.id === 'orbs' ? 'own-lists' : undefined" @click="toggle(g.cat.id)" @keydown.enter.prevent="toggle(g.cat.id)" @keydown.space.prevent="toggle(g.cat.id)">
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :item="g.cat.art" size="sm" />
-        <span :class="$style.catName">{{ g.cat.name }}</span>
-        <span :class="$style.ladStrip" aria-hidden="true" :title="`${g.cat.name}: how Small to Tink look`" data-currency-ladder><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">a</i></span>
-        <span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
-        <span v-if="c.rulers[g.cat.id]" :class="$style.edited">own ruler</span>
-        <span :class="$style.count">{{ g.shown }} of {{ g.all }} show</span>
-        <span :class="$style.dots" aria-hidden="true"><i v-for="r in g.rows" :key="r.it.name" :style="{ background: STEP_CSS[r.one] }" /></span>
-        <span class="flex-1" />
-        <span data-loot-section-mode>
+        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span><span v-if="c.rulers[g.cat.id]" :class="$style.edited">own ruler</span></span>
+        <span :class="$style.ladStrip" data-currency-ladder data-no-item-tip="the section's label looks, named in the hover card" @mouseenter="showLad(g, $event)" @mouseleave="ladTip = null"><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">{{ CSTEP_NAMES[s][0] }}</i></span>
+        <span :class="$style.count" :title="`${g.shown} of ${g.all} items can show`"><b>{{ g.shown }}</b> of {{ g.all }}</span>
+        <span :class="[$style.bar, $style.wide]" data-currency-bar><i v-for="b in barOf(g.steps)" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
+        <span :class="$style.mode" data-loot-section-mode>
           <StateChip :model-value="sectionMode(c, g.cat.id)" :options="SECTION_MODES" :title="g.cat.name" :dflt="sectionMode({ catMode: {} }, g.cat.id)"
             :bias="c.rulers[g.cat.id] ? undefined : c.bias[g.cat.id] ?? 100" no-bias-in="off" @update:model-value="v => setCatMode(g.cat.id, v)" @update:bias="n => setBias(g.cat.id, n)" />
         </span>
@@ -168,7 +174,7 @@
             <i class="fas text-xs w-dim" :class="isOpen(`${g.cat.id}/${sg.name}`) ? 'fa-chevron-down' : 'fa-chevron-right'" />
             <span v-item-tip="g.cat.id === 'jewclus' && sg.name !== 'Any size' ? { name: sg.name } : null" :class="$style.subName">{{ sg.name }}</span>
             <span :class="$style.count">{{ sg.shown }} of {{ sg.all.length }} show</span>
-            <span :class="$style.dots" aria-hidden="true"><i v-for="r in sg.all" :key="r.it.name" :style="{ background: STEP_CSS[r.one] }" /></span>
+            <span :class="$style.bar" :style="{ width: '8rem' }" data-currency-bar><i v-for="b in barOf(stepsOf(sg.all))" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
           </span>
           <span class="flex-1" />
           <label :class="$style.whole">{{ kind === 'gems' ? 'Whole band' : g.cat.id === 'jewclus' ? 'Whole size' : 'Whole tier' }}
@@ -228,6 +234,7 @@ import { jewelPile } from './jewel-pile'
 import { leaguePile } from './league-pile'
 import type { MapDrop } from './map-pile'
 import StateChip from './StateChip.vue'
+import { countOf } from './store'
 import { SECTION_MODES } from './section-modes'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import LabelPreview from './LabelPreview.vue'
@@ -421,7 +428,7 @@ const groups = computed(() => CATS.value.map(cat => {
         return { id: name, name, all: inSub, shown: inSub.filter(r => r.shows).length, step: wholeStep(inSub), rows: rowsHere.filter(r => subgroupOf(r.it.name, cat.id) === name) }
       }).filter(sg => sg.rows.length)
     : [{ id: '', name: '', all, shown: 0, step: 'auto', rows: rowsHere }]
-  return { cat, all: all.length, shown: all.filter(r => r.shows).length, edited: all.filter(r => r.edited).length, rows: rowsHere, subs }
+  return { cat, all: all.length, shown: all.filter(r => r.shows).length, edited: all.filter(r => r.edited).length, rows: rowsHere, subs, steps: stepsOf(all) }
 }).filter(g => g.rows.length))
 
 type Row = (typeof rows.value)[number]
@@ -603,6 +610,22 @@ const rgbOf = (hex: string): [number, number, number] => [1, 3, 5].map(i => pars
 // The section's look from Small to Tink, as a strip on its header (Guy
 // 2026-11-29, idea 8).
 const LADDER_STEPS = [1, 2, 3, 4, 5] as const
+// Items per step, Hidden first (Guy's R2: one even bar per section).
+function stepsOf (list: Array<{ one: number }>): number[] {
+  const n = [0, 0, 0, 0, 0, 0]
+  for (const r of list) n[r.one] = (n[r.one] ?? 0) + 1
+  return n
+}
+// The bar's pieces, loudest first, empty steps left out.
+function barOf (steps: number[]) {
+  return steps.map((n, step) => ({ step, n })).filter(b => b.n > 0).reverse()
+}
+// The swatches' hover card (Guy's L2): each step's name, its look and how many items are on it.
+const ladTip = ref<{ name: string, cat: string, sample: string, steps: number[], x: number, y: number } | null>(null)
+function showLad (g: { cat: { id: string, name: string, art: string }, steps: number[] }, e: MouseEvent) {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  ladTip.value = { name: g.cat.name, cat: g.cat.id, sample: g.cat.art, steps: g.steps, x: Math.max(8, Math.min(window.innerWidth - 280, r.left)), y: r.bottom + 6 }
+}
 function miniLook (s: 1 | 2 | 3 | 4 | 5, cat: string) {
   const l = currencyFullLook(s, cat, c.value)
   return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent', color: l.text ? cssColour(l.text) : 'inherit' }
@@ -723,18 +746,39 @@ function chaosText (v: number): string {
   padding: 1px 6px;
 }
 .cat { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); max-width: 60rem; }
-.count { font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.catHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; cursor: pointer; }
+.count { font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.count b { color: var(--w-fg); font-weight: 600; }
+/* Guy's R2: every part of a section row in a fixed column, so the rows line up.
+   The bar is the only column that stretches; on a narrow page it and the tags drop out. */
+.catHead, .colHead { display: grid; grid-template-columns: 10px 18px minmax(7rem, 14rem) calc(5.6rem * var(--w-text-scale, 1)) calc(4.2rem * var(--w-text-scale, 1)) minmax(4rem, 1fr) calc(10.5rem * var(--w-text-scale, 1)); align-items: center; column-gap: 10px; padding: 4px 8px; }
+.catHead { cursor: pointer; }
+.colHead { padding-block: 0; color: var(--w-faint, #7d735f); font-size: var(--w-fs-xs); text-transform: uppercase; letter-spacing: 0.06em; max-width: 60rem; }
+.colHead > span { white-space: nowrap; overflow: hidden; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cat, .colHead { container-type: inline-size; }
+@container (max-width: 34rem) {
+  .catHead, .colHead { grid-template-columns: 10px 18px minmax(4rem, 1fr) calc(5.6rem * var(--w-text-scale, 1)) calc(4.2rem * var(--w-text-scale, 1)) 0 calc(10.5rem * var(--w-text-scale, 1)); column-gap: 8px; }
+  .wide { visibility: hidden; }
+}
+.mode { min-width: 0; overflow: hidden; display: flex; }
+.nameCell { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
+.nameCell > span:not(:first-child) { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: var(--w-panel-2); min-width: 0; }
+.bar i { display: block; flex: 1 1 0; min-width: 2px; height: 100%; border-right: 1px solid var(--w-panel); }
+.bar i:last-child { border-right: 0; }
+.barOff { background: repeating-linear-gradient(135deg, #3a352b 0 3px, #2a261e 3px 6px); }
+.ladCard { position: fixed; z-index: 1000; pointer-events: none; display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; background: var(--w-bg, #0f0e0b); border: 1px solid var(--w-frame, #5a4f39); border-radius: var(--w-r-sm); font-size: var(--w-fs-sm); box-shadow: 0 4px 16px #0008; }
+.ladCard > b { color: var(--w-gold, #c8a565); font-weight: 600; }
+.ladLine { display: grid; grid-template-columns: 3.6rem auto 4.5rem; align-items: center; gap: 8px; color: var(--w-dim); }
+.ladSample { border: 1.5px solid transparent; padding: 0 6px; font-weight: 600; white-space: nowrap; }
 .catHead:hover { background: var(--w-panel-2); }
-.catName { font-size: var(--w-fs-sm); color: #e2d3ad; white-space: nowrap; }
+.catName { font-size: var(--w-fs-sm); color: #e2d3ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 /* One row of dots, cut off when the header is crowded (a squeezed wrap made
    one dot a line and the header as tall as the category). */
 .legendBtn { font-size: var(--w-fs-xs); color: var(--w-dim); padding: 0 6px; }
 .legendBtn:hover { color: var(--w-accent); }
 .ladStrip { display: inline-flex; gap: 2px; flex: none; }
-.ladStrip i { width: 14px; height: 10px; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 0.6em; font-style: normal; font-weight: 700; }
-.dots { display: flex; gap: 2px; flex-wrap: nowrap; overflow: hidden; max-width: 10rem; min-width: 0; flex: 0 1 auto; }
-.dots i { width: 7px; height: 7px; border-radius: 1px; display: block; flex: none; }
+.ladStrip i { width: 16px; height: 13px; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 0.6em; font-style: normal; font-weight: 700; }
 .subHead { display: flex; align-items: center; gap: 8px; padding: 3px 2px; margin-top: 2px; border-bottom: 1px solid var(--w-line); }
 .subFold { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
 .subName { font-size: var(--w-fs-sm); color: #d8c89c; min-width: 5.5rem; }
