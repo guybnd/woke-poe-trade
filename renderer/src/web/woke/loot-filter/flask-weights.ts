@@ -71,7 +71,7 @@ const c = (key: string, op: string, values: Array<string | number>): FilterCondi
 
 // One rule per (step, quality band, item level band) for the bases that land
 // there, loudest band first; then the rest hide. Maps only.
-export function compileFlasks (w: WeightSettings): FilterBlock[] {
+export function compileFlasks (w: WeightSettings, classic = true): FilterBlock[] {
   const out: FilterBlock[] = []
   const bands = FLASK_QUALITY.flatMap(q => FLASK_ILVL.map(i => ({ q: q.at, i: i.at, x: q.x * i.x }))).sort((a, b) => b.x - a.x || b.q - a.q)
   for (const set of FLASK_SETS) {
@@ -86,15 +86,23 @@ export function compileFlasks (w: WeightSettings): FilterBlock[] {
         const conds = [...base, c('BaseType', '==', names)]
         if (band.q) conds.push(c('Quality', '>=', [band.q]))
         if (band.i) conds.push(c('ItemLevel', '>=', [band.i]))
-        out.push(block(set.tier, s, conds, `${set.what}, quality ${band.q}+, item level ${band.i || 'any'}`))
+        out.push(block(set.tier, s, conds, `${set.what}, quality ${band.q}+, item level ${band.i || 'any'}`, classic))
       }
     }
-    out.push(block(set.tier, 0, [...base, c('BaseType', '==', [...set.bases])], `${set.what} under the line`))
+    out.push(block(set.tier, 0, [...base, c('BaseType', '==', [...set.bases])], `${set.what} under the line`, classic))
   }
   return out
 }
 
-function block (tier: string, step: Step, conds: FilterCondition[], note: string): FilterBlock {
+// Rare weights' loudness, but the flasks' own map icon: a pink raindrop for
+// flasks and tinctures on the Classic palette (Guy 2026-11-29: one icon per
+// class; gear is the hexagon). Colourful keeps the gear icon.
+export function flaskActions (step: Step, classic = true): ReturnType<typeof stepActions> {
+  if (!classic) return stepActions(step)
+  return stepActions(step).map(x => x.key === 'MinimapIcon' ? { ...x, args: [x.args[0], 'Pink', 'Raindrop'] } : x)
+}
+
+function block (tier: string, step: Step, conds: FilterCondition[], note: string, classic: boolean): FilterBlock {
   return {
     kind: 'block',
     index: -1,
@@ -105,7 +113,7 @@ function block (tier: string, step: Step, conds: FilterCondition[], note: string
     type: WEIGHT_TYPE,
     tier: `${tier}${step}`,
     conditions: conds,
-    actions: stepActions(step),
+    actions: flaskActions(step, classic),
     continue: false,
     section: '[[0050]] Rare weights (woke)',
     subsection: '',
@@ -116,9 +124,10 @@ function block (tier: string, step: Step, conds: FilterCondition[], note: string
 }
 
 // Above everything NeverSink has, with the rare weights; only while they're on.
-export function applyFlasks (doc: FilterDoc, w: WeightSettings): FilterBlock[] {
+// `classic`: the Loot palette is Classic (currency-weights.ts PALETTES).
+export function applyFlasks (doc: FilterDoc, w: WeightSettings, classic = true): FilterBlock[] {
   if (!w.on) return []
-  const blocks = compileFlasks(w)
+  const blocks = compileFlasks(w, classic)
   const first = doc.chunks.findIndex(ch => ch.kind === 'block')
   doc.chunks.splice(first < 0 ? doc.chunks.length : first, 0, ...blocks)
   const line = doc.blocks[0]?.line ?? 1
