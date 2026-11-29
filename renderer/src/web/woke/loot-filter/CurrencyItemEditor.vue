@@ -25,7 +25,7 @@
       <span :class="$style.lab" title="Untick a unique to leave it out of this base's average drop (a special drop you never see)">In the average</span>
       <label v-for="u in it.uniques.filter(x => !x.noDrop)" :key="u.name" :class="[$style.uq, { [$style.uqOut]: !u.counted }]" :title="u.chase ? 'Chase (T0): never in the average, the base shows in Chase uniques' : u.out ? 'Left out of the average' : u.counted ? 'Counted in the average' : 'Not counted'">
         <input type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="emit('notAvg', u.name)">
-        <span v-item-tip="{ name: u.name, type: it.name }" :class="$style.uqName">{{ u.name }}</span>
+        <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
         <span :class="$style.unit">{{ u.chase ? 'chase' : rarity(u.tier) }} · {{ chaosText(u.chaos) }}</span>
       </label>
     </div>
@@ -37,6 +37,7 @@
 import { computed } from 'vue'
 import StateChip from './StateChip.vue'
 import StyleEditor from './StyleEditor.vue'
+import { vItemTip } from '../ui'
 import type { StylePatch } from './edits'
 import { CSTEP_NAMES } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit } from './currency-weights'
