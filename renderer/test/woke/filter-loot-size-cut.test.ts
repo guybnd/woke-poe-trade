@@ -27,4 +27,10 @@ describe('size cut', () => {
     expect(stacksFor(axe, on)[2]).toBe(1)
     expect(sizeCutNow({ ...axe, cat: 'uniqchase' }, on)).toBe(1)
   })
+  it('only the scaled settings carry the cut (the Alt+F card reads those, or its Can be rows say Decent while the filter hides it)', () => {
+    const c = defaultCurrency()
+    const gauntlets = { ...axe, name: 'Ironscale Gauntlets', chaos: 5, size: '2x2' } as CurrencyItem
+    expect(sizeCutNow(gauntlets, c)).toBe(1)
+    expect(sizeCutNow(gauntlets, scaled(c, '4-VERYSTRICT'))).toBe(0.75)
+  })
 })
