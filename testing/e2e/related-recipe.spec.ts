@@ -145,9 +145,45 @@ test('side window: Dawnbreaker drops from the invitation, a click, with the boss
   await expect(side.locator('[data-item-row]', { hasText: 'Dawnbreaker' })).toHaveCount(0)
 })
 
+test('instant card: a card's Full set line stands in for the Full stack group, and checks the reward', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/card-the-doctor.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  const reward = card.getByTestId('instant-card-set-reward')
+  await expect(reward).toHaveText('Headhunter', { timeout: 20_000 })
+  await expect(card.getByTestId('instant-card-set-sum')).toContainText('+')
+  // The same numbers aren't said twice beside it (Guy's pick B, 2026-11-29).
+  await expect(card.getByText('Full stack')).toHaveCount(0)
+  await reward.click()
+  // The reward's own price check takes the card's place.
+  await expect(overlay.page.getByTestId('instant-card-set')).toHaveCount(0, { timeout: 20_000 })
+  await expect(overlay.page.locator('[data-testid=instant-ninja-card], #price-window').getByText('Headhunter').first()).toBeVisible()
+})
+
+test('instant card: the side list ends after its rows, or reaches the graph box when it nearly does', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/essence-deafening-misery.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.locator('.w-pc-side [data-item-row]').first()).toBeVisible({ timeout: 20_000 })
+  // Guy's pick C (2026-11-29): no empty box under a short list.
+  await expect.poll(() => card.evaluate((node) => {
+    const main = node.querySelector('[data-main]')!.getBoundingClientRect()
+    const lists = node.querySelector('[data-lists]')!.getBoundingClientRect()
+    const last = node.querySelector('[data-lists] > :last-child')!
+    const content = Math.max(...[...last.querySelectorAll('*')].map(e => e.getBoundingClientRect().bottom))
+    const reaches = Math.abs(lists.bottom - main.bottom) < 2
+    const fits = lists.bottom - content < 12
+    // Stretched only when its rows alone come to 2/3 of the card column's height.
+    return fits || (reaches && content - lists.top >= main.height * 2 / 3)
+  })).toBe(true)
+})
+
 test('side window: a card shows what its full stack gives, and the gain', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/card-the-doctor.txt')
+  await expect(overlay.page.getByTestId('instant-ninja-card')).toBeVisible({ timeout: 20_000 })
+  // The window, not the instant card, keeps the Full stack group.
+  await overlay.page.keyboard.press('Space')
   const side = overlay.page.locator('.w-pc-side')
   await expect(side).toBeVisible({ timeout: 20_000 })
   await expect(side.getByText('Full stack')).toBeVisible()

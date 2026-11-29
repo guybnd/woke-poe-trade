@@ -84,26 +84,28 @@ export function oneInText (n: number): string {
   return `1 in ${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
 }
 
-// A short line under the maps: "Area level 75+ · 1 in 121k cards". The
-// share is of stacked-deck draws (drop weights), not a drop rate in maps.
+// A short line under the maps: "Area level 75+ · 1 in 121k stacked decks".
+// The share is of stacked-deck draws (drop weights), not a drop rate in maps:
+// "cards" read as one card in so many map drops (Guy, 2026-11-29).
 export function factLine (f: CardDropFacts): string {
   if (f.disabled) return 'No longer drops'
   const parts: string[] = []
   if (f.level) parts.push(`Area level ${f.level}+`)
-  if (f.oneIn) parts.push(`${oneInText(f.oneIn)} cards`)
+  if (f.oneIn) parts.push(rarityText(f)!)
   return parts.join(' · ')
 }
 
 // How rare the card is among all card drops, by stacked-deck drop weight
-// (the Prohibited Library's research): "1 in 121k cards". Null for a card
+// (the Prohibited Library's research): "1 in 121k stacked decks", each deck
+// being one card drawn by weight. Null for a card
 // with no weight or one that no longer drops.
 export function rarityText (f: CardDropFacts | null): string | null {
-  return f && !f.disabled && f.oneIn ? `${oneInText(f.oneIn)} cards` : null
+  return f && !f.disabled && f.oneIn ? `${oneInText(f.oneIn)} stacked decks` : null
 }
 
 // The hover on the rarity.
 export const rarityWords = (oneIn: number) =>
-  `About ${oneInText(oneIn)} of all divination cards that drop is this one, by drop weight (the Prohibited Library's stacked-deck research)`
+  `About ${oneInText(oneIn)} Stacked Decks gives this card. Each deck draws one card by drop weight, the same odds as a card dropping anywhere (the Prohibited Library's research)`
 
 // The cards that drop in a map, by name.
 export function cardsInMap (data: CardDropData, map: string): string[] {

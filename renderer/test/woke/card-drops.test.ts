@@ -28,7 +28,7 @@ describe('card drop facts', () => {
     const f = cardDropFacts(DATA, 'Rain of Chaos')!
     expect(f.maps).toEqual([{ name: 'Fields Map', label: 'Fields', tier: 5 }])
     expect(f.other).toEqual(['The Imperial Fields (Act 8)'])
-    expect(factLine(f)).toBe('Area level 23+ · 1 in 12 cards')
+    expect(factLine(f)).toBe('Area level 23+ · 1 in 12 stacked decks')
   })
   it('says when a card no longer drops, and knows nothing of an unknown card', () => {
     expect(factLine(cardDropFacts(DATA, 'Birth of the Three')!)).toBe('No longer drops')
@@ -42,12 +42,12 @@ describe('card drop facts', () => {
     expect(oneInText(1_234_000)).toBe('1 in 1.2M')
   })
   it('gives the short rarity for the price check and tooltip, none without a weight', () => {
-    expect(rarityText(cardDropFacts(DATA, 'The Doctor'))).toBe('1 in 121k cards')
-    expect(rarityText(cardDropFacts(DATA, 'Rain of Chaos'))).toBe('1 in 12 cards')
+    expect(rarityText(cardDropFacts(DATA, 'The Doctor'))).toBe('1 in 121k stacked decks')
+    expect(rarityText(cardDropFacts(DATA, 'Rain of Chaos'))).toBe('1 in 12 stacked decks')
     expect(rarityText(cardDropFacts(DATA, 'The Incantation'))).toBeNull()
     expect(rarityText(cardDropFacts(DATA, 'Birth of the Three'))).toBeNull()
     expect(rarityText(null)).toBeNull()
-    expect(rarityWords(120689)).toContain('1 in 121k of all divination cards')
+    expect(rarityWords(120689)).toContain('1 in 121k Stacked Decks gives this card')
   })
   it('links the card on divicards', () => {
     expect(cardPageUrl("The King's Heart")).toBe('https://divicards-site.pages.dev/card/the-king-s-heart')

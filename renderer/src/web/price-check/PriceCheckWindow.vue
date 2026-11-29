@@ -8,13 +8,13 @@
   }">
     <instant-ninja-card v-if="instant && item?.isOk()" :key="instantKey" :item="item.value" :at="instant"
       :active="config.wmWants === 'show'" :again-keys="config.hotkey && !advancedCheck ? `${config.hotkeyHold} + ${config.hotkey}` : null"
-      @placed="instantPlaced" @live="openWindow(true, $event === true)" @close="closePriceCheck">
+      @placed="instantPlaced" @live="openWindow(true, $event === true)" @close="closePriceCheck" @check="checkRelated">
       <template #verdict>
         <div v-if="item.value.info.refName === 'Stacked Deck'" :class="$style.instantVerdict">
           <woke-deck-verdict-chip :item="item.value" />
         </div>
       </template>
-      <related-items :class="[$style.zoomed, $style.instantSide]" :item="item.value" click-position="stash" @check="checkRelated" />
+      <related-items :class="[$style.zoomed, $style.instantSide]" :item="item.value" click-position="stash" no-full-stack @check="checkRelated" />
       <beast-altar v-if="isBeast" :class="[$style.zoomed, $style.instantSide]" :item="item.value" @check="checkRelated" />
     </instant-ninja-card>
     <template v-else>
