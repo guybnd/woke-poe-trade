@@ -8,7 +8,7 @@ import { toast } from '../ui/layer'
 import { readMapDay, dayKey, NIGHTS_COLLECTION, RECENT_MAPS_KEY } from '../session-story/store'
 import { isSkippedArea } from '../session-story/skip-areas'
 import type { MapRecord } from '../session-story/map-log'
-import { addToTally, cleanDoc, compareRows, emptyRun, isLastRun, isRunGlance, lastRunKey, mapsIn, relive, runBoardKey, runGlanceKey, runsKey, runTotals, tallyFrom, topDrop, MAX_DONE_RUNS } from './runs'
+import { addToTally, cleanDoc, compareRows, emptyRun, isLastRun, isRunGlance, lastRunKey, mapsIn, relive, runMapCount, runBoardKey, runGlanceKey, runsKey, runTotals, tallyFrom, topDrop, MAX_DONE_RUNS } from './runs'
 import type { CostLine, LivePrice, Outside, Run, RunBoard, RunGlance, RunsDoc } from './runs'
 import type { LedgerPoint } from './ledger'
 import { savedRunBoard } from './board-signal'
@@ -186,15 +186,19 @@ async function saveGlance (league: string, run: Run | null, points: readonly Led
   if (run) {
     const now = Date.now()
     const logged = await readRunMaps(run, now)
-    const maps = mapsIn(run, logged, now)
     // The newest map counted: the glance bar adds the maps logged after it.
     const end = run.stoppedAt ?? now
     const counted = logged.filter(m => m.leftAt > run.startAt && m.enteredAt <= end)
-    const lastMapAt = counted.reduce((t, m) => Math.max(t, m.enteredAt), 0)
     // Profit runs to the last read, so its time does too (Start and edits
     // save the glance between reads).
     const timeTo = Math.max(run.startAt, points[points.length - 1]?.at ?? run.startAt)
     const spent = await runSpent(run.startAt, timeTo)
+    const history = mapsIn(run, logged, now)
+    const maps = runMapCount(history, spent?.maps) ?? 0
+    // Client.txt counts a map when it opens, map history once it's over:
+    // when Client.txt's count is the one used, the cut is its newest map, so
+    // the glance bar doesn't add that map again once Session story saves it.
+    const lastMapAt = maps > history && spent?.lastMapAt ? spent.lastMapAt : counted.reduce((t, m) => Math.max(t, m.enteredAt), 0)
     const fights = spent?.fights ?? 0
     const time = spent?.ms
     const t = runTotals(run, points, { maps, fights }, now, undefined, await glanceOutside(league, run))
@@ -283,13 +287,15 @@ export function startRun (league: string, name: string, startAt: number, diffs: 
 // The totals a stopped run keeps for the past runs list.
 async function withFinal (run: Run, points: readonly LedgerPoint[]): Promise<Run> {
   if (run.stoppedAt == null) return run
-  const maps = mapsIn(run, await readRunMaps(run, run.stoppedAt), run.stoppedAt)
   // An edit on a past run keeps the time it had (Client.txt may be gone).
   // A Client.txt that no longer covers the run reads as no time at all:
   // the fights it had stand, and no time is saved.
   const read = run.final?.time ? null : await runSpent(run.startAt, run.stoppedAt)
   const spent = read && Object.values(read.ms).some(ms => ms > 0) ? read : null
   const fights = spent ? spent.fights : (run.final?.fights ?? 0)
+  // Map history or Client.txt, whichever has more; an edit never loses maps
+  // the run had (Session story's history may be gone, Client.txt too).
+  const maps = Math.max(runMapCount(mapsIn(run, await readRunMaps(run, run.stoppedAt), run.stoppedAt), spent?.maps) ?? 0, run.final?.maps ?? 0)
   const t = runTotals(run, points, { maps, fights }, run.stoppedAt, undefined, outsideOf(run))
   const final: Run['final'] = { profitChaos: t.profitChaos, maps, perMapChaos: t.perMapChaos, perHourChaos: t.perHourChaos, stashChaos: t.stashChaos }
   if (fights) final.fights = fights
