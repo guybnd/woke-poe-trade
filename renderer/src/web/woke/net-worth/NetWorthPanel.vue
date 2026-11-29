@@ -127,9 +127,9 @@
             </div>
             <!-- Time with no map (crafting, selling) and sales: apart from the rate. -->
             <div v-if="!fold.perHour && hubRow" :class="[$style.tiles, $style.hubTiles]" data-hub-row>
-              <div title="Hideout and town time with no map between two stash reads: crafting, trading. Not in the per hour"><span :class="$style.caps">Hideout</span><b class="w-num">{{ span(hubRow.ms) }}</b></div>
+              <div :title="hubRow.tip"><span :class="$style.caps">Hideout</span><b class="w-num">{{ span(hubRow.ms) }}</b></div>
               <div :title="hubRow.soldTip"><span :class="$style.caps">Sold</span><b class="w-num" :class="tone(hubRow.soldChaos)">{{ hubRow.soldChaos ? signed(toDiv(hubRow.soldChaos)) : '0' }}<Coin :chaos="!divine" /></b></div>
-              <div title="What the stash did in that hideout time: orbs used, sales collected, things bought"><span :class="$style.caps">Stash in hideout</span><b class="w-num" :class="tone(hubRow.hubChaos)">{{ signed(toDiv(hubRow.hubChaos)) }}<Coin :chaos="!divine" /></b></div>
+              <div :title="hubRow.hubTip"><span :class="$style.caps">Stash in hideout</span><b class="w-num" :class="tone(hubRow.hubChaos)"><template v-if="hubRow.hubChaos != null">{{ signed(toDiv(hubRow.hubChaos)) }}<Coin :chaos="!divine" /></template><template v-else>—</template></b></div>
               <div title="The stash's whole change in the window, maps and hideout"><span :class="$style.caps">Net</span><b class="w-num" :class="tone(hubRow.netChaos)">{{ signed(toDiv(hubRow.netChaos)) }}<Coin :chaos="!divine" /></b></div>
             </div>
             <template v-if="splitTotal > 0 && !fold.perHour">
@@ -429,18 +429,27 @@ const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
   return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip: rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff) }
 })
-// Hideout time with no map and the window's sales, shown apart from the rate
-// (crafting, trading). Sales count at the time they sold.
+// The window's hideout time and sales (crafting, trading). Sales count at the
+// time they sold. Hideout is all hideout and town time, the same as the bar's:
+// the stash is read only on entering your hideout, so a stay before a map
+// shares its read with that map, and hubOnlyMs (no map between two reads) is
+// nearly always 0. The stash's own change can only be told apart for those
+// map-less stretches, so Stash in hideout shows only when there was one.
 const rateFrom = computed(() => { const at = rates.value.at; return rateWindow.value === 'today' ? startOfDay(at) : at - (RATE_WINDOWS.find(w => w.id === rateWindow.value)?.ms ?? 3_600_000) })
 const hubRow = computed(() => {
   const r = rateShown.value.r
   const sold = totals(salesInWindow(countedSales.value, rateFrom.value, rates.value.at), saleRates.value)
-  if (r.hubOnlyMs < 60_000 && !sold.count) return null
+  if (r.hubMs < 60_000 && !sold.count) return null
+  const inRate = rates.value.withHub || rates.value.withOff
   return {
-    ms: r.hubOnlyMs,
+    ms: r.hubMs,
+    tip: `Hideout and town time in the window: crafting, trading. ${inRate ? 'Counted in the per hour, but for stretches with no map between two stash reads' : 'Not in the per hour'}`,
     soldChaos: sold.chaos,
     soldTip: `${sold.count} ${sold.count === 1 ? 'sale' : 'sales'} in the window, counted when they sold. Their currency reaches the stash when you collect it`,
-    hubChaos: r.hubChaos,
+    hubChaos: r.hubOnlyMs >= 60_000 ? r.hubChaos : null,
+    hubTip: r.hubOnlyMs >= 60_000
+      ? `What the stash did in ${span(r.hubOnlyMs)} of hideout time with no map between two stash reads: orbs used, sales collected, things bought`
+      : 'The stash is read when you enter your hideout, so a hideout stay before a map is counted with that map. This shows only for hideout time with no map between two reads',
     netChaos: r.chaos
   }
 })

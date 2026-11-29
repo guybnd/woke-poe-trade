@@ -213,6 +213,16 @@ describe('crafting and selling in the hideout', () => {
     expect(r.hubOnly).toBe(false)
   })
 
+  it('a hideout stay before a map shares the map\'s read: hideout time, no hideout-only part', () => {
+    // Reads come on entering the hideout (30, 100); 40 min crafting at 30-70.
+    const mk = feed(emptyMarks(), [area(0, 'MapWorldsStrand'), area(30, 'HideoutFoo'), area(70, 'MapWorldsBeach'), area(100, 'HideoutFoo')]).marks
+    const r = playRate([{ at: T0, netChaos: null }, { at: T0 + 30 * MIN, netChaos: 300 }, { at: T0 + 100 * MIN, netChaos: 100 }], mk, T0, T0 + 100 * MIN)
+    // The panel's Hideout shows hubMs, the bar's number; hubOnlyMs is 0 here.
+    expect(r.hubMs).toBe(40 * MIN)
+    expect(r.hubOnlyMs).toBe(0)
+    expect(r.hubChaos).toBe(0)
+  })
+
   it('a window with only hideout time has no rate', () => {
     const r = playRate(points, m, T0 + 31 * MIN, T0 + 90 * MIN)
     expect(r.perHour).toBeNull()
