@@ -64,7 +64,7 @@ export const CATEGORY_NAMES: Record<string, ItemCategory> = {
   'Two Hand Axe': ItemCategory.TwoHandedAxe,
   'Active Skill Gem': ItemCategory.Gem,
   'Support Skill Gem': ItemCategory.Gem,
-  MetaSkillGem: ItemCategory.Gem
+  'MetaSkillGem': ItemCategory.Gem
 }
 export function normalizeCategory (item: ParserState) {
   const mapped = item.category && CATEGORY_NAMES[item.category]
@@ -111,15 +111,7 @@ export const parseWaystone: ParserFn = (section, item) => {
   let found = false
   const has = (line: string, prefix: string | undefined) => !!prefix && line.startsWith(prefix)
   for (const line of section) {
-    if (has(line, _$.WAYSTONE_TIER)) { item.mapTier = parseInt(line.slice(_$.WAYSTONE_TIER!.length), 10); found = true }
-    else if (has(line, _$.WAYSTONE_REVIVES)) { ws.revives = pct(line, _$.WAYSTONE_REVIVES); found = true }
-    else if (has(line, _$.WAYSTONE_PACK_SIZE)) { ws.packSize = pct(line, _$.WAYSTONE_PACK_SIZE); found = true }
-    else if (has(line, _$.WAYSTONE_MAGIC_MONSTERS)) { ws.magicMonsters = pct(line, _$.WAYSTONE_MAGIC_MONSTERS); found = true }
-    else if (has(line, _$.WAYSTONE_RARE_MONSTERS)) { ws.rareMonsters = pct(line, _$.WAYSTONE_RARE_MONSTERS); found = true }
-    else if (has(line, _$.WAYSTONE_DROP_CHANCE)) { ws.dropChance = pct(line, _$.WAYSTONE_DROP_CHANCE); found = true }
-    else if (has(line, _$.WAYSTONE_RARITY)) { ws.itemRarity = pct(line, _$.WAYSTONE_RARITY); found = true }
-    else if (has(line, _$.WAYSTONE_MONSTER_RARITY)) { ws.monsterRarity = pct(line, _$.WAYSTONE_MONSTER_RARITY); found = true }
-    else if (has(line, _$.WAYSTONE_EFFECTIVENESS)) { ws.effectiveness = pct(line, _$.WAYSTONE_EFFECTIVENESS); found = true }
+    if (has(line, _$.WAYSTONE_TIER)) { item.mapTier = parseInt(line.slice(_$.WAYSTONE_TIER!.length), 10); found = true } else if (has(line, _$.WAYSTONE_REVIVES)) { ws.revives = pct(line, _$.WAYSTONE_REVIVES); found = true } else if (has(line, _$.WAYSTONE_PACK_SIZE)) { ws.packSize = pct(line, _$.WAYSTONE_PACK_SIZE); found = true } else if (has(line, _$.WAYSTONE_MAGIC_MONSTERS)) { ws.magicMonsters = pct(line, _$.WAYSTONE_MAGIC_MONSTERS); found = true } else if (has(line, _$.WAYSTONE_RARE_MONSTERS)) { ws.rareMonsters = pct(line, _$.WAYSTONE_RARE_MONSTERS); found = true } else if (has(line, _$.WAYSTONE_DROP_CHANCE)) { ws.dropChance = pct(line, _$.WAYSTONE_DROP_CHANCE); found = true } else if (has(line, _$.WAYSTONE_RARITY)) { ws.itemRarity = pct(line, _$.WAYSTONE_RARITY); found = true } else if (has(line, _$.WAYSTONE_MONSTER_RARITY)) { ws.monsterRarity = pct(line, _$.WAYSTONE_MONSTER_RARITY); found = true } else if (has(line, _$.WAYSTONE_EFFECTIVENESS)) { ws.effectiveness = pct(line, _$.WAYSTONE_EFFECTIVENESS); found = true }
   }
   if (!found) return 'SECTION_SKIPPED'
   item.waystone = ws

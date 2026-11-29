@@ -86,7 +86,6 @@ describe('PoE 2 copies', () => {
 })
 
 describe('PoE 1 is untouched', () => {
-
   it('the PoE 2 wording sheet has every PoE 1 key, of the same type', async () => {
     const poe1 = (await import('../../public/data/en/client_strings.js')).default as Record<string, unknown>
     const poe2 = Data.CLIENT_STRINGS as unknown as Record<string, unknown>
