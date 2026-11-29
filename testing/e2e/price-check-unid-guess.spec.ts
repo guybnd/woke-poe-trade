@@ -200,4 +200,11 @@ test('the influence names the unique: a Shaper unid Prismatic Jewel is Sublime V
   await expect(panel).toContainText('Sublime Vision')
   await expect(panel.getByTestId('unid-picker')).toHaveCount(0)
   await expect(panel).not.toContainText('The Anima Stone')
+  // Still changeable: the uniques ruled out by influence come last in the list.
+  const strip = panel.getByTestId('unid-guess')
+  await expect(strip.getByTestId('unid-guess-star')).toHaveAttribute('title', 'The only Prismatic Jewel unique with this influence')
+  await strip.getByTestId('unid-guess-change').click()
+  const list = panel.getByTestId('unid-guess-list')
+  await expect(list.locator('button').first()).toContainText('Sublime Vision')
+  await expect(list.getByRole('button', { name: /The Anima Stone/ })).toBeVisible()
 })
