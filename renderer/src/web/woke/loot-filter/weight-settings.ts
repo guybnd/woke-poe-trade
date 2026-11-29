@@ -177,7 +177,9 @@ export const NEED_MAX = 1024
 
 export interface WeightSettings {
   on: boolean
-  // The weight a rare needs to show.
+  // The weight a rare needs to show at Strict. Strictness moves it (Guy's
+  // A, 2026-11-29): lineAt gives the line in use, ×2 a level like the
+  // stages, so a line dragged off its stage stays a bias over Strictness.
   need: number
   mult: Record<WeightKey, number>
   // Rows whose gear always shows (at least Small), whatever its score.
@@ -196,6 +198,10 @@ export interface WeightSettings {
   // The score a utility flask needs to show (Guy's flasks A, 2026-11-28):
   // its own, since rares' line is set for scores in the hundreds.
   flaskLine: number
+  // 1: `need` is the line at Strict (Guy's A, 2026-11-29); 0: saved before,
+  // it's the line itself, until useLootFilter moves it once (lineFollows).
+  // Kept apart from `v`, so an old share code or undo step moves too.
+  lineV: number
   // Settings version: 1 moved No rank and Large to their penalties once.
   v: number
 }
@@ -269,11 +275,54 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, flaskLine: 4, v: WEIGHTS_V }
+  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, flaskLine: 4, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
 export const WEIGHTS_V = 4
+
+// The line at each strictness level (Soft to Uber plus) with `need` at its
+// default: NeverSink's stage names, 10 points (×2) a level.
+export const STAGE_NEED: readonly number[] = [0.25, 1, 2, 4, 8, 16, 48]
+// `need` is the line at Strict.
+const REF_LEVEL = 3
+const clampLine = (n: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(n.toPrecision(4))))
+// The saved line at Strict may go further than the line itself, so every
+// line in range can be reached at every level (Soft is ÷16, Uber plus ×12).
+export const SAVED_NEED_MIN = NEED_MIN / 16
+export const SAVED_NEED_MAX = NEED_MAX * 16
+const clampSaved = (n: number) => Math.min(SAVED_NEED_MAX, Math.max(SAVED_NEED_MIN, Number(n.toPrecision(4))))
+const stage = (level: number) => STAGE_NEED[Math.max(0, Math.min(STAGE_NEED.length - 1, Math.round(level)))]
+// The line in use at this strictness level.
+export function lineAt (need: number, level: number): number {
+  return clampLine(need * stage(level) / STAGE_NEED[REF_LEVEL])
+}
+// The saved `need` that puts the line at `line` at this level.
+export function needAt (line: number, level: number): number {
+  return clampSaved(line * STAGE_NEED[REF_LEVEL] / stage(level))
+}
+// The settings with the line in use at this level.
+export function withLine<T extends { need: number, lineV?: number }> (w: T, level: number): T {
+  const need = lineOf(w, level)
+  return need === w.need ? w : { ...w, need }
+}
+// The line in use: a line saved before it followed Strictness (lineV 0) is
+// the line itself until the store moves it (useLootFilter).
+export function lineOf (w: { need: number, lineV?: number }, level: number): number {
+  return w.lineV === 0 ? w.need : lineAt(w.need, level)
+}
+// Sets the line in use at this level, as a bias over Strictness.
+export function setLine (w: { need: number, lineV?: number }, line: number, level: number) {
+  w.need = needAt(line, level)
+  w.lineV = 1
+}
+// Once, when the filter's level is known: a saved line stays where it is at
+// that level, as a bias over it; the default line just follows the stages.
+export function lineFollows (w: { need: number, lineV?: number }, level: number) {
+  if (w.lineV === 1) return
+  if (w.need !== STAGE_NEED[REF_LEVEL]) w.need = needAt(w.need, level)
+  w.lineV = 1
+}
 
 // The rows a pin (always show) can go on: ones a rule can name on their own.
 export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'qual', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
@@ -324,7 +373,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
     on: typeof w?.on === 'boolean' ? w.on : false,
-    need: ok(w?.need, NEED_MIN, NEED_MAX) ? w.need : d.need,
+    need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...LOUD_DEFAULT],
     always: Array.isArray(w?.always) ? [...new Set(w.always.filter(k => PIN_ROWS.has(k)))] : [],
@@ -332,6 +381,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,
+    lineV: w == null || w.lineV === 1 ? 1 : 0,
     v: WEIGHTS_V,
     ranks: w?.ranks && typeof w.ranks === 'object'
       ? Object.fromEntries(Object.entries(w.ranks).filter(([n, r]) => typeof n === 'string' && n.length < 80 && RANK_KEYS.includes(r)))

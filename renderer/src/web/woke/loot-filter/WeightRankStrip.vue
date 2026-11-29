@@ -2,7 +2,7 @@
   <div v-if="got" :class="$style.strip">
     <div :class="$style.head">
       <span :class="$style.title">Rare weights</span>
-      <span :class="$style.sum">Score <b>{{ score }}</b> · line {{ pointsText(points(w.need)) }} → <b>{{ stepName }}</b></span>
+      <span :class="$style.sum">Score <b>{{ score }}</b> · line {{ pointsText(points(wl.need)) }} → <b>{{ stepName }}</b></span>
     </div>
     <div class="flex items-center gap-2">
       <span class="text-xs w-dim grow">Base rank: lower it to care less about {{ got.row.name }}</span>
@@ -23,7 +23,7 @@ import { computed } from 'vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
-import { RANK_KEYS, STEP_NAMES, WEIGHT_LABEL, stepFor, weightOf } from './weights'
+import { RANK_KEYS, STEP_NAMES, WEIGHT_LABEL, stepFor, weightOf, withLine } from './weights'
 import type { RankKey } from './weights'
 import { points, pointsText } from './weight-samples'
 import { rankStep, setWeightRank, weightRow } from './weight-rank'
@@ -35,11 +35,13 @@ const props = defineProps<{
 }>()
 
 const w = computed(() => props.config.presets.weights)
+// The line where Strictness puts it (Guy's A, 2026-11-29).
+const wl = computed(() => withLine(w.value, props.store.lineLevel.value))
 const got = computed(() => weightRow(props.store, props.config, props.facts))
 const up = computed(() => got.value ? rankStep(got.value.row.rank, -1) : null)
 const down = computed(() => got.value ? rankStep(got.value.row.rank, 1) : null)
 const score = computed(() => got.value ? pointsText(points(weightOf(got.value.it, w.value.mult))) : '')
-const stepName = computed(() => got.value ? STEP_NAMES[stepFor(got.value.it, w.value)] : '')
+const stepName = computed(() => got.value ? STEP_NAMES[stepFor(got.value.it, wl.value)] : '')
 function setRank (to: RankKey) { if (got.value) setWeightRank(props.config, got.value.row, to) }
 </script>
 

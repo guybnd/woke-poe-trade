@@ -25,9 +25,9 @@ import { gemBaseName, renameBases } from './gem-bases'
 import { CLUSTER_PRICE_TYPE, applyClusterPrices } from './cluster-prices'
 import type { ClusterPrice } from './cluster-prices'
 import type { BaseRename } from './gem-bases'
-import { applyWeights, filterBases } from './weights'
+import { applyWeights, filterBases, withLine } from './weights'
 import type { IdGroup } from './id-mods'
-import { applyCurrency, recipeStep, scaled } from './currency-weights'
+import { applyCurrency, recipeStep, scaled, shownLevel } from './currency-weights'
 import { levellingGearBlocks, questlikeBlocks, retireNeverSinkLevelling } from './levelling-gear'
 import { lvConds } from './levelling'
 import { applyMapFloor, applyMapLooks } from './map-floor'
@@ -141,7 +141,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   const migrated = migratedPresets(cfg.presets)
   // Rare weights (beta) first, so everything below goes on top of them.
   const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
-  const weights = applyWeights(next, cfg.presets.weights, weightBases, cfg.ids ?? [])
+  // The line where Strictness puts it (Guy's A, 2026-11-29).
+  const weights = applyWeights(next, withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), weightBases, cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
   applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid')
   // Currency weights (beta) the same way: above everything NeverSink has.

@@ -2,6 +2,8 @@
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
+import { shownLevel } from './currency-weights'
+import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
 import { customSoundsIn, installPackSounds } from './sounds'
@@ -85,6 +87,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const weightRules = ref(0)
   const weightChars = ref(0)
   const weightBases = shallowRef<BaseRow[]>([])
+  // The strictness level the Gear line follows: the one the Strictness
+  // slider shows (Guy's A, 2026-11-29).
+  const lineLevel = computed(() => shownLevel(cfg().presets.currency, doc.value?.strictness ?? null))
+  // A Gear line saved before it followed Strictness (or brought back by an
+  // old share code, undo step or profile) stays where it is at the level the
+  // filter has, once that's known.
+  watch([doc, () => cfg().presets.weights.lineV], () => {
+    if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, lineLevel.value)
+  }, { immediate: true })
   // Currency weights (beta): rules written, characters, and the priced items.
   const currencyRules = ref(0)
   const currencyChars = ref(0)
@@ -1493,6 +1504,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     weightRules,
     weightChars,
     weightBases,
+    lineLevel,
     currencyRules,
     currencyChars,
     currencyItems,

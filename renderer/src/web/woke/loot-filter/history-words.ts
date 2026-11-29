@@ -185,7 +185,7 @@ function weightChanges (b: Partial<WeightSettings>, a: Partial<WeightSettings>):
   const E = 'equipment' as const
   const W = 'Rare gear'
   if (!same(b.on, a.on)) out.push({ tab: E, key: 'w.on', where: W, what: a.on ? 'scoring turned on' : 'scoring turned off' })
-  if (!same(b.need, a.need)) out.push({ tab: E, key: 'w.need', where: W, what: 'score needed to show', from: plain(b.need), to: plain(a.need) })
+  if (!same(b.need, a.need)) out.push({ tab: E, key: 'w.need', where: W, what: 'Gear line (at Strict)', from: plain(b.need), to: plain(a.need) })
   if (!same(b.flaskLine, a.flaskLine)) out.push({ tab: E, key: 'w.flaskLine', where: 'Flasks', what: 'score needed to show', from: plain(b.flaskLine), to: plain(a.flaskLine) })
   for (let i = 0; i < 3; i++) {
     if (!same(b.loud?.[i], a.loud?.[i])) out.push({ tab: E, key: `w.loud.${i}`, where: W, what: `${LOUD_NAMES[i]} from score`, from: plain(b.loud?.[i]), to: plain(a.loud?.[i]) })
