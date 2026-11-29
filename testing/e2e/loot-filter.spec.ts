@@ -1668,6 +1668,9 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   await expect(page.locator('[data-currency-ladder]').first()).toHaveText('SNDBT')
   await page.locator('[data-currency-ladder]').first().hover()
   await expect(page.locator('[data-currency-ladder-card]')).toContainText('Tink')
+  // Each step shows a real item that lands on it, so the lines name different items.
+  const samples = await page.locator('[data-currency-ladder-card] [data-ladder-pick]').allTextContents()
+  expect(new Set(samples).size, samples.join(', ')).toBe(samples.length)
   await overlay.snap('loot section rows')
   await page.mouse.move(0, 0)
   await expect(page.locator('[data-currency-ladder-card]')).toHaveCount(0)

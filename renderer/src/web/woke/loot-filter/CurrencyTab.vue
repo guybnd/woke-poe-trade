@@ -96,9 +96,9 @@
     <div v-else :class="$style.colHead" aria-hidden="true" data-loot-col-head><span /><span /><span>Section</span><span>Looks</span><span :class="$style.num">Shows</span><span :class="$style.wide">By step</span><span>When they show</span></div>
     <Teleport to="body">
       <div v-if="ladTip" :class="$style.ladCard" :style="{ left: `${ladTip.x}px`, top: `${ladTip.y}px` }" data-currency-ladder-card data-no-item-tip="label look samples, not item rows">
-        <b>{{ ladTip.name }}: each step's look</b>
+        <b>{{ ladTip.name }}: an item on each step</b>
         <div v-for="s in [5, 4, 3, 2, 1]" :key="s" :class="$style.ladLine">
-          <span>{{ CSTEP_NAMES[s] }}</span><span :class="$style.ladSample" :style="miniLook(s as 1 | 2 | 3 | 4 | 5, ladTip.cat)">{{ ladTip.sample }}</span><span :class="$style.num">{{ countOf(ladTip.steps[s] ?? 0, 'item') }}</span>
+          <span>{{ CSTEP_NAMES[s] }}</span><span v-if="ladTip.picks[s]" :class="$style.ladSample" data-ladder-pick :style="lookOf(currencyFullLook(s as CStep, ladTip.cat, c, { conds: ladTip.picks[s]?.conds }))">{{ ladTip.picks[s]?.name }}</span><span v-else :class="[$style.ladSample, $style.ladNone]" :style="miniLook(s as 1 | 2 | 3 | 4 | 5, ladTip.cat)">none on this step</span><span :class="$style.num">{{ countOf(ladTip.steps[s] ?? 0, 'item') }}</span>
         </div>
       </div>
     </Teleport>
@@ -621,13 +621,18 @@ function barOf (steps: number[]) {
   return steps.map((n, step) => ({ step, n })).filter(b => b.n > 0).reverse()
 }
 // The swatches' hover card (Guy's L2): each step's name, its look and how many items are on it.
-const ladTip = ref<{ name: string, cat: string, sample: string, steps: number[], x: number, y: number } | null>(null)
-function showLad (g: { cat: { id: string, name: string, art: string }, steps: number[] }, e: MouseEvent) {
+// Each step shows a real item of the section that lands on it (Guy 2026-11-29): the middle one by price, so it's typical.
+const ladTip = ref<{ name: string, cat: string, picks: Array<CurrencyItem | null>, steps: number[], x: number, y: number } | null>(null)
+function showLad (g: { cat: { id: string, name: string }, steps: number[] }, e: MouseEvent) {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  ladTip.value = { name: g.cat.name, cat: g.cat.id, sample: g.cat.art, steps: g.steps, x: Math.max(8, Math.min(window.innerWidth - 280, r.left)), y: r.bottom + 6 }
+  const here = rows.value.filter(x => x.it.cat === g.cat.id)
+  const picks = [0, 1, 2, 3, 4, 5].map(s => { const at = here.filter(x => x.one === s); return at.length ? at[Math.floor(at.length / 2)].it : null })
+  ladTip.value = { name: g.cat.name, cat: g.cat.id, picks, steps: g.steps, x: Math.max(8, Math.min(window.innerWidth - 340, r.left)), y: r.bottom + 6 }
 }
 function miniLook (s: 1 | 2 | 3 | 4 | 5, cat: string) {
-  const l = currencyFullLook(s, cat, c.value)
+  return lookOf(currencyFullLook(s, cat, c.value))
+}
+function lookOf (l: ReturnType<typeof currencyFullLook>) {
   return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent', color: l.text ? cssColour(l.text) : 'inherit' }
 }
 function setBias (cat: string, v: number) {
@@ -770,7 +775,8 @@ function chaosText (v: number): string {
 .ladCard { position: fixed; z-index: 1000; pointer-events: none; display: flex; flex-direction: column; gap: 4px; padding: 7px 9px; background: var(--w-bg, #0f0e0b); border: 1px solid var(--w-frame, #5a4f39); border-radius: var(--w-r-sm); font-size: var(--w-fs-sm); box-shadow: 0 4px 16px #0008; }
 .ladCard > b { color: var(--w-gold, #c8a565); font-weight: 600; }
 .ladLine { display: grid; grid-template-columns: 3.6rem auto 4.5rem; align-items: center; gap: 8px; color: var(--w-dim); }
-.ladSample { border: 1.5px solid transparent; padding: 0 6px; font-weight: 600; white-space: nowrap; }
+.ladSample { border: 1.5px solid transparent; padding: 0 6px; font-weight: 600; white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
+.ladNone { opacity: 0.45; font-weight: 400; font-style: italic; }
 .catHead:hover { background: var(--w-panel-2); }
 .catName { font-size: var(--w-fs-sm); color: #e2d3ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 /* One row of dots, cut off when the header is crowded (a squeezed wrap made
