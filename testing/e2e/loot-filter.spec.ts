@@ -1416,7 +1416,14 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
   await overlay.snap('currency card, off')
+  // The footer names the item's change, and Undo is offered for it.
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb: Always hide')
+  await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
   await card.locator('[data-currency-card-mode-auto]').click()
+  // Back where it was: that's the undo, so no Undo is left to offer, and
+  // none of the steps from before the card opened.
+  await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
+  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved:')
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
   await card.locator('[data-currency-card-mode-off]').click()

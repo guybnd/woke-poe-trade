@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Alt+F card: Undo and Ctrl+Z only take back changes you made on that card. Switching Show it away and back no longer leaves an Undo that stepped back through older changes (yesterday's rare weights, say), and the footer names the item's change ("Unsaved: Omen of Amelioration: Always show").
 - Loot filter: the step names on the Alt + F card's ruler, the Always show step list and the step pills and score bar on the Loot, Jewels and Flasks tabs are sharp again on the light Classic colours (the panel's dark text shadow was smearing them).
 - Loot filter: 6-linked uniques no longer look like a plain unique. They are brown on dark maroon with a green edge, a green beam and a green star. 5-linked uniques get the same look one step quieter, with a cyan edge, a short cyan beam and a cyan star. On rares and white bases the 5-link edge is now cyan and the 6-link edge green, to match.
 - Loot filter, Alt+F card for rares: Show it (By score, Always show, Always hide) is the same slim track with icons as on the currency card.

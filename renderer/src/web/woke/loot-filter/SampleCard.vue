@@ -187,7 +187,7 @@
           {{ store.error.value ?? (store.dirty.value ? (canUndo && lastStep ? `Unsaved: ${lastStep}` : 'Unsaved changes') : (store.pendingReload.value ? 'Saved, not in the game until you reload' : (store.lastSaved.value ? 'Saved' : ''))) }}
         </span>
         <!-- Undo with its key, while there's a change (Guy's U2, 2026-11-29). -->
-        <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${lastStep}`" data-filter-card-undo @click="store.undoStep()">Undo <WKbd keys="Ctrl + Z" /></WButton>
+        <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${lastStep}`" data-filter-card-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
         <!-- Go to rule opens the editor, and Save + reload reloads (Guy's M4). -->
         <WButton v-if="!canGoTo" size="sm" variant="ghost" @click="emit('open-editor')">Open editor</WButton>
         <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-card-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}</WButton>
@@ -204,6 +204,7 @@ import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
+import { useCardUndo } from './card-undo'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WSegmented, WChip, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
@@ -613,17 +614,16 @@ const baseQuick = computed(() => {
 
 const lookSection = ref<HTMLElement | null>(null)
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
-// The step Undo takes back, named in the footer.
-const lastStep = computed(() => {
-  const t = props.store.timeline.value
-  return t.steps[t.at - 1]?.label ?? ''
-})
-const canUndo = computed(() => props.store.dirty.value && props.store.timeline.value.at > 0)
-// Ctrl + Z / Ctrl + Y step through the same undo steps as the editor's
-// Changes tab, and Ctrl + S saves (Guy 2026-11-28).
+// Undo here only takes back what was changed on this card, for this item
+// (card-undo.ts), never older steps of the editor's list.
+const cardUndo = useCardUndo(props.store, () => [props.facts, props.config])
+const lastStep = cardUndo.last
+const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
+// Ctrl + Z / Ctrl + Y step through this card's changes, and Ctrl + S saves
+// (Guy 2026-11-28).
 const windowKeys = useWindowKeys(() => panel.value?.el, {
-  undo: () => { props.store.undoStep() },
-  redo: () => { props.store.redoStep() },
+  undo: cardUndo.undo,
+  redo: cardUndo.redo,
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }

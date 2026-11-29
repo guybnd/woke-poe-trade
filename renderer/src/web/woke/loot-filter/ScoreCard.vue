@@ -135,6 +135,7 @@ import { cssColour } from './label-style'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
+import { useCardUndo } from './card-undo'
 const TourCard = defineAsyncComponent(() => import('../shared/TourCard.vue'))
 
 const props = defineProps<{
@@ -147,12 +148,13 @@ const emit = defineEmits<{
   (e: 'open-editor', at?: { type: string, tier: string }): void
 }>()
 
-// Ctrl + Z / Ctrl + Y step through the editor's undo steps, as on the
-// Alt+F card for the Loot tab (SampleCard), and Ctrl + S saves.
+// Ctrl + Z / Ctrl + Y step through this card's own changes (card-undo.ts),
+// as on the Alt+F card for the Loot tab (SampleCard), and Ctrl + S saves.
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
+const cardUndo = useCardUndo(props.store, () => [props.facts, props.config])
 const windowKeys = useWindowKeys(() => panel.value?.el, {
-  undo: () => { props.store.undoStep() },
-  redo: () => { props.store.redoStep() },
+  undo: () => { cardUndo.undo(); last.value = null },
+  redo: cardUndo.redo,
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }
