@@ -199,7 +199,7 @@ import { readStyle } from './edits'
 import { poeColour } from './colours'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, needAt, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, needAt, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -522,7 +522,7 @@ const hist = computed(() => {
 const zones = computed(() => {
   const { lo, hi } = range.value
   const need = points(view.value.need)
-  const starts = [lo, need, ...view.value.loud.map(l => Math.max(need, points(l)))]
+  const starts = [lo, need, ...loudAt(view.value.need, view.value.loud).map(points)]
   return starts.map((x0, step) => ({ step, name: STEP_NAMES[step], x0: xOf(x0), x1: xOf(starts[step + 1] ?? hi) }))
     .filter(z => z.x1 - z.x0 > 0.5)
 })
