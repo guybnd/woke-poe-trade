@@ -34,7 +34,6 @@
       </button>
     </div>
     <template v-if="allOpen">
-    <div class="w-faint text-xs" data-currency-strict-line>{{ strictLine }}</div>
     <StepRuler main toggles :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
       @edit="s => stepEdit = s" @set="setShown" @toggle="toggleAll" />
     </template>
@@ -507,12 +506,12 @@ async function setLevel (n: number) {
   dragLvl.value = null
   if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}`, { undo: () => { auto.paused = wasPaused; undo() } })
 }
-// What moving it does, in one line (Guy 2026-11-28).
+// What moving it does, as the slider's hover text only (Guy 2026-11-29:
+// the line under it was "sloptext").
 const strictLine = computed(() => {
   const n = dragLvl.value ?? lvlNow.value
   const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
-  const at = n === 2 ? 'Semi-strict: every step price as you set it' : `${LEVEL_NAMES[n]}: every step price ${p}% ${n > 2 ? 'higher, so less shows' : 'lower, so more shows'}`
-  return `${at}. It moves all pages and sections together, own rulers too.`
+  return n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`
 })
 const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? ['orbs', 'essences', 'oils', 'fossils', 'catalysts']
 // The colours the step ruler shows.
