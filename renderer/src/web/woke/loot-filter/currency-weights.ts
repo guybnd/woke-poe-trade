@@ -1204,8 +1204,8 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   // from CHASE_LOOKS on the section's header, with its own sound. Your own
   // colour and icon for the section win.
   // 6-linked uniques (Guy 2026-11-28: "a unique look to not bait into
-  // tink"): one look below Tink whatever the price, white on the unique
-  // brown with a white beam and star. Your own colour for the section wins.
+  // tink"): one look below Tink whatever the price, SIXLINK_LOOK (brown on
+  // maroon, green edge, beam and star). Your own colour sets the edge.
   if (cat === SIXLINK_CAT && step < 5) {
     const t = c.cats[cat]?.text
     Object.assign(out, {
