@@ -315,6 +315,8 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'mirr': return [mark('mirr', [T('Mirrored')], [160, 200, 255])]
     // Drop tier 2 to 5 (5 the best): a gold edge, stronger each tier.
     case 'tier': return ([2, 3, 4, 5] as const).map(n => ({ conds: [c('UnidentifiedItemTier', '>=', [n])], rgb: op(TIER_EDGE[n]), has: (it: WeightItem) => it.tier >= n }))
+    // Item level 86 rares (Guy 2026-11-29): lime, a colour nothing else uses.
+    case 'i86': return [{ conds: [c('Rarity', '', ['Rare']), c('ItemLevel', '>=', [86])], rgb: op(I86_RGB), has: (it: WeightItem) => rarityOf(it) === 'Rare' && it.itemLevel >= 86 }]
     case 'corr': return [{ conds: [T('Corrupted')], rgb: ch === 'border' ? [210, 40, 40, 255] : [90, 0, 0, 255], has: it => it.corruption !== 'no' }]
     case 'exotop': return exotic.x1.length ? [{ conds: [c('BaseType', '==', exotic.x1)], rgb: op(EXOTIC_TOP[ch]), has: (it: WeightItem) => it.rank === 'x1' }] : []
     case 'exotic': return (['x2', 'x1'] as const).filter(r => exotic[r].length)
@@ -329,14 +331,17 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
         ])
   }
 }
+export const I86_RGB: [number, number, number] = [190, 255, 0]
 const TIER_EDGE: Record<2 | 3 | 4 | 5, [number, number, number]> = { 2: [90, 80, 30], 3: [150, 130, 40], 4: [210, 180, 50], 5: [255, 215, 0] }
 const LOOK_ACTION: Record<LookChannel, string> = { border: 'SetBorderColor', bg: 'SetBackgroundColor', text: 'SetTextColor' }
 // The score step's colour per channel (none: the step doesn't paint it).
 const STEP_PAINT: Record<LookChannel, Array<RGBA | null>> = {
   border: [null, null, null, null, null],
   // Big: dark purple (Guy 2026-11-29: "blue isn't the right color for big
-  // rares"; the edge stays for a special mark only).
-  bg: [null, [35, 35, 35, 230], [20, 20, 0, 255], [0, 75, 30, 255], [47, 0, 74, 255]],
+  // rares"; the edge stays for a special mark only). Decent: deep teal (Guy
+  // 2026-11-29, so item level 86's lime text reads and it isn't special
+  // gear's green).
+  bg: [null, [35, 35, 35, 230], [20, 20, 0, 255], [0, 58, 72, 255], [47, 0, 74, 255]],
   text: [null, null, null, [0, 240, 190, 255], [255, 255, 255, 255]]
 }
 const paint = (ch: LookChannel, rgb: RGBA) => a(LOOK_ACTION[ch], ...rgb)
