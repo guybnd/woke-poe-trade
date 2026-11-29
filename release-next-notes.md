@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Gear weights test drops: the rank chip before a drop's name (R1, R–...) now opens a small menu with each rank's icon, name and points, and a Filter's rank reset when you changed it. A click or right-click on it no longer changes the rank by itself.
 - Loot filter, Loot tab: 164 items that no longer drop are gone from the lists (old Ancestor tattoos, Breachstones and Breach splinters, old Maven's Invitations, Sacrifice and Mortal fragments, Unrelenting emblems, Settlers runes, Mercenary leftovers and the like). Divination cards stay. If one of them turns up with a poe.ninja price again, it gets its row back.
 - Loot filter: Show it is a slim track with icons (coins By price, eye Always show, crossed eye Always hide), the picked one lit gold, green or red. The Loot tab's section chips use the same icons.
 - Loot filter, Alt+F card: clicking the price and leaving it as it was (click away or Enter) no longer saves the rounded price as your own; poe.ninja keeps pricing it.
