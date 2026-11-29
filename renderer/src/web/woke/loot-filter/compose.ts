@@ -143,7 +143,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
   const weights = applyWeights(next, cfg.presets.weights, weightBases, cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
-  applyFlasks(next, cfg.presets.weights)
+  applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid')
   // Currency weights (beta) the same way: above everything NeverSink has.
   const currency = applyCurrency(next, migrated.currency, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices)
   // Maps under the Loot tab's tier slider hide.

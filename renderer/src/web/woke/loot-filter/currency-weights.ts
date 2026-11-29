@@ -1185,12 +1185,13 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     case 5: Object.assign(out, { border: col(rgb) }); break
   }
   // Classic: the class's ladder; Small takes your own colour for the section
-  // as its text, the other steps show the section only on the edge.
+  // as its text, the other steps show the section only on the edge (lighter
+  // on a dark ground, darker on a light one).
   const lad = step >= 1 && step <= 4 && classicOf(cat, c) ? CLASSIC_LADDER[kindOf(cat)] : undefined
   if (lad) {
     const [t, b] = lad[step - 1]
     const text = step === 1 && c.cats[cat]?.text ? rgb : t
-    const edge = step === 1 ? rgb : t === WH ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
+    const edge = step === 1 ? rgb : lum(b) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(b) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
