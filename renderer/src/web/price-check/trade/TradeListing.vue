@@ -105,7 +105,7 @@
             <th v-if="showSeller" class="w-full" :class="$style.tableHeading">
               <div class="px-2">{{ t(':seller') }}</div>
             </th>
-            <th :class="[$style.tableHeading, 'text-right', { 'w-full': !showSeller }]">
+            <th :class="[$style.tableHeading, 'text-right', { 'w-full': !showSeller }]" title="Point at a time to see who listed it, and their other listings" data-goto-spot="seller-hover">
               <div class="px-2">{{ t(':listed') }}</div>
             </th>
           </tr>
@@ -135,7 +135,8 @@
               :class="{
                 'w-pc-ignored': improved && row.dropped,
                 'w-pc-in-range': improved && inRange(row),
-                'w-pc-stale': improved && row.band === 'stale' && !row.dropped && !allStale
+                'w-pc-stale': improved && row.band === 'stale' && !row.dropped && !allStale,
+                'w-pc-same-seller': !!sellerHover && row.lead.accountName === sellerHover
               }"
               :title="improved && !row.lead.tipItem ? rowTitle(row) : undefined"
               :data-item-tip="row.lead.tipItem ? '' : undefined"
@@ -191,7 +192,11 @@
                 <span v-if="row.lead.isMine" class="w-pc-you">{{ t('You') }}</span>
                 <span v-else class="w-pc-age" style="text-align: left;">{{ showSeller === 'ign' ? row.lead.ign : row.lead.accountName }}</span>
               </td>
-              <td class="px-2 w-pc-age" :class="row.tone && `w-pc-age-${row.tone}`">
+              <!-- woke: hovering the time names the seller on each of their rows, over the time so no column moves. -->
+              <td class="px-2 w-pc-age" :class="row.tone && `w-pc-age-${row.tone}`" data-seller-hover
+                @mouseenter="enterSeller(row.lead)"
+                @mouseleave="leaveSeller($event, row)">
+                <span v-if="sellerHover && row.lead.accountName === sellerHover" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
                 <span v-if="!showSeller && row.lead.isMine" class="w-pc-you mr-1">{{ t('You') }}</span>
                 <span v-if="travelNote(travelState(row.lead.hideoutToken))" class="w-pc-travel-note"
                   :class="{ 'w-pc-travel-warn': travelNote(travelState(row.lead.hideoutToken))!.tone === 'warn' }"
@@ -915,8 +920,28 @@ export default defineComponent({
     watch(searchResult, () => { if (!props.narrow) holdTableHeight(false) })
     onUnmounted(releaseVerdictHeight)
 
+    // woke: the account whose Listed time is hovered; their rows show the name over the time.
+    const sellerHover = shallowRef<string | null>(null)
+    watch(rows, () => { sellerHover.value = null })
+    const showRowTip = (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) => {
+      if (row.lead.tipItem) showTip(e, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
+    }
+
     return {
       t,
+      sellerHover,
+      enterSeller (lead: PricingResult) {
+        if (!lead.accountName || lead.isMine) return
+        sellerHover.value = lead.accountName
+        hideTip()
+      },
+      leaveSeller (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
+        sellerHover.value = null
+        // Back on the same row's other cells: its item tooltip returns.
+        const tr = (e.currentTarget as HTMLElement | null)?.closest('tr')
+        if (tr && e.relatedTarget instanceof Node && tr.contains(e.relatedTarget)) showRowTip(e, row)
+      },
+      sellerShort: (lead: PricingResult) => lead.accountName.replace(/#\d+$/, ''),
       showSockets,
       showColours,
       socketSummary,
@@ -935,9 +960,7 @@ export default defineComponent({
       logKey,
       rows,
       rowTitle,
-      showRowTip (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
-        if (row.lead.tipItem) showTip(e, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
-      },
+      showRowTip,
       hideTip,
       travelState,
       travelNote,
