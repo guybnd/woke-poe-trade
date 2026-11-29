@@ -58,10 +58,10 @@ describe('Loot price audit', () => {
     // Last league's price is a guess, not "no price".
     const guessed = all.find(r => ownTables.value!.guesses.has(r.name) && r.type !== 'gems')!
     expect(guessed.none).toBeUndefined()
-    for (const n of ["Harbinger's Orb", 'Orb of Binding', 'Vial of Fate', 'Grand Order Artifact', 'Power Core', 'Primal Delirium Orb']) {
+    for (const n of ["Harbinger's Orb", 'Orb of Binding', 'Vial of Fate', 'Grand Order Artifact', 'Power Core', 'Primal Delirium Orb', 'Honoured Tattoo of the Oak', "Xoph's Breachstone", 'Splinter of Xoph', 'Delirium Orb']) {
       expect(RETIRED.test(n), n).toBe(true)
       expect(all.some(r => r.name === n), n).toBe(false)
     }
-    for (const n of ['Orb of Alchemy', 'Ancient Orb', 'Scrap Metal', 'Splinter of Xoph', 'Delirium Orb', "Xoph's Breachstone", "Facetor's Lens"]) expect(RETIRED.test(n), n).toBe(false)
+    for (const n of ['Orb of Alchemy', 'Ancient Orb', 'Scrap Metal', 'Fine Delirium Orb', 'Tattoo of the Ramako Sniper', "Facetor's Lens"]) expect(RETIRED.test(n), n).toBe(false)
   })
 })
