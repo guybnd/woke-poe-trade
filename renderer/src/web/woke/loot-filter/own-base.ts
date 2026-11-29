@@ -63,10 +63,11 @@ const UNIQUE_SPECIALS: Array<[tier: string, conds: string[]]> = [
   ['vestige', ['Vestigial True']]
 ]
 // 6-links green, 5-links cyan (Guy 2026-11-29, as the Loot tab's 6-links
-// section); the other specials white on the unique brown.
+// section); the other specials the game's own unique brown text (Guy
+// 2026-11-29: text says the rarity) on maroon, a white edge.
 function specialLook (tier: string): string[] {
   const l = tier === '6link' ? SIXLINK_LOOK : tier === '5link' ? FIVELINK_LOOK : null
-  if (!l) return ['\tSetTextColor 255 255 255 255', '\tSetBorderColor 255 255 255 255', '\tSetBackgroundColor 175 96 37 255', '\tMinimapIcon 1 Brown Star']
+  if (!l) return ['\tSetBorderColor 255 255 255 255', '\tSetBackgroundColor 53 13 13 255', '\tMinimapIcon 1 Brown Star']
   const six = tier === '6link'
   return [
     `\tSetTextColor ${rgba(l.text)} 255`,

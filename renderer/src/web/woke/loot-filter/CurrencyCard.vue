@@ -83,14 +83,14 @@
         </div>
         <div v-else-if="u.noDrop" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop>
           <span />
-          <span v-item-tip="{ name: u.name, type: it.name }" :class="$style.uqName">{{ u.name }}</span>
+          <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
           <span :class="$style.uqNum"><span :class="$style.chip" title="Drops only from a boss or a special source, never at random, so it's not in the average">can't drop</span></span>
           <span :class="$style.uqNum">{{ u.chaos > 0 ? chaosText(u.chaos) : '–' }}</span>
           <span :class="$style.uqStep" />
         </div>
         <label v-else :class="[$style.uqRow, { [$style.uqOut]: !u.counted }]">
           <input type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="cfg.notAvg = toggleNotAvg(cfg, u.name)">
-          <span v-item-tip="{ name: u.name, type: it.name }" :class="$style.uqName">{{ u.name }}</span>
+          <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
           <span :class="$style.uqNum">{{ u.chase ? 'chase' : u.out ? 'left out' : u.chance }}</span>
           <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
           <span :class="$style.uqStep">{{ CSTEP_NAMES[u.step] }}</span>
@@ -120,7 +120,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
-import { WButton, WInfo, WPrice, openMenu } from '../ui'
+import { WButton, WInfo, WPrice, openMenu, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import LabelParts from './LabelParts.vue'
 import type { LabelPart } from './LabelParts.vue'
