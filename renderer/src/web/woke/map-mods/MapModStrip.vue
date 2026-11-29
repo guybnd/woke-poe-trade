@@ -136,7 +136,7 @@
           <span v-else :class="$style.rateGap" />
           <!-- Guy (2026-11-24): rare-only map mods are yellow in game and worth filtering for. -->
           <span v-if="isRareOnly(row)" :class="$style.rareIcon" title="Rare-only map mod" />
-          <span v-mod-tip="modTip(row)" :class="[$style.text, { 'w-dim': row.mod.rating === 'ok' && !row.filter?.disabled }]">{{ row.mod.text }}</span>
+          <span v-mod-tip="modTip(row)" :class="[$style.text, { 'w-dim': row.mod.rating === 'ok' && !row.filter }]">{{ row.mod.text }}</span>
           <!-- Guy (2026-11-24): any Evocator (or buried Sentinel) does the job, so Has and Not
                take all three until unticked. A tick box with a fixed label, left of the switches
                so they stay in one column ("which one am I clicking for?"). -->
