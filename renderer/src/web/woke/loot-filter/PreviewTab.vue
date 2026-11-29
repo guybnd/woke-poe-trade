@@ -3,6 +3,7 @@
     <div :class="$style.head">
       <WDropChip :model-value="String(area)" :options="areaOptions" title="Area level the pile drops in" data-preview-area @update:model-value="v => area = Number(v)" />
       <WSelect :model-value="compare" :options="compareOptions" style="width: 14rem;" aria-label="Compare with" @update:model-value="v => compare = String(v)" />
+      <WSegmented data-goto-spot="preview-steps" :model-value="mode" :options="MODE_OPTIONS" @update:model-value="v => mode = v === 'real' ? 'real' : 'steps'" />
       <WToggle v-model="showHidden">Show hidden</WToggle>
       <span class="grow" />
       <WButton size="sm" icon="fas fa-dice" title="Drop a new pile" @click="seed++">Reroll</WButton>
@@ -23,6 +24,9 @@
         <span class="w-dim text-xs w-num">{{ side.sum.shown }} of {{ drops.length }} shown · {{ side.sum.beams }} beam{{ side.sum.beams === 1 ? '' : 's' }} · {{ side.sum.sounds }} with sound</span>
         <span v-if="side.diff" class="text-xs" style="color: var(--w-accent);">· {{ side.diff }}</span>
         <span v-if="side.sum.levelling" :class="$style.lvNote" title="Shown by levelling rules below area level 68, whatever the strictness" data-preview-levelling>🌱 {{ side.sum.levelling }} kept by levelling, whatever the strictness</span>
+        <span v-if="mode === 'steps'" :class="$style.steps" class="text-xs w-num">
+          <span v-for="(n, s) in side.steps" :key="s" :class="{ 'w-faint': !n }" :title="n ? `${n} on ${CSTEP_NAMES[s]}` : `Nothing in this pile lands on ${CSTEP_NAMES[s]}`">{{ CSTEP_NAMES[s] }} {{ n }}</span>
+        </span>
         <WSkeleton v-if="side.loading" :rows="1" :value="false" style="width: 6rem;" />
       </div>
       <div :ref="el => setGround(side.key, el as HTMLElement | null)" :key="`${side.key}-${seed}-${area}`" :class="$style.ground" :style="{ height: `${side.height}px` }">
@@ -62,7 +66,7 @@
 
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, reactive, ref, shallowRef, watch } from 'vue'
-import { WBanner, WButton, WChip, WDropChip, WInfo, WSelect, WSkeleton, WToggle, itemRefFromName, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
+import { WBanner, WButton, WChip, WDropChip, WInfo, WSegmented, WSelect, WSkeleton, WToggle, itemRefFromName, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
 import type { ItemTipRef } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
@@ -80,6 +84,8 @@ import { poeColour, shapeGlyph } from './colours'
 import { LEVEL_NAMES } from './strictness'
 import { ruleLabel } from './parse'
 import { canPreview, playSound, soundLabel } from './sounds'
+import { knownStep, stepCounts, stepPile } from './step-pile'
+import { CSTEP_NAMES } from './currency-settings'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -104,6 +110,13 @@ const seed = ref(1)
 const area = ref(props.store.areaLevel.value ?? props.config.fallbackAreaLevel)
 const showHidden = ref(true)
 const compare = ref('off')
+// Every step (Guy's pick B): a few drops from each step; Real pile: drops
+// weighted like real loot, mostly hidden on a strict filter.
+const mode = ref<'steps' | 'real'>('steps')
+const MODE_OPTIONS = [
+  { value: 'steps', label: 'Every step', title: 'A few drops from each step, Hidden to Tink, as your filter shows them' },
+  { value: 'real', label: 'Real pile', title: 'Drops as often as they really fall: on a strict filter, mostly hidden' }
+]
 
 const areaOptions = computed(() => {
   const list: Array<{ value: string, label: string, icon?: string }> = [
@@ -175,7 +188,19 @@ const pickDrops = computed<Drop[]>(() => {
   })
 })
 // Searched items first, so they find room on the ground before the pile.
-const drops = computed(() => [...pickDrops.value, ...rollDrops(area.value, seed.value, DROPS)])
+// Every step picks by the step each drop lands on in your filter (not the
+// comparison's). Picked on a reroll, a new area or mode, and when the tab
+// shows again: not on every edit, so a drop you just hid stays on the
+// ground, and edits on other tabs cost nothing here.
+const pile = shallowRef<Drop[]>([])
+watch([seed, area, mode, active, () => props.store.doc.value != null], () => {
+  if (!active.value) return
+  const doc = props.store.doc.value
+  pile.value = mode.value === 'real' || !doc
+    ? rollDrops(area.value, seed.value, DROPS)
+    : stepPile(doc, area.value, seed.value, props.store.currencyItems.value)
+}, { immediate: true })
+const drops = computed(() => [...pickDrops.value, ...pile.value])
 
 // Ground widths, measured so labels lay out to the real space.
 const widths = reactive<Record<string, number>>({})
@@ -241,6 +266,7 @@ function makeSides () {
     key: 'mine',
     title: levelsOn(props.config) ? `Your filter · ${LEVEL_NAMES[props.config.neversink.level]}` : 'Your filter',
     sum: summarize(mine),
+    steps: stepCounts(mine),
     sounds: soundsOf(mine),
     diff: diffText(mine, theirs),
     loading: false,
@@ -252,6 +278,7 @@ function makeSides () {
       key: 'other',
       title: compareOptions.value.find(o => o.value === compare.value)?.label.replace(/^vs /, '') ?? '',
       sum: summarize(list),
+      steps: stepCounts(list),
       sounds: soundsOf(list),
       diff: diffText(list, mine),
       loading: otherLoading.value,
@@ -281,7 +308,7 @@ const LV_NOTE = '🌱 Kept by levelling: below area level 68 (hideouts excepted)
 function describe (d: ShownDrop): string {
   const f = d.drop.facts
   const bits = [`${f.name !== d.drop.label ? `${f.name}
-` : ''}${d.visibility === 'Hide' ? 'Hidden' : 'Shown'} by ${ruleName(d)}`]
+` : ''}${d.visibility === 'Hide' ? 'Hidden' : knownStep(d) != null ? CSTEP_NAMES[knownStep(d)!] : 'Shown'} by ${ruleName(d)}`]
   bits.push(`${f.rarity ?? ''} ${f.itemClass ?? ''}${f.mapTier ? `, tier ${f.mapTier}` : ''}${f.socketGroups ? `, sockets ${f.socketGroups.join('-')}` : ''}`.trim())
   if (d.look.sound) bits.push(soundLabel(d.look.sound.id))
   if (d.look.effect) bits.push(`${d.look.effect.color} beam${d.look.effect.temp ? ' on drop' : ''}`)
@@ -342,7 +369,9 @@ function dropMenu (e: MouseEvent, d: ShownDrop) {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex-wrap: wrap;
 }
+.steps { display: inline-flex; gap: 8px; color: var(--w-dim); }
 .ground {
   position: relative;
   overflow: hidden;
