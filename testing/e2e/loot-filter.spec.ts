@@ -1741,7 +1741,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   const step = six.locator('[data-recipe-step-chip]')
   await expect(step).toHaveAttribute('data-recipe-step', 'auto')
   await step.click()
-  await page.getByRole('menuitemcheckbox', { name: 'Normal' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Normal', exact: true }).click()
   await expect(step).toHaveAttribute('data-recipe-step', '2')
   await overlay.snap('loot tab, recipes')
   await step.click()
@@ -1763,7 +1763,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await gate.getByRole('button', { name: 'Everywhere' }).click()
   // The build template: Bow keeps bows and evasion; a chip turns one on.
   await page.locator('[data-levelling-build-type]').click()
-  await page.getByRole('menuitemcheckbox', { name: 'Bow' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Bow', exact: true }).click()
   const defences = page.locator('[data-levelling-defences]')
   await expect(defences.getByRole('button', { name: 'Evasion', pressed: true })).toBeVisible()
   await expect(defences.getByRole('button', { name: 'Armour', pressed: false })).toBeVisible()
