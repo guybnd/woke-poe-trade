@@ -47,6 +47,16 @@ describe('item tooltip rule', () => {
     expect(src('woke/net-worth/NetWorthPanel.vue')).toMatch(/const chartSales = [\s\S]{0,200}?tip: saleTip\(s\)/)
   })
 
+  // No global directive: a <script setup> file that writes v-item-tip but never
+  // imports vItemTip renders nothing, and Vue only warns (Alt+F card's Can be list).
+  it('every file using v-item-tip has the directive in scope', () => {
+    const missing = files
+      .filter(({ text }) => /\sv-item-tip[=\s>]/.test(text))
+      .filter(({ text }) => !/\bvItemTip\b/.test(text.slice(text.indexOf('<script'))))
+      .map(({ file }) => file)
+    expect(missing).toEqual([])
+  })
+
   it('every data-no-item-tip says why', () => {
     const bare: string[] = []
     for (const { file, text } of files) {

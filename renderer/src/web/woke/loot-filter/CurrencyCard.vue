@@ -119,7 +119,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
-import { WButton, WInfo, WPrice, openMenu } from '../ui'
+import { WButton, WInfo, WPrice, openMenu, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
 import ModeTrack from './ModeTrack.vue'

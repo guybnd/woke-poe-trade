@@ -37,6 +37,7 @@
 import { computed } from 'vue'
 import StateChip from './StateChip.vue'
 import StyleEditor from './StyleEditor.vue'
+import { vItemTip } from '../ui'
 import type { StylePatch } from './edits'
 import { CSTEP_NAMES } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit } from './currency-weights'
