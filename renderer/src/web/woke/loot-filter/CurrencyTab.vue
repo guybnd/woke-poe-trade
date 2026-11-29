@@ -104,7 +104,7 @@
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :item="g.cat.art" size="sm" />
         <span :class="$style.catName">{{ g.cat.name }}</span>
-        <span :class="$style.ladStrip" :title="`${g.cat.name}: how Small to Tink look`" data-currency-ladder><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)" /></span>
+        <span :class="$style.ladStrip" aria-hidden="true" :title="`${g.cat.name}: how Small to Tink look`" data-currency-ladder><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">a</i></span>
         <span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
         <span v-if="c.rulers[g.cat.id]" :class="$style.edited">own ruler</span>
         <span :class="$style.count">{{ g.shown }} of {{ g.all }} show</span>
@@ -197,7 +197,7 @@
             </span>
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c)" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" />
+          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" />
         </template>
         </template>
       </div>
@@ -644,7 +644,7 @@ const rgbOf = (hex: string): [number, number, number] => [1, 3, 5].map(i => pars
 const LADDER_STEPS = [1, 2, 3, 4, 5] as const
 function miniLook (s: 1 | 2 | 3 | 4 | 5, cat: string) {
   const l = currencyFullLook(s, cat, c.value)
-  return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent' }
+  return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent', color: l.text ? cssColour(l.text) : 'inherit' }
 }
 function setBias (cat: string, v: number) {
   const next = Object.fromEntries(Object.entries(c.value.bias).filter(([k]) => k !== cat))
@@ -771,7 +771,7 @@ function chaosText (v: number): string {
 .legendBtn { font-size: var(--w-fs-xs); color: var(--w-dim); padding: 0 6px; }
 .legendBtn:hover { color: var(--w-accent); }
 .ladStrip { display: inline-flex; gap: 2px; flex: none; }
-.ladStrip i { width: 14px; height: 8px; border: 1.5px solid transparent; display: block; }
+.ladStrip i { width: 14px; height: 10px; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 0.6em; font-style: normal; font-weight: 700; }
 .dots { display: flex; gap: 2px; flex-wrap: nowrap; overflow: hidden; max-width: 10rem; min-width: 0; flex: 0 1 auto; }
 .dots i { width: 7px; height: 7px; border-radius: 1px; display: block; flex: none; }
 .subHead { display: flex; align-items: center; gap: 8px; padding: 3px 2px; margin-top: 2px; border-bottom: 1px solid var(--w-line); }
