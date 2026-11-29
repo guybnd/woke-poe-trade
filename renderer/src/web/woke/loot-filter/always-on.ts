@@ -18,7 +18,7 @@ export interface AlwaysRow {
   step: CStep | null
   // Yours to reset; false for a section that's Always by default.
   mine: boolean
-  reset: 'mode' | 'step' | 'min' | 'supply' | null
+  reset: 'mode' | 'step' | 'min' | 'supply' | 'offBy' | 'rulers' | null
   // Its page can be opened from here (not special gear, nor an item the
   // priced list doesn't have).
   open: boolean
@@ -27,7 +27,9 @@ export interface AlwaysGroup { id: string, name: string, rows: AlwaysRow[] }
 
 const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? id
 
-export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'>, items: readonly CurrencyItem[]): { shown: AlwaysGroup[], hidden: AlwaysGroup[] } {
+const PAGE_NAME: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', league: 'League items', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', flasks: 'Flasks', special: 'Special gear' }
+const STEP_WORD = ['', 'Small', 'Normal', 'Decent', 'Big']
+export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Partial<Pick<CurrencySettings, 'offBy' | 'rulers'>>, items: readonly CurrencyItem[]): { shown: AlwaysGroup[], hidden: AlwaysGroup[] } {
   const byName = new Map(items.map(it => [it.name, it]))
   const count = new Map<string, number>()
   for (const it of items) count.set(it.cat, (count.get(it.cat) ?? 0) + 1)
@@ -66,16 +68,36 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'>, ite
     else floorBy.set(it.cat, { step: it.floor, n: 1 })
   }
   const floors: AlwaysRow[] = [...floorBy].map(([cat, f]) => ({ key: `floor:${cat}`, name: catName(cat), item: null, cat, kind: kindOf(cat), why: `at least ${CSTEP_NAMES[f.step]} · ${f.n} row${f.n === 1 ? '' : 's'}`, step: f.step, mine: false, reset: null, open: kindOf(cat) !== 'special' }))
+  // Pages and sections that set their own steps or ruler, over All loot's.
+  const ownSteps: AlwaysRow[] = []
+  const known = (k: string) => k in PAGE_NAME || ALL_CATEGORIES.some(x => x.id === k)
+  const page = (k: string) => k in PAGE_NAME && !ALL_CATEGORIES.some(x => x.id === k)
+  for (const [k, list] of Object.entries(c.offBy ?? {})) {
+    if (k === 'all' || !known(k)) continue
+    const kind = page(k) ? k as LootKind : kindOf(k)
+    ownSteps.push({ key: `off:${k}`, name: page(k) ? `${PAGE_NAME[k]} page` : catName(k), item: null, cat: page(k) ? '' : k, kind, why: list.length ? `own steps: ${list.map(s => STEP_WORD[s]).join(', ')} off` : 'own steps: all on', step: null, mine: true, reset: 'offBy', open: kind !== 'special' })
+  }
+  for (const k of Object.keys(c.rulers ?? {})) {
+    if (!known(k)) continue
+    const kind = page(k) ? k as LootKind : kindOf(k)
+    ownSteps.push({ key: `ruler:${k}`, name: page(k) ? `${PAGE_NAME[k]} page` : catName(k), item: null, cat: page(k) ? '' : k, kind, why: 'own ruler', step: null, mine: true, reset: 'rulers', open: kind !== 'special' })
+  }
   const sortRows = (l: AlwaysRow[]) => l.sort((a, b) => a.name.localeCompare(b.name))
   const groups = (list: Array<[string, string, AlwaysRow[]]>) => list.filter(([, , rows]) => rows.length).map(([id, name, rows]) => ({ id, name, rows: sortRows(rows) }))
   return {
-    shown: groups([['sections', 'Sections set Always', sections('always')], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own]]),
+    shown: groups([['sections', 'Sections set Always', sections('always')], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own], ['ownsteps', 'Their own steps or ruler', ownSteps]]),
     hidden: groups([['sections', 'Sections set Hide', sections('off')], ['own', 'Rows you hid', hid]])
   }
 }
 
 // Takes one thing back to what Strictness and prices decide.
-export function resetAlways (c: Pick<CurrencySettings, 'catMode' | 'items'>, r: AlwaysRow) {
+export function resetAlways (c: Pick<CurrencySettings, 'catMode' | 'items'> & Partial<Pick<CurrencySettings, 'offBy' | 'rulers'>>, r: AlwaysRow) {
+  if (r.reset === 'offBy' || r.reset === 'rulers') {
+    const k = r.key.slice(r.key.indexOf(':') + 1)
+    if (r.reset === 'offBy') c.offBy = Object.fromEntries(Object.entries(c.offBy ?? {}).filter(([x]) => x !== k))
+    else c.rulers = Object.fromEntries(Object.entries(c.rulers ?? {}).filter(([x]) => x !== k))
+    return
+  }
   if (r.reset === 'mode') {
     c.catMode = Object.fromEntries(Object.entries(c.catMode ?? {}).filter(([k]) => k !== r.cat))
     return

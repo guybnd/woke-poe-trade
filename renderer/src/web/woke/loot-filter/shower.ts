@@ -1,6 +1,6 @@
 // The loot shower preview: a pile of drops run through a filter, laid out on
 // the ground the way the game stacks labels so none overlap.
-import type { FilterDoc } from './parse'
+import type { FilterBlock, FilterDoc } from './parse'
 import type { Drop } from './drops'
 import { matchItem } from './match'
 import { DEFAULT_FONT, conditionSignature, readStyle } from './edits'
@@ -14,6 +14,8 @@ export interface ShownDrop {
   tier: string | null
   // Which block of the tier it hit, for an own rule to copy.
   anchor?: string
+  // The block itself: a Loot step rule's click opens the item's own row.
+  block?: FilterBlock
   // Shown by a levelling rule (below maps), not by its price or the
   // strictness (Guy 2026-11-29: Preview should say so).
   levelling?: boolean
@@ -23,7 +25,7 @@ export function runDrops (doc: FilterDoc, drops: Drop[]): ShownDrop[] {
   return drops.map(drop => {
     const m = matchItem(doc, drop.facts)
     const b = m.final?.block
-    return { drop, visibility: m.visibility, look: readStyle(m.actions), type: b?.type ?? null, tier: b?.tier ?? null, anchor: b ? conditionSignature(b) : undefined, levelling: !!b && m.visibility !== 'Hide' && (b.type === 'woke->levelling' || / woke: currency weights, [^:]*: levelling: /.test(b.comment)) }
+    return { drop, visibility: m.visibility, look: readStyle(m.actions), type: b?.type ?? null, tier: b?.tier ?? null, anchor: b ? conditionSignature(b) : undefined, block: b, levelling: !!b && m.visibility !== 'Hide' && (b.type === 'woke->levelling' || / woke: currency weights, [^:]*: levelling: /.test(b.comment)) }
   })
 }
 
