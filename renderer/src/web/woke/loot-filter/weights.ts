@@ -303,7 +303,10 @@ export function withTop (look: Record<LookChannel, readonly LookKey[]>): Record<
   return { border: ['exotop', ...look.border], bg: ['exotop', ...look.bg], text: ['exotop', ...look.text] }
 }
 
-function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: ExoticLists): Alt[] {
+// `ranked`: the text by base rank; off where a score step splits the rule
+// (one variant per rank list each would blow the filter up), the rarity's
+// unranked tint there.
+function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: ExoticLists, ranked = true): Alt[] {
   switch (k) {
     case 'qual': return ([[24, [200, 110, 175]], [26, [235, 115, 200]], [28, [255, 122, 217]], [30, [255, 60, 210]]] as Array<[number, [number, number, number]]>)
       .map(([q, rgb]) => ({ conds: [c('Quality', '>=', [q])], rgb: op(rgb), has: (it: WeightItem) => it.quality >= q }))
@@ -329,7 +332,7 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
       ? [{ conds: [c('Rarity', '', [r])], rgb: ch === 'bg' ? RARITY_BG[r] : RARITY_TEXT[r], has: (it: WeightItem) => rarityOf(it) === r }]
       : [
           { conds: [c('Rarity', '', [r])], rgb: op(RANK_TINT[r].r0), has: (it: WeightItem) => rarityOf(it) === r },
-          ...RANKED.filter(k => exotic[k]?.length).map(k => ({ conds: [c('Rarity', '', [r]), c('BaseType', '==', exotic[k]!)], rgb: op(RANK_TINT[r][k]), has: (it: WeightItem) => rarityOf(it) === r && it.rank === k }))
+          ...RANKED.filter(k => ranked && exotic[k]?.length).map(k => ({ conds: [c('Rarity', '', [r]), c('BaseType', '==', exotic[k]!)], rgb: op(RANK_TINT[r][k]), has: (it: WeightItem) => rarityOf(it) === r && it.rank === k }))
         ])
   }
 }
@@ -355,7 +358,8 @@ function lookOf (it: WeightItem, ch: LookChannel, list: readonly LookKey[], step
       if (s) return s
       continue
     }
-    const hits = lookAlts(k, ch, ANY_EXOTIC).filter(x => x.has(it))
+    const split = list.includes('score') && STEP_PAINT[ch][step] && list.indexOf(k) < list.indexOf('score')
+    const hits = lookAlts(k, ch, ANY_EXOTIC, !split).filter(x => x.has(it))
     if (hits.length) return hits[hits.length - 1].rgb
   }
   return null
@@ -372,6 +376,10 @@ export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need'
 
 // The look the filter gives this item at this step: the step's loudness and
 // each channel's colour.
+// A valuable exotic (Tink level, about a divine) gets Tink's red star and
+// beam (Guy 2026-11-29), on the rules a score channel splits it out of.
+const tinkIcon = (acts: FilterAction[]): FilterAction[] => [...acts.filter(x => x.key !== 'MinimapIcon' && x.key !== 'PlayEffect'), a('PlayEffect', 'Red'), a('MinimapIcon', 0, 'Red', 'Star')]
+const splitsTop = (look: Record<LookChannel, readonly LookKey[]>, step: Step) => LOOK_CHANNELS.some(x => look[x.key].includes('score') && STEP_PAINT[x.key][step])
 export function weightLook (it: WeightItem, look: Record<LookChannel, readonly LookKey[]>, step: Step): FilterAction[] {
   if (step === 0) return stepActions(0)
   const out: FilterAction[] = []
@@ -379,7 +387,7 @@ export function weightLook (it: WeightItem, look: Record<LookChannel, readonly L
     const rgb = lookOf(it, ch, withTop(look)[ch], step)
     if (rgb) out.push(paint(ch, rgb))
   }
-  return [...out, ...stepActions(step)]
+  return [...out, ...(it.rank === 'x1' && splitsTop(look, step) ? tinkIcon(stepActions(step)) : stepActions(step))]
 }
 
 // Which look row a channel shows for this item, if any (for the tab).
@@ -629,29 +637,31 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
   // Where the step rules paint a channel themselves ('score' on its list),
   // rows ranked above it: an item that has one gets that colour instead. A
   // rule that can't tell is split: first the ones that have it, then the rest.
-  const variants = (conds: FilterCondition[], step: Step, chans: LookChannel[]): Array<{ conds: FilterCondition[], acts: FilterAction[] }> => {
+  // `top`: the variant is a valuable exotic's (it gets Tink's red star).
+  type Variant = { conds: FilterCondition[], acts: FilterAction[], top?: boolean }
+  const variants = (conds: FilterCondition[], step: Step, chans: LookChannel[]): Variant[] => {
     if (!chans.length) return [{ conds, acts: [] }]
     const [ch, ...more] = chans
     const list = look[ch]
-    const out: Array<{ conds: FilterCondition[], acts: FilterAction[] }> = []
-    const tail = (cs: FilterCondition[], rgb: RGBA) => variants(cs, step, more).map(v => ({ conds: v.conds, acts: [paint(ch, rgb), ...v.acts] }))
+    const out: Variant[] = []
+    const tail = (cs: FilterCondition[], rgb: RGBA, top = false) => variants(cs, step, more).map(v => ({ conds: v.conds, acts: [paint(ch, rgb), ...v.acts], top: top || v.top }))
     const rule = [...BASE_CONDS(), ...conds]
     for (const k of list.slice(0, list.indexOf('score'))) {
       if (k === 'score') break
-      for (const alt of [...lookAlts(k, ch, exotic)].reverse()) {
+      for (const alt of [...lookAlts(k, ch, exotic, false)].reverse()) {
         const got = know(rule, alt.conds)
         if (got === 'no') continue
-        if (got === 'yes') return [...out, ...tail(conds, alt.rgb)]
-        out.push(...tail([...conds, ...alt.conds], alt.rgb))
+        if (got === 'yes') return [...out, ...tail(conds, alt.rgb, k === 'exotop')]
+        out.push(...tail([...conds, ...alt.conds], alt.rgb, k === 'exotop'))
       }
     }
     return [...out, ...tail(conds, STEP_PAINT[ch][step]!)]
   }
   const emit = (conds: FilterCondition[], step: Step, note: string) => {
     const chans = LOOK_CHANNELS.map(x => x.key).filter(ch => look[ch].includes('score') && STEP_PAINT[ch][step])
-    for (const v of step === 0 ? [{ conds, acts: [] as FilterAction[] }] : variants(conds, step, chans)) push(v.conds, step, note, v.acts)
+    for (const v of step === 0 ? [{ conds, acts: [] as FilterAction[] } as Variant] : variants(conds, step, chans)) push(v.conds, step, note, v.acts, v.top)
   }
-  const push = (conds: FilterCondition[], step: Step, note: string, paints: FilterAction[]) => {
+  const push = (conds: FilterCondition[], step: Step, note: string, paints: FilterAction[], top = false) => {
     perStep[step]++
     // A rule with a base list doesn't need the class list.
     const listed = conds.some(x => x.key === 'BaseType' || x.key === 'Class')
@@ -667,7 +677,7 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
       type: WEIGHT_TYPE,
       tier: `s${step}`,
       conditions: all,
-      actions: [...paints, ...stepActions(step)],
+      actions: [...paints, ...(top ? tinkIcon(stepActions(step)) : stepActions(step))],
       continue: false,
       section: '[[0050]] Rare weights (woke)',
       subsection: '',

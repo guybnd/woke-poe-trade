@@ -602,8 +602,8 @@ const LOOK_SWATCH: Record<LookKey, string> = {
   corr: '#5a0000',
   exotic: 'linear-gradient(90deg,#ff78b4,#ff32c8)',
   exotop: '#ffffff',
-  rarity: 'linear-gradient(90deg,#c8c8c8,#8888ff,#ffff77)',
-  score: 'linear-gradient(90deg,#232323,#141400,#004b1e,#5a0000)'
+  rarity: 'linear-gradient(90deg,#ffa500,#ffff77,#beb43c,#3c64ff,#8888ff)',
+  score: 'linear-gradient(90deg,#232323,#141400,#004b1e,#2f004a)'
 }
 const dragKey = ref<LookKey | null>(null)
 const dragOver = ref<LookCol | null>(null)

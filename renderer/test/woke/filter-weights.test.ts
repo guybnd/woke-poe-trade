@@ -140,6 +140,10 @@ describe('rare weights', () => {
     expect(big.find(a => a.key === 'SetBackgroundColor')?.args.join(' ')).toBe('47 0 74 255')
     expect(big.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Purple', 'Hexagon'])
     expect(big.find(a => a.key === 'PlayEffect')?.args).toEqual(['Purple'])
+    // A valuable exotic (Tink level): Tink's red star and beam.
+    const top = weightLook({ ...it, rarity: 'Rare', rank: 'x1' }, w.look, 2)
+    expect(top.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Red', 'Star'])
+    expect(top.find(a => a.key === 'PlayEffect')?.args).toEqual(['Red'])
   })
   for (const need of [0.25, 2, 4, 16, 64]) {
     it(`every rare lands on its weight's step (line ${need})`, () => {
@@ -158,7 +162,7 @@ describe('rare weights', () => {
         expect(res.visibility === 'Hide').toBe(want === 0)
         // Border, background and text colour as the look channels say, as the tab shows them.
         if (want > 0) {
-          for (const key of ['SetBorderColor', 'SetBackgroundColor', 'SetTextColor']) {
+          for (const key of ['SetBorderColor', 'SetBackgroundColor', 'SetTextColor', 'MinimapIcon', 'PlayEffect']) {
             const col = (acts: Array<{ key: string, args: string[] }>) => JSON.stringify(acts.filter(x => x.key === key).pop()?.args ?? null)
             expect(col(res.actions), `${key} ${JSON.stringify(it)}`).toBe(col(weightLook(it, w.look, want)))
           }
