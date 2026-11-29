@@ -2,10 +2,8 @@
 // line at Strict, each level moves it like NeverSink's stages, a dragged line
 // stays a bias over Strictness, and the weights themselves never move.
 import { describe, it, expect } from 'vitest'
-import { STAGE_NEED, lineAt, needAt, withLine, lineFollowsOnce, defaultWeights, normalizeWeights, NEED_MAX, NEED_MIN } from '@/web/woke/loot-filter/weight-settings'
+import { STAGE_NEED, lineAt, lineOf, needAt, setLine, withLine, lineFollows, defaultWeights, normalizeWeights, NEED_MAX, NEED_MIN } from '@/web/woke/loot-filter/weight-settings'
 import { shownLevel, strictMult } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
-import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 
 const pts = (n: number) => Math.round(10 * Math.log2(n))
 
@@ -33,7 +31,7 @@ describe('Gear line follows Strictness', () => {
   })
 
   it('withLine moves the line only (W1: weights, steps and pins stay)', () => {
-    const w = normalizeWeights({ on: true, need: 4, always: ['fract'] })
+    const w = normalizeWeights({ on: true, need: 4, lineV: 1, always: ['fract'] })
     const at = withLine(w, 5)
     expect(at.need).toBe(16)
     expect(at.mult).toBe(w.mult)
@@ -49,32 +47,38 @@ describe('Gear line follows Strictness', () => {
   })
 })
 
-describe('Gear line: saved lines stay put once (v5)', () => {
+describe('Gear line: lines saved before stay put once', () => {
   it('a line saved at Very strict stays where it was, as a bias over that level', () => {
-    const raw = { need: 4, v: 4 }
-    lineFollowsOnce(raw, 4)
-    expect(lineAt(raw.need, 4)).toBe(4)
-    // and runs only once
-    lineFollowsOnce(raw, 4)
-    expect(lineAt(raw.need, 4)).toBe(4)
-    expect(normalizeWeights(raw as never).v).toBe(5)
+    const w = normalizeWeights({ on: true, need: 8 })
+    expect(w.lineV).toBe(0)
+    // Until moved, it's the line itself at any level.
+    expect(lineOf(w, 5)).toBe(8)
+    expect(withLine(w, 5)).toBe(w)
+    lineFollows(w, 4)
+    expect(w.lineV).toBe(1)
+    expect(lineOf(w, 4)).toBe(8)
+    expect(lineOf(w, 5)).toBe(16)
+    // and only once
+    lineFollows(w, 2)
+    expect(lineOf(w, 4)).toBe(8)
   })
 
-  it('settings already on v5 are left alone', () => {
-    const raw = { need: 4, v: 5 }
-    lineFollowsOnce(raw, 5)
-    expect(raw.need).toBe(4)
+  it('an untouched default line just follows the stages', () => {
+    const w = normalizeWeights({ on: true })
+    lineFollows(w, 4)
+    expect(lineOf(w, 4)).toBe(8)
   })
 
-  it('the widget moves its own line and each stored profile at its own level', () => {
-    const w = { wmId: 1, wmType: 'woke-loot-filter', neversink: { level: 4 }, presets: { weights: { need: 8, v: 4 } }, activeProfile: 1, profiles: [{ id: 1, name: 'Main' }, { id: 2, name: 'Other', data: { neversink: { level: 5 }, presets: { weights: { need: 16, v: 4 } } } }] } as unknown as LootFilterWidget
-    normalizeLootFilterWidget(w)
-    expect(lineAt(w.presets.weights.need, 4)).toBe(8)
-    const other = w.profiles[1].data!.presets!.weights as unknown as { need: number }
-    expect(lineAt(other.need, 5)).toBe(16)
-    // A second load moves nothing.
-    normalizeLootFilterWidget(w)
-    expect(lineAt(w.presets.weights.need, 4)).toBe(8)
-    expect(lineAt((w.profiles[1].data!.presets!.weights as unknown as { need: number }).need, 5)).toBe(16)
+  it('new settings and saved v1 lines follow at once; an old share code or undo step does not', () => {
+    expect(normalizeWeights(undefined).lineV).toBe(1)
+    expect(normalizeWeights({ need: 8, lineV: 1 }).lineV).toBe(1)
+    expect(normalizeWeights({ need: 8, v: 4 } as never).lineV).toBe(0)
+  })
+
+  it('setting the line makes it a bias over Strictness', () => {
+    const w = normalizeWeights({ on: true, need: 8 })
+    setLine(w, 2 ** 3.5, 4)
+    expect(w.lineV).toBe(1)
+    expect(pts(lineOf(w, 5))).toBe(45)
   })
 })

@@ -12,7 +12,6 @@ import { clampLevel, defaultStrictnessAuto } from './strictness'
 import type { StrictnessAuto } from './strictness'
 import type { OwnRule } from './rules'
 import { defaultPresets, normalizePresets } from './presets'
-import { lineFollowsOnce } from './weight-settings'
 import type { Presets } from './presets'
 import { popupAnchor } from '../ui/window-anchor'
 import { sortKeys } from './hotkey-match'
@@ -317,13 +316,6 @@ export function normalizeLootFilterWidget (w: LootFilterWidget) {
   }
   if (!Array.isArray(w.rules)) w.rules = []
   w.rules = w.rules.filter(r => r && typeof r.id === 'number' && Array.isArray(r.conditions) && isPatch(r.patch))
-  // v5 weights: the Gear line follows Strictness; a saved line stays where
-  // it is at this profile's level (each stored profile at its own).
-  lineFollowsOnce((w.presets as { weights?: unknown } | undefined)?.weights, w.neversink.level)
-  for (const p of Array.isArray(w.profiles) ? w.profiles as Array<{ data?: { presets?: { weights?: unknown }, neversink?: { level?: unknown } } }> : []) {
-    const lvl = p?.data?.neversink?.level
-    lineFollowsOnce(p?.data?.presets?.weights, typeof lvl === 'number' ? clampLevel(lvl) : w.neversink.level)
-  }
   w.presets = normalizePresets(w.presets)
   if (!w.healthDismissed || typeof w.healthDismissed !== 'object') w.healthDismissed = {}
   if (!w.netDismissed || typeof w.netDismissed !== 'object') w.netDismissed = {}

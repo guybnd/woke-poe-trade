@@ -23,7 +23,7 @@ import type { LootFilterWidget } from './widget'
 import { levelsOn } from './widget'
 import { levelOf, shownLevel, strictMult } from './currency-weights'
 import { LEVEL_NAMES } from './strictness'
-import { lineAt } from './weight-settings'
+import { lineOf } from './weight-settings'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -52,7 +52,7 @@ async function setLevel (n: number) {
 }
 // The Gear line at that level, in points (×2 = +10).
 function gearLine (n: number) {
-  const p = Math.round(10 * Math.log2(lineAt(props.config.presets.weights.need, n)))
+  const p = Math.round(10 * Math.log2(lineOf(props.config.presets.weights, n)))
   return p > 0 ? `+${p}` : String(p)
 }
 // What moving it does, as the slider's hover text only (Guy 2026-11-29:
@@ -60,7 +60,7 @@ function gearLine (n: number) {
 const strictLine = computed(() => {
   const n = dragLvl.value ?? lvlNow.value
   const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
-  return `${n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`}; Gear line ${gearLine(n)}`
+  return `${n === 2 ? 'Steps at your prices' : `Steps ${n > 2 ? '+' : '−'}${p}%, every page`}${props.config.presets.weights.on ? `; Gear line ${gearLine(n)}` : ''}`
 })
 </script>
 

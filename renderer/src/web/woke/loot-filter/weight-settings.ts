@@ -198,6 +198,10 @@ export interface WeightSettings {
   // The score a utility flask needs to show (Guy's flasks A, 2026-11-28):
   // its own, since rares' line is set for scores in the hundreds.
   flaskLine: number
+  // 1: `need` is the line at Strict (Guy's A, 2026-11-29); 0: saved before,
+  // it's the line itself, until useLootFilter moves it once (lineFollows).
+  // Kept apart from `v`, so an old share code or undo step moves too.
+  lineV: number
   // Settings version: 1 moved No rank and Large to their penalties once.
   v: number
 }
@@ -271,11 +275,11 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, flaskLine: 4, v: WEIGHTS_V }
+  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, flaskLine: 4, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 5
+export const WEIGHTS_V = 4
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -298,19 +302,26 @@ export function needAt (line: number, level: number): number {
   return clampSaved(line * STAGE_NEED[REF_LEVEL] / stage(level))
 }
 // The settings with the line in use at this level.
-export function withLine<T extends { need: number }> (w: T, level: number): T {
-  const need = lineAt(w.need, level)
+export function withLine<T extends { need: number, lineV?: number }> (w: T, level: number): T {
+  const need = lineOf(w, level)
   return need === w.need ? w : { ...w, need }
 }
-// v5, once on load: a line saved before it followed Strictness was the line
-// at the level then in use; keep it there, as a bias over that level.
-// A stored profile's settings stay as saved until it's switched to, so it
-// gets a mark (dropped by normalizeWeights) that it was moved.
-export function lineFollowsOnce (raw: unknown, level: number) {
-  const w = raw as { need?: unknown, v?: unknown, lineMoved?: unknown } | undefined
-  if (!w || typeof w !== 'object' || w.lineMoved === true || typeof w.need !== 'number' || !Number.isFinite(w.need) || (typeof w.v === 'number' && w.v >= 5)) return
-  w.need = needAt(w.need, level)
-  w.lineMoved = true
+// The line in use: a line saved before it followed Strictness (lineV 0) is
+// the line itself until the store moves it (useLootFilter).
+export function lineOf (w: { need: number, lineV?: number }, level: number): number {
+  return w.lineV === 0 ? w.need : lineAt(w.need, level)
+}
+// Sets the line in use at this level, as a bias over Strictness.
+export function setLine (w: { need: number, lineV?: number }, line: number, level: number) {
+  w.need = needAt(line, level)
+  w.lineV = 1
+}
+// Once, when the filter's level is known: a saved line stays where it is at
+// that level, as a bias over it; the default line just follows the stages.
+export function lineFollows (w: { need: number, lineV?: number }, level: number) {
+  if (w.lineV === 1) return
+  if (w.need !== STAGE_NEED[REF_LEVEL]) w.need = needAt(w.need, level)
+  w.lineV = 1
 }
 
 // The rows a pin (always show) can go on: ones a rule can name on their own.
@@ -370,6 +381,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,
+    lineV: w == null || w.lineV === 1 ? 1 : 0,
     v: WEIGHTS_V,
     ranks: w?.ranks && typeof w.ranks === 'object'
       ? Object.fromEntries(Object.entries(w.ranks).filter(([n, r]) => typeof n === 'string' && n.length < 80 && RANK_KEYS.includes(r)))

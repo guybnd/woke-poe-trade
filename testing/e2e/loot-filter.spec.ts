@@ -1833,7 +1833,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // Strictness by level name (Guy's H1): one level up, every step's price 25% higher.
   await page.getByRole('slider', { name: 'Strictness' }).fill('3')
   await expect(page.locator('[data-currency-strict-level]')).toHaveText('Strict')
-  await expect(page.locator('[data-currency-strict-level]')).toHaveAttribute('title', /^Steps \+25%, every page; Gear line [+-]?\d+$/)
+  await expect(page.locator('[data-currency-strict-level]')).toHaveAttribute('title', /^Steps \+25%, every page(; Gear line [+-]?\d+)?$/)
   // The steps sit on one price ruler; a handle's value is the price after Strictness.
   await expect(page.getByRole('spinbutton', { name: 'Normal from this many chaos', exact: true })).toHaveValue('1.3')
   await expect(page.locator('[data-currency-cat="orbs"] [data-loot-section-mode]').getByRole('button')).toHaveAccessibleName('Orbs: By price estimate')

@@ -22,7 +22,7 @@ Only this profile. Your own rules, build rules and presets still win." />
         <StrictnessSlider :store="store" :config="config" />
         <span class="text-xs w-faint">Gear line</span>
         <span class="text-xs" data-gear-line-bias :title="`The line is ${pointsText(needPoints)} at ${LEVEL_NAMES[lineLevel]}: where Strictness puts it${lineBias ? `, ${pointsText(lineBias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ lineBias ? ` ${pointsText(lineBias)}` : '' }}</span>
-        <WButton v-if="lineBias" size="sm" variant="ghost" icon="fas fa-undo" title="Gear line back to where Strictness puts it" @click="w.need = STAGE_NEED[3]">Default</WButton>
+        <WButton v-if="lineBias" size="sm" variant="ghost" icon="fas fa-undo" title="Gear line back to where Strictness puts it" @click="setLine(w, STAGE_NEED[lineLevel], lineLevel)">Default</WButton>
       </div>
       <div ref="track" :class="$style.track">
         <div :class="$style.hist" aria-hidden="true">
@@ -199,7 +199,7 @@ import { readStyle } from './edits'
 import { poeColour } from './colours'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, needAt, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, needAt, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -222,10 +222,10 @@ const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fr
 // line at Strict, so they stay a bias over Strictness.
 const lineLevel = computed(() => props.store.lineLevel.value)
 const wl = computed(() => withLine(w.value, lineLevel.value))
-const lineBias = computed(() => Math.round(points(w.value.need) - points(STAGE_NEED[3])))
+const lineBias = computed(() => Math.round(points(needAt(wl.value.need, lineLevel.value)) - points(STAGE_NEED[3])))
 const needPoints = computed({
   get: () => points(wl.value.need),
-  set: (p: number) => { if (Number.isFinite(p)) w.value.need = needAt(clampNeed(p), lineLevel.value) }
+  set: (p: number) => { if (Number.isFinite(p)) setLine(w.value, clampNeed(p), lineLevel.value) }
 })
 
 // The bases the filter's rules were written from; while off, read from the
@@ -666,6 +666,7 @@ function reset () {
   w.value.look = d.look
   w.value.ranks = {}
   w.value.need = d.need
+  w.value.lineV = d.lineV
   Object.assign(w.value.mult, d.mult)
   w.value.always = []
   w.value.loud = [...d.loud]

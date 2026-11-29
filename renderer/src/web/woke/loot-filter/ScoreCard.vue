@@ -124,7 +124,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineAt, needAt, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, stepFor, stepOf, termsOf, weightOf } from './weights'
+import { MULT_STEPS, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, stepFor, stepOf, termsOf, weightOf } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -179,14 +179,14 @@ const flask = computed(() => flaskBase.value != null)
 const dragLine = ref<number | null>(null)
 // The Gear line where Strictness puts it (Guy's A, 2026-11-29); a drag sets
 // it over Strictness.
-const lineNow = computed(() => lineAt(w.value.need, props.store.lineLevel.value))
+const lineNow = computed(() => lineOf(w.value, props.store.lineLevel.value))
 const LINE_MIN = Math.round(points(NEED_MIN))
 const LINE_MAX = Math.round(points(NEED_MAX))
 function commitLine (p: number) {
   dragLine.value = null
   const v = Math.min(NEED_MAX, Math.max(NEED_MIN, fromPoints(p)))
   if (flask.value) w.value.flaskLine = v
-  else w.value.need = needAt(v, props.store.lineLevel.value)
+  else setLine(w.value, v, props.store.lineLevel.value)
 }
 
 const GROUP_OF = Object.fromEntries(WEIGHT_GROUPS.flatMap(g => g.rows.map(r => [r.key, g]))) as Record<WeightKey, typeof WEIGHT_GROUPS[number]>
