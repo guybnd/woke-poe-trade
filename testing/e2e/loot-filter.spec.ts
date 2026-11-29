@@ -1522,6 +1522,22 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(page.getByText('Your ranks')).toBeVisible()
   await page.waitForTimeout(800)
   await overlay.snap('rare weights tab')
+  // A test drop's rank chip opens a menu (Guy's pick A); a stray right-click
+  // changes nothing, and the rank changes only once one is picked.
+  const chip = page.locator('[data-rank-pick]').first()
+  const base = (await chip.getAttribute('title'))!.split(':')[0]
+  const own = page.locator('[data-weights-own-ranks]')
+  await chip.click({ button: 'right' })
+  await expect(page.locator('[data-rank-pick-menu]')).toHaveCount(0)
+  await expect(own).not.toContainText(base)
+  await chip.click()
+  const menu = page.locator('[data-rank-pick-menu]')
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(7)
+  await expect(own).not.toContainText(base)
+  await overlay.snap('rare weights tab, rank menu')
+  await menu.getByRole('menuitemradio', { name: /Don't care/ }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(own).toContainText(base)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
   // Flasks score on the same line: base rank × quality × item level.

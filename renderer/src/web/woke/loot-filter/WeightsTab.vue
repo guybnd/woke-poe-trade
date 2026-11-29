@@ -139,7 +139,7 @@ Only this profile. Your own rules, build rules and presets still win." />
         <div v-if="pasteNote" class="text-xs w-faint">{{ pasteNote }}</div>
         <div v-if="!samples.length" class="w-faint text-sm">Load a NeverSink filter to see the test drops.</div>
         <template v-else>
-          <div class="text-xs w-dim">{{ ground.shown }} of {{ samples.length }} shown · click a rank chip to lower the base, right-click to raise it</div>
+          <div class="text-xs w-dim">{{ ground.shown }} of {{ samples.length }} shown · click a rank chip to pick the base's rank</div>
           <div :ref="el => setGround('ground', el as HTMLElement | null)" :class="$style.ground" :style="{ height: `${ground.height}px` }">
             <template v-for="d in ground.placed" :key="'b' + d.i">
               <span v-if="d.beam" :class="$style.beam" :style="{ left: `${d.x + d.w / 2 - 1}px`, height: `${d.y + 2}px`, background: `linear-gradient(to bottom, transparent, ${d.beam})` }" />
@@ -151,8 +151,7 @@ Only this profile. Your own rules, build rules and presets still win." />
                 <span v-for="t in samples[d.i].tags" :key="t.key" :class="[$style.tag, $style[signOf(t.key)], { [$style.off]: !t.counts }]"><i :class="ICON_OF[t.key]" />{{ t.text }}</span>
               </span>
               <span :class="$style.labelRow">
-                <button type="button" :class="[$style.deco, $style.rankBtn, $style[signOf(samples[d.i].rankKey)], { [$style.own]: samples[d.i].row.was }]" :title="rankTitle(samples[d.i].row)"
-                  @click.stop="shiftRank(samples[d.i].row, 1)" @contextmenu.prevent.stop="shiftRank(samples[d.i].row, -1)">{{ RANK_TEXT[samples[d.i].rankKey] }}</button>
+                <RankPick :name="samples[d.i].row.name" :rank="samples[d.i].row.rank" :was="samples[d.i].row.was" :mult="w.mult" @pick="k => pickRank(samples[d.i].row, k)" />
                 <LabelPreview :text="samples[d.i].row.name" :actions="d.actions" :visibility="d.hidden ? 'Hide' : 'Show'" :default-text="TEXT_OF[samples[d.i].it.rarity ?? 'Rare']" :extras="false" :scale="SCALE" />
                 <span :class="$style.deco" :title="samples[d.i].tierText">{{ samples[d.i].tierShort }}</span>
               </span>
@@ -178,6 +177,7 @@ Only this profile. Your own rules, build rules and presets still win." />
 import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef } from 'vue'
 import { WButton, WChip, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
+import RankPick from './RankPick.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { matchItem } from './match'
@@ -186,7 +186,7 @@ import { readStyle } from './edits'
 import { poeColour } from './colours'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, RANK_KEYS, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGES, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MULT_STEPS, NEED_MAX, multRange, NEED_MIN, STAGES, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -362,7 +362,8 @@ const BEAM_ROOM = 34
 // What sits around each label: marks above (item level, links, influence...),
 // the base rank before the name and the drop tier after it.
 const TAG_H = 13
-const DECO_W = 22
+// The rank chip (with its caret) is the wider of the two.
+const DECO_W = 28
 // '' = the item level itself.
 const TAG_TEXT: Partial<Record<WeightKey, string>> = {
   wm: 'Magic',
@@ -396,20 +397,14 @@ const TAG_TEXT: Partial<Record<WeightKey, string>> = {
 }
 const RANK_TEXT: Partial<Record<WeightKey, string>> = { x1: 'X1', x2: 'X2', r1: 'R1', r2: 'R2', r3: 'R3', r0: 'R–', rj: 'R✕' }
 
-// Your own base ranks: click a label's rank to lower it, right-click to raise.
+// Your own base ranks, picked from a test drop's rank chip (RankPick).
 function setRank (name: string, rank: RankKey | null) {
   const rest = Object.fromEntries(Object.entries(w.value.ranks).filter(([n]) => n !== name))
   w.value.ranks = rank == null ? rest : { ...rest, [name]: rank }
 }
-function shiftRank (row: BaseRow, dir: 1 | -1) {
-  const i = RANK_KEYS.indexOf(row.rank)
-  const to = RANK_KEYS[Math.min(RANK_KEYS.length - 1, Math.max(0, i + dir))]
-  if (to === row.rank) return
-  setRank(row.name, to === (row.was ?? row.rank) && row.was ? null : to)
-}
-function rankTitle (row: BaseRow): string {
-  const own = row.was ? ` (yours; the filter says ${WEIGHT_LABEL[row.was]})` : ''
-  return `${row.name}: ${WEIGHT_LABEL[row.rank]}${own}. Click: lower rank. Right-click: higher.`
+// Picking the filter's own rank back drops yours.
+function pickRank (row: BaseRow, rank: RankKey | null) {
+  setRank(row.name, rank == null || rank === row.was ? null : rank)
 }
 const ownRanks = computed(() => {
   const was = new Map(bases.value.filter(b => b.was).map(b => [b.name, b.was as RankKey]))
@@ -749,10 +744,7 @@ function reset () {
 .pin.pinned { color: var(--w-accent); opacity: 1; }
 .ownRanks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .ownRank { display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
-.rankBtn { cursor: pointer; font-family: inherit; border: 0; padding: 0; }
 .deco.minus { color: #e08a8a; }
-.rankBtn:hover { outline: 1px solid var(--w-accent); }
-.own { box-shadow: inset 0 -2px 0 var(--w-accent); }
 .lookDead { opacity: 0.45; }
 .lookSw { width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px #0008; }
 .source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
