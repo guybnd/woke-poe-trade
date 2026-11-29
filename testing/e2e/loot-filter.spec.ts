@@ -46,7 +46,8 @@ test('preview drops a pile of loot through the filter, and compares with NeverSi
   await page.waitForTimeout(1500)
   await overlay.snap('loot shower, T16')
 
-  await page.getByRole('button', { name: 'Acts', exact: true }).click()
+  await page.locator('[data-preview-area]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Acts', exact: true }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()
   await expect(page.getByText(/\d+ of 40 shown/).first()).toBeVisible()
 
@@ -913,7 +914,8 @@ test('back from a rule returns to the same pile, by button and by the mouse back
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: 'Preview' }).click()
-  await page.getByRole('button', { name: 'Acts', exact: true }).click()
+  await page.locator('[data-preview-area]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Acts', exact: true }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()
   await page.getByRole('button', { name: 'Reroll' }).click()
   const labels = page.locator('[class*="_drop_"]')
@@ -1414,7 +1416,14 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
   await overlay.snap('currency card, off')
+  // The footer names the item's change, and Undo is offered for it.
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb: Always hide')
+  await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
   await card.locator('[data-currency-card-mode-auto]').click()
+  // Back where it was: that's the undo, so no Undo is left to offer, and
+  // none of the steps from before the card opened.
+  await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
+  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved:')
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
   await card.locator('[data-currency-card-mode-off]').click()
@@ -1424,10 +1433,13 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await card.locator('[data-currency-card-mode-always]').click()
   await expect(page.locator('[data-currency-card-now]')).not.toContainText('Hidden')
   await overlay.snap('currency card, section off, item always')
-  // Always show at a step you pick (the fold has no Step or Price any more).
-  await card.locator('[data-currency-card-at-4]').click()
+  // Always show at a step you pick: click Always show again for its step list
+  // (Guy's F1); the button then wears that step's look.
+  await card.locator('[data-currency-card-mode-always]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Big' }).click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Big')
-  await expect(card.locator('[data-currency-card-mode-always]')).toBeVisible()
+  await expect(card.locator('[data-currency-card-mode-always]')).toHaveText('Always show · Big')
+  await expect(card.locator('[data-currency-card-mode-always]')).toHaveAttribute('data-currency-card-at', '4')
   // The footer names the last change beside Undo (Guy's U2).
   await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
   await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
@@ -1545,6 +1557,12 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(own).toContainText(base)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
+  // The Legend (Guy 2026-11-29): every look a rare can get, real bases per rank, and which edge wins.
+  await page.getByRole('button', { name: /Legend/ }).click()
+  const legend = page.locator('[data-rare-legend]')
+  await expect(legend.locator('[data-rare-legend-order]')).toContainText('Drop tier')
+  expect(await legend.locator('[role="cell"]').count()).toBeGreaterThan(30)
+  await overlay.snap('rare weights tab, legend')
   // Flasks score on the same line: base rank × quality × item level.
   await page.locator('[data-equip-class="flasks"]').click()
   const qs = page.locator('[data-equip-flask="Quicksilver Flask"]')
@@ -1732,14 +1750,16 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // default the step its reward's price reaches (By price).
   await page.locator('[data-loot-class="recipes"]').click()
   const six = page.locator('[data-loot-recipe="six"]')
-  const byPrice = six.locator('[data-recipe-auto]')
-  await expect(byPrice).toHaveAttribute('aria-pressed', 'true')
-  await six.getByRole('button', { name: 'Normal' }).click()
-  await expect(six.getByRole('button', { name: 'Normal', pressed: true })).toBeVisible()
-  await expect(byPrice).toHaveAttribute('aria-pressed', 'false')
+  // One step button per recipe; a click opens the list (Guy's audit R1).
+  const step = six.locator('[data-recipe-step-chip]')
+  await expect(step).toHaveAttribute('data-recipe-step', 'auto')
+  await step.click()
+  await page.getByRole('menuitemcheckbox', { name: 'Normal', exact: true }).click()
+  await expect(step).toHaveAttribute('data-recipe-step', '2')
   await overlay.snap('loot tab, recipes')
-  await byPrice.click()
-  await expect(byPrice).toHaveAttribute('aria-pressed', 'true')
+  await step.click()
+  await page.getByRole('menuitemcheckbox', { name: /^By price/ }).click()
+  await expect(step).toHaveAttribute('data-recipe-step', 'auto')
   // Levelling: where the Loot looks apply (everywhere by default) and the
   // currency that shows while levelling, each with its item tooltip.
   await page.locator('[data-loot-class="levelling"]').click()
@@ -1755,7 +1775,8 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await overlay.snap('loot tab, levelling')
   await gate.getByRole('button', { name: 'Everywhere' }).click()
   // The build template: Bow keeps bows and evasion; a chip turns one on.
-  await page.locator('[data-levelling-build]').getByRole('button', { name: 'Bow' }).click()
+  await page.locator('[data-levelling-build-type]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Bow', exact: true }).click()
   const defences = page.locator('[data-levelling-defences]')
   await expect(defences.getByRole('button', { name: 'Evasion', pressed: true })).toBeVisible()
   await expect(defences.getByRole('button', { name: 'Armour', pressed: false })).toBeVisible()
@@ -1763,7 +1784,8 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(defences.getByRole('button', { name: 'Armour', pressed: true })).toBeVisible()
   await expect(page.locator('[data-levelling-weapons]').getByRole('button', { name: 'Bows', pressed: true })).toBeVisible()
   await overlay.snap('loot tab, levelling build')
-  await page.locator('[data-levelling-build]').getByRole('button', { name: 'Auto (PoB)' }).click()
+  await page.locator('[data-levelling-build-type]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Auto (PoB)' }).click()
   await page.locator('[data-loot-class="currency"]').click()
   // All loot is one line until opened (Guy 2026-11-28): its step prices show folded.
   const allOpenBtn = page.locator('[data-loot-all-open]')

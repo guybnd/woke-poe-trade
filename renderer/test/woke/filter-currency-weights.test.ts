@@ -337,8 +337,8 @@ describe('currency weights', () => {
     expect(hit.final?.block.tier).toBe('s4')
   })
 
-  it('fills in the category colour as value climbs, a step edit is loudness for all', () => {
-    const c = on(x => { x.steps = { 4: { sound: { id: '7', volume: 250 }, fontSize: 44 } }; x.cats = { oils: { text: [10, 200, 20, 255] } } })
+  it('fills in the category colour as value climbs, a step edit is loudness for all (Colourful)', () => {
+    const c = on(x => { x.palette = 'vivid'; x.steps = { 4: { sound: { id: '7', volume: 250 }, fontSize: 44 } }; x.cats = { oils: { text: [10, 200, 20, 255] } } })
     expect(currencyLook(1, 'essences', c).text?.slice(0, 3)).toEqual([230, 140, 240])
     expect(currencyLook(2, 'essences', c).border?.slice(0, 3)).toEqual([251, 89, 255])
     const decent = currencyLook(3, 'essences', c)
@@ -361,8 +361,46 @@ describe('currency weights', () => {
     expect(validateFilter(doc).map(p => p.message)).toEqual([])
   })
 
-  it('gives every class its own Decent and Big, red stays Tink', () => {
+  it('Classic by default: one ladder and one map icon per class, the section on the edge', () => {
     const c = on(() => {})
+    expect(c.palette).toBeUndefined()
+    // Currency: NeverSink's tan, gold and orange boxes, black text.
+    const orb = [1, 2, 3, 4].map(s => currencyLook(s as 1 | 2 | 3 | 4, 'orbs', c))
+    expect(orb.map(l => l.background?.slice(0, 3))).toEqual([[20, 20, 0], [210, 178, 135], [213, 159, 0], [240, 90, 35]])
+    expect(orb[0].text?.slice(0, 3)).toEqual([190, 178, 135])
+    expect(orb.slice(1).map(l => l.text?.slice(0, 3))).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+    // Essences share the boxes; their colour is the edge.
+    expect(currencyLook(3, 'essences', c).background).toEqual(orb[2].background)
+    expect(currencyLook(1, 'essences', c).border?.slice(0, 3)).toEqual([230, 140, 240])
+    expect(currencyLook(3, 'essences', c).border).not.toEqual(orb[2].border)
+    // Each class its own ladder.
+    expect(currencyLook(3, 'cardcur', c).background?.slice(0, 3)).toEqual([0, 220, 240])
+    expect(currencyLook(4, 'uniqplain', c).text?.slice(0, 3)).toEqual([255, 255, 255])
+    // One map icon per class; red stays Tink's.
+    const icon = (s: 3 | 4 | 5, cat: string) => currencyLook(s, cat, c).icon
+    expect(icon(3, 'essences')).toMatchObject({ color: 'Yellow', shape: 'Circle' })
+    expect(icon(3, 'cardgem')).toMatchObject({ color: 'Blue', shape: 'Moon' })
+    expect(icon(3, 'invites')).toMatchObject({ color: 'Purple', shape: 'UpsideDownHouse' })
+    expect(icon(3, 'flasklife')).toMatchObject({ color: 'Pink', shape: 'Raindrop' })
+    expect(icon(3, 'gold')).toMatchObject({ shape: 'Cross' })
+    expect(icon(5, 'essences')).toMatchObject({ color: 'Red', shape: 'Circle' })
+    // Own looks kept: chase uniques, 6-links, gold and special maps.
+    for (const cat of ['uniqchase', 'uniqlinks', 'gold', 'mapblight']) {
+      expect(currencyLook(3, cat, c)).toEqual(currencyLook(3, cat, { ...c, palette: 'vivid' }))
+    }
+    // Your own colour and icon for a section still win.
+    const mine = { ...c, cats: { ...c.cats, oils: { text: [10, 200, 20, 255] as [number, number, number, number], icon: { size: 1, color: 'Green', shape: 'Star' } } } }
+    expect(currencyLook(1, 'oils', mine).text?.slice(0, 3)).toEqual([10, 200, 20])
+    expect(currencyLook(3, 'oils', mine).icon).toMatchObject({ color: 'Green', shape: 'Star' })
+    expect(normalizeCurrency({ palette: 'vivid' } as never).palette).toBe('vivid')
+    expect(normalizeCurrency({ palette: 'bogus' } as never).palette).toBeUndefined()
+    const doc = parseFilter(SEMI)
+    applyCurrency(doc, c, lookup)
+    expect(validateFilter(doc).map(p => p.message)).toEqual([])
+  })
+
+  it('gives every class its own Decent and Big, red stays Tink (Colourful)', () => {
+    const c = on(x => { x.palette = 'vivid' })
     const fills = (cat: string) => [3, 4].map(s => currencyLook(s as 3 | 4, cat, c).background?.slice(0, 3))
     const kinds = ['orbs', 'gemskill', 'uniqplain', 'cardcur', 'invites', 'mapblight']
     const all = kinds.filter(k => k !== 'mapblight').flatMap(fills).map(x => x!.join(','))

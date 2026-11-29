@@ -1106,17 +1106,67 @@ const mapCard = (step: CStep, rgb: number[], style: MapStyle | undefined): { bg:
   return { bg, edge: step === 4 ? [255, 255, 255] : mixTo(rgb, 0, step === 3 ? 0.45 : 0.35), text: ink(bg) }
 }
 
-export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chaseLook'>): { rgb: [number, number, number], color: string, shape: string } {
+// The palettes (Guy 2026-11-29: "not loving the default currency looks
+// compared to classic poe ones"; picked B, then one palette for every class).
+// Classic, the default: each class one NeverSink-style ladder, Small its
+// colour on a dark box, Normal to Big a lighter to deeper fill, the section's
+// colour on the edge; one map icon shape and colour per class. Colourful: the
+// look before, each section its own colours.
+export const PALETTES = [
+  { id: 'classic', name: 'Classic', desc: 'One ladder and one map icon per class, like the in-game filters players know; each section only colours the edge' },
+  { id: 'vivid', name: 'Colourful', desc: 'Each section its own colours and map icon colour' }
+] as const
+export type Palette = typeof PALETTES[number]['id']
+type Pair = readonly [Rgb, Rgb]
+const DK: Rgb = [20, 20, 0]
+const WH: Rgb = [255, 255, 255]
+const BK: Rgb = [0, 0, 0]
+// Small, Normal, Decent, Big: [text, ground]. Currency's is NeverSink's
+// currency tiers (t8, t6, t5, t3); the others its class tiers. Jewels have no
+// one colour there (rarity colours them): lemon, the rare jewel's.
+const CUR_LADDER: Pair[] = [[[190, 178, 135], DK], [BK, [210, 178, 135]], [BK, [213, 159, 0]], [BK, [240, 90, 35]]]
+export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
+  currency: CUR_LADDER,
+  league: CUR_LADDER,
+  flasks: CUR_LADDER,
+  uniques: [[[175, 96, 37], DK], [[175, 96, 37], [53, 13, 13]], [BK, [175, 96, 37]], [WH, [125, 55, 15]]],
+  cards: [[[39, 141, 192], DK], [BK, [39, 141, 192]], [BK, [0, 220, 240]], [WH, [0, 20, 180]]],
+  fragments: [[[175, 120, 230], DK], [BK, [175, 120, 230]], [BK, [180, 0, 255]], [WH, [110, 0, 170]]],
+  gems: [[[30, 190, 190], DK], [BK, [30, 190, 190]], [BK, [20, 240, 240]], [[20, 240, 240], [6, 0, 60]]],
+  jewels: [[[220, 220, 0], DK], [[220, 220, 0], [120, 120, 0]], [BK, [220, 220, 0]], [WH, [110, 110, 0]]],
+  special: [[[0, 240, 190], DK], [[0, 240, 190], [0, 75, 30]], [BK, [0, 240, 190]], [WH, [0, 75, 30]]]
+}
+// One map icon per class on Classic (Guy's shapes: square maps, circle
+// currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
+// flasks and tinctures). Maps keep each kind's colour (special maps), gold
+// its cross; red stays Tink's.
+export const CLASS_ICON: Partial<Record<LootKind, { color: string, shape: string }>> = {
+  currency: { color: 'Yellow', shape: 'Circle' },
+  uniques: { color: 'Brown', shape: 'Star' },
+  cards: { color: 'Blue', shape: 'Moon' },
+  fragments: { color: 'Purple', shape: 'UpsideDownHouse' },
+  gems: { color: 'Cyan', shape: 'Triangle' },
+  jewels: { color: 'Yellow', shape: 'Diamond' },
+  special: { color: 'Green', shape: 'Hexagon' },
+  league: { color: 'Orange', shape: 'Pentagon' },
+  flasks: { color: 'Pink', shape: 'Raindrop' }
+}
+// Sections that keep their own look on Classic too (Guy's picks).
+const OWN_LOOK = new Set(['uniqchase', SIXLINK_CAT, 'gold'])
+const classicOf = (cat: string, c: Pick<CurrencySettings, 'palette'>) => c.palette !== 'vivid' && !OWN_LOOK.has(cat)
+
+export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chaseLook'> & Partial<Pick<CurrencySettings, 'palette'>>): { rgb: [number, number, number], color: string, shape: string } {
   const d = cat === 'uniqchase' ? { ...UNIQUE_LOOK.uniqchase, text: chaseLookOf(c.chaseLook).text as [number, number, number], color: chaseLookOf(c.chaseLook).color } : CAT_LOOK[cat] ?? FRAGMENT_LOOK[cat] ?? CARD_LOOK[cat] ?? UNIQUE_LOOK[cat] ?? GEM_LOOK[cat] ?? MAP_LOOK[cat] ?? JEWEL_LOOK[cat] ?? LEAGUE_LOOK[cat] ?? SPECIAL_LOOK[cat] ?? FLASK_LOOK[cat] ?? CAT_LOOK.other
   const own = c.cats[cat]
+  const strict = classicOf(cat, c) ? CLASS_ICON[kindOf(cat)] : undefined
   return {
     rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text,
-    color: own?.icon?.color ?? d.color,
-    shape: own?.icon?.shape ?? d.shape
+    color: own?.icon?.color ?? strict?.color ?? d.color,
+    shape: own?.icon?.shape ?? strict?.shape ?? d.shape
   }
 }
 
-export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'>): StylePatch {
+export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>): StylePatch {
   if (step === 0) return {}
   const { rgb, color, shape } = catColour(cat, c)
   const own = c.steps[String(step)] ?? {}
@@ -1134,6 +1184,16 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     case 4: { const f = fillOf(cat); Object.assign(out, f ? { text: col(f.big.text), border: col(c.cats[cat]?.text ? rgb : f.big.edge), background: col(f.big.bg) } : { text: col([0, 0, 0]), border: col(rgb), background: col([255, 93, 27]) }); break }
     case 5: Object.assign(out, { border: col(rgb) }); break
   }
+  // Classic: the class's ladder; Small takes your own colour for the section
+  // as its text, the other steps show the section only on the edge (lighter
+  // on a dark ground, darker on a light one).
+  const lad = step >= 1 && step <= 4 && classicOf(cat, c) ? CLASSIC_LADDER[kindOf(cat)] : undefined
+  if (lad) {
+    const [t, b] = lad[step - 1]
+    const text = step === 1 && c.cats[cat]?.text ? rgb : t
+    const edge = step === 1 ? rgb : lum(b) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
+    Object.assign(out, { text: col(text), border: col(edge), background: col(b) })
+  }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
   if (card) Object.assign(out, { text: col(card.text), border: col(card.edge), background: col(card.bg) })
   // Tink's icon is red, in the category's shape (Guy 2026-11-27).
@@ -1144,13 +1204,13 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   // from CHASE_LOOKS on the section's header, with its own sound. Your own
   // colour and icon for the section win.
   // 6-linked uniques (Guy 2026-11-28: "a unique look to not bait into
-  // tink"): one look below Tink whatever the price, white on the unique
-  // brown with a white beam and star. Your own colour for the section wins.
+  // tink"): one look below Tink whatever the price, SIXLINK_LOOK (brown on
+  // maroon, green edge, beam and star). Your own colour sets the edge.
   if (cat === SIXLINK_CAT && step < 5) {
     const t = c.cats[cat]?.text
     Object.assign(out, {
       fontSize: own.fontSize ?? 45,
-      text: col(t ?? SIXLINK_LOOK.text),
+      text: col(SIXLINK_LOOK.text),
       border: col(t ?? SIXLINK_LOOK.edge),
       background: col(SIXLINK_LOOK.bg)
     })
@@ -1174,7 +1234,7 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
 }
 
 // The whole look of a pile, for the tab's previews.
-export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'>): StylePatch {
+export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>): StylePatch {
   return { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
 }
 

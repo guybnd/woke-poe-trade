@@ -18,14 +18,9 @@
       </div>
       <div :class="$style.line">
         <button type="button" :class="$style.lblBtn" :title="iconsOnly ? 'Show the words' : 'Icons only'" :aria-pressed="iconsOnly" data-currency-card-mode-compact @click="iconsOnly = !iconsOnly">Show it</button>
-        <ModeTrack :model-value="levelMode" :options="MODES" :compact="iconsOnly" data-currency-card-mode @update:model-value="setLevelMode" />
-        <span v-if="iconsOnly" class="text-xs" data-currency-card-mode-name>{{ MODE_WORDS[levelMode as keyof typeof MODE_WORDS] }}</span>
+        <ModeTrack :model-value="levelMode" :options="modes" :compact="iconsOnly" data-currency-card-mode @update:model-value="setLevelMode" @menu="(_v, el) => atMenu(el)" />
+        <span v-if="iconsOnly" class="text-xs" data-currency-card-mode-name>{{ modeName }}</span>
         <WInfo :text="MODE_HELP" />
-      </div>
-      <div v-if="level === 'item' && mode === 'always'" :class="$style.line" data-currency-card-at>
-        <span class="w-dim">At</span>
-        <WSegmented :model-value="atStep" :options="atOptions" @update:model-value="setAt" />
-        <WInfo :text="AT_HELP" />
       </div>
       <div class="text-xs w-faint" data-currency-card-level-note>{{ levelNote }}</div>
     </div>
@@ -124,7 +119,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
-import { WButton, WInfo, WPrice, WSegmented } from '../ui'
+import { WButton, WInfo, WPrice, openMenu } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
 import ModeTrack from './ModeTrack.vue'
@@ -177,13 +172,21 @@ const iconsOnly = useFold('alt-f.mode-icons')
 // What a Change for level sets: Always hide, By price estimate, Always show
 // (Guy 2026-11-28: plain words, the same on the Loot tab's chips).
 const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By price' : MODE_WORDS[v], title: MODE_WORDS[v], icon: MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
+// Always show folds its step in (Guy's F1, 2026-11-29): on the item, picked
+// again it opens the step list, and a set step draws the button in that
+// step's look ("Always show · Big").
+const modes = computed<ModeOption[]>(() => MODES.map(o => {
+  if (o.value !== 'always' || level.value !== 'item') return o
+  const n = atStep.value === 'price' ? null : Number(atStep.value) as CStep
+  const label = n ? `Always show · ${CSTEP_NAMES[n]}` : o.label
+  const title = n ? `Always show, at ${CSTEP_NAMES[n]}. Click for the step` : 'Always show. Click again for the step'
+  return { ...o, label, title, menu: true, lit: n ? stepCss(n) : undefined, attrs: { ...o.attrs, 'data-currency-card-at': atStep.value } }
+}))
+const modeName = computed(() => levelMode.value === 'always' && level.value === 'item' ? modes.value[1].label : MODE_WORDS[levelMode.value as keyof typeof MODE_WORDS])
 const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
-- **Always show**: at least Small, whatever the price.
+- **Always show**: at least Small, whatever the price. Click it again to pin a step.
 - **Always hide**: never shows in maps.`
-const AT_HELP = `The step it always shows at.
-- Its price: the step its price lands on, at least Small.
-- Small to Tink: always that step, whatever the price.`
 const LEVEL_HELP = `The highlighted step is what your changes cover.
 - Click the section to change every item in it, and the item to come back down.
 - Loot (All loot: its steps and Strictness) changes only on the Loot tab.`
@@ -288,13 +291,24 @@ const fixed = computed(() => it.value ? fixedOf(it.value, edit.value, secMode.va
 const mode = computed(() => edit.value.step === 0 || fixed.value === 0 ? 'off' : (edit.value.supply === 1 && edit.value.step == null) || (edit.value.step ?? 0) > 0 || fixed.value != null ? 'always' : 'auto')
 // Always show at: its price's step (at least Small), or a step you pick.
 const atStep = computed(() => (edit.value.step ?? 0) > 0 ? String(edit.value.step) : 'price')
-const atOptions = computed(() => [
-  { value: 'price', label: it.value?.fixed != null ? 'Its set step' : 'Its price', attrs: { 'data-currency-card-at-price': '' } },
-  ...([1, 2, 3, 4, 5] as const).map(n => ({ value: String(n), label: CSTEP_NAMES[n], attrs: { [`data-currency-card-at-${n}`]: '' } }))
-])
+function stepCss (n: CStep) {
+  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value)
+  const border = look.border ? cssColour(look.border) : 'transparent'
+  return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}`, textShadow: 'none' }
+}
+function atMenu (el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  // Focus back on the button after a pick, so the card's keys (Ctrl + Z) still work.
+  const pick = (v: string) => { setAt(v); el.focus() }
+  openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
+    { separator: true, heading: 'Always show, at' },
+    { label: it.value?.fixed != null && secMode.value !== 'auto' ? 'Its set step' : 'Its price · at least Small', checked: atStep.value === 'price', action: () => { pick('price') } },
+    ...([1, 2, 3, 4, 5] as const).map(n => ({ label: CSTEP_NAMES[n], labelStyle: stepCss(n), checked: atStep.value === String(n), action: () => { pick(String(n)) } }))
+  ])
+}
 function setAt (v: string) {
   if (v !== 'price') put({ step: Number(v) as CStep, supply: undefined, priced: undefined })
-  else if (it.value?.fixed != null) put({ step: undefined, supply: undefined, priced: undefined })
+  else if (it.value?.fixed != null && secMode.value !== 'auto') put({ step: undefined, supply: undefined, priced: undefined })
   else put({ step: undefined, supply: 1, priced: undefined })
 }
 const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null, null, null, null, null])
@@ -565,7 +579,9 @@ function put (patch: Partial<ItemEdit>) {
   setEdit(Object.fromEntries(Object.entries({ ...edit.value, ...patch }).filter(([, v]) => v !== undefined)) as ItemEdit)
 }
 function setMode (v: string) {
-  const fx = it.value?.fixed
+  // The fixed step only counts while the section isn't By price (fixedOf):
+  // under By price, Always show is the price's step, at least Small.
+  const fx = secMode.value === 'auto' ? undefined : it.value?.fixed
   // A row with a fixed step (no price): Always, or Shows back on, returns
   // to it; By price leaves it.
   if (fx && (v === 'always' || (v === 'auto' && mode.value === 'off'))) put({ step: undefined, supply: undefined, priced: undefined })
@@ -629,6 +645,8 @@ function chaosText (v: number): string {
   height: 26px; display: flex; align-items: center; justify-content: center; padding: 0 6px;
   border: 1px solid transparent; font-size: var(--w-fs-md); font-family: var(--w-head); letter-spacing: .02em;
   white-space: nowrap; overflow: hidden;
+  /* Drawn in its step's look: the panel's dark lip smears dark text on a light fill. */
+  text-shadow: none;
 }
 .seg.off { opacity: .3; background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px); }
 .seg.past { opacity: .55; }

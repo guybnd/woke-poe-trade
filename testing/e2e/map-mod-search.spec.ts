@@ -558,11 +558,12 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   }
   // No second block of mod rows under the strip.
   await expect(panel.locator('[data-map-trade]').getByText(/of 3|of 8/)).toHaveCount(0)
-  // The rare-only ones are marked and yellow.
+  // The rare-only ones are marked and gold, as in game (Guy, 2026-11-29).
   await expect(panel.locator('[data-map-mod][data-rare-only]')).toHaveCount(3)
+  const GOLD = 'rgb(227, 185, 90)'
   const color = await panel.locator('[data-map-mod][data-rare-only]').first().getByText('buried Stalker Sentinel')
     .evaluate(el => getComputedStyle(el).color)
-  expect(color).toBe('rgb(255, 255, 119)')
+  expect(color).toBe(GOLD)
   // Any buried Sentinel by default, narrowable to this one.
   const sentinel = rows.filter({ hasText: 'buried Stalker Sentinel' })
   const anyOf = sentinel.locator('[data-map-any-of]')
@@ -574,8 +575,16 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   const tickX = (await sentinel.locator('label', { has: overlay.page.locator('[data-map-any-of]') }).boundingBox())!.x
   expect(tickX).toBeLessThan((await sentinel.locator('[role="radiogroup"]').boundingBox())!.x)
   await sentinel.locator('[data-state="has"]').click()
-  // Picked, it shows its search state like any other mod (green for Has).
-  expect(await sentinel.getByText('buried Stalker Sentinel').evaluate(el => getComputedStyle(el).color)).not.toBe('rgb(255, 255, 119)')
+  // Picked, the whole row shows its search state (Guy's pick B, 2026-11-29: a tint and a green
+  // left edge for Has) while the text keeps its gold.
+  expect(await sentinel.getByText('buried Stalker Sentinel').evaluate(el => getComputedStyle(el).color)).toBe(GOLD)
+  await expect.poll(() => sentinel.evaluate(el => {
+    const probe = el.appendChild(document.createElement('i'))
+    probe.style.color = 'var(--w-up)'
+    const up = getComputedStyle(probe).color
+    probe.remove()
+    return getComputedStyle(el).borderLeftColor === up
+  })).toBe(true)
   // Guy (2026-11-24): clicking the row cycles it, as in the price check: Has, Not, Any.
   const mirror = rows.filter({ hasText: 'Mirror of Delirium' })
   const checked = () => mirror.locator('[aria-checked="true"]')

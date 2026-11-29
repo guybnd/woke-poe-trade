@@ -77,13 +77,13 @@
 }
 
 /* ---------- Segmented choices: a row of the game's button plates, the picked one lit ---------- */
-:root[data-woke-art] :is(.w-seg, .w-plates) {
+:root[data-woke-art] .w-plates {
   gap: 2px;
   border: 0;
   box-shadow: none;
   overflow: visible;
 }
-:root[data-woke-art] :is(.w-seg, .w-plates) > button {
+:root[data-woke-art] .w-plates > button {
   min-height: var(--w-ctl-h);
   background: none;
   border: solid transparent;
@@ -93,10 +93,10 @@
   padding: 0 2px;
   color: #c9a77a;
 }
-:root[data-woke-art] :is(.w-seg, .w-plates) > button + button { border-left-width: var(--w-btn-end); }
-:root[data-woke-art] :is(.w-seg, .w-plates) > button:hover { color: #fff3d6; border-image-source: var(--art-button-hover); }
+:root[data-woke-art] .w-plates > button + button { border-left-width: var(--w-btn-end); }
+:root[data-woke-art] .w-plates > button:hover { color: #fff3d6; border-image-source: var(--art-button-hover); }
 /* The picked choice is the lit button. */
-:root[data-woke-art] :is(.w-seg, .w-plates) > button:is([aria-pressed="true"], [aria-checked="true"]) {
+:root[data-woke-art] .w-plates > button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: none;
   box-shadow: none;
   color: #fff3d6;
