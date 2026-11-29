@@ -1,0 +1,31 @@
+---
+id: WOKEPOET-738
+title: >-
+  Price check: hover Listed time to show seller and highlight their other
+  listings
+status: Require Input
+priority: None
+effort: None
+assignee: unassigned
+tags:
+  - price-check
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-11-29T05:40:21.326Z'
+    comment: Created ticket.
+    id: a-2026-11-29t05-40-21-326z
+  - type: comment
+    user: Agent
+    comment: 'Waiting on Guy''s pick: https://claude.ai/artifact/3xck77XTcunkrwS4tHtK2L'
+    date: '2026-11-29T05:40:25.745Z'
+    selfAttested: true
+    id: c-2026-11-29t05-40-25-745z
+---
+> **TL;DR** Hovering a listing's Listed time shows the seller's account name, and that seller's other rows are highlighted. Mock first; build only on Guy's "build".
+
+Mock with picks (A tip + tint, B name in place, C tip + dim, S count badge): https://claude.ai/artifact/3xck77XTcunkrwS4tHtK2L (db doc picks/guy).
+
+Code: renderer/src/web/price-check/trade/TradeListing.vue, the `w-pc-age` cell. Same seller + same price is already merged into one ×N row.
