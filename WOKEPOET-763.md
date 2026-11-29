@@ -27,6 +27,16 @@ history:
     to: In Progress
     user: Agent
     date: '2026-11-29T14:44:35.586Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-29T14:49:05.833Z'
+    comment: >-
+      Built A on branch preview-click (wt\preview-click): FilterEditor
+      openOwn/openOnTab route every own-filter jump; Preview + search box pass
+      facts/block so step rules open the item's Loot row via lootPlaceOf. e2e
+      test added. Checks + review running. Full NeverSink retirement filed as
+      WOKEPOET-764.
+    id: a-2026-11-29t14-49-05-833z
 needsAction: null
 ---
 Clicking a Preview label (or right-click › Open) on our own filter lands on the hidden Rules page (old NeverSink tier editor). Cause: FilterEditor.vue openRule → goTo always sets tab='rules'; Alt+F's routing to Loot/Gear rows isn't used. Same dead path from search box, Jewels, Gear ranks, Alt+F "Show this rule in the editor" for levelling/safety/build.
