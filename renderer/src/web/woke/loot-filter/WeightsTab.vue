@@ -179,11 +179,12 @@ Only this profile. Your own rules, build rules and presets still win." />
 <script setup lang="ts">
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
-import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef, watch } from 'vue'
 import { WButton, WChip, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
 import RareLegend from './RareLegend.vue'
+import { rareLegendAsk } from './gear-drag'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { matchItem } from './match'
@@ -655,7 +656,8 @@ function dropLook (ch: LookCol, at: number | null) {
 }
 function unuseLook (k: LookKey) { setLook(without(k)) }
 const lookOpen = ref(false)
-const legendOpen = ref(false)
+const legendOpen = ref(Date.now() - rareLegendAsk.value < 15_000)
+watch(rareLegendAsk, () => { legendOpen.value = true })
 const addTo = ref<LookChannel | null>(null)
 function addLook (ch: LookChannel, k: LookKey) {
   const next = without(k)

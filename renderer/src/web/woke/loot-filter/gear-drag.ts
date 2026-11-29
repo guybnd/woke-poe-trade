@@ -19,3 +19,8 @@ export function takeRanksAsk (reader: keyof typeof seen): boolean {
   seen[reader] = gearRanksAsk.value
   return true
 }
+
+// What's new's Show me for the rare Legend: the Rare gear tab opens its fold
+// when it's asked within a few seconds.
+export const rareLegendAsk = ref(0)
+export function askRareLegend () { rareLegendAsk.value = Date.now() }
