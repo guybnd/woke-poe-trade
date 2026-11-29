@@ -1737,7 +1737,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // Strictness by level name (Guy's H1): one level up, every step's price 25% higher.
   await page.getByRole('slider', { name: 'Strictness' }).fill('3')
   await expect(page.locator('[data-currency-strict-level]')).toHaveText('Strict')
-  await expect(page.locator('[data-currency-strict-line]')).toContainText('25% higher')
+  await expect(page.locator('[data-currency-strict-level]')).toHaveAttribute('title', 'Steps +25%, every page')
   // The steps sit on one price ruler; a handle's value is the price after Strictness.
   await expect(page.getByRole('spinbutton', { name: 'Normal from this many chaos', exact: true })).toHaveValue('1.3')
   await expect(page.locator('[data-currency-cat="orbs"] [data-loot-section-mode]').getByRole('button')).toHaveAccessibleName('Orbs: By price estimate')
@@ -1760,10 +1760,9 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // A category folds open; an item opens its editor under it.
   await page.locator('[data-currency-cat="orbs"] [aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   // Guy's H1: the ruler is All loot's, its dots turn a step off everywhere;
-  // Strictness shows its level's name and one line on what it does.
+  // Strictness shows its level's name; what it does is its hover text.
   await expect(page.locator('[data-currency-all-steps]')).toContainText('All loot')
   await expect(page.locator('[data-currency-step-dot="1"]').first()).toHaveAttribute('aria-checked', 'true')
-  await expect(page.locator('[data-currency-strict-line]')).toContainText('all pages and sections')
   // A section's own Steps row turns a step off there only, and follows the ruler again on undo.
   const orbSteps = page.locator('[data-currency-cat="orbs"] [data-currency-cat-steps]')
   await orbSteps.getByRole('checkbox', { name: 'Show Normal in Orbs' }).uncheck()
