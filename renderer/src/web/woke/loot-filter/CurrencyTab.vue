@@ -185,17 +185,17 @@
             </select></label>
         </div>
         <template v-for="r in (sg.name && !isOpen(`${g.cat.id}/${sg.name}`) ? [] : sg.rows)" :key="r.it.name">
-          <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name, [$style.never]: !r.shows }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
+          <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name, [$style.never]: r.never }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
             <span :class="$style.name"><input v-if="r.it.type !== 'gold'" type="checkbox" :class="$style.onBox" :checked="rowOn(r.it)" :disabled="rowLocked(r.it)" :aria-label="`Show ${rowName(r.it)}`"
               :title="rowTip(r.it)" :data-loot-unique-on="kind === 'uniques' ? '' : undefined" data-loot-row-on @click.stop="toggleOn(r.it.name)" @keydown.stop><button v-if="kind === 'cards'" type="button" :class="[$style.star, { [$style.starOn]: c.items[r.it.name]?.min }]" :aria-pressed="!!c.items[r.it.name]?.min"
               :aria-label="`Collecting ${r.it.name}`" title="Collecting: every stack shows as at least Normal" data-loot-collect @click.stop="toggleCollect(r.it.name)" @keydown.stop><i class="fas fa-star" aria-hidden="true" /></button>{{ rowName(r.it) }}<span v-if="gemCorrupted(r.it)" :class="$style.corr" title="Corrupted: this price is for a corrupted gem of this level and quality"><WIcon currency="Vaal Orb" size="sm" />Corrupted</span><span v-if="r.it.top" :class="$style.uniqTop" :title="r.it.of && r.it.of > 1 ? `The most valuable of ${r.it.of} uniques that drop on it` : 'The unique that drops on it'"> · {{ r.it.top }}<template v-if="r.it.of && r.it.of > 1"> +{{ r.it.of - 1 }}</template></span><span v-if="r.it.avg && r.it.of && r.it.of > 1" :class="$style.uniqTop" :title="`Priced by an average drop: each of the ${r.it.of} uniques that drop on it, counted by how often it turns up`"> · average of {{ r.it.of }}</span><span v-if="r.it.uniques?.some(u => u.out)" :class="$style.uniqTop" title="You left these out of the average"> · left out: {{ r.it.uniques.filter(u => u.out).map(u => u.name).join(', ') }}</span><span v-if="r.it.chase" :class="$style.uniqTop" :title="`The rarest kind of unique (T0): it doesn't count in the average; the base shows in Chase uniques with its own look`"> · chase: {{ r.it.chase.map(x => `${x.name} ${chaosText(x.chaos)}`).join(', ') }}</span><span v-if="c.slotV === 1 && slotsOf(r.it) > 1" :class="$style.uniqTop" :title="`Takes ${slotsOf(r.it)} slots: it shows from ${slotsOf(r.it)} times Small's price`"> · {{ r.it.size }}</span><span v-if="sizeCutNow(r.it, eff) < 1" :class="$style.uniqTop" :title="`Size cut: a ${r.it.size} item counts ${Math.round(sizeCutNow(r.it, eff) * 100)}% of its price`"> · {{ r.it.size }} · {{ Math.round(sizeCutNow(r.it, eff) * 100) }}%</span><span v-if="r.bias" :class="$style.edited"> · bias {{ r.bias }}</span><span v-else-if="r.edited" :class="$style.edited"> edited</span></span>
             <span :class="$style.price" :title="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null ? 'No price: a filter can\'t see which implicit or mods it has, so it shows at a set step. Set a step or price to change it' : r.it.type === 'gold' ? 'No price: the Gold ruler steps each pile by its size' : r.it.own ? 'Your price' : r.it.none ? 'No price on poe.ninja now or last league: always shows as at least Small. Set a step or price to change it' : r.it.free ? 'No price on poe.ninja: always shows as at least Small' : r.it.why ? `${r.it.why}. Set a step or price to change it` : r.it.est ? 'No usable price: a guess. Set a step or price to change it' : 'poe.ninja'">
               <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}<span v-if="r.it.est" :class="$style.est"> est.</span></template>
             </span>
-            <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
-              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off }" :style="{ width: `${r.widths![j]}%`, background: sg.step && !sg.off ? STEP_CSS[sg.step] : undefined }" :title="segText(sg, CSTEP_NAMES)" /></span>
+            <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
+              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off }" :style="{ width: `${r.widths![j]}%`, background: sg.step && !sg.off ? STEP_CSS[sg.step] : undefined }" :title="segText(sg, CSTEP_NAMES, r.under, r.why)" /></span>
               <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
-              <span v-else-if="r.it.full > 1" :class="$style.stackNote">1–{{ r.it.full.toLocaleString() }}</span>
+              <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ Math.floor(r.it.full).toLocaleString() }}</span>
             </span>
             <span v-else :class="$style.pills">
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
@@ -403,8 +403,13 @@ const rows = computed(() => items.value
     // The stack bar (Guy's C3): gold keeps its size chips; a step or Off set
     // by hand keeps its words beside the bar.
     const segs = it.type === 'gold' ? null : stackSegs(stacks, off, it.full)
-    const hand = edit?.step != null || (stacks.every(k => k == null) && /set by you|section off/.test(pills[0]?.text ?? ''))
-    return { it, one: stepOfPile(stacks, 1, off), shows: pileSteps(stacks, off).some(([, , hidden]) => !hidden), pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
+    // Words beside the bar when a rule, not the price, decides: a step or
+    // Off set by hand, a section off, a row's set step (jewels, special gear).
+    const ruled = stacks.every(k => k == null) && /set by you|section off/.test(pills[0]?.text ?? '')
+    const hand = edit?.step != null || ruled || fixedOf(it, edit, sectionMode(c.value, it.cat)) != null
+    const faint = faintActive.value && !forcedHidden(it, c.value)
+    const shows = pileSteps(stacks, off).some(([, , hidden]) => !hidden)
+    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint, under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
   })
   .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)

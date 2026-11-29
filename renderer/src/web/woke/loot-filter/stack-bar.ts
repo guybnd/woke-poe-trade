@@ -32,7 +32,10 @@ export function segWidths (segs: readonly StackSeg[]): number[] {
 }
 
 const range = (s: StackSeg) => s.from === s.to ? `${s.from}` : `${s.from}–${s.to.toLocaleString()}`
-export function segText (s: StackSeg, names: readonly string[]): string {
+// `under`: what a pile under the min price does ('hidden', or 'Faint' while
+// Faint is on); `why` replaces it when a rule hides every pile (an Off).
+export function segText (s: StackSeg, names: readonly string[], under = 'hidden', why = ''): string {
   if (s.off) return `${range(s)}: ${names[s.step]}, which is off, so hidden`
-  return `${range(s)}: ${s.step ? names[s.step] : 'hidden (under the min price)'}`
+  if (!s.step && why) return `${range(s)}: ${why}`
+  return `${range(s)}: ${s.step ? names[s.step] : `${under} (under the min price)`}`
 }
