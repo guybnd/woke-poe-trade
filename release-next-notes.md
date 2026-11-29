@@ -1,6 +1,7 @@
 # Next release notes
 
 - Map price check, Trade search: a mod set to Has or Not now colours its whole row (a green or red tint with a solid edge on the left), so you can see at a glance which mods are in the search. Rare-only mods (Mirage, Evocator, Shaper-Touched...) keep their gold text when set, instead of turning green or red.
+- Loot filter, Alt + F card: the At step buttons are folded into Always show. Click Always show again to pick a step from a small list drawn in each step's look, and the button then wears that look (for example "Always show · Big").
 - Path of Exile 2 (experimental): the app now ships PoE 2's item and stat data (from Exiled Exchange 2, credited under Settings › Credits) and loads it only when it runs for PoE 2.
 - Loot filter, Gear weights test drops: the rank chip before a drop's name (R1, R–...) now opens a small menu with each rank's icon, name and points, and a Filter's rank reset when you changed it. A click or right-click on it no longer changes the rank by itself.
 - Loot filter, Rare weights: an identified rare now counts its base rank on top of its mods, so a good base (an exotic one, say) with weak mods can still show. A mark that counts (quality 24%+, fractured, 6-link...) counts instead of the mods when it's worth more. The Alt+F card shows the rank and lets you change it, as for unidentified rares.

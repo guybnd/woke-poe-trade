@@ -1424,10 +1424,13 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await card.locator('[data-currency-card-mode-always]').click()
   await expect(page.locator('[data-currency-card-now]')).not.toContainText('Hidden')
   await overlay.snap('currency card, section off, item always')
-  // Always show at a step you pick (the fold has no Step or Price any more).
-  await card.locator('[data-currency-card-at-4]').click()
+  // Always show at a step you pick: click Always show again for its step list
+  // (Guy's F1); the button then wears that step's look.
+  await card.locator('[data-currency-card-mode-always]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Big' }).click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Big')
-  await expect(card.locator('[data-currency-card-mode-always]')).toBeVisible()
+  await expect(card.locator('[data-currency-card-mode-always]')).toHaveText('Always show · Big')
+  await expect(card.locator('[data-currency-card-mode-always]')).toHaveAttribute('data-currency-card-at', '4')
   // The footer names the last change beside Undo (Guy's U2).
   await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
   await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
