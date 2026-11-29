@@ -968,7 +968,8 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // Per slot: under the min price a slot, no step shows (a 2x3 needs 6 times
   // Small's price), whatever its price says.
   // A guess (no price yet) is held to the line before Strictness at most.
-  if (c.slotV === 1 && it.est && c.estLine != null && it.type !== 'gold') {
+  // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
+  if (c.slotV === 1 && it.est && c.estLine != null && it.type !== 'gold' && it.type !== 'maps') {
     const at = minStack(worth, stepStarts({ ...c, line: c.estLine }, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }
