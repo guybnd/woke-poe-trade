@@ -1685,12 +1685,14 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
   await overlay.snap('loot section rows, wide')
   await page.locator('[data-loot-ground-open]').click()
+  // Its own tab (pick D): a Loot page's link opens it on that class.
   await page.locator('[data-currency-page-ruler] [data-loot-legend-open]').click()
+  await expect(page.getByRole('tab', { name: /^Legend/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
   await page.locator('[data-legend-kind="rares"]').click()
   await expect(page.locator('[data-rare-legend]')).toBeVisible()
   await overlay.snap('loot legend')
-  await page.locator('[data-filter-help-close]').click()
+  await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-loot-legend]')).toHaveCount(0)
 })
 

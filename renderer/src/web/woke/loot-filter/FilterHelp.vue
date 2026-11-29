@@ -5,17 +5,12 @@
   <div :class="$style.page" :style="{ top: `${top}px` }" role="dialog" aria-label="How the filter works" data-filter-help data-no-item-tip="Tutorial text" @mousedown.stop>
     <div :class="$style.head">
       <span :class="$style.title">How the filter works</span>
-      <span :class="$style.seg" role="tablist">
-        <button type="button" role="tab" :aria-selected="view === 'tiles'" :class="{ [$style.segOn]: view === 'tiles' }" @click="view = 'tiles'"><i class="fas fa-circle-question" aria-hidden="true" /> Parts</button>
-        <button type="button" role="tab" :aria-selected="view === 'legend'" :class="{ [$style.segOn]: view === 'legend' }" data-filter-help-legend @click="view = 'legend'"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
-      </span>
       <span class="grow" />
       <WButton size="sm" icon="fas fa-redo" data-filter-help-replay @click="emit('replay')">Replay tour</WButton>
       <WButton size="sm" variant="ghost" data-filter-help-close @click="emit('close')">Close</WButton>
       <button type="button" :class="$style.x" title="Close" aria-label="Close" @click="emit('close')">×</button>
     </div>
-    <LootLegend v-if="view === 'legend'" :config="config" :store="store" />
-    <div v-else :class="$style.tiles">
+    <div :class="$style.tiles">
       <div v-for="t in HELP_TILES" :key="t.id" :class="$style.tile" :data-help-tile="t.id">
         <b :class="$style.name">{{ t.name }}</b>
         <div v-if="t.picture === 'steps'" :class="$style.pic" aria-hidden="true">
@@ -35,8 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
-import LootLegend from './LootLegend.vue'
+import { onBeforeUnmount } from 'vue'
 import type { LootFilterStore } from './store'
 import { WButton, WKbd } from '../ui'
 import LabelPreview from './LabelPreview.vue'
@@ -47,15 +41,12 @@ import { HELP_TILES } from './filter-tour'
 import type { HelpTile } from './filter-tour'
 import type { LootFilterWidget } from './widget'
 
-const props = defineProps<{
+defineProps<{
   config: LootFilterWidget
   store: LootFilterStore
   // The window's title bar height: the page sits under it.
   top: number
-  // Open on the Legend.
-  legend?: boolean
 }>()
-const view = ref<'tiles' | 'legend'>(props.legend ? 'legend' : 'tiles')
 const emit = defineEmits<{ (e: 'close' | 'replay'): void, (e: 'show', t: HelpTile): void }>()
 
 const PICTURE_STEPS: CStep[] = [1, 2, 3, 4, 5]
