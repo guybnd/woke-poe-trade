@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-753
 title: 'Preview: Every step pile (a few drops from each step)'
-status: In Progress
+status: Done
 priority: None
 effort: S
 assignee: unassigned
@@ -14,6 +14,54 @@ history:
     user: Agent
     date: '2026-11-29T11:48:01.582Z'
     comment: Created ticket.
+    id: a-2026-11-29t11-48-01-582z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1161 merged: Every step pile, Real pile switch, per-step counts, What's
+      new line. Review findings fixed, checks green.
+    date: '2026-11-29T12:25:46.749Z'
+    completionComment: true
+    id: c-2026-11-29t12-25-46-749z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-11-29T12:25:46.749Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1161: Preview Every step pile (pick B), Real pile switch,
+      per-step counts, What's new line. Reviewer's 8 findings fixed; cloud
+      checks green.
+    completionComment: true
+    date: '2026-11-29T12:25:51.036Z'
+    id: c-2026-11-29t12-25-51-036z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-29T12:25:52.108Z'
+needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1161'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 > **TL;DR** The filter Preview drops a few items from every step, Hidden to Tink, by default; Real pile keeps the old weighted pile. Guy's "ok" on the mock taken as pick B (recommended).
 
