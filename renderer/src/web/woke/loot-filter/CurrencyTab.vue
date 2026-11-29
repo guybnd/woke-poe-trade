@@ -488,7 +488,8 @@ const sel = ref<string | null>(null)
 // Once its item is listed (prices can come in after the tab opens).
 let focused: string | null = null
 watch([() => props.focusItem, () => items.value.length], ([name]) => {
-  if (!name || name === focused || !items.value.some(i => i.name === name)) return
+  if (!name) { focused = null; return }
+  if (name === focused || !items.value.some(i => i.name === name)) return
   focused = name
   goTo(name).catch(() => {})
 }, { immediate: true })

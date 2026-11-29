@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Preview: clicking a dropped label now opens that item's own row (Chaos Orb on Loot › Currency, a rare on Gear › Rare gear, a levelling drop on Loot › Levelling), the same place Alt+F's Go to rule takes you. It used to open an old tier editor left over from NeverSink filters. Picks in the search box, and rule links on Loot › Jewels, Gear › Ranks and the Alt+F card, go to the item's row too.
 - Loot filter: an overrides chip beside the Strictness slider counts what you set by hand that Strictness doesn't move (a step, Off or Always, a Collecting star, a supply stack) and opens the Always on page. The first time you change Strictness in a run, the note says your overrides stay as they are, and a Strictness change by slider or hotkey now says when it saved your unsaved edits with it. The All loot line says how many pages and sections set their own steps or ruler, and opens Always on.
 - Loot filter, Rare gear: at high Gear lines (Uber, Uber+) rares no longer all look Normal or louder. Normal now starts at least 10 points over the line, and Big and Beam at least 10 over the step under them, so the quiet Small look is always there. Lines at Strict and below are unchanged.
 - Loot filter: switching strictness by hotkey or the Maps ladder now also moves Loot prices when a multiplier was set earlier on a filter file's own level.

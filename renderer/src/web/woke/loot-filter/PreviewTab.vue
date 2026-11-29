@@ -72,7 +72,7 @@ import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { levelsOn } from './widget'
-import type { FilterDoc } from './parse'
+import type { FilterBlock, FilterDoc } from './parse'
 import { defaultTextColour, rollDrops } from './drops'
 import type { Drop } from './drops'
 import { filterClasses, searchFacts } from './item-search'
@@ -96,7 +96,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'open-rule', rule: { type: string, tier: string | null }): void
+  (e: 'open-rule', rule: { type: string, tier: string | null, facts?: ItemFacts | null, block?: FilterBlock | null, levelling?: boolean }): void
   (e: 'drop-pick', key: string): void
 }>()
 
@@ -318,7 +318,9 @@ function describe (d: ShownDrop): string {
 }
 
 function clickDrop (d: ShownDrop) {
-  if (d.type) emit('open-rule', { type: d.type, tier: d.tier })
+  // The item and its rule go along: a Loot step rule opens the item's own
+  // row, as Alt+F's Go to rule does (Guy's pick A).
+  if (d.type) emit('open-rule', { type: d.type, tier: d.tier, facts: d.drop.facts, block: d.block, levelling: d.levelling })
 }
 
 async function play (id: string, volume: number) {

@@ -423,7 +423,7 @@ import { WEIGHT_TYPE } from './weights'
 import { gearRanksAsk, takeRanksAsk } from './gear-drag'
 import { GEAR_TYPE } from './gear'
 import LookStrip from './LookStrip.vue'
-import { ownActions } from './look'
+import { LOOK_RULE_TYPE, ownActions } from './look'
 import RuleBuilder from './RuleBuilder.vue'
 import { RULE_TYPE, nameCheck, newRule, ruleProblem, ruleSummary } from './rules'
 import type { OwnRule } from './rules'
@@ -442,7 +442,7 @@ import { baseTipRef } from './base-tip'
 import type { RehomeOption } from './edits'
 import type { FilterEdit, StylePatch } from './edits'
 import { ruleLabel, tierName } from './parse'
-import type { FilterCondition, Visibility } from './parse'
+import type { FilterBlock, FilterCondition, Visibility } from './parse'
 import { tierLabel } from './names'
 import { tierMoveEntries as sharedTierMoveEntries, useTierMove } from './tier-move'
 import AddItemField from './AddItemField.vue'
@@ -1064,12 +1064,18 @@ function discard () {
   if (undo) toast(`Discarded ${n ? countOf(n, 'change') : 'your changes'}, back to your last save`, { anchor: panel.value?.el, undo })
 }
 
-function openRule (rule: { type: string, tier: string | null, base?: string }) {
+// A jump to a rule can carry the item and the block that caught it, so a Loot
+// step rule (one rule for many sections) opens the item's own row.
+interface RuleJump { type: string, tier: string | null, base?: string, facts?: ItemFacts | null, block?: FilterBlock | null, levelling?: boolean }
+
+function openRule (rule: RuleJump) {
+  if (ours.value) { openOwn(rule, true).catch(() => {}); return }
   if (rule.tier) jumpTo(rule.type, rule.tier, rule.base)
   else { rememberPlace(); search.value = ''; tab.value = 'rules'; selectGroup(rule.type) }
 }
 
 function jumpTo (type: string, t: string, base?: string) {
+  if (ours.value) { openRule({ type, tier: t, base }); return }
   rememberPlace()
   goTo(type, t, base)
 }
@@ -1091,18 +1097,58 @@ watch(() => props.focus, (f) => {
   if (!f) return
   // The Drop tiers table's own rules live on that tab, while it has one.
   if (f.type === GEAR_TYPE && !ours.value) { tab.value = 'gear'; return }
-  if (f.type === GEAR_TYPE || f.type === WEIGHT_TYPE || f.type === CURRENCY_TYPE) {
-    // The rule's tier says which page to open (Alt+F's "Open on the Loot
-    // tab"); once, so opening the tab later starts where it always does. The
-    // old Drop tiers table's rules open on Rare gear; special gear's rows are
-    // on the Gear tab (Guy's pick B).
-    tabFocus.value = f.type === GEAR_TYPE ? 'rares' : f.tier || null
-    tab.value = f.type === CURRENCY_TYPE && !/^cat:sg[a-z]+:/.test(f.tier ?? '') ? 'currency' : 'weights'
-    focusTab = tab.value
-    return
-  }
+  if (openOnTab(f)) return
+  // Our own filter has no Rules page: Alt+F's other rules land where they live.
+  if (ours.value) { openOwn({ type: f.type, tier: f.tier }).catch(() => {}); return }
   goTo(f.type, f.tier)
 }, { immediate: true })
+
+// A Loot, Gear or Drop tiers rule opens on its tab. The rule's tier says which
+// page (Alt+F's "Open on the Loot tab"); once, so opening the tab later starts
+// where it always does. The old Drop tiers table's rules open on Rare gear;
+// special gear's rows are on the Gear tab (Guy's pick B).
+function openOnTab (f: { type: string, tier: string | null }): boolean {
+  if (f.type !== GEAR_TYPE && f.type !== WEIGHT_TYPE && f.type !== CURRENCY_TYPE) return false
+  const at = f.type === GEAR_TYPE ? 'rares' : f.tier || null
+  const to = f.type === CURRENCY_TYPE && !/^cat:sg[a-z]+:/.test(f.tier ?? '') ? 'currency' : 'weights'
+  // The same row again (the search box on the Loot tab): clear it first, so
+  // the tab sees a change and scrolls there once more.
+  if (tab.value === to && tabFocus.value === at && at) { tabFocus.value = null; nextTick(() => { tabFocus.value = at }).catch(() => {}) } else tabFocus.value = at
+  tab.value = to
+  focusTab = to
+  return true
+}
+
+// Where a rule opens on our own filter (Guy's pick A, WOKEPOET-763). It has no
+// Rules page (that's the filter-file editor), so every jump lands on the tab
+// that owns the item: a Loot step rule on the item's own row, as Alt+F's Go to
+// rule does, levelling on Loot › Levelling, your rules on Your rules, the
+// look on Style. A rule with no page of its own says so and stays put.
+// A newer jump wins over one still loading the Loot row lookup.
+let jumpSeq = 0
+async function openOwn (r: RuleJump, remember = false) {
+  const seq = ++jumpSeq
+  let type = r.type
+  let tier = r.tier
+  let block = r.block ?? null
+  // An item's own rule (Always show / Hide from Preview or Alt+F) belongs to
+  // the rule it was made from.
+  const made = type === OWN_RULE_TYPE && block?.editId != null ? props.config.edits.find((e): e is Extract<FilterEdit, { kind: 'item' }> => e.id === block!.editId && e.kind === 'item') : undefined
+  if (made) { type = made.type; tier = made.tier; block = block && { ...block, type, tier } }
+  if (r.levelling || type === 'woke->levelling' || type === 'woke->build') { type = CURRENCY_TYPE; tier = 'levelling' } else if (type === CURRENCY_TYPE && /^s[0-5]$/.test(tier ?? '') && r.facts && block) {
+    const { lootPlaceOf } = await import('./loot-place')
+    if (seq !== jumpSeq) return
+    const p = lootPlaceOf(props.store, r.facts, block)
+    if (p) tier = `cat:${p.cat}:${p.name}`
+  }
+  if (type === RULE_TYPE) { type = CURRENCY_TYPE; tier = 'own' }
+  const lands = type === LOOK_RULE_TYPE || type === GEAR_TYPE || type === WEIGHT_TYPE || type === CURRENCY_TYPE
+  // Back and a cleared search only when it goes somewhere.
+  if (lands) { if (remember) rememberPlace(); search.value = '' }
+  if (type === LOOK_RULE_TYPE) { tab.value = 'style'; return }
+  if (openOnTab({ type, tier })) return
+  toast(`${ruleLabel(r.type, r.tier)} has no page of its own`, { anchor: panel.value?.el })
+}
 
 watch(tab, t => { if (focusTab && t !== focusTab) { focusTab = null; tabFocus.value = null } })
 
