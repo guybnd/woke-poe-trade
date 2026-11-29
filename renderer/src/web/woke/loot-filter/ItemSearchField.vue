@@ -13,7 +13,7 @@
         <img v-if="r.icon" :src="r.icon" :class="$style.art" alt="">
         <span v-else :class="$style.art" />
         <span :class="$style.text">
-          <LabelPreview :text="r.text" :actions="r.match.actions" :visibility="r.match.visibility" :extras="false" style="max-width: 100%; overflow: hidden;" />
+          <LabelPreview :text="r.text" :actions="r.match.actions" :visibility="r.match.visibility" :default-text="r.def" :extras="false" style="max-width: 100%; overflow: hidden;" />
           <span class="w-dim text-xs w-trunc">{{ r.line }}</span>
         </span>
       </button>
@@ -31,6 +31,8 @@ import { baseIcon } from './label-style'
 import { matchItem } from './match'
 import type { MatchResult } from './match'
 import { itemFacts } from './item-facts'
+import { defaultTextColour } from './drops'
+import type { Colour } from './edits'
 import type { FilterRarity, ItemFacts } from './item-facts'
 import { parseClipboard } from '@/parser'
 import { filterClasses, itemCatalog, searchFacts, searchItems } from './item-search'
@@ -53,7 +55,7 @@ const hl = ref(0)
 const rarity = ref<FilterRarity>('Rare')
 
 // `facts`: a pasted copy, matched as it is, mods and all.
-interface Row { item: SearchItem, text: string, line: string, title: string, icon: string | null, match: MatchResult, facts?: ItemFacts }
+interface Row { item: SearchItem, text: string, line: string, title: string, icon: string | null, match: MatchResult, facts?: ItemFacts, def?: Colour }
 
 // The last item pasted, while the box still shows its title.
 const pasted = ref<{ query: string, item: SearchItem, facts: ItemFacts } | null>(null)
@@ -83,7 +85,9 @@ const rows = computed<Row[]>(() => {
       line: `${who}${hidden}${rule}`,
       title: `${item.name}, as it drops in an area of level ${props.areaLevel}`,
       icon: item.kind === 'Unique' ? (gameIcon(item.name, 'UNIQUE') ?? baseIcon(item.baseType)) : (baseIcon(item.baseType) ?? baseIcon(item.name)),
-      match
+      match,
+      // A rule with no text colour shows the game's own for the item.
+      def: defaultTextColour(facts)
     }
   })
   return copy ? [pastedRow(doc, copy), ...found] : found
@@ -103,7 +107,8 @@ function pastedRow (doc: FilterDoc, copy: { item: SearchItem, facts: ItemFacts }
     title: `${facts.name || copy.item.name}, as you copied it, with its mods`,
     icon: baseIcon(copy.item.baseType),
     match,
-    facts
+    facts,
+    def: defaultTextColour(facts)
   }
 }
 
