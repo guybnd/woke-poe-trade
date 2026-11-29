@@ -109,7 +109,8 @@ const MARKS: Partial<Record<LookKey, Partial<WeightItem>>> = {
   fated: { fated: true },
   mirr: { mirrored: true },
   corr: { corruption: 'plain' },
-  tier: { tier: 5 }
+  tier: { tier: 5 },
+  i86: { itemLevel: 86 }
 }
 
 const sections = computed(() => {

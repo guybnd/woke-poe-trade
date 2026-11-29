@@ -31,6 +31,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'loot-filter-ilvl86-lime', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: item level 86 rares show lime text, so you can tell them apart before picking them up' },
   { id: 'loot-filter-gear-strictness', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Strictness moves the Gear line too, so the Maps ladder tightens rares; drag the line for your own bias' },
   { id: 'loot-filter-preview-steps', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Preview drops a few items from every step, Small to Tink; Real pile shows what really falls' },
   { id: 'loot-filter-discard', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Discard throws away unsaved changes, Undo names your last one, and hover lists them all' },

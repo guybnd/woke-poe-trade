@@ -129,7 +129,7 @@ describe('rare weights', () => {
     const bases = filterBases(doc).filter(b => b.cls && BASE_FACTS[b.name])
     const { it } = randomRare(rng(5), bases)
     const w = on(() => {})
-    const text = (rarity: 'Rare' | 'Magic' | 'Normal', rank: RankKey) => weightLook({ ...it, rarity, rank }, w.look, 2).find(a => a.key === 'SetTextColor')?.args.join(' ')
+    const text = (rarity: 'Rare' | 'Magic' | 'Normal', rank: RankKey) => weightLook({ ...it, rarity, rank, itemLevel: 84 }, w.look, 2).find(a => a.key === 'SetTextColor')?.args.join(' ')
     expect(text('Rare', 'r1')).toBe('255 165 0 255')
     expect(text('Rare', 'r3')).toBe('255 255 119 255')
     expect(text('Rare', 'r0')).toBe('190 180 60 255')
@@ -141,11 +141,11 @@ describe('rare weights', () => {
     expect(big.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Purple', 'Hexagon'])
     expect(big.find(a => a.key === 'PlayEffect')?.args).toEqual(['Purple'])
     // A valuable exotic (Tink level): Tink's red icon (hexagon) and beam.
-    const top = weightLook({ ...it, rarity: 'Rare', rank: 'x1' }, w.look, 2)
+    const top = weightLook({ ...it, rarity: 'Rare', rank: 'x1', itemLevel: 84 }, w.look, 2)
     expect(top.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Red', 'Hexagon'])
     expect(top.find(a => a.key === 'PlayEffect')?.args).toEqual(['Red'])
     // Drop tier: a gold edge from tier 2; fractured white; corrupted a red edge on the step ground.
-    const plain = { ...it, rarity: 'Rare' as const, rank: 'r2' as const, corruption: 'no' as const, quality: 0, fractured: false, synthesised: false, influenced: false, eldritch: false, abyssal: false, enchanted: false, links: 0, crucible: false, strands: 0, fated: false, mirrored: false }
+    const plain = { ...it, itemLevel: 84, rarity: 'Rare' as const, rank: 'r2' as const, corruption: 'no' as const, quality: 0, fractured: false, synthesised: false, influenced: false, eldritch: false, abyssal: false, enchanted: false, links: 0, crucible: false, strands: 0, fated: false, mirrored: false }
     const at = (x: Partial<WeightItem>, k: string) => weightLook({ ...plain, ...x }, w.look, 2).find(a => a.key === k)?.args.join(' ')
     expect(at({ tier: 1 }, 'SetBorderColor')).toBeUndefined()
     expect(at({ tier: 5 }, 'SetBorderColor')).toBe('255 215 0 255')
@@ -155,8 +155,35 @@ describe('rare weights', () => {
     expect(at({ tier: 1, corruption: 'plain' }, 'SetBackgroundColor')).toBe('20 20 0 255')
     // Saved looks move once: Corrupted off the background onto the edges, Drop tier added.
     const old = normalizeWeights({ look: { border: ['qual', 'fract'], bg: ['corr', 'score'], text: ['exotic', 'rarity'] }, v: 3 } as never).look
-    expect(old).toEqual({ border: ['qual', 'fract', 'corr', 'tier'], bg: ['score'], text: ['exotic', 'rarity'] })
+    expect(old).toEqual({ border: ['qual', 'fract', 'corr', 'tier'], bg: ['score'], text: ['i86', 'exotic', 'rarity'] })
     expect(normalizeWeights({ look: { border: [], bg: ['corr', 'score'], text: [] }, v: 4 } as never).look.bg).toEqual(['corr', 'score'])
+  })
+
+  it('item level 86 rares get lime text first, Decent is deep teal (Guy 2026-11-29)', () => {
+    const doc = parseFilter(SEMI)
+    const bases = filterBases(doc).filter(b => b.cls && BASE_FACTS[b.name])
+    const { it } = randomRare(rng(5), bases)
+    const w = on(() => {})
+    const plain = { ...it, rarity: 'Rare' as const, rank: 'r2' as const, corruption: 'no' as const, quality: 0, fractured: false, synthesised: false, influenced: false, eldritch: false, abyssal: false, enchanted: false, links: 0, crucible: false, strands: 0, fated: false, mirrored: false, tier: 1 }
+    const at = (x: Partial<WeightItem>, k: string, step: 1 | 2 | 3 | 4 = 2) => weightLook({ ...plain, ...x }, w.look, step).find(a => a.key === k)?.args.join(' ')
+    expect(at({ itemLevel: 86 }, 'SetTextColor')).toBe('190 255 0 255')
+    expect(at({ itemLevel: 85 }, 'SetTextColor')).toBe('255 210 40 255')
+    // Over the exotic pink; the valuable exotic's Tink look still wins.
+    expect(at({ itemLevel: 86, rank: 'x2' }, 'SetTextColor')).toBe('190 255 0 255')
+    expect(at({ itemLevel: 86, rank: 'x1' }, 'SetTextColor')).not.toBe('190 255 0 255')
+    // Rares only, and the border stays the marks'.
+    expect(at({ itemLevel: 86, rarity: 'Magic' }, 'SetTextColor')).not.toBe('190 255 0 255')
+    expect(at({ itemLevel: 86, fractured: true }, 'SetBorderColor')).toBe('255 255 255 255')
+    expect(at({ itemLevel: 86 }, 'SetBackgroundColor', 3)).toBe('0 58 72 255')
+    // Saved v4 looks get the row once, first; a v5 look without it stays so.
+    expect(normalizeWeights({ look: { border: ['qual'], bg: ['score'], text: ['rarity'] }, v: 4 } as never).look.text).toEqual(['i86', 'rarity'])
+    expect(normalizeWeights({ look: { border: ['i86'], bg: ['score'], text: ['rarity'] }, v: 4 } as never).look).toEqual({ border: ['i86'], bg: ['score'], text: ['rarity'] })
+    expect(normalizeWeights({ look: { border: [], bg: ['score'], text: ['rarity'] }, v: 5 } as never).look.text).toEqual(['rarity'])
+    // In the written filter: an 86 rare's last text colour is lime.
+    applyWeights(doc, w)
+    const deco = doc.blocks.filter(b => b.kind === 'block' && b.comment?.includes('text for item level 86'))
+    expect(deco.length).toBeGreaterThan(0)
+    expect(deco.length).toBeLessThanOrEqual(2)
   })
   for (const need of [0.25, 2, 4, 16, 64]) {
     it(`every rare lands on its weight's step (line ${need})`, () => {
