@@ -60,7 +60,7 @@ const FIELD_PAGE: Partial<Record<keyof CurrencySettings, SharePart>> = {
   notAvg: 'uniques'
 }
 // Never shared: worked out on the fly.
-const SKIP_FIELDS = new Set(['sizeOn'])
+const SKIP_FIELDS = new Set(['sizeOn', 'estLine'])
 // Loot fields keyed by section even though they look like plain objects of
 // settings: none so far. Fields keyed by step ('steps') are All loot.
 const BY_STEP = new Set(['steps'])

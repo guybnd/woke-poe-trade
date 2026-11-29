@@ -885,7 +885,7 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
   if (c.slotV === 1) {
     const k = slotMult(shownLevel(c, strictness))
     const g = c.mult ?? strictMult(levelOf(strictness))
-    return { ...c, sizeOn: false, line: c.line * k, gold: g === 1 ? c.gold : c.gold.map(v => Math.max(1, Math.round(v * g))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
+    return { ...c, sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold: g === 1 ? c.gold : c.gold.map(v => Math.max(1, Math.round(v * g))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
   }
   const m = c.mult ?? strictMult(levelOf(strictness))
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
@@ -967,8 +967,17 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   const out = it.type === 'gold' ? [...c.gold] as Array<number | null> : stepStarts(c, it.cat).map(at => minStack(worth, at, c.from[1]))
   // Per slot: under the min price a slot, no step shows (a 2x3 needs 6 times
   // Small's price), whatever its price says.
-  if (c.slotV === 1 && it.type !== 'gold') {
-    const floor = minStack(worth, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
+  // A guess (no price yet) is held to the line before Strictness at most.
+  if (c.slotV === 1 && it.est && c.estLine != null && it.type !== 'gold') {
+    const at = minStack(worth, stepStarts({ ...c, line: c.estLine }, it.cat)[0], c.from[1])
+    if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
+  }
+  // A guessed price never hides an item for its size, and a unique base is
+  // judged by the dearest unique that drops on it (its average is often a
+  // cheap one's): the floor only hides what can't be worth its slots.
+  if (c.slotV === 1 && it.type !== 'gold' && !it.est && slotsOf(it) > 1) {
+    const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
+    const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
   const supply = e?.supply ?? (it.free || mode === 'always' ? 1 : null)

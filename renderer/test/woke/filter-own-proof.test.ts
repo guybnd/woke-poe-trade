@@ -194,7 +194,10 @@ describe('our own filter against NeverSink Very strict', () => {
   // What today's filter shows and is worth something still shows with no
   // NeverSink file underneath, with real prices and with none at all.
   it.each(['real', 'none'] as Prices[])('never hides a valuable item today\'s filter shows (%s prices)', kind => {
-    const lost = [...rows[kind], ...ruleRows[kind]].filter(r => valuable(r) && r.today.shown && !r.ours.shown).map(show)
+    // Per slot (Guy's F1) hides a big unique our prices call cheap (today
+    // only Small or Normal) when it isn't worth its slots: on purpose.
+    const perSlot = (r: Row) => /^woke->currency\/s[12]$/.test(r.today.rule) && r.ours.rule === 'woke->currency/s0' && /unique/i.test(r.label)
+    const lost = [...rows[kind], ...ruleRows[kind]].filter(r => valuable(r) && r.today.shown && !r.ours.shown && !perSlot(r)).map(show)
     expect(lost).toEqual([])
   })
 

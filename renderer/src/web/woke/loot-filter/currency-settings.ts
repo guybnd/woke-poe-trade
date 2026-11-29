@@ -98,6 +98,10 @@ export interface CurrencySettings {
   sizeCut?: 'on' | 'off'
   // Worked out by scaled() from sizeCut and the strictness; never saved.
   sizeOn?: boolean
+  // Per slot, worked out by scaled(); never saved: the line before
+  // Strictness, which a guessed price is held to (a guess never hides for
+  // being stricter than Semi-strict).
+  estLine?: number
   // 1: Strictness sets a min price per inventory slot and the step prices
   // stay where you put them (Guy's pick F1, 2026-11-29). 0: saved before,
   // when every step price moved ×1.25 a level; the store moves it once
