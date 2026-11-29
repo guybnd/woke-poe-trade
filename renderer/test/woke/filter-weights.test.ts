@@ -140,9 +140,9 @@ describe('rare weights', () => {
     expect(big.find(a => a.key === 'SetBackgroundColor')?.args.join(' ')).toBe('47 0 74 255')
     expect(big.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Purple', 'Hexagon'])
     expect(big.find(a => a.key === 'PlayEffect')?.args).toEqual(['Purple'])
-    // A valuable exotic (Tink level): Tink's red star and beam.
+    // A valuable exotic (Tink level): Tink's red icon (hexagon) and beam.
     const top = weightLook({ ...it, rarity: 'Rare', rank: 'x1' }, w.look, 2)
-    expect(top.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Red', 'Star'])
+    expect(top.find(a => a.key === 'MinimapIcon')?.args).toEqual(['0', 'Red', 'Hexagon'])
     expect(top.find(a => a.key === 'PlayEffect')?.args).toEqual(['Red'])
   })
   for (const need of [0.25, 2, 4, 16, 64]) {

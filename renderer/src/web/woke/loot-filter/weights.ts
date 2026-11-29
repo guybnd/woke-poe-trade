@@ -376,9 +376,9 @@ export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need'
 
 // The look the filter gives this item at this step: the step's loudness and
 // each channel's colour.
-// A valuable exotic (Tink level, about a divine) gets Tink's red star and
-// beam (Guy 2026-11-29), on the rules a score channel splits it out of.
-const tinkIcon = (acts: FilterAction[]): FilterAction[] => [...acts.filter(x => x.key !== 'MinimapIcon' && x.key !== 'PlayEffect'), a('PlayEffect', 'Red'), a('MinimapIcon', 0, 'Red', 'Star')]
+// A valuable exotic (Tink level, about a divine) gets Tink's red icon (gear's
+// hexagon) and beam (Guy 2026-11-29), on the rules a score channel splits it out of.
+const tinkIcon = (acts: FilterAction[]): FilterAction[] => [...acts.filter(x => x.key !== 'MinimapIcon' && x.key !== 'PlayEffect'), a('PlayEffect', 'Red'), a('MinimapIcon', 0, 'Red', 'Hexagon')]
 const splitsTop = (look: Record<LookChannel, readonly LookKey[]>, step: Step) => LOOK_CHANNELS.some(x => look[x.key].includes('score') && STEP_PAINT[x.key][step])
 export function weightLook (it: WeightItem, look: Record<LookChannel, readonly LookKey[]>, step: Step): FilterAction[] {
   if (step === 0) return stepActions(0)
