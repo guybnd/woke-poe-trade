@@ -198,7 +198,9 @@ const PRICE_HELP = `The price the filter uses: poe.ninja's, yours if you set one
 - A stack counts for more than one, up to a full stack.
 - Click it to type your own; ↺ goes back.
 - The bias changes what it counts as.`
-const ALL_HELP = 'Its worth lands on a step All loot turns off. Turn that step on in the Loot tab, or set this item to Always show.'
+const ALL_HELP = computed(() => pileStep.value !== 0
+  ? `Its worth lands on a step ${offWho.value} turns off. Turn that step on in the Loot tab, or set this item to Always show.`
+  : 'Its worth is under Small. Raise its price or bias, lower the steps in the Loot tab, or set this item to Always show.')
 const UNIQUES_HELP = `Every unique this base can drop as, with its chance, price and the step that price gets.
 - The base is priced by the average drop.
 - Untick a unique to leave it out of the average (a special drop you never see).
@@ -320,9 +322,10 @@ const starts = computed(() => stepStarts(eff.value, it.value?.cat ?? ''))
 // less, so the card's steps and the filter's agree (a 2x2 unique at 5c
 // counted 3.75c, hid with Normal off, and Can be said Decent).
 const cut = computed(() => it.value && edit.value.step == null && fixed.value == null ? sizeCutNow(it.value, eff.value) : 1)
-const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price at this Strictness (Loot › Size cut).` : '')
+const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price while the size cut is on (Loot › Size cut).` : '')
 // Who turns a step off for this item: its section, its page, or All loot.
-const PAGE_NAMES: Record<string, string> = { currency: 'Currency', fragments: 'Fragments', cards: 'Cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', gold: 'Gold' }
+// The Loot pages' own names (CurrencyTab's KIND_NAME).
+const PAGE_NAMES: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Special maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Life and mana flasks' }
 const offWho = computed(() => {
   const c = it.value?.cat ?? ''
   if (cfg.value.offBy[c]) return catName.value
@@ -440,6 +443,7 @@ const whyLine = computed(() => {
   if (secHides.value) return `${catName.value}: Always hide`
   const s = shown.value
   if (fixed.value != null) return s ? `Set step: ${CSTEP_NAMES[s]} (no price can judge it)` : ''
+  if (edit.value.step != null) return s ? `Set to ${CSTEP_NAMES[s]}` : ''
   const w = `Counts ${chaosText(liveWorth.value)}${[biased.value ? 'bias' : '', cut.value < 1 ? `${it.value?.size} size cut` : ''].filter(Boolean).map((x, n) => n ? ` and ${x}` : ` with ${x}`).join('')}`
   if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}` : `${w} → ${CSTEP_NAMES[s]}`
   const p = pileStep.value
