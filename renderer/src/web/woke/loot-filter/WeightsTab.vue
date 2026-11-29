@@ -183,7 +183,7 @@ Only this profile. Your own rules, build rules and presets still win." />
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
 import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef, watch } from 'vue'
-import { WButton, WChip, WInfo, WToggle, vItemTip } from '../ui'
+import { WButton, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
 import RareLegend from './RareLegend.vue'
