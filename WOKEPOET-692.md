@@ -27,5 +27,6 @@ subtasks:
   - WOKEPOET-694
   - WOKEPOET-695
   - WOKEPOET-697
+  - WOKEPOET-741
 ---
 Epic, milestone 1 of retiring NeverSink: our own item lists from game data and our own price guesses, so the Loot tab no longer depends on NeverSink's BaseType lists or tier guesses.
