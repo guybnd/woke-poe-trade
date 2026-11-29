@@ -6,6 +6,7 @@
   <b :class="$style.val" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
   <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
   <StrictnessMenu :store="store" :config="config" />
+  <button v-if="mine && openAlways" type="button" :class="$style.ov" :title="`What you set by hand that Strictness doesn't move: ${mine}. Open Always on`" data-loot-overrides @click="openAlways()">{{ mine }} override{{ mine === 1 ? '' : 's' }}</button>
 </template>
 
 <script setup lang="ts">
@@ -15,8 +16,10 @@
 // level ours to set it sets that level (the Maps ladder and the in-game
 // hotkeys step the same one); on a filter file's own level it sets a
 // multiplier the Gear line follows too (store.lineLevel).
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { WButton, toast } from '../ui'
+import { alwaysLists, mineCount } from './always-on'
+import { runNotes } from './run-notes'
 import StrictnessMenu from './StrictnessMenu.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -34,6 +37,10 @@ const c = computed(() => props.config.presets.currency)
 const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
 const lvlNow = computed(() => shownLevel(c.value, props.store.doc.value?.strictness ?? null))
 const dragLvl = ref<number | null>(null)
+// The overrides chip (Guy's B2): opens the Loot tab's Always on page, where
+// it's offered (not on the Gear tab).
+const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
+const mine = computed(() => c.value.on ? mineCount(alwaysLists(c.value, props.store.currencyItems.value)) : 0)
 async function setLevel (n: number) {
   const ns = props.config.neversink
   if (!levelsOn(props.config)) {
@@ -46,9 +53,18 @@ async function setLevel (n: number) {
   const auto = props.config.strictAuto
   const wasPaused = auto.paused
   if (auto.on) auto.paused = true
+  const hadEdits = props.store.userDirty()
   const undo = await props.store.setLevel(n).catch(() => null)
   dragLvl.value = null
-  if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}`, { undo: () => { auto.paused = wasPaused; undo() } })
+  if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}${levelNote(mine.value, hadEdits)}`, { undo: () => { auto.paused = wasPaused; undo() } })
+}
+// Said once a run (Guy's B2): what you set by hand stays where it is. And
+// a switch saves the file, so unsaved edits went with it: say so.
+function levelNote (overrides: number, hadEdits: boolean): string {
+  const out: string[] = []
+  if (overrides && openAlways && !runNotes.overrides) { runNotes.overrides = true; out.push(`your ${overrides} override${overrides === 1 ? '' : 's'} stay as they are`) }
+  if (hadEdits) out.push('your unsaved edits were saved with it')
+  return out.length ? `. ${out.join('; ').replace(/^./, x => x.toUpperCase())}.` : ''
 }
 // The Gear line at that level, in points (×2 = +10).
 function gearLine (n: number) {
@@ -70,5 +86,7 @@ const strictLine = computed(() => {
 <style module>
 .lab { color: #e2d3ad; font-size: var(--w-fs-sm); }
 .range { width: min(22rem, 100%); accent-color: var(--w-accent, #c8a565); }
+.ov { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid var(--w-accent, #c8a565); color: var(--w-accent, #c8a565); background: none; cursor: pointer; white-space: nowrap; }
+.ov:focus-visible { outline: 2px solid var(--w-accent, #c8a565); outline-offset: 1px; }
 .val { font-size: var(--w-fs-sm); color: var(--w-accent, #c8a565); min-width: 6.5em; font-variant-numeric: tabular-nums; }
 </style>
