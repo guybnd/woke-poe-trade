@@ -1989,6 +1989,27 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   expect(label).toBeTruthy()
 })
 
+// The Always on page (Guy's A1, 2026-11-29): what Strictness and prices don't
+// decide, in one list, with Reset on what you set.
+test('Always on: lists Always sections and rows you set, and Reset takes one back', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, items: { 'Divine Orb': { step: 5 }, 'Portal Scroll': { step: 0 } }, catMode: { tattoos: 'off' } } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await page.locator('[data-loot-class="always"]').click()
+  const always = page.locator('[data-always-on]')
+  await expect(always).toBeVisible()
+  await expect(always.locator('[data-always-group="sections"]')).toContainText('Boss drops')
+  await expect(always.locator('[data-always-row="step:Divine Orb"]')).toContainText('Tink')
+  await overlay.snap('always on page')
+  await always.locator('[data-always-tab="hidden"]').click()
+  await expect(always.locator('[data-always-row="sec:tattoos"]')).toBeVisible()
+  await expect(always.locator('[data-always-row="hid:Portal Scroll"]')).toBeVisible()
+  await always.locator('[data-always-row="hid:Portal Scroll"]').getByRole('button', { name: 'Reset' }).click()
+  await expect(always.locator('[data-always-row="hid:Portal Scroll"]')).toHaveCount(0)
+})
+
 // NeverSink retired (Guy's full cut, 2026-11-28): with no filter file at all,
 // our own filter loads, strictness works on it, and a save writes our file.
 test('our own filter: no file needed, strictness on the Loot tab, saved as our file', async ({ overlay, fakeApp }) => {
