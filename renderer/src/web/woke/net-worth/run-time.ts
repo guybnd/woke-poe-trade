@@ -13,6 +13,10 @@ export interface RunTime {
   ms: Record<PlayState, number>
   // Boss arenas opened in the run (Maven, Uber Elder...).
   fights: number
+  // Maps opened in the run, by the same rule as Net worth's per hour
+  // (play-time.ts): counted from Client.txt itself, so a run counts its maps
+  // with Session story off too (it used to read 0).
+  maps: number
 }
 
 // By the run's start: the live run and a past one opened in the Runs view
@@ -40,7 +44,8 @@ export async function runTimeIn (startAt: number, now: number): Promise<RunTime 
   keptBy.delete(startAt)
   keptBy.set(startAt, next)
   while (keptBy.size > KEEP) keptBy.delete(keptBy.keys().next().value!)
-  return { ms: timeIn(marksUntil(next.marks, now), startAt, now), fights: next.marks.fights.filter(at => at >= startAt && at <= now).length }
+  const inRun = (at: number) => at >= startAt && at <= now
+  return { ms: timeIn(marksUntil(next.marks, now), startAt, now), fights: next.marks.fights.filter(inRun).length, maps: next.marks.maps.filter(inRun).length }
 }
 
 // The read, unless the split kept with the run has more play in it: a past
@@ -52,7 +57,7 @@ export function timeOrKept (read: RunTime | null, kept: Record<PlayState, number
   const played = (t: Record<PlayState, number>) => t.map + t.play + t.hub
   if (!kept || !(played(kept) > 0)) return read
   const readPlay = read ? played(read.ms) : 0
-  return readPlay === 0 || (stopped && played(kept) > readPlay) ? { ms: kept, fights: read?.fights ?? 0 } : read
+  return readPlay === 0 || (stopped && played(kept) > readPlay) ? { ms: kept, fights: read?.fights ?? 0, maps: read?.maps ?? 0 } : read
 }
 
 // Boss fights only (0 without Client.txt).
