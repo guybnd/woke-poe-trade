@@ -67,12 +67,88 @@ export function ownUniqueBlocks (t: OwnTables, find: (base: string) => number | 
 // Expedition artifacts, recombinators, Sentinel power cores, Necropolis
 // coffins, Affliction wisps and retired Delirium orbs. Any of them that turns
 // out to drop still shows, by the fallback rule.
+// Guy's no-longer-drops review (2026-11-29): rows with no poe.ninja price
+// this league or last that poewiki lists as removed or not drop-enabled
+// (old tattoos, Breachstones and their splinters, old Maven's Invitations,
+// Mercenary and Settlers leftovers), plus game-data entries that were never
+// real drops. Divination cards stay (they come back in later leagues).
+const RETIRED_NAMES = [
+  // Currency
+  'Annulment Shard', 'Augmentation Implant', 'Bound Rune', 'Bounty Rune',
+  'Broken Mirror of Kalandra', "Cartographer's Chisel", 'Chaos Shard', 'Charged Compass',
+  'Coin of Desecration', 'Coin of Restoration', 'Corrupt', 'Crystalline Geode',
+  'Deceptive Astrolabe', 'Deregulation Scroll', 'Djinn-Touched Vaal Orb', 'Electroshock Scroll',
+  'Enchant', 'Exalted Implant', 'Exalted Shard', 'Fading Reflecting Mist', 'Fragmentation Scroll',
+  'Fruiting Astrolabe', 'Gemcutters Lens', 'Haemocombustion Scroll', 'Igneous Geode',
+  'Journey Rune', 'Life Rune', 'Magmatic Ore', 'Message in a Bottle', 'Mountain Rune',
+  'Oil Extractor', 'Power Rune', 'Prime Regrading Lens', 'Prospecting Astrolabe', 'Red Packet',
+  'Regal Implant', 'Regal Shard', 'River Rune', 'Secondary Regrading Lens', 'Specularity Scroll',
+  'Sun Rune', "Surveyor's Compass", 'Tainted Blessing', 'Templar Astrolabe', 'Time Rune',
+  'Time-light Scroll', 'Uncarved Gemstone', 'Unstable Implant', 'War Rune',
+  // Tattoos
+  'Ancestral Tattoo of Bloodlines', 'Forbidden Tattoo of the Duelist',
+  'Forbidden Tattoo of the Marauder', 'Forbidden Tattoo of the Ranger',
+  'Forbidden Tattoo of the Scion', 'Forbidden Tattoo of the Shadow',
+  'Forbidden Tattoo of the Templar', 'Forbidden Tattoo of the Witch',
+  'Honoured Tattoo of the Barbarian', 'Honoured Tattoo of the Berserker',
+  'Honoured Tattoo of the Dove', 'Honoured Tattoo of the Flock', 'Honoured Tattoo of the Flood',
+  'Honoured Tattoo of the Hatungo', 'Honoured Tattoo of the Hunter',
+  'Honoured Tattoo of the Makanga', 'Honoured Tattoo of the Mountain',
+  'Honoured Tattoo of the Oak', 'Honoured Tattoo of the Pa', 'Honoured Tattoo of the Pillager',
+  'Honoured Tattoo of the Sky', 'Honoured Tattoo of the Storm', 'Honoured Tattoo of the Tuatara',
+  'Honoured Tattoo of the Turtle', 'Honoured Tattoo of the Warlord', 'Honoured Tattoo of the Wise',
+  'Journey Tattoo of Makanui', 'Loyalty Tattoo of Ahuana', 'Loyalty Tattoo of Akoya',
+  'Loyalty Tattoo of Ikiaho', 'Loyalty Tattoo of Kahuturoa', 'Loyalty Tattoo of Kaom',
+  'Loyalty Tattoo of Kiloava', 'Loyalty Tattoo of Maata', 'Loyalty Tattoo of Rakiata',
+  'Loyalty Tattoo of Tawhanuku', 'Loyalty Tattoo of Utula', 'Tattoo of the Arohongui Makanga',
+  'Tattoo of the Hinekora Makanga', 'Tattoo of the Kitava Makanga',
+  'Tattoo of the Ngamahu Makanga', 'Tattoo of the Ramako Makanga',
+  'Tattoo of the Rongokurai Makanga', 'Tattoo of the Tasalio Makanga',
+  'Tattoo of the Tawhoa Makanga', 'Tattoo of the Tukohama Makanga', 'Tattoo of the Valako Makanga',
+  // Omens
+  'Omen of Acceleration', 'Omen of Bequeathal', 'Omen of Resurgence', 'Omen of Revenge',
+  // Splinters
+  'Splinter of Chayula', 'Splinter of Esh', 'Splinter of Tul', 'Splinter of Uul-Netol',
+  'Splinter of Xoph',
+  // Fossils and resonators
+  'Potent Alchemical Resonator', 'Powerful Alchemical Resonator', 'Prime Alchemical Resonator',
+  'Primitive Alchemical Resonator',
+  // Essences
+  'Remnant of Corruption',
+  // Other orbs
+  'Unshaping Orb',
+  // Runegrafts
+  'Runegraft of the Gauche',
+  // Delirium orbs
+  'Delirium Orb',
+  // Fragments
+  "Chayula's Breachstone", 'Craicic Lure', 'Crest of the Elderslayers', "Eber's Key",
+  "Esh's Breachstone", 'Farric Lure', 'Fenumal Lure', "Inya's Key", 'Key to Decay',
+  'Key to the Crucible', 'Maddening Object', "Maven's Invitation: Glennach Cairns",
+  "Maven's Invitation: Haewark Hamlet", "Maven's Invitation: Lex Ejoris",
+  "Maven's Invitation: Lex Proxima", "Maven's Invitation: Lira Arthain",
+  "Maven's Invitation: New Vastir", "Maven's Invitation: The Elderslayers",
+  "Maven's Invitation: The Feared", "Maven's Invitation: The Forgotten",
+  "Maven's Invitation: The Formed", "Maven's Invitation: The Hidden",
+  "Maven's Invitation: The Remembered", "Maven's Invitation: The Twisted",
+  "Maven's Invitation: Tirn's End", "Maven's Invitation: Valdo's Rest", 'Mirrored Tablet',
+  'Mortal Grief', 'Mortal Hope', 'Mortal Ignorance', 'Mortal Rage', 'Mortal Set', 'Pale Court Set',
+  'Primeval Remnant', 'Primordial Remnant', 'Sacrifice Set', 'Sacrifice at Dawn',
+  'Sacrifice at Dusk', 'Sacrifice at Midnight', 'Sacrifice at Noon', 'Saqawine Lure',
+  "Tul's Breachstone", 'Unrelenting Timeless Eternal Emblem', 'Unrelenting Timeless Karui Emblem',
+  'Unrelenting Timeless Maraketh Emblem', 'Unrelenting Timeless Templar Emblem',
+  'Unrelenting Timeless Vaal Emblem', "Uul-Netol's Breachstone", "Volkuur's Key",
+  "Xoph's Breachstone", "Yriel's Key"
+]
+const escape = (n: string) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 export const RETIRED = new RegExp([
   /Sextant$| Net$|^Blessing of |^Prophecy$|Bestiary Orb$|Cartographer's Seal$|^(Perandus|Silver) Coin$|^Lycia's Invocation of |^Eternal Orb$|^Imprint$/.source,
   /^(Harbinger's|Engineer's|Infused Engineer's) (Orb|Shard)$|^(Orb of )?(Binding|Horizons?)( Shard)?$|^Vial of |Scouting Report$|^(Lesser|Greater|Grand|Exceptional) .+ Artifact$/.source,
   /Recombinator$|^(Amplifying |Augmenting |Transforming )?Power Core$|^(Empty|Filled) Coffin$|^(Primal|Vivid|Wild) Wisps$/.source,
   // The Delirium orbs 3.30 dropped (scarab-flip/families.ts keeps the same list).
-  /^(Abyssal|Challenging|Foreboding|Fossilised|Fragmented|Imperial|Kalguuran|Obscured|Portentous|Primal|Skittering|Timeless) Delirium Orb$/.source
+  /^(Abyssal|Challenging|Foreboding|Fossilised|Fragmented|Imperial|Kalguuran|Obscured|Portentous|Primal|Skittering|Timeless) Delirium Orb$/.source,
+  `^(${RETIRED_NAMES.map(escape).join('|')})$`
 ].join('|'))
 
 // Odd items poe.ninja doesn't price that still drop: always a row.

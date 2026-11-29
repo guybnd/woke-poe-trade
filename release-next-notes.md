@@ -1,5 +1,6 @@
 # Next release notes
 
+- Loot filter, Loot tab: 164 items that no longer drop are gone from the lists (old Ancestor tattoos, Breachstones and Breach splinters, old Maven's Invitations, Sacrifice and Mortal fragments, Unrelenting emblems, Settlers runes, Mercenary leftovers and the like). Divination cards stay. If one of them turns up with a poe.ninja price again, it gets its row back.
 - Loot filter, Alt+F card: clicking the price and leaving it as it was (click away or Enter) no longer saves the rounded price as your own; poe.ninja keeps pricing it.
 - Path of Exile 2, first step (experimental): with the experimental rows shown, Settings › Install has a Game choice (Auto, PoE 1, PoE 2). In PoE 2 the overlay finds PoE 2's window, Client.txt, game settings and filter folder, and lists only the tools that work there so far. Auto picks the game you have running and restarts the app when you start the other one. PoE 1 stays the default and nothing changes for it.
 - Loot filter, Alt+F card: while you have unsaved changes, the footer names the last one ("Unsaved: ...") and shows an Undo button with its Ctrl+Z chip.
