@@ -1127,14 +1127,18 @@ const BK: Rgb = [0, 0, 0]
 const CUR_LADDER: Pair[] = [[[190, 178, 135], DK], [BK, [210, 178, 135]], [BK, [213, 159, 0]], [BK, [240, 90, 35]]]
 export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
   currency: CUR_LADDER,
-  league: CUR_LADDER,
-  flasks: CUR_LADDER,
-  uniques: [[[175, 96, 37], DK], [[175, 96, 37], [53, 13, 13]], [BK, [175, 96, 37]], [WH, [125, 55, 15]]],
+  // League items steel, flasks olive, jewels rose, uniques brown text on
+  // every step (Guy 2026-11-29, ideas 1, 2 and 11: each class its own hue,
+  // and an item with a rarity keeps its rarity colour as the text; see
+  // rarityText). Dark grounds so any rarity colour reads on them.
+  league: [[[190, 200, 215], DK], [[190, 200, 215], [40, 50, 65]], [[210, 220, 235], [60, 75, 95]], [WH, [85, 100, 125]]],
+  flasks: [[[136, 136, 255], DK], [[136, 136, 255], [40, 40, 10]], [[136, 136, 255], [70, 70, 15]], [[136, 136, 255], [100, 100, 20]]],
+  uniques: [[[175, 96, 37], DK], [[175, 96, 37], [53, 13, 13]], [[175, 96, 37], [95, 35, 10]], [[175, 96, 37], WH]],
   cards: [[[39, 141, 192], DK], [BK, [39, 141, 192]], [BK, [0, 220, 240]], [WH, [0, 20, 180]]],
   fragments: [[[175, 120, 230], DK], [BK, [175, 120, 230]], [BK, [180, 0, 255]], [WH, [110, 0, 170]]],
   gems: [[[30, 190, 190], DK], [BK, [30, 190, 190]], [BK, [20, 240, 240]], [[20, 240, 240], [6, 0, 60]]],
-  jewels: [[[220, 220, 0], DK], [[220, 220, 0], [120, 120, 0]], [BK, [220, 220, 0]], [WH, [110, 110, 0]]],
-  special: [[[0, 240, 190], DK], [[0, 240, 190], [0, 75, 30]], [BK, [0, 240, 190]], [WH, [0, 75, 30]]]
+  jewels: [[[255, 255, 119], DK], [[255, 255, 119], [55, 10, 40]], [[255, 255, 119], [90, 15, 65]], [[255, 255, 119], [125, 20, 90]]],
+  special: [[[255, 255, 119], DK], [[255, 255, 119], [0, 55, 30]], [[255, 255, 119], [0, 85, 45]], [[255, 255, 119], [0, 115, 60]]]
 }
 // One map icon per class on Classic (Guy's shapes: square maps, circle
 // currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
@@ -1146,9 +1150,9 @@ export const CLASS_ICON: Partial<Record<LootKind, { color: string, shape: string
   cards: { color: 'Blue', shape: 'Moon' },
   fragments: { color: 'Purple', shape: 'UpsideDownHouse' },
   gems: { color: 'Cyan', shape: 'Triangle' },
-  jewels: { color: 'Yellow', shape: 'Diamond' },
-  special: { color: 'Green', shape: 'Hexagon' },
-  league: { color: 'Orange', shape: 'Pentagon' },
+  jewels: { color: 'Pink', shape: 'Diamond' },
+  special: { color: 'White', shape: 'Hexagon' },
+  league: { color: 'Grey', shape: 'Pentagon' },
   flasks: { color: 'Pink', shape: 'Raindrop' }
 }
 // Sections that keep their own look on Classic too (Guy's picks).
@@ -1244,7 +1248,10 @@ export interface CurrencyCompiled {
   chars: number
 }
 
-function block (step: CStep, conds: FilterCondition[], note: string, look?: ItemEdit['look']): FilterBlock {
+// The section a shown block is for (rarityText).
+const catOf = new WeakMap<FilterBlock, string>()
+const ownText = new WeakSet<FilterBlock>()
+function block (step: CStep, conds: FilterCondition[], note: string, look?: ItemEdit['look'], cat?: string, ownColour = false): FilterBlock {
   const b = {
     kind: 'block',
     index: -1,
@@ -1264,7 +1271,25 @@ function block (step: CStep, conds: FilterCondition[], note: string, look?: Item
     added: true
   } as FilterBlock
   if (look && step > 0 && Object.keys(look).length) applyStyle(b, look)
+  if (cat) catOf.set(b, cat)
+  if (ownColour) ownText.add(b)
   return b
+}
+
+// Text says the rarity, in every section (Guy 2026-11-29, idea 11): on
+// Classic, a shown rule for a section with rarities (uniques, jewels,
+// special gear, flasks, league items) sets no text colour, so the game draws
+// the item's own rarity colour (white, magic blue, rare yellow, unique
+// brown; currency in a league section its own tan) with no extra rules.
+// Your own text colour wins.
+const RARITY_KINDS = new Set<LootKind>(['uniques', 'jewels', 'special', 'flasks', 'league'])
+export function rarityText (blocks: FilterBlock[], cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette'>>): void {
+  for (const b of blocks) {
+    const cat = catOf.get(b)
+    // Tink keeps its red text.
+    if (!cat || b.visibility !== 'Show' || b.tier === 's5' || ownText.has(b) || cfg.cats[cat]?.text || !classicOf(cat, cfg) || !RARITY_KINDS.has(kindOf(cat))) continue
+    b.actions = b.actions.filter(x => x.key !== 'SetTextColor')
+  }
 }
 
 // A step turned off hides its piles, but they keep that step's colours and
@@ -1361,7 +1386,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
         rescued.add(`${it.name}|${n.name}`)
         const conds = [...area, ...clsCond([n]), ...btCond([n]), ...(n.conds ?? [])]
         const look = cfg.items[n.name]?.look
-        blocks.push(block(top[0], conds, `${n.name}, above ${it.name}`, { ...currencyLook(top[0], n.cat, cfg), ...look }))
+        blocks.push(block(top[0], conds, `${n.name}, above ${it.name}`, { ...currencyLook(top[0], n.cat, cfg), ...look }, n.cat))
       }
     }
   }
@@ -1374,7 +1399,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
       if (hidden) {
         rescue([it])
         blocks.push(offBlock(s, conds, `${it.name}, ${CSTEP_NAMES[s]} off${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg), ...cfg.items[it.name]!.look }))
-      } else blocks.push(block(s, conds, `${it.name}, own look${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg), ...cfg.items[it.name]!.look }))
+      } else blocks.push(block(s, conds, `${it.name}, own look${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg), ...cfg.items[it.name]!.look }, it.cat, !!cfg.items[it.name]!.look?.text))
     }
   }
   // The rest grouped: loudest first (the first rule that matches wins, so a
@@ -1397,7 +1422,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     if (g.hidden) {
       rescue(g.list, g.step)
       blocks.push(offBlock(g.step, conds, [g.cat, `${CSTEP_NAMES[g.step]} off`, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg)))
-    } else blocks.push(block(g.step, conds, [g.cat, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg)))
+    } else blocks.push(block(g.step, conds, [g.cat, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg), g.cat))
   }
   // What was hidden by hand (its own Off, or its section's) hides before the
   // floors and Faint: a section set Off doesn't come back at 20% quality.
@@ -1428,6 +1453,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     for (const [cat, list] of byCat) blocks.push(faintBlock([...area, ...clsCond(list), ...btCond(list), ...shared(list)], cat, catColour(cat, cfg).rgb))
   } else if (items.length) blocks.push(block(0, [...area, ...clsCond(items), ...btCond(items), ...shared(items)], 'under the line'))
   for (const f of opts.lvl ?? []) lvFloor(blocks, f, items.filter(it => (!f.names || f.names.has(it.name)) && !forcedHidden(it, cfg)), cfg, clsCond, btCond)
+  rarityText(blocks, cfg)
   const chars = blocks.reduce((n, b) => n + 160 + b.conditions.reduce((m, x) => m + x.key.length + 12 + x.values.reduce((k, v) => k + v.length + 3, 0), 0), 0)
   return { blocks, items, chars }
 }
@@ -1478,7 +1504,7 @@ function lvFloor (blocks: FilterBlock[], f: LvFloor, list: CurrencyItem[], cfg: 
   const put = (step: CStep, conds: FilterCondition[], note: string, cat: string) => {
     let at = blocks.findIndex(b => stepOf(b) < step && touches(b))
     if (at < 0) at = blocks.length
-    blocks.splice(at, 0, block(step, conds, `levelling: ${note}`, currencyLook(step, cat, cfg)))
+    blocks.splice(at, 0, block(step, conds, `levelling: ${note}`, currencyLook(step, cat, cfg), cat))
   }
   const byCat = new Map<string, CurrencyItem[]>()
   for (const it of list) pushTo(byCat, it.cat, it)
