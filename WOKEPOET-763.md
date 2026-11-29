@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-763
 title: Preview label click opens the old tier editor
-status: Require Input
+status: In Progress
 priority: Medium
 effort: None
 assignee: unassigned
@@ -14,6 +14,20 @@ history:
     user: Agent
     date: '2026-11-29T14:39:04.405Z'
     comment: Created ticket.
+    id: a-2026-11-29t14-39-04-405z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy picked A (2026-11-29 14:44): Preview click opens the item's own row
+      like Alt+F Go to rule.
+    date: '2026-11-29T14:44:35.586Z'
+    id: c-2026-11-29t14-44-35-586z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-11-29T14:44:35.586Z'
+needsAction: null
 ---
 Clicking a Preview label (or right-click › Open) on our own filter lands on the hidden Rules page (old NeverSink tier editor). Cause: FilterEditor.vue openRule → goTo always sets tab='rules'; Alt+F's routing to Loot/Gear rows isn't used. Same dead path from search box, Jewels, Gear ranks, Alt+F "Show this rule in the editor" for levelling/safety/build.
 
