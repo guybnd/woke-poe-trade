@@ -74,10 +74,11 @@ export function stepActions (step: Step): FilterAction[] {
     case 0: return [a('SetFontSize', 18), a('DisableDropSound', 'True')]
     case 1: return [a('SetFontSize', 32)]
     case 2: return [a('SetFontSize', 38)]
-    // One map icon for gear (Guy 2026-11-29): a yellow hexagon, beam to match.
-    case 3: return [a('SetFontSize', 42), a('PlayAlertSound', 3, 300), a('MinimapIcon', 1, 'Yellow', 'Hexagon')]
+    // Gear's hexagon in the step's ground colour (Guy 2026-11-29: "decent
+    // green and big purple"), the beam to match.
+    case 3: return [a('SetFontSize', 42), a('PlayAlertSound', 3, 300), a('MinimapIcon', 1, 'Green', 'Hexagon')]
     // Not red: red beams are kept for sure-profit drops (Guy 2026-11-27).
-    case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 1, 300), a('PlayEffect', 'Yellow'), a('MinimapIcon', 0, 'Yellow', 'Hexagon')]
+    case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 1, 300), a('PlayEffect', 'Purple'), a('MinimapIcon', 0, 'Purple', 'Hexagon')]
   }
 }
 
