@@ -17,8 +17,9 @@
         <WInfo :text="LEVEL_HELP" />
       </div>
       <div :class="$style.line">
-        <span class="w-dim">Show it</span>
-        <WSegmented :model-value="levelMode" :options="MODES" data-currency-card-mode @update:model-value="setLevelMode" />
+        <button type="button" :class="$style.lblBtn" :title="iconsOnly ? 'Show the words' : 'Icons only'" :aria-pressed="iconsOnly" data-currency-card-mode-compact @click="iconsOnly = !iconsOnly">Show it</button>
+        <ModeTrack :model-value="levelMode" :options="MODES" :compact="iconsOnly" data-currency-card-mode @update:model-value="setLevelMode" />
+        <span v-if="iconsOnly" class="text-xs" data-currency-card-mode-name>{{ MODE_WORDS[levelMode as keyof typeof MODE_WORDS] }}</span>
         <WInfo :text="MODE_HELP" />
       </div>
       <div v-if="level === 'item' && mode === 'always'" :class="$style.line" data-currency-card-at>
@@ -125,7 +126,9 @@ import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { WButton, WInfo, WPrice, WSegmented } from '../ui'
 import LabelPreview from './LabelPreview.vue'
-import { MODE_WORDS } from './section-modes'
+import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
+import ModeTrack from './ModeTrack.vue'
+import type { ModeOption } from './ModeTrack.vue'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
@@ -169,9 +172,11 @@ const props = defineProps<{
 const emit = defineEmits<{ 'open-tab': [cat: string, name: string], 'open-rule': [tier: string], 'place': [p: { cat: string, catName: string, name: string } | null], 'uniques': [listed: boolean], 'row': [has: boolean] }>()
 
 const open = reactive({ more: useFold('alt-f.currency-more') })
+// Click "Show it" to switch the choices to icons only and back (Guy's S1/S4).
+const iconsOnly = useFold('alt-f.mode-icons')
 // What a Change for level sets: Always hide, By price estimate, Always show
 // (Guy 2026-11-28: plain words, the same on the Loot tab's chips).
-const MODES = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: MODE_WORDS[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
+const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By price' : MODE_WORDS[v], title: MODE_WORDS[v], icon: MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
 const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
 - **Always show**: at least Small, whatever the price.
@@ -591,6 +596,8 @@ function chaosText (v: number): string {
 </script>
 
 <style module>
+.lblBtn { background: none; border: 0; padding: 0; font: inherit; color: var(--w-dim); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lblBtn:hover { color: var(--w-fg); }
 .card { display: flex; flex-direction: column; gap: 8px; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--w-fs-sm); }

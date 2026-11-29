@@ -1404,6 +1404,11 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.locator('[data-currency-card-now]')).toContainText('Tink')
   await card.locator('[data-currency-card-price-reset]').click()
   await expect(card.locator('[data-currency-card-price]')).not.toContainText('yours')
+  // Clicking "Show it" switches the choices to icons only and back.
+  await card.locator('[data-currency-card-mode-compact]').click()
+  await expect(card.locator('[data-currency-card-mode-name]')).toHaveText('By price estimate')
+  await card.locator('[data-currency-card-mode-compact]').click()
+  await expect(card.locator('[data-currency-card-mode-name]')).toHaveCount(0)
   // Always hide, just this item.
   await card.locator('[data-currency-card-mode-off]').click()
   await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
