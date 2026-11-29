@@ -1,3 +1,4 @@
+import type { Settings } from './timeline'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { isPatch, isValidEdit } from './edits'
 import type { FilterEdit } from './edits'
@@ -128,6 +129,10 @@ export interface LootFilterWidget extends Widget {
   savedUserSig?: string
   // The source and its text, as the last save was made from them.
   savedSourceHash?: string
+  // Your settings as the last save wrote them, for Discard (Guy's F1,
+  // 2026-11-29), and the newest undo step they held.
+  savedSettings?: Settings
+  savedStepTs?: number
   priceTiers: PriceTiers
   safetyNet: SafetyNet
   // Older versions kept the save points (`history`) and undo steps

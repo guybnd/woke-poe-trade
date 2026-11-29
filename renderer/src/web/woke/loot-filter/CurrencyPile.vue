@@ -113,7 +113,7 @@ const drops = computed(() => [...picks.value, ...examples.value].map(p => {
   const faint = step === 0 && !offBand && !!props.faint && !forcedHidden(p.it, props.cfg)
   const look: StylePatch = faint
     ? { ...currencyFullLook(0, p.it.cat, props.cfg), ...faintLook(catColour(p.it.cat, props.cfg).rgb) }
-    : { ...currencyFullLook(step, p.it.cat, props.cfg), ...(step > 0 ? own ?? {} : {}) }
+    : { ...currencyFullLook(step, p.it.cat, props.cfg, { conds: p.it.conds }), ...(step > 0 ? own ?? {} : {}) }
   return { ...p, step, faint, look, label: p.it.type === 'gold' && p.stack > 1 ? `${p.stack} ${p.it.name}` : p.stack > 1 ? `${p.stack}x ${p.it.name}` : p.it.name }
 }))
 const hiddenCount = computed(() => drops.value.filter(d => d.step === 0 && !d.faint).length)

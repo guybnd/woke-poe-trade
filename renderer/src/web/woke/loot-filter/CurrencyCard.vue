@@ -26,7 +26,7 @@
     </div>
 
     <div :class="$style.verdict">
-      <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg)" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
+      <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
       <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
         <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
         <WInfo v-if="allHides" :text="ALL_HELP" />
@@ -104,10 +104,11 @@
     <label v-if="LV_KINDS.has(kindOf(it.cat))" :class="$style.line" data-currency-card-levelling>
       <input type="checkbox" :checked="!!lvCurrencyOf(cfg, it.name)" @change="setLvCurrency(cfg, it.name, !lvCurrencyOf(cfg, it.name))"> <span class="text-xs">Levelling: shows as at least Normal below maps</span>
     </label>
+    <div v-if="sizeLine" class="text-xs w-dim" data-currency-card-size>{{ sizeLine }}</div>
     <div v-if="floorLine" class="text-xs w-dim" data-currency-card-floor>{{ floorLine }}</div>
     <div :class="$style.fold">
       <WFoldHead fold="alt-f.currency-more" :class="$style.foldHead"><span>Own stack and look</span></WFoldHead>
-      <CurrencyItemEditor v-if="open.more" :it="it" :edit="edit" :step="now" :base-price="base" :base-look="currencyFullLook(now === 0 ? 1 : now, it.cat, cfg)" no-avg slim @change="setEdit" />
+      <CurrencyItemEditor v-if="open.more" :it="it" :edit="edit" :step="now" :base-price="base" :base-look="currencyFullLook(now === 0 ? 1 : now, it.cat, cfg, { conds: it.conds, hidden: now === 0 })" no-avg slim @change="setEdit" />
     </div>
   </div>
   <div v-else class="flex items-center gap-2 text-xs w-dim" data-currency-card-place>
@@ -201,7 +202,9 @@ const PRICE_HELP = `The price the filter uses: poe.ninja's, yours if you set one
 - A stack counts for more than one, up to a full stack.
 - Click it to type your own; ↺ goes back.
 - The bias changes what it counts as.`
-const ALL_HELP = 'Its worth lands on a step All loot turns off. Turn that step on in the Loot tab, or set this item to Always show.'
+const ALL_HELP = computed(() => pileStep.value !== 0
+  ? `Its worth lands on a step ${offWho.value} turns off. Turn that step on in the Loot tab, or set this item to Always show.`
+  : 'Its worth is under Small. Raise its price or bias, lower the steps in the Loot tab, or set this item to Always show.')
 const UNIQUES_HELP = `Every unique this base can drop as, with its chance, price and the step that price gets.
 - The base is priced by the average drop.
 - Untick a unique to leave it out of the average (a special drop you never see).
@@ -296,7 +299,7 @@ const mode = computed(() => edit.value.step === 0 || fixed.value === 0 ? 'off' :
 // Always show at: its price's step (at least Small), or a step you pick.
 const atStep = computed(() => (edit.value.step ?? 0) > 0 ? String(edit.value.step) : 'price')
 function stepCss (n: CStep) {
-  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value)
+  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value, { conds: it.value?.conds })
   const border = look.border ? cssColour(look.border) : 'transparent'
   return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}`, textShadow: 'none' }
 }
@@ -319,6 +322,20 @@ const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null,
 const off = computed(() => it.value ? offSteps(it.value, cfg.value) : [])
 const now = computed<CStep>(() => stepOfPile(stacks.value, props.stack, off.value))
 const starts = computed(() => stepStarts(eff.value, it.value?.cat ?? ''))
+// The size cut in force (Strict and up, or set on): a big base counts for
+// less, so the card's steps and the filter's agree (a 2x2 unique at 5c
+// counted 3.75c, hid with Normal off, and Can be said Decent).
+const cut = computed(() => it.value && edit.value.step == null && fixed.value == null ? sizeCutNow(it.value, eff.value) : 1)
+const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price while the size cut is on (Loot › Size cut).` : '')
+// Who turns a step off for this item: its section, its page, or All loot.
+// The Loot pages' own names (CurrencyTab's KIND_NAME).
+const PAGE_NAMES: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Special maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Life and mana flasks' }
+const offWho = computed(() => {
+  const c = it.value?.cat ?? ''
+  if (cfg.value.offBy[c]) return catName.value
+  const k = kindOf(c)
+  return cfg.value.offBy[k] ? PAGE_NAMES[k] ?? 'All loot' : 'All loot'
+})
 
 // Rules the Loot tab writes that aren't an item's price step (Guy's picks
 // alt-f-hides and alt-f-floors, 2026-11-28): say which one caught it.
@@ -355,7 +372,7 @@ function stepAt (v: number): CStep {
 const liveWorth = computed(() => {
   const i = it.value
   if (!i) return 0
-  const cut = sizeCutNow(i, cfg.value)
+  const cut = sizeCutNow(i, eff.value)
   return pileWorth({ chaos: base.value * liveMult.value * cut, full: i.full }, pile.value, eff.value.from[1])
 })
 // Drops never stack past a full stack; a stash pile can, and the rules
@@ -377,14 +394,14 @@ const cardParts = computed<LabelPart[]>(() => {
   const i = it.value
   if (!i) return []
   if (shown.value === 0) return [{ key: 'ground', text: 'Hidden', tip: 'It hides at this stack' }]
-  const look = currencyFullLook(shown.value, i.cat, cfg.value)
+  const look = currencyFullLook(shown.value, i.cat, cfg.value, { conds: i.conds })
   const step = CSTEP_NAMES[shown.value]
   const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
   const rarity = rarityTextOn(shown.value, i.cat, cfg.value) && !edit.value.look?.text
   const out: LabelPart[] = [
     { key: 'ground', text: `${step} · ${price}`, colour: look.background ? cssColour(look.background) : undefined, tip: `Box and size: the ${step} step, from its price` },
     { key: 'edge', text: catName.value, colour: look.border ? cssColour(look.border) : undefined, tip: `Edge: the ${catName.value} section` },
-    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: rarity ? undefined : look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
+    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
   ]
   if (look.icon) out.push({ key: 'icon', text: `${look.icon.color} ${look.icon.shape.toLowerCase()}`, glyph: shapeGlyph(look.icon.shape), colour: poeColour(look.icon.color), tip: `Map icon: ${look.icon.color} ${look.icon.shape}` })
   return out
@@ -395,9 +412,9 @@ const rows = computed<Row[]>(() => {
   const i = it.value
   if (!i) return []
   // The stack each step starts at; while the bias drags, at the dragged price.
-  const live = dragging.value ? { chaos: base.value * liveMult.value * sizeCutNow(i, cfg.value), full: i.full } : null
+  const live = dragging.value ? { chaos: base.value * liveMult.value * sizeCutNow(i, eff.value), full: i.full } : null
   return ([1, 2, 3, 4, 5] as CStep[]).map(s => {
-    const look = currencyFullLook(s, i.cat, cfg.value)
+    const look = currencyFullLook(s, i.cat, cfg.value, { conds: i.conds })
     return {
       step: s,
       at: starts.value[s - 1],
@@ -448,10 +465,11 @@ const whyLine = computed(() => {
   if (secHides.value) return `${catName.value}: Always hide`
   const s = shown.value
   if (fixed.value != null) return s ? `Set step: ${CSTEP_NAMES[s]} (no price can judge it)` : ''
-  const w = `Counts ${chaosText(liveWorth.value)}${biased.value ? ' with bias' : ''}`
+  if (edit.value.step != null) return s ? `Set to ${CSTEP_NAMES[s]}` : ''
+  const w = `Counts ${chaosText(liveWorth.value)}${[biased.value ? 'bias' : '', cut.value < 1 ? `${it.value?.size} size cut` : ''].filter(Boolean).map((x, n) => n ? ` and ${x}` : ` with ${x}`).join('')}`
   if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}` : `${w} → ${CSTEP_NAMES[s]}`
   const p = pileStep.value
-  if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${layer.value === 'sec' && cfg.value.offBy[i.cat] ? catName.value : 'All loot'} turns off`
+  if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${offWho.value} turns off`
   return `${w}, under Small (${chaosText(starts.value[0])})${isFaint.value ? ': faint' : ''}`
 })
 // What decides it (the gold line): the item's own say, its section's, or All loot.
@@ -471,7 +489,7 @@ const decides = computed(() => {
     return `${catName.value} (${bits.filter(Boolean).join(', ') || 'its own settings'})`
   }
   const offs = off.value.filter(x => x > 0)
-  return shown.value === 0 && offs.length ? `All loot (${names(offs)} off)` : 'All loot'
+  return shown.value === 0 && offs.length ? `${offWho.value} (${names(offs)} off)` : 'All loot'
 })
 // What the rule path's level shows on Show it: its own say, or (the item)
 // its section's while it has none.
@@ -535,7 +553,7 @@ function dragAt (e: PointerEvent) {
   const i = it.value
   if (!el || !i) return
   const box = el.getBoundingClientRect()
-  const now = pileWorth({ chaos: base.value * itemPct.value / 100 * sizeCutNow(i, cfg.value), full: i.full }, pile.value, eff.value.from[1])
+  const now = pileWorth({ chaos: base.value * itemPct.value / 100 * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1])
   if (!(now > 0) || !box.width) return
   const from = level.value === 'item' ? itemPct.value : secPct.value
   const pct = Math.min(BIAS_MAX, Math.max(BIAS_MIN, Math.round(from * worthAt((e.clientX - box.left) / box.width * 100) / now / 5) * 5))
@@ -576,11 +594,11 @@ const canBe = computed<CanBe[]>(() => {
   const m = liveMult.value
   const out: CanBe[] = list.map(u => {
     const p = sum && u.counted ? w(u.tier) / sum * 100 : 0
-    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop }
+    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m * cut.value), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop }
   }).sort((a, b) => b.chaos - a.chaos)
   const avg = base.value * m
   const at = out.findIndex(u => u.chaos < avg)
-  out.splice(at < 0 ? out.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg), chance: '', counted: true, chase: false, out: false })
+  out.splice(at < 0 ? out.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg * cut.value), chance: '', counted: true, chase: false, out: false })
   return out
 })
 watch(() => canBe.value.length > 0, v => emit('uniques', v), { immediate: true })

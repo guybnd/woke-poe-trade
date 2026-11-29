@@ -355,18 +355,30 @@
     <template #footer>
       <!-- Unsaved (as on the Atlas tree): a gold frame, a stamp and a bigger
            Save, because changes do nothing in game until they're saved. -->
-      <div class="flex items-center gap-2" :class="unsaved ? $style.unsavedRow : 'w-full'">
+      <div class="flex items-center gap-2" :class="unsaved ? $style.unsavedRow : 'w-full'" data-goto-spot="editor-footer">
         <template v-if="unsaved"><span :class="$style.unsavedDot" /><span :class="$style.unsavedStamp" role="status">Unsaved</span></template>
+        <!-- Short (Guy 2026-11-29): what's unsaved, hover for the list. -->
+        <span v-if="unsaved && store.unsavedSteps.value.length" ref="chgEl" :class="[$style.chg, 'text-xs']" tabindex="0" data-filter-unsaved-count
+          @mouseenter="openChg" @mouseleave="closeChgSoon" @focus="openChg" @blur="closeChgSoon">{{ countOf(store.unsavedSteps.value.length, 'change') }}</span>
+        <Teleport to="body">
+          <div v-if="chgOpen && unsaved" :class="$style.chgList" :style="chgPos" data-filter-unsaved-list data-no-item-tip="the names of your changes, not items" @mouseenter="keepChg" @mouseleave="closeChgSoon">
+            <b>Since your last save</b>
+            <button v-for="x in store.unsavedSteps.value.slice(0, 12)" :key="x.ts" type="button" :class="$style.chgLine" title="Open History" @click="tab = 'changes'; chgOpen = false">{{ x.label }}</button>
+            <span v-if="store.unsavedSteps.value.length > 12" class="w-faint">…{{ store.unsavedSteps.value.length - 12 }} more in History</span>
+          </div>
+        </Teleport>
         <span class="text-xs grow w-trunc" :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
           <template v-if="store.error.value">{{ store.error.value }}</template>
           <template v-else>
-            <template v-if="unsaved">Not in the game until you save · </template>Saves to <span class="w-num">{{ outName }}</span>
+            <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
             <template v-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
             <template v-if="store.pendingReload.value && !unsaved"> · press Reload now to use it</template>
           </template>
         </span>
-        <WButton size="sm" variant="ghost" icon="fas fa-folder-open" @click="openFolder">Folder</WButton>
+        <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
+        <WButton v-if="unsaved && config.savedSettings" size="sm" variant="ghost" icon="fas fa-trash-alt" :class="$style.discard" title="Back to what your last save wrote; Undo brings it all back" data-filter-discard @click="discard">Discard</WButton>
+        <WButton size="sm" variant="ghost" icon="fas fa-folder-open" title="Open the filter folder" aria-label="Open the filter folder" @click="openFolder" />
         <WButton v-if="config.reloadViaChat && store.outputSaved.value && !unsaved" size="sm" variant="ghost" title="Type /itemfilter in chat now to reload the saved filter" @click="store.reloadInGame(true)">Reload now</WButton>
         <WButton size="sm" variant="primary" :disabled="store.saving.value || !store.doc.value" title="Ctrl + S" @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}<span v-if="unsaved" :class="$style.keys">Ctrl S</span></WButton>
       </div>
@@ -419,6 +431,7 @@ import { exampleItem } from './example-item'
 import { describeProblem } from './validate'
 import StyleEditor from './StyleEditor.vue'
 import type { LootFilterStore } from './store'
+import { countOf } from './store'
 import { levelsOn, nsDownload, outputName } from './widget'
 import type { LootFilterWidget } from './widget'
 import { OWN_RULE_TYPE, addEdit, conditionSignature, describeEdit, moveTargets, nextEditId, readStyle, rehome, rehomeOptions } from './edits'
@@ -1019,6 +1032,33 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
     if (tab.value === 'rules') ruleNav.value?.forward()
   }
 }, { shown: () => props.config.wmWants === 'show', undoAnywhere: true })
+
+// The footer's "N changes": hover lists them (Guy 2026-11-29), above the
+// footer, outside the panel so nothing clips it.
+const chgEl = ref<HTMLElement | null>(null)
+const chgOpen = ref(false)
+const chgPos = ref<Record<string, string>>({})
+let chgTimer: ReturnType<typeof setTimeout> | undefined
+function openChg () {
+  clearTimeout(chgTimer)
+  const r = chgEl.value?.getBoundingClientRect()
+  if (!r) return
+  chgPos.value = { left: `${Math.round(r.left)}px`, bottom: `${Math.round(window.innerHeight - r.top + 6)}px` }
+  chgOpen.value = true
+}
+function keepChg () { clearTimeout(chgTimer) }
+function closeChgSoon () {
+  clearTimeout(chgTimer)
+  chgTimer = setTimeout(() => { chgOpen.value = false }, 200)
+}
+onUnmounted(() => clearTimeout(chgTimer))
+
+// Discard (Guy's F1, 2026-11-29): back to the last save at once, with Undo.
+function discard () {
+  const n = props.store.unsavedSteps.value.length
+  const undo = props.store.discardUnsaved()
+  if (undo) toast(`Discarded ${n ? countOf(n, 'change') : 'your changes'}, back to your last save`, { anchor: panel.value?.el, undo })
+}
 
 function openRule (rule: { type: string, tier: string | null, base?: string }) {
   if (rule.tier) jumpTo(rule.type, rule.tier, rule.base)
@@ -1623,6 +1663,12 @@ function openFolder () {
   .unsavedDot { animation: unsavedPulse 2.4s ease-in-out infinite; }
 }
 @keyframes unsavedPulse { 50% { opacity: 0.35; } }
+.chg { position: relative; text-decoration: underline dotted; cursor: help; color: var(--w-fg); }
+.chgList { display: flex; position: fixed; z-index: 1000; width: 20rem; font-size: var(--w-fs-sm); padding: 6px 8px; flex-direction: column; gap: 1px; background: var(--w-panel); border: 1px solid var(--w-accent, #c8a565); border-radius: var(--w-r-sm); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); white-space: normal; cursor: default; }
+.chgLine { text-align: left; background: none; border: 0; padding: 2px 4px; color: var(--w-fg); border-radius: 3px; cursor: pointer; font: inherit; }
+.chgLine:hover { background: var(--w-panel-2); }
+.lastStep { display: inline-block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; opacity: 0.75; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.discard { color: var(--w-down, #e8957f); }
 .keys { font-family: var(--w-mono); font-size: 0.85em; opacity: 0.75; margin-left: 6px; }
 .layout {
   display: grid;
