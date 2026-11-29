@@ -216,7 +216,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
     // Saved before per slot: only a line, steps or rulers of your own need
     // moving (at the filter's level, by the store); the defaults just follow.
-    slotV: c == null || c.slotV === 1 || (num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length ? 1 : 0,
+    slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,
     gold: Array.isArray(c?.gold) && c.gold.length === 5 && c.gold.every((g, i) => int(g, 1, 1e7) != null && (!i || g >= c.gold![i - 1])) ? [...c.gold] : d.gold
   }
 }
