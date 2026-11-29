@@ -5,6 +5,7 @@
   <div :class="$style.wrap">
     <div :class="$style.bar">
       <b :class="$style.title">On the ground</b>
+      <slot name="bar" />
       <WButton size="sm" variant="ghost" icon="fas fa-dice" @click="seed++">Drop a new pile</WButton>
       <WChip clickable :active="ghosts" @click="ghosts = !ghosts">Show hidden, struck through</WChip>
       <span class="w-dim text-xs w-num">{{ hiddenCount }} of {{ drops.length }} hidden · {{ hint ?? 'click a special map to open its row' }}</span>
