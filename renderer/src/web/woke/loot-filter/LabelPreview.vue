@@ -5,7 +5,9 @@
     <span v-if="extras && visibility !== 'Hide'" :class="$style.extras">
       <span v-if="style.effect" :title="`Beam: ${style.effect.color}${style.effect.temp ? ' (temporary)' : ''}`" :class="$style.beam" :style="{ background: poeColour(style.effect.color) }" />
       <span v-if="style.icon" :title="`Minimap: ${style.icon.color} ${style.icon.shape}`" :style="{ color: poeColour(style.icon.color) }">{{ shapeGlyph(style.icon.shape) }}</span>
-      <span v-if="style.sound" :title="`${soundLabel(style.sound.id)}, volume ${style.sound.volume}`" class="w-dim">
+      <span v-if="style.sound" role="button" tabindex="0" :class="[$style.sound, 'w-dim']" data-label-sound
+        :title="`${soundLabel(style.sound.id)}, volume ${style.sound.volume}${canPreview(style.sound.id) ? ' (click to play)' : ''}`" :aria-label="`Play ${soundLabel(style.sound.id)}`"
+        @click.stop.prevent="play" @keydown.enter.stop.prevent="play" @keydown.space.stop.prevent="play">
         <i :class="isCustomSound(style.sound.id) ? 'fas fa-music' : 'fas fa-volume-up'" /><template v-if="!isCustomSound(style.sound.id)"> {{ style.sound.id }}</template>
       </span>
     </span>
@@ -19,7 +21,9 @@ import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from './edits'
 import type { Colour, StylePatch } from './edits'
 import { cssColour as css } from './label-style'
 import { poeColour, shapeGlyph } from './colours'
-import { isCustomSound, soundLabel } from './sounds'
+import { canPreview, isCustomSound, playSound, soundLabel } from './sounds'
+import { useActiveFilter } from './active-filter'
+import { toast } from '../ui'
 
 const props = withDefaults(defineProps<{
   text: string
@@ -34,6 +38,19 @@ const props = withDefaults(defineProps<{
 }>(), { actions: () => [], styleOverride: undefined, visibility: 'Show', extras: true, scale: 1, defaultText: undefined })
 
 const style = computed<StylePatch>(() => ({ ...readStyle(props.actions), ...(props.styleOverride ?? {}) }))
+
+// Clicking the sound mark plays it; it never opens the row around it.
+const active = useActiveFilter()
+async function play () {
+  const sound = style.value.sound
+  if (!sound) return
+  if (!canPreview(sound.id)) {
+    toast(`${soundLabel(sound.id)} can't be played here`)
+    return
+  }
+  const failed = await playSound(sound.id, sound.volume, active.value?.config.folder ?? '')
+  if (failed) toast(failed)
+}
 
 const labelStyle = computed(() => {
   const s = style.value
@@ -51,6 +68,11 @@ const labelStyle = computed(() => {
 </script>
 
 <style module>
+.sound {
+  cursor: pointer;
+  border-radius: 3px;
+}
+.sound:hover, .sound:focus-visible { color: var(--w-accent); }
 .wrap {
   display: inline-flex;
   align-items: center;
