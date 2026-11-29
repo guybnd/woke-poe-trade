@@ -141,13 +141,13 @@ const sections = computed(() => {
 
 <style module>
 .wrap { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
-.order { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.order { display: flex; flex-direction: column; gap: 4px; font-size: var(--w-fs-xs); }
 .chan { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .chan > b { margin-right: 4px; }
-.gt { opacity: 0.5; font-size: 10px; }
+.gt { opacity: 0.5; font-size: 0.8em; }
 .key { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; border-radius: var(--w-r-sm); background: rgba(255, 255, 255, 0.05); }
 .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-.grid { display: grid; grid-template-columns: max-content repeat(7, max-content); gap: 4px 8px; align-items: center; overflow-x: auto; font-size: 12px; }
+.grid { display: grid; grid-template-columns: max-content repeat(7, max-content); gap: 4px 8px; align-items: center; overflow-x: auto; font-size: var(--w-fs-xs); }
 .head, .row { display: contents; }
 .head > span { padding-top: 6px; }
 .head > span:first-child, .rowName { grid-column: 1; }
@@ -155,6 +155,6 @@ const sections = computed(() => {
 .rowName { color: var(--w-dim); }
 .cell { display: inline-flex; align-items: center; }
 .lab { display: inline-flex; align-items: center; gap: 3px; }
-.icon { font-size: 11px; }
-.borrow { margin-left: 3px; font-size: 10px; opacity: 0.6; }
+.icon { font-size: 0.9em; }
+.borrow { margin-left: 3px; font-size: 0.8em; opacity: 0.6; }
 </style>
