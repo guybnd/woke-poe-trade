@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-731
 title: 'PoE2 2: item data + parser (from Exiled Exchange 2)'
-status: In Progress
+status: Todo
 priority: High
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -42,10 +42,16 @@ history:
       parser+trade search into own folder feeding our UI (rec), B adapt our
       parser, C vendor EE2 price check window.
     id: a-2026-11-29t03-45-07-132z
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-29T04:08:38.432Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-29t04-08-38-432z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-29T04:08:38.437Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-29T03:37:35.352Z'
-  expiresAt: '2026-11-29T04:07:35.352Z'
 ---
 Pick A: borrow EE2's (MIT) PoE2 data and parser changes, credit it. English only (~5-10 MB). Own pipeline later.
