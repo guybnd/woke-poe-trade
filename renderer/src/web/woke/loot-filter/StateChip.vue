@@ -7,7 +7,8 @@
     <button ref="btn" type="button" :class="[$style.chip, { [$style.moved]: moved }]" class="w-focusable"
       :aria-label="`${title}: ${cur?.label ?? ''}${biasText ? `, price bias ${biasText}` : ''}`" aria-haspopup="menu" :aria-expanded="open"
       @click="toggle">
-      <i :class="$style.dot" :style="dotStyle(cur)" aria-hidden="true" />
+      <i v-if="cur?.icon" :class="[cur.icon, $style.ico]" :style="{ color: cur.dot }" aria-hidden="true" />
+      <i v-else :class="$style.dot" :style="dotStyle(cur)" aria-hidden="true" />
       <span :class="$style.word">{{ cur?.label }}</span>
       <span v-if="biasText" :class="$style.bias">· {{ biasText }}</span>
       <i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" />
@@ -17,7 +18,8 @@
         <div :class="$style.head">{{ title }}</div>
         <button v-for="o in options" :key="o.value" type="button" role="menuitemradio" :aria-checked="o.value === modelValue" :class="$style.opt"
           @click="pick(o.value)">
-          <i :class="$style.dot" :style="dotStyle(o)" aria-hidden="true" />
+          <i v-if="o.icon" :class="[o.icon, $style.ico]" :style="{ color: o.dot }" aria-hidden="true" />
+          <i v-else :class="$style.dot" :style="dotStyle(o)" aria-hidden="true" />
           <span><b>{{ o.label }}</b><span v-if="o.desc" :class="$style.desc">{{ o.desc }}</span></span>
         </button>
         <div v-if="bias !== undefined" :class="[$style.biasBox, { [$style.dead]: biasOff }]">
@@ -35,7 +37,7 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import BiasSlider from './BiasSlider.vue'
 import { tipZoom } from '../ui/popup-zoom'
 
-export interface ChipOption { value: string, label: string, desc?: string, dot?: string, hollow?: boolean, glow?: boolean }
+export interface ChipOption { value: string, label: string, desc?: string, dot?: string, hollow?: boolean, glow?: boolean, icon?: string }
 
 const props = defineProps<{
   modelValue: string
@@ -137,6 +139,7 @@ onBeforeUnmount(() => close(false))
 </script>
 
 <style module>
+.ico { width: 12px; text-align: center; font-size: 10px; flex: none; }
 .wrap { display: inline-flex; flex: none; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: calc(22px * var(--w-text-scale, 1)); padding: 0 7px; border: 1px solid transparent; border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: var(--w-fs-sm); white-space: nowrap; cursor: pointer; }
 .chip:hover, .chip[aria-expanded='true'] { border-color: var(--w-line); background: var(--w-panel-2); color: var(--w-fg); }

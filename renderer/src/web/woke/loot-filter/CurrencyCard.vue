@@ -18,7 +18,7 @@
       </div>
       <div :class="$style.line">
         <span class="w-dim">Show it</span>
-        <WSegmented :model-value="levelMode" :options="MODES" data-currency-card-mode @update:model-value="setLevelMode" />
+        <ModeTrack :model-value="levelMode" :options="MODES" data-currency-card-mode @update:model-value="setLevelMode" />
         <WInfo :text="MODE_HELP" />
       </div>
       <div v-if="level === 'item' && mode === 'always'" :class="$style.line" data-currency-card-at>
@@ -125,7 +125,9 @@ import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { WButton, WInfo, WPrice, WSegmented } from '../ui'
 import LabelPreview from './LabelPreview.vue'
-import { MODE_WORDS } from './section-modes'
+import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
+import ModeTrack from './ModeTrack.vue'
+import type { ModeOption } from './ModeTrack.vue'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
@@ -171,7 +173,7 @@ const emit = defineEmits<{ 'open-tab': [cat: string, name: string], 'open-rule':
 const open = reactive({ more: useFold('alt-f.currency-more') })
 // What a Change for level sets: Always hide, By price estimate, Always show
 // (Guy 2026-11-28: plain words, the same on the Loot tab's chips).
-const MODES = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: MODE_WORDS[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
+const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By price' : MODE_WORDS[v], title: MODE_WORDS[v], icon: MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
 const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
 - **Always show**: at least Small, whatever the price.
