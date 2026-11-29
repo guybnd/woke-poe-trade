@@ -168,8 +168,9 @@ test('instant card: the side list ends after its rows, or reaches the graph box 
   await expect(side.locator('[data-item-row]').first()).toBeVisible({ timeout: 20_000 })
   // Guy's pick C (2026-11-29): a short list gets no empty box under it. Folding
   // every group leaves only their headings: the list must shrink to them.
-  for (const head of await side.locator('[data-related-head][aria-expanded="true"]').all()) await head.click()
-  await expect(side.locator('[data-related-head][aria-expanded="true"]')).toHaveCount(0)
+  const open = side.locator('[data-related-head][aria-expanded="true"]')
+  for (let n = await open.count(); n > 0; n--) await open.first().click()
+  await expect(open).toHaveCount(0)
   // The folded list is short beside the card, and ends after its headings: only
   // its own footer lines may sit under the last one, not an empty box.
   await expect.poll(() => card.evaluate((node) => {
