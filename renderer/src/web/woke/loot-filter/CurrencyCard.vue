@@ -129,7 +129,7 @@ import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
 import ModeTrack from './ModeTrack.vue'
 import type { ModeOption } from './ModeTrack.vue'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
+import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
@@ -373,7 +373,6 @@ const markLabel = computed(() => {
 const shown = computed<CStep>(() => dragging.value && mode.value === 'auto' && secMode.value !== 'off' && edit.value.step == null ? stepAt(liveWorth.value) : now.value)
 // What each part of the label says (Guy 2026-11-29, idea 9): the step and
 // price, the section on the edge, the text and the map icon.
-const RARITY_KINDS = new Set(['uniques', 'jewels', 'special', 'flasks', 'league'])
 const cardParts = computed<LabelPart[]>(() => {
   const i = it.value
   if (!i) return []
@@ -381,11 +380,11 @@ const cardParts = computed<LabelPart[]>(() => {
   const look = currencyFullLook(shown.value, i.cat, cfg.value)
   const step = CSTEP_NAMES[shown.value]
   const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
-  const rarity = cfg.value.palette !== 'vivid' && RARITY_KINDS.has(kindOf(i.cat)) && !cfg.value.cats[i.cat]?.text
+  const rarity = rarityTextOn(shown.value, i.cat, cfg.value) && !edit.value.look?.text
   const out: LabelPart[] = [
     { key: 'ground', text: `${step} · ${price}`, colour: look.background ? cssColour(look.background) : undefined, tip: `Box and size: the ${step} step, from its price` },
     { key: 'edge', text: catName.value, colour: look.border ? cssColour(look.border) : undefined, tip: `Edge: the ${catName.value} section` },
-    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
+    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: rarity ? undefined : look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
   ]
   if (look.icon) out.push({ key: 'icon', text: `${look.icon.color} ${look.icon.shape.toLowerCase()}`, glyph: shapeGlyph(look.icon.shape), colour: poeColour(look.icon.color), tip: `Map icon: ${look.icon.color} ${look.icon.shape}` })
   return out

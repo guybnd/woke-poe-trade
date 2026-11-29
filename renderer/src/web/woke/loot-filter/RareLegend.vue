@@ -5,11 +5,11 @@
     <div :class="$style.order" data-rare-legend-order>
       <span v-for="ch in CHANNELS" :key="ch.key" :class="$style.chan">
         <i :class="ch.icon" :title="ch.label" aria-hidden="true" /><b>{{ ch.label }}</b>
-        <span :class="$style.key" title="A valuable exotic base (Tink level) beats everything else"><span :class="$style.sw" :style="{ background: swatch?.exotop ?? '#fff' }" />{{ LOOK_LABEL.exotop }}</span>
+        <span :class="$style.key" title="A valuable exotic base (Tink level) beats everything else"><span :class="$style.sw" :style="{ background: (swatch ?? LOOK_SWATCH).exotop }" />{{ LOOK_LABEL.exotop }}</span>
         <template v-for="k in look[ch.key]" :key="k">
           <i class="fas fa-angle-right" :class="$style.gt" aria-hidden="true" />
           <span :class="$style.key" :title="`${LOOK_LABEL[k]}: used when nothing before it applies`">
-            <span :class="$style.sw" :style="{ background: swatch?.[k] ?? '#777' }" />{{ LOOK_LABEL[k] }}
+            <span :class="$style.sw" :style="{ background: (swatch ?? LOOK_SWATCH)[k] }" />{{ LOOK_LABEL[k] }}
           </span>
         </template>
       </span>
@@ -46,6 +46,7 @@ import { LOOK_LABEL, STEP_NAMES, weightLook } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, Step, WeightItem } from './weights'
 import { BASE_FACTS } from './base-facts'
 import { itemOf } from './weight-samples'
+import { LOOK_SWATCH } from './look-swatch'
 
 const props = defineProps<{
   look: Record<LookChannel, readonly LookKey[]>

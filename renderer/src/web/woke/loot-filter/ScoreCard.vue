@@ -310,8 +310,8 @@ const labelParts = computed<LabelPart[]>(() => {
     const why = k === 'rarity' ? `${it.rarity === 'Normal' ? 'White' : it.rarity ?? 'Rare'}, ${WEIGHT_LABEL[it.rank].toLowerCase()}` : l.why
     return { key: PART_KEY[l.ch] ?? l.ch, text: why, colour: l.css, tip: `${l.name}: ${why}` }
   })
-  const ic = props.match.actions.find(a => a.key === 'MinimapIcon')
-  if (ic) parts.push({ key: 'icon', text: `${ic.args[1]} ${ic.args[2].toLowerCase()}`, glyph: shapeGlyph(ic.args[2]), colour: poeColour(ic.args[1]), tip: `Map icon: ${ic.args[1]} ${ic.args[2]}` })
+  const ic = readStyle(props.match.actions).icon
+  if (ic) parts.push({ key: 'icon', text: `${ic.color} ${ic.shape.toLowerCase()}`, glyph: shapeGlyph(ic.shape), colour: poeColour(ic.color), tip: `Map icon: ${ic.color} ${ic.shape}` })
   return parts
 })
 const rankRow = computed(() => got.value?.row ?? gotId.value?.row ?? null)
