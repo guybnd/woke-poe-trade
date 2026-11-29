@@ -5,6 +5,7 @@ import { RateLimiter } from './RateLimiter'
 import { ItemFilters } from '../filters/interfaces'
 import { ParsedItem } from '@/parser'
 import { Cache } from './Cache'
+import { tradeApiPath } from './poe2-trade'
 
 interface TradeRequest {
   engine: 'new'
@@ -97,7 +98,7 @@ export async function requestTradeResultList (
     // A penalty can start while this request waits for its slot.
     throwIfRestricted(RATE_LIMIT_RULES.EXCHANGE)
 
-    const response = await Host.proxy(`${getTradeEndpoint()}/api/trade/exchange/${leagueId}`, {
+    const response = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('exchange', leagueId)}`, {
       method: 'POST',
       headers: {
         'Accept': 'application/json',

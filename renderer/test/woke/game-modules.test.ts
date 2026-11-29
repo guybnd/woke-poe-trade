@@ -25,7 +25,8 @@ describe('tools in PoE 2', () => {
     expect(m.isWidgetTypeOn(config, 'woke-regex-library')).toBe(true)
     // Hidden tools are off for direct checks too (hotkeys, price check strips).
     expect(m.isModuleOn(config, 'map-mods')).toBe(false)
-    expect(m.isModuleOn(config, 'apt-price-check')).toBe(false)
+    expect(m.isModuleOn(config, 'apt-item-info')).toBe(false)
+    expect(m.isModuleOn(config, 'apt-price-check')).toBe(true)
   })
 
   it('keeps an opt-in tool that joins later off the list', async () => {

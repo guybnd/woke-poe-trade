@@ -37,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { WIcon } from '../ui'
 import CurrencyTab from './CurrencyTab.vue'
 import MapsTab from './MapsTab.vue'
@@ -122,6 +122,7 @@ function stateOf (id: ClassId): string {
 // The Always on row's count: what you set yourself there.
 const mine = computed(() => mineCount(alwaysLists(props.config.presets.currency, props.store.currencyItems.value)))
 const sel = ref<ClassId>('currency')
+provide('lootOpenAlways', () => { sel.value = 'always'; focusItem.value = null })
 const focusItem = ref<string | null>(null)
 watch(() => props.focus, f => {
   // Cleared between two jumps to the same row, so the second one scrolls too.

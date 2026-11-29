@@ -4,6 +4,8 @@ import { AppConfig, poeWebApi } from '@/web/Config'
 import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
 import { leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
+import { isPoe2Data } from '@/assets/data'
+import { poe2Leagues } from '@/web/price-check/trade/poe2-trade'
 
 // pc-ggg, pc-garena
 export const PERMANENT_SC = ['Standard', '標準模式']
@@ -32,19 +34,37 @@ export const useLeagues = createGlobalState(() => {
   let failures = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
 
+  // woke: PoE 2 keeps its own league and league list (WOKEPOET-732), so
+  // playing it never moves PoE 1's pick.
+  const savedLeagueId = () => isPoe2Data() ? AppConfig().woke?.poe2?.leagueId : AppConfig().leagueId
+  const saveLeagueId = (id: string | undefined) => {
+    if (!isPoe2Data()) { AppConfig().leagueId = id; return }
+    const woke = ensureWokeConfig(AppConfig()).woke
+    woke.poe2 = { ...woke.poe2, leagueId: id }
+  }
+  const savedLists = () => {
+    const woke = AppConfig().woke
+    return isPoe2Data() ? woke?.poe2?.leagues : woke?.leagues
+  }
+  const saveLists = (lists: { list: string[], known: string[] }) => {
+    const woke = ensureWokeConfig(AppConfig()).woke
+    if (isPoe2Data()) woke.poe2 = { ...woke.poe2, leagues: lists }
+    else woke.leagues = lists
+  }
+
   const selectedId = computed<string | undefined>({
     get () {
       return (tradeLeagues.value.length)
-        ? AppConfig().leagueId
+        ? savedLeagueId()
         : undefined
     },
     set (id) {
-      AppConfig().leagueId = id
+      saveLeagueId(id)
     }
   })
 
   const selected = computed(() => {
-    const { leagueId } = AppConfig()
+    const leagueId = savedLeagueId()
     if (!tradeLeagues.value || !leagueId) return undefined
     const listed = tradeLeagues.value.find(league => league.id === leagueId)
     return {
@@ -66,25 +86,19 @@ export const useLeagues = createGlobalState(() => {
     // read at a league's launch hour still has a league to price in. Read here,
     // not when this is first used: that can be before the settings load.
     if (!tradeLeagues.value.length) {
-      tradeLeagues.value = (AppConfig().woke?.leagues?.list ?? []).map(id => ({ id, isPopular: true }))
+      tradeLeagues.value = (savedLists()?.list ?? []).map(id => ({ id, isPopular: true }))
     }
     isLoading.value = true
     error.value = null
 
     try {
-      const response = await Host.proxy(`${poeWebApi()}/api/leagues?type=main&realm=pc`)
+      // woke: PoE 2's leagues come from its trade site.
+      const response = await Host.proxy(isPoe2Data() ? `${poeWebApi()}/api/trade2/data/leagues` : `${poeWebApi()}/api/leagues?type=main&realm=pc`)
       if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
-      const leagues: ApiLeague[] = await response.json()
-
-      const listed = leagues
-        .filter(league =>
-          !PERMANENT_HC.includes(league.id) &&
-          !league.rules.some(rule => rule.id === 'NoParties' ||
-            (rule.id === 'HardMode' && !league.event)))
-        .map(league => {
-          const startAt = league.startAt ? Date.parse(league.startAt) : NaN
-          return { id: league.id, isPopular: true, ...(Number.isFinite(startAt) ? { startAt } : {}) }
-        })
+      const leagues: ApiLeague[] = isPoe2Data() ? [] : await response.json()
+      const listed = isPoe2Data()
+        ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true }))
+        : poe1Listed(leagues)
       // woke: an empty answer would leave no league at all.
       if (!listed.length) throw new Error('The league list came back empty')
       tradeLeagues.value = listed
@@ -112,12 +126,11 @@ export const useLeagues = createGlobalState(() => {
 
   function rememberList () {
     const ids = tradeLeagues.value.map(league => league.id)
-    const woke = ensureWokeConfig(AppConfig()).woke
-    const known = woke.leagues?.known
+    const known = savedLists()?.known
     offer.value = newLeagueOffer(ids, known, selectedId.value)
     // A league offered stays unknown until it's picked or turned down.
     const remembered = rememberLeagues(ids.filter(id => id !== offer.value), known)
-    woke.leagues = { list: ids, known: remembered }
+    saveLists({ list: ids, known: remembered })
   }
 
   function settleOffer (pick: boolean) {
@@ -125,11 +138,11 @@ export const useLeagues = createGlobalState(() => {
     if (!id) return
     if (pick) selectedId.value = id
     offer.value = null
-    const woke = ensureWokeConfig(AppConfig()).woke
-    woke.leagues = {
-      list: woke.leagues?.list ?? tradeLeagues.value.map(league => league.id),
-      known: rememberLeagues([id], woke.leagues?.known)
-    }
+    const lists = savedLists()
+    saveLists({
+      list: lists?.list ?? tradeLeagues.value.map(league => league.id),
+      known: rememberLeagues([id], lists?.known)
+    })
   }
 
   return {
@@ -150,4 +163,17 @@ function isPrivateLeague (id: string) {
     return true
   }
   return /\(PL\d+\)$/.test(id)
+}
+
+// woke: PoE 1's leagues, as the price check lists them.
+function poe1Listed (leagues: ApiLeague[]) {
+  return leagues
+    .filter(league =>
+      !PERMANENT_HC.includes(league.id) &&
+    !league.rules.some(rule => rule.id === 'NoParties' ||
+      (rule.id === 'HardMode' && !league.event)))
+    .map(league => {
+      const startAt = league.startAt ? Date.parse(league.startAt) : NaN
+      return { id: league.id, isPopular: true, ...(Number.isFinite(startAt) ? { startAt } : {}) }
+    })
 }

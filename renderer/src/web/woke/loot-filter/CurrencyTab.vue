@@ -26,6 +26,7 @@
         @change="setPalette(($event.target as HTMLSelectElement).value as Palette)">
         <option v-for="p in PALETTES" :key="p.id" :value="p.id" :title="p.desc">🎨 {{ p.name }}</option>
       </select>
+      <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :title="`Pages and sections with steps or a ruler of their own, which win over All loot: ${ownAll}`" data-loot-own-all @click="openAlways()">{{ ownAll }} set their own</button>
       <span class="flex-1" />
       <button v-if="!allOpen" type="button" :class="$style.allPrices" :title="`Where each step starts, after Strictness: ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to open the ruler`" data-loot-all-prices @click="allOpen = true">
         <span v-for="p in allPrices" :key="p.step" :class="{ [$style.allOff]: p.off }" :title="p.off ? `${p.name}: off everywhere` : `${p.name} from ${p.price}`"><LabelPreview :text="p.name" :actions="[]" :style-override="currencyFullLook(p.step, sampleCat, c)" visibility="Show" :extras="false" :scale="0.6" /></span>
@@ -229,7 +230,7 @@
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, inject } from 'vue'
 import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
 import CurrencyPile from './CurrencyPile.vue'
 import { lootTipRef } from './base-tip'
@@ -259,6 +260,7 @@ import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
+import { alwaysLists } from './always-on'
 import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
@@ -299,6 +301,10 @@ ${props.kind === 'currency' || props.kind === 'fragments' || props.kind === 'car
 Only this profile. Your own rules, build rules and presets still win.`
 
 const c = computed(() => props.config.presets.currency)
+// Pages and sections whose steps or ruler win over All loot (Guy's K2): said
+// on the All loot line, a click opens Always on.
+const ownAll = computed(() => alwaysLists(c.value, props.store.currencyItems.value).shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
+const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
 const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
 
 // The ruler hands back a price as shown (after Strictness); store it as yours.
@@ -838,6 +844,8 @@ function chaosText (v: number): string {
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9b98c; }
 .price { text-align: right; font-variant-numeric: tabular-nums; }
 .est { color: var(--w-faint); font-size: var(--w-fs-xs); }
+.ownAll { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid var(--w-line); color: var(--w-dim); background: none; cursor: pointer; white-space: nowrap; }
+.ownAll:hover { color: var(--w-fg); border-color: var(--w-accent); }
 .pills { display: flex; gap: 3px; flex-wrap: wrap; min-width: 0; }
 .stack { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .stackBar { display: flex; width: 9rem; height: 10px; border-radius: 2px; overflow: hidden; background: #2a261e; flex: none; }

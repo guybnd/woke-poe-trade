@@ -1,0 +1,106 @@
+// PoE 2's trade site (WOKEPOET-732): same JSON as PoE 1's, at /trade2 with
+// the "poe2" realm in the path, and a few filter groups laid out differently.
+// Price check builds a PoE 1 request as always; in PoE 2 it is rewritten here
+// just before it is sent. Every function is a no-op in PoE 1.
+import { isPoe2Data } from '@/assets/data'
+import type { TradeRequest } from './pathofexile-trade'
+
+type Kind = 'search' | 'exchange'
+
+// The API paths. PoE 1: /api/trade/search/<league>; PoE 2:
+// /api/trade2/search/poe2/<league>.
+export function tradeApiPath (kind: Kind | 'fetch' | 'whisper', league?: string, poe2 = isPoe2Data()): string {
+  if (!poe2) return league != null ? `/api/trade/${kind}/${league}` : `/api/trade/${kind}`
+  return league != null ? `/api/trade2/${kind}/poe2/${league}` : `/api/trade2/${kind}`
+}
+
+// The trade site's pages, opened in the browser.
+export function tradeSitePath (kind: Kind, league: string, poe2 = isPoe2Data()): string {
+  return poe2 ? `/trade2/${kind}/poe2/${league}` : `/trade/${kind}/${league}`
+}
+
+// Item classes PoE 2 has and PoE 1 doesn't, by the names in PoE 2's data.
+export const POE2_CATEGORY_TRADE_ID: Record<string, string> = {
+  Crossbow: 'weapon.crossbow',
+  Spear: 'weapon.spear',
+  Flail: 'weapon.flail',
+  Talisman: 'weapon.talisman',
+  Focus: 'armour.focus',
+  Buckler: 'armour.buckler',
+  Charm: 'flask.charm'
+}
+export function poe2CategoryId (category: string, poe2 = isPoe2Data()): string | undefined {
+  return poe2 ? POE2_CATEGORY_TRADE_ID[category] : undefined
+}
+
+// Category ids PoE 1 and PoE 2 spell differently.
+const CATEGORY_RENAMES: Record<string, string> = { 'map': 'map.waystone', 'azmeri.charm': 'flask.charm' }
+
+// Filters PoE 2's site has, by group, and where PoE 1's go there.
+const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
+  armour_filters: { ar: ['equipment_filters', 'ar'], ev: ['equipment_filters', 'ev'], es: ['equipment_filters', 'es'], block: ['equipment_filters', 'block'], base_defence_percentile: ['equipment_filters', 'base_defence_percentile'] },
+  weapon_filters: { dps: ['equipment_filters', 'dps'], pdps: ['equipment_filters', 'pdps'], edps: ['equipment_filters', 'edps'], crit: ['equipment_filters', 'crit'], aps: ['equipment_filters', 'aps'] },
+  misc_filters: {
+    ilvl: ['type_filters', 'ilvl'],
+    quality: ['type_filters', 'quality'],
+    corrupted: ['misc_filters', 'corrupted'],
+    fractured_item: ['misc_filters', 'fractured_item'],
+    gem_level: ['misc_filters', 'gem_level'],
+    identified: ['misc_filters', 'identified'],
+    mirrored: ['misc_filters', 'mirrored']
+  },
+  map_filters: {
+    map_tier: ['map_filters', 'map_tier'],
+    map_packsize: ['map_filters', 'map_packsize'],
+    map_iir: ['map_filters', 'map_iir'],
+    map_bonus: ['map_filters', 'map_bonus'],
+    area_level: ['misc_filters', 'area_level']
+  },
+  type_filters: { category: ['type_filters', 'category'], rarity: ['type_filters', 'rarity'] },
+  trade_filters: { price: ['trade_filters', 'price'], collapse: ['trade_filters', 'collapse'], indexed: ['trade_filters', 'indexed'] }
+}
+
+type Groups = Record<string, { filters: Record<string, unknown>, disabled?: boolean } | undefined>
+
+// The PoE 1 request, laid out for PoE 2's site. Filters PoE 2 has no place for
+// (sockets and links, heist, sentinel, blight, foulborn...) are left out, so a
+// search never fails on them. Stats pass as they are: PoE 2's data gives them
+// PoE 2's trade ids already.
+export function toPoe2Request (req: TradeRequest): TradeRequest {
+  const groups = (req.query.filters ?? {}) as Groups
+  const out: Groups = {}
+  for (const [group, value] of Object.entries(groups)) {
+    const moves = MOVES[group]
+    if (!value || !moves) continue
+    for (const [key, filter] of Object.entries(value.filters ?? {})) {
+      const to = moves[key]
+      if (!to) continue
+      const [toGroup, toKey] = to
+      const target = out[toGroup] ??= { filters: {} }
+      target.filters[toKey] = filter
+    }
+  }
+  const category = out.type_filters?.filters.category as { option?: string } | undefined
+  if (category?.option && CATEGORY_RENAMES[category.option]) {
+    out.type_filters!.filters.category = { ...category, option: CATEGORY_RENAMES[category.option] }
+  }
+  // PoE 1's "Chaos or Divine" price has no PoE 2 match: any currency instead.
+  const price = out.trade_filters?.filters.price as { option?: string } | undefined
+  if (price?.option === 'chaos_divine') delete out.trade_filters!.filters.price
+  return { ...req, query: { ...req.query, filters: out as TradeRequest['query']['filters'] } }
+}
+
+export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeRequest {
+  return poe2 ? toPoe2Request(req) : req
+}
+
+// /api/trade2/data/leagues: { result: [{ id, realm, text }] }. PoE 2's softcore
+// trade leagues, Standard first, the way PoE 1's list reads.
+export function poe2Leagues (json: unknown): string[] {
+  const result = (json as { result?: Array<{ id?: unknown, realm?: unknown }> } | null)?.result ?? []
+  return result
+    .filter(l => typeof l.id === 'string' && l.realm === 'poe2')
+    .map(l => l.id as string)
+    .filter(id => !/hardcore|\bHC\b|SSF/i.test(id))
+    .sort((a, b) => Number(b === 'Standard') - Number(a === 'Standard'))
+}

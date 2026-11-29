@@ -34,3 +34,17 @@ describe('Always on page', () => {
     expect(c.items).toEqual({ 'Divine Orb': { price: 100 } })
   })
 })
+
+describe('Always on: own steps and rulers', () => {
+  it('lists pages and sections with their own steps or ruler, and Reset drops them', () => {
+    const c = defaultCurrency()
+    c.offBy = { all: [1], currency: [1], orbs: [1, 2], nosuch: [1] }
+    c.rulers = { essences: [1, 2, 4, 8, 100] }
+    const l = alwaysLists(c, [])
+    const rows = l.shown.find(g => g.id === 'ownsteps')!.rows
+    expect(rows.map(r => r.key).sort()).toEqual(['off:currency', 'off:orbs', 'ruler:essences'])
+    for (const r of rows) resetAlways(c, r)
+    expect(c.offBy).toEqual({ all: [1], nosuch: [1] })
+    expect(c.rulers).toEqual({})
+  })
+})

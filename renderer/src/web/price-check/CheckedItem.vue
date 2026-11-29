@@ -166,6 +166,7 @@ import { refillEldritchRows } from '@/web/woke/price-insight/eldritch-refill'
 import { provideCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
 import { WTabs } from '@/web/woke/ui'
 import { CATEGORY_TO_TRADE_ID, createTradeRequest } from './trade/pathofexile-trade'
+import { forActiveGame, tradeSitePath } from './trade/poe2-trade'
 import { rawClone } from '@/web/woke/raw-clone'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 // woke: loaded with the first search, not at startup (the startup JS budget).
@@ -692,7 +693,7 @@ export default defineComponent({
         if (added) itemFilters.value.addedMods = added
       },
       makeTradeLink () {
-        return `https://${getTradeEndpoint()}/trade/search/${itemFilters.value.trade.league}?q=${JSON.stringify(createTradeRequest(itemFilters.value, itemStats.value))}`
+        return `https://${getTradeEndpoint()}${tradeSitePath('search', itemFilters.value.trade.league)}?q=${JSON.stringify(forActiveGame(createTradeRequest(itemFilters.value, itemStats.value)))}`
       },
       resetTradeResults () {
         doSearch.value = false

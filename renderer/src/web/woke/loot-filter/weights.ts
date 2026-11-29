@@ -46,12 +46,20 @@ export type { LookChannel, LookKey, RankKey, WeightKey, WeightRow, WeightGroup, 
 export type Step = 0 | 1 | 2 | 3 | 4
 export const STEP_NAMES = ['Hidden', 'Small', 'Normal', 'Big, sound', 'Beam'] as const
 // Normal, Big and Beam start at fixed weights (weight-settings LOUD_DEFAULT);
-// the line only decides what hides (Small starts there).
+// the line only decides what hides (Small starts there). Each starts at
+// least 10 points (×2 weight) above the one under it (Guy's G2a,
+// 2026-11-29), so a high line (Uber, Uber+) still has a Small look.
+export function loudAt (need: number, loud: readonly number[] = LOUD_DEFAULT): [number, number, number] {
+  const n = Math.max(loud[0], need * 2)
+  const b = Math.max(loud[1], n * 2)
+  return [n, b, Math.max(loud[2], b * 2)]
+}
 export function stepOf (weight: number, need: number, loud: readonly number[] = LOUD_DEFAULT): Step {
   if (!(weight >= need)) return 0
-  if (weight >= loud[2]) return 4
-  if (weight >= loud[1]) return 3
-  if (weight >= loud[0]) return 2
+  const l = loudAt(need, loud)
+  if (weight >= l[2]) return 4
+  if (weight >= l[1]) return 3
+  if (weight >= l[0]) return 2
   return 1
 }
 
@@ -689,7 +697,8 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
 
   // Where each step starts: Small at the line, the louder ones at their own
   // weight (never under the line).
-  const atOf = (step: Step) => step === 1 ? w.need : Math.max(w.need, w.loud[step - 2])
+  const louds = loudAt(w.need, w.loud)
+  const atOf = (step: Step) => step === 1 ? w.need : louds[step - 2]
   // The rules for one part.
   const part = (prefix: FilterCondition[], start: number, note: string, { opts, full, lo, hi }: Dims) => {
     if (start * hi[0] < w.need) return
