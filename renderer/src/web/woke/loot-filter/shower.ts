@@ -14,13 +14,16 @@ export interface ShownDrop {
   tier: string | null
   // Which block of the tier it hit, for an own rule to copy.
   anchor?: string
+  // Shown by a levelling rule (below maps), not by its price or the
+  // strictness (Guy 2026-11-29: Preview should say so).
+  levelling?: boolean
 }
 
 export function runDrops (doc: FilterDoc, drops: Drop[]): ShownDrop[] {
   return drops.map(drop => {
     const m = matchItem(doc, drop.facts)
     const b = m.final?.block
-    return { drop, visibility: m.visibility, look: readStyle(m.actions), type: b?.type ?? null, tier: b?.tier ?? null, anchor: b ? conditionSignature(b) : undefined }
+    return { drop, visibility: m.visibility, look: readStyle(m.actions), type: b?.type ?? null, tier: b?.tier ?? null, anchor: b ? conditionSignature(b) : undefined, levelling: !!b && m.visibility !== 'Hide' && (b.type === 'woke->levelling' || / woke: currency weights, [^:]*: levelling: /.test(b.comment)) }
   })
 }
 
@@ -168,6 +171,8 @@ export interface ShowerSummary {
   hidden: number
   beams: number
   sounds: number
+  // Shown only by a levelling rule.
+  levelling: number
 }
 
 export function summarize (list: ShownDrop[]): ShowerSummary {
@@ -176,7 +181,8 @@ export function summarize (list: ShownDrop[]): ShowerSummary {
     shown: shown.length,
     hidden: list.length - shown.length,
     beams: shown.filter(d => d.look.effect).length,
-    sounds: shown.filter(d => d.look.sound).length
+    sounds: shown.filter(d => d.look.sound).length,
+    levelling: shown.filter(d => d.levelling).length
   }
 }
 

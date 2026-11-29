@@ -46,6 +46,7 @@
         <WInfo :text="PRICE_HELP" />
       </span>
     </div>
+    <LabelParts v-if="cardParts.length" :parts="cardParts" />
 
     <div v-if="mode !== 'off'" :class="$style.ruler" data-currency-card-ruler>
       <div v-if="markAt != null" :class="$style.markRow">
@@ -121,6 +122,9 @@ import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { WButton, WInfo, WPrice, openMenu } from '../ui'
 import LabelPreview from './LabelPreview.vue'
+import LabelParts from './LabelParts.vue'
+import type { LabelPart } from './LabelParts.vue'
+import { poeColour, shapeGlyph } from './colours'
 import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
 import ModeTrack from './ModeTrack.vue'
 import type { ModeOption } from './ModeTrack.vue'
@@ -367,6 +371,25 @@ const markLabel = computed(() => {
 })
 // While the bias drags, the step its price would get; else what the rules give it.
 const shown = computed<CStep>(() => dragging.value && mode.value === 'auto' && secMode.value !== 'off' && edit.value.step == null ? stepAt(liveWorth.value) : now.value)
+// What each part of the label says (Guy 2026-11-29, idea 9): the step and
+// price, the section on the edge, the text and the map icon.
+const RARITY_KINDS = new Set(['uniques', 'jewels', 'special', 'flasks', 'league'])
+const cardParts = computed<LabelPart[]>(() => {
+  const i = it.value
+  if (!i) return []
+  if (shown.value === 0) return [{ key: 'ground', text: 'Hidden', tip: 'It hides at this stack' }]
+  const look = currencyFullLook(shown.value, i.cat, cfg.value)
+  const step = CSTEP_NAMES[shown.value]
+  const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
+  const rarity = cfg.value.palette !== 'vivid' && RARITY_KINDS.has(kindOf(i.cat)) && !cfg.value.cats[i.cat]?.text
+  const out: LabelPart[] = [
+    { key: 'ground', text: `${step} · ${price}`, colour: look.background ? cssColour(look.background) : undefined, tip: `Box and size: the ${step} step, from its price` },
+    { key: 'edge', text: catName.value, colour: look.border ? cssColour(look.border) : undefined, tip: `Edge: the ${catName.value} section` },
+    { key: 'text', text: rarity ? 'its rarity' : catName.value, colour: look.text ? cssColour(look.text) : undefined, tip: rarity ? 'Text: the item’s own rarity colour (white, magic, rare, unique)' : `Text: the ${catName.value} colour` }
+  ]
+  if (look.icon) out.push({ key: 'icon', text: `${look.icon.color} ${look.icon.shape.toLowerCase()}`, glyph: shapeGlyph(look.icon.shape), colour: poeColour(look.icon.color), tip: `Map icon: ${look.icon.color} ${look.icon.shape}` })
+  return out
+})
 
 interface Row { step: CStep, at: number, off: boolean, from: number | null, css: Record<string, string> }
 const rows = computed<Row[]>(() => {

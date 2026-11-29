@@ -1382,6 +1382,8 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.getByRole('button', { name: 'Open editor' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reload now' })).toHaveCount(0)
   await expect(page.locator('[data-currency-card-now]')).toContainText('Shows')
+  // Each part of the label named under it (Guy 2026-11-29, idea 9).
+  await expect(page.locator('[data-label-parts] [data-label-part="edge"]')).toBeVisible()
   // No old tier picker under it (Guy: "S3 Corpses").
   await expect(page.getByText('Pick a tier below to move it there.')).toHaveCount(0)
   await expect(page.getByText('By strictness')).toHaveCount(0)
@@ -1840,6 +1842,11 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(orbRuler.locator('[data-currency-ruler]')).toHaveCount(0)
   // The page's own bar (Guy 2026-11-28): follows All loot until it gets its own ruler.
   const pageBar = page.locator('[data-currency-page-ruler]')
+  // The Legend (idea 7): the page header opens every class's looks.
+  await pageBar.locator('[data-loot-legend-open]').click()
+  await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
+  await page.locator('[data-filter-help-close]').click()
+  await expect(page.locator('[data-currency-ladder]').first()).toBeVisible()
   await expect(pageBar).toContainText('as All loot')
   await expect(pageBar.locator('[data-currency-ruler]')).toBeVisible()
   // Typing a price here gives Currency its own ruler, over All loot; undo goes back.
