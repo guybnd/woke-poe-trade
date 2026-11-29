@@ -279,7 +279,7 @@
   padding: 0 1px;
   font-size: var(--w-fs-sm);
 }
-:root[data-woke-art] [data-w-panel] > [data-widget-drag] :is(.w-seg, .w-plates) > button {
+:root[data-woke-art] [data-w-panel] > [data-widget-drag] .w-plates > button {
   min-height: 24px;
   border-width: 0 10px;
   border-image-width: 0 10px;
