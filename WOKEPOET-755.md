@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -38,7 +38,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-11-29T11:55:52.289Z'
-  expiresAt: '2026-11-29T12:25:52.289Z'
+  expiresAt: '2026-11-29T12:40:16.735Z'
 ---
 A user (standalone, not admin, Client.txt right) saw every Net worth run at 0 maps. Runs read map counts only from Session story's map-history files, which only Session story's widget writes.
 
