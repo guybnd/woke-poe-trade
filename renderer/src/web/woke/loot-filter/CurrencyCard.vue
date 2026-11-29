@@ -134,6 +134,7 @@ import { MODE_WORDS } from './section-modes'
 import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
+import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
@@ -460,17 +461,17 @@ const priceFrom = computed(() => {
 const typing = ref(false)
 const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
+let opened = ''
 function editPrice () {
-  priceDraft.value = String(Number(base.value.toPrecision(3)))
+  priceDraft.value = opened = openText(base.value)
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })
 }
 function savePrice () {
   if (!typing.value) return
   typing.value = false
-  const v = Number(priceDraft.value)
-  if (!(v > 0) || v === base.value) return
-  put({ price: v === raw.value?.chaos ? undefined : v })
+  const next = priceAfterEdit(opened, priceDraft.value, raw.value?.chaos)
+  if (next !== 'keep') put({ price: next ?? undefined })
 }
 
 // The bias, set by dragging the needle (Guy's M4): for the item, or its
