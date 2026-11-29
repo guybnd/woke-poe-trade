@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { IDLE_GAP_MS, emptyMarks, feedMarks, marksUntil, playRate, playRates, rateTip, timeIn, trimMarks } from '@/web/woke/net-worth/play-time'
 import { RATE_TIME_WHERE } from '@/web/woke/shared/rate-time'
+import { hubTiles } from '@/web/woke/net-worth/hub-row'
 import { glanceRates } from '@/web/woke/net-worth/glance'
 import { netWorthLookup } from '@/web/woke/search/lookups/net-worth'
 import type { Glance } from '@/web/woke/net-worth/glance'
@@ -217,10 +218,20 @@ describe('crafting and selling in the hideout', () => {
     // Reads come on entering the hideout (30, 100); 40 min crafting at 30-70.
     const mk = feed(emptyMarks(), [area(0, 'MapWorldsStrand'), area(30, 'HideoutFoo'), area(70, 'MapWorldsBeach'), area(100, 'HideoutFoo')]).marks
     const r = playRate([{ at: T0, netChaos: null }, { at: T0 + 30 * MIN, netChaos: 300 }, { at: T0 + 100 * MIN, netChaos: 100 }], mk, T0, T0 + 100 * MIN)
-    // The panel's Hideout shows hubMs, the bar's number; hubOnlyMs is 0 here.
     expect(r.hubMs).toBe(40 * MIN)
     expect(r.hubOnlyMs).toBe(0)
-    expect(r.hubChaos).toBe(0)
+    // The panel's Hideout shows the bar's 40 min, and Stash in hideout a dash.
+    const tiles = hubTiles(r, true, true)
+    expect(tiles.ms).toBe(40 * MIN)
+    expect(tiles.hubChaos).toBeNull()
+    expect(tiles.tip).toContain('Counted in the per hour')
+    expect(hubTiles(r, true, false).tip).toContain('Not in the per hour')
+    expect(hubTiles(r, false, false).tip).toContain('Client.txt not found')
+  })
+
+  it('Stash in hideout shows the stash change of reads with no map', () => {
+    const r = playRate(points, m, T0, T0 + 90 * MIN)
+    expect(hubTiles(r, true, false).hubChaos).toBeCloseTo(-150)
   })
 
   it('a window with only hideout time has no rate', () => {

@@ -323,6 +323,7 @@ import { SECTIONS, hideBelowChaosOf, hideBelowOf, sectionOn, setSection, valueFl
 import type { NetWorthWidget, ReaderStatus } from './widget'
 import { UNREADABLE } from './tab-picker'
 import { RATE_WINDOWS, rateTip, shortSpan, span, startOfDay } from './play-time'
+import { hubTiles } from './hub-row'
 import { chartHOf, clampChartH, clampMidH, colWeights, dragCols, dragTop, edges, foldedOf, hasChartH, midHOf, toggleFold, topOf } from './layout'
 import type { ColId, FoldId, PanelLayout } from './layout'
 import SplitHandle from './SplitHandle.vue'
@@ -429,27 +430,17 @@ const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
   return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip: rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff) }
 })
-// The window's hideout time and sales (crafting, trading). Sales count at the
-// time they sold. Hideout is all hideout and town time, the same as the bar's:
-// the stash is read only on entering your hideout, so a stay before a map
-// shares its read with that map, and hubOnlyMs (no map between two reads) is
-// nearly always 0. The stash's own change can only be told apart for those
-// map-less stretches, so Stash in hideout shows only when there was one.
+// The window's hideout time and sales (crafting, trading), hub-row.ts. Sales
+// count at the time they sold.
 const rateFrom = computed(() => { const at = rates.value.at; return rateWindow.value === 'today' ? startOfDay(at) : at - (RATE_WINDOWS.find(w => w.id === rateWindow.value)?.ms ?? 3_600_000) })
 const hubRow = computed(() => {
   const r = rateShown.value.r
   const sold = totals(salesInWindow(countedSales.value, rateFrom.value, rates.value.at), saleRates.value)
   if (r.hubMs < 60_000 && !sold.count) return null
-  const inRate = rates.value.withHub || rates.value.withOff
   return {
-    ms: r.hubMs,
-    tip: `Hideout and town time in the window: crafting, trading. ${inRate ? 'Counted in the per hour, but for stretches with no map between two stash reads' : 'Not in the per hour'}`,
+    ...hubTiles(r, rates.value.fromLog, rates.value.withHub || rates.value.withOff),
     soldChaos: sold.chaos,
     soldTip: `${sold.count} ${sold.count === 1 ? 'sale' : 'sales'} in the window, counted when they sold. Their currency reaches the stash when you collect it`,
-    hubChaos: r.hubOnlyMs >= 60_000 ? r.hubChaos : null,
-    hubTip: r.hubOnlyMs >= 60_000
-      ? `What the stash did in ${span(r.hubOnlyMs)} of hideout time with no map between two stash reads: orbs used, sales collected, things bought`
-      : 'The stash is read when you enter your hideout, so a hideout stay before a map is counted with that map. This shows only for hideout time with no map between two reads',
     netChaos: r.chaos
   }
 })
