@@ -534,6 +534,15 @@ export function mapsIn (run: Run, maps: ReadonlyArray<{ enteredAt: number, leftA
   return maps.filter(m => m.leftAt > run.startAt && m.enteredAt <= end).length
 }
 
+// A run's maps from both places that know them: Session story's map history
+// (`history`, null: not read) and Client.txt itself (`log`, null: not read).
+// The larger: history is empty with Session story off, and Client.txt may no
+// longer cover an old run.
+export function runMapCount (history: number | null, log: number | null | undefined): number | null {
+  if (history == null && log == null) return null
+  return Math.max(history ?? 0, log ?? 0)
+}
+
 // The maps a run shows: a stopped run keeps the count Stop saved (a map
 // history read for it can only add); the live one has what was read for it
 // (null: not read yet).

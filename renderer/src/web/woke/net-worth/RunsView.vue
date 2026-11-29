@@ -205,7 +205,7 @@ import { span } from './play-time'
 import Coin from './Coin.vue'
 import WSortHead from '../ui/WSortHead.vue'
 import WBackLink from '../ui/WBackLink.vue'
-import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, SAMPLE_MIN_RUNS } from './runs'
+import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, SAMPLE_MIN_RUNS } from './runs'
 import { kitPrice } from './run-kit'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
@@ -418,7 +418,8 @@ const totals = computed(() => {
   // Boss fights (Client.txt) count like maps: per map is per map or fight.
   // A stopped run keeps the count Stop saved; the live one counts what map
   // history has for it (only a read for this run, never another run's).
-  const read = runMaps.value.id === r.id ? mapsIn(r, runMaps.value.maps, now) : null
+  // Map history and Client.txt's own count (the time bar's read), the larger.
+  const read = runMapCount(runMaps.value.id === r.id ? mapsIn(r, runMaps.value.maps, now) : null, spent.value?.maps)
   const maps = shownMaps(r, read)
   return runTotals(r, props.points, { maps, fights: shownFights(r, spent.value) }, now, mapCostKeys.value, outsideSums(outside.value))
 })
