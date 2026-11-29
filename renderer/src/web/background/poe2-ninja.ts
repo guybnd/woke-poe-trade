@@ -28,8 +28,9 @@ export function exchangeBlock (type: string, reply: ExchangeReply): string | nul
     const name = names.get(line.id)
     if (!name || typeof line.primaryValue !== 'number' || !(line.primaryValue > 0)) continue
     const chaos = Number((line.primaryValue * chaosPerDivine).toPrecision(6))
-    const graph = (line.sparkline?.data ?? []).map(v => typeof v === 'number' ? v : null)
-    rows.push(JSON.stringify({ name, chaos, graph }))
+    // No trend: poe.ninja's PoE 2 sparkline is a change against each row's own
+    // trading currency, not against chaos, so it would read wrong here.
+    rows.push(JSON.stringify({ name, chaos, graph: [] }))
   }
   // The Divine Orb is the unit; give it a row when the reply has none.
   if (type === 'Currency' && !rows.some(r => r.startsWith('{"name":"Divine Orb"'))) {
@@ -43,16 +44,22 @@ export function exchangeUrl (league: string, type: string): string {
   return `poe.ninja/poe2/api/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`
 }
 
-// Every category, side by side, as one blob. A category that fails is left
-// out; none at all throws, so the last good prices stay.
+// The last good reply of each category, by league, for a category that fails.
+const lastGood = new Map<string, string>()
+
+// Every category, side by side, as one blob. A category that fails keeps its
+// last good prices for that league; none at all throws, so the last good
+// prices stay.
 export async function loadPoe2Overviews (league: string, get: (url: string) => Promise<Response>): Promise<string> {
   const blocks = await Promise.all(POE2_EXCHANGE_TYPES.map(async type => {
+    const key = `${league}|${type}`
     try {
       const res = await get(exchangeUrl(league, type))
-      if (!res.ok) return null
-      return exchangeBlock(type, await res.json() as ExchangeReply)
+      const block = res.ok ? exchangeBlock(type, await res.json() as ExchangeReply) : null
+      if (block) lastGood.set(key, block)
+      return block ?? lastGood.get(key) ?? null
     } catch {
-      return null
+      return lastGood.get(key) ?? null
     }
   }))
   const kept = blocks.filter((b): b is string => b != null)

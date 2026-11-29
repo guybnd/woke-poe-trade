@@ -90,7 +90,8 @@ export const usePoeninja = createGlobalState(() => {
       if (downloadController !== controller || leagues.selected.value?.id !== league.id) return
 
       PRICES_DB = readOverviews(jsonBlob)
-      emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
+      // woke: Market history is PoE 1's (and keyed by league name alone).
+      if (!isPoe2Data()) emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
       const divine = findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined })
       lastUpdateTime = Date.now()
       // woke: any real divine price counts (Market reads it the same way). A

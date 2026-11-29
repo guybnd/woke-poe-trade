@@ -53,4 +53,10 @@ describe('PoE 2 exchange prices', () => {
   it('throws when nothing loads, so the last prices stay', async () => {
     await expect(loadPoe2Overviews('Standard', async () => new Response('', { status: 500 }))).rejects.toThrow()
   })
+
+  it('a category that fails keeps its last good prices', async () => {
+    await loadPoe2Overviews('Keep', async url => url.includes('type=Currency') ? new Response(fixture('poe2-ninja/Currency.json')) : new Response('', { status: 500 }))
+    const blob = await loadPoe2Overviews('Keep', async url => url.includes('type=Runes') ? new Response(fixture('poe2-ninja/Runes.json')) : new Response('', { status: 500 }))
+    expect(JSON.parse(blob).overviews.map((o: { type: string }) => o.type)).toEqual(['Currency', 'Runes'])
+  })
 })
