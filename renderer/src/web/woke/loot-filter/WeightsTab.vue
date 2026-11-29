@@ -151,7 +151,7 @@ Only this profile. Your own rules, build rules and presets still win." />
                 <span v-for="t in samples[d.i].tags" :key="t.key" :class="[$style.tag, $style[signOf(t.key)], { [$style.off]: !t.counts }]"><i :class="ICON_OF[t.key]" />{{ t.text }}</span>
               </span>
               <span :class="$style.labelRow">
-                <RankPick :name="samples[d.i].row.name" :rank="samples[d.i].row.rank" :was="samples[d.i].row.was" :mult="w.mult" @pick="k => pickRank(samples[d.i].row, k)" />
+                <RankPick :name="samples[d.i].row.name" :rank="liveRow(samples[d.i].row).rank" :was="liveRow(samples[d.i].row).was" :mult="w.mult" @pick="k => pickRank(samples[d.i].row, k)" />
                 <LabelPreview :text="samples[d.i].row.name" :actions="d.actions" :visibility="d.hidden ? 'Hide' : 'Show'" :default-text="TEXT_OF[samples[d.i].it.rarity ?? 'Rare']" :extras="false" :scale="SCALE" />
                 <span :class="$style.deco" :title="samples[d.i].tierText">{{ samples[d.i].tierShort }}</span>
               </span>
@@ -312,7 +312,6 @@ const samples = computed(() => {
     return [{
       tip: sampleTip(row, it),
       tags,
-      rankKey: it.rank as WeightKey,
       tierShort: it.tier ? `T${it.tier}` : 'T–',
       tierText: it.tier ? `Unidentified (Tier ${it.tier})` : 'No drop tier (counted as tier 1)',
       it,
@@ -403,8 +402,12 @@ function setRank (name: string, rank: RankKey | null) {
   w.value.ranks = rank == null ? rest : { ...rest, [name]: rank }
 }
 // Picking the filter's own rank back drops yours.
+// A pasted drop keeps the row it was pasted with, so read the base's rank now.
+const baseByName = computed(() => new Map(bases.value.map(b => [b.name, b])))
+const liveRow = (row: BaseRow) => baseByName.value.get(row.name) ?? row
 function pickRank (row: BaseRow, rank: RankKey | null) {
-  setRank(row.name, rank == null || rank === row.was ? null : rank)
+  const now = liveRow(row)
+  setRank(row.name, rank == null || rank === now.was ? null : rank)
 }
 const ownRanks = computed(() => {
   const was = new Map(bases.value.filter(b => b.was).map(b => [b.name, b.was as RankKey]))
@@ -744,7 +747,6 @@ function reset () {
 .pin.pinned { color: var(--w-accent); opacity: 1; }
 .ownRanks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .ownRank { display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
-.deco.minus { color: #e08a8a; }
 .lookDead { opacity: 0.45; }
 .lookSw { width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px #0008; }
 .source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -783,8 +785,6 @@ function reset () {
   color: var(--w-fg);
   font-variant-numeric: tabular-nums;
 }
-.deco.plus { color: #8fd18a; }
-.deco.zero { color: var(--w-dim); }
 .drop:hover, .drop.on { filter: brightness(1.25); z-index: 2; }
 .drop.on { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .ghost { filter: grayscale(0.6); opacity: 0.55; }
