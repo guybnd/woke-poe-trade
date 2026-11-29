@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -59,8 +59,31 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-11-29T00:49:07.451Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy picked: one app + game switch, 0.5 now, scope C+ (trades, session log,
+      campaign runner, PoB, Ctrl+Space), EE2 data. Split into WOKEPOET-730..736.
+    date: '2026-11-29T01:11:10.306Z'
+    id: c-2026-11-29t01-11-10-306z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-11-29T01:11:10.306Z'
+    comment: >-
+      Guy picked: one app + game switch, 0.5 now, scope C+ (trades, session log,
+      campaign runner, PoB, Ctrl+Space), EE2 data. Split into WOKEPOET-730..736.
 needsAction: null
-swimlane: require-input
+swimlane: null
+subtasks:
+  - WOKEPOET-730
+  - WOKEPOET-731
+  - WOKEPOET-732
+  - WOKEPOET-733
+  - WOKEPOET-734
+  - WOKEPOET-735
+  - WOKEPOET-736
 ---
 Branch `poe2` (worktree E:\Git\woke\wt\poe2) off master a6fab2416.
 
