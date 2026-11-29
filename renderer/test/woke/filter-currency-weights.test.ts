@@ -405,7 +405,9 @@ describe('currency weights', () => {
     // Text says the rarity (idea 11): shown unique rules set no text colour, so the game draws its own; orbs keep theirs.
     const shown = doc.blocks.filter(x => x.type === CURRENCY_TYPE && x.visibility === 'Show')
     const uniq = shown.filter(x => x.comment.includes('uniqplain') && x.tier !== 's5')
-    expect(shown.filter(x => x.comment.includes('uniqplain') && x.tier === 's5').every(x => x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
+    const tink = shown.filter(x => x.comment.includes('uniqplain') && x.tier === 's5')
+    expect(tink.length).toBeGreaterThan(0)
+    expect(tink.every(x => x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
     expect(uniq.length).toBeGreaterThan(0)
     expect(uniq.every(x => !x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
     expect(shown.filter(x => x.comment.includes('orbs')).every(x => x.actions.some(y => y.key === 'SetTextColor'))).toBe(true)
