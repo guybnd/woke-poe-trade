@@ -577,7 +577,8 @@ const tabOptions = computed(() => [
         { value: 'prices', label: 'Prices', count: props.store.plan.value?.moves.length || undefined }
       ]),
   { value: 'preview', label: 'Preview' },
-  { value: 'legend', label: 'Legend', title: 'Every class from Small to Tink, with its map icon' },
+  // Our own filter's looks (a file's own rules have their own).
+  ...(ours.value ? [{ value: 'legend' as const, label: 'Legend', title: 'Every class from Small to Tink, with its map icon' }] : []),
   // Price moves are changes to your filter too.
   { value: 'changes', label: 'History', count: props.config.edits.length + activePriceMoves.value }
 ])
@@ -1499,10 +1500,10 @@ const panel = ref<InstanceType<typeof WPanel> | null>(null)
 const tourRun = ref(0)
 const tourReplay = ref(false)
 const helpOpen = ref(false)
-// A Loot page's Legend button opens it on the Legend.
-// The Legend tab, on the class a Loot page asked for.
+// The Legend tab, on the class a Loot page asked for; forgotten on leaving.
 const legendKind = ref<string | null>(null)
-watch(legendAsk, a => { if (Date.now() - a.at < 15_000) { legendKind.value = a.kind; tab.value = 'legend'; helpOpen.value = false } }, { immediate: true })
+watch(legendAsk, a => { if (ours.value && Date.now() - a.at < 15_000) { legendKind.value = a.kind; tab.value = 'legend'; helpOpen.value = false } }, { immediate: true })
+watch(tab, t => { if (t !== 'legend') legendKind.value = null })
 // Read once a run: the last card retires it, and stays up until closed.
 const tourWanted = ref(!isHintDone(FILTER_TOUR))
 const tourOn = computed(() => tourWanted.value && overlayOpen.value && ours.value && !!props.store.doc.value && props.config.wmWants === 'show' && !helpOpen.value &&

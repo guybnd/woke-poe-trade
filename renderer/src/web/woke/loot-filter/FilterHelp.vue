@@ -95,7 +95,4 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey, true) })
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--w-gold); }
 .text { flex: 1; font-size: var(--w-fs-xs); line-height: 1.45; color: var(--w-fg); }
 .show { align-self: flex-start; }
-.seg { display: inline-flex; margin-left: 10px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; }
-.seg button { font-size: var(--w-fs-xs); padding: 1px 8px; color: var(--w-dim); }
-.segOn { color: var(--w-accent) !important; background: var(--w-panel-2); }
 </style>
