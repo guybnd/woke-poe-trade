@@ -54,7 +54,7 @@ describe('levelling', () => {
     expect(lvGate(c)).toBe(2)
     expect(lvOn(c)).toBe(true)
     expect(gateConds(c)).toEqual([])
-    expect(lvConds(c)?.map(x => `${x.key} ${x.op} ${x.values[0]}`)).toEqual(['AreaLevel <= 67'])
+    expect(lvConds(c)?.map(x => `${x.key} ${x.op} ${x.values[0]}`)).toEqual(['AreaLevel >= 2', 'AreaLevel <= 67'])
     setLvGate(c, 1)
     expect(gateConds(c).map(x => `${x.op} ${x.values[0]}`)).toEqual(['>= 60'])
     expect(lvConds(c)?.map(x => `${x.op} ${x.values[0]}`)).toEqual(['>= 60', '<= 67'])
