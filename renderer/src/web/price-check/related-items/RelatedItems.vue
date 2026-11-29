@@ -672,6 +672,12 @@ export default defineComponent({
     clickPosition: {
       type: String,
       required: true
+    },
+    // Beside the instant card, whose Full set line says what the stack gives
+    // and checks the reward on a click: no Full stack group (Guy's pick B, 2026-11-29).
+    noFullStack: {
+      type: Boolean,
+      default: false
     }
   },
   emits: ['check'],
@@ -782,6 +788,7 @@ export default defineComponent({
       const sourced = [...recipeSecs, ...extras, ...others].some(sec => /^(from:|boss$|recipe:|vault:)/.test(sec.key))
       const all = [...recipeSecs, ...extras, ...others]
         .filter(sec => !(sec.key === 'chance-it' && !sec.rows.length && sourced))
+        .filter(sec => !(props.noFullStack && sec.key === 'reward'))
       const data = conquest.value
       if (!data) return all
       return all.map(sec => sec.rows.some(r => data.ABYSS.some(a => a.jewel === r.info.refName)) ? { ...sec, rows: sec.rows.map(r => withKeystone(r, data)) } : sec)
