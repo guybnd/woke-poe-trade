@@ -32,6 +32,7 @@ export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
   { id: 'loot-filter-preview-steps', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Preview drops a few items from every step, Small to Tink; Real pile shows what really falls' },
+  { id: 'loot-filter-discard', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Discard throws away unsaved changes, Undo names your last one, and hover lists them all' },
   { id: 'loot-filter-legend-hub', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: a Legend of every class’s looks and map icons, and Alt+F names each part of a label' },
   { id: 'loot-filter-rare-legend', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: a Legend on Rare gear shows every look a rare can get, and which edge wins' },
   { id: 'loot-filter-classic-palette', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: a Classic palette, the default: one in-game style ladder and map icon per class' },
