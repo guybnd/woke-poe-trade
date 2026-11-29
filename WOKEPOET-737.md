@@ -1,0 +1,28 @@
+---
+id: WOKEPOET-737
+title: Colour the whole Trade search mod row for Has / Not
+status: Require Input
+priority: None
+effort: XS
+assignee: unassigned
+tags:
+  - ui
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-11-29T05:31:59.212Z'
+    comment: Created ticket.
+    id: a-2026-11-29t05-31-59-212z
+  - type: comment
+    user: Agent
+    comment: 'Waiting on Guy''s pick: https://claude.ai/artifact/SiJNGAHCpcYEJz3NGRrphG'
+    date: '2026-11-29T05:32:03.262Z'
+    selfAttested: true
+    id: c-2026-11-29t05-32-03-262z
+---
+> **TL;DR:** In the map price check's Trade search mod list, a row set to Has or Not should be coloured as a whole row, not just its text/toggle. Mocks first; nothing built until Guy says build.
+
+- Code: `renderer/src/web/woke/map-mods/MapModStrip.vue` (`.mod.has` / `.mod.not` styles, ~line 838).
+- Mocks: https://claude.ai/artifact/SiJNGAHCpcYEJz3NGRrphG (A whole-row tint, B tint + left edge, C strong tint, D Not rows fade). Pick pending.
