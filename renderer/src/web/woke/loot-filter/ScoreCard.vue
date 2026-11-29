@@ -57,6 +57,7 @@
         <span class="grow" />
         <span :class="$style.score" data-score-pts><b>{{ pointsText(shownPts) }} pts</b> <small class="w-faint">score</small><WInfo v-if="view.id && view.rankLabel" :text="SCORE_IDR_HELP" /><WInfo v-else-if="view.id" :text="SCORE_ID_HELP" /><WInfo v-else :text="SCORE_HELP" /></span>
       </div>
+      <LabelParts v-if="labelParts.length" :parts="labelParts" />
 
       <ScoreRuler :pts="shownPts" :line="view.line" :loud="view.loud" :step="rawStep" :drag="canDrag" @drag="dragTo" @drop="dropAt" />
 
@@ -114,6 +115,9 @@ import { WButton, WInfo, WPanel } from '../ui'
 import ModeTrack from './ModeTrack.vue'
 import type { ModeOption } from './ModeTrack.vue'
 import LabelPreview from './LabelPreview.vue'
+import LabelParts from './LabelParts.vue'
+import type { LabelPart } from './LabelParts.vue'
+import { poeColour, shapeGlyph } from './colours'
 import ScoreRuler from './ScoreRuler.vue'
 import ScoreSection from './ScoreSection.vue'
 import type { LootFilterStore } from './store'
@@ -293,6 +297,22 @@ const lookWhy = computed(() => {
     return { ch, name: CH_NAME[ch], why, css: colour[ch] ? cssColour(colour[ch]!) : 'transparent' }
   })
   return [...out, { ch: 'size', name: 'Size, sound', why: `${STEP_SHORT[v.step]} step`, css: 'transparent' }]
+})
+// The same, always shown under the label (Guy 2026-11-29, idea 9): a chip
+// per part, its colour first, and the map icon.
+const PART_KEY: Record<string, string> = { border: 'edge', bg: 'ground', text: 'text', size: 'size' }
+const labelParts = computed<LabelPart[]>(() => {
+  const v = view.value
+  if (!got.value || !v || v.step === 0) return []
+  const { it } = got.value
+  const parts: LabelPart[] = lookWhy.value.map(l => {
+    const k = l.ch === 'size' ? null : lookKeyOf(it, w.value.look, l.ch as LookChannel, v.step as Step)
+    const why = k === 'rarity' ? `${it.rarity === 'Normal' ? 'White' : it.rarity ?? 'Rare'}, ${WEIGHT_LABEL[it.rank].toLowerCase()}` : l.why
+    return { key: PART_KEY[l.ch] ?? l.ch, text: why, colour: l.css, tip: `${l.name}: ${why}` }
+  })
+  const ic = readStyle(props.match.actions).icon
+  if (ic) parts.push({ key: 'icon', text: `${ic.color} ${ic.shape.toLowerCase()}`, glyph: shapeGlyph(ic.shape), colour: poeColour(ic.color), tip: `Map icon: ${ic.color} ${ic.shape}` })
+  return parts
 })
 const rankRow = computed(() => got.value?.row ?? gotId.value?.row ?? null)
 const wasLabel = computed(() => rankRow.value?.was ? WEIGHT_LABEL[rankRow.value.was] : null)
