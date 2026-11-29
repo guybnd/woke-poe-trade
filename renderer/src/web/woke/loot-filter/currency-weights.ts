@@ -1243,14 +1243,22 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
 // cards, piles), so they show what the game shows (Guy 2026-11-29: text says
 // the rarity, in every section).
 const GAME_RARE: Rgb = [255, 255, 119]
-const GAME_TEXT: Record<string, Rgb> = { uniques: [175, 96, 37], jewels: GAME_RARE, special: GAME_RARE, flasks: [136, 136, 255], league: [170, 158, 130] }
+// League items are mostly normal items (Chronicles, Ultimatums, keys...),
+// white; Heist and Expedition ones rare.
+const GAME_TEXT: Record<string, Rgb> = { uniques: [175, 96, 37], jewels: GAME_RARE, special: GAME_RARE, flasks: [136, 136, 255], league: [200, 200, 200] }
+const RARITY_RGB: Record<string, Rgb> = { Normal: [200, 200, 200], Magic: [136, 136, 255], Rare: GAME_RARE, Unique: [175, 96, 37] }
 const RARE_LEAGUE = new Set(['lgheist', 'lgexped', 'lgheistgear'])
-export function gameTextOf (cat: string): Rgb {
+// A row that names one rarity (a white-only flask, a unique piece) shows that one.
+export function gameTextOf (cat: string, conds?: readonly FilterCondition[] | null): Rgb {
+  const r = conds?.find(x => x.key === 'Rarity' && (x.op === '' || x.op === '=' || x.op === '=='))
+  if (r?.values.length === 1 && RARITY_RGB[r.values[0]]) return RARITY_RGB[r.values[0]]
   return RARE_LEAGUE.has(cat) ? GAME_RARE : GAME_TEXT[kindOf(cat)] ?? [200, 200, 200]
 }
-export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>): StylePatch {
+// `row`: the item's own conditions (its rarity); `hidden`: a hidden item's
+// look under Alt keeps the section's text, as the filter does.
+export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean }): StylePatch {
   const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
-  if (rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat), 255]
+  if (!row?.hidden && rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat, row?.conds), 255]
   return look
 }
 

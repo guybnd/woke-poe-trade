@@ -401,7 +401,9 @@ describe('currency weights', () => {
     // Previews show the text the game draws: the items' rarity colour (Legend, header strips, cards).
     expect(currencyFullLook(2, 'uniqplain', c).text?.slice(0, 3)).toEqual([175, 96, 37])
     expect(currencyFullLook(3, 'jewabyss', c).text?.slice(0, 3)).toEqual([255, 255, 119])
-    expect(currencyFullLook(3, 'lgchron', c).text?.slice(0, 3)).toEqual([170, 158, 130])
+    expect(currencyFullLook(3, 'lgchron', c).text?.slice(0, 3)).toEqual([200, 200, 200])
+    expect(currencyFullLook(3, 'jewabyss', c, { conds: [{ key: 'Rarity', op: '', count: null, values: ['Magic'] }] }).text?.slice(0, 3)).toEqual([136, 136, 255])
+    expect(currencyFullLook(1, 'lgchron', c, { hidden: true }).text?.slice(0, 3)).toEqual([190, 200, 215])
     expect(currencyFullLook(5, 'uniqplain', c).text?.slice(0, 3)).toEqual([255, 0, 0])
     expect(normalizeCurrency({ palette: 'vivid' } as never).palette).toBe('vivid')
     expect(normalizeCurrency({ palette: 'bogus' } as never).palette).toBeUndefined()

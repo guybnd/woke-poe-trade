@@ -26,7 +26,7 @@
     </div>
 
     <div :class="$style.verdict">
-      <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg)" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
+      <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
       <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
         <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
         <WInfo v-if="allHides" :text="ALL_HELP" />
@@ -107,7 +107,7 @@
     <div v-if="floorLine" class="text-xs w-dim" data-currency-card-floor>{{ floorLine }}</div>
     <div :class="$style.fold">
       <WFoldHead fold="alt-f.currency-more" :class="$style.foldHead"><span>Own stack and look</span></WFoldHead>
-      <CurrencyItemEditor v-if="open.more" :it="it" :edit="edit" :step="now" :base-price="base" :base-look="currencyFullLook(now === 0 ? 1 : now, it.cat, cfg)" no-avg slim @change="setEdit" />
+      <CurrencyItemEditor v-if="open.more" :it="it" :edit="edit" :step="now" :base-price="base" :base-look="currencyFullLook(now === 0 ? 1 : now, it.cat, cfg, { conds: it.conds, hidden: now === 0 })" no-avg slim @change="setEdit" />
     </div>
   </div>
   <div v-else class="flex items-center gap-2 text-xs w-dim" data-currency-card-place>
@@ -296,7 +296,7 @@ const mode = computed(() => edit.value.step === 0 || fixed.value === 0 ? 'off' :
 // Always show at: its price's step (at least Small), or a step you pick.
 const atStep = computed(() => (edit.value.step ?? 0) > 0 ? String(edit.value.step) : 'price')
 function stepCss (n: CStep) {
-  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value)
+  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value, { conds: it.value?.conds })
   const border = look.border ? cssColour(look.border) : 'transparent'
   return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}`, textShadow: 'none' }
 }
@@ -377,7 +377,7 @@ const cardParts = computed<LabelPart[]>(() => {
   const i = it.value
   if (!i) return []
   if (shown.value === 0) return [{ key: 'ground', text: 'Hidden', tip: 'It hides at this stack' }]
-  const look = currencyFullLook(shown.value, i.cat, cfg.value)
+  const look = currencyFullLook(shown.value, i.cat, cfg.value, { conds: i.conds })
   const step = CSTEP_NAMES[shown.value]
   const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
   const rarity = rarityTextOn(shown.value, i.cat, cfg.value) && !edit.value.look?.text
@@ -397,7 +397,7 @@ const rows = computed<Row[]>(() => {
   // The stack each step starts at; while the bias drags, at the dragged price.
   const live = dragging.value ? { chaos: base.value * liveMult.value * sizeCutNow(i, cfg.value), full: i.full } : null
   return ([1, 2, 3, 4, 5] as CStep[]).map(s => {
-    const look = currencyFullLook(s, i.cat, cfg.value)
+    const look = currencyFullLook(s, i.cat, cfg.value, { conds: i.conds })
     return {
       step: s,
       at: starts.value[s - 1],

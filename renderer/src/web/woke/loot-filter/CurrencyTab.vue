@@ -104,7 +104,7 @@
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :item="g.cat.art" size="sm" />
         <span :class="$style.catName">{{ g.cat.name }}</span>
-        <span :class="$style.ladStrip" :title="`${g.cat.name}: how Small to Tink look`" data-currency-ladder><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">a</i></span>
+        <span :class="$style.ladStrip" aria-hidden="true" :title="`${g.cat.name}: how Small to Tink look`" data-currency-ladder><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">a</i></span>
         <span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
         <span v-if="c.rulers[g.cat.id]" :class="$style.edited">own ruler</span>
         <span :class="$style.count">{{ g.shown }} of {{ g.all }} show</span>
@@ -197,7 +197,7 @@
             </span>
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c)" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" />
+          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" />
         </template>
         </template>
       </div>
