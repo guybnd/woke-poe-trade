@@ -1,0 +1,35 @@
+// Which game the overlay is for this start (main/src/woke/game.ts picks it).
+// In PoE 2, only the tools that work there are listed: the rest leave every
+// list (rail, dock, Ctrl+Space, Settings, presets) and their windows aren't
+// mounted, with their settings kept for PoE 1.
+import { shallowRef } from 'vue'
+import { Host } from '@/web/background/IPC'
+import { hostRequest } from './shared/host'
+import { limitModules } from './modules'
+
+export type Game = 'poe1' | 'poe2'
+export type GameChoice = 'auto' | Game
+
+export const activeGame = shallowRef<Game>('poe1')
+export const gameChoice = shallowRef<GameChoice>('poe1')
+
+// Tools that work in PoE 2. Each one joins as it's ported (WOKEPOET-729).
+// PoE 1 only for good: Atlas, Flips, Disenchant, Scrying, Wickerman, Lab, Lab
+// gems, Megalomaniac, Forbidden pairs, Watcher's Eye, Essence scan, Stacked
+// decks, League mechanics, Challenges.
+export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check', 'apt-item-info'])
+
+export function hideForGame (game: Game) {
+  if (game === 'poe2') limitModules(id => POE2_TOOLS.has(id))
+}
+
+// Runs once at startup, before the overlay mounts.
+export async function loadGame (): Promise<void> {
+  if (!Host.isElectron) return
+  try {
+    const r = await hostRequest('game', null, 5000)
+    activeGame.value = r.game === 'poe2' ? 'poe2' : 'poe1'
+    gameChoice.value = r.choice
+  } catch {}
+  hideForGame(activeGame.value)
+}

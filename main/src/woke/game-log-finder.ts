@@ -3,7 +3,8 @@
 import { execFile } from 'child_process'
 import fs from 'fs/promises'
 import path from 'path'
-import { POSSIBLE_PATH, runningGameLog } from '../host-files/GameLogWatcher'
+import { possibleLogPaths, runningGameLog } from '../host-files/GameLogWatcher'
+import { gameInfo } from './game'
 
 export interface FoundLog {
   path: string
@@ -37,41 +38,43 @@ async function steamLibraries (): Promise<string[]> {
   return [...libs]
 }
 
-const DRIVE_FOLDERS = [
-  'Program Files (x86)\\Grinding Gear Games\\Path of Exile',
-  'Program Files\\Grinding Gear Games\\Path of Exile',
-  'Grinding Gear Games\\Path of Exile',
-  'Games\\Path of Exile',
-  'Games\\Grinding Gear Games\\Path of Exile',
-  'Path of Exile',
-  'SteamLibrary\\steamapps\\common\\Path of Exile',
-  'Steam\\steamapps\\common\\Path of Exile',
-  'Games\\SteamLibrary\\steamapps\\common\\Path of Exile',
-  'Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile'
+// Under each drive, in the active game's folder (game.ts).
+const driveFolders = (folder: string) => [
+  `Program Files (x86)\\Grinding Gear Games\\${folder}`,
+  `Program Files\\Grinding Gear Games\\${folder}`,
+  `Grinding Gear Games\\${folder}`,
+  `Games\\${folder}`,
+  `Games\\Grinding Gear Games\\${folder}`,
+  folder,
+  `SteamLibrary\\steamapps\\common\\${folder}`,
+  `Steam\\steamapps\\common\\${folder}`,
+  `Games\\SteamLibrary\\steamapps\\common\\${folder}`,
+  `Program Files (x86)\\Steam\\steamapps\\common\\${folder}`
 ]
 
 async function candidates (quick: boolean): Promise<Array<{ path: string, source: FoundLog['source'] }>> {
   const out: Array<{ path: string, source: FoundLog['source'] }> = []
+  const { folder } = gameInfo()
   if (!quick) {
     const running = await runningGameLog()
     if (running) out.push({ path: running, source: 'running' })
   }
   if (process.platform !== 'win32') {
-    for (const p of POSSIBLE_PATH) out.push({ path: p, source: 'folder' })
+    for (const p of possibleLogPaths()) out.push({ path: p, source: 'folder' })
     return out
   }
-  const ggg = await regQuery('HKCU\\Software\\GrindingGearGames\\Path of Exile', 'InstallLocation')
+  const ggg = await regQuery(`HKCU\\Software\\GrindingGearGames\\${folder}`, 'InstallLocation')
   if (ggg) out.push({ path: path.join(ggg, 'logs', 'Client.txt'), source: 'standalone' })
   for (const lib of await steamLibraries()) {
-    out.push({ path: path.join(lib, 'steamapps', 'common', 'Path of Exile', 'logs', 'Client.txt'), source: 'steam' })
+    out.push({ path: path.join(lib, 'steamapps', 'common', folder, 'logs', 'Client.txt'), source: 'steam' })
   }
   if (quick) {
-    for (const p of POSSIBLE_PATH) out.push({ path: p, source: 'folder' })
+    for (const p of possibleLogPaths()) out.push({ path: p, source: 'folder' })
     return out
   }
   const drives = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
   for (const d of drives) {
-    for (const f of DRIVE_FOLDERS) {
+    for (const f of driveFolders(folder)) {
       out.push({ path: `${d}:\\${f}\\logs\\Client.txt`, source: /steam/i.test(f) ? 'steam' : 'folder' })
     }
   }

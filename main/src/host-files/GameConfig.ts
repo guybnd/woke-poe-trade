@@ -6,16 +6,21 @@ import { hotkeyToString, CodeToKey } from '../../../ipc/KeyToCode'
 import { guessFileLocation } from './utils'
 import type { Logger } from '../RemoteLogger'
 import type { ServerEvents } from '../server'
+import { gameInfo } from '../woke/game'
 
-const POSSIBLE_PATH =
-  (process.platform === 'win32') ? [
-    path.join(app.getPath('documents'), 'My Games\\Path of Exile\\production_Config.ini')
+// woke: the active game's folder and file names (game.ts).
+function possiblePaths (): string[] {
+  const { folder, configFiles, steamId } = gameInfo()
+  const dirs = (process.platform === 'win32') ? [
+    path.join(app.getPath('documents'), 'My Games', folder)
   ] : (process.platform === 'linux') ? [
-    path.join(app.getPath('documents'), 'My Games/Path of Exile/production_Config.ini'),
-    path.join(app.getPath('home'), '.local/share/Steam/steamapps/compatdata/238960/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile/production_Config.ini')
+    path.join(app.getPath('documents'), 'My Games', folder),
+    path.join(app.getPath('home'), `.local/share/Steam/steamapps/compatdata/${steamId}/pfx/drive_c/users/steamuser/Documents/My Games/${folder}`)
   ] : (process.platform === 'darwin') ? [
-    path.join(app.getPath('appData'), 'Path of Exile/Preferences/production_Config.ini')
+    path.join(app.getPath('appData'), folder, 'Preferences')
   ] : []
+  return dirs.flatMap(dir => configFiles.map(name => path.join(dir, name)))
+}
 
 export interface GameBind {
   hotkey: string
@@ -101,7 +106,7 @@ export class GameConfig {
     }
 
     if (!filePath.length) {
-      const guessedPath = await guessFileLocation(POSSIBLE_PATH)
+      const guessedPath = await guessFileLocation(possiblePaths())
       if (guessedPath != null) {
         filePath = guessedPath
       } else {

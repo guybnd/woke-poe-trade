@@ -4,6 +4,7 @@
 import { promises as fs } from 'fs'
 import path from 'path'
 import { app, shell } from 'electron'
+import { gameInfo } from './game'
 import { renameRetrying } from './data-files'
 
 export interface FilterFileEntry {
@@ -20,7 +21,7 @@ const ONLINE_DIR = 'OnlineFilters'
 const MAX_ONLINE_BYTES = 8 * 1024 * 1024
 
 export function defaultFilterDir (): string {
-  return path.join(app.getPath('documents'), 'My Games', 'Path of Exile')
+  return path.join(app.getPath('documents'), 'My Games', gameInfo().folder)
 }
 
 function resolveDir (dir: unknown): string {

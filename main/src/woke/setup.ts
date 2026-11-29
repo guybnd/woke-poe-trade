@@ -10,6 +10,7 @@ import { appPrefs, canRestartApp, restartApp, setAppPrefs } from './app-prefs'
 import type { AppPrefs } from './app-prefs'
 import { findGameLogs } from './game-log-finder'
 import { migration } from './user-data'
+import { activeGame } from './game'
 import { registerWokeHandler } from './index'
 import { dismissCrashes, noteRendererError, noteUiTrace, openCrashFolder, openReport, pendingCrash } from './crash-reports'
 import { openWebLink } from './web-guard'
@@ -88,6 +89,8 @@ function prefsView () {
     ...appPrefs(),
     // What this run started with; gpuDrawing is what the next start uses.
     gpuDrawingNow: GPU_AT_START,
+    // The game this start is for; game is what the next start uses.
+    gameNow: activeGame(),
     canRestart: canRestartApp(),
     openAtLogin: canStartWithWindows() ? app.getLoginItemSettings().openAtLogin : false,
     canOpenAtLogin: canStartWithWindows(),

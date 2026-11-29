@@ -1,5 +1,6 @@
 # Next release notes
 
+- Path of Exile 2, first step (experimental): with the experimental rows shown, Settings › Install has a Game choice (Auto, PoE 1, PoE 2). In PoE 2 the overlay finds PoE 2's window, Client.txt, game settings and filter folder, and lists only the tools that work there so far. Auto picks the game you have running and restarts the app when you start the other one. PoE 1 stays the default and nothing changes for it.
 - Loot filter: sound previews now play as loud as the game would, scaled by the game's own Master and Item filter alert volumes (Options › Sound), instead of at full volume.
 - Loot filter: a short tour the first time you open the filter window (All loot, section rulers, steps, the section chip, Gear, Preview), and a ? in its title bar that opens How the filter works: a tile per part with Show me, which jumps there and flashes it, and Replay tour. The first Alt+F card gets three small cards of its own (rule path, needle, Ctrl+Z). Ctrl+Z and Ctrl+Y now also undo and redo on the Alt+F card for rares.
 - Shorter hover texts: the price check's Low, Approx, High and By value buttons each say what they do in one line instead of one wall of text, and the Per hour picker, Supply, Falling, Faustus, deck worth and a few other hovers are cut down.

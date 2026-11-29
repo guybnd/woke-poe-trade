@@ -1,0 +1,42 @@
+// PoE 2 lists only the tools that work there (web/woke/game.ts, WOKEPOET-730).
+import { describe, it, expect, vi } from 'vitest'
+
+const load = async () => {
+  vi.resetModules()
+  const modules = await import('@/web/woke/modules')
+  const game = await import('@/web/woke/game')
+  return { ...modules, ...game }
+}
+
+describe('tools in PoE 2', () => {
+  it('leaves PoE 1 with every tool', async () => {
+    const m = await load()
+    const before = m.MODULES.length
+    m.hideForGame('poe1')
+    expect(m.MODULES.length).toBe(before)
+  })
+
+  it('lists only the PoE 2 tools, and their windows count as off', async () => {
+    const m = await load()
+    m.hideForGame('poe2')
+    expect(m.MODULES.map(x => x.id).sort()).toEqual([...m.POE2_TOOLS].sort())
+    const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }
+    expect(m.isWidgetTypeOn(config, 'woke-atlas-strategies')).toBe(false)
+    expect(m.isWidgetTypeOn(config, 'woke-regex-library')).toBe(true)
+  })
+
+  it('keeps an opt-in tool that joins later off the list', async () => {
+    const m = await load()
+    m.hideForGame('poe2')
+    m.addModule({ id: 'net-worth', name: 'Net worth', description: '', group: 'economy', widgetTypes: ['woke-net-worth'], icon: { fa: '' }, needs: [], optIn: true })
+    expect(m.MODULES.some(x => x.id === 'net-worth')).toBe(false)
+  })
+
+  it('a preset picked in PoE 2 keeps PoE 1 tools that were off', async () => {
+    const m = await load()
+    m.hideForGame('poe2')
+    const config = { widgets: [], woke: { setupDone: true, off: ['atlas', 'apt-item-info'] } }
+    m.applyPreset(config, { id: 'everything', label: 'Everything', on: 'all' })
+    expect(config.woke.off.sort()).toEqual(['apt-item-info', 'atlas'])
+  })
+})

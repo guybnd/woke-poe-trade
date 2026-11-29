@@ -27,7 +27,8 @@ import { initSetup, maybeOpenSetup, openSetupWindow, refreshSetupIcon, savedAppI
 import { setAppIcon } from './woke/app-icon'
 import { saveBeforeQuit } from './woke/quit-flush'
 import { guardWebContents } from './woke/web-guard'
-import { appPrefs } from './woke/app-prefs'
+import { appPrefs, setAppPrefs, restartApp } from './woke/app-prefs'
+import { activeGame, GAMES, pathForActiveGame, pickGame, runningGames, setActiveGame, watchForOtherGame, windowTitleFor } from './woke/game'
 import { setRunAsAdminLog, startElevatedIfChosen } from './woke/run-as-admin'
 import { lockAfterWait } from './woke/wait-starter'
 
@@ -57,6 +58,12 @@ app.on('ready', async () => {
   perfMark('app ready')
   // woke: "Always start as admin" asks for elevation before anything opens.
   if (await startElevatedIfChosen()) return
+  // woke: which game this start is for (game.ts), before anything reads a
+  // game folder or attaches to a window. Auto asks which game is running.
+  const gameChoice = appPrefs().game
+  setActiveGame(pickGame(gameChoice, gameChoice === 'auto' ? await runningGames() : [], appPrefs().lastGame))
+  if (appPrefs().lastGame !== activeGame()) setAppPrefs({ lastGame: activeGame() })
+  perfMark(`game ${activeGame()}`)
   // woke: before any window: webviews locked down, links only to the browser.
   guardWebContents(app, session.defaultSession, (url) => shell.openExternal(url))
   setAppIcon(savedAppIcon())
@@ -73,6 +80,7 @@ app.on('ready', async () => {
   const _httpProxy = new HttpProxy(httpRoutes, logger)
   initWoke(eventPipe, logger, poeWindow, gameLogWatcher)
   registerWokeHandler('game-binds', async () => gameConfig.binds)
+  registerWokeHandler('game', async () => ({ game: activeGame(), choice: appPrefs().game }))
   // woke: what the tray says, and the one thing a player has to change themselves.
   let warnedFullscreen = false
   poeWindow.onAttach((hasAccess) => {
@@ -84,6 +92,20 @@ app.on('ready', async () => {
     }).catch(() => {})
   })
   poeWindow.onDetach(() => { appTray.setStatus('waiting') })
+  // woke: on auto, the other game starting while this one isn't running
+  // restarts the app for it (the overlay attaches to one window for good).
+  if (gameChoice === 'auto') {
+    watchForOtherGame({
+      onAttach: (cb) => { poeWindow.onAttach(cb) },
+      onDetach: (cb) => { poeWindow.onDetach(cb) },
+      onOther: (game) => {
+        logger.write(`info [game] ${GAMES[game].title} is running: restarting for it`)
+        setAppPrefs({ lastGame: game })
+        appTray.notify(`Switching to ${GAMES[game].title}`, 'The overlay restarts for the game you started.')
+        restartApp()
+      }
+    })
+  }
   // Says it worked only once the page has actually taken the new key.
   let resetWaiting: ReturnType<typeof setTimeout> | undefined
   eventPipe.onEventAnyClient('CLIENT->MAIN::update-host-config', (cfg) => {
@@ -121,11 +143,12 @@ app.on('ready', async () => {
       const shortcuts = await Shortcuts.create(logger, overlay, poeWindow, gameConfig, eventPipe)
       perfMark('hotkeys ready')
       eventPipe.onEventAnyClient('CLIENT->MAIN::update-host-config', (cfg) => {
-        overlay.updateOpts(cfg.overlayKey, cfg.windowTitle)
+        overlay.updateOpts(cfg.overlayKey, windowTitleFor(cfg.windowTitle))
         shortcuts.updateActions(cfg.shortcuts, cfg.stashScroll, cfg.logKeys, cfg.restoreClipboard)
         if (cfg.wokeGameLog === false) gameLogWatcher.stop()
-        else gameLogWatcher.restart(cfg.clientLog ?? '')
-        gameConfig.readConfig(cfg.gameConfig ?? '')
+        // woke: a path saved for the other game reads as "find it" (game.ts).
+        else gameLogWatcher.restart(pathForActiveGame(cfg.clientLog))
+        gameConfig.readConfig(pathForActiveGame(cfg.gameConfig))
         appUpdater.checkAtStartup()
         appTray.overlayKey = cfg.overlayKey
         if (setAppIcon(cfg.appIcon)) {
