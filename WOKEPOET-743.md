@@ -3,14 +3,14 @@ id: WOKEPOET-743
 title: >-
   Loot filter: Classic palette (NeverSink-style ladders per class, strict map
   icon per class) as default
-status: In Progress
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -34,11 +34,54 @@ history:
       PR https://github.com/guybnd/woke-poe-trade/pull/1147 opened; review fixes
       in; waiting on CI.
     id: a-2026-11-29t08-41-35-749z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1147 merged: Classic palette default, Colourful kept, strict map icon
+      per class.
+    date: '2026-11-29T08:46:35.952Z'
+    completionComment: true
+    id: c-2026-11-29t08-46-35-952z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-11-29T08:46:35.952Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged ae142932. Classic palette is the default (one NeverSink-style
+      ladder per class, section colour on the edge), Colourful keeps the old
+      look via the All loot palette picker, one map icon per class,
+      flask/tincture raindrop.
+    completionComment: true
+    date: '2026-11-29T08:46:40.609Z'
+    id: c-2026-11-29t08-46-40-609z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-29T08:46:41.477Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-29T08:30:04.917Z'
-  expiresAt: '2026-11-29T09:11:36.425Z'
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1147'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 Guy 2026-11-29: default currency looks vs classic PoE. Picked B, then a global palette.
 
