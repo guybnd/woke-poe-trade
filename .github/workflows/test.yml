@@ -233,10 +233,14 @@ jobs:
         dirs: renderer main
     - name: Start lint and type checks
       run: |
+        # The step shell runs with -e: without +e a failing check would end its
+        # subshell before its exit code was written.
+        set +e
         mkdir -p "$RUNNER_TEMP/checks"
-        ( cd renderer && npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; echo $? > "$RUNNER_TEMP/checks/lint.code" ) &
-        ( cd renderer && npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; echo $? > "$RUNNER_TEMP/checks/types.code"
-          cd ../main && npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; echo $? > "$RUNNER_TEMP/checks/main.code" ) &
+        done_code () { echo "$2" > "$RUNNER_TEMP/checks/$1.tmp" && mv "$RUNNER_TEMP/checks/$1.tmp" "$RUNNER_TEMP/checks/$1.code"; }
+        ( cd renderer; npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; done_code lint $? ) &
+        ( cd renderer; npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; done_code types $?
+          cd ../main; npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; done_code main $? ) &
     # A pull request runs the tests that import what it changed (vitest
     # related); "all" (or no answer) runs every test, as pushes always do.
     - name: Unit tests

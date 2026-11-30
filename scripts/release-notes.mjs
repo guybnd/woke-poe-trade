@@ -23,9 +23,10 @@ function addedAt (file) {
 
 export function noteFiles (dir = DIR) {
   if (!fs.existsSync(dir)) return []
-  return fs.readdirSync(dir)
-    .filter(f => f.endsWith('.md') && f.toLowerCase() !== 'readme.md')
-    .map(f => path.join(dir, f))
+  // Recursive: a branch named claude/foo writes release-notes/claude/foo.md.
+  return fs.readdirSync(dir, { recursive: true })
+    .map(f => path.join(dir, String(f)))
+    .filter(f => f.endsWith('.md') && path.relative(dir, f).toLowerCase() !== 'readme.md' && fs.statSync(f).isFile())
     .map(f => ({ f, t: addedAt(f) }))
     .sort((a, b) => a.t - b.t || a.f.localeCompare(b.f))
     .map(x => x.f)
