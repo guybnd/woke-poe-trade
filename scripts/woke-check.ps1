@@ -6,7 +6,10 @@
 #   woke-check local -E2e also builds the overlay and runs the fake-game tests
 #   woke-check local -Full runs every unit and fake-game test; without it, only
 #                         those this branch's changes reach, as a pull request does
-#   woke-check cloud      push the branch and wait for the Tests workflow on GitHub
+#   woke-check cloud      push the branch and wait for the Tests workflow on GitHub.
+#                         Before there's a pull request it starts the workflow by
+#                         hand, testing what the branch reaches; that commit's
+#                         pull request then skips its own run. -Full runs everything.
 #   woke-check -Rerun     reruns the failed jobs when this commit already failed
 #
 # WOKE_CHECKS=local or WOKE_CHECKS=cloud overrides the automatic choice.
@@ -193,10 +196,12 @@ function Invoke-Cloud {
     $run = $runs | Where-Object { $_.status -ne 'completed' -or $_.conclusion -ne 'cancelled' } | Select-Object -First 1
     if ($run) { break }
     if (-not $dispatched -and (-not $prs.Count -or (Get-Date) -gt $start.AddSeconds(75))) {
-      $d = Invoke-Gh workflow run $Workflow --ref $branch
+      $fields = @()
+      if ($Full) { $fields = @('-f', 'full=true') }
+      $d = Invoke-Gh workflow run $Workflow --ref $branch @fields
       if ($d.Code -ne 0) { Fail "couldn't start the $Workflow workflow:`n$($d.Out)" }
       $dispatched = $true
-      Say 'no PR run for this commit, so the workflow was started by hand (this also builds the Windows package)'
+      Say "no PR run for this commit, so the workflow was started by hand ($(if ($Full) { 'every test' } else { 'what this branch reaches, as a PR would' }))"
     }
     if ((Get-Date) -gt $deadline) { Fail "no $Workflow run showed up for $($sha.Substring(0, 8)) in 4 minutes" }
     Start-Sleep -Seconds 15
