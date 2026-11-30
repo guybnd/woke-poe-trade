@@ -1,6 +1,8 @@
 // Parses the Client.txt lines that APT's GameLogWatcher already streams.
 // English client lines only.
 
+import { areaRules } from '../shared/area-rules'
+
 export type LogEvent =
   // seed: the instance's seed. Re-entering the same instance (through a
   // portal from the hideout, say) logs the same seed again.
@@ -86,6 +88,8 @@ export function isTown (areaId: string): boolean {
 // (area id KalguuranSettlersLeague, poedb.tw/us/Kingsmarch). Exile-UI's town
 // check plus Kingsmarch.
 export function isTownLike (areaId: string): boolean {
+  const r = areaRules()
+  if (r) return r.isTownLike(areaId)
   return isTown(areaId) || /hideout|heisthub|menagerie|sanctumfoyer|abyss_hub|^KalguuranSettlersLeague$/i.test(areaId)
 }
 
