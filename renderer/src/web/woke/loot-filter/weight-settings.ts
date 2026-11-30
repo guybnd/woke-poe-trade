@@ -10,7 +10,9 @@ export type WeightKey =
   | 't1' | 't2' | 't3' | 't4' | 't5'
   | 'mt1' | 'mt2' | 'mt3' | 'mt4' | 'mt5'
   | 'i68' | 'i75' | 'i83' | 'i86'
-  | 'infl' | 'eld' | 'qual'
+  | 'infl' | 'eld'
+  // Quality per % over 20 (Guy 2026-11-30): 26% can be worth more than 24%.
+  | 'q21' | 'q22' | 'q23' | 'q24' | 'q25' | 'q26' | 'q27' | 'q28' | 'q29' | 'q30'
   | 'fract' | 'synth' | 'fated' | 'mirr'
   | 'abyss' | 'strand' | 'ench' | 'cruc'
   | 'l4' | 'l5' | 'l6' | 'rgb'
@@ -96,12 +98,29 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
   },
   {
     key: 'infl',
-    label: 'Influence and quality',
+    label: 'Influence',
     icon: 'fas fa-crown',
     rows: [
       { key: 'infl', label: 'Influenced', dflt: 2 },
-      { key: 'eld', label: 'Eldritch implicit', dflt: 2 },
-      { key: 'qual', label: 'Quality 24%+', dflt: 8 }
+      { key: 'eld', label: 'Eldritch implicit', dflt: 2 }
+    ]
+  },
+  {
+    // Each % over 20 its own row (Guy 2026-11-30), in order; one mark.
+    key: 'quality',
+    label: 'Quality',
+    icon: 'fas fa-arrow-up',
+    rows: [
+      { key: 'q21', label: '21%', dflt: 1 },
+      { key: 'q22', label: '22%', dflt: 1.4 },
+      { key: 'q23', label: '23%', dflt: 2 },
+      { key: 'q24', label: '24%', dflt: 4 },
+      { key: 'q25', label: '25%', dflt: 6 },
+      { key: 'q26', label: '26%', dflt: 8 },
+      { key: 'q27', label: '27%', dflt: 10.5 },
+      { key: 'q28', label: '28%', dflt: 14 },
+      { key: 'q29', label: '29%', dflt: 18 },
+      { key: 'q30', label: '30%+', dflt: 24 }
     ]
   },
   {
@@ -195,6 +214,9 @@ export interface WeightSettings {
   // A base's own Show it (Guy's R1 Alt+F card, 2026-11-28): every rare of it
   // always shows (at least Small) or always hides, whatever its score.
   bases: Record<string, BaseMode>
+  // Rows turned off (Guy 2026-11-30: click a row's icon): a mark drops its
+  // rules, any other row counts as nothing (×1). The typed value stays.
+  off?: WeightKey[]
   // The score a utility flask needs to show (Guy's flasks A, 2026-11-28):
   // its own, since rares' line is set for scores in the hundreds.
   flaskLine: number
@@ -278,11 +300,11 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, flaskLine: 4, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], flaskLine: 4, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 5
+export const WEIGHTS_V = 6
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -328,15 +350,15 @@ export function lineFollows (w: { need: number, lineV?: number }, level: number)
 }
 
 // The rows a pin (always show) can go on: ones a rule can name on their own.
-export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'qual', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
+export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
 
 // Marks only add (×1 or more): a mark under ×1 would split every rule.
-export const MARK_ROWS: WeightKey[] = ['w86', 'l6', 'l5', 'l4', 'infl', 'eld', 'qual', 'fract', 'synth', 'fated', 'ench', 'strand', 'cruc', 'abyss', 'rgb']
+export const MARK_ROWS: WeightKey[] = ['w86', 'l6', 'l5', 'l4', 'infl', 'eld', 'q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'fract', 'synth', 'fated', 'ench', 'strand', 'cruc', 'abyss', 'rgb']
 // Identified mods only add too: the filter counts them, it can't take away.
 export const ID_ROWS: WeightKey[] = ['ig1', 'ig2', 'ig3', 'idr', 'idm']
 // Rows that stay in order, lowest first: a higher drop tier or item level is
 // never worth less than a lower one.
-export const ORDERED_ROWS: WeightKey[][] = [['t1', 't2', 't3', 't4', 't5'], ['mt1', 'mt2', 'mt3', 'mt4', 'mt5'], ['i68', 'i75', 'i83', 'i86'], ['ig3', 'ig2', 'ig1']]
+export const ORDERED_ROWS: WeightKey[][] = [['t1', 't2', 't3', 't4', 't5'], ['mt1', 'mt2', 'mt3', 'mt4', 'mt5'], ['i68', 'i75', 'i83', 'i86'], ['ig3', 'ig2', 'ig1'], ['q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']]
 
 // v4 (Guy 2026-11-29): Corrupted moves from the background to the end of
 // the edges, and Drop tier joins the edges last, once.
@@ -355,6 +377,8 @@ function lookV5 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Reco
   if ((v ?? 0) >= 5 || [...l.border, ...l.bg, ...l.text].includes('i86')) return l
   return { border: [...l.border], bg: [...l.bg], text: ['i86', ...l.text] }
 }
+// An old Quality 24%+ pin pins 24% and up.
+const QUAL_PINS: WeightKey[] = ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']
 export function normalizeWeights (w: Partial<WeightSettings> | undefined): WeightSettings {
   const d = defaultWeights()
   const ok = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
@@ -377,6 +401,12 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     if (mult.wn === 0.1) mult.wn = 1
     if (mult.idm === 1) mult.idm = 1.5
   }
+  // v6 (Guy 2026-11-30): Quality 24%+ became a row per %; a moved old row
+  // carries over to 24% and up, once.
+  const oldQual = (w?.mult as Record<string, number> | undefined)?.qual
+  if (ok(oldQual, 1, 1000) && oldQual !== 8 && !((w?.v ?? 0) >= 6) && w?.mult?.q24 == null) {
+    for (const k of ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'] as WeightKey[]) mult[k] = k === 'q24' ? oldQual : Math.max(oldQual, mult[k])
+  }
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
@@ -384,7 +414,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...LOUD_DEFAULT],
-    always: Array.isArray(w?.always) ? [...new Set(w.always.filter(k => PIN_ROWS.has(k)))] : [],
+    always: Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [],
     look: lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
@@ -396,6 +426,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
       : {},
     bases: w?.bases && typeof w.bases === 'object'
       ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off')))
-      : {}
+      : {},
+    off: Array.isArray(w?.off) ? [...new Set(w.off.filter(k => WEIGHT_LABEL[k] != null))] : []
   }
 }
