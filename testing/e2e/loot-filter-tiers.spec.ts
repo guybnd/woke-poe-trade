@@ -463,6 +463,9 @@ test('prices: Apply only stages the moves; Save + reload writes them once', asyn
 })
 
 
+// A window made taller than a tab's usual height: the tab's list fills it, no
+// blank band under it (Prices drew a few rows, then empty floor). A window
+// never resized keeps a short tab short.
 test('prices: a taller window, the list fills it to the bottom', async ({ overlay, fakeApp }) => {
   // 700px fits any test screen and is well over a tab's own 36rem.
   await overlay.boot({ widgets: [{ ...lootFilter(filterFolder()), wokeSizes: { main: { h: 700 } } } as never] })

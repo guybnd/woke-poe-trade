@@ -43,9 +43,6 @@ export async function despotAxeWorthIt (overlay: Overlay) {
 // rule the filter doesn't have.
 export const ORPHAN_EDIT = [{ kind: 'visibility', type: 'no-such-group', tier: 't1', visibility: 'Hide', id: 1 }]
 
-// A window made taller than a tab's usual height: the tab's list fills it, no
-// blank band under it (Prices drew a few rows, then empty floor). A window
-// never resized keeps a short tab short.
 // The History tab's list (a short tab with no changes yet).
 export const buildGap = (page: Overlay['page']) => page.locator('[data-filter-history-tab]').evaluate(list => {
   const body = list.parentElement!
@@ -58,8 +55,7 @@ export const tabGap = (page: Overlay['page'], inTab: string) => page.getByText(i
   return Math.round(body.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom)
 })
 
-// The price check's filter chip: its Fix menu goes to the rule or changes it
-// there, never in one click; an item the filter shows gets just an icon.
+// A filter with Kaom's Heart's rule shown or hidden.
 export function kaomFilter (hidden: boolean) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), [

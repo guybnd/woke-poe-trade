@@ -10,6 +10,8 @@ import { filterFolder, lootFilter, openEditor, kaomFilter, ownRule } from './loo
 // Each test boots its own overlay: the file's tests can spread over workers.
 test.describe.configure({ mode: 'parallel' })
 
+// The price check's filter chip: its Fix menu goes to the rule or changes it
+// there, never in one click; an item the filter shows gets just an icon.
 test('price check: a hidden item\'s Fix menu goes to its rule, or shows it', async ({ overlay, fakeApp }) => {
   test.slow()
   const folder = kaomFilter(true)
