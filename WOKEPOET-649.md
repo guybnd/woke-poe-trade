@@ -196,5 +196,7 @@ subtasks:
   - WOKEPOET-720
   - WOKEPOET-721
   - WOKEPOET-727
+  - WOKEPOET-776
+  - WOKEPOET-777
 ---
 Epic: reimagine the loot filter as a clear visual funnel that shows how it decides. Design only, nothing built yet: 8 design options waiting on Guy's picks. Subtasks come after the picks.
