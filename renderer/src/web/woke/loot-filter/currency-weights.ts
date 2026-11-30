@@ -1551,6 +1551,18 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     }
     for (const list of byConds.values()) blocks.push(block(0, [...area, ...clsCond(list), ...btCond(list), ...(list[0].conds ?? [])], 'off, set by hand'))
   }
+  // An item you set to By price estimate in an Always section (Exceptional,
+  // Awakened, Transfigured gems): under the line it hides (or goes faint)
+  // before the section's Always rule can catch it. Its shown steps are above.
+  const priced = items.filter(it => cfg.items[it.name]?.priced && sectionMode(cfg, it.cat) === 'always' && !forcedHidden(it, cfg))
+  if (priced.length && opts.floors?.length) {
+    const byConds = new Map<string, CurrencyItem[]>()
+    for (const it of priced) pushTo(byConds, `${it.cat}|${it.conds ? JSON.stringify(it.conds) : ''}`, it)
+    for (const list of byConds.values()) {
+      const conds = [...area, ...clsCond(list), ...btCond(list), ...(list[0].conds ?? [])]
+      blocks.push(opts.faint ? faintBlock(conds, list[0].cat, catColour(list[0].cat, cfg).rgb) : block(0, conds, 'by price, under the line'))
+    }
+  }
   // Floors (gems at 20% quality, transfigured gems): above the line.
   blocks.push(...(opts.floors ?? []))
   // Under the line: Faint in the category colour (Guy's T1, X1) while it's
