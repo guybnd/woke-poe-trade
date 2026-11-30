@@ -1,0 +1,1 @@
+- PoE 2, Death recap: the waystone mods on a death are rated with your Map mods waystone ratings (Bad, Care, Want), and the chip there rates them too.

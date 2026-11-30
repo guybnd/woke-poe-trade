@@ -21,6 +21,9 @@ import type { DeathRecord, MapCheck, MapEntry, RunRecord } from '@/web/woke/deat
 import { checkFromItem } from '@/web/woke/death-recap/store'
 import { cleanUnknown, matchWaystone, poe2AreaRules, waystoneFits } from '@/web/woke/death-recap/poe2/rules'
 import { deathCards } from '@/web/woke/death-recap/poe2/search'
+import { rateDeathMods } from '@/web/woke/death-recap/poe2/ratings'
+import { defaultWaystoneRatings } from '@/web/woke/map-mods/poe2/waystone-rules'
+import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
 /* eslint-enable import-x/first */
 
 const AREAS = new Poe2Areas(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/areas.json'), 'utf-8')) as Poe2AreaFile)
@@ -180,5 +183,29 @@ describe('Ctrl+Space card', () => {
     const [card] = deathCards([death({})], new Map(), true, 2000)
     expect(card.sections[1].text?.[0]).toMatch(/price check a waystone/)
     expect(deathCards([], new Map(), true)).toEqual([])
+  })
+})
+
+describe('waystone ratings', () => {
+  const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/waystone-mods.json'), 'utf-8')) as WaystoneData
+
+  it('rates the kept mods and the unread lines with Map mods\' waystone ratings', () => {
+    const rated = rateDeathMods(
+      [{ matcher: 'Players have #% less Recovery Rate of Life and Energy Shield', roll: 40 }, { matcher: '#% more Monster Life', roll: 22 }],
+      ['+26% to Monster Critical Damage Bonus', 'Something new'],
+      data,
+      { ...defaultWaystoneRatings(), '#% more Monster Life': 'deadly' })
+    expect(rated.map(r => [r.text, r.rating])).toEqual([
+      ['Players have 40% less Recovery Rate of Life and Energy Shield', 'warn'],
+      ['22% more Monster Life', 'deadly'],
+      ['+26% to Monster Critical Damage Bonus', 'ok'],
+      ['Something new', 'ok']
+    ])
+    expect(rated[2].key).not.toBeNull()
+    expect(rated[3].key).toBeNull()
+  })
+
+  it('without the mod data, nothing is rated', () => {
+    expect(rateDeathMods([{ matcher: '#% more Monster Life', roll: 22 }], [], null, { '#% more Monster Life': 'deadly' })[0]).toMatchObject({ key: null, rating: 'ok' })
   })
 })
