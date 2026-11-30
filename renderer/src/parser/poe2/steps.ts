@@ -64,11 +64,21 @@ export const CATEGORY_NAMES: Record<string, ItemCategory> = {
   'Two Hand Axe': ItemCategory.TwoHandedAxe,
   'Active Skill Gem': ItemCategory.Gem,
   'Support Skill Gem': ItemCategory.Gem,
-  'MetaSkillGem': ItemCategory.Gem
+  'MetaSkillGem': ItemCategory.Gem,
+  'Relic': ItemCategory.SanctumRelic
 }
 export function normalizeCategory (item: ParserState) {
   const mapped = item.category && CATEGORY_NAMES[item.category]
   if (mapped) item.category = mapped
+}
+
+// A charm's section reads like a flask's ("Quality: +14%", "Currently has 0
+// Charges"); PoE 1's flask step only takes flasks.
+export const parseCharm: ParserFn = (section, item) => {
+  if (item.category !== ItemCategory.Charm) return 'PARSER_SKIPPED'
+  if (!section.some(line => _$.FLASK_CHARGES.test(line))) return 'SECTION_SKIPPED'
+  STEP.parseQualityNested(section, item)
+  return 'SECTION_PARSED'
 }
 
 // "Sockets: S S": rune and soul core sockets, no colours or links.
@@ -120,13 +130,15 @@ export const parseWaystone: ParserFn = (section, item) => {
 
 // ---------------------------------------------------------------- the list
 
-// PoE 1 steps with no PoE 2 meaning.
-const DROP = new Set<unknown>([STEP.parseFoulborn, STEP.parseFated, STEP.parseVestigial, STEP.parseHeistContract, STEP.parseHeistBlueprint])
+// PoE 1 steps with no PoE 2 meaning. A PoE 2 base's defences don't roll, so
+// it has no base percentile.
+const DROP = new Set<unknown>([STEP.parseFoulborn, STEP.parseFated, STEP.parseVestigial, STEP.parseHeistContract, STEP.parseHeistBlueprint, STEP.calcBasePercentile])
 // PoE 1 steps PoE 2 does its own way.
 const SWAP = new Map<unknown, ParserStep[]>([
   [STEP.parseMapTier, [{ virtual: parseWaystoneTier }]],
   [STEP.findInDatabase, [{ virtual: STEP.findInDatabase }, { virtual: normalizeCategory }]],
   [STEP.parseMap, [parseWaystone]],
+  [STEP.parseFlask, [STEP.parseFlask, parseCharm]],
   [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill, parseFracturedLine]]
 ])
 

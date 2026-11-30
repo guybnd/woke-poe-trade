@@ -118,7 +118,10 @@ export const STEP = {
   parseSockets,
   parseModifiers,
   parseHeistContract,
-  parseHeistBlueprint
+  parseHeistBlueprint,
+  calcBasePercentile,
+  parseFlask,
+  parseQualityNested
 }
 
 // woke: 3.30 item text marks skill and keyword links ("Trigger Level 10
@@ -385,11 +388,17 @@ function pickCorrectVariant (item: ParserState) {
   }
 }
 
-function _pickCorrectVariant (variants: BaseType[], item: ParsedItem): BaseType | undefined {
+function _pickCorrectVariant (variants: BaseType[], item: ParserState): BaseType | undefined {
   if (variants.length <= 1) return variants[0]
 
   for (const variant of variants) {
-    const cond = variant.disc!
+    const cond = variant.disc
+    // PoE 2's data repeats a unique once per base (Runemastered Mjölner) or
+    // roll (Berek's Grip) with no tell apart: take the one on the copy's base.
+    if (!cond) {
+      if (variant.unique && item.baseType && variant.unique.base !== item.baseType) continue
+      return variant
+    }
 
     if (cond.propAR && !item.armourAR) continue
     if (cond.propEV && !item.armourEV) continue
