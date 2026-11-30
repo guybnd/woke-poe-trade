@@ -6,6 +6,7 @@ import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLab
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
 import { MOD_GROUP, chipOf } from '@/web/woke/search/groups'
+import { kindOf as menuKindOf, refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
 import type { Poe2ItemTextFile, Poe2UniqueFile } from '@/assets/data/poe2/wiki'
 
 const ITEMS: Poe2Item[] = readFileSync(join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
@@ -22,6 +23,7 @@ const deps = (over: Partial<Poe2Deps> = {}): Poe2Deps => ({
   price: (name) => PRICES[name] ?? null,
   divine: 400,
   prices: 'loaded',
+  canPrice: () => true,
   tradeUrl: (q) => `trade:${JSON.stringify(q)}`,
   ...over
 })
@@ -140,6 +142,16 @@ describe('PoE 2 item search', () => {
   it('has no trade link without a league', () => {
     const card = search('omen of light', { tradeUrl: () => null }).find(c => c.name === 'Omen of Light')!
     expect(card.item!.trade).toBeNull()
+  })
+  it('opens the trade site on Enter when the price check cannot price it', () => {
+    const card = search('omen of light', { canPrice: () => false }).find(c => c.name === 'Omen of Light')!
+    expect(card.actions).toEqual([{ label: 'Trade site', url: 'trade:{"type":"Omen of Light"}' }])
+  })
+  it('price checks a card as its own kind, not by its name', () => {
+    // Briarpatch is a gem and a unique in PoE 2.
+    expect(menuKindOf(refForNamespace('Briarpatch', 'GEM'))).toBe('gem')
+    expect(menuKindOf(refForNamespace('Briarpatch', 'UNIQUE'))).toBe('unique')
+    expect(menuKindOf(refForNamespace('Omen of Light', 'ITEM'))).toBe('item')
   })
   it('puts its groups under the Items chip', () => {
     for (const g of [...Object.values(POE2_GROUPS), POE2_MOD_GROUP]) expect(chipOf(g)).toBe('items')

@@ -32,8 +32,8 @@
       </table>
     </div>
     <!-- An item card: the same buttons as an item row. -->
-    <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="!!card.actions[0]" :market="false" :db-name="card.item.dbName"
-      @price="card.actions[0] && $emit('act', card.actions[0])" @trade="card.item.trade ? $emit('act', { label: 'Trade site', url: card.item.trade }) : undefined"
+    <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="canPrice(card)" :market="false" :db-name="card.item.dbName"
+      @price="card.actions[0] && $emit('act', card.actions[0])" @trade="$emit('act', { label: 'Trade site', url: card.item.trade ?? '' })"
       @wiki="$emit('act', { label: 'Wiki', url: card.item.wiki })" @poedb="$emit('act', { label: card.item.dbName, url: card.item.db })"
       @stash="$emit('act', { label: 'Find in stash', stash: card.item.name })" @copy="$emit('act', { label: 'Copy name', copy: card.item.name })" />
     <div v-else-if="card.actions.length" :class="$style.acts">
@@ -68,6 +68,8 @@ function tableCells (row: LookupTableRow, priceAt?: number) {
 // "15–25" or "12–14 / 8–9" stays on one line; words may wrap.
 const isNumber = (cell: unknown) => typeof cell === 'string' && /^[-\d.–\s/]+$/.test(cell)
 defineEmits<{ (e: 'act', action: LookupAction): void }>()
+// An item card prices here when its Enter action is a price check.
+const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.actions[0]
 </script>
 
 <style module>

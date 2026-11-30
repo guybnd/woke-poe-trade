@@ -1,7 +1,10 @@
 // PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
 // reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
 import { shallowRef } from 'vue'
-import { ITEMS_ITERATOR } from '@/assets/data'
+import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
+import type { BaseType } from '@/assets/data'
+import { canPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
+import { refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
@@ -72,6 +75,7 @@ function makeLookup (): Lookup {
     price: (name, ns) => name === 'Chaos Orb' ? 1 : priceIn(ns, name) ?? (ns !== 'ITEM' ? priceIn('ITEM', name) : null),
     divine,
     prices,
+    canPrice: (name, ns) => canPriceCheck(refForNamespace(name, ns), ITEM_BY_REF(ns as BaseType['namespace'], name)?.[0]),
     wiki: wiki.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null

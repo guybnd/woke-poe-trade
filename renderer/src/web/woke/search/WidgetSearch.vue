@@ -198,7 +198,7 @@ import type { CorruptedFilter, PriceItem } from '../market/types'
 import { pickRow } from '../shared/price-row'
 import { usePriceText } from '../shared/price'
 import { lookupRequest } from '../item-lookup/lookup'
-import { tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
+import { refForNamespace, tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
 import { priceCheckTradeStatus } from '../shared/trade-status'
 import { canPriceCheck as canCheckByName, cursorPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { ScreenPoint } from '../ui/tooltip/item-price-check'
@@ -993,7 +993,9 @@ function cardSections (cards: LookupCard[], only: string[] | null, skip: string[
   return [...byGroup].map(([label, entries]) => ({ label, entries }))
 }
 function act (action: LookupAction) {
-  if ('url' in action) window.open(action.url)
+  // An item card's trade link is empty without a league (lookups/types.ts CardItem).
+  if ('url' in action && !action.url) toast('Pick a league in the settings first')
+  else if ('url' in action) window.open(action.url)
   else if ('tool' in action) {
     const w = wm.widgets.value.find(w => w.wmType === action.tool)
     if (w) wm.show(w.wmId)
@@ -1015,8 +1017,11 @@ function act (action: LookupAction) {
     const { name, namespace } = action.checkItem
     const info = ITEM_BY_REF(namespace as BaseType['namespace'], name)?.[0]
     askLookupAny()
-    void openPriceCheck({ name, rarity: namespace === 'UNIQUE' ? 'unique' : undefined }, { x: window.screenX + window.innerWidth / 2, y: window.screenY + 100 }, info)
-    wm.hide(props.config.wmId)
+    // The palette steps aside once the check opens; one that can't be checked says so.
+    openPriceCheck(refForNamespace(name, namespace), keyboardPoint(), info).then(ok => {
+      if (ok) wm.hide(props.config.wmId)
+      else toast("Can't price check this here: try the trade site")
+    })
   } else if ('stash' in action) findInStash(action.stash)
   else if ('trade' in action) tradeBeast(action.trade)
   else if ('copy' in action) copyText(action.copy).then(ok => { if (ok) toast(`Copied ${action.copy}`, { ms: 1800 }) })
@@ -1195,7 +1200,7 @@ const selected = shallowRef<Entry | null>(null)
 const enterHint = computed(() => {
   const entry = itemEntry()
   const card = selected.value?.kind === 'lookup' && selected.value.card.item ? selected.value.card : null
-  if (card) return card.actions[0] ? 'price check' : 'trade site'
+  if (card) return card.actions[0] && 'checkItem' in card.actions[0] ? 'price check' : 'trade site'
   if (!entry) return 'open'
   return canPriceCheck(entry) ? 'price check' : 'trade site'
 })

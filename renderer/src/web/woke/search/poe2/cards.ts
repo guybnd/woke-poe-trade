@@ -237,6 +237,8 @@ export interface Poe2Deps {
   // 'loaded': poe.ninja's prices are in, so no price means none; 'loading':
   // still coming; 'none': poe.ninja has none for this league (or failed).
   prices: 'loaded' | 'loading' | 'none'
+  // The price check can price it by name (item-price-check.ts canPriceCheck).
+  canPrice: (name: string, namespace: string) => boolean
   // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
   wiki?: {
     unique: (name: string) => Poe2UniqueInfo | undefined
@@ -338,11 +340,15 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     sections.push({ label: 'Uniques on this base', rows })
   }
   // An item row's buttons and keys (ItemActions): Enter price checks it here.
-  const actions: LookupAction[] = [{ label: 'Price check', checkItem: { name: entry.name, namespace: entry.item.namespace } }]
+  // Else Enter opens the trade site, as on PoE 1's item rows.
+  const trade = deps.tradeUrl(tradeQuery(entry))
+  const actions: LookupAction[] = deps.canPrice(entry.name, entry.item.namespace)
+    ? [{ label: 'Price check', checkItem: { name: entry.name, namespace: entry.item.namespace } }]
+    : [{ label: 'Trade site', url: trade ?? '' }]
   const item = {
     name: entry.name,
     namespace: entry.item.namespace,
-    trade: deps.tradeUrl(tradeQuery(entry)),
+    trade,
     wiki: poe2WikiUrl(entry.name),
     db: poe2dbUrl(entry.name),
     dbName: 'poe2db'
