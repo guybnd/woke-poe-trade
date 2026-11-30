@@ -107,7 +107,7 @@
         <WIcon :src="sectionIcon(g.cat).src ?? undefined" :fallback="sectionIcon(g.cat).fa" :title="g.cat.name" size="sm" />
         <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
           <!-- Guy's H4 + I3 (2026-11-30): the section's settings are two icons that show on hover; one that's set stays lit. -->
-          <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.stop>
+          <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.enter.stop @keydown.space.stop>
             <button type="button" class="w-icon-btn" :class="{ [$style.lit]: !!c.cats[g.cat.id], [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"
               :title="`Look: ${g.cat.name}'s colour, map icon and beam${c.cats[g.cat.id] ? ' (custom)' : ''}`" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
             <button type="button" class="w-icon-btn" :class="{ [$style.lit]: secCustom(g.cat.id), [$style.act]: panelIs(g.cat.id, 'steps') }" :aria-label="`Customize ${g.cat.name}`" :aria-expanded="panelIs(g.cat.id, 'steps')"
@@ -160,9 +160,9 @@
             <span :class="$style.lookLab">Steps</span>
             <label v-for="s in [1, 2, 3, 4]" :key="s" :class="$style.offTog"><input type="checkbox" :checked="!stepsOffIn(c, g.cat.id).includes(s)" :aria-label="`Show ${CSTEP_NAMES[s]} in ${g.cat.name}`" @change="toggleSecOff(g.cat.id, s)"> {{ CSTEP_NAMES[s] }}</label>
           </div>
-          <div :class="$style.secLine">
+          <div v-if="g.cat.id !== 'gold'" :class="$style.secLine">
             <span :class="$style.lookLab" title="Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card">Price bias</span>
-            <BiasSlider :model-value="c.bias[g.cat.id] ?? 100" :label="`${g.cat.name} price bias`" :disabled="!!c.rulers[g.cat.id] || sectionMode(c, g.cat.id) === 'off'" data-cat-bias @update:model-value="n => setBias(g.cat.id, n)" />
+            <BiasSlider :model-value="c.bias[g.cat.id] ?? 100" :label="`${g.cat.name} price bias`" :disabled="biasDead(g.cat.id) || sectionMode(c, g.cat.id) === 'off'" data-cat-bias @update:model-value="n => setBias(g.cat.id, n)" />
             <span class="w-faint text-xs" data-cat-custom-state>{{ secStateText(g.cat.id) }}</span>
             <button v-if="secCustom(g.cat.id)" type="button" class="w-icon-btn" :title="`${g.cat.name}: steps, step prices and price bias back to ${secBase}'s`" :aria-label="`${g.cat.name} back to ${secBase}'s`" data-cat-custom-reset @click="resetSec(g.cat.id)"><i class="fas fa-undo" aria-hidden="true" /></button>
           </div>
@@ -529,11 +529,14 @@ const filtering = computed(() => query.value.trim() !== '' || only.value !== 'al
 const isOpen = (id: string) => filtering.value || open.value.has(id)
 // One open settings panel at a time, under its section's header (Guy's H4).
 const secOpen = ref<{ cat: string, p: 'look' | 'steps' } | null>(null)
-const panelIs = (cat: string, p: 'look' | 'steps') => secOpen.value?.cat === cat && secOpen.value.p === p
+const panelIs = (cat: string, p: 'look' | 'steps') => secOpen.value?.cat === cat && secOpen.value.p === p && isOpen(cat)
 function openPanel (cat: string, p: 'look' | 'steps') {
+  // A folded section opens on its panel; an open one toggles the panel.
+  if (!isOpen(cat)) { secOpen.value = { cat, p }; toggle(cat); return }
   secOpen.value = panelIs(cat, p) ? null : { cat, p }
-  if (secOpen.value && !isOpen(cat)) toggle(cat)
 }
+// Price bias counts only on price steps: not under custom step prices (the section's or the page's), not on Gold.
+const biasDead = (cat: string) => !!c.value.rulers[cat] || !!c.value.rulers[props.kind] || cat === 'gold'
 const secBase = computed(() => c.value.offBy[props.kind] != null || c.value.rulers[props.kind] ? PAGE_LABEL : 'All loot')
 const secCustom = (cat: string) => c.value.offBy[cat] != null || !!c.value.rulers[cat] || (c.value.bias[cat] ?? 100) !== 100
 function secCustomText (cat: string) {
@@ -542,6 +545,7 @@ function secCustomText (cat: string) {
 }
 function secStateText (cat: string) {
   if (c.value.rulers[cat]) return 'Custom step prices: Strictness still moves them; price bias not used'
+  if (c.value.rulers[props.kind]) return `${PAGE_LABEL} has custom step prices: price bias not used`
   if (sectionMode(c.value, cat) === 'off') return 'Price bias not used while hidden'
   return secCustom(cat) ? `Custom: ${secCustomText(cat)}` : `Same as ${secBase.value}: drag a handle, click a step's dot or move the bias to change it here`
 }
@@ -873,9 +877,9 @@ function chaosText (v: number): string {
 .mode { min-width: 0; overflow: hidden; display: flex; }
 .nameCell { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
 .nameCell > span:not(:first-child) { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nameCell > .secTools { flex: none; display: inline-flex; gap: 1px; margin-left: auto; overflow: visible; align-self: center; }
+.nameCell > span.secTools { flex: none; display: inline-flex; gap: 1px; margin-left: auto; overflow: visible; align-self: center; }
 .secTools button { opacity: 0; transition: opacity .12s; padding: 1px 3px; }
-.catHead:hover .secTools button, .secTools:focus-within button, .secTools .lit, .secTools .act { opacity: 1; }
+.catHead:hover .secTools button, .secTools:focus-within button, .secTools .lit, .secTools .act, .secTools[data-goto-flashed] button, .secTools button[data-goto-flashed] { opacity: 1; }
 .secTools .lit { color: var(--w-accent); }
 .secTools .act { color: var(--w-accent); background: var(--w-panel-2); }
 .secPanel { margin: 2px 0 4px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }

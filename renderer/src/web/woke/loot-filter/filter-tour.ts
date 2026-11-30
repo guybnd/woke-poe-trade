@@ -24,7 +24,7 @@ export const FILTER_TOUR_STEPS: readonly TourStep[] = [
     id: 'section',
     title: 'Custom steps',
     target: '[data-currency-page-ruler]',
-    text: ['Each page and section can have custom steps (Custom prices). Move one and it wins over All loot. Its undo arrow follows All loot again.']
+    text: ['Each page and section can have custom steps (a section's Customize icon). Move one and it wins over All loot. Its undo arrow follows All loot again.']
   },
   {
     id: 'steps',
