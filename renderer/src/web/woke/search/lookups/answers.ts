@@ -205,7 +205,9 @@ export const webLookup: Lookup = (query) => {
   const enc = encodeURIComponent(q)
   return [
     { site: 'poewiki', url: `https://www.poewiki.net/index.php?search=${enc}`, icon: 'fas fa-book' },
-    { site: 'poedb', url: `https://poedb.tw/us/search?q=${enc}`, icon: 'fas fa-database' }
+    // poedb's own search (/us/search?q=) only sends you to its home page, so
+    // this searches the site through Google instead.
+    { site: 'poedb', url: `https://www.google.com/search?q=${encodeURIComponent(`site:poedb.tw/us ${q}`)}`, icon: 'fas fa-database' }
   ].map(s => ({
     id: `web:${s.site}`,
     group: 'Search the web',

@@ -19,26 +19,12 @@ export function tradeSitePath (kind: Kind, league: string, poe2 = isPoe2Data()):
   return poe2 ? `/trade2/${kind}/poe2/${league}` : `/trade/${kind}/${league}`
 }
 
-// Item classes PoE 2 has and PoE 1 doesn't, by the names in PoE 2's data.
-export const POE2_CATEGORY_TRADE_ID: Record<string, string> = {
-  Crossbow: 'weapon.crossbow',
-  Spear: 'weapon.spear',
-  Flail: 'weapon.flail',
-  Talisman: 'weapon.talisman',
-  Focus: 'armour.focus',
-  Buckler: 'armour.buckler',
-  Charm: 'flask.charm'
-}
-export function poe2CategoryId (category: string, poe2 = isPoe2Data()): string | undefined {
-  return poe2 ? POE2_CATEGORY_TRADE_ID[category] : undefined
-}
-
 // Category ids PoE 1 and PoE 2 spell differently.
 const CATEGORY_RENAMES: Record<string, string> = { 'map': 'map.waystone', 'azmeri.charm': 'flask.charm' }
 
 // Filters PoE 2's site has, by group, and where PoE 1's go there.
 const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
-  armour_filters: { ar: ['equipment_filters', 'ar'], ev: ['equipment_filters', 'ev'], es: ['equipment_filters', 'es'], block: ['equipment_filters', 'block'], base_defence_percentile: ['equipment_filters', 'base_defence_percentile'] },
+  armour_filters: { ar: ['equipment_filters', 'ar'], ev: ['equipment_filters', 'ev'], es: ['equipment_filters', 'es'], block: ['equipment_filters', 'block'], ward: ['equipment_filters', 'ward'] },
   weapon_filters: { dps: ['equipment_filters', 'dps'], pdps: ['equipment_filters', 'pdps'], edps: ['equipment_filters', 'edps'], crit: ['equipment_filters', 'crit'], aps: ['equipment_filters', 'aps'] },
   misc_filters: {
     ilvl: ['type_filters', 'ilvl'],
@@ -46,6 +32,7 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     corrupted: ['misc_filters', 'corrupted'],
     fractured_item: ['misc_filters', 'fractured_item'],
     gem_level: ['misc_filters', 'gem_level'],
+    stack_size: ['misc_filters', 'stack_size'],
     identified: ['misc_filters', 'identified'],
     mirrored: ['misc_filters', 'mirrored']
   },
@@ -56,6 +43,7 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     map_bonus: ['map_filters', 'map_bonus'],
     map_magic_monsters: ['map_filters', 'map_magic_monsters'],
     map_rare_monsters: ['map_filters', 'map_rare_monsters'],
+    map_revives: ['map_filters', 'map_revives'],
     area_level: ['misc_filters', 'area_level']
   },
   type_filters: { category: ['type_filters', 'category'], rarity: ['type_filters', 'rarity'] },

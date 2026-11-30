@@ -49,6 +49,8 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('../../map-mods/poe2/search'),
   // The passive tree: keystones, notables, ascendancy notables.
   () => import('./tree'),
+  // Campaign zones: act, level, suggested levels, the route's steps there.
+  () => import('./campaign'),
   () => import('@/web/woke/boss-runs/poe2/search')
 ]
 

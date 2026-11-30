@@ -1,0 +1,17 @@
+Item Class: Expedition Logbooks
+Rarity: Rare
+Expedition Logbook
+--------
+Area Level: 79
+--------
+Item Level: 79
+--------
+Kalguuran Dwarven Settlement
+Knights of the Sun
+Area contains an Expedition Boss (Uhtred) (implicit)
+--------
+Frozen Ruins
+Druids of the Broken Circle
+Monsters have 50% increased Area of Effect (implicit)
+--------
+Take this item to Dannig in an Expedition encampment to start an Expedition.

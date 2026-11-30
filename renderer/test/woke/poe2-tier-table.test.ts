@@ -38,7 +38,9 @@ function rowsOf (text: string) {
 }
 const rows = (name: string) => rowsOf(fixture(`poe2/${name}`))
 const row = (stats: StatFilter[], text: string) => {
-  const hit = stats.find(s => s.text === text)
+  // A lone mod in a PoE 1-style total ("+# total to Strength") is found by its own wording.
+  const hit = stats.find(s => s.text === text) ??
+    stats.find(s => s.sources.length === 1 && s.sources[0].stat.stat.ref === text)
   if (!hit) throw new Error(`no row "${text}" in ${stats.map(s => s.text).join(' | ')}`)
   return hit
 }

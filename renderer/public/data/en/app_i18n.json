@@ -167,7 +167,13 @@
     "viscera_head": "Head Viscera",
     "viscera_body": "Body Viscera",
     "viscera_arm": "Arm Viscera",
-    "viscera_leg": "Leg Viscera"
+    "viscera_leg": "Leg Viscera",
+    "weapon_crossbow": "Crossbow",
+    "weapon_spear": "Spear",
+    "weapon_flail": "Flail",
+    "weapon_talisman": "Talisman",
+    "armour_focus": "Focus",
+    "armour_buckler": "Buckler"
   },
   "filters": {
     "selected_some": "Stats {0} of {1}",

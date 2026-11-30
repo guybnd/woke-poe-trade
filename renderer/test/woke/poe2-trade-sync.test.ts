@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { apply, compare, describe as describeReport, matcherText, problemCount, readOptionById, readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
+import { apply, applyStatic, compare, compareStatic, compactStatic, describe as describeReport, matcherText, problemCount, readOptionById, readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
 import { POE2_OPTION_BY_ID } from '@/web/price-check/trade/poe2-trade'
 
 const ROOT = path.join(__dirname, '../../..')
@@ -78,6 +78,28 @@ describe('compare', () => {
     expect([again.missingIds.length, again.newStats.length, again.missingItems.map((i: { name: string }) => i.name)]).toEqual([0, 0, ['New Orb']])
   })
 
+  it('finds exchange entries for untagged items, and tags them', () => {
+    const entries = compactStatic([
+      { id: 'Breach', entries: [{ id: 'sep', text: 'Catalysts' }, { id: 'lavish-wombgift', text: 'Lavish Wombgift' }, { id: 'flesh-catalyst', text: 'Flesh Catalyst' }] },
+      { id: 'Waystones', entries: [{ id: 'waystone-15', text: 'Waystone (Tier 15)' }] },
+      { id: 'Runes', entries: [{ id: 'lesser-charging-rune', text: 'Lesser Charging Rune' }] }
+    ])
+    expect(entries).toEqual([['Breach', 'lavish-wombgift', 'Lavish Wombgift'], ['Breach', 'flesh-catalyst', 'Flesh Catalyst'], ['Waystones', 'waystone-15', 'Waystone (Tier 15)'], ['Runes', 'lesser-charging-rune', 'Lesser Charging Rune']])
+    const items: Array<Record<string, unknown>> = [
+      { name: 'Lavish Wombgift', refName: 'Lavish Wombgift', namespace: 'ITEM' },
+      { name: 'Lavish Wombgift', refName: 'Lavish Wombgift', namespace: 'ITEM' },
+      { name: 'Flesh Catalyst', refName: 'Flesh Catalyst', namespace: 'ITEM', tradeTag: 'flesh-catalyst' },
+      // A waystone is searched as an item: its entry is picked by tier, not tagged.
+      { name: 'Waystone (Tier 15)', refName: 'Waystone (Tier 15)', namespace: 'ITEM' }
+    ]
+    const found = compareStatic(entries, items)
+    expect(found.missingTags).toEqual([{ group: 'Breach', tag: 'lavish-wombgift', name: 'Lavish Wombgift' }])
+    expect(found.unknownStatic).toEqual([{ group: 'Runes', tag: 'lesser-charging-rune', name: 'Lesser Charging Rune' }])
+    expect(applyStatic(found, items)).toBe(2)
+    expect(items.map(i => i.tradeTag)).toEqual(['lavish-wombgift', 'lavish-wombgift', 'flesh-catalyst', undefined])
+    expect(compareStatic(entries, items).missingTags).toEqual([])
+  })
+
   it('reads trade texts as our matchers do', () => {
     expect(matcherText('+#% to Fire Resistance')).toBe('#% to Fire Resistance')
     expect(matcherText('#% increased Armour (Local)')).toBe('#% increased Armour')
@@ -86,10 +108,15 @@ describe('compare', () => {
 })
 
 describe("PoE 2's trade lists and our PoE 2 data", () => {
-  const report = compare(readSnapshot(),
-    readNdjson('renderer/public/data/poe2/en/stats.ndjson'),
-    readNdjson('renderer/public/data/poe2/en/items.ndjson'),
-    POE2_OPTION_BY_ID)
+  const snapshot = readSnapshot()
+  const items = readNdjson('renderer/public/data/poe2/en/items.ndjson')
+  const report = {
+    ...compare(snapshot,
+      readNdjson('renderer/public/data/poe2/en/stats.ndjson'),
+      items,
+      POE2_OPTION_BY_ID),
+    ...compareStatic(snapshot.static, items)
+  }
 
   it('agree (else run `node scripts/poe2-trade-sync.mjs apply` and look at what is left)', () => {
     expect(problemCount(report), describeReport(report)).toBe(0)
