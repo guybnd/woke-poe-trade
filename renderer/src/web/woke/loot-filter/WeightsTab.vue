@@ -19,9 +19,10 @@
       <button v-if="changed" type="button" :class="$style.ib" aria-label="Defaults" title="Back to the defaults" @click="reset"><i class="fas fa-rotate-left" /></button>
     </div>
 
-    <GearScoreRuler :starts="rulerStarts" :names="STEP_NAMES" :colours="STEP_CSS" :shares="pileShares" :titles="handleTitles" @set="setHandle" @preview="previewHandle" />
+    <GearScoreRuler :starts="rulerStarts" :names="RULER_NAMES" :colours="STEP_CSS" :shares="pileShares" :titles="handleTitles" @set="setHandle" @preview="previewHandle" />
 
-    <div :class="$style.body">
+    <div :class="$style.stage">
+      <div :class="$style.body">
       <!-- Looks: the first one an item has wins; size, sound and beam follow the score. -->
       <div v-if="panel === 'looks'" :class="$style.looks" data-gear-looks>
         <div v-for="ch in LOOK_CHANNELS" :key="ch.key" :class="[$style.lookLine, { [$style.lookOver]: dragOver === ch.key }]" :title="ch.job"
@@ -114,6 +115,7 @@
             <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" />
           </div>
         </div>
+      </div>
       </div>
 
       <!-- The drops preview: a tab on the right edge; it opens over the cards (Guy's S5). -->
@@ -408,6 +410,7 @@ const ICON_OF = Object.fromEntries(WEIGHT_GROUPS.flatMap(g => g.rows.map(x => [x
 // ---- The score ruler: the line and where Normal, Big and Beam start -----------
 
 const LOUD_NAMES = ['Normal', 'Big', 'Beam'] as const
+const RULER_NAMES = ['Hidden', 'Small', 'Normal', 'Big', 'Beam'] as const
 const rulerStarts = computed(() => [points(wl.value.need), ...loudAt(wl.value.need, w.value.loud).map(points)].map(p => Math.round(p)))
 const pileShares = computed(() => pileSteps.value.map(pct))
 const handleTitles = computed(() => {
@@ -611,7 +614,9 @@ function reset () {
 .ib.on { color: var(--w-gold-hi, #e6c98a); border-color: var(--w-accent, #c8a565); background: rgba(200, 165, 101, 0.12); }
 
 /* the cards: three columns, the competing marks in one box */
-.body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
+/* the preview sits on the stage, outside the scrolling cards, so it never scrolls with them */
+.stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.22); padding-bottom: 2px; }
