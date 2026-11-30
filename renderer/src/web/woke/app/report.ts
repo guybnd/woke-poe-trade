@@ -6,6 +6,7 @@ import { AppConfig } from '@/web/Config'
 import type { WokeIssue } from '@ipc/woke-ops'
 import { MODULES, isModuleOn } from '../modules'
 import { hostRequest } from '../shared/host'
+import { gameProfile } from '../game'
 
 export function toolsContext (): string {
   const on = MODULES.filter(m => m.group !== 'apt' && isModuleOn(AppConfig(), m.id)).map(m => m.id)
@@ -29,8 +30,10 @@ export interface IssueForm {
 }
 
 // The overlay's part of "Include app info": main adds version, Electron and OS.
+// PoE 2 names its game and its own league; PoE 1's lines read as they always have.
 export function appInfoLines (): string[] {
   const config = AppConfig()
+  if (gameProfile().id === 'poe2') return [`Game: ${gameProfile().name}`, toolsContext(), `League: ${config.woke?.poe2?.leagueId || 'not set'}`]
   return [toolsContext(), `League: ${config.leagueId || 'not set'}`]
 }
 
