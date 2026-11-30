@@ -1,0 +1,47 @@
+{
+ "core": {
+  "items": [
+   {
+    "id": "divine",
+    "name": "Divine Orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb"
+   }
+  ],
+  "rates": {
+   "exalted": 507.8,
+   "chaos": 7.64
+  },
+  "primary": "divine",
+  "secondary": "chaos"
+ },
+ "lines": [
+  {
+   "id": 527,
+   "name": "Mageblood",
+   "baseType": "Utility Belt",
+   "primaryValue": 244.5,
+   "listingCount": 3752
+  },
+  {
+   "id": 311,
+   "name": "Headhunter",
+   "baseType": "Heavy Belt",
+   "primaryValue": 85,
+   "listingCount": 833
+  },
+  {
+   "id": 340,
+   "name": "Kalandra's Touch",
+   "baseType": "Ring",
+   "primaryValue": 10,
+   "listingCount": 1088
+  }
+ ]
+}
