@@ -67,7 +67,7 @@
         <div class="min-w-0">
           <div class="flex items-baseline gap-2 w-group-label">
             <span class="flex-1">Mods you die to</span>
-            <span class="w-dim text-xs" style="text-transform: none;">From maps you checked</span>
+            <span class="w-dim text-xs" style="text-transform: none;">From {{ noun }}s you checked</span>
           </div>
           <div v-for="r in stats.rows" :key="r.matcher" :class="$style.stat" data-death-stat>
             <div class="flex gap-2">
@@ -77,8 +77,9 @@
             <div :class="$style.bar"><div :class="$style.fill" :style="{ width: `${Math.min(100, r.rate * 100)}%` }" /></div>
           </div>
           <div class="w-dim text-xs" :class="$style.stat">
-            <template v-if="stats.rows.length">Your usual rate: {{ usualText(stats.usual) }} <WInfo text="Only mods above that show." /></template>
-            <template v-else-if="stats.maps">{{ stats.maps }} checked {{ stats.maps === 1 ? 'map' : 'maps' }} and {{ stats.deaths }} {{ stats.deaths === 1 ? 'death' : 'deaths' }} so far <WInfo text="A mod shows here once it has 2 deaths and beats your usual rate." /></template>
+            <template v-if="stats.rows.length">Your usual rate: {{ usualText(stats.usual, noun) }} <WInfo text="Only mods above that show." /></template>
+            <template v-else-if="stats.maps">{{ stats.maps }} checked {{ stats.maps === 1 ? noun : `${noun}s` }} and {{ stats.deaths }} {{ stats.deaths === 1 ? 'death' : 'deaths' }} so far <WInfo text="A mod shows here once it has 2 deaths and beats your usual rate." /></template>
+            <template v-else-if="poe2">Nothing yet. This fills in as you check waystones before opening them, then die in their maps.</template>
             <template v-else>Nothing yet. This fills in as you check maps before opening them, then die in them.</template>
           </div>
         </div>
@@ -105,13 +106,15 @@ import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, showWithOverlay } from '../dock/dock'
 import { followGameLog } from '../shared/game-log'
+import { activeGame } from '../game'
 import { hostRequest } from '../shared/host'
 import { TooltipMatcher } from '../map-mods/tooltip-parse'
 import { allAreaMods } from '../map-mods/data'
 import DeathMods from './DeathMods.vue'
 import { parseAreaModLines } from './area-list'
 import { DeathTracker, modDeathStats, ordinal, shortTime, usualText, whenText } from './death-log'
-import type { DeathRecord, MapEntry, RunRecord } from './death-log'
+import type { AreaRules, DeathRecord, LogEvents, MapEntry, RunRecord } from './death-log'
+import type { Poe2DeathRules } from './poe2/rules'
 import { checkFromItem, useDeathRecap } from './store'
 import type { DeathRecapWidget } from './widget'
 
@@ -126,16 +129,24 @@ hideWhilePlaying(props.config)
 const store = useDeathRecap()
 store.load()
 
+// PoE 2: its own map rules and waystone matching (poe2/rules.ts), loaded
+// before the log is read.
+const poe2 = activeGame.value === 'poe2'
+const noun = poe2 ? 'waystone' : 'map'
+let poe2Rules: Poe2DeathRules | null = null
+
 let live = false
 // A line can be in the tail and also queued live while the tail was loading.
 let tailLines = new Set<string>()
-const tracker = new DeathTracker({
+const events: LogEvents = {
   onMap: (map) => {
-    store.enterMap(map, live)
-    if (live) readModList(map)
+    store.enterMap(map, live, poe2Rules?.match)
+    // The on-screen list reader knows PoE 1's map mods only.
+    if (live && !poe2) readModList(map)
   },
   onDeath: (death) => { store.addDeath(death) }
-})
+}
+let tracker = new DeathTracker(events)
 
 // The game's own mod list, read off the screen after the map has drawn. It only
 // looks: nothing goes to the game. No list (collapsed) means the check stands.
@@ -171,7 +182,7 @@ function readModList (map: MapEntry) {
 }
 
 // The tail gives what happened while the app was closed, and where you are now.
-followGameLog({
+const follow = () => followGameLog({
   since: () => null,
   onTail: (tail) => {
     live = false
@@ -185,13 +196,32 @@ followGameLog({
     }
   }
 })
+// PoE 2 starts following after setup, outside the component's scope: stopped by hand.
+let unmounted = false
+let stopFollow: (() => void) | null = null
+onUnmounted(() => { unmounted = true; stopFollow?.() })
+if (poe2) {
+  import('./poe2/rules')
+    .then(m => m.loadPoe2DeathRules())
+    .then(rules => {
+      if (unmounted) return
+      poe2Rules = rules
+      tracker = new DeathTracker(events, rules.areas satisfies AreaRules)
+      stopFollow = follow()
+    })
+    .catch(e => { console.warn('[death-recap] PoE 2 rules did not load', e) })
+} else {
+  follow()
+}
 
 // Every way of reading a map counts: the map check, price check and item info.
 const items = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
-  if (!e.clipboard.startsWith('Item Class: Maps')) return
+  if (!e.clipboard.startsWith(poe2 ? 'Item Class: Waystones' : 'Item Class: Maps')) return
   const item = parseClipboard(e.clipboard).unwrapOr(null)
   const check = item && checkFromItem(item, Date.now())
-  if (check) store.addCheck({ ...check, position: e.position })
+  if (!check) return
+  if (poe2Rules) check.unknown = check.unknown.map(poe2Rules.clean)
+  store.addCheck({ ...check, position: e.position })
 })
 onUnmounted(() => { items.abort() })
 
@@ -200,7 +230,9 @@ const earlier = computed(() => store.deaths.value.slice(1, 3))
 
 const STATE_LABEL = { screen: 'From screen', exact: 'Exact', likely: 'Likely', unknown: 'Mods unknown' }
 // A check matched by tier alone (the copied map had no area name): said quietly.
-const BY_TIER_TIP = 'Your copied map had no area name: these are the mods of the last map of this tier you checked'
+const BY_TIER_TIP = poe2
+  ? "A waystone doesn't name its map: these are the mods of the last waystone of this tier you checked"
+  : 'Your copied map had no area name: these are the mods of the last map of this tier you checked'
 
 function runOf (d: DeathRecord): RunRecord | null {
   return d.runKey ? store.runByKey.value.get(d.runKey) ?? null : null

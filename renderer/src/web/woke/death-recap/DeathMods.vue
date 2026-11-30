@@ -14,14 +14,17 @@
     <div v-for="mod in rated" :key="mod.matcher"
       :class="[$style.mod, { 'w-dim': mod.rating === 'ok' }]" data-death-mod>
       <WRateChip :rating="mod.rating" :clickable="!!config" :save-to="profileName" @rate="rate(mod, $event)" />
-      <span v-mod-tip="{ head: 'Map mod', text: mod.text, notes: [RATE_TITLE[mod.rating]] }" class="flex-1 text-left">{{ mod.text }}</span>
+      <span v-mod-tip="{ head: modHead, text: mod.text, notes: [RATE_TITLE[mod.rating]] }" class="flex-1 text-left">{{ mod.text }}</span>
     </div>
     <div v-for="text in run.unknown" :key="text" :class="$style.mod" class="w-dim">
       <span :class="$style.gap" />
-      <span v-mod-tip="{ head: 'Map mod', text, notes: ['Not a mod this list knows, so it has no rating'] }" class="flex-1">{{ text }} <span class="w-faint">(not recognised)</span></span>
+      <span v-mod-tip="{ head: modHead, text, notes: ['Not a mod this list knows, so it has no rating'] }" class="flex-1">{{ text }} <span class="w-faint">(not recognised)</span></span>
     </div>
     <div v-if="run.match === 'likely'" :class="$style.note">{{ likelyNote }}</div>
   </template>
+  <div v-else-if="poe2" :class="$style.note">
+    The game doesn't log a waystone's mods. Price check a waystone before opening it to have them kept.
+  </div>
   <div v-else :class="$style.note">
     The game doesn't log a map's mods. Keep its mod list open at the top right to have them read,
     or press <WKbd :keys="hotkey" /> on a map before opening it.
@@ -38,12 +41,16 @@ import { fillRoll, modRatings, RATE_TITLE, setModRatings, withModRating } from '
 import WRateChip from '../ui/WRateChip.vue'
 import type { CheckedMod, ModRating } from '../map-mods/rules'
 import { rateSavedMods } from '../map-mods/data'
+import { activeGame } from '../game'
 import { shortTime } from './death-log'
 import type { RunRecord } from './death-log'
 
 const props = defineProps<{ run: RunRecord | null }>()
 
-const config = computed(() => findMapModsConfig())
+// PoE 2: waystone mods have no ratings here yet (Map mods' ratings are PoE 1's).
+const poe2 = activeGame.value === 'poe2'
+const modHead = poe2 ? 'Waystone mod' : 'Map mod'
+const config = computed(() => poe2 ? null : findMapModsConfig())
 const profileName = computed(() => config.value ? activeProfile(config.value).name : '')
 const hotkey = computed(() => config.value?.hotkey ?? 'Alt + M')
 
@@ -60,6 +67,7 @@ const checkedText = computed(() => {
 
 const likelyNote = computed(() => {
   const n = props.run?.candidates ?? 1
+  if (props.run?.byTier && poe2) return `A waystone doesn't name its map, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}waystone you checked before entering.`
   if (props.run?.byTier) return `The map you copied had no area name, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}map you checked before entering.`
   return n > 1
     ? `You checked ${n} maps that fit. This is the last one checked before you entered, so it may not be the one you opened.`
