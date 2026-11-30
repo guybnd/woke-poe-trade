@@ -250,6 +250,10 @@ function startReader (ctx: PersonalContext): () => void {
     return { signedIn: !!reader.account, account: reader.account }
   }
 
+  // The league the overlay last asked sales for. PoE 2 has no Net worth to
+  // set the reader's league, so its hideout reads follow the sales view's.
+  let salesLeague: string | null = null
+
   const sameLeague = (args: { league?: unknown } | null | undefined) =>
     typeof args?.league === 'string' && args.league === reader.league ? args.league : null
 
@@ -322,6 +326,7 @@ function startReader (ctx: PersonalContext): () => void {
     'trade-history': async (args) => {
       const league = typeof args?.league === 'string' && args.league ? args.league : reader.league
       if (!league) return null
+      salesLeague = league
       const mode: SalesReadMode = args?.read === 'manual' || args?.read === 'auto' ? args.read : 'none'
       return await sales.read(league, mode)
     },
@@ -341,7 +346,7 @@ function startReader (ctx: PersonalContext): () => void {
     if (entersArea(lines)) character.read('area').catch(() => {})
     if (!entersHideout(lines)) return
     // New sales tell the overlay; a skipped read (too soon) says nothing.
-    const league = reader.league
+    const league = reader.league ?? salesLeague
     if (league && reader.account) {
       const before = sales.lastFetchAt
       sales.read(league, 'auto').then((r) => {
