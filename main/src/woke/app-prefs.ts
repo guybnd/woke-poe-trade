@@ -117,10 +117,11 @@ export function preparePlainQuit () { plainQuit?.() }
 // extra: one-run flags for the next start only (setup's --setup).
 export function restartApp (extra: string[] = []) {
   if (!canRestartApp()) return
-  if (installAndRestart?.()) return
+  // A restart with its own flags skips installing a downloaded update, which
+  // would start again without them (it installs on the next quit instead).
+  if (!extra.length && installAndRestart?.()) return
   // Without a one-run flag (update-install.ts), or it would stick for good.
-  // --setup is one run only too: a later restart doesn't open setup again.
-  const args = relaunchArgs(process.argv, false).filter(a => a !== '--setup')
+  const args = relaunchArgs(process.argv, false)
   app.relaunch({ args: [...args, ...extra] })
   app.quit()
 }

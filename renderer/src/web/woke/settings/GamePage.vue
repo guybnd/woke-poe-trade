@@ -32,19 +32,19 @@
     <w-setting-section title="Game folders">
       <w-setting-row stack label="Game log (Client.txt)"
         hint="Zones, level-ups and chat come from here. Leave empty to follow the running game automatically.">
-        <w-path-field v-model="config.clientLog" kind="file" :extensions="['txt']" empty-text="Found automatically"
+        <w-path-field v-model="clientLog" kind="file" :extensions="['txt']" empty-text="Found automatically"
           :placeholder="`…\\${profile.folder}\\logs\\Client.txt`">
           <w-button size="sm" :disabled="finding" @click="findLog">{{ finding ? 'Looking…' : 'Find' }}</w-button>
         </w-path-field>
         <div v-if="found.length" :class="$style.found">
-          <button v-for="f in found" :key="f.path" type="button" :class="$style.pick" @click="config.clientLog = f.path; found = []">
+          <button v-for="f in found" :key="f.path" type="button" :class="$style.pick" @click="clientLog = f.path; found = []">
             <span class="w-mono w-trunc">{{ f.path }}</span><span class="w-dim">{{ f.source === 'running' ? 'running game' : `written ${agoPhrase(f.modified)}` }}</span>
           </button>
         </div>
         <div v-else-if="foundNone" class="w-dim" :class="$style.small">No Client.txt found. Start the game once, or use Browse.</div>
       </w-setting-row>
       <w-setting-row stack :label="`Game settings (${profile.configFile})`" hint="Used to read your in-game keys, like the one that opens chat.">
-        <w-path-field v-model="config.gameConfig" kind="file" :extensions="['ini']" empty-text="Not set"
+        <w-path-field v-model="gameConfigPath" kind="file" :extensions="['ini']" empty-text="Not set"
           :placeholder="`…\\Documents\\My Games\\${profile.folder}\\${profile.configFile}`" />
       </w-setting-row>
       <!-- The loot filter editor's row, while it's a tool of this game. -->
@@ -89,6 +89,7 @@ import { hostRequest } from '../shared/host'
 import { personalOn } from '../personal'
 import { gameProfile } from '../game'
 import { MODULES, ensureWokeConfig } from '../modules'
+import { gamePath, setGamePath } from '../game-paths'
 
 // Personal only (personal.flag): never loaded otherwise.
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
@@ -115,6 +116,16 @@ const leagueId = computed<string | undefined>({
     const woke = ensureWokeConfig(props.config).woke
     woke.poe2 = { ...woke.poe2, leagueId: id }
   }
+})
+
+// This game's own Client.txt and settings file (game-paths.ts).
+const clientLog = computed<string | null>({
+  get: () => gamePath(props.config, 'clientLog', profile.id),
+  set: (v) => { setGamePath(ensureWokeConfig(props.config), 'clientLog', v, profile.id) }
+})
+const gameConfigPath = computed<string | null>({
+  get: () => gamePath(props.config, 'gameConfig', profile.id),
+  set: (v) => { setGamePath(ensureWokeConfig(props.config), 'gameConfig', v, profile.id) }
 })
 
 const leagues = useLeagues()

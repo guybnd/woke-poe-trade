@@ -171,8 +171,8 @@ export interface WokeOps {
   'experimental-set': Op<{ unlocked: boolean }, WokePersonalState>
 
   // Setup window and crash reports
-  // game: whose logs; this start's game when not given.
-  'setup-game-logs': Op<{ game?: 'poe1' | 'poe2' } | NoArgs, WokeFoundLog[]>
+  // game: whose logs; this start's game when not given. quick: no drive sweep.
+  'setup-game-logs': Op<{ game?: 'poe1' | 'poe2', quick?: boolean } | NoArgs, WokeFoundLog[]>
   'setup-browse-log': Op<NoArgs, string | null>
   'setup-prefs': Op<NoArgs, Json>
   'setup-prefs-set': Op<Record<string, unknown>, Json>

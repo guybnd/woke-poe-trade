@@ -32,7 +32,7 @@
           <p v-if="restartFor" :class="$style.note" data-qa="setup-game-restart">
             <i class="fas fa-info-circle" />
             {{ gameChoice === 'auto' ? `Only ${GAME_PROFILES[restartFor].name} was found on this PC, and this setup is for ${profile.name}.` : `This setup is for ${profile.name}.` }}
-            <w-button v-if="prefs?.canRestart" size="sm" variant="primary" @click="restartInto(restartFor)">Set up {{ GAME_PROFILES[restartFor].name }}</w-button>
+            <w-button v-if="prefs?.canRestart" size="sm" variant="primary" @click="restartInto">Set up {{ GAME_PROFILES[restartFor].name }}</w-button>
             <span v-else class="w-dim">{{ GAME_PROFILES[restartFor].name }} takes over at the next start.</span>
           </p>
           <p v-else class="w-faint">{{ choiceHint }}</p>
@@ -207,6 +207,7 @@ import { startWelcome } from '../tab-bar/welcome'
 import { mergeConfigs } from '../settings/merge-live'
 import { activeGame, gameProfile } from '../game'
 import { GAME_PROFILES, type Game, type GameChoice } from '../game-profile'
+import { gamePath, setGamePath } from '../game-paths'
 
 interface FoundLog { path: string, source: 'running' | 'standalone' | 'steam' | 'folder', modified: number, size: number }
 interface Prefs {
@@ -285,7 +286,7 @@ const gameChoice = computed<GameChoice>(() => prefs.value?.game ?? 'auto')
 // The other game's logs, only to tell whether it's installed here.
 const otherLogs = shallowRef<FoundLog[]>([])
 const otherGame: Game = game === 'poe1' ? 'poe2' : 'poe1'
-hostRequest('setup-game-logs', { game: otherGame }, 60_000).then(l => { otherLogs.value = l }).catch(() => {})
+hostRequest('setup-game-logs', { game: otherGame, quick: true }, 60_000).then(l => { otherLogs.value = l }).catch(() => {})
 const showGamePick = computed(() => game === 'poe2' || otherLogs.value.length > 0 || gameChoice.value === 'poe2')
 // A fixed pick of the other game, or Automatic when only the other game is
 // on this PC (Automatic would start on this one until that game runs).
@@ -304,15 +305,23 @@ const choiceHint = computed(() => {
 })
 // Saves what this window holds, pins the game (Automatic would start on this
 // one again until the other runs), then starts again with setup open.
-async function restartInto (g: Game) {
+async function restartInto () {
+  const g = restartFor.value
+  if (!g) return
   try { await persist() } catch { return }
-  await setPref({ game: g })
+  try {
+    prefs.value = await (hostRequest('setup-prefs-set', { game: g }) as Promise<Prefs>)
+  } catch (e) {
+    saveError.value = e instanceof Error ? e.message : String(e)
+    return
+  }
   hostRequest('setup-restart', null).catch(() => {})
 }
 
 const logs = shallowRef<FoundLog[]>([])
 const searching = shallowRef(false)
-const logChoice = shallowRef<string>(AppConfig().clientLog ?? '')
+// This game's own pick (game-paths.ts): PoE 2's never replaces PoE 1's.
+const logChoice = shallowRef<string>(gamePath(AppConfig(), 'clientLog', game) ?? '')
 
 async function findLogs () {
   searching.value = true
@@ -334,8 +343,8 @@ async function browse () {
 }
 
 watch(logChoice, (choice) => {
-  if ((AppConfig().clientLog ?? '') === choice) return
-  AppConfig().clientLog = choice || null
+  if ((gamePath(AppConfig(), 'clientLog', game) ?? '') === choice) return
+  setGamePath(ensureWokeConfig(AppConfig()), 'clientLog', choice || null, game)
   persist()
 })
 // Another window's save swaps this window's settings: that is the new
@@ -343,7 +352,7 @@ watch(logChoice, (choice) => {
 watch(() => AppConfig(), (c) => {
   ensureWokeConfig(c)
   base = JSON.stringify(c)
-  logChoice.value = c.clientLog ?? ''
+  logChoice.value = gamePath(c, 'clientLog', game) ?? ''
 })
 // Tools picked or switched off are saved straight away too.
 watch(() => JSON.stringify(AppConfig().woke?.off ?? []), () => { persist() })

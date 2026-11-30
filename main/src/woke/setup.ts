@@ -103,8 +103,9 @@ function prefsView () {
 
 export function initSetup (appUpdater: AppUpdater) {
   // The setup window's Game step asks for each game's logs ({ game }).
-  registerWokeHandler('setup-game-logs', async (args: { game?: unknown } | null) =>
-    await findGameLogs(isGame(args?.game) ? { game: args.game } : {}))
+  // quick: only where the PC says the game is (no drive sweep).
+  registerWokeHandler('setup-game-logs', async (args: { game?: unknown, quick?: unknown } | null | undefined) =>
+    await findGameLogs({ ...(isGame(args?.game) ? { game: args.game } : {}), quick: args?.quick === true }))
   registerWokeHandler('setup-browse-log', async () => {
     const opts: Electron.OpenDialogOptions = {
       title: 'Find Client.txt (in the game folder, under logs)',

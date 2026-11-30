@@ -176,7 +176,8 @@ export interface WokeModulesConfig {
   // so a failed read keeps a league and a new one can be offered (Leagues.ts).
   leagues?: { list: string[], known: string[] }
   // PoE 2's own league pick and lists (background/Leagues.ts), apart from PoE 1's.
-  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] } }
+  // clientLog/gameConfig: PoE 2's hand-picked paths (game-paths.ts).
+  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null }
   // First-run help in the overlay (tab-bar/welcome.ts). Set when the setup
   // window finishes for the first time; older configs never get it.
   welcome?: WelcomeState
