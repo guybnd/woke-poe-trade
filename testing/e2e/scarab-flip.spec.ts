@@ -9,6 +9,9 @@ test.describe.configure({ mode: 'parallel' })
 
 const DENSE = '**/poe.ninja/poe1/api/economy/current/dense/overviews*'
 const EXCHANGE = '**/poe.ninja/poe1/api/economy/exchange/current/overview*'
+// Reading a stash screenshot (tab type, then the items) takes a few seconds,
+// more than the default wait on a busy CI machine.
+const READ = 20_000
 
 // Allflame prices, 5 Nov 2026: chaos, and chaos traded in the last day.
 const ORBS: Array<[string, number, number]> = [
@@ -179,7 +182,7 @@ test('flips: the shortcut outlines the Delirium tab, and a click clears them', a
   await expect(layer).toHaveCount(0)
 
   await overlay.pressHotkey('Alt + J')
-  await expect(layer).toBeVisible()
+  await expect(layer).toBeVisible({ timeout: READ })
   await overlay.snap('flips-stash-outlines')
   expect(await layer.locator('> div').count()).toBeGreaterThan(1)
 
@@ -191,7 +194,7 @@ test('flips: the shortcut outlines the Delirium tab, and a click clears them', a
   // The shortcut shows them again, and clears them too.
   await overlay.page.waitForTimeout(500)
   await overlay.pressHotkey('Alt + J')
-  await expect(layer).toBeVisible()
+  await expect(layer).toBeVisible({ timeout: READ })
   await overlay.pressHotkey('Alt + J')
   await expect(layer).toHaveCount(0)
 })
@@ -211,7 +214,7 @@ test('flips: clicking the dock icon outlines the stash tab, and again clears the
   await overlay.showScreen('screens/stash-delirium-real.png')
   const layer = overlay.page.locator('[data-stash-outlines]')
   await overlay.restAndClickDockIcon('scarab-flip')
-  await expect(layer).toBeVisible()
+  await expect(layer).toBeVisible({ timeout: READ })
   await expect.poll(() => fakeApp.game.focused).toBe(true)
   await overlay.restAndClickDockIcon('scarab-flip')
   await expect(layer).toHaveCount(0)
@@ -233,7 +236,7 @@ test('flips: the stack total, switched on, shows under the per item figure', asy
   await overlay.showScreen('screens/stash-delirium-real.png')
   await overlay.pressHotkey('Alt + J')
   const layer = overlay.page.locator('[data-stash-outlines]')
-  await expect(layer).toBeVisible()
+  await expect(layer).toBeVisible({ timeout: READ })
   await expect(layer.locator('br').first()).toBeAttached()
   await expect(layer.locator('span').first()).toHaveText(/^[+-]\d+\.\dc[+-]\d+(\.\d)?[ck]$/)
   await overlay.snap('flips-stash-totals')
@@ -245,7 +248,7 @@ test('flips: outlines show only the per item figure by default', async ({ overla
   await overlay.showScreen('screens/stash-delirium-real.png')
   await overlay.pressHotkey('Alt + J')
   const layer = overlay.page.locator('[data-stash-outlines]')
-  await expect(layer).toBeVisible()
+  await expect(layer).toBeVisible({ timeout: READ })
   await expect(layer.locator('br')).toHaveCount(0)
 })
 
@@ -255,7 +258,7 @@ for (const [shot, note] of [['stash-delve-real', 'No fossil prices yet'], ['stas
     await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
     await overlay.showScreen(`screens/${shot}.png`)
     await overlay.pressHotkey('Alt + J')
-    await expect(overlay.page.getByText(`${note}, so nothing to outline`)).toBeVisible()
+    await expect(overlay.page.getByText(`${note}, so nothing to outline`)).toBeVisible({ timeout: READ })
   })
 }
 
@@ -266,7 +269,7 @@ for (const [shot, name] of [['stash-delirium-real', 'Delirium'], ['stash-blight-
     await overlay.showScreen(`screens/${shot}.png`)
     await overlay.pressHotkey('Alt + J')
     const layer = overlay.page.locator('[data-stash-outlines]')
-    await expect(layer).toBeVisible()
+    await expect(layer).toBeVisible({ timeout: READ })
     await overlay.snap(`flips-stash-${name}`)
   })
 }
@@ -275,7 +278,7 @@ test('flips: a tab with no flips says which tabs work', async ({ overlay }) => {
   await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
   await overlay.showScreen('screens/stash-general-real.png')
   await overlay.pressHotkey('Alt + J')
-  await expect(overlay.page.getByText(/Outlines work on Delirium, Delve, Essence and Blight/)).toBeVisible()
+  await expect(overlay.page.getByText(/Outlines work on Delirium, Delve, Essence and Blight/)).toBeVisible({ timeout: READ })
 })
 
 test('flips: the old Scarab tab says scarabs left the game', async ({ overlay }) => {

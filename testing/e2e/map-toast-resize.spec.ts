@@ -2,6 +2,8 @@
 import { test, expect } from './harness'
 
 test('dragging the toast corner makes it wider and taller, text the same size', async ({ overlay }) => {
+  // Up to six maps left below, each waiting a few seconds for the toast.
+  test.slow()
   await overlay.boot({
     overlayActive: true,
     // The default config already has the session story widget.
@@ -25,10 +27,12 @@ test('dragging the toast corner makes it wider and taller, text the same size', 
   // Apart: the first run is saved when the second map starts, before this leave compares to it.
   // The widget follows the log only once its saved maps load, later under load:
   // lines written before that are read as old, with no toast. Each try leaves
-  // one more map until a leave is read live.
+  // one more map until a leave is read live with an earlier run to compare to
+  // (the run bars): a toast read live for the first saved run has no bars.
   const page = overlay.page
   const toast = page.locator('[data-map-toast]')
-  for (let i = 0; i < 4 && !(await toast.isVisible()); i++) {
+  const bars = page.locator('[data-map-toast-bars]')
+  for (let i = 0; i < 6 && !(await bars.isVisible()); i++) {
     const m = 8 + i * 2
     if (i > 0) {
       await overlay.log([
@@ -40,13 +44,12 @@ test('dragging the toast corner makes it wider and taller, text the same size', 
       `2026/11/05 15:${String(m).padStart(2, '0')}:00 3725546 1186a8a3 [DEBUG Client 25552] Generating level 60 area "HideoutArenaSearingExarch" with seed 1`,
       `2026/11/05 15:${String(m).padStart(2, '0')}:01 3727812 cffb065b [INFO Client 25552] : You have entered Searing Hideout.`
     ])
-    await toast.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})
+    await bars.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
   }
-  await expect(toast).toBeVisible({ timeout: 5000 })
+  await expect(bars).toBeVisible({ timeout: 5000 })
   const time = page.locator('[data-map-toast-time]')
   const fontBefore = await time.evaluate(el => el.getBoundingClientRect().height)
   const before = (await toast.boundingBox())!
-  const bars = page.locator('[data-map-toast-bars]')
   // As designed until it is made taller.
   expect((await bars.boundingBox())!.height).toBeCloseTo(40, 0)
 
