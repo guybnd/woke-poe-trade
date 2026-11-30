@@ -215,7 +215,7 @@ import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { registry } from '@/web/overlay/widget-registry'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
 import { appIconUrl } from '../ui/app-icon'
-import { MODULES, ensureWokeConfig, isRetiredWidgetType, isWidgetTypeOn, setModuleOn } from '@/web/woke/modules'
+import { MODULES, ensureWokeConfig, isHiddenByGame, isRetiredWidgetType, isWidgetTypeOn, setModuleOn } from '@/web/woke/modules'
 import { useI18n } from 'vue-i18n'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import ToolIcon from './ToolIcon.vue'
@@ -743,13 +743,13 @@ const launcherQuery = computed(() => query.value.trim().replace(/\s+/g, ' ').toL
 // Every tool: what's placed, what isn't yet, and what's switched off.
 const launcherAll = computed(() => launcherEntries(
   registry.widgets
-    // Retired tools (modules.ts) aren't offered at all, not even switched off.
-    .filter(({ widget }) => widget.instances === 'multi' && widget.type !== 'stash-search' && !isRetiredWidgetType(widget.type))
+    // Retired tools (modules.ts) and the other game's aren't offered at all, not even switched off.
+    .filter(({ widget }) => widget.instances === 'multi' && widget.type !== 'stash-search' && !isRetiredWidgetType(widget.type) && !isHiddenByGame(widget.type))
     .map(({ widget }) => ({ type: widget.type, name: typeName(widget.type) })),
   tabs.value,
   wmType => !isWidgetTypeOn(AppConfig(), wmType),
   wmType => AppConfig().widgets.some(w => w.wmType === wmType && w.wmFlags.includes('menu::skip'))
-).concat(personalOn.value ? [] : [NET_WORTH_OFF]))
+).concat(personalOn.value || isHiddenByGame(NET_WORTH_OFF.wmType) ? [] : [NET_WORTH_OFF]))
 // Net worth's code loads only once its stash reader is on, so while it's off
 // the launcher lists it by hand. Turning it on asks first, in Settings.
 const NET_WORTH_OFF: LauncherEntry<Tab> = {

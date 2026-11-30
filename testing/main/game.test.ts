@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { gameOfPath, gameOfTitle, gamesInTasklist, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
+import { gameOfPath, gameOfTitle, gamesInProcessList, PROCESS_LIST_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
 
 describe('game of a window title or path', () => {
   it('tells the two windows apart by their exact titles', () => {
@@ -19,20 +19,35 @@ describe('game of a window title or path', () => {
   })
 })
 
-describe('tasklist', () => {
-  const line = (exe: string, title: string) => `"${exe}","1234","Console","1","2,000,000 K","Running","PC\\Guy","0:10:00","${title}"`
+describe('running games', () => {
+  const line = (exe: string, title: string) => `{exe}\t{title}`
 
-  it('lists the games with a window open', () => {
-    const out = [line('PathOfExileSteam.exe', 'Path of Exile 2'), line('PathOfExile_x64.exe', 'Path of Exile')].join('\r\n')
-    expect(gamesInTasklist(out).sort()).toEqual(['poe1', 'poe2'])
+  it('tells the games apart by the exe''s folder: both ship PathOfExileSteam.exe', () => {
+    const out = [
+      line('F:\\SteamLibrary\\steamapps\\common\\Path of Exile 2\\PathOfExileSteam.exe', 'Path of Exile 2'),
+      line('C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile\\PathOfExileSteam.exe', 'Path of Exile')
+    ].join('\r\n')
+    expect(gamesInProcessList(out).sort()).toEqual(['poe1', 'poe2'])
   })
 
-  it('skips a game still starting (no title yet) and other programs', () => {
-    expect(gamesInTasklist([line('PathOfExile.exe', 'N/A'), line('notepad.exe', 'Path of Exile')].join('\n'))).toEqual([])
-    expect(gamesInTasklist('INFO: No tasks are running which match the specified criteria.')).toEqual([])
+  it('finds a game still loading (no window yet) by its folder', () => {
+    expect(gamesInProcessList(line('D:\\Games\\Path of Exile 2\\PathOfExile.exe', ''))).toEqual(['poe2'])
+  })
+
+  it('falls back to the window title for a hidden path or a renamed folder', () => {
+    expect(gamesInProcessList(line('', 'Path of Exile 2'))).toEqual(['poe2'])
+    expect(gamesInProcessList(line('E:\\PoE\\PathOfExile.exe', 'Path of Exile'))).toEqual(['poe1'])
+  })
+
+  it('skips what it can\'t place, and empty output', () => {
+    expect(gamesInProcessList(line('E:\\PoE\\PathOfExile.exe', ''))).toEqual([])
+    expect(gamesInProcessList('')).toEqual([])
+  })
+
+  it('asks PowerShell without double quotes (they break on the way through execFile)', () => {
+    expect(PROCESS_LIST_COMMAND).not.toContain('"')
   })
 })
-
 describe('picking the game for a start', () => {
   it('keeps a fixed choice whatever is running', () => {
     expect(pickGame('poe1', ['poe2'], 'poe2')).toBe('poe1')
@@ -78,9 +93,9 @@ describe('saved game choice', () => {
     process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-game-'))
   })
 
-  it('starts on PoE 1, and keeps a choice and the last game across starts', async () => {
+  it('starts on auto, and keeps a choice and the last game across starts', async () => {
     const first = await load()
-    expect(first.appPrefs().game).toBe('poe1')
+    expect(first.appPrefs().game).toBe('auto')
     first.setAppPrefs({ game: 'auto', lastGame: 'poe2' })
     const again = await load()
     expect(again.appPrefs().game).toBe('auto')
@@ -91,8 +106,17 @@ describe('saved game choice', () => {
     fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
     fs.writeFileSync(prefsFile(), JSON.stringify({ game: 'poe3', lastGame: true, autoUpdate: false }))
     const p = (await load()).appPrefs()
-    expect(p.game).toBe('poe1')
+    expect(p.game).toBe('auto')
     expect(p.lastGame).toBeNull()
     expect(p.autoUpdate).toBe(false)
+  })
+
+  it('reads a file saved before auto was the default as auto, and a picked game as picked', async () => {
+    fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
+    fs.writeFileSync(prefsFile(), JSON.stringify({ game: 'poe1', lastGame: 'poe1' }))
+    const old = await load()
+    expect(old.appPrefs().game).toBe('auto')
+    old.setAppPrefs({ game: 'poe1' })
+    expect((await load()).appPrefs().game).toBe('poe1')
   })
 })
