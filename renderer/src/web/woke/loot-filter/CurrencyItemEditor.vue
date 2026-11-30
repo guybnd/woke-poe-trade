@@ -7,7 +7,7 @@
       <template v-if="!slim">
       <span :class="$style.lab" :title="`${it.name}: its step. Price decides, or a step you pick.`"><i class="fas fa-signal" aria-hidden="true" />
         <StateChip :model-value="edit.step == null ? 'auto' : String(edit.step)" :options="stepOptions" :title="`${it.name}: step`" dflt="auto" @update:model-value="setStep" /></span>
-      <label :class="$style.lab" :title="`Price: ${edit.price != null ? 'yours, in place of ' + source + ''s' : source + ''s'}. Type your own to replace it for this item.`"><i class="fas fa-coins" aria-hidden="true" />
+      <label :class="$style.lab" :title="priceTip"><i class="fas fa-coins" aria-hidden="true" />
         <input :value="edit.price ?? ''" type="number" min="0" step="any" :placeholder="basePrice > 0 ? String(basePrice >= 10 ? Math.round(basePrice) : Number(basePrice.toPrecision(2))) : '–'" :class="[$style.numIn, { [$style.moved]: edit.price != null }]"
           :aria-label="`Your price for ${it.name}, in chaos`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">c</span></label>
       <span :class="[$style.lab, { [$style.on]: bias !== 100 }]" :title="`Bias: ${bias}%${bias === 100 ? ', none' : ''}. Drag the needle on its Alt+F card to move it. Prices below are shown after it.`" data-currency-editor-bias>
@@ -59,6 +59,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ change: [edit: ItemEdit | null], notAvg: [name: string], bossIn: [name: string] }>()
 const bias = computed(() => Math.round((props.edit.mult ?? 1) * 100))
+const priceTip = computed(() => `Price: ${props.edit.price != null ? `yours, in place of ${source.value}` : source.value}. Type your own to replace it for this item.`)
 // The same list as the Alt+F card (can-be.ts), its prices after the bias.
 const canBe = computed(() => props.it.uniques ? canBeRows(props.it.uniques, props.it.chaos, props.edit.mult ?? 1, props.stepAt ?? (() => props.step)) : [])
 
