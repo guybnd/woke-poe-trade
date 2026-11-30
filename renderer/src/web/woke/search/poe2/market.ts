@@ -33,12 +33,12 @@ function tracker (): MarketTrackerWidget | undefined {
 function makeLookup (): Lookup {
   const ninja = usePoeninja()
   // Read here, so the card follows new prices.
-  void ninja.updatedAt.value
+  const loaded = ninja.updatedAt.value != null
   return (query) => {
     if (!asksForMarket(query)) return []
     const win = tracker()
     if (!win) return []
-    const items = loadedItems()
+    const items = loaded ? loadedItems() : []
     const byKey = new Map(items.map(i => [itemKey(i), i]))
     const exalt = findExaltPrice(items)
     const divine = findDivinePrice(items)
