@@ -13,9 +13,12 @@ import { POB_BUILDS_TYPE, treeHotkeyOf } from '../pob-builds/widget'
 import type { PobBuildsWidget } from '../pob-builds/widget'
 import { runHotkeyOf } from '../net-worth/widget'
 import type { NetWorthWidget } from '../net-worth/widget'
+import { activeGame } from '../game'
 import { SESSION_STORY_TYPE } from '../session-story/widget'
 import type { SessionStoryWidget } from '../session-story/widget'
 import { placedHere } from './merge-live'
+import { gameListRead } from '../trade-searches/game-list'
+import type { TradeSearchesWidget } from '../trade-searches/widget'
 
 type W = Widget & Record<string, unknown>
 
@@ -170,13 +173,15 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     const group = moduleNameFor(w.wmType)
     if (spec) {
       const scan = w.wmType === 'woke-essence-scan'
-      for (const [prop, label] of spec.keys) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan, ...field(w, prop) })
+      // PoE 2's Net worth is your sales only: no Listed tab, no runs.
+      const keys = w.wmType === 'woke-net-worth' && activeGame.value === 'poe2' ? spec.keys.filter(([prop]) => prop === 'hotkey') : spec.keys
+      for (const [prop, label] of keys) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan, ...field(w, prop) })
       // Map scan's keys: only the first Map mods window scans (shortcuts.ts).
       if (w.wmType === MAP_MODS_TYPE && w === find(MAP_MODS_TYPE)) {
         for (const [prop, label] of MAP_SCAN_KEYS) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan: true, ...field(w, prop) })
       }
       // Unset means the default (Alt + H), which netWorthShortcuts registers too.
-      if (w.wmType === 'woke-net-worth') {
+      if (w.wmType === 'woke-net-worth' && activeGame.value !== 'poe2') {
         const nw = w as unknown as NetWorthWidget
         out.push({ id: `${w.wmId}-runHotkey`, label: 'Net worth: add the hovered item to the run going', group, page: spec.page, off, get: () => runHotkeyOf(nw), set: (v) => { nw.runHotkey = v } })
       }
@@ -209,7 +214,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
         })
       }
     } else if (w.wmType === 'woke-trade-searches') {
-      for (const e of (w.entries as Array<{ id: number, name: string, hotkeyOverlay: string | null, hotkeyExternal: string | null }>) ?? []) {
+      for (const e of gameListRead(w as unknown as TradeSearchesWidget).entries ?? []) {
         const o = off || w.enableHotkeys === false
         out.push({ id: `${w.wmId}-${e.id}-o`, label: `${e.name || 'Search'} in the overlay`, group, page: 'trade-searches', off: o, get: () => e.hotkeyOverlay, set: (v) => { e.hotkeyOverlay = v } })
         out.push({ id: `${w.wmId}-${e.id}-x`, label: `${e.name || 'Search'} in your browser`, group, page: 'trade-searches', off: o, get: () => e.hotkeyExternal, set: (v) => { e.hotkeyExternal = v } })

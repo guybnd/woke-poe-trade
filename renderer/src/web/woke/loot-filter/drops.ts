@@ -261,6 +261,10 @@ function makeDrop (id: number, e: DropEntry, areaLevel: number, r: () => number)
     dropLevel: baseDropLevel(e) ?? e.drop,
     width: e.w,
     height: e.h,
+    // The game gives every drop a quality, 0 unless it rolled some: unknown
+    // made "Quality < 20" rules miss, so plain flasks the game hides showed
+    // in the Drops preview (Guy 2026-11-30).
+    quality: 0,
     identified: false,
     corrupted: false,
     influences: [],

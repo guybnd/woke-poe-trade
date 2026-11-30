@@ -20,6 +20,10 @@ describe('PoE 2 data refresh', () => {
     expect(() => flattenStats(group('mystery') + '\n')).toThrow(/mystery/)
   })
 
+  it('writes a stat the trade site can\'t search with empty ids, not null', () => {
+    expect(flattenStats('{"ref":"Grants Skill: Parry","trade":{"ids":null}}\n')).toBe('{"ref":"Grants Skill: Parry","trade":{"ids":{}}}\n')
+  })
+
   it('re-saves Exiled Exchange 2\'s lines compact, LF, one per line', () => {
     expect(compactNdjson('{"a": 1, "b": [1, 2]}\r\n\r\n{"c": "x"}\r\n')).toBe('{"a":1,"b":[1,2]}\n{"c":"x"}\n')
     expect(() => compactNdjson('{"a": 1}\n{oops\n')).toThrow(/line 2/)

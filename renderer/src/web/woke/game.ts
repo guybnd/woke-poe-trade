@@ -7,7 +7,8 @@ import { Host } from '@/web/background/IPC'
 import { hostRequest } from './shared/host'
 import { limitModules } from './modules'
 import { useGameData } from '@/assets/data'
-import { GAME_PROFILES, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
+import { setNewsGame } from './tab-bar/news'
+import { GAME_PROFILES, gameStoreName, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
 
 export type { Game, GameChoice, GameProfile } from './game-profile'
 
@@ -16,6 +17,10 @@ export const gameChoice = shallowRef<GameChoice>('auto')
 
 // This start's game: its folders, sites and log hook.
 export const gameProfile = (): GameProfile => GAME_PROFILES[activeGame.value]
+
+// A doc collection (woke-docs/<collection>) for this start's game: PoE 1 keeps
+// the name, PoE 2 gets its own ("session-story-poe2"), like gameDataDir in main.
+export const gameCollection = (name: string): string => gameStoreName(name, activeGame.value)
 
 // Each tool lists the games it works in (ModuleDef.games; none = PoE 1 only).
 // A tool joins PoE 2 as it's ported (WOKEPOET-729) by adding 'poe2' there.
@@ -32,6 +37,7 @@ export async function loadGame (): Promise<void> {
     gameChoice.value = r.choice
   } catch {}
   hideForGame(activeGame.value)
+  setNewsGame(activeGame.value)
   useGameData(activeGame.value)
   // PoE 2's item reader, as its own chunk: PoE 1 never loads it.
   // A chunk that fails to load leaves PoE 1's reader; the overlay still opens.
@@ -41,6 +47,27 @@ export async function loadGame (): Promise<void> {
       useGameReader(POE2_READER)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
+    }
+    // Its Client.txt reader too: zone names come from scene lines there.
+    try {
+      const [{ poe2LogEvent }, { useLogReader }] = await Promise.all([import('./poe2/client-log'), import('./campaign/log-parse')])
+      useLogReader(poe2LogEvent)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 log reader', e)
+    }
+    // Which areas are waystone maps and hideouts, from PoE 2's area table.
+    try {
+      const { usePoe2AreaRules } = await import('./poe2/area-rules')
+      await usePoe2AreaRules()
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 area rules', e)
+    }
+    // And the trade assistant's: trade2's bulk whispers and currency tags.
+    try {
+      const [{ POE2_TRADE_READER }, { useTradeReader }] = await Promise.all([import('./trade/poe2/trade-lines'), import('./trade/whispers')])
+      useTradeReader(POE2_TRADE_READER)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 trade reader', e)
     }
     // Item info's wiki, poedb and Craft of Exile links go to PoE 2's sites.
     try {

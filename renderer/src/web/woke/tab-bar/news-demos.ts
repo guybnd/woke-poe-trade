@@ -95,12 +95,14 @@ const WINDOWLESS = new Set(['price-check'])
 const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
-export const WHOLE_TOOL = new Set(['watchers-eye-finder'])
+export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2'])
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client
 // can price check by name (English), which a sample check needs. `reader`: the
-// stash reader is on; without it Net worth has nothing to show.
+// stash reader is on; without it Net worth has nothing to show. The sample
+// checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
+// byName false in PoE 2 (this file stays free of app imports: e2e reads it).
 export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true): boolean {
   if (n.wmType === 'woke-net-worth' && !reader) return false
   if (NOTHING_TO_SHOW.has(n.id)) return false

@@ -1,0 +1,12 @@
+Item Class: Support Gems
+Rarity: Gem
+Ahn's Citadel
+--------
+Support
+Level: 1
+--------
+Requires: Level 65
+--------
+Supports Skills.
+--------
+Lineage

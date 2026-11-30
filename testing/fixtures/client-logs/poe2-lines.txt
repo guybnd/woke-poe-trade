@@ -1,0 +1,43 @@
+# PoE 2 Client.txt lines (English client), for renderer/test/woke/poe2-client-log.test.ts (PoE 2 game only).
+# Real lines, names changed: a Dec 2024 PoE 2 log (0.1), Exiled Exchange 2's
+# client log test (MIT; Sep 2025 0.3 and Apr 2026 0.4 logs) and forum posts
+# (Dec 2024, Jun 2026). Lines marked "shape only" follow GGG's own game strings
+# (BackendErrors) but no PoE 2 log has shown them yet.
+2024/12/06 18:28:56 ***** LOG FILE OPENING *****
+2024/12/06 18:28:56 101630921 a1e2d1f5 [INFO Client 26304] [HTTP2] User agent: PoE poe2_production/tags/4.1.0 Windows x64
+2024/12/06 23:18:02 118977031 2caa1679 [DEBUG Client 55236] Generating level 1 area "G1_1" with seed 2071041774
+2024/12/06 23:18:11 118986031 3ef2336f [INFO Client 55236] #Someone: LETS GOOOO
+2026/04/26 09:28:51 1785275000 775aed1e [INFO Client 443804] [SCENE] Set Source [(unknown)]
+2026/04/26 09:28:58 1785282000 775aed1e [INFO Client 443804] [SCENE] Set Source [(null)]
+2026/04/26 09:28:58 1785282100 2caa1afc [DEBUG Client 443804] Generating level 15 area "G1_town" with seed 1
+2026/04/26 09:28:59 1785283000 f0c29dd3 [INFO Client 443804] Tile hash: 892597717
+2026/04/26 09:28:59 1785283100 775aed1e [INFO Client 443804] [SCENE] Set Source [Clearfell Encampment]
+2026/04/26 09:28:59 1785283218 3ef232c2 [INFO Client 443804] : You have joined trade chat channel 820 English.
+2026/04/26 09:28:52 1785275968 528852f8 [INFO Client 443804] [WINDOW] Lost focus
+2026/04/26 09:43:11 1786135000 2caa1afc [DEBUG Client 443804] Generating level 1 area "G1_1" with seed 2590316184
+2026/04/26 09:43:11 1786135100 775aed1e [INFO Client 443804] [SCENE] Set Source [The Riverbank]
+2026/04/26 09:45:48 1786292000 3ef232c2 [INFO Client 443804] The Bloated Miller: Saw you in half!
+2026/04/26 09:46:50 1786354000 3ef232c2 [INFO Client 443804] : Exile_one (Mercenary) is now level 2
+2026/04/26 09:50:55 1786599000 2caa1afc [DEBUG Client 443804] Generating level 4 area "G1_4" with seed 3690647437
+2026/04/26 09:50:55 1786599100 775aed1e [INFO Client 443804] [SCENE] Set Source [(null)]
+2026/04/26 09:50:55 1786599200 775aed1e [INFO Client 443804] [SCENE] Set Source [The Grelwood]
+2026/04/26 09:52:05 1786669000 3ef232c2 [INFO Client 443804] : Exile_one has received +10% to [Resistances|Cold Resistance].
+2026/04/26 09:53:24 1786748000 775aed1e [INFO Client 443804] [SCENE] Set Source [Act 1]
+2026/04/26 09:53:27 1786751000 775aed1e [INFO Client 443804] [SCENE] Set Source [(null)]
+2026/04/26 09:53:27 1786751100 775aed1e [INFO Client 443804] [SCENE] Set Source [The Grelwood]
+2026/04/26 09:57:20 1786984000 3ef232c2 [INFO Client 443804] : Exile_one has been slain.
+2025/09/11 18:29:16 168144002 f0c29dd3 [INFO Client 438888] : You have received 2 Passive Skill Points.
+2026/06/11 06:36:24 9557000 7fbd1225 [INFO Client 15736] [SCENE] Set Source [Atlas]
+2024/12/25 12:22:56 5694281 3ef2336f [INFO Client 12584] : AFK mode is now ON.
+2024/12/25 12:25:34 5852546 3ef2336f [INFO Client 12584] : Trade accepted.
+2024/12/25 12:25:42 5859703 3ef2336f [INFO Client 12584] @To Other_one: thanks
+# shape only from here
+2026/12/01 10:00:00 100000 3ef2336f [INFO Client 1] : AFK mode is now ON. Autoreply "This player is AFK."
+2026/12/01 10:00:01 100001 3ef2336f [INFO Client 1] : AFK mode is now OFF.
+2026/12/01 10:00:02 100002 3ef2336f [INFO Client 1] : DND mode is now ON. Autoreply "busy"
+2026/12/01 10:00:03 100003 3ef2336f [INFO Client 1] @From <GLD> Buyer_one: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 exalted in Standard (stash tab "~price"; position: left 1, top 2)
+2026/12/01 10:00:04 100004 3ef2336f [INFO Client 1] : Buyer_one has joined the area.
+2026/12/01 10:00:05 100005 3ef2336f [INFO Client 1] : Trade cancelled.
+2026/12/01 10:00:06 100006 3ef2336f [INFO Client 1] : Buyer_one has left the area.
+2026/12/01 10:00:07 100007 3ef2336f [INFO Client 1] : Exile_one has committed suicide.
+2026/12/01 10:00:08 100008 3ef2336f [INFO Client 1] #Faker: : Exile_one (Mercenary) is now level 99

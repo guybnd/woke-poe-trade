@@ -6,6 +6,7 @@ import { REGEX_LIBRARY_TYPE, effectiveText } from './regex-library/widget'
 import type { RegexLibraryWidget } from './regex-library/widget'
 import { TRADE_SEARCHES_TYPE, hotkeyTarget } from './trade-searches/widget'
 import type { TradeSearchesWidget } from './trade-searches/widget'
+import { gameListRead } from './trade-searches/game-list'
 import { LAB_TYPE, hotkeyTarget as labHotkeyTarget } from './lab/lab'
 import type { LabWidget } from './lab/lab'
 import { CHALLENGES_TYPE, challengesShortcuts } from './challenges/widget'
@@ -14,6 +15,7 @@ import { MAP_MODS_TYPE, MAP_MODS_TARGET } from './map-mods/widget'
 import type { MapModsWidget } from './map-mods/widget'
 import { rollHotkeyTarget, scanHotkeyTarget } from './map-mods/scan'
 import { isModuleOn, isWidgetTypeOn } from './modules'
+import { isPoe2Data } from '@/assets/data'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from './essence-scan/widget'
 import type { EssenceScanWidget } from './essence-scan/widget'
 import { LOOT_FILTER_TYPE, LOOT_FILTER_SAMPLE_TARGET, editorHotkeyTarget, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget } from './loot-filter/widget'
@@ -88,7 +90,7 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     const searches = widget as TradeSearchesWidget
     if (!searches.enableHotkeys) return []
     const actions: ShortcutAction[] = []
-    for (const entry of searches.entries) {
+    for (const entry of gameListRead(searches).entries) {
       if (!entry.url) continue
       if (entry.hotkeyOverlay) {
         actions.push({
@@ -130,8 +132,9 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     if (mapMods.regexHotkey && mapMods.regexText) {
       actions.push({ shortcut: mapMods.regexHotkey, action: { type: 'stash-search', text: mapMods.regexText } })
     }
-    // Map scan runs in the first Map mods window only (scan-session.ts).
-    if (config.widgets.find(w => w.wmType === MAP_MODS_TYPE)?.wmId === widget.wmId) {
+    // Map scan runs in the first Map mods window only (scan-session.ts). PoE 2
+    // has no map scan (no screen reading there), so its keys stay free.
+    if (!isPoe2Data() && config.widgets.find(w => w.wmType === MAP_MODS_TYPE)?.wmId === widget.wmId) {
       if (mapMods.scanHotkey) {
         actions.push({ shortcut: mapMods.scanHotkey, keepModKeys: true, action: { type: 'trigger-event', target: scanHotkeyTarget(widget.wmId) } })
       }
@@ -177,8 +180,8 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
       // Every key is released first, so a held Alt can't change what gets typed.
       actions.push({ shortcut: lf.reloadHotkey, action: { type: 'trigger-event', target: reloadHotkeyTarget(widget.wmId) } })
     }
-    // Strictness steps: our own filter, or NeverSink from GitHub.
-    if (levelsOn(lf)) {
+    // Strictness steps: our own filter, or NeverSink from GitHub (always, in PoE 2).
+    if (levelsOn(lf) || isPoe2Data()) {
       if (lf.stricterHotkey) actions.push({ shortcut: lf.stricterHotkey, keepModKeys: true, action: { type: 'trigger-event', target: strictnessHotkeyTarget(widget.wmId, 'stricter') } })
       if (lf.looserHotkey) actions.push({ shortcut: lf.looserHotkey, keepModKeys: true, action: { type: 'trigger-event', target: strictnessHotkeyTarget(widget.wmId, 'looser') } })
     }

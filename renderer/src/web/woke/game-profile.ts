@@ -13,6 +13,9 @@ export interface GameProfile {
   folder: string
   // The game window's exact title.
   title: string
+  // The game's settings file under Documents\My Games\<folder> (main's
+  // GAMES configFiles, newest name).
+  configFile: string
   // The trade site: API paths sit under /api/<trade>, pages under /<trade>,
   // with the realm segment (PoE 2's is "poe2") before the league.
   trade: { origin: string, path: 'trade' | 'trade2', realm: string | null }
@@ -40,6 +43,7 @@ export const GAME_PROFILES: Record<Game, GameProfile> = {
     name: 'Path of Exile',
     folder: 'Path of Exile',
     title: 'Path of Exile',
+    configFile: 'production_Config.ini',
     trade: { origin: 'https://www.pathofexile.com', path: 'trade', realm: null },
     ninja: 'https://poe.ninja/poe1',
     wiki: 'https://www.poewiki.net/wiki/',
@@ -52,6 +56,7 @@ export const GAME_PROFILES: Record<Game, GameProfile> = {
     name: 'Path of Exile 2',
     folder: 'Path of Exile 2',
     title: 'Path of Exile 2',
+    configFile: 'poe2_production_Config.ini',
     trade: { origin: 'https://www.pathofexile.com', path: 'trade2', realm: 'poe2' },
     ninja: 'https://poe.ninja/poe2',
     wiki: 'https://www.poe2wiki.net/wiki/',

@@ -1,6 +1,7 @@
 // Which areas are maps, from Client.txt area ids ("MapWorldsStrand"). Used by
 // Session story, Map history, Net worth, Drop counter, Death recap and the loot filter.
 import { isBossArea } from './boss-areas'
+import { areaRules } from './area-rules'
 
 // Session story's skip list (the 3.30 vaults), by area id, handed in when
 // that module loads so its code stays out of startup JS; until then the vaults.
@@ -17,6 +18,8 @@ export function isFarmedMap (areaId: string): boolean {
 // (e.g. "MapWorldsStrand"); hideouts, towns and campaign areas are not, and
 // neither are pinnacle boss arenas (MapWorldsShapersRealm...).
 export function isMapArea (areaId: string): boolean {
+  const r = areaRules()
+  if (r) return r.isMap(areaId)
   return /^Map/i.test(areaId) && !/hideout/i.test(areaId) && !isBossArea(areaId) && !isMapSideArea(areaId)
 }
 
@@ -25,11 +28,15 @@ export function isMapArea (areaId: string): boolean {
 // has them), and encounters a map opens. Time there is map time, but they
 // aren't new maps: counting the side area also made the map count again on the way back.
 export function isMapSideArea (areaId: string): boolean {
+  const r = areaRules()
+  if (r) return r.isSide(areaId)
   return /^(MapSideArea|AbyssLeague|EndGame_Labyrinth_Trials|SettlersBossFallenStar|MapAtlasEncounter)/i.test(areaId)
 }
 
 // "MapWorldsStrand" -> "Strand", "MapAtlasCemetery" -> "Cemetery".
 export function mapNameFromArea (areaId: string): string {
+  const r = areaRules()
+  if (r) return r.mapName(areaId)
   const rest = areaId.replace(/^Map(Worlds|Atlas)?/i, '').replace(/_/g, ' ')
   return rest.replace(/([a-z])([A-Z])/g, '$1 $2').trim() || areaId
 }

@@ -146,6 +146,11 @@ export interface WokeOps {
   'ns-download': Op<{ style?: string }, { version: string }>
   'ns-read': Op<{ version: string, style?: string, level: number }, { text: string }>
   'ns-prune': Op<{ keep?: number }, void>
+  // NeverSink's PoE 2 filter (its own repo and cache)
+  'ns2-latest': Op<NoArgs, { version: string, changes: string }>
+  'ns2-download': Op<{ style?: string }, { version: string }>
+  'ns2-read': Op<{ version: string, style?: string, level: number }, { text: string }>
+  'ns2-prune': Op<{ keep?: number }, void>
 
   // App and settings
   'perf-stats': Op<NoArgs, Json>
@@ -171,12 +176,15 @@ export interface WokeOps {
   'experimental-set': Op<{ unlocked: boolean }, WokePersonalState>
 
   // Setup window and crash reports
-  'setup-game-logs': Op<NoArgs, WokeFoundLog[]>
+  // game: whose logs; this start's game when not given. quick: no drive sweep.
+  'setup-game-logs': Op<{ game?: 'poe1' | 'poe2', quick?: boolean } | NoArgs, WokeFoundLog[]>
   'setup-browse-log': Op<NoArgs, string | null>
   'setup-prefs': Op<NoArgs, Json>
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>
+  // Restart with the setup window open again (its Game step).
+  'setup-restart': Op<NoArgs, Ok>
   'update-check': Op<NoArgs, WokeUpdateCheck>
   'rollback-state': Op<NoArgs, WokeRollbackState>
   'rollback-start': Op<NoArgs, WokeRollbackState>

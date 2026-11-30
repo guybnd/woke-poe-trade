@@ -275,6 +275,8 @@ function dropList (boss: Boss, prefs: BossPrefs): BossDrop[] {
 // With this many logged kills, your own drop rates replace the community
 // ones (rates are per patch and community samples age quickly).
 export const OWN_RATE_KILLS = 20
+// What entryMissing names for a boss whose entry isn't known (Boss.entryUnknown).
+export const UNKNOWN_ENTRY = 'its entry (not known yet)'
 // A boss with no other rates uses yours from this many kills: one kill would
 // make every drop read 100% or 0%.
 export const OWN_RATE_MIN_KILLS = 5
@@ -300,6 +302,7 @@ export function evaluateBoss (
     if (p == null) entryMissing.push(e.name)
     else entry += p * e.qty
   }
+  if (boss.entryUnknown) entryMissing.push(UNKNOWN_ENTRY)
   if (prefs.ownEntry) { entry = 0; entryMissing.length = 0 }
 
   let unpriced = 0

@@ -95,21 +95,27 @@ function extraProps (ctx: FiltersCreationContext): void {
 // woke: a PoE 2 waystone's numbers (Rarity, Pack Size, Drop Chance...), each
 // searched on PoE 2's map filters. PoE 1's map extras and pseudo stats (More
 // Maps, # Modifiers) aren't in PoE 2's data, so none of them are made.
-const WAYSTONE_PROPS: Array<{ key: keyof NonNullable<FiltersCreationContext['item']['waystone']>, ref: string, tradeId: 'item.map_item_rarity' | 'item.map_pack_size' | 'item.map_drop_chance' | 'item.map_magic_monsters' | 'item.map_rare_monsters', on: boolean }> = [
+const WAYSTONE_PROPS: Array<{ key: keyof NonNullable<FiltersCreationContext['item']['waystone']>, ref: string, tradeId: 'item.map_item_rarity' | 'item.map_pack_size' | 'item.map_drop_chance' | 'item.map_magic_monsters' | 'item.map_rare_monsters' | 'item.map_revives', on: boolean }> = [
   { key: 'itemRarity', ref: 'Item Rarity: +#%', tradeId: 'item.map_item_rarity', on: true },
   { key: 'packSize', ref: 'Pack Size: +#%', tradeId: 'item.map_pack_size', on: true },
   { key: 'dropChance', ref: 'Waystone Drop Chance: +#%', tradeId: 'item.map_drop_chance', on: true },
+  // The site's "Monster Rarity" is map_rare_monsters, "Monster Effectiveness" map_magic_monsters.
+  { key: 'monsterRarity', ref: 'Monster Rarity: +#%', tradeId: 'item.map_rare_monsters', on: false },
+  { key: 'effectiveness', ref: 'Monster Effectiveness: +#%', tradeId: 'item.map_magic_monsters', on: false },
+  { key: 'revives', ref: 'Revives Available: #', tradeId: 'item.map_revives', on: false },
   { key: 'magicMonsters', ref: 'Magic Monsters: +#%', tradeId: 'item.map_magic_monsters', on: false },
   { key: 'rareMonsters', ref: 'Rare Monsters: +#%', tradeId: 'item.map_rare_monsters', on: false }
 ]
 // The Map mods strip, which owns Rarity and Pack rows on PoE 1 maps, is off in
-// PoE 2 (game.ts POE2_TOOLS), so these stay plain rows.
+// PoE 2 (ModuleDef.games), so these stay plain rows.
 function waystoneProps (bulk: boolean, ctx: FiltersCreationContext): void {
   const ws = ctx.item.waystone
   if (bulk || !ws) return
+  const have = new Set<string>()
   for (const p of WAYSTONE_PROPS) {
     const value = ws[p.key]
-    if (!value) continue
+    if (!value || have.has(p.tradeId)) continue
+    have.add(p.tradeId)
     ctx.filters.push(propToFilter({
       ref: p.ref,
       tradeId: p.tradeId,

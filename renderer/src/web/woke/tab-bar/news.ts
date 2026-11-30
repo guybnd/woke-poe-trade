@@ -4,6 +4,7 @@
 // dismissed. Add a line here with a feature that's worth a look; take old
 // lines out after a release or two. Players who just installed see none.
 import type { WokeModulesConfig } from '../modules'
+import type { Game } from '../game-profile'
 
 export interface NewsItem {
   // Stays the same for the life of the line: it's what "seen" remembers.
@@ -26,11 +27,15 @@ export interface NewsItem {
   // The release the line ships in (main/package.json's version, patch + 1).
   // It stops showing two releases later, so lines nobody took out still go.
   since: string
+  // The games the line is news in (game-profile.ts). Left out: PoE 1 only, so
+  // a PoE 2 player isn't told about a PoE 1 feature of a tool both games have.
+  games?: readonly Game[]
 }
 
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'boss-runs-poe2', since: '1.330.25', wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
   { id: 'net-worth-inflation', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: per hour and today count loot only; a Loot / + Inflation switch adds price moves on what you hold' },
   { id: 'net-worth-map-specials', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: your map tab is read now: its Nightmare, Valdo, guardian and conqueror maps count in Net worth' },
   { id: 'loot-filter-section-looks', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: a section can have its own size, colours, sound, beam and map icon, from Alt+F or its header' },
@@ -118,10 +123,16 @@ export function newsExpired (since: string, version: string): boolean {
   return v[2] >= s[2] + NEWS_RELEASES
 }
 
+// This start's game (game.ts loadGame sets it), kept here so this file
+// loads outside the app too.
+let newsGame: Game = 'poe1'
+export function setNewsGame (game: Game) { newsGame = game }
+export const newsInGame = (n: NewsItem, game: Game = newsGame) => (n.games ?? ['poe1']).includes(game)
+
 // The lines still showing on the running version (MainProcess.version;
-// passed in, so this file loads outside the app too).
+// passed in, so this file loads outside the app too), in this start's game.
 export function liveNews (version: string): NewsItem[] {
-  return NEWS.filter(n => !newsExpired(n.since, version))
+  return NEWS.filter(n => !newsExpired(n.since, version) && newsInGame(n))
 }
 
 export function newsFor (wmType: string, seen: readonly string[] | undefined, version: string): NewsItem | null {

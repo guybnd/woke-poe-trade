@@ -13,7 +13,7 @@ import { ModifierType } from '@/parser/modifiers'
 import { Cache } from './Cache'
 import { listingTipItem, ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
-import { forActiveGame, poe2CategoryId, tradeApiPath } from './poe2-trade'
+import { forActiveGame, tradeApiPath } from './poe2-trade'
 
 export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Map, 'map'],
@@ -58,7 +58,14 @@ export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Idol, 'idol'],
   [ItemCategory.Graft, 'graft'],
   [ItemCategory.Chart, 'chart'],
-  [ItemCategory.Viscera, 'viscera']
+  [ItemCategory.Viscera, 'viscera'],
+  // PoE 2's own classes (no PoE 1 item has them).
+  [ItemCategory.Crossbow, 'weapon.crossbow'],
+  [ItemCategory.Spear, 'weapon.spear'],
+  [ItemCategory.Flail, 'weapon.flail'],
+  [ItemCategory.Talisman, 'weapon.talisman'],
+  [ItemCategory.Focus, 'armour.focus'],
+  [ItemCategory.Buckler, 'armour.buckler']
 ])
 
 // The trade site splits Viscera by the Wickerman slot the item text names.
@@ -351,8 +358,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
 
   if (activeSearch.category) {
-    // woke: classes only PoE 2 has (crossbows, spears...) get PoE 2's ids.
-    const id = activeSearch.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(activeSearch.category) ?? poe2CategoryId(activeSearch.category)
+    // woke: PoE 2's own classes (crossbows, spears...) are in CATEGORY_TO_TRADE_ID too.
+    const id = activeSearch.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(activeSearch.category)
     if (id) {
       propSet(query.filters, 'type_filters.filters.category.option', id)
     } else {
@@ -573,6 +580,10 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
       case 'item.map_rare_monsters':
         propSet(query.filters, 'map_filters.filters.map_rare_monsters.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'map_filters.filters.map_rare_monsters.max', typeof input.max === 'number' ? input.max : undefined)
+        break
+      case 'item.map_revives':
+        propSet(query.filters, 'map_filters.filters.map_revives.min', typeof input.min === 'number' ? input.min : undefined)
+        propSet(query.filters, 'map_filters.filters.map_revives.max', typeof input.max === 'number' ? input.max : undefined)
         break
       case 'item.heist_job_agility':
         propSet(query.filters, 'heist_filters.filters.heist_agility.min', typeof input.min === 'number' ? input.min : 1)
@@ -877,7 +888,8 @@ let lastSearchAt = 0
 export function lastTradeSearchAt (): number { return lastSearchAt }
 
 // woke: `fresh` skips the cache (Net worth's Faustus read: your listings change).
-export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false): Promise<SearchResult> {
+// asIs: the body is already in this game's own layout (the Claude link's searches).
+export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false): Promise<SearchResult> {
   let data = fresh ? undefined : cache.get<SearchResult>([body, leagueId])
 
   if (!data) {
@@ -898,7 +910,7 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(forActiveGame(body))
+      body: JSON.stringify(asIs ? body : forActiveGame(body))
     })
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers)
     throwIfRateLimited(RATE_LIMIT_RULES.SEARCH, response)

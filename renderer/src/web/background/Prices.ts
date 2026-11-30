@@ -3,7 +3,6 @@ import { createGlobalState } from '@vueuse/core'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
-import { loadPoe2Overviews } from './poe2-ninja'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
 
@@ -75,9 +74,11 @@ export const usePoeninja = createGlobalState(() => {
     downloadStartTime = Date.now()
     try {
       isLoading.value = true
-      // woke: PoE 2's prices come a category at a time (poe2-ninja.ts).
+      // woke: PoE 2's prices come a category at a time (poe2/ninja.ts), loaded
+      // only in PoE 2 so its code stays out of PoE 1's startup JS.
       let jsonBlob: string
       if (isPoe2Data()) {
+        const { loadPoe2Overviews } = await import('./poe2/ninja')
         jsonBlob = await loadPoe2Overviews(league.id, url => Host.proxy(url, { signal: controller.signal }))
       } else {
         const response = await Host.proxy(`poe.ninja/poe1/api/economy/current/dense/overviews?league=${league.id}&language=en`, {
@@ -122,6 +123,7 @@ export const usePoeninja = createGlobalState(() => {
     // woke: prices can arrive before the league list does; selectedId is
     // undefined until then (found by the fake-game tests).
     const league = leagues.selected.value?.id ?? leagues.selectedId.value ?? ''
+    if (isPoe2Data()) return poe2NinjaLeague(league)
     switch (league) {
       case 'Standard': return 'standard'
       case 'Hardcore': return 'hardcore'
@@ -240,6 +242,15 @@ export const usePoeninja = createGlobalState(() => {
     initialLoading: () => isLoading.value && !PRICES_DB.length
   }
 })
+
+// woke: poe.ninja's PoE 2 league in its links: lowercase, no spaces or marks,
+// hardcore as a trailing "hc" ("Forbidden Rites" -> forbiddenrites,
+// "HC Forbidden Rites" -> forbiddenriteshc, "Hardcore" -> hardcore).
+export function poe2NinjaLeague (league: string): string {
+  const hc = /^(HC|Hardcore) ./.test(league)
+  const id = league.replace(/^(HC|Hardcore) /, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  return hc ? `${id}hc` : id
+}
 
 function denseInfoToDetailsId (info: NinjaDenseInfo): string {
   return ((info.variant) ? `${info.name}, ${info.variant}` : info.name)

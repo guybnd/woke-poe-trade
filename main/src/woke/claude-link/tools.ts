@@ -51,17 +51,17 @@ export interface AppConfigLike { leagueId?: string, widgets?: Array<Record<strin
 interface StashItemLike { name: string, typeLine: string, baseType: string, frame: number, stack: number, ilvl?: number, gemLevel?: number, quality?: number, mapTier?: number, links?: number, corrupted?: boolean, unidentified?: boolean }
 export interface StashCacheLike { league: string, account: string, listedAt: number, tabs: Array<{ id: string, name: string, type: string, readAt: number | null, items: StashItemLike[] }> }
 
-const iso = (ms: number | null | undefined) => typeof ms === 'number' && ms > 0 ? new Date(ms).toISOString() : null
-const str = (v: unknown) => typeof v === 'string' ? v : ''
-const num = (v: unknown, dflt: number, min: number, max: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : dflt
-const has = (hay: string, needle: string) => hay.toLowerCase().includes(needle.toLowerCase())
-const round = (n: unknown) => typeof n === 'number' ? Math.round(n * 100) / 100 : null
+export const iso = (ms: number | null | undefined) => typeof ms === 'number' && ms > 0 ? new Date(ms).toISOString() : null
+export const str = (v: unknown) => typeof v === 'string' ? v : ''
+export const num = (v: unknown, dflt: number, min: number, max: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : dflt
+export const has = (hay: string, needle: string) => hay.toLowerCase().includes(needle.toLowerCase())
+export const round = (n: unknown) => typeof n === 'number' ? Math.round(n * 100) / 100 : null
 
 function widgetsOf (cfg: AppConfigLike | null, type: string): Array<Record<string, unknown>> {
   return (cfg?.widgets ?? []).filter(w => w && w.wmType === type)
 }
 
-async function leagueOf (deps: LinkDeps, given: unknown): Promise<string> {
+export async function leagueOf (deps: LinkDeps, given: unknown): Promise<string> {
   const g = str(given).trim()
   if (g) return g
   const league = (await deps.config())?.leagueId
@@ -482,14 +482,14 @@ export function buildTools (deps: LinkDeps): ToolDef[] {
   return tools
 }
 
-interface PriceLogEntryLike { key: string, league: string, label: string, ts: number, fair: number, low: number, high: number, n: number }
+export interface PriceLogEntryLike { key: string, league: string, label: string, ts: number, fair: number, low: number, high: number, n: number, game?: 'poe2' }
 
-async function priceLog (deps: LinkDeps): Promise<PriceLogEntryLike[]> {
+export async function priceLog (deps: LinkDeps): Promise<PriceLogEntryLike[]> {
   const v = await deps.op('doc-get', { collection: 'price-log', key: 'checks' })
   return Array.isArray(v) ? v.filter((e): e is PriceLogEntryLike => e && typeof e.label === 'string' && typeof e.fair === 'number') : []
 }
 
-function shortCheck (e: PriceLogEntryLike) {
+export function shortCheck (e: PriceLogEntryLike) {
   return { label: e.label, league: e.league, at: iso(e.ts), fair: round(e.fair), low: round(e.low), high: round(e.high), listings: e.n }
 }
 

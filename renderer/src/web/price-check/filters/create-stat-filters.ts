@@ -96,6 +96,9 @@ export function createExactStatFilters (
   ctx.filters.push(
     ...ctx.statsByType.map(mod => calculatedStatToFilter(mod, ctx.searchInRange, item))
   )
+  // woke: a PoE 2 line the trade site can't search (a Logbook's faction) has
+  // no trade id, and a filter without one breaks the whole search.
+  if (isPoe2Data()) ctx.filters = ctx.filters.filter(f => f.tradeId != null)
 
   if (mapMods) {
     for (const f of ctx.filters) {
@@ -325,6 +328,15 @@ function addInTotalMods (ctx: FiltersCreationContext) {
   }
 }
 
+// woke: a PoE 2 relic's mods search by their "sanctum" ids (PoE 1's data
+// files them as explicit, so it never has that key). A line with no trade id
+// of its kind (a Logbook's faction) gets none, and PoE 2 leaves it out.
+function statTradeId (stat: StatCalculated['stat'], type: ModifierType, item: ParsedItem): string[] {
+  // `ids` was null in older PoE 2 data.
+  const ids = stat.trade.ids
+  return (item.category === ItemCategory.SanctumRelic && ids?.sanctum) || ids?.[type]
+}
+
 export function calculatedStatToFilter (
   calc: StatCalculated,
   percent: number,
@@ -339,7 +351,7 @@ export function calculatedStatToFilter (
   if (stat.trade.option) {
     optionRoll = isPoe2Data() && sources[0].stat.translation.string.includes('#')
     filter = {
-      tradeId: stat.trade.ids[type],
+      tradeId: statTradeId(stat, type, item),
       statRef: stat.ref,
       text: sources[0].stat.translation.string,
       tag: (type === ModifierType.Enchant)
@@ -371,7 +383,7 @@ export function calculatedStatToFilter (
     : translateStatWithRoll(calc, roll)
 
   filter ??= {
-    tradeId: stat.trade.ids[type],
+    tradeId: statTradeId(stat, type, item),
     statRef: stat.ref,
     text: translation.string,
     tag: type,

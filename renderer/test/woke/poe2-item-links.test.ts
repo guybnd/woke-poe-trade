@@ -30,13 +30,13 @@ describe('PoE 2 item links', () => {
     expect(MODULES.find(m => m.id === 'apt-item-info')?.games).toContain('poe2')
   })
 
-  it('drop the Map mods hint where the game has no Map mods', async () => {
+  it('keep Map mods in PoE 2 (waystones and tablets) beside item info', async () => {
     vi.resetModules()
     const m = await import('@/web/woke/modules')
     const game = await import('@/web/woke/game')
     expect(m.isModuleAllowed('map-mods')).toBe(true)
     game.hideForGame('poe2')
-    expect(m.isModuleAllowed('map-mods')).toBe(false)
+    expect(m.isModuleAllowed('map-mods')).toBe(true)
     expect(m.isModuleAllowed('apt-item-info')).toBe(true)
   })
 
@@ -44,7 +44,7 @@ describe('PoE 2 item links', () => {
     const cards = poe2WebLookup('sigil of power', ctx)
     expect(cards.map(c => c.actions?.[0])).toEqual([
       { label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=sigil%20of%20power' },
-      { label: 'Open poe2db', url: 'https://poe2db.tw/us/search?q=sigil%20of%20power' }
+      { label: 'Open poe2db', url: 'https://www.google.com/search?q=site%3Apoe2db.tw%2Fus%20sigil%20of%20power' }
     ])
     expect(poe2WebLookup('s', ctx)).toEqual([])
   })
