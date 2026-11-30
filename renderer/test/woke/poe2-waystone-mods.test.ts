@@ -2,9 +2,11 @@
 // copies from testing/fixtures/poe2.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defaultWaystoneRatings, familyKey, matchMods, modLines, modTemplate, rateLines, verdictOf } from '@/web/woke/map-mods/poe2/waystone-rules'
 import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
+
+vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], woke: { off: [] } }), pushHostConfig: () => {} }))
 
 const ROOT = join(__dirname, '../../..')
 const data: WaystoneData = JSON.parse(readFileSync(join(ROOT, 'renderer/public/data/poe2/waystone-mods.json'), 'utf8'))
@@ -104,5 +106,26 @@ describe('waystone stash search', () => {
       if (f.lines[0] === '#% maximum Player Resistances') continue
       expect(f.lines.some(l => tok.test(l.replace(/#/g, '10')))).toBe(false)
     }
+  })
+})
+
+describe('Ctrl+Space', () => {
+  const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as any
+  it('answers waystone and tablet mod questions', async () => {
+    const { waystoneLookup } = await import('@/web/woke/map-mods/poe2/search')
+    const look = waystoneLookup(data)
+    const rarity = look('waystone mods more rarity', ctx)
+    expect(rarity[0].name).toBe('Waystone mods with more Item Rarity')
+    expect(rarity[0].sections[0].table!.rows.length).toBeGreaterThan(5)
+    const fire = look('extra fire waystone mod', ctx)
+    expect(fire[0].sections[0].text).toContain('Adds 16% more Monster Effectiveness, 15% more Waystones found')
+    const breach = look('breach tablet mods', ctx)
+    expect(breach[0].name).toBe('Breach Tablet mods')
+    expect(breach[0].sections[0].text!.join(' ')).toContain('Breach Tablet only')
+    expect(look("collector's", ctx)[0].name).toBe("Tablet mod: Collector's")
+    expect(look('desecrated waystone mods', ctx)[0].sections.length).toBeGreaterThan(10)
+    // Plain searches stay clean.
+    expect(look('chaos orb', ctx)).toEqual([])
+    expect(look('fire', ctx)).toEqual([])
   })
 })
