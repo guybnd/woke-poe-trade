@@ -33,7 +33,8 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('./items'),
   () => import('./mod-tiers'),
   () => import('@/web/woke/item-lookup/poe2/search'),
-  () => import('./tree')
+  () => import('./tree'),
+  () => import('./megalo')
 ]
 
 const loaded = shallowRef<readonly Poe2SearchProvider[] | null>(null)

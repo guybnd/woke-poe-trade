@@ -3,7 +3,7 @@
       <div :class="$style.wrap" data-qa="megalo">
         <!-- Where the build comes from -->
         <div :class="$style.row">
-          <WSegmented v-model="config.source" :options="SOURCES" />
+          <WSegmented v-if="!poe2" v-model="config.source" :options="SOURCES" />
           <span :class="$style.dim" class="w-trunc" data-qa="megalo-source" :title="sourceLine">{{ sourceLine }}</span>
           <WButton v-if="otherPath" size="sm" variant="ghost" title="Score against the PoB build other windows use" @click="useActive">Use the build in use</WButton>
         </div>
@@ -68,7 +68,8 @@
             {{ showOther ? 'Hide' : 'Show' }} {{ otherRows.length }} notables that fit none of your tags
           </WButton>
           <WNoMatch v-if="pool.length && !shownGroups.length && filter.trim()" :query="filter" @clear="filter = ''" />
-          <span v-if="unknown" :class="$style.dim" data-qa="megalo-unknown">{{ unknown }} new {{ unknown === 1 ? 'notable isn\'t' : 'notables aren\'t' }} in the trade data yet, so {{ unknown === 1 ? 'it\'s' : 'they\'re' }} left out.</span>
+          <span v-if="unknown && poe2" :class="$style.dim" data-qa="megalo-unknown">{{ unknown }} tree {{ unknown === 1 ? 'notable isn\'t' : 'notables aren\'t' }} on the trade site's "Allocates" list, so {{ unknown === 1 ? 'it\'s' : 'they\'re' }} left out.</span>
+          <span v-else-if="unknown" :class="$style.dim" data-qa="megalo-unknown">{{ unknown }} new {{ unknown === 1 ? 'notable isn\'t' : 'notables aren\'t' }} in the trade data yet, so {{ unknown === 1 ? 'it\'s' : 'they\'re' }} left out.</span>
         </section>
 
         <!-- The search -->
@@ -88,8 +89,8 @@
           <input :class="$style.num" type="number" min="0" step="0.5" placeholder="any" :value="config.maxDiv ?? ''"
             aria-label="Highest price in divines" data-qa="megalo-max" @keydown.stop @change="setMax(($event.target as HTMLInputElement).value)">
           <span :class="$style.dim">div</span>
-          <span :class="$style.end" data-qa="megalo-save"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" /></span>
-          <WButton size="sm" variant="primary" data-qa="megalo-search" :disabled="!ticked.length" @click="search">Search</WButton>
+          <span v-if="!poe2" :class="$style.end" data-qa="megalo-save"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" /></span>
+          <WButton size="sm" variant="primary" :class="{ [$style.end]: poe2 }" data-qa="megalo-search" :disabled="!ticked.length" @click="search">Search</WButton>
         </div>
         <div :class="$style.dim" data-qa="megalo-summary">{{ summary }}</div>
       </div>
@@ -120,9 +121,10 @@ import { loadPassiveTree, passiveTreeClusters } from '../pob-builds/passive-tree
 import { onSharedDataChange } from '../app/live-data'
 import { POB_BUILDS_TYPE, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
-import { TAGS, TAG_GROUPS } from './tags'
-import { MAX_TRADE_FILTERS, MEGALO_BASE, MEGALO_NAME, buildTags, defaultOn, megaloQuery, notablePool, scoreNotables, suggestedMinWeight, tagWeights } from './score'
-import type { BuildSource, FoundTags, Notable, Scored, TagEdits } from './score'
+import { TAG_GROUPS } from './tags'
+import { MAX_TRADE_FILTERS, MEGALO_BASE, MEGALO_NAME, POE1_TAG_SET, buildTags, defaultOn, megaloQuery, notablePool, scoreNotables, suggestedMinWeight, tagWeights } from './score'
+import type { BuildSource, FoundTags, Notable, Scored, TagEdits, TagSet } from './score'
+import { activeGame, gameProfile } from '../game'
 import { buildKey } from './widget'
 import type { MegaloWidget, NotablePick } from './widget'
 
@@ -137,13 +139,26 @@ const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const leagues = useLeagues()
 const active = useActiveBuild()
 
+// ---- PoE 2 ----
+// PoE 2's own notables, tags and trade site (poe2/, loaded only in PoE 2).
+// No build import there yet: Tags only, with its own saved tags and picks.
+const poe2 = computed(() => activeGame.value === 'poe2')
+const tagSet = shallowRef<TagSet>(POE1_TAG_SET)
+// PoE 2 notable name -> its node hash (the trade option).
+let poe2Hash = new Map<string, number>()
+let poe2Mod: typeof import('./poe2/pool') | null = null
+
 // ---- the notable list ----
 const pool = shallowRef<Notable[]>([])
 const unknown = shallowRef(0)
 let loaded = false
+let loadedFor: 'poe1' | 'poe2' | null = null
 async function loadPool () {
-  if (loaded) return
+  if (loaded && loadedFor === activeGame.value) return
   loaded = true
+  loadedFor = activeGame.value
+  if (loadedFor === 'poe2') { await loadPoe2(); return }
+  tagSet.value = POE1_TAG_SET
   try {
     await loadPassiveTree()
     // A notable the trade data doesn't know yet (a new league's) can't be searched.
@@ -157,7 +172,24 @@ async function loadPool () {
     toast("Couldn't read the notable list. Open the PoB builds window once to download the tree data.", { anchor: panel.value?.el })
   }
 }
-watch(() => config.wmWants, (w) => { if (w === 'show') loadPool().catch(() => {}) }, { immediate: true })
+async function loadPoe2 () {
+  pool.value = []
+  try {
+    const [mod, tags] = await Promise.all([import('./poe2/pool'), import('./poe2/tags')])
+    const got = await mod.loadPoe2Pool()
+    if (loadedFor !== 'poe2') return
+    poe2Mod = mod
+    poe2Hash = got.hash
+    tagSet.value = { list: tags.POE2_TAGS, byId: tags.POE2_TAG_BY_ID }
+    pool.value = got.pool
+    unknown.value = got.unknown
+  } catch (e) { console.warn('[megalo] PoE 2 notables did not load', e) }
+  if (!pool.value.length && loadedFor === 'poe2') {
+    loaded = false
+    toast("Couldn't read PoE 2's passive tree. Close the window and open it again to retry.", { anchor: panel.value?.el })
+  }
+}
+watch([() => config.wmWants, activeGame], ([w]) => { if (w === 'show') loadPool().catch(() => {}) }, { immediate: true })
 // Newer tree or trade data (a league's new notables): read the list again.
 onBeforeUnmount(onSharedDataChange(() => {
   loaded = false
@@ -191,6 +223,7 @@ watch([otherPath, shown], async ([path, open], old) => {
 function useActive () { config.pobPath = null }
 
 const source = computed<{ key: string, label: string, build: BuildSource | null }>(() => {
+  if (poe2.value) return { key: 'poe2:none', label: 'Pick the tags your PoE 2 build uses.', build: null }
   if (config.source === 'pob') {
     const path = otherPath.value ?? active.relPath.value
     const d = otherPath.value ? other.value : active.details.value
@@ -222,10 +255,10 @@ const source = computed<{ key: string, label: string, build: BuildSource | null 
 const waiting = computed(() => source.value.key === WAITING)
 const found = computed<FoundTags>(() => source.value.build ? buildTags(source.value.build) : { found: [], main: [] })
 const edits = computed<TagEdits>(() => config.edits[source.value.key] ?? { add: [], drop: [] })
-const weights = computed(() => tagWeights(found.value, edits.value))
+const weights = computed(() => tagWeights(found.value, edits.value, tagSet.value))
 
 const activeTags = computed(() => [...weights.value.keys()]
-  .sort((a, b) => (weights.value.get(b)! - weights.value.get(a)!) || TAGS.findIndex(t => t.id === a) - TAGS.findIndex(t => t.id === b))
+  .sort((a, b) => (weights.value.get(b)! - weights.value.get(a)!) || tagSet.value.list.findIndex(t => t.id === a) - tagSet.value.list.findIndex(t => t.id === b))
   .map(id => ({ id, found: found.value.found.includes(id), main: found.value.main.includes(id) })))
 
 function toggleTag (id: string) {
@@ -254,13 +287,13 @@ const tagGroups = computed(() => {
   const q = String(tagQuery.value).trim().toLowerCase()
   return TAG_GROUPS.map(group => ({
     group,
-    tags: TAGS.filter(t => t.group === group && tagCounts.value.get(t.id) && (!q || t.id.toLowerCase().includes(q)))
+    tags: tagSet.value.list.filter(t => t.group === group && tagCounts.value.get(t.id) && (!q || t.id.toLowerCase().includes(q)))
       .map(t => ({ id: t.id, count: tagCounts.value.get(t.id) ?? 0 }))
   })).filter(g => g.tags.length)
 })
 
 // ---- scoring ----
-const scoredAll = computed<Scored[]>(() => scoreNotables(pool.value, weights.value))
+const scoredAll = computed<Scored[]>(() => scoreNotables(pool.value, weights.value, tagSet.value))
 const defaults = computed(() => defaultOn(scoredAll.value))
 const picks = computed<Record<string, NotablePick>>(() => config.picks[source.value.key] ?? {})
 
@@ -354,6 +387,10 @@ const summary = computed(() => {
 })
 
 function statId (name: string): string | null {
+  if (poe2.value) {
+    const hash = poe2Hash.get(name)
+    return hash != null && poe2Mod ? poe2Mod.allocatesId(hash) : null
+  }
   const s = STAT_BY_REF_V2(`1 Added Passive Skill is ${name}`)
   if (!s || !('trade' in s)) return null
   return s.trade.ids.explicit?.[0] ?? null
@@ -366,7 +403,12 @@ function searchLink (quiet = false): string {
   if (!league) { say('Pick a league in the settings first'); return '' }
   const picksForTrade = ticked.value.flatMap(r => { const id = statId(r.name); return id ? [{ statId: id, weight: weightOf(r), must: isMust(r.name) }] : [] })
   if (!picksForTrade.length) { say('Tick at least one notable first'); return '' }
-  const q = megaloQuery(picksForTrade, { mode: config.mode, need: Math.min(config.need, picksForTrade.length), minWeight: minWeight.value, maxDiv: config.maxDiv })
+  const opts = { mode: config.mode, need: Math.min(config.need, picksForTrade.length), minWeight: minWeight.value, maxDiv: config.maxDiv }
+  if (poe2.value && poe2Mod) {
+    const q2 = poe2Mod.poe2MegaloQuery(picksForTrade, opts)
+    return poe2Mod.poe2TradeUrl(league, { ...q2, status: priceCheckTradeStatus() }, gameProfile().trade.origin)
+  }
+  const q = megaloQuery(picksForTrade, opts)
   // The international site takes English names, a regional one its own.
   if (poeWebApi() !== 'www.pathofexile.com') {
     q.name = ITEM_BY_REF('UNIQUE', MEGALO_NAME)?.[0]?.name ?? MEGALO_NAME

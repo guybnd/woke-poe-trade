@@ -1,6 +1,11 @@
 // Reads a build's tags, scores Megalomaniac's notables against them and
 // writes the trade search. No app imports: the tests load it on its own.
 import { TAGS, TAG_BY_ID, MINION_LINE, DEFENCE_LINE, MOVEMENT_GEM } from './tags'
+import type { TagDef } from './tags'
+
+// The tag list a game scores with: PoE 1's by default, PoE 2's from poe2/tags.ts.
+export interface TagSet { list: readonly TagDef[], byId: ReadonlyMap<string, TagDef> }
+export const POE1_TAG_SET: TagSet = { list: TAGS, byId: TAG_BY_ID }
 
 export const MEGALO_NAME = 'Megalomaniac'
 export const MEGALO_BASE = 'Medium Cluster Jewel'
@@ -21,13 +26,13 @@ export function notablePool (named: Record<string, { stats: string[], key?: numb
 // Tag -> whether a line about minions lit it, and whether a line about you did.
 export type NotableTags = Map<string, { minion: boolean, self: boolean }>
 
-export function notableTags (n: Notable): NotableTags {
+export function notableTags (n: Notable, tags: TagSet = POE1_TAG_SET): NotableTags {
   const out: NotableTags = new Map()
   for (const raw of n.stats) {
     const line = raw.toLowerCase()
     const minion = MINION_LINE.test(line)
     const defence = DEFENCE_LINE.test(line)
-    for (const tag of TAGS) {
+    for (const tag of tags.list) {
       if (!tag.notable.test(line)) continue
       if (tag.self && minion) continue
       if (tag.damage && defence) continue
@@ -76,10 +81,10 @@ export function buildTags (src: BuildSource): FoundTags {
 export interface TagEdits { add: string[], drop: string[] }
 
 // Tag -> its weight: the main skill's tags count most.
-export function tagWeights (f: FoundTags, edits: TagEdits): Map<string, number> {
+export function tagWeights (f: FoundTags, edits: TagEdits, tags: TagSet = POE1_TAG_SET): Map<string, number> {
   const out = new Map<string, number>()
   for (const id of f.found) if (!edits.drop.includes(id)) out.set(id, f.main.includes(id) ? 3 : 2)
-  for (const id of edits.add) if (TAG_BY_ID.has(id) && !out.has(id)) out.set(id, 2)
+  for (const id of edits.add) if (tags.byId.has(id) && !out.has(id)) out.set(id, 2)
   return out
 }
 
@@ -96,17 +101,17 @@ export interface Scored {
   weight: number
 }
 
-export function scoreNotables (pool: readonly Notable[], weights: ReadonlyMap<string, number>): Scored[] {
+export function scoreNotables (pool: readonly Notable[], weights: ReadonlyMap<string, number>, tagSet: TagSet = POE1_TAG_SET): Scored[] {
   const minionBuild = (weights.get('Minions') ?? 0) >= 3
   const rows = pool.map(n => {
-    const tags = notableTags(n)
+    const tags = notableTags(n, tagSet)
     let score = 0
     const hits: Array<{ id: string, w: number }> = []
     const weak: string[] = []
     for (const [id, how] of tags) {
       const w = weights.get(id)
       if (!w) continue
-      const off = TAG_BY_ID.get(id)?.damage && (minionBuild ? !how.minion : !how.self)
+      const off = tagSet.byId.get(id)?.damage && (minionBuild ? !how.minion : !how.self)
       const got = off ? w * 0.25 : w
       if (off) weak.push(id)
       score += got
