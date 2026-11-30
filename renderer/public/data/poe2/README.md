@@ -3,3 +3,8 @@ Path of Exile 2 item and stat data, from Exiled Exchange 2
 re-saved as compact JSON lines. English only. Loaded only when the overlay
 runs for PoE 2 (web/woke/game.ts). The .index.bin files are built from these
 (src/assets/make-index-files.mjs).
+
+Refresh en/ with `node scripts/refresh-poe2-data.mjs` in renderer/ (Exiled
+Exchange 2's latest data, the client strings, this source line, then the
+trade site sync). mod-tiers.json (mod tiers from poe2db) is its own file:
+rebuild it with `npm run poe2-mod-tiers`.
