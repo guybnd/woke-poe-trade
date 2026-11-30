@@ -939,6 +939,17 @@ export function stepStarts (c: Pick<CurrencySettings, 'line' | 'from' | 'bias'> 
   return [line, ...c.from.map(f => Math.max(line, f * k))]
 }
 
+// Where each step would start at its own price, not held at the line: a
+// high Strictness line can rise past Normal's or Decent's price, and those
+// steps are then squeezed out (stepStarts gives them no width). The rulers
+// draw them in their own slot, greyed under the line.
+export function stepStartsRaw (c: Pick<CurrencySettings, 'line' | 'from' | 'bias'> & Partial<Pick<CurrencySettings, 'rulers'>>, cat = ''): number[] {
+  const own = c.rulers?.[cat] ?? (cat ? c.rulers?.[kindOf(cat)] : undefined)
+  if (own) return [...own]
+  const k = catMult(c, cat)
+  return [c.line * k, ...c.from.map(f => f * k)]
+}
+
 // The smallest pile (1 up to a full stack) that counts for `at`, or null.
 export function minStack (it: Pick<CurrencyItem, 'chaos' | 'full'>, at: number, decent: number): number | null {
   const per = it.chaos

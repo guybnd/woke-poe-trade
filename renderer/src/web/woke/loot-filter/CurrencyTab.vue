@@ -33,7 +33,7 @@
     </div>
     <template v-if="allOpen">
     <StepRuler main toggles :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
-      @edit="s => stepEdit = s" @set="setShown" @toggle="toggleAll" />
+      @edit="s => stepEdit = s" @set="setShown" @toggle="toggleAll" @strictness="backToStrictness(null)" />
     </template>
     <div v-if="stepEdit === 0" :class="$style.stepEd" data-currency-step-editor>
       <div :class="$style.stepEdHead">
@@ -72,7 +72,7 @@
         </span>
       </span>
       <StepRuler toggles :page="kind" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
-        @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" />
+        @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" @strictness="backToStrictness(kind)" />
     </div>
 
     <!-- Gold has no price: its page's ruler steps piles by size. -->
@@ -164,7 +164,7 @@
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
           <StepRuler v-if="g.cat.id !== 'gold'" toggles :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}"
-            @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" />
+            @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" @strictness="backToStrictness(g.cat.id)" />
           <div v-else :class="$style.secLine">
             <span :class="$style.lookLab">Steps</span>
             <label v-for="s in [1, 2, 3, 4]" :key="s" :class="$style.offTog"><input type="checkbox" :checked="!stepsOffIn(c, g.cat.id).includes(s)" :aria-label="`Show ${CSTEP_NAMES[s]} in ${g.cat.name}`" @change="toggleSecOff(g.cat.id, s)"> {{ CSTEP_NAMES[s] }}</label>
@@ -647,6 +647,19 @@ function setRuler (cat: string, r: number[] | null) {
   const next = Object.fromEntries(Object.entries(c.value.rulers).filter(([k]) => k !== cat))
   if (r) next[cat] = r
   c.value.rulers = next
+}
+// A step turned on under Strictness (its ruler's line lowered to it), off
+// again: the ruler's line goes back to where Strictness puts it.
+function backToStrictness (key: string | null) {
+  const d = defaultCurrency().line
+  if (!key) { c.value.line = d; return }
+  const r = c.value.rulers[key]
+  if (!r) return
+  const page = key === props.kind
+  const line = d * (page ? 1 : catMult(c.value, key))
+  const next = [line, ...r.slice(1).map(v => Math.max(v, line))]
+  const plain = stepStarts({ ...c.value, rulers: {} }, page ? '' : key)
+  setRuler(key, next.every((v, n) => Math.abs(v - plain[n]) < 1e-9) ? null : next)
 }
 // The ruler hands back a price after Strictness: stored before it.
 function setOwn (cat: string, i: number, shown: number) {

@@ -128,7 +128,7 @@ import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
 import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
+import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
@@ -450,6 +450,24 @@ const segs = computed<RulerSeg[]>(() => {
   const faint = isFaint.value
   return segsOf(sc.value, starts.value, s => s === 0 ? (faint ? 'Faint' : '') : CSTEP_NAMES[s], s => s === 0 ? {} : r[s - 1].css)
     .map(x => x.key === 0 ? { ...x, off: !faint, title: faint ? `Faint: under Small (${chaosText(starts.value[0])}), see-through` : `Under Small (${chaosText(starts.value[0])}): hidden` } : { ...x, off: r[x.key - 1].off, cur: x.key === shown.value, title: `${CSTEP_NAMES[x.key]} from ${chaosText(r[x.key - 1].at)}${r[x.key - 1].off ? ', turned off' : ''}` })
+    .concat(squeezed.value)
+})
+// Steps Strictness squeezes out (Guy 2026-11-30): in their own slot at their
+// own price, greyed, over the Faint zone. They turn on on the Loot tab's ruler.
+const squeezed = computed<RulerSeg[]>(() => {
+  const i = it.value
+  if (!i) return []
+  const raw = stepStartsRaw(eff.value, i.cat)
+  const st = starts.value
+  const out: RulerSeg[] = []
+  for (let s = 1; s <= 4; s++) {
+    if (st[s] > st[s - 1] + 1e-9 || (s > 1 && !(raw[s - 1] < st[0]))) continue
+    const lo = s === 1 ? Math.min(raw[0], st[0] / 2) : raw[s - 1]
+    const a = xOf(sc.value, lo)
+    const b = Math.max(a + 2, xOf(sc.value, Math.min(raw[s], st[0])))
+    out.push({ key: 10 + s, a, b, name: CSTEP_NAMES[s], off: true, css: rows.value[s - 1].css, title: `${CSTEP_NAMES[s]}: off at this Strictness. Turn it on with its dot on the Loot tab` })
+  }
+  return out
 })
 const joins = computed<RulerJoin[]>(() => rows.value.map(r => ({
   x: xOf(sc.value, r.at),
