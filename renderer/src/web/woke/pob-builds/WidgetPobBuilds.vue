@@ -66,7 +66,7 @@
       <BuildDetail v-if="selectedBuild" :config="config" :entry="selectedBuild" :details="details" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" @compare="comparing = { a: $event, b: '' }" />
       <BuildCompare v-if="comparing" :config="config" :builds="comparePicks" :a="compareA" :b="compareB"
         @pick="(a, b) => { comparing = { a, b } }" @close="comparing = null" />
-      <BuildTree v-if="selectedBuild && details && treeAt != null" :specs="treeSpecs" :start="treeAt" :from="treeAt.from"
+      <component :is="BuildTree" v-if="selectedBuild && details && treeAt != null" :specs="treeSpecs" :start="treeAt" :from="treeAt.from"
         :pin="() => treePin(selectedBuild!.relPath, selectedBuild!.name)" @close="treeAt = null" />
       <WPanel v-if="selectedBuild && detailsError" size-key="detail" title="Couldn't read the build" width="20rem">
         <div class="w-down" style="padding: var(--w-pad);">{{ detailsError }}</div>
@@ -112,6 +112,7 @@ import { isPinned as isPiecePinned, pins, togglePin as togglePinned } from '../p
 import type { DockMenuAction } from '../dock/dock'
 import { showWithOverlay } from '../dock/dock'
 import { toggleBuildTree, treeOn } from './tree-toggle'
+import { activeGame } from '../game'
 import { useActiveBuild } from './active'
 import { statLine } from './build-model'
 import { POB_BUILDS_TYPE, buildMatches, describe, groupBuilds, lastBuildList, migratePobWidget, moveBuildRefs, pobApi, sortBuilds, treeHotkeyOf } from './widget'
@@ -123,7 +124,9 @@ import { folderMenuEntries } from '../shared/folder-menu'
 const LIST_KEYS = [...savedListKeys({ copy: false }), { keys: 'P', label: 'Pin to top (again: unpin)' }]
 
 // The tree loads on first open: it's big and most sessions never open it.
-const BuildTree = defineAsyncComponent(() => import('./BuildTree.vue'))
+// PoE 2 draws its own tree (poe2/BuildTreePoe2.vue).
+const poe2 = activeGame.value === 'poe2'
+const BuildTree = defineAsyncComponent(() => poe2 ? import('./poe2/BuildTreePoe2.vue') : import('./BuildTree.vue'))
 
 const props = defineProps<{
   config: PobBuildsWidget
@@ -191,7 +194,8 @@ const dockMenu = computed<DockMenuAction[]>(() => {
     disabled: !active.details.value,
     action: () => { toggleBuildTree().catch(() => {}) }
   }
-  return [draw, ...pinMenu.value]
+  // PoE 2: no drawing on the game's tree yet.
+  return poe2 ? pinMenu.value : [draw, ...pinMenu.value]
 })
 
 // A click on the dock icon while playing: with the passive tree open, draws
@@ -203,7 +207,8 @@ async function iconClick () {
 
 // Your character (character.ts): read by main while the stash reader is on,
 // on Read now (or on area changes, if turned on), kept apart from every build.
-startCharacterSync(() => active.charName.value, () => props.config.characterAutoRead === true)
+// PoE 2 has no character to read (WOKEPOET-800).
+if (!poe2) startCharacterSync(() => active.charName.value, () => props.config.characterAutoRead === true)
 
 // Each new read is saved as a PoB build of your character (live-pob.ts), once
 // the tree data can place its jewels. Never the build you picked.

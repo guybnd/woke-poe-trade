@@ -2,6 +2,7 @@
 // between two of a build's trees. Data: scripts/build-tree-data.mjs.
 import { dataFileUrl, onSharedDataChange } from '../app/live-data'
 import type { ClusterData } from './cluster-graph'
+import { activeGame } from '../game'
 
 export type NodeKind = 'small' | 'notable' | 'key' | 'jewel' | 'mastery' | 'asc' | 'ascstart' | 'start' | 'wormhole'
 
@@ -91,6 +92,15 @@ export function readNodes (rows: Row[]): Map<number, TreeNode> {
 }
 
 export function loadPassiveTree (): Promise<Map<number, TreeNode>> {
+  // PoE 2: its own tree's nodes (no art, masteries or clusters here).
+  if (activeGame.value === 'poe2') {
+    if (!job) {
+      job = import('./poe2/tree-nodes').then(m => m.loadNodes())
+      const failed = job
+      job.catch(() => { if (job === failed) job = null })
+    }
+    return job
+  }
   if (!job) {
     const mine = generation
     job = fetch(dataFileUrl('tree/passive-tree.json'))

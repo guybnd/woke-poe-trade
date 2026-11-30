@@ -49,14 +49,15 @@
         <NextSection v-if="nextTree || nextGems_ || gearStep" :config="config" :tree="nextTree ?? null" :diff="treeData ? nextTreeDiff : null"
           :gems="nextGems_" :gear="gearStep" :pin="() => nextPin(entry.relPath, entry.name)" @tree="emit('tree', $event)" />
         <div :class="$style.heading" class="flex items-center">
-          <span>Links<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
+          <span>{{ poe2 ? 'Skills' : 'Links' }}<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
           <button v-if="personalOn && character" type="button" class="w-chip ml-auto normal-case tracking-normal w-focusable" :class="[$style.mineToggle, { on: config.characterGemMarks === true }]"
             :aria-pressed="config.characterGemMarks === true" :title="config.characterGemMarks === true ? 'Hide the marks for your character\'s gems' : 'Show your level beside gems where yours is lower or missing'"
             @click="toggleGemMarks">● Mine</button>
         </div>
         <div v-for="g in shownLinks" :key="groupKey(shownSet!.groups, g)" :class="$style.linkGroup">
           <div :class="$style.link">
-            <SocketDots :colours="linkColours(g)" />
+            <!-- PoE 2 has no linked sockets: supports sit in the skill gem. -->
+            <SocketDots v-if="!poe2" :colours="linkColours(g)" />
             <span v-if="linkItem(g)" :class="$style.linkItem" class="ml-auto text-xs whitespace-nowrap"
               data-item-tip @mouseenter="showTip($event, { kind: 'item', item: linkItem(g)! })" @mouseleave="hideTip">{{ g.label || slotLabel(g.slot) }}</span>
             <span v-else-if="g.label || g.slot" class="ml-auto w-faint text-xs whitespace-nowrap">{{ g.label || slotLabel(g.slot) }}</span>
@@ -68,7 +69,7 @@
         </div>
         <WEmpty v-if="!shownLinks.length" icon="fas fa-gem">No gem groups in this skill set.</WEmpty>
 
-        <div :class="$style.heading" class="flex">
+        <div v-if="!poe2" :class="$style.heading" class="flex">
           <span>Gems by campaign order</span>
           <span class="ml-auto normal-case tracking-normal">{{ canTick ? 'click a gem once you have it' : '' }}</span>
         </div>
@@ -112,7 +113,7 @@
         </template>
 
         <template v-if="layout.loose.length">
-          <div :class="$style.heading">Gems PoB doesn't tie to an item</div>
+          <div :class="$style.heading">{{ poe2 ? 'Skills' : "Gems PoB doesn't tie to an item" }}</div>
           <div v-for="(g, i) in layout.loose" :key="i" :class="$style.loose">
             <PinButton :class="$style.cornerPin" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
             <div v-if="g === mainLink" class="w-accent text-xs">Main skill</div>
@@ -132,7 +133,7 @@
         </template>
 
         <template v-if="layout.plain.length">
-          <div :class="$style.heading">Other gear</div>
+          <div :class="$style.heading">{{ poe2 ? 'Gear' : 'Other gear' }}</div>
           <div :class="$style.plain">
             <div v-for="r in layout.plain" :key="r.slot" :class="$style.plainRow">
               <GearRowHead :row="r" small />
@@ -205,6 +206,8 @@ import { AppConfig, saveConfig } from '@/web/Config'
 import { CAMPAIGN_TYPE } from '../campaign/widget'
 import type { CampaignWidget } from '../campaign/widget'
 import { LOOT_FILTER_TYPE } from '../loot-filter/widget'
+import { activeGame } from '../game'
+import { isHiddenByGame } from '../modules'
 import type { LootFilterWidget } from '../loot-filter/widget'
 import type { BuildRuleSwitches } from '../loot-filter/build-rules'
 import BuildCosts from './BuildCosts.vue'
@@ -251,14 +254,16 @@ watch(personalOn, (on) => { if (!on && tab.value === 'character') tab.value = 'l
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
 onBeforeUnmount(hideTip)
+// In PoE 2: no loot filter or trade searches tools, and no character to read.
+const poe2 = activeGame.value === 'poe2'
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },
   { value: 'gear', label: 'Gear' },
-  { value: 'filter', label: 'Filter' },
+  ...(isHiddenByGame(LOOT_FILTER_TYPE) ? [] : [{ value: 'filter', label: 'Filter' }]),
   { value: 'notes', label: 'Notes' },
-  { value: 'trades', label: 'Trades' },
+  ...(isHiddenByGame('woke-trade-searches') ? [] : [{ value: 'trades', label: 'Trades' }]),
   // Only with the stash reader on, which reads your character.
-  ...(personalOn.value ? [{ value: 'character', label: 'Character' }] : [])
+  ...(personalOn.value && !poe2 ? [{ value: 'character', label: 'Character' }] : [])
 ])
 
 const isActive = computed(() => props.config.activeBuild === props.entry.relPath)
@@ -278,8 +283,13 @@ function moreMenu (e: MouseEvent) {
   openMenu(e, [
     { label: 'Compare with another build', icon: 'fas fa-balance-scale', action: () => emit('compare', props.entry.relPath) },
     { label: 'Show file', icon: 'fas fa-folder-open', action: () => run(pobApi.show(props.config, props.entry.relPath)) },
-    { label: 'Megalomaniac searcher', icon: 'fas fa-circle-nodes', action: () => openMegalo(wm, { pobPath: props.entry.relPath }) },
-    { label: 'Forbidden pair finder', icon: 'fas fa-fire', action: () => openForbidden(wm, { pobPath: props.entry.relPath }) },
+    // PoE 1's jewels.
+    ...(poe2
+      ? []
+      : [
+          { label: 'Megalomaniac searcher', icon: 'fas fa-circle-nodes', action: () => openMegalo(wm, { pobPath: props.entry.relPath }) },
+          { label: 'Forbidden pair finder', icon: 'fas fa-fire', action: () => openForbidden(wm, { pobPath: props.entry.relPath }) }
+        ]),
     ...(name
       ? [{
           label: followsMe.value ? `Stop following ${name}` : `Follow ${name}`,
@@ -408,7 +418,8 @@ const shownSet = computed(() => loadout.value?.skillSet?.item ?? null)
 const shownLinks = computed(() => shownSet.value ? allLinkGroups(shownSet.value.groups) : [])
 
 const className = computed(() => build.className.value || props.details?.ascendClassName || props.details?.className || '')
-provide(GEM_CLASS, className)
+// Where the class gets each gem: PoE 1's campaign vendors only.
+if (!poe2) provide(GEM_CLASS, className)
 // Your character's gems on every gem name here (character-sync), when the
 // Links heading's toggle is on (off to start).
 provide(CHARACTER_GEMS_ON, computed(() => personalOn.value && character.value != null && props.config.characterGemMarks === true))
@@ -416,7 +427,8 @@ function toggleGemMarks () {
   props.config.characterGemMarks = props.config.characterGemMarks !== true
   saveConfig()
 }
-const gems = computed(() => props.details
+// PoE 1's campaign gem list (where each gem is sold): PoE 2 has none yet.
+const gems = computed(() => props.details && !poe2
   ? nextGems(props.details, level.value, className.value, relevantGems(props.details, level.value, act.value, pick.value), 'campaign')
   : [])
 // Campaign order: a divider per act, a heading per quest under it, so each

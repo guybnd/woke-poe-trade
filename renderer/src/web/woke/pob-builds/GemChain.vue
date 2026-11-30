@@ -17,7 +17,7 @@ import { computed, inject } from 'vue'
 import { CHARACTER_GEMS_ON, gemHave } from './character'
 import GemName from './GemName.vue'
 import { chainGems } from './build-model'
-import { gemData } from './gems'
+import { gemColour } from './gems'
 import type { PobSkillGroup } from './widget'
 
 const props = defineProps<{ group: PobSkillGroup }>()
@@ -35,7 +35,7 @@ const lines = computed(() => {
   const socketed = (i: number) => props.group.enabled && gems[i] != null && gems[i].enabled
   return gems.map((g, i) => ({
     ...g,
-    colour: gemData(g.name)?.colour ?? 'w',
+    colour: gemColour(g.name),
     socketed: socketed(i),
     linked: socketed(i) && socketed(i + 1),
     yours: yoursOf(g)
