@@ -3,7 +3,7 @@
        steps by points as a label bar, each start under its join, and a
        needle at the score with its points over it. -->
   <div data-score-ruler>
-    <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="[{ x: at, label: pointsText(pts) }]" :drag="drag" :min-name="11"
+    <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="[{ x: at, label: pointsText(pts) }]" :drag="drag"
       :bar-attrs="{ title: drag ? 'Drag the needle to change the base rank' : undefined, 'data-score-bar': '', onPointerdown: down, onPointermove: move, onPointerup: up, onPointercancel: cancel }" />
   </div>
 </template>
