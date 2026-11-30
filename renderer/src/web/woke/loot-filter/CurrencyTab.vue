@@ -32,32 +32,9 @@
       <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :aria-label="`${ownAll} custom steps`" :title="`Custom steps: ${ownAll} ${ownAll === 1 ? 'page or section' : 'pages and sections'} not on All loot's steps. Strictness still moves them. Click to list`" data-loot-own-all @click="openAlways()"><i class="fas fa-sliders-h" aria-hidden="true" /> {{ ownAll }}</button>
     </div>
     <template v-if="allOpen">
-    <StepRuler main toggles :level-name="levelName" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
-      @edit="s => stepEdit = s" @set="setShown" @toggle="toggleAll" @strictness="backToStrictness(null)" />
+    <StepRuler main toggles :level-name="levelName" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :samples="stepSample" :built-in="builtInAll" built-in-name="Built-in" :faint-active="faintActive" :others="SAMPLE_CATS.filter(x => x !== sampleCat)"
+      @look="setStepPatch" @faint="setFaint" @set="setShown" @toggle="toggleAll" @strictness="backToStrictness(null)" />
     </template>
-    <div v-if="stepEdit === 0" :class="$style.stepEd" data-currency-step-editor>
-      <div :class="$style.stepEdHead">
-        <b>Faint</b>
-        <label :class="$style.offTog"><input type="checkbox" :checked="c.faint.on" aria-label="Show Faint" data-loot-faint @change="c.faint = { ...c.faint, on: !c.faint.on }"> Show</label>
-        <label :class="$style.offTog" data-loot-faint-until>while Strictness is under
-          <select :value="c.faint.until" :class="$style.sel2" aria-label="Faint shows while Strictness is under this" :disabled="!c.faint.on" @change="c.faint = { ...c.faint, until: Number(($event.target as HTMLSelectElement).value) }">
-            <option v-for="u in FAINT_UNTILS" :key="u.v" :value="u.v">{{ u.label }}</option>
-          </select></label>
-        <span v-if="c.faint.on && !faintActive" class="w-faint text-xs">off now</span>
-      </div>
-    </div>
-    <div v-else-if="stepEdit" :class="$style.stepEd" data-currency-step-editor>
-      <div :class="$style.stepEdHead">
-        <b>{{ CSTEP_NAMES[stepEdit] }}</b>
-        <span class="flex-1" />
-        <WButton size="sm" variant="ghost" icon="fas fa-undo" :disabled="!c.steps[stepEdit]" @click="setStepLook(stepEdit, null)">Back to built-in</WButton>
-      </div>
-      <div :class="$style.samples">
-        <LabelPreview v-for="cat in SAMPLE_CATS" :key="cat" :text="catArt(cat)" :actions="[]" :style-override="currencyFullLook(stepEdit, cat, c)" visibility="Show" :extras="false" :scale="0.8" />
-      </div>
-      <StyleEditor look-only no-colours :look="currencyFullLook(stepEdit, SAMPLE_CATS[0], c)" visibility="Show" :preview-text="catArt(SAMPLE_CATS[0])"
-        @patch="p => setStepLook(stepEdit!, { ...c.steps[stepEdit!], ...loudOnly(p) })" />
-    </div>
     </div>
     </Teleport>
 
@@ -71,14 +48,14 @@
         <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's step prices`" :aria-label="`${PAGE_LABEL} back to All loot's step prices`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
         </span>
       </span>
-      <StepRuler toggles :page="kind" :level-name="levelName" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
-        @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" @strictness="backToStrictness(kind)" />
+      <StepRuler toggles :page="kind" :level-name="levelName" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :samples="{}" :built-in="builtInPage" built-in-name="All loot's" :faint-active="faintActive" :others="SAMPLE_CATS.filter(x => x !== sampleCat)"
+        @look="setStepPatch" @faint="setFaint" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" @strictness="backToStrictness(kind)" />
     </div>
 
     <!-- Gold has no price: its page's ruler steps piles by size. -->
     <div v-if="kind === 'gold' && !onlyCat" :class="$style.goldRuler">
       <span :class="$style.lookLab">Pile size for each step</span>
-      <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="setGold" />
+      <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" />
       <!-- One switch for every gold sound (Guy 2026-11-30). -->
       <WToggle :model-value="c.goldSound !== false" data-loot-gold-sound title="Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent" @update:model-value="(v: boolean) => { if (v) delete c.goldSound; else c.goldSound = false }">Gold sound</WToggle>
     </div>
@@ -163,8 +140,9 @@
             data-currency-cat-look-box @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
-          <StepRuler v-if="g.cat.id !== 'gold'" toggles :level-name="levelName" :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}"
-            @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" @strictness="backToStrictness(g.cat.id)" />
+          <StepRuler v-if="g.cat.id !== 'gold'" toggles :level-name="levelName" :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :samples="{}" :built-in="builtInSec(g.cat.id)" :built-in-name="`${secBase}'s`" :bias="c.bias[g.cat.id] ?? 100" own-cat
+            :faint-active="faintActive" :others="SAMPLE_CATS.filter(x => x !== g.cat.id)" @look="setStepPatch" @faint="setFaint" @bias="n => setBias(g.cat.id, n)" @cat-icon="p => setCatIcon(g.cat.id, p)"
+            @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" @strictness="backToStrictness(g.cat.id)" />
           <div v-else :class="$style.secLine">
             <span :class="$style.lookLab">Steps</span>
             <label v-for="s in [1, 2, 3, 4]" :key="s" :class="$style.offTog"><input type="checkbox" :checked="!stepsOffIn(c, g.cat.id).includes(s)" :aria-label="`Show ${CSTEP_NAMES[s]} in ${g.cat.name}`" @change="toggleSecOff(g.cat.id, s)"> {{ CSTEP_NAMES[s] }}</label>
@@ -270,7 +248,6 @@ import { SECTION_MODES } from './section-modes'
 import LabelPreview from './LabelPreview.vue'
 import LookBox from './LookBox.vue'
 import type { FilterCondition } from './parse'
-import StyleEditor from './StyleEditor.vue'
 import StepRuler from './StepRuler.vue'
 import BiasSlider from './BiasSlider.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
@@ -287,7 +264,7 @@ import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
 import { alwaysLists } from './always-on'
-import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, FAINT_UNTIL, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
+import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -414,7 +391,6 @@ function setCatMode (cat: string, v: string) {
   c.value.catMode = next
 }
 // Faint (Guy's T1): on below a Strictness you choose.
-const FAINT_UNTILS = [1, FAINT_UNTIL, 1.55, 1.95, 2.45, 99].map(v => ({ v, label: v >= 99 ? 'always' : `×${v.toFixed(2)}` }))
 const faintActive = computed(() => faintOn(c.value, props.store.doc.value?.strictness ?? null))
 const faintSample = computed(() => faintLook(catColour(sampleCat.value, c.value).rgb))
 
@@ -608,8 +584,6 @@ async function goTo (name: string) {
   document.querySelector(`[data-currency-item="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
-// Step looks: loudness only, for every category (Guy's L1).
-const stepEdit = ref<CStep | null>(null) // 0 is Faint
 // The strictness multiplier: the player's own, or NeverSink's level's.
 const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
 const mult = computed(() => c.value.mult ?? strictMult(level.value))
@@ -686,9 +660,6 @@ const allOff = computed(() => c.value.offBy.all ?? [])
 // Each shows as its own label (Guy 2026-11-28: colour coded, labels not
 // numbers); a step off everywhere is struck through, as on the ruler.
 const allPrices = computed(() => stepStarts({ ...eff.value, rulers: {} }).map((v, i) => ({ step: (i + 1) as CStep, name: CSTEP_NAMES[i + 1], price: chaosText(v), off: allOff.value.includes(i + 1) })))
-// Picking a step's look opens the card, where its editor shows.
-// Not from a section unfolded on Always on: its look editor is on the page's All loot card.
-watch(stepEdit, v => { if (v != null && !props.onlyCat) allOpen.value = true })
 function toggleAll (s: number) {
   setOff('all', flip(allOff.value, s))
 }
@@ -711,6 +682,24 @@ function setOff (key: string, list: number[] | null) {
 function toggleSecOff (cat: string, s: number) {
   const list = flip(stepsOffIn(c.value, cat), s)
   setOff(cat, list.join() === pageOff.value.join() ? null : list)
+}
+// Step looks: loudness only, for every category (Guy's L1); the ruler step
+// popover's edits (null: back to built-in).
+function setStepPatch (s: number, p: StylePatch | null) {
+  setStepLook(s, p && { ...c.value.steps[String(s)], ...loudOnly(p) })
+}
+function setFaint (p: Partial<typeof c.value.faint>) {
+  c.value.faint = { ...c.value.faint, ...p }
+}
+// What each ruler's start prices are without your change there (after
+// Strictness): All loot's built-in, a page's All loot's, a section's its page's.
+const builtInAll = computed(() => {
+  const d = defaultCurrency()
+  return stepStarts({ ...scaled({ ...c.value, line: d.line, from: d.from }, props.store.doc.value?.strictness ?? null), rulers: {} }, sampleCat.value)
+})
+const builtInPage = computed(() => stepStarts({ ...eff.value, rulers: {} }, props.kind))
+function builtInSec (cat: string) {
+  return stepStarts({ ...eff.value, rulers: Object.fromEntries(Object.entries(eff.value.rulers).filter(([k]) => k !== cat)) }, cat)
 }
 function setStepLook (s: number, p: StylePatch | null) {
   const next = Object.fromEntries(Object.entries(c.value.steps).filter(([k]) => k !== String(s)))
@@ -966,9 +955,6 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .catSample { display: inline-flex; pointer-events: none; }
 .lookLab { white-space: nowrap; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); }
 .offTog { display: flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); cursor: pointer; }
-.stepEd { border: 1px solid var(--w-accent, #c8a565); border-radius: var(--w-r-sm); background: var(--w-panel-2); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-.stepEdHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.samples { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 6px; background: #1a1712; border-radius: var(--w-r-sm); }
 .ownHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .mainLab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--w-fs-sm); }
 .goldRuler { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 2px; border-bottom: 1px solid var(--w-line); }

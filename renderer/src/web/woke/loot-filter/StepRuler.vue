@@ -7,12 +7,12 @@
          look, as wide as its price range, its name inside (click for its look
          and sound); the handles at the joins, the prices under them. -->
     <div ref="bar" :class="$style.bar">
-      <span v-for="seg in segs" :key="seg.s" :class="[$style.seg, { [$style.segOff]: isOff(seg.s), [$style.cur]: edit === seg.s }]" :style="{ left: `${seg.a}%`, width: `${seg.b - seg.a}%`, ...seg.css }">
+      <span v-for="seg in segs" :key="seg.s" :ref="el => segEl(seg.s, el)" :class="[$style.seg, { [$style.segOff]: isOff(seg.s), [$style.cur]: open === seg.s }]" :style="{ left: `${seg.a}%`, width: `${seg.b - seg.a}%`, ...seg.css }">
         <!-- The step's on/off (Guy's D1, 2026-11-30): an eye, crossed when off. -->
         <button v-if="toggles && seg.s >= 1 && seg.s <= 4" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(seg.s) }]" role="switch" :aria-checked="!isOff(seg.s)"
-          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="isOff(seg.s) ? `${CSTEP_NAMES[seg.s]}: off · click to turn on` : `${CSTEP_NAMES[seg.s]}: on · click to turn off`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="onByYou(seg.s) ? emit('strictness') : emit('toggle', seg.s)"><i :class="isOff(seg.s) ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true" /></button>
-        <button type="button" :class="$style.nameBtn" :title="title(seg.s)" :aria-label="seg.s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[seg.s]} look and sound`" :aria-expanded="edit === seg.s"
-          :data-currency-step="page || pageName ? undefined : seg.s" @click="emit('edit', edit === seg.s ? null : seg.s)">
+          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="isOff(seg.s) ? `${CSTEP_NAMES[seg.s]}: off · click to turn on` : `${CSTEP_NAMES[seg.s]}: on · click to turn off`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="eyeClick(seg.s)"><i :class="isOff(seg.s) ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true" /></button>
+        <button type="button" :class="$style.nameBtn" :title="title(seg.s)" :aria-label="seg.s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[seg.s]} look and sound`" :aria-expanded="open === seg.s" aria-haspopup="dialog"
+          :data-currency-step="page || pageName ? undefined : seg.s" @click="open = open === seg.s ? null : seg.s">
           <span v-if="seg.b - seg.a >= 7">{{ seg.s === 0 ? 'Faint' : CSTEP_NAMES[seg.s] }}</span><i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
         </button>
       </span>
@@ -36,12 +36,18 @@
           @change="typed(i, $event.target as HTMLInputElement)">{{ gold ? '' : 'c' }}
       </label>
     </div>
+    <!-- A step's settings: a popover under its name (Guy's pick A, 2026-11-30). -->
+    <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? vals[open - 1] : undefined" :built-in="open && builtIn ? builtIn[open - 1] : undefined" :built-in-name="builtInName ?? 'Built-in'"
+      :unit="gold ? 'gold' : 'c'" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
+      :faint-look="look(0)" :faint-active="faintActive ?? faintOn" :gold="gold"
+      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, n)" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
+import { computed, defineAsyncComponent, ref } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import { ALL_CATEGORIES, CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
 import type { CStep } from './currency-weights'
 import type { CurrencySettings } from './currency-settings'
 import type { Colour, StylePatch } from './edits'
@@ -57,7 +63,6 @@ const props = defineProps<{
   faintOn: boolean
   // The steps turned off here (this page's, or this section's).
   off: readonly number[]
-  edit: CStep | null
   samples: Record<number, string>
   // The Gold ruler: pile sizes instead of chaos (CurrencySettings.gold).
   gold?: boolean
@@ -71,10 +76,52 @@ const props = defineProps<{
   pageName?: string
   // The Strictness level's name, for the hover on a step it puts off.
   levelName?: string
+  // The step popover: what each start price is without your change here,
+  // and what that is called ("Built-in", "All loot's").
+  builtIn?: number[]
+  builtInName?: string
+  // A section's ruler: its price bias, and the popover edits its icon colours.
+  bias?: number
+  ownCat?: boolean
+  // Other sections, for the popover's samples.
+  others?: string[]
+  // Faint shows at the Strictness now.
+  faintActive?: boolean
 }>()
 // Prices come back as shown (after Strictness); the tab turns them into yours.
 // `strictness`: back to Strictness's line for this ruler (a step you turned on, off again).
-const emit = defineEmits<{ edit: [CStep | null], set: [step: number, chaos: number], toggle: [step: number], strictness: [] }>()
+// The popover's: `look` a step's loudness (null: back to built-in), `bias`
+// the section's, `faint` Faint's switch, `catIcon` the section's icon colours.
+const emit = defineEmits<{
+  set: [step: number, chaos: number]
+  toggle: [step: number]
+  strictness: []
+  look: [step: CStep, p: StylePatch | null]
+  bias: [n: number]
+  faint: [p: Partial<CurrencySettings['faint']>]
+  catIcon: [p: { shape?: string, color?: string }]
+}>()
+const StepPopover = defineAsyncComponent(() => import('./StepPopover.vue'))
+// The open popover's step, and the step's segment it hangs under.
+const open = ref<CStep | null>(null)
+const segEls = new Map<number, HTMLElement>()
+function segEl (s: number, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLElement) segEls.set(s, el)
+  else segEls.delete(s)
+}
+const anchor = computed(() => open.value == null ? null : segEls.get(open.value) ?? null)
+// Closing gives focus back to the step's name.
+function closePop () {
+  const el = anchor.value
+  open.value = null
+  ;(el?.querySelector('[aria-haspopup="dialog"]') as HTMLElement | null)?.focus()
+}
+const catArt = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.art ?? id
+// The eye on the ruler and the popover's switch: one toggle.
+function eyeClick (s: CStep) {
+  if (onByYou(s)) emit('strictness')
+  else emit('toggle', s)
+}
 
 const STEPS: CStep[] = [0, 1, 2, 3, 4, 5]
 const isOff = (s: CStep) => s === 0 ? !props.faintOn : props.off.includes(s)

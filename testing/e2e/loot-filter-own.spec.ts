@@ -188,11 +188,49 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await page.waitForTimeout(500)
   await overlay.snap('currency weights tab')
 
-  // A step's Look edits loudness for every category; a category sets its colour.
-  await page.getByRole('button', { name: 'Big look and sound', exact: true }).click()
-  await expect(page.locator('[data-currency-step-editor]')).toBeVisible()
-  await overlay.snap('currency step look editor')
-  await page.getByRole('button', { name: 'Big look and sound', exact: true }).click()
+  // A step's name opens its popover (Guy's pick A, 2026-11-30): it floats
+  // under the step, nothing below moves; ✕, Esc or a click outside close it.
+  const bigBtn = page.getByRole('button', { name: 'Big look and sound', exact: true })
+  const below = page.locator('[data-currency-cat="orbs"]')
+  const y0 = (await below.boundingBox())!.y
+  await bigBtn.click()
+  const stepPop = page.locator('[data-currency-step-editor]')
+  await expect(stepPop).toBeVisible()
+  await expect(bigBtn).toHaveAttribute('aria-expanded', 'true')
+  expect((await below.boundingBox())!.y).toBe(y0)
+  // The From box is the ruler handle's price.
+  await expect(stepPop.locator('[data-step-from]')).toHaveValue(await page.getByRole('spinbutton', { name: 'Big from this many chaos', exact: true }).inputValue())
+  await overlay.snap('currency step popover')
+  // A change (Big's size) marks it Custom; ✕ closes, the change stays.
+  await stepPop.locator('[data-step-size]').fill('40')
+  await expect(stepPop.locator('[data-step-custom]')).toBeVisible()
+  await stepPop.locator('[data-step-close]').click()
+  await expect(stepPop).toHaveCount(0)
+  await bigBtn.click()
+  await expect(stepPop.locator('[data-step-custom]')).toBeVisible()
+  // Map icon opens its own small menu; its switch turns the part off.
+  await stepPop.locator('[data-step-icon]').click()
+  await expect(stepPop.locator('[data-step-icon-menu]')).toBeVisible()
+  await stepPop.locator('[data-step-icon-on]').click()
+  await expect(stepPop.locator('[data-step-icon-on]')).toHaveAttribute('aria-checked', 'false')
+  // Back to built-in clears both; Esc closes the menu, then the popover.
+  await stepPop.locator('[data-step-back]').click()
+  await expect(stepPop.locator('[data-step-custom]')).toHaveCount(0)
+  await expect(stepPop.locator('[data-step-icon-on]')).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await expect(stepPop.locator('[data-step-icon-menu]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(stepPop).toHaveCount(0)
+  await expect(page.locator('[data-currency-all-steps]')).toBeVisible()
+  // The popover's On switch is the ruler eye: kept in sync.
+  await bigBtn.click()
+  await stepPop.locator('[data-step-pop-on]').click()
+  await expect(page.locator('[data-currency-step-dot="4"]')).toHaveAttribute('aria-checked', 'false')
+  await page.locator('[data-currency-step-dot="4"]').click()
+  await expect(stepPop.locator('[data-step-pop-on]')).toHaveAttribute('aria-checked', 'true')
+  // A click outside closes it.
+  await page.getByRole('searchbox', { name: 'Find an item' }).click()
+  await expect(stepPop).toHaveCount(0)
   // A category's colour and icon sit behind its palette icon (Guy's H4); a set one stays lit.
   const oilsHead = page.locator('[data-currency-cat="oils"] [aria-expanded]').first()
   await page.locator('[data-currency-cat="oils"] [data-currency-cat-look-open]').click()
@@ -319,9 +357,11 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await oilCustom.click()
   // Faint: piles under the line show small and see-through, while it's on.
   await page.getByRole('button', { name: 'Faint settings', exact: true }).click()
-  await page.locator('[data-loot-faint]').check()
-  await expect(page.locator('[data-loot-faint-until]')).toBeEnabled()
+  await page.locator('[data-loot-faint]').click()
+  await expect(page.locator('[data-loot-faint]')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('[data-loot-faint-until] select')).toBeEnabled()
   await overlay.snap('loot tab, faint on')
+  await page.locator('[data-currency-step-editor] [data-step-close]').click()
 
   // Search opens the categories that match.
   await page.getByRole('searchbox', { name: 'Find an item' }).fill('alc')
