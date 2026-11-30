@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery, modTierSections } from '@/web/woke/search/poe2/cards'
+import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery, modTierSections, gemSource } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
 import { MOD_GROUP, chipOf } from '@/web/woke/search/groups'
@@ -10,6 +10,8 @@ import { kindOf as menuKindOf, refForNamespace } from '@/web/woke/ui/tooltip/ite
 import type { Poe2ItemTextFile, Poe2UniqueFile } from '@/assets/data/poe2/wiki'
 import { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
+import { poe2Answers } from '@/web/woke/search/poe2/answers'
+import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 const ITEMS: Poe2Item[] = readFileSync(join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l))
@@ -216,5 +218,40 @@ describe('what a PoE 2 base can roll', () => {
       { name: 'c', gen: 'prefix', family: 'Mana', level: 5, text: '+(5-9) to maximum Mana', weight: 200, tier: 1, tiers: 1 }
     ])
     expect(rows).toEqual([{ label: 'Prefixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows: [{ cells: ['+(80-90) to maximum Life', '3', '60'] }, { cells: ['+(5-9) to maximum Mana', '1', '5'] }] } }])
+  })
+})
+
+describe('PoE 2 answers', () => {
+  const DAY = 86400e3
+  const ctx = (over: Partial<LookupContext> = {}): LookupContext => ({ price: () => null, items: [], tools: new Set(), divine: null, now: 10 * DAY, league: { name: 'Rise of the Abyssal', startedAt: 7.5 * DAY }, ...over })
+  it('explains the Reforging Bench for recipes', () => {
+    expect(poe2Answers('vendor recipe', ctx()).find(c => c.group === 'Vendor recipes')!.name).toBe('Reforging Bench: three items into one')
+    expect(poe2Answers('reforge', ctx()).some(c => c.id === 'poe2:reforge')).toBe(true)
+  })
+})
+
+describe('where to get PoE 2 gems', () => {
+  it('names the uncut gem and its level', () => {
+    expect(gemSource('Spark', TEXT.gems.Spark)!.sub).toBe('Uncut Skill Gem, level 1+')
+    expect(gemSource('Herald of Ice', TEXT.gems['Herald of Ice'])!.sub).toBe('Uncut Spirit Gem, level 4+')
+    expect(gemSource('Abiding Hex', TEXT.gems['Abiding Hex'])!.sub).toBe('Uncut Support Gem, level 2+')
+    expect(gemSource('Nothing', undefined)).toBeNull()
+    // A persistent minion is a skill gem; a gem with no tier isn't engraved.
+    expect(gemSource('Skeletal Sniper', TEXT.gems['Skeletal Sniper'])!.sub).toBe('Uncut Skill Gem, level 1+')
+    expect(gemSource('Bow Shot', TEXT.gems['Bow Shot'])).toBeNull()
+  })
+  it('shows for the closest gems in a search', () => {
+    const cards = search('herald of ice', { wiki: WIKI })
+    expect(cards.find(c => c.group === 'Where to get gems')!.name).toBe('Where to get Herald of Ice')
+  })
+})
+
+describe('PoE 2 launch countdown', () => {
+  it('counts calendar days on your clock to 1.0', () => {
+    const at = (y: number, m: number, d: number, h: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now: new Date(y, m, d, h).getTime(), league: null }).find(c => c.id === 'poe2:next-league')
+    expect(at(2026, 10, 30, 23)!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
+    expect(at(2026, 11, 10, 1)!.name).toBe('Path of Exile 2 1.0 launches in 1 day')
+    expect(at(2026, 11, 11, 23)!.name).toBe('Path of Exile 2 1.0 launches today')
+    expect(at(2026, 11, 12, 0)).toBeUndefined()
   })
 })

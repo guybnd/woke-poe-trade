@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { admit, handleBody, type ToolDef } from '../../../main/src/woke/claude-link/rpc'
 import { makeSuggestion, trimList, MAX_SUGGESTIONS } from '../../../main/src/woke/claude-link/suggestions'
 import { buildTools, treeOut, type LinkDeps } from '../../../main/src/woke/claude-link/tools'
+import { poe2Tools, POE2_TOOLS, POE2_INSTRUCTIONS } from '../../../main/src/woke/claude-link/poe2/tools'
 import { listSettings, settingAllowed } from '@ipc/claude-link'
 import type { ClaudeSuggestion } from '@ipc/claude-link'
 import { claudeCodeCommand, claudeDesktopJson } from '@/web/woke/claude-link/setup-text'
@@ -142,6 +143,78 @@ describe('claude link tools', () => {
     const nodes = new Map([[1, { kind: 'key', name: 'Iron Reflexes', stats: [] }], [2, { kind: 'notable', name: 'Heart of Oak', stats: [] }], [3, { kind: 'mastery', name: 'Life Mastery', stats: [] }], [4, { kind: 'small', name: '+10 Str', stats: [] }]])
     const out = treeOut({ title: 'T', url: '', isActive: true, nodes: [1, 2, 3, 4, 99], jewels: [], masteries: { 3: 7 } }, { nodes, masteryEffects: { 7: ['+50 to maximum Life'] } }) as any
     expect(out).toMatchObject({ keystones: ['Iron Reflexes'], notables: ['Heart of Oak'], masteries: ['Life Mastery: +50 to maximum Life'], smallPassives: 1, points: 5 })
+  })
+})
+
+describe('claude link in PoE 2', () => {
+  const checks = [
+    { key: 'a', league: 'Standard', label: 'PoE 1 Standard', ts: 1, fair: 10, low: 8, high: 12, n: 5 },
+    { key: 'b', league: 'Rise of the Abyssal', label: 'Expert Bow', ts: 2, fair: 30, low: 25, high: 40, n: 7, game: 'poe2' },
+    { key: 'c', league: 'Settlers', label: 'PoE 1 newest', ts: 3, fair: 1, low: 1, high: 1, n: 1 },
+    { key: 'd', league: 'Standard', label: 'PoE 2 Standard', ts: 4, fair: 2, low: 2, high: 2, n: 2, game: 'poe2' }
+  ]
+  const deps = (): LinkDeps => ({
+    appVersion: '1',
+    // PoE 2 keeps its own league pick; leagueId is PoE 1's.
+    config: async () => ({ leagueId: 'Settlers', woke: { poe2: { leagueId: 'Rise of the Abyssal' } }, fontSize: 14, widgets: [{ wmType: 'woke-loot-filter', showPreview: true }, { wmType: 'woke-regex-library', compact: false }, { wmType: 'price-check', showSeller: true }] }),
+    op: async (name) => name === 'doc-get' ? checks : null,
+    dailyHistory: async () => [],
+    lastItem: () => ({ text: 'Item Class: Bows', at: 1 }),
+    passiveTree: async () => null,
+    askOverlay: async () => null,
+    stashCache: async () => null,
+    character: async () => null,
+    suggestions: { list: async () => [], add: async () => { throw new Error('x') } }
+  })
+  const tools = () => { const d = deps(); return poe2Tools(buildTools(d), d) }
+  const run = async (name: string, args: Record<string, unknown> = {}) => await tools().find(t => t.name === name)!.run(args) as any
+
+  it('offers only the tools with PoE 2 data, in its list order', () => {
+    expect(tools().map(t => t.name)).toEqual([...POE2_TOOLS])
+    for (const gone of ['stash', 'net_worth', 'pob_build', 'current_character', 'atlas_strategies', 'suggest_filter_change']) {
+      expect(tools().some(t => t.name === gone)).toBe(false)
+    }
+  })
+
+  it('says PoE 2 and never PoE 1 in its wording', () => {
+    expect(POE2_INSTRUCTIONS).toMatch(/Path of Exile 2/)
+    for (const text of [POE2_INSTRUCTIONS, ...tools().map(t => t.description)]) expect(text).not.toMatch(/Path of Exile 1|PoE 1|Hubris/)
+    expect(tools().find(t => t.name === 'trade_search')!.description).toMatch(/PoE 2 trade site/)
+  })
+
+  it('reads only PoE 2 price checks of the PoE 2 league', async () => {
+    expect((await run('price_checks')).checks.map((c: any) => c.label)).toEqual(['Expert Bow'])
+    expect((await run('price_checks', { league: 'Standard' })).checks.map((c: any) => c.label)).toEqual(['PoE 2 Standard'])
+    expect((await run('price_checks', { league: 'Settlers' })).checks).toEqual([])
+    expect((await run('last_item')).lastPriceCheck.label).toBe('Expert Bow')
+    expect(await run('status')).toMatchObject({ game: 'Path of Exile 2', league: 'Rise of the Abyssal' })
+  })
+
+  it('reads PoE 2 prices in its own league, with exalts', async () => {
+    const asked: unknown[] = []
+    const items = [{ type: 'Currency', name: 'Exalted Orb', variant: '', chaos: 0.01 }, { type: 'Currency', name: 'Divine Orb', variant: '', chaos: 2.5 }]
+    const d = { ...deps(), op: async (name: string, a: any) => { if (name === 'market-latest') { asked.push(a.league); return [{ ts: 1, divine: 2.5, items }] } return null } }
+    const out = await poe2Tools(buildTools(d), d).find(t => t.name === 'prices')!.run({ name: 'Divine Orb' }) as any
+    expect(asked).toEqual(['Rise of the Abyssal', 'Rise of the Abyssal'])
+    expect(out.exaltInChaos).toBe(0.01)
+    expect(out.matches[0]).toMatchObject({ name: 'Divine Orb', chaos: 2.5, exalts: 250 })
+  })
+
+  it('lists only settings of what runs in PoE 2', async () => {
+    const keys = Object.keys(await run('settings'))
+    expect(keys).toEqual(expect.arrayContaining(['app.fontSize', 'woke-regex-library.compact', 'price-check.showSeller']))
+    expect(keys.some(k => k.startsWith('woke-loot-filter.'))).toBe(false)
+    const added: unknown[] = []
+    const d = { ...deps(), suggestions: { list: async () => [], add: async (_k: any, _a: any, check: any) => { added.push(check('woke-loot-filter.showPreview', false)); throw new Error('stop') } } }
+    await expect(poe2Tools(buildTools(d), d).find(t => t.name === 'suggest_setting')!.run({ title: 't', key: 'woke-loot-filter.showPreview', value: false })).rejects.toThrow('stop')
+    expect(added[0]).toMatch(/Unknown or locked/)
+  })
+
+  it('leaves the PoE 1 list as it was', () => {
+    const names = buildTools(deps()).map(t => t.name)
+    expect(names).toContain('stash')
+    expect(names).toContain('suggest_filter_change')
+    expect(buildTools(deps()).find(t => t.name === 'status')!.description).not.toMatch(/Path of Exile 2/)
   })
 })
 
