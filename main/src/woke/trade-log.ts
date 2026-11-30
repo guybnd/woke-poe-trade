@@ -4,13 +4,13 @@
 //
 // Layout: <userData>/woke-trades/<league>.json  (an array of trades)
 import path from 'path'
-import { dataDir, leagueName, listDir, readJsonStrict, writeAtomic, writeQueue } from './data-files'
+import { gameDataDir, leagueName, listDir, readJsonStrict, writeAtomic, writeQueue } from './data-files'
 import type { WokeHandlers } from '../../../ipc/woke-ops'
 
 // Same as the renderer's TradeRecord (woke/trade/book.ts); kept loose here.
 interface TradeRecord { id: string, league: string, at: number, [k: string]: unknown }
 
-const root = () => dataDir('woke-trades')
+const root = () => gameDataDir('woke-trades')
 
 function leagueFile (league: unknown): string {
   return path.join(root(), `${leagueName(league)}.json`)
@@ -27,7 +27,7 @@ const queued = writeQueue()
 // Offers you dismissed or that ran out, kept until you remove them: one file for all
 // leagues, newest last. <userData>/woke-offer-history/offers.json
 interface OfferRecord { id: string, [k: string]: unknown }
-const historyFile = () => path.join(dataDir('woke-offer-history'), 'offers.json')
+const historyFile = () => path.join(gameDataDir('woke-offer-history'), 'offers.json')
 async function readHistory (): Promise<OfferRecord[]> {
   const list = await readJsonStrict<unknown>(historyFile(), [])
   return Array.isArray(list) ? list.filter((o): o is OfferRecord => o && typeof o.id === 'string') : []

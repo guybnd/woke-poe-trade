@@ -41,6 +41,9 @@ export interface ItemEdit {
   min?: CStep
   // By price, on a row that has a fixed step (a jewel row with no price).
   priced?: true
+  // No rule at all (a special case turned off or under the Gear line):
+  // whatever comes after decides. Set at compose time, never saved.
+  gone?: true
 }
 
 export interface CurrencySettings {

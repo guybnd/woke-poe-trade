@@ -763,7 +763,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   byName('Wombgifts', 'lgwomb', 'wombgifts', wombgiftGuess, WOMBGIFTS)
   // Special gear (special-gear.ts): a row per thing a filter can see (a
   // mod's name, fractured, influence...), each at a fixed step you can change.
-  for (const r of SPECIAL_ROWS) setRow(r, 'special', r.tip)
+  for (const r of SPECIAL_ROWS) if (!edits[r.name]?.gone) setRow(r, 'special', r.tip)
   // League items (Guy's League A, 2026-11-28): priced sections by name, the
   // rest a row per thing a filter can see, each a guess you can change.
   if (ownSkeleton || doc.blocks.some(b => b.type === 'expedition->logbook' || b.type?.startsWith('heist->') || b.type === 'viscera' || b.type === 'miscmapitemsextra')) {
