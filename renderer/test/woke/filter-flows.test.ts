@@ -592,6 +592,8 @@ describe('sources', () => {
     await store.load()
     config.presets.currency.on = true
     config.presets.currency.mult = 1.25
+    // Built with Loot on, so the save's signature is the one a rebuild gives.
+    await store.load()
     await store.save()
     expect(store.dirty.value).toBe(false)
     await store.setLevel(4, { hold: true })
