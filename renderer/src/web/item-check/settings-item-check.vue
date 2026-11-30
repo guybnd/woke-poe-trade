@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4 p-2 max-w-md">
     <HotkeysGeneric :hotkeys="hotkeys" />
-    <div class="flex items-center gap-3 text-sm">
+    <div v-if="isModuleAllowed('map-mods')" class="flex items-center gap-3 text-sm">
       <span class="flex-1">Map, heist and chart mod ratings are in Map mods now.</span>
       <button type="button" class="w-accent" @click="emit('open', 'map-mods')">Open Map mods</button>
     </div>
@@ -20,6 +20,7 @@ import { configProp, _configModelValue, findWidget } from '../settings/utils.js'
 import type { ItemCheckWidget } from './widget.js'
 
 import HotkeysGeneric, { HotkeySchema } from '../settings/HotkeysGeneric.vue'
+import { isModuleAllowed } from '@/web/woke/modules'
 
 const props = defineProps(configProp())
 const emit = defineEmits<{ (e: 'open', page: string): void }>()
