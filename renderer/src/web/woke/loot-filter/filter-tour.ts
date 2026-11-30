@@ -57,7 +57,7 @@ export const ALTF_TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'path',
     title: 'Rule path',
-    target: ['[data-currency-card-rule] [role="group"]', '[data-score-rule] [role="group"]'],
+    target: ['[data-currency-card-rule]', '[data-score-rule] [role="group"]'],
     text: ['Pick the level you change: All loot › page › section › item. A dot marks a level that is Custom.']
   },
   {
