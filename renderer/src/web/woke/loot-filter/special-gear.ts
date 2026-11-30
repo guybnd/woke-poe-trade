@@ -78,7 +78,6 @@ const INCURSION = ['Citaqualotl', 'Guatelitzi', 'Matatl', 'Puhuarte', 'Tacati', 
 const INFLUENCES = ['Crusader', 'Elder', 'Hunter', 'Redeemer', 'Shaper', 'Warlord']
 const INFL = cnd('HasInfluence', '', INFLUENCES)
 const ENSHROUDED = ['Enshrouded Body Armour', 'Enshrouded Boots', 'Enshrouded Gloves', 'Enshrouded Helmet', 'Enshrouded Quiver', 'Enshrouded Shield']
-const VOIDSTONES = ['Ceremonial Voidstone', 'Decayed Voidstone', 'Eldritch Voidstone', 'Originator Voidstone']
 const ROD = 'Fishing Rod'
 const URN = 'Urn Relic'
 const RELICS = ['Candlestick Relic', 'Censer Relic', 'Coffer Relic', 'Papyrus Relic', 'Processional Relic', 'Tome Relic', 'Urn Relic']
@@ -148,7 +147,6 @@ export const SPECIAL_ROWS: SpecialRow[] = [
     // Item kinds of their own.
     ['Imbued', '', HELMET, 4, [T('Imbued'), NOT_UNIQUE]],
     ['Synthesised', '', RING, 4, [T('SynthesisedItem'), NOT_UNIQUE]],
-    ['Voidstone', '', 'Ceremonial Voidstone', 4, [], VOIDSTONES],
     ['Trinket', 'Trinkets', 'Thief\'s Trinket', 4, []],
     ['Fishing rod', 'Fishing Rods', ROD, 4, []],
     ['Unique piece', 'Pieces', ROD, 4, [cnd('Rarity', '', ['Unique'])]],
@@ -195,3 +193,11 @@ export function specialAnchor (doc: FilterDoc): number {
   const bottom = ownBottom(doc)
   return bottom < 0 ? doc.chunks.length : bottom
 }
+
+// Special cases on Rare gear (Guy's S5, 2026-11-30): each row scores points on
+// the Gear line instead of a fixed step. A row's points until you type your
+// own: from its step (or the step you gave it on the old Special gear page).
+export const CASE_PTS: Record<number, number> = { 0: 0, 1: 25, 2: 45, 3: 50, 4: 60, 5: 80 }
+// Gear's steps (Hidden, Small, Normal, Big, Beam) on Loot's ladder.
+export const GEAR_TO_LOOT: CStep[] = [0, 1, 2, 4, 5]
+export const casePts = (r: Pick<SpecialRow, 'name' | 'fixed'>, cases: Record<string, number> | undefined, step?: CStep): number => cases?.[r.name] ?? CASE_PTS[step ?? r.fixed]

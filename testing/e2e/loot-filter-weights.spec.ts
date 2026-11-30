@@ -629,15 +629,16 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(page.locator('[data-equip-ranks] [data-lane="r1"]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /Base ranks/ })).toHaveCount(0)
   await overlay.snap('equipment tab, base ranks')
-  // Special gear (Guy's pick B): our own rules for veiled, temple and league
-  // mods, variations, influenced gear and idols, each row at a fixed step.
-  await page.locator('[data-equip-class="special"]').click()
-  const veiled = page.locator('[data-currency-cat="sgveil"]')
-  await expect(veiled).toBeVisible()
-  await expect(page.locator('[data-currency-cat="sginfl"]')).toBeVisible()
-  await veiled.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
-  await expect(veiled.locator('[data-currency-item="Fractured with a veiled mod"]')).toContainText('Big')
-  await overlay.snap('equipment tab, special gear')
+  // Special gear is Rare gear's special cases now (Guy's S5): points on the
+  // Gear line, a pin and an off switch per row; no page of its own.
+  await expect(page.locator('[data-equip-class="special"]')).toHaveCount(0)
+  await page.locator('[data-equip-class="rares"]').click()
+  const league = page.locator('[data-gear-cases="league"]')
+  await expect(league.locator('[data-weight-row="Fractured with a veiled mod"]')).toBeVisible()
+  await expect(page.locator('[data-gear-cases="kinds"] [data-weight-row="Trinket"]')).toBeVisible()
+  await league.locator('[data-weight-row="Fractured with a veiled mod"] [role="switch"]').click()
+  await expect(league.locator('[data-weight-row="Fractured with a veiled mod"]')).toHaveAttribute('data-weight-off', '')
+  await overlay.snap('rare gear, special cases')
 })
 
 

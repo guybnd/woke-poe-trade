@@ -98,11 +98,16 @@
             </h4>
             <ScoreRow v-for="r in rowsOf('idmods')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
           </div>
+          <div :class="$style.card" data-gear-cases="kinds">
+            <h4 :class="$style.head" title="Not rare gear: their points are their whole score"><i class="fas fa-star" style="color: #ffaa5a" /> Item kinds</h4>
+            <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+          </div>
         </div>
 
         <!-- The marks compete: a drop with several scores only its biggest, and none on corrupted or mirrored gear. -->
-        <div :class="[$style.col, $style.marks]" data-gear-marks>
+        <div :class="$style.marks" data-gear-marks>
           <div :class="$style.marksHead" title="A drop with several of these scores only its biggest. None count on corrupted or mirrored gear."><i class="fas fa-star" /> Best one counts</div>
+          <div :class="$style.col">
           <div :class="$style.card">
             <h4 :class="$style.head"><i class="fas fa-wand-sparkles" /> Special</h4>
             <ScoreRow v-for="r in SPECIAL_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
@@ -123,6 +128,24 @@
           <div :class="[$style.card, $style.legacy]">
             <h4 :class="$style.head" title="Marks from past leagues: still scored when one drops"><i class="fas fa-clock-rotate-left" /> Legacy</h4>
             <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+          </div>
+          </div>
+          <div :class="$style.col">
+            <!-- Special gear's rows, as points on this line (Guy's S5): off has no rule, the pin always shows. -->
+            <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
+              <h4 :class="$style.head" title="Veiled, temple, Delve, beast and mercenary mods"><i class="fas fa-crown" style="color: #82e696" /> League mods</h4>
+              <div :class="$style.sub" style="color: #00f0be"><i class="fas fa-wand-sparkles" /> Veiled</div>
+              <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <div :class="$style.sub"><i class="fas fa-sitemap" /> Temple</div>
+              <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <div :class="$style.sub"><i class="fas fa-crown" /> Delve, beasts, mercenaries</div>
+              <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+            </div>
+            <div :class="$style.card" data-gear-cases="more">
+              <h4 :class="$style.head" title="Special gear's rules for fractured, corrupted, enchanted and influenced gear"><i class="fas fa-bolt" style="color: #96beff" /> More special gear</h4>
+              <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+            </div>
           </div>
         </div>
       </div>
@@ -189,6 +212,8 @@ import RareLegend from './RareLegend.vue'
 import ClickNum from './ClickNum.vue'
 import ScoreRow from './ScoreRow.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
+import { SPECIAL_ROWS as SPECIAL_ROWS_ALL, casePts } from './special-gear'
+import type { SpecialRow } from './special-gear'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { LEVEL_NAMES } from './strictness'
 import { LOOK_SWATCH } from './look-swatch'
@@ -510,6 +535,31 @@ const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? [])
 // The marks that compete (weights.ts MARKS), as Special and Sockets; past
 // leagues' marks fold under Legacy. Mirrored always counts: with Corruption.
 const SPECIAL_ROWS = pick(['fract', 'abyss', 'strand', 'ench', 'infl', 'eld'])
+// Special gear's rows as special cases (Guy's S5), by card. Names stay the
+// rows' own (your edits are kept by name); a subhead shortens them.
+const CASE_ICON: Record<string, [string, string]> = { sgveil: ['fas fa-wand-sparkles', '#00f0be'], sgmods: ['fas fa-crown', '#82e696'], sgvar: ['fas fa-bolt', '#96beff'], sginfl: ['fas fa-crown', '#c8a0ff'], sgclass: ['fas fa-star', '#ffaa5a'], sgshroud: ['fas fa-circle-dot', '#e6b478'], sgidol: ['fas fa-circle-dot', '#e6b478'] }
+const shortOf = (n: string) => n.replace(/^Temple /, '').replace(/ with a (veiled|temple) mod$/, '').replace(/^Veiled /, '').replace(/^(Beast|Mercenary) mods(: | on )/, '$1: ')
+const caseList = (f: (r: SpecialRow) => boolean) => SPECIAL_ROWS_ALL.filter(f).map(r => ({ ...r, short: shortOf(r.name) }))
+const HAUNTED = (r: SpecialRow) => /Haunted/.test(r.name)
+const CASES = {
+  veiled: caseList(r => r.cat === 'sgveil'),
+  temple: caseList(r => r.cat === 'sgmods' && /temple|Temple/.test(r.name)),
+  league: caseList(r => r.cat === 'sgmods' && !/temple|Temple/.test(r.name) && !HAUNTED(r)),
+  kinds: caseList(r => r.cat === 'sgclass' || r.cat === 'sgshroud'),
+  legacy: caseList(r => r.cat === 'sgidol' || HAUNTED(r)),
+  more: caseList(r => r.cat === 'sgvar' || r.cat === 'sginfl')
+}
+const cur = computed(() => props.config.presets.currency)
+const casePtsOf = (r: SpecialRow) => casePts(r, w.value.cases, cur.value.items[r.name]?.step)
+function caseProps (r: SpecialRow) {
+  const [icon, color] = CASE_ICON[r.cat] ?? ['fas fa-star', 'var(--w-dim)']
+  return { k: r.name, label: r.name, pts: casePtsOf(r), icon, color, pinnable: true, pinned: !!w.value.caseAlways?.includes(r.name), off: !!w.value.caseOff?.includes(r.name), mark: true, title: `${r.name}: its points on this line set its step. Off: no rule, the rest decides.` }
+}
+function setCase (name: string, p: number) { w.value.cases = { ...w.value.cases, [name]: Math.max(-99, Math.min(300, Math.round(p))) } }
+function toggleCase (list: 'caseOff' | 'caseAlways', name: string) {
+  const a = w.value[list] ?? []
+  w.value[list] = a.includes(name) ? a.filter(x => x !== name) : [...a, name]
+}
 const QUAL_KEYS = rowsOf('quality').map(r => r.key)
 const LEGACY_ROWS = pick(['synth', 'cruc', 'fated'])
 const CORR_ROWS = pick(['cp', 'ci', 'dc', 'mirr'])
@@ -565,7 +615,7 @@ function togglePin (key: WeightKey) {
 
 const changed = computed(() => {
   const d = defaultWeights()
-  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
+  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || Object.keys(w.value.cases ?? {}).length > 0 || (w.value.caseOff?.length ?? 0) > 0 || (w.value.caseAlways?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
 })
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
@@ -633,6 +683,9 @@ function reset () {
   Object.assign(w.value.mult, d.mult)
   w.value.always = []
   w.value.off = []
+  w.value.cases = {}
+  w.value.caseOff = []
+  w.value.caseAlways = []
   w.value.loud = [...d.loud]
 }
 </script>
@@ -660,7 +713,8 @@ function reset () {
 /* the preview sits on the stage, outside the scrolling cards, so it never scrolls with them */
 .stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
-.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; align-items: start; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.1fr); gap: 6px; align-items: start; }
+.sub { display: flex; align-items: center; gap: 5px; padding: 2px 8px 0; font-size: var(--w-fs-xs); font-variant: small-caps; color: #82e696; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.22); padding-bottom: 2px; }
 .head {
@@ -673,7 +727,7 @@ function reset () {
 .count { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: calc(11px * var(--w-text-scale, 1)); line-height: 1.4; font-variant: normal; }
 button.count { cursor: pointer; margin-left: auto; }
 button.count:hover { color: var(--w-fg); }
-.marks { position: relative; padding: 18px 5px 5px; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
+.marks { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: start; padding: 18px 5px 5px; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
 .marksHead { position: absolute; top: 2px; left: 8px; display: flex; align-items: center; gap: 5px; font-size: calc(11px * var(--w-text-scale, 1)); font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); cursor: default; }
 .marksHead > i { font-size: calc(11px * var(--w-text-scale, 1)); }
 .legacy { opacity: 0.8; }
