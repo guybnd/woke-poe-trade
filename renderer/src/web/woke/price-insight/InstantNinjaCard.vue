@@ -140,7 +140,7 @@ const info = computed(() => {
 // Guy's wording (2026-11-22); the key shows boxed under it (title-tip.ts).
 // A Chaos Orb has no live offers (CheckedItem noLiveSearch): no key to promise.
 const badgeTip = computed(() => isChaos.value
-  ? 'This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange.'
+  ? "This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."
   : `This is used to provide instant pricing without any delay. For live data, press${props.againKeys ? ' the price check key again' : ''}:`)
 
 const isCard = computed(() => props.item.category === ItemCategory.DivinationCard)
