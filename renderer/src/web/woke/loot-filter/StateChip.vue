@@ -36,6 +36,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import BiasSlider from './BiasSlider.vue'
 import { tipZoom } from '../ui/popup-zoom'
+import { closeOnHide } from './close-on-hide'
 
 export interface ChipOption { value: string, label: string, desc?: string, dot?: string, hollow?: boolean, glow?: boolean, icon?: string }
 
@@ -104,6 +105,8 @@ function onScroll (e: Event) {
   if (!r || r.bottom < v.top || r.top > v.bottom) close(false)
   else place()
 }
+// Closed when the overlay hides or its window does (close-on-hide.ts).
+let stopHide: (() => void) | null = null
 async function toggle () {
   if (open.value) { close(false); return }
   open.value = true
@@ -113,6 +116,7 @@ async function toggle () {
   await nextTick()
   place()
   document.addEventListener('mousedown', onDoc, true)
+  stopHide = closeOnHide(() => close(false), () => btn.value)
   document.addEventListener('keydown', onKey, true)
   window.addEventListener('scroll', onScroll, true)
   ;(pop.value?.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus()
@@ -121,6 +125,8 @@ function close (focus: boolean) {
   if (!open.value) return
   open.value = false
   document.removeEventListener('mousedown', onDoc, true)
+  stopHide?.()
+  stopHide = null
   document.removeEventListener('keydown', onKey, true)
   window.removeEventListener('scroll', onScroll, true)
   if (focus) btn.value?.focus()
