@@ -5,7 +5,7 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, GOLD_SOUND, applyCurrency, currencyFullLook, currencyItems, defaultCurrency, kindOf, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 
@@ -49,5 +49,38 @@ describe('gold on the Loot tab', () => {
   it('keeps a saved ruler only when it climbs', () => {
     expect(normalizeCurrency({ gold: [1, 400, 300, 9000, 9001] }).gold).toEqual(defaultCurrency().gold)
     expect(normalizeCurrency({ gold: [5, 400, 3000, 9000, 9001] }).gold).toEqual([5, 400, 3000, 9000, 9001])
+  })
+
+  // Guy 2026-11-30 (picks C, 14, G1, T2): no edge, a see-through gold glass,
+  // gold text; only Big and Tink sound, with a sound no drop step uses.
+  it('looks like gold glass and keeps its own sound', () => {
+    const cfg = { ...defaultCurrency(), on: true }
+    for (const step of [1, 2, 3, 4, 5] as const) {
+      const look = currencyFullLook(step, 'gold', cfg)
+      expect(look.border ?? null).toBeNull()
+      expect(look.background?.[3]).toBeLessThan(255)
+      const [r, g, b] = look.text!
+      expect(r >= g && g > b).toBe(true)
+    }
+    expect([1, 2, 3, 4, 5].map(s => currencyFullLook(s as 1, 'gold', cfg).sound?.id ?? null)).toEqual([null, null, null, GOLD_SOUND, GOLD_SOUND])
+    expect(currencyFullLook(5, 'gold', cfg).effect?.color).toBe('Orange')
+    expect(currencyFullLook(5, 'gold', cfg).icon).toMatchObject({ color: 'Orange', shape: 'Cross' })
+    // A step's sound edit is a drop sound: it never reaches gold.
+    expect(currencyFullLook(2, 'gold', { ...cfg, steps: { 2: { sound: { id: '2', volume: 200 } } } }).sound ?? null).toBeNull()
+    // The Gold sound switch turns every pile silent.
+    const quiet = normalizeCurrency({ ...cfg, goldSound: false })
+    expect(quiet.goldSound).toBe(false)
+    expect(normalizeCurrency({ ...cfg, goldSound: true }).goldSound).toBeUndefined()
+    const doc = parseFilter(SEMI)
+    applyCurrency(doc, quiet, lookup)
+    for (const n of [600, 20000, 60000]) {
+      const acts = matchItem(doc, gold(n)).final!.block.actions.map(a => a.key)
+      expect(acts).not.toContain('PlayAlertSound')
+      expect(acts).toContain('DisableDropSound')
+      expect(acts).not.toContain('SetBorderColor')
+    }
+    const loud = parseFilter(SEMI)
+    applyCurrency(loud, cfg, lookup)
+    expect(matchItem(loud, gold(60000)).final!.block.actions.find(a => a.key === 'PlayAlertSound')?.args).toEqual([GOLD_SOUND, '300'])
   })
 })

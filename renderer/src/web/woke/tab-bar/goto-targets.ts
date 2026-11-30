@@ -33,6 +33,7 @@ export const GOTO_SPOTS = {
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
 // not on the line: NEWS loads at startup, this only with the dock's card.
 export const NEWS_SPOTS: Record<string, string> = {
+  'loot-filter-gold-glass': 'loot-gold',
   'loot-filter-tutorial': 'filter-help',
   'loot-filter-window-tabs': 'editor-tabs',
   'loot-filter-discard': 'editor-footer',
