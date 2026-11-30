@@ -267,7 +267,7 @@ function getReward (item: ParsedItem, tips: Record<string, { d?: string, n?: num
   const makes = worth ? worth.chaos * r.gives : null
   const rows: SideRow[] = [
     { ...sideRow(item.info, stack != null ? autoCurrency(stack) : undefined, true, `stack:${item.info.refName}`), qty: tip.n },
-    { ...sideRow(info, makes != null ? autoCurrency(makes) : undefined, false, `reward:${r.name}`), qty: r.gives, lead: 'Gives', tag: r.corrupted ? 'corrupted, estimate' : worth?.approx ? 'estimate' : undefined, ownTag: !r.corrupted && !!worth?.approx, tagTip: worth?.approx }
+    { ...sideRow(info, makes != null ? autoCurrency(makes) : undefined, false, `reward:${r.name}`), qty: r.gives, lead: 'Gives', tag: r.corrupted ? (worth ? 'corrupted, estimate' : 'corrupted') : worth?.approx ? 'estimate' : undefined, ownTag: !r.corrupted && !!worth?.approx, tagTip: worth?.approx }
   ]
   const sum = sumLine('Stack', stack ?? 0, stack == null ? 1 : 0, 1, makes)
   if (stack != null && makes != null) sum.gain = (worth?.approx ? '~' : '') + signed(makes - stack)

@@ -47,7 +47,8 @@ export function cardExtraSections (
   const got = reward ? prices.reward(reward) : null
   const worth = typeof got === 'number' ? got : got?.chaos ?? null
   // "~": an estimate (a random roll, or corrupted).
-  const about = typeof got === 'object' && got?.approx ? '~' : ''
+  const why = typeof got === 'object' ? got?.approx : undefined
+  const about = why ? '~' : ''
   if (item?.n && each != null && worth != null && worth > 0) {
     const set = each * item.n
     const total = worth * (reward!.count)
@@ -57,6 +58,7 @@ export function cardExtraSections (
       part(' · reward ', 'label'), part(about + prices.format(total), 'value'),
       part(diff === 0 ? ` · ${about}even` : ` · ${about}${diff > 0 ? '+' : '−'}${Math.abs(diff)}%`, 'label')
     ]])
+    if (why) out.push([[part(`~ ${why}`, 'dim')]])
   }
   if (drops && !drops.facts.disabled) {
     const best = mapsByChance(drops.data, card, drops.facts.maps).filter(m => m.oneIn != null).slice(0, 3)

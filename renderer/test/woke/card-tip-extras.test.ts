@@ -39,6 +39,12 @@ describe('card tooltip extras', () => {
     expect(maps.split(' · ').length).toBeLessThanOrEqual(3)
     expect(maps).toMatch(/1 in /)
   })
+  it('marks an estimated reward with ~ and says why', () => {
+    const n = items['The Apothecary'].n!
+    const lines = text(cardExtraSections('The Apothecary', items['The Apothecary'], null, { card: 100, reward: () => ({ chaos: 100 * n, approx: 'The average of its 4 kinds' }), format: fmt }))
+    expect(lines).toContain(`Set of ${n}: ${100 * n}c · reward ~${100 * n}c · ~even`)
+    expect(lines).toContain('~ The average of its 4 kinds')
+  })
   it('adds no price line without both prices', () => {
     expect(cardExtraSections('The Apothecary', items['The Apothecary'], null, { card: null, reward: () => 100, format: fmt })).toEqual([])
   })
