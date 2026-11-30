@@ -31,6 +31,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'net-worth-map-specials', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: your map tab is read now: its Nightmare, Valdo, guardian and conqueror maps count in Net worth' },
   { id: 'loot-filter-one-card', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Alt+F and Loot rows share one card: a label-bar ruler, Price bias, flags and a look box' },
   { id: 'loot-filter-normal-maps', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: normal maps have a row per tier and a Show it; Alt+F on a map moves the tier slider' },
   { id: 'loot-filter-boss-tick-in', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: tick a boss-only unique on a base to count it in that base’s price while you farm its boss' },

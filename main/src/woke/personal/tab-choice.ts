@@ -29,10 +29,10 @@ const PLAIN = new Set(['NormalStash', 'PremiumStash', 'QuadStash'])
 // Priced tabs: "$ ...", "~price 1 chaos", "~b/o 1 div".
 const PRICED = /^\s*(\$|~price\b|~b\/o\b)/i
 
-// The stash page lists these tabs but sends none of their items (map and
-// unique tabs keep them in sub-tabs it doesn't give): reading them costs a
-// call for nothing.
-export const UNREADABLE = new Set(['MapStash', 'UniqueStash'])
+// The stash page lists these tabs but sends none of their items (unique tabs
+// keep them in sub-tabs it doesn't give): reading them costs a call for
+// nothing. Map tabs are read another way (stash-reader.ts: special maps only).
+export const UNREADABLE = new Set(['UniqueStash'])
 
 export function isSpecialTab (tab: StashTabInfo): boolean {
   return !PLAIN.has(tab.type) && tab.type !== 'Folder'

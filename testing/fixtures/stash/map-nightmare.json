@@ -1,0 +1,223 @@
+{
+ "stash": {
+  "id": "83dabd519c",
+  "parent": "b552e88556",
+  "name": "~b/o 1 divine",
+  "type": "MapStash",
+  "metadata": {
+   "public": true,
+   "items": 58,
+   "map": {
+    "section": "special",
+    "name": "Nightmare Map",
+    "index": 0
+   }
+  },
+  "items": [
+   {
+    "verified": false,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
+    "league": "Covens",
+    "id": "2f62c817d4eba98d8b802f97a0c1e1f9317deae4fe7d8916808c99c46d3f3ada",
+    "name": "Warped Realm",
+    "typeLine": "Nightmare Map",
+    "baseType": "Nightmare Map",
+    "rarity": "Rare",
+    "ilvl": 84,
+    "identified": true,
+    "unmodifiableExceptChaos": true,
+    "properties": [
+     {
+      "name": "[AtlasDropScaling|Atlas Drops]",
+      "values": [
+       [
+        "+84%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 112
+     },
+     {
+      "name": "Item Rarity",
+      "values": [
+       [
+        "+50%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 3
+     },
+     {
+      "name": "Monster Pack Size",
+      "values": [
+       [
+        "+42%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 4
+     },
+     {
+      "name": "More [Thread|Threads]",
+      "values": [
+       [
+        "+88%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 89
+     },
+     {
+      "name": "More Currency",
+      "values": [
+       [
+        "+47%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 90
+     }
+    ],
+    "monsterLevel": 83,
+    "explicitMods": [
+     {
+      "description": "Monsters' Attacks have 60% chance to Impale on Hit"
+     },
+     {
+      "description": "Buffs on Players expire 100% faster"
+     },
+     {
+      "description": "Players have 40% less effect of Flasks applied to them"
+     },
+     {
+      "description": "Rare Monsters have Volatile Cores"
+     },
+     {
+      "description": "Rare monsters in area Temporarily Revive on death"
+     },
+     {
+      "description": "Area contains a [Mirage]",
+      "flags": {
+       "rareonly": true
+      }
+     }
+    ],
+    "descrText": "Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. ",
+    "frameType": 2,
+    "frameTypeId": "Rare",
+    "x": 11,
+    "y": 4,
+    "inventoryId": "Stash1"
+   },
+   {
+    "verified": false,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
+    "league": "Covens",
+    "id": "ffd5095dba6261c92ab832e3b0ef0388ea060310c7574a29effcd90aab827ab8",
+    "name": "Steel Gambit",
+    "typeLine": "Nightmare Map",
+    "baseType": "Nightmare Map",
+    "rarity": "Rare",
+    "ilvl": 84,
+    "identified": true,
+    "unmodifiableExceptChaos": true,
+    "properties": [
+     {
+      "name": "[AtlasDropScaling|Atlas Drops]",
+      "values": [
+       [
+        "+84%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 112
+     },
+     {
+      "name": "Item Rarity",
+      "values": [
+       [
+        "+68%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 3
+     },
+     {
+      "name": "Monster Pack Size",
+      "values": [
+       [
+        "+30%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 4
+     },
+     {
+      "name": "More Maps",
+      "values": [
+       [
+        "+35%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 88
+     },
+     {
+      "name": "More Currency",
+      "values": [
+       [
+        "+64%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 90
+     }
+    ],
+    "monsterLevel": 83,
+    "explicitMods": [
+     {
+      "description": "Monsters have +1 to Maximum Frenzy Charges"
+     },
+     {
+      "description": "Monsters gain a Frenzy Charge on Hit"
+     },
+     {
+      "description": "Monsters take 38% reduced Extra Damage from Critical Strikes"
+     },
+     {
+      "description": "Area contains Labyrinth Hazards"
+     },
+     {
+      "description": "Monsters' Attacks have 60% chance to Impale on Hit"
+     },
+     {
+      "description": "Debuffs on Monsters expire 100% faster"
+     },
+     {
+      "description": "All Monster Damage from Hits always Ignites"
+     }
+    ],
+    "descrText": "Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once. ",
+    "frameType": 2,
+    "frameTypeId": "Rare",
+    "x": 3,
+    "y": 2,
+    "inventoryId": "Stash1"
+   }
+  ]
+ }
+}
