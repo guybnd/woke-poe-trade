@@ -93,8 +93,13 @@ const props = defineProps<{
 // The popover's: `look` a step's loudness (null: back to built-in), `bias`
 // the section's, `faint` Faint's switch, `catIcon` the section's icon colours.
 const emit = defineEmits<{
-  set: [step: number, chaos: number], toggle: [step: number], strictness: []
-  look: [step: CStep, p: StylePatch | null], bias: [n: number], faint: [p: Partial<CurrencySettings['faint']>], catIcon: [p: { shape?: string, color?: string }]
+  set: [step: number, chaos: number]
+  toggle: [step: number]
+  strictness: []
+  look: [step: CStep, p: StylePatch | null]
+  bias: [n: number]
+  faint: [p: Partial<CurrencySettings['faint']>]
+  catIcon: [p: { shape?: string, color?: string }]
 }>()
 const StepPopover = defineAsyncComponent(() => import('./StepPopover.vue'))
 // The open popover's step, and the step's segment it hangs under.
