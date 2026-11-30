@@ -62,9 +62,7 @@ export function recordDay (saved: unknown, now: number, today: Map<string, numbe
     row[at] = chaos
     d.prices[key] = row
   }
-  for (const k of Object.keys(d.prices)) {
-    if (d.prices[k].every(v => v == null)) delete d.prices[k]
-  }
+  d.prices = Object.fromEntries(Object.entries(d.prices).filter(([, row]) => row.some(v => v != null)))
   return d
 }
 
