@@ -41,6 +41,9 @@ export interface ItemEdit {
   min?: CStep
   // By price, on a row that has a fixed step (a jewel row with no price).
   priced?: true
+  // No rule at all (a special case turned off or under the Gear line):
+  // whatever comes after decides. Set at compose time, never saved.
+  gone?: true
 }
 
 export interface CurrencySettings {
@@ -111,6 +114,8 @@ export interface CurrencySettings {
   // Strictness, which a guessed price is held to (a guess never hides for
   // being stricter than Semi-strict).
   estLine?: number
+  // Worked out by scaled(); never saved: the strictness level in force.
+  level?: number
   // 1: Strictness sets a min price per inventory slot and the step prices
   // stay where you put them (Guy's pick F1, 2026-11-29). 0: saved before,
   // when every step price moved ×1.25 a level; the store moves it once

@@ -560,6 +560,50 @@ describe('sources', () => {
     expect(config.neversink.level).toBe(0)
   })
 
+  it('the editor slider holds a strictness until Save, and Discard takes it back', async () => {
+    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
+    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
+    const store = useLootFilter(() => config)
+    await store.load()
+    await store.save()
+    expect(config.savedLevel).toBe(1)
+    expect(store.dirty.value).toBe(false)
+    const undo = await store.setLevel(4, { hold: true })
+    expect(undo).not.toBeNull()
+    expect(store.doc.value?.strictness).toBe('4-VERY-STRICT')
+    expect(inGame().strictness).toBe(LEVELS[1])
+    expect(store.dirty.value).toBe(true)
+    expect(store.unsavedSteps.value[0].label).toMatch(/^Strictness: /)
+    store.discardUnsaved()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await vi.waitFor(() => expect(store.doc.value?.strictness).toBe(LEVELS[1]))
+    expect(config.neversink.level).toBe(1)
+    expect(store.dirty.value).toBe(false)
+    await store.setLevel(4, { hold: true })
+    await store.save()
+    expect(inGame().strictness).toBe('4-VERY-STRICT')
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('Discard of a held strictness keeps a saved Loot multiplier, so nothing reads unsaved', async () => {
+    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
+    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
+    const store = useLootFilter(() => config)
+    await store.load()
+    // Loot stays off here (this file's price mock has no item list), so the
+    // multiplier itself is what's checked: Discard used to clear it again.
+    config.presets.currency.mult = 1.25
+    await store.save()
+    expect(store.dirty.value).toBe(false)
+    await store.setLevel(4, { hold: true })
+    expect(store.dirty.value).toBe(true)
+    store.discardUnsaved()
+    await vi.waitFor(() => expect(config.neversink.level).toBe(1))
+    await vi.waitFor(() => expect(store.loading.value).toBe(false))
+    expect(config.presets.currency.mult).toBe(1.25)
+    await vi.waitFor(() => expect(store.dirty.value).toBe(false))
+  })
+
   it('changes follow NeverSink from GitHub across strictness levels and versions', async () => {
     for (let i = 0; i < 7; i++) {
       host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))

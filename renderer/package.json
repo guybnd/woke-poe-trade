@@ -13,6 +13,7 @@
     "bestiary-data": "node scripts/build-bestiary-data.mjs",
     "pantheon-data": "node scripts/build-pantheon-data.mjs",
     "mod-tiers": "node scripts/build-mod-tiers.mjs",
+    "poe2-mod-tiers": "node scripts/build-poe2-mod-tiers.mjs",
     "map-bonuses": "node scripts/build-map-bonuses.mjs",
     "drop-data": "node scripts/build-drop-data.mjs",
     "card-drops": "node scripts/build-card-drops.mjs",
@@ -23,7 +24,8 @@
     "base-extras": "node scripts/build-base-extras.mjs",
     "essence-data": "node scripts/build-essence-data.mjs",
     "unique-extras": "node scripts/build-unique-extras.mjs",
-    "vault-data": "node scripts/build-vault-data.mjs"
+    "vault-data": "node scripts/build-vault-data.mjs",
+    "poe2-wiki-data": "node scripts/build-poe2-wiki-data.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",

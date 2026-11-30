@@ -244,6 +244,7 @@
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
 import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
+import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
 import { openItemMenu } from '@/web/woke/ui/tooltip/item-menu'
@@ -296,7 +297,7 @@ const slowdown = artificialSlowdown(900)
 const SKELETON_ROWS = 8
 // woke: fewer rows than this after filtering here gets Load more or a Search hint.
 const SHORT_LIST = 5
-const COINS: Record<string, string> = { chaos: '/images/chaos.png', divine: '/images/divine.png', exalted: '/images/exa.png' }
+const COINS: Record<string, CoinUnit> = { chaos: 'chaos', divine: 'div', exalted: 'ex' }
 const API_FETCH_LIMIT = 100
 const MIN_NOT_GROUPED = 7
 const MIN_GROUPED = 10
@@ -974,7 +975,7 @@ export default defineComponent({
       pobMenuRef,
       FIX_TAG,
       skeletonRows,
-      coinFor: (currency: string) => COINS[currency],
+      coinFor: (currency: string) => COINS[currency] ? coinSrc(COINS[currency]) : undefined,
       inRange,
       maxCount,
       countFrom,

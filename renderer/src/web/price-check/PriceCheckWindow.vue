@@ -35,7 +35,7 @@
           <template #content>
             <item-quick-price class="text-base"
               :price="{ min: stableOrbCost, max: stableOrbCost, currency: 'chaos' }"
-              item-img="/images/divine.png"
+              :item-img="coinSrc('div')"
             />
             <div v-for="i in 9" :key="i">
               <div class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(stableOrbCost * i / 10) }} c</div>
@@ -104,6 +104,7 @@
 
 <script lang="ts">
 import { defineAsyncComponent, defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, provide } from 'vue'
+import { coinSrc } from '@/web/woke/ui/coins'
 import { Result, ok, err } from 'neverthrow'
 import { useI18n } from 'vue-i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
@@ -547,6 +548,7 @@ export default defineComponent({
     const { t } = useI18n()
 
     return {
+      coinSrc,
       poeOn,
       onEsc,
       t,
