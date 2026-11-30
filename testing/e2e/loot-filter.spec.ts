@@ -1536,7 +1536,7 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   // Guy's R1: the rule path (Rare gear › the base), the answer, a ruler with the score's needle, no NeverSink view.
   await expect(page.locator('[data-score-level="base"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-score-answer]')).toContainText(/Shows|Hidden/)
-  await expect(page.locator('[data-score-ruler] [data-score-needle]')).toBeVisible()
+  await expect(page.locator('[data-score-ruler] [data-ruler-needle-tag="main"]')).toBeVisible()
   await expect(page.getByRole('button', { name: /NeverSink view/ })).toHaveCount(0)
   await overlay.snap('score card')
   // Hovering the label or its answer says what sets each part; never shown otherwise.
