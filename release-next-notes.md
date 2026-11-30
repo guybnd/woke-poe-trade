@@ -1,4 +1,4 @@
-﻿# Next release notes
+# Next release notes
 
 - Net worth, Runs: Best drops in the run summary now shows currency too, each orb its own tile (its count includes what you traded and sold), and special maps that came in (Nightmare, Valdo, guardian and conqueror maps). Plain tier maps still count as restocks. A tile with several items now reads "2 × 85 c", the price of one, with the total on hover; it used to read "2 × · 1.7 div", which looked like 2 times 1.7 div.
 - PoE 2 prices: poe.ninja prices for uniques (weapons, armour, jewellery, flasks, jewels, charms, tablets, Sanctum relics), on top of currency and the other exchange items, in price check, Net worth and Ctrl+Space. The app keeps a daily record of PoE 2 prices, so after a few days each price gets its own 7-day line and a real thin-market check, instead of every price reading as thin.
