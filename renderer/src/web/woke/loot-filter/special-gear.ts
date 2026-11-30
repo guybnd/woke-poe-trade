@@ -197,7 +197,8 @@ export function specialAnchor (doc: FilterDoc): number {
 // Special cases on Rare gear (Guy's S5, 2026-11-30): each row scores points on
 // the Gear line instead of a fixed step. A row's points until you type your
 // own: from its step (or the step you gave it on the old Special gear page).
-export const CASE_PTS: Record<number, number> = { 0: 0, 1: 25, 2: 45, 3: 50, 4: 60, 5: 80 }
+// Each sits inside its step on the Strict rung of the ladder (38/50/62/80).
+export const CASE_PTS: Record<number, number> = { 0: 0, 1: 42, 2: 54, 3: 56, 4: 66, 5: 80 }
 // Gear's steps (Hidden, Small, Normal, Big, Beam) on Loot's ladder.
 export const GEAR_TO_LOOT: CStep[] = [0, 1, 2, 4, 5]
 export const casePts = (r: Pick<SpecialRow, 'name' | 'fixed'>, cases: Record<string, number> | undefined, step?: CStep): number => cases?.[r.name] ?? CASE_PTS[step ?? r.fixed]
