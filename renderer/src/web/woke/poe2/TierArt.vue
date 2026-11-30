@@ -13,11 +13,12 @@ const tier = computed(() => currencyTier(props.name))
 
 <style module>
 .wrap { position: relative; display: inline-flex; flex: none; }
-/* Bottom right, where the game draws a stack's count: gold numerals with a dark edge. */
+/* Bottom right, as the game draws it on the item in your stash (Guy's screenshot,
+   2026-11-30): light grey numerals with a black edge, like a stack's count. */
 .mark {
-  position: absolute; right: -0.15em; bottom: -0.2em;
-  font: 700 max(11px, 0.62em)/1 var(--w-head); letter-spacing: -0.02em;
-  color: #e3b95a; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 1px #000;
+  position: absolute; right: -0.1em; bottom: -0.15em;
+  font: 700 max(11px, 0.6em)/1 Arial, sans-serif; letter-spacing: 0.02em;
+  color: #dedede; text-shadow: 0 0 1px #000, 1px 1px 1px #000, -1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000;
   pointer-events: none;
 }
 </style>
