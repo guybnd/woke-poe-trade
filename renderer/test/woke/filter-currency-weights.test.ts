@@ -5,13 +5,13 @@ import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
-import { validateFilter } from '@/web/woke/loot-filter/validate'
+import { MAX_STACK_SIZE, validateFilter } from '@/web/woke/loot-filter/validate'
 import { CURRENCY_TYPE, ALL_CATEGORIES, applyCurrency, categoryOf, currencyItems, defaultCurrency, minStack, normalizeCurrency, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts, subgroupOf, currencyLook, currencyFullLook, levelOf, strictMult, scaled, tierGuess, divineChaos, withEdit, kindOf } from '@/web/woke/loot-filter/currency-weights'
 import { normalizeItemEdit } from '@/web/woke/loot-filter/currency-settings'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { fullStack } from '@/web/woke/loot-filter/stack-sizes'
-import { neverSink } from '../helpers/neversink'
+import { LEVELS, neverSink } from '../helpers/neversink'
 
 const SEMI = neverSink('2-SEMI-STRICT')
 
@@ -41,6 +41,17 @@ const pile = (name: string, stackSize: number, areaLevel = 83): ItemFacts => ({
 })
 
 describe('currency weights', () => {
+  // Uber plus scaled gold's top pile to "StackSize >= 122500" and the game
+  // refused the whole filter ("Failed to load Item Filter").
+  it.each(LEVELS)('writes a filter the game loads at %s', (level) => {
+    const doc = parseFilter(neverSink(level))
+    applyCurrency(doc, on(), lookup)
+    expect(validateFilter(doc).map(p => p.message)).toEqual([])
+    const sizes = serializeFilter(doc).split('\n').flatMap(l => /^\s*StackSize\s*\S*\s+(\d+)/.exec(l)?.[1] ?? []).map(Number)
+    expect(sizes.length).toBeGreaterThan(0)
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(MAX_STACK_SIZE)
+  })
+
   it('reads full stack sizes from the game data', () => {
     expect(fullStack('Chaos Orb')).toBe(10)
     expect(fullStack('Orb of Transmutation')).toBe(40)

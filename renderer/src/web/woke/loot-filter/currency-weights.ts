@@ -24,6 +24,7 @@ import type { DropUnique, EconomyGroup, PriceLookup } from './economy'
 import { applyStyle, readStyle } from './edits'
 import type { StylePatch } from './edits'
 import { fullStack } from './stack-sizes'
+import { MAX_STACK_SIZE } from './validate'
 import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import { topStepActions } from './top-step'
 import { FRAGMENT_CATEGORIES, FRAGMENT_IDS, FRAGMENT_LOOK, fragmentCategoryOf } from './fragment-classes'
@@ -1109,7 +1110,10 @@ function pushTo<K, V> (m: Map<K, V[]>, k: K, v: V): void {
   else m.set(k, [v])
 }
 const a = (key: string, ...args: Array<string | number>): FilterAction => ({ key, args: args.map(String) })
-const c = (key: string, op: string, values: Array<string | number>): FilterCondition => ({ key, op, count: null, values: values.map(String) } as FilterCondition)
+// A stack size past the game's limit makes it reject the whole filter (Uber
+// plus scaled gold's top pile to 122500): the biggest pile asks for the limit.
+const c = (key: string, op: string, values: Array<string | number>): FilterCondition =>
+  ({ key, op, count: null, values: values.map(v => String(key === 'StackSize' && typeof v === 'number' ? Math.min(v, MAX_STACK_SIZE) : v)) } as FilterCondition)
 
 // How each step looks. Currency keeps its own colour up to Big; Tink is the
 // shared top step (top-step.ts): red on white, with the big sound and a beam.

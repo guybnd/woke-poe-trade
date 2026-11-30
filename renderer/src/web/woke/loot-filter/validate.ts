@@ -24,6 +24,10 @@ const CONDITION_KEYS = new Set([
   'Fated'
 ])
 
+// The game refuses a filter whose StackSize asks for more than this (a gold
+// rule at 122500 failed to load; 77500 loads).
+export const MAX_STACK_SIZE = 100000
+
 const COLOURS = new Set(['Red', 'Green', 'Blue', 'Brown', 'White', 'Yellow', 'Cyan', 'Grey', 'Orange', 'Pink', 'Purple'])
 const SHAPES = new Set(['Circle', 'Diamond', 'Hexagon', 'Square', 'Star', 'Triangle', 'Cross', 'Moon', 'Raindrop', 'Kite', 'Pentagon', 'UpsideDownHouse'])
 // Conditions that need at least one value to mean anything.
@@ -43,6 +47,7 @@ function checkBlock (b: FilterBlock): string[] {
     if (!CONDITION_KEYS.has(c.key)) {
       if (!b.raw.length && !b.inherited) out.push(`unknown condition "${c.key}"`)
     } else if (LIST_KEYS.has(c.key) && !c.values.length) out.push(`${c.key} has no values`)
+    else if (c.key === 'StackSize' && c.values.some(v => !int(v, 0, MAX_STACK_SIZE))) out.push(`stack size ${c.values.join(' ')} is outside 0-${MAX_STACK_SIZE}`)
   }
   for (const a of b.actions) {
     if (!ACTION_KEYS.has(a.key)) { out.push(`unknown action "${a.key}"`); continue }
