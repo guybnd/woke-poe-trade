@@ -590,6 +590,7 @@ describe('sources', () => {
     const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
     const store = useLootFilter(() => config)
     await store.load()
+    config.presets.currency.on = true
     config.presets.currency.mult = 1.25
     await store.save()
     expect(store.dirty.value).toBe(false)
