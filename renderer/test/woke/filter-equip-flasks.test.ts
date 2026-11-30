@@ -1,5 +1,6 @@
 // Flasks on the Equipment tab (Guy's F1, 2026-11-27): base rank × quality ×
 // item level, on Rare weights' line and steps.
+import { FLASK_Q_DEFAULT } from '@/web/woke/loot-filter/weight-settings'
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -16,15 +17,20 @@ const flask = (baseType: string, quality: number, itemLevel: number, areaLevel =
 } as ItemFacts)
 
 describe('flasks on the Equipment tab', () => {
-  it('scores rank × quality × item level', () => {
+  it('scores rank × quality × item level (Guy F3: points, quality per %)', () => {
     const w = defaultWeights()
-    expect(flaskWeight(w, 'Quicksilver Flask', 0, 70)).toBe(w.mult.r1)
-    expect(flaskWeight(w, 'Quicksilver Flask', 20, 85)).toBe(w.mult.r1 * 4)
-    expect(flaskWeight(w, 'Bismuth Flask', 26, 85)).toBe(w.mult.r3 * 8)
+    const f = w.flasks!.flasks
+    expect(flaskWeight(w, 'Quicksilver Flask', 0, 70)).toBe(f.rank.r1)
+    expect(flaskWeight(w, 'Quicksilver Flask', 20, 85)).toBeCloseTo(f.rank.r1 * FLASK_Q_DEFAULT[0] * f.i85)
+    expect(flaskWeight(w, 'Bismuth Flask', 26, 85)).toBeCloseTo(f.rank.r3 * FLASK_Q_DEFAULT[6] * f.i85)
     // On NeverSink's exotic list: Top (M8).
-    expect(flaskWeight(w, 'Iron Flask', 0, 70)).toBe(w.mult.r1)
+    expect(flaskWeight(w, 'Iron Flask', 0, 70)).toBe(f.rank.r1)
     w.ranks = { 'Bismuth Flask': 'rj' }
     expect(flaskStep(w, 'Bismuth Flask', 0, 70)).toBe(0)
+    // Tinctures have their own settings.
+    w.flasks!.tinctures.rank.r2 = 64
+    expect(flaskWeight(w, 'Oakbranch Tincture', 0, 70)).toBe(64)
+    expect(flaskWeight(w, 'Ruby Flask', 0, 70)).toBe(f.rank.r2)
   })
 
   it('writes rules the game takes, in maps only', () => {
@@ -41,20 +47,29 @@ describe('flasks on the Equipment tab', () => {
     expect(applyFlasks(parseFilter(SEMI), defaultWeights())).toEqual([])
   })
 
-  it('has its own line, so Good and Low flasks can show (Guy 2026-11-28)', () => {
+  it('has its own line, which follows Strictness (Guy F3)', () => {
     const w = defaultWeights()
-    expect(w.flaskLine).toBe(4)
-    // A Good Ruby Flask: 4 plain, 8 at ilvl 85, 16 at 20% and 85.
+    expect(w.flasks!.flasks.need).toBe(4)
+    // A Rank 2 Ruby Flask: +20 plain (Small), +30 at ilvl 85 (Normal), +41 at 22% and 85 (Big).
     w.ranks = { 'Ruby Flask': 'r2' }
     expect(flaskStep(w, 'Ruby Flask', 0, 70)).toBe(1)
     expect(flaskStep(w, 'Ruby Flask', 0, 85)).toBe(2)
-    expect(flaskStep(w, 'Ruby Flask', 20, 85)).toBe(3)
-    // A Low one needs quality or item level 85.
+    expect(flaskStep(w, 'Ruby Flask', 22, 85)).toBe(3)
+    // A Rank 3 one needs quality and item level.
     expect(flaskStep(w, 'Bismuth Flask', 0, 84)).toBe(0)
-    expect(flaskStep(w, 'Bismuth Flask', 20, 84)).toBe(1)
-    // The rares' line doesn't move it.
+    expect(flaskStep(w, 'Bismuth Flask', 26, 85)).toBeGreaterThan(0)
+    // The rares' line doesn't move it; Strictness does.
     expect(flaskStep({ ...w, need: 500 } as typeof w, 'Ruby Flask', 0, 85)).toBe(2)
-    expect(flaskStep({ ...w, flaskLine: 8 }, 'Ruby Flask', 0, 70)).toBe(0)
+    expect(flaskStep(w, 'Ruby Flask', 0, 70, 6)).toBe(0)
+    // A row turned off counts as nothing.
+    w.flasks!.flasks.off = ['i85']
+    expect(flaskStep(w, 'Ruby Flask', 0, 85)).toBe(1)
+  })
+
+  it('carries the shared flask line and ranks over to both sets once (v7)', () => {
+    const n = normalizeWeights({ flaskLine: 8, mult: { r1: 16 }, v: 6 } as never)
+    expect(n.flasks!.flasks.need).toBe(8)
+    expect(n.flasks!.tinctures.rank.r1).toBe(16)
   })
 
   it('moves the old flask line of 8 to 4 once (M8)', () => {
