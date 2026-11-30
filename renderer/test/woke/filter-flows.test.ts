@@ -590,10 +590,9 @@ describe('sources', () => {
     const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
     const store = useLootFilter(() => config)
     await store.load()
-    config.presets.currency.on = true
+    // Loot stays off here (this file's price mock has no item list), so the
+    // multiplier itself is what's checked: Discard used to clear it again.
     config.presets.currency.mult = 1.25
-    // Built with Loot on, so the save's signature is the one a rebuild gives.
-    await store.load()
     await store.save()
     expect(store.dirty.value).toBe(false)
     await store.setLevel(4, { hold: true })
