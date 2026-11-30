@@ -4,7 +4,7 @@
       <Poe2CheckCard v-if="poe2 && poe2Result && mapMods" :result="poe2Result" :config="mapMods" />
       <MapVerdictCard v-else-if="result && mapMods" :result="result" :config="mapMods" can-edit @edit-rewards="openRewards" />
       <WPanel v-else title="Map check" icon="map" :hotkey="mapMods?.hotkey" width="22rem">
-        <WEmpty :art="{ mechanic: 'map' }">{{ poe2 ? "That item isn't a waystone or a precursor tablet." : "That item isn't a map, invitation, logbook, heist contract or chart." }}</WEmpty>
+        <WEmpty :art="{ mechanic: 'map' }">{{ emptyText }}</WEmpty>
       </WPanel>
       <div class="flex gap-1 justify-between">
         <WButton size="sm" variant="ghost" icon="fas fa-arrow-left" @click="openRegex">Map mods</WButton>
@@ -58,11 +58,18 @@ const poe2Result = computed<Poe2CheckResult | null>(() => {
   return mod.checkPoe2Item(poe2Text.value, data, mod.poe2State(mapMods.value))
 })
 async function loadPoe2 () {
-  if (poe2Mod.value) return
-  const [check, state] = await Promise.all([import('./poe2/check'), import('./poe2/state')])
-  await state.loadWaystoneData()
-  poe2Mod.value = { ...check, ...state }
+  if (!poe2Mod.value) {
+    const [check, state] = await Promise.all([import('./poe2/check'), import('./poe2/state')])
+    poe2Mod.value = { ...check, ...state }
+  }
+  // A failed read is tried again on the next press.
+  await poe2Mod.value.loadWaystoneData()
 }
+const poe2NoData = computed(() => !!poe2Text.value && !!poe2Mod.value && !poe2Mod.value.waystoneData.value)
+const emptyText = computed(() => {
+  if (!poe2) return "That item isn't a map, invitation, logbook, heist contract or chart."
+  return poe2NoData.value ? "Couldn't load the waystone mod list. Press the key again to retry." : "That item isn't a waystone or a precursor tablet."
+})
 
 // Same placement as APT's item info: next to the stash or inventory panel,
 // on the side away from the hovered item.

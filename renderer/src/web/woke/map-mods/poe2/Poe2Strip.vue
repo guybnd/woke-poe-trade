@@ -30,7 +30,7 @@ import { findMapModsConfig } from '../check'
 import RewardIcons from './RewardIcons.vue'
 import { checkPoe2Item, poe2Headline } from './check'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
-import { familyKey } from './waystone-rules'
+import { familyKey, withRating } from './waystone-rules'
 import type { RatedLine, TabletMod, WaystoneFamily } from './waystone-rules'
 import { MIN_TITLE, WAYSTONE_MINS } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
@@ -42,7 +42,8 @@ const config = computed(() => findMapModsConfig())
 const result = computed(() => {
   const data = waystoneData.value
   const c = config.value
-  if (!data || !c) return null
+  // Off in Map mods' settings, as PoE 1's strip.
+  if (!data || !c || c.stripOnPriceCheck === false) return null
   return checkPoe2Item(props.item.rawText, data, poe2State(c))
 })
 // Only the mods with a rating: the strip stays short, the card has them all.
@@ -57,10 +58,7 @@ function rate (m: RatedLine<WaystoneFamily | TabletMod>, next: ModRating) {
   if (!m.mod || !config.value || !result.value) return
   const s = poe2State(config.value)
   const tab = result.value.tab === 'waystone' ? s.waystone : s.tablet
-  const ratings = { ...tab.ratings }
-  if (next === 'ok') delete ratings[familyKey(m.mod)]
-  else ratings[familyKey(m.mod)] = next
-  tab.ratings = ratings
+  tab.ratings = withRating(tab.ratings, familyKey(m.mod), next)
 }
 </script>
 

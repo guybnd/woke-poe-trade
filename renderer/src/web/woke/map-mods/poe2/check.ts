@@ -76,7 +76,8 @@ export function checkPoe2Item (text: string, data: WaystoneData, state: Poe2MapM
     base,
     unidentified: /^Unidentified$/m.test(clean),
     corrupted: /^Corrupted$/m.test(clean),
-    verdict: verdictOf(rated),
+    // No mods to read yet: never a green Safe.
+    verdict: /^Unidentified$/m.test(clean) ? 'careful' : verdictOf(rated),
     mods: rated,
     numbers,
     mins,

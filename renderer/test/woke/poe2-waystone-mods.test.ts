@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultWaystoneRatings, familyKey, matchMods, modLines, modTemplate, rateLines, verdictOf } from '@/web/woke/map-mods/poe2/waystone-rules'
 import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
+import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], woke: { off: [] } }), pushHostConfig: () => {} }))
 
@@ -35,7 +36,8 @@ describe('waystone mods', () => {
     const m = matchMods(modLines(fixture('RareMap.txt')), data.waystone)
     const crit = m.filter(x => x.mod && familyKey(x.mod).includes('Critical Hit Chance'))
     expect(crit).toHaveLength(1)
-    expect(m.filter(x => !x.mod).map(x => x.line)).toEqual(['+26(26-30)% to Monster Critical Damage Bonus'])
+    expect(m.filter(x => !x.mod).map(x => x.line)).toEqual([])
+    expect(crit[0].line).toContain('Critical Damage Bonus')
   })
 
   it('cares about less recovery on a fresh profile', () => {
@@ -97,7 +99,7 @@ describe('waystone stash search', () => {
     })
     expect(res.missing).toEqual([])
     expect(res.text.startsWith('"!')).toBe(true)
-    expect(res.text).toContain('"em rarity: .([5-9][0-9]|[1-9][0-9][0-9])%"')
+    expect(res.text).toContain('"em rarity: \\+([5-9][0-9]|[1-9][0-9][0-9])%"')
     expect(res.text).toContain('"ives available: ([1-9]|[1-9][0-9]|[1-9][0-9][0-9])"')
     // The token matches the mod and no other waystone mod.
     const tok = new RegExp(res.tokens['#% maximum Player Resistances'], 'i')
@@ -110,7 +112,7 @@ describe('waystone stash search', () => {
 })
 
 describe('Ctrl+Space', () => {
-  const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as any
+  const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as unknown as LookupContext
   it('answers waystone and tablet mod questions', async () => {
     const { waystoneLookup } = await import('@/web/woke/map-mods/poe2/search')
     const look = waystoneLookup(data)
@@ -127,5 +129,40 @@ describe('Ctrl+Space', () => {
     // Plain searches stay clean.
     expect(look('chaos orb', ctx)).toEqual([])
     expect(look('fire', ctx)).toEqual([])
+  })
+})
+
+describe('review fixes', () => {
+  it('reads a tablet without its implicit, uses or note', () => {
+    const lines = modLines(fixture('TwoLineOneImplicitItem.txt'))
+    expect(lines).toHaveLength(4)
+    expect(lines.some(l => /uses remaining|Mirror of Delirium|Note:/.test(l))).toBe(false)
+  })
+
+  it('trims to fit with the minimums counted', async () => {
+    const { waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.waystone.map(f => f.lines.join('\n'))
+    const ratings = Object.fromEntries(data.waystone.map(f => [f.lines.join('\n'), 'deadly' as const]))
+    const res = waystoneSearch({ ratings, universe, highlight: 'good', autoTrim: true, mins: { rarity: 50, pack: 20, waystones: 100, revives: 1 } })
+    expect(res.length).toBeLessThanOrEqual(250)
+    expect(res.dropped.length).toBeGreaterThan(0)
+    expect(res.text).toContain('"op chance: \\+(')
+  })
+
+  it('counts a three-line desecrated mod once', () => {
+    const lines = ['Area is overrun by the Abyssal', '3 additional Rare Monsters are spawned from Abysses', 'Area contains 16(14-18) additional Abysses']
+    const m = matchMods(lines, data.waystone)
+    expect(m).toHaveLength(1)
+    expect(m[0].mod!.lines).toHaveLength(3)
+  })
+
+  it('never calls an unidentified waystone Safe', async () => {
+    const { checkPoe2Item } = await import('@/web/woke/map-mods/poe2/check')
+    const { defaultPoe2State } = await import('@/web/woke/map-mods/poe2/state')
+    const text = [
+      'Item Class: Waystones', 'Rarity: Rare', 'Waystone (Tier 15)', '--------', 'Item Level: 81', '--------',
+      'Unidentified', '--------', 'Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.'
+    ].join('\n')
+    expect(checkPoe2Item(text, data, defaultPoe2State())!.verdict).toBe('careful')
   })
 })

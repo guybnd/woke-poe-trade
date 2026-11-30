@@ -16,7 +16,7 @@ const OUT = join(RENDERER, 'public/data/poe2/waystone-mods.json')
 const CACHE = join(RENDERER, '.poe2-waystone-cache')
 const UA = { 'User-Agent': 'Mozilla/5.0 (woke-poe-trade waystone-mods)' }
 // Tablet item pages on poe2db, by the tablet's type word.
-const TABLETS = ['Abyss', 'Breach', 'Delirium', 'Expedition', 'Irradiated', 'Overseer', 'Ritual']
+const TABLETS = ['Abyss', 'Breach', 'Delirium', 'Expedition', 'Irradiated', 'Overseer', 'Ritual', 'Temple']
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -53,6 +53,12 @@ function template (line) {
     return '#'
   })
   return { text, rolls }
+}
+
+// poe2db's wording where the game copies a line differently ("Monsters have
+// +26% Critical Damage Bonus" reads "+26% to Monster Critical Damage Bonus").
+const GAME_WORDING = {
+  'Monsters have #% Critical Damage Bonus': '#% to Monster Critical Damage Bonus'
 }
 
 // The reward lines every waystone mod carries, by key.
@@ -106,7 +112,8 @@ function families (rows, source) {
     for (const line of row.lines) {
       const r = rewardOf(line)
       if (r) { if (r.key) rewards[r.key] = Math.max(rewards[r.key] ?? 0, r.value); continue }
-      mod.push(template(line))
+      const t = template(line)
+      mod.push({ ...t, text: GAME_WORDING[t.text] ?? t.text })
     }
     if (!mod.length) continue
     const key = mod.map(m => m.text).join('\n')

@@ -46,7 +46,7 @@ import RewardIcons from './RewardIcons.vue'
 import { poe2Headline } from './check'
 import type { Poe2CheckResult } from './check'
 import { poe2State } from './state'
-import { familyKey } from './waystone-rules'
+import { familyKey, withRating } from './waystone-rules'
 import type { RatedLine, TabletMod, WaystoneFamily } from './waystone-rules'
 import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
@@ -72,10 +72,7 @@ function rate (m: RatedLine<WaystoneFamily | TabletMod>, next: ModRating) {
   if (!m.mod) return
   const s = poe2State(props.config)
   const tab = props.result.tab === 'waystone' ? s.waystone : s.tablet
-  const ratings = { ...tab.ratings }
-  if (next === 'ok') delete ratings[familyKey(m.mod)]
-  else ratings[familyKey(m.mod)] = next
-  tab.ratings = ratings
+  tab.ratings = withRating(tab.ratings, familyKey(m.mod), next)
   emit('rated')
 }
 </script>

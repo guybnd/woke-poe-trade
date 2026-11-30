@@ -106,7 +106,7 @@ import type { MapModsWidget } from '../widget'
 import RewardIcons from './RewardIcons.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2Tab } from './state'
-import { REWARD_WORD, familyKey, rollText } from './waystone-rules'
+import { REWARD_WORD, familyKey, rollText, withRating } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneFamily } from './waystone-rules'
 import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, waystoneSearch } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
@@ -202,17 +202,13 @@ function tipOf (key: string): ModLine {
 }
 
 function setRating (key: string, rating: ModRating) {
-  const next = { ...tabState.value.ratings }
-  if (rating === 'ok') delete next[key]
-  else next[key] = rating
-  tabState.value.ratings = next
+  tabState.value.ratings = withRating(tabState.value.ratings, key, rating)
 }
 
 function setMin (key: WaystoneMin, v: string | number) {
   const n = typeof v === 'number' ? v : parseFloat(v)
-  const mins = { ...state.value.waystone.mins }
-  if (!Number.isFinite(n) || n <= 0) delete mins[key]
-  else mins[key] = Math.min(999, Math.round(n))
+  const mins: Partial<Record<WaystoneMin, number>> = Object.fromEntries(Object.entries(state.value.waystone.mins).filter(([k]) => k !== key))
+  if (Number.isFinite(n) && n > 0) mins[key] = Math.min(9999, Math.round(n))
   state.value.waystone.mins = mins
 }
 
@@ -251,6 +247,8 @@ const meterWidth = computed(() => `${Math.min(100, regex.value.length / MAX_SEAR
 // The paste hotkey uses the open tab's search.
 let pushTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => regex.value.text, (text) => {
+  // Before the mod list is in, the search has no tokens to be unique against.
+  if (!data.value) return
   state.value.regexText[tab.value] = text
   if (props.config.regexText === text) return
   props.config.regexText = text

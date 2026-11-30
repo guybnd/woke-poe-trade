@@ -63,9 +63,9 @@ function indexBy<T extends { lines: string[] }> (mods: T[]): Map<string, T> {
   return idx
 }
 
-const indexCache = new WeakMap<object, Map<string, any>>()
+const indexCache = new WeakMap<object, Map<string, unknown>>()
 function cachedIndex<T extends { lines: string[] }> (mods: T[]): Map<string, T> {
-  let idx = indexCache.get(mods)
+  let idx = indexCache.get(mods) as Map<string, T> | undefined
   if (!idx) { idx = indexBy(mods); indexCache.set(mods, idx) }
   return idx
 }
@@ -81,28 +81,38 @@ export function modLines (text: string): string[] {
     if (/^(Item Class|Rarity):/.test(lines[0])) continue
     if (lines.some(l => /^[A-Z][A-Za-z ]+: [+-]?\d/.test(l) && !l.startsWith('{'))) continue
     if (lines.length === 1 && /^(Corrupted|Unidentified|Mirrored)$/.test(lines[0])) continue
-    if (lines.some(l => l.startsWith('Can be used in') || l.startsWith('Can be used in a Map Device'))) continue
+    if (lines.some(l => l.startsWith('Can be used in'))) continue
+    // A tablet's implicit ("Adds a Mirror of Delirium to a Map") is its type,
+    // not a mod to rate; the advanced copy heads it, the plain one tags it.
+    let implicit = false
     for (const l of lines) {
-      if (l.startsWith('{')) continue
+      if (l.startsWith('{')) { implicit = /^\{ Implicit Modifier/.test(l); continue }
+      if (implicit || /\((?:implicit|enchant|rune)\)$/.test(l)) continue
+      if (/^\d+ uses? remaining$/.test(l) || /^Note:/.test(l)) continue
       out.push(l)
     }
   }
   return out
 }
 
-// Each mod line matched to its family, one entry per family (a two-line mod
-// shows once). Lines no family has stay as unknown entries.
+// Each mod line matched to its family. A mod over several lines comes as one
+// entry. Lines no family has stay as unknown entries.
 export function matchMods<T extends { lines: string[] }> (lines: string[], mods: T[]): Array<LineMatch<T>> {
   const idx = cachedIndex(mods)
   const out: Array<LineMatch<T>> = []
-  const seen = new Set<T>()
-  for (const line of lines) {
-    const mod = idx.get(modTemplate(line)) ?? null
-    if (mod) {
-      if (seen.has(mod)) continue
-      seen.add(mod)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const t = modTemplate(line)
+    // The family whose lines all follow here in order takes them, so a line it
+    // shares with a one-line mod isn't counted twice.
+    const multi = mods.find(m => m.lines.length > 1 && m.lines[0] === t &&
+      m.lines.every((l, k) => i + k < lines.length && modTemplate(lines[i + k]) === l))
+    if (multi) {
+      out.push({ line: lines.slice(i, i + multi.lines.length).join('\n'), mod: multi })
+      i += multi.lines.length - 1
+      continue
     }
-    out.push({ line, mod })
+    out.push({ line, mod: idx.get(t) ?? null })
   }
   return out
 }
@@ -121,6 +131,13 @@ export function verdictOf (rated: Array<{ rating: ModRating }>): Verdict {
   if (rated.some(r => r.rating === 'deadly')) return 'skip'
   if (rated.some(r => r.rating === 'warn')) return 'careful'
   return 'run'
+}
+
+// The ratings with one mod's changed ('ok' takes it out).
+export function withRating (ratings: Record<string, ModRating>, key: string, rating: ModRating): Record<string, ModRating> {
+  const out = Object.fromEntries(Object.entries(ratings).filter(([k]) => k !== key))
+  if (rating !== 'ok') out[key] = rating
+  return out
 }
 
 // A fresh profile's ratings, like PoE 1's: the two mods most builds have to
