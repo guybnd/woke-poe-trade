@@ -16,6 +16,7 @@ import type { Component } from 'vue'
 import * as specs from './widget-specs'
 import { pushHostConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
+import { isPoe2Data } from '@/assets/data'
 import { SEARCH_TARGET, earlySearchPress } from './search/widget'
 import { MAP_MODS_TARGET } from './map-mods/widget'
 import { earlyMapCheck } from './map-mods/map-check'
@@ -73,7 +74,8 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetLabGemsSpec, () => import('./lab-gems/WidgetLabGems.vue')),
   lazy(specs.widgetBossRunsSpec, () => import('./boss-runs/WidgetBossRuns.vue')),
   lazy(specs.widgetScarabFlipSpec, () => import('./scarab-flip/WidgetScarabFlip.vue')),
-  lazy(specs.widgetLootFilterSpec, () => import('./loot-filter/WidgetLootFilter.vue')),
+  // PoE 2 has its own loot filter widget (loot-filter/poe2), its own chunk.
+  lazy(specs.widgetLootFilterSpec, () => isPoe2Data() ? import('./loot-filter/poe2/WidgetLoot2.vue') : import('./loot-filter/WidgetLootFilter.vue')),
   lazy(specs.widgetSessionAnalyticsSpec, () => import('./analytics/WidgetSessionAnalytics.vue')),
   lazy(specs.widgetDeathRecapSpec, () => import('./death-recap/WidgetDeathRecap.vue')),
   lazy(specs.widgetSessionStorySpec, () => import('./session-story/WidgetSessionStory.vue')),

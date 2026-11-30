@@ -9,6 +9,7 @@ import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBu
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
 import { cachedNeverSink, downloadNeverSink, latestNeverSink, pruneNeverSink, readNeverSink } from './neversink'
+import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
 import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods } from './map-scan'
 import { WokeHoverTracker } from './hover'
 import { readStashTab } from './stash-read'
@@ -63,6 +64,10 @@ const handlers: Partial<WokeHandlers> = {
   'ns-download': downloadNeverSink,
   'ns-read': readNeverSink,
   'ns-prune': pruneNeverSink,
+  'ns2-latest': async () => await latestNeverSink2(),
+  'ns2-download': downloadNeverSink2,
+  'ns2-read': readNeverSink2,
+  'ns2-prune': pruneNeverSink2,
   'perf-stats': async () => perfSnapshot(),
   'ocr-check': async () => await ensureOcr(),
   'hotkey-failures': async () => hotkeyFailures(),
