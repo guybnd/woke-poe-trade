@@ -1,7 +1,7 @@
 <template>
   <div class="max-w-xl p-2 flex flex-col gap-3">
     <WSettingRow label="Lowest price in Movers" hint="Items below this are left out of Movers.">
-      <WField :model-value="configWidget.minChaos" type="number" suffix="c" style="width: 6rem;" @update:model-value="setMin" />
+      <WField :model-value="minPrice" type="number" :suffix="unit" style="width: 6rem;" @update:model-value="setMin" />
     </WSettingRow>
     <WSettingRow label="Show thin items" hint="Include items poe.ninja barely saw trade on. Their prices are easy to fix.">
       <WToggle v-model="showThin" />
@@ -13,6 +13,8 @@
 import { computed, defineComponent } from 'vue'
 import { WField, WSettingRow, WToggle } from '../ui'
 import { configProp } from '@/web/settings/utils'
+import { isPoe2Data } from '@/assets/data'
+import { marketState } from './widget'
 import type { MarketTrackerWidget } from './widget'
 
 export default defineComponent({
@@ -22,7 +24,10 @@ export default defineComponent({
   setup (props) {
     const w = () => props.configWidget
     return {
-      setMin: (v: string | number) => { w().minChaos = Number(v) || 0 },
+      // This game's own (PoE 2's is in exalts).
+      minPrice: computed(() => marketState(w()).minChaos),
+      unit: isPoe2Data() ? 'ex' : 'c',
+      setMin: (v: string | number) => { marketState(w()).minChaos = Number(v) || 0 },
       showThin: computed({ get: () => !!w().showThin, set: (v: boolean) => { w().showThin = v } })
     }
   }

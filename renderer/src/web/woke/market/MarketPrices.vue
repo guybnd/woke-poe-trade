@@ -14,7 +14,7 @@
     <div :class="$style.main">
       <div :class="$style.tools">
         <WSearchField v-model="query" :things="category ? category.label : 'prices'" class="grow" />
-        <WOrbToggle v-model="unit" :options="['chaos', 'div']" />
+        <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
         <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" />
         <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
         <WChip clickable :active="config.priceSkipThin" title="Leave out items poe.ninja had no price for on 3 or more of the last 7 days. Their prices are easy to fake."
@@ -42,8 +42,8 @@
               <span v-else class="w-trunc">{{ r.name }}<span v-if="r.variant" class="w-dim ml-1">{{ r.variant }}</span></span>
             </span>
             <span :class="$style.value">
-              <WPrice :chaos="r.chaos" :divine="divine" :unit="mainUnit(r)" bulk />
-              <WPrice v-if="subUnit(r)" :chaos="r.chaos" :divine="divine" :unit="subUnit(r)!" class="w-faint" :class="$style.sub" />
+              <WPrice :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="mainUnit(r)" bulk />
+              <WPrice v-if="subUnit(r)" :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="subUnit(r)!" class="w-faint" :class="$style.sub" />
             </span>
             <span :class="$style.trend">
               <template v-if="r.change != null">
@@ -60,7 +60,7 @@
         </template>
       </div>
       <div v-if="category" class="w-faint text-xs" :class="$style.note">
-        {{ filtered.length }} of {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }} · poe.ninja<template v-if="divine"> · Divine {{ Math.round(divine) }}c</template>
+        {{ filtered.length }} of {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }} · poe.ninja<template v-if="divine && exalt"> · Divine {{ Math.round(divine / exalt) }} ex</template><template v-else-if="divine"> · Divine {{ Math.round(divine) }}c</template>
       </div>
     </div>
   </div>
@@ -70,6 +70,7 @@
 import { computed, inject, onScopeDispose, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
+import { isPoe2Data } from '@/assets/data'
 import { usePoeninja } from '@/web/background/Prices'
 import { ninjaArt } from './ninja-icons'
 import { WChip, WDelta, WEmpty, WIcon, WOrbToggle, WPrice, WSegmented, WSkeleton, WSpark, itemArt, ninjaIcon, openMenu, vItemTip, formatSigned } from '../ui'
@@ -83,7 +84,8 @@ import { lastWokePrices, onWokePricesLoaded } from './hook'
 import { feedDays } from './parse'
 import type { DenseChunk } from './parse'
 import { ICON_ITEMS, categoryGroups, filterRows, parseCategory, sortRows, weekChange } from './browser'
-import type { Category, MarketRow, MarketSort } from './browser'
+import type { Category, MarketLayout, MarketRow, MarketSort } from './browser'
+import { marketState } from './widget'
 import type { MarketTrackerWidget } from './widget'
 import { isCorrupted, isThin, namespaceForType } from './types'
 import type { CorruptedFilter } from './types'
@@ -129,10 +131,13 @@ watch(() => isOpen.value && wm.active.value, (shown) => {
   if (shown) poeninja.queuePricesFetch()
 }, { immediate: true })
 
-const groups = computed(() => chunks.value ? categoryGroups(chunks.value) : [])
+// PoE 2's own side list (poe2/market.ts), loaded only in PoE 2.
+const layout = shallowRef<MarketLayout | null>(null)
+if (isPoe2Data()) import('./poe2/market').then(m => { layout.value = m.POE2_MARKET }).catch(() => {})
+const groups = computed(() => chunks.value && (layout.value || !isPoe2Data()) ? categoryGroups(chunks.value, layout.value ?? undefined) : [])
 const category = computed(() => {
   const all = groups.value.flatMap(g => g.categories)
-  return all.find(c => c.type === props.config.priceCategory) ?? all[0] ?? null
+  return all.find(c => c.type === marketState(props.config).priceCategory) ?? all[0] ?? null
 })
 const leagueDays = computed(() => chunks.value ? feedDays(chunks.value) : 7)
 const parsed = computed<MarketRow[]>(() => category.value ? parseCategory(category.value.type, category.value.chunk, leagueDays.value) : [])
@@ -198,6 +203,14 @@ const rows = computed<MarketRow[]>(() => {
   return parsed.value.map(row => ({ ...row, ...rowRange(row, r, own) }))
 })
 const divine = computed(() => chunks.value ? poeninja.xchgRate.value || null : null)
+// PoE 2: prices in Exalted Orbs (its everyday unit), an Exalted Orb's in chaos.
+const exalt = computed(() => chunks.value && isPoe2Data()
+  ? poeninja.findPriceByQuery({ ns: 'ITEM', name: 'Exalted Orb', variant: undefined })?.chaos || null
+  : null)
+// The Exalted Orb's own row reads as what a divine buys ("1 div / 250").
+function exaltFor (r: MarketRow): number | null {
+  return r.name === 'Exalted Orb' ? null : exalt.value
+}
 
 const query = shallowRef('')
 const unit = computed({
@@ -226,7 +239,7 @@ const filtered = computed(() => {
 const shown = computed(() => filtered.value.slice(0, ROW_LIMIT))
 
 function pick (type: string) {
-  props.config.priceCategory = type
+  marketState(props.config).priceCategory = type
   query.value = ''
 }
 function sortBy (sort: MarketSort) {
@@ -240,7 +253,7 @@ function sortBy (sort: MarketSort) {
 // The main value in the chosen unit; the other one under it once it's worth a divine.
 // Under 1c it is 'auto', so WPrice's bulk shows "1 div / N" as poe.ninja does.
 function mainUnit (r: MarketRow): 'chaos' | 'div' | 'auto' {
-  if (r.chaos < 1 && divine.value) return 'auto'
+  if (r.chaos < (exaltFor(r) ?? 1) && divine.value) return 'auto'
   return unit.value === 'div' && divine.value && r.name !== 'Divine Orb' ? 'div' : 'chaos'
 }
 function subUnit (r: MarketRow): 'chaos' | 'div' | null {
@@ -256,7 +269,7 @@ function rowIcon (r: MarketRow): string | undefined {
 // poe.ninja's art for the category: its chosen item, or its first with art.
 // The chosen item may live in another namespace (Forbidden Flame is a unique).
 function categoryIcon (c: Category): string | undefined {
-  const chosen = ICON_ITEMS[c.type]
+  const chosen = (layout.value?.icons ?? ICON_ITEMS)[c.type]
   if (chosen) {
     const src = ninjaIcon(c.type, chosen) ?? ninjaArt(c.type, chosen) ?? itemArt({ name: chosen })
     if (src) return src
