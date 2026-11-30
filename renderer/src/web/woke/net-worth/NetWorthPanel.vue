@@ -432,8 +432,8 @@ const playedTip = computed(() => rates.value.withOff ? 'All time, AFK and game c
 const rateAmount = (chaos: number) => `${signed(toDiv(chaos))} ${unit.value}`
 const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
-  return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip: `${rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff)}
-${inflationLine.value}` }
+  const tip = `${rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff)}\n${inflationLine.value}`
+  return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip }
 })
 // The window's hideout time and sales (crafting, trading), hub-row.ts. Sales
 // count at the time they sold.
@@ -483,11 +483,8 @@ const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
 const inflationLine = computed(() => `${INFLATION_TIP} ${inflationNow() ? 'counted' : 'left out'}. Loot / + Inflation under Per hour changes it`)
 const todaySplit = computed(() => {
   const s = sum.value
-  if (!s?.todaySplit) return `
-${inflationLine.value}`
-  return `
-Loot ${signed(s.todaySplit.lootDiv)} ${unit.value}, inflation ${signed(s.todaySplit.inflationDiv)} ${unit.value}
-${inflationLine.value}`
+  if (!s?.todaySplit) return `\n${inflationLine.value}`
+  return `\nLoot ${signed(s.todaySplit.lootDiv)} ${unit.value}, inflation ${signed(s.todaySplit.inflationDiv)} ${unit.value}\n${inflationLine.value}`
 })
 const todayTip = computed(() => {
   const t = rates.value.today
