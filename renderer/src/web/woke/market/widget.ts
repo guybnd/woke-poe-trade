@@ -1,4 +1,5 @@
 import { shallowRef } from 'vue'
+import { isPoe2Data } from '@/assets/data'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import type { CorruptedFilter } from './types'
 import type { MarketSort } from './browser'
@@ -61,6 +62,29 @@ export interface MarketTrackerWidget extends Widget {
   priceCorrupted?: CorruptedFilter
   // The Prices tab's time range for the line and % change (ranges.ts).
   priceRange?: PriceRange
+  // PoE 2's own watchlist and filters (marketState): config.json is shared by
+  // both games, and PoE 1's items have no PoE 2 price.
+  poe2?: MarketGameState
+}
+
+// What each game keeps to itself. In PoE 2, minChaos is in Exalted Orbs (its
+// price unit there), and alert prices too.
+export interface MarketGameState {
+  watchlist: WatchedItem[]
+  minChaos: number
+  typeFilter: string
+  priceCategory?: string
+}
+
+// This game's watchlist and filters: PoE 1's are the window's own fields (as
+// they always were), PoE 2's live under `poe2`. Reads never write the config:
+// `create` makes PoE 2's on a write (a star, a pick, a setting).
+export function marketState (w: MarketTrackerWidget, create = false): MarketGameState {
+  if (!isPoe2Data()) return w
+  if (w.poe2) return w.poe2
+  const fresh: MarketGameState = { watchlist: [], minChaos: 5, typeFilter: '' }
+  if (create) w.poe2 = fresh
+  return create ? w.poe2! : fresh
 }
 
 // Opens the tracker on a search, from the search palette.

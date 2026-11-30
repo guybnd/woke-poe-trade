@@ -13,7 +13,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { lookupRequest } from '../../item-lookup/lookup'
-import { MARKET_TRACKER_TYPE } from '../../market/widget'
+import { MARKET_TRACKER_TYPE, marketState } from '../../market/widget'
 import type { MarketTrackerWidget } from '../../market/widget'
 import { isWidgetTypeOn } from '../../modules'
 import { itemKey } from '../../market/types'
@@ -140,7 +140,9 @@ export function itemMenuHead (ref: ItemMenuRef, at: MouseEvent): MenuItemHead | 
     })
   }
 
-  const tracker = marketTracker()
+  // This game's watchlist (PoE 2 keeps its own).
+  const marketWin = marketTracker()
+  const tracker = marketWin ? marketState(marketWin) : undefined
   // Market keeps its own Watch nowhere else, so this shows before prices load.
   if (tracker && ref.type) {
     const entry = { type: ref.type, name: ref.name, variant: ref.variant || '' }
@@ -150,12 +152,13 @@ export function itemMenuHead (ref: ItemMenuRef, at: MouseEvent): MenuItemHead | 
       title: watched ? 'Stop watching its price in Market' : 'Watch its price in Market',
       icon: watched ? 'fas fa-star' : 'far fa-star',
       action: () => {
-        const before = tracker.watchlist ?? []
-        tracker.watchlist = watched
+        const list = marketState(marketWin!, true)
+        const before = list.watchlist ?? []
+        list.watchlist = watched
           ? before.filter(w => itemKey(w) !== itemKey(entry))
           : [...before, entry]
         // Undo puts back its price alerts too.
-        toast(watched ? `Stopped watching ${ref.name}` : `Watching ${ref.name} in Market`, { undo: () => { tracker.watchlist = before } })
+        toast(watched ? `Stopped watching ${ref.name}` : `Watching ${ref.name} in Market`, { undo: () => { list.watchlist = before } })
       }
     })
   }

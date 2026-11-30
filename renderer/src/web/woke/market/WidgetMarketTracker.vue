@@ -8,10 +8,10 @@
           <div v-for="w in alerted" :key="key(w)" class="flex justify-between gap-2">
             <span v-item-tip="w" class="w-trunc">{{ w.name }}<span v-if="w.variant" class="w-dim"> {{ w.variant }}</span></span>
             <span class="w-num whitespace-nowrap" :class="w.alertState === 'above' ? 'w-up' : 'w-down'">
-              <WPrice :chaos="priceNow(w)" :divine="latest?.divine" /> {{ w.alertState === 'above' ? '≥' : '≤' }} {{ w.alertState === 'above' ? w.above : w.below }}c
+              <WPrice :chaos="priceNow(w)" :divine="latest?.divine" :exalt="exaltFor(w.name)" /> {{ w.alertState === 'above' ? '≥' : '≤' }} {{ w.alertState === 'above' ? w.above : w.below }}{{ alertUnitOf(w) }}
             </span>
           </div>
-          <div v-if="latest?.divine" class="w-faint text-xs mt-1">Divine {{ Math.round(latest.divine) }}c · poe.ninja</div>
+          <div v-if="latest?.divine" class="w-faint text-xs mt-1">Divine {{ exalt ? `${Math.round(latest.divine / exalt)} ex` : `${Math.round(latest.divine)}c` }} · poe.ninja</div>
         </div>
       </template>
     </DockItem>
@@ -24,7 +24,7 @@
         <WTabs v-model="config.view" :options="[
           { value: 'prices', label: 'Prices' },
           { value: 'movers', label: 'Movers' },
-          { value: 'watchlist', label: 'Watchlist', count: config.watchlist.length }
+          { value: 'watchlist', label: 'Watchlist', count: state.watchlist.length }
         ]" />
       </template>
 
@@ -34,8 +34,8 @@
           <WSegmented v-model="config.period" :options="[
             { value: '6h', label: '6h' }, { value: '24h', label: '24h' }, { value: '7d', label: '7d' }
           ]" />
-          <WSelect v-if="!searching" v-model="config.typeFilter" :options="typeOptions" style="max-width: 11rem;" />
-          <WOrbToggle v-model="unit" :options="['chaos', 'div']" />
+          <WSelect v-if="!searching" v-model="state.typeFilter" :options="typeOptions" style="max-width: 11rem;" />
+          <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
           <WCorruptedFilter v-model="corrupted" />
           <WChip v-if="!searching" clickable :active="!config.showThin" title="Leave thin-market items out: poe.ninja had no price on 3 or more of the last 7 days, so their moves are easy to fake."
             @click="config.showThin = !config.showThin"><i class="fas fa-exclamation-circle" /> Skip low confidence</WChip>
@@ -76,8 +76,8 @@
               <span v-if="g.variants.length > 1" class="w-trunc" :title="v.variant">{{ v.variant }}</span>
               <span v-else class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(v.type)" :title="v.type">
                 <WIcon :src="ninjaIcon(v.type, v.name) ?? undefined" />{{ v.name }}<span v-if="v.variant" class="w-dim ml-1">{{ v.variant }}</span></span>
-              <WPrice :chaos="searchThen(v)" :divine="latest?.divine" :unit="unitFor({ name: v.name, now: v.chaos })" class="w-dim" />
-              <WPrice :chaos="v.chaos" :divine="latest?.divine" :unit="unitFor({ name: v.name, now: v.chaos })" :thin="isThin(v) && thinTitle(v)" />
+              <WPrice :chaos="searchThen(v)" :divine="latest?.divine" :exalt="exaltThenFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" class="w-dim" />
+              <WPrice :chaos="v.chaos" :divine="latest?.divine" :exalt="exaltFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" :thin="isThin(v) && thinTitle(v)" />
               <WDelta :value="searchChange(v)" class="text-right" />
             </div>
           </template>
@@ -97,15 +97,15 @@
             </button>
             <span class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(m.type)">
               <WIcon :src="ninjaIcon(m.type, m.name) ?? undefined" />{{ m.name }}<span v-if="m.variant" class="w-dim ml-1">{{ m.variant }}</span></span>
-            <WPrice :chaos="m.then" :divine="latest?.divine" :unit="unitFor(m)" class="w-dim" />
-            <WPrice :chaos="m.now" :divine="latest?.divine" :unit="unitFor(m)" :thin="isThin(m) && thinTitle(m)" />
+            <WPrice :chaos="m.then" :divine="latest?.divine" :exalt="exaltThenFor(m.name)" :unit="unitFor(m)" class="w-dim" />
+            <WPrice :chaos="m.now" :divine="latest?.divine" :exalt="exaltFor(m.name)" :unit="unitFor(m)" :thin="isThin(m) && thinTitle(m)" />
             <WDelta :value="m.change" class="text-right" />
           </div>
         </template>
       </template>
 
       <template v-else>
-        <WEmpty v-if="!config.watchlist.length" icon="far fa-star">Star items in Movers, press <WKbd keys="W" /> on a row, or search above to watch them.</WEmpty>
+        <WEmpty v-if="!state.watchlist.length" icon="far fa-star">Star items in Movers, press <WKbd keys="W" /> on a row, or search above to watch them.</WEmpty>
         <div v-for="w in watchRows" :key="key(w.item)" v-item-tip="w.item" class="w-row" :class="$style.grid" tabindex="0"
           @contextmenu="rowMenu($event, w.item)" @keydown.delete.prevent="toggleWatch(w.item)" @keydown.c.ctrl.prevent="copyName(w.item)">
           <button @click="toggleWatch(w.item)" title="Remove from watchlist (Del)" class="w-icon-btn w-icon-btn--on">
@@ -117,13 +117,13 @@
               @click="alertKey = alertKey === key(w.item) ? null : key(w.item)"><i class="fas fa-bell text-xs" /></button>
           </span>
           <WSpark :values="w.history" />
-          <WPrice :chaos="w.now" :divine="latest?.divine" :thin="w.thin && thinTitle({ gaps: w.gaps })" />
+          <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="w.thin && thinTitle({ gaps: w.gaps })" />
           <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
           <div v-if="alertKey === key(w.item)" class="flex flex-wrap gap-2 items-center py-1" style="grid-column: 2 / -1;">
             <span class="w-dim text-xs">Alert when</span>
-            <WField :model-value="w.item.above ?? 0" type="number" suffix="c or more" style="width: 8rem;"
+            <WField :model-value="w.item.above ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or more`" style="width: 8rem;"
               @update:model-value="setAlert(w.item, 'above', $event)" />
-            <WField :model-value="w.item.below ?? 0" type="number" suffix="c or less" style="width: 8rem;"
+            <WField :model-value="w.item.below ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or less`" style="width: 8rem;"
               @update:model-value="setAlert(w.item, 'below', $event)" />
             <span class="w-faint text-xs">0 = off</span>
           </div>
@@ -158,7 +158,9 @@ import { copyText } from '../ui/copy'
 import type { Mover } from './analysis'
 import { isThin, itemKey, thinTitle, utcDate } from './types'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
-import { PERIOD_MS, checkAlert, marketSearchRequest } from './widget'
+import { PERIOD_MS, checkAlert, marketSearchRequest, marketState } from './widget'
+import { findExaltPrice } from './parse'
+import { isPoe2Data } from '@/assets/data'
 import type { WatchedItem } from './widget'
 import DockItem from '../dock/DockItem.vue'
 import MarketPrices from './MarketPrices.vue'
@@ -182,6 +184,10 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.watchlist = []
   wm.show(props.config.wmId)
 }
+
+// This game's watchlist and filters (PoE 2 keeps its own: marketState).
+marketState(props.config, true)
+const state = computed(() => marketState(props.config))
 
 const collector = useMarketCollector({ poll: true })
 // The Prices tab: poe.ninja's categories. Its rows come from MarketPrices.
@@ -215,6 +221,8 @@ const searchCount = computed(() => searchGroups.value.reduce((n, g) => n + g.var
 // Prices a period ago, kept from the last Movers load.
 const thenPrices = shallowRef(new Map<string, number>())
 const divThenPrice = shallowRef<number | null>(null)
+// PoE 2: the Exalted Orb's price then, so moves can be measured in exalts.
+const exThenPrice = shallowRef<number | null>(null)
 function searchThen (item: PriceItem) {
   return thenPrices.value.get(itemKey(item)) ?? null
 }
@@ -222,7 +230,10 @@ function searchChange (item: PriceItem) {
   const prev = searchThen(item)
   if (!prev) return null
   const divNow = latest.value?.divine
-  const ratio = unit.value === 'div' && divNow && divThenPrice.value ? divThenPrice.value / divNow : 1
+  const exNow = exalt.value
+  const ratio = unit.value === 'div'
+    ? (divNow && divThenPrice.value ? divThenPrice.value / divNow : 1)
+    : (exNow && exThenPrice.value && item.name !== 'Exalted Orb' ? exThenPrice.value / exNow : 1)
   return (item.chaos / prev) * ratio - 1
 }
 watch(marketSearchRequest, (text) => {
@@ -236,6 +247,29 @@ watch(marketSearchRequest, (text) => {
 
 const types = computed(() => Array.from(new Set(latest.value?.items.map(i => i.type) ?? [])).sort())
 const typeOptions = computed(() => [{ value: '', label: 'All categories' }, ...types.value.map(t => ({ value: t, label: t }))])
+
+// PoE 2: prices in Exalted Orbs, its everyday unit (an Exalted Orb's price in
+// chaos); null in PoE 1. The Exalted Orb's own row stays in chaos.
+const exalt = computed(() => isPoe2Data() && latest.value ? findExaltPrice(latest.value.items) : null)
+function exaltFor (name: string) {
+  return name === 'Exalted Orb' ? null : exalt.value
+}
+// A price from the period's start at that day's exalt, so "then" and "now"
+// agree with the % change.
+function exaltThenFor (name: string) {
+  return name === 'Exalted Orb' ? null : exThenPrice.value ?? exalt.value
+}
+// Alert prices are in the small unit: chaos in PoE 1, exalts in PoE 2.
+const alertUnit = computed(() => isPoe2Data() ? ' ex' : 'c')
+// The Exalted Orb's own alert is in chaos.
+function alertUnitOf (w: { name: string }) {
+  return w.name === 'Exalted Orb' ? 'c' : alertUnit.value
+}
+function inAlertUnit (chaos: number | null): number | null {
+  if (chaos == null) return null
+  if (!isPoe2Data()) return chaos
+  return exalt.value ? chaos / exalt.value : null
+}
 
 // Same unit for both prices in a row; the Divine Orb itself stays in chaos.
 function unitFor (m: { name: string, now: number }) {
@@ -261,7 +295,7 @@ let watchSeq = 0
 async function loadMovers () {
   const seq = ++moversSeq
   const snap = latest.value
-  if (!snap) { movers.value = []; moversNote.value = ''; thenPrices.value = new Map(); divThenPrice.value = null; return }
+  if (!snap) { movers.value = []; moversNote.value = ''; thenPrices.value = new Map(); divThenPrice.value = null; exThenPrice.value = null; return }
   const from = snap.ts - PERIOD_MS[props.config.period]
   let then: PriceItem[] = []
   let divThen: number | null = null
@@ -283,22 +317,30 @@ async function loadMovers () {
     then = trend.then
     divThen = trend.divThen
   }
-  divMove.value = (snap.divine && divThen) ? snap.divine / divThen - 1 : null
+  // PoE 2 (exalt set): the divine's move in exalts, its trade unit there.
+  const exNow = exalt.value
+  const exThen = exNow ? findExaltPrice(then) : null
+  divMove.value = (snap.divine && divThen) ? (exNow && exThen ? (snap.divine / exNow) / (divThen / exThen) - 1 : snap.divine / divThen - 1) : null
   thenPrices.value = new Map(then.map(i => [itemKey(i), i.chaos]))
   divThenPrice.value = divThen
+  exThenPrice.value = exThen
   if (!then.length) {
     movers.value = []
     moversNote.value = `Not enough history yet for ${props.config.period}. Keep the app running and check back later.`
     return
   }
   moversNote.value = ''
+  // In PoE 2 the small unit is the Exalted Orb: moves and the lowest price in exalts.
+  const inEx = exNow != null && unit.value !== 'div'
   movers.value = computeMovers(snap.items, then, {
-    minChaos: props.config.minChaos || 0,
-    type: props.config.typeFilter || undefined,
+    // PoE 2 with no exalt price: no floor, rather than reading exalts as chaos.
+    minChaos: exNow ? (state.value.minChaos || 0) * exNow : isPoe2Data() ? 0 : state.value.minChaos || 0,
+    type: state.value.typeFilter || undefined,
     limit: 50,
-    unit: unit.value as 'chaos' | 'div',
-    divNow: snap.divine,
-    divThen,
+    unit: inEx ? 'div' : unit.value as 'chaos' | 'div',
+    divNow: inEx ? exNow : snap.divine,
+    divThen: inEx ? exThen : divThen,
+    unitItem: inEx ? 'Exalted Orb' : undefined,
     hideThin: !props.config.showThin,
     corrupted: corrupted.value
   })
@@ -307,20 +349,36 @@ async function loadMovers () {
 
 async function loadWatchlist () {
   const snap = latest.value
-  if (!snap || !props.config.watchlist.length) { watchSeq++; watchRows.value = []; return }
+  if (!snap || !state.value.watchlist.length) { watchSeq++; watchRows.value = []; return }
   const current = new Map(snap.items.map(i => [itemKey(i), i]))
   const yesterday = utcDate(snap.ts - PERIOD_MS['24h'])
   const seq = ++watchSeq
-  const rows = await Promise.all(props.config.watchlist.map(async item => {
+  // PoE 2: the line and change in exalts, from the Exalted Orb's own days.
+  const exNow = exalt.value
+  const exByDay = exNow
+    ? new Map((await dailyHistory(snap.league, { type: 'Currency', name: 'Exalted Orb', variant: '' })).map(r => [r.date, r.chaos]))
+    : null
+  const inUnit = (chaos: number, date: string): number | null => {
+    if (!exByDay) return chaos
+    const ex = exByDay.get(date)
+    return ex ? chaos / ex : null
+  }
+  const rows = await Promise.all(state.value.watchlist.map(async item => {
     const history = (await dailyHistory(snap.league, item)).slice(-14)
     const live = current.get(itemKey(item))
     const nowPrice = live?.chaos ?? null
-    const prev = history.find(r => r.date === yesterday)?.chaos
+    const ownUnit = !exByDay || item.name === 'Exalted Orb'
+    const nowUnit = nowPrice == null ? null : ownUnit ? nowPrice : nowPrice / exNow!
+    const prevRow = history.find(r => r.date === yesterday)
+    const prev = prevRow ? (ownUnit ? prevRow.chaos : inUnit(prevRow.chaos, prevRow.date)) : null
     return {
       item,
       now: nowPrice,
-      change: (nowPrice != null && prev) ? nowPrice / prev - 1 : null,
-      history: history.map(r => r.chaos),
+      change: (nowUnit != null && prev) ? nowUnit / prev - 1 : null,
+      history: history.flatMap(r => {
+        const v = ownUnit ? r.chaos : inUnit(r.chaos, r.date)
+        return v != null ? [v] : []
+      }),
       thin: live ? isThin(live) : false,
       gaps: live?.gaps
     }
@@ -331,9 +389,11 @@ async function loadWatchlist () {
 // Fires a desktop notification once per threshold crossing.
 function checkAlerts (snap: Snapshot) {
   const current = new Map(snap.items.map(i => [itemKey(i), i.chaos]))
-  for (const w of props.config.watchlist) {
+  for (const w of state.value.watchlist) {
     if (!w.above && !w.below) continue
-    const price = current.get(itemKey(w)) ?? null
+    // Alert prices are in the small unit (exalts in PoE 2; an Exalted Orb's own in chaos).
+    const chaos = current.get(itemKey(w)) ?? null
+    const price = w.name === 'Exalted Orb' ? chaos : inAlertUnit(chaos)
     const { state, fire } = checkAlert(w, price)
     if (fire && price != null) notify(w, price, state!)
     if ((w.alertState ?? null) !== state) w.alertState = state
@@ -342,7 +402,8 @@ function checkAlerts (snap: Snapshot) {
 
 function notify (w: WatchedItem, price: number, state: 'above' | 'below') {
   const limit = state === 'above' ? w.above : w.below
-  const body = `${Math.round(price * 10) / 10}c is ${state === 'above' ? 'at or above' : 'at or below'} your ${limit}c alert`
+  const u = alertUnitOf(w)
+  const body = `${Math.round(price * 10) / 10}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${limit}${u} alert`
   try {
     if (typeof Notification === 'undefined') return
     const show = () => { const n = new Notification(`${w.name}${w.variant ? ` (${w.variant})` : ''}`, { body, silent: false }); n.onclick = null }
@@ -358,8 +419,8 @@ function hasAlert (w: WatchedItem) {
 function alertTitle (w: WatchedItem) {
   if (!hasAlert(w)) return 'Set a price alert'
   const parts = []
-  if (w.above) parts.push(`≥ ${w.above}c`)
-  if (w.below) parts.push(`≤ ${w.below}c`)
+  if (w.above) parts.push(`≥ ${w.above}${alertUnitOf(w)}`)
+  if (w.below) parts.push(`≤ ${w.below}${alertUnitOf(w)}`)
   return `Alert at ${parts.join(' or ')}`
 }
 
@@ -371,7 +432,7 @@ function setAlert (w: WatchedItem, side: 'above' | 'below', value: string | numb
 
 // ---- dock icon ----
 const zone = useZone()
-const alerted = computed(() => props.config.watchlist.filter(w => w.alertState != null))
+const alerted = computed(() => state.value.watchlist.filter(w => w.alertState != null))
 const dockShow = computed(() => alerted.value.length > 0 && (zone.kind === 'town' || zone.kind === 'hideout'))
 const seenAlerts = shallowRef(new Set<string>())
 const unseenAlerts = computed(() => alerted.value.filter(w => !seenAlerts.value.has(`${itemKey(w)}:${w.alertState}`)).length)
@@ -384,9 +445,9 @@ function priceNow (w: WatchedItem) {
 
 watch([league, collector.revision], loadLatest, { immediate: true })
 watch(latest, (snap) => { if (snap) checkAlerts(snap) })
-watch([latest, () => props.config.period, () => props.config.minChaos, () => props.config.typeFilter, unit, () => props.config.showThin, corrupted],
+watch([latest, () => props.config.period, () => state.value.minChaos, () => state.value.typeFilter, unit, () => props.config.showThin, corrupted],
   () => { loadMovers().catch(() => {}) })
-watch([latest, () => props.config.watchlist.length], () => { loadWatchlist().catch(() => {}) })
+watch([latest, () => state.value.watchlist.length], () => { loadWatchlist().catch(() => {}) })
 
 function key (item: { type: string, name: string, variant: string }) {
   return itemKey(item)
@@ -394,17 +455,17 @@ function key (item: { type: string, name: string, variant: string }) {
 
 function isWatched (item: { type: string, name: string, variant: string }) {
   const k = itemKey(item)
-  return props.config.watchlist.some(w => itemKey(w) === k)
+  return state.value.watchlist.some(w => itemKey(w) === k)
 }
 
 function toggleWatch (item: { type: string, name: string, variant: string }) {
   const k = itemKey(item)
   if (isWatched(item)) {
-    const before = props.config.watchlist
-    props.config.watchlist = before.filter(w => itemKey(w) !== k)
-    toast(`Stopped watching ${item.name}`, { undo: () => { props.config.watchlist = before }, anchor: panel.value?.el })
+    const before = state.value.watchlist
+    state.value.watchlist = before.filter(w => itemKey(w) !== k)
+    toast(`Stopped watching ${item.name}`, { undo: () => { state.value.watchlist = before }, anchor: panel.value?.el })
   } else {
-    props.config.watchlist.push({ type: item.type, name: item.name, variant: item.variant })
+    state.value.watchlist.push({ type: item.type, name: item.name, variant: item.variant })
   }
 }
 
@@ -419,7 +480,7 @@ function rowMenu (e: MouseEvent, item: { type: string, name: string, variant: st
   const watched = isWatched(item)
   openMenu(e, [
     ...(watched ? [{ label: 'Set price alert…', icon: 'fas fa-bell', action: () => { query.value = ''; props.config.view = 'watchlist'; alertKey.value = key(item) } }] : []),
-    { label: 'Show only this category', icon: 'fas fa-filter', action: () => { query.value = ''; props.config.view = 'movers'; props.config.typeFilter = item.type } }
+    { label: 'Show only this category', icon: 'fas fa-filter', action: () => { query.value = ''; props.config.view = 'movers'; state.value.typeFilter = item.type } }
   ])
 }
 

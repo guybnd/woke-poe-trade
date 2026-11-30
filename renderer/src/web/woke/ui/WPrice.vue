@@ -5,7 +5,7 @@
       1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkText }}
     </template>
     <template v-else>
-      {{ text }}<img :src="coinSrc(useDivine ? 'div' : 'chaos')" :class="$style.coin" :alt="useDivine ? 'div' : 'c'">
+      {{ text }}<img :src="coinSrc(useDivine ? 'div' : small)" :class="$style.coin" :alt="useDivine ? 'div' : small === 'ex' ? 'ex' : 'c'">
     </template>
     <WThin v-if="thin && chaos != null" :title="typeof thin === 'string' ? thin : undefined" />
   </span>
@@ -32,17 +32,25 @@ const props = withDefaults(defineProps<{
   none?: string
   // A thin market: the shared "!" after the price (WThin); a string is its hover.
   thin?: boolean | string | null
-}>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false })
+  // PoE 2: an Exalted Orb's price in chaos. The small unit is then exalts
+  // ('chaos' as `unit` means exalts too). PoE 1 never passes it.
+  exalt?: number | null
+}>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false, exalt: null })
+
+const small = computed<'chaos' | 'ex'>(() => props.exalt != null && props.exalt > 0 ? 'ex' : 'chaos')
+// The price and the divine in the small unit.
+const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / props.exalt! : props.chaos)
+const divineAmount = computed(() => !props.divine ? null : small.value === 'ex' ? props.divine / props.exalt! : props.divine)
 
 const useDivine = computed(() => {
-  if (!props.divine || props.chaos == null || props.unit === 'chaos') return false
-  return props.unit === 'div' || worthADivine(props.chaos, props.divine)
+  if (!divineAmount.value || amount.value == null || props.unit === 'chaos') return false
+  return props.unit === 'div' || worthADivine(amount.value, divineAmount.value)
 })
 const text = computed(() => {
-  if (props.chaos == null) return ''
-  return formatAmount(useDivine.value ? props.chaos / props.divine! : props.chaos)
+  if (amount.value == null) return ''
+  return formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value)
 })
-const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(props.chaos, props.divine) : null)
+const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(amount.value, divineAmount.value) : null)
 const bulkText = computed(() => bulkN.value?.toLocaleString('en-US') ?? '')
 </script>
 
