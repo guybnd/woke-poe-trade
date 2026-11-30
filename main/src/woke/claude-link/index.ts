@@ -8,6 +8,7 @@ import { randomBytes } from 'crypto'
 import fs, { promises as fsp } from 'fs'
 import path from 'path'
 import { appPrefs, setAppPrefs } from '../app-prefs'
+import { activeGame } from '../game'
 import { dataDir, gameDataDir, readJson, readJsonStrict, safeName, writeAtomic, writeQueue } from '../data-files'
 import { admit, handleBody, type ServerInfo, type ToolDef } from './rpc'
 import { buildTools, INSTRUCTIONS, type AppConfigLike, type CharacterLike, type LinkDeps, type PassiveTreeInfo, type TreeNodeInfo } from './tools'
@@ -98,13 +99,16 @@ export function initClaudeLink ({ server, logger, op, register }: Deps): { turnO
     calls: calls.slice(0, 20)
   })
 
+  // One file for both games; each game's tools see only its own rows.
+  const ofThisGame = (s: ClaudeSuggestion) => (s.game ?? 'poe1') === activeGame()
   const suggestions = {
-    list: readSuggestions,
+    list: async () => (await readSuggestions()).filter(ofThisGame),
     add: async (kind: SuggestionKind, args: Record<string, unknown>, check: (key: string, value: unknown) => string | null) => {
       return await queued(async () => {
         const list = await readSuggestions()
-        if (list.filter(s => s.status === 'new').length >= MAX_OPEN) throw new Error(`${MAX_OPEN} suggestions are already waiting. Wait until the player answers some.`)
+        if (list.filter(s => s.status === 'new' && ofThisGame(s)).length >= MAX_OPEN) throw new Error(`${MAX_OPEN} suggestions are already waiting. Wait until the player answers some.`)
         const s = makeSuggestion(kind, args, randomBytes(8).toString('hex'), Date.now(), check)
+        if (activeGame() === 'poe2') s.game = 'poe2'
         const next = trimList([...list, s])
         await writeAtomic(suggestionsFile(), JSON.stringify(next))
         broadcast('claude-suggestions', next)
@@ -155,7 +159,16 @@ export function initClaudeLink ({ server, logger, op, register }: Deps): { turnO
 
   const open = async (): Promise<void> => {
     token = token || readKey()
-    tools = tools ?? buildTools(linkDeps)
+    if (!tools) {
+      let list = buildTools(linkDeps)
+      // PoE 2 gets its own list and wording; PoE 1 never loads it.
+      if (activeGame() === 'poe2') {
+        const { poe2Tools, POE2_INSTRUCTIONS } = await import('./poe2/tools.js')
+        list = poe2Tools(list, linkDeps)
+        info.instructions = POE2_INSTRUCTIONS
+      }
+      tools = list
+    }
     error = null
     const srv = createServer((req, res) => {
       const url = (req.url ?? '').split('?')[0]
