@@ -2,10 +2,11 @@
 // can be drawn as its icon (WPriceText.vue). raw is the unit's own text, kept
 // for screen readers and copying.
 
-export interface PricePart { text: string, unit?: 'c' | 'div', raw?: string }
+export interface PricePart { text: string, unit?: 'c' | 'div' | 'ex', raw?: string }
 
 // A unit only counts after a whole number or the word "per", and as a word of its own.
-const UNIT = /(?<![\p{L}\d.])(-?\d[\d,.]*|per)(\s?)(c|div)(?![\p{L}\d-])/gu
+// ex: PoE 2's Exalted Orb, only ever written after a number ("46 ex").
+const UNIT = /(?<![\p{L}\d.])(-?\d[\d,.]*|per)(\s?)(c|div|ex)(?![\p{L}\d-])/gu
 
 export function splitPriceText (s: string): PricePart[] {
   const out: PricePart[] = []
@@ -13,7 +14,7 @@ export function splitPriceText (s: string): PricePart[] {
   for (const m of s.matchAll(UNIT)) {
     if (m.index! > at) out.push({ text: s.slice(at, m.index) })
     const per = m[1] === 'per'
-    out.push({ text: per ? 'per ' : m[1], unit: m[3] as 'c' | 'div', raw: per ? m[3] : m[2] + m[3] })
+    out.push({ text: per ? 'per ' : m[1], unit: m[3] as 'c' | 'div' | 'ex', raw: per ? m[3] : m[2] + m[3] })
     at = m.index! + m[0].length
   }
   if (at < s.length) out.push({ text: s.slice(at) })
