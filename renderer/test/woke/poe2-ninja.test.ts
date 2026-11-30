@@ -84,11 +84,14 @@ describe('PoE 2 unique and item prices', () => {
 
   it('leaves out a price from one or two listings, and a row split by its own variant', () => {
     const core = { rates: { chaos: 8 }, primary: 'divine' }
-    const rows = itemRows('UniqueWeapon', { core, lines: [
-      { name: 'Redbeak', baseType: 'Shortsword', primaryValue: 5601, listingCount: 2 },
-      { name: 'Foo', baseType: 'Bow', variant: 'Foulborn', primaryValue: 90, listingCount: 50 },
-      { name: 'Foo', baseType: 'Bow', primaryValue: 1, listingCount: 50 }
-    ] })
+    const rows = itemRows('UniqueWeapon', {
+      core,
+      lines: [
+        { name: 'Redbeak', baseType: 'Shortsword', primaryValue: 5601, listingCount: 2 },
+        { name: 'Foo', baseType: 'Bow', variant: 'Foulborn', primaryValue: 90, listingCount: 50 },
+        { name: 'Foo', baseType: 'Bow', primaryValue: 1, listingCount: 50 }
+      ]
+    })
     expect(rows).toEqual([{ name: 'Foo', variant: 'Bow', chaos: 8 }])
   })
 
