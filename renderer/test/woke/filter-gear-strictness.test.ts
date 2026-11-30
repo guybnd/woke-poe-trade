@@ -2,7 +2,7 @@
 // whole ruler. Each level has its own Small/Normal/Big/Beam points, Small is
 // gone from Very strict on, and a player's drag is an offset that rides along.
 import { describe, it, expect } from 'vitest'
-import { GEAR_LADDER, lineOf, setLine, withLine, lineFollows, loudOf, loudSaved, defaultWeights, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
+import { GEAR_LADDER, GEAR_LOUD_DEFAULT, GEAR_NEED_DEFAULT, lineOf, setLine, setLoud, withLine, lineFollows, loudOf, loudSaved, defaultWeights, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { loudAt, stepOf } from '@/web/woke/loot-filter/weights'
 import { shownLevel, strictMult } from '@/web/woke/loot-filter/currency-weights'
 
@@ -51,6 +51,33 @@ describe('Gear step ladder', () => {
     w.loud = loudSaved([eff[0], eff[1] * 2, eff[2]], 5)
     expect(loudOf(w.loud, 5).map(pts)).toEqual([60, 78, 80])
     expect(loudOf(w.loud, 0).map(pts)).toEqual([38, 64, 80])
+  })
+
+  it('a step drag writes only that step and keeps the saved steps in order', () => {
+    const w = defaultWeights()
+    // Soft: Normal dragged up to Big (54) would save above Big at Strict.
+    setLoud(w, 0, 2 ** 5.4, 0)
+    expect(w.loud[1]).toBeGreaterThanOrEqual(w.loud[0])
+    expect(w.loud[2]).toBe(GEAR_LOUD_DEFAULT[2])
+    expect(normalizeWeights({ ...w }).loud).toEqual(w.loud)
+    const v = defaultWeights()
+    setLoud(v, 2, 2 ** 8.5, 5)
+    expect(v.loud.slice(0, 2)).toEqual(GEAR_LOUD_DEFAULT.slice(0, 2))
+  })
+
+  it('where Small is hidden a line drag never loses a lowered offset', () => {
+    const w = defaultWeights()
+    setLine(w, 2 ** 1.6, 0)
+    expect(pts(lineOf(w, 0))).toBe(16)
+    setLine(w, 2 ** 5.0, 5)
+    expect(pts(lineOf(w, 0))).toBe(16)
+    expect(pts(lineOf(w, 5))).toBe(60)
+  })
+
+  it('an old untouched default line takes the new default', () => {
+    const w = normalizeWeights({ on: true, need: 4, lineV: 0 } as never)
+    lineFollows(w, 2)
+    expect(w.need).toBe(GEAR_NEED_DEFAULT)
   })
 
   it('withLine keeps weights and pins, moves line and steps', () => {

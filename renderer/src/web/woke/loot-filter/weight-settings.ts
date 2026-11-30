@@ -386,12 +386,25 @@ export const GEAR_LOUD_DEFAULT: readonly number[] = REF.slice(1).map(p => Number
 // Normal, Big and Beam in use at this level.
 export function loudOf (loud: readonly number[], level: number): number[] {
   const r = rung(level)
-  return loud.map((x, i) => clampLine(x * fromPts(r[i + 1] - REF[i + 1])))
+  return loud.map((x, i) => Math.min(NEED_MAX * 64, Math.max(NEED_MIN, Number((x * fromPts(r[i + 1] - REF[i + 1])).toPrecision(4)))))
 }
 // The saved Normal, Big and Beam that put them at `eff` at this level.
 export function loudSaved (eff: readonly number[], level: number): number[] {
   const r = rung(level)
   return eff.map((x, i) => Number((x * fromPts(REF[i + 1] - r[i + 1])).toPrecision(4)))
+}
+// Saves one step (0 Normal, 1 Big, 2 Beam) dragged to `eff` at this level:
+// only that one is written, and the saved steps stay in order (the ladder's
+// gaps differ by level, so an in-order drag at Soft could cross at Strict).
+// Where Small is hidden and the line was raised over Normal, Normal shows at
+// the line, so a drag there takes the raise off.
+export function setLoud (w: { need: number, loud: number[], lineV?: number }, i: number, eff: number, level: number) {
+  if (i === 0 && rung(level)[0] == null) eff /= fromPts(Math.max(0, pts(w.need) - REF[0]))
+  const out = [...w.loud]
+  out[i] = loudSaved([eff, eff, eff], level)[i]
+  for (let j = i + 1; j < out.length; j++) out[j] = Math.max(out[j], out[j - 1])
+  for (let j = i - 1; j >= 0; j--) out[j] = Math.min(out[j], out[j + 1])
+  w.loud = out
 }
 // The line in use (where Small starts) at this level. Where Small is hidden
 // it sits on Normal, or over it by as much as the player raised the line.
@@ -401,10 +414,15 @@ function gearLineAt (need: number, loud: readonly number[], level: number): numb
   if (r[0] == null) return clampLine(loudOf(loud, level)[0] * fromPts(Math.max(0, off)))
   return clampLine(fromPts(r[0] + off))
 }
-// The saved `need` that puts the line at `line` at this level.
-function gearNeedAt (line: number, loud: readonly number[], level: number): number {
+// The saved `need` that puts the line at `line` at this level. Where Small
+// is hidden, a line at or under Normal keeps a lowered offset as it was.
+function gearNeedAt (line: number, loud: readonly number[], level: number, was?: number): number {
   const r = rung(level)
-  if (r[0] == null) return clampSaved(fromPts(REF[0] + Math.max(0, pts(line) - pts(loudOf(loud, level)[0]))))
+  if (r[0] == null) {
+    const over = pts(line) - pts(loudOf(loud, level)[0])
+    if (over <= 0) return was != null && pts(was) <= REF[0] ? was : GEAR_NEED_DEFAULT
+    return clampSaved(fromPts(REF[0] + over))
+  }
   return clampSaved(fromPts(REF[0] + pts(line) - r[0]))
 }
 // The settings with the line and steps in use at this level.
@@ -421,14 +439,15 @@ export function lineOf (w: { need: number, lineV?: number, loud?: readonly numbe
 }
 // Sets the line in use at this level, as an offset over the ladder.
 export function setLine (w: { need: number, lineV?: number, loud?: readonly number[] }, line: number, level: number) {
-  w.need = gearNeedAt(line, w.loud ?? GEAR_LOUD_DEFAULT, level)
+  w.need = gearNeedAt(line, w.loud ?? GEAR_LOUD_DEFAULT, level, w.lineV === 1 ? w.need : undefined)
   w.lineV = 1
 }
 // Once, when the filter's level is known: a saved line stays where it is at
 // that level, as an offset over it; the old default line keeps its offset.
 export function lineFollows (w: { need: number, lineV?: number, loud?: readonly number[] }, level: number) {
   if (w.lineV === 1) return
-  if (w.need !== STAGE_NEED[REF_LEVEL]) w.need = gearNeedAt(w.need, w.loud ?? GEAR_LOUD_DEFAULT, level)
+  // The old untouched default (+20 at Strict) takes the new one.
+  w.need = w.need === STAGE_NEED[REF_LEVEL] ? GEAR_NEED_DEFAULT : gearNeedAt(w.need, w.loud ?? GEAR_LOUD_DEFAULT, level)
   w.lineV = 1
 }
 

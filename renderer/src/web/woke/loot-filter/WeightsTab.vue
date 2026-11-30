@@ -198,7 +198,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, loudSaved, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_LADDER, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -243,7 +243,8 @@ const view = computed(() => {
   const loud = [...wl.value.loud]
   const d = drag.value
   if (!d) return { need, loud }
-  if (d.key === 0) return { need: clampNeed(d.p), loud }
+  // Where Small is hidden the line never goes under Normal.
+  if (d.key === 0) return { need: GEAR_LADDER[Math.max(0, Math.min(6, Math.round(lineLevel.value)))][0] == null ? Math.max(clampNeed(d.p), loud[0]) : clampNeed(d.p), loud }
   loud[d.key - 1] = clampLoud(d.key - 1, d.p)
   return { need, loud }
 })
@@ -449,9 +450,7 @@ function clampLoud (key: number, p: number) {
 }
 function setHandle (key: number, p: number) {
   if (key === 0) { needPoints.value = p; return }
-  const l = [...wl.value.loud]
-  l[key - 1] = clampLoud(key - 1, p)
-  w.value.loud = loudSaved(l, lineLevel.value)
+  setLoud(w.value, key - 1, clampLoud(key - 1, p), lineLevel.value)
 }
 // While a handle is dragged only the ruler and its shares move.
 function previewHandle (key: number | null, p: number) { drag.value = key == null ? null : { key, p } }
