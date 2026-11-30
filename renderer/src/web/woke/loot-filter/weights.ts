@@ -130,7 +130,7 @@ export function termsOf (it: WeightItem): WeightKey[] {
   else if (it.links === 4) out.push('l4')
   if (it.influenced) out.push('infl')
   if (it.eldritch) out.push('eld')
-  if (it.quality >= 24) out.push('qual')
+  if (it.quality > 20) out.push(`q${Math.min(30, Math.floor(it.quality))}` as WeightKey)
   if (it.fractured) out.push('fract')
   if (it.synthesised) out.push('synth')
   if (it.fated) out.push('fated')
@@ -225,7 +225,8 @@ const MARKS: Mark[] = [
   { key: 'infl', yes: [c('HasInfluence', '', INFLUENCES)] },
   { key: 'eld', yes: [c('HasSearingExarchImplicit', '>=', [1])] },
   { key: 'eld', yes: [c('HasEaterOfWorldsImplicit', '>=', [1])] },
-  { key: 'qual', yes: [c('Quality', '>=', [24])] },
+  // Quality per %: 21 to 29 exactly, 30 and up.
+  ...([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]).map(n => ({ key: `q${n}` as WeightKey, yes: [c('Quality', n === 30 ? '>=' : '', [n])] })),
   { key: 'fract', yes: [T('FracturedItem')] },
   { key: 'synth', yes: [T('SynthesisedItem')] },
   { key: 'fated', yes: [T('Fated')] },
@@ -245,7 +246,7 @@ const MARK_NOT: Partial<Record<WeightKey, FilterCondition[]>> = {
   l4: [c('LinkedSockets', '<', [4])],
   infl: [c('HasInfluence', '', ['None'])],
   eld: [c('HasSearingExarchImplicit', '<', [1]), c('HasEaterOfWorldsImplicit', '<', [1])],
-  qual: [c('Quality', '<', [24])],
+  ...Object.fromEntries([21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(n => [`q${n}`, [c('Quality', '<', [n])]])),
   fract: [F('FracturedItem')],
   synth: [F('SynthesisedItem')],
   fated: [F('Fated')],
@@ -259,7 +260,9 @@ const MARK_NOT: Partial<Record<WeightKey, FilterCondition[]>> = {
 export function idUnmarked (m: Record<WeightKey, number>): FilterCondition[] {
   const up = upMarks(m).filter(k => MARK_NOT[k])
   const links = (['l4', 'l5', 'l6'] as WeightKey[]).find(k => up.includes(k))
-  return [...(links ? MARK_NOT[links]! : []), ...up.filter(k => !k.startsWith('l')).flatMap(k => MARK_NOT[k]!)]
+  // Quality per %, like links: under the lowest % that counts.
+  const qual = up.find(k => /^q\d+$/.test(k))
+  return [...(links ? MARK_NOT[links]! : []), ...(qual ? MARK_NOT[qual]! : []), ...up.filter(k => !k.startsWith('l') && !/^q\d+$/.test(k)).flatMap(k => MARK_NOT[k]!)]
 }
 // ---- Look channels: border, background, text colour ----------------------
 // Each channel is a ranked list (settings.look): the first thing on it an
@@ -375,11 +378,20 @@ function lookOf (it: WeightItem, ch: LookChannel, list: readonly LookKey[], step
 
 // The step a rare lands on: its score's, or Small at least when a pinned
 // row ("always show") is one of its terms.
-export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud'>): Step {
-  const step = stepOf(weightOf(it, w.mult), w.need, w.loud)
-  if (step > 0 || !w.always.length) return step
+// The multipliers in use: a row turned off counts as ×1 (a mark then has no
+// rules at all), whatever was typed into it.
+export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly WeightKey[] }): Record<WeightKey, number> {
+  if (!w.off?.length) return w.mult
+  return { ...w.mult, ...Object.fromEntries(w.off.map(k => [k, 1])) }
+}
+// Pins on rows that are off don't pin.
+const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => w.off?.length ? w.always.filter(k => !w.off!.includes(k)) : w.always
+export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud'> & { off?: readonly WeightKey[] }): Step {
+  const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
+  const pins = livePins(w)
+  if (step > 0 || !pins.length) return step
   const has = new Set(termsOf(it))
-  return w.always.some(k => has.has(k)) ? 1 : 0
+  return pins.some(k => has.has(k)) ? 1 : 0
 }
 
 // The look the filter gives this item at this step: the step's loudness and
@@ -607,7 +619,8 @@ function know (rule: FilterCondition[], alt: FilterCondition[]): 'yes' | 'no' | 
   return all ? 'yes' : '?'
 }
 
-export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGroup[] = []): Compiled {
+export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGroup[] = []): Compiled {
+  const w = wIn.off?.length ? { ...wIn, mult: liveMult(wIn), always: [...livePins(wIn)] } : wIn
   const m = w.mult
   const up = upMarks(m)
   const ILVL: Array<[number, WeightKey]> = [[86, 'i86'], [83, 'i83'], [75, 'i75'], [68, 'i68']]
@@ -928,11 +941,18 @@ export function compileWeights (w: WeightSettings, bases: BaseRow[], ids: IdGrou
     // A pinned mark, after its last rules: whatever has it and wasn't shown
     // scores less everywhere below (marks go biggest first, the rest has
     // none), so it shows Small here instead of at every Hide below.
-    if (!w.always.includes(x.key) || ups[i + 1]?.key === x.key) return
-    for (const y of MARKS.filter(z => z.key === x.key)) {
-      for (const p of ss[0].parts) emit([...y.yes, F('Corrupted'), F('Mirrored'), ...p.conds], 1, `${p.note ? `${p.note}, ` : ''}always: ${WEIGHT_LABEL[x.key].toLowerCase()}`)
+    if (w.always.includes(x.key) && ups[i + 1]?.key !== x.key) {
+      for (const y of MARKS.filter(z => z.key === x.key)) {
+        for (const p of ss[0].parts) emit([...y.yes, F('Corrupted'), F('Mirrored'), ...p.conds], 1, `${p.note ? `${p.note}, ` : ''}always: ${WEIGHT_LABEL[x.key].toLowerCase()}`)
+      }
+      bare.add(x.key)
     }
-    bare.add(x.key)
+    // White or magic with a mark lighter than the plain crafting base cut:
+    // the rest's crafting rules (no mark counts there) would count it
+    // heavier than it is, so what the mark's rules didn't show hides here.
+    if (m[x.key] < m.wc && ups[i + 1]?.key !== x.key) {
+      for (const y of MARKS.filter(z => z.key === x.key)) hide([...y.yes, F('Corrupted'), F('Mirrored'), c('Rarity', '', ['Normal', 'Magic'])], `${WEIGHT_LABEL[x.key].toLowerCase()}, white or magic`)
+    }
   })
   // The rest (no mark counts): rares, then white and magic, whose plain
   // crafting bases (not the exotic ones) take their own cut.
