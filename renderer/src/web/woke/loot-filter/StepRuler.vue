@@ -206,7 +206,7 @@ const chaosText = (v: number) => {
 .nameBtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0 4px; color: inherit; font: inherit; cursor: pointer; min-width: 0; height: 100%; flex: 1; justify-content: center; }
 .pen { font-size: var(--w-fs-xs); opacity: 0; transition: opacity .12s; }
 .nameBtn:hover .pen, .nameBtn:focus-visible .pen, .cur .pen { opacity: 1; }
-.eye { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; margin-left: 3px; border: 0; background: none; color: currentColor; font-size: 11px; cursor: pointer; flex: none; }
+.eye { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; margin-left: 3px; border: 0; background: none; color: currentColor; font-size: var(--w-fs-xs); cursor: pointer; flex: none; }
 .eye:hover, .eye:focus-visible { box-shadow: 0 0 0 2px var(--w-accent, #c8a565); outline: none; }
 .eyeOff { opacity: .8; }
 .bar { position: relative; height: 24px; margin-top: 2px; }
