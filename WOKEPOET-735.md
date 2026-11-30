@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-735
 title: 'PoE2 6: PoB features with PoB for PoE2'
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@GUY-PC poe2-pob
+updatedBy: Event Horizon
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -60,10 +60,16 @@ history:
     to: In Progress
     user: claude-code@GUY-PC poe2-pob
     date: '2026-11-30T20:06:15.113Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-30T20:36:33.950Z'
+    comment: Claim by claude-code@GUY-PC poe2-pob expired (no heartbeat for 30 min)
+    id: a-2026-11-30t20-36-33-950z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-30T20:36:34.326Z'
 needsAction: null
-claim:
-  holder: claude-code@GUY-PC poe2-pob
-  claimedAt: '2026-11-30T20:06:15.113Z'
-  expiresAt: '2026-11-30T20:36:15.113Z'
 ---
 
