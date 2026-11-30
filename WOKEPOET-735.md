@@ -1,19 +1,40 @@
 ---
 id: WOKEPOET-735
 title: 'PoE2 6: PoB features with PoB for PoE2'
-status: Todo
+status: In Progress
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@GUY-PC poe2-pob
 parentId: WOKEPOET-729
 history:
   - type: activity
     user: Agent
     date: '2026-11-29T01:11:05.802Z'
+    comment: Created ticket.
+    id: a-2026-11-29t01-11-05-802z
+  - type: activity
+    user: Agent
+    date: '2026-11-29T01:11:05.802Z'
     comment: Created as subtask of WOKEPOET-729.
+    id: a-2026-11-29t01-11-05-802z
+  - type: activity
+    user: claude-code@GUY-PC poe2-pob
+    date: '2026-11-30T18:11:39.703Z'
+    comment: Claimed by claude-code@GUY-PC poe2-pob
+    id: a-2026-11-30t18-11-39-703z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@GUY-PC poe2-pob
+    date: '2026-11-30T18:11:39.703Z'
+needsAction: null
+claim:
+  holder: claude-code@GUY-PC poe2-pob
+  claimedAt: '2026-11-30T18:11:39.703Z'
+  expiresAt: '2026-11-30T18:41:39.703Z'
 ---
 
