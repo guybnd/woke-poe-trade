@@ -189,7 +189,7 @@ const edge = (x: number) => x < 6 ? 'left' : x > 94 ? 'right' : 'mid'
 .stretch + .stretch { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .7); }
 /* The bright needle: tall, with a gold knob; the faint one: thin and dim. */
 .needle { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--w-gold-hi, #e6c98a); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); transition: left .12s; pointer-events: none; z-index: 2; }
-.needle::after { content: ''; position: absolute; top: -4px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(#ffe6a8, #b07a2a); box-shadow: 0 0 0 1px #000; }
+.needle::after { content: ''; position: absolute; top: -4px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(#ffe6a8, #b07a2a); box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .needle.dim { top: 2px; bottom: 2px; width: 0; margin-left: 0; background: none; border-left: 1px solid rgba(255, 255, 255, .5); box-shadow: none; }
 .needle.dim::after { content: none; }
 /* Something to grab: a few px either side, a grab cursor. */

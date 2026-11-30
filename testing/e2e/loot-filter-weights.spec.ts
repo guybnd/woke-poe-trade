@@ -244,6 +244,8 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   const dimN = card.locator('[data-ruler-needle="dim"]')
   const mainN = card.locator('[data-ruler-needle="main"]')
   const cx = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width / 2 }
+  // The needles slide (.12s) after the swap: wait till they're still.
+  await expect.poll(async () => { const a = await cx(dimN); await page.waitForTimeout(80); return Math.abs(await cx(dimN) - a) }).toBeLessThan(0.5)
   const d0 = await cx(dimN)
   const m0 = await cx(mainN)
   const dy = (await dimN.boundingBox())!.y + 4

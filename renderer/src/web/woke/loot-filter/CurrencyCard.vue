@@ -648,7 +648,7 @@ const held = ref(false)
 // drag started on the faint needle made the bright one jump there). The
 // bias scales both piles alike, so the needle you grabbed follows the
 // pointer and the other moves with it.
-let dragFrom: { pct: number, v: number } | null = null
+let dragFrom: { pct: number, v: number, n: number, w: number } | null = null
 function pointerWorth (e: PointerEvent): number | null {
   const el = rulerEl.value?.barEl
   if (!el) return null
@@ -656,30 +656,57 @@ function pointerWorth (e: PointerEvent): number | null {
   if (!box.width) return null
   return worthAt((e.clientX - box.left) / box.width * 100)
 }
+// A pile of n at a bias of pct (the level being dragged): a stack's worth
+// isn't straight in its price (stackPow), so the bias is solved for.
+function worthAtPct (pct: number, n: number): number {
+  const i = it.value
+  if (!i) return 0
+  const m = level.value === 'item' ? pct / 100 * (dragSec.value != null ? dragSec.value / secPct.value : 1) : itemPct.value / 100 * pct / secPct.value
+  return pileWorth({ chaos: base.value * m * sizeCutNow(i, eff.value), full: i.full }, n, eff.value.from[1])
+}
+function pctFor (target: number, n: number): number {
+  let lo = BIAS_MIN
+  let hi = BIAS_MAX
+  for (let k = 0; k < 30; k++) {
+    const mid = (lo + hi) / 2
+    if (worthAtPct(mid, n) < target) lo = mid
+    else hi = mid
+  }
+  return Math.round((lo + hi) / 2 / 5) * 5
+}
 function dragAt (e: PointerEvent) {
   const v = pointerWorth(e)
   if (!dragFrom || v == null || !(dragFrom.v > 0)) return
-  const pct = Math.min(BIAS_MAX, Math.max(BIAS_MIN, Math.round(dragFrom.pct * v / dragFrom.v / 5) * 5))
+  const pct = Math.min(BIAS_MAX, Math.max(BIAS_MIN, pctFor(dragFrom.w * v / dragFrom.v, dragFrom.n)))
   if (level.value === 'item') dragItem.value = pct
   else dragSec.value = pct
 }
 function dragStart (e: PointerEvent) {
   if (!canDrag.value || e.button !== 0) return
   const v = pointerWorth(e)
-  if (v == null) return
+  const el = rulerEl.value?.barEl
+  if (v == null || !el) return
+  // The needle nearest the press is the one that follows the pointer.
+  const box = el.getBoundingClientRect()
+  const at = (e.clientX - box.left) / box.width * 100
+  const near = twoPiles.value && Math.abs(tl.value.x(otherWorth.value) - at) < Math.abs((markAt.value ?? 0) - at)
+  const n = near ? otherN.value : pile.value
+  const pct = level.value === 'item' ? itemPct.value : secPct.value
   held.value = true
-  dragFrom = { pct: level.value === 'item' ? itemPct.value : secPct.value, v }
+  dragFrom = { pct, v, n, w: worthAtPct(pct, n) }
   ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
 }
 function dragMove (e: PointerEvent) { if (held.value) dragAt(e) }
 function dragEnd () {
   if (!held.value) return
   held.value = false
+  dragFrom = null
   const v = level.value === 'item' ? dragItem.value : dragSec.value
   if (v != null) commitPct(v)
 }
 function dragCancel () {
   held.value = false
+  dragFrom = null
   dragItem.value = null
   dragSec.value = null
 }
