@@ -1,9 +1,12 @@
 // PoE 2 offers Exalted, Divine and Chaos everywhere a price check asks which
 // currency (Guy's pick P2 A, 2026-12-01). PoE 1 keeps Chaos and Divine.
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { currencySteps, currencyCoins, currencyTitle, currencyWhat, hasCurrencyChoice, nextCurrencyView, inCurrency } from '@/web/woke/price-insight/price-currency'
 import { bulkHave, bulkSides, defaultBulkCurr, ninjaRatio } from '@/web/woke/price-insight/bulk-sides'
 import { pickBulkMarket, pickCheapestMarket, buildBulkInsight } from '@/web/woke/price-insight/bulk-insight'
+import { poe2DefaultCurrency, setPoe2DefaultCurrency } from '@/web/price-check/trade/poe2-currency'
 
 describe('results bar currency chip', () => {
   it('steps All, Exalted, Divine, Chaos in PoE 2', () => {
@@ -97,5 +100,39 @@ describe('the cheaper market, three ways', () => {
     expect(pickBulkMarket(side(30, 5), side(0.1, 5), 200)).toBe('xchgStable')
     expect(pickBulkMarket(side(10, 5), side(0.1, 5), 200)).toBe('xchgChaos')
     expect(pickBulkMarket({ insight: null, total: 4 }, { insight: null, total: 4 }, 200)).toBe('xchgChaos')
+  })
+})
+
+describe('a search for exalts or divines', () => {
+  it('has no Chaos step on the chip', () => {
+    expect(currencyCoins(true, 'exalted_divine')).toEqual(['exalted', 'divine'])
+    expect(nextCurrencyView('divine', true, 'exalted_divine')).toBe('all')
+    expect(currencyTitle('all', 'exalted_divine', true)).toMatch(/Click to change: All, Exalted, Divine\./)
+    expect(currencyCoins(false, 'exalted_divine')).toEqual(['chaos', 'divine'])
+  })
+})
+
+describe('PoE 2\'s default listing currency', () => {
+  const fresh = () => ({ widgets: [{ wmType: 'price-check', defaultCurrency: 'chaos_divine' as string | null }], woke: { setupDone: true, off: [] as string[] } })
+
+  it('is any currency on a fresh profile', () => {
+    expect(poe2DefaultCurrency(fresh())).toBeNull()
+  })
+
+  it('is saved apart from PoE 1\'s, which it never touches', () => {
+    const config = fresh()
+    for (const v of ['exalted_divine', 'exalted', null]) {
+      setPoe2DefaultCurrency(config, v)
+      expect(poe2DefaultCurrency(config)).toBe(v)
+      expect(config.widgets[0].defaultCurrency).toBe('chaos_divine')
+    }
+  })
+
+  it('the settings page and the check read it in PoE 2 only', () => {
+    const src = (f: string) => readFileSync(path.resolve(__dirname, '../../src/web', f), 'utf8')
+    const settings = src('price-check/settings-price-check.vue')
+    expect(settings).toContain('get currency () { return poe2 ? poe2DefaultCurrency(props.config) : configWidget.value.defaultCurrency }')
+    expect(settings).toMatch(/if \(poe2\) setPoe2DefaultCurrency\(props\.config, value\)\s+else configWidget\.value\.defaultCurrency = value/)
+    expect(src('price-check/CheckedItem.vue')).toContain('(isPoe2Data() ? poe2DefaultCurrency(AppConfig()) : widget.value.defaultCurrency)')
   })
 })

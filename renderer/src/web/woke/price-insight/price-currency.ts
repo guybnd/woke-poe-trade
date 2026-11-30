@@ -20,13 +20,15 @@ export const POE2_CURRENCY_STEPS: ReadonlyArray<{ value: CurrencyView, label: st
   { value: 'chaos', label: 'Chaos', what: 'chaos' }
 ]
 
-export function currencySteps (poe2 = isPoe2Data()) {
-  return poe2 ? POE2_CURRENCY_STEPS : CURRENCY_STEPS
+/** The chip's steps; a PoE 2 search for exalts or divines (`searched`) has no Chaos step, always empty. */
+export function currencySteps (poe2 = isPoe2Data(), searched?: string | null) {
+  if (!poe2) return CURRENCY_STEPS
+  return searched === 'exalted_divine' ? POE2_CURRENCY_STEPS.filter(s => s.value !== 'chaos') : POE2_CURRENCY_STEPS
 }
 
 /** The chip's coins, in step order (trade currency ids). */
-export function currencyCoins (poe2 = isPoe2Data()): CurrencyView[] {
-  return currencySteps(poe2).filter(s => s.value !== 'all').map(s => s.value)
+export function currencyCoins (poe2 = isPoe2Data(), searched?: string | null): CurrencyView[] {
+  return currencySteps(poe2, searched).filter(s => s.value !== 'all').map(s => s.value)
 }
 
 /** "divines", "chaos", "exalts": listings priced in that currency. */
@@ -46,8 +48,8 @@ export function hasCurrencyChoice (searched: string | null | undefined, poe2 = i
   return searched == null || searched === 'chaos_divine' || (poe2 && searched === 'exalted_divine')
 }
 
-export function nextCurrencyView (now: CurrencyView, poe2 = isPoe2Data()): CurrencyView {
-  const steps = currencySteps(poe2)
+export function nextCurrencyView (now: CurrencyView, poe2 = isPoe2Data(), searched?: string | null): CurrencyView {
+  const steps = currencySteps(poe2, searched)
   const at = steps.findIndex(step => step.value === now)
   return steps[(at + 1) % steps.length].value
 }
@@ -57,7 +59,7 @@ export function inCurrency (listing: { priceCurrency: string }, view: CurrencyVi
 }
 
 export function currencyTitle (view: CurrencyView, searched: string | null | undefined, poe2 = isPoe2Data()): string {
-  const steps = currencySteps(poe2)
+  const steps = currencySteps(poe2, searched)
   const step = steps.find(s => s.value === view) ?? steps[0]
   const now = view === 'all'
     ? (searched == null || (poe2 && searched === 'chaos_divine') ? 'Showing listings in every currency.'

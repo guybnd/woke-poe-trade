@@ -31,13 +31,13 @@ import WInfo from '../ui/WInfo.vue'
 import WPriceText from '../ui/WPriceText.vue'
 import PriceArt from './PriceArt.vue'
 import { isPoe2Data } from '@/assets/data'
-
-// PoE 2 marks a Greater/Perfect orb's tier on the item's art (P12).
-const poe2 = isPoe2Data()
 import { computed, shallowRef, watch } from 'vue'
 import type { Confidence } from './insight'
 import { bulkAmount, spreadText, JUNK_OVER_NINJA } from './bulk-insight'
 import type { BulkInsight } from './bulk-insight'
+
+// PoE 2 marks a Greater/Perfect orb's tier on the item's art (P12).
+const poe2 = isPoe2Data()
 
 const props = defineProps<{
   insight: BulkInsight | null

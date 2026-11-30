@@ -118,10 +118,11 @@ export default defineComponent({
       if (!trend) return
 
       // woke: a Divine Orb in the small unit, PoE 2's exalts (small-unit.ts).
-      const ex = exaltRate.value
+      // An Exalted Orb in chaos, never "1 ex".
+      const ex = props.item.info.refName === 'Exalted Orb' ? undefined : exaltRate.value
       const price = (props.item.info.refName === 'Divine Orb')
         ? (ex ? { min: trend.chaos / ex, max: trend.chaos / ex, currency: 'ex' as const } : { min: trend.chaos, max: trend.chaos, currency: 'chaos' as const })
-        : autoCurrency(trend.chaos)
+        : ex || !exaltRate.value ? autoCurrency(trend.chaos) : { min: trend.chaos, max: trend.chaos, currency: 'chaos' as const }
 
       return {
         price: price,

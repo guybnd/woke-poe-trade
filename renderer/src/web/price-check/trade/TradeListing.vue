@@ -759,7 +759,7 @@ export default defineComponent({
     // Listings, not rows: how many the trade site returned in that currency.
     const currencyCount = computed(() => fetchResults.value.filter(r => r != null && fits(r) && inCurrency(r, currencyView.value)).length)
     async function stepCurrency () {
-      currency.value = nextCurrencyView(currency.value)
+      currency.value = nextCurrencyView(currency.value, undefined, props.filters.trade.currency)
       currencyNote.value = ''
       if (currency.value === 'all') return
       // Too few in that currency: load more pages of the same search, as Bulk does.
@@ -1027,8 +1027,8 @@ export default defineComponent({
       stepCurrency,
       currencyTitle: computed(() => currencyTitle(currencyView.value, props.filters.trade.currency)),
       // PoE 2: Exalted, Divine, Chaos (pick P2 A); PoE 1: Chaos, Divine.
-      chipCoins: currencyCoins(),
-      currencyLabel: computed(() => currencySteps().find(s => s.value === currencyView.value)?.label ?? 'All'),
+      chipCoins: computed(() => currencyCoins(undefined, props.filters.trade.currency)),
+      currencyLabel: computed(() => currencySteps(undefined, props.filters.trade.currency).find(s => s.value === currencyView.value)?.label ?? 'All'),
       currencyWhat: (v: CurrencyView) => currencyWhat(v),
       shortList,
       valdoShort,

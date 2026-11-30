@@ -38,12 +38,14 @@ export default defineComponent({
       const one = findPriceByQuery(getDetailsId(props.item)!)!
 
       // woke: PoE 2's small unit is the exalt (small-unit.ts): "0 chaos" said nothing there.
-      const ex = exaltRate.value
+      // An Exalted Orb in chaos, never "N ex".
+      const ex = props.item.info.refName === 'Exalted Orb' ? undefined : exaltRate.value
       const price = (props.item.info.refName === 'Divine Orb')
         ? (ex ? { min: n * one.chaos / ex, max: n * one.chaos / ex, currency: 'ex' as const } : { min: n * one.chaos, max: n * one.chaos, currency: 'chaos' as const })
-        : autoCurrency(n * one.chaos)
+        : ex || !exaltRate.value ? autoCurrency(n * one.chaos) : { min: n * one.chaos, max: n * one.chaos, currency: 'chaos' as const }
 
-      return `${displayRounding(price.min)} ${price.currency}`
+      // A few Exalted Orbs are a fraction of a chaos: "1/6", not "0".
+      return `${displayRounding(price.min, !ex && !!exaltRate.value && price.min < 1)} ${price.currency}`
     }
 
     const { t } = useI18n()
