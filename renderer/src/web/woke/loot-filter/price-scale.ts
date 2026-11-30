@@ -24,7 +24,28 @@ export function vOf (sc: PriceScale, x: number): number {
   return sc.lo * (sc.hi / sc.lo) ** t
 }
 
-export interface RulerSeg { key: number, a: number, b: number, name: string, css: Record<string, string>, off?: boolean, cur?: boolean, title?: string }
+export interface RulerSeg {
+  key: number
+  a: number
+  b: number
+  name: string
+  // The step's label look: background, color, borderColor.
+  css: Record<string, string>
+  off?: boolean
+  cur?: boolean
+  title?: string
+  // Squeezed out by the line (greyed tag, hatched stretch), or Faint's zone.
+  ghost?: boolean
+  zone?: boolean
+  // Hatch in its edge colour over its own colour (a dark step, Small).
+  lightEdge?: boolean
+  // The step's on/off eye on its tag; a tag that opens the step's settings.
+  eye?: { on: boolean, label: string, title?: string, attrs?: Record<string, unknown> }
+  clickable?: boolean
+  tagAttrs?: Record<string, unknown>
+  nameAttrs?: Record<string, unknown>
+  stretchAttrs?: Record<string, unknown>
+}
 
 // The steps' segments: Faint (under Small), then Small to Tink, each from its
 // start to the next one's.

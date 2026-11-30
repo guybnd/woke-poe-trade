@@ -1,47 +1,22 @@
 <template>
-  <!-- The steps as one price ruler (Guy's pick B): a log bar coloured by step,
-       a handle where each step starts, its name in its look over it. Hover a
-       name for the pencil; click it for that step's look and switch. -->
-  <div :class="$style.ruler" role="group" :aria-label="gold ? 'Gold pile size where each step starts' : `${pfx}Where each step starts`" :data-currency-ruler="gold ? undefined : ''" :data-gold-ruler="gold ? '' : undefined">
-    <!-- The label bar (Guy's R1, 2026-11-30): each step in its real label
-         look, as wide as its price range, its name inside (click for its look
-         and sound); the handles at the joins, the prices under them. -->
-    <div ref="bar" :class="$style.bar">
-      <!-- Every step in exactly one tile, left to right, no gaps (Guy
-           2026-11-30): Faint, the steps Strictness squeezes out side by side
-           in the zone under the line, then the steps that show. -->
-      <template v-for="t in tiled.tiles" :key="`${t.ghost ? 'g' : 's'}${t.step}`">
-        <span v-if="!t.ghost" :ref="el => segEl(t.step, el)" :class="[$style.seg, { [$style.segOff]: isOff(t.step as CStep), [$style.zone]: t.step === 0, [$style.cur]: open === t.step }]" :style="{ left: `${t.a}%`, width: `${t.b - t.a}%`, ...segCss(t.step as CStep) }" :data-ruler-tile="t.step">
-          <!-- The step's on/off (Guy's D1, 2026-11-30): an eye, crossed when off. -->
-          <button v-if="hasEye(t.step)" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(t.step as CStep) }]" role="switch" :aria-checked="!isOff(t.step as CStep)"
-            :aria-label="`${pfx}Show ${CSTEP_NAMES[t.step]}`" :title="isOff(t.step as CStep) ? `${CSTEP_NAMES[t.step]}: off · click to turn on` : `${CSTEP_NAMES[t.step]}: on · click to turn off`" :data-currency-step-dot="page || pageName ? undefined : t.step" @click="eyeClick(t.step as CStep)"><i :class="isOff(t.step as CStep) ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true" /></button>
-          <button type="button" :class="$style.nameBtn" :title="title(t.step as CStep)" :aria-label="t.step === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[t.step]} look and sound`" :aria-expanded="open === t.step" aria-haspopup="dialog"
-            :data-currency-step="page || pageName ? undefined : t.step" @click="open = open === t.step ? null : t.step as CStep">
-            <span :class="$style.nm" data-ruler-name>{{ nameOf(t.step, t.short) }}</span><i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
-          </button>
-        </span>
-        <!-- A step Strictness squeezes out (its line above its price): greyed
-             and struck in the zone under the line; a click turns it on here. -->
-        <span v-else :class="$style.ghost" :style="{ left: `${t.a}%`, width: `${t.b - t.a}%`, ...segCss(t.step as CStep) }" :title="ghostTitle(t.step)" :data-currency-step-squeezed="t.step" :data-ruler-tile="t.step">
-          <!-- The same on/off dot as every step (Guy 2026-11-30: reuse it). -->
-          <button v-if="toggles" type="button" :class="[$style.eye, $style.eyeOff]" role="switch" :aria-checked="false" :aria-label="`${pfx}Show ${CSTEP_NAMES[t.step]}`"
-            :title="`${ghostTitle(t.step)} · click to turn on`" @click="ghostClick(t.step as CStep)"><i class="fas fa-eye-slash" aria-hidden="true" /></button>
-          <span :class="$style.ghostName" data-ruler-name>{{ nameOf(t.step, t.short) }}</span>
-        </span>
+  <!-- A step price ruler on the one ruler (LootRuler, Guy's pick A "Track
+       and tags", 2026-11-30): each step a stretch at its price width, its tag
+       (eye, name) over it, a gold handle on each join, its price under it to
+       click and type. A tag opens the step's settings. -->
+  <div ref="root" :class="$style.ruler" role="group" :aria-label="gold ? 'Gold pile size where each step starts' : `${pfx}Where each step starts`" :data-currency-ruler="gold ? undefined : ''" :data-gold-ruler="gold ? '' : undefined">
+    <LootRuler ref="lr" :segs="segs" :joins="joins" @eye="onEye" @tag="onTag">
+      <!-- One handle per join that shows: the line, then each step. -->
+      <template v-for="j in tiled.joins" :key="j.handle">
+        <button v-if="!isOff(j.step as CStep)" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === j.handle }]" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }"
+          :aria-label="`${pfx}${CSTEP_NAMES[j.step]} starts at`" :aria-valuenow="vals[j.handle]" :aria-valuetext="chaosText(vals[j.handle])" :title="`${CSTEP_NAMES[j.step]} from ${chaosText(vals[j.handle])}`" :data-ruler-handle="j.handle"
+          @pointerdown="startDrag(j.handle, $event)" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="drag = null"
+          @keydown.right.prevent="bump(j.handle, 1)" @keydown.up.prevent="bump(j.handle, 1)" @keydown.left.prevent="bump(j.handle, -1)" @keydown.down.prevent="bump(j.handle, -1)" />
       </template>
-      <!-- One handle per join: the line, then each step that shows. -->
-      <button v-for="j in tiled.joins" :key="j.handle" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === j.handle }]" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }"
-        :aria-label="`${pfx}${CSTEP_NAMES[j.step]} starts at`" :aria-valuenow="vals[j.handle]" :aria-valuetext="chaosText(vals[j.handle])" :title="`${CSTEP_NAMES[j.step]} from ${chaosText(vals[j.handle])}: drag, or arrow keys`" :data-ruler-handle="j.handle"
-        @pointerdown="startDrag(j.handle, $event)" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="drag = null"
-        @keydown.right.prevent="bump(j.handle, 1)" @keydown.up.prevent="bump(j.handle, 1)" @keydown.left.prevent="bump(j.handle, -1)" @keydown.down.prevent="bump(j.handle, -1)" />
-    </div>
-    <!-- One price box per join, centred under it. -->
-    <div :class="$style.vals">
-      <label v-for="j in tiled.joins" :key="j.handle" :class="$style.val" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }" :data-ruler-price="j.handle">
-        <ClickNum :value="round(vals[j.handle])" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :unit="gold ? '' : 'c'" :label="`${pfx}${CSTEP_NAMES[j.step]} from this many ${unit}`" @set="n => emit('set', j.handle, n)" />
-      </label>
-    </div>
-    <!-- A step's settings: a popover under its name (Guy's pick A, 2026-11-30). -->
+      <template #join="{ join }">
+        <ClickNum :value="round(vals[join.key ?? 0])" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :unit="gold ? '' : 'c'" :label="`${pfx}${CSTEP_NAMES[joinStep(join.key ?? 0)]} from this many ${unit}`" @set="n => emit('set', join.key ?? 0, n)" />
+      </template>
+    </LootRuler>
+    <!-- A step's settings: a popover under its tag (Guy's pick A, 2026-11-30). -->
     <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? vals[open - 1] : undefined" :built-in="open && builtIn ? builtIn[open - 1] : undefined" :built-in-name="builtInName ?? 'Built-in'"
       :unit="gold ? 'gold' : 'c'" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
       :faint-look="look(0)" :faint-active="faintActive ?? faintOn" :gold="gold"
@@ -52,8 +27,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { tilesOf } from './price-scale'
+import type { RulerSeg } from './price-scale'
+import LootRuler from './LootRuler.vue'
+import type { RulerJoin } from './LootRuler.vue'
 import ClickNum from './ClickNum.vue'
-import type { ComponentPublicInstance } from 'vue'
 import { ALL_CATEGORIES, CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
 import type { CStep } from './currency-weights'
 import type { CurrencySettings } from './currency-settings'
@@ -109,14 +86,20 @@ const emit = defineEmits<{
   catIcon: [p: { shape?: string, color?: string }]
 }>()
 const StepPopover = defineAsyncComponent(() => import('./StepPopover.vue'))
-// The open popover's step, and the step's segment it hangs under.
+// The open popover's step, and the tag it hangs under.
 const open = ref<CStep | null>(null)
-const segEls = new Map<number, HTMLElement>()
-function segEl (s: number, el: Element | ComponentPublicInstance | null) {
-  if (el instanceof HTMLElement) segEls.set(s, el)
-  else segEls.delete(s)
+const anchor = ref<HTMLElement | null>(null)
+const lr = ref<{ barEl: HTMLElement | null, tagEl: (k: number) => HTMLElement | null } | null>(null)
+function onTag (k: number) {
+  if (k >= 10) return
+  if (open.value === k) { open.value = null; return }
+  anchor.value = lr.value?.tagEl(k) ?? null
+  open.value = k as CStep
 }
-const anchor = computed(() => open.value == null ? null : segEls.get(open.value) ?? null)
+function onEye (k: number) {
+  if (k >= 10) ghostClick((k - 10) as CStep)
+  else eyeClick(k as CStep)
+}
 // Closing gives focus back to the step's name.
 function closePop () {
   const el = anchor.value
@@ -177,7 +160,7 @@ const onByYou = (s: CStep) => !props.gold && shown.value[0] < strictLine.value -
 function turnOn (s: CStep) {
   emit('set', 0, nominal(s))
 }
-const bar = ref<HTMLElement | null>(null)
+const root = ref<HTMLElement | null>(null)
 const pfx = props.pageName ? `${props.pageName}: ` : ''
 const vals = computed(() => shown.value.map((v, i) => drag.value?.i === i ? drag.value.v : v))
 
@@ -191,31 +174,28 @@ const hi = computed(() => {
   const need = shown.value[4] * 1.6
   return need <= base ? base : base * 4 ** Math.ceil(Math.log(need / base) / Math.log(4))
 })
-// The bar's width, for each tile's least width (its name and eye).
+// The ruler's width, for each stretch's least width (room for its price).
 const width = ref(544)
 let ro: ResizeObserver | null = null
 onMounted(() => {
-  if (!bar.value || typeof ResizeObserver === 'undefined') return
-  ro = new ResizeObserver(() => { if (bar.value?.clientWidth) width.value = bar.value.clientWidth })
-  ro.observe(bar.value)
-  if (bar.value.clientWidth) width.value = bar.value.clientWidth
+  const el = root.value
+  if (!el || typeof ResizeObserver === 'undefined') return
+  ro = new ResizeObserver(() => { if (el.clientWidth) width.value = el.clientWidth })
+  ro.observe(el)
+  if (el.clientWidth) width.value = el.clientWidth
 })
 onBeforeUnmount(() => ro?.disconnect())
 const hasEye = (s: number) => !!props.toggles && s >= 1 && s <= 4
-const nameOf = (s: number, short: boolean) => {
-  const n = s === 0 ? 'Faint' : CSTEP_NAMES[s]
-  return short ? n[0] : n
-}
-// A name's width in the bar's font (a canvas measures it), the eye and padding on top.
+// A price's width (a canvas measures it in the ruler's font).
 let ctx: CanvasRenderingContext2D | null = null
 function textPx (t: string): number {
   if (!ctx && typeof document !== 'undefined') ctx = document.createElement('canvas').getContext('2d')
-  if (ctx && bar.value) {
-    const cs = getComputedStyle(bar.value)
+  if (ctx && root.value) {
+    const cs = getComputedStyle(root.value)
     ctx.font = `${cs.fontSize} ${cs.fontFamily}`
-    return ctx.measureText(t.toUpperCase()).width * 1.05
+    return ctx.measureText(t).width
   }
-  return t.length * 8
+  return t.length * 7
 }
 const tiled = computed(() => tilesOf(shown.value, {
   width: width.value,
@@ -223,9 +203,48 @@ const tiled = computed(() => tilesOf(shown.value, {
   hi: hi.value,
   // Each step's own price: a squeezed one keeps the width it would have had.
   own: props.gold ? undefined : [1, 2, 3, 4, 5].map(k => nominal(k as CStep)),
-  // A step that shows also has room for its price under it.
-  minPx: (s, ghost, short) => Math.max(textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22), !ghost && s >= 1 && s <= 4 ? Math.max(40, textPx(`${round(shown.value[s - 1])}c`) + 14) : 0)
+  // Tags float over the track, so a stretch only needs room for the price
+  // at its start (and a sliver to be seen).
+  minPx: (s, ghost) => !ghost && s >= 1 && s <= 4 ? textPx(`${round(shown.value[s - 1])}c`) + 12 : 4
 }))
+const joinStep = (h: number) => tiled.value.joins.find(j => j.handle === h)?.step ?? h + 1
+// The ruler's stretches and tags.
+const segs = computed<RulerSeg[]>(() => tiled.value.tiles.map((t): RulerSeg => {
+  const s = t.step as CStep
+  const name = s === 0 ? 'Faint' : CSTEP_NAMES[s]
+  if (t.ghost) {
+    return {
+      key: 10 + s,
+      a: t.a,
+      b: t.b,
+      name,
+      css: segCss(s),
+      ghost: true,
+      lightEdge: s === 1,
+      title: ghostTitle(s),
+      eye: props.toggles ? { on: false, label: `${pfx}Show ${name}`, title: `${ghostTitle(s)} · click to turn on` } : undefined,
+      tagAttrs: { 'data-currency-step-squeezed': s },
+      stretchAttrs: { 'data-ruler-tile': s }
+    }
+  }
+  return {
+    key: s,
+    a: t.a,
+    b: t.b,
+    name,
+    css: segCss(s),
+    zone: s === 0,
+    off: s !== 0 && isOff(s),
+    lightEdge: s === 1,
+    cur: open.value === s,
+    clickable: true,
+    eye: hasEye(s) ? { on: !isOff(s), label: `${pfx}Show ${name}`, title: isOff(s) ? `${name}: off · click to turn on` : `${name}: on · click to turn off`, attrs: { 'data-currency-step-dot': props.page || props.pageName ? undefined : s } } : undefined,
+    nameAttrs: { title: title(s), 'aria-label': s === 0 ? `${pfx}Faint settings` : `${pfx}${name} look and sound`, 'aria-expanded': open.value === s, 'aria-haspopup': 'dialog', 'data-currency-step': props.page || props.pageName ? undefined : s },
+    stretchAttrs: { 'data-ruler-tile': s }
+  }
+}))
+// One price per join, centred under it; a step turned off: dim, no handle.
+const joins = computed<RulerJoin[]>(() => tiled.value.joins.map(j => ({ x: drag.value?.i === j.handle ? tiled.value.x(drag.value.v) : j.x, text: chaosText(vals.value[j.handle]), key: j.handle, dim: isOff(j.step as CStep) })))
 const ghostTitle = (s: number) => !props.gold && nominal(s as CStep) < shown.value[0] - 1e-9
   ? `${CSTEP_NAMES[s]}: off at ${props.levelName ?? 'this Strictness'}`
   : `${CSTEP_NAMES[s]}: starts at the same price as the next step`
@@ -256,7 +275,7 @@ function clampAt (i: number, v: number): number {
   return Math.min(hi, Math.max(lo, v))
 }
 function valueAt (clientX: number): number {
-  const r = bar.value!.getBoundingClientRect()
+  const r = lr.value!.barEl!.getBoundingClientRect()
   const p = Math.min(1, Math.max(0, (clientX - r.left) / r.width))
   return round(tiled.value.v(p * 100))
 }
@@ -287,39 +306,11 @@ const chaosText = (v: number) => {
 </script>
 
 <style module>
-.ruler { display: flex; flex-direction: column; padding: 2px 10px 4px; min-width: 34rem; }
-.nameBtn { display: inline-flex; align-items: center; gap: 3px; background: none; border: 0; padding: 0 3px; overflow: hidden; color: inherit; font: inherit; cursor: pointer; min-width: 0; height: 100%; flex: 1; justify-content: center; }
-.pen { font-size: var(--w-fs-xs); opacity: 0; transition: opacity .12s; }
-.nameBtn:hover .pen, .nameBtn:focus-visible .pen, .cur .pen { opacity: 1; }
-.eye { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; margin-left: 3px; border: 0; background: none; color: currentColor; font-size: var(--w-fs-xs); cursor: pointer; flex: none; }
-.eye:hover, .eye:focus-visible { box-shadow: 0 0 0 2px var(--w-accent, #c8a565); outline: none; }
-.eyeOff { opacity: .8; }
-.bar { position: relative; height: 24px; margin-top: 2px; font-family: var(--w-head); font-size: var(--w-fs-sm); }
-.seg {
-  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
-  border: 1px solid transparent; box-sizing: border-box; font-family: var(--w-head); font-size: var(--w-fs-sm); text-shadow: none;
-}
-.segOff { opacity: .35; text-decoration: line-through; }
-/* Off steps, Faint's zone and the steps squeezed into it: hatched (as before
-   #1203), over the step's own colour (an inline background). */
-.segOff::after, .zone::after, .ghost::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px);
-}
-.cur { box-shadow: 0 0 0 1px var(--w-fg); z-index: 1; }
-.ghost {
-  position: absolute; top: 3px; bottom: 3px; z-index: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-  border: 1px dashed currentColor; box-sizing: border-box; padding: 0; font-family: var(--w-head); font-size: var(--w-fs-xs);
-  opacity: .7; filter: saturate(.7) brightness(.8);
-}
-.ghost:hover { opacity: .9; filter: none; }
-.ghostName { text-decoration: line-through; flex: 1; text-align: center; white-space: nowrap; }
-.nm { white-space: nowrap; }
+.ruler { display: flex; flex-direction: column; padding: 0 10px 2px; min-width: 30rem; font-size: var(--w-fs-xs); }
+/* Gold handles on the track's joins (Guy's pick A). */
 .handle {
-  position: absolute; top: -4px; width: 8px; height: 32px; margin-left: -4px; padding: 0; z-index: 2;
-  background: #e8dcc0; border: 1px solid #000; border-radius: 2px; cursor: ew-resize; touch-action: none;
+  position: absolute; top: 2px; width: 10px; height: 14px; margin-left: -5px; padding: 0; z-index: 3;
+  background: linear-gradient(#e8c27a, #9a6a2a); border: 1px solid #000; border-radius: 2px; cursor: ew-resize; touch-action: none;
 }
-.handle:hover, .handle:focus-visible, .drag { background: #fff; box-shadow: 0 0 0 2px var(--w-accent, #c8a565); }
-.vals { position: relative; height: 22px; }
-.val { position: absolute; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 1px; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
+.handle:hover, .handle:focus-visible, .drag { background: linear-gradient(#ffe0a0, #c08a3a); box-shadow: 0 0 0 1px var(--w-accent, #c8a565); outline: none; }
 </style>

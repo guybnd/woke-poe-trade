@@ -230,13 +230,16 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   // of it, and 12 | 1 swaps which one the card follows.
   await expect(card.locator('[data-currency-card-head]')).toContainText('12x Chaos Orb')
   await expect(card.locator('[data-ruler-needle="dim"]')).toHaveCount(1)
-  await expect(card.locator('[data-ruler-needle-tag="dim"]')).toHaveText(/^1 · /)
-  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
+  // Each needle: the item's icon and the count, the chaos icon and the price (Guy 2026-11-30).
+  await expect(card.locator('[data-ruler-needle-tag="dim"] [data-needle-count]')).toHaveText('1')
+  await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('12')
+  await expect(card.locator('[data-ruler-needle-tag="main"] img')).toHaveCount(2)
+  await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-price]')).toHaveText(/^[\d.]+k?$/)
   await card.locator('[data-currency-card-follow-one]').click()
-  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('1')
   await expect(card.locator('[data-currency-card-head]')).not.toContainText('12x')
   await card.locator('[data-currency-card-follow-pile]').click()
-  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
+  await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('12')
   await overlay.snap('currency card')
   // The flags: a stack floor from a menu, and the palette opens the look box in place.
   await card.locator('[data-currency-card-floor-flag]').click()
@@ -378,18 +381,24 @@ test('Currency weights: Alt + F, the look box on a section edits the section loo
 // edge to edge with no gaps or overlaps, no name cut off, one price box per handle.
 async function expectTiled (ruler: Locator) {
   const r = await ruler.evaluate(el => {
-    const tiles = [...el.querySelectorAll<HTMLElement>('[data-ruler-tile]')].map(t => {
-      const b = t.getBoundingClientRect()
-      const name = t.querySelector<HTMLElement>('[data-ruler-name]')
-      return { step: Number(t.dataset.rulerTile), l: b.left, r: b.right, clipped: name ? name.scrollWidth > name.clientWidth + 1 || name.getBoundingClientRect().right > b.right + 1 : false }
+    const box = (e: Element) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right } }
+    const tiles = [...el.querySelectorAll<HTMLElement>('[data-ruler-tile]')].map(t => ({ step: Number(t.dataset.rulerTile), ...box(t) })).sort((a, b) => a.l - b.l)
+    const tags = [...el.querySelectorAll<HTMLElement>('[data-ruler-name]')].map(n => {
+      const tag = n.closest<HTMLElement>('[class*="tag"]') ?? n
+      return { ...box(tag), clipped: n.scrollWidth > n.clientWidth + 1 }
     }).sort((a, b) => a.l - b.l)
-    const prices = [...el.querySelectorAll<HTMLElement>('[data-ruler-price]')].map(p => p.getBoundingClientRect()).sort((a, b) => a.left - b.left)
-    return { tiles, prices: prices.map(p => ({ l: p.left, r: p.right })), handles: el.querySelectorAll('[data-ruler-handle]').length }
+    const prices = [...el.querySelectorAll<HTMLElement>('[data-ruler-price]')].map(box).sort((a, b) => a.l - b.l)
+    return { tiles, tags, prices, handles: el.querySelectorAll('[data-ruler-handle]').length }
   })
+  // Each step once on the track, edge to edge.
   expect(r.tiles.map(t => t.step).sort()).toEqual([0, 1, 2, 3, 4, 5])
   for (let i = 1; i < r.tiles.length; i++) expect(Math.abs(r.tiles[i].l - r.tiles[i - 1].r)).toBeLessThan(1.5)
-  expect(r.tiles.filter(t => t.clipped)).toEqual([])
-  expect(r.prices.length).toBe(r.handles)
+  // Six tags, none on top of another, none cut off.
+  expect(r.tags.length).toBe(6)
+  for (let i = 1; i < r.tags.length; i++) expect(r.tags[i].l).toBeGreaterThanOrEqual(r.tags[i - 1].r - 1)
+  expect(r.tags.filter(t => t.clipped)).toEqual([])
+  // A price per join, none on top of another; a handle on each that shows.
+  expect(r.prices.length).toBeGreaterThanOrEqual(r.handles)
   for (let i = 1; i < r.prices.length; i++) expect(r.prices[i].l).toBeGreaterThanOrEqual(r.prices[i - 1].r - 1)
 }
 
@@ -412,11 +421,14 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
   await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
   await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
   await expectTiled(ruler)
-  // Faint's zone and the squeezed steps are hatched, each over its own colour.
-  for (const sel of ['[data-ruler-tile="0"]', '[data-currency-step-squeezed="1"]', '[data-currency-step-squeezed="2"]']) {
-    expect(await ruler.locator(sel).evaluate(el => getComputedStyle(el, '::after').backgroundImage)).toContain('repeating-linear-gradient')
-  }
-  expect(await ruler.locator('[data-currency-step-squeezed="1"]').evaluate(el => el.style.background)).not.toBe(await ruler.locator('[data-currency-step-squeezed="2"]').evaluate(el => el.style.background))
+  // Faint's zone and the squeezed steps are hatched on the track, each
+  // squeezed step over its own colour (Guy: distinct even when hidden).
+  const hatch = (sel: string) => ruler.locator(sel).evaluate(el => getComputedStyle(el).backgroundImage)
+  for (const k of [0, 1, 2]) expect(await hatch(`[data-ruler-tile="${k}"]`)).toContain('repeating-linear-gradient')
+  expect(await hatch('[data-ruler-tile="1"]')).not.toBe(await hatch('[data-ruler-tile="2"]'))
+  expect(await hatch('[data-ruler-tile="0"]')).not.toBe(await hatch('[data-ruler-tile="2"]'))
+  // Their tags: the normal label, struck through and faded.
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCSS('text-decoration-line', 'line-through')
   await overlay.snap('uber plus ruler, small and normal squeezed')
   // A drag sticks (Guy 2026-11-30: it snapped back): Big's handle, dropped a
   // third of the way to Tink, stays there and saves its price.

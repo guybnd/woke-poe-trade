@@ -49,7 +49,7 @@
     </div>
 
     <div v-if="mode !== 'off' && !normalMap" :class="$style.ruler" data-currency-card-ruler>
-      <LootRuler ref="rulerEl" :segs="segs" :min-name="0" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
+      <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
         :bar-attrs="{ title: canDrag ? 'Drag the needle to set the price bias' : undefined, 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
       <WInfo :class="$style.rulerInfo" :text="RULER_HELP" />
     </div>
@@ -470,8 +470,8 @@ const tl = computed(() => tilesOf(starts.value, {
   lo: sc.value.lo,
   hi: sc.value.hi,
   own: ownStarts.value,
-  // No handles here: each step keeps room for its whole name.
-  minPx: (s, g) => Math.max(stepName(s).length * 8 + 12, !g && s >= 1 && s <= 4 ? 40 : 0)
+  // Tags float over the track: a stretch only needs room for its price.
+  minPx: (s, g) => !g && s >= 1 && s <= 4 ? 40 : 4
 }))
 const segs = computed<RulerSeg[]>(() => {
   const r = rows.value
@@ -481,14 +481,14 @@ const segs = computed<RulerSeg[]>(() => {
   const raw = stepStartsRaw(eff.value, i.cat)
   const st = starts.value
   return tl.value.tiles.map((t): RulerSeg => {
-    const name = t.short ? stepName(t.step)[0] : stepName(t.step)
-    if (t.step === 0) return { key: 0, a: t.a, b: t.b, name: faint ? name : '', css: {}, off: !faint, title: faint ? `Faint: under Small (${chaosText(st[0])}), see-through` : `Under Small (${chaosText(st[0])}): hidden` }
+    const name = stepName(t.step)
+    if (t.step === 0) return { key: 0, a: t.a, b: t.b, name, css: {}, zone: true, off: !faint, title: faint ? `Faint: under Small (${chaosText(st[0])}), see-through` : `Under Small (${chaosText(st[0])}): hidden` }
     if (t.ghost) {
       const under = t.step === 1 || raw[t.step - 1] < st[0]
-      return { key: 10 + t.step, a: t.a, b: t.b, name, off: true, css: r[t.step - 1].css, title: under ? `${CSTEP_NAMES[t.step]}: off at this Strictness. Turn it on with its dot on the Loot tab` : `${CSTEP_NAMES[t.step]}: starts at the same price as the next step` }
+      return { key: 10 + t.step, a: t.a, b: t.b, name, ghost: true, lightEdge: t.step === 1, css: r[t.step - 1].css, title: under ? `${CSTEP_NAMES[t.step]}: off at this Strictness` : `${CSTEP_NAMES[t.step]}: starts at the same price as the next step` }
     }
     const x = r[t.step - 1]
-    return { key: t.step, a: t.a, b: t.b, name, css: x.css, off: x.off, cur: t.step === shown.value, title: `${CSTEP_NAMES[t.step]} from ${chaosText(x.at)}${x.off ? ', turned off' : ''}` }
+    return { key: t.step, a: t.a, b: t.b, name, css: x.css, off: x.off, lightEdge: t.step === 1, cur: t.step === shown.value, title: `${CSTEP_NAMES[t.step]} from ${chaosText(x.at)}${x.off ? ', turned off' : ''}` }
   })
 })
 // One price per join: the line, then each step that shows.
@@ -515,14 +515,20 @@ const otherWorth = computed(() => {
   if (!i) return 0
   return pileWorth({ chaos: base.value * liveMult.value * sizeCutNow(i, eff.value), full: i.full }, otherN.value, eff.value.from[1])
 })
+// The needles' tags (Guy 2026-11-30): the item's own icon and the count,
+// then the chaos icon and the price; no words.
 const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
-  const main: RulerNeedle = { x: markAt.value, label: markLabel.value }
+  const name = it.value?.bt ?? it.value?.name
+  const avg = !stackable.value && !!it.value?.uniques?.length
+  const main: RulerNeedle = { x: markAt.value, item: name, count: stackable.value ? stackN.value : undefined, price: priceText(liveWorth.value), avg }
   if (!twoPiles.value) return [main]
-  const other: RulerNeedle = { x: tl.value.x(otherWorth.value), label: `${follow.value === 'one' ? props.stack : 1} · ${chaosText(otherWorth.value)}`, dim: true }
+  const other: RulerNeedle = { x: tl.value.x(otherWorth.value), item: name, count: follow.value === 'one' ? props.stack : 1, price: priceText(otherWorth.value), dim: true }
   // On the Loot row the full stack is the bright one.
   return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
+// A price without its "c" (the chaos icon says it).
+const priceText = (v: number) => chaosText(v).replace(/c$/, '')
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
   const i = it.value
