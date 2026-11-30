@@ -1,12 +1,18 @@
 // PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
 // reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
-import { ITEMS_ITERATOR } from '@/assets/data'
+import { shallowRef } from 'vue'
+import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
+import type { BaseType } from '@/assets/data'
+import { canPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
+import { refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
+import { loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
+import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
 import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { buildPoe2Index, poe2Lookup } from './cards'
-import type { Poe2Index, Poe2Item } from './cards'
+import type { Poe2Deps, Poe2Index, Poe2Item } from './cards'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
@@ -18,6 +24,37 @@ function readIndex (): Poe2Index | null {
     if (built.entries.length) index = built
   }
   return index
+}
+
+// poe2wiki's unique mods and item text: none until both files are in. A
+// failed load is tried again a minute later.
+const wiki = shallowRef<Poe2Deps['wiki'] | null>(null)
+let wikiAskedAt = 0
+function askForWiki () {
+  if (wiki.value || Date.now() - wikiAskedAt < 60_000) return
+  wikiAskedAt = Date.now()
+  Promise.all([loadPoe2Uniques(), loadPoe2ItemText()])
+    .then(([uniques, text]) => {
+      wiki.value = { unique: n => uniques.get(n), gem: n => text.gem(n), stackable: n => text.stackable(n) }
+    })
+    .catch(e => { console.warn('[search] PoE 2 wiki data', e) })
+}
+
+// poe2db's mod tiers, for what a base can roll. Tried again a minute after a
+// failed load.
+const baseMods = shallowRef<Poe2Deps['baseMods'] | null>(null)
+let tiersAskedAt = 0
+function askForTiers () {
+  if (baseMods.value || Date.now() - tiersAskedAt < 60_000) return
+  tiersAskedAt = Date.now()
+  loadPoe2ModTiers()
+    .then(tiers => {
+      baseMods.value = (base) => {
+        const kind = tiers.kindOf({ name: base.name, category: base.craftable?.category ?? '', tags: base.tags })
+        return kind ? tiers.mods(kind) : []
+      }
+    })
+    .catch(e => { console.warn('[search] PoE 2 mod tiers', e) })
 }
 
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
@@ -33,6 +70,8 @@ function makeLookup (): Lookup {
   const ninja = usePoeninja()
   const leagues = useLeagues()
   askForPrices(ninja.queuePricesFetch)
+  askForWiki()
+  askForTiers()
   // Read here, so the results follow new prices and a league switch.
   const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
@@ -55,6 +94,9 @@ function makeLookup (): Lookup {
     price: (name, ns) => name === 'Chaos Orb' ? 1 : priceIn(ns, name) ?? (ns !== 'ITEM' ? priceIn('ITEM', name) : null),
     divine,
     prices,
+    canPrice: (name, ns) => canPriceCheck(refForNamespace(name, ns), ITEM_BY_REF(ns as BaseType['namespace'], name)?.[0]),
+    wiki: wiki.value ?? undefined,
+    baseMods: baseMods.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }
