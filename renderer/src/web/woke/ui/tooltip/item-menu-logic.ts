@@ -49,6 +49,15 @@ export function kindOf (ref: ItemMenuRef): TipKind {
   return kindOfName(ref.name)
 }
 
+// An item named with its data namespace (PoE 2's Ctrl+Space cards): its kind
+// comes from that, not from the name, which a gem and a unique can share
+// (PoE 2's Briarpatch).
+export function refForNamespace (name: string, namespace: string): ItemMenuRef {
+  if (namespace === 'UNIQUE') return { name, rarity: 'unique' }
+  if (namespace === 'GEM') return { name, type: 'SkillGem' }
+  return { name, rarity: 'normal' }
+}
+
 // poe.ninja's Foulborn uniques share their unique's data.
 export const plainName = dataUniqueName
 
