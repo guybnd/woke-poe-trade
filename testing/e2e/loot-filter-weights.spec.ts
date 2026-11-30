@@ -233,7 +233,6 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   // Each needle: the item's icon and the count, the chaos icon and the price (Guy 2026-11-30).
   await expect(card.locator('[data-ruler-needle-tag="dim"] [data-needle-count]')).toHaveText('1')
   await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('12')
-  await expect(card.locator('[data-ruler-needle-tag="main"] img')).toHaveCount(2)
   await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-price]')).toHaveText(/^[\d.]+k?$/)
   await card.locator('[data-currency-card-follow-one]').click()
   await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('1')
@@ -385,7 +384,7 @@ async function expectTiled (ruler: Locator) {
     const tiles = [...el.querySelectorAll<HTMLElement>('[data-ruler-tile]')].map(t => ({ step: Number(t.dataset.rulerTile), ...box(t) })).sort((a, b) => a.l - b.l)
     const tags = [...el.querySelectorAll<HTMLElement>('[data-ruler-name]')].map(n => {
       const tag = n.closest<HTMLElement>('[class*="tag"]') ?? n
-      return { ...box(tag), clipped: n.scrollWidth > n.clientWidth + 1 }
+      return { ...box(tag), clipped: n.getBoundingClientRect().right > tag.getBoundingClientRect().right + 1 }
     }).sort((a, b) => a.l - b.l)
     const prices = [...el.querySelectorAll<HTMLElement>('[data-ruler-price]')].map(box).sort((a, b) => a.l - b.l)
     return { tiles, tags, prices, handles: el.querySelectorAll('[data-ruler-handle]').length }

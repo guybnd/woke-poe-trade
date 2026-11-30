@@ -7,7 +7,7 @@
     <LootRuler ref="lr" :segs="segs" :joins="joins" @eye="onEye" @tag="onTag">
       <!-- One handle per join that shows: the line, then each step. -->
       <template v-for="j in tiled.joins" :key="j.handle">
-        <button v-if="!isOff(j.step as CStep)" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === j.handle }]" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }"
+        <button v-if="j.handle === 0 || !isOff(j.step as CStep)" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === j.handle }]" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }"
           :aria-label="`${pfx}${CSTEP_NAMES[j.step]} starts at`" :aria-valuenow="vals[j.handle]" :aria-valuetext="chaosText(vals[j.handle])" :title="`${CSTEP_NAMES[j.step]} from ${chaosText(vals[j.handle])}`" :data-ruler-handle="j.handle"
           @pointerdown="startDrag(j.handle, $event)" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="drag = null"
           @keydown.right.prevent="bump(j.handle, 1)" @keydown.up.prevent="bump(j.handle, 1)" @keydown.left.prevent="bump(j.handle, -1)" @keydown.down.prevent="bump(j.handle, -1)" />
@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tilesOf } from './price-scale'
 import type { RulerSeg } from './price-scale'
 import LootRuler from './LootRuler.vue'
@@ -96,6 +96,15 @@ function onTag (k: number) {
   anchor.value = lr.value?.tagEl(k) ?? null
   open.value = k as CStep
 }
+// The tag can be redrawn (a step squeezed or back): hang under the new one.
+watch(segs, () => {
+  if (open.value == null) return
+  nextTick(() => {
+    const el = open.value == null ? null : lr.value?.tagEl(open.value) ?? null
+    if (el) anchor.value = el
+    else open.value = null
+  })
+})
 function onEye (k: number) {
   if (k >= 10) ghostClick((k - 10) as CStep)
   else eyeClick(k as CStep)

@@ -32,7 +32,7 @@
       <span v-for="(n, i) in needles" :key="i" :class="[$style.ntag, { [$style.dim]: n.dim }, $style[edge(n.x)]]" :style="{ left: `${n.x}%` }" :data-ruler-needle-tag="n.dim ? 'dim' : 'main'">
         <template v-if="n.price != null">
           <WIcon v-if="n.item" :item="n.item" size="sm" /><span v-if="n.count != null" data-needle-count>{{ n.count }}</span>
-          <WIcon currency="Chaos Orb" size="sm" /><span data-needle-price>{{ n.price }}</span><span v-if="n.avg">avg</span>
+          <WIcon currency="chaos" size="sm" /><span data-needle-price>{{ n.price }}</span><span v-if="n.avg">avg</span>
         </template>
         <template v-else>{{ n.label }}</template>
       </span>
@@ -99,6 +99,9 @@ onMounted(() => {
   ro.observe(el)
   width.value = el.clientWidth
 })
+// Once the label font has loaded, measure again.
+const fontsIn = ref(0)
+if (typeof document !== 'undefined') document.fonts?.ready.then(() => { fontsIn.value++ }).catch(() => {})
 onBeforeUnmount(() => ro?.disconnect())
 let ctx: CanvasRenderingContext2D | null = null
 function textPx (t: string): number {
@@ -107,7 +110,7 @@ function textPx (t: string): number {
   if (ctx && el) {
     const cs = getComputedStyle(el)
     ctx.font = `${cs.fontSize} ${cs.fontFamily}`
-    return ctx.measureText(t.toUpperCase()).width * 0.9
+    return ctx.measureText(t.toUpperCase()).width + t.length * 0.3
   }
   return t.length * 7
 }
@@ -115,7 +118,7 @@ const GAP = 3
 function lay (short: boolean) {
   const W = width.value || 500
   const items = props.segs.map(seg => {
-    const w = textPx(short ? seg.name[0] ?? '' : seg.name) + (seg.eye ? 15 : 0) + 14
+    const w = textPx(short ? seg.name[0] ?? '' : seg.name) + (seg.eye ? 15 : 0) + 16
     return { seg, w, mid: (seg.a + seg.b) / 2 / 100 * W }
   })
   let prev = -GAP
@@ -133,6 +136,8 @@ function lay (short: boolean) {
   return { out, fits: out.every(t => t.left >= -0.5) }
 }
 const placed = computed(() => {
+  // Read so it lays out again once the label font is in.
+  if (fontsIn.value < 0) return []
   const full = lay(false)
   const use = full.fits ? full : lay(true)
   return use.out.map(t => ({ seg: t.seg, left: Math.max(0, t.left), short: !full.fits }))
