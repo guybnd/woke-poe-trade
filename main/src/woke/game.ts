@@ -1,7 +1,7 @@
 // Which game the overlay is for: Path of Exile 1 or 2 (WOKEPOET-730).
 //
 // Chosen once at start (the overlay attaches to one window title for good)
-// from Settings Ã¢â‚¬Âº Install: PoE 1, PoE 2, or auto (the running game, else the
+// from Settings › Install: PoE 1, PoE 2, or auto (the running game, else the
 // last one played). In auto, a start that finds the other game running
 // restarts the app for it. Everything that names a game folder, window or
 // file asks here.
@@ -71,9 +71,10 @@ export function windowTitleFor (configured: string, game: Game = active): string
 }
 
 // One line per PathOfExile* process: "<exe path>\t<window title>". Both games
-// ship a PathOfExileSteam.exe, so the exe's folder tells them apart, and the
-// window title covers a folder of the player's own naming (or a path Windows
-// won't show us because the game runs as admin).
+// ship a PathOfExileSteam.exe, so the image name can't tell them apart. The
+// exact window title decides first (a PoE 2 install under a folder named
+// "Path of Exile" is still PoE 2); the exe's folder covers a game still
+// loading, with no window yet.
 export const PROCESS_LIST_COMMAND = 'Get-Process PathOfExile* -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Path + [char]9 + $_.MainWindowTitle }'
 
 export function gamesInProcessList (out: string): Game[] {
@@ -81,7 +82,7 @@ export function gamesInProcessList (out: string): Game[] {
   for (const line of out.split(/\r?\n/)) {
     const tab = line.indexOf('\t')
     if (tab < 0) continue
-    const game = gameOfPath(line.slice(0, tab).trim()) ?? gameOfTitle(line.slice(tab + 1))
+    const game = gameOfTitle(line.slice(tab + 1)) ?? gameOfPath(line.slice(0, tab).trim())
     if (game) found.add(game)
   }
   return [...found]

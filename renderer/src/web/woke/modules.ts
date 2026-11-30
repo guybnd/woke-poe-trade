@@ -229,6 +229,7 @@ export function isHiddenByGame (wmType: string): boolean {
 const hiddenByGame: ModuleDef[] = []
 export function limitModules (allowed: (id: string) => boolean) {
   moduleAllowed = allowed
+  gameLimited = true
   for (const m of MODULES.filter(m => !allowed(m.id))) {
     if (!m.optIn) hiddenByGame.push(m)
     removeModule(m.id)

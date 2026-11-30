@@ -36,7 +36,8 @@ export interface AppPrefs {
   // at start; a change restarts the app. Auto by default.
   game: GameChoice
   // The player picked game themselves. Files saved before auto was the
-  // default hold the old default ('poe1'), not a choice, and read as auto.
+  // default hold the old default ('poe1'), not a choice, and read as auto;
+  // a saved 'poe2' was always a pick.
   gameChosen: boolean
   // The game the last start picked, for auto when no game is running.
   lastGame: Game | null
@@ -68,6 +69,8 @@ export function appPrefs (): AppPrefs {
       if (isGameChoice(saved?.game)) prefs.game = saved.game
       if (isGame(saved?.lastGame)) prefs.lastGame = saved.lastGame
       if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
+      // PoE 2 was never the default, so a saved 'poe2' is a pick.
+      if (prefs.game === 'poe2') prefs.gameChosen = true
       if (!prefs.gameChosen) prefs.game = DEFAULTS.game
     } catch {
       prefs = { ...DEFAULTS }

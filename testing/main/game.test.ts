@@ -34,9 +34,10 @@ describe('running games', () => {
     expect(gamesInProcessList(line('D:\\Games\\Path of Exile 2\\PathOfExile.exe', ''))).toEqual(['poe2'])
   })
 
-  it('falls back to the window title for a hidden path or a renamed folder', () => {
+  it('trusts the window title over the folder, for a hidden path or an odd folder', () => {
     expect(gamesInProcessList(line('', 'Path of Exile 2'))).toEqual(['poe2'])
     expect(gamesInProcessList(line('E:\\PoE\\PathOfExile.exe', 'Path of Exile'))).toEqual(['poe1'])
+    expect(gamesInProcessList(line('D:\\Path of Exile\\PoE2\\PathOfExileSteam.exe', 'Path of Exile 2'))).toEqual(['poe2'])
   })
 
   it('skips what it can\'t place, and empty output', () => {
@@ -118,5 +119,11 @@ describe('saved game choice', () => {
     expect(old.appPrefs().game).toBe('auto')
     old.setAppPrefs({ game: 'poe1' })
     expect((await load()).appPrefs().game).toBe('poe1')
+  })
+
+  it('keeps a PoE 2 saved before auto was the default: it was always a pick', async () => {
+    fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
+    fs.writeFileSync(prefsFile(), JSON.stringify({ game: 'poe2' }))
+    expect((await load()).appPrefs().game).toBe('poe2')
   })
 })
