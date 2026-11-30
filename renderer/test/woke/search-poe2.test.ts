@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { augmentLine, buildPoe2Index, kindOf, poe2Lookup, slotLabel, tradeQuery } from '@/web/woke/search/poe2/cards'
+import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
 import { chipOf } from '@/web/woke/search/groups'
@@ -15,7 +15,7 @@ const PRICES: Record<string, number> = { 'Omen of Light': 900, 'Adept Rune': 2, 
 const deps = (over: Partial<Poe2Deps> = {}): Poe2Deps => ({
   price: (name) => PRICES[name] ?? null,
   divine: 400,
-  pricesLoaded: true,
+  prices: 'loaded',
   tradeUrl: (q) => `trade:${JSON.stringify(q)}`,
   ...over
 })
@@ -43,6 +43,10 @@ describe('PoE 2 item index', () => {
     expect(kind('Exalted Orb')).toBe('currency')
     expect(kindOf({ name: 'x', refName: 'x', namespace: 'ITEM', craftable: { category: 'MapFragment' } })).toBe('other')
   })
+  it('spans the defences of a base listed more than once', () => {
+    const ar = index.byName.get('Ascetic Garb')!.item.armour!
+    expect(ar.ev![0]).toBeLessThan(ar.ev![1])
+  })
   it('leaves quest items out', () => {
     expect(index.entries.some(e => e.item.craftable?.category === 'QuestItem')).toBe(false)
   })
@@ -51,10 +55,19 @@ describe('PoE 2 item index', () => {
 describe('rune mod lines', () => {
   it('fills the numbers as the game shows them', () => {
     expect(augmentLine({ string: '# to Dexterity', values: [9] })).toBe('+9 to Dexterity')
-    expect(augmentLine({ string: '#% to Chaos Resistance for each Corrupted Item Equipped', values: [1, 2] })).toBe('(1-2)% to Chaos Resistance for each Corrupted Item Equipped')
+    expect(augmentLine({ string: '#% increased Spirit', values: [-25] })).toBe('25% reduced Spirit')
+    expect(augmentLine({ string: '#% more maximum Life', values: [-15] })).toBe('15% less maximum Life')
     expect(augmentLine({ string: 'Allies in your Presence deal # to # added Attack Physical Damage', values: [12, 18] })).toBe('Allies in your Presence deal 12 to 18 added Attack Physical Damage')
     expect(augmentLine({ string: 'Corrupting will always result in change', values: [1, 1] })).toBe('Corrupting will always result in change')
     expect(augmentLine({ string: 'Prevent #% of Damage from Deflected Hits if you\'ve\nDeflected no Hits Recently', values: [5] })).toBe("Prevent 5% of Damage from Deflected Hits if you've Deflected no Hits Recently")
+  })
+  it('gives each stat of a split mod its own value', () => {
+    const mods = (n: string) => index.byName.get(n)!.mods.map(m => m.line)
+    expect(mods('Rune of Accumulation')).toEqual(expect.arrayContaining(['Gain 3 Life per Enemy Hit with Attacks', 'Gain 1 Mana per Enemy Hit with Attacks']))
+    expect(mods('Idol of the Martyr')).toEqual(expect.arrayContaining(['Meta Skills gain 40% increased Energy', '25% reduced Spirit']))
+    expect(mods("Atziri's Soul Core of Inoculation")).toContain('+2% to Chaos Resistance for each Corrupted Item Equipped')
+    // A single row with two numbers keeps both.
+    expect(splitAugments([{ categories: ['Helmet'], string: 'deal # to # added', values: [12, 18] }])[0].values).toEqual([12, 18])
   })
   it('names where a mod applies', () => {
     expect(slotLabel(['Wand', 'Staff'])).toBe('Wands and staves')
@@ -69,7 +82,10 @@ describe('PoE 2 item search', () => {
     const card = search('ab aeterno').find(c => c.name === 'Ab Aeterno')!
     expect(card.group).toBe(POE2_GROUPS.unique)
     expect(card.sub).toBe('Unique boots')
-    expect(card.sections[0].rows!.map(r => r.label)).toContain('On base')
+    expect(card.sections.find(s => s.label === 'Bases')!.rows).toEqual([
+      { label: 'Grand Cuisses', item: { name: 'Grand Cuisses' } },
+      { label: 'Runemastered Grand Cuisses', item: { name: 'Runemastered Grand Cuisses' } }
+    ])
     expect(card.actions.map(a => a.label)).toEqual(['Trade site', 'poe2db', 'Wiki', 'Copy name'])
     expect(card.actions[0]).toEqual({ label: 'Trade site', url: 'trade:{"name":"Ab Aeterno"}' })
     expect(card.tip).toEqual({ name: 'Ab Aeterno' })
@@ -84,7 +100,7 @@ describe('PoE 2 item search', () => {
     const card = search('omen of light').find(c => c.name === 'Omen of Light')!
     expect(card.sub).toBe('Omen · 2.3 div')
     expect(card.sections[0].rows![0]).toMatchObject({ label: 'poe.ninja', chaos: 900 })
-    const unpriced = search('omen of light', { price: () => null, pricesLoaded: false }).find(c => c.name === 'Omen of Light')!
+    const unpriced = search('omen of light', { price: () => null, prices: 'loading' }).find(c => c.name === 'Omen of Light')!
     expect(unpriced.sections[0].rows![0]).toMatchObject({ value: 'Prices still loading', dim: true })
   })
   it("shows a rune's mods by slot", () => {

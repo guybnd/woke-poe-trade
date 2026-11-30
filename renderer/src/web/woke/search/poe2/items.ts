@@ -34,18 +34,27 @@ function makeLookup (): Lookup {
   const leagues = useLeagues()
   askForPrices(ninja.queuePricesFetch)
   // Read here, so the results follow new prices and a league switch.
-  const loaded = ninja.updatedAt.value != null
+  const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
   const league = leagues.selectedId.value
   const data = readIndex()
   if (!data) return () => []
-  const priceIn = (ns: string, name: string) =>
-    ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ??
-    ninja.findPriceByName(ns, name)?.chaos ?? null
+  // PoE 2's rows have no variant (poe2-ninja.ts). One look per name for this
+  // lookup: it's made again when prices change.
+  const seen = new Map<string, number | null>()
+  const priceIn = (ns: string, name: string) => {
+    const key = `${ns}|${name}`
+    let chaos = seen.get(key)
+    if (chaos === undefined) {
+      chaos = ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ?? null
+      seen.set(key, chaos)
+    }
+    return chaos
+  }
   return poe2Lookup(data, {
     price: (name, ns) => name === 'Chaos Orb' ? 1 : priceIn(ns, name) ?? (ns !== 'ITEM' ? priceIn('ITEM', name) : null),
     divine,
-    pricesLoaded: loaded,
+    prices,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }

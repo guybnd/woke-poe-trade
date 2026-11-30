@@ -8,6 +8,7 @@ import { matchRank } from '../search'
 import { formatChaos } from '../../ui/format'
 import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
 import type { Poe2Kind } from './groups'
+import { isImageIcon } from '../lookups/types'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
@@ -101,6 +102,14 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
     if (!entry) {
       entry = { name: item.name, kind: kindOf(item), item, bases: [], mods: [] }
       byKey.set(key, entry)
+    } else {
+      // Copies of a base with other defences (Ascetic Garb): their span.
+      if (item.armour) entry.item = { ...entry.item, armour: mergeArmour(entry.item.armour, item.armour) }
+      // A gem whose copies disagree (Unleash): the support row, when its art is a support's.
+      if (item.craftable?.category === 'Support Skill Gem' && entry.item.craftable?.category !== item.craftable.category && /Support/.test(entry.item.icon ?? '')) {
+        entry.item = { ...entry.item, craftable: item.craftable }
+        entry.kind = kindOf(entry.item)
+      }
     }
     const base = item.unique?.base
     if (base && !entry.bases.includes(base)) {
@@ -109,7 +118,7 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
       if (!list.includes(item.name)) list.push(item.name)
       uniquesOn.set(base, list)
     }
-    for (const a of item.augment ?? []) {
+    for (const a of splitAugments(item.augment ?? [])) {
       const mod = { slots: slotLabel(a.categories), line: augmentLine(a) }
       if (!entry.mods.some(m => m.slots === mod.slots && m.line === mod.line)) entry.mods.push(mod)
     }
@@ -123,7 +132,35 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
   return { entries, byName, uniquesOn }
 }
 
+type Armour = NonNullable<Poe2Item['armour']>
+function mergeArmour (a: Armour | undefined, b: Armour): Armour {
+  if (!a) return b
+  const span = (x?: number[], y?: number[]) => {
+    const all = [...x ?? [], ...y ?? []]
+    return all.length ? [Math.min(...all), Math.max(...all)] : undefined
+  }
+  return { ar: span(a.ar, b.ar), ev: span(a.ev, b.ev), es: span(a.es, b.es) }
+}
+
 // ---- a rune's mods ----
+
+// The data splits a mod with several stats into a row per stat, each row with
+// every stat's values (Rune of Accumulation: Life [3, 1], Mana [3, 1]). A run
+// of such rows gets one value each: Life 3, Mana 1.
+export function splitAugments (list: readonly Poe2Augment[]): Poe2Augment[] {
+  const out: Poe2Augment[] = []
+  for (let i = 0; i < list.length;) {
+    const a = list[i]
+    let j = i + 1
+    while (j < list.length && sameSet(list[j].categories, a.categories) && sameValues(list[j].values, a.values)) j++
+    const run = list.slice(i, j)
+    if (run.length > 1 && run.length === a.values.length) run.forEach((r, k) => out.push({ ...r, values: [a.values[k]] }))
+    else out.push(...run)
+    i = j
+  }
+  return out
+}
+const sameValues = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i])
 
 const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']
 const ARMOUR = ['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield']
@@ -162,21 +199,14 @@ export function slotLabel (categories: readonly string[]): string {
 }
 
 // "# to Dexterity" [9] -> "+9 to Dexterity"; "# to # added..." [12, 18] fills
-// both; one "#" with two values is a range, "(1-2)%".
+// both. A negative "increased" reads as the game writes it: "25% reduced".
 export function augmentLine (a: Pick<Poe2Augment, 'string' | 'values'>): string {
-  const holes = (a.string.match(/#/g) ?? []).length
   const v = a.values ?? []
-  let line: string
-  if (!holes) {
-    line = a.string
-  } else if (holes === 1 && v.length === 2 && v[0] !== v[1]) {
-    line = a.string.replace('#', `(${v[0]}-${v[1]})`)
-  } else {
-    let i = 0
-    line = a.string.replace(/#/g, () => String(v[Math.min(i++, v.length - 1)] ?? '#'))
-  }
+  let i = 0
+  let line = a.string.replace(/#/g, () => String(v[Math.min(i++, v.length - 1)] ?? '#'))
   // The game writes a flat "to" bonus with its sign: "+9 to Dexterity".
-  if (/^#%? to /.test(a.string) && !line.startsWith('-') && !line.startsWith('(')) line = `+${line}`
+  if (/^#%? to /.test(a.string) && !line.startsWith('-')) line = `+${line}`
+  line = line.replace(/-(\d+(?:\.\d+)?%) increased/g, '$1 reduced').replace(/-(\d+(?:\.\d+)?%) more/g, '$1 less')
   return line.replace(/\s*\n\s*/g, ' ')
 }
 
@@ -202,14 +232,16 @@ export interface Poe2Deps {
   divine: number | null
   // Trade site search page for a query, or null without a league.
   tradeUrl: (query: { name?: string, type?: string }) => string | null
-  // poe.ninja's prices are in, so "no price" means none.
-  pricesLoaded: boolean
+  // 'loaded': poe.ninja's prices are in, so no price means none; 'loading':
+  // still coming; 'none': poe.ninja has none for this league (or failed).
+  prices: 'loaded' | 'loading' | 'none'
 }
 
 function priceRow (entry: Poe2Entry, deps: Poe2Deps): LookupRow {
   const chaos = deps.price(entry.name, entry.item.namespace)
   if (chaos != null) return { label: 'poe.ninja', chaos, bulk: entry.kind !== 'unique' && entry.kind !== 'base' }
-  return { label: 'poe.ninja', value: deps.pricesLoaded ? 'No price' : 'Prices still loading', dim: true }
+  const why = deps.prices === 'loaded' ? 'No price' : deps.prices === 'loading' ? 'Prices still loading' : 'No prices for this league'
+  return { label: 'poe.ninja', value: why, dim: true }
 }
 
 function kindLine (entry: Poe2Entry, index: Poe2Index): string {
@@ -253,12 +285,13 @@ function itemRow (name: string, namespace: string, deps: Poe2Deps): LookupRow {
   return { label: name, item: { name }, chaos: deps.price(name, namespace) }
 }
 
+const cardId = (entry: Poe2Entry) => `poe2:${entry.item.namespace}:${entry.name}`
+
 export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): LookupCard {
   const sections: LookupSection[] = []
   const facts: LookupRow[] = [priceRow(entry, deps)]
   const kind = kindLine(entry, index)
   if (entry.kind === 'unique') {
-    for (const base of entry.bases) facts.push({ label: entry.bases.length > 1 ? 'On base' : 'Base', value: base })
     facts.push(...defenceRows(index.byName.get(entry.bases[0])?.item).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
     facts.push(...defenceRows(entry.item))
@@ -266,6 +299,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     facts.push({ label: 'Tier', value: String(entry.item.map.tier) })
   }
   sections.push({ rows: facts })
+  // Its base, as an item row with the base's tooltip.
+  if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
   if (entry.mods.length) {
     // One section per slot group, its mod lines under it.
     const bySlot = new Map<string, string[]>()
@@ -286,11 +321,11 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   actions.push({ label: 'Copy name', copy: entry.name })
   const chaos = facts[0].chaos
   return {
-    id: `poe2:${entry.item.namespace}:${entry.name}`,
+    id: cardId(entry),
     group: POE2_GROUPS[entry.kind],
     name: entry.name,
     sub: chaos != null ? `${kind} · ${formatChaos(chaos, deps.divine)}` : kind,
-    icon: entry.item.icon || iconFor(entry.kind),
+    icon: entry.item.icon && isImageIcon(entry.item.icon) ? entry.item.icon : iconFor(entry.kind),
     tip: { name: entry.name },
     sections,
     actions
@@ -309,7 +344,7 @@ function iconFor (kind: Poe2Kind): string {
 
 // ---- the search ----
 
-// Rows a group can list before "keep typing".
+// Most rows a group lists: keep typing for the rest.
 export const POE2_GROUP_LIMIT = 40
 
 function words (q: string): string[] {
@@ -345,16 +380,13 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
 function modCards (index: Poe2Index, deps: Poe2Deps, q: string, shown: ReadonlySet<string>): LookupCard[] {
   if (q.length < 3) return []
   const ws = words(q)
-  const out: Array<{ card: LookupCard, chaos: number | null }> = []
+  const out: Array<{ entry: Poe2Entry, hit: Poe2Entry['mods'][number], chaos: number | null }> = []
   for (const entry of index.entries) {
-    if (!entry.mods.length) continue
+    if (!entry.mods.length || shown.has(cardId(entry))) continue
     const hit = entry.mods.find(m => ws.every(w => m.line.toLowerCase().includes(w)))
-    if (!hit) continue
-    const card = poe2Card(entry, index, deps)
-    if (shown.has(card.id)) continue
-    out.push({ card: { ...card, id: `${card.id}:mod`, group: POE2_MOD_GROUP, sub: `${hit.line} · ${hit.slots}` }, chaos: deps.price(entry.name, entry.item.namespace) })
+    if (hit) out.push({ entry, hit, chaos: deps.price(entry.name, entry.item.namespace) })
   }
-  return out.sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.card.name.localeCompare(b.card.name))
+  return out.sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.entry.name.localeCompare(b.entry.name))
     .slice(0, POE2_GROUP_LIMIT)
-    .map(o => o.card)
+    .map(({ entry, hit }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:mod`, group: POE2_MOD_GROUP, sub: `${hit.line} · ${hit.slots}` }))
 }
