@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lookupUrl, useGameLookupUrl } from '@/web/woke/item-lookup/lookup'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { POE2_TOOLS } from '@/web/woke/game'
+import { poe2WebLookup } from '@/web/woke/item-lookup/poe2/search'
 
 const item = { rawText: 'Rarity: Unique\nAstramentis', info: { refName: "Atziri's Disdain" } }
 
@@ -35,5 +36,14 @@ describe('PoE 2 item links', () => {
     game.hideForGame('poe2')
     expect(m.isModuleAllowed('map-mods')).toBe(false)
     expect(m.isModuleAllowed('apt-item-info')).toBe(true)
+  })
+
+  it('Ctrl+Space searches poe2wiki and poe2db for what you typed', () => {
+    const cards = poe2WebLookup('sigil of power', {} as any)
+    expect(cards.map(c => c.actions?.[0])).toEqual([
+      { label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=sigil%20of%20power' },
+      { label: 'Open poe2db', url: 'https://poe2db.tw/us/search?q=sigil%20of%20power' }
+    ])
+    expect(poe2WebLookup('s', {} as any)).toEqual([])
   })
 })
