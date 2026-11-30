@@ -108,15 +108,15 @@ export function shortSource ({ text, monsters = [], tags = [], disabled = false 
   if (/\bdrop disabled\b|\bno longer (?:drops|obtainable)\b/i.test(t)) return { s: 'No drop' }
   if (/\bvendor recipe\b/i.test(t)) return { s: 'Vendor recipe' }
   const boss = bossFromText(t)
-  if (boss) return { s: boss }
+  if (boss) return { s: boss, boss: true }
   const fromMonsters = bossFromMonsters(monsters)
-  if (fromMonsters && fromMonsters.length <= MAX) return { s: fromMonsters }
+  if (fromMonsters && fromMonsters.length <= MAX) return { s: fromMonsters, boss: true }
   for (const [re, label] of MECHANICS) if (re.test(t)) return { s: label }
   for (const tag of tags) {
     if (NOT_A_SOURCE.has(tag)) continue
     return { s: TAG_LABEL[tag] ?? tag }
   }
-  if (monsters.length) return { s: 'Bosses' }
+  if (monsters.length) return { s: 'Bosses', boss: true }
   // The game's own "drop disabled" flag: not a guess, the wiki just has no more.
   if (disabled) return { s: 'No drop' }
   return { s: 'Restricted', guess: true }

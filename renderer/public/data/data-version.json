@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 37,
+  "version": 38,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -22,7 +22,7 @@
   "shared": {
     "tips/bases.json": "e6acc636f73896e672033c2bb0b2057ded716de18c8632b71257b6fdadb5ab7d",
     "tips/base-extras.json": "29ca146df8e93447c4fb86f2979806bd84e91718f72f9c6808fd08f1585beda1",
-    "tips/drops.json": "4567eb8ef815db73b614c9513d3b2a8b02a2cc65d30f3071b22f5fef85d997bd",
+    "tips/drops.json": "5949aee245ccdbb88efe628796c1149011143a9f4dc98b868b358183a5dbae3a",
     "tips/gems.json": "39a60641cd26441c790dd04bad1cd0daf8f6d7739ee88590b7ffdd1e5503ec9c",
     "tips/items.json": "71e58b9322b321ee8f96215de5907089a5ba71c336164798bb0b79a32965a663",
     "tips/uniques.json": "5c4d2848f4dcf7ff47704d2db0624f502d94563666a395936fe7bd526a588c0f",

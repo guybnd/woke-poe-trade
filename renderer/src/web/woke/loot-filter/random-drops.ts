@@ -13,3 +13,9 @@ export function randomDropsOnBase (drops: TipPack['drops'] | null | undefined): 
     return !d?.d && !d?.r
   })
 }
+
+// Whether a unique only drops from a boss (the wiki's drop data). False
+// until the data has loaded.
+export function bossDrop (drops: TipPack['drops'] | null | undefined): (name: string) => boolean {
+  return name => Boolean(drops && dropOf(drops, name)?.b)
+}
