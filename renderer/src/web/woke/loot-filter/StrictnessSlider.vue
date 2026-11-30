@@ -57,20 +57,17 @@ async function setLevel (n: number) {
   c.value.mult = null
   if (n === ns.level) { dragLvl.value = null; return }
   const auto = props.config.strictAuto
-  const wasPaused = auto.paused
   if (auto.on) auto.paused = true
-  const hadEdits = props.store.userDirty()
-  const undo = await props.store.setLevel(n).catch(() => null)
+  // Not saved (Guy 2026-11-30): the editor shows the new level and stays
+  // open; its Unsaved bar has Save + reload and Discard.
+  const undo = await props.store.setLevel(n, { hold: true }).catch(() => null)
   dragLvl.value = null
-  if (undo) toast(`Loot filter: ${LEVEL_NAMES[n]}${levelNote(mine.value, hadEdits)}`, { undo: () => { auto.paused = wasPaused; undo() } })
-}
-// Said once a run (Guy's B2): what you set by hand stays where it is. And
-// a switch saves the file, so unsaved edits went with it: say so.
-function levelNote (overrides: number, hadEdits: boolean): string {
-  const out: string[] = []
-  if (overrides && openAlways && !runNotes.overrides) { runNotes.overrides = true; out.push(`what you set by hand (${overrides}) stays as it is`) }
-  if (hadEdits) out.push('your unsaved edits were saved with it')
-  return out.length ? `. ${out.join('; ').replace(/^./, x => x.toUpperCase())}.` : ''
+  if (!undo) return
+  // Said once a run (Guy's B2): what you set by hand stays where it is.
+  if (mine.value && openAlways && !runNotes.overrides) {
+    runNotes.overrides = true
+    toast(`Loot filter: ${LEVEL_NAMES[n]}. What you set by hand (${mine.value}) stays as it is.`)
+  }
 }
 // The Gear line at that level, in points (×2 = +10).
 function gearLine (n: number) {

@@ -13,6 +13,7 @@ import { SPECIAL_CATEGORIES, SPECIAL_NS_TYPE, SPECIAL_ROWS } from '@/web/woke/lo
 import { LEVELS, neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
 import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases } from '@/web/woke/loot-filter/weights'
+import { specialCaseEdits } from '@/web/woke/loot-filter/compose'
 import { idGroups } from '@/web/woke/loot-filter/id-mods'
 import type { AffixTable } from '@/web/woke/loot-filter/id-mods'
 import fs from 'node:fs'
@@ -126,5 +127,23 @@ describe('special gear on the Loot tab', () => {
     const doc = built()
     expect(step(doc, gear('Hubris Circlet', 'Helmets', { rarity: 'Unique', identified: false, influences: ['Shaper'], itemLevel: 86 }))).toBeNull()
     expect(step(doc, gear('Hubris Circlet', 'Helmets', { rarity: 'Magic', identified: false }))).toBeNull()
+  })
+
+  it("special cases (Guy's S5): points on the Gear line set a row's step; off or under the line, no rule", () => {
+    const w = defaultWeights()
+    const at = (x: typeof w, items = {}) => specialCaseEdits(x, items, 3)
+    // Big rows (fixed 4) score +60: Big on the default line.
+    expect(at(w)['Fractured with a veiled mod'].step).toBe(4)
+    expect(at(w)['Jewel with a veiled mod'].step).toBe(2)
+    // A step you set on the old page carries over.
+    expect(at(w, { 'Jewel with a veiled mod': { step: 4 } })['Jewel with a veiled mod'].step).toBe(4)
+    // Off: no rule at all.
+    expect(at({ ...w, caseOff: ['Trinket'] }).Trinket.gone).toBe(true)
+    // Under the line: no rule; pinned: at least Small.
+    expect(at({ ...w, cases: { Trinket: 0 } }).Trinket.gone).toBe(true)
+    expect(at({ ...w, cases: { Trinket: 0 }, caseAlways: ['Trinket'] }).Trinket.step).toBe(1)
+    // Strictness moves the line: at Uber plus a Small row hides.
+    expect(specialCaseEdits({ ...w, cases: { Trinket: 25 } }, {}, 6).Trinket.gone).toBe(true)
+    expect(SPECIAL_ROWS.some(r => r.name === 'Voidstone')).toBe(false)
   })
 })

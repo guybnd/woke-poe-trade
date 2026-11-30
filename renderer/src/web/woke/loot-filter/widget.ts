@@ -133,6 +133,9 @@ export interface LootFilterWidget extends Widget {
   // 2026-11-29), and the newest undo step they held.
   savedSettings?: Settings
   savedStepTs?: number
+  // The strictness the last save wrote. The editor's slider moves the level
+  // without saving (Guy 2026-11-30), so this differing reads as unsaved.
+  savedLevel?: number
   priceTiers: PriceTiers
   safetyNet: SafetyNet
   // Older versions kept the save points (`history`) and undo steps
