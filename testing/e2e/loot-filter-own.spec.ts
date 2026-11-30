@@ -502,6 +502,25 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await page.locator('[data-filter-discard]').click()
   await expect(prices).toBeChecked()
   await expect(page.locator('[data-filter-discard]')).toHaveCount(0)
+  // Strictness (Guy 2026-11-30): the slider shows the new level but saves
+  // nothing and keeps the window open, until Save + reload or Discard.
+  const file = path.join(folder, 'Loot filter (woke).filter')
+  const saved = fs.readFileSync(file, 'utf8')
+  const slider = page.getByRole('slider', { name: 'Strictness' })
+  const was = await slider.inputValue()
+  const shown = await page.locator('[data-currency-strict-level]').textContent()
+  await slider.fill(was === '5' ? '4' : '5')
+  await expect(page.locator('[data-filter-unsaved-count]')).toContainText('1 change', { timeout: 10_000 })
+  await page.locator('[data-filter-unsaved-count]').hover()
+  await expect(page.locator('[data-filter-unsaved-list]')).toContainText(`Strictness: ${shown}`)
+  await expect(page.locator('[data-currency-strict-level]')).not.toHaveText(shown!)
+  await page.waitForTimeout(500)
+  expect(fs.readFileSync(file, 'utf8')).toBe(saved)
+  await expect(slider).toBeVisible()
+  await page.locator('[data-filter-discard]').click()
+  await expect(page.locator('[data-currency-strict-level]')).toHaveText(shown!)
+  await expect(slider).toHaveValue(was)
+  await expect(page.locator('[data-filter-discard]')).toHaveCount(0)
 })
 
 
