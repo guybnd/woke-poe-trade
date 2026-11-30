@@ -156,7 +156,7 @@ describe('claude link in PoE 2', () => {
   const deps = (): LinkDeps => ({
     appVersion: '1',
     // PoE 2 keeps its own league pick; leagueId is PoE 1's.
-    config: async () => ({ leagueId: 'Settlers', woke: { poe2: { leagueId: 'Rise of the Abyssal' } }, fontSize: 14, widgets: [{ wmType: 'woke-loot-filter', showPreview: true }, { wmType: 'woke-regex-library', compact: false }, { wmType: 'price-check', showSeller: true }] }),
+    config: async () => ({ leagueId: 'Settlers', woke: { poe2: { leagueId: 'Rise of the Abyssal' } }, fontSize: 14, widgets: [{ wmType: 'woke-loot-filter', showPreview: true }, { wmType: 'woke-regex-library', compact: false }, { wmType: 'price-check', showSeller: true }, { wmType: 'woke-trade-searches', entries: [{ name: 'Mirage gear', url: 'https://www.pathofexile.com/trade/search/Mirage/a', category: '', tags: [] }], poe2: { entries: [{ name: 'Abyss rings', url: 'https://www.pathofexile.com/trade2/search/poe2/Rise%20of%20the%20Abyssal/b', category: 'Rings', tags: [] }] } }] }),
     op: async (name) => name === 'doc-get' ? checks : null,
     dailyHistory: async () => [],
     lastItem: () => ({ text: 'Item Class: Bows', at: 1 }),
@@ -198,6 +198,13 @@ describe('claude link in PoE 2', () => {
     expect(asked).toEqual(['Rise of the Abyssal', 'Rise of the Abyssal'])
     expect(out.exaltInChaos).toBe(0.01)
     expect(out.matches[0]).toMatchObject({ name: 'Divine Orb', chaos: 2.5, exalts: 250 })
+  })
+
+  it('lists the PoE 2 saved searches, never the PoE 1 ones', async () => {
+    const res = await run('saved_searches')
+    expect(res.searches.map((e: any) => e.name)).toEqual(['Abyss rings'])
+    expect(res.searches[0]).toMatchObject({ folder: 'Rings', url: expect.stringContaining('/trade2/') })
+    expect((await run('saved_searches', { search: 'mirage' })).count).toBe(0)
   })
 
   it('lists only settings of what runs in PoE 2', async () => {

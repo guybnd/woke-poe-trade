@@ -271,6 +271,7 @@ import { REGEX_LIBRARY_TYPE } from '../regex-library/widget'
 import type { RegexLibraryWidget } from '../regex-library/widget'
 import { TRADE_SEARCHES_TYPE } from '../trade-searches/widget'
 import type { TradeSearchesWidget } from '../trade-searches/widget'
+import { gameListRead } from '../trade-searches/game-list'
 import { POB_BUILDS_TYPE, lastBuildList, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget } from '../pob-builds/widget'
 import { ATLAS_TYPE } from '../atlas/strategies'
@@ -564,7 +565,7 @@ function commandEntries (): ActionEntry[] {
     if (w.wmType === LOOT_FILTER_TYPE && levelsOn(w as { ownBase?: boolean })) {
       add(w, 'Make the loot filter stricter', 'stricterHotkey', strictnessHotkeyTarget(w.wmId, 'stricter'))
       add(w, 'Make the loot filter looser', 'looserHotkey', strictnessHotkeyTarget(w.wmId, 'looser'))
-    } else if (w.wmType === MAP_MODS_TYPE && w.wmId === wm.widgets.value.find(_ => _.wmType === MAP_MODS_TYPE)?.wmId) {
+    } else if (w.wmType === MAP_MODS_TYPE && !isPoe2Data() && w.wmId === wm.widgets.value.find(_ => _.wmType === MAP_MODS_TYPE)?.wmId) {
       // Map scan runs in the first Map mods window only.
       add(w, 'Map scan on or off', 'scanHotkey', scanHotkeyTarget(w.wmId))
       add(w, 'Map scan: rolling mode on or off', 'scanRollHotkey', rollHotkeyTarget(w.wmId))
@@ -935,9 +936,14 @@ function loadBuildList () {
     .catch(() => {})
     .finally(() => { buildsLoading = false })
 }
+// PoE 1's saved searches, or PoE 2's own in PoE 2.
+function tradeSearchesNow () {
+  const w = toolOn<TradeSearchesWidget>(TRADE_SEARCHES_TYPE)
+  return w ? gameListRead(w).entries : undefined
+}
 const saved = computed(() => savedItems({
   regex: toolOn<RegexLibraryWidget>(REGEX_LIBRARY_TYPE)?.entries,
-  trade: toolOn<TradeSearchesWidget>(TRADE_SEARCHES_TYPE)?.entries,
+  trade: tradeSearchesNow(),
   builds: toolOn<PobBuildsWidget>(POB_BUILDS_TYPE) ? lastBuildList.value?.builds : undefined,
   atlas: toolOn<AtlasWidget>(ATLAS_TYPE)?.strategies
 }))

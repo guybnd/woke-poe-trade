@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { AUTO_EVERY_MS, MANUAL_GAP_MS, TradeHistory, mergeSales, parseHistory, parseSale } from '../../main/src/woke/personal/trade-history'
+import { AUTO_EVERY_MS, MANUAL_GAP_MS, TradeHistory, historyUrl, mergeSales, parseHistory, parseSale } from '../../main/src/woke/personal/trade-history'
 import type { Sale } from '../../main/src/woke/personal/trade-history'
 import type { HttpReply } from '../../main/src/woke/personal/stash-reader'
 
@@ -31,7 +31,7 @@ const LIMITS = {
 let dir = ''
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-sales-')) })
 
-function setup (replies: HttpReply[]) {
+function setup (replies: HttpReply[], game: 'poe1' | 'poe2' = 'poe1') {
   let t = Date.parse('2026-11-21T12:00:00Z')
   const calls: string[] = []
   let signedOut = 0
@@ -39,7 +39,8 @@ function setup (replies: HttpReply[]) {
     fetch: async (url) => { calls.push(url); return replies.shift() ?? { status: 500, headers: {}, body: '' } },
     now: () => t,
     dir: () => dir,
-    signedOut: () => { signedOut++ }
+    signedOut: () => { signedOut++ },
+    game: () => game
   })
   return { th, calls, advance: (ms: number) => { t += ms }, signedOut: () => signedOut }
 }
@@ -199,5 +200,19 @@ describe('reads', () => {
     th.stop()
     await th.read('Covens', 'manual')
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('PoE 2', () => {
+  it("reads the trade2 history in PoE 2 and PoE 1's own otherwise", () => {
+    expect(historyUrl('Runes of Aldur', 'poe2')).toBe('https://www.pathofexile.com/api/trade2/history/Runes%20of%20Aldur')
+    expect(historyUrl('Covens', 'poe1')).toBe('https://www.pathofexile.com/api/trade/history/Covens')
+  })
+
+  it('merges a PoE 2 reply the same way', async () => {
+    const { th, calls } = setup([ok()], 'poe2')
+    const r = await th.read('Runes of Aldur', 'manual')
+    expect(calls).toEqual(['https://www.pathofexile.com/api/trade2/history/Runes%20of%20Aldur'])
+    expect(r.sales.map(s => s.id)).toEqual(['a', 'b', 'c'])
   })
 })
