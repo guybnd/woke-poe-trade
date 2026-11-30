@@ -231,7 +231,6 @@ import { isImageIcon } from './lookups/types'
 import type { Lookup, LookupAction, LookupCard, LookupContext } from './lookups/types'
 import { countdownLookup, currencyLookup, currencyNamer, webLookup } from './lookups/answers'
 import { keysLookup } from './lookups/keys'
-import { poe2ItemsListed, poe2Lookups } from './poe2/registry'
 import { hotkeyFields } from '../settings/hotkey-fields'
 import { calcLookup } from './lookups/calc'
 import { bossLookup, dropLookupWith } from './lookups/bosses'
@@ -958,11 +957,27 @@ function flipsConfig (): ScarabFlipWidget | null {
   if (!isWidgetTypeOn(config, SCARAB_FLIP_TYPE)) return null
   return (config.widgets.find(w => w.wmType === SCARAB_FLIP_TYPE) as ScarabFlipWidget | undefined) ?? null
 }
+// woke: PoE 2's answers (poe2/registry.ts), their own chunk, loaded when the
+// palette opens in PoE 2: PoE 1 never loads it.
+const poe2Search = shallowRef<typeof import('./poe2/registry') | null>(null)
+let poe2Loading = false
+function loadPoe2Search () {
+  if (poe2Search.value || poe2Loading) return
+  poe2Loading = true
+  import('./poe2/registry')
+    .then(m => { poe2Search.value = m; m.poe2Lookups() })
+    .catch(e => { poe2Loading = false; console.warn('[search] could not load PoE 2 answers', e) })
+}
+// Whichever way the palette opened, the first PoE 2 search loads them too.
+function poe2Answers () {
+  loadPoe2Search()
+  return poe2Search.value?.poe2Lookups() ?? []
+}
 const netWorthWidget = () => AppConfig().widgets.find(w => w.wmType === NET_WORTH_TYPE) as { staleDays?: number, countListed?: boolean } | undefined
 // woke: PoE 2 answers what works there (WOKEPOET-732): sums, currency, saved
 // lines, hotkeys and every PoE 2 provider (poe2/registry.ts, WOKEPOET-803). The rest
 // read PoE 1's bosses, cards, tree and tools.
-const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Lookups(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {
@@ -1070,7 +1085,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const groups = searchPrices(items, q, { corrupted: corrupted.value })
   const priced = pricedNames.value
   // woke: PoE 2's item cards list every item, with more than this list says.
-  const other = isPoe2Data() && poe2ItemsListed() ? [] : searchNamed(gameItems().filter(i => !priced.has(i.refName)), q, i => i.name, 8)
+  const other = isPoe2Data() && poe2Search.value?.poe2ItemsListed() ? [] : searchNamed(gameItems().filter(i => !priced.has(i.refName)), q, i => i.name, 8)
     .map((info): ItemEntry => ({ kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: snapshot.value ? NO_PRICE : 'No saved prices yet', info }))
   // A base brings its uniques: "shagreen" lists Three-step Assault.
   const bases = basesWithUniques(q)
@@ -1858,7 +1873,7 @@ function start (text: string) {
   whenIdle(gameItems)
   // woke: the rest is PoE 1's data, for answers PoE 2 doesn't give. PoE 2's
   // providers load now, so the first search has them.
-  if (isPoe2Data()) { whenIdle(poe2Lookups); return }
+  if (isPoe2Data()) { loadPoe2Search(); return }
   whenIdle(loadCards)
   whenIdle(loadDrops)
   whenIdle(loadGems)

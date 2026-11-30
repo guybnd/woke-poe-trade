@@ -3,7 +3,6 @@
 // leaves it out. Every group starts Folded. Set in the palette's cog and in
 // Settings > Search.
 import { matchRank } from './search'
-import { POE2_ITEM_GROUPS, POE2_MOD_GROUP } from './poe2/groups'
 
 export type GroupMode = 'open' | 'folded' | 'off'
 
@@ -121,10 +120,12 @@ export const CHIPS: ReadonlyArray<{ id: ChipId, label: string }> = [
   { id: 'settings', label: 'Settings' },
   { id: 'web', label: 'Web' }
 ]
+// Groups of items from another game's answers, put here by that game's own
+// code when it loads (PoE 2's: poe2/groups.ts), so this file names none of them.
+export const ITEM_CHIP_GROUPS = new Set<string>()
 export function chipOf (label: string): ChipId {
   if (label === 'Answer' || label === 'Prices' || label.startsWith('Uniques on ') || label === MOD_GROUP) return 'prices'
-  // woke: PoE 2's item answers (poe2/groups.ts); none of them shows in PoE 1.
-  if (label === 'Other items' || POE2_ITEM_GROUPS.has(label) || label === POE2_MOD_GROUP) return 'items'
+  if (label === 'Other items' || ITEM_CHIP_GROUPS.has(label)) return 'items'
   if (label === 'Tools' || label === 'Do it now') return 'tools'
   if (label === 'Settings') return 'settings'
   if (label === 'Search the web') return 'web'
