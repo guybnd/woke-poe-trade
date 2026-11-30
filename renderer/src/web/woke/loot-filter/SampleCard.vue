@@ -56,7 +56,7 @@
 
       <CurrencyCard v-if="isCurrency" :store="store" :config="config" :name="facts.baseType ?? facts.name" :stack="facts.stackSize ?? 1"
         :gem="/ Gems$/.test(facts.itemClass ?? '') ? { level: facts.gemLevel ?? 1, quality: facts.quality ?? 0, corrupted: !!facts.corrupted } : null" :rule="match.final?.block.conditions ?? null" :facts="facts"
-        :tier="match.final?.block.tier ?? null" :note="match.final?.block.comment ?? null"
+        :tier="plainMap ? 'mapfloor' : match.final?.block.tier ?? null" :note="match.final?.block.comment ?? null"
         @open-tab="(cat, name) => emit('open-editor', { type: CURRENCY_TYPE, tier: `cat:${cat}:${name}` })"
         @open-rule="tier => emit('open-editor', { type: CURRENCY_TYPE, tier })" @place="p => lootPlace = p" @uniques="v => cardUniques = v" @row="v => cardRow = v" />
       <div v-if="match.final && !isCurrency" :class="$style.keys" role="toolbar" aria-label="Quick fixes">
@@ -200,6 +200,7 @@
 import { conditionWords } from './ladder'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { CSTEP_NAMES, CURRENCY_TYPE } from './currency-settings'
+import { OWN_REST_TYPE } from './own-base'
 import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { useWindowKeys } from '../ui/window-keys'
@@ -297,7 +298,15 @@ const ruleMatch = computed(() => behind.value?.final ? behind.value : props.matc
 const final = computed(() => ruleMatch.value.final!.block)
 const isOwn = computed(() => final.value.type === OWN_RULE_TYPE)
 // Currency weights decides this item: its own card (Guy's picks B, S, W1).
-const isCurrency = computed(() => props.match.final?.block.type === CURRENCY_TYPE)
+// A normal map is the Loot tab's too (its Maps slider), though the rule
+// that shows it is our own skeleton's or NeverSink's plain tier rule
+// (WOKEPOET-777: a rare T16 opened the old card with tier keys).
+const plainMap = computed(() => {
+  const b = props.match.final?.block
+  if (!b || !props.config.presets.currency.on) return false
+  return (b.type === OWN_REST_TYPE && /^maps\d+$/.test(b.tier ?? '')) || (b.type === 'maps' && /^maps_[a-z]_t\d+$/.test(b.tier ?? ''))
+})
+const isCurrency = computed(() => props.match.final?.block.type === CURRENCY_TYPE || plainMap.value)
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
 const TourCard = defineAsyncComponent(() => import('../shared/TourCard.vue'))
 // The first Alt+F's cards (Guy's F1): once, then never again.
