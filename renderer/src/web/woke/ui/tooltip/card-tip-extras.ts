@@ -12,6 +12,8 @@ export interface CardReward {
   name: string
   ns: 'UNIQUE' | 'ITEM' | 'DIVINATION_CARD'
   count: number
+  /** A corrupted unique, priced as a clean copy (an estimate). */
+  corrupted?: true
 }
 
 /** The one priceable thing a card gives: a unique (plain or corrupted), a
@@ -24,7 +26,7 @@ export function cardReward (item: TipItem | undefined): CardReward | null {
   if (m[1] === 'uniqueitem') {
     // A level, links or an influence make it something else than the plain unique.
     if (rest.some(l => !/^<corrupted>\{Corrupted\}$/.test(l))) return null
-    return { name: m[2], ns: 'UNIQUE', count: 1 }
+    return rest.length ? { name: m[2], ns: 'UNIQUE', count: 1, corrupted: true } : { name: m[2], ns: 'UNIQUE', count: 1 }
   }
   if (rest.length) return null
   if (m[1] === 'divination') return { name: m[2], ns: 'DIVINATION_CARD', count: 1 }
@@ -36,20 +38,24 @@ export function cardExtraSections (
   card: string,
   item: TipItem | undefined,
   drops: { data: CardDropData, facts: CardDropFacts } | null,
-  prices: { card: number | null, reward: (r: CardReward) => number | null, format: (chaos: number) => string }
+  // `reward`: a number, or { chaos, approx } when it's an estimate (reward-price.ts).
+  prices: { card: number | null, reward: (r: CardReward) => number | { chaos: number, approx?: string } | null, format: (chaos: number) => string }
 ): TipLine[][] {
   const out: TipLine[][] = []
   const reward = cardReward(item)
   const each = prices.card
-  const worth = reward ? prices.reward(reward) : null
+  const got = reward ? prices.reward(reward) : null
+  const worth = typeof got === 'number' ? got : got?.chaos ?? null
+  // "~": an estimate (a random roll, or corrupted).
+  const about = typeof got === 'object' && got?.approx ? '~' : ''
   if (item?.n && each != null && worth != null && worth > 0) {
     const set = each * item.n
     const total = worth * (reward!.count)
     const diff = Math.round((total / set - 1) * 100)
     out.push([[
       part(`Set of ${item.n}: `, 'label'), part(prices.format(set), 'value'),
-      part(' · reward ', 'label'), part(prices.format(total), 'value'),
-      part(diff === 0 ? ' · even' : ` · ${diff > 0 ? '+' : '−'}${Math.abs(diff)}%`, 'label')
+      part(' · reward ', 'label'), part(about + prices.format(total), 'value'),
+      part(diff === 0 ? ` · ${about}even` : ` · ${about}${diff > 0 ? '+' : '−'}${Math.abs(diff)}%`, 'label')
     ]])
   }
   if (drops && !drops.facts.disabled) {

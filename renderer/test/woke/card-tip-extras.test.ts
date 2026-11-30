@@ -16,7 +16,7 @@ const fmt = (c: number) => `${c}c`
 describe('card reward', () => {
   it('reads a unique, a currency stack and a card', () => {
     expect(cardReward(items['The Apothecary'])).toEqual({ name: 'Mageblood', ns: 'UNIQUE', count: 1 })
-    expect(cardReward(items['The Fiend'])).toEqual({ name: 'Headhunter', ns: 'UNIQUE', count: 1 })
+    expect(cardReward(items['The Fiend'])).toEqual({ name: 'Headhunter', ns: 'UNIQUE', count: 1, corrupted: true })
     expect(cardReward(items['Abandoned Wealth'])).toEqual({ name: 'Exalted Orb', ns: 'ITEM', count: 3 })
     expect(cardReward(items['The Nurse'])).toEqual({ name: 'The Doctor', ns: 'DIVINATION_CARD', count: 1 })
     expect(cardReward({ d: '<currencyitem>{1,500x Vivid Crystallised Lifeforce}', n: 2 })).toEqual({ name: 'Vivid Crystallised Lifeforce', ns: 'ITEM', count: 1500 })
