@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-734
 title: 'PoE2 5: campaign runner for PoE2 acts'
-status: In Progress
+status: Todo
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -41,10 +41,16 @@ history:
     date: '2026-11-30T16:17:27.745Z'
     selfAttested: true
     id: c-2026-11-30t16-17-27-745z
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-30T16:49:28.315Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-30t16-49-28-315z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-30T16:49:35.464Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-30T16:17:26.076Z'
-  expiresAt: '2026-11-30T16:47:26.076Z'
 ---
 
