@@ -96,15 +96,6 @@ function onTag (k: number) {
   anchor.value = lr.value?.tagEl(k) ?? null
   open.value = k as CStep
 }
-// The tag can be redrawn (a step squeezed or back): hang under the new one.
-watch(segs, () => {
-  if (open.value == null) return
-  nextTick(() => {
-    const el = open.value == null ? null : lr.value?.tagEl(open.value) ?? null
-    if (el) anchor.value = el
-    else open.value = null
-  })
-})
 function onEye (k: number) {
   if (k >= 10) ghostClick((k - 10) as CStep)
   else eyeClick(k as CStep)
@@ -312,6 +303,15 @@ const chaosText = (v: number) => {
   const c = props.gold ? '' : 'c'
   return v >= 1000 ? `${Number((v / 1000).toPrecision(2))}k${c}` : `${round(v)}${c}`
 }
+// The tag can be redrawn (a step squeezed or back): hang under the new one.
+watch(segs, () => {
+  if (open.value == null) return
+  nextTick(() => {
+    const el = open.value == null ? null : lr.value?.tagEl(open.value) ?? null
+    if (el) anchor.value = el
+    else open.value = null
+  })
+})
 </script>
 
 <style module>
