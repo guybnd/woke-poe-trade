@@ -48,6 +48,8 @@ export interface NetWorthWidget extends Widget {
   salesRange?: SaleRange
   // The Sales table's sort (default When, newest first).
   salesSort?: SaleSort
+  // PoE 2's Sales-only window: totals in divines or chaos (pick B; default divines).
+  salesUnit?: 'd' | 'c'
   // A listing unsold this many days counts as stale (default 3).
   staleDays?: number
   // The stale listings when you last hid the icon's count: it comes back once
@@ -132,6 +134,12 @@ export function netWorthShortcuts (widget: Widget): ShortcutAction[] {
   const hold = runHotkeyOf(w)
   if (hold) out.push({ shortcut: hold, action: { type: 'copy-item', target: RUN_HOLD_TARGET } })
   return out
+}
+
+// PoE 2's window (your sales only): just its own hotkey.
+export function netWorthShortcutsPoe2 (widget: Widget): ShortcutAction[] {
+  const w = widget as NetWorthWidget
+  return w.hotkey ? [{ shortcut: w.hotkey, keepModKeys: true, action: { type: 'trigger-event', target: hotkeyTarget(widget.wmId), focusOverlay: true } }] : []
 }
 
 // What main reports about reading (main/src/woke/personal/stash-reader.ts).
