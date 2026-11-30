@@ -17,7 +17,8 @@ const KEY_PRINT_SCREEN = 3639
 interface KeyEvent { keycode: number, metaKey: boolean, shiftKey: boolean, ctrlKey: boolean, altKey: boolean }
 
 export function isSnipKey (e: KeyEvent): boolean {
-  if (e.keycode === KEY_PRINT_SCREEN) return !e.altKey && !e.ctrlKey
+  // Plain Print Screen only: Win+PrtScn and Alt+PrtScn save a shot without a snip.
+  if (e.keycode === KEY_PRINT_SCREEN) return !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
   return e.keycode === KEY_S && e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey
 }
 

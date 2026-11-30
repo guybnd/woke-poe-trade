@@ -28,6 +28,7 @@ describe('screen snip keeps the overlay', () => {
     expect(isSnipKey(key(31, { metaKey: true }))).toBe(false)
     expect(isSnipKey(key(31, { metaKey: true, shiftKey: true, ctrlKey: true }))).toBe(false)
     expect(isSnipKey(key(3639, { altKey: true }))).toBe(false)
+    expect(isSnipKey(key(3639, { metaKey: true }))).toBe(false)
   })
 
   it('hides at once when no snip key was pressed (Alt+Tab)', () => {

@@ -268,8 +268,9 @@ export class OverlayWindow {
   private holdHideForSnips (window: BrowserWindow) {
     const hide = window.hide.bind(window)
     const snipHold = new SnipHold(
-      hide,
-      () => this.poeWindow.hasFocus || window.isFocused(),
+      () => { if (!window.isDestroyed()) hide() },
+      // A closed window has nothing left to hide.
+      () => window.isDestroyed() || this.poeWindow.hasFocus || window.isFocused(),
       (m) => this.logger.write(m)
     )
     window.hide = () => { if (!snipHold.holdHide()) hide() }
