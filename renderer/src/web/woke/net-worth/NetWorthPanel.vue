@@ -118,6 +118,7 @@
               <WFoldHead :model-value="true" :class="$style.fold" title="Fold Per hour" aria-label="Fold Per hour" @update:model-value="flipFold('perHour')" />
               <WSegmented :model-value="rateWindow" :options="WINDOW_OPTIONS" title="The time Per hour counts" @update:model-value="rateWindow = $event as RateWindow" />
               <RateTimePick :class="$style.rateTime" />
+              <InflationPick data-goto-spot="inflation" />
             </div>
             <div v-if="!fold.perHour" :class="$style.tiles">
               <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" :title="rateShown.tip" data-rate-big><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
@@ -332,6 +333,9 @@ import WFoldHead from '../ui/WFoldHead.vue'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import RateTimePick from '../shared/RateTimePick.vue'
+import InflationPick from './InflationPick.vue'
+import { inflationNow } from './inflation-now'
+import { INFLATION_TIP } from './inflation'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { nightRateMs } from '../session-story/night-rate'
@@ -428,7 +432,8 @@ const playedTip = computed(() => rates.value.withOff ? 'All time, AFK and game c
 const rateAmount = (chaos: number) => `${signed(toDiv(chaos))} ${unit.value}`
 const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
-  return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip: rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff) }
+  const tip = `${rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff)}\n${inflationLine.value}`
+  return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip }
 })
 // The window's hideout time and sales (crafting, trading), hub-row.ts. Sales
 // count at the time they sold.
@@ -474,10 +479,17 @@ const splitLabel = computed(() => {
 })
 // "today", or "since Tue" when the read it compares with is older than yesterday.
 const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
+// Loot / + Inflation (inflation.ts): what today and per hour count.
+const inflationLine = computed(() => `${INFLATION_TIP} ${inflationNow() ? 'counted' : 'left out'}. Loot / + Inflation under Per hour changes it`)
+const todaySplit = computed(() => {
+  const s = sum.value
+  if (!s?.todaySplit) return `\n${inflationLine.value}`
+  return `\nLoot ${signed(s.todaySplit.lootDiv)} ${unit.value}, inflation ${signed(s.todaySplit.inflationDiv)} ${unit.value}\n${inflationLine.value}`
+})
 const todayTip = computed(() => {
   const t = rates.value.today
-  return t.perHour == null ? since.value.tip : `${since.value.tip}
-Per hour today: ${signed(toDiv(t.perHour))} ${unit.value}/h over ${duration(t.playMs)}, ${leftOutText(rateTime())}`
+  return (t.perHour == null ? since.value.tip : `${since.value.tip}
+Per hour today: ${signed(toDiv(t.perHour))} ${unit.value}/h over ${duration(t.playMs)}, ${leftOutText(rateTime())}`) + todaySplit.value
 })
 const best = computed(() => v.value?.lines[0] ?? null)
 
