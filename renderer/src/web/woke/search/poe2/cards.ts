@@ -10,6 +10,7 @@ import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
 import type { Poe2Kind } from './groups'
 import { isImageIcon } from '../lookups/types'
 import type { Poe2Gem, Poe2Stackable, Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
+import { template } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2Mod } from '@/assets/data/poe2/mod-tiers'
 import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
@@ -372,7 +373,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   }
 }
 
-// What a base can roll: each mod once, at its best tier, the commonest first
+// What a base can roll: each mod once (a family can hold several, such as Fire
+// and Cold damage: one row each, by wording), at its best tier, the commonest first
 // (spawn weight), with how many tiers it has and the item level the best needs.
 export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
   const out: LookupSection[] = []
@@ -380,8 +382,9 @@ export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
     const best = new Map<string, { top: Poe2Mod, weight: number }>()
     for (const m of mods) {
       if (m.gen !== gen) continue
-      const b = best.get(m.family)
-      if (!b) best.set(m.family, { top: m, weight: m.weight })
+      const key = `${m.family}|${template(m.text)}`
+      const b = best.get(key)
+      if (!b) best.set(key, { top: m, weight: m.weight })
       else {
         b.weight += m.weight
         if (m.tier < b.top.tier) b.top = m

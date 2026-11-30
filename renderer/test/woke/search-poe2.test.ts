@@ -202,6 +202,13 @@ describe('what a PoE 2 base can roll', () => {
     expect(pre.rows.length).toBeGreaterThan(3)
     expect(card.sections.find(s => s.label === 'Suffixes')!.table!.rows.length).toBeGreaterThan(3)
   })
+  it('keeps the mods of one family apart', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'WeaponDamageTypePrefix', level: 1, text: '(10-20)% increased Fire Damage', weight: 100, tier: 1, tiers: 1 },
+      { name: 'b', gen: 'prefix', family: 'WeaponDamageTypePrefix', level: 1, text: '(10-20)% increased Cold Damage', weight: 100, tier: 1, tiers: 1 }
+    ])[0].table!.rows.map(r => r.cells[0])
+    expect(rows).toEqual(['(10-20)% increased Cold Damage', '(10-20)% increased Fire Damage'])
+  })
   it('lists each mod once, the commonest first', () => {
     const rows = modTierSections([
       { name: 'a', gen: 'prefix', family: 'Life', level: 1, text: '+(10-20) to maximum Life', weight: 1000, tier: 3, tiers: 3 },
