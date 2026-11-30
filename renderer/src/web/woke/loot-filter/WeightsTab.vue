@@ -57,6 +57,7 @@
                 {{ r.name }} <span class="w-faint">{{ RANK_TEXT[r.from] }} →</span> <b>{{ RANK_TEXT[r.to] }}</b>
                 <button type="button" :class="$style.chipX" :aria-label="`Back to the filter's rank for ${r.name}`" @click="setRank(r.name, null)"><i class="fas fa-xmark" /></button>
               </span>
+              <button type="button" :class="$style.chipX" aria-label="All bases back to the filter's ranks" title="All bases back to the filter's ranks" @click="w.ranks = {}"><i class="fas fa-rotate-left" /></button>
             </div>
           </div>
           <div :class="$style.card">
@@ -182,7 +183,7 @@ import GearScoreRuler from './GearScoreRuler.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { LEVEL_NAMES } from './strictness'
 import { LOOK_SWATCH } from './look-swatch'
-import { rareLegendAsk } from './gear-drag'
+import { gearScoreAsk, rareLegendAsk } from './gear-drag'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
@@ -276,6 +277,7 @@ const drops = computed<Drop[]>(() => {
   return [...pasted.value, ...base]
 })
 function addPasted (text: string) {
+  previewOpen.value = true
   const facts = itemFacts(text, null)
   const got = pastedRare(facts, bases.value)
   if (!got) {
@@ -411,7 +413,7 @@ const ICON_OF = Object.fromEntries(WEIGHT_GROUPS.flatMap(g => g.rows.map(x => [x
 
 const LOUD_NAMES = ['Normal', 'Big', 'Beam'] as const
 const RULER_NAMES = ['Hidden', 'Small', 'Normal', 'Big', 'Beam'] as const
-const rulerStarts = computed(() => [points(wl.value.need), ...loudAt(wl.value.need, w.value.loud).map(points)].map(p => Math.round(p)))
+const rulerStarts = computed(() => [points(view.value.need), ...loudAt(view.value.need, view.value.loud).map(points)].map(p => Math.round(p)))
 const pileShares = computed(() => pileSteps.value.map(pct))
 const handleTitles = computed(() => {
   const eff = loudAt(wl.value.need, w.value.loud)
@@ -497,12 +499,15 @@ const TIER_ROWS: Array<{ label: string, colour: string, keys: WeightKey[] }> = [
 ]
 const DEFAULT_MULT = defaultWeights().mult
 const moved = (k: WeightKey) => w.value.mult[k] !== DEFAULT_MULT[k]
-const ptsOf = (k: WeightKey) => points(w.value.mult[k])
+// ×0 (never) shows as the floor; typing the floor or under sets it back to ×0.
+const PTS_FLOOR = -99
+const ptsOf = (k: WeightKey) => Math.max(PTS_FLOOR, points(w.value.mult[k]))
 // Typed points: as a multiplier, kept inside the row's range (marks never
 // under nothing, tiers and item levels in order).
 function setPts (k: WeightKey, p: number) {
   const [lo, hi] = multRange(w.value.mult, k)
-  w.value.mult[k] = Math.min(hi, Math.max(lo, Number(fromPoints(p).toPrecision(4))))
+  const m = p <= PTS_FLOOR ? 0 : Number(fromPoints(p).toPrecision(4))
+  w.value.mult[k] = Math.min(hi, Math.max(lo, m))
 }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
@@ -510,6 +515,10 @@ function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
 }
 const panel = ref<'score' | 'looks' | 'legend'>(Date.now() - rareLegendAsk.value < 15_000 ? 'legend' : 'score')
 watch(rareLegendAsk, () => { panel.value = 'legend' })
+// The id-mods spot (What's new) shows the cards.
+watch(gearScoreAsk, () => { panel.value = 'score' })
+// Looks and the Legend take the page: the preview slides back.
+watch(panel, p => { if (p !== 'score') previewOpen.value = false })
 const infoText = computed(() => `Scores white, unidentified magic and unidentified rare gear of item level 68+.
 - Its rarity and base rank give points, plus each thing it has: drop tier, item level, corruption, size, best mark.
 - Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.

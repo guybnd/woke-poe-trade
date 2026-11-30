@@ -7,8 +7,8 @@
   <div :class="$style.ruler" role="group" aria-label="Where each gear step starts" data-gear-ruler>
     <LootRuler ref="lr" :segs="segs" :joins="joins">
       <button v-for="h in handles" :key="h.key" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.key === h.key }]" :style="{ left: `${x(h.p)}%` }"
-        :aria-label="`${h.name}: ${pointsText(h.p)}`" :aria-valuenow="Math.round(h.p)" :title="h.title" :data-gear-handle="h.key"
-        @pointerdown="start(h.key, $event)" @pointermove="move" @pointerup="end" @pointercancel="drag = null"
+        :aria-label="`${h.name}: ${pointsText(h.p)}`" :aria-valuenow="Math.round(h.p)" :aria-valuemin="range.lo" :aria-valuemax="range.hi" :title="h.title" :data-gear-handle="h.key"
+        @pointerdown="start(h.key, $event)" @pointermove="move" @pointerup="end" @pointercancel="cancel" @lostpointercapture="cancel"
         @keydown.left.prevent="emit('set', h.key, Math.round(h.p) - 1)" @keydown.right.prevent="emit('set', h.key, Math.round(h.p) + 1)" />
       <template #join="{ join }">
         <ClickNum :value="Math.round(handles[join.key ?? 0].p)" signed :step="1" :label="`${handles[join.key ?? 0].name} starts at this many points`" @set="n => emit('set', join.key ?? 0, n)" />
@@ -39,7 +39,9 @@ const emit = defineEmits<{ set: [key: number, p: number], preview: [key: number 
 
 const drag = ref<{ key: number, p: number } | null>(null)
 const lr = ref<{ barEl: HTMLElement | null } | null>(null)
-const pts = computed(() => props.starts.map((p, i) => drag.value?.key === i ? drag.value.p : p))
+// The parent passes the clamped spots while a handle is dragged (Normal held
+// over the line and so on), so the ruler and its shares always agree.
+const pts = computed(() => props.starts)
 // The scale: room under the line and over Beam, held while dragging.
 const held = ref<{ lo: number, hi: number } | null>(null)
 const live = computed(() => {
@@ -74,11 +76,18 @@ function start (key: number, e: PointerEvent) {
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   held.value = { ...live.value }
   drag.value = { key, p: props.starts[key] }
+  emit('preview', key, props.starts[key])
 }
 function move (e: PointerEvent) {
   if (!drag.value) return
   drag.value = { key: drag.value.key, p: at(e) }
   emit('preview', drag.value.key, drag.value.p)
+}
+function cancel () {
+  if (!drag.value) return
+  drag.value = null
+  held.value = null
+  emit('preview', null, 0)
 }
 function end () {
   const d = drag.value
