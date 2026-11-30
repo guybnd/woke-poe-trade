@@ -1402,7 +1402,37 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.getByText('Pick a tier below to move it there.')).toHaveCount(0)
   await expect(page.getByText('By strictness')).toHaveCount(0)
   for (const n of ['Small', 'Normal', 'Decent', 'Big', 'Tink']) await expect(card.locator('[data-currency-card-ruler]')).toContainText(n)
+  // Guy's U1 (2026-11-30): the label says the pile, a faint needle marks one
+  // of it, and 12 | 1 swaps which one the card follows.
+  await expect(card.locator('[data-currency-card-head]')).toContainText('12x Chaos Orb')
+  await expect(card.locator('[data-ruler-needle="dim"]')).toHaveCount(1)
+  await expect(card.locator('[data-ruler-needle-tag="dim"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
+  await card.locator('[data-currency-card-follow-one]').click()
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-currency-card-head]')).not.toContainText('12x')
+  await card.locator('[data-currency-card-follow-pile]').click()
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
   await overlay.snap('currency card')
+  // The flags: a stack floor from a menu, and the palette opens the look box in place.
+  await card.locator('[data-currency-card-floor-flag]').click()
+  await page.getByRole('menuitemcheckbox', { name: '5+' }).click()
+  await expect(card.locator('[data-currency-card-floor-flag]')).toHaveText('5+')
+  await expect(card.locator('[data-currency-card-floor-flag]')).toHaveAttribute('aria-pressed', 'true')
+  await card.locator('[data-currency-card-floor-flag]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Off' }).click()
+  await expect(card.locator('[data-currency-card-floor-flag]')).toHaveAttribute('aria-pressed', 'false')
+  await card.locator('[data-currency-card-look]').click()
+  const lookBox = card.locator('[data-look-box]')
+  await expect(lookBox).toBeVisible()
+  await expect(lookBox.locator('[data-look-box-reset]')).toBeDisabled()
+  await lookBox.locator('[data-look-box-size]').fill('24')
+  await expect(lookBox.locator('[data-look-box-reset]')).toBeEnabled()
+  await overlay.snap('currency card, look box')
+  await lookBox.locator('[data-look-box-reset]').click()
+  await expect(lookBox.locator('[data-look-box-reset]')).toBeDisabled()
+  await card.locator('[data-currency-card-look]').click()
+  await expect(lookBox).toHaveCount(0)
   // Dragging the needle sets this item's bias, applied on release.
   const bar = card.locator('[data-currency-card-bar]')
   const box = (await bar.boundingBox())!
@@ -1412,8 +1442,12 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await page.mouse.up()
   await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-decides', /^Chaos Orb \(/)
+  // A dashed mark keeps the 100% spot (Guy's R1).
+  await expect(card.locator('[data-ruler-ghost]')).toHaveCount(1)
+  await overlay.snap('currency card, price bias')
   await card.locator('[data-currency-card-bias-reset]').click()
   await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
+  await expect(card.locator('[data-ruler-ghost]')).toHaveCount(0)
   // A typed price, at the price.
   await card.locator('[data-currency-card-price-edit]').click()
   await card.locator('[data-currency-card-price-in]').fill('500')
@@ -1422,40 +1456,39 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.locator('[data-currency-card-now]')).toContainText('Tink')
   await card.locator('[data-currency-card-price-reset]').click()
   await expect(card.locator('[data-currency-card-price]')).not.toContainText('yours')
-  // Clicking "Show it" switches the choices to icons only and back.
-  await card.locator('[data-currency-card-mode-compact]').click()
-  await expect(card.locator('[data-currency-card-mode-name]')).toHaveText('By price estimate')
-  await card.locator('[data-currency-card-mode-compact]').click()
-  await expect(card.locator('[data-currency-card-mode-name]')).toHaveCount(0)
+  // Show it is one dropdown chip (Guy's M2).
+  const showIt = async (name: RegExp) => {
+    await card.locator('[data-currency-card-mode] button').click()
+    await page.getByRole('menuitemradio', { name }).click()
+  }
+  await expect(card.locator('[data-currency-card-mode] button')).toContainText('By price estimate')
   // Always hide, just this item.
-  await card.locator('[data-currency-card-mode-off]').click()
+  await showIt(/^Always hide/)
   await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
   await overlay.snap('currency card, off')
   // The footer names the item's change, and Undo is offered for it.
   await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb: Always hide')
   await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
-  await card.locator('[data-currency-card-mode-auto]').click()
+  await showIt(/^By price estimate/)
   // Back where it was: that's the undo, so no Undo is left to offer, and
   // none of the steps from before the card opened.
   await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
   await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved:')
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
-  await card.locator('[data-currency-card-mode-off]').click()
+  await showIt(/^Always hide/)
   await expect(page.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Orbs: Always hide')
   await card.locator('[data-currency-card-level="item"]').click()
-  await expect(card.locator('[data-currency-card-level-note]')).toContainText('Follows Orbs')
-  await card.locator('[data-currency-card-mode-always]').click()
+  await expect(card.locator('[data-currency-card-mode] button')).toContainText('Always hide')
+  await showIt(/^Always show(?! ·)/)
   await expect(page.locator('[data-currency-card-now]')).not.toContainText('Hidden')
   await overlay.snap('currency card, section off, item always')
-  // Always show at a step you pick: click Always show again for its step list
-  // (Guy's F1); the button then wears that step's look.
-  await card.locator('[data-currency-card-mode-always]').click()
-  await page.getByRole('menuitemcheckbox', { name: 'Big' }).click()
+  // Always show at a step you pick, from the same chip (Guy's F1).
+  await showIt(/^Always show · Big/)
   await expect(page.locator('[data-currency-card-now]')).toContainText('Big')
-  await expect(card.locator('[data-currency-card-mode-always]')).toHaveText('Always show · Big')
-  await expect(card.locator('[data-currency-card-mode-always]')).toHaveAttribute('data-currency-card-at', '4')
+  await expect(card.locator('[data-currency-card-mode] button')).toContainText('Always show · Big')
+  await expect(card.locator('[data-currency-card-mode]')).toHaveAttribute('data-currency-card-at', '4')
   // The footer names the last change beside Undo (Guy's U2).
   await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
   await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
@@ -1463,7 +1496,29 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await page.keyboard.press('Control+z')
   // (12 Chaos is 12c: Big from 10c on every level now, so the pile itself
   // stays Big; the undone part is the step set by hand.)
-  await expect(card.locator('[data-currency-card-mode-always]')).not.toHaveText('Always show · Big')
+  await expect(card.locator('[data-currency-card-mode] button')).not.toContainText('Always show · Big')
+})
+
+// Guy 2026-11-30: with its section on Always show, picking By price estimate
+// on the item did nothing (the item had no way to say "by price" over its
+// section). It now sets the item to go by its price.
+test('Currency weights: Alt + F, By price estimate on an item beats the section Always show', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, catMode: { orbs: 'always' } } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  const chip = card.locator('[data-currency-card-mode] button')
+  await expect(chip).toContainText('Always show')
+  await chip.click()
+  await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
+  await expect(chip).toContainText('By price estimate')
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb')
+  // The section still says Always show.
+  await card.locator('[data-currency-card-level="sec"]').click()
+  await expect(chip).toContainText('Always show')
 })
 
 test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
@@ -1503,7 +1558,7 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   // Guy's R1: the rule path (Rare gear › the base), the answer, a ruler with the score's needle, no NeverSink view.
   await expect(page.locator('[data-score-level="base"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-score-answer]')).toContainText(/Shows|Hidden/)
-  await expect(page.locator('[data-score-ruler] [data-score-needle]')).toBeVisible()
+  await expect(page.locator('[data-score-ruler] [data-ruler-needle-tag="main"]')).toBeVisible()
   await expect(page.getByRole('button', { name: /NeverSink view/ })).toHaveCount(0)
   await overlay.snap('score card')
   // Hovering the label or its answer says what sets each part; never shown otherwise.
@@ -1729,10 +1784,10 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   const star = uniq.locator('[data-loot-collect]').first()
   await star.click()
   await expect(star).toHaveAttribute('aria-pressed', 'true')
-  await expect(uniq).toContainText('1 edited')
+  await expect(uniq).toContainText('1 custom')
   await overlay.snap('loot tab, cards')
   await star.click()
-  await expect(uniq).not.toContainText('edited')
+  await expect(uniq).not.toContainText('custom')
   // Uniques: bases priced by their best unique; boss-only bases are Always.
   await page.locator('[data-loot-class="uniques"]').click()
   const plain = page.locator('[data-currency-cat="uniqplain"]')
@@ -1787,7 +1842,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await clus.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   const large = clus.locator('[data-currency-sub="Large Cluster Jewel"]')
   await expect(large).toBeVisible()
-  await large.locator('[aria-expanded]').click()
+  await large.locator('[role="button"][aria-expanded]').click()
   await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"]')).toContainText('12 passives, item level 84+')
   await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"]')).not.toContainText('Large Cluster Jewel,')
   await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"] [data-loot-row-on]')).toBeChecked()
@@ -1958,26 +2013,29 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await alch.click()
   const editor = page.locator('[data-currency-editor]')
   await expect(editor).toBeVisible()
-  await editor.getByRole('button', { name: /: step: Price decides/ }).click()
+  await editor.getByRole('button', { name: /: step: By price estimate/ }).click()
   await overlay.snap('currency item editor, step menu')
   await page.getByRole('menuitemradio', { name: /^Tink/ }).click()
-  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('1 edited')
-  await editor.getByRole('button', { name: /: look: Its step's look/ }).click()
+  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('1 custom')
+  await editor.getByRole('button', { name: /: look: Its step/ }).click()
   await page.getByRole('menuitemradio', { name: /^Custom look/ }).click()
   await overlay.snap('currency item editor, own look')
   await editor.getByRole('button', { name: 'Let the price decide again' }).click()
-  await expect(page.locator('[data-currency-cat="orbs"]')).not.toContainText('edited')
+  await expect(page.locator('[data-currency-cat="orbs"]')).not.toContainText('custom')
 
   // Essences sit in tiers; a whole tier switches off in one pick.
   await page.locator('[data-currency-cat="essences"] [aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   const deaf = page.locator('[data-currency-sub="Deafening"]')
   await expect(deaf).toBeVisible()
-  await deaf.getByRole('button').click()
-  await deaf.getByRole('combobox').selectOption('0')
-  await expect(page.locator('[data-currency-cat="essences"]')).toContainText('edited')
+  await deaf.getByRole('button').first().click()
+  // Show it for the whole tier (Guy's M2): the same chip as the section's.
+  await deaf.locator('[data-loot-whole-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
+  await expect(page.locator('[data-currency-cat="essences"]')).toContainText('custom')
   await overlay.snap('currency essences by tier, Deafening off')
-  await deaf.getByRole('combobox').selectOption('auto')
-  await expect(page.locator('[data-currency-cat="essences"]').first()).not.toContainText('edited')
+  await deaf.locator('[data-loot-whole-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
+  await expect(page.locator('[data-currency-cat="essences"]').first()).not.toContainText('custom')
 
   // Every section has one chip: Always hide / By price estimate / Always show.
   const oils = page.locator('[data-currency-cat="oils"]')
@@ -2162,9 +2220,11 @@ test('our own filter: Alt + F on a normal T16 map opens its tier row on the Loot
   await expect(page.getByRole('toolbar', { name: 'Quick fixes' })).toHaveCount(0)
   await overlay.snap('alt f, normal t16 map row')
   // Always hide, just this tier.
-  await card.locator('[data-currency-card-mode-off]').click()
+  await card.locator('[data-currency-card-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
   await expect(card.locator('[data-currency-card-now]')).toContainText('Hidden')
-  await card.locator('[data-currency-card-mode-auto]').click()
+  await card.locator('[data-currency-card-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
   await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
   // Go to rule opens the row in Loot › Maps › Normal maps.
   await page.getByRole('button', { name: 'Go to rule ›' }).click()

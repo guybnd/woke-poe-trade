@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { LOOT_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WChip, WEmpty, WIcon, WInfo, vItemTip } from '../ui'
 import WSearchField from '../ui/WSearchField.vue'
@@ -66,7 +67,7 @@ const emit = defineEmits<{
   (e: 'open', at: { kind: LootKind, item: string | null }): void
 }>()
 
-const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
+const STEP_CSS = LOOT_STEP_CSS
 const REASON: Record<AlwaysReason, { icon: string, word: string }> = {
   default: { icon: 'fas fa-thumbtack', word: 'Default' },
   mine: { icon: 'fas fa-user', word: 'You set it' },
