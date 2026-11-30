@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-771
 title: 'Loot: game-art icon on every section row'
-status: In Progress
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
@@ -33,8 +33,54 @@ history:
     date: '2026-11-30T03:18:43.877Z'
     comment: Updated implementation link.
     id: a-2026-11-30t03-18-43-877z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1184 (8dddbff8): every Loot section row has game art per Guy's
+      picks; review + CI green.
+    date: '2026-11-30T03:29:37.010Z'
+    completionComment: true
+    id: c-2026-11-30t03-29-37-010z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-11-30T03:29:37.010Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Every Loot section row has game art per Guy's picks (section-icons.ts,
+      any-kind lookup, gold.png + vaal-grace.png, Levelling headings). Test
+      guards the lookup. Merged as 8dddbff8.
+    completionComment: true
+    date: '2026-11-30T03:29:46.365Z'
+    id: c-2026-11-30t03-29-46-365z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-30T03:29:47.146Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1184'
+reviewState: approved
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 Section rows on the Loot pages (and Gear › Special gear) are missing icons or show plain base art. Cause: CurrencyTab section header looks art up as namespace ITEM only, so card, gem and unique-map arts are blank; Gold, Viscera and Enshrouded have no art in data. Levelling headings have none.
 
