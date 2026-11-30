@@ -9,6 +9,18 @@ const load = async () => {
 }
 
 describe('tools in PoE 2', () => {
+  it('each tool says which games it works in, PoE 1 when it says nothing', async () => {
+    const m = await load()
+    const { toolGames } = await import('@/web/woke/game-profile')
+    for (const def of m.MODULES) {
+      expect(def.games === undefined || def.games.length > 0).toBe(true)
+      expect(toolGames(def)).toContain('poe1')
+    }
+    const poe2 = m.MODULES.filter(def => toolGames(def).includes('poe2')).map(def => def.id)
+    m.hideForGame('poe2')
+    expect(m.MODULES.map(def => def.id)).toEqual(poe2)
+  })
+
   it('leaves PoE 1 with every tool', async () => {
     const m = await load()
     const before = m.MODULES.length
@@ -19,7 +31,7 @@ describe('tools in PoE 2', () => {
   it('lists only the PoE 2 tools, and their windows count as off', async () => {
     const m = await load()
     m.hideForGame('poe2')
-    expect(m.MODULES.map(x => x.id).sort()).toEqual([...m.POE2_TOOLS].sort())
+    expect(m.MODULES.map(x => x.id).sort()).toEqual(['apt-price-check', 'map-mods', 'regex-library'])
     const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }
     expect(m.isWidgetTypeOn(config, 'woke-atlas-strategies')).toBe(false)
     expect(m.isWidgetTypeOn(config, 'woke-regex-library')).toBe(true)

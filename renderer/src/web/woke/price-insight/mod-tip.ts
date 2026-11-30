@@ -4,6 +4,7 @@
 // bench's version of the same line. From public/data/mod-tiers.json and
 // public/data/craft-data.json; no trade search. Loaded on the first hover.
 import type { ParsedItem } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import type { ModTip } from '@/web/woke/ui/tooltip/tooltip'
@@ -73,7 +74,8 @@ const GEN: Record<string, string> = { prefix: 'Prefix', suffix: 'Suffix' }
 /** The row's tooltip, or null when the data doesn't know its tiers. */
 export async function modTipFor (item: ParsedItem, f: StatFilter): Promise<ModTip | null> {
   if (f.sources.length === 1 && f.sources[0].modifier.info.eldritch) return await eldritchTip(item, f)
-  const [tiers, benchData] = await Promise.all([tierDataSoon(1500), loadBench()])
+  // PoE 2 has no crafting bench: its tiers only.
+  const [tiers, benchData] = await Promise.all([tierDataSoon(1500), isPoe2Data() ? null : loadBench()])
   if (!tiers) return null
   const ladder = rowLadder(tiers, item, f)
   if (!ladder) return null
