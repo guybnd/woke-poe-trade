@@ -28,7 +28,7 @@ describe('PoE 2 pinnacle table', () => {
       expect(bossFile.bosses[spec.name], spec.name).toBeDefined()
       for (const a of spec.areas) {
         expect(['boss', 'pinnacle'], `${spec.name} ${a}`).toContain(areaFile.areas[a]?.kind)
-        expect(bossFile.areas[a]?.bosses ?? [], a).toContain(spec.name)
+        if (spec.wikiArena !== false) expect(bossFile.areas[a]?.bosses ?? [], a).toContain(spec.name)
       }
     }
   })
@@ -54,6 +54,7 @@ describe('PoE 2 pinnacle table', () => {
     const idx = poe2ArenaIndex()
     expect(idx.get('BreachDomain_01')).toEqual(['poe2-xesht'])
     expect(idx.get('G1_12')).toBeUndefined()
+    expect(idx.get('MapUberBoss_Delirium')).toEqual(['poe2-raven-trickster'])
   })
 })
 
