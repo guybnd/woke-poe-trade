@@ -46,7 +46,7 @@ function commit () {
 <style module>
 .plus::before { content: '+'; }
 /* Points: the sign hugs the number. */
-.left { text-align: left; }
+.num.left { text-align: left; }
 .wrap { display: inline-flex; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .num {
   background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: right; cursor: text;
