@@ -3,6 +3,7 @@ import type { ServerEvents } from '../server'
 import type { GameConfig } from '../host-files/GameConfig'
 import type { OverlayWindow } from './OverlayWindow'
 import { isOwnAltEvent } from '../shortcuts/synthetic-keys'
+import { isSnipKey } from './snip-hold'
 
 export class OverlayVisibility {
   private timerId: NodeJS.Timeout | undefined
@@ -17,6 +18,7 @@ export class OverlayVisibility {
       // woke: the Alt an item copy presses again is one the player already
       // held, not a fresh "hide the overlay" press.
       if (isOwnAltEvent()) return
+      if (isSnipKey(e)) this.overlay.armSnipHold()
       if (e.altKey && !e.shiftKey && !e.ctrlKey && e.keycode === UiohookKey.Alt) {
         this.makeInvisible()
       } else {

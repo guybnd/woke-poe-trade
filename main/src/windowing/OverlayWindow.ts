@@ -7,6 +7,7 @@ import type { GameWindow } from './GameWindow'
 import { appIconFile } from '../woke/app-icon'
 import { openWebLink } from '../woke/web-guard'
 import { showNeedsAdmin } from '../woke/run-as-admin'
+import { SnipHold } from './snip-hold'
 
 // The failsafe: while the window takes clicks for a dock icon or card, check the
 // cursor this often, and give the clicks back to the game once it has been off
@@ -47,6 +48,8 @@ export class OverlayWindow {
   private isOverlayKeyUsed = false
   // woke: keys an open panel handles while the overlay has focus.
   private panelKeys = new Set<string>()
+  // woke: keeps the overlay on screen for a screen snip (snip-hold.ts).
+  private snipHold?: SnipHold
 
   constructor (
     private server: ServerEvents,
@@ -84,6 +87,7 @@ export class OverlayWindow {
     })
 
     this.adoptWindow(this.window)
+    this.holdHideForSnips(this.window)
 
     this.window.setMenu(Menu.buildFromTemplate([
       { role: 'editMenu' },
@@ -258,6 +262,24 @@ export class OverlayWindow {
       this.noteState(this.why || 'focus change')
     }
   }
+
+  // The library hides the window itself when the game loses focus; a screen
+  // snip takes focus too, and must still see the overlay.
+  private holdHideForSnips (window: BrowserWindow) {
+    const hide = window.hide.bind(window)
+    const snipHold = new SnipHold(
+      () => { if (!window.isDestroyed()) hide() },
+      // A closed window has nothing left to hide.
+      () => window.isDestroyed() || this.poeWindow.hasFocus || window.isFocused(),
+      (m) => this.logger.write(m)
+    )
+    window.hide = () => { if (!snipHold.holdHide()) hide() }
+    OverlayController.events.on('focus', () => { snipHold.cancel() })
+    this.snipHold = snipHold
+  }
+
+  // Win+Shift+S or Print Screen was pressed.
+  armSnipHold = () => { this.snipHold?.arm() }
 
   private describeState () {
     const onOff = (b: boolean) => b ? 'on' : 'off'
