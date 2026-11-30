@@ -13,7 +13,8 @@
       <template v-for="g in GROUPS" :key="g.id">
         <div v-if="g.name" :class="$style.group">{{ g.name }}</div>
         <button v-for="k in g.rows" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-loot-class="k.id" :data-goto-spot="SPOT[k.id]" @click="sel = k.id">
-          <WIcon v-if="k.art" :item="k.art" :ns="k.ns" :title="k.name" :fallback="k.fa" />
+          <WIcon v-if="k.src" :src="k.src" :title="k.name" :fallback="k.fa" />
+          <WIcon v-else-if="k.art" :item="k.art" :ns="k.ns" :title="k.name" :fallback="k.fa" />
           <i v-else :class="[k.fa, $style.fa]" aria-hidden="true" />
           <span :class="$style.name">{{ k.name }}</span>
           <span v-if="k.id === 'always' && stateOf(k.id)" :class="$style.state" :title="`${stateOf(k.id)} you set`"><i class="fas fa-user" aria-hidden="true" /> {{ stateOf(k.id) }}</span>
@@ -71,7 +72,7 @@ const emit = defineEmits<{
 // item's art that stands for it (Guy 2026-11-28: "this needs icons").
 type Ns = 'ITEM' | 'UNIQUE' | 'GEM' | 'DIVINATION_CARD'
 type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'recipes' | 'levelling'
-interface Row { id: ClassId, name: string, art?: string, ns?: Ns, fa: string }
+interface Row { id: ClassId, name: string, art?: string, ns?: Ns, src?: string, fa: string }
 const GROUPS: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
   { id: 'own', name: '', rows: [{ id: 'own', name: 'Your rules', fa: 'fas fa-sliders-h' }, { id: 'always', name: 'Always on', fa: 'fas fa-thumbtack' }] },
   {
@@ -79,7 +80,7 @@ const GROUPS: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> 
     name: 'Currency & drops',
     rows: [
       { id: 'currency', name: 'Currency', art: 'Chaos Orb', ns: 'ITEM', fa: 'fas fa-coins' },
-      { id: 'gold', name: 'Gold', art: 'Gold', ns: 'ITEM', fa: 'fas fa-coins' },
+      { id: 'gold', name: 'Gold', src: '/images/gold.png', fa: 'fas fa-coins' },
       { id: 'fragments', name: 'Fragments', art: 'Fragment of the Phoenix', ns: 'ITEM', fa: 'fas fa-puzzle-piece' },
       { id: 'cards', name: 'Divination cards', art: 'The Doctor', ns: 'DIVINATION_CARD', fa: 'fas fa-clone' },
       { id: 'league', name: 'League items', art: 'Expedition Logbook', ns: 'ITEM', fa: 'fas fa-book' }

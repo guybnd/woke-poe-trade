@@ -18,7 +18,7 @@
       <span class="text-xs w-dim">{{ layerNote }}</span>
     </div>
 
-    <h3 :class="$style.head">Currency while levelling</h3>
+    <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.currency" size="sm" />Currency while levelling</h3>
     <p class="text-xs w-dim">At least Normal below maps, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
     <div :class="$style.grid">
     <div v-for="r in rows" :key="r.name" :class="$style.item" :data-levelling-item="r.name">
@@ -31,7 +31,7 @@
     </div>
     </div>
 
-    <h3 :class="$style.head">Also below maps</h3>
+    <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.below" size="sm" />Also below maps</h3>
     <div :class="$style.tl" data-levelling-timeline>
       <span /><span />
       <div :class="$style.axis" aria-hidden="true"><span v-for="a in AXIS" :key="a">{{ a }}</span></div>
@@ -44,7 +44,7 @@
       </template>
     </div>
 
-    <h3 :class="$style.head">Your build</h3>
+    <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.build" size="sm" />Your build</h3>
     <BuildSection :config="config" :store="store" :class="$style.build" />
     <slot />
   </div>
@@ -54,6 +54,7 @@
 import { computed } from 'vue'
 import { WIcon, WInfo, WSegmented, WToggle, vItemTip } from '../ui'
 import BuildSection from './BuildSection.vue'
+import { LEVELLING_ICONS } from './section-icons'
 import { LV_CURRENCY, LV_GATES, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvEssences, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from './levelling'
 import type { LvGate } from './levelling'
 import type { LootFilterWidget } from './widget'
@@ -124,7 +125,7 @@ function toggle (r: Row, on: boolean) {
 .beta { font-size: var(--w-fs-xs); color: var(--w-dim); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); padding: 0 4px; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lab { font-size: var(--w-fs-sm); color: var(--w-dim); min-width: 8em; }
-.head { margin: 10px 0 0; font-size: var(--w-fs-sm); color: #e2d3ad; font-weight: 600; }
+.head { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: var(--w-fs-sm); color: #e2d3ad; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px; }
 .item { display: flex; align-items: center; gap: 10px; padding: 3px 10px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .name { color: #e2d3ad; font-size: var(--w-fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
