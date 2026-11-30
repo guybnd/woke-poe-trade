@@ -96,7 +96,7 @@ import { activeGame } from '../game'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
-  RUN_TIMER_TYPE, comparisonRun, formatDelta, headlineDelta, runElapsed, splitRows
+  RUN_TIMER_TYPE, formatDelta, headlineDelta, runElapsed, runRules, timerStore
 } from './run-timer'
 import type { RunTimerWidget } from './run-timer'
 import { isWidgetTypeOn } from '../modules'
@@ -347,10 +347,12 @@ const timerWidget = computed(() => {
   return cfg.widgets.find(w => w.wmType === RUN_TIMER_TYPE && w.wmWants === 'show') as RunTimerWidget | undefined
 })
 const timer = computed(() => {
-  const w = timerWidget.value
+  const tw = timerWidget.value
+  // This game's runs (PoE 2 keeps its own).
+  const w = tw ? timerStore(tw) : null
   const run = w?.run
   if (!w || !run) return null
-  const rows = splitRows(run, comparisonRun(w), w.history, now.value)
+  const rows = runRules.value.splitRows(run, runRules.value.comparisonRun(w), w.history, now.value)
   return {
     total: runElapsed(run, now.value),
     delta: headlineDelta(rows),
@@ -374,14 +376,15 @@ const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
 const expanded = computed(() => dockRef.value?.clickPinned ?? false)
 
 const readouts = computed(() => {
-  const w = timerWidget.value
+  const tw = timerWidget.value
+  const w = tw ? timerStore(tw) : null
   const run = w?.run ?? null
   return pinnedReadouts({
     pins: props.config.pins,
     run,
     // No run yet can also mean the timer widget hasn't filled itself in.
-    cmp: w && run ? comparisonRun(w) : null,
-    bosses: w?.subSplits !== false,
+    cmp: w && run ? runRules.value.comparisonRun(w) : null,
+    bosses: tw?.subSplits !== false,
     now: now.value,
     delta: timer.value?.delta ?? null,
     actMs: timer.value?.act ?? null,

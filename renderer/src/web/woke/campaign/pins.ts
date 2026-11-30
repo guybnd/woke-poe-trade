@@ -1,7 +1,7 @@
 // Values the player chose to keep on screen in the campaign icon. Off by
 // default; they show only while the icon does (never in maps or hideouts).
 import { formatClock } from '../ui/format'
-import { SUB_SPLITS, formatDelta, runElapsed } from './run-timer'
+import { formatDelta, runElapsed, runRules } from './run-timer'
 import type { CampaignRun } from './run-timer'
 
 export type PinId = 'run' | 'act' | 'delta' | 'boss' | 'zone' | 'level' | 'step' | 'hint'
@@ -49,7 +49,7 @@ export interface PinInputs {
 // until reaching it (negative: you're past that time). No best: label only.
 export function nextBoss (run: CampaignRun, cmp: CampaignRun | null, now: number): { label: string, leftMs: number | null } | null {
   const reached = new Set((run.marks ?? []).map(m => m.id))
-  const def = SUB_SPLITS.find(d => d.act === run.act && !reached.has(d.id))
+  const def = runRules.value.subSplits.find(d => d.act === run.act && !reached.has(d.id))
   if (!def) return null
   const best = cmp?.marks?.find(m => m.id === def.id)
   return { label: def.label, leftMs: best ? best.totalMs - runElapsed(run, now) : null }
