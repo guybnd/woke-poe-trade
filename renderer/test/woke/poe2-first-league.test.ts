@@ -10,7 +10,7 @@ const TRADE2 = {
     .map(id => ({ id, realm: 'poe2', text: id }))
 }
 
-let config: Record<string, any>
+let config: { realm: string, woke: { setupDone: boolean, off: string[], poe2?: { leagueId?: string } } }
 vi.mock('@/web/Config', () => ({
   AppConfig: () => config,
   poeWebApi: () => 'www.pathofexile.com'
@@ -39,13 +39,13 @@ describe('PoE 2 league at first start', () => {
   it('picks it on a fresh profile', async () => {
     const leagues = await freshLeagues()
     await leagues.load()
-    expect(config.woke.poe2.leagueId).toBe('Runes of Aldur')
+    expect(config.woke.poe2?.leagueId).toBe('Runes of Aldur')
   })
 
   it('keeps a league picked before', async () => {
     config.woke.poe2 = { leagueId: 'Forbidden Rites' }
     const leagues = await freshLeagues()
     await leagues.load()
-    expect(config.woke.poe2.leagueId).toBe('Forbidden Rites')
+    expect(config.woke.poe2?.leagueId).toBe('Forbidden Rites')
   })
 })

@@ -522,9 +522,9 @@ export default defineComponent({
               market: c, insight: insights[c].value, total: result.value![c].listed.value?.total ?? null, inChaos: currInChaos(c)
             })))
           : pickBulkMarket(
-            { insight: insights.xchgChaos.value, total: result.value.xchgChaos.listed.value?.total ?? null },
-            { insight: insights.xchgStable.value, total: result.value.xchgStable.listed.value?.total ?? null },
-            poeninja.xchgRate.value))
+              { insight: insights.xchgChaos.value, total: result.value.xchgChaos.listed.value?.total ?? null },
+              { insight: insights.xchgStable.value, total: result.value.xchgStable.listed.value?.total ?? null },
+              poeninja.xchgRate.value))
       : null,
     (market) => {
       if (market && !userPicked) selectedCurr.value = market

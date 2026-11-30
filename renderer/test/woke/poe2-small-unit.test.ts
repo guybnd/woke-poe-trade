@@ -16,7 +16,7 @@ const DIV = 13.36
 const EX = 13.36 / 411.9
 
 async function render (props: Record<string, unknown>) {
-  const app = createSSRApp({ render: () => h(WPrice, props) })
+  const app = createSSRApp({ render: () => h(WPrice, props as never) })
   return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '')
 }
 
@@ -87,8 +87,8 @@ describe('the shared price pieces', () => {
   })
 
   it('a CurrencyValue in exalts goes back to chaos, with its own unit and coin', () => {
-    expect(chaosOfValue({ min: 10, max: 20, currency: 'ex' }, DIV, EX)).toBeCloseTo(20 * EX)
-    expect(chaosOfValue({ min: 1, max: 2, currency: 'div' }, DIV, EX)).toBeCloseTo(2 * DIV)
+    expect(chaosOfValue({ max: 20, currency: 'ex' }, DIV, EX)).toBeCloseTo(20 * EX)
+    expect(chaosOfValue({ max: 2, currency: 'div' }, DIV, EX)).toBeCloseTo(2 * DIV)
     expect(unitText('ex')).toBe('ex')
     expect(unitText('chaos')).toBe('c')
     expect(priceCoin('ex')).toMatch(/exa\.png$/)

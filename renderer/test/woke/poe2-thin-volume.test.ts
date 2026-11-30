@@ -2,7 +2,6 @@
 // away (Guy's pick P3 A, 2026-12-01), shown as PoE 1's thin prices are.
 import { afterAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
-import { exchangeRows, denseBlock } from '@/web/background/poe2/ninja'
 import { ninjaDoubt, THIN_VOLUME_DIV } from '@/web/woke/shared/price-trust'
 import { doubtText, volText } from '@/web/woke/price-insight/ninja-trust'
 
@@ -19,7 +18,8 @@ const reply = {
 describe('poe.ninja PoE 2 volume', () => {
   afterAll(() => Data.useGameData('poe1'))
 
-  it('keeps each exchange row\'s traded volume, last in its dense row', () => {
+  it('keeps each exchange row\'s traded volume, last in its dense row', async () => {
+    const { exchangeRows, denseBlock } = await import('@/web/background/poe2/ninja')
     const rows = exchangeRows('Currency', reply)!
     expect(rows.find(r => r.name === 'Orb of Alchemy')?.vol).toBe(37.67)
     expect(rows.find(r => r.name === 'Rare Omen')?.vol).toBe(0.0312)
