@@ -2087,7 +2087,7 @@ test('Always on: lists Always sections and rows you set, and Reset takes one bac
   const always = page.locator('[data-always-on]')
   await expect(always).toBeVisible()
   // Tidy-up C: by page, the reason on hover, the count on the tab.
-  await expect(always.locator('[data-always-group="uniques"] [data-always-row="sec:uniqboss"] i').first()).toHaveAttribute('title', /by default/)
+  await expect(always.locator('[data-always-group="uniques"] [data-always-row="sec:uniqboss"] [role="img"]').first()).toHaveAttribute('title', /by default/)
   await expect(always.locator('[data-always-row="step:Divine Orb"]')).toContainText('Tink')
   await expect(always.locator('[data-always-tab="shown"]')).toContainText('yours')
   await always.locator('[data-always-mine]').click()
@@ -2095,11 +2095,11 @@ test('Always on: lists Always sections and rows you set, and Reset takes one bac
   await expect(always.locator('[data-always-row="step:Divine Orb"]')).toBeVisible()
   await always.locator('[data-always-mine]').click()
   // A row opens its page; the mouse's back button (and Back) bring Always on back (Guy 2026-11-30).
-  await always.locator('[data-always-row="sec:uniqboss"] button').first().click()
+  await always.locator('[data-always-row="sec:uniqboss"] [data-always-name]').click()
   await expect(page.locator('[data-loot-class="uniques"]')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('[data-loot-back]').dispatchEvent('mouseup', { button: 3, bubbles: true })
   await expect(page.locator('[data-loot-class="always"]')).toHaveAttribute('aria-pressed', 'true')
-  await always.locator('[data-always-row="sec:uniqboss"] button').first().click()
+  await always.locator('[data-always-row="sec:uniqboss"] [data-always-name]').click()
   await page.locator('[data-loot-back]').click()
   await expect(always).toBeVisible()
   // 2C (Guy 2026-11-30): a row's step from its chip, a section's mode on right-click.

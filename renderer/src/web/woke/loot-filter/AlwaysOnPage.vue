@@ -2,7 +2,7 @@
   <!-- Always on (Guy's pick A1, 2026-11-29): what Strictness and prices don't
        decide, from every page, with Reset on what you set. Tidy-up C
        (2026-11-30): by page, art and a reason icon per row, detail on hover. -->
-  <div :class="[$style.wrap, { [$style.wide]: unfolded.size }]" class="w-scroll" data-always-on>
+  <div :class="[$style.wrap, { [$style.wide]: anyUnfolded }]" class="w-scroll" data-always-on>
     <div :class="$style.head">
       <span :class="$style.title">Always on</span>
       <WInfo text="Strictness and prices don't decide these: they show (or hide) whatever an item's price says." />
@@ -31,9 +31,9 @@
         <span v-else :class="$style.caret" />
         <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" role="img" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="`${REASON[r.reason].word}: ${r.why}`" />
         <WIcon v-if="r.art" :item="r.art" size="sm" fallback="fas fa-square" />
-        <button v-if="r.item && r.open" v-item-tip="{ name: r.art ?? r.item }" type="button" :class="$style.name" :aria-label="`Open ${r.item} on its page. ${r.why}`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
+        <button v-if="r.item && r.open" v-item-tip="{ name: r.art ?? r.item }" type="button" :class="$style.name" data-always-name :aria-label="`Open ${r.item} on its page. ${r.why}`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
         <span v-else-if="r.item" v-item-tip="{ name: r.art ?? r.item }" :class="$style.name">{{ r.item }}</span>
-        <button v-else-if="r.open" type="button" :class="$style.name" data-no-item-tip="a section's name, not an item" :title="`${r.why}. Click to open`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
+        <button v-else-if="r.open" type="button" :class="$style.name" data-always-name data-no-item-tip="a section's name, not an item" :title="`${r.why}. Click to open`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
         <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item" :title="r.why">{{ r.name }}</span>
         <span :class="$style.fill" />
         <span v-if="r.count != null" :class="$style.count" :title="r.why">{{ r.count }}</span>
@@ -84,12 +84,13 @@ const emit = defineEmits<{
 // The section's own rows, the same as on its page (loaded on first unfold).
 const CurrencyTab = defineAsyncComponent(() => import('./CurrencyTab.vue'))
 const unfolded = ref(new Set<string>())
-const canUnfold = (r: AlwaysRow) => isSection(r) && r.kind !== 'special'
+// One at a time: each unfolded section prices its rows like a whole page.
+const canUnfold = (r: AlwaysRow) => isSection(r) && r.kind !== 'special' && !!r.count
 function toggleUnfold (r: AlwaysRow) {
-  const next = new Set(unfolded.value)
-  if (!next.delete(r.key)) next.add(r.key)
-  unfolded.value = next
+  unfolded.value = unfolded.value.has(r.key) ? new Set() : new Set([r.key])
 }
+// Wide only while an unfolded section is on screen (it may have left the list).
+const anyUnfolded = computed(() => view.value.pages.some(p => p.rows.some(r => unfolded.value.has(r.key))))
 const STEP_CSS = LOOT_STEP_CSS
 const REASON: Record<AlwaysReason, { icon: string, word: string }> = {
   default: { icon: 'fas fa-thumbtack', word: 'Default' },
@@ -117,7 +118,7 @@ function onMenu (e: MouseEvent, r: AlwaysRow) {
   const items: MenuEntry[] = []
   if (isSection(r)) {
     const now = sectionMode(c.value, r.cat)
-    for (const o of SECTION_MODES) items.push({ label: o.label, icon: o.icon, checked: o.value === now, action: () => setSectionMode(c.value, r.cat, o.value) })
+    for (const o of SECTION_MODES) items.push({ label: o.label, checked: o.value === now, action: () => setSectionMode(c.value, r.cat, o.value) })
   } else if (isStepRow(r) && r.item) {
     const now = r.step ?? 0
     const item = r.item
