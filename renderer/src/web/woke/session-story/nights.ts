@@ -46,7 +46,7 @@ export function useNightList () {
     // The next night: the one just newer in the list (the live one is newest).
     const i = list.value.findIndex(n => n.story.id === s.id)
     const next = i > 0 ? list.value[i - 1].story.startedAt : null
-    if (sales.value) return sales.value.nightProfit(s, next, store.live.value?.id === s.id ? nowMinute.value : null)
+    if (sales.value) return sales.value.nightProfit(s, next, store.live.value?.id === s.id)
     return farmingProfit(s, next, farmSessions.value)
   }
   function profitOf (s: NightStory): number | null {

@@ -40,11 +40,11 @@ export function profitRows (s: NightStory, p: SalesProfit | null, rateMs: number
   return rows
 }
 
-export function sessionProfitLookup (live: NightStory | null, last: NightStory | null, profitOf: (s: NightStory, now: number) => SalesProfit | null): Lookup {
+export function sessionProfitLookup (live: NightStory | null, last: NightStory | null, profitOf: (s: NightStory) => SalesProfit | null): Lookup {
   return (query, ctx) => {
     const s = live ?? last
     if (!s || !wanted(query)) return []
-    const p = profitOf(s, ctx.now)
+    const p = profitOf(s)
     const money = (c: number) => formatChaos(c, ctx.divine)
     const time = rateTime()
     const hours = nightRateMs(s, time) / 3_600_000
@@ -72,10 +72,10 @@ function lookup (): Lookup {
   const income = useSalesIncome()
   const live = store.live.value
   const last = store.nights.value[0] ?? null
-  const profitOf = (s: NightStory, now: number) => {
+  const profitOf = (s: NightStory) => {
     // The night after it: none for the live one or the newest saved one.
     const next = s === live || !live ? null : live.startedAt
-    return income.nightProfit(s, next, s === live ? now : null)
+    return income.nightProfit(s, next, s === live)
   }
   const inner = sessionProfitLookup(live, last, profitOf)
   return (query, ctx) => {

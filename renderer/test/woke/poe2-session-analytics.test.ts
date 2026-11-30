@@ -40,10 +40,10 @@ const map = (enteredAt: number, leftAt: number) => ({ enteredAt, leftAt }) as Ma
 
 describe('PoE 2 session profit from sales', () => {
   it('counts a finished night until the quiet gap after it, or the next night', () => {
-    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, null, null)).toEqual([0, 75 * MIN])
-    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, 70 * MIN, null)).toEqual([0, 70 * MIN])
-    // The live night: up to now.
-    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, null, 90 * MIN)).toEqual([0, 90 * MIN])
+    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, null, false)).toEqual([0, 75 * MIN])
+    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, 70 * MIN, false)).toEqual([0, 70 * MIN])
+    // The live night: up to its last log line, the span its per hour uses.
+    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, null, true)).toEqual([0, 60 * MIN + 1])
   })
 
   it('adds up the priced sales and counts the ones without a price apart', () => {
@@ -54,13 +54,16 @@ describe('PoE 2 session profit from sales', () => {
   })
 
   it('makes one Map history row per stretch between maps', () => {
-    const list = [{ at: 5, chaos: 10 }, { at: 25, chaos: 3 }, { at: 28, chaos: 4 }, { at: 29, chaos: null }]
-    const rows = salesRows(list, [map(20, 24), map(1, 4)])
-    // Newest first, as incomeRows gives them.
+    const list = [{ at: 0, chaos: 99 }, { at: 5, chaos: 10 }, { at: 25, chaos: 3 }, { at: 28, chaos: 4 }, { at: 29, chaos: null }, { at: 41, chaos: null }]
+    const rows = salesRows(list, [map(20, 24), map(1, 4), map(40, 45)])
+    // Newest first, as incomeRows gives them. The sale before the first map
+    // listed is left out; a stretch with only unpriced sales still shows.
     expect(rows.map(r => [r.at, r.chaos, r.sales, r.unpriced ?? 0, r.since, r.maps])).toEqual([
-      [29, 7, 2, 1, 5, 1],
+      [41, 0, 1, 1, 29, 0],
+      [29, 7, 3, 1, 5, 1],
       [5, 10, 1, 0, null, 0]
     ])
+    expect(salesRows(list, [])).toEqual([])
     expect(rows.every(r => r.perHour == null && !r.purchase)).toBe(true)
   })
 
@@ -69,7 +72,8 @@ describe('PoE 2 session profit from sales', () => {
     await vi.waitFor(() => expect(income.list.value.length).toBe(4))
     // a (30c) + b (1 div = 100c); c has no rate; d is after the night.
     expect(income.nightProfit(night(), null)).toMatchObject({ chaos: 130, sessions: 2, unpriced: 1 })
-    expect(income.rows([map(20 * MIN, 40 * MIN)]).map(r => r.chaos)).toEqual([107, 30])
+    // a (10 min) is before the one map listed: left out of Map history.
+    expect(income.rows([map(20 * MIN, 40 * MIN)]).map(r => r.chaos)).toEqual([107])
   })
 })
 

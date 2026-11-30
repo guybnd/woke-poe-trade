@@ -8,7 +8,7 @@
 import { computed, watch } from 'vue'
 import { createGlobalState } from '@vueuse/core'
 import { useLeagues } from '@/web/background/Leagues'
-import { loadSales, rates, sales } from '../../net-worth/sales-store'
+import { loadSales, rates, salesReply } from '../../net-worth/sales-store'
 import { saleChaos } from '../../net-worth/sales'
 import type { Rates, Sale } from '../../net-worth/sales'
 import { lineOutDoc, loadLineOut, outIdsOf } from '../../net-worth/line-out-store'
@@ -36,9 +36,10 @@ function priced (list: readonly Sale[], r: Rates, out: ReadonlySet<string>): Pri
 
 // The sales that count for a night: from its start until it's over (15
 // minutes after its last log line, as Net worth's reads count) or the next
-// night starts, whichever is first. The live night counts up to now.
-export function nightWindow (night: Pick<NightStory, 'startedAt' | 'endedAt'>, nextStartedAt: number | null, now: number | null): [number, number] {
-  let to = now != null ? Math.max(now, night.endedAt) : night.endedAt + NIGHT_GAP_MS
+// night starts, whichever is first. The live night counts up to its last log
+// line, the same span its per hour divides by.
+export function nightWindow (night: Pick<NightStory, 'startedAt' | 'endedAt'>, nextStartedAt: number | null, live: boolean): [number, number] {
+  let to = live ? night.endedAt + 1 : night.endedAt + NIGHT_GAP_MS
   if (nextStartedAt != null) to = Math.min(to, nextStartedAt)
   return [night.startedAt, to]
 }
@@ -64,6 +65,10 @@ export function salesProfit (list: readonly Priced[], from: number, to: number):
 // when you played for it.
 export function salesRows (list: readonly Priced[], maps: readonly Pick<MapRecord, 'enteredAt' | 'leftAt'>[]): IncomeRow[] {
   const entries = maps.map(m => m.enteredAt).sort((a, b) => a - b)
+  // Sales before the first map listed belong to maps outside the list (an
+  // earlier day, another range): left out, or one row would add them all up.
+  const first = entries[0]
+  if (first == null) return []
   // The stretch a sale falls in: after the last map you entered before it.
   const stretchOf = (at: number) => {
     let lo = 0
@@ -77,6 +82,7 @@ export function salesRows (list: readonly Priced[], maps: readonly Pick<MapRecor
   }
   const groups = new Map<number, { at: number, chaos: number, count: number, unpriced: number }>()
   for (const s of list) {
+    if (s.at < first) continue
     const k = stretchOf(s.at)
     const g = groups.get(k) ?? { at: s.at, chaos: 0, count: 0, unpriced: 0 }
     g.at = Math.max(g.at, s.at)
@@ -87,7 +93,6 @@ export function salesRows (list: readonly Priced[], maps: readonly Pick<MapRecor
   const rows: IncomeRow[] = []
   let since: number | null = null
   for (const g of [...groups.values()].sort((a, b) => a.at - b.at)) {
-    if (!g.count) { since = g.at; continue }
     const from = since
     rows.push({
       at: g.at,
@@ -98,7 +103,7 @@ export function salesRows (list: readonly Priced[], maps: readonly Pick<MapRecor
       purchase: false,
       maps: from == null ? 0 : maps.filter(m => m.leftAt > from && m.leftAt <= g.at).length,
       perHour: null,
-      sales: g.count,
+      sales: g.count + g.unpriced,
       unpriced: g.unpriced
     })
     since = g.at
@@ -115,10 +120,15 @@ export const useSalesIncome = createGlobalState(() => {
     loadSales(l).catch(() => {})
     if (l) loadLineOut(l).catch(() => {})
   }, { immediate: true })
-  const list = computed(() => priced(sales.value, rates.value, outIdsOf(lineOutDoc.value, league.value, 'sale')))
+  // Net worth's window shares the sales store and may load another league's
+  // file: only this league's sales count.
+  const list = computed(() => {
+    const r = salesReply.value
+    return r && r.league === league.value ? priced(r.sales, rates.value, outIdsOf(lineOutDoc.value, league.value, 'sale')) : []
+  })
 
-  function nightProfit (night: Pick<NightStory, 'startedAt' | 'endedAt'>, nextStartedAt: number | null, now: number | null = null): SalesProfit | null {
-    const [from, to] = nightWindow(night, nextStartedAt, now)
+  function nightProfit (night: Pick<NightStory, 'startedAt' | 'endedAt'>, nextStartedAt: number | null, live = false): SalesProfit | null {
+    const [from, to] = nightWindow(night, nextStartedAt, live)
     return salesProfit(list.value, from, to)
   }
   function rows (maps: readonly MapRecord[]): IncomeRow[] {
