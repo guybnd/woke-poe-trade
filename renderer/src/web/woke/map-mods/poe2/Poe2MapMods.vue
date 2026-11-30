@@ -2,7 +2,7 @@
   <!-- PoE 2's Map mods window (Guy's picks A, 2026-11-30): PoE 1's layout, with
        a Waystones and a Tablets tab. Left: rate mods, each row showing what the
        mod adds. Right: the stash search and, on waystones, its minimums. -->
-  <WPanel :title="config.wmTitle || 'Map mods'" :icon="{ fa: 'fas fa-map' }" width="60rem" max-height="85vh" :scroll="false" fill>
+  <WPanel :title="config.wmTitle || 'Map mods'" icon="map" width="60rem" max-height="85vh" :scroll="false" fill>
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
