@@ -28,7 +28,7 @@
           <option v-for="p in PALETTES" :key="p.id" :value="p.id" :title="p.desc">{{ p.name }}</option>
         </select>
       </label>
-      <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :aria-label="`${ownAll} custom steps`" :title="`Custom steps: ${ownAll} ${ownAll === 1 ? 'page or section has' : 'pages and sections have'} steps or step prices of their own instead of All loot's. Strictness still moves their prices. Click to list them`" data-loot-own-all @click="openAlways()"><i class="fas fa-sliders-h" aria-hidden="true" /> {{ ownAll }}</button>
+      <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :aria-label="`${ownAll} custom steps`" :title="`Custom steps: ${ownAll} ${ownAll === 1 ? 'page or section' : 'pages and sections'} not on All loot's steps. Strictness still moves them. Click to list`" data-loot-own-all @click="openAlways()"><i class="fas fa-sliders-h" aria-hidden="true" /> {{ ownAll }}</button>
     </div>
     <template v-if="allOpen">
     <StepRuler main toggles :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
