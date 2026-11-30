@@ -1772,10 +1772,10 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await page.locator('[data-state-chip-menu]').getByRole('menuitemradio', { name: /By price/ }).click()
   await expect(head).toContainText('By price')
   await expect(row86).toContainText('est.')
-  // The menu stays open: pick Always again from it.
+  // The menu closes on a pick now (no bias in it, Guy's H4): open it to pick Always again.
+  await head.click()
   await page.locator('[data-state-chip-menu]').getByRole('menuitemradio', { name: /Always show/ }).click()
   await expect(row86).not.toContainText('est.')
-  await page.keyboard.press('Escape')
   await expect(page.locator('[data-maps-pile] [data-map-drop]').first()).toBeVisible()
   await overlay.snap('loot tab, jewels')
   // Cluster jewels: one section, a fold per size, band rows and money enchant
