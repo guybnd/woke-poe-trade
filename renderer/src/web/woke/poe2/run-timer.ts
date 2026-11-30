@@ -234,7 +234,8 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
   if (!run || run.finished) return false
 
   if (ev.kind === 'zone') {
-    run.zone = ev.name
+    // PoE 2 can log a scene name with a trailing space.
+    run.zone = ev.name.trim()
     run.zoneSinceMs = runElapsed(run, now)
     return true
   }

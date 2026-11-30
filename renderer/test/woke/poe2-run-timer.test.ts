@@ -147,6 +147,13 @@ describe('PoE 2 run timer', () => {
     expect(isComplete(quit.run!)).toBe(false)
   })
 
+  it('shows the zone name without the trailing space PoE 2 can log', () => {
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    applyRunEvent(w, { kind: 'zone', name: 'Sel Khari Sanctuary ' }, 1000)
+    expect(w.run!.zone).toBe('Sel Khari Sanctuary')
+  })
+
   it('ending by hand in the last chapter left finishes the campaign', () => {
     const w = widget()
     enter(w, 'G1_1', 0)
