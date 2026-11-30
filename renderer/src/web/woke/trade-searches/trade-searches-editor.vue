@@ -67,7 +67,7 @@ import { configProp, configModelValue } from '@/web/settings/utils'
 import { parseTags } from '../shared/library'
 import { emptyEntry, exportEntries, isValidUrl, parseImport } from './widget'
 import type { TradeSearchEntry, TradeSearchesWidget } from './widget'
-import { POE2_URL_PLACEHOLDER, gameList, gameListRead } from './poe2/game-list'
+import { POE2_URL_PLACEHOLDER, gameList, gameListRead } from './game-list'
 import { isPoe2Data } from '@/assets/data'
 
 export default defineComponent({

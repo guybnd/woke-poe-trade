@@ -1,8 +1,8 @@
-// PoE 2's saved trade searches (trade-searches/poe2/game-list.ts): a list of
+// PoE 2's saved trade searches (trade-searches/game-list.ts): a list of
 // their own and trade2 URLs, with PoE 1's list and URLs left as they were.
 import { describe, it, expect } from 'vitest'
 import { reactive } from 'vue'
-import { gameLeagueOf, gameList, gameListRead, gameWithLeague, poe2LeagueOf, poe2WithLeague } from '@/web/woke/trade-searches/poe2/game-list'
+import { gameLeagueOf, gameList, gameListRead, gameWithLeague, poe2LeagueOf, poe2WithLeague } from '@/web/woke/trade-searches/game-list'
 import { emptyEntry, ensureFolder } from '@/web/woke/trade-searches/widget'
 import type { TradeSearchesWidget } from '@/web/woke/trade-searches/widget'
 

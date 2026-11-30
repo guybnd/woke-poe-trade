@@ -40,7 +40,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WButton } from '../ui'
 import { TRADE_SEARCHES_TYPE, SAVED_FROM_PRICE_CHECK, UNCATEGORIZED, emptyEntry, folderNames, isValidUrl, nameFromTradeUrl } from './widget'
 import type { TradeSearchesWidget } from './widget'
-import { gameList } from './poe2/game-list'
+import { gameList } from './game-list'
 
 const props = defineProps<{ getLink: () => string, suggestName?: () => string }>()
 

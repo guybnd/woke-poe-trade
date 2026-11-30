@@ -16,7 +16,7 @@ import type { NetWorthWidget } from '../net-worth/widget'
 import { SESSION_STORY_TYPE } from '../session-story/widget'
 import type { SessionStoryWidget } from '../session-story/widget'
 import { placedHere } from './merge-live'
-import { gameListRead } from '../trade-searches/poe2/game-list'
+import { gameListRead } from '../trade-searches/game-list'
 import type { TradeSearchesWidget } from '../trade-searches/widget'
 
 type W = Widget & Record<string, unknown>

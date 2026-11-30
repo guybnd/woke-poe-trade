@@ -33,7 +33,7 @@ export interface TradeSearchFolder {
 }
 
 // The saved list: searches, folders and how the window shows them. PoE 1's is
-// the widget itself; PoE 2's is the widget's `poe2` (poe2/game-list.ts).
+// the widget itself; PoE 2's is the widget's `poe2` (game-list.ts).
 export interface TradeSearchList {
   entries: TradeSearchEntry[]
   // The folder the price check's save box last saved to.
@@ -54,7 +54,7 @@ export interface TradeSearchesWidget extends Widget, TradeSearchList {
   followLeague?: boolean
   // Beep and flash when an open live search shows a new result (default off).
   liveAlert?: boolean
-  // PoE 2's own saved list (poe2/game-list.ts gameList); PoE 1 never reads it.
+  // PoE 2's own saved list (game-list.ts gameList); PoE 1 never reads it.
   poe2?: TradeSearchList
 }
 
