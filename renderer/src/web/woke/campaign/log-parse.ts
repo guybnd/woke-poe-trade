@@ -12,7 +12,17 @@ const AREA_RE = /Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/
 const ZONE_RE = /\] : You have entered (.+?)\.?$/
 const LEVEL_RE = /\] : (\S+) \(([^)]+)\) is now level (\d+)\s*$/
 
+// PoE 2 swaps in its own line reader at start (web/woke/game.ts,
+// poe2/client-log.ts): its zone names come from other lines.
+let reader: (line: string) => LogEvent | null = parsePoe1LogLine
+// null: back to PoE 1's.
+export function useLogReader (fn: ((line: string) => LogEvent | null) | null) { reader = fn ?? parsePoe1LogLine }
+
 export function parseLogLine (line: string): LogEvent | null {
+  return reader(line)
+}
+
+function parsePoe1LogLine (line: string): LogEvent | null {
   let m = AREA_RE.exec(line)
   if (m) return { kind: 'area', areaLevel: Number(m[1]), areaId: m[2], seed: m[3] }
   m = ZONE_RE.exec(line)
