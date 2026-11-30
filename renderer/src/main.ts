@@ -2,14 +2,15 @@ import { createApp, watch } from 'vue'
 import App from './web/App.vue'
 import * as I18n from './web/i18n'
 import * as Data from './assets/data'
-import { initConfig, AppConfig } from './web/Config'
+import { initConfig, AppConfig, onConfigTaken } from './web/Config'
 import { Host } from './web/background/IPC'
 import { perfMark, perfTimeAsync } from './web/woke/shared/perf'
 import { captureRendererErrors, captureVueError } from './web/woke/app/report'
 import { checkLiveDataNow, rescheduleLiveDataChecks, startLiveDataChecks, useDownloadedData } from './web/woke/app/live-data'
 import { useLeagues } from './web/background/Leagues'
 import { loadPersonal, tidyPersonal } from './web/woke/personal'
-import { loadGame } from './web/woke/game'
+import { activeGame, loadGame } from './web/woke/game'
+import { swapPobGameFields, type GameFieldsWidget } from './web/woke/pob-builds/game-fields'
 
 // woke: the first-run setup window loads this page with #setup. It needs no
 // item data, so it opens quicker.
@@ -26,6 +27,9 @@ const isSetupWindow = window.location.hash === '#setup'
     loadGame()
   ])
   tidyPersonal(AppConfig())
+  // woke: PoB builds keeps its folder and per-build settings per game, on
+  // this load and every config taken in later (another window, Settings).
+  onConfigTaken(config => { swapPobGameFields(config.widgets as unknown as GameFieldsWidget[], activeGame.value) })
   // woke: these two don't depend on each other, so load them side by side.
   const [i18nPlugin] = await Promise.all([
     perfTimeAsync('Startup: load translations', I18n.init(AppConfig().language)),
