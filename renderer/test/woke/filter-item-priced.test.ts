@@ -10,13 +10,13 @@ describe('an item By price estimate over its section', () => {
   it('an Always show section shows a cheap orb at any stack, until the item goes by price', () => {
     const c = { ...defaultCurrency(), on: true, catMode: { orbs: 'always' as const } }
     expect(stacksFor(orb, c)[0]).toBe(1)
-    const priced = { ...c, items: { [orb.name]: { priced: true } } }
+    const priced = { ...c, items: { [orb.name]: { priced: true as const } } }
     expect(itemMode(priced, orb)).toBe('auto')
     expect(stacksFor(orb, priced)[0]).not.toBe(1)
   })
   it('an Always hide section hides it, until the item goes by price', () => {
     const c = { ...defaultCurrency(), on: true, catMode: { orbs: 'off' as const } }
     expect(forcedHidden(orb, c)).toBe(true)
-    expect(forcedHidden(orb, { ...c, items: { [orb.name]: { priced: true } } })).toBe(false)
+    expect(forcedHidden(orb, { ...c, items: { [orb.name]: { priced: true as const } } })).toBe(false)
   })
 })

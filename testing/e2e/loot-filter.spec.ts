@@ -1502,7 +1502,7 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
 // Guy 2026-11-30: with its section on Always show, picking By price estimate
 // on the item did nothing (the item had no way to say "by price" over its
 // section). It now sets the item to go by its price.
-test('Currency weights: Alt + F, By price estimate on an item beats its section's Always show', async ({ overlay, fakeApp }) => {
+test('Currency weights: Alt + F, By price estimate on an item beats the section Always show', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, catMode: { orbs: 'always' } } } }] })
