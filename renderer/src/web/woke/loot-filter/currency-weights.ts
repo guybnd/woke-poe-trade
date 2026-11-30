@@ -1135,12 +1135,22 @@ export const CLASS_FILL: Partial<Record<LootKind, { decent: { bg: Rgb, text: Rgb
   special: { decent: { bg: [110, 225, 160], text: [0, 0, 0] }, big: { bg: [10, 95, 55], text: [255, 255, 255], edge: [200, 255, 220] } }
 }
 
-// A category with a fill of its own, whatever its class: gold (currency
-// class) reads yellow, not amber.
-export const CAT_FILL: Record<string, NonNullable<typeof CLASS_FILL[LootKind]>> = {
-  gold: { decent: { bg: [255, 215, 90], text: [0, 0, 0] }, big: { bg: [120, 95, 10], text: [255, 255, 255], edge: [255, 240, 190] } }
-}
+// A category with a fill of its own, whatever its class (none now: gold has
+// its own ladder, GOLD_LOOK).
+export const CAT_FILL: Record<string, NonNullable<typeof CLASS_FILL[LootKind]>> = {}
 const fillOf = (cat: string) => CAT_FILL[cat] ?? CLASS_FILL[kindOf(cat)]
+
+// Gold piles (Guy 2026-11-30, picks C, 14, G1, T2: "never outlines", "always
+// some sort of transparent", "always a gold tint", and "i dont want to mix in
+// drops sounds with gold sounds"): one dark gold glass on every step, no
+// edge, the text brighter each step; Small to Decent make no sound, Big and
+// Tink play sound 14, which no drop step uses; Tink's beam and cross are
+// orange, not red. Size, beam and cross make a step louder. Both palettes.
+export const GOLD_GLASS: Rgb = [45, 33, 0]
+export const GOLD_GLASS_ALPHA = 179
+export const GOLD_TEXT: Rgb[] = [[170, 140, 70], [215, 180, 90], [245, 205, 105], [255, 225, 140], [255, 245, 200]]
+export const GOLD_SOUND = '14'
+const GOLD_VOLUME: Array<number | null> = [null, null, null, 200, 300]
 // Special maps from Normal to Big (Guy 2026-11-28, "too similar to a normal
 // T16"; picked A and "a style picker in the maps category"): MAP_STYLES,
 // one for every map kind. Plain maps stay black on white with a grey edge
@@ -1230,7 +1240,7 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   }
 }
 
-export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>): StylePatch {
+export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>): StylePatch {
   if (step === 0) return {}
   const { rgb, color, shape } = catColour(cat, c)
   const own = c.steps[String(step)] ?? {}
@@ -1260,9 +1270,18 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
   if (card) Object.assign(out, { text: col(card.text), border: col(card.edge), background: col(card.bg) })
-  // Tink's icon is red, in the category's shape (Guy 2026-11-27).
-  out.icon = size == null ? null : { size, color: step === 5 ? 'Red' : color, shape }
-  out.effect = effect ? { ...effect, color: step === 5 ? 'Red' : color } : null
+  // Tink's icon is red, in the category's shape (Guy 2026-11-27); gold's orange.
+  const top = cat === 'gold' ? 'Orange' : 'Red'
+  out.icon = size == null ? null : { size, color: step === 5 ? top : color, shape }
+  out.effect = effect ? { ...effect, color: step === 5 ? top : color } : null
+  if (cat === 'gold') {
+    const t = c.cats[cat]?.text
+    Object.assign(out, { text: col(t ?? GOLD_TEXT[step - 1]), border: null, background: col(GOLD_GLASS, GOLD_GLASS_ALPHA) })
+    // Gold's own sound only: a step's sound edit is a drop sound, so it never
+    // reaches gold.
+    const v = GOLD_VOLUME[step - 1]
+    out.sound = v == null || c.goldSound === false ? null : { id: GOLD_SOUND, volume: v }
+  }
   // Chase uniques (Guy 2026-11-28: "the T0 unique container", "needs a
   // special look for itself"): one look below Tink whatever the price, picked
   // from CHASE_LOOKS on the section's header, with its own sound. Your own
@@ -1316,7 +1335,7 @@ export function gameTextOf (cat: string, conds?: readonly FilterCondition[] | nu
 }
 // `row`: the item's own conditions (its rarity); `hidden`: a hidden item's
 // look under Alt keeps the section's text, as the filter does.
-export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean }): StylePatch {
+export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean }): StylePatch {
   const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
   if (!row?.hidden && rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat, row?.conds), 255]
   return look
@@ -1351,6 +1370,8 @@ function block (step: CStep, conds: FilterCondition[], note: string, look?: Item
     added: true
   } as FilterBlock
   if (look && step > 0 && Object.keys(look).length) applyStyle(b, look)
+  // A gold pile with no gold sound plays no drop sound either (Guy 2026-11-30).
+  if (cat === 'gold' && step > 0 && !b.actions.some(x => x.key.includes('AlertSound') || x.key === 'DisableDropSound')) b.actions = [...b.actions, a('DisableDropSound', 'True')]
   if (cat) catOf.set(b, cat)
   if (ownColour) ownText.add(b)
   return b
