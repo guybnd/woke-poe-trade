@@ -1,0 +1,168 @@
+// PoE 2 Map mods: matching waystone mods to the poe2db mod list, with real
+// copies from testing/fixtures/poe2.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { defaultWaystoneRatings, familyKey, matchMods, modLines, modTemplate, rateLines, verdictOf } from '@/web/woke/map-mods/poe2/waystone-rules'
+import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
+import type { LookupContext } from '@/web/woke/search/lookups/types'
+
+vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], woke: { off: [] } }), pushHostConfig: () => {} }))
+
+const ROOT = join(__dirname, '../../..')
+const data: WaystoneData = JSON.parse(readFileSync(join(ROOT, 'renderer/public/data/poe2/waystone-mods.json'), 'utf8'))
+const fixture = (name: string) => readFileSync(join(ROOT, 'testing/fixtures/poe2', name), 'utf8')
+
+describe('modTemplate', () => {
+  it('drops the roll range and turns numbers into #', () => {
+    expect(modTemplate('Monsters deal 18(15-19)% of Damage as Extra Lightning')).toBe('Monsters deal #% of Damage as Extra Lightning')
+    expect(modTemplate('+31(30-34)% Monster Elemental Resistances')).toBe('#% Monster Elemental Resistances')
+    expect(modTemplate('Area has patches of Shocked Ground — Unscalable Value')).toBe('Area has patches of Shocked Ground')
+    expect(modTemplate('-8(-8--6)% maximum Player Resistances')).toBe('#% maximum Player Resistances')
+  })
+})
+
+describe('waystone mods', () => {
+  it('matches every mod of a T15 rare waystone', () => {
+    const lines = modLines(fixture('RareWaystoneT15Corrupted.txt'))
+    expect(lines).toHaveLength(8)
+    const m = matchMods(lines, data.waystone)
+    expect(m.filter(x => !x.mod).map(x => x.line)).toEqual([])
+    const fire = m.find(x => x.line.includes('Extra Lightning'))!
+    expect(fire.mod!.rewards).toEqual({ pack: 8, waystones: 15 })
+  })
+
+  it('shows a two-line mod once', () => {
+    const m = matchMods(modLines(fixture('RareMap.txt')), data.waystone)
+    const crit = m.filter(x => x.mod && familyKey(x.mod).includes('Critical Hit Chance'))
+    expect(crit).toHaveLength(1)
+    expect(m.filter(x => !x.mod).map(x => x.line)).toEqual([])
+    expect(crit[0].line).toContain('Critical Damage Bonus')
+  })
+
+  it('cares about less recovery on a fresh profile', () => {
+    const rated = rateLines(matchMods(modLines(fixture('RareWaystoneT15Corrupted.txt')), data.waystone), defaultWaystoneRatings())
+    expect(rated.filter(r => r.rating === 'warn').map(r => r.line)).toEqual(['Players have 40(40-36)% less Recovery Rate of Life and Energy Shield'])
+    expect(verdictOf(rated)).toBe('careful')
+    expect(verdictOf(rateLines(matchMods(modLines(fixture('RareWaystoneT15Corrupted.txt')), data.waystone), { '#% more Monster Life': 'deadly' }))).toBe('skip')
+  })
+
+  it('has rewards on every regular waystone mod and both default ratings exist', () => {
+    const regular = data.waystone.filter(f => f.source === 'waystone' && f.rewards.waystones)
+    expect(regular.length).toBeGreaterThan(30)
+    const keys = new Set(data.waystone.map(familyKey))
+    for (const k of Object.keys(defaultWaystoneRatings())) expect(keys.has(k)).toBe(true)
+  })
+})
+
+describe('tablet mods', () => {
+  it('knows shared and per-type mods', () => {
+    const pack = data.tablet.find(t => t.lines[0] === '#% increased Pack Size in Map')!
+    expect(pack.tablets).toBeNull()
+    const hive = data.tablet.find(t => t.lines[0].includes('Hiveblood'))!
+    expect(hive.tablets).toEqual(['Breach'])
+  })
+})
+
+describe('waystone check', () => {
+  it('reads the numbers and holds them to the minimums', async () => {
+    const { checkPoe2Item } = await import('@/web/woke/map-mods/poe2/check')
+    const { defaultPoe2State } = await import('@/web/woke/map-mods/poe2/state')
+    const s = defaultPoe2State()
+    s.waystone.mins = { rarity: 50, pack: 20 }
+    const r = checkPoe2Item(fixture('RareWaystoneT15Corrupted.txt'), data, s)!
+    expect(r.tab).toBe('waystone')
+    expect(r.name).toBe('Ghost Progression')
+    expect(r.base).toBe('Waystone (Tier 15)')
+    expect(r.corrupted).toBe(true)
+    expect(r.numbers).toEqual({ rarity: 56, pack: 15, waystones: 125, revives: 0 })
+    expect(r.mins.map(m => [m.key, m.met])).toEqual([['rarity', true], ['pack', false]])
+    expect(r.verdict).toBe('careful')
+  })
+
+  it('is not for other items', async () => {
+    const { checkPoe2Item } = await import('@/web/woke/map-mods/poe2/check')
+    const { defaultPoe2State } = await import('@/web/woke/map-mods/poe2/state')
+    expect(checkPoe2Item(fixture('RareItem.txt'), data, defaultPoe2State())).toBeNull()
+  })
+})
+
+describe('waystone stash search', () => {
+  it('leaves out Bad mods and adds minimums', async () => {
+    const { waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.waystone.map(f => f.lines.join('\n'))
+    const res = waystoneSearch({
+      ratings: { '#% maximum Player Resistances': 'deadly' },
+      universe,
+      highlight: 'good',
+      mins: { rarity: 50, revives: 1 }
+    })
+    expect(res.missing).toEqual([])
+    expect(res.text.startsWith('"!')).toBe(true)
+    expect(res.text).toContain('"em rarity: \\+([5-9][0-9]|[1-9][0-9][0-9])%"')
+    expect(res.text).toContain('"ives available: ([1-9]|[1-9][0-9]|[1-9][0-9][0-9])"')
+    // The token matches the mod and no other waystone mod.
+    const tok = new RegExp(res.tokens['#% maximum Player Resistances'], 'i')
+    expect(tok.test('-8(-8--6)% maximum Player Resistances'.replace(/\(.*?\)/, ''))).toBe(true)
+    for (const f of data.waystone) {
+      if (f.lines[0] === '#% maximum Player Resistances') continue
+      expect(f.lines.some(l => tok.test(l.replace(/#/g, '10')))).toBe(false)
+    }
+  })
+})
+
+describe('Ctrl+Space', () => {
+  const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as unknown as LookupContext
+  it('answers waystone and tablet mod questions', async () => {
+    const { waystoneLookup } = await import('@/web/woke/map-mods/poe2/search')
+    const look = waystoneLookup(data)
+    const rarity = look('waystone mods more rarity', ctx)
+    expect(rarity[0].name).toBe('Waystone mods with more Item Rarity')
+    expect(rarity[0].sections[0].table!.rows.length).toBeGreaterThan(5)
+    const fire = look('extra fire waystone mod', ctx)
+    expect(fire[0].sections[0].text).toContain('Adds 16% more Monster Effectiveness, 15% more Waystones found')
+    const breach = look('breach tablet mods', ctx)
+    expect(breach[0].name).toBe('Breach Tablet mods')
+    expect(breach[0].sections[0].text!.join(' ')).toContain('Breach Tablet only')
+    expect(look("collector's", ctx)[0].name).toBe("Tablet mod: Collector's")
+    expect(look('desecrated waystone mods', ctx)[0].sections.length).toBeGreaterThan(10)
+    // Plain searches stay clean.
+    expect(look('chaos orb', ctx)).toEqual([])
+    expect(look('fire', ctx)).toEqual([])
+  })
+})
+
+describe('review fixes', () => {
+  it('reads a tablet without its implicit, uses or note', () => {
+    const lines = modLines(fixture('TwoLineOneImplicitItem.txt'))
+    expect(lines).toHaveLength(4)
+    expect(lines.some(l => /uses remaining|Mirror of Delirium|Note:/.test(l))).toBe(false)
+  })
+
+  it('trims to fit with the minimums counted', async () => {
+    const { waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.waystone.map(f => f.lines.join('\n'))
+    const ratings = Object.fromEntries(data.waystone.map(f => [f.lines.join('\n'), 'deadly' as const]))
+    const res = waystoneSearch({ ratings, universe, highlight: 'good', autoTrim: true, mins: { rarity: 50, pack: 20, waystones: 100, revives: 1 } })
+    expect(res.length).toBeLessThanOrEqual(250)
+    expect(res.dropped.length).toBeGreaterThan(0)
+    expect(res.text).toContain('"op chance: \\+(')
+  })
+
+  it('counts a three-line desecrated mod once', () => {
+    const lines = ['Area is overrun by the Abyssal', '3 additional Rare Monsters are spawned from Abysses', 'Area contains 16(14-18) additional Abysses']
+    const m = matchMods(lines, data.waystone)
+    expect(m).toHaveLength(1)
+    expect(m[0].mod!.lines).toHaveLength(3)
+  })
+
+  it('never calls an unidentified waystone Safe', async () => {
+    const { checkPoe2Item } = await import('@/web/woke/map-mods/poe2/check')
+    const { defaultPoe2State } = await import('@/web/woke/map-mods/poe2/state')
+    const text = [
+      'Item Class: Waystones', 'Rarity: Rare', 'Waystone (Tier 15)', '--------', 'Item Level: 81', '--------',
+      'Unidentified', '--------', 'Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.'
+    ].join('\n')
+    expect(checkPoe2Item(text, data, defaultPoe2State())!.verdict).toBe('careful')
+  })
+})
