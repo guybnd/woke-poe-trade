@@ -6,8 +6,8 @@
 // Only the areas the tools need: acts, interludes, towns, hideouts, waystone
 // maps (unique ones and towers too), the Realmgate, the Reliquary Vault, boss
 // arenas ('pinnacle' when the game tags it so, 'boss' for the rest), trials
-// and league areas. Left out: test worlds, the world map screens, sky hubs. The 1.0 swap (WOKEPOET-736) is a
-// rerun of this script on the new export.
+// and league areas. Left out: test worlds and the world map screens. The 1.0
+// swap (WOKEPOET-736) is a rerun of this script on the new export.
 //
 //   curl -o world_areas.json https://repoe-fork.github.io/poe2/world_areas.json
 //   node scripts/build-poe2-areas.mjs world_areas.json <game version, e.g. 0.5.5.10>
