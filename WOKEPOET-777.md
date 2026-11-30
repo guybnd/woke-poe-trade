@@ -63,6 +63,15 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T05:26:02.292Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1193 (https://github.com/guybnd/woke-poe-trade/pull/1193) is a partial
+      fix: plain maps now open a slim Loot card on the Maps slider; full map
+      rows are pending Guy's call.
+    date: '2026-11-30T05:28:21.990Z'
+    selfAttested: true
+    id: c-2026-11-30t05-28-21-990z
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1193'
