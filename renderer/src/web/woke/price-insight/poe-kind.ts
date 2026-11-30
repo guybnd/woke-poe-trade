@@ -6,7 +6,7 @@ import { ModifierType } from '@/parser/modifiers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 
-export type PoeKind = 'local' | 'pseudo' | 'enchant' | 'implicit' | 'explicit' | 'crafted' | 'fractured' | 'scourge' | 'foulborn' | 'vestigial'
+export type PoeKind = 'local' | 'pseudo' | 'enchant' | 'implicit' | 'explicit' | 'crafted' | 'fractured' | 'scourge' | 'foulborn' | 'vestigial' | 'desecrated'
 export type PoeSection = 'property' | 'enchant' | 'implicit' | 'explicit'
 
 export interface PoeLook {
@@ -39,7 +39,21 @@ export function isFracturedMod (filter: StatFilter): boolean {
     filter.sources.some(s => s.modifier.info.type === ModifierType.Fractured)
 }
 
+// PoE 2 rows that say what they are (filters/poe2/rows.ts): a desecrated or
+// crafted mod, a rune's line, a granted skill or Spirit.
+const ORIGIN_LOOK: Record<NonNullable<StatFilter['origin']>, PoeLook> = {
+  desecrated: { kind: 'desecrated', label: 'Desecrated modifier' },
+  crafted: { kind: 'crafted', label: 'Crafted modifier' },
+  rune: { kind: 'enchant', label: 'Rune or soul core modifier' }
+}
+
 export function poeLook (filter: StatFilter): PoeLook {
+  const look = baseLook(filter)
+  return filter.tip ? { ...look, label: filter.tip } : look
+}
+
+function baseLook (filter: StatFilter): PoeLook {
+  if (filter.origin) return ORIGIN_LOOK[filter.origin]
   const tag = filter.tag
   const icon = ICONS[tag]
   if (icon) return { kind: 'explicit', label: `${icon[1]} modifier`, icon: icon[0] }

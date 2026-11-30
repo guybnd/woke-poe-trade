@@ -5,6 +5,7 @@ import { ModifierType, sumStatsByModType } from '@/parser/modifiers'
 import { ItemCategory, ItemRarity, ParsedItem } from '@/parser'
 import { WEAPON, ARMOUR } from '@/parser/meta'
 import type { FilterPreset } from './interfaces'
+import { poe2PriceRows } from './poe2-hooks'
 
 const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V']
 
@@ -13,6 +14,15 @@ type CreatePresetsOptions =
   & { searchStatRange: number }
 
 export function createPresets (
+  item: ParsedItem,
+  opts: CreatePresetsOptions
+): { presets: FilterPreset[], active: string } {
+  const out = gamePresets(item, opts)
+  // woke: PoE 2's own rows and chips (filters/poe2/rows.ts).
+  return poe2PriceRows()?.presets(item, out, opts) ?? out
+}
+
+function gamePresets (
   item: ParsedItem,
   opts: CreatePresetsOptions
 ): { presets: FilterPreset[], active: string } {

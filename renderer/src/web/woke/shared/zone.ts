@@ -5,6 +5,7 @@ import { actFromAreaId, isTownLike } from '../campaign/log-parse'
 import type { LogEvent } from '../campaign/log-parse'
 import { followGameLog } from './game-log'
 import { BOSS_ARENAS, bossAreaIds } from './boss-areas'
+import { areaRules } from './area-rules'
 
 export { BOSS_ARENAS }
 
@@ -34,6 +35,9 @@ export function arenaBosses (areaId: string, name: string): string[] {
 
 export function zoneKind (areaId: string, name: string): ZoneKind {
   if ((name && BOSS_ARENAS[name]) || (areaId && bossAreaIds(areaId))) return 'boss'
+  // PoE 2's claimable hideouts are run with a waystone: a map, though their
+  // id and name say hideout (poe2/area-rules.ts). No rules in PoE 1.
+  if (areaId && areaRules()?.isMap(areaId)) return 'map'
   if (/hideout/i.test(areaId) || /hideout/i.test(name)) return 'hideout'
   // Trials of Ascendancy inside maps (EndGame_Labyrinth_trials_*) aren't the lab.
   if ((/labyrinth/i.test(areaId) && !/_trials_/i.test(areaId)) || LAB_ZONES.has(name)) return 'lab'

@@ -1,0 +1,1 @@
+- PoE 2 price check: sceptres and wands search their granted skill, Spirit, sockets and rune lines get rows, desecrated and crafted mods have their own look, magic waystones get their number rows, sanctified items search sanctified, Barya and Ultimatums search their area level, and runes, essences, soul cores and other PoE 2 currency show their related tiers.

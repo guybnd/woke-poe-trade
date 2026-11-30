@@ -28,6 +28,8 @@ export function computeMovers (
     unit?: MoveUnit
     divNow?: number | null
     divThen?: number | null
+    // The orb divNow and divThen price (PoE 2 measures in Exalted Orbs).
+    unitItem?: string
     hideThin?: boolean
     corrupted?: CorruptedFilter
   }
@@ -46,7 +48,7 @@ export function computeMovers (
     if (opts.hideThin && isThin(item)) continue
     if (opts.corrupted === 'only' && !isCorrupted(item)) continue
     if (opts.corrupted === 'hide' && isCorrupted(item)) continue
-    if (inDiv && item.type === 'Currency' && item.name === 'Divine Orb' && !item.variant) continue
+    if (inDiv && item.type === 'Currency' && item.name === (opts.unitItem ?? 'Divine Orb') && !item.variant) continue
     out.push({
       type: item.type,
       name: item.name,

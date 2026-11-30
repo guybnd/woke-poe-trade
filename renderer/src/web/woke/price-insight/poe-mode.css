@@ -227,6 +227,7 @@
 #price-window.w-poe .w-poe-k-implicit,
 #price-window.w-poe .w-poe-k-explicit { color: var(--w-r-magic); }
 #price-window.w-poe .w-poe-k-crafted { color: var(--w-mod-crafted); }
+#price-window.w-poe .w-poe-k-desecrated { color: var(--w-mod-desecrated); }
 #price-window.w-poe .w-poe-k-fractured { color: var(--w-mod-fractured); }
 #price-window.w-poe .w-poe-k-scourge { color: var(--w-mod-scourge); }
 #price-window.w-poe .w-poe-k-foulborn { color: var(--w-mod-foulborn); }

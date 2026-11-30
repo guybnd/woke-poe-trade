@@ -22,6 +22,15 @@ export function poe2TierOf (areaLevel: number): number | null {
 // Unverified with a 1.0 log: add prefixes as logs show them.
 const SIDE_RE = /^Abyss_Depths/i
 
+// A hideout you can claim ("MapHideoutFelled_Claimable") is run from the map
+// device with a waystone first: Guy's PoE 2 log has ten of them at area level
+// 66-79. The area table files them as hideouts; they count as maps, their tier
+// from the level like any waystone. Read by id alone (the helpers take no
+// level); no _Claimable instance below level 65 has been seen.
+export function isClaimable (areaId: string): boolean {
+  return /^MapHideout\w*_Claimable$/i.test(areaId)
+}
+
 // "MapAlpineRidge" -> "Alpine Ridge", "MapUniqueLake" -> "Lake".
 function nameFromId (areaId: string): string {
   const rest = areaId.replace(/^Map(Unique)?_?/i, '').replace(/_+$/, '').replace(/_/g, ' ')
@@ -32,11 +41,13 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
   const kind = (id: string) => areas?.kind(id)
   const isSide = (id: string) => SIDE_RE.test(id)
   const isTownLike = (id: string) => {
+    if (isClaimable(id)) return false
     const k = kind(id)
     if (k) return k === 'town' || k === 'hideout' || k === 'hub'
     return /hideout|_town$/i.test(id)
   }
   const isMap = (id: string) => {
+    if (isClaimable(id)) return true
     const k = kind(id)
     if (k) return k === 'map' || k === 'unique-map'
     return /^Map/i.test(id) && !/hideout|uberboss/i.test(id) && !isSide(id)

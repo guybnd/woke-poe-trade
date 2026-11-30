@@ -2,6 +2,7 @@
 // own item data (data/poe2), poe.ninja's priced ones first, and maps run are
 // counted from PoE 2's area table. Loaded only in PoE 2, as its own chunk.
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
+import { isClaimable } from '../../poe2/area-rules'
 import { matchRank, MIN_QUERY } from '../../search/search'
 import { kindLine } from '../../search/poe2/cards'
 import type { Poe2Entry, Poe2Index } from '../../search/poe2/cards'
@@ -52,12 +53,14 @@ export function searchDrops (
 }
 
 // Area ids that start with "Map" but aren't a map run from the device:
-// claimable hideouts, the boss arenas, the league portal hub, the reliquary vault.
+// the boss arenas, the league portal hub, the reliquary vault.
 const NOT_A_MAP = /^Map(Hideout|UberBoss|LeaguePortal|VoidReliquary)/i
 
 // A map run: a waystone map or a unique map, by the area table. Until the
 // table is in (or for an area it doesn't know yet), by its id.
 export function isPoe2Map (areas: Poe2Areas | null, areaId: string): boolean {
+  // A claimable hideout is run with a waystone, like a map (poe2/area-rules.ts).
+  if (isClaimable(areaId)) return true
   const kind = areas?.kind(areaId)
   if (kind) return kind === 'map' || kind === 'unique-map'
   return /^Map/i.test(areaId) && !NOT_A_MAP.test(areaId)

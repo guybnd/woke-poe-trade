@@ -171,6 +171,12 @@ export function findDivinePrice (items: PriceItem[]): number | null {
   return divine && divine.chaos >= 1 ? divine.chaos : null
 }
 
+// PoE 2's Exalted Orb in chaos: the Market's small unit there (PoE 1 doesn't use it).
+export function findExaltPrice (items: readonly PriceItem[]): number | null {
+  const ex = items.find(i => i.type === 'Currency' && i.name === 'Exalted Orb' && !i.variant)
+  return ex && ex.chaos > 0 ? ex.chaos : null
+}
+
 // The prices windows count: a held one (parseDenseChunks) at its usual price,
 // left out when it has none. The same array when nothing is held.
 export function countedPrices (items: PriceItem[]): PriceItem[] {

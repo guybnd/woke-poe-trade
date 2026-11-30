@@ -1,0 +1,10 @@
+Item Class: Inscribed Ultimatums
+Rarity: Normal
+Inscribed Ultimatum
+--------
+Area Level: 79
+Number of Trials: 10
+--------
+Item Level: 79
+--------
+Can be used in the Trial of Chaos to start a trial with a set number of rounds.
