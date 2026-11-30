@@ -8,7 +8,7 @@ import { hostRequest } from './shared/host'
 import { limitModules } from './modules'
 import { useGameData } from '@/assets/data'
 import { setNewsGame } from './tab-bar/news'
-import { GAME_PROFILES, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
+import { GAME_PROFILES, gameStoreName, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
 
 export type { Game, GameChoice, GameProfile } from './game-profile'
 
@@ -17,6 +17,10 @@ export const gameChoice = shallowRef<GameChoice>('auto')
 
 // This start's game: its folders, sites and log hook.
 export const gameProfile = (): GameProfile => GAME_PROFILES[activeGame.value]
+
+// A doc collection (woke-docs/<collection>) for this start's game: PoE 1 keeps
+// the name, PoE 2 gets its own ("session-story-poe2"), like gameDataDir in main.
+export const gameCollection = (name: string): string => gameStoreName(name, activeGame.value)
 
 // Each tool lists the games it works in (ModuleDef.games; none = PoE 1 only).
 // A tool joins PoE 2 as it's ported (WOKEPOET-729) by adding 'poe2' there.
@@ -50,6 +54,13 @@ export async function loadGame (): Promise<void> {
       useLogReader(poe2LogEvent)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 log reader', e)
+    }
+    // Which areas are waystone maps and hideouts, from PoE 2's area table.
+    try {
+      const { usePoe2AreaRules } = await import('./poe2/area-rules')
+      await usePoe2AreaRules()
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 area rules', e)
     }
     // And the trade assistant's: trade2's bulk whispers and currency tags.
     try {

@@ -9,16 +9,20 @@
     </span>
     <span v-else :class="[$style.tag, $style.unknown]">Unknown</span>
   </div>
-  <template v-if="run?.mods">
+  <template v-if="run?.mods && poe2">
+    <Poe2DeathMods :run="run" />
+    <div v-if="run.match === 'likely'" :class="$style.note">{{ likelyNote }}</div>
+  </template>
+  <template v-else-if="run?.mods">
     <!-- The rating is the chip (WRateChip, the same on every screen); the row itself takes no click. -->
     <div v-for="mod in rated" :key="mod.matcher"
       :class="[$style.mod, { 'w-dim': mod.rating === 'ok' }]" data-death-mod>
       <WRateChip :rating="mod.rating" :clickable="!!config" :save-to="profileName" @rate="rate(mod, $event)" />
-      <span v-mod-tip="{ head: modHead, text: mod.text, notes: [RATE_TITLE[mod.rating]] }" class="flex-1 text-left">{{ mod.text }}</span>
+      <span v-mod-tip="{ head: 'Map mod', text: mod.text, notes: [RATE_TITLE[mod.rating]] }" class="flex-1 text-left">{{ mod.text }}</span>
     </div>
     <div v-for="text in run.unknown" :key="text" :class="$style.mod" class="w-dim">
       <span :class="$style.gap" />
-      <span v-mod-tip="{ head: modHead, text, notes: ['Not a mod this list knows, so it has no rating'] }" class="flex-1">{{ text }} <span class="w-faint">(not recognised)</span></span>
+      <span v-mod-tip="{ head: 'Map mod', text, notes: ['Not a mod this list knows, so it has no rating'] }" class="flex-1">{{ text }} <span class="w-faint">(not recognised)</span></span>
     </div>
     <div v-if="run.match === 'likely'" :class="$style.note">{{ likelyNote }}</div>
   </template>
@@ -32,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { WKbd } from '../ui'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import { findMapModsConfig } from '../map-mods/check'
@@ -47,9 +51,9 @@ import type { RunRecord } from './death-log'
 
 const props = defineProps<{ run: RunRecord | null }>()
 
-// PoE 2: waystone mods have no ratings here yet (Map mods' ratings are PoE 1's).
+// PoE 2: waystone mods are rated with PoE 2 Map mods' ratings (poe2/Poe2DeathMods.vue).
 const poe2 = activeGame.value === 'poe2'
-const modHead = poe2 ? 'Waystone mod' : 'Map mod'
+const Poe2DeathMods = defineAsyncComponent(() => import('./poe2/Poe2DeathMods.vue'))
 const config = computed(() => poe2 ? null : findMapModsConfig())
 const profileName = computed(() => config.value ? activeProfile(config.value).name : '')
 const hotkey = computed(() => config.value?.hotkey ?? 'Alt + M')
