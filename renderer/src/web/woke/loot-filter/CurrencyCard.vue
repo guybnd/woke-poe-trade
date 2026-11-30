@@ -84,6 +84,13 @@
           <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
           <span :class="$style.uqStep">{{ CSTEP_NAMES[u.step] }}</span>
         </div>
+        <label v-else-if="u.noDrop && u.boss" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop data-currency-card-boss>
+          <input type="checkbox" :checked="false" :aria-label="`Count ${u.name} in the average while you farm its boss`" data-loot-boss-in @change="cfg.bossIn = toggleBossIn(cfg, u.name)">
+          <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
+          <span :class="$style.uqNum"><span :class="$style.chip" title="Only a boss drops it, so it's left out of the average. Tick it while you farm that boss to count it in this base's price.">boss only</span></span>
+          <span :class="$style.uqNum">{{ u.chaos > 0 ? chaosText(u.chaos) : '–' }}</span>
+          <span :class="$style.uqStep" />
+        </label>
         <div v-else-if="u.noDrop" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop>
           <span />
           <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
@@ -92,7 +99,8 @@
           <span :class="$style.uqStep" />
         </div>
         <label v-else :class="[$style.uqRow, { [$style.uqOut]: !u.counted }]">
-          <input type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="cfg.notAvg = toggleNotAvg(cfg, u.name)">
+          <input v-if="u.bossIn" type="checkbox" :checked="true" :aria-label="`Stop counting ${u.name}, a boss drop, in the average`" data-loot-boss-in @change="cfg.bossIn = toggleBossIn(cfg, u.name)">
+          <input v-else type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="cfg.notAvg = toggleNotAvg(cfg, u.name)">
           <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
           <span :class="$style.uqNum">{{ u.chase ? 'chase' : u.out ? 'left out' : u.chance }}</span>
           <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
@@ -136,7 +144,7 @@ import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
-import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
+import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import { cssColour } from './label-style'
@@ -598,7 +606,7 @@ function commitPct (v: number) {
 
 // What the base can be (Guy 2026-11-28: every unique with its price and
 // step, and the average the filter prices it by, between them by price).
-interface CanBe { key: string, avg?: boolean, name: string, chaos: number, step: CStep, chance: string, counted: boolean, chase: boolean, out: boolean, noDrop?: boolean }
+interface CanBe { key: string, avg?: boolean, name: string, chaos: number, step: CStep, chance: string, counted: boolean, chase: boolean, out: boolean, noDrop?: boolean, boss?: boolean, bossIn?: boolean }
 const canBe = computed<CanBe[]>(() => {
   const list = it.value?.uniques ?? []
   if (!list.some(u => !u.noDrop)) return []
@@ -607,7 +615,7 @@ const canBe = computed<CanBe[]>(() => {
   const m = liveMult.value
   const out: CanBe[] = list.map(u => {
     const p = sum && u.counted ? w(u.tier) / sum * 100 : 0
-    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m * cut.value), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop }
+    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m * cut.value), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop, boss: u.boss, bossIn: u.bossIn }
   }).sort((a, b) => b.chaos - a.chaos)
   const avg = base.value * m
   const at = out.findIndex(u => u.chaos < avg)

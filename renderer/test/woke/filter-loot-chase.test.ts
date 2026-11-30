@@ -112,4 +112,19 @@ describe('unique bases by their average drop', () => {
     // By price estimate: the world average decides; a boss farmer sets Always show.
     expect(sectionMode(defaultCurrency(), 'uniqbossmix')).toBe('auto')
   })
+
+  it('a boss unique you tick counts in its base average (Guy 2026-11-30)', () => {
+    const items = [...ITEMS, line('Boss Trinket', 40)]
+    const all = (b: string) => b === 'Coral Amulet' ? [...ON[b], 'Boss Trinket'] : ON[b] ?? []
+    const isBoss = (n: string) => n === 'Boss Trinket'
+    const off = dropLookup(items, b => ON[b] ?? [], TIERS, new Set(), all, isBoss)(U, 'Coral Amulet')!
+    expect(off.drop?.uniques.find(u => u.name === 'Boss Trinket')).toMatchObject({ noDrop: true, boss: true, counted: false })
+    const on = dropLookup(items, b => ON[b] ?? [], TIERS, new Set(), all, isBoss, new Set(['Boss Trinket']))(U, 'Coral Amulet')!
+    expect(on.chaos).toBeGreaterThan(off.chaos)
+    expect(on.drop?.uniques.find(u => u.name === 'Boss Trinket')).toMatchObject({ boss: true, bossIn: true, counted: true })
+    expect(on.drop?.of).toBe((off.drop?.of ?? 0) + 1)
+    // A ticked name that isn't a boss drop changes nothing.
+    const notBoss = dropLookup(items, b => ON[b] ?? [], TIERS, new Set(), all, () => false, new Set(['Boss Trinket']))(U, 'Coral Amulet')!
+    expect(notBoss.chaos).toBe(off.chaos)
+  })
 })

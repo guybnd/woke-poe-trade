@@ -21,12 +21,13 @@
       <button v-else type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your step, price, stack and look" aria-label="Let the price decide again"
         @click="emit('change', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
     </div>
-    <div v-if="!noAvg && it.uniques && it.uniques.filter(x => !x.noDrop).length > 1" :class="$style.line" data-loot-avg-uniques>
+    <div v-if="!noAvg && it.uniques && (it.uniques.filter(x => !x.noDrop).length > 1 || it.uniques.some(x => x.boss))" :class="$style.line" data-loot-avg-uniques>
       <span :class="$style.lab" title="Untick a unique to leave it out of this base's average drop (a special drop you never see)">In the average</span>
-      <label v-for="u in it.uniques.filter(x => !x.noDrop)" :key="u.name" :class="[$style.uq, { [$style.uqOut]: !u.counted }]" :title="u.chase ? 'Chase (T0): never in the average, the base shows in Chase uniques' : u.out ? 'Left out of the average' : u.counted ? 'Counted in the average' : 'Not counted'">
-        <input type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="emit('notAvg', u.name)">
+      <label v-for="u in it.uniques.filter(x => !x.noDrop || x.boss)" :key="u.name" :class="[$style.uq, { [$style.uqOut]: !u.counted }]" :title="u.boss ? (u.bossIn ? 'A boss drop you count in, while you farm that boss' : 'Only a boss drops it: tick it while you farm that boss to count it in') : u.chase ? 'Chase (T0): never in the average, the base shows in Chase uniques' : u.out ? 'Left out of the average' : u.counted ? 'Counted in the average' : 'Not counted'">
+        <input v-if="u.boss" type="checkbox" :checked="Boolean(u.bossIn)" :aria-label="`Count ${u.name}, a boss drop, in the average`" data-loot-boss-in @change="emit('bossIn', u.name)">
+        <input v-else type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="emit('notAvg', u.name)">
         <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
-        <span :class="$style.unit">{{ u.chase ? 'chase' : rarity(u.tier) }} · {{ chaosText(u.chaos) }}</span>
+        <span :class="$style.unit">{{ u.boss ? 'boss only' : u.chase ? 'chase' : rarity(u.tier) }} · {{ chaosText(u.chaos) }}</span>
       </label>
     </div>
     <StyleEditor v-if="edit.look" look-only :look="{ ...stepLook, ...edit.look }" visibility="Show" :preview-text="it.name" @patch="p => setLook({ ...edit.look, ...p })" />
@@ -56,7 +57,7 @@ const props = defineProps<{
   // The Alt+F card sets the step (Always show at) and the price itself.
   slim?: boolean
 }>()
-const emit = defineEmits<{ change: [edit: ItemEdit | null], notAvg: [name: string] }>()
+const emit = defineEmits<{ change: [edit: ItemEdit | null], notAvg: [name: string], bossIn: [name: string] }>()
 const RARITY = ['extremely rare', 'very rare', 'very rare', 'rare', 'uncommon', 'common']
 const rarity = (t: number | null) => t == null ? 'untiered' : RARITY[t] ?? ''
 const chaosText = (v: number) => `${v >= 10 ? Math.round(v) : Number(v.toPrecision(2))}c`

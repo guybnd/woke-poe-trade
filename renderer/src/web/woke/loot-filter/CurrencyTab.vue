@@ -216,7 +216,7 @@
             </span>
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" />
+          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" @boss-in="n => c.bossIn = toggleBossIn(c, n)" />
         </template>
         </template>
       </div>
@@ -268,7 +268,7 @@ import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
-import { toggleNotAvg } from './currency-settings'
+import { toggleBossIn, toggleNotAvg } from './currency-settings'
 import { MAP_STYLES, PALETTES } from './currency-weights'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'

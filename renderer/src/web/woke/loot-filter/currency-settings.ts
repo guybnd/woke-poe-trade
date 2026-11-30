@@ -96,6 +96,9 @@ export interface CurrencySettings {
   // Uniques left out of their base's average drop (Guy 2026-11-28: a special
   // drop like Precursor's Emblem); toggleNotAvg flips one.
   notAvg?: string[]
+  // Boss uniques counted in their base's average anyway (Guy 2026-11-30:
+  // farming that boss); toggleBossIn flips one. None by default.
+  bossIn?: string[]
   // Size cut on big uniques (Guy's picks S2, Z1, W2, E1, 2026-11-28): 'on',
   // 'off', or unset for Auto (on from Strict, ×1.25, up).
   sizeCut?: 'on' | 'off'
@@ -117,6 +120,11 @@ export interface FaintSettings { on: boolean, until: number }
 // Faint shows below Strict (×1.25) unless set otherwise. Off by default:
 // the rules are maps-only, and T1 said off in maps until you turn it on.
 export const FAINT_UNTIL = 1.25
+
+// Count a boss unique in its base's average drop, or stop.
+export function toggleBossIn (c: Pick<CurrencySettings, 'bossIn'>, name: string): string[] {
+  return toggleNotAvg({ notAvg: c.bossIn }, name)
+}
 
 // Leave a unique out of its base's average drop, or count it again.
 export function toggleNotAvg (c: Pick<CurrencySettings, 'notAvg'>, name: string): string[] {
@@ -217,6 +225,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     faint: { on: c?.faint?.on === true, until: Number(c?.faint?.until) || FAINT_UNTIL },
     mapFrom: int(c?.mapFrom, 1, 17) ?? 1,
     ...(Array.isArray(c?.notAvg) && c.notAvg.length ? { notAvg: [...new Set(c.notAvg.filter(n => typeof n === 'string' && NAME.test(n)))].sort() } : {}),
+    ...(Array.isArray(c?.bossIn) && c.bossIn.length ? { bossIn: [...new Set(c.bossIn.filter(n => typeof n === 'string' && NAME.test(n)))].sort() } : {}),
     ...(c?.sizeCut === 'on' || c?.sizeCut === 'off' ? { sizeCut: c.sizeCut } : {}),
     ...(typeof c?.chaseLook === 'string' && /^[A-Z][0-9]$/.test(c.chaseLook) ? { chaseLook: c.chaseLook } : {}),
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
