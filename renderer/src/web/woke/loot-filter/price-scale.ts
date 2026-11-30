@@ -67,12 +67,15 @@ export interface Tiled {
 }
 export interface TileOpts {
   // The bar's width in px, and each tile's least width in px: the full name,
-  // or the letter.
+  // or the letter (the least that still reads).
   width: number
   minPx: (step: number, ghost: boolean, short: boolean) => number
   // The log scale's ends.
   lo: number
   hi: number
+  // Each step's own start price (Small to Tink), before the line holds it:
+  // a squeezed step keeps the width it would have had (Guy 2026-11-30).
+  own?: readonly number[]
 }
 
 // Steps with a price range of their own; the others are squeezed out.
@@ -114,19 +117,30 @@ function fill (nat: number[], min: number[]): number[] {
 export function tilesOf (starts: readonly number[], o: TileOpts): Tiled {
   const lg = (v: number) => Math.log(Math.max(v, 1e-9))
   // The ends always outside the line and Tink, so every join maps.
-  const lo = Math.min(o.lo, Math.max(starts[0], 1e-6) / 2)
+  const own = o.own ?? starts
+  const lo = Math.min(o.lo, Math.max(Math.min(starts[0], ...own.filter(v => v > 0)), 1e-6) / 2)
   const hi = Math.max(o.hi, starts[4] * 1.25)
   const span = lg(hi) - lg(lo)
-  const frac = (a: number, b: number) => Math.max(0, (lg(Math.min(Math.max(b, lo), hi)) - lg(Math.min(Math.max(a, lo), hi))) / span * 100)
+  const clampV = (v: number) => Math.min(Math.max(v, lo), hi)
+  const frac = (a: number, b: number) => Math.max(0, (lg(clampV(b)) - lg(clampV(a))) / span * 100)
   const { shown, squeezed } = stepsShown(starts)
+  const line = starts[0]
+  // Squeezed steps keep their own price range under the line: from their own
+  // price to the next squeezed one's (or the line), in order.
+  const gFrom: number[] = []
+  for (const s of squeezed) gFrom.push(Math.min(line, Math.max(own[s - 1], gFrom[gFrom.length - 1] ?? 0)))
+  const zoneFrom = gFrom.length ? Math.min(...gFrom) : line
   const order = [{ step: 0, ghost: false }, ...squeezed.map(step => ({ step, ghost: true })), ...shown.map(step => ({ step, ghost: false }))]
-  const nat = order.map(t => t.step === 0 ? frac(lo, starts[0]) : t.ghost ? 0 : frac(starts[t.step - 1], t.step < 5 ? starts[shown[shown.indexOf(t.step) + 1] - 1] : hi))
+  const nat = order.map((t, i) => {
+    if (t.step === 0) return frac(lo, zoneFrom)
+    if (t.ghost) { const g = i - 1; return frac(gFrom[g], g + 1 < gFrom.length ? gFrom[g + 1] : line) }
+    return frac(starts[t.step - 1], t.step < 5 ? starts[shown[shown.indexOf(t.step) + 1] - 1] : hi)
+  })
   const pct = (px: number) => px / Math.max(1, o.width) * 100
   const full = order.map(t => pct(o.minPx(t.step, t.ghost, false)))
-  const letter = order.map(t => pct(o.minPx(t.step, t.ghost, true)))
-  // Full names while they all fit; else letters where needed.
-  const fits = full.reduce((a, b) => a + b, 0) <= 100
-  const w = fill(nat, fits ? full : letter)
+  // Every tile as wide as its prices give it; only one too narrow to read
+  // gets the least width (its letter).
+  const w = fill(nat, order.map(t => pct(o.minPx(t.step, t.ghost, true))))
   let at = 0
   const tiles: Tile[] = order.map((t, i) => {
     const a = at

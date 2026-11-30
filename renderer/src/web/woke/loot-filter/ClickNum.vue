@@ -1,0 +1,47 @@
+<template>
+  <!-- A number to click and type over (Guy 2026-11-30: the app's dotted
+       underline, not a box): Enter or leaving saves, Esc puts it back. -->
+  <span :class="$style.wrap"><input ref="el" :value="value" type="number" :min="min" :step="step" :aria-label="label" :title="title" :class="$style.num" :style="{ width: `${Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
+    @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+defineOptions({ inheritAttrs: false })
+const props = withDefaults(defineProps<{
+  value: number
+  label: string
+  unit?: string
+  min?: number
+  step?: number | 'any'
+  title?: string
+}>(), { unit: '', min: 0.01, step: 'any', title: undefined })
+const emit = defineEmits<{ set: [n: number] }>()
+const el = ref<HTMLInputElement | null>(null)
+let cancelled = false
+function cancel () {
+  cancelled = true
+  if (el.value) { el.value.value = String(props.value); el.value.blur() }
+}
+function commit () {
+  const box = el.value
+  if (!box) return
+  const n = Number(box.value)
+  const keep = cancelled
+  cancelled = false
+  box.value = String(props.value)
+  if (!keep && box.value.trim() && Number.isFinite(n) && n > 0 && n !== props.value) emit('set', n)
+}
+</script>
+
+<style module>
+.wrap { display: inline-flex; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.num {
+  background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: right; cursor: text;
+  text-decoration: underline dotted; text-underline-offset: 3px; -moz-appearance: textfield; appearance: textfield;
+}
+.num::-webkit-inner-spin-button, .num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.num:hover { color: var(--w-gold-hi, #e6c98a); }
+.num:focus { outline: 1px solid var(--w-line); outline-offset: 1px; text-decoration: none; background: #000; color: var(--w-fg); }
+</style>

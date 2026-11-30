@@ -14,7 +14,7 @@
         <button v-if="bias != null" type="button" :class="[$style.chip, { [$style.gold]: bias !== 100, [$style.openChip]: menu === 'bias' }]" :aria-expanded="menu === 'bias'"
           :title="`Price bias for every item in ${ownCatName}: ${bias}%`" data-step-bias @click="flip('bias')"><i class="fas fa-arrows-alt-h" aria-hidden="true" /> Price bias <b>{{ bias }}%</b></button>
         <span class="flex-1" />
-        <button v-if="s === 0" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: faint.on }]" :aria-checked="faint.on" aria-label="Show Faint" title="Faint: piles under the line show small and see-through" data-loot-faint @click="emit('faint', { on: !faint.on })"><i /></button>
+        <button v-if="s === 0" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: faint.on }]" :aria-checked="faint.on" aria-label="Show Faint" :title="faint.on && !faintActive ? 'Faint: on, not at this Strictness' : 'Faint: piles under the line, small and see-through'" data-loot-faint @click="emit('faint', { on: !faint.on })"><i /></button>
         <button v-else-if="canToggle" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: on }]" :aria-checked="on" :aria-label="`${pfx}Show ${name}`" :title="on ? `${name}: on · click to turn off` : `${name}: off · click to turn on`" data-step-pop-on @click="emit('toggle')"><i /></button>
         <span v-if="s === 0 || canToggle" :class="$style.swWord">{{ (s === 0 ? faint.on : on) ? 'On' : 'Off' }}</span>
         <button v-if="s !== 0" type="button" class="w-icon-btn" :disabled="!custom" :title="custom ? `${name} back to built-in, every section: ${builtInText.replace(/^Built-in: /, '')}` : 'Same as built-in'" aria-label="Back to built-in" data-step-back @click="emit('look', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
@@ -23,7 +23,6 @@
 
       <div v-if="menu === 'bias' && bias != null" :class="$style.menu">
         <BiasSlider :model-value="bias" :label="`${ownCatName} price bias`" @update:model-value="n => emit('bias', n)" />
-        <span class="w-faint text-xs">Every item in {{ ownCatName }} counts at this share of its price</span>
       </div>
 
       <!-- Faint: its switch above, and while which Strictness. -->
@@ -32,14 +31,12 @@
           <select :value="faint.until" :class="$style.sel" aria-label="Faint shows while Strictness is under this" :disabled="!faint.on" @change="emit('faint', { until: Number(($event.target as HTMLSelectElement).value) })">
             <option v-for="u in FAINT_UNTILS" :key="u.v" :value="u.v">{{ u.label }}</option>
           </select></label>
-        <span v-if="faint.on && !faintActive" class="w-faint text-xs">off now</span>
       </div>
 
       <template v-else>
         <div :class="$style.chips">
           <label v-if="price != null" :class="[$style.chip, $style.from]" :title="`${name} starts at this many ${unit === 'c' ? 'chaos' : 'gold'} (the ruler's handle)`">From
-            <input :value="round(price)" type="number" :min="unit === 'c' ? 0.01 : 1" :step="unit === 'c' ? 'any' : 1" :class="[$style.num, { [$style.numMoved]: priceMoved }]" :aria-label="`${pfx}${name} from`" data-step-from
-              @change="typed($event.target as HTMLInputElement)" @keydown.enter="typed($event.target as HTMLInputElement)">{{ unit }}
+            <ClickNum :value="round(price)" :min="unit === 'c' ? 0.01 : 1" :step="unit === 'c' ? 'any' : 1" :unit="unit" :label="`${pfx}${name} from`" :class="{ [$style.numMoved]: priceMoved }" data-step-from @set="n => emit('price', n)" />
             <s v-if="priceMoved && builtIn != null" :class="$style.was" :title="`${builtInName}: ${round(builtIn)}${unit}. Click to go back`" role="button" tabindex="0" data-step-from-was
               @click.prevent="emit('price', builtIn!)" @keydown.enter.prevent="emit('price', builtIn!)">{{ round(builtIn) }}</s>
           </label>
@@ -55,11 +52,11 @@
           </span>
           <span :class="[$style.chip, $style.part, { [$style.off]: !look.effect, [$style.openChip]: menu === 'beam' }]">
             <button type="button" role="switch" :class="[$style.sw, { [$style.swOn]: !!look.effect }]" :aria-checked="!!look.effect" :aria-label="`${name} beam`" data-step-beam-on @click="switchPart('effect')"><i /></button>
-            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'beam'" aria-label="Beam" data-step-beam @click="flip('beam')"><i class="fas fa-long-arrow-alt-up" aria-hidden="true" /> Beam <b>{{ look.effect ? `${look.effect.color.toLowerCase()}${look.effect.temp ? ', on drop' : ''}` : 'none' }}</b><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
+            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'beam'" :title="ownCat && s !== 5 ? undefined : s === 5 ? 'Tink's beam is always red' : 'Beam colour: each section's own'" aria-label="Beam" data-step-beam @click="flip('beam')"><i class="fas fa-long-arrow-alt-up" aria-hidden="true" /> Beam <b>{{ look.effect ? `${look.effect.color.toLowerCase()}${look.effect.temp ? ', on drop' : ''}` : 'none' }}</b><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
           </span>
           <span :class="[$style.chip, $style.part, { [$style.off]: !look.icon, [$style.openChip]: menu === 'icon' }]">
             <button type="button" role="switch" :class="[$style.sw, { [$style.swOn]: !!look.icon }]" :aria-checked="!!look.icon" :aria-label="`${name} map icon`" data-step-icon-on @click="switchPart('icon')"><i /></button>
-            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'icon'" aria-label="Map icon" data-step-icon @click="flip('icon')"><i class="fas fa-map-marker-alt" aria-hidden="true" /> Map icon <b>{{ look.icon ? `${SIZE_WORD[look.icon.size] ?? ''}` : 'none' }}</b><span v-if="look.icon" :style="{ color: poeColour(look.icon.color) }">{{ shapeGlyph(look.icon.shape) }}</span><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
+            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'icon'" :title="ownCat && s !== 5 ? undefined : s === 5 ? 'Tink's icon is always red' : 'Icon shape and colour: each section's own'" aria-label="Map icon" data-step-icon @click="flip('icon')"><i class="fas fa-map-marker-alt" aria-hidden="true" /> Map icon <b>{{ look.icon ? `${SIZE_WORD[look.icon.size] ?? ''}` : 'none' }}</b><span v-if="look.icon" :style="{ color: poeColour(look.icon.color) }">{{ shapeGlyph(look.icon.shape) }}</span><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
           </span>
         </div>
 
@@ -92,7 +89,6 @@
             <span :class="$style.ml" :title="`${ownCatName}'s map icon and beam colour`">Colour</span>
             <button v-for="col in POE_COLOURS" :key="col" type="button" :class="[$style.o, $style.dotO, { [$style.sel2]: catLook.color === col }]" :style="{ color: poeColour(col) }" :title="col" :aria-label="`${col} beam`" @click="emit('catIcon', { color: col })">●</button>
           </div>
-          <div v-else :class="$style.note">Colour: {{ s === 5 ? 'Tink is always red' : 'each section\'s own (its Look, or this step on a section\'s ruler)' }}</div>
           <div :class="$style.mrow">
             <WToggle :model-value="!!look.effect?.temp" :disabled="!look.effect" class="text-xs" title="A temporary beam shows for a few seconds when the item drops" @update:model-value="(v: boolean) => emit('look', { effect: { ...(look.effect ?? { color: 'White' }), temp: v } })">Only on drop</WToggle>
           </div>
@@ -109,7 +105,6 @@
               <button v-for="col in POE_COLOURS" :key="col" type="button" :class="[$style.o, $style.dotO, { [$style.sel2]: catLook.color === col }]" :style="{ color: poeColour(col) }" :title="col" :aria-label="`${col} icon`" @click="emit('catIcon', { color: col })">●</button>
             </div>
           </template>
-          <div v-else :class="$style.note">Shape and colour: {{ s === 5 ? 'Tink is always red, in each section\'s shape' : 'each section\'s own (its Look, or this step on a section\'s ruler)' }}</div>
           <div :class="$style.mrow">
             <span :class="$style.ml">Size</span>
             <button v-for="z in ICON_STEPS" :key="z.v" type="button" :class="[$style.o, { [$style.sel2]: look.icon?.size === z.v }]" :title="`${z.word} map icon`" :aria-label="`${z.word} map icon`" :data-step-icon-size="z.k"
@@ -133,6 +128,7 @@ import { WToggle, toast } from '../ui'
 import { tipZoom } from '../ui/popup-zoom'
 import BiasSlider from './BiasSlider.vue'
 import LabelPreview from './LabelPreview.vue'
+import ClickNum from './ClickNum.vue'
 import { ALL_CATEGORIES, CSTEP_NAMES, FAINT_UNTIL, catColour, currencyFullLook } from './currency-weights'
 import type { CStep } from './currency-weights'
 import type { CurrencySettings } from './currency-settings'
@@ -202,11 +198,6 @@ function round (v: number): number {
   return Number(v.toPrecision(2))
 }
 const priceMoved = computed(() => props.price != null && props.builtIn != null && round(props.price) !== round(props.builtIn))
-function typed (el: HTMLInputElement) {
-  const n = Number(el.value)
-  if (props.price != null) el.value = String(round(props.price))
-  if (el.value.trim() && Number.isFinite(n) && n > 0 && props.price != null && n !== round(props.price)) emit('price', n)
-}
 
 // One small menu at a time under the chips.
 const menu = ref<'sound' | 'beam' | 'icon' | 'bias' | null>(null)
@@ -342,7 +333,6 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .partBtn { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 2px; color: inherit; font: inherit; cursor: pointer; }
 .car { opacity: .6; }
 .from { cursor: default; }
-.num { width: 4em; background: #000; border: 1px solid var(--w-line); border-radius: 2px; color: var(--w-gold-hi, #e6c98a); font: inherit; text-align: right; padding: 0 3px; font-variant-numeric: tabular-nums; }
 .numMoved { border-color: var(--w-gold, #c8a45c); color: #ffe196; }
 .was { color: var(--w-faint); cursor: pointer; }
 .was:hover { color: var(--w-fg); }
@@ -361,6 +351,5 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .o { min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--w-line); background: none; color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer; border-radius: 2px; }
 .dotO { font-size: var(--w-fs-md); line-height: 1; padding: 0 2px; }
 .sel2 { border-color: var(--w-gold, #c8a45c); color: var(--w-gold-hi, #e6c98a); box-shadow: 0 0 0 1px var(--w-gold, #c8a45c) inset; }
-.note { color: var(--w-faint); font-size: var(--w-fs-xs); }
 .samples { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 6px; border-top: 1px solid var(--w-line); }
 </style>
