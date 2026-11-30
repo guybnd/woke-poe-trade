@@ -1,5 +1,6 @@
 // Price checking an item: one path for every place that does it (the item
 // menu's Price button, item rows, Search, build gear, the side window).
+import { isPoe2Data } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
 import { AppConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
@@ -24,7 +25,8 @@ export function canPriceCheck (ref: ItemMenuRef, info?: BaseType): boolean {
 // tooltip data loads; without them it is priced by name.
 export async function priceCheckRequest (ref: ItemMenuRef, info?: BaseType): Promise<PriceCheckInput | null> {
   const r = resolve(ref, info)
-  if (!ref.text && r.kind === 'unique' && r.english && r.info) {
+  // woke: the mods are PoE 1's tooltip data; PoE 2 prices a unique by name.
+  if (!ref.text && r.kind === 'unique' && r.english && r.info && !isPoe2Data()) {
     try {
       const { loadUniqueMods } = await import('./item-tip')
       const withMods = priceCheckInput(ref, r.kind, r.info, r.english, await loadUniqueMods(r.info.refName, ref.variant))
