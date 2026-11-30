@@ -2,6 +2,8 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
+import { poe2Passives, treeLookup } from '@/web/woke/search/lookups/tree'
+import type { LookupContext } from '@/web/woke/search/lookups/types'
 import { buildTree, kindOf, plain, readNode } from '../../scripts/build-poe2-tree.mjs'
 
 describe('PoE 2 passive tree', () => {
@@ -117,5 +119,48 @@ describe('build-poe2-tree', () => {
     expect(tree.overrides[100]).toEqual({ name: 'Cursed Explode', stats: ['Chaos stuff'], icon: 'o.png', notable: true })
     expect(() => buildTree({ ...data, edges: [{ from: 1, to: 99 }] }, { source: 's', version: 'v' })).toThrow(/missing node/)
     expect(() => buildTree({ ...data, nodes: { ...data.nodes, 1: node(1) } }, { source: 's', version: 'v' })).toThrow(/No start node/)
+  })
+})
+
+describe('PoE 2 passives in Ctrl+Space', () => {
+  afterEach(() => { Data.useGameData('poe1') })
+  const ctx = { price: (name: string) => name === 'Liquid Paranoia' ? 2 : null } as unknown as LookupContext
+
+  async function lookup () {
+    Data.useGameData('poe2')
+    const tree = await loadPoe2PassiveTree()
+    const passives = poe2Passives({ nodes: tree.file.nodes, ascendancies: tree.classes.flatMap(c => c.ascendancies), overrides: tree.file.overrides })
+    return { passives, find: treeLookup(passives) }
+  }
+
+  it('shows a keystone with what it does and a poe2db link', async () => {
+    const { find } = await lookup()
+    const [card] = find("zealot's oath", ctx)
+    expect(card.name).toBe("Zealot's Oath")
+    expect(card.sub).toBe('Keystone')
+    expect(card.sections[0].text).toEqual(['Excess Life Recovery from Regeneration is applied to Energy Shield', 'Energy Shield does not Recharge'])
+    expect(card.actions?.find(a => a.label === 'poe2db')?.url).toMatch(/^https:\/\/poe2db\.tw\/us\/Zealots_Oath$/)
+  })
+
+  it('anoints a notable with its three Distilled Emotions, priced', async () => {
+    const { find } = await lookup()
+    const [card] = find('fast acting toxins', ctx)
+    expect(card.sub).toBe('Notable')
+    const anoint = card.sections.find(s => s.label === 'Anoint')!
+    expect(anoint.rows!.map(r => r.label)).toEqual(['Liquid Paranoia', 'Diluted Liquid Greed', 'Concentrated Liquid Isolation', 'Total'])
+    expect(anoint.rows![0].chaos).toBe(2)
+  })
+
+  it('names the ascendancy, the skill it grants, and Abyssal Lich and choice notables', async () => {
+    const { passives, find } = await lookup()
+    const [hollow] = find('hollow form technique', ctx)
+    expect(hollow.sub).toBe('Martial Artist notable')
+    expect(hollow.sections.find(s => s.label === 'Grants skill')?.text).toEqual(['Hollow Form'])
+    expect(passives.some(p => p.ascendancy === 'Abyssal Lich' && p.name === 'Rupture the Flesh')).toBe(true)
+    expect(passives.some(p => p.ascendancy === 'Acolyte of Chayula' && p.name === 'Choice of Power')).toBe(true)
+    // Ascendancies with no name yet stay out.
+    expect(passives.every(p => p.kind !== 'Ascendancy notable' || p.ascendancy)).toBe(true)
+    // Finds by what it does.
+    expect(find('tailwind', ctx).some(c => c.name === 'Gathering Winds' && c.sub.startsWith('Deadeye notable'))).toBe(true)
   })
 })

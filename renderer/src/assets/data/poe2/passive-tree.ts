@@ -46,7 +46,7 @@ export interface Poe2TreeNode {
   // A socket only a jewel opens, with no links of its own.
   sinister?: true
   keystonesInRadius?: number[]
-  // Distilled emotions that anoint it.
+  // The three Distilled Emotions that anoint it ("Liquid Paranoia").
   recipe?: string[]
   flavour?: string[]
   // Linked, but the game draws no line.

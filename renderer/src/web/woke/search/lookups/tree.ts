@@ -10,8 +10,48 @@ export interface Passive {
   name: string
   kind: PassiveKind
   stats: string[]
-  // The three oils that anoint it onto an amulet, lowest tier first.
+  // The three oils that anoint it onto an amulet, lowest tier first (PoE 2:
+  // the three Distilled Emotions).
   oils?: string[]
+  // PoE 2: its ascendancy's name, and the skill it grants.
+  ascendancy?: string
+  skill?: string
+  poe2?: true
+}
+
+// PoE 2's keystones, notables and ascendancy notables (with the choices an
+// ascendancy notable opens), from its own tree (assets/data/poe2/passive-tree).
+// Ascendancies GGG hasn't named yet are left out; Abyssal Lich's swapped
+// nodes are listed under it as well as Lich's own.
+export function poe2Passives (tree: {
+  nodes: Iterable<{ id: number, kind: string, name: string, stats: string[], asc?: string, choiceOf?: number, skill?: string, recipe?: string[] }>
+  ascendancies: ReadonlyArray<{ id: string, name: string | null, variantOf?: string, overrides?: Record<string, number> }>
+  overrides: Record<string, { name: string, stats: string[], notable?: true }>
+}): Passive[] {
+  const ascName = new Map(tree.ascendancies.map(a => [a.id, a.name]))
+  const out = new Map<string, Passive>()
+  const add = (p: Passive) => {
+    const key = `${p.kind}|${p.ascendancy ?? ''}|${p.name}`
+    if (p.name && !out.has(key)) out.set(key, p)
+  }
+  for (const n of tree.nodes) {
+    const lines = n.stats.flatMap(s => s.split('\n'))
+    if (n.asc) {
+      const asc = ascName.get(n.asc)
+      if (!asc || !(n.kind === 'notable' || n.choiceOf != null)) continue
+      add({ name: n.name.trim(), kind: 'Ascendancy notable', stats: lines, ascendancy: asc, ...(n.skill ? { skill: n.skill } : {}), poe2: true })
+    } else if (n.kind === 'keystone' || n.kind === 'notable') {
+      add({ name: n.name.trim(), kind: n.kind === 'keystone' ? 'Keystone' : 'Notable', stats: lines, ...(n.recipe?.length ? { oils: n.recipe } : {}), poe2: true })
+    }
+  }
+  for (const a of tree.ascendancies) {
+    if (!a.name || !a.overrides) continue
+    for (const id of Object.values(a.overrides)) {
+      const o = tree.overrides[id]
+      if (o?.notable) add({ name: o.name.trim(), kind: 'Ascendancy notable', stats: o.stats.flatMap(s => s.split('\n')), ascendancy: a.name, poe2: true })
+    }
+  }
+  return [...out.values()]
 }
 
 const KINDS: Record<string, PassiveKind> = { key: 'Keystone', notable: 'Notable', asc: 'Ascendancy notable' }
@@ -86,20 +126,22 @@ export function anointSection (oils: readonly string[], ctx?: LookupContext): Lo
 // `stat`: the stat line a search by what it does matched, shown under the name.
 export function passiveCard (p: Passive, ctx?: LookupContext, grantedBy: readonly string[] = [], stat?: string): LookupCard {
   const slug = encodeURIComponent(p.name.replaceAll("'", '').replaceAll(' ', '_'))
+  const kind = p.ascendancy ? `${p.ascendancy} notable` : p.kind
   return {
-    id: `passive:${p.kind}:${p.name}`,
+    id: `passive:${p.kind}:${p.ascendancy ? `${p.ascendancy}:` : ''}${p.name}`,
     group: 'Passive tree',
     name: p.name,
-    sub: stat ? `${p.kind} · ${stat}` : p.kind,
+    sub: stat ? `${kind} · ${stat}` : kind,
     icon: p.kind.includes('Keystone') ? 'fas fa-dharmachakra' : 'fas fa-circle-nodes',
     sections: [
-      { label: p.kind, text: p.stats.length ? p.stats : ['No stats in the tree data.'] },
+      { label: kind, text: p.stats.length ? p.stats : ['No stats in the tree data.'] },
+      ...(p.skill ? [{ label: 'Grants skill', text: [p.skill] }] : []),
       ...(p.oils ? [anointSection(p.oils, ctx)] : []),
       ...(grantedBy.length ? [{ label: 'Uniques that grant it', rows: grantedBy.map(name => ({ label: name, chaos: ctx?.price(name) ?? null, item: { name }, bulk: true })) }] : [])
     ],
     actions: [
       { label: 'Copy name', copy: p.name },
-      { label: 'poedb', url: `https://poedb.tw/us/${slug}` }
+      p.poe2 ? { label: 'poe2db', url: `https://poe2db.tw/us/${slug}` } : { label: 'poedb', url: `https://poedb.tw/us/${slug}` }
     ]
   }
 }

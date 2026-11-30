@@ -75,7 +75,8 @@ export function readNode (n) {
   // Sockets only a jewel opens (no links of their own).
   if (n.isBlighted) out.sinister = true
   if (n.keystonesInRadius?.length) out.keystonesInRadius = n.keystonesInRadius
-  if (n.recipe?.length) out.recipe = n.recipe
+  // The three Distilled Emotions that anoint it, by item name ("Liquid Paranoia").
+  if (n.recipe?.length) out.recipe = n.recipe.map(r => r.replace(/([a-z])([A-Z])/g, '$1 $2'))
   if (n.flavourText?.length) out.flavour = n.flavourText.map(plain)
   if (n.hideConnection) out.hideLinks = true
   return out
