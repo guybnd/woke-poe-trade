@@ -660,8 +660,8 @@ const goToLabel = computed(() => {
 function goToRule () {
   const b = ruleMatch.value.final?.block
   if (!b?.type || !b.tier || b.tier.startsWith('#')) { emit('open-editor'); return }
-  // A step rule opens the item's own row on the Loot tab, not the step.
-  if (lootStep(b)) { emit('open-editor', { type: CURRENCY_TYPE, tier: `cat:${lootPlace.value!.cat}:${lootPlace.value!.name}` }); return }
+  // A step rule, or a normal map's tier rule, opens the item's own row on the Loot tab.
+  if (lootStep(b) || ((plainMap.value || /^map(\d+|floor)$/.test(b.tier ?? '')) && lootPlace.value)) { emit('open-editor', { type: CURRENCY_TYPE, tier: `cat:${lootPlace.value!.cat}:${lootPlace.value!.name}` }); return }
   emit('open-editor', { type: b.type, tier: b.tier })
 }
 
