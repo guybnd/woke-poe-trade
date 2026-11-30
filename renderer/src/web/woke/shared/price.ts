@@ -12,6 +12,8 @@ import { useLeagues } from '@/web/background/Leagues'
 import { formatChaos } from '../ui/format'
 import { VARIABLE_ITEMS, useTradePrices } from './unid-prices'
 import { pickRow, divineRate } from './price-row'
+import { rewardPrice } from './reward-price'
+import type { RewardPrice } from './reward-price'
 import { heldPrice } from './price-trust'
 import { STACKED_DECK, cardChance, withDropRate } from './card-cap'
 import type { Category } from './price-trust'
@@ -73,5 +75,28 @@ export function usePrice () {
     }
     return { row, chaos: held ? held.chaos : row.chaos, held, unid: opts.ns === 'UNIQUE' ? unidOf(name) : null }
   }
-  return { priceOf, unidOf, isVariable: (name: string) => VARIABLE_ITEMS.has(name), divine: computed(() => ninja.xchgRate.value ?? null) }
+  // A divination card's reward (reward-price.ts): a unique at a random roll, or
+  // corrupted, is an estimate; anything else is priceOf's price.
+  function rewardOf (name: string, ns: string, corrupted = false): RewardPrice | null {
+    if (ns !== 'UNIQUE') {
+      const p = priceOf(name, { ns })
+      return p?.chaos != null && p.chaos > 0 ? { chaos: p.chaos } : null
+    }
+    // A rolled unique (Watcher's Eye) is priced unidentified, which a card's isn't.
+    if (VARIABLE_ITEMS.has(name)) return null
+    ninja.queuePricesFetch()
+    const loaded = lastWokePrices()
+    const days = loaded ? feedDays(loaded.chunks) : undefined
+    // The plain row (findPricesByName only finds rows with a variant) and every variant.
+    const plain = ninja.findPriceByQuery({ ns, name, variant: undefined })
+    const rows: Array<{ variant?: string | null, chaos: number }> = []
+    for (const r of [...(plain ? [plain] : []), ...ninja.findPricesByName(ns, name)]) {
+      // A price that looks fake counts at the usual price, or not at all (price-trust.ts).
+      const held = heldPrice(r.chaos, r.graph, days, 'gear')
+      const chaos = held ? held.chaos : r.chaos
+      if (chaos != null) rows.push({ variant: r.variant, chaos })
+    }
+    return rewardPrice(rows, corrupted)
+  }
+  return { priceOf, rewardOf, unidOf, isVariable: (name: string) => VARIABLE_ITEMS.has(name), divine: computed(() => ninja.xchgRate.value ?? null) }
 }

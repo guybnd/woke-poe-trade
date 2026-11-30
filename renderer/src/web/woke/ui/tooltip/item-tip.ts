@@ -425,7 +425,7 @@ async function withCardRarity (model: TipModel, card: string, market: TipMarket 
     const extras = cardExtraSections(card, pack.items?.[card], data && facts ? { data, facts } : null, {
       // The price after the fake-price checks, as the reward's is.
       card: market && !market.range ? (p.priceOf(card, { ns: 'DIVINATION_CARD' })?.chaos ?? null) : null,
-      reward: r => (r.ns === 'UNIQUE' && p.isVariable(r.name)) ? null : p.priceOf(r.name, { ns: r.ns })?.chaos ?? null,
+      reward: r => p.rewardOf(r.name, r.ns, r.corrupted),
       format: c => formatChaos(c, p.divine.value)
     })
     const sections = [...(rarity ? [[[{ text: `Rarity: ${rarity}, by drop weight`, tone: 'dim' as const }]]] : []), ...extras]

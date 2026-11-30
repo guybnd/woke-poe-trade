@@ -80,7 +80,7 @@
             :class="[$style.row, { [$style.me]: row.highlight, [$style.click]: canOpen(row) }]"
             @pick="open(row)">
             <img :class="$style.art" :src="row.icon" :alt="''">
-            <span :class="$style.name"><span v-if="row.qty && row.qty > 1" :class="$style.qty">{{ row.qty }} ×</span>{{ row.name }}<span v-if="row.gives" :class="$style.gives">→ {{ row.gives }}</span><span v-if="row.tag" :class="row.ownTag ? $style.kby : $style.tag">{{ row.tag }}</span><span v-if="row.sub?.tip" v-item-tip="row.sub.tip" :class="$style.ksub">{{ row.sub.text }}</span><span v-else-if="row.sub" :class="$style.ksub">{{ row.sub.text }}</span></span>
+            <span :class="$style.name"><span v-if="row.qty && row.qty > 1" :class="$style.qty">{{ row.qty }} ×</span>{{ row.name }}<span v-if="row.gives" :class="$style.gives">→ {{ row.gives }}</span><span v-if="row.tag" :class="row.ownTag ? $style.kby : $style.tag" :title="row.tagTip">{{ row.tag }}</span><span v-if="row.sub?.tip" v-item-tip="row.sub.tip" :class="$style.ksub">{{ row.sub.text }}</span><span v-else-if="row.sub" :class="$style.ksub">{{ row.sub.text }}</span></span>
             <span :class="$style.price">
               <template v-if="row.price">{{ priceText(row.price) }}<img :class="$style.coin" :src="coin(row.price)" :alt="row.price.currency"></template>
               <span v-else :class="$style.none" title="poe.ninja has no price for this">?</span>
@@ -116,6 +116,7 @@ import { isRelatedGroup, cardsFor, rewardOf, isFragmentSet, realDrops, recipeBoo
 import { loadTipDrops, loadTipDropTiers, loadTipItems, loadTipUniques, loadTipVestigial, loadUniqueMods, vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { uniqueItemText } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
+import { usePrice } from '@/web/woke/shared/price'
 import { dropOf, type TipPack } from '@/web/woke/ui/tooltip/tip-content'
 import { randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
 import type { VaultTable, Vault } from '@/web/woke/vaults/vaults'
@@ -131,6 +132,7 @@ import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import { storedPref } from '@/web/woke/ui/stored-pref'
 
 const { findPriceByQuery, findPricesByName, autoCurrency, xchgRate } = usePoeninja()
+const { rewardOf: rewardOfPrice } = usePrice()
 
 function findItemByQueryId (queryId: string): BaseType | undefined {
   const [ns, encodedName] = queryId.split('::')
@@ -258,16 +260,17 @@ function getReward (item: ParsedItem, tips: Record<string, { d?: string, n?: num
   const info = r ? ITEM_BY_REF(r.namespace, r.name)?.[0] : undefined
   if (!r || !info || !tip?.n) return []
   const card = findPriceByQuery({ ns: 'DIVINATION_CARD', name: item.info.refName, variant: undefined })?.chaos
-  // poe.ninja's price is the plain item's: a corrupted reward's isn't known.
-  const each = r.corrupted ? null : chaosOf(info)
+  // A unique at a random roll, or corrupted, is an estimate (reward-price.ts):
+  // "~" on the gain, and the reason on the row's tag.
+  const worth = rewardOfPrice(info.refName, r.namespace, r.corrupted)
   const stack = card != null ? card * tip.n : null
-  const makes = each != null ? each * r.gives : null
+  const makes = worth ? worth.chaos * r.gives : null
   const rows: SideRow[] = [
     { ...sideRow(item.info, stack != null ? autoCurrency(stack) : undefined, true, `stack:${item.info.refName}`), qty: tip.n },
-    { ...sideRow(info, makes != null ? autoCurrency(makes) : undefined, false, `reward:${r.name}`), qty: r.gives, lead: 'Gives', tag: r.corrupted ? 'corrupted' : undefined }
+    { ...sideRow(info, makes != null ? autoCurrency(makes) : undefined, false, `reward:${r.name}`), qty: r.gives, lead: 'Gives', tag: r.corrupted ? (worth ? 'corrupted, estimate' : 'corrupted') : worth?.approx ? 'estimate' : undefined, ownTag: !r.corrupted && !!worth?.approx, tagTip: worth?.approx }
   ]
   const sum = sumLine('Stack', stack ?? 0, stack == null ? 1 : 0, 1, makes)
-  if (stack != null && makes != null) sum.gain = signed(makes - stack)
+  if (stack != null && makes != null) sum.gain = (worth?.approx ? '~' : '') + signed(makes - stack)
   return [{ key: 'reward', title: 'Full stack', rows, sum }]
 }
 const signed = (chaos: number) => `${chaos < 0 ? '−' : '+'}${currencyText(autoCurrency(Math.abs(chaos)))}`
