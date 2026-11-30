@@ -1,0 +1,34 @@
+{
+ "core": {
+  "items": [
+   {
+    "id": "divine",
+    "name": "Divine Orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb"
+   }
+  ],
+  "rates": {
+   "exalted": 529.6,
+   "chaos": 7.53
+  },
+  "primary": "divine",
+  "secondary": "chaos"
+ },
+ "lines": [
+  {
+   "id": 759,
+   "name": "Expedition Tablet",
+   "baseType": "Expedition Tablet",
+   "variant": "Magic",
+   "primaryValue": 5670,
+   "listingCount": 1
+  }
+ ]
+}
