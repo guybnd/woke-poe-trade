@@ -2,7 +2,7 @@
 // list as it changes (new tabs that fit it are read); ticks you make yourself,
 // and sets you save, stay exactly those tabs. Remove-only tabs never count.
 import path from 'path'
-import { dataDir, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
+import { gameDataDir, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
 import { isRemoveOnly } from './stash-parse'
 import type { StashTabInfo } from './stash-parse'
 
@@ -59,7 +59,7 @@ export function chosenTabs<T extends StashTabInfo> (choice: TabChoice | null, ta
 // ---------- saved per league ----------
 
 type Store = Record<string, LeagueTabs>
-const file = () => path.join(dataDir('woke-personal'), 'tabs.json')
+const file = () => path.join(gameDataDir('woke-personal'), 'tabs.json')
 const queued = writeQueue()
 
 function clean (v: unknown): LeagueTabs {
