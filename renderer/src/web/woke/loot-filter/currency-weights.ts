@@ -44,7 +44,7 @@ import { LV_GEMS_UNTIL, LV_UNIQUE_STEP, gateConds, lvConds, lvCurrencyOf } from 
 import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import { itemSource } from './own-lists'
 import type { OwnTables } from './own-lists'
-import { ownBottom, ownUniqueSpecials } from './own-base'
+import { OWN_REST_TYPE, ownBottom, ownUniqueSpecials } from './own-base'
 
 export { CURRENCY_TYPE, CSTEP_NAMES, FAINT_UNTIL, LINE_MIN, LINE_MAX, BIAS_MIN, BIAS_MAX, MULT_MIN, MULT_MAX, defaultCurrency, normalizeCurrency } from './currency-settings'
 export type { CStep, CurrencySettings, FaintSettings, ItemEdit, SectionMode } from './currency-settings'
@@ -986,7 +986,7 @@ export function itemMode (c: Pick<CurrencySettings, 'items' | 'catMode'>, it: Pi
 export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number | null> {
   const e = c.items[it.name]
   // A normal map follows the Maps slider, or its own Always show / hide.
-  if (it.cat === NORMAL_MAP_CAT) {
+  if (it.cat === NORMAL_MAP_CAT && !(c.mapNormal === 'auto' && !normalMapOwn(it.name, c))) {
     const on = normalMapOn(it.name, c)
     const at = (e?.step ?? 0) > 0 ? e!.step! : 2
     return [1, 2, 3, 4, 5].map(s => on && s === at ? 1 : null)
@@ -1372,11 +1372,22 @@ export function gameTextOf (cat: string, conds?: readonly FilterCondition[] | nu
 // `row`: the item's own conditions (its rarity); `hidden`: a hidden item's
 // look under Alt keeps the section's text, as the filter does.
 // Whether a normal map row shows: its own Always show / hide, else the slider.
-export function normalMapOn (name: string, c: Pick<CurrencySettings, 'items' | 'mapFrom'>): boolean {
+// A tier row set by hand (Always show or Always hide).
+export function normalMapOwn (name: string, c: Pick<CurrencySettings, 'items'>): boolean {
+  const e = c.items[name]
+  return e?.step != null || e?.supply === 1
+}
+// The tier normal maps show from, after their Show it: Always show is every
+// tier, Always hide none (17), From tier the slider.
+export function normalMapFrom (c: Pick<CurrencySettings, 'mapFrom' | 'mapNormal'>): number {
+  return c.mapNormal === 'always' ? 1 : c.mapNormal === 'off' ? 17 : c.mapFrom
+}
+export function normalMapOn (name: string, c: Pick<CurrencySettings, 'items' | 'mapFrom' | 'mapNormal'>): boolean {
   const e = c.items[name]
   if (e?.step === 0) return false
   if ((e?.step ?? 0) > 0 || e?.supply === 1) return true
-  return c.mapFrom <= 16 && (normalMapTier(name) ?? 0) >= c.mapFrom
+  const from = normalMapFrom(c)
+  return from <= 16 && (normalMapTier(name) ?? 0) >= from
 }
 export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean }): StylePatch {
   // A normal map wears its tier's map look (map-floor.ts MAP_BANDS).
@@ -1727,6 +1738,7 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
   const rep = applyAt(doc, eff, all.filter(it => it.cat === 'uniqrep'), faint, b => b.type === REPLICA_TYPE) ?? none
   const uniq = applyUniques(doc, eff, all.filter(it => it.cls === UNIQUE_CLS && it.cat !== 'uniqfoul' && it.cat !== 'uniqspec' && it.cat !== SIXLINK_CAT && it.cat !== 'uniqrep'), faint) ?? none
   const maps = applySpecialMaps(doc, eff, all.filter(it => it.type === 'maps'), faint) ?? none
+  const normal = cfg.mapNormal === 'auto' ? applyNormalMapPrices(doc, eff, all.filter(it => it.cat === NORMAL_MAP_CAT && !normalMapOwn(it.name, eff)), faint) : null
   const jewels = applyJewels(doc, eff, all.filter(it => it.type === 'jewels' && it.cat !== 'jewclus'), faint) ?? none
   // Cluster jewels: the money enchant rows above NeverSink's cluster price
   // rules, so they win; the band rows under them, as before, so those rules
@@ -1741,7 +1753,7 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
   const flasks = applyAt(doc, eff, all.filter(it => it.type === 'flasks'), faint, b => (b.type != null && FLASK_RULE_TYPE.test(b.type)) || (b.type === CURRENCY_TYPE && /: recipe: /.test(b.comment)), true) ?? none
   const league = applyLeague(doc, eff, all.filter(it => it.type === 'league'), faint) ?? none
   const special = applySpecial(doc, eff, all.filter(it => it.type === 'special')) ?? none
-  const parts = [{ blocks: recipes, items: [], chars: recipes.length * 220 }, compiled, gemsOut, goldOut, foul, spec, rep, uniq, maps, jewels, clus, flasks, league, special]
+  const parts = [{ blocks: recipes, items: [], chars: recipes.length * 220 }, compiled, gemsOut, goldOut, foul, spec, rep, uniq, maps, ...(normal ? [normal] : []), jewels, clus, flasks, league, special]
   return { blocks: parts.flatMap(x => x.blocks), items: parts.flatMap(x => x.items), chars: parts.reduce((n, x) => n + x.chars, 0) }
 }
 
@@ -1858,6 +1870,25 @@ function gemFloors (cfg: CurrencySettings, lookup: PriceLookup | null): FilterBl
   })
   if (g) out.push(block(g, [...area, cls, q20], 'gems at 20% quality', look))
   return out
+}
+
+// Normal maps By price estimate (Guy 2026-11-30): each tier row by its
+// price, in its tier's map look, just above the plain map rules (under the
+// special maps). Rows set by hand are the map floor's (map-floor.ts).
+const PLAIN_MAP_TIER = /^maps_[a-z]_t\d+$/
+function applyNormalMapPrices (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
+  if (!items.length) return null
+  const anchor = doc.blocks.find(b => b.type === 'maps' && PLAIN_MAP_TIER.test(b.tier ?? '')) ?? doc.blocks.find(b => b.type === OWN_REST_TYPE && /^maps\d+$/.test(b.tier ?? ''))
+  const at = anchor ? doc.chunks.indexOf(anchor) : -1
+  if (at < 0) return null
+  const looks = { ...cfg.items }
+  for (const it of items) {
+    const t = normalMapTier(it.name) ?? 16
+    looks[it.name] = { ...looks[it.name], look: { ...MAP_BANDS.find(b => t >= b.from)!.style, icon: { size: 2, color: 'White', shape: 'Square' }, ...looks[it.name]?.look } }
+  }
+  const x = compileCurrency({ ...cfg, items: looks }, items, { faint })
+  insertBlocks(doc, at, x.blocks)
+  return x
 }
 
 function insertBlocks (doc: FilterDoc, at: number, blocks: FilterBlock[]) {
