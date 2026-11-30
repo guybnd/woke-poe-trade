@@ -32,6 +32,7 @@ type Loader = () => Promise<{ provider: Poe2SearchProvider }>
 export const POE2_PROVIDERS: Loader[] = [
   () => import('./items'),
   () => import('./mod-tiers'),
+  () => import('@/web/woke/item-lookup/poe2/search'),
   () => import('./campaign')
 ]
 
