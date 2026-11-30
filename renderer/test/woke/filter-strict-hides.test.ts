@@ -4,7 +4,7 @@
 // the quality the game gives them.
 import { describe, it, expect } from 'vitest'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { EST_MIN, scaled, stacksFor, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import { EST_MIN, scaled, stacksFor, stepDown, stepStarts, stepsOffIn } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
@@ -78,5 +78,26 @@ describe('high strictness hides', () => {
 
   it("gives the preview's drops the game's quality, so quality rules match", () => {
     expect(everyDrop(83, true).every(d => d.facts.quality != null)).toBe(true)
+  })
+})
+
+describe('a step turned off on All loot or a page', () => {
+  it('reaches every section that sets its own steps (Guy 2026-11-30: tattoos stayed on Normal)', () => {
+    const offBy = { all: [1], currency: [1], tattoos: [1], orbs: [1, 3], uniques: [1, 2] }
+    const next = stepDown(offBy, 'all', 2, true)
+    expect(stepsOffIn({ offBy: next }, 'tattoos')).toEqual([1, 2])
+    expect(stepsOffIn({ offBy: next }, 'orbs')).toEqual([1, 2, 3])
+    // Lists now the same as the one above follow again.
+    expect(next).toEqual({ all: [1, 2], orbs: [1, 2, 3] })
+    // And back on.
+    expect(stepDown(next, 'all', 2, false)).toEqual({ all: [1], orbs: [1, 3] })
+  })
+
+  it("a page's toggle reaches only its own sections", () => {
+    const offBy = { all: [1], tattoos: [1], cardmap: [1] }
+    const next = stepDown(offBy, 'currency', 2, true)
+    expect(stepsOffIn({ offBy: next }, 'tattoos')).toEqual([1, 2])
+    expect(stepsOffIn({ offBy: next }, 'cardmap')).toEqual([1])
+    expect(next.all).toEqual([1])
   })
 })

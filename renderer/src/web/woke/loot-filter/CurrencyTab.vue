@@ -264,7 +264,7 @@ import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
 import { alwaysLists } from './always-on'
-import { withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
+import { stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -667,16 +667,20 @@ const allOff = computed(() => c.value.offBy.all ?? [])
 // Each shows as its own label (Guy 2026-11-28: colour coded, labels not
 // numbers); a step off everywhere is struck through, as on the ruler.
 const allPrices = computed(() => stepStarts({ ...eff.value, rulers: {} }).map((v, i) => ({ step: (i + 1) as CStep, name: CSTEP_NAMES[i + 1], price: chaosText(v), off: allOff.value.includes(i + 1) })))
+// A step turned on or off on All loot goes to every page and section that
+// sets its own steps too (Guy 2026-11-30: Normal off on All loot, yet single
+// tattoos still showed Normal from the Tattoos section's own list); a list
+// left the same as the one above it follows again.
 function toggleAll (s: number) {
-  setOff('all', flip(allOff.value, s))
+  c.value.offBy = stepDown(c.value.offBy, 'all', s, !allOff.value.includes(s))
 }
 // The page's own steps (Guy 2026-11-28 brought the page bar back): All
 // loot's until you change them; back to the same as All loot follows it again.
 const PAGE_LABEL = KIND_NAME[props.kind].replace(/^./, x => x.toUpperCase())
 const pageOff = computed(() => c.value.offBy[props.kind] ?? allOff.value)
 function togglePageOff (s: number) {
-  const list = flip(pageOff.value, s)
-  setOff(props.kind, list.join() === allOff.value.join() ? null : list)
+  const next = stepDown({ ...c.value.offBy, [props.kind]: [...pageOff.value] }, props.kind, s, !pageOff.value.includes(s))
+  c.value.offBy = next
 }
 const ownCount = computed(() => CATS.value.filter(x => c.value.offBy[x.id] != null || c.value.rulers[x.id]).length)
 const flip = (list: readonly number[], s: number) => list.includes(s) ? list.filter(x => x !== s) : [...list, s].sort((a, b) => a - b)

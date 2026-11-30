@@ -1112,6 +1112,28 @@ export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<
 // else every page's (Guy 2026-11-28).
 export const stepsOffIn = (c: Pick<CurrencySettings, 'offBy'>, cat: string): number[] => c.offBy?.[cat] ?? c.offBy?.[kindOf(cat)] ?? c.offBy?.all ?? []
 
+const LOOT_KINDS = new Set<string>(['currency', 'gold', 'fragments', 'cards', 'uniques', 'gems', 'maps', 'jewels', 'league', 'special', 'flasks'])
+// Step s turned off (or on) at key ('all', a page or a section), and in
+// every page and section under it that sets its own steps (Guy 2026-11-30:
+// Normal off on All loot left single tattoos on Normal through the Tattoos
+// section's own list). A list left the same as the one above it is dropped,
+// so it follows again.
+export function stepDown (offBy: Readonly<Record<string, readonly number[]>>, key: string, s: number, off: boolean): Record<string, number[]> {
+  const next: Record<string, number[]> = Object.fromEntries(Object.entries(offBy).map(([k, v]) => [k, [...v]]))
+  if (!next[key]) next[key] = [...(key === 'all' ? [] : LOOT_KINDS.has(key) ? next.all ?? [] : next[kindOf(key)] ?? next.all ?? [])]
+  const page = (k: string) => LOOT_KINDS.has(k)
+  const under = (k: string) => k === key || key === 'all' || (LOOT_KINDS.has(key) && k !== 'all' && !page(k) && kindOf(k) === key)
+  for (const k of Object.keys(next)) {
+    if (!under(k)) continue
+    const list = next[k].filter(x => x !== s)
+    if (off) list.push(s)
+    next[k] = list.sort((a, b) => a - b)
+  }
+  const above = (k: string): number[] => (page(k) ? undefined : next[kindOf(k)]) ?? next.all ?? []
+  for (const k of Object.keys(next)) if (k !== 'all' && under(k) && next[k].join() === above(k).join()) delete next[k]
+  return next
+}
+
 // The step a pile of `stack` gets: Hidden when it lands on a step turned off.
 export function stepOfPile (stacks: ReadonlyArray<number | null>, stack: number, off: readonly number[] = []): CStep {
   for (let s = stacks.length - 1; s >= 0; s--) if (stacks[s] != null && stack >= stacks[s]!) return off.includes(s + 1) ? 0 : (s + 1) as CStep
