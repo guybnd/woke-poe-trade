@@ -58,12 +58,13 @@ describe('PoE 2 pinnacle table', () => {
 })
 
 const PRICES: Record<string, Record<string, number>> = {
-  ITEM: { Breachstone: 50, 'Ancient Crisis Fragment': 10, 'Faded Crisis Fragment': 20, 'Weathered Crisis Fragment': 30 },
+  ITEM: { 'Breachstone': 50, 'Ancient Crisis Fragment': 10, 'Faded Crisis Fragment': 20, 'Weathered Crisis Fragment': 30 },
   UNIQUE: { 'Morior Invictus': 600, 'Xoph\'s Blood': 400 }
 }
-const px = poe2Prices(q => {
-  const c = PRICES[q.ns]?.[q.name]
-  return c == null ? null : { chaos: c }
+// Uniques come by base (the uniques PR's rows): the cheapest counts.
+const px = poe2Prices({
+  findPriceByQuery: q => q.ns === 'ITEM' && PRICES.ITEM[q.name] != null ? { chaos: PRICES.ITEM[q.name] } : null,
+  findPricesByName: (ns, name) => ns === 'UNIQUE' && PRICES.UNIQUE[name] != null ? [{ chaos: PRICES.UNIQUE[name] * 3 }, { chaos: PRICES.UNIQUE[name] }] : []
 })
 
 describe('PoE 2 prices and profit', () => {

@@ -378,8 +378,7 @@ const tradePrices = useTradePrices()
 const px = computed(() => {
   if (poe2) {
     // Read here, so prices follow a new poe.ninja load.
-    void ninja.updatedAt.value
-    return poe2Mod.value ? poe2Mod.value.poe2Prices(q => ninja.findPriceByQuery(q)) : priceResolver([])
+    return poe2Mod.value && ninja.updatedAt.value != null ? poe2Mod.value.poe2Prices(ninja) : priceResolver([])
   }
   const league = prices.snapshot.value?.league ?? ''
   return priceResolver(prices.snapshot.value?.items ?? [], name => tradePrices.get(league, name))

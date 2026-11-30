@@ -47,9 +47,9 @@ function bossCard (boss: Boss, price: PriceOf, tools: ReadonlySet<string>): Look
   const entry: LookupRow[] = boss.entryUnknown
     ? [{ label: 'Not known yet', dim: true }]
     : boss.entry.map(e => {
-      const each = price(e.name)
-      return { label: `${e.qty} × ${e.name}`, chaos: each == null ? null : each * e.qty, item: { name: e.name } }
-    })
+        const each = price(e.name)
+        return { label: `${e.qty} × ${e.name}`, chaos: each == null ? null : each * e.qty, item: { name: e.name } }
+      })
   if (boss.entry.length > 1) entry.push({ label: 'Entry total', chaos: cost })
   const drops = boss.drops
     .map(d => ({ d, p: price(d.name) }))
@@ -126,4 +126,3 @@ export function poe2BossLookup (bosses: Boss[], price: PriceOf): Lookup {
     return out
   }
 }
-

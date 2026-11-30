@@ -24,8 +24,8 @@ function lookup (): Lookup {
   }
   const ninja = usePoeninja()
   // Read here, so the cards follow new prices.
-  void ninja.updatedAt.value
-  return poe2BossLookup(table.value, poe2Prices(q => ninja.findPriceByQuery(q)).price)
+  const price = ninja.updatedAt.value != null ? poe2Prices(ninja).price : () => null
+  return poe2BossLookup(table.value, price)
 }
 
 export const provider: Poe2SearchProvider = { id: 'boss-runs', lookup }
