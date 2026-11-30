@@ -483,9 +483,10 @@ const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
 const inflationLine = computed(() => `${INFLATION_TIP} ${inflationNow() ? 'counted' : 'left out'}. Loot / + Inflation under Per hour changes it`)
 const todaySplit = computed(() => {
   const s = sum.value
-  if (s?.todayLootDiv == null || s.todayWholeDiv == null) return ''
+  if (!s?.todaySplit) return `
+${inflationLine.value}`
   return `
-Loot ${signed(s.todayLootDiv)} ${unit.value}, inflation ${signed(s.todayWholeDiv - s.todayLootDiv)} ${unit.value}
+Loot ${signed(s.todaySplit.lootDiv)} ${unit.value}, inflation ${signed(s.todaySplit.inflationDiv)} ${unit.value}
 ${inflationLine.value}`
 })
 const todayTip = computed(() => {

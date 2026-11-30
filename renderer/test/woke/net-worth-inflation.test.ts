@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countsInflation, inflationByRead, readGain, splitSince, todayDiv } from '@/web/woke/net-worth/inflation'
+import { countsInflation, inflationByRead, inflationShared, readGain, splitSince, todayDiv, todayOf } from '@/web/woke/net-worth/inflation'
 import type { LedgerPoint } from '@/web/woke/net-worth/ledger'
 import type { Category } from '@/web/woke/net-worth/valuation'
 
@@ -46,5 +46,18 @@ describe('net worth inflation', () => {
     expect(todayDiv(3, pts, 10, 30, 100, false)).toBeCloseTo(0.6)
     expect(todayDiv(3, pts, 10, 30, 100, true)).toBe(3)
     expect(todayDiv(3, pts, 5, 30, 100, false)).toBe(3)
+    expect(todayOf(3, pts, 5, 30, 100, false).split).toBeNull()
+  })
+
+  it('counts a purchase the same way in today with inflation', () => {
+    // A 50 div purchase (counted 0), no price moves: + Inflation today is 0, not -0.5.
+    const pts = [pt(10, 1000, null), pt(20, 950, -50, { counted: 0 })]
+    expect(todayOf(-0.5, pts, 10, 20, 100, true)).toEqual({ div: 0, split: { lootDiv: 0, inflationDiv: 0 } })
+  })
+
+  it('spreads price moves by the time that counts', () => {
+    const pts = [pt(0, 1000, null), pt(100, 1300, 0)]
+    // Only a tenth of the stretch counts (the rest overnight): a tenth of the move.
+    expect(inflationShared(inflationByRead(pts), pts, () => 0.1).get(100)).toBeCloseTo(30)
   })
 })

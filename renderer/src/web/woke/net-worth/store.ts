@@ -24,13 +24,13 @@ import type { Baseline, NetWorthHistory, PricePrefs, StashDiff, StashGain, Stash
 import type { ReaderStatus } from './widget'
 import { markReadSeen, recordRunRead } from './run-store'
 import { kitPrice } from './run-kit'
-import { emptyMarks, feedMarks, marksUntil, playRates, startOfDay, trimMarks, RATE_WINDOWS } from './play-time'
+import { emptyMarks, feedMarks, marksUntil, playRates, startOfDay, timeIn, trimMarks, RATE_WINDOWS } from './play-time'
 import type { PlayMarks, PlayRates } from './play-time'
-import { countsHub, countsOff } from '../shared/rate-time'
+import { countedMs, countsHub, countsOff } from '../shared/rate-time'
 import { divineDays } from './divine-days'
 import { rateTime } from '../shared/rate-time-now'
 import type { RateTime } from '../shared/rate-time'
-import { inflationByRead, readGain, todayDiv } from './inflation'
+import { inflationByRead, inflationShared, readGain, todayOf } from './inflation'
 import { inflationNow } from './inflation-now'
 
 // The live run's dock number (WidgetNetWorth watches it once this loads).
@@ -99,22 +99,25 @@ export const summary = computed(() => {
   const v = valuation.value
   if (!v) return null
   const now = Date.now()
-  const whole = sinceYesterday(history.value, v.chaos, divine.value, now)
-  const day = sinceDayOf(history.value, now)
-  const loot = todayDiv(whole, ledgerRef.value.points, day ? history.value.days[day]?.at ?? null : null, now, divine.value, false)
+  const t = todayAt(history.value, ledgerRef.value.points, v.chaos, now, inflationNow())
   return {
     chaos: v.chaos,
     // Loot only unless the Loot / + Inflation switch counts price moves.
-    sinceYesterdayDiv: inflationNow() ? whole : loot,
-    // Both, for the hover.
-    todayLootDiv: loot,
-    todayWholeDiv: whole,
+    sinceYesterdayDiv: t.div,
+    // Loot and inflation apart, for the hover (null: the ledger doesn't reach back).
+    todaySplit: t.split,
     // The day that compares with (glance.ts sinceLabel: "since Tue" after a break).
     sinceDay: sinceDayOf(history.value, now),
     perHourChaos: ratesAt(now).today.perHour,
     tabs: stash.value?.tabs.length ?? 0
   }
 })
+
+// "Today" at a read: loot, or loot and price moves (inflation.ts).
+function todayAt (h: NetWorthHistory, points: readonly LedgerPoint[], chaos: number, at: number, withInflation: boolean) {
+  const day = sinceDayOf(h, at)
+  return todayOf(sinceYesterday(h, chaos, divine.value, at), points, day ? h.days[day]?.at ?? null : null, at, divine.value, withInflation)
+}
 
 // Where you were (map, hideout, closed) from Client.txt, read up to the last
 // stash read: rates only look at time between reads.
@@ -154,10 +157,14 @@ async function readMarks (now: number) {
 // What time counts comes from the Per hour setting (shared/rate-time.ts).
 export function ratesAt (now: number, time: RateTime = rateTime(), withInflation = inflationNow()): PlayRates {
   // A purchase adds at most 0 (spend.ts). Price moves only with + Inflation.
-  const moves = withInflation ? inflationByRead(ledgerRef.value.points) : null
-  const points = ledgerRef.value.points.map(p => ({ at: p.at, netChaos: readGain(p, moves) }))
-  const at = Math.max(now, points[points.length - 1]?.at ?? 0)
-  return playRates(points, marksUntil(marks.value, at), at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))
+  const led = ledgerRef.value.points
+  const at = Math.max(now, led[led.length - 1]?.at ?? 0)
+  const m = marksUntil(marks.value, at)
+  // Price moves count for the share of a read's stretch whose time counts.
+  const share = (from: number, to: number) => !marksFromLog.value || !m.length || from < m[0].at || to <= from ? 1 : countedMs(timeIn(m, from, to), time) / (to - from)
+  const moves = withInflation ? inflationShared(inflationByRead(led), led, share) : null
+  const points = led.map(p => ({ at: p.at, netChaos: readGain(p, moves) }))
+  return playRates(points, m, at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))
 }
 
 export const lastDiff = computed(() => history.value.lastDiff)
@@ -282,9 +289,8 @@ async function countRead (id: string, readAt: number) {
   // point with old zones.
   await readMarks(Date.now())
   ledgerRef.value = nextLedger
-  const day = sinceDayOf(next, readAt)
-  const today = todayDiv(sinceYesterday(next, v.chaos, divine.value, readAt), nextLedger.points, day ? next.days[day]?.at ?? null : null, readAt, divine.value, inflationNow())
-  const g = glanceAt(id, readAt, v.chaos, diff?.netChaos ?? null, today != null && divine.value ? today * divine.value : null, day)
+  const today = todayAt(next, nextLedger.points, v.chaos, readAt, inflationNow()).div
+  const g = glanceAt(id, readAt, v.chaos, diff?.netChaos ?? null, today != null && divine.value ? today * divine.value : null, sinceDayOf(next, readAt))
   await hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(id), value: g }).catch(() => {})
   await hostRequest('doc-put', { collection: COLLECTION, key: id, value: next }).catch(() => {})
   await hostRequest('doc-put', { collection: COLLECTION, key: ledgerKey(id), value: nextLedger }).catch(() => {})
@@ -349,9 +355,9 @@ watch([valuation, divine], () => {
 watch([rateTime, inflationNow], ([, inf], [, wasInf]) => {
   const last = glance.value
   if (!last || last.league !== loadedFor) return
-  // The Loot / + Inflation switch moves the saved today too.
-  const s = summary.value
-  const todayChaos = inf !== wasInf && s && divine.value && s.sinceYesterdayDiv != null ? s.sinceYesterdayDiv * divine.value : last.todayChaos ?? null
+  // The Loot / + Inflation switch moves the saved today too, worked out at that read.
+  const t = inf !== wasInf ? todayAt(history.value, ledgerRef.value.points, last.chaos, last.at, inf).div : null
+  const todayChaos = t != null && divine.value ? t * divine.value : last.todayChaos ?? null
   const saved = glanceAt(last.league, last.at, last.chaos, last.netChaos, todayChaos, last.todayFrom)
   hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(last.league), value: saved }).catch(() => {})
 })

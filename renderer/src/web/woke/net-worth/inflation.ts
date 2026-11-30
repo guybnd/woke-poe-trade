@@ -47,11 +47,29 @@ export function splitSince (points: readonly LedgerPoint[], from: number, to: nu
 
 export const INFLATION_TIP = 'Inflation: price moves on what you held'
 
-// "Today" in divines: loot only, or the whole value change (sinceYesterday,
-// passed in) when inflation counts. Loot falls back to the whole change when
-// the ledger doesn't reach back to the day it compares with.
-export function todayDiv (wholeDiv: number | null, points: readonly LedgerPoint[], fromAt: number | null, at: number, divine: number | null, withInflation: boolean): number | null {
-  if (withInflation || wholeDiv == null || fromAt == null || !divine) return wholeDiv
-  const s = splitSince(points, fromAt, at)
-  return s ? s.loot / divine : wholeDiv
+// "Today" in divines: loot only, or loot plus price moves when inflation
+// counts. Both from the ledger's reads after `fromAt` (purchases count at
+// most 0, as in per hour). `split` is null when the ledger doesn't reach back
+// to the day it compares with: today is then the whole change (`wholeDiv`).
+export function todayOf (wholeDiv: number | null, points: readonly LedgerPoint[], fromAt: number | null, at: number, divine: number | null, withInflation: boolean): { div: number | null, split: { lootDiv: number, inflationDiv: number } | null } {
+  const s = wholeDiv == null || fromAt == null || !divine ? null : splitSince(points, fromAt, at)
+  if (!s) return { div: wholeDiv, split: null }
+  const split = { lootDiv: s.loot / divine!, inflationDiv: s.inflation / divine! }
+  return { div: withInflation ? split.lootDiv + split.inflationDiv : split.lootDiv, split }
+}
+
+export const todayDiv = (wholeDiv: number | null, points: readonly LedgerPoint[], fromAt: number | null, at: number, divine: number | null, withInflation: boolean) =>
+  todayOf(wholeDiv, points, fromAt, at, divine, withInflation).div
+
+// Per hour with inflation: a read's price moves count only for the share of
+// its stretch whose time counts (`countedShare`, 0..1), so prices that moved
+// overnight or while AFK don't land on the first minutes of play.
+export function inflationShared (moves: ReadonlyMap<number, number>, points: readonly LedgerPoint[], countedShare: (from: number, to: number) => number): Map<number, number> {
+  const out = new Map<number, number>()
+  for (let i = 1; i < points.length; i++) {
+    const m = moves.get(points[i].at)
+    if (m == null) continue
+    out.set(points[i].at, m * Math.max(0, Math.min(1, countedShare(points[i - 1].at, points[i].at))))
+  }
+  return out
 }
