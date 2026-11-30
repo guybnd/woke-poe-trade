@@ -16,6 +16,7 @@ import { coinSrc } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import WThin from './WThin.vue'
 import { bulkPerDivine, formatAmount, NO_PRICE, worthADivine } from './format'
+import { exaltChaos } from './small-unit'
 
 // Shows a chaos value, switching to divines when it is worth at least one.
 // Pass unit to force one, e.g. so "then" and "now" in a row use the same unit.
@@ -33,14 +34,16 @@ const props = withDefaults(defineProps<{
   // A thin market: the shared "!" after the price (WThin); a string is its hover.
   thin?: boolean | string | null
   // PoE 2: an Exalted Orb's price in chaos. The small unit is then exalts
-  // ('chaos' as `unit` means exalts too). PoE 1 never passes it.
+  // ('chaos' as `unit` means exalts too). Left out, PoE 2's poe.ninja rate
+  // (small-unit.ts) is used; PoE 1 has neither.
   exalt?: number | null
 }>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false, exalt: null })
 
-const small = computed<'chaos' | 'ex'>(() => props.exalt != null && props.exalt > 0 ? 'ex' : 'chaos')
+const rate = computed(() => props.exalt ?? exaltChaos.value ?? null)
+const small = computed<'chaos' | 'ex'>(() => rate.value != null && rate.value > 0 ? 'ex' : 'chaos')
 // The price and the divine in the small unit.
-const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / props.exalt! : props.chaos)
-const divineAmount = computed(() => !props.divine ? null : small.value === 'ex' ? props.divine / props.exalt! : props.divine)
+const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)
+const divineAmount = computed(() => !props.divine ? null : small.value === 'ex' ? props.divine / rate.value! : props.divine)
 
 const useDivine = computed(() => {
   if (!divineAmount.value || amount.value == null || props.unit === 'chaos') return false

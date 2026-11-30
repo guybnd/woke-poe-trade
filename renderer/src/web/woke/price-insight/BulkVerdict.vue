@@ -3,7 +3,7 @@
     <template v-if="insight">
       <div :class="$style.eyebrow">
         <span :class="$style.badge" :title="CONFIDENCE_HINT[insight.confidence]">{{ CONFIDENCE_LABEL[insight.confidence] }}</span>
-        <span>{{ unit === 'c' ? 'Chaos' : 'Divine' }} offers<template v-if="need > 1 && !insight.fewWithStock">, with stock for your {{ need }}</template></span>
+        <span>{{ unitName(unit) }} offers<template v-if="need > 1 && !insight.fewWithStock">, with stock for your {{ need }}</template></span>
         <span class="flex-1" />
         <span :class="$style.count">{{ insight.sellers }} {{ insight.sellers === 1 ? 'seller' : 'sellers' }}</span>
       </div>
@@ -12,7 +12,7 @@
            Currency Exchange shows it ("120c ⇄ 1 div"); a click flips it to the price each. -->
       <div :class="$style.value">
         <span :class="[$style.headline, { [$style.flip]: ratio || flipped }]" data-testid="bulk-verdict-price" :title="ratio || flipped ? 'Click to flip' : undefined" @click="onFlip">
-          <template v-if="ratio"><span>{{ ratio.n }}</span><img v-if="itemIcon" :src="itemIcon" :alt="itemName" :class="$style.coin"><span v-else :class="$style.itemName" data-no-item-tip="the checked item, named in the window's heading">{{ itemName }}</span><span :class="$style.arr">⇄</span><w-price-text :text="ratio.one" /></template>
+          <template v-if="ratio"><span>{{ ratio.n }}</span><PriceArt v-if="itemIcon && poe2" :src="itemIcon" :name="itemName ?? ''" :alt="itemName" :img-class="$style.coin" /><img v-else-if="itemIcon" :src="itemIcon" :alt="itemName" :class="$style.coin"><span v-else :class="$style.itemName" data-no-item-tip="the checked item, named in the window's heading">{{ itemName }}</span><span :class="$style.arr">⇄</span><w-price-text :text="ratio.one" /></template>
           <w-price-text v-else :text="amount(insight.fair)" />
         </span>
         <WInfo :text="detail" data-testid="bulk-verdict-info" />
@@ -29,23 +29,30 @@
 <script setup lang="ts">
 import WInfo from '../ui/WInfo.vue'
 import WPriceText from '../ui/WPriceText.vue'
+import PriceArt from './PriceArt.vue'
+import { isPoe2Data } from '@/assets/data'
 import { computed, shallowRef, watch } from 'vue'
 import type { Confidence } from './insight'
 import { bulkAmount, spreadText, JUNK_OVER_NINJA } from './bulk-insight'
 import type { BulkInsight } from './bulk-insight'
 
+// PoE 2 marks a Greater/Perfect orb's tier on the item's art (P12).
+const poe2 = isPoe2Data()
+
 const props = defineProps<{
   insight: BulkInsight | null
-  /** The currency of the offers: 'c' or 'div'. */
+  /** The currency of the offers: 'c', 'div', or PoE 2's 'ex'. */
   unit: string
   need: number
   loading: boolean
   /** poe.ninja's price each, in the same currency, to compare with (WOKEPOET-479). */
   ninja?: number | null
-  /** The other currency's offers, to show next to these (WOKEPOET-487). */
-  other?: { unit: string, fair?: number, sellers?: number, failed?: boolean, unsearched?: boolean } | null
+  /** The other currency's offers, to show next to these (WOKEPOET-487); PoE 2 has two others. */
+  other?: OtherSide | OtherSide[] | null
   /** One divine in chaos, from poe.ninja. */
   divineInChaos?: number | null
+  /** PoE 2: one Exalted Orb in chaos, its small unit (small-unit.ts). */
+  exaltInChaos?: number | null
   /** Asks far over poe.ninja left out as stray notes (dropJunkAsks, WOKEPOET-768). */
   junk?: number
   /** The item checked, for its side of "120c ⇄ 1 div". */
@@ -62,9 +69,22 @@ const CONFIDENCE_HINT: Record<Confidence, string> = {
   none: 'No usable offers'
 }
 
+interface OtherSide { unit: string, fair?: number, sellers?: number, failed?: boolean, unsearched?: boolean }
+
 function amountIn (value: number, unit: string) {
-  return `${bulkAmount(value)}${unit === 'c' ? 'c' : ' div'}`
+  return `${bulkAmount(value)}${unit === 'c' ? 'c' : unit === 'ex' ? ' ex' : ' div'}`
 }
+function unitName (unit: string) {
+  return unit === 'c' ? 'Chaos' : unit === 'ex' ? 'Exalted' : 'Divine'
+}
+// One of `unit` in chaos (unknown: undefined).
+function inChaos (unit: string): number | undefined {
+  if (unit === 'c') return 1
+  if (unit === 'ex') return props.exaltInChaos ?? undefined
+  return props.divineInChaos ?? undefined
+}
+// The small unit prices are converted to: chaos, PoE 2's exalts.
+const small = computed(() => props.exaltInChaos ? 'ex' : 'c')
 function amount (value: number) {
   return amountIn(value, props.unit)
 }
@@ -72,20 +92,19 @@ function amount (value: number) {
 const spreadLine = computed(() => props.insight ? spreadText(props.insight.spread, props.insight.sellers, amount) : null)
 
 // The other currency's price, in both currencies, and how it compares.
-const otherNote = computed(() => {
-  const other = props.other
-  const fair = props.insight?.fair
-  const rate = props.divineInChaos
-  if (!other || !fair) return null
-  const name = other.unit === 'c' ? 'Chaos' : 'Divine'
+function otherLine (other: OtherSide, fair: number): string | null {
+  const name = unitName(other.unit)
   if (other.failed) return `${name} offers didn't load, so this may not be the cheaper side. Click its button above to try again.`
   if (other.unsearched) return `${name} offers weren't searched yet, so this may not be the cheaper side. Click its button above to load them.`
   if (other.fair == null || other.sellers == null) return null
   const price = amountIn(other.fair, other.unit)
-  if (!rate) return `${name} offers ask ${price} each`
-  const otherChaos = other.unit === 'c' ? other.fair : other.fair * rate
-  const shownChaos = props.unit === 'c' ? fair : fair * rate
-  const conv = other.unit === 'c' ? amountIn(other.fair / rate, 'div') : amountIn(otherChaos, 'c')
+  const otherRate = inChaos(other.unit)
+  const shownRate = inChaos(props.unit)
+  if (!props.divineInChaos || !otherRate || !shownRate) return `${name} offers ask ${price} each`
+  const otherChaos = other.fair * otherRate
+  const shownChaos = fair * shownRate
+  // In the shown side's currency.
+  const conv = amountIn(otherChaos / shownRate, props.unit)
   const ratio = otherChaos / shownChaos
   const gap = ratio >= 1.15
     ? (ratio >= 3 ? `${Math.round(ratio)}× as much` : `${Math.round((ratio - 1) * 100)}% more`)
@@ -97,6 +116,12 @@ const otherNote = computed(() => {
           ? `1/${Math.round(1 / ratio)} of the price`
           : `${Math.round((1 - ratio) * 100)}% cheaper`
   return `${name} offers ask ${price} each (≈ ${conv}), ${gap}`
+}
+const otherNotes = computed(() => {
+  const fair = props.insight?.fair
+  if (!props.other || !fair) return []
+  const others = Array.isArray(props.other) ? props.other : [props.other]
+  return others.map(o => otherLine(o, fair)).filter((l): l is string => l != null)
 })
 
 // poe.ninja's price next to the live one, and how far apart they are.
@@ -129,8 +154,10 @@ const junkLine = computed(() => props.junk
 const detail = computed(() => {
   const i = props.insight
   if (!i) return ''
-  const rate = props.divineInChaos
-  const lead = `${amount(i.fair)} each` + (props.unit !== 'c' && rate ? ` ≈ ${bulkAmount(i.fair * rate)}c` : '')
+  // In the small unit too: chaos, PoE 2's exalts.
+  const rate = inChaos(props.unit)
+  const smallRate = inChaos(small.value)
+  const lead = `${amount(i.fair)} each` + (props.unit !== small.value && rate && smallRate ? ` ≈ ${amountIn(i.fair * rate / smallRate, small.value)}` : '')
   const lines: string[] = []
   if (props.need > 1 && !i.fewWithStock) lines.push(`For your ${props.need}: ${amount(i.fair * props.need)}`)
   if (spreadLine.value) lines.push(spreadLine.value)
@@ -140,7 +167,7 @@ const detail = computed(() => {
   if (i.fewWithStock && props.need > 1) lines.push(`Few offers have stock for ${props.need}, so smaller ones count too`)
   if (junkLine.value) lines.push(junkLine.value)
   if (ninjaNote.value) lines.push(ninjaNote.value)
-  if (otherNote.value) lines.push(otherNote.value)
+  lines.push(...otherNotes.value)
   return [lead, ...lines.map(l => `- ${l}`)].join('\n')
 })
 

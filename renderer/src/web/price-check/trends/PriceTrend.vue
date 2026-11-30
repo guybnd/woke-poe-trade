@@ -102,7 +102,7 @@ export default defineComponent({
   },
   setup (props) {
     const { t } = useI18nNs('trade_result')
-    const { findPriceByQuery, autoCurrency } = usePoeninja()
+    const { findPriceByQuery, autoCurrency, exaltRate } = usePoeninja()
 
     watch(() => props.item, (item) => {
       slowdown.reset(item)
@@ -117,9 +117,12 @@ export default defineComponent({
       const trend = detailsId && findPriceByQuery(detailsId)
       if (!trend) return
 
+      // woke: a Divine Orb in the small unit, PoE 2's exalts (small-unit.ts).
+      // An Exalted Orb in chaos, never "1 ex".
+      const ex = props.item.info.refName === 'Exalted Orb' ? undefined : exaltRate.value
       const price = (props.item.info.refName === 'Divine Orb')
-        ? { min: trend.chaos, max: trend.chaos, currency: 'chaos' as const }
-        : autoCurrency(trend.chaos)
+        ? (ex ? { min: trend.chaos / ex, max: trend.chaos / ex, currency: 'ex' as const } : { min: trend.chaos, max: trend.chaos, currency: 'chaos' as const })
+        : ex || !exaltRate.value ? autoCurrency(trend.chaos) : { min: trend.chaos, max: trend.chaos, currency: 'chaos' as const }
 
       return {
         price: price,

@@ -10,10 +10,11 @@ export interface DataAge {
   stale: boolean
 }
 
-export function dataAge (divine: number | undefined, updatedAt: number | null, now: number, loading = false): DataAge | null {
+// `exalt`: PoE 2's Exalted Orb in chaos, its small unit (small-unit.ts): "1 div = 412 ex".
+export function dataAge (divine: number | undefined, updatedAt: number | null, now: number, loading = false, exalt?: number): DataAge | null {
   if (!divine || updatedAt == null) return null
   const age = Math.max(0, now - updatedAt)
-  const rate = `1 div = ${Math.round(divine)}c`
+  const rate = exalt ? `1 div = ${Math.round(divine / exalt)} ex` : `1 div = ${Math.round(divine)}c`
   if (age > STALE_MS) {
     // After a long idle a new load is normally already on its way.
     if (loading) return { text: `${rate} · updating from poe.ninja`, stale: false }

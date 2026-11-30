@@ -36,7 +36,7 @@ export const POE2_ITEM_TYPES: Record<string, string> = {
 interface ExchangeReply {
   core?: { rates?: Record<string, number>, primary?: string }
   items?: Array<{ id?: string, name?: string }>
-  lines?: Array<{ id?: string, primaryValue?: number }>
+  lines?: Array<{ id?: string, primaryValue?: number, volumePrimaryValue?: number }>
 }
 
 interface ItemReply {
@@ -44,7 +44,9 @@ interface ItemReply {
   lines?: Array<{ name?: string, baseType?: string, variant?: string, primaryValue?: number, listingCount?: number }>
 }
 
-export interface Row { name: string, variant?: string, chaos: number }
+// vol: what poe.ninja saw traded, in divines (volumePrimaryValue), exchange rows
+// only: under a little the price is thin straight away (Guy's pick P3 A).
+export interface Row { name: string, variant?: string, chaos: number, vol?: number }
 interface Category { type: string, rows: Row[] }
 
 const toChaos = (divines: number, chaosPerDivine: number) => Number((divines * chaosPerDivine).toPrecision(6))
@@ -63,7 +65,8 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
   for (const line of reply.lines ?? []) {
     const name = names.get(line.id)
     if (!name || typeof line.primaryValue !== 'number' || !(line.primaryValue > 0)) continue
-    rows.push({ name, chaos: toChaos(line.primaryValue, chaosPerDivine) })
+    const vol = line.volumePrimaryValue
+    rows.push(typeof vol === 'number' && vol >= 0 ? { name, chaos: toChaos(line.primaryValue, chaosPerDivine), vol: Number(vol.toPrecision(4)) } : { name, chaos: toChaos(line.primaryValue, chaosPerDivine) })
   }
   // The Divine Orb is the unit; give it a row when the reply has none.
   if (type === 'Currency' && !rows.some(r => r.name === 'Divine Orb')) {
@@ -110,7 +113,13 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
 // A category as PoE 1's dense block: {"type":"Runes","lines":[{"name":..,"chaos":..,"graph":[..]}]}.
 // Key order matters: lookups search for `{"name":..,"variant":..,"chaos":`.
 export function denseBlock (type: string, rows: Row[], graph: (row: Row) => Array<number | null> = () => []): string {
-  const lines = rows.map(r => JSON.stringify(r.variant ? { name: r.name, variant: r.variant, chaos: r.chaos, graph: graph(r) } : { name: r.name, chaos: r.chaos, graph: graph(r) }))
+  // vol goes last: lookups read a row from its name to its first "}".
+  const lines = rows.map(r => JSON.stringify({
+    ...(r.variant ? { name: r.name, variant: r.variant } : { name: r.name }),
+    chaos: r.chaos,
+    graph: graph(r),
+    ...(r.vol != null ? { vol: r.vol } : {})
+  }))
   return `{"type":"${type}","lines":[${lines.join(',')}]}`
 }
 

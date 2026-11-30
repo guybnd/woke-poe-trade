@@ -130,7 +130,8 @@ export function bulkAmount (value: number): string {
   return String(Number(value.toPrecision(2)))
 }
 
-export type BulkMarket = 'xchgChaos' | 'xchgStable'
+// xchgExalt: PoE 2's Exalted Orb offers (Guy's pick P2 A, 2026-12-01).
+export type BulkMarket = 'xchgChaos' | 'xchgStable' | 'xchgExalt'
 
 export interface BulkMarketSide {
   insight: BulkInsight | null
@@ -151,25 +152,44 @@ const MAX_THIN_GAP = 3
  * on either side, the side with more offers wins, as before.
  */
 export function pickBulkMarket (chaos: BulkMarketSide, stable: BulkMarketSide, divineInChaos: number | null | undefined): BulkMarket {
+  return pickCheapestMarket([
+    { market: 'xchgChaos', ...chaos, inChaos: 1 },
+    { market: 'xchgStable', ...stable, inChaos: divineInChaos }
+  ])
+}
+
+export interface PricedMarketSide extends BulkMarketSide {
+  market: BulkMarket
+  /** One of this side's currency in chaos (unknown: null). */
+  inChaos: number | null | undefined
+}
+
+/**
+ * pickBulkMarket for any number of sides (PoE 2: exalts, divines and chaos).
+ * Ties go to the side listed first.
+ */
+export function pickCheapestMarket (sides: readonly PricedMarketSide[]): BulkMarket {
   const byCount = (): BulkMarket => {
-    if (stable.total == null) return 'xchgChaos'
-    if (chaos.total == null) return 'xchgStable'
-    return stable.total > chaos.total ? 'xchgStable' : 'xchgChaos'
+    let best: PricedMarketSide | null = null
+    for (const s of sides) if (s.total != null && (best == null || s.total > best.total!)) best = s
+    return (best ?? sides[0]).market
   }
-  const c = chaos.insight
-  const s = stable.insight
-  if (c && !s) return 'xchgChaos'
-  if (s && !c) return 'xchgStable'
-  if (!c || !s || !divineInChaos) return byCount()
-  const sChaos = s.fair * divineInChaos
-  const cheaper: BulkMarket = sChaos < c.fair ? 'xchgStable' : 'xchgChaos'
+  const priced = sides.filter(s => s.insight)
+  if (priced.length === 1) return priced[0].market
+  if (!priced.length || priced.some(s => !s.inChaos)) return byCount()
+  const fair = (s: PricedMarketSide) => s.insight!.fair * s.inChaos!
+  const thin = (s: PricedMarketSide) => s.insight!.sellers < MIN_MARKET_SELLERS
+  let cheapest = priced[0]
+  for (const s of priced) if (fair(s) < fair(cheapest)) cheapest = s
   // A thin side only loses when the prices are close: a few sellers far
   // under the rest still are the price.
-  const gap = Math.max(sChaos, c.fair) / Math.min(sChaos, c.fair)
-  const cThin = c.sellers < MIN_MARKET_SELLERS
-  const sThin = s.sellers < MIN_MARKET_SELLERS
-  if (cThin !== sThin && gap < MAX_THIN_GAP) return cThin ? 'xchgStable' : 'xchgChaos'
-  return cheaper
+  if (!thin(cheapest)) return cheapest.market
+  let busy: PricedMarketSide | null = null
+  for (const s of priced) {
+    if (thin(s) || fair(s) / fair(cheapest) >= MAX_THIN_GAP) continue
+    if (busy == null || fair(s) < fair(busy)) busy = s
+  }
+  return (busy ?? cheapest).market
 }
 
 export interface BulkSideState {

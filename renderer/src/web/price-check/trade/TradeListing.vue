@@ -26,10 +26,10 @@
            never searches. Coins only, as the bar has little room; the coin box keeps one width. -->
       <button v-if="currencyChoice" type="button" class="w-pc-bulk w-pc-currency" data-currency-chip
         :class="{ invisible: !list, on: currency !== 'all' }" :data-step="currency"
-        :title="currencyTitle" :aria-label="`Listing currency: ${currency === 'all' ? 'All' : currency === 'divine' ? 'Divine' : 'Chaos'}`"
+        :title="currencyTitle" :aria-label="`Listing currency: ${currencyLabel}`"
         :aria-pressed="currency !== 'all'" @click="stepCurrency">
-        <span class="w-pc-currency-coins">
-          <img v-for="coin of ['chaos', 'divine']" :key="coin" :src="coinFor(coin)" alt=""
+        <span class="w-pc-currency-coins" :class="{ three: chipCoins.length > 2 }">
+          <img v-for="coin of chipCoins" :key="coin" :src="coinFor(coin)" alt=""
             :class="{ shown: currency === 'all' || currency === coin }">
         </span>
 <span v-if="currencyNote" class="ml-1">{{ currencyNote }}</span>
@@ -209,7 +209,7 @@
             </tr>
             <!-- woke: the currency chip left nothing to show. -->
             <tr v-if="currency !== 'all' && !bulk && !narrow && !currencyCount && loadedCount && listSettled && list" class="w-pc-local-hint" data-currency-empty>
-              <td colspan="100" class="px-2">No listings priced in {{ currency === 'divine' ? 'divines' : 'chaos' }} among the {{ loadedCount }} loaded.</td>
+              <td colspan="100" class="px-2">No listings priced in {{ currencyWhat(currency) }} among the {{ loadedCount }} loaded.</td>
             </tr>
             <!-- woke: Valdo skips hid most of what loaded: Pricier loads more. -->
             <tr v-if="valdoShort" class="w-pc-local-hint" data-valdo-short>
@@ -227,7 +227,7 @@
       </table>
     </div>
     <div v-if="improved || bulk || currency !== 'all'" class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
-      title="Prices come from the cheapest listings the trade site returned"><template v-if="list && narrow"><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currency === 'divine' ? 'divines' : 'chaos' }} · </template>{{ fitCount }} of {{ loadedCount }} loaded listings fit · the search found {{ list.total }}{{ list.inexact ? '+' : '' }}</template><template v-else-if="list"><span v-if="allStale" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }} · </span><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currency === 'divine' ? 'divines' : 'chaos' }} · </template><template v-if="bulk">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }} in </template>{{ shownCount }} of {{ list.total }}{{ list.inexact ? '+' : '' }} listings<template v-if="valdoHiddenCount"> · {{ valdoHiddenCount }} hidden by your Valdo Has / Not</template></template><template v-else>&nbsp;</template></div>
+      title="Prices come from the cheapest listings the trade site returned"><template v-if="list && narrow"><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template>{{ fitCount }} of {{ loadedCount }} loaded listings fit · the search found {{ list.total }}{{ list.inexact ? '+' : '' }}</template><template v-else-if="list"><span v-if="allStale" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }} · </span><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template><template v-if="bulk">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }} in </template>{{ shownCount }} of {{ list.total }}{{ list.inexact ? '+' : '' }} listings<template v-if="valdoHiddenCount"> · {{ valdoHiddenCount }} hidden by your Valdo Has / Not</template></template><template v-else>&nbsp;</template></div>
   </div>
   <ui-error-box v-else>
     <template #name>{{ t(':error') }}</template>
@@ -277,7 +277,7 @@ import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/pri
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 import { pickStatColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
-import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, strikesAsk, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, type CurrencyView } from '@/web/woke/price-insight/price-currency'
+import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, strikesAsk, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, currencyCoins, currencySteps, currencyWhat, type CurrencyView } from '@/web/woke/price-insight/price-currency'
 import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { nowMinute } from '@/web/woke/ui/format'
 import { textScale } from '@/web/woke/ui/text-scale'
@@ -759,7 +759,7 @@ export default defineComponent({
     // Listings, not rows: how many the trade site returned in that currency.
     const currencyCount = computed(() => fetchResults.value.filter(r => r != null && fits(r) && inCurrency(r, currencyView.value)).length)
     async function stepCurrency () {
-      currency.value = nextCurrencyView(currency.value)
+      currency.value = nextCurrencyView(currency.value, undefined, props.filters.trade.currency)
       currencyNote.value = ''
       if (currency.value === 'all') return
       // Too few in that currency: load more pages of the same search, as Bulk does.
@@ -1026,6 +1026,10 @@ export default defineComponent({
       currencyCount,
       stepCurrency,
       currencyTitle: computed(() => currencyTitle(currencyView.value, props.filters.trade.currency)),
+      // PoE 2: Exalted, Divine, Chaos (pick P2 A); PoE 1: Chaos, Divine.
+      chipCoins: computed(() => currencyCoins(undefined, props.filters.trade.currency)),
+      currencyLabel: computed(() => currencySteps(undefined, props.filters.trade.currency).find(s => s.value === currencyView.value)?.label ?? 'All'),
+      currencyWhat: (v: CurrencyView) => currencyWhat(v),
       shortList,
       valdoShort,
       filtering,

@@ -88,7 +88,7 @@ function num (v: number): string {
 }
 
 export interface NinjaPrice {
-  /** "34c", "2.4 div", or "281 per c" for items under a chaos. */
+  /** "34c", "2.4 div", or "281 per c" for items under a chaos (PoE 2: "46 ex", "12 per ex"). */
   main: string
   /** `main` is the price of one ("each"); false for "N per c". */
   each: boolean
@@ -96,47 +96,61 @@ export interface NinjaPrice {
   sub: string | null
   /** The unit a click on `main` switches it to, for an item under a divine (null: no switch). */
   flip: CheapUnit | null
+  /** PoE 2: 'c' reads in exalts (small-unit.ts), so the flip hint says so. */
+  small?: 'ex'
 }
 
 /**
  * How an item under a divine reads (Guy, 2026-11-24): 'c' is "34c" or
  * "281 per c", 'div' is how many a divine buys ("5.3 per div"), or "0.4 div"
  * from a tenth of a divine up. A price of a divine or more always reads in div.
+ * In PoE 2, 'c' is the small unit, exalts.
  */
 export type CheapUnit = 'c' | 'div'
 
 /**
  * One item at `chaos`, with `rate` chaos to a divine (unknown: undefined). A
  * Divine Orb reads in chaos. `unit`: how a price under a divine reads.
+ * `exalt`: PoE 2's Exalted Orb in chaos (Guy's pick P1 A, 2026-12-01): its
+ * small unit, so under a divine it reads "46 ex" or "12 per ex", and a Divine
+ * Orb in exalts.
  */
-export function ninjaPrice (chaos: number, rate: number | undefined, divine = false, unit: CheapUnit = 'c'): NinjaPrice {
+export function ninjaPrice (chaos: number, rate: number | undefined, divine = false, unit: CheapUnit = 'c', exalt?: number): NinjaPrice {
   if (!(chaos > 0)) return { main: '—', each: false, sub: null, flip: null }
-  if (divine) return { main: `${num(chaos)}c`, each: true, sub: null, flip: null }
-  if (rate && chaos >= rate * 0.94) return { main: `${num(chaos / rate)} div`, each: true, sub: `${num(chaos)}c`, flip: null }
-  // Under a chaos "0c" says nothing: how many a chaos buys does.
-  const inChaos = chaos < 1 ? `${num(1 / chaos)} per c` : `${num(chaos)}c`
-  if (!rate) return { main: inChaos, each: chaos >= 1, sub: null, flip: null }
+  const ex = exalt != null && exalt > 0 ? exalt : undefined
+  const small = ex ? { small: 'ex' as const } : {}
+  const inSmall = ex
+    ? (chaos < ex ? `${num(ex / chaos)} per ex` : `${num(chaos / ex)} ex`)
+    // Under a chaos "0c" says nothing: how many a chaos buys does.
+    : (chaos < 1 ? `${num(1 / chaos)} per c` : `${num(chaos)}c`)
+  const smallEach = chaos >= (ex ?? 1)
+  if (divine) return { main: ex ? inSmall : `${num(chaos)}c`, each: true, sub: null, flip: null }
+  if (rate && chaos >= rate * 0.94) return { main: `${num(chaos / rate)} div`, each: true, sub: ex ? `${num(chaos / ex)} ex` : `${num(chaos)}c`, flip: null }
+  if (!rate) return { main: inSmall, each: smallEach, sub: null, flip: null }
   const inDiv = chaos * 10 >= rate ? `${num(chaos / rate)} div` : `${num(rate / chaos)} per div`
   const divEach = chaos * 10 >= rate
-  if (unit === 'div') return { main: inDiv, each: divEach, sub: inChaos, flip: 'c' }
-  return { main: inChaos, each: chaos >= 1, sub: inDiv, flip: 'div' }
+  if (unit === 'div') return { main: inDiv, each: divEach, sub: inSmall, flip: 'c', ...small }
+  return { main: inSmall, each: smallEach, sub: inDiv, flip: 'div', ...small }
 }
 
-/** What a stack is worth: "238c", "1.4 div", "0.07c". */
-export function ninjaTotal (chaos: number, rate: number | undefined): string {
+/** What a stack is worth: "238c", "1.4 div", "0.07c"; in PoE 2 under a divine "46 ex" (`exalt`, see ninjaPrice). */
+export function ninjaTotal (chaos: number, rate: number | undefined, exalt?: number): string {
   if (rate && chaos >= rate * 0.94) return `${num(chaos / rate)} div`
-  if (chaos < 1) return `${num(chaos)}c`
+  if (exalt != null && exalt > 0) return `${num(chaos / exalt)} ex`
   return `${num(chaos)}c`
 }
 
 /**
  * 0.1 to 1 divine in chaos, in tenths: the side panel of the Divine Orb and
  * Chaos Orb instant cards (Guy, 2026-11-23), for paying part of a divine.
+ * PoE 2 (`exalt`): in exalts.
  */
-export function divineTenths (rate: number): Array<{ div: string, chaos: string }> {
+export function divineTenths (rate: number, exalt?: number): Array<{ div: string, chaos: string }> {
+  const ex = exalt != null && exalt > 0 ? exalt : undefined
   return Array.from({ length: 10 }, (_, i) => {
     const f = (i + 1) / 10
-    return { div: `${i === 9 ? '1' : f.toFixed(1)} div`, chaos: `${num(Math.round(rate * (i + 1) / 10))}c` }
+    const part = rate * (i + 1) / 10
+    return { div: `${i === 9 ? '1' : f.toFixed(1)} div`, chaos: ex ? `${num(Math.round(part / ex))} ex` : `${num(Math.round(part))}c` }
   })
 }
 
@@ -167,9 +181,9 @@ export function invertSaved (line: Array<number | null> | null | undefined, divi
 }
 
 /** The hint on a price a click switches (NinjaPrice.flip). */
-export function flipTitle (price: Pick<NinjaPrice, 'flip'> | null | undefined): string | undefined {
+export function flipTitle (price: Pick<NinjaPrice, 'flip' | 'small'> | null | undefined): string | undefined {
   if (!price?.flip) return undefined
-  return price.flip === 'div' ? 'Click to show it in divines' : 'Click to show it in chaos'
+  return price.flip === 'div' ? 'Click to show it in divines' : price.small === 'ex' ? 'Click to show it in exalts' : 'Click to show it in chaos'
 }
 
 /** One side of an exchange rate: a count of the item or of a currency (ex: PoE 2's Exalted Orb). */
@@ -195,13 +209,4 @@ export function ninjaRates (chaos: number, rate: number | undefined, kind: 'divi
   if (kind !== 'chaos') out.push(row(chaos, 'c'))
   if (kind !== 'divine' && rate) out.push(row(chaos / rate, 'div'))
   return out
-}
-
-/**
- * A PoE 2 stack under a divine, in exalts too: "1.6c · 46 ex" (`exalt`: an
- * Exalted Orb's chaos price). From a divine up, the divines say enough.
- */
-export function withExalts (total: string, chaos: number, rate: number | undefined, exalt: number | undefined): string {
-  if (!(exalt != null && exalt > 0) || (rate && chaos >= rate * 0.94)) return total
-  return `${total} · ${num(chaos / exalt)} ex`
 }

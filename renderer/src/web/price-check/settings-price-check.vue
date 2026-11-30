@@ -133,6 +133,7 @@ import { configModelValue, configProp, findWidget } from '../settings/utils.js'
 import type { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { useLeagues } from '../background/Leagues'
 import { isPoe2Data } from '@/assets/data'
+import { poe2DefaultCurrency, setPoe2DefaultCurrency } from './trade/poe2-currency'
 import { priceView } from '@/web/woke/price-insight/view'
 
 export default defineComponent({
@@ -217,8 +218,12 @@ export default defineComponent({
         get offline () { return false },
         get listed () { return null },
         get onlineInLeague () { return false },
-        get currency () { return configWidget.value.defaultCurrency },
-        set currency (value) { configWidget.value.defaultCurrency = value },
+        // woke: PoE 2 keeps its own default (poe2-currency.ts); PoE 1's stays untouched.
+        get currency () { return poe2 ? poe2DefaultCurrency(props.config) : configWidget.value.defaultCurrency },
+        set currency (value) {
+          if (poe2) setPoe2DefaultCurrency(props.config, value)
+          else configWidget.value.defaultCurrency = value
+        },
         get merchantOnly () { return configWidget.value.merchantOnly },
         set merchantOnly (value) { configWidget.value.merchantOnly = value },
         collapseListings: 'api',

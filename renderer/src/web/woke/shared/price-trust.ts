@@ -114,8 +114,8 @@ export type NinjaDoubt =
   | { kind: 'spike', usual: number }
   /** A card priced far over what its drop rate allows (card-cap.ts). */
   | { kind: 'drop-rate' }
-  /** No price on 3+ of the last 7 days: one fake listing can set it. */
-  | { kind: 'thin', gaps: number }
+  /** No price on 3+ of the last 7 days: one fake listing can set it. PoE 2: `vol`, under THIN_VOLUME_DIV traded. */
+  | { kind: 'thin', gaps: number, vol?: number }
 
 export interface TrustInput {
   chaos: number
@@ -126,14 +126,20 @@ export interface TrustInput {
   /** The app's saved daily prices for the days before today, oldest first (net-worth/history.ts). */
   history?: Array<number | null>
   category?: Category
+  /** PoE 2: what poe.ninja saw traded, in divines (poe2/ninja.ts Row vol). */
+  vol?: number
 }
+
+/** PoE 2: an exchange row traded under this many divines is thin straight away (Guy's pick P3 A, 2026-12-01). */
+export const THIN_VOLUME_DIV = 0.05
 
 /** Why poe.ninja's price may be wrong, or null when nothing points that way. */
 export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
   if (!(p.chaos > 0)) return null
   // PoE 2's poe.ninja prices come with no 7-day line (background/poe2-ninja.ts),
-  // so every one read as thin ("no price on 7 of the last 7 days"): no doubt there.
-  if (isPoe2Data()) return null
+  // so every one read as thin ("no price on 7 of the last 7 days"): only its
+  // traded volume says a market is thin there.
+  if (isPoe2Data()) return p.vol != null && p.vol < THIN_VOLUME_DIV ? { kind: 'thin', gaps: 0, vol: p.vol } : null
   const history = p.history?.some(v => typeof v === 'number' && v > 0) ? p.history : undefined
   // Gear trades on so few days that a one-day price there is usually real (valuation.ts).
   if (p.category !== 'gear' && p.chaos >= ONE_DAY_MIN && pricedOnlyToday(p.graph, p.days)) {

@@ -79,7 +79,8 @@
           <WItemRow :item="tipOf(row)" :art="false" :info="row.info" :action="canOpen(row) ? 'pick' : null"
             :class="[$style.row, { [$style.me]: row.highlight, [$style.click]: canOpen(row) }]"
             @pick="open(row)">
-            <img :class="$style.art" :src="row.icon" :alt="''">
+            <PriceArt v-if="poe2" :img-class="$style.art" :src="row.icon" :name="row.info.refName" alt="" />
+            <img v-else :class="$style.art" :src="row.icon" :alt="''">
             <span :class="$style.name"><span v-if="row.qty && row.qty > 1" :class="$style.qty">{{ row.qty }} ×</span>{{ row.name }}<span v-if="row.gives" :class="$style.gives">→ {{ row.gives }}</span><span v-if="row.tag" :class="row.ownTag ? $style.kby : $style.tag" :title="row.tagTip">{{ row.tag }}</span><span v-if="row.sub?.tip" v-item-tip="row.sub.tip" :class="$style.ksub">{{ row.sub.text }}</span><span v-else-if="row.sub" :class="$style.ksub">{{ row.sub.text }}</span></span>
             <span :class="$style.price">
               <template v-if="row.price">{{ priceText(row.price) }}<img :class="$style.coin" :src="coin(row.price)" :alt="row.price.currency"></template>
@@ -105,9 +106,11 @@
 import { computed, defineAsyncComponent, defineComponent, inject, nextTick, PropType, shallowRef, watch } from 'vue'
 import { priceCoin } from '@/web/woke/ui/coins'
 import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
-import { usePoeninja, CurrencyValue, displayRounding } from '@/web/background/Prices'
+import { usePoeninja, CurrencyValue, displayRounding, chaosOfValue, unitText } from '@/web/background/Prices'
 import { getDetailsId } from '../trends/getDetailsId'
 import WItemRow from '@/web/woke/ui/WItemRow.vue'
+// The row's art; PoE 2 marks a Greater/Perfect orb's tier on it.
+import PriceArt from '@/web/woke/price-insight/PriceArt.vue'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
 import { ParsedItem, ItemCategory, ItemRarity } from '@/parser'
 import { priceCheckRequest } from '@/web/woke/ui/tooltip/item-price-check'
@@ -457,7 +460,7 @@ function getBossDrops (item: ParsedItem) {
 
 // A row's price in chaos, for sorting: unpriced last.
 function chaosOfPrice (price?: CurrencyValue) {
-  return !price ? -1 : (price.currency === 'div' ? price.max * (xchgRate.value ?? 1) : price.max)
+  return !price ? -1 : chaosOfValue(price, xchgRate.value)
 }
 
 // woke: a keystone's tooltip, framed as the passive tree frames keystones.
@@ -632,7 +635,7 @@ function priceText (price: CurrencyValue) {
     ? displayRounding(price.min, true)
     : `${displayRounding(price.min, true)}–${displayRounding(price.max, true)}`
 }
-const currencyText = (price: CurrencyValue) => `${priceText(price)} ${price.currency === 'div' ? 'div' : 'c'}`
+const currencyText = (price: CurrencyValue) => `${priceText(price)} ${unitText(price.currency)}`
 
 function getItemPrices (queryId: string) {
   const dropEntry = ITEM_DROP.find(entry => entry.query.includes(queryId) && isRelatedGroup(entry))
@@ -650,7 +653,7 @@ function getItemPrices (queryId: string) {
 
     out.related.push(sideRow(dbItem, findPriceByQueryId(itemId), itemId === queryId, itemId))
   }
-  const chaosOf = (price?: CurrencyValue) => !price ? -1 : (price.currency === 'div' ? price.max * (xchgRate.value ?? 1) : price.max)
+  const chaosOf = (price?: CurrencyValue) => !price ? -1 : chaosOfValue(price, xchgRate.value)
   // A recipe group's items are what it makes, which the recipe list shows.
   for (const itemId of book().used.has(dropEntry) ? [] : realDrops(dropEntry)) {
     const dbItem = findItemByQueryId(itemId)
@@ -666,6 +669,7 @@ function getItemPrices (queryId: string) {
 export default defineComponent({
   components: {
     WItemRow,
+    PriceArt,
     // The tier line loads with the first unique checked, not at startup.
     UniqueTierLine: defineAsyncComponent(() => import('@/web/woke/loot-filter/UniqueTierLine.vue'))
   },
@@ -982,7 +986,9 @@ export default defineComponent({
       openVersion,
       autoPrice: (chaos: number) => autoCurrency(chaos),
       ratioText: (r: number) => r >= 10 ? String(Math.round(r)) : String(Math.round(r * 10) / 10),
-      coin: (price: CurrencyValue) => priceCoin(price.currency)
+      coin: (price: CurrencyValue) => priceCoin(price.currency),
+      // PoE 2 marks a Greater/Perfect orb's tier on the row's art (P12).
+      poe2: isPoe2Data()
     }
   }
 })

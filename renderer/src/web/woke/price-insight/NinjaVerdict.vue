@@ -23,7 +23,7 @@
       </div>
       <div class="w-dim" data-unid-identified>
         <template v-if="info">poe.ninja <s><w-price-text :text="price?.main" /></s> · not reliable unid</template>
-        <template v-if="versions"><template v-if="info"> · </template><span :title="UNID_READ_TEXT[read]" data-unid-read>identified <w-price-text :text="rangeText(versions.low, versions.high, xchgRate, num)" /></span></template>
+        <template v-if="versions"><template v-if="info"> · </template><span :title="UNID_READ_TEXT[read]" data-unid-read>identified <w-price-text :text="rangeText(versions.low, versions.high, xchgRate, num, exalt)" /></span></template>
         <template v-else><template v-if="info"> · </template><button type="button" :class="$style.link" title="Opens the trade site in your browser: identified copies, cheapest first" @click="openIdentified">identified on trade</button></template>
       </div>
     </div>
@@ -71,6 +71,7 @@ import { isUnidVariableUnique } from './ninja-first'
 import { identifiedSpread, unidRead, rangeText, UNID_READ_TEXT } from './unid-compare'
 import { useTradePrices, identifiedTradeUrl } from '../shared/unid-prices'
 import { doubtText } from './ninja-trust'
+import { exaltFor } from '../ui/small-unit'
 
 const props = defineProps<{
   item: ParsedItem
@@ -78,7 +79,7 @@ const props = defineProps<{
   api?: 'trade' | 'bulk'
 }>()
 
-const { findPriceByQuery, findPricesByName, xchgRate, updatedAt } = usePoeninja()
+const { findPriceByQuery, findPricesByName, xchgRate, updatedAt, exaltRate } = usePoeninja()
 const search = inject<() => void>('price-check-search', () => {})
 
 const info = computed(() => {
@@ -90,8 +91,10 @@ const info = computed(() => {
 const isDivine = computed(() => props.item.info.refName === 'Divine Orb')
 const isChaos = computed(() => chaosOrbRow(props.item, xchgRate.value) != null)
 const have = computed(() => props.filters.stackSize?.value ?? 1)
-const price = computed(() => info.value ? ninjaPrice(info.value.chaos, xchgRate.value, isDivine.value, ninjaCheapUnit.value) : null)
-const stack = computed(() => info.value && have.value > 1 ? ninjaTotal(info.value.chaos * have.value, isDivine.value ? undefined : xchgRate.value) : null)
+// PoE 2: under a divine in exalts (small-unit.ts, pick P1 A); unset in PoE 1.
+const exalt = computed(() => exaltFor(props.item.info.refName, exaltRate.value))
+const price = computed(() => info.value ? ninjaPrice(info.value.chaos, xchgRate.value, isDivine.value, ninjaCheapUnit.value, exalt.value) : null)
+const stack = computed(() => info.value && have.value > 1 ? ninjaTotal(info.value.chaos * have.value, isDivine.value ? undefined : xchgRate.value, exalt.value) : null)
 const age = computed(() => agoPhrase(updatedAt.value))
 const doubt = useNinjaDoubt(info)
 
@@ -122,8 +125,8 @@ const unidStale = computed(() => !!unidQuote.value?.at && nowMinute.value - unid
 function askUnid () {
   if (league.value && xchgRate.value) tradePrices.ask(league.value, xchgRate.value, props.item.info.refName)
 }
-const fmt = (c: number) => ninjaTotal(c, xchgRate.value)
-const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninjaTotal(c, xchgRate.value)) : null)
+const fmt = (c: number) => ninjaTotal(c, xchgRate.value, exalt.value)
+const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninjaTotal(c, xchgRate.value, exalt.value)) : null)
 const spark = computed(() => (info.value?.graph ?? []).filter((p): p is number => p != null))
 // poe.ninja's line is the % change since the first day, so its last point is the week's change.
 const weekChange = computed(() => spark.value.length ? Math.round(spark.value[spark.value.length - 1]) : null)

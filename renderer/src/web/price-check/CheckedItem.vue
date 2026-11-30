@@ -176,6 +176,7 @@ import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 type LocalFilter = typeof import('@/web/woke/price-insight/local-filter')
 const loadLocalFilter = () => import('@/web/woke/price-insight/local-filter')
 import { AppConfig } from '@/web/Config'
+import { poe2DefaultCurrency } from './trade/poe2-currency'
 import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { FilterOrGroup, FilterPreset, ItemFilters } from './filters/interfaces'
 import { PriceCheckWidget } from '../overlay/interfaces'
@@ -391,7 +392,7 @@ export default defineComponent({
         currency: (prevItem &&
           item.info.namespace === prevItem.info.namespace &&
           item.info.refName === prevItem.info.refName
-        ) ? prevCurrency : widget.value.defaultCurrency
+        ) ? prevCurrency : (isPoe2Data() ? poe2DefaultCurrency(AppConfig()) : widget.value.defaultCurrency)
       })
       // woke: the right-click menu's Always tick / Never tick (price-insight/tick-prefs.ts).
       for (const p of presets.value.presets) {

@@ -10,7 +10,7 @@ export function coinSrc (unit: CoinUnit): string {
   return (isPoe2Data() ? '/images/poe2/' : '/images/') + FILE[unit]
 }
 
-// A price's own currency ('div' or anything else, which is chaos).
+// A price's own currency ('div', PoE 2's 'ex', or anything else, which is chaos).
 export function priceCoin (currency: string): string {
-  return coinSrc(currency === 'div' ? 'div' : 'chaos')
+  return coinSrc(currency === 'div' ? 'div' : currency === 'ex' ? 'ex' : 'chaos')
 }

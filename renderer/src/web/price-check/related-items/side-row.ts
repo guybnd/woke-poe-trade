@@ -6,6 +6,7 @@ import type { CurrencyValue } from '@/web/background/Prices'
 import type { ItemMenuRef } from '@/web/woke/ui/tooltip/item-menu-logic'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
 import { canPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
+import { exaltChaos } from '@/web/woke/ui/small-unit'
 
 export interface SideRow {
   // Unique within its section: a unique can be listed once per base or variant.
@@ -41,6 +42,10 @@ const KIND_OF_NS: Partial<Record<BaseType['namespace'], Partial<ItemMenuRef>>> =
 }
 
 export function sideRow (info: BaseType, price: CurrencyValue | undefined, highlight: boolean, key: string): SideRow {
+  // PoE 2: an Exalted Orb's own row in chaos, not "1 ex" (small-unit.ts).
+  if (price?.currency === 'ex' && info.refName === 'Exalted Orb' && exaltChaos.value) {
+    price = { min: price.min * exaltChaos.value, max: price.max * exaltChaos.value, currency: 'chaos' }
+  }
   const ref: ItemMenuRef = { name: info.refName, ...KIND_OF_NS[info.namespace] }
   return { key, name: info.name, icon: info.icon, price, highlight, ref, info, clickable: canPriceCheck(ref, info) }
 }

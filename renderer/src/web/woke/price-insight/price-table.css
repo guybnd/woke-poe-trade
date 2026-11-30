@@ -381,6 +381,8 @@
 /* The currency chip: coins only; the coin box keeps every state's width, so nothing shifts. */
 .w-pc-toolbar .w-pc-currency { display: inline-flex; align-items: center; padding: 0 3px; }
 .w-pc-currency-coins { display: inline-flex; justify-content: center; width: 1.9em; }
+/* PoE 2's three coins (exalt, divine, chaos) in a row. */
+.w-pc-currency-coins.three { width: 2.6em; }
 .w-pc-currency-coins img { width: 1.15em; height: 1.15em; display: none; }
 .w-pc-currency-coins img.shown { display: block; }
 .w-pc-currency[data-step="all"] .w-pc-currency-coins img + img { margin-left: -.45em; }

@@ -1,7 +1,9 @@
 <template>
   <component :is="tag" v-item-tip="item" :type="tag === 'button' ? 'button' : undefined" :tabindex="clickable ? -1 : undefined"
     data-item-row :class="[$style.row, { [$style.click]: clickable }]" @click="onClick">
-    <WIcon v-if="art !== false" :src="artSrc" size="sm" />
+    <!-- PoE 2 marks a Greater/Perfect orb's tier on its art (poe2/TierMark.vue, its own chunk). -->
+    <span v-if="art !== false && poe2" :class="$style.artBox"><WIcon :src="artSrc" size="sm" /><TierMark :name="item?.name" /></span>
+    <WIcon v-else-if="art !== false" :src="artSrc" size="sm" />
     <slot :art="artSrc" />
   </component>
 </template>
@@ -16,7 +18,8 @@
 // The row's layout is the list's: pass a class, put the cells in the slot.
 // The art comes first; for art inside a cell, pass :art="false" and draw the
 // slot's `art` prop where it goes (it is still looked up).
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
+import { isPoe2Data } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
 import WIcon from './WIcon.vue'
 import { itemArt } from './game-icons'
@@ -26,6 +29,9 @@ import { cursorPoint, openPriceCheck } from './tooltip/item-price-check'
 import { openTrade } from './tooltip/item-menu'
 
 export type ItemRowAction = 'price-check' | 'trade' | 'pick'
+
+const TierMark = defineAsyncComponent(() => import('../poe2/TierMark.vue'))
+const poe2 = isPoe2Data()
 
 const props = withDefaults(defineProps<{
   // The tooltip and menu's item; null shows neither.
@@ -65,5 +71,6 @@ async function onClick (e: MouseEvent) {
 <style module>
 .row { width: 100%; text-align: left; }
 .click { cursor: pointer; }
+.artBox { position: relative; display: inline-flex; flex: none; }
 .click:hover { background: var(--w-panel-2); }
 </style>

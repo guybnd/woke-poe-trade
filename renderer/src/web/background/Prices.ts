@@ -5,12 +5,16 @@ import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
+import { exaltChaos } from '@/web/woke/ui/small-unit'
+export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 
 interface NinjaDenseInfo {
   chaos: number
   graph: Array<number | null>
   name: string
   variant?: string
+  // woke: PoE 2 exchange rows only, divines traded (poe2/ninja.ts).
+  vol?: number
 }
 
 // `lookupOnly`: loaded so price checks can find its rows, kept out of the Market.
@@ -31,7 +35,8 @@ interface DbQuery {
 export interface CurrencyValue {
   min: number
   max: number
-  currency: 'chaos' | 'div'
+  // woke: 'ex' only in PoE 2, under a divine (small-unit.ts).
+  currency: 'chaos' | 'div' | 'ex'
 }
 
 export const usePoeninja = createGlobalState(() => {
@@ -99,6 +104,11 @@ export const usePoeninja = createGlobalState(() => {
       // missing Divine Orb row keeps the last rate but still marks prices
       // as loaded, so nothing reads as stale or unpriced because of it.
       if (divine && divine.chaos >= 1) xchgRate.value = divine.chaos
+      // woke: PoE 2 prices under a divine in exalts (small-unit.ts).
+      if (isPoe2Data()) {
+        const exalt = findPriceByQuery({ ns: 'ITEM', name: 'Exalted Orb', variant: undefined })
+        if (exalt && exalt.chaos > 0) exaltChaos.value = exalt.chaos
+      }
       updatedAt.value = lastUpdateTime
       lastFailureTime = 0
     } catch (err) {
@@ -182,7 +192,7 @@ export const usePoeninja = createGlobalState(() => {
       if (value[1] > (xchgRate.value || 9999)) {
         return { min: chaosToStable(value[0]), max: chaosToStable(value[1]), currency: 'div' }
       }
-      return { min: value[0], max: value[1], currency: 'chaos' }
+      return smallUnit(value[0], value[1])
     }
     if (value > ((xchgRate.value || 9999) * 0.94)) {
       if (value < ((xchgRate.value || 9999) * 1.06)) {
@@ -191,7 +201,13 @@ export const usePoeninja = createGlobalState(() => {
         return { min: chaosToStable(value), max: chaosToStable(value), currency: 'div' }
       }
     }
-    return { min: value, max: value, currency: 'chaos' }
+    return smallUnit(value, value)
+  }
+
+  // woke: under a divine, chaos; in PoE 2 exalts (small-unit.ts).
+  function smallUnit (min: number, max: number): CurrencyValue {
+    const exalt = exaltChaos.value
+    return exalt ? { min: min / exalt, max: max / exalt, currency: 'ex' } : { min, max, currency: 'chaos' }
   }
 
   function chaosToStable (count: number) {
@@ -206,6 +222,7 @@ export const usePoeninja = createGlobalState(() => {
     // woke: a load still running is for the old league.
     downloadController?.abort()
     xchgRate.value = undefined
+    exaltChaos.value = undefined
     updatedAt.value = null
     PRICES_DB = []
     // woke: the old league's update time mustn't delay the new league's retry.
@@ -232,6 +249,8 @@ export const usePoeninja = createGlobalState(() => {
 
   return {
     xchgRate: readonly(xchgRate),
+    // woke: PoE 2's Exalted Orb in chaos (small-unit.ts); unset in PoE 1.
+    exaltRate: readonly(exaltChaos),
     updatedAt: readonly(updatedAt),
     isLoading: readonly(isLoading),
     findPriceByQuery,
