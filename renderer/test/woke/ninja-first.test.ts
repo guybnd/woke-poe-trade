@@ -1,6 +1,6 @@
 // Exchange items poe.ninja prices show that price first; the exchange search waits for a click.
 import { describe, expect, it } from 'vitest'
-import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, divineTenths, chaosOrbRow, flipTitle, ninjaRates } from '@/web/woke/price-insight/ninja-first'
+import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, divineTenths, chaosOrbRow, invertGraph, invertSaved, flipTitle, ninjaRates } from '@/web/woke/price-insight/ninja-first'
 
 const base = { api: 'bulk' as const, enabled: undefined, live: false, chaos: 34 }
 
@@ -115,6 +115,16 @@ describe('ninjaPrice', () => {
     // Without poe.ninja's rate (not loaded, or a league it doesn't cover) it checks like other currency.
     expect(chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, undefined)).toBeNull()
     expect(chaosOrbRow({ info: { refName: 'Divine Orb', namespace: 'ITEM' } }, 180)).toBeNull()
+  })
+  it('gives a Chaos Orb the Divine Orb line, turned over', () => {
+    // Divine up 100% then flat: a chaos down 50%.
+    const row = chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, 180, [0, 100, null, 100])
+    expect(row?.graph).toEqual([0, -50, null, -50])
+    expect(chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, 180)?.graph).toEqual([])
+    expect(invertGraph([-100, 'x'])).toEqual([null, null])
+    // Saved divine prices 90c then 180c now: a chaos was worth twice as much.
+    expect(invertSaved([90, null, 180], 180)).toEqual([2, null, 1])
+    expect(invertSaved(null, 180)).toBeNull()
   })
 })
 
