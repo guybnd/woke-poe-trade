@@ -104,7 +104,7 @@ watch(league, (id) => { if (Host.isElectron) loadSales(id).catch(() => {}) }, { 
 const signedIn = shallowRef<boolean | null>(null)
 watch(started, (yes) => {
   if (!yes || !Host.isElectron) return
-  hostRequest('stash-auth-status', null)
+  hostRequest('stash-auth-status', {})
     .then((s) => { signedIn.value = (s as { signedIn?: boolean } | null)?.signedIn === true })
     .catch(() => {})
 }, { immediate: true })
