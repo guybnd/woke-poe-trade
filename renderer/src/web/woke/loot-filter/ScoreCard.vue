@@ -118,7 +118,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, stepFor, stepOf, termsOf, weightOf } from './weights'
+import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -224,14 +224,15 @@ const view = computed<View | null>(() => {
           : { key: `mod:${d.name}`, icon: ID_ICON, label: d.name, group: what, pts: 0, counts: false, tunable: false, title: d.tier > 3 ? 'Tier 4 and lower add nothing' : 'Not on the price check\'s list of valuable mods' }
       })
     ]
-    const step = (x: number) => stepOf(x, need, w.value.loud)
+    const loudNow = loudOf(w.value.loud, props.store.lineLevel.value)
+    const step = (x: number) => stepOf(x, need, loudNow)
     const ranks = it ? RANK_KEYS.map(key => { const x = idRareParts({ ...it, rank: key }, modsW, m).weight; return { key, label: WEIGHT_LABEL[key], pts: points(x), step: step(x) } }) : []
-    return { id: true, pts: points(weight), line: points(need), loud: loudAt(need, w.value.loud).map(points), step: step(weight), rank: it?.rank ?? 'r0', rankLabel: it ? WEIGHT_LABEL[it.rank] : '', rankPts: it ? points(m[it.rank]) : 0, ranks, rows }
+    return { id: true, pts: points(weight), line: points(need), loud: loudAt(need, loudNow).map(points), step: step(weight), rank: it?.rank ?? 'r0', rankLabel: it ? WEIGHT_LABEL[it.rank] : '', rankPts: it ? points(m[it.rank]) : 0, ranks, rows }
   }
   if (got.value) {
     const { it } = got.value
     const need = dragLine.value != null ? fromPoints(dragLine.value) : lineNow.value
-    const ws = { mult: liveMult(w.value), need, always: w.value.always, loud: w.value.loud, off: w.value.off }
+    const ws = { mult: liveMult(w.value), need, always: w.value.always, loud: loudOf(w.value.loud, props.store.lineLevel.value), off: w.value.off }
     const counted = new Set(countedTerms(it, ws.mult))
     const rows: Row[] = termsOf(it).filter(k => !RANK_SET.has(k)).map(key => {
       const counts = counted.has(key)
