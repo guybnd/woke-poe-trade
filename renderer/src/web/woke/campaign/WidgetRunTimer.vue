@@ -6,7 +6,7 @@
       :wm-id="config.wmId" card-width="17rem" @open-change="cardShown = $event">
       <template #card>
         <div v-if="run" class="flex flex-col gap-1" style="padding: 6px var(--w-pad) 8px;">
-          <div class="w-head-font w-accent w-trunc">{{ actLabel(run.act) }}<template v-if="run.zone"> · {{ run.zone }}</template></div>
+          <div class="w-head-font w-accent w-trunc">{{ R.label(run.act) }}<template v-if="run.zone"> · {{ run.zone }}</template></div>
           <div class="flex justify-between w-num"><span class="w-dim">Run</span><span>{{ formatClock(total) }}</span></div>
           <template v-if="town > 0">
             <div class="flex justify-between w-num"><span class="w-dim">Out of town</span><span>{{ formatClock(total - town) }}</span></div>
@@ -27,7 +27,7 @@
       <div v-if="!docked" data-widget-drag :class="$style.strip">
         <template v-if="run">
           <span :class="$style.where" class="w-head-font w-accent w-trunc">
-            {{ run.finished ? (isComplete(run) ? 'Campaign done' : 'Run ended') : actLabel(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>
+            {{ run.finished ? (R.isComplete(run) ? 'Campaign done' : 'Run ended') : R.label(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>
           </span>
           <span :class="$style.sep" />
           <span><span :class="$style.k">Run</span> <span :class="$style.time" class="w-num">{{ formatClock(total) }}</span></span>
@@ -43,7 +43,7 @@
           </template>
           <span v-if="!run.finished && run.runningSince == null" class="w-num" style="color: var(--w-warn);">paused</span>
         </template>
-        <span v-else class="w-dim">Campaign timer · starts on the Twilight Strand</span>
+        <span v-else class="w-dim">Campaign timer · starts on {{ R.startZone }}</span>
 
         <span v-if="wm.active.value" class="flex items-center gap-0.5">
           <span :class="$style.sep" />
@@ -52,7 +52,7 @@
             <button class="w-icon-btn" :title="run.runningSince != null ? 'Pause' : 'Resume'" @click="togglePause">
               <i class="fas text-xs" :class="run.runningSince != null ? 'fa-pause' : 'fa-play'" />
             </button>
-            <button class="w-icon-btn" title="End run (in act 10 this counts as finished)" @click="end"><i class="fas fa-flag-checkered text-xs" /></button>
+            <button class="w-icon-btn" :title="R.endTitle" @click="end"><i class="fas fa-flag-checkered text-xs" /></button>
           </template>
           <button class="w-icon-btn" :class="{ 'w-icon-btn--on': config.expanded }" title="Splits and past runs" @click="config.expanded = !config.expanded">
             <i class="fas text-xs" :class="config.expanded ? 'fa-chevron-up' : 'fa-list'" />
@@ -73,7 +73,7 @@
             <button class="w-icon-btn" :title="run.runningSince != null ? 'Pause' : 'Resume'" @click="togglePause">
               <i class="fas text-xs" :class="run.runningSince != null ? 'fa-pause' : 'fa-play'" />
             </button>
-            <button class="w-icon-btn" title="End run (in act 10 this counts as finished)" @click="end"><i class="fas fa-flag-checkered text-xs" /></button>
+            <button class="w-icon-btn" :title="R.endTitle" @click="end"><i class="fas fa-flag-checkered text-xs" /></button>
           </template>
           <button class="w-icon-btn" title="Close" @click="config.expanded = false"><i class="fas fa-times text-xs" /></button>
         </template>
@@ -99,7 +99,7 @@
           <template v-for="r in rows" :key="r.act">
             <div class="w-row" :class="[$style.grid, r.state === 'current' && $style.now, r.state === 'todo' && 'w-faint']">
               <span class="w-trunc">
-                {{ actLabel(r.act) }}
+                {{ R.label(r.act) }}
                 <span v-if="r.state === 'current'" class="w-faint">now</span>
                 <span v-else-if="r.level != null && r.state === 'done'" class="w-faint">lv {{ r.level }}</span>
               </span>
@@ -134,21 +134,21 @@
         </template>
 
         <template v-else>
-          <WEmpty v-if="!config.history.length" icon="fas fa-stopwatch">Finished and abandoned runs show here.</WEmpty>
+          <WEmpty v-if="!S.history.length" icon="fas fa-stopwatch">Finished and abandoned runs show here.</WEmpty>
           <template v-else>
             <div class="w-row w-row--head" :class="$style.histGrid">
               <span>Character</span><span class="text-right">Time</span><span class="text-right">Date</span><span />
             </div>
-            <div v-for="r in config.history" :key="r.id" class="w-row cursor-pointer" :class="[$style.histGrid, cmp?.id === r.id && $style.now]"
-              title="Open this run's timeline" @click="reviewId = r.id">
+            <div v-for="r in S.history" :key="r.id" class="w-row cursor-pointer" :class="[$style.histGrid, cmp?.id === r.id && $style.now]"
+              :title="rowTitle(r)" @click="openRun(r)">
               <span class="w-trunc">
-                <template v-if="isComplete(r)">{{ r.charName || 'Unknown' }}</template>
-                <span v-else class="w-faint">{{ r.charName || 'Unknown' }} · quit in {{ actLabel(r.act) }}</span>
-                <span v-if="r.className && isComplete(r)" class="w-faint"> {{ r.className }} {{ r.level ?? '' }}</span>
+                <template v-if="R.isComplete(r)">{{ r.charName || 'Unknown' }}</template>
+                <span v-else class="w-faint">{{ r.charName || 'Unknown' }} · quit in {{ R.label(r.act) }}</span>
+                <span v-if="r.className && R.isComplete(r)" class="w-faint"> {{ r.className }} {{ r.level ?? '' }}</span>
                 <WChip v-if="pb?.id === r.id" :class="$style.pbChip">PB</WChip>
                 <WChip v-else-if="cmp?.id === r.id" active>racing</WChip>
               </span>
-              <span class="text-right w-num" :class="!isComplete(r) && 'w-faint'">{{ formatClock(runTotal(r) ?? lastSplit(r)) }}</span>
+              <span class="text-right w-num" :class="!R.isComplete(r) && 'w-faint'">{{ formatClock(R.runTotal(r) ?? lastSplit(r)) }}</span>
               <span class="text-right w-num w-dim">{{ formatDate(r.startedAt) }}</span>
               <button class="w-icon-btn" title="Remove run. You can undo." @click.stop="removeRun(r.id)"><i class="fas fa-times text-xs" /></button>
             </div>
@@ -159,13 +159,13 @@
           <WBackLink to="Runs" @back="reviewId = null" />
           <span v-if="pb?.id === reviewRun.id" class="ml-auto" :class="$style.pbChip">PB</span>
           <span v-else-if="cmp?.id === reviewRun.id" class="ml-auto w-dim">Racing this run</span>
-          <button v-else-if="isComplete(reviewRun)" class="ml-auto w-accent hover:underline" @click="pickCompare(reviewRun)">Race this run</button>
+          <button v-else-if="R.isComplete(reviewRun)" class="ml-auto w-accent hover:underline" @click="pickCompare(reviewRun)">Race this run</button>
         </template>
         <template v-else #footer>
           <span v-if="pbTotal != null">PB <span class="w-num">{{ formatClock(pbTotal) }}</span></span>
           <span v-if="sob != null">Sum of best <span class="w-num">{{ formatClock(sob) }}</span></span>
-          <span v-if="config.compareTo != null && cmp && cmp.id !== pb?.id" class="ml-auto">
-            <button class="w-accent hover:underline" @click="config.compareTo = null">Race PB instead</button>
+          <span v-if="S.compareTo != null && cmp && cmp.id !== pb?.id" class="ml-auto">
+            <button class="w-accent hover:underline" @click="S.compareTo = null">Race PB instead</button>
           </span>
         </template>
       </WPanel>
@@ -194,22 +194,22 @@ import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
-import { actLabel, slainName } from './log-parse'
+import { slainName } from './log-parse'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
 import { onStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { deleteTimelines, timelineRecorder } from './run-timeline-store'
 import {
-  applyBossSpeech, applyRunEvent, gameRestarted, LOG_OPENING, comparisonRun, endRun, formatDelta, headlineDelta, isComplete,
-  migrateRunTimer, parseHotkeyTarget, pauseRun, personalBest, resumeRun, runElapsed, runTotal, splitRows, startRun, sumOfBest, townElapsed
+  gameRestarted, LOG_OPENING, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
+  runRules, timerStore, townElapsed
 } from './run-timer'
 import { CAMPAIGN_TYPE } from './widget'
 import type { CampaignWidget } from './widget'
 import { isWidgetTypeOn } from '../modules'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
-import type { CampaignRun } from './run-timer'
+import type { CampaignRun, RunTimerStore } from './run-timer'
 
 const props = defineProps<{
   config: RunTimerWidget
@@ -232,6 +232,10 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 migrateRunTimer(props.config)
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()
+// This start's game: PoE 1 or PoE 2 rules, and that game's runs and PB.
+const R = runRules
+timerStore(props.config, true)
+const S = computed(() => timerStore(props.config, true))
 
 // The campaign tracker shows run time in its strip; then this widget only
 // shows the splits panel.
@@ -249,25 +253,25 @@ const tab = shallowRef<'splits' | 'timeline' | 'history'>('splits')
 // Timeline: the run you're on, zone by zone, as it goes.
 const tabOptions = computed(() => [
   { value: 'splits', label: 'Splits' },
-  ...(props.config.run ? [{ value: 'timeline', label: 'Timeline' }] : []),
-  { value: 'history', label: 'Past runs', count: props.config.history.length }
+  ...(S.value.run && R.value.timeline ? [{ value: 'timeline', label: 'Timeline' }] : []),
+  { value: 'history', label: 'Past runs', count: S.value.history.length }
 ])
 // A run cleared while its Timeline was open (ended in its first minute).
-watch(() => props.config.run, (r) => {
+watch(() => S.value.run, (r) => {
   if (!r && tab.value === 'timeline') tab.value = 'splits'
 })
 // The past run whose timeline is open (Past runs tab).
 const reviewId = shallowRef<number | null>(null)
-const reviewRun = computed(() => tab.value === 'history' && reviewId.value != null
-  ? props.config.history.find(r => r.id === reviewId.value) ?? null
+const reviewRun = computed(() => tab.value === 'history' && reviewId.value != null && R.value.timeline
+  ? S.value.history.find(r => r.id === reviewId.value) ?? null
   : null)
 // The run it's compared with: the one you race, else the best other run.
 const reviewCmp = computed(() => {
   const r = reviewRun.value
   if (!r) return null
-  const others = props.config.history.filter(x => x.id !== r.id)
-  const picked = props.config.compareTo != null ? others.find(x => x.id === props.config.compareTo) : undefined
-  return picked ?? personalBest(others)
+  const others = S.value.history.filter(x => x.id !== r.id)
+  const picked = S.value.compareTo != null ? others.find(x => x.id === S.value.compareTo) : undefined
+  return picked ?? R.value.personalBest(others)
 })
 const reviewCmpLabel = computed(() => {
   const c = reviewCmp.value
@@ -282,10 +286,11 @@ const flushTimeline = () => { recorder.flush() }
 beforeQuitSave.add(flushTimeline)
 onUnmounted(() => { beforeQuitSave.delete(flushTimeline) })
 // Timelines of runs deleted from Past runs (Undo had its chance last session).
-const trash = (props.config.timelineTrash ?? []).filter(id => id !== props.config.run?.id && !props.config.history.some(r => r.id === id))
+const trashStore = S.value
+const trash = (trashStore.timelineTrash ?? []).filter(id => id !== trashStore.run?.id && !trashStore.history.some(r => r.id === id))
 if (trash.length) {
   deleteTimelines(trash).then(() => {
-    props.config.timelineTrash = (props.config.timelineTrash ?? []).filter(id => !trash.includes(id))
+    trashStore.timelineTrash = (trashStore.timelineTrash ?? []).filter(id => !trash.includes(id))
   })
 }
 
@@ -299,7 +304,7 @@ let stepFlush = false
 let timerCaughtUp = false
 function applyStepChanges () {
   stepFlush = false
-  const r = props.config.run
+  const r = S.value.run
   // No run yet: the line that starts it may still be on its way.
   if (!r || !timerCaughtUp) {
     if (stepChanges.length > 2000) stepChanges.splice(0, stepChanges.length - 2000)
@@ -327,24 +332,24 @@ useVisibleClock(() => props.config, () => { now.value = Date.now() }, 1000)
 const cardShown = shallowRef(false)
 onUnmounted(tickWhile(() => cardShown.value, () => { now.value = Date.now() }, 1000))
 
-const run = computed(() => props.config.run)
+const run = computed(() => S.value.run)
 const total = computed(() => run.value ? runElapsed(run.value, now.value) : 0)
 const town = computed(() => run.value ? townElapsed(run.value, now.value) : 0)
-const cmp = computed(() => comparisonRun(props.config))
-const pb = computed(() => personalBest(props.config.history))
-const pbTotal = computed(() => pb.value ? runTotal(pb.value) : null)
-const sob = computed(() => sumOfBest(props.config.history))
-const rows = computed(() => splitRows(run.value, cmp.value, props.config.history, now.value))
+const cmp = computed(() => R.value.comparisonRun(S.value))
+const pb = computed(() => R.value.personalBest(S.value.history))
+const pbTotal = computed(() => pb.value ? R.value.runTotal(pb.value) : null)
+const sob = computed(() => R.value.sumOfBest(S.value.history))
+const rows = computed(() => R.value.splitRows(run.value, cmp.value, S.value.history, now.value))
 const current = computed(() => rows.value.find(r => r.state === 'current'))
 const delta = computed(() => headlineDelta(rows.value))
 const cmpLabel = computed(() => !cmp.value ? 'PB' : cmp.value.id === pb.value?.id ? 'PB' : formatDate(cmp.value.startedAt))
 
 function start () {
-  startRun(props.config, Date.now())
+  R.value.startRun(S.value, Date.now())
   saveConfig()
 }
 function togglePause () {
-  const r = props.config.run
+  const r = S.value.run
   if (!r) return
   r.pausedByClose = false
   if (r.runningSince != null) pauseRun(r, Date.now())
@@ -354,25 +359,35 @@ function togglePause () {
 }
 function end () {
   recorder.flush()
-  endRun(props.config, Date.now())
+  R.value.endRun(S.value, Date.now())
   saveConfig()
 }
 function pickCompare (r: CampaignRun) {
-  if (!isComplete(r)) return
-  props.config.compareTo = r.id === pb.value?.id ? null : r.id
+  if (!R.value.isComplete(r)) return
+  S.value.compareTo = r.id === pb.value?.id ? null : r.id
+}
+// Past runs: open its timeline, or in PoE 2 (no timelines yet) race it.
+function openRun (r: CampaignRun) {
+  if (R.value.timeline) reviewId.value = r.id
+  else pickCompare(r)
+}
+function rowTitle (r: CampaignRun): string | undefined {
+  if (R.value.timeline) return "Open this run's timeline"
+  return R.value.isComplete(r) ? 'Race this run' : undefined
 }
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const windowKeys = useWindowKeys(() => panel.value?.el, { back: () => { if (tab.value === 'history') reviewId.value = null } })
 // No "are you sure": delete now, offer Undo (P9).
 function removeRun (id: number) {
-  const before = props.config.history
-  const compareBefore = props.config.compareTo
-  props.config.history = before.filter(r => r.id !== id)
-  props.config.timelineTrash = [...(props.config.timelineTrash ?? []), id]
-  if (props.config.compareTo === id) props.config.compareTo = null
+  const st = S.value
+  const before = st.history
+  const compareBefore = st.compareTo
+  st.history = before.filter(r => r.id !== id)
+  st.timelineTrash = [...(st.timelineTrash ?? []), id]
+  if (st.compareTo === id) st.compareTo = null
   toast('Run deleted', {
     anchor: panel.value?.el,
-    undo: () => { props.config.history = before; props.config.compareTo = compareBefore; props.config.timelineTrash = (props.config.timelineTrash ?? []).filter(x => x !== id) }
+    undo: () => { st.history = before; st.compareTo = compareBefore; st.timelineTrash = (st.timelineTrash ?? []).filter(x => x !== id) }
   })
 }
 function lastSplit (r: CampaignRun) {
@@ -382,9 +397,24 @@ function formatDate (ts: number) {
   return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
+// PoE 2's runs with this widget's settings, for the rules to read and change.
+function eventHolder (st: RunTimerStore) {
+  return {
+    get run () { return st.run },
+    set run (v) { st.run = v },
+    get history () { return st.history },
+    set history (v) { st.history = v },
+    get timelineTrash () { return st.timelineTrash },
+    set timelineTrash (v) { st.timelineTrash = v },
+    autoStart: props.config.autoStart,
+    charName: props.config.charName,
+    subSplits: props.config.subSplits
+  }
+}
+
 // Adds a line to the run's timeline, after the run timer applied it.
 function recordLine (ev: LogEvent | null, line: string, at: number, prevLevel: number | null) {
-  const r = props.config.run
+  const r = S.value.run
   if (!r || r.finished) return
   const runMs = runElapsed(r, at)
   if (ev?.kind === 'area') recorder.record(r.id, { kind: 'area', areaId: ev.areaId }, runMs, at)
@@ -402,21 +432,25 @@ function recordLine (ev: LogEvent | null, line: string, at: number, prevLevel: n
 function applyLines (lines: LogLine[]) {
   setTimeout(applyStepChanges, 0)
   let changed = false
-  let lastAt = props.config.lastLogAt ?? null
+  const st = S.value
+  const rules = R.value
+  // The rules read the settings (autoStart, charName, subSplits) and change this game's runs.
+  const w = rules.game === 'poe1' ? props.config : eventHolder(st)
+  let lastAt = st.lastLogAt ?? null
   for (const { ev, at, line } of lines) {
     const prevAt = lastAt
     lastAt = at
-    if (!ev && line.includes(LOG_OPENING) && gameRestarted(props.config, prevAt)) { changed = true; continue }
-    const before = props.config.run
+    if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) { changed = true; continue }
+    const before = st.run
     const prevId = before?.id
     const prevLevel = before?.level ?? null
     const wasOpen = before != null && !before.finished
-    if (ev ? applyRunEvent(props.config, ev, at) : applyBossSpeech(props.config, line, at)) changed = true
+    if (ev ? rules.applyRunEvent(w, ev, at) : rules.applyBossSpeech(w, line, at)) changed = true
     // A run that just ended (Epilogue, or a new run replacing it) is written now.
-    if (wasOpen && (props.config.run?.id !== prevId || props.config.run?.finished)) recorder.flush()
-    recordLine(ev, line, at, props.config.run?.id === prevId ? prevLevel : null)
+    if (wasOpen && (st.run?.id !== prevId || st.run?.finished)) recorder.flush()
+    recordLine(ev, line, at, st.run?.id === prevId ? prevLevel : null)
   }
-  if (lines.length) props.config.lastLogAt = lines[lines.length - 1].at
+  if (lines.length) st.lastLogAt = lines[lines.length - 1].at
   if (changed) {
     now.value = Date.now()
     // Log events arrive while the game has focus, when APT doesn't save config.
@@ -426,7 +460,7 @@ function applyLines (lines: LogLine[]) {
 
 // Splits reached while the app was closed, timed by the log's own clock.
 followGameLog({
-  since: () => props.config.lastLogAt,
+  since: () => S.value.lastLogAt,
   onLines: (lines, live) => {
     applyLines(lines)
     if (live && !timerCaughtUp) { timerCaughtUp = true; applyStepChanges() }

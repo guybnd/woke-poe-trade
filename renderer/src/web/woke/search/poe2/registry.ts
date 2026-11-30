@@ -31,7 +31,8 @@ type Loader = () => Promise<{ provider: Poe2SearchProvider }>
 // One line per provider, in the order their results come.
 export const POE2_PROVIDERS: Loader[] = [
   () => import('./items'),
-  () => import('./mod-tiers')
+  () => import('./mod-tiers'),
+  () => import('./run-timer')
 ]
 
 const loaded = shallowRef<readonly Poe2SearchProvider[] | null>(null)

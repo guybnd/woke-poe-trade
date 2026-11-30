@@ -4,7 +4,8 @@
 
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import type { LogEvent } from './log-parse'
-import { actFromAreaId, isTownLike, speakerOf } from './log-parse'
+import { shallowRef } from 'vue'
+import { actFromAreaId, actLabel, isTownLike, speakerOf } from './log-parse'
 import { formatClock } from '../ui/format'
 
 export const RUN_TIMER_TYPE = 'woke-run-timer'
@@ -112,6 +113,17 @@ export interface RunTimerWidget extends Widget {
   history: CampaignRun[]
   // Runs whose timeline file is to be deleted (removed from history). Kept
   // until the next start, so Undo on a deleted run still finds its timeline.
+  timelineTrash?: number[]
+  // PoE 2's own runs, PB and log position: the fields above are PoE 1's.
+  poe2?: RunTimerStore
+}
+
+// The runs of one game: PoE 1's are on the widget itself, PoE 2's in `poe2`.
+export interface RunTimerStore {
+  run: CampaignRun | null
+  history: CampaignRun[]
+  compareTo: number | null
+  lastLogAt: number
   timelineTrash?: number[]
 }
 
@@ -541,4 +553,66 @@ export function headlineDelta (rows: SplitRow[]): number | null {
 export function formatDelta (ms: number): string {
   const sign = ms < 0 ? '−' : '+'
   return sign + formatClock(Math.abs(ms))
+}
+
+// ---- per game ----
+
+type EventHolder = HistoryHolder & Pick<RunTimerWidget, 'autoStart' | 'charName'> & { subSplits?: boolean }
+
+// What differs between the games' run timers. PoE 1's is this file as it
+// always was; PoE 2's (poe2/run-timer.ts) is swapped in at start (game.ts).
+export interface RunRules {
+  game: 'poe1' | 'poe2'
+  // "Act 3", "Interlude 1", "Epilogue".
+  label: (act: number | null) => string
+  // Where a new character starts, for "starts on ...".
+  startZone: string
+  // The End run button's hover.
+  endTitle: string
+  // The Timeline tab and past runs' timelines.
+  timeline: boolean
+  subSplits: readonly SubSplitDef[]
+  applyRunEvent: (w: EventHolder, ev: LogEvent, now: number) => boolean
+  applyBossSpeech: (w: Pick<RunTimerWidget, 'run'> & { subSplits?: boolean }, line: string, now: number) => boolean
+  startRun: (w: HistoryHolder, now: number) => void
+  endRun: (w: HistoryHolder, now: number) => void
+  runTotal: (run: CampaignRun) => number | null
+  isComplete: (run: CampaignRun) => boolean
+  personalBest: (history: CampaignRun[]) => CampaignRun | null
+  comparisonRun: (w: Pick<RunTimerWidget, 'compareTo' | 'history' | 'run'>) => CampaignRun | null
+  sumOfBest: (runs: CampaignRun[]) => number | null
+  splitRows: (run: CampaignRun | null, cmp: CampaignRun | null, history: CampaignRun[], now: number) => SplitRow[]
+}
+
+export const POE1_RUN_RULES: RunRules = {
+  game: 'poe1',
+  label: actLabel,
+  startZone: 'the Twilight Strand',
+  endTitle: 'End run (in act 10 this counts as finished)',
+  timeline: true,
+  subSplits: SUB_SPLITS,
+  applyRunEvent,
+  applyBossSpeech,
+  startRun,
+  endRun,
+  runTotal,
+  isComplete,
+  personalBest,
+  comparisonRun,
+  sumOfBest,
+  splitRows
+}
+
+// This start's rules: PoE 1's unless the overlay runs for PoE 2.
+export const runRules = shallowRef<RunRules>(POE1_RUN_RULES)
+export function useRunRules (rules: RunRules | null) { runRules.value = rules ?? POE1_RUN_RULES }
+
+// The runs of this start's game. PoE 2's store is made the first time the
+// timer asks (create); readers elsewhere get null until then.
+export function timerStore (w: RunTimerWidget, create: true): RunTimerStore
+export function timerStore (w: RunTimerWidget, create?: boolean): RunTimerStore | null
+export function timerStore (w: RunTimerWidget, create = false): RunTimerStore | null {
+  if (runRules.value.game === 'poe1') return w
+  if (!w.poe2 && create) w.poe2 = { run: null, history: [], compareTo: null, lastLogAt: Date.now(), timelineTrash: [] }
+  return w.poe2 ?? null
 }

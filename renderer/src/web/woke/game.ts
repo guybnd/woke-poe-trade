@@ -49,5 +49,12 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 log reader', e)
     }
+    // The run timer's acts and interludes, and its own runs and PB.
+    try {
+      const [{ POE2_RUN_RULES }, { useRunRules }] = await Promise.all([import('./poe2/run-timer'), import('./campaign/run-timer')])
+      useRunRules(POE2_RUN_RULES)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 run timer', e)
+    }
   }
 }

@@ -3,10 +3,11 @@
     <input class="w-input rounded px-1 w-48" placeholder="Widget title" v-model="title" />
     <div class="flex items-center gap-2 w-dim text-sm">
       How it works
-      <w-info :text="'Times your campaign from Client.txt (set its path in Settings).\n- A run splits when you first enter each act and ends at the Epilogue after Kitava.\n- The strip\'s buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'" />
+      <w-info :text="howItWorks" />
     </div>
-    <w-toggle v-model="autoStart">Start a new run when a character enters The Twilight Strand</w-toggle>
-    <w-toggle v-model="subSplits">Sub-splits for key bosses (Brutus, Merveil, Dominus, Kitava…), timed when they first speak, or when you enter their area</w-toggle>
+    <w-toggle v-model="autoStart">Start a new run when a character enters {{ poe2 ? 'The Riverbank' : 'The Twilight Strand' }}</w-toggle>
+    <w-toggle v-if="poe2" v-model="subSplits">Sub-splits for each act's and interlude's last boss (Count Geonor, Jamanra, Doryani…), timed when you enter their area</w-toggle>
+    <w-toggle v-else v-model="subSplits">Sub-splits for key bosses (Brutus, Merveil, Dominus, Kitava…), timed when they first speak, or when you enter their area</w-toggle>
     <div class="grid gap-2 items-center" style="grid-template-columns: auto 1fr;">
       <span>Hotkey: pause/resume</span>
       <w-hotkey-cell v-model="hotkeyPause" />
@@ -19,8 +20,8 @@
         placeholder="Only follow this character's level-ups">
     </label>
     <div class="flex items-center gap-2">
-      <span class="w-dim">{{ configWidget.history.length }} saved {{ configWidget.history.length === 1 ? 'run' : 'runs' }}</span>
-      <button class="btn" :disabled="!configWidget.history.length" @click="confirmClear = true" v-if="!confirmClear">Clear past runs</button>
+      <span class="w-dim">{{ savedRuns }} saved {{ poe2 ? 'PoE 2 ' : '' }}{{ savedRuns === 1 ? 'run' : 'runs' }}</span>
+      <button class="btn" :disabled="!savedRuns" @click="confirmClear = true" v-if="!confirmClear">Clear past runs</button>
       <template v-else>
         <span>Delete every saved run, including your PB?</span>
         <button class="btn" @click="clearHistory">Delete</button>
@@ -32,11 +33,11 @@
 
 <script lang="ts">
 import WToggle from '../ui/WToggle.vue'
-import { defineComponent, shallowRef } from 'vue'
+import { computed, defineComponent, shallowRef } from 'vue'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WInfo from '../ui/WInfo.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
-import { migrateRunTimer } from './run-timer'
+import { migrateRunTimer, runRules, timerStore } from './run-timer'
 import type { RunTimerWidget } from './run-timer'
 
 export default defineComponent({
@@ -46,8 +47,23 @@ export default defineComponent({
   setup (props) {
     migrateRunTimer(props.configWidget)
     const confirmClear = shallowRef(false)
+    // PoE 2 keeps its own runs and PB; this page shows and clears the game's own.
+    const poe2 = computed(() => runRules.value.game === 'poe2')
+    const savedRuns = computed(() => timerStore(props.configWidget)?.history.length ?? 0)
+    const howItWorks = computed(() => [
+      'Times your campaign from Client.txt (set its path in Settings).',
+      poe2.value
+        ? "- A run splits when you first enter each act and each interlude, and ends at The Ziggurat Refuge. PoE 2 runs and PB are kept apart from PoE 1's."
+        : '- A run splits when you first enter each act and ends at the Epilogue after Kitava.',
+      "- The strip's buttons start, pause or end a run by hand (overlay active).",
+      '- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
+    ].join('
+'))
     return {
       confirmClear,
+      poe2,
+      savedRuns,
+      howItWorks,
       title: configModelValue(() => props.configWidget, 'wmTitle'),
       autoStart: configModelValue(() => props.configWidget, 'autoStart'),
       subSplits: configModelValue(() => props.configWidget, 'subSplits'),
@@ -55,8 +71,11 @@ export default defineComponent({
       hotkeySplits: configModelValue(() => props.configWidget, 'hotkeySplits'),
       charName: configModelValue(() => props.configWidget, 'charName'),
       clearHistory () {
-        props.configWidget.history = []
-        props.configWidget.compareTo = null
+        const st = timerStore(props.configWidget)
+        if (st) {
+          st.history = []
+          st.compareTo = null
+        }
         confirmClear.value = false
       }
     }
