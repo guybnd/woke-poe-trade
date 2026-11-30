@@ -72,7 +72,7 @@ test('Alt + F: the uniques a base can drop as', async ({ overlay, fakeApp }) => 
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem('items/unique-three-step-assault.txt', 'Alt + F')
   const page = overlay.page
-  await expect(page.getByText('Can drop as')).toBeVisible()
+  await expect(page.getByText('Can be', { exact: true })).toBeVisible()
   // The same list as Search's: art, tooltip and item menu on every row.
   const row = page.getByTestId('unique-on-base').filter({ hasText: 'Temptation Step' })
   await expect(row).toBeVisible()

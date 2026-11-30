@@ -55,6 +55,23 @@ describe('gems on the Loot tab', () => {
     expect(items.find(i => i.name === 'Arc 21/20c')).toMatchObject({ bt: 'Arc', chaos: 40, cls: 'Skill Gems', cat: 'gemskill' })
   })
 
+  // Guy 2026-11-30: By price estimate on one gem of an Always section.
+  it('a transfigured gem set to By price estimate hides under the line, before its section Always rule', () => {
+    const cfg = defaultCurrency()
+    cfg.on = true
+    const shown = parseFilter(SEMI)
+    applyCurrency(shown, cfg, lookup, null, GEMS)
+    renameBases(shown, n => n === 'Ice Nova of Frostbolts' ? 'Ice Nova' : undefined)
+    const frost = gem('Ice Nova', 1, 0, { transfigured: true })
+    expect(matchItem(shown, frost).visibility).toBe('Show')
+    cfg.items = { 'Ice Nova of Frostbolts 1': { priced: true } }
+    const doc = parseFilter(SEMI)
+    applyCurrency(doc, cfg, lookup, null, GEMS)
+    renameBases(doc, n => n === 'Ice Nova of Frostbolts' ? 'Ice Nova' : undefined)
+    expect(matchItem(doc, frost).visibility).toBe('Hide')
+    expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
+  })
+
   it('shows a gem by its best band, in maps', () => {
     const cfg = defaultCurrency()
     cfg.on = true

@@ -1,19 +1,10 @@
 <template>
-  <!-- The score card's ruler (Guy's pick A, 2026-11-28; like Alt+F's on the
-       Loot tab): one bar of the steps by points, where each starts under it,
-       and a needle at the score with its points over it. -->
-  <div :class="$style.ruler" data-score-ruler>
-    <div :class="$style.markRow">
-      <span :class="[$style.mark, at < 12 ? $style.markL : at > 88 ? $style.markR : '']" :style="{ left: `${at}%` }" data-score-needle>{{ pointsText(pts) }}</span>
-    </div>
-    <div ref="barEl" :class="[$style.bar, { [$style.drag]: drag }]" :title="drag ? 'Drag the needle to change the base rank' : undefined" data-score-bar
-      @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel">
-      <span v-for="z in zones" :key="z.step" :class="[$style.seg, { [$style.cur]: z.step === step }]" :style="{ flexBasis: `${z.w}%`, background: STEP_CSS[z.step] }">{{ z.w > 11 ? STEP_SHORT[z.step] : '' }}</span>
-      <i :class="$style.needle" :style="{ left: `${at}%` }" aria-hidden="true" />
-    </div>
-    <div :class="$style.under" aria-hidden="true">
-      <span v-for="z in zones.filter(z => z.step > 0)" :key="z.step" :style="{ left: `${z.from}%` }">{{ pointsText(z.start) }}</span>
-    </div>
+  <!-- The score card's ruler: the one ruler (Guy's R1, 2026-11-30), Gear's
+       steps by points as a label bar, each start under its join, and a
+       needle at the score with its points over it. -->
+  <div data-score-ruler>
+    <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="[{ x: at, label: pointsText(pts) }]" :drag="drag" :min-name="11"
+      :bar-attrs="{ title: drag ? 'Drag the needle to change the base rank' : undefined, 'data-score-bar': '', onPointerdown: down, onPointermove: move, onPointerup: up, onPointercancel: cancel }" />
   </div>
 </template>
 
@@ -21,6 +12,9 @@
 import { computed, ref } from 'vue'
 import { pointsText } from './weight-samples'
 import { STEP_CSS, STEP_SHORT } from './score-steps'
+import LootRuler from './LootRuler.vue'
+import type { RulerJoin } from './LootRuler.vue'
+import type { RulerSeg } from './price-scale'
 
 const props = defineProps<{
   // The score, the line and where Normal, Big and Beam start, in points.
@@ -40,16 +34,17 @@ const live = computed(() => {
 // Kept while the needle is dragged, so the scale doesn't move under it.
 const held = ref<{ lo: number, hi: number } | null>(null)
 const range = computed(() => held.value ?? live.value)
-const barEl = ref<HTMLElement | null>(null)
+const rulerEl = ref<{ barEl: HTMLElement | null } | null>(null)
 function ptsAt (e: PointerEvent): number {
-  const b = barEl.value!.getBoundingClientRect()
+  const b = rulerEl.value!.barEl!.getBoundingClientRect()
   const f = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width))
   return range.value.lo + f * (range.value.hi - range.value.lo)
 }
 function down (e: PointerEvent) {
-  if (!props.drag || !barEl.value) return
+  const bar = rulerEl.value?.barEl
+  if (!props.drag || !bar) return
   held.value = { ...live.value }
-  barEl.value.setPointerCapture(e.pointerId)
+  bar.setPointerCapture(e.pointerId)
   emit('drag', ptsAt(e))
 }
 function move (e: PointerEvent) { if (held.value) emit('drag', ptsAt(e)) }
@@ -71,24 +66,7 @@ const zones = computed(() => {
   const starts = [range.value.lo, l, ...props.loud.map(v => Math.max(v, l)), range.value.hi]
   return [0, 1, 2, 3, 4].map(s => ({ step: s, start: starts[s], from: x(starts[s]), w: x(starts[s + 1]) - x(starts[s]) })).filter(z => z.w > 0)
 })
+// Gear's steps in their colours (step-css.ts), Hidden dark.
+const segs = computed<RulerSeg[]>(() => zones.value.map(z => ({ key: z.step, a: z.from, b: z.from + z.w, name: STEP_SHORT[z.step], cur: z.step === props.step, css: { background: STEP_CSS[z.step], color: z.step ? '#111' : '#ddd' } })))
+const joins = computed<RulerJoin[]>(() => zones.value.filter(z => z.step > 0).map(z => ({ x: z.from, text: pointsText(z.start), cur: z.step === props.step })))
 </script>
-
-<style module>
-.ruler { display: flex; flex-direction: column; gap: 2px; }
-.markRow { position: relative; height: 18px; }
-.mark { position: absolute; bottom: 0; transform: translateX(-50%); font-size: var(--w-fs-sm); color: var(--w-fg); white-space: nowrap; font-variant-numeric: tabular-nums; transition: left .12s; }
-.markL { transform: translateX(-6px); }
-.markR { transform: translateX(calc(-100% + 6px)); }
-.bar { position: relative; display: flex; height: 22px; touch-action: none; }
-.bar.drag { cursor: ew-resize; }
-.seg {
-  display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
-  font-size: var(--w-fs-xs); font-family: var(--w-head); color: #111; text-shadow: none; opacity: .7; transition: flex-basis .12s;
-}
-.seg:first-child { color: #ddd; }
-.seg.cur { opacity: 1; box-shadow: inset 0 0 0 1px var(--w-fg); }
-.needle { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--w-fg); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); transition: left .12s; pointer-events: none; }
-.drag .needle { width: 4px; margin-left: -2px; box-shadow: 0 0 0 2px #000; }
-.under { position: relative; height: 14px; font-size: var(--w-fs-xs); color: var(--w-faint); font-variant-numeric: tabular-nums; }
-.under span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-</style>

@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { FLASK_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WIcon, WInfo, WToggle, vItemTip } from '../ui'
 import StateChip from './StateChip.vue'
@@ -65,8 +66,8 @@ const lineIdx = computed(() => {
   return LINES.reduce((best, x, i) => Math.abs(x - v) < Math.abs(LINES[best] - v) ? i : best, 0)
 })
 const dragIdx = ref<number | null>(null)
-// The same step colours as Rare gear's (Beam blue, as in game).
-const STEP_CSS = ['#3a3a3a', '#8a8a8a', '#d8d877', '#29d2a0', '#5a9cff']
+// Flasks' step colours (step-css.ts): Beam pink, as in the filter.
+const STEP_CSS = FLASK_STEP_CSS
 const rows = computed(() => bases.value.map(name => ({
   name,
   rank: flaskRank(w.value, name),

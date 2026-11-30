@@ -3,29 +3,22 @@
        a handle where each step starts, its name in its look over it. Hover a
        name for the pencil; click it for that step's look and switch. -->
   <div :class="$style.ruler" role="group" :aria-label="gold ? 'Gold pile size where each step starts' : `${pfx}Where each step starts`" :data-currency-ruler="gold ? undefined : ''" :data-gold-ruler="gold ? '' : undefined">
-    <div :class="$style.names">
-      <span v-for="s in STEPS" :key="s" :class="[$style.name, { [$style.off]: isOff(s), [$style.cur]: edit === s }]"
-        :style="{ left: `min(${at(s)}%, calc(100% - 4.5rem))`, top: s % 2 ? '0' : '26px' }">
-        <button v-if="toggles && s >= 1 && s <= 4" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(s) }]" role="switch" :aria-checked="!isOff(s)"
-          :aria-label="`${pfx}Show ${CSTEP_NAMES[s]}`" :title="isOff(s) ? `${CSTEP_NAMES[s]} is off: click to show it` : `Click to hide ${CSTEP_NAMES[s]}`" :data-currency-step-dot="page || pageName ? undefined : s" @click="emit('toggle', s)" />
-        <button type="button" :class="$style.nameBtn" :title="title(s)" :aria-label="s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[s]} look and sound`" :aria-expanded="edit === s"
-          :data-currency-step="page || pageName ? undefined : s" @click="emit('edit', edit === s ? null : s)">
-          <LabelPreview :text="s === 0 ? 'Faint' : CSTEP_NAMES[s]" :style-override="look(s)" visibility="Show" :extras="false" :scale="0.72" />
-          <i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
+    <!-- The label bar (Guy's R1, 2026-11-30): each step in its real label
+         look, as wide as its price range, its name inside (click for its look
+         and sound); the handles at the joins, the prices under them. -->
+    <div ref="bar" :class="$style.bar">
+      <span v-for="seg in segs" :key="seg.s" :class="[$style.seg, { [$style.segOff]: isOff(seg.s), [$style.cur]: edit === seg.s }]" :style="{ left: `${seg.a}%`, width: `${seg.b - seg.a}%`, ...seg.css }">
+        <button v-if="toggles && seg.s >= 1 && seg.s <= 4" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(seg.s) }]" role="switch" :aria-checked="!isOff(seg.s)"
+          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="isOff(seg.s) ? `${CSTEP_NAMES[seg.s]} is off: click to show it` : `Click to hide ${CSTEP_NAMES[seg.s]}`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="emit('toggle', seg.s)" />
+        <button type="button" :class="$style.nameBtn" :title="title(seg.s)" :aria-label="seg.s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[seg.s]} look and sound`" :aria-expanded="edit === seg.s"
+          :data-currency-step="page || pageName ? undefined : seg.s" @click="emit('edit', edit === seg.s ? null : seg.s)">
+          <span v-if="seg.b - seg.a >= 7">{{ seg.s === 0 ? 'Faint' : CSTEP_NAMES[seg.s] }}</span><i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
         </button>
       </span>
-    </div>
-
-    <div ref="bar" :class="$style.bar">
-      <span v-for="seg in segs" :key="seg.s" :class="[$style.seg, { [$style.segOff]: isOff(seg.s) }]" :style="{ left: `${seg.a}%`, width: `${seg.b - seg.a}%`, '--c': seg.css }" />
-      <i v-for="t in ticks" :key="t" :class="$style.tick" :style="{ left: `${x(t)}%` }" />
       <button v-for="(v, i) in vals" :key="i" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === i }]" :style="{ left: `${x(v)}%` }"
         :aria-label="`${pfx}${CSTEP_NAMES[i + 1]} starts at`" :aria-valuenow="v" :aria-valuetext="chaosText(v)" :title="`${CSTEP_NAMES[i + 1]} from ${chaosText(v)}: drag, or arrow keys`"
         @pointerdown="startDrag(i, $event)" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="drag = null"
         @keydown.right.prevent="bump(i, 1)" @keydown.up.prevent="bump(i, 1)" @keydown.left.prevent="bump(i, -1)" @keydown.down.prevent="bump(i, -1)" />
-    </div>
-    <div :class="$style.scale" aria-hidden="true">
-      <span v-for="t in ticks" :key="t" :style="{ left: `${x(t)}%` }">{{ chaosText(t) }}</span>
     </div>
     <div :class="$style.vals">
       <label v-for="(v, i) in vals" :key="i" :class="$style.val" :style="{ left: `${x(v)}%` }">
@@ -38,12 +31,12 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import LabelPreview from './LabelPreview.vue'
 import { CSTEP_NAMES, currencyFullLook, catColour, stepStarts } from './currency-weights'
 import type { CStep } from './currency-weights'
 import type { CurrencySettings } from './currency-settings'
 import type { Colour, StylePatch } from './edits'
 import { cssColour } from './label-style'
+import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 
 const props = defineProps<{
   // Your settings and the same after Strictness (the prices the ruler shows).
@@ -99,17 +92,14 @@ const vals = computed(() => shown.value.map((v, i) => drag.value?.i === i ? drag
 const lo = computed(() => Math.log10(Math.min(props.gold ? 1 : 0.1, vals.value[0] / 2)))
 const hi = computed(() => Math.log10(Math.max(props.gold ? 1e5 : 150, vals.value[4] * 1.6)))
 const x = (v: number) => (Math.log10(Math.max(v, 1e-3)) - lo.value) / (hi.value - lo.value) * 100
-const ticks = computed(() => [0.1, 1, 10, 100, 1000, 10000, 1e5, 1e6].filter(t => x(t) >= 0 && x(t) <= 100))
 const at = (s: CStep) => s === 0 ? 0 : x(vals.value[s - 1])
 
-function segColour (s: CStep): string {
+// Each step drawn in its label look: text, edge and ground.
+function segCss (s: CStep): Record<string, string> {
   const l = look(s)
-  if (s === 0) return cssColour([...catColour(props.cat, props.c).rgb, 70] as Colour)
-  const bg = l.background
-  const lum = bg ? (bg[0] * 0.3 + bg[1] * 0.59 + bg[2] * 0.11) : 0
-  return cssColour((s < 5 && bg && lum > 90 ? bg : l.text ?? [200, 200, 200, 255]) as Colour)
+  return { color: cssColour(l.text ?? DEFAULT_TEXT), background: cssColour(s === 0 ? [...catColour(props.cat, props.c).rgb, 40] as Colour : l.background ?? DEFAULT_BG), borderColor: l.border ? cssColour(l.border) : 'transparent' }
 }
-const segs = computed(() => STEPS.map(s => ({ s, a: at(s), b: s === 5 ? 100 : at((s + 1) as CStep), css: segColour(s) })))
+const segs = computed(() => STEPS.map(s => ({ s, a: at(s), b: s === 5 ? 100 : at((s + 1) as CStep), css: segCss(s) })))
 
 // Two significant figures under 10c, whole chaos above.
 function round (v: number): number {
@@ -161,27 +151,24 @@ const chaosText = (v: number) => {
 
 <style module>
 .ruler { display: flex; flex-direction: column; padding: 2px 10px 4px; min-width: 34rem; }
-.names { position: relative; height: 50px; }
-.name { position: absolute; white-space: nowrap; }
-.nameBtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; }
-.pen { font-size: var(--w-fs-xs); color: var(--w-accent, #c8a565); opacity: 0; transition: opacity .12s; }
+.nameBtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0 4px; color: inherit; font: inherit; cursor: pointer; min-width: 0; height: 100%; flex: 1; justify-content: center; }
+.pen { font-size: var(--w-fs-xs); opacity: 0; transition: opacity .12s; }
 .nameBtn:hover .pen, .nameBtn:focus-visible .pen, .cur .pen { opacity: 1; }
-.off .nameBtn { opacity: .35; text-decoration: line-through; }
-.name { display: inline-flex; align-items: center; gap: 4px; }
-.eye { width: 10px; height: 10px; border-radius: 50%; padding: 0; border: 1px solid var(--w-gold); background: var(--w-gold); cursor: pointer; flex: none; }
+.eye { width: 9px; height: 9px; border-radius: 50%; padding: 0; margin-left: 4px; border: 1px solid currentColor; background: currentColor; cursor: pointer; flex: none; }
 .eye:hover, .eye:focus-visible { box-shadow: 0 0 0 2px var(--w-accent, #c8a565); outline: none; }
-.eyeOff { background: none; border-color: var(--w-faint); }
-.bar { position: relative; height: 14px; margin-top: 2px; }
-.seg { position: absolute; top: 0; bottom: 0; background: var(--c); border-right: 1px solid #000; }
-.segOff { background: repeating-linear-gradient(45deg, #2a2620 0 4px, #15130f 4px 8px); }
-.tick { position: absolute; top: 9px; bottom: 0; width: 1px; background: rgba(0, 0, 0, .55); }
+.eyeOff { background: none; }
+.bar { position: relative; height: 24px; margin-top: 2px; }
+.seg {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
+  border: 1px solid transparent; box-sizing: border-box; font-family: var(--w-head); font-size: var(--w-fs-sm); text-shadow: none;
+}
+.segOff { opacity: .35; background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px); text-decoration: line-through; }
+.cur { box-shadow: 0 0 0 1px var(--w-fg); z-index: 1; }
 .handle {
-  position: absolute; top: -4px; width: 8px; height: 22px; margin-left: -4px; padding: 0;
+  position: absolute; top: -4px; width: 8px; height: 32px; margin-left: -4px; padding: 0; z-index: 2;
   background: #e8dcc0; border: 1px solid #000; border-radius: 2px; cursor: ew-resize; touch-action: none;
 }
 .handle:hover, .handle:focus-visible, .drag { background: #fff; box-shadow: 0 0 0 2px var(--w-accent, #c8a565); }
-.scale { position: relative; height: 14px; font-size: var(--w-fs-xs); color: var(--w-faint); }
-.scale span { position: absolute; transform: translateX(-50%); }
 .vals { position: relative; height: 22px; }
 .val { position: absolute; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 1px; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
 .num {
