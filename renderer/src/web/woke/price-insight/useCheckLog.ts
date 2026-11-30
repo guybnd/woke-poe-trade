@@ -4,6 +4,7 @@ import type { ItemFilters, FilterOrGroup } from '@/web/price-check/filters/inter
 import { createTradeRequest, SearchResult } from '@/web/price-check/trade/pathofexile-trade'
 import type { Insight } from './insight'
 import { hashKey, logPriceCheck } from './price-log'
+import { isPoe2Data } from '@/assets/data'
 
 // Listings keep arriving for a moment after a search; log once they settle.
 const SETTLE_MS = 2500
@@ -44,7 +45,7 @@ export function useCheckLog (
     const label = itemLabel(props.item)
     const n = insight.value.kept.length
     timer = setTimeout(() => {
-      logPriceCheck({ key: k, league, label, ts: Date.now(), fair: r.fair, low: r.low, high: r.high, n })
+      logPriceCheck({ key: k, league, label, ts: Date.now(), fair: r.fair, low: r.low, high: r.high, n, ...(isPoe2Data() ? { game: 'poe2' as const } : {}) })
     }, SETTLE_MS)
   })
   onUnmounted(() => { clearTimeout(timer) })

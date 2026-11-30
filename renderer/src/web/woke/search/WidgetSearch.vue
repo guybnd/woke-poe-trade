@@ -576,6 +576,25 @@ function commandEntries (): ActionEntry[] {
       add(w, 'Pause or resume the run timer', 'hotkeyPause', timerTarget(w.wmId, 'pause'))
     }
   }
+  // woke: PoE 2 tools' own (poe2/registry.ts).
+  if (isPoe2Data()) {
+    for (const c of poe2Search.value?.poe2Commands() ?? []) {
+      out.push({
+        kind: 'command',
+        id: `c:${c.target}`,
+        name: c.name,
+        sub: 'Do it now',
+        icon: 'fas fa-bolt',
+        keys: c.keys,
+        about: `${c.name}, then back to the game.`,
+        verb: 'Do it',
+        action: () => {
+          Host.selfDispatch({ name: 'MAIN->CLIENT::widget-action', payload: { target: c.target } })
+          close()
+        }
+      })
+    }
+  }
   // Check for updates: the Install & updates page shows the answer on its row.
   out.push({
     kind: 'command',
