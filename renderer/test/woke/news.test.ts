@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEWS, liveNews, newsInGame, newsExpired, markAllNewsSeen, markNewsSeen, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
+import { NEWS, liveNews, newsExpired, markAllNewsSeen, markNewsSeen, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
 import { setNewsOff } from '@/web/woke/tab-bar/news-off'
 import { GOTO_SPOTS, GOTO_TARGETS, NEWS_SPOTS, NO_TABS, gotoSpots, gotoTargets } from '@/web/woke/tab-bar/goto-targets'
 import { NEWS_DEMOS, WHOLE_TOOL, hasShowMe } from '@/web/woke/tab-bar/news-demos'
@@ -65,7 +65,7 @@ describe("What's new lines", () => {
     // Not a release: the fake app, or before the app says its version.
     expect(newsExpired('1.330.21', '0.0.0-test')).toBe(false)
     expect(newsExpired('1.330.21', '0.0.00000')).toBe(false)
-    expect(liveNews('0.0.0-test')).toHaveLength(NEWS.filter(n => newsInGame(n, 'poe1')).length)
+    expect(liveNews('0.0.0-test')).toHaveLength(NEWS.length)
     expect(liveNews('9.0.1')).toEqual([])
   })
 
@@ -149,7 +149,7 @@ describe("What's new lines", () => {
 
   it('players who update see every line until dismissed; a fresh install sees none', () => {
     const updated: WokeModulesConfig = { setupDone: true, off: [] }
-    expect(unseenNews(updated, '0.0.0-test')).toHaveLength(NEWS.filter(n => newsInGame(n, 'poe1')).length)
+    expect(unseenNews(updated, '0.0.0-test')).toHaveLength(NEWS.length)
     markNewsSeen(updated, [NEWS[0].id])
     expect(unseenNews(updated, '0.0.0-test').map(n => n.id)).not.toContain(NEWS[0].id)
     const fresh: WokeModulesConfig = { setupDone: false, off: [] }
