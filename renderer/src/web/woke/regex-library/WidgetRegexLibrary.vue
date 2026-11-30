@@ -117,6 +117,7 @@ import { saveDock } from '../dock/dock'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
 import { folderMenuEntries } from '../shared/folder-menu'
+import { activeGame } from '../game'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = savedListKeys({ copy: true })
@@ -132,8 +133,17 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.wmTitle = 'Regex library'
   props.config.anchor = popupAnchor()
   props.config.enableHotkeys = true
-  props.config.entries = starterEntries()
+  // PoE 1's starters are map and chaos recipe strings: PoE 2 gets its own below.
+  props.config.entries = activeGame.value === 'poe2' ? [] : starterEntries()
   wm.show(props.config.wmId)
+}
+
+// PoE 2's starters (waystones, rares, runes) join the library once, in a
+// "PoE 2" folder. Their own chunk: PoE 1 never loads it.
+if (activeGame.value === 'poe2' && !props.config.poe2Starters) {
+  import('./poe2/starters')
+    .then(m => { if (m.addPoe2Starters(props.config)) saveConfig() })
+    .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
 }
 
 // The edit form's code loads the first time a form opens.
