@@ -11,11 +11,27 @@ function wanted (query: string, phrases: readonly string[]): boolean {
   return phrases.some(p => p.startsWith(q) && q.length >= p.split(' ')[0].length)
 }
 
-const LEAGUE_WORDS = ['league start', 'league end', 'league day', 'league timer', 'countdown']
+const LEAGUE_WORDS = ['league start', 'league end', 'league day', 'league timer', 'next league', 'countdown', '1.0 launch', 'launch']
+
+// PoE 2's 1.0 and its new league: the day only (no hour was given). Move it
+// when the next launch is announced.
+export const NEXT_POE2 = { name: 'Path of Exile 2 1.0', day: Date.UTC(2026, 11, 11) }
 const RECIPE_WORDS = ['vendor recipe', 'recipe', 'reforge', 'reforging bench', '3 to 1', 'three to one']
 
 export const poe2Answers: Lookup = (query, ctx) => {
   const out: LookupCard[] = []
+  if (wanted(query, LEAGUE_WORDS) && NEXT_POE2.day + 86400e3 > ctx.now) {
+    const n = Math.ceil((NEXT_POE2.day - ctx.now) / 86400e3)
+    out.push({
+      id: 'poe2:next-league',
+      group: 'Countdowns',
+      name: n > 0 ? `${NEXT_POE2.name} launches in ${n} day${n === 1 ? '' : 's'}` : `${NEXT_POE2.name} launches today`,
+      sub: 'Launch countdown',
+      icon: 'fas fa-flag-checkered',
+      sections: [{ rows: [{ label: 'Launches', value: new Date(NEXT_POE2.day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }] }],
+      actions: [{ label: 'Announcements', url: 'https://www.pathofexile.com/forum/view-forum/news' }]
+    })
+  }
   const league = ctx.league
   // Standard started years ago: no day count.
   if (wanted(query, LEAGUE_WORDS) && league?.startedAt && league.startedAt <= ctx.now && ctx.now - league.startedAt < 200 * 86400e3) {

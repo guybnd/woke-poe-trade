@@ -225,8 +225,8 @@ describe('PoE 2 answers', () => {
   const DAY = 86400e3
   const ctx = (over: Partial<LookupContext> = {}): LookupContext => ({ price: () => null, items: [], tools: new Set(), divine: null, now: 10 * DAY, league: { name: 'Rise of the Abyssal', startedAt: 7.5 * DAY }, ...over })
   it("says the league's day", () => {
-    expect(poe2Answers('league day', ctx()).find(c => c.group === 'Countdowns')!.name).toBe('Day 3 of Rise of the Abyssal')
-    expect(poe2Answers('league day', ctx({ now: 400 * DAY })).some(c => c.group === 'Countdowns')).toBe(false)
+    expect(poe2Answers('league day', ctx()).find(c => c.id === 'poe2:league-day')!.name).toBe('Day 3 of Rise of the Abyssal')
+    expect(poe2Answers('league day', ctx({ now: 400 * DAY })).some(c => c.id === 'poe2:league-day')).toBe(false)
     expect(poe2Answers('lea', ctx()).some(c => c.group === 'Countdowns')).toBe(false)
   })
   it('explains the Reforging Bench for recipes', () => {
@@ -252,5 +252,14 @@ describe('where to get PoE 2 gems', () => {
   it('shows for the closest gems in a search', () => {
     const cards = search('herald of ice', { wiki: WIKI })
     expect(cards.find(c => c.group === 'Where to get gems')!.name).toBe('Where to get Herald of Ice')
+  })
+})
+
+describe('PoE 2 launch countdown', () => {
+  it('counts the days to 1.0', () => {
+    const at = (now: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now, league: null }).find(c => c.id === 'poe2:next-league')
+    expect(at(Date.UTC(2026, 10, 30, 12))!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
+    expect(at(Date.UTC(2026, 11, 11, 3))!.name).toBe('Path of Exile 2 1.0 launches today')
+    expect(at(Date.UTC(2026, 11, 12, 1))).toBeUndefined()
   })
 })
