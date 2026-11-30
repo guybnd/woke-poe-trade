@@ -201,8 +201,10 @@ export async function execBulkSearch (
     const resultsTag = results.filter(result => result.listing.offers[offer].exchange.currency === tradeTag)
 
     // Only held back when divines shared the search: a chaos-only search has nothing else to show.
+    // woke: any currency after the first one asked (PoE 1: chaos after divines; PoE 2:
+    // divines and chaos after exalts, bulk-sides.ts).
     const loadedOnDemand = (
-      tradeTag === 'chaos' &&
+      tradeTag !== have[0] &&
       have.length > 1 &&
       resultsTag.length < SHOW_RESULTS &&
       query.total > API_FETCH_LIMIT
@@ -217,7 +219,7 @@ export async function execBulkSearch (
       .map(result => toPricingResult(result, opts, offer))
 
     const chaosIsLoaded = (
-      tradeTag === 'divine' &&
+      tradeTag === have[0] &&
       resultsTag.length < results.length &&
       ((results.length - resultsTag.length) >= SHOW_RESULTS || query.total <= API_FETCH_LIMIT)
     )

@@ -1,7 +1,7 @@
 <template>
   <div v-if="!error" class="layout-column min-h-0" style="height: auto;">
     <teleport v-if="improved && verdictSlot" :to="verdictSlot">
-      <bulk-verdict :insight="bulkInsight" :unit="selectedCurr === 'xchgChaos' ? 'c' : 'div'" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" />
+      <bulk-verdict :insight="bulkInsight" :unit="CURR_UNIT[selectedCurr]" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" :exalt-in-chaos="exaltInChaos" />
     </teleport>
     <!-- woke: only for what Faustus's Currency Exchange trades, as in TradeListing (maps aren't). -->
     <div v-if="item.info.exchangeable" :class="$style.legacyMessage">
@@ -12,15 +12,11 @@
         <span v-if="!result" class="text-gray-600">...</span>
         <!-- woke: which currency's offers show, each with how many there are (Guy, 2026-11-24). -->
         <div v-else :class="$style.seg" role="group" aria-label="Offers in">
-          <button type="button" :class="{ [$style.segOn]: selectedCurr === 'xchgChaos' }" :aria-pressed="selectedCurr === 'xchgChaos'"
-            :title="`Offers asking chaos: ${result.xchgChaos.listed.value?.total ?? 'not searched yet, click to search'}`"
-            :disabled="!result.both && !result.xchgChaos.listed.value" @click="pickCurr('xchgChaos')">
-            <img :src="coinSrc('chaos')" :class="$style.segIcon" alt="">Chaos <b>{{ result.xchgChaos.listed.value?.total ?? '?' }}</b>
-          </button>
-          <button type="button" :class="{ [$style.segOn]: selectedCurr === 'xchgStable' }" :aria-pressed="selectedCurr === 'xchgStable'"
-            :title="`Offers asking divines: ${result.xchgStable.listed.value?.total ?? 'not searched yet, click to search'}`"
-            :disabled="!result.both && !result.xchgStable.listed.value" @click="pickCurr('xchgStable')">
-            <img :src="coinSrc('div')" :class="$style.segIcon" alt="">Divine <b>{{ result.xchgStable.listed.value?.total ?? '?' }}</b>
+          <!-- PoE 2 adds Exalted, first and the default (Guy's pick P2 A, 2026-12-01). -->
+          <button v-for="c in sides" :key="c" type="button" :class="{ [$style.segOn]: selectedCurr === c }" :aria-pressed="selectedCurr === c" :data-bulk-side="c"
+            :title="`Offers asking ${CURR_WHAT[c]}: ${result[c].listed.value?.total ?? 'not searched yet, click to search'}`"
+            :disabled="!result.asked.includes(c) && !result[c].listed.value" @click="pickCurr(c)">
+            <img :src="coinSrc(CURR_COIN[c])" :class="$style.segIcon" alt="">{{ CURR_LABEL[c] }} <b>{{ result[c].listed.value?.total ?? '?' }}</b>
           </button>
         </div>
         <span v-if="result" class="ml-1"><online-filter :filters="filters" api="bulk" /></span>
@@ -143,7 +139,12 @@ import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
 import BulkVerdict from '@/web/woke/price-insight/BulkVerdict.vue'
-import { buildBulkInsight, pickBulkMarket, bulkSideWaiting, dropJunkAsks } from '@/web/woke/price-insight/bulk-insight'
+import { buildBulkInsight, pickBulkMarket, pickCheapestMarket, bulkSideWaiting, dropJunkAsks } from '@/web/woke/price-insight/bulk-insight'
+import { CURR_LABEL, CURR_TAG, CURR_UNIT, CURR_WHAT, bulkHave, bulkSides, defaultBulkCurr, ninjaRatio, type BulkCurr } from '@/web/woke/price-insight/bulk-sides'
+import { isPoe2Data } from '@/assets/data'
+import type { CoinUnit } from '@/web/woke/ui/coins'
+
+const CURR_COIN: Record<BulkCurr, CoinUnit> = { xchgChaos: 'chaos', xchgStable: 'div', xchgExalt: 'ex' }
 import { priceView } from '@/web/woke/price-insight/view'
 import { chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { ageTone, shortAge } from '@/web/woke/price-insight/listing-rows'
@@ -168,9 +169,11 @@ function useBulkApi () {
     /** This side's own search is running. */
     loading: Ref<boolean>
   }
-  type BulkSearchExtended = Record<'xchgChaos' | 'xchgStable', BulkSide> & {
-    /** The first search asked for both currencies (not a Chaos or Divine Orb). */
+  type BulkSearchExtended = Record<BulkCurr, BulkSide> & {
+    /** The first search asked for more than one currency (not a Chaos or Divine Orb). */
     both: boolean
+    /** The sides a search can ask for: not the item's own currency. */
+    asked: BulkCurr[]
   }
 
   let searchId = 0
@@ -185,11 +188,8 @@ function useBulkApi () {
       result.value = null
 
       // override, because at league start many players set wrong price, and this breaks optimistic search
-      const have = (item.info.refName === 'Chaos Orb')
-        ? ['divine']
-        : (item.info.refName === 'Divine Orb')
-            ? ['chaos']
-            : ['divine', 'chaos']
+      // woke: PoE 2 asks exalts too (bulk-sides.ts).
+      const have = bulkHave(item.info.refName, isPoe2Data())
 
       // woke: a search still waiting its turn when another item is checked isn't sent.
       const optimisticSearch = await execBulkSearch(
@@ -198,7 +198,9 @@ function useBulkApi () {
         result.value = {
           xchgStable: getResultsByHave(item, filters, optimisticSearch, 'divine'),
           xchgChaos: getResultsByHave(item, filters, optimisticSearch, 'chaos'),
-          both: have.length > 1
+          xchgExalt: getResultsByHave(item, filters, optimisticSearch, 'exalted'),
+          both: have.length > 1,
+          asked: (Object.keys(CURR_TAG) as BulkCurr[]).filter(c => have.includes(CURR_TAG[c]))
         }
       }
     } catch (err) {
@@ -211,7 +213,7 @@ function useBulkApi () {
     item: ParsedItem,
     filters: ItemFilters,
     preloaded: Array<BulkSearch | null>,
-    have: 'divine' | 'chaos'
+    have: 'divine' | 'chaos' | 'exalted'
   ) {
     const _result = shallowRef(
       preloaded.some(res => res?.haveTag === have)
@@ -236,11 +238,11 @@ function useBulkApi () {
           if (_searchId !== searchId) return
           _result.value = shallowReactive(found)
           items.value = _result.value.listed
-          const otherHave = (have === 'divine')
-            ? result.value!.xchgChaos.listed.value
-            : result.value!.xchgStable.listed.value
           // The first search's count for the other side was a guess: it's
-          // everything that search found less this side.
+          // everything that search found less this side. (With three sides, as
+          // in PoE 2, how the rest splits isn't known, so the guesses stay.)
+          const others = result.value!.asked.filter(c => CURR_TAG[c] !== have)
+          const otherHave = others.length === 1 ? result.value![others[0]].listed.value : null
           if (otherHave && result.value!.both) otherHave.total = Math.max(0, otherHave.queryTotal - found.total)
         } catch (err) {
           if (_searchId !== searchId) return
@@ -270,14 +272,14 @@ interface MarketRatio extends Pick<PricingResult, 'exchangeAmount' | 'itemAmount
 }
 
 function useMarketRatioFinder () {
-  type MarketRatioMap = Record<'xchgChaos' | 'xchgStable', MarketRatio | undefined>
+  type MarketRatioMap = Partial<Record<BulkCurr, MarketRatio>>
 
   const { selected: defaultLeague } = useLeagues()
-  const { findPriceByQuery, xchgRate } = usePoeninja()
-  const marketRatio = shallowRef<MarketRatioMap>({ xchgChaos: undefined, xchgStable: undefined })
+  const { findPriceByQuery, xchgRate, exaltRate } = usePoeninja()
+  const marketRatio = shallowRef<MarketRatioMap>({})
 
   function find (item: ParsedItem, filters: ItemFilters): void {
-    marketRatio.value = { xchgChaos: undefined, xchgStable: undefined }
+    marketRatio.value = {}
 
     if (filters.trade.league !== defaultLeague.value?.id) return
 
@@ -285,35 +287,16 @@ function useMarketRatioFinder () {
     const priceEntry = detailsId && findPriceByQuery(detailsId)
     if (!priceEntry) return
 
-    let xchgChaos: MarketRatio | undefined
+    const out: MarketRatioMap = {}
+    const ratio = (each: number, curr: BulkCurr): MarketRatio => ({ id: 'market-ratio', marketRatio: true, ...ninjaRatio(each, curr) })
+    // Chaos (and PoE 2's exalts) only for what's under about a divine.
     if (priceEntry.chaos < ((xchgRate.value || 9999) * 1.06)) {
-      let price: number
-      let items: number
-      if (priceEntry.chaos > 4) {
-        price = priceEntry.chaos
-        items = 1
-      } else {
-        price = (priceEntry.chaos > 1) ? 20 : 10
-        items = price / priceEntry.chaos
-      }
-      xchgChaos = { id: 'market-ratio', marketRatio: true, exchangeAmount: price, itemAmount: items }
+      out.xchgChaos = ratio(priceEntry.chaos, 'xchgChaos')
+      if (isPoe2Data() && exaltRate.value) out.xchgExalt = ratio(priceEntry.chaos / exaltRate.value, 'xchgExalt')
     }
+    if (xchgRate.value !== undefined) out.xchgStable = ratio(priceEntry.chaos / xchgRate.value, 'xchgStable')
 
-    let xchgStable: MarketRatio | undefined
-    if (xchgRate.value !== undefined) {
-      let price: number
-      let items: number
-      if (priceEntry.chaos > (xchgRate.value * 0.94)) {
-        price = priceEntry.chaos / xchgRate.value
-        items = 1
-      } else {
-        price = (priceEntry.chaos > (xchgRate.value * 0.2)) ? 2 : 1
-        items = price * (xchgRate.value / priceEntry.chaos)
-      }
-      xchgStable = { id: 'market-ratio', marketRatio: true, exchangeAmount: price, itemAmount: items }
-    }
-
-    marketRatio.value = { xchgChaos, xchgStable }
+    marketRatio.value = out
   }
 
   return { marketRatio: readonly(marketRatio), find }
@@ -341,24 +324,29 @@ export default defineComponent({
 
     const showBrowser = inject<(url: string) => void>('builtin-browser')!
 
-    const selectedCurr = shallowRef<'xchgChaos' | 'xchgStable'>('xchgChaos')
+    const poe2 = isPoe2Data()
+    const sides = bulkSides(poe2)
+    const selectedCurr = shallowRef<BulkCurr>(defaultBulkCurr(poe2))
     // woke: poe.ninja's price in a side's currency, for the verdict and to drop junk asks (WOKEPOET-479, 768).
     const poeninja = usePoeninja()
     const { selected: selectedLeague } = useLeagues()
-    function ninjaIn (curr: 'xchgChaos' | 'xchgStable'): number | null {
+    // One of a side's currency in chaos (unknown: undefined).
+    function currInChaos (curr: BulkCurr): number | undefined {
+      return curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? poeninja.xchgRate.value : poeninja.exaltRate.value
+    }
+    function ninjaIn (curr: BulkCurr): number | null {
       if (props.filters.trade.league !== selectedLeague.value?.id) return null
       const q = exactDetailsId(props.item)
       const chaos = (chaosOrbRow(props.item, poeninja.xchgRate.value) ?? (q ? poeninja.findPriceByQuery(q) : null))?.chaos
       if (!chaos) return null
-      if (curr === 'xchgChaos') return chaos
-      const rate = poeninja.xchgRate.value
+      const rate = currInChaos(curr)
       return rate ? chaos / rate : null
     }
     // A side's offers without the stray notes far over poe.ninja (Guy's pick Z, WOKEPOET-768).
-    const sideOffers = (curr: 'xchgChaos' | 'xchgStable', listed: readonly PricingResult[]) => dropJunkAsks(listed, ninjaIn(curr))
+    const sideOffers = (curr: BulkCurr, listed: readonly PricingResult[]) => dropJunkAsks(listed, ninjaIn(curr))
     // woke: once you pick a currency, the price comparison leaves it alone.
     let userPicked = false
-    function pickCurr (curr: 'xchgChaos' | 'xchgStable') {
+    function pickCurr (curr: BulkCurr) {
       userPicked = true
       selectedCurr.value = curr
       result.value?.[curr].load()
@@ -489,27 +477,32 @@ export default defineComponent({
       return sideOffers(selectedCurr.value, result.value[selectedCurr.value].listedLazy.value).dropped
     })
     // woke: both currencies' offers, to lead with the cheaper (WOKEPOET-487).
-    const sideInsight = (curr: 'xchgChaos' | 'xchgStable') => computed(() => {
+    const sideInsight = (curr: BulkCurr) => computed(() => {
       const listed = result.value?.[curr].listed.value?.listed
       return listed ? buildBulkInsight(sideOffers(curr, listed).kept, need.value) : null
     })
-    const insights = { xchgChaos: sideInsight('xchgChaos'), xchgStable: sideInsight('xchgStable') }
+    const insights = { xchgChaos: sideInsight('xchgChaos'), xchgStable: sideInsight('xchgStable'), xchgExalt: sideInsight('xchgExalt') }
     // woke: the first search is all there is to compare: a side it held back loads only on a click,
     // so the cheaper side is told only when both came back; otherwise the loaded side leads.
     const bulkInsight = computed(() => {
       if (!slowdown.isReady.value || !result.value) return null
       return buildBulkInsight(listedNow.value, need.value)
     })
-    const otherMarket = computed(() => {
-      if (!bulkInsight.value) return null
-      const curr = selectedCurr.value === 'xchgChaos' ? 'xchgStable' : 'xchgChaos'
-      const unit = curr === 'xchgChaos' ? 'c' : 'div'
+    // The other sides (one in PoE 1, two in PoE 2), each as the verdict compares it.
+    function otherSide (curr: BulkCurr) {
+      const unit = CURR_UNIT[curr]
       const side = result.value?.[curr]
       if (side?.failed.value) return { unit, failed: true }
       // The first search held this side back: it costs a search, so it waits for a click.
       if (result.value?.both && side && side.listed.value == null && !side.loading.value) return { unit, unsearched: true }
       const insight = insights[curr].value
       return insight ? { unit, fair: insight.fair, sellers: insight.sellers } : null
+    }
+    const otherMarket = computed(() => {
+      if (!bulkInsight.value || !result.value) return null
+      if (!poe2) return otherSide(selectedCurr.value === 'xchgChaos' ? 'xchgStable' : 'xchgChaos')
+      return sides.filter(c => c !== selectedCurr.value && result.value!.asked.includes(c))
+        .map(otherSide).filter((o): o is NonNullable<typeof o> => o != null)
     })
 
     // woke: real rows only once loaded, with placeholder rows until then.
@@ -524,17 +517,21 @@ export default defineComponent({
       userPicked = false
     })
     watch(() => result.value
-      ? pickBulkMarket(
-          { insight: insights.xchgChaos.value, total: result.value.xchgChaos.listed.value?.total ?? null },
-          { insight: insights.xchgStable.value, total: result.value.xchgStable.listed.value?.total ?? null },
-          poeninja.xchgRate.value)
+      ? (poe2
+          ? pickCheapestMarket(sides.filter(c => result.value!.asked.includes(c)).map(c => ({
+              market: c, insight: insights[c].value, total: result.value![c].listed.value?.total ?? null, inChaos: currInChaos(c)
+            })))
+          : pickBulkMarket(
+            { insight: insights.xchgChaos.value, total: result.value.xchgChaos.listed.value?.total ?? null },
+            { insight: insights.xchgStable.value, total: result.value.xchgStable.listed.value?.total ?? null },
+            poeninja.xchgRate.value))
       : null,
     (market) => {
       if (market && !userPicked) selectedCurr.value = market
     }, { immediate: true })
 
     function makeTradeLink (_have?: string[]) {
-      const have = _have ?? ((selectedCurr.value === 'xchgStable') ? ['divine'] : ['chaos'])
+      const have = _have ?? [CURR_TAG[selectedCurr.value]]
       const httpPostBody = createTradeRequest(props.filters, props.item, have)
       const httpGetQuery = { exchange: httpPostBody.query }
       return `https://${getTradeEndpoint()}${tradeSitePath('exchange', props.filters.trade.league)}?q=${JSON.stringify(httpGetQuery)}`
@@ -585,9 +582,15 @@ export default defineComponent({
       bulkInsight,
       otherMarket,
       // woke: every price says its currency (WOKEPOET-487).
-      unitIcon: computed(() => coinSrc(selectedCurr.value === 'xchgChaos' ? 'chaos' : 'div')),
-      unitName: computed(() => selectedCurr.value === 'xchgChaos' ? 'chaos' : 'divine'),
+      unitIcon: computed(() => coinSrc(CURR_COIN[selectedCurr.value])),
+      unitName: computed(() => CURR_TAG[selectedCurr.value]),
       divineInChaos: computed(() => poeninja.xchgRate.value ?? null),
+      exaltInChaos: computed(() => poe2 ? poeninja.exaltRate.value ?? null : null),
+      sides,
+      CURR_UNIT,
+      CURR_LABEL,
+      CURR_WHAT,
+      CURR_COIN,
       pickCurr,
       selectedFailed: computed(() => result.value?.[selectedCurr.value].failed.value === true && !result.value[selectedCurr.value].listed.value),
       retrySide: () => result.value?.[selectedCurr.value].load(),
