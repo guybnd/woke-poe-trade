@@ -50,7 +50,12 @@ export type LookupAction =
   // Opens one of your saved items in its tool (shared/saved-open).
   { label: string, open: { tool: string, id: string } } |
   // Opens a price check on this item text, as if it was copied in game.
-  { label: string, priceCheck: string }
+  { label: string, priceCheck: string } |
+  // Opens a price check on an item by its name, as the item menu's Price
+  // check does (a white base, a stack, a unique by name).
+  { label: string, checkItem: { name: string, namespace: string } } |
+  // Searches your stash in game for this text.
+  { label: string, stash: string }
 
 export interface LookupCard {
   // Unique within the palette's results.
@@ -67,6 +72,21 @@ export interface LookupCard {
   actions: LookupAction[]
   // Hovering the result shows this item's tooltip.
   tip?: { name: string, type?: string, content?: TipContent }
+  // A card that is an item (PoE 2's item cards): the detail pane shows the
+  // item buttons PoE 1's item rows have, and their keys work on it. `actions`
+  // then holds what Enter does (its price check).
+  item?: CardItem
+}
+
+export interface CardItem {
+  name: string
+  namespace: string
+  // Trade site search, or null without a league.
+  trade: string | null
+  wiki: string
+  db: string
+  // The database site's name on its button ("poe2db").
+  dbName: string
 }
 
 export interface LookupContext {

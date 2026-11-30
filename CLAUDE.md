@@ -26,3 +26,7 @@ Guy's standing rule: a PR that adds a feature a player would want to know about 
 - Bug fixes and polish don't get a line. Expired lines can be taken out of `NEWS` whenever convenient.
 - `renderer/test/woke/news.test.ts` checks that every line is well formed, that its `goto` is a real tab, its spot is on that tab and its `settingsPage` is a real page. Each Show me click and the jump it makes are written to the app log as `[ui]` lines (Settings › Debug, and the log in Report an issue). Tests read `NEWS` instead of counting lines, so adding one breaks nothing.
 - One feature, one line: a tool can have several (Net worth has several), and each shows on its own in the dock.
+
+# Release notes: one file per pull request
+
+A PR's user-facing note goes in its own file, `release-notes/<branch>.md` (one Markdown bullet), never in `release-next-notes.md`. A shared file put every open PR in conflict with each merge, and each conflict cost a master merge and a full CI run. `release-next-notes.md` keeps the notes from before; `node scripts/release-notes.mjs` prints them all for a release (see `release-notes/README.md`).

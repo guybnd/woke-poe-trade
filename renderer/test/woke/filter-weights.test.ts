@@ -103,6 +103,10 @@ function randomRanks (r: () => number, bases: BaseRow[]): Record<string, RankKey
 
 function on (change: (w: WeightSettings) => void = () => {}): WeightSettings {
   const w = defaultWeights()
+  // The pre-ladder Strict line and steps (+20/+40/+60/+80): these tests are
+  // about scores, not where Strictness puts the steps.
+  w.need = 4
+  w.loud = [16, 64, 256]
   w.on = true
   change(w)
   return w
