@@ -183,14 +183,17 @@
 
     <template #footer>
       <div class="flex items-center gap-2 w-full">
-        <span class="text-xs grow min-w-0 truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="canUndo && lastStep ? lastStep : undefined" data-filter-card-status>
-          {{ store.error.value ?? (store.dirty.value ? (canUndo && lastStep ? `Unsaved: ${lastStep}` : 'Unsaved changes') : (store.pendingReload.value ? 'Saved, not in the game until you reload' : (store.lastSaved.value ? 'Saved' : ''))) }}
+        <!-- The editor's footer (Guy's layout A): Unsaved · N changes, the list on hover. -->
+        <span class="text-xs grow min-w-0 truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="store.dirty.value && unsavedList ? unsavedList : undefined" data-filter-card-status>
+          <template v-if="store.error.value">{{ store.error.value }}</template>
+          <template v-else-if="store.dirty.value">Unsaved · <u :class="$style.chg">{{ unsavedCount }}</u></template>
+          <template v-else>{{ store.pendingReload.value ? 'Saved, not in the game until you reload' : (store.lastSaved.value ? 'Saved' : '') }}</template>
         </span>
         <!-- Undo with its key, while there's a change (Guy's U2, 2026-11-29). -->
         <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${lastStep}`" data-filter-card-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
         <!-- Go to rule opens the editor, and Save + reload reloads (Guy's M4). -->
         <WButton v-if="!canGoTo" size="sm" variant="ghost" @click="emit('open-editor')">Open editor</WButton>
-        <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-card-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}</WButton>
+        <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-card-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }} <WKbd keys="Ctrl + S" /></WButton>
       </div>
     </template>
   </WPanel>
@@ -657,6 +660,12 @@ const goToLabel = computed(() => {
   const b = ruleMatch.value.final?.block
   return b ? placeOf(b) : 'its rule'
 })
+// Since the last save, the editor's list (store.unsavedSteps): the count, and the names on hover.
+const unsavedCount = computed(() => {
+  const n = props.store.unsavedSteps.value.length || 1
+  return `${n} change${n === 1 ? '' : 's'}`
+})
+const unsavedList = computed(() => props.store.unsavedSteps.value.slice(0, 12).map(x => x.label).join('\n'))
 function goToRule () {
   const b = ruleMatch.value.final?.block
   if (!b?.type || !b.tier || b.tier.startsWith('#')) { emit('open-editor'); return }
@@ -720,6 +729,7 @@ function unknownKeys (m: BlockMatch): string[] {
 </script>
 
 <style module>
+.chg { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .body {
   display: flex;
   flex-direction: column;

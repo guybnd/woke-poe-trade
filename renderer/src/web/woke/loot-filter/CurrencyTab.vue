@@ -214,7 +214,7 @@
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
           <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
-          <div v-if="sel === r.it.name" :class="$style.rowBody" data-currency-editor>
+          <div v-if="sel === r.it.name" :class="$style.rowBody" data-currency-editor data-goto-spot="loot-kit">
             <CurrencyCard :store="store" :config="config" :name="r.it.bt ?? r.it.name" :stack="r.it.full" :row="baseByName.get(r.it.name) ?? r.it" in-row />
           </div>
         </template>

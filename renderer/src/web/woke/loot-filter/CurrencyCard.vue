@@ -6,24 +6,23 @@
        lands, its price (click to type your own), the ruler (drag the needle
        for the bias), why, every unique the base can be, and what decides. -->
   <div v-if="it" ref="cardEl" :class="$style.card" tabindex="-1" :data-currency-card="it.name">
-    <div :class="$style.box" data-currency-card-rule>
-      <div :class="$style.crumb" role="group" aria-label="What your changes cover">
-        <span class="w-dim">Rule:</span>
-        <span :class="[$style.cr, $style.ro]" title="All loot: its steps and Strictness change on the Loot tab">Loot</span>
-        <span class="w-faint">›</span>
-        <button type="button" :class="[$style.cr, { [$style.on]: level === 'sec' }]" :aria-pressed="level === 'sec'" :title="`Change every item in ${catName}`" data-currency-card-level="sec" @click="level = 'sec'">{{ catName }}</button>
-        <span class="w-faint">›</span>
-        <button type="button" :class="[$style.cr, { [$style.on]: level === 'item' }]" :aria-pressed="level === 'item'" :title="`Change just ${it.name}`" data-currency-card-level="item" data-no-item-tip="the item the player is checking, which they are hovering in game" @click="level = 'item'">{{ it.name }}</button>
-        <WInfo :text="LEVEL_HELP" />
-      </div>
-      <div :class="$style.line">
-        <span class="w-dim">Show it</span>
-        <StateChip :model-value="chipValue" :options="chipOptions" title="Show it" :dflt="level === 'sec' ? sectionMode({ catMode: {} }, it.cat) : 'auto'" data-currency-card-mode :data-currency-card-at="atStep" @update:model-value="pickChip" />
-        <WInfo :text="MODE_HELP" />
-      </div>
+    <!-- Guy's layout A (2026-11-30): the rule path, every level, a dot where
+         one is Custom; then the row's own line: Show it, the label, where it
+         lands, the price. -->
+    <div :class="$style.crumb" role="group" aria-label="What your changes cover" data-currency-card-rule>
+      <span :class="[$style.cr, $style.ro]" title="All loot: its steps and Strictness change on the Loot tab" data-currency-card-level="all"><i class="fas fa-lock" aria-hidden="true" /> All loot</span>
+      <span class="w-faint">›</span>
+      <span :class="[$style.cr, $style.ro]" :title="`${pageName}: its steps change on the Loot tab${pageCustom ? ' (Custom)' : ''}`" data-currency-card-level="page">{{ pageName }}<i v-if="pageCustom" :class="$style.dot" aria-label="Custom" /></span>
+      <span class="w-faint">›</span>
+      <button type="button" :class="[$style.cr, { [$style.on]: level === 'sec' }]" :aria-pressed="level === 'sec'" :title="`Change every item in ${catName}${secCustom ? ' (Custom)' : ''}`" data-currency-card-level="sec" @click="level = 'sec'">{{ catName }}<i v-if="secCustom" :class="$style.dot" aria-label="Custom" /></button>
+      <span class="w-faint">›</span>
+      <button type="button" :class="[$style.cr, { [$style.on]: level === 'item' }]" :aria-pressed="level === 'item'" :title="`Change just ${it.name}${itemCustom ? ' (Custom)' : ''}`" data-currency-card-level="item" data-no-item-tip="the item the player is checking, which they are hovering in game" @click="level = 'item'">{{ it.name }}<i v-if="itemCustom" :class="$style.dot" aria-label="Custom" /></button>
+      <WInfo :text="LEVEL_HELP" />
     </div>
 
     <div :class="$style.verdict">
+      <StateChip :model-value="chipValue" :options="chipOptions" title="Show it" :dflt="level === 'sec' ? sectionMode({ catMode: {} }, it.cat) : 'auto'" data-currency-card-mode :data-currency-card-at="atStep" @update:model-value="pickChip" />
+      <WInfo :text="MODE_HELP" />
       <!-- The label parts pop up on hover of the label or its answer only. -->
       <span :class="$style.head" tabindex="0" data-parts-hover data-currency-card-head>
         <LabelPreview :text="stackN > 1 ? `${stackN}x ${it.name}` : it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
@@ -185,7 +184,7 @@ const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
 - **Always show**: at least Small, whatever the price, or at a step you pick.
 - **Always hide**: never shows in maps.`
-const LEVEL_HELP = `The highlighted step is what your changes cover.
+const LEVEL_HELP = `The rule path: All loot › page › section › item. The highlighted level is what your changes cover; a dot marks a level that is Custom.
 - Click the section to change every item in it, and the item to come back down.
 - Loot (All loot: its steps and Strictness) changes only on the Loot tab.`
 const BIAS_HELP = `Price bias: drag the needle on the ruler, and the item counts as that price, so it shows louder or quieter.
@@ -468,6 +467,18 @@ const ghostAt = computed(() => {
   if (markAt.value == null || !i || Math.abs(liveMult.value - 1) < 1e-9) return null
   return xOf(sc.value, pileWorth({ chaos: base.value * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1]))
 })
+// The rule path's levels and which are Custom (a dot).
+const PAGE_NAME: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Flasks' }
+const pageName = computed(() => PAGE_NAME[kindOf(it.value?.cat ?? '')] ?? 'Loot')
+const pageCustom = computed(() => {
+  const k = kindOf(it.value?.cat ?? '')
+  return !!cfg.value.offBy[k]?.length || !!cfg.value.rulers?.[k]
+})
+const secCustom = computed(() => {
+  const c = it.value?.cat ?? ''
+  return secMode.value !== sectionMode({ catMode: {} }, c) || cfg.value.bias[c] != null || !!cfg.value.offBy[c]?.length || !!ownRuler.value || !!cfg.value.cats[c]
+})
+const itemCustom = computed(() => Object.keys(edit.value).length > 0)
 const biasTip = computed(() => `Price bias: ${level.value === 'item' ? it.value?.name : `every item in ${catName.value}`} counts at ${livePct.value}% of its price${livePct.value === 100 ? '' : ' (Custom)'}. Drag the needle to change it`)
 // The answer: where it lands. Why is the line under the ruler.
 const isFaint = computed(() => !!it.value && faintOn(cfg.value, props.store.doc.value?.strictness ?? null) && !forcedHidden(it.value, cfg.value))
@@ -684,6 +695,7 @@ function chaosText (v: number): string {
 <style module>
 .card { display: flex; flex-direction: column; gap: 8px; outline: none; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+.dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--w-gold); vertical-align: middle; }
 .crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--w-fs-sm); }
 .cr { padding: 1px 7px; border: 1px solid transparent; border-radius: var(--w-r-sm); background: none; color: var(--w-gold); font: inherit; cursor: pointer; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr:hover { border-color: var(--w-gold); }

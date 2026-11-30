@@ -5,7 +5,7 @@
        it) with Show it; where it lands and its score; the ruler (drag the
        needle through the base ranks); what decides when it isn't the score;
        the ranks; every part of the score, each opening to all its options. -->
-  <WPanel ref="panel" :keys="windowKeys.help" title="Filter rule for this item" size-key="score" width="29rem" max-height="85vh">
+  <WPanel ref="panel" :keys="windowKeys.help" title="Filter rule for this item" size-key="score" width="27rem" max-height="85vh">
     <!-- The first Alt+F's three cards (filter-tour.ts, Guy's F1). -->
     <TourCard v-if="altfTour" :steps="ALTF_TOUR_STEPS" :tour="ALTF_TOUR" label="Alt+F tour" :scope="`#widget-${config.wmId} `" need-first data-altf-tour @end="altfTour = false" />
     <div v-if="view" :class="$style.body" :data-score-flask="flask ? '' : undefined" data-score-card>
@@ -18,8 +18,7 @@
 
       <div :class="$style.box" data-score-rule>
         <div :class="$style.crumb" role="group" aria-label="What your changes cover">
-          <span class="w-dim">Rule:</span>
-          <span :class="[$style.cr, $style.ro]" title="All loot: its steps and Strictness change on the Loot tab">Loot</span>
+          <span :class="[$style.cr, $style.ro]" title="All loot: its steps and Strictness change on the Loot tab"><i class="fas fa-lock" aria-hidden="true" /> All loot</span>
           <span class="w-faint">›</span>
           <button type="button" :class="[$style.cr, { [$style.on]: level === 'all' }]" :aria-pressed="level === 'all'" data-score-level="all" @click="level = 'all'">{{ flask ? 'Flasks' : 'Rare gear' }}</button>
           <template v-if="baseName">
@@ -30,7 +29,7 @@
         </div>
         <div v-if="level === 'base' && canMode" :class="$style.line">
           <span class="w-dim">Show it</span>
-          <ModeTrack :model-value="baseMode" :options="MODES" data-score-mode @update:model-value="setBaseMode" />
+          <StateChip :model-value="baseMode" :options="MODES" title="Show it" dflt="auto" data-score-mode @update:model-value="setBaseMode" />
           <WInfo :text="MODE_HELP" />
         </div>
         <label v-if="level === 'all'" :class="$style.line">
@@ -107,8 +106,8 @@
 // lands against the line, and what to change to move it.
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { WButton, WInfo, WPanel } from '../ui'
-import ModeTrack from './ModeTrack.vue'
-import type { ModeOption } from './ModeTrack.vue'
+import StateChip from './StateChip.vue'
+import type { ChipOption } from './StateChip.vue'
 import LabelPreview from './LabelPreview.vue'
 import LabelParts from './LabelParts.vue'
 import type { LabelPart } from './LabelParts.vue'
@@ -127,7 +126,7 @@ import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
 import { FLASK_ILVL, FLASK_QUALITY, FLASK_RANKS, flaskLoud, flaskRank, flaskWeight } from './flask-weights'
 import type { BaseMode, RankKey } from './weight-settings'
-import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
+import { MODE_ICONS, MODE_WORDS } from './section-modes'
 import { STEP_CSS, STEP_SHORT } from './score-steps'
 import { readStyle } from './edits'
 import { cssColour } from './label-style'
@@ -328,7 +327,8 @@ const level = ref<'all' | 'base'>(baseName.value ? 'base' : 'all')
 // Show it is for a rare's base (flasks keep their rank only).
 const canMode = computed(() => !flask.value && props.facts.rarity === 'Rare' && !!baseName.value)
 // The currency card's track (Guy's R2, 2026-11-29): By score has a score icon, not price coins.
-const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By score' : MODE_WORDS[v], icon: v === 'auto' ? 'fas fa-star-half-alt' : MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-score-mode-${v}`]: '' } }))
+// Show it, the same dropdown chip as the Alt+F card's (Guy's G1 + M2): By score for rares.
+const MODES: ChipOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By score' : MODE_WORDS[v], icon: v === 'auto' ? 'fas fa-star-half-alt' : MODE_ICONS[v], dot: v === 'auto' ? 'var(--w-gold)' : v === 'always' ? 'var(--w-up, #6fbf5a)' : 'var(--w-down)' }))
 const baseMode = computed<'auto' | BaseMode>(() => (canMode.value && w.value.bases[baseName.value!]) || 'auto')
 function setBaseMode (v: string) {
   const name = baseName.value

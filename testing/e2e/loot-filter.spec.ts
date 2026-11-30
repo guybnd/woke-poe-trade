@@ -1468,13 +1468,15 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
   await overlay.snap('currency card, off')
   // The footer names the item's change, and Undo is offered for it.
-  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb: Always hide')
+  // The editor's footer (layout A): Unsaved · 1 change, the change named on hover.
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved · 1 change')
+  await expect(page.locator('[data-filter-card-status]')).toHaveAttribute('title', /Chaos Orb: Always hide/)
   await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
   await showIt(/^By price estimate/)
   // Back where it was: that's the undo, so no Undo is left to offer, and
   // none of the steps from before the card opened.
   await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
-  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved:')
+  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved')
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
   await showIt(/^Always hide/)
@@ -1491,7 +1493,7 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(card.locator('[data-currency-card-mode]')).toHaveAttribute('data-currency-card-at', '4')
   // The footer names the last change beside Undo (Guy's U2).
   await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
-  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved:')
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved ·')
   // Ctrl + Z on the card undoes it.
   await page.keyboard.press('Control+z')
   // (12 Chaos is 12c: Big from 10c on every level now, so the pile itself
@@ -1515,7 +1517,7 @@ test('Currency weights: Alt + F, By price estimate on an item beats the section 
   await chip.click()
   await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
   await expect(chip).toContainText('By price estimate')
-  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb')
+  await expect(page.locator('[data-filter-card-status]')).toHaveAttribute('title', /Chaos Orb/)
   // The section still says Always show.
   await card.locator('[data-currency-card-level="sec"]').click()
   await expect(chip).toContainText('Always show')
@@ -1567,11 +1569,13 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(page.locator('[data-label-parts] [data-label-part="ground"]')).toBeVisible()
   await overlay.snap('score card, why this look')
   // Show it on the base: Always hide hides it and says what decides.
-  await page.locator('[data-score-mode-off]').click()
+  await page.locator('[data-score-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
   await expect(page.locator('[data-score-answer]')).toContainText('Hidden')
   await expect(page.locator('[data-score-decides]')).toContainText('Always hide')
   await overlay.snap('score card, base set to Always hide')
-  await page.locator('[data-score-mode-auto]').click()
+  await page.locator('[data-score-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^By score/ }).click()
   await expect(page.locator('[data-score-decides]')).toHaveCount(0)
   // A score row opens to all its options; on the base level they can't be changed.
   await page.locator('[data-score-open="t4"]').click()
