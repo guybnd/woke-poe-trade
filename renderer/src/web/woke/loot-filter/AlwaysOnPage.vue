@@ -2,7 +2,7 @@
   <!-- Always on (Guy's pick A1, 2026-11-29): what Strictness and prices don't
        decide, from every page, with Reset on what you set. Tidy-up C
        (2026-11-30): by page, art and a reason icon per row, detail on hover. -->
-  <div :class="$style.wrap" class="w-scroll" data-always-on>
+  <div :class="[$style.wrap, { [$style.wide]: unfolded.size }]" class="w-scroll" data-always-on>
     <div :class="$style.head">
       <span :class="$style.title">Always on</span>
       <WInfo text="Strictness and prices don't decide these: they show (or hide) whatever an item's price says." />
@@ -24,7 +24,11 @@
       <div :class="$style.gh" data-no-item-tip="a loot page's name, not an item">
         <WIcon v-if="p.art" :item="p.art" size="sm" :fallback="REASON.default.icon" /><span>{{ p.name }}</span><span :class="$style.n">{{ p.rows.length }}</span>
       </div>
-      <div v-for="r in p.rows" :key="r.key" :class="$style.row" :data-always-row="r.key" @contextmenu="onMenu($event, r)">
+      <template v-for="r in p.rows" :key="r.key">
+      <div :class="$style.row" :data-always-row="r.key" @contextmenu="onMenu($event, r)">
+        <!-- 1A (Guy 2026-11-30): a section unfolds its own rows here. -->
+        <button v-if="canUnfold(r)" type="button" class="w-icon-btn" :class="$style.caret" :aria-expanded="unfolded.has(r.key)" :aria-label="`${unfolded.has(r.key) ? 'Fold' : 'Unfold'} ${r.name}`" :title="unfolded.has(r.key) ? 'Fold' : 'Unfold its rows here'" data-always-unfold @click="toggleUnfold(r)"><i :class="unfolded.has(r.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true" /></button>
+        <span v-else :class="$style.caret" />
         <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" role="img" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="`${REASON[r.reason].word}: ${r.why}`" />
         <WIcon v-if="r.art" :item="r.art" size="sm" fallback="fas fa-square" />
         <button v-if="r.item && r.open" v-item-tip="{ name: r.art ?? r.item }" type="button" :class="$style.name" :aria-label="`Open ${r.item} on its page. ${r.why}`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
@@ -39,6 +43,8 @@
         <span v-else-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="r.why">{{ CSTEP_NAMES[r.step] }}</span>
         <button v-if="r.mine && r.reset" type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset: back to what Strictness and prices say for ${r.item ?? r.name}`" :aria-label="`Reset ${r.item ?? r.name}`" @click="resetAlways(c, r)"><i class="fas fa-undo" aria-hidden="true" /></button>
       </div>
+      <CurrencyTab v-if="unfolded.has(r.key)" :class="$style.unfold" :store="store" :config="config" :kind="r.kind" :only-cat="r.cat" :data-always-unfolded="r.cat" />
+      </template>
     </section>
     <!-- O1: pages and sections with their own steps fold into one row. -->
     <div v-if="view.steps.length" :class="[$style.group, $style.row, $style.stepsRow]" data-always-row="ownsteps" :title="stepsTip">
@@ -52,7 +58,7 @@
 
 <script setup lang="ts">
 import { LOOT_STEP_CSS } from './step-css'
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { WChip, WEmpty, WIcon, WInfo, openMenu, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui/layer'
 import StateChip from './StateChip.vue'
@@ -75,6 +81,15 @@ const emit = defineEmits<{
   (e: 'open', at: { kind: LootKind, item: string | null }): void
 }>()
 
+// The section's own rows, the same as on its page (loaded on first unfold).
+const CurrencyTab = defineAsyncComponent(() => import('./CurrencyTab.vue'))
+const unfolded = ref(new Set<string>())
+const canUnfold = (r: AlwaysRow) => isSection(r) && r.kind !== 'special'
+function toggleUnfold (r: AlwaysRow) {
+  const next = new Set(unfolded.value)
+  if (!next.delete(r.key)) next.add(r.key)
+  unfolded.value = next
+}
 const STEP_CSS = LOOT_STEP_CSS
 const REASON: Record<AlwaysReason, { icon: string, word: string }> = {
   default: { icon: 'fas fa-thumbtack', word: 'Default' },
@@ -120,6 +135,7 @@ function resetSteps () {
 
 <style module>
 .wrap { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-width: 0; max-width: 40rem; }
+.wide { max-width: none; }
 .head { display: flex; align-items: center; gap: 8px; }
 .title { font-family: var(--w-head); font-size: var(--w-fs-lg); }
 .tabs { margin-left: auto; }
@@ -134,6 +150,8 @@ function resetSteps () {
 .n { margin-left: auto; color: var(--w-faint); }
 .row { display: flex; align-items: center; gap: 7px; padding: 2px 9px; border-bottom: 1px solid var(--w-line); min-height: 24px; }
 .row:last-child { border-bottom: 0; }
+.caret { width: 14px; flex: none; font-size: var(--w-fs-xs); padding: 0; }
+.unfold { border-bottom: 1px solid var(--w-line); background: var(--w-panel-2); }
 .why { width: 12px; flex: none; text-align: center; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .whyMine { color: var(--w-accent); }
 .name { background: none; border: 0; padding: 0; text-align: left; color: #e2d3ad; font-size: var(--w-fs-sm); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

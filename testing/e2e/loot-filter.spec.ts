@@ -2107,6 +2107,11 @@ test('Always on: lists Always sections and rows you set, and Reset takes one bac
   await page.locator('[data-state-chip-menu]').getByRole('menuitemradio', { name: /^Big/ }).click()
   await page.keyboard.press('Escape')
   await expect(always.locator('[data-always-row="step:Divine Orb"]')).toContainText('Big')
+  // 1A: a section unfolds its own rows right here.
+  await always.locator('[data-always-row="sec:uniqboss"] [data-always-unfold]').click()
+  await expect(always.locator('[data-always-unfolded="uniqboss"] [data-currency-item]').first()).toBeVisible()
+  await always.locator('[data-always-row="sec:uniqboss"] [data-always-unfold]').click()
+  await expect(always.locator('[data-always-unfolded="uniqboss"]')).toHaveCount(0)
   await always.locator('[data-always-row="sec:uniqboss"]').click({ button: 'right' })
   await page.getByRole('menuitemcheckbox', { name: /By price/ }).click()
   await expect(always.locator('[data-always-row="sec:uniqboss"]')).toHaveCount(0)

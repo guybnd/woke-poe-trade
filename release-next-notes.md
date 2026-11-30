@@ -497,3 +497,4 @@
 - Loot filter, Alt+F: picking By price estimate on an item now works when its section is set to Always show or Always hide; the item then goes by its price on its own.
 - Loot filter: after opening a page from Always on (or any other Loot page), the mouse's back button and a new Back link at the top of the page list take you back to where you were.
 - Loot filter, Loot › Maps: normal maps now have a row per tier (Map Tier 1 to 16) in a new Normal maps section, with a price and look like every other item. They still follow the Show normal maps from slider, and a tier set to Always show or Always hide wins over it. Alt+F on a normal map opens its tier row.
+- Loot filter, Always on: unfold a section with its arrow to see and edit its rows right there. Each section has its Always / By price / Hide chip and each row you set has its step chip; right-click any row for the same choices, Open its page and Reset.

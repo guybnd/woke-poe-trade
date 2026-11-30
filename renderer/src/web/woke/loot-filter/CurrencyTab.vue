@@ -1,9 +1,10 @@
 <template>
   <!-- The page on the left, its ground in a side panel on the right that
        folds to a strip (Guy's S1, 2026-11-29). -->
-  <div :class="$style.shell">
+  <div :class="[$style.shell, { [$style.embedded]: onlyCat }]">
   <div :class="$style.wrap" class="w-scroll">
-    <div :class="$style.top" data-goto-spot="loot-on">
+    <!-- onlyCat: one section unfolded on the Always on page (Guy's 1A, 2026-11-30), its rows only. -->
+    <div v-if="!onlyCat" :class="$style.top" data-goto-spot="loot-on">
       <!-- Short label, the rest on hover (Guy 2026-11-30: less text, detail on hover). -->
       <WToggle v-model="c.on" :aria-label="TOGGLE_NAME" :title="`${TOGGLE_NAME}. ${statusText}`">Prices decide</WToggle>
       <WInfo :text="INFO" />
@@ -15,7 +16,7 @@
     </div>
 
     <!-- All loot (Guy's H1, 2026-11-28): one card above the page list and the page, so it reads as the global one: Strictness, Maps and the ruler every page and section follows. -->
-    <Teleport :to="topTo || 'body'" :disabled="!topTo" defer>
+    <Teleport v-if="!onlyCat" :to="topTo || 'body'" :disabled="!topTo" defer>
     <div :class="$style.allCard" data-loot-all>
     <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
@@ -84,7 +85,7 @@
 
     <slot name="extra" />
 
-    <div :class="$style.tools">
+    <div v-if="!onlyCat" :class="$style.tools">
       <input v-model="query" type="search" placeholder="Find an item" :class="$style.search" aria-label="Find an item">
       <!-- Icons and numbers, the words on hover (Guy 2026-11-30). Edited counts a custom price bias too. -->
       <WChip clickable :active="only === 'all'" title="All items" :aria-label="`All ${rows.length}`" @click="only = 'all'"><i class="fas fa-list" aria-hidden="true" /> {{ rows.length }}</WChip>
@@ -220,7 +221,7 @@
     </div>
     <slot name="after" />
   </div>
-  <aside v-if="PILES[kind] || baseItems.length" :class="[$style.side, { [$style.shut]: !groundOpen }]" data-loot-page-preview>
+  <aside v-if="!onlyCat && (PILES[kind] || baseItems.length)" :class="[$style.side, { [$style.shut]: !groundOpen }]" data-loot-page-preview>
     <button v-if="!groundOpen" type="button" :class="$style.strip" title="Open the drops preview: how this page's loot drops as it is now" aria-label="Open Drops preview" data-loot-ground-open @click="groundOpen = true">
       <i class="fas fa-chevron-left text-xs" aria-hidden="true" /><span>Drops preview</span>
     </button>
@@ -290,9 +291,11 @@ const props = withDefaults(defineProps<{
   // Where the All loot card goes (the Loot tab's top, above its page list);
   // unset, it stays at the top of this page (Equipment's Special gear).
   topTo?: string
-}>(), { kind: 'currency', focusItem: null, topTo: undefined })
+  // Only this section, unfolded, with no page bar or side panel (Always on).
+  onlyCat?: string
+}>(), { kind: 'currency', focusItem: null, topTo: undefined, onlyCat: undefined })
 const KIND_NAME: Record<LootKind, string> = { currency: 'currency', gold: 'gold', fragments: 'fragments', cards: 'divination cards', uniques: 'uniques', gems: 'gems', maps: 'special maps', jewels: 'jewels', league: 'league items', special: 'special gear', flasks: 'life and mana flasks' }
-const CATS = computed(() => ALL_CATEGORIES.filter(x => kindOf(x.id) === props.kind))
+const CATS = computed(() => ALL_CATEGORIES.filter(x => props.onlyCat ? x.id === props.onlyCat : kindOf(x.id) === props.kind))
 // The "?" (help format A: a lead line and bullets, checked by help-format.test.ts).
 const BY = 'poe.ninja price'
 const INFO = props.kind === 'gold'
@@ -529,7 +532,7 @@ function setSubMode (list: Row[], v: string) {
 }
 
 // Folded by default; a search or a filter chip opens what it finds.
-const open = ref(new Set<string>(props.kind === 'gold' ? ['gold'] : []))
+const open = ref(new Set<string>(props.onlyCat ? [props.onlyCat] : props.kind === 'gold' ? ['gold'] : []))
 const filtering = computed(() => query.value.trim() !== '' || only.value !== 'all')
 const isOpen = (id: string) => filtering.value || open.value.has(id)
 // One open settings panel at a time, under its section's header (Guy's H4).
@@ -832,6 +835,7 @@ function chaosText (v: number): string {
 .allFold { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 0; color: var(--w-text); cursor: pointer; font-size: var(--w-fs-sm); }
 .shell { display: flex; flex: 1 1 auto; min-height: 0; max-height: min(40rem, calc(78vh / var(--w-ui-scale, 1))); }
 :global([data-w-sized]) .shell { max-height: none; }
+.embedded { max-height: 24rem; }
 /* The ground's own panel: full height beside the page, scrolls on its own. */
 .side { flex: 0 1 22rem; min-width: 14rem; display: flex; border-left: 1px solid var(--w-line); background: var(--w-panel); }
 .side.shut { flex-basis: auto; min-width: 0; }
