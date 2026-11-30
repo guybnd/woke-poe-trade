@@ -2,7 +2,6 @@
 // and components import Config.ts.
 import type { ShortcutAction } from '@ipc/types'
 import type { Widget } from '@/web/overlay/widgets'
-import { isPoe2Data } from '@/assets/data'
 import { REGEX_LIBRARY_TYPE, effectiveText } from './regex-library/widget'
 import type { RegexLibraryWidget } from './regex-library/widget'
 import { TRADE_SEARCHES_TYPE, hotkeyTarget } from './trade-searches/widget'
