@@ -9,6 +9,7 @@ import { poe2LogEvent } from '@/web/woke/poe2/client-log'
 import { useAreaRules } from '@/web/woke/shared/area-rules'
 import { isMapArea, mapNameFromArea } from '@/web/woke/shared/map-areas'
 import { isTownLike, useLogReader } from '@/web/woke/campaign/log-parse'
+import { zoneKind } from '@/web/woke/shared/zone'
 import { NightTracker, isEndgameArea, summarize } from '@/web/woke/session-story/story'
 import type { NightDraft } from '@/web/woke/session-story/story'
 import { MapLog, mapItemName, tierText } from '@/web/woke/session-story/map-log'
@@ -73,6 +74,9 @@ describe('Session story in PoE 2', () => {
     expect(isMapArea('MapHideoutFelled_Claimable')).toBe(true)
     expect(isTownLike('MapHideoutFelled_Claimable')).toBe(false)
     expect(isTownLike('HideoutFelled')).toBe(true)
+    // The dock and other tools read it as a map too, though its name says hideout.
+    expect(zoneKind('MapHideoutShrine_Claimable', 'Shrine Hideout')).toBe('map')
+    expect(zoneKind('HideoutFelled', 'Felled Hideout')).toBe('hideout')
     expect(isMapArea('MapLeaguePortal')).toBe(false)
     expect(isMapArea('MapUberBoss_IronCitadel')).toBe(false)
     expect(isMapArea('MapVoidReliquary')).toBe(false)
@@ -157,6 +161,7 @@ describe('Session story in PoE 2', () => {
   })
 
   it('keeps PoE 1 rules when none are set', () => {
+    expect(zoneKind('MapHideoutShrine_Claimable', 'Shrine Hideout')).toBe('hideout')
     expect(isMapArea('MapLeaguePortal')).toBe(true)
     expect(tierText(83)).toBe('T16')
     expect(isTownLike('HideoutChurch')).toBe(true)
