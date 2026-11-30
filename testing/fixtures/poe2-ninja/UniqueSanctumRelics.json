@@ -1,0 +1,33 @@
+{
+ "core": {
+  "items": [
+   {
+    "id": "divine",
+    "name": "Divine Orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb"
+   }
+  ],
+  "rates": {
+   "exalted": 511.7,
+   "chaos": 7.63
+  },
+  "primary": "divine",
+  "secondary": "chaos"
+ },
+ "lines": [
+  {
+   "id": 395,
+   "name": "The Last Flame",
+   "baseType": "Incense Relic",
+   "primaryValue": 2867,
+   "listingCount": 28
+  }
+ ]
+}

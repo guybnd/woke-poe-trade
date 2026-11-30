@@ -1,9 +1,10 @@
 <template>
   <Widget :config="config" move-handles="corners" :removable="false" :readonly="true" :inline-edit="false" @moved="config.moved = true">
     <div class="flex flex-col gap-1 items-stretch" data-w-window-sized>
-      <MapVerdictCard v-if="result && mapMods" :result="result" :config="mapMods" can-edit @edit-rewards="openRewards" />
+      <Poe2CheckCard v-if="poe2 && poe2Result && mapMods" :result="poe2Result" :config="mapMods" />
+      <MapVerdictCard v-else-if="result && mapMods" :result="result" :config="mapMods" can-edit @edit-rewards="openRewards" />
       <WPanel v-else title="Map check" icon="map" :hotkey="mapMods?.hotkey" width="22rem">
-        <WEmpty :art="{ mechanic: 'map' }">That item isn't a map, invitation, logbook, heist contract or chart.</WEmpty>
+        <WEmpty :art="{ mechanic: 'map' }">{{ emptyText }}</WEmpty>
       </WPanel>
       <div class="flex gap-1 justify-between">
         <WButton size="sm" variant="ghost" icon="fas fa-arrow-left" @click="openRegex">Map mods</WButton>
@@ -20,7 +21,9 @@ export default { widget: widgetMapCheckSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, inject, onUnmounted, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, inject, onUnmounted, shallowRef } from 'vue'
+import { isPoe2Data } from '@/assets/data'
+import type { Poe2CheckResult } from './poe2/check'
 import { Host, MainProcess } from '@/web/background/IPC'
 import { parseClipboard } from '@/parser'
 import type { ParsedItem } from '@/parser'
@@ -43,6 +46,31 @@ const item = shallowRef<ParsedItem | null>(null)
 const mapMods = computed(() => findMapModsConfig())
 const result = computed(() => item.value && mapMods.value ? checkMap(item.value, mapMods.value) : null)
 
+// PoE 2: waystones and tablets, read by map-mods/poe2 (its own chunk).
+const poe2 = isPoe2Data()
+const Poe2CheckCard = defineAsyncComponent(() => import('./poe2/Poe2CheckCard.vue'))
+const poe2Text = shallowRef<string | null>(null)
+const poe2Mod = shallowRef<typeof import('./poe2/check') & typeof import('./poe2/state') | null>(null)
+const poe2Result = computed<Poe2CheckResult | null>(() => {
+  const mod = poe2Mod.value
+  const data = mod?.waystoneData.value
+  if (!mod || !data || !poe2Text.value || !mapMods.value) return null
+  return mod.checkPoe2Item(poe2Text.value, data, mod.poe2State(mapMods.value))
+})
+async function loadPoe2 () {
+  if (!poe2Mod.value) {
+    const [check, state] = await Promise.all([import('./poe2/check'), import('./poe2/state')])
+    poe2Mod.value = { ...check, ...state }
+  }
+  // A failed read is tried again on the next press.
+  await poe2Mod.value.loadWaystoneData()
+}
+const poe2NoData = computed(() => !!poe2Text.value && !!poe2Mod.value && !poe2Mod.value.waystoneData.value)
+const emptyText = computed(() => {
+  if (!poe2) return "That item isn't a map, invitation, logbook, heist contract or chart."
+  return poe2NoData.value ? "Couldn't load the waystone mod list. Press the key again to retry." : "That item isn't a waystone or a precursor tablet."
+})
+
 // Same placement as APT's item info: next to the stash or inventory panel,
 // on the side away from the hovered item.
 function place (position: { x: number, y: number }) {
@@ -61,6 +89,12 @@ function place (position: { x: number, y: number }) {
 function check (e: EarlyMapCheck) {
   ensureMapModsConfig()
   if (!props.config.moved) place(e.position)
+  if (poe2) {
+    poe2Text.value = e.clipboard
+    item.value = null
+    loadPoe2().catch(() => {}).finally(() => wm.show(props.config.wmId))
+    return
+  }
   const parsed = parseClipboard(e.clipboard).unwrapOr(null)
   item.value = parsed && isMapLike(parsed) ? parsed : null
   wm.show(props.config.wmId)

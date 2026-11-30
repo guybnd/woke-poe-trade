@@ -30,13 +30,13 @@ describe('PoE 2 item links', () => {
     expect(MODULES.find(m => m.id === 'apt-item-info')?.games).toContain('poe2')
   })
 
-  it('drop the Map mods hint where the game has no Map mods', async () => {
+  it('keep Map mods in PoE 2 (waystones and tablets) beside item info', async () => {
     vi.resetModules()
     const m = await import('@/web/woke/modules')
     const game = await import('@/web/woke/game')
     expect(m.isModuleAllowed('map-mods')).toBe(true)
     game.hideForGame('poe2')
-    expect(m.isModuleAllowed('map-mods')).toBe(false)
+    expect(m.isModuleAllowed('map-mods')).toBe(true)
     expect(m.isModuleAllowed('apt-item-info')).toBe(true)
   })
 

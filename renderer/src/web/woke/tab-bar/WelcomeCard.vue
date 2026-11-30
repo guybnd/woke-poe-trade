@@ -40,6 +40,7 @@ import { SEARCH_TYPE } from '../search/widget'
 import { openDiscord } from '../app/report'
 import { personalOn } from '../personal'
 import { HELP_URL } from './welcome'
+import { gameProfile } from '../game'
 
 defineProps<{ pos: Record<string, string> }>()
 const emit = defineEmits<{ (e: 'done' | 'net-worth' | 'try'): void }>()
@@ -52,7 +53,8 @@ const searchKey = computed(() => {
   const w = AppConfig().widgets.find(w => w.wmType === SEARCH_TYPE) as { hotkey?: string | null } | undefined
   return w?.hotkey ?? null
 })
-const netWorthOn = computed(() => personalOn.value)
+// Net worth is a PoE 1 tool: PoE 2's card leaves its line out.
+const netWorthOn = computed(() => personalOn.value || gameProfile().id !== 'poe1')
 
 function openHelp () { window.open(HELP_URL) }
 </script>

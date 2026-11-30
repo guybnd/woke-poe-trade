@@ -1,6 +1,7 @@
 // Turns a parsed map/logbook into a verdict + juice score.
 import { isModuleOn } from '../modules'
 import { AppConfig } from '@/web/Config'
+import { isPoe2Data } from '@/assets/data'
 import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
@@ -206,7 +207,8 @@ export function ensureMapModsConfig (): MapModsWidget | null {
 // APT's item info window shows this for maps, invitations, logbooks, heist items
 // and charts (null: not one of those, or the Map mods module is off).
 export function wokeMapCheck (item: ParsedItem): { result: MapCheckResult, config: MapModsWidget } | null {
-  if (!isMapLike(item)) return null
+  // PoE 2 waystones have their own strip and card (map-mods/poe2).
+  if (isPoe2Data() || !isMapLike(item)) return null
   const config = findMapModsConfig()
   return config ? { result: checkMap(item, config), config } : null
 }
