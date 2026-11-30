@@ -5,8 +5,18 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { app } from 'electron'
 import type { WokeHandlers } from '../../../ipc/woke-ops'
+import { activeGame, type Game } from './game'
 
 export const dataDir = (name: string) => path.join(app.getPath('userData'), name)
+
+// A store kept per game (market history, sessions, trades, net worth): PoE 1
+// keeps the folder it always had, PoE 2 gets its own beside it
+// ("woke-market-poe2"), so neither game's data mixes into the other's.
+// The renderer's gameStoreName (web/woke/game-profile.ts) names it the same.
+export function gameStoreName (name: string, game: Game): string {
+  return game === 'poe1' ? name : `${name}-${game}`
+}
+export const gameDataDir = (name: string, game: Game = activeGame()) => dataDir(gameStoreName(name, game))
 
 // League names (and ids) as file names: short words with spaces.
 export function safeName (s: string): string {
