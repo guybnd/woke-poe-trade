@@ -107,17 +107,24 @@
       <div :class="$style.catHead" role="button" tabindex="0" :aria-expanded="isOpen(g.cat.id)" :data-goto-spot="g.cat.id === 'lgchron' ? 'league-always' : g.cat.id === 'mapend' ? 'map-looks' : g.cat.id === 'jewplain' ? 'jewels-no-price' : g.cat.id === 'orbs' ? 'own-lists' : undefined" @click="toggle(g.cat.id)" @keydown.enter.prevent="toggle(g.cat.id)" @keydown.space.prevent="toggle(g.cat.id)">
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :src="sectionIcon(g.cat).src ?? undefined" :fallback="sectionIcon(g.cat).fa" :title="g.cat.name" size="sm" />
-        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span><span v-if="c.rulers[g.cat.id]" :class="$style.edited">custom prices</span></span>
+        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
+          <!-- Guy's H4 + I3 (2026-11-30): the section's settings are two icons that show on hover; one that's set stays lit. -->
+          <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.enter.stop @keydown.space.stop>
+            <button type="button" class="w-icon-btn" :class="{ [$style.lit]: !!c.cats[g.cat.id], [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"
+              :title="`Look: ${g.cat.name}'s colour, map icon and beam${c.cats[g.cat.id] ? ' (custom)' : ''}`" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
+            <button type="button" class="w-icon-btn" :class="{ [$style.lit]: secCustom(g.cat.id), [$style.act]: panelIs(g.cat.id, 'steps') }" :aria-label="`Customize ${g.cat.name}`" :aria-expanded="panelIs(g.cat.id, 'steps')"
+              :title="secCustom(g.cat.id) ? `Customize (custom: ${secCustomText(g.cat.id)})` : 'Customize'" :data-custom="secCustom(g.cat.id) ? '' : undefined" data-currency-cat-customize
+              :data-goto-spot="g.cat.id === 'orbs' ? 'section-steps' : undefined" @click="openPanel(g.cat.id, 'steps')"><i class="fas fa-sliders-h" aria-hidden="true" /></button>
+          </span></span>
         <span :class="$style.ladStrip" data-currency-ladder data-no-item-tip="the section's label looks, named in the hover card" @mouseenter="showLad(g, $event)" @mouseleave="ladTip = null"><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">{{ CSTEP_NAMES[s][0] }}</i></span>
         <span :class="$style.count" :title="`${g.shown} of ${g.all} items can show`"><b>{{ g.shown }}</b> of {{ g.all }}</span>
         <span :class="[$style.bar, $style.wide]" data-currency-bar><i v-for="b in barOf(g.steps)" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
         <span :class="$style.mode" data-loot-section-mode>
-          <StateChip :model-value="sectionMode(c, g.cat.id)" :options="SECTION_MODES" :title="g.cat.name" :dflt="sectionMode({ catMode: {} }, g.cat.id)"
-            :bias="c.rulers[g.cat.id] ? undefined : c.bias[g.cat.id] ?? 100" no-bias-in="off" @update:model-value="v => setCatMode(g.cat.id, v)" @update:bias="n => setBias(g.cat.id, n)" />
+          <StateChip :model-value="sectionMode(c, g.cat.id)" :options="SECTION_MODES" :title="g.cat.name" :dflt="sectionMode({ catMode: {} }, g.cat.id)" @update:model-value="v => setCatMode(g.cat.id, v)" />
         </span>
       </div>
       <div v-if="isOpen(g.cat.id)" :class="$style.catBody" role="table" :aria-label="`${g.cat.name} and when they show`">
-        <div :class="$style.catLook" data-currency-cat-look>
+        <div v-if="panelIs(g.cat.id, 'look')" :class="[$style.catLook, $style.secPanel]" data-currency-cat-look>
           <span :class="$style.lookLab" :title="g.sample ? `How a Normal ${g.cat.name} label looks: ${g.sample.name} is on Normal now` : `How a Normal ${g.cat.name} label looks`" data-currency-cat-sample-tip>Look</span>
           <span :class="$style.catSample" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" visibility="Show" :extras="false" :scale="0.75" /></span>
           <template v-if="g.cat.id === 'uniqchase'">
@@ -148,25 +155,19 @@
           </select>
           <button v-if="c.cats[g.cat.id]" type="button" class="w-icon-btn" :title="`${g.cat.name} back to its own colours`" :aria-label="`Reset ${g.cat.name} colours`" @click="setCatLook(g.cat.id, null)"><i class="fas fa-undo" /></button>
         </div>
-        <div :class="$style.catLook" data-currency-cat-steps :data-goto-spot="g.cat.id === 'orbs' ? 'section-steps' : undefined">
-          <span :class="$style.lookLab" :title="`Untick a step to hide what lands on it, in ${g.cat.name} only`">Steps</span>
-          <label v-for="s in [1, 2, 3, 4]" :key="s" :class="$style.offTog"><input type="checkbox" :checked="!stepsOffIn(c, g.cat.id).includes(s)" :aria-label="`Show ${CSTEP_NAMES[s]} in ${g.cat.name}`" @change="toggleSecOff(g.cat.id, s)"> {{ CSTEP_NAMES[s] }}</label>
-          <span v-if="c.offBy[g.cat.id] == null" class="w-faint text-xs">{{ c.offBy[kind] != null ? `as ${PAGE_LABEL}` : 'as All loot' }}</span>
-          <button v-else type="button" class="w-icon-btn" :title="`${g.cat.name} steps back to All loot's`" :aria-label="`${g.cat.name} steps back to All loot's`" @click="setOff(g.cat.id, null)"><i class="fas fa-undo" /></button>
-        </div>
-        <div v-if="g.cat.id !== 'gold'" :class="$style.goldRuler" data-currency-own-ruler :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined">
-          <span :class="$style.ownHead">
-            <span :class="$style.lookLab">Prices</span>
-            <template v-if="c.rulers[g.cat.id]">
-              <span class="text-xs">Custom step prices, Strictness still moves them</span>
-              <button type="button" class="w-icon-btn" :title="`${g.cat.name} back to All loot's step prices`" :aria-label="`${g.cat.name} back to All loot's step prices`" @click="setRuler(g.cat.id, null)"><i class="fas fa-undo" /></button>
-            </template>
-            <template v-else>
-              <span class="w-faint text-xs">{{ c.rulers[kind] ? `${PAGE_LABEL}'s step prices` : "All loot's step prices" }}{{ c.bias[g.cat.id] ? `, items count at ${c.bias[g.cat.id]}%` : '' }}</span>
-              <WButton size="sm" variant="ghost" icon="fas fa-sliders-h" :title="`Give ${g.cat.name} custom step prices, starting where its steps are now`" @click="ownRuler(g.cat.id)">Custom prices</WButton>
-            </template>
-          </span>
-          <StepRuler v-if="c.rulers[g.cat.id]" toggles :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" />
+        <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
+          <StepRuler v-if="g.cat.id !== 'gold'" toggles :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}"
+            @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" />
+          <div v-else :class="$style.secLine">
+            <span :class="$style.lookLab">Steps</span>
+            <label v-for="s in [1, 2, 3, 4]" :key="s" :class="$style.offTog"><input type="checkbox" :checked="!stepsOffIn(c, g.cat.id).includes(s)" :aria-label="`Show ${CSTEP_NAMES[s]} in ${g.cat.name}`" @change="toggleSecOff(g.cat.id, s)"> {{ CSTEP_NAMES[s] }}</label>
+          </div>
+          <div v-if="g.cat.id !== 'gold'" :class="$style.secLine">
+            <span :class="$style.lookLab" title="Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card">Price bias</span>
+            <BiasSlider :model-value="c.bias[g.cat.id] ?? 100" :label="`${g.cat.name} price bias`" :disabled="biasDead(g.cat.id) || sectionMode(c, g.cat.id) === 'off'" data-cat-bias @update:model-value="n => setBias(g.cat.id, n)" />
+            <span class="w-faint text-xs" data-cat-custom-state>{{ secStateText(g.cat.id) }}</span>
+            <button v-if="secCustom(g.cat.id)" type="button" class="w-icon-btn" :title="`${g.cat.name}: steps, step prices and price bias back to ${secBase}'s`" :aria-label="`${g.cat.name} back to ${secBase}'s`" data-cat-custom-reset @click="resetSec(g.cat.id)"><i class="fas fa-undo" aria-hidden="true" /></button>
+          </div>
         </div>
         <!-- Guy's A (2026-11-30): icons over the item columns, kept on top while the rows scroll. -->
         <div v-if="kind !== 'gold'" :class="[$style.row, $style.rowHead]" data-loot-row-head>
@@ -260,6 +261,7 @@ import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import LabelPreview from './LabelPreview.vue'
 import StyleEditor from './StyleEditor.vue'
 import StepRuler from './StepRuler.vue'
+import BiasSlider from './BiasSlider.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { allOpen } from './all-open'
 import { groundOpen } from './ground-open'
@@ -527,6 +529,33 @@ function setSubStep (list: Row[], v: string) {
 const open = ref(new Set<string>(props.kind === 'gold' ? ['gold'] : []))
 const filtering = computed(() => query.value.trim() !== '' || only.value !== 'all')
 const isOpen = (id: string) => filtering.value || open.value.has(id)
+// One open settings panel at a time, under its section's header (Guy's H4).
+const secOpen = ref<{ cat: string, p: 'look' | 'steps' } | null>(null)
+const panelIs = (cat: string, p: 'look' | 'steps') => secOpen.value?.cat === cat && secOpen.value.p === p && isOpen(cat)
+function openPanel (cat: string, p: 'look' | 'steps') {
+  // A folded section opens on its panel; an open one toggles the panel.
+  if (!isOpen(cat)) { secOpen.value = { cat, p }; toggle(cat); return }
+  secOpen.value = panelIs(cat, p) ? null : { cat, p }
+}
+// Price bias counts only on price steps: not under custom step prices (the section's or the page's), not on Gold.
+const biasDead = (cat: string) => !!c.value.rulers[cat] || !!c.value.rulers[props.kind] || cat === 'gold'
+const secBase = computed(() => c.value.offBy[props.kind] != null || c.value.rulers[props.kind] ? PAGE_LABEL : 'All loot')
+const secCustom = (cat: string) => c.value.offBy[cat] != null || !!c.value.rulers[cat] || (c.value.bias[cat] ?? 100) !== 100
+function secCustomText (cat: string) {
+  const off = c.value.offBy[cat]
+  return [off != null ? (off.length ? `${off.map(s => CSTEP_NAMES[s]).join(', ')} off` : 'every step on') : '', c.value.rulers[cat] ? 'step prices' : '', (c.value.bias[cat] ?? 100) !== 100 ? `price bias ${c.value.bias[cat]}%` : ''].filter(Boolean).join(', ')
+}
+function secStateText (cat: string) {
+  if (c.value.rulers[cat]) return 'Custom step prices: Strictness still moves them; price bias not used'
+  if (c.value.rulers[props.kind]) return `${PAGE_LABEL} has custom step prices: price bias not used`
+  if (sectionMode(c.value, cat) === 'off') return 'Price bias not used while hidden'
+  return secCustom(cat) ? `Custom: ${secCustomText(cat)}` : `Same as ${secBase.value}: drag a handle, click a step's dot or move the bias to change it here`
+}
+function resetSec (cat: string) {
+  setOff(cat, null)
+  if (c.value.rulers[cat]) setRuler(cat, null)
+  setBias(cat, 100)
+}
 function toggle (id: string) {
   const next = new Set(open.value)
   if (next.has(id)) next.delete(id)
@@ -596,10 +625,6 @@ function setRuler (cat: string, r: number[] | null) {
   const next = Object.fromEntries(Object.entries(c.value.rulers).filter(([k]) => k !== cat))
   if (r) next[cat] = r
   c.value.rulers = next
-}
-function ownRuler (cat: string) {
-  const rest = Object.fromEntries(Object.entries(c.value.rulers).filter(([k]) => k !== cat))
-  setRuler(cat, stepStarts({ ...c.value, rulers: rest }, cat).map(v => Number(v.toPrecision(3))))
 }
 // The ruler hands back a price after Strictness: stored before it.
 function setOwn (cat: string, i: number, shown: number) {
@@ -854,6 +879,14 @@ function chaosText (v: number): string {
 .mode { min-width: 0; overflow: hidden; display: flex; }
 .nameCell { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
 .nameCell > span:not(:first-child) { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nameCell > span.secTools { flex: none; display: inline-flex; gap: 1px; margin-left: auto; overflow: visible; align-self: center; }
+.secTools button { opacity: 0; transition: opacity .12s; padding: 1px 3px; }
+.catHead:hover .secTools button, .secTools:focus-within button, .secTools .lit, .secTools .act, .secTools[data-goto-flashed] button, .secTools button[data-goto-flashed] { opacity: 1; }
+.secTools .lit { color: var(--w-accent); }
+.secTools .act { color: var(--w-accent); background: var(--w-panel-2); }
+.secPanel { margin: 2px 0 4px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
+.secLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: var(--w-panel-2); min-width: 0; }
 .bar i { display: block; flex: 1 1 0; min-width: 2px; height: 100%; border-right: 1px solid var(--w-panel); }
 .bar i:last-child { border-right: 0; }

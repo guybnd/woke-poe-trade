@@ -1699,6 +1699,8 @@ test('Loot legend: the page header opens it, section headers show their ladder',
 })
 
 test('Currency weights: categories fold open, an item opens its editor, and the ground pile opens an item', async ({ overlay, fakeApp }) => {
+  // A long walk through the whole Loot tab; it ran near the 45 s limit on CI.
+  test.slow()
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
@@ -1772,10 +1774,10 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await page.locator('[data-state-chip-menu]').getByRole('menuitemradio', { name: /By price/ }).click()
   await expect(head).toContainText('By price')
   await expect(row86).toContainText('est.')
-  // The menu stays open: pick Always again from it.
+  // The menu closes on a pick now (no bias in it, Guy's H4): open it to pick Always again.
+  await head.click()
   await page.locator('[data-state-chip-menu]').getByRole('menuitemradio', { name: /Always show/ }).click()
   await expect(row86).not.toContainText('est.')
-  await page.keyboard.press('Escape')
   await expect(page.locator('[data-maps-pile] [data-map-drop]').first()).toBeVisible()
   await overlay.snap('loot tab, jewels')
   // Cluster jewels: one section, a fold per size, band rows and money enchant
@@ -1879,9 +1881,10 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(page.locator('[data-currency-step-editor]')).toBeVisible()
   await overlay.snap('currency step look editor')
   await page.getByRole('button', { name: 'Big look and sound', exact: true }).click()
-  // A category's colour and icon sit inside it, once it's open.
+  // A category's colour and icon sit behind its palette icon (Guy's H4); a set one stays lit.
   const oilsHead = page.locator('[data-currency-cat="oils"] [aria-expanded]').first()
-  await oilsHead.click({ position: { x: 12, y: 10 } })
+  await page.locator('[data-currency-cat="oils"] [data-currency-cat-look-open]').click()
+  await expect(oilsHead).toHaveAttribute('aria-expanded', 'true')
   await page.getByRole('combobox', { name: 'Oils map icon shape' }).selectOption('Star')
   await expect(page.getByRole('button', { name: 'Reset Oils colours', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Reset Oils colours', exact: true }).click()
@@ -1893,19 +1896,27 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // Strictness shows its level's name; what it does is its hover text.
   await expect(page.locator('[data-currency-all-steps]')).toContainText('All loot')
   await expect(page.locator('[data-currency-step-dot="1"]').first()).toHaveAttribute('aria-checked', 'true')
-  // A section's own Steps row turns a step off there only, and follows the ruler again on undo.
-  const orbSteps = page.locator('[data-currency-cat="orbs"] [data-currency-cat-steps]')
-  await orbSteps.getByRole('checkbox', { name: 'Show Normal in Orbs' }).uncheck()
+  // Customize (Guy's H4 + I3): the section's own step bar and price bias, behind one icon.
+  // A step's dot there turns it off in Orbs only; the icon stays lit while it's custom.
+  const orbCustom = page.locator('[data-currency-cat="orbs"] [data-currency-cat-customize]')
+  await expect(orbCustom).toHaveAttribute('title', 'Customize')
+  await orbCustom.click()
+  const orbPanel = page.locator('[data-currency-cat="orbs"] [data-currency-cat-customize-panel]')
+  await orbPanel.getByRole('switch', { name: 'Orbs: Show Normal' }).click()
   await expect(page.locator('[data-currency-step="2"]').locator('..')).not.toHaveClass(/off/)
-  await orbSteps.getByRole('button', { name: "Orbs steps back to All loot's" }).click()
-  await expect(orbSteps).toContainText('as All loot')
-  // Own ruler (Guy's A): a section gets a ruler of its own, then goes back to the main one.
-  const orbRuler = page.locator('[data-currency-cat="orbs"] [data-currency-own-ruler]')
-  await orbRuler.getByRole('button', { name: 'Custom prices' }).click()
-  await expect(orbRuler.locator('[data-currency-ruler]')).toBeVisible()
-  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('custom prices')
-  await orbRuler.getByRole('button', { name: "Orbs back to All loot's step prices" }).click()
-  await expect(orbRuler.locator('[data-currency-ruler]')).toHaveCount(0)
+  await expect(orbCustom).toHaveAttribute('data-custom', '')
+  await orbPanel.getByRole('button', { name: "Orbs back to All loot's" }).click()
+  await expect(orbCustom).not.toHaveAttribute('data-custom', '')
+  // Typing a price there gives Orbs custom step prices; undo follows All loot again.
+  const orbNormal = orbPanel.getByRole('spinbutton', { name: 'Orbs: Normal from this many chaos' })
+  await orbNormal.fill('9')
+  await orbNormal.press('Enter')
+  await expect(orbCustom).toHaveAttribute('data-custom', '')
+  await expect(orbPanel.locator('[data-cat-custom-state]')).toContainText('Custom step prices')
+  await orbPanel.getByRole('button', { name: "Orbs back to All loot's" }).click()
+  await expect(orbCustom).not.toHaveAttribute('data-custom', '')
+  await orbCustom.click()
+  await expect(orbPanel).toHaveCount(0)
   // The page's own bar (Guy 2026-11-28): follows All loot until it gets its own ruler.
   const pageBar = page.locator('[data-currency-page-ruler]')
   await expect(pageBar.locator('[data-currency-page-own]')).toHaveAttribute('data-currency-page-own', 'all')
@@ -1929,9 +1940,12 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(orbs.locator('[data-loot-step-cut]').first()).toBeVisible()
   const lit = orbs.locator('[data-loot-stack-bar] i:not(:empty)').first()
   await expect(lit).toHaveText(/^[SNDBT]$/)
+  // The Look sample sits behind the palette icon (Guy's H4).
+  await orbs.locator('[data-currency-cat-look-open]').click()
   const sampleTip = await orbs.locator('[data-currency-cat-sample-tip]').getAttribute('title')
   const sampleName = sampleTip?.match(/looks: (.+) is on Normal now$/)?.[1]
   if (sampleName) await expect(orbs.locator('[data-currency-cat-sample]')).toContainText(sampleName)
+  await orbs.locator('[data-currency-cat-look-open]').click()
   await overlay.snap('loot tab, orbs rows with headers and step lines')
   // Every row has the Jewels tick box (Guy 2026-11-28): untick hides this
   // one, tick again follows the section.
@@ -1965,24 +1979,25 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await deaf.getByRole('combobox').selectOption('auto')
   await expect(page.locator('[data-currency-cat="essences"]').first()).not.toContainText('edited')
 
-  // Every section has one chip: Always hide / By price estimate / Always show, and a price bias.
+  // Every section has one chip: Always hide / By price estimate / Always show.
   const oils = page.locator('[data-currency-cat="oils"]')
   const oilChip = oils.locator('[data-loot-section-mode]').getByRole('button')
   await oilChip.click()
   await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
   await expect(oils).toContainText(/(^|\D)0 of \d+/)
   await overlay.snap('loot tab, oils section chip menu')
+  await oilChip.click()
   await page.getByRole('menuitemradio', { name: /^By price/ }).click()
   await expect(oils).not.toContainText(/(^|\D)0 of \d+/)
-  // A penalty: oils count under their price, and the chip says so.
-  await page.locator('[data-state-chip-bias] [data-bias-range]').fill('80')
-  await expect(oilChip).toHaveAccessibleName(/price bias 80%/)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[data-state-chip-menu]')).toHaveCount(0)
-  await oilChip.click()
-  await page.getByRole('button', { name: 'Price bias back to none' }).click()
-  await page.keyboard.press('Escape')
   await expect(oilChip).toHaveAccessibleName('Oils: By price estimate')
+  // A penalty, in Customize (Guy's H4): oils count under their price, and the icon says so.
+  const oilCustom = oils.locator('[data-currency-cat-customize]')
+  await oilCustom.click()
+  await oils.locator('[data-cat-bias] [data-bias-range]').fill('80')
+  await expect(oilCustom).toHaveAttribute('title', /price bias 80%/)
+  await oils.getByRole('button', { name: 'Oils price bias back to none' }).click()
+  await expect(oilCustom).toHaveAttribute('title', 'Customize')
+  await oilCustom.click()
   // Faint: piles under the line show small and see-through, while it's on.
   await page.getByRole('button', { name: 'Faint settings', exact: true }).click()
   await page.locator('[data-loot-faint]').check()
