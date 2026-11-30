@@ -2,7 +2,7 @@
   <div :class="$style.bar">
     <span class="w-group-label" :class="$style.label">Start from</span>
     <div class="w-plates" :class="$style.seg" role="radiogroup" aria-label="Preset">
-      <button v-for="p in PRESETS" :key="p.id" type="button" role="radio"
+      <button v-for="p in presets" :key="p.id" type="button" role="radio"
         :aria-checked="active === p.id" :class="{ [$style.on]: active === p.id }"
         @click="pick(p)">{{ p.label }}</button>
     </div>
@@ -13,13 +13,18 @@
 import { computed } from 'vue'
 import { MODULES, PRESETS, applyPreset } from '../modules'
 import type { Preset, WokeModulesConfig } from '../modules'
+import { activeGame } from '../game'
+import { toolGames } from '../game-profile'
 
 const props = defineProps<{ config: { woke: WokeModulesConfig, widgets: Array<{ wmType: string }> } }>()
+
+// This start's game's presets (Preset.games).
+const presets = computed(() => PRESETS.filter(p => toolGames(p).includes(activeGame.value)))
 
 // The preset whose module set matches the current switches, if any.
 const active = computed(() => {
   const on = MODULES.filter(m => m.group !== 'apt' && !props.config.woke.off.includes(m.id)).map(m => m.id).sort().join()
-  return PRESETS.find(p => {
+  return presets.value.find(p => {
     const want = (p.on === 'all' ? MODULES.filter(m => m.group !== 'apt').map(m => m.id) : [...p.on]).sort().join()
     return want === on
   })?.id

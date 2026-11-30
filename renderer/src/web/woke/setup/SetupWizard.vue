@@ -19,9 +19,31 @@
     <main :class="$style.body">
       <!-- 1. Game -->
       <section v-if="STEPS[step].id === 'game'" :class="$style.page">
-        <h1 :class="$style.h">Where is Path of Exile?</h1>
-        <p class="w-dim">
+        <!-- Which game: only once a Path of Exile 2 install is in sight, so a
+             PoE 1-only player sees the step as it always was. -->
+        <template v-if="showGamePick">
+          <h1 :class="$style.h">Which game do you play?</h1>
+          <div :class="$style.chips" role="radiogroup" aria-label="Game" data-qa="setup-game">
+            <button v-for="g in GAME_OPTIONS" :key="g.id" type="button" role="radio"
+              :aria-checked="gameChoice === g.id"
+              :class="[$style.chip, { [$style.chipOn]: gameChoice === g.id }]"
+              @click="setPref({ game: g.id })">{{ g.label }}</button>
+          </div>
+          <p v-if="restartFor" :class="$style.note" data-qa="setup-game-restart">
+            <i class="fas fa-info-circle" />
+            {{ gameChoice === 'auto' ? `Only ${GAME_PROFILES[restartFor].name} was found on this PC, and this setup is for ${profile.name}.` : `This setup is for ${profile.name}.` }}
+            <w-button v-if="prefs?.canRestart" size="sm" variant="primary" @click="restartInto(restartFor)">Set up {{ GAME_PROFILES[restartFor].name }}</w-button>
+            <span v-else class="w-dim">{{ GAME_PROFILES[restartFor].name }} takes over at the next start.</span>
+          </p>
+          <p v-else class="w-faint">{{ choiceHint }}</p>
+        </template>
+        <h1 :class="$style.h">Where is {{ profile.name }}?</h1>
+        <p v-if="game === 'poe1'" class="w-dim">
           The campaign tracker, run timer, league mechanics and loot filter tools read the game's log file,
+          <span class="w-num">Client.txt</span>. Price checks work without it.
+        </p>
+        <p v-else class="w-dim">
+          Tools that follow your zones and runs read the game's log file,
           <span class="w-num">Client.txt</span>. Price checks work without it.
         </p>
         <p v-if="prefs?.migration === 'apt-settings'" :class="$style.note">
@@ -76,19 +98,23 @@
         </div>
         <div v-else :class="$style.chips" role="radiogroup" aria-label="League">
           <button v-for="l in leagues.list.value" :key="l.id" type="button" role="radio"
-            :aria-checked="config.leagueId === l.id"
-            :class="[$style.chip, { [$style.chipOn]: config.leagueId === l.id }]"
-            @click="AppConfig().leagueId = l.id; persist()">{{ l.id }}</button>
+            :aria-checked="leagues.selectedId.value === l.id"
+            :class="[$style.chip, { [$style.chipOn]: leagues.selectedId.value === l.id }]"
+            @click="leagues.selectedId.value = l.id; persist()">{{ l.id }}</button>
         </div>
 
-        <h2 :class="$style.h2">Game language</h2>
-        <div :class="$style.chips" role="radiogroup" aria-label="Game language">
-          <button v-for="l in LANGUAGES" :key="l.id" type="button" role="radio"
-            :aria-checked="config.language === l.id"
-            :class="[$style.chip, { [$style.chipOn]: config.language === l.id }]"
-            @click="setLanguage(l.id)">{{ l.label }}</button>
-        </div>
-        <p class="w-faint">Must match the game client's language, or price checks can't read items.</p>
+        <!-- PoE 2's item data is English only (assets/data langDir). -->
+        <template v-if="game === 'poe1'">
+          <h2 :class="$style.h2">Game language</h2>
+          <div :class="$style.chips" role="radiogroup" aria-label="Game language">
+            <button v-for="l in LANGUAGES" :key="l.id" type="button" role="radio"
+              :aria-checked="config.language === l.id"
+              :class="[$style.chip, { [$style.chipOn]: config.language === l.id }]"
+              @click="setLanguage(l.id)">{{ l.label }}</button>
+          </div>
+          <p class="w-faint">Must match the game client's language, or price checks can't read items.</p>
+        </template>
+        <p v-else class="w-faint" data-qa="setup-poe2-english">Path of Exile 2 is read in English: set the game client to English for price checks.</p>
       </section>
 
       <!-- 3. Tools -->
@@ -139,7 +165,7 @@
       <!-- 5. Ready -->
       <section v-else :class="$style.page">
         <h1 :class="$style.h">You're set</h1>
-        <p class="w-dim">Open Path of Exile, then use these keys in game:</p>
+        <p class="w-dim">Open {{ profile.name }}, then use these keys in game:</p>
         <div :class="$style.keys">
           <template v-for="k in keys" :key="k.label + k.key">
             <w-kbd :keys="k.key" />
@@ -179,6 +205,8 @@ import ModuleList from '../switchboard/ModuleList.vue'
 import { fieldKey, hotkeyFields } from '../settings/hotkey-fields'
 import { startWelcome } from '../tab-bar/welcome'
 import { mergeConfigs } from '../settings/merge-live'
+import { activeGame, gameProfile } from '../game'
+import { GAME_PROFILES, type Game, type GameChoice } from '../game-profile'
 
 interface FoundLog { path: string, source: 'running' | 'standalone' | 'steam' | 'folder', modified: number, size: number }
 interface Prefs {
@@ -191,6 +219,10 @@ interface Prefs {
   version: string
   platform: string
   migration: 'none' | 'toolkit' | 'apt-settings'
+  // The game picked (next start's), and the one this start is for.
+  game: GameChoice
+  gameNow: Game
+  canRestart: boolean
 }
 
 const STEPS = [
@@ -213,6 +245,12 @@ const SOURCE_LABEL: Record<FoundLog['source'], string> = {
   steam: 'Steam',
   folder: 'Found on disk'
 }
+
+const GAME_OPTIONS: Array<{ id: GameChoice, label: string }> = [
+  { id: 'auto', label: 'Automatic' },
+  { id: 'poe1', label: GAME_PROFILES.poe1.name },
+  { id: 'poe2', label: GAME_PROFILES.poe2.name }
+]
 
 const LANGUAGES: Array<{ id: Config['language'], label: string }> = [
   { id: 'en', label: 'English' },
@@ -239,6 +277,39 @@ const step = shallowRef(0)
 const finishing = shallowRef(false)
 
 // ── Game ───────────────────────────────────────────────
+// This start's game: the whole setup is for it. Picking the other one
+// restarts the app on it, with setup open again.
+const game = activeGame.value
+const profile = gameProfile()
+const gameChoice = computed<GameChoice>(() => prefs.value?.game ?? 'auto')
+// The other game's logs, only to tell whether it's installed here.
+const otherLogs = shallowRef<FoundLog[]>([])
+const otherGame: Game = game === 'poe1' ? 'poe2' : 'poe1'
+hostRequest('setup-game-logs', { game: otherGame }, 60_000).then(l => { otherLogs.value = l }).catch(() => {})
+const showGamePick = computed(() => game === 'poe2' || otherLogs.value.length > 0 || gameChoice.value === 'poe2')
+// A fixed pick of the other game, or Automatic when only the other game is
+// on this PC (Automatic would start on this one until that game runs).
+const restartFor = computed<Game | null>(() => {
+  const p = prefs.value
+  if (!p) return null
+  if (p.game !== 'auto') return p.game !== p.gameNow ? p.game : null
+  return otherLogs.value.length && !searching.value && !logs.value.length ? otherGame : null
+})
+
+const choiceHint = computed(() => {
+  const c = gameChoice.value
+  return c === 'auto'
+    ? 'Automatic follows the game you start, and switches when you start the other one.'
+    : `Always ${GAME_PROFILES[c].name}, even when the other game is running.`
+})
+// Saves what this window holds, pins the game (Automatic would start on this
+// one again until the other runs), then starts again with setup open.
+async function restartInto (g: Game) {
+  try { await persist() } catch { return }
+  await setPref({ game: g })
+  hostRequest('setup-restart', null).catch(() => {})
+}
+
 const logs = shallowRef<FoundLog[]>([])
 const searching = shallowRef(false)
 const logChoice = shallowRef<string>(AppConfig().clientLog ?? '')

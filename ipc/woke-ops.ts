@@ -171,12 +171,15 @@ export interface WokeOps {
   'experimental-set': Op<{ unlocked: boolean }, WokePersonalState>
 
   // Setup window and crash reports
-  'setup-game-logs': Op<NoArgs, WokeFoundLog[]>
+  // game: whose logs; this start's game when not given.
+  'setup-game-logs': Op<{ game?: 'poe1' | 'poe2' } | NoArgs, WokeFoundLog[]>
   'setup-browse-log': Op<NoArgs, string | null>
   'setup-prefs': Op<NoArgs, Json>
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>
+  // Restart with the setup window open again (its Game step).
+  'setup-restart': Op<NoArgs, Ok>
   'update-check': Op<NoArgs, WokeUpdateCheck>
   'rollback-state': Op<NoArgs, WokeRollbackState>
   'rollback-start': Op<NoArgs, WokeRollbackState>

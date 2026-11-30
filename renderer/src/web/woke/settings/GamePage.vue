@@ -1,8 +1,8 @@
 <template>
   <div :class="$style.page">
     <w-setting-section title="League">
-      <w-setting-row label="League" hint="Price check, market, lab gems, trade searches and sessions all use this one.">
-        <w-select v-if="leagueOptions.length" :model-value="config.leagueId ?? ''" :options="leagueOptions" @update:model-value="config.leagueId = $event" />
+      <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check and trade searches use this one.'">
+        <w-select v-if="leagueOptions.length" :model-value="leagueId ?? ''" :options="leagueOptions" @update:model-value="leagueId = $event" />
         <span v-else-if="leagues.isLoading.value" class="w-dim">Loading leagues…</span>
         <span v-else class="w-dim">Couldn't load the league list</span>
         <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
@@ -10,18 +10,20 @@
       <w-setting-row label="Private league" hint="Type its full name, like My League (PL12345). Clear it to go back to the list.">
         <w-field :model-value="privateLeague" placeholder="My League (PL12345)" @update:model-value="setPrivate(String($event))" />
       </w-setting-row>
-      <w-setting-row label="Game language" show-hint hint="Must match the game, or item text won't be read.">
+      <!-- PoE 2: item data is English only, and its trade site is the international one. -->
+      <w-setting-row v-if="poe1" label="Game language" show-hint hint="Must match the game, or item text won't be read.">
         <w-select :model-value="config.language" :options="LANGUAGES" @update:model-value="setLanguage($event as Config['language'])" />
       </w-setting-row>
+      <p v-else class="w-dim" :class="$style.small" style="margin: 0;" data-qa="poe2-english">{{ profile.name }} is read in English: set the game client to English for price checks.</p>
       <!-- woke: the log-reading tools only know the English game text (WOKEPOET-91). -->
-      <p v-if="config.language !== 'en'" class="text-xs" style="color: var(--w-warn); margin: 0;" data-qa="log-language-warning">
+      <p v-if="poe1 && config.language !== 'en'" class="text-xs" style="color: var(--w-warn); margin: 0;" data-qa="log-language-warning">
         <i class="fas fa-exclamation-triangle" /> Tools that read the game's log (campaign, run timer, trades, death recap, drop counter, league mechanics) know English game text only.
         With the game in another language they still follow zone changes and map counts, but miss zone names, level-ups, boss splits, whispers, deaths and the death recap's map list.
       </p>
-      <w-setting-row v-if="config.language === 'cmn-Hant'" label="Realm">
+      <w-setting-row v-if="poe1 && config.language === 'cmn-Hant'" label="Realm">
         <w-select :model-value="config.realm" :options="REALMS" @update:model-value="setRealm($event as Config['realm'])" />
       </w-setting-row>
-      <w-setting-row v-if="config.language !== 'en' && config.realm === 'pc-ggg'" label="Trade site" :show-hint="forcedIntl"
+      <w-setting-row v-if="poe1 && config.language !== 'en' && config.realm === 'pc-ggg'" label="Trade site" :show-hint="forcedIntl"
         :hint="forcedIntl ? 'Always the international site for this language.' : 'Search on the international site instead of your language\'s.'">
         <w-toggle v-model="config.useIntlSite" :disabled="forcedIntl">www.pathofexile.com</w-toggle>
       </w-setting-row>
@@ -31,7 +33,7 @@
       <w-setting-row stack label="Game log (Client.txt)"
         hint="Zones, level-ups and chat come from here. Leave empty to follow the running game automatically.">
         <w-path-field v-model="config.clientLog" kind="file" :extensions="['txt']" empty-text="Found automatically"
-          placeholder="…\Path of Exile\logs\Client.txt">
+          :placeholder="`…\\${profile.folder}\\logs\\Client.txt`">
           <w-button size="sm" :disabled="finding" @click="findLog">{{ finding ? 'Looking…' : 'Find' }}</w-button>
         </w-path-field>
         <div v-if="found.length" :class="$style.found">
@@ -41,14 +43,15 @@
         </div>
         <div v-else-if="foundNone" class="w-dim" :class="$style.small">No Client.txt found. Start the game once, or use Browse.</div>
       </w-setting-row>
-      <w-setting-row stack label="Game settings (production_Config.ini)" hint="Used to read your in-game keys, like the one that opens chat.">
+      <w-setting-row stack :label="`Game settings (${profile.configFile})`" hint="Used to read your in-game keys, like the one that opens chat.">
         <w-path-field v-model="config.gameConfig" kind="file" :extensions="['ini']" empty-text="Not set"
-          placeholder="…\Documents\My Games\Path of Exile\production_Config.ini" />
+          :placeholder="`…\\Documents\\My Games\\${profile.folder}\\${profile.configFile}`" />
       </w-setting-row>
-      <w-setting-row stack label="Loot filter folder" :disabled="!lootFilter" :show-hint="!lootFilter"
+      <!-- The loot filter editor's row, while it's a tool of this game. -->
+      <w-setting-row v-if="lootFilterHere" stack label="Loot filter folder" :disabled="!lootFilter" :show-hint="!lootFilter"
         :hint="lootFilter ? 'Where the loot filter editor finds your filters.' : 'Used by the loot filter editor once you add it.'">
         <w-path-field v-if="lootFilter" :model-value="lootFilter.folder || null" kind="dir" empty-text="Default folder"
-          placeholder="Documents\My Games\Path of Exile" @update:model-value="lootFilter.folder = $event ?? ''" />
+          :placeholder="`Documents\\My Games\\${profile.folder}`" @update:model-value="lootFilter.folder = $event ?? ''" />
       </w-setting-row>
     </w-setting-section>
 
@@ -57,7 +60,7 @@
         hint="The campaign guide and run timer follow this character's level-ups. Empty: whoever you played last.">
         <w-field :model-value="character" placeholder="Latest from Client.txt" @update:model-value="setCharacter(String($event))" />
       </w-setting-row>
-      <w-setting-row label="Account name" hint="Highlights your own listings in price check, and syncs the challenge guide from your public profile.">
+      <w-setting-row label="Account name" :hint="poe1 ? 'Highlights your own listings in price check, and syncs the challenge guide from your public profile.' : 'Highlights your own listings in price check.'">
         <w-field v-model="config.accountName" placeholder="Account name" />
       </w-setting-row>
     </w-setting-section>
@@ -84,6 +87,8 @@ import { WButton, WField, WPathField, WSelect, WSettingRow, WSettingSection, WTo
 import RateTimePick from '../shared/RateTimePick.vue'
 import { hostRequest } from '../shared/host'
 import { personalOn } from '../personal'
+import { gameProfile } from '../game'
+import { MODULES, ensureWokeConfig } from '../modules'
 
 // Personal only (personal.flag): never loaded otherwise.
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
@@ -98,21 +103,35 @@ const LANGUAGES = [
 ]
 const REALMS = [{ value: 'pc-ggg', label: 'International' }, { value: 'pc-garena', label: 'Garena (Taiwan)' }]
 
+// This start's game: PoE 2 keeps its own league (woke.poe2, as Leagues.ts).
+const profile = gameProfile()
+const poe1 = profile.id === 'poe1'
+// Tools not in this game's list are gone from MODULES (game.ts hideForGame).
+const lootFilterHere = MODULES.some(m => m.id === 'loot-filter')
+const leagueId = computed<string | undefined>({
+  get: () => poe1 ? props.config.leagueId : props.config.woke?.poe2?.leagueId,
+  set (id) {
+    if (poe1) { props.config.leagueId = id; return }
+    const woke = ensureWokeConfig(props.config).woke
+    woke.poe2 = { ...woke.poe2, leagueId: id }
+  }
+})
+
 const leagues = useLeagues()
 if (!leagues.list.value.length && !leagues.isLoading.value) leagues.load()
 const leagueOptions = computed(() => {
   const list = leagues.list.value.map(l => ({ value: l.id, label: l.id }))
-  const cur = props.config.leagueId
+  const cur = leagueId.value
   if (cur && !list.some(o => o.value === cur)) list.push({ value: cur, label: `${cur} (private)` })
   return list
 })
 const privateLeague = computed(() => {
-  const cur = props.config.leagueId ?? ''
+  const cur = leagueId.value ?? ''
   return leagues.list.value.some(l => l.id === cur) ? '' : cur
 })
 function setPrivate (v: string) {
   const id = v.trim()
-  props.config.leagueId = id || leagues.list.value[Math.min(1, leagues.list.value.length - 1)]?.id || props.config.leagueId
+  leagueId.value = id || leagues.list.value[Math.min(1, leagues.list.value.length - 1)]?.id || leagueId.value
 }
 
 const forcedIntl = computed(() => props.config.realm === 'pc-ggg' && props.config.language === 'cmn-Hant')
