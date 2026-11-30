@@ -124,7 +124,9 @@ import { fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
 import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
-import { FLASK_ILVL, FLASK_QUALITY, FLASK_RANKS, flaskLoud, flaskRank, flaskWeight } from './flask-weights'
+import { FLASK_RANKS, FLASK_RANK_LABEL, flaskIlvlMult, flaskLine, flaskLoud, flaskQualMult, flaskRank, flaskRankMult, flaskSetOf, flaskSettings, flaskWeight } from './flask-weights'
+import { needAt } from './weight-settings'
+import type { FlaskRank } from './weight-settings'
 import type { BaseMode, RankKey } from './weight-settings'
 import { MODE_ICONS, MODE_WORDS } from './section-modes'
 import { STEP_CSS, STEP_SHORT } from './score-steps'
@@ -165,7 +167,7 @@ const got = computed(() => weightRow(props.store, props.config, props.facts))
 // An identified rare's base (its rank adds to its mods).
 const gotId = computed(() => weightRow(props.store, props.config, props.facts, true))
 // A utility flask the Equipment tab's Flasks scores: rank × quality × item level.
-const FLASK_LABEL: Partial<Record<RankKey, string>> = { r1: 'Top', r2: 'Good', r3: 'Low', rj: "Don't care" }
+const FLASK_LABEL: Partial<Record<RankKey, string>> = FLASK_RANK_LABEL
 const flaskBase = computed(() => !got.value && props.match.final?.block.tier?.startsWith('flask') ? props.facts.baseType ?? props.facts.name : null)
 const flask = computed(() => flaskBase.value != null)
 
@@ -179,8 +181,7 @@ const LINE_MAX = Math.round(points(NEED_MAX))
 function commitLine (p: number) {
   dragLine.value = null
   const v = Math.min(NEED_MAX, Math.max(NEED_MIN, fromPoints(p)))
-  if (flask.value) w.value.flaskLine = v
-  else setLine(w.value, v, props.store.lineLevel.value)
+  if (flaskBase.value != null) { flaskSettings(w.value, flaskSetOf(flaskBase.value)).need = needAt(v, props.store.lineLevel.value) } else setLine(w.value, v, props.store.lineLevel.value)
 }
 
 const GROUP_OF = Object.fromEntries(WEIGHT_GROUPS.flatMap(g => g.rows.map(r => [r.key, g]))) as Record<WeightKey, typeof WEIGHT_GROUPS[number]>
@@ -254,14 +255,15 @@ const view = computed<View | null>(() => {
   if (base == null) return null
   const quality = props.facts.quality ?? 0
   const ilvl = props.facts.itemLevel ?? 0
-  const line = dragLine.value != null ? fromPoints(dragLine.value) : w.value.flaskLine
-  const loud = flaskLoud(line)
+  // Its own set's settings (Guy's F3): the line follows Strictness.
+  const f = flaskSettings(w.value, flaskSetOf(base))
+  const line = dragLine.value != null ? fromPoints(dragLine.value) : flaskLine(f, props.store.lineLevel.value)
+  const loud = flaskLoud(f, line)
   const rank = flaskRank(w.value, base)
-  const q = FLASK_QUALITY.find(b => quality >= b.at)!
-  const qNext = [...FLASK_QUALITY].reverse().find(b => b.at > quality)
-  const i = FLASK_ILVL.find(b => ilvl >= b.at)!
-  const iNext = [...FLASK_ILVL].reverse().find(b => b.at > ilvl)
-  const at = (r: RankKey) => flaskWeight({ mult: w.value.mult, ranks: { ...w.value.ranks, [base]: r } }, base, quality, ilvl)
+  const qx = flaskQualMult(f, quality)
+  const qNext = quality < 20 ? 20 : quality < 30 ? Math.floor(quality) + 1 : null
+  const ix = flaskIlvlMult(f, ilvl)
+  const at = (r: RankKey) => flaskWeight({ flasks: w.value.flasks, ranks: { ...w.value.ranks, [base]: r } }, base, quality, ilvl)
   const weight = flaskWeight(w.value, base, quality, ilvl)
   return {
     pts: points(weight),
@@ -270,11 +272,11 @@ const view = computed<View | null>(() => {
     step: stepOf(weight, line, loud),
     rank,
     rankLabel: FLASK_LABEL[rank] ?? WEIGHT_LABEL[rank],
-    rankPts: points(w.value.mult[rank]),
+    rankPts: points(flaskRankMult(f, rank as FlaskRank)),
     ranks: FLASK_RANKS.map(key => ({ key, label: FLASK_LABEL[key] ?? key, pts: points(at(key)), step: stepOf(at(key), line, loud) })),
     rows: [
-      { key: 'quality', icon: 'fas fa-star', label: `${quality}%`, group: 'Quality', pts: points(q.x), counts: true, tunable: false, title: 'Quality: 20% and 26% add to the score', hint: qNext ? `${qNext.at}% adds ${pointsText(points(qNext.x) - points(q.x))}` : undefined },
-      { key: 'ilvl', icon: 'fas fa-signal', label: props.facts.itemLevel == null ? 'Unknown' : `${ilvl}`, group: 'Item level', pts: points(i.x), counts: true, tunable: false, title: 'Item level 85+ rolls the top mods', hint: iNext ? `${iNext.at}+ adds ${pointsText(points(iNext.x) - points(i.x))}` : undefined }
+      { key: 'quality', icon: 'fas fa-arrow-up', label: `${quality}%`, group: 'Quality', pts: points(qx), counts: true, tunable: false, title: 'Quality: each % from 20 to 30 adds to the score', hint: qNext ? `${qNext}% adds ${pointsText(points(flaskQualMult(f, qNext)) - points(qx))}` : undefined },
+      { key: 'ilvl', icon: 'fas fa-signal', label: props.facts.itemLevel == null ? 'Unknown' : `${ilvl}`, group: 'Item level', pts: points(ix), counts: true, tunable: false, title: 'Item level 85+ rolls the top mods', hint: ilvl < 85 ? `85+ adds ${pointsText(points(flaskIlvlMult(f, 85)))}` : undefined }
     ]
   }
 })
@@ -452,7 +454,7 @@ function undo () {
 function sectionRows (key: string) {
   const g = key === 'rank' ? WEIGHT_GROUPS.find(x => x.rows.some(r => r.key === 'r1')) : GROUP_OF[key as WeightKey]
   const rows = (g?.rows ?? []).filter(r => key !== 'rank' || !flask.value || (FLASK_RANKS as readonly string[]).includes(r.key))
-  return rows.map(r => ({ key: r.key, label: key === 'rank' && flask.value ? FLASK_LABEL[r.key as RankKey] ?? r.label : r.label, pts: points(w.value.mult[r.key]), dflt: points(r.dflt), mine: key === 'rank' ? r.key === shownRank.value : r.key === key }))
+  return rows.map(r => ({ key: r.key, label: key === 'rank' && flask.value ? FLASK_LABEL[r.key as RankKey] ?? r.label : r.label, pts: points(key === 'rank' && flaskBase.value != null ? flaskRankMult(flaskSettings(w.value, flaskSetOf(flaskBase.value)), r.key as FlaskRank) : w.value.mult[r.key]), dflt: points(r.dflt), mine: key === 'rank' ? r.key === shownRank.value : r.key === key }))
 }
 function toggle (key: string) { open.value = open.value === key ? null : key }
 function tune () {

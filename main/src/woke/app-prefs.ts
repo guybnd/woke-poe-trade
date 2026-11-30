@@ -33,8 +33,12 @@ export interface AppPrefs {
   // runs as admin (run-as-admin.ts). Off by default.
   alwaysAdmin: boolean
   // Which game the overlay is for (game.ts): auto, PoE 1 or PoE 2. Read once
-  // at start; a change restarts the app.
+  // at start; a change restarts the app. Auto by default.
   game: GameChoice
+  // The player picked game themselves. Files saved before auto was the
+  // default hold the old default ('poe1'), not a choice, and read as auto;
+  // a saved 'poe2' was always a pick.
+  gameChosen: boolean
   // The game the last start picked, for auto when no game is running.
   lastGame: Game | null
 }
@@ -42,7 +46,7 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'poe1', lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 
@@ -65,6 +69,9 @@ export function appPrefs (): AppPrefs {
       if (isGameChoice(saved?.game)) prefs.game = saved.game
       if (isGame(saved?.lastGame)) prefs.lastGame = saved.lastGame
       if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
+      // PoE 2 was never the default, so a saved 'poe2' is a pick.
+      if (prefs.game === 'poe2') prefs.gameChosen = true
+      if (!prefs.gameChosen) prefs.game = DEFAULTS.game
     } catch {
       prefs = { ...DEFAULTS }
     }
@@ -80,6 +87,7 @@ export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
   if (isGameChoice(patch.game)) next.game = patch.game
   if (isGame(patch.lastGame)) next.lastGame = patch.lastGame
   if (typeof patch.gpuDrawing === 'boolean') next.gpuDrawingChosen = true
+  if (isGameChoice(patch.game)) next.gameChosen = true
   prefs = next
   for (const fn of listeners) fn(next)
   try {

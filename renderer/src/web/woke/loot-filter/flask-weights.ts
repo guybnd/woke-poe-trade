@@ -7,8 +7,8 @@
 import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { stepActions, stepOf } from './weights'
 import type { Step } from './weights'
-import { WEIGHT_TYPE } from './weight-settings'
-import type { RankKey, WeightSettings } from './weight-settings'
+import { REF_LEVEL, WEIGHT_TYPE, defaultFlaskSet, lineAt } from './weight-settings'
+import type { FlaskRank, FlaskSetKey, FlaskSettings, RankKey, WeightSettings } from './weight-settings'
 
 export const FLASK_BASES = ['Amethyst Flask', 'Aquamarine Flask', 'Basalt Flask', 'Bismuth Flask', 'Corundum Flask', 'Diamond Flask', 'Gold Flask', 'Granite Flask', 'Iron Flask', 'Jade Flask', 'Quartz Flask', 'Quicksilver Flask', 'Ruby Flask', 'Sapphire Flask', 'Silver Flask', 'Stibnite Flask', 'Sulphur Flask', 'Topaz Flask'] as const
 // Every tincture base (base-facts.ts; flask-weights.test checks the list).
@@ -50,43 +50,60 @@ export const flaskRank = (w: Pick<WeightSettings, 'ranks'>, base: string): RankK
   const r = w.ranks[base]
   return r && FLASK_RANKS.includes(r) ? r : DEFAULT_RANK[base] ?? 'r3'
 }
+export const FLASK_RANK_LABEL: Record<FlaskRank, string> = { r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', rj: "Don't care" }
 
-// Quality and item level bands, best first, with their multiplier.
-export const FLASK_QUALITY = [{ at: 26, x: 4 }, { at: 20, x: 2 }, { at: 0, x: 1 }] as const
-export const FLASK_ILVL = [{ at: 85, x: 2 }, { at: 0, x: 1 }] as const
+// Each set its own settings (Guy's F3): flasks or tinctures.
+export const flaskSetOf = (base: string): FlaskSetKey => (TINCTURE_BASES as readonly string[]).includes(base) ? 'tinctures' : 'flasks'
+export const flaskSettings = (w: Pick<WeightSettings, 'flasks'>, set: FlaskSetKey): FlaskSettings => w.flasks?.[set] ?? defaultFlaskSet()
+// A row turned off counts as ×1.
+const on = (f: FlaskSettings, key: string, x: number) => f.off.includes(key) ? 1 : x
+export const flaskRankMult = (f: FlaskSettings, r: FlaskRank) => on(f, r, f.rank[r])
+// Quality: nothing under 20%, then a step per % to 30%.
+export function flaskQualMult (f: FlaskSettings, quality: number): number {
+  if (quality < 20) return 1
+  const n = Math.min(30, Math.floor(quality))
+  return on(f, `q${n}`, f.q[n - 20])
+}
+export const flaskIlvlMult = (f: FlaskSettings, ilvl: number) => ilvl >= 85 ? on(f, 'i85', f.i85) : 1
 
-export function flaskWeight (w: Pick<WeightSettings, 'mult' | 'ranks'>, base: string, quality: number, ilvl: number): number {
-  const q = FLASK_QUALITY.find(b => quality >= b.at)!.x
-  const i = FLASK_ILVL.find(b => ilvl >= b.at)!.x
-  return w.mult[flaskRank(w, base)] * q * i
+export function flaskWeight (w: Pick<WeightSettings, 'ranks' | 'flasks'>, base: string, quality: number, ilvl: number): number {
+  const f = flaskSettings(w, flaskSetOf(base))
+  return flaskRankMult(f, flaskRank(w, base) as FlaskRank) * flaskQualMult(f, quality) * flaskIlvlMult(f, ilvl)
 }
 
-// Flasks have their own line; Normal, Big and Beam start at 2, 4 and 8 times it.
-export const flaskLoud = (line: number): number[] => [line * 2, line * 4, line * 8]
-export function flaskStep (w: Pick<WeightSettings, 'mult' | 'ranks' | 'flaskLine'>, base: string, quality: number, ilvl: number): Step {
-  return stepOf(flaskWeight(w, base, quality, ilvl), w.flaskLine, flaskLoud(w.flaskLine))
+// The line where Strictness puts it (as the Gear line), and where Normal,
+// Big and Beam start.
+export const flaskLine = (f: FlaskSettings, level: number) => lineAt(f.need, level)
+export const flaskLoud = (f: FlaskSettings, line: number): number[] => f.loud.map(x => line * x)
+export function flaskStep (w: Pick<WeightSettings, 'ranks' | 'flasks'>, base: string, quality: number, ilvl: number, level = REF_LEVEL): Step {
+  const f = flaskSettings(w, flaskSetOf(base))
+  const line = flaskLine(f, level)
+  return stepOf(flaskWeight(w, base, quality, ilvl), line, flaskLoud(f, line))
 }
 
 const c = (key: string, op: string, values: Array<string | number>): FilterCondition => ({ key, op, count: null, values: values.map(String) } as FilterCondition)
 
-// One rule per (step, quality band, item level band) for the bases that land
-// there, loudest band first; then the rest hide. Maps only.
-export function compileFlasks (w: WeightSettings, classic = true): FilterBlock[] {
+// Quality bands (under 20, each % to 29, 30 and up) by item level (under 85,
+// 85 and up): one rule per band and step for the bases that land there; then
+// the rest hide. Maps only.
+export const FLASK_Q_BANDS = [0, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+export function compileFlasks (w: WeightSettings, classic = true, level = REF_LEVEL): FilterBlock[] {
   const out: FilterBlock[] = []
-  const bands = FLASK_QUALITY.flatMap(q => FLASK_ILVL.map(i => ({ q: q.at, i: i.at, x: q.x * i.x }))).sort((a, b) => b.x - a.x || b.q - a.q)
   for (const set of FLASK_SETS) {
     const base = [c('AreaLevel', '>=', [68]), c('Class', '==', [set.cls]), c('Rarity', '', ['Normal', 'Magic'])]
-    for (const band of bands) {
-      const by = new Map<Step, string[]>()
-      for (const name of set.bases) {
-        const s = flaskStep(w, name, band.q, band.i)
-        if (s > 0) by.set(s, [...(by.get(s) ?? []), name])
-      }
-      for (const [s, names] of [...by].sort((a, b) => b[0] - a[0])) {
-        const conds = [...base, c('BaseType', '==', names)]
-        if (band.q) conds.push(c('Quality', '>=', [band.q]))
-        if (band.i) conds.push(c('ItemLevel', '>=', [band.i]))
-        out.push(block(set.tier, s, conds, `${set.what}, quality ${band.q}+, item level ${band.i || 'any'}`, classic))
+    for (const q of [...FLASK_Q_BANDS].reverse()) {
+      for (const i of [85, 0]) {
+        const by = new Map<Step, string[]>()
+        for (const name of set.bases) {
+          const s = flaskStep(w, name, q, i, level)
+          if (s > 0) by.set(s, [...(by.get(s) ?? []), name])
+        }
+        for (const [s, names] of [...by].sort((x, y) => y[0] - x[0])) {
+          const conds = [...base, c('BaseType', '==', names)]
+          conds.push(q === 0 ? c('Quality', '<', [20]) : c('Quality', q === 30 ? '>=' : '', [q]))
+          conds.push(c('ItemLevel', i ? '>=' : '<', [85]))
+          out.push(block(set.tier, s, conds, `${set.what}, quality ${q ? `${q}%${q === 30 ? '+' : ''}` : 'under 20%'}, item level ${i ? '85+' : 'under 85'}`, classic))
+        }
       }
     }
     out.push(block(set.tier, 0, [...base, c('BaseType', '==', [...set.bases])], `${set.what} under the line`, classic))
@@ -125,9 +142,9 @@ function block (tier: string, step: Step, conds: FilterCondition[], note: string
 
 // Above everything NeverSink has, with the rare weights; only while they're on.
 // `classic`: the Loot palette is Classic (currency-weights.ts PALETTES).
-export function applyFlasks (doc: FilterDoc, w: WeightSettings, classic = true): FilterBlock[] {
+export function applyFlasks (doc: FilterDoc, w: WeightSettings, classic = true, level = REF_LEVEL): FilterBlock[] {
   if (!w.on) return []
-  const blocks = compileFlasks(w, classic)
+  const blocks = compileFlasks(w, classic, level)
   const first = doc.chunks.findIndex(ch => ch.kind === 'block')
   doc.chunks.splice(first < 0 ? doc.chunks.length : first, 0, ...blocks)
   const line = doc.blocks[0]?.line ?? 1

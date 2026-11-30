@@ -1,31 +1,64 @@
 <template>
-  <!-- Flasks on the Equipment tab (Guy's F1, 2026-11-27): base rank ×
-       quality × item level. Their own line (Guy's flasks A, 2026-11-28), so
-       Good and Low can show; columns say what they mean. -->
+  <!-- Flasks and Tinctures (Guy's F3, 2026-11-30): each its own page in Rare
+       gear's words. Base rank, quality per % and item level give points; the
+       line follows Strictness; the chart draws every cell as its label. -->
   <div :class="$style.wrap" class="w-scroll" :data-equip-flasks="set">
     <div :class="$style.top">
-      <WToggle v-model="w.on">Score endgame rares and flasks</WToggle>
-      <span :class="$style.beta">Beta</span>
+      <WToggle v-model="w.on" :title="w.on ? 'Score endgame rares, flasks and tinctures' : 'Off: NeverSink decides'" aria-label="Score endgame rares, flasks and tinctures" />
       <WInfo :text="INFO" />
+      <span :class="$style.strict" data-flask-line>
+        <StrictnessSlider :store="store" :config="config" />
+        <span :class="$style.bias" :title="`The line is ${pointsText(points(line))} at ${LEVEL_NAMES[level]}: where Strictness puts it${bias ? `, ${pointsText(bias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ bias ? ` ${pointsText(bias)}` : '' }}</span>
+        <button v-if="bias" type="button" :class="$style.ib" aria-label="The line back to where Strictness puts it" title="The line back to where Strictness puts it" @click="f.need = 4"><i class="fas fa-rotate-left" /></button>
+      </span>
+      <span class="flex-1" />
+      <button v-if="changed" type="button" :class="$style.ib" aria-label="Defaults" title="Back to the defaults" @click="reset"><i class="fas fa-rotate-left" /></button>
     </div>
-    <div :class="$style.lineBar" data-flask-line>
-      <span :class="$style.lab">Flask line</span>
-      <input type="range" min="0" :max="LINES.length - 1" step="1" :value="dragIdx ?? lineIdx" :class="$style.range" aria-label="Flask line: the score a flask needs to show"
-        @input="dragIdx = Number(($event.target as HTMLInputElement).value)"
-        @change="w.flaskLine = LINES[Number(($event.target as HTMLInputElement).value)]; dragIdx = null">
-      <b :class="$style.val">{{ LINES[dragIdx ?? lineIdx] }}</b>
-      <span class="w-dim text-xs">Top {{ w.mult.r1 }}, Good {{ w.mult.r2 }}, Low {{ w.mult.r3 }}, times quality and item level. Normal at ×2 the line, Big ×4, Beam ×8.</span>
+
+    <GearScoreRuler :starts="starts" :names="RULER_NAMES" :colours="STEP_CSS" :titles="TITLES" @set="setHandle" @preview="(k, p) => drag = k == null ? null : { k, p }" />
+
+    <div :class="$style.cards">
+      <div :class="$style.card">
+        <h4 :class="$style.head" title="A base's rank: pick it on each row of the chart"><i class="fas fa-shield-halved" /> Base rank</h4>
+        <ScoreRow v-for="r in FLASK_RANKS" :key="r" :k="r" :label="FLASK_RANK_LABEL[r as FlaskRank]" :pts="Math.max(-99, points(f.rank[r as FlaskRank]))" :icon="r === 'rj' ? 'fas fa-xmark' : 'fas fa-shield-halved'" :color="RANK_COLOUR[r as FlaskRank]"
+          :off="f.off.includes(r)" @set="p => setRank(r as FlaskRank, p)" @toggle="toggleOff(r)" />
+      </div>
+      <div :class="$style.card" data-flask-quality>
+        <h4 :class="$style.head" title="Points for each % of quality from 20: in order, each at least the one before. Empty a box for the one before's value."><i class="fas fa-arrow-up" /> Quality</h4>
+        <div :class="$style.grid" :style="{ gridTemplateColumns: 'repeat(11, minmax(0, 1fr))' }">
+          <span v-for="(_, i) in f.q" :key="'h' + i" :class="$style.gh">{{ 20 + i }}</span>
+          <span v-for="(x, i) in f.q" :key="'v' + i" :class="[$style.gc, { [$style.isOff]: f.off.includes(`q${20 + i}`) }]" :title="`Quality ${20 + i}%${i === 10 ? '+' : ''}`">
+            <ClickNum :value="Math.round(points(x))" signed clearable :step="1" :label="`Points for quality ${20 + i}%`" @set="p => setQ(i, p)" @clear="setQ(i, i ? Math.round(points(f.q[i - 1])) : Math.round(points(FLASK_Q_DEFAULT[0])))" />
+          </span>
+        </div>
+      </div>
+      <div :class="$style.card">
+        <h4 :class="$style.head" title="Item level 85 and up rolls the top mods"><i class="fas fa-signal" /> Item level</h4>
+        <div :class="$style.grid" :style="{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }">
+          <span :class="$style.gh">Under 85</span><span :class="$style.gh">85+</span>
+          <span :class="[$style.gc, $style.zero]">0</span>
+          <span :class="$style.gc"><ClickNum :value="Math.round(points(f.i85))" signed :step="1" label="Points for item level 85+" @set="p => f.i85 = Math.max(1, Number(fromPoints(p).toPrecision(4)))" /></span>
+        </div>
+      </div>
     </div>
-    <p class="w-dim text-xs" :class="$style.what">White or magic {{ set === 'tinctures' ? 'tinctures' : 'utility flasks' }}, in maps (area level 68+).</p>
-    <div :class="$style.head" aria-hidden="true">
-      <span :class="$style.name" />
-      <span :class="$style.rank">Rank</span>
-      <span v-for="b in BANDS" :key="b.label" :class="$style.cell">{{ b.label }}</span>
-    </div>
-    <div v-for="r in rows" :key="r.name" :class="$style.row" :data-equip-flask="r.name">
-      <span v-item-tip="{ name: r.name }" :class="$style.name"><WIcon :item="r.name" size="sm" />{{ r.name }}</span>
-      <span :class="$style.rank"><StateChip :model-value="r.rank" :options="RANKS" :title="`${r.name} rank`" @update:model-value="v => setRank(r.name, v)" /></span>
-      <span v-for="(s, i) in r.steps" :key="i" :class="$style.cell"><span :class="$style.pill" :style="{ background: STEP_CSS[s], color: s >= 1 ? '#140f08' : '#efe4cc' }">{{ STEP_NAMES[s] }}</span></span>
+
+    <div :class="$style.card">
+      <h4 :class="$style.head"><i :class="set === 'tinctures' ? 'fas fa-flask-vial' : 'fas fa-flask'" /> {{ set === 'tinctures' ? 'Tinctures' : 'Flasks' }}
+        <span :class="$style.what">white or magic, in maps</span></h4>
+      <div :class="$style.chart">
+        <div :class="$style.row">
+          <span />
+          <span :class="$style.ch"><i class="fas fa-shield-halved" title="Rank" /></span>
+          <span v-for="b in BANDS" :key="b.label" :class="$style.ch">{{ b.label }}</span>
+        </div>
+        <div v-for="r in rows" :key="r.name" :class="$style.row" :data-equip-flask="r.name">
+          <span v-item-tip="{ name: r.name }" :class="$style.name"><WIcon :item="r.name" size="sm" />{{ r.name }}</span>
+          <span :class="$style.rank"><StateChip :model-value="r.rank" :options="RANKS" :title="`${r.name} rank`" @update:model-value="v => setBaseRank(r.name, v)" /></span>
+          <span v-for="(s, i) in r.steps" :key="i" :class="$style.cell" :data-flask-cell="r.name" :data-step="s" :title="`${BANDS[i].title}: ${STEP_NAMES[s]}`">
+            <LabelPreview :text="r.short" :actions="flaskActions(s as Step, classic)" :visibility="s ? 'Show' : 'Hide'" :default-text="MAGIC" :extras="false" :scale="0.8" />
+          </span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -35,63 +68,125 @@ import { FLASK_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WIcon, WInfo, WToggle, vItemTip } from '../ui'
 import StateChip from './StateChip.vue'
-import { FLASK_SETS, flaskRank, flaskStep } from './flask-weights'
+import ScoreRow from './ScoreRow.vue'
+import ClickNum from './ClickNum.vue'
+import LabelPreview from './LabelPreview.vue'
+import GearScoreRuler from './GearScoreRuler.vue'
+import StrictnessSlider from './StrictnessSlider.vue'
+import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, flaskActions, flaskLine, flaskRank, flaskStep } from './flask-weights'
 import type { FlaskSetId } from './flask-weights'
 import { STEP_NAMES } from './weights'
-import type { RankKey } from './weight-settings'
+import type { Step } from './weights'
+import { FLASK_Q_DEFAULT, NEED_MAX, NEED_MIN, defaultFlaskSet, needAt } from './weight-settings'
+import type { FlaskRank, RankKey } from './weight-settings'
+import { LEVEL_NAMES } from './strictness'
+import { fromPoints, points, pointsText } from './weight-samples'
+import type { Colour } from './edits'
+import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
-const props = withDefaults(defineProps<{ config: LootFilterWidget, set?: FlaskSetId }>(), { set: 'flasks' })
+const props = withDefaults(defineProps<{ store: LootFilterStore, config: LootFilterWidget, set?: FlaskSetId }>(), { set: 'flasks' })
 const bases = computed(() => FLASK_SETS.find(x => x.id === props.set)!.bases)
-const INFO = computed(() => `In maps (area level 68+), white and magic ${props.set === 'tinctures' ? 'tinctures' : 'utility flasks'} get a score and a step.
-- The score is the base rank, raised by quality (20% and 26%) and item level 85+, where the top mods roll.
-- It counts against the **flask line**, shared by flasks and tinctures: under it, the item hides.
-- Life and mana flasks are on Loot; levelling has its own rules.
+const INFO = computed(() => `In maps (area level 68+), white and magic ${props.set === 'tinctures' ? 'tinctures' : 'utility flasks'} get points: their base rank, quality from 20% and item level 85+.
+- Under the **line** they hide; Strictness moves the line, as on Rare gear.
+- ${props.set === 'tinctures' ? 'Tinctures' : 'Flasks'} have their own settings.
 
 The same switch as Rare gear.`)
 const w = computed(() => props.config.presets.weights)
-// Guy's R1 (2026-11-28): a rank chip, coloured like the steps it leads to.
+// This set's settings (normalized configs always have both).
+const f = computed(() => w.value.flasks?.[props.set] ?? defaultFlaskSet())
+const classic = computed(() => props.config.presets.currency.palette !== 'vivid')
+const level = computed(() => props.store.lineLevel.value)
+const line = computed(() => flaskLine(f.value, level.value))
+const bias = computed(() => Math.round(points(f.value.need) - points(4)))
+const RULER_NAMES = ['Hidden', 'Small', 'Normal', 'Big', 'Beam'] as const
+const STEP_CSS = FLASK_STEP_CSS
+const TITLES = ['Under the line they hide. Drag it for your own bias over Strictness.', 'Normal from here', 'Big, with a sound, from here', 'Beam from here']
+const drag = ref<{ k: number, p: number } | null>(null)
+const starts = computed(() => {
+  const l = points(line.value)
+  const s = [l, ...f.value.loud.map(x => l + points(x))].map(p => Math.round(p))
+  const d = drag.value
+  if (d) {
+    s[d.k] = d.k ? Math.max(s[d.k - 1] + 1, d.p) : d.p
+    for (let i = Math.max(1, d.k + 1); i < 4; i++) if (!d.k) s[i] = Math.round(d.p + points(f.value.loud[i - 1]))
+  }
+  return s
+})
+function setHandle (k: number, p: number) {
+  if (k === 0) { f.value.need = needAt(Math.min(NEED_MAX, Math.max(NEED_MIN, fromPoints(p))), level.value); return }
+  const loud = [...f.value.loud]
+  const lo = k > 1 ? loud[k - 2] : 1
+  const hi = k < 3 ? loud[k] : 4096
+  loud[k - 1] = Math.min(hi, Math.max(lo, Number(fromPoints(p - points(line.value)).toPrecision(4))))
+  f.value.loud = loud
+}
+const RANK_COLOUR: Record<FlaskRank, string> = { r1: '#e6c98a', r2: '#b89a68', r3: '#8a7650', rj: '#8a7a6a' }
+function setRank (r: FlaskRank, p: number) { f.value.rank = { ...f.value.rank, [r]: p <= -99 ? 0 : Number(fromPoints(p).toPrecision(4)) } }
+// Quality per %, in order (Guy 2026-11-30): never under the % before.
+function setQ (i: number, p: number) {
+  const q = [...f.value.q]
+  q[i] = Math.max(1, i ? q[i - 1] : 1, Number(fromPoints(p).toPrecision(4)))
+  for (let j = i + 1; j < q.length; j++) q[j] = Math.max(q[j], q[i])
+  f.value.q = q
+}
+function toggleOff (k: string) { f.value.off = f.value.off.includes(k) ? f.value.off.filter(x => x !== k) : [...f.value.off, k] }
+const changed = computed(() => JSON.stringify(f.value) !== JSON.stringify(defaultFlaskSet()))
+function reset () { Object.assign(f.value, defaultFlaskSet()) }
+
+// A base's rank chip, coloured like the steps it leads to.
 const RANK_LOOK = [
-  { value: 'r1', label: 'Top', dot: '#5a9cff' },
-  { value: 'r2', label: 'Good', dot: '#29d2a0' },
-  { value: 'r3', label: 'Low', dot: '#d8d877' },
+  { value: 'r1', label: 'Rank 1', dot: '#5a9cff' },
+  { value: 'r2', label: 'Rank 2', dot: '#29d2a0' },
+  { value: 'r3', label: 'Rank 3', dot: '#d8d877' },
   { value: 'rj', label: "Don't care", dot: 'var(--w-faint)', hollow: true }
 ] as const
-const RANKS = computed(() => RANK_LOOK.map(r => ({ ...r, desc: `Base score ×${w.value.mult[r.value as RankKey]}.` })))
-const BANDS = [{ label: 'Under 20%', q: 0, i: 0 }, { label: 'ilvl 85+', q: 0, i: 85 }, { label: '20%+', q: 20, i: 0 }, { label: '20%+ · ilvl 85+', q: 20, i: 85 }, { label: '26%+ · ilvl 85+', q: 26, i: 85 }]
-// The flask line's notches (a score; Top is 8, Good 4 before quality and item level).
-const LINES = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64]
-const lineIdx = computed(() => {
-  const v = w.value.flaskLine
-  return LINES.reduce((best, x, i) => Math.abs(x - v) < Math.abs(LINES[best] - v) ? i : best, 0)
-})
-const dragIdx = ref<number | null>(null)
-// Flasks' step colours (step-css.ts): Beam pink, as in the filter.
-const STEP_CSS = FLASK_STEP_CSS
+const RANKS = computed(() => RANK_LOOK.map(r => ({ ...r, desc: `${pointsText(points(f.value.rank[r.value as FlaskRank]))} points.` })))
+// The chart: five samples of quality and item level (Guy's F3).
+const BANDS = [
+  { label: 'Under 20%', title: 'Quality under 20%, item level under 85', q: 0, i: 0 },
+  { label: '20%', title: 'Quality 20%, item level under 85', q: 20, i: 0 },
+  { label: '20% · 85+', title: 'Quality 20%, item level 85+', q: 20, i: 85 },
+  { label: '25% · 85+', title: 'Quality 25%, item level 85+', q: 25, i: 85 },
+  { label: '30% · 85+', title: 'Quality 30%, item level 85+', q: 30, i: 85 }
+]
+const MAGIC: Colour = [136, 136, 255, 255]
 const rows = computed(() => bases.value.map(name => ({
   name,
+  short: name.replace(/ (Flask|Tincture)$/, ''),
   rank: flaskRank(w.value, name),
-  steps: BANDS.map(b => flaskStep(w.value, name, b.q, b.i))
+  steps: BANDS.map(b => flaskStep(w.value, name, b.q, b.i, level.value))
 })))
-function setRank (name: string, v: string) {
+function setBaseRank (name: string, v: string) {
   w.value.ranks = { ...w.value.ranks, [name]: v as RankKey }
 }
 </script>
 
 <style module>
-.wrap { flex: 1 1 auto; min-width: 0; padding: 10px var(--w-pad); display: flex; flex-direction: column; gap: 4px; }
-.top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-.beta { font-size: var(--w-fs-xs); color: var(--w-dim); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); padding: 0 4px; }
-.head, .row { display: grid; grid-template-columns: minmax(8rem, 1fr) auto repeat(5, 6.5rem); align-items: center; gap: 8px; }
-.head { font-size: var(--w-fs-xs); color: var(--w-dim); }
-.lineBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.lab { font-size: var(--w-fs-sm); color: #e2d3ad; }
-.range { width: 12rem; accent-color: var(--w-accent); }
-.val { min-width: 2ch; font-variant-numeric: tabular-nums; }
-.what { margin: 0 0 2px; }
-.row { padding: 2px 6px; border-bottom: 1px solid var(--w-line); }
-.name { min-width: 0; display: flex; align-items: center; gap: 6px; color: #8888ff; font-size: var(--w-fs-sm); }
+.wrap { flex: 1 1 auto; min-width: 0; padding: 6px var(--w-pad) 8px; display: flex; flex-direction: column; gap: 6px; }
+.top { display: flex; align-items: center; gap: 8px; }
+.strict { display: inline-flex; align-items: center; gap: 6px; font-size: var(--w-fs-xs); }
+.bias { color: var(--w-dim); white-space: nowrap; }
+.ib { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); color: var(--w-dim); cursor: pointer; font-size: var(--w-fs-xs); }
+.ib:hover, .ib:focus-visible { color: var(--w-gold-hi, #e6c98a); border-color: var(--w-accent, #c8a565); outline: none; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 0.8fr); gap: 6px; align-items: start; }
+.card { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.22); padding-bottom: 2px; }
+.head {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 2px; padding: 3px 8px;
+  font-size: var(--w-fs-xs); font-weight: 400; font-variant: small-caps; color: var(--w-gold-hi, #e6c98a);
+  border-bottom: 1px solid var(--w-line); background: linear-gradient(rgba(255, 255, 255, 0.04), transparent);
+}
+.head > i:first-child { color: var(--w-accent, #c8a565); }
+.what { color: var(--w-faint); font-variant: normal; }
+.grid { display: grid; gap: 3px; align-items: center; padding: 3px 8px 4px; font-size: var(--w-fs-xs); }
+.gh { text-align: center; color: var(--w-faint); }
+.gc { display: flex; justify-content: center; padding: 1px 0; border: 1px solid var(--w-line); border-radius: 2px; background: rgba(0, 0, 0, 0.25); color: var(--w-gold-hi, #e6c98a); }
+.zero { color: var(--w-faint); }
+.isOff { opacity: 0.5; }
+.chart { display: flex; flex-direction: column; gap: 2px; padding: 3px 8px 4px; font-size: var(--w-fs-xs); }
+.row { display: grid; grid-template-columns: minmax(9rem, 1.3fr) 7.5rem repeat(5, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.ch { text-align: center; color: var(--w-faint); }
+.name { min-width: 0; display: flex; align-items: center; gap: 6px; color: #8888ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank { justify-self: start; }
-.cell { text-align: center; }
-.pill { text-shadow: none; display: inline-block; padding: 0 6px; border-radius: 2px; font-size: var(--w-fs-xs); }
+.cell { display: flex; justify-content: center; min-width: 0; overflow: hidden; }
 </style>
