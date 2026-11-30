@@ -163,9 +163,23 @@ export function isBefore (run: OutsideRun, s: Sale): boolean {
 }
 
 const nameOf = (s: Sale) => s.name || s.typeLine
+// The mod lines a listing or sale kept (its tooltip data): a 3.30 map's Elder
+// guardian or conqueror is only there, and its base is named by it (mapBase).
+export function saleMods (o: Pick<Sale, 'tip'>): string[] {
+  const out: string[] = []
+  for (const k of ['implicitMods', 'explicitMods']) {
+    const list = o.tip?.[k]
+    if (!Array.isArray(list)) continue
+    for (const m of list) {
+      const text = typeof m === 'string' ? m : m && typeof m === 'object' && typeof (m as { description?: unknown }).description === 'string' ? (m as { description: string }).description : null
+      if (text) out.push(text)
+    }
+  }
+  return out
+}
 // A listing or sale of a held item: a rolled map by its base, else by name.
 const isHeld = (o: Sale, item: HeldItem) => item.base
-  ? isRolledMap({ frame: o.frameType, mapTier: o.mapTier, baseType: o.baseType }) && mapBase(o) === item.base &&
+  ? isRolledMap({ frame: o.frameType, mapTier: o.mapTier, baseType: o.baseType }) && mapBase({ ...o, mods: saleMods(o) }) === item.base &&
     (item.mapTier == null || o.mapTier == null || o.mapTier === item.mapTier)
   : nameOf(o) === item.name
 
