@@ -42,7 +42,6 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
     }
-<<<<<<< HEAD
     // Its Client.txt reader too: zone names come from scene lines there.
     try {
       const [{ poe2LogEvent }, { useLogReader }] = await Promise.all([import('./poe2/client-log'), import('./campaign/log-parse')])
@@ -56,14 +55,13 @@ export async function loadGame (): Promise<void> {
       useTradeReader(POE2_TRADE_READER)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 trade reader', e)
-=======
+    }
     // Item info's wiki, poedb and Craft of Exile links go to PoE 2's sites.
     try {
       const [{ poe2LookupUrl }, { useGameLookupUrl }] = await Promise.all([import('./item-lookup/poe2/links'), import('./item-lookup/lookup')])
       useGameLookupUrl(poe2LookupUrl)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item links', e)
->>>>>>> origin/master
     }
   }
 }
