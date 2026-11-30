@@ -94,7 +94,7 @@ import WTipLine from '../ui/WTipLine.vue'
 import { retireHint } from '../shared/hints'
 import { inject, computed, watch, shallowRef, defineAsyncComponent } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
-import { pushHostConfig, saveConfig } from '@/web/Config'
+import { AppConfig, pushHostConfig, saveConfig } from '@/web/Config'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WChip, WKbd, WEmpty, WButton, openMenu, toast } from '../ui'
@@ -117,6 +117,7 @@ import { saveDock } from '../dock/dock'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
 import { folderMenuEntries } from '../shared/folder-menu'
+import { activeGame } from '../game'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = savedListKeys({ copy: true })
@@ -134,6 +135,18 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.enableHotkeys = true
   props.config.entries = starterEntries()
   wm.show(props.config.wmId)
+}
+
+// PoE 2's starters (waystones, rares, runes) join the library once, in a
+// "PoE 2" folder, beside PoE 1's (config is shared by both games). Their own
+// chunk: PoE 1 never loads it.
+if (activeGame.value === 'poe2' && !props.config.poe2Starters) {
+  import('./poe2/starters')
+    .then(m => {
+      const libs = AppConfig().widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[]
+      if (m.addPoe2Starters(props.config, libs)) saveConfig()
+    })
+    .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
 }
 
 // The edit form's code loads the first time a form opens.
