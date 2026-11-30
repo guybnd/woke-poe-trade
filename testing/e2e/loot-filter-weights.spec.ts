@@ -239,6 +239,24 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(card.locator('[data-currency-card-head]')).not.toContainText('12x')
   await card.locator('[data-currency-card-follow-pile]').click()
   await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('12')
+  // A drag from the faint needle (Guy 2026-11-30): it follows the pointer and
+  // the bright one moves with it by the same step, never jumping to the pointer.
+  const dimN = card.locator('[data-ruler-needle="dim"]')
+  const mainN = card.locator('[data-ruler-needle="main"]')
+  const cx = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width / 2 }
+  const d0 = await cx(dimN)
+  const m0 = await cx(mainN)
+  const dy = (await dimN.boundingBox())!.y + 4
+  await page.mouse.move(d0, dy)
+  await page.mouse.down()
+  await page.mouse.move(d0 + 30, dy, { steps: 5 })
+  await expect.poll(async () => Math.abs(await cx(dimN) - (d0 + 30))).toBeLessThan(12)
+  await expect.poll(async () => await cx(mainN) - m0).toBeGreaterThan(10)
+  expect(Math.abs(await cx(mainN) - (d0 + 30))).toBeGreaterThan(25)
+  await overlay.snap('currency card, dragging the faint needle')
+  await page.mouse.up()
+  await card.locator('[data-currency-card-bias-reset]').click()
+  await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
   await overlay.snap('currency card')
   // The flags: a stack floor from a menu, and the palette opens the look box in place.
   await card.locator('[data-currency-card-floor-flag]').click()

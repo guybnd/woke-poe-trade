@@ -50,7 +50,7 @@
 
     <div v-if="mode !== 'off' && !normalMap" :class="$style.ruler" data-currency-card-ruler>
       <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
-        :bar-attrs="{ title: canDrag ? 'Drag the needle to set the price bias' : undefined, 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
+        :bar-attrs="{ 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
       <WInfo :class="$style.rulerInfo" :text="RULER_HELP" />
     </div>
     <!-- The flags (Guy 2026-11-30): an icon each, lit when set, the sentence
@@ -644,23 +644,32 @@ const livePct = computed(() => level.value === 'item' ? dragItem.value ?? itemPc
 // The worth at a spot on the ruler: markAt the other way round.
 const worthAt = (p: number) => tl.value.v(p)
 const held = ref(false)
-function dragAt (e: PointerEvent) {
+// A drag moves by how far the pointer goes, never to it (Guy 2026-11-30: a
+// drag started on the faint needle made the bright one jump there). The
+// bias scales both piles alike, so the needle you grabbed follows the
+// pointer and the other moves with it.
+let dragFrom: { pct: number, v: number } | null = null
+function pointerWorth (e: PointerEvent): number | null {
   const el = rulerEl.value?.barEl
-  const i = it.value
-  if (!el || !i) return
+  if (!el) return null
   const box = el.getBoundingClientRect()
-  const now = pileWorth({ chaos: base.value * itemPct.value / 100 * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1])
-  if (!(now > 0) || !box.width) return
-  const from = level.value === 'item' ? itemPct.value : secPct.value
-  const pct = Math.min(BIAS_MAX, Math.max(BIAS_MIN, Math.round(from * worthAt((e.clientX - box.left) / box.width * 100) / now / 5) * 5))
+  if (!box.width) return null
+  return worthAt((e.clientX - box.left) / box.width * 100)
+}
+function dragAt (e: PointerEvent) {
+  const v = pointerWorth(e)
+  if (!dragFrom || v == null || !(dragFrom.v > 0)) return
+  const pct = Math.min(BIAS_MAX, Math.max(BIAS_MIN, Math.round(dragFrom.pct * v / dragFrom.v / 5) * 5))
   if (level.value === 'item') dragItem.value = pct
   else dragSec.value = pct
 }
 function dragStart (e: PointerEvent) {
   if (!canDrag.value || e.button !== 0) return
-  held.value = true;
-  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-  dragAt(e)
+  const v = pointerWorth(e)
+  if (v == null) return
+  held.value = true
+  dragFrom = { pct: level.value === 'item' ? itemPct.value : secPct.value, v }
+  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
 }
 function dragMove (e: PointerEvent) { if (held.value) dragAt(e) }
 function dragEnd () {

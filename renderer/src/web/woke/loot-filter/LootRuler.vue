@@ -20,7 +20,7 @@
         <i v-for="s in segs" :key="s.key" :class="[$style.stretch, { [$style.cur]: s.cur }]" :style="{ left: `${s.a}%`, width: `${Math.max(0, s.b - s.a)}%`, ...stretchCss(s) }" :data-ruler-step="s.key" v-bind="s.stretchAttrs" />
       </div>
       <i v-if="ghost != null" :class="$style.ghost" :style="{ left: `${ghost}%` }" aria-hidden="true" data-ruler-ghost />
-      <i v-for="(n, i) in needles" :key="i" :class="[$style.needle, { [$style.dim]: n.dim, [$style.grab]: drag && !n.dim }]" :style="{ left: `${n.x}%` }" aria-hidden="true" :data-ruler-needle="n.dim ? 'dim' : 'main'" />
+      <i v-for="(n, i) in needles" :key="i" :class="[$style.needle, { [$style.dim]: n.dim, [$style.grab]: drag }]" :style="{ left: `${n.x}%` }" aria-hidden="true" :data-ruler-needle="n.dim ? 'dim' : 'main'" />
       <slot />
     </div>
     <div v-if="joins.length" :class="$style.joins">
@@ -29,7 +29,7 @@
       </span>
     </div>
     <div v-if="needles.length" :class="$style.ntags" aria-hidden="true">
-      <span v-for="(n, i) in needles" :key="i" :class="[$style.ntag, { [$style.dim]: n.dim }, $style[edge(n.x)]]" :style="{ left: `${n.x}%` }" :data-ruler-needle-tag="n.dim ? 'dim' : 'main'">
+      <span v-for="(n, i) in needles" :key="i" :class="[$style.ntag, { [$style.dim]: n.dim }]" :style="{ left: `${ntagLeft[i]}px` }" :data-ruler-needle-tag="n.dim ? 'dim' : 'main'">
         <template v-if="n.price != null">
           <WIcon v-if="n.item" :item="n.item" size="sm" /><span v-if="n.count != null" data-needle-count>{{ n.count }}</span>
           <WIcon currency="chaos" size="sm" /><span data-needle-price>{{ n.price }}</span><span v-if="n.avg">avg</span>
@@ -143,6 +143,27 @@ const placed = computed(() => {
   return use.out.map(t => ({ seg: t.seg, left: Math.max(0, t.left), short: !full.fits }))
 })
 
+// Each needle's tag next to its own needle, nudged apart from the other and
+// kept inside the ruler (Guy 2026-11-30: two needles, two tags).
+const ntagLeft = computed(() => {
+  const W = width.value || 400
+  const est = (n: RulerNeedle) => n.price != null ? 16 + String(n.count ?? '').length * 7 + 22 + n.price.length * 7 + (n.avg ? 24 : 0) : textPx(n.label ?? '') + 6
+  const items = props.needles.map((n, i) => ({ i, w: est(n), mid: n.x / 100 * W, left: 0 })).sort((a, b) => a.mid - b.mid)
+  let prev = -6
+  for (const t of items) {
+    t.left = Math.max(t.mid - t.w / 2, prev + 6, 0)
+    prev = t.left + t.w
+  }
+  let next = W + 6
+  for (let k = items.length - 1; k >= 0; k--) {
+    items[k].left = Math.max(0, Math.min(items[k].left, next - 6 - items[k].w))
+    next = items[k].left
+  }
+  const out: number[] = []
+  for (const t of items) out[t.i] = t.left
+  return out
+})
+
 // A tag near an edge hangs inward, so it never runs off the bar.
 const edge = (x: number) => x < 6 ? 'left' : x > 94 ? 'right' : 'mid'
 </script>
@@ -166,13 +187,19 @@ const edge = (x: number) => x < 6 ? 'left' : x > 94 ? 'right' : 'mid'
 .lane { position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #000; }
 .stretch { position: absolute; top: 0; bottom: 0; }
 .stretch + .stretch { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .7); }
-.needle { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--w-gold-hi, #e6c98a); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); transition: left .12s; pointer-events: none; z-index: 2; }
-.needle.dim { background: none; width: 0; margin-left: 0; border-left: 2px solid rgba(255, 255, 255, .45); box-shadow: none; }
-.grab { width: 4px; margin-left: -2px; }
+/* The bright needle: tall, with a gold knob; the faint one: thin and dim. */
+.needle { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--w-gold-hi, #e6c98a); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); transition: left .12s; pointer-events: none; z-index: 2; }
+.needle::after { content: ''; position: absolute; top: -4px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(#ffe6a8, #b07a2a); box-shadow: 0 0 0 1px #000; }
+.needle.dim { top: 2px; bottom: 2px; width: 0; margin-left: 0; background: none; border-left: 1px solid rgba(255, 255, 255, .5); box-shadow: none; }
+.needle.dim::after { content: none; }
+/* Something to grab: a few px either side, a grab cursor. */
+.needle.grab { pointer-events: auto; cursor: grab; }
+.needle.grab::before { content: ''; position: absolute; top: 0; bottom: 0; left: -5px; width: 12px; }
 .ghost { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(255, 255, 255, .5); pointer-events: none; z-index: 2; }
 .drag { cursor: ew-resize; touch-action: none; user-select: none; }
 .joins, .ntags { position: relative; height: 16px; font-family: var(--w-body, inherit); font-variant-numeric: tabular-nums; }
-.join, .ntag { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; }
+.join { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; }
+.ntag { position: absolute; top: 0; white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; }
 .join { color: var(--w-gold-hi, #e6c98a); }
 .join small { color: var(--w-faint); }
 .join.dim { color: var(--w-dim); }
@@ -180,6 +207,6 @@ const edge = (x: number) => x < 6 ? 'left' : x > 94 ? 'right' : 'mid'
 .struck { text-decoration: line-through; color: var(--w-faint); }
 .ntag { color: var(--w-fg); transition: left .12s; }
 .ntag.dim { color: var(--w-dim); }
-.join.left, .ntag.left { transform: translateX(-2px); }
-.join.right, .ntag.right { transform: translateX(calc(-100% + 2px)); }
+.join.left { transform: translateX(-2px); }
+.join.right { transform: translateX(calc(-100% + 2px)); }
 </style>
