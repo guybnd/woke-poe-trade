@@ -8,6 +8,7 @@ import { randomBytes } from 'crypto'
 import fs, { promises as fsp } from 'fs'
 import path from 'path'
 import { appPrefs, setAppPrefs } from '../app-prefs'
+import { activeGame } from '../game'
 import { dataDir, gameDataDir, readJson, readJsonStrict, safeName, writeAtomic, writeQueue } from '../data-files'
 import { admit, handleBody, type ServerInfo, type ToolDef } from './rpc'
 import { buildTools, INSTRUCTIONS, type AppConfigLike, type CharacterLike, type LinkDeps, type PassiveTreeInfo, type TreeNodeInfo } from './tools'
@@ -155,7 +156,16 @@ export function initClaudeLink ({ server, logger, op, register }: Deps): { turnO
 
   const open = async (): Promise<void> => {
     token = token || readKey()
-    tools = tools ?? buildTools(linkDeps)
+    if (!tools) {
+      let list = buildTools(linkDeps)
+      // PoE 2 gets its own list and wording; PoE 1 never loads it.
+      if (activeGame() === 'poe2') {
+        const { poe2Tools, POE2_INSTRUCTIONS } = await import('./poe2/tools')
+        list = poe2Tools(list, linkDeps)
+        info.instructions = POE2_INSTRUCTIONS
+      }
+      tools = list
+    }
     error = null
     const srv = createServer((req, res) => {
       const url = (req.url ?? '').split('?')[0]

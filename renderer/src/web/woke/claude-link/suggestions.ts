@@ -5,6 +5,7 @@ import { shallowRef } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, saveConfig } from '@/web/Config'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
+import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { settingAllowed } from '@ipc/claude-link'
 import type { ClaudeLinkState, ClaudeSuggestion } from '@ipc/claude-link'
 import { hostRequest } from '../shared/host'
@@ -43,7 +44,8 @@ export async function resolve (s: ClaudeSuggestion, status: 'applied' | 'dismiss
 // ---- Apply ----
 
 export function tradeSearchUrl (s: ClaudeSuggestion, league: string, host: string): string {
-  return `https://${host}/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(s.query ?? {}))}`
+  // PoE 2: its own site, /trade2/search/poe2/<league>.
+  return `https://${host}${tradeSitePath('search', encodeURIComponent(league))}?q=${encodeURIComponent(JSON.stringify(s.query ?? {}))}`
 }
 
 // The loot filter editor registers this while it's mounted.
@@ -149,14 +151,15 @@ async function tradeSearch (args: { query?: unknown, league?: unknown, count?: u
   }
   const { requestTradeResultList, requestResults } = await import('@/web/price-check/trade/pathofexile-trade')
   lastSearchAt = Date.now()
-  const found = await requestTradeResultList(request as never, league)
+  // Claude writes the body in this game's own layout (PoE 2's for PoE 2): sent as is.
+  const found = await requestTradeResultList(request as never, league, false, true)
   const listings = found.result.length
     ? await requestResults(found.id, found.result.slice(0, count), { accountName: AppConfig().accountName })
     : []
   return {
     league,
     total: found.total,
-    url: `https://${getTradeEndpoint()}/trade/search/${encodeURIComponent(league)}/${found.id}`,
+    url: `https://${getTradeEndpoint()}${tradeSitePath('search', encodeURIComponent(league))}/${found.id}`,
     listings: listings.map(l => ({
       price: l.priceAmount,
       currency: l.priceCurrency,
