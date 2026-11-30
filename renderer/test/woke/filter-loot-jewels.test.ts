@@ -79,7 +79,7 @@ describe('jewels on the Loot tab', () => {
   it('the section on By price puts its rows on the price ladder', () => {
     const cfg = defaultCurrency()
     cfg.on = true
-    cfg.line = 1
+    cfg.line = 1.5
     const rare = jewel('Crimson Jewel', 'Jewels', 'Rare', 84)
     let doc = parseFilter(SEMI)
     applyCurrency(doc, cfg, lookup)
@@ -87,7 +87,7 @@ describe('jewels on the Loot tab', () => {
     cfg.catMode = { jewplain: 'auto' }
     doc = parseFilter(SEMI)
     applyCurrency(doc, cfg, lookup)
-    // Its 0.5c guess is under a 1c line.
+    // Its 0.5c guess counts as 1c (unpriced = 1c), still under a 1.5c line.
     expect(matchItem(doc, jewel('Crimson Jewel', 'Jewels', 'Rare', 84)).visibility).toBe('Hide')
   })
 

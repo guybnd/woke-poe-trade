@@ -2,20 +2,32 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery } from '@/web/woke/search/poe2/cards'
+import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery, modTierSections, gemSource } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
-import { chipOf } from '@/web/woke/search/groups'
+import { MOD_GROUP, chipOf } from '@/web/woke/search/groups'
+import { kindOf as menuKindOf, refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
+import type { Poe2ItemTextFile, Poe2UniqueFile } from '@/assets/data/poe2/wiki'
+import { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
+import type { Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
+import { poe2Answers } from '@/web/woke/search/poe2/answers'
+import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 const ITEMS: Poe2Item[] = readFileSync(join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l))
 const index = buildPoe2Index(ITEMS)
+
+const read = <T>(file: string): T => JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2', file), 'utf8'))
+const UNIQUES = read<Poe2UniqueFile>('uniques.json').uniques
+const TEXT = read<Poe2ItemTextFile>('item-text.json')
+const WIKI: Poe2Deps['wiki'] = { unique: n => UNIQUES[n], gem: n => TEXT.gems[n], stackable: n => TEXT.stackables[n] }
 
 const PRICES: Record<string, number> = { 'Omen of Light': 900, 'Adept Rune': 2, 'Exalted Orb': 1.5 }
 const deps = (over: Partial<Poe2Deps> = {}): Poe2Deps => ({
   price: (name) => PRICES[name] ?? null,
   divine: 400,
   prices: 'loaded',
+  canPrice: () => true,
   tradeUrl: (q) => `trade:${JSON.stringify(q)}`,
   ...over
 })
@@ -86,8 +98,16 @@ describe('PoE 2 item search', () => {
       { label: 'Grand Cuisses', item: { name: 'Grand Cuisses' } },
       { label: 'Runemastered Grand Cuisses', item: { name: 'Runemastered Grand Cuisses' } }
     ])
-    expect(card.actions.map(a => a.label)).toEqual(['Trade site', 'poe2db', 'Wiki', 'Copy name'])
-    expect(card.actions[0]).toEqual({ label: 'Trade site', url: 'trade:{"name":"Ab Aeterno"}' })
+    // Enter price checks it; the rest are an item row's buttons.
+    expect(card.actions).toEqual([{ label: 'Price check', checkItem: { name: 'Ab Aeterno', namespace: 'UNIQUE' } }])
+    expect(card.item).toEqual({
+      name: 'Ab Aeterno',
+      namespace: 'UNIQUE',
+      trade: 'trade:{"name":"Ab Aeterno"}',
+      wiki: 'https://www.poe2wiki.net/wiki/Ab_Aeterno',
+      db: 'https://poe2db.tw/us/Ab_Aeterno',
+      dbName: 'poe2db'
+    })
     expect(card.tip).toEqual({ name: 'Ab Aeterno' })
   })
   it('lists a base with its defences and uniques', () => {
@@ -125,9 +145,113 @@ describe('PoE 2 item search', () => {
   })
   it('has no trade link without a league', () => {
     const card = search('omen of light', { tradeUrl: () => null }).find(c => c.name === 'Omen of Light')!
-    expect(card.actions[0].label).toBe('poe2db')
+    expect(card.item!.trade).toBeNull()
+  })
+  it('opens the trade site on Enter when the price check cannot price it', () => {
+    const card = search('omen of light', { canPrice: () => false }).find(c => c.name === 'Omen of Light')!
+    expect(card.actions).toEqual([{ label: 'Trade site', url: 'trade:{"type":"Omen of Light"}' }])
+  })
+  it('price checks a card as its own kind, not by its name', () => {
+    // Briarpatch is a gem and a unique in PoE 2.
+    expect(menuKindOf(refForNamespace('Briarpatch', 'GEM'))).toBe('gem')
+    expect(menuKindOf(refForNamespace('Briarpatch', 'UNIQUE'))).toBe('unique')
+    expect(menuKindOf(refForNamespace('Omen of Light', 'ITEM'))).toBe('item')
   })
   it('puts its groups under the Items chip', () => {
     for (const g of [...Object.values(POE2_GROUPS), POE2_MOD_GROUP]) expect(chipOf(g)).toBe('items')
+  })
+})
+
+describe('PoE 2 cards with the wiki text', () => {
+  const wikiSearch = (q: string) => search(q, { wiki: WIKI })
+  it("shows a unique's mods, flavour and where it drops", () => {
+    const card = wikiSearch('ab aeterno').find(c => c.name === 'Ab Aeterno')!
+    expect(card.sections.find(s => s.label === 'Mods')!.text).toContain('Dodge Roll avoids all Hits')
+    expect(card.sections.find(s => s.label === 'Where it drops')!.text).toEqual(['Drops from The Arbiter of Ash.'])
+    expect(card.sections[0].rows!.find(r => r.label === 'Requires level')!.value).toBe('65')
+  })
+  it("shows a gem's tags and what it does", () => {
+    const card = wikiSearch('spark').find(c => c.name === 'Spark')!
+    const rows = card.sections[0].rows!
+    expect(rows.find(r => r.label === 'Tags')!.value).toBe('Spell, Projectile, Lightning, Duration')
+    expect(rows.find(r => r.label === 'Attribute')!.value).toBe('Intelligence')
+    expect(card.sections.some(s => s.text?.[0]?.startsWith('Launch a spray'))).toBe(true)
+  })
+  it('says what an omen and a currency do', () => {
+    expect(wikiSearch('omen of light').find(c => c.name === 'Omen of Light')!.sections.some(s => s.text?.[0]?.includes('Orb of Annulment'))).toBe(true)
+    expect(wikiSearch('exalted orb').find(c => c.name === 'Exalted Orb')!.sections.some(s => s.text?.[0] === 'Augments a Rare item with a new random modifier')).toBe(true)
+  })
+  it('finds uniques by their mods, as PoE 1 does', () => {
+    const hits = wikiSearch('dodge roll avoids').filter(c => c.group === MOD_GROUP)
+    expect(hits.map(c => c.name)).toContain('Ab Aeterno')
+    expect(hits.find(c => c.name === 'Ab Aeterno')!.sub).toBe('Dodge Roll avoids all Hits')
+  })
+  it('has no unique mod search without the wiki text', () => {
+    expect(search('dodge roll avoids').filter(c => c.group === MOD_GROUP)).toEqual([])
+  })
+})
+
+describe('what a PoE 2 base can roll', () => {
+  const tiers = new Poe2ModTiers(read<Poe2ModTierFile>('mod-tiers.json'))
+  const baseMods = (base: Poe2Item) => {
+    const kind = tiers.kindOf({ name: base.name, category: base.craftable?.category ?? '', tags: base.tags })
+    return kind ? tiers.mods(kind) : []
+  }
+  it('lists prefixes and suffixes at their best tier', () => {
+    const card = search('ascetic garb', { baseMods }).find(c => c.name === 'Ascetic Garb')!
+    const pre = card.sections.find(s => s.label === 'Prefixes')!.table!
+    expect(pre.head).toEqual(['Best tier', 'Tiers', 'Item level'])
+    expect(pre.rows.length).toBeGreaterThan(3)
+    expect(card.sections.find(s => s.label === 'Suffixes')!.table!.rows.length).toBeGreaterThan(3)
+  })
+  it('keeps the mods of one family apart', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'WeaponDamageTypePrefix', level: 1, text: '(10-20)% increased Fire Damage', weight: 100, tier: 1, tiers: 1 },
+      { name: 'b', gen: 'prefix', family: 'WeaponDamageTypePrefix', level: 1, text: '(10-20)% increased Cold Damage', weight: 100, tier: 1, tiers: 1 }
+    ])[0].table!.rows.map(r => r.cells[0])
+    expect(rows).toEqual(['(10-20)% increased Cold Damage', '(10-20)% increased Fire Damage'])
+  })
+  it('lists each mod once, the commonest first', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'Life', level: 1, text: '+(10-20) to maximum Life', weight: 1000, tier: 3, tiers: 3 },
+      { name: 'b', gen: 'prefix', family: 'Life', level: 60, text: '+(80-90) to maximum Life', weight: 100, tier: 1, tiers: 3 },
+      { name: 'c', gen: 'prefix', family: 'Mana', level: 5, text: '+(5-9) to maximum Mana', weight: 200, tier: 1, tiers: 1 }
+    ])
+    expect(rows).toEqual([{ label: 'Prefixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows: [{ cells: ['+(80-90) to maximum Life', '3', '60'] }, { cells: ['+(5-9) to maximum Mana', '1', '5'] }] } }])
+  })
+})
+
+describe('PoE 2 answers', () => {
+  const DAY = 86400e3
+  const ctx = (over: Partial<LookupContext> = {}): LookupContext => ({ price: () => null, items: [], tools: new Set(), divine: null, now: 10 * DAY, league: { name: 'Rise of the Abyssal', startedAt: 7.5 * DAY }, ...over })
+  it('explains the Reforging Bench for recipes', () => {
+    expect(poe2Answers('vendor recipe', ctx()).find(c => c.group === 'Vendor recipes')!.name).toBe('Reforging Bench: three items into one')
+    expect(poe2Answers('reforge', ctx()).some(c => c.id === 'poe2:reforge')).toBe(true)
+  })
+})
+
+describe('where to get PoE 2 gems', () => {
+  it('names the uncut gem and its level', () => {
+    expect(gemSource('Spark', TEXT.gems.Spark)!.sub).toBe('Uncut Skill Gem, level 1+')
+    expect(gemSource('Herald of Ice', TEXT.gems['Herald of Ice'])!.sub).toBe('Uncut Spirit Gem, level 4+')
+    expect(gemSource('Abiding Hex', TEXT.gems['Abiding Hex'])!.sub).toBe('Uncut Support Gem, level 2+')
+    expect(gemSource('Nothing', undefined)).toBeNull()
+    // A persistent minion is a skill gem; a gem with no tier isn't engraved.
+    expect(gemSource('Skeletal Sniper', TEXT.gems['Skeletal Sniper'])!.sub).toBe('Uncut Skill Gem, level 1+')
+    expect(gemSource('Bow Shot', TEXT.gems['Bow Shot'])).toBeNull()
+  })
+  it('shows for the closest gems in a search', () => {
+    const cards = search('herald of ice', { wiki: WIKI })
+    expect(cards.find(c => c.group === 'Where to get gems')!.name).toBe('Where to get Herald of Ice')
+  })
+})
+
+describe('PoE 2 launch countdown', () => {
+  it('counts calendar days on your clock to 1.0', () => {
+    const at = (y: number, m: number, d: number, h: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now: new Date(y, m, d, h).getTime(), league: null }).find(c => c.id === 'poe2:next-league')
+    expect(at(2026, 10, 30, 23)!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
+    expect(at(2026, 11, 10, 1)!.name).toBe('Path of Exile 2 1.0 launches in 1 day')
+    expect(at(2026, 11, 11, 23)!.name).toBe('Path of Exile 2 1.0 launches today')
+    expect(at(2026, 11, 12, 0)).toBeUndefined()
   })
 })

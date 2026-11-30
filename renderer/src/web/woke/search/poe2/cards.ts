@@ -9,6 +9,10 @@ import { formatChaos } from '../../ui/format'
 import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
 import type { Poe2Kind } from './groups'
 import { isImageIcon } from '../lookups/types'
+import type { Poe2Gem, Poe2Stackable, Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
+import { template } from '@/assets/data/poe2/mod-tiers'
+import type { Poe2Mod } from '@/assets/data/poe2/mod-tiers'
+import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 
@@ -33,13 +37,9 @@ export interface Poe2Item {
   augment?: Poe2Augment[]
 }
 
-// Gear: a base with these classes is a base type, with its uniques.
-const GEAR = new Set([
-  'Amulet', 'Ring', 'Belt', 'Gloves', 'Boots', 'Body Armour', 'Helmet', 'Shield', 'Buckler', 'Focus', 'Quiver',
-  'Bow', 'Crossbow', 'Claw', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Two Hand Axe',
-  'Two Hand Mace', 'Two Hand Sword', 'Spear', 'Staff', 'Warstaff', 'Wand', 'Sceptre', 'Talisman',
-  'Flask', 'Charm', 'Jewel', 'Relic'
-])
+// Gear: a base with these classes is a base type, with its uniques (the
+// martial weapons and armour join below).
+const GEAR = new Set(['Amulet', 'Ring', 'Belt', 'Quiver', 'Staff', 'Wand', 'Sceptre', 'Flask', 'Charm', 'Jewel', 'Relic'])
 const CATEGORY_LABEL: Record<string, string> = {
   'SoulCore': 'Socketable',
   'MapFragment': 'Fragment',
@@ -165,6 +165,7 @@ const sameValues = (a: readonly number[], b: readonly number[]) => a.length === 
 
 const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']
 const ARMOUR = ['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield']
+for (const c of [...MARTIAL, ...ARMOUR]) GEAR.add(c)
 const PLURAL: Record<string, string> = {
   'Body Armour': 'Body armours',
   'Staff': 'Staves',
@@ -237,6 +238,17 @@ export interface Poe2Deps {
   // 'loaded': poe.ninja's prices are in, so no price means none; 'loading':
   // still coming; 'none': poe.ninja has none for this league (or failed).
   prices: 'loaded' | 'loading' | 'none'
+  // The price check can price it by name (item-price-check.ts canPriceCheck).
+  canPrice: (name: string, namespace: string) => boolean
+  // The prefixes and suffixes a base rolls (assets/data/poe2/mod-tiers.ts),
+  // once that's loaded.
+  baseMods?: (base: Poe2Item) => Poe2Mod[]
+  // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
+  wiki?: {
+    unique: (name: string) => Poe2UniqueInfo | undefined
+    gem: (name: string) => Poe2Gem | undefined
+    stackable: (name: string) => Poe2Stackable | undefined
+  }
 }
 
 function priceRow (entry: Poe2Entry, deps: Poe2Deps): LookupRow {
@@ -293,6 +305,16 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   const sections: LookupSection[] = []
   const facts: LookupRow[] = [priceRow(entry, deps)]
   const kind = kindLine(entry, index)
+  const wiki = deps.wiki
+  const unique = entry.kind === 'unique' ? wiki?.unique(entry.name) : undefined
+  const gem = entry.kind === 'gem' ? wiki?.gem(entry.name) : undefined
+  const stack = entry.kind !== 'unique' && entry.kind !== 'gem' && entry.kind !== 'base' ? wiki?.stackable(entry.name) : undefined
+  if (unique?.level ?? gem?.level) facts.push({ label: 'Requires level', value: String(unique?.level ?? gem?.level) })
+  if (gem) {
+    if (gem.tags?.length) facts.push({ label: 'Tags', value: gem.tags.join(', ') })
+    if (gem.attr) facts.push({ label: 'Attribute', value: ATTR[gem.attr] })
+    if (gem.tier) facts.push({ label: 'Gem tier', value: String(gem.tier) })
+  }
   if (entry.kind === 'unique') {
     facts.push(...defenceRows(index.byName.get(entry.bases[0])?.item).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
@@ -303,24 +325,39 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   sections.push({ rows: facts })
   // Its base, as an item row with the base's tooltip.
   if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
+  if (unique) sections.push(...uniqueSections(unique))
+  if (gem?.text) sections.push({ text: [gem.text] })
+  if (stack?.text) sections.push({ text: [stack.text] })
+  if (stack?.stats?.length) sections.push({ text: stack.stats })
+  if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
+  if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
   if (entry.mods.length) {
     // One section per slot group, its mod lines under it.
     const bySlot = new Map<string, string[]>()
     for (const m of entry.mods) bySlot.set(m.slots, [...bySlot.get(m.slots) ?? [], m.line])
     for (const [slots, lines] of bySlot) sections.push({ label: slots, text: lines })
   }
+  if (entry.kind === 'base' && deps.baseMods) sections.push(...modTierSections(deps.baseMods(entry.item)))
   const uniques = entry.kind === 'base' ? index.uniquesOn.get(entry.name) ?? [] : []
   if (uniques.length) {
     const rows = uniques.map(u => itemRow(u, 'UNIQUE', deps))
       .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.label.localeCompare(b.label))
     sections.push({ label: 'Uniques on this base', rows })
   }
-  const actions: LookupAction[] = []
+  // An item row's buttons and keys (ItemActions): Enter price checks it here.
+  // Else Enter opens the trade site, as on PoE 1's item rows.
   const trade = deps.tradeUrl(tradeQuery(entry))
-  if (trade) actions.push({ label: 'Trade site', url: trade })
-  actions.push({ label: 'poe2db', url: poe2dbUrl(entry.name) })
-  actions.push({ label: 'Wiki', url: poe2WikiUrl(entry.name) })
-  actions.push({ label: 'Copy name', copy: entry.name })
+  const actions: LookupAction[] = deps.canPrice(entry.name, entry.item.namespace)
+    ? [{ label: 'Price check', checkItem: { name: entry.name, namespace: entry.item.namespace } }]
+    : [{ label: 'Trade site', url: trade ?? '' }]
+  const item = {
+    name: entry.name,
+    namespace: entry.item.namespace,
+    trade,
+    wiki: poe2WikiUrl(entry.name),
+    db: poe2dbUrl(entry.name),
+    dbName: 'poe2db'
+  }
   const chaos = facts[0].chaos
   return {
     id: cardId(entry),
@@ -330,19 +367,60 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     icon: entry.item.icon && isImageIcon(entry.item.icon) ? entry.item.icon : iconFor(entry.kind),
     tip: { name: entry.name },
     sections,
-    actions
+    actions,
+    item
   }
 }
 
-function iconFor (kind: Poe2Kind): string {
-  switch (kind) {
-    case 'gem': return 'fas fa-gem'
-    case 'waystone': return 'fas fa-map'
-    case 'omen': return 'fas fa-eye'
-    case 'rune': return 'fas fa-circle-dot'
-    default: return 'fas fa-cube'
+// What a base can roll: each mod once (a family can hold several, such as Fire
+// and Cold damage: one row each, by wording), at its best tier, the commonest first
+// (spawn weight), with how many tiers it has and the item level the best needs.
+export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
+  const out: LookupSection[] = []
+  for (const gen of ['prefix', 'suffix'] as const) {
+    const best = new Map<string, { top: Poe2Mod, weight: number }>()
+    for (const m of mods) {
+      if (m.gen !== gen) continue
+      const key = `${m.family}|${template(m.text)}`
+      const b = best.get(key)
+      if (!b) best.set(key, { top: m, weight: m.weight })
+      else {
+        b.weight += m.weight
+        if (m.tier < b.top.tier) b.top = m
+      }
+    }
+    const rows = [...best.values()]
+      .sort((a, b) => b.weight - a.weight || a.top.text.localeCompare(b.top.text))
+      .map(({ top }) => ({ cells: [top.text.replace(/\n/g, ' / '), String(top.tiers), String(top.level)] }))
+    if (rows.length) out.push({ label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows } })
   }
+  return out
 }
+
+const ATTR: Record<NonNullable<Poe2Gem['attr']>, string> = { strength: 'Strength', dexterity: 'Dexterity', intelligence: 'Intelligence' }
+
+// A unique's mods, flavour, where it drops and its other versions.
+function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
+  const out: LookupSection[] = []
+  if (u.implicit?.length) out.push({ label: 'Implicit', text: u.implicit })
+  if (u.explicit?.length) out.push({ label: 'Mods', text: u.explicit })
+  if (u.flavour?.length) out.push({ text: [u.flavour.join(' ')] })
+  for (const v of u.variants ?? []) {
+    out.push({ label: `On ${v.base}`, text: [...v.implicit ?? [], ...v.explicit ?? []] })
+  }
+  if (u.removed) out.push({ label: 'Where it drops', text: ['Not in the game now.'] })
+  else if (u.noDrop) out.push({ label: 'Where it drops', text: [u.drop || "Doesn't drop."] })
+  else if (u.restricted && u.drop) out.push({ label: 'Where it drops', text: [u.drop] })
+  return out
+}
+
+// Every mod line of a unique, for its mod search.
+export function uniqueLines (u: Poe2UniqueInfo): string[] {
+  return [...u.implicit ?? [], ...u.explicit ?? [], ...(u.variants ?? []).flatMap(v => [...v.implicit ?? [], ...v.explicit ?? []])]
+}
+
+const ICONS: Partial<Record<Poe2Kind, string>> = { gem: 'gem', waystone: 'map', omen: 'eye', rune: 'circle-dot' }
+const iconFor = (kind: Poe2Kind) => `fas fa-${ICONS[kind] ?? 'cube'}`
 
 // ---- the search ----
 
@@ -373,22 +451,67 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
       count.set(h.entry.kind, n + 1)
       cards.push(poe2Card(h.entry, index, deps))
     }
-    return [...cards, ...modCards(index, deps, q, new Set(cards.map(c => c.id)))]
+    const shown = new Set(cards.map(c => c.id))
+    // The closest gems: where to get them, as PoE 1's "Where to get gems".
+    const gemCards = hits.filter(h => h.entry.kind === 'gem' && h.rank < 2).slice(0, 3)
+      .map(h => gemSource(h.entry.name, deps.wiki?.gem(h.entry.name)))
+      .filter((c): c is LookupCard => c != null)
+    cards.push(...gemCards)
+    if (q.length < 3) return cards
+    const ws = words(q)
+    const has = (line: string) => ws.every(w => line.toLowerCase().includes(w))
+    const wiki = deps.wiki
+    // Uniques with a mod line that has every word typed ("item rarity"), as
+    // PoE 1's "Uniques with this mod"; then runes and soul cores ("spirit").
+    return [
+      ...cards,
+      ...modHits(index, deps, shown, MOD_GROUP, e => {
+        const u = e.kind === 'unique' ? wiki?.unique(e.name) : undefined
+        return u && uniqueLines(u).find(has)
+      }),
+      ...modHits(index, deps, shown, POE2_MOD_GROUP, e => {
+        const m = e.mods.find(m => has(m.line))
+        return m && `${m.line} · ${m.slots}`
+      })
+    ]
   }
 }
 
-// Runes and soul cores whose mods have every word typed: "dexterity",
-// "spirit", "armour". The line that matched is the result's second line.
-function modCards (index: Poe2Index, deps: Poe2Deps, q: string, shown: ReadonlySet<string>): LookupCard[] {
-  if (q.length < 3) return []
-  const ws = words(q)
-  const out: Array<{ entry: Poe2Entry, hit: Poe2Entry['mods'][number], chaos: number | null }> = []
+// PoE 2 gems are engraved from uncut gems: skills from Uncut Skill Gems,
+// persistent buffs from Uncut Spirit Gems, supports from Uncut Support Gems.
+// A gem's tier is the lowest uncut gem level that can make it: skills run odd
+// tiers 1-13, Spirit gems 4, 8 and 14 (Uncut Spirit Gems start at level 4),
+// supports 1-5. A gem with no tier (lineage supports, skills an item grants)
+// can't be engraved: no card.
+export function gemSource (name: string, gem: Poe2Gem | undefined): LookupCard | null {
+  if (!gem?.tier) return null
+  const uncut = gem.class === 'support' ? 'Uncut Support Gem' : gem.tier % 2 === 0 ? 'Uncut Spirit Gem' : 'Uncut Skill Gem'
+  const text = `Engrave it with an ${uncut} of level ${gem.tier} or higher.`
+  return {
+    id: `poe2:gem-source:${name}`,
+    group: 'Where to get gems',
+    name: `Where to get ${name}`,
+    title: name,
+    sub: `${uncut}, level ${gem.tier}+`,
+    icon: 'fas fa-gem',
+    tip: { name },
+    sections: [
+      { text: [text, gem.class === 'support' ? 'Uncut gems drop anywhere.' : 'Uncut gems drop anywhere, at a level that follows the area level; the gem starts at that level.'] },
+      { rows: [{ label: uncut, item: { name: uncut } }] }
+    ],
+    actions: [{ label: 'poe2wiki', url: poe2WikiUrl(name) }]
+  }
+}
+
+// Entries with a line that matched (`hit`: it, else nothing), dearest first,
+// the line under the name.
+function modHits (index: Poe2Index, deps: Poe2Deps, shown: ReadonlySet<string>, group: string, hit: (e: Poe2Entry) => string | undefined): LookupCard[] {
+  const out: Array<{ entry: Poe2Entry, line: string, chaos: number | null }> = []
   for (const entry of index.entries) {
-    if (!entry.mods.length || shown.has(cardId(entry))) continue
-    const hit = entry.mods.find(m => ws.every(w => m.line.toLowerCase().includes(w)))
-    if (hit) out.push({ entry, hit, chaos: deps.price(entry.name, entry.item.namespace) })
+    const line = shown.has(cardId(entry)) ? undefined : hit(entry)
+    if (line) out.push({ entry, line, chaos: deps.price(entry.name, entry.item.namespace) })
   }
   return out.sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.entry.name.localeCompare(b.entry.name))
     .slice(0, POE2_GROUP_LIMIT)
-    .map(({ entry, hit }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:mod`, group: POE2_MOD_GROUP, sub: `${hit.line} · ${hit.slots}` }))
+    .map(({ entry, line }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:${group}`, group, sub: line }))
 }
