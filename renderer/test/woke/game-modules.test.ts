@@ -34,7 +34,7 @@ describe('tools in PoE 2', () => {
     // Exactly the tools that list PoE 2 (each port adds 'poe2' to its games), so
     // a new port doesn't have to edit a list here.
     const ids = m.MODULES.map(x => x.id)
-    expect(ids).toEqual(expect.arrayContaining(['apt-item-info', 'apt-price-check', 'campaign', 'death-recap', 'loot-filter', 'map-mods', 'market', 'pob-builds', 'regex-library', 'session-story', 'trade', 'trade-searches']))
+    expect(ids).toEqual(expect.arrayContaining(['apt-item-info', 'apt-price-check', 'campaign', 'death-recap', 'loot-filter', 'map-mods', 'market', 'pob-builds', 'regex-library', 'session-analytics', 'session-story', 'trade', 'trade-searches']))
     expect(m.MODULES.every(x => x.games?.includes('poe2'))).toBe(true)
     expect(ids).not.toContain('atlas')
     const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }

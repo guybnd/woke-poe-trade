@@ -29,6 +29,10 @@ export interface GameProfile {
   // readers parse, or null to drop it. PoE 1: as is. PoE 2: as is too, until
   // a log reader is ported and finds a line that differs.
   logLine: (line: string) => string | null
+  // Where a session's profit comes from (Session analytics, Session story):
+  // Net worth's stash reads, or your trade site sales where the game has no
+  // stash reader (PoE 2: analytics/poe2/sales-income.ts).
+  income: 'stash' | 'sales'
 }
 
 const asIs = (line: string) => line
@@ -44,7 +48,8 @@ export const GAME_PROFILES: Record<Game, GameProfile> = {
     ninja: 'https://poe.ninja/poe1',
     wiki: 'https://www.poewiki.net/wiki/',
     poedb: 'https://poedb.tw/',
-    logLine: asIs
+    logLine: asIs,
+    income: 'stash'
   },
   poe2: {
     id: 'poe2',
@@ -56,7 +61,8 @@ export const GAME_PROFILES: Record<Game, GameProfile> = {
     ninja: 'https://poe.ninja/poe2',
     wiki: 'https://www.poe2wiki.net/wiki/',
     poedb: 'https://poe2db.tw/',
-    logLine: asIs
+    logLine: asIs,
+    income: 'sales'
   }
 }
 

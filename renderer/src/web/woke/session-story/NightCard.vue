@@ -16,6 +16,7 @@
     <div :class="$style.totals" class="w-num" data-night-totals>
       <span v-if="profit" @mouseenter="tip($event, profit.from)" @mouseleave="untip"><span class="w-dim">Profit</span> <span :class="profit.chaos >= 0 ? 'w-up' : 'w-down'">{{ signed(profit.chaos) }}</span></span>
       <span v-if="perHour != null" @mouseenter="tip($event, hoursTip)" @mouseleave="untip">{{ formatChaos(perHour, story.divine) }}<span class="w-dim">/h</span></span>
+      <span v-if="perMap != null" data-night-per-map @mouseenter="tip($event, PER_MAP_TIP)" @mouseleave="untip"><span class="w-dim">Per map</span> {{ signed(perMap) }}</span>
       <span v-if="story.maps.length"><span class="w-dim">Avg map</span> {{ formatClock(story.mapMs / story.maps.length) }}</span>
       <span v-if="mapsPerHour != null"><span class="w-dim">Maps/h</span> {{ mapsPerHour }}</span>
       <span v-for="r in outRows" :key="r.label" :data-night-out="r.label" @mouseenter="tip($event, OUT_TIPS[r.label])" @mouseleave="untip"><span class="w-dim">{{ r.label }}</span> {{ formatDuration(r.ms) }}</span>
@@ -52,8 +53,10 @@ const props = defineProps<{
   story: NightStory
   live?: boolean
   title: string
-  // Profit from Farming sessions inside the night, used when the stash reader didn't read.
-  farm?: { chaos: number, sessions: number } | null
+  // Profit from Farming sessions inside the night, used when the stash reader
+  // didn't read. In PoE 2, your sales in the night (`from` says so, and
+  // `perMap` adds the per map figure: PoE 2's analytics have no map rows).
+  farm?: { chaos: number, sessions: number, from?: string, perMap?: true } | null
   // Map segments can be clicked (Session analytics: opens that map's row).
   pickable?: boolean
   // The map shown as picked, by when you entered it.
@@ -69,6 +72,7 @@ const rateHours = computed(() => nightRateMs(props.story, rateTime()) / 3_600_00
 const hoursTip = computed(() => `Per hour of ${formatDuration(rateHours.value * 3_600_000)}: ${props.story.hubMs == null && rateTime() === 'play' ? 'hideout time not recorded for this session' : leftOutText(rateTime())}\n${RATE_TIME_WHERE}`)
 const profit = computed(() => {
   if (props.story.profitChaos != null) return { chaos: props.story.profitChaos, from: 'From stash reads (Net worth)' }
+  if (props.farm?.from) return { chaos: props.farm.chaos, from: props.farm.from }
   if (props.farm) return { chaos: props.farm.chaos, from: `From Farming's loot, ${props.farm.sessions} ${props.farm.sessions === 1 ? 'session' : 'sessions'}` }
   return null
 })
@@ -76,6 +80,9 @@ const perHour = computed(() => {
   const hours = rateHours.value
   return profit.value && hours >= 0.25 ? profit.value.chaos / hours : null
 })
+// PoE 2: profit over the maps run (sales can't be pinned on one map).
+const perMap = computed(() => props.farm?.perMap && profit.value && props.story.maps.length ? profit.value.chaos / props.story.maps.length : null)
+const PER_MAP_TIP = 'What sold during the session, shared out over its maps'
 const mapsPerHour = computed(() => {
   const hours = rateHours.value
   // A night of bosses or Delve only has no maps to count.
