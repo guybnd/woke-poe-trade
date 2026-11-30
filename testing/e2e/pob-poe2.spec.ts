@@ -1,0 +1,90 @@
+// PoB builds in PoE 2: PoE 2's Path of Building folder, its builds read and
+// shown, its own passive tree, and the build in use in Ctrl+Space.
+import path from 'path'
+import { test, expect, FIXTURES } from './harness'
+import type { Overlay } from './harness'
+
+test.describe.configure({ mode: 'parallel' })
+
+const BUILDS = path.join(FIXTURES, 'pob-poe2')
+const BUILD = 'Flameblast Gemling'
+
+async function boot (overlay: Overlay, activeBuild: string | null = null, overlayActive = true) {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({
+    game: 'poe2',
+    widgets: [{
+      wmType: 'woke-pob-builds',
+      wmWants: 'show',
+      wmFlags: ['invisible-on-blur'],
+      anchor: { pos: 'tl', x: 5, y: 12 },
+      buildsDir: BUILDS,
+      pobExe: '',
+      pinned: [],
+      activeBuild,
+      followChars: {},
+      // Already PoE 2's settings (pob-builds/game-fields.ts).
+      fieldsGame: 'poe2'
+    }],
+    overlayActive
+  })
+  return overlay.widget('woke-pob-builds')
+}
+
+async function openBuild (overlay: Overlay) {
+  const list = await boot(overlay)
+  await expect(list).toContainText(BUILD)
+  await expect(list).toContainText('Hollow Form Monk')
+  await list.getByText(BUILD).first().click()
+  const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
+  await expect(detail).toBeVisible()
+  return detail
+}
+
+test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay }) => {
+  const detail = await openBuild(overlay)
+  // No loot filter or character to read in PoE 2; trade searches are PoE 2's own.
+  await expect(detail.getByRole('tab', { name: 'Leveling' })).toBeVisible()
+  await expect(detail.getByRole('tab', { name: 'Filter' })).toHaveCount(0)
+  await expect(detail.getByRole('tab', { name: 'Trades' })).toBeVisible()
+  await expect(detail).toContainText('Skills')
+  await expect(detail).not.toContainText('Gems by campaign order')
+  await overlay.page.waitForTimeout(800)
+  await overlay.snap('poe2 build detail')
+  await detail.getByRole('tab', { name: 'Gear' }).click()
+  await expect(detail).toContainText('Mageblood')
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 build gear')
+})
+
+test("the tree button draws PoE 2's tree with the build's points", async ({ overlay }) => {
+  const detail = await openBuild(overlay)
+  await detail.getByRole('button', { name: 'Passive tree' }).click()
+  const tree = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Passive tree' }).filter({ has: overlay.page.locator('canvas') })
+  await expect(tree).toBeVisible()
+  await expect(tree).toContainText('points')
+  await overlay.page.waitForTimeout(800)
+  await overlay.snap('poe2 tree')
+  await tree.getByRole('button', { name: 'Totals' }).click()
+  await expect(tree).toContainText('Intelligence')
+  await overlay.page.waitForTimeout(300)
+  await overlay.snap('poe2 tree totals')
+})
+
+test('Ctrl+Space finds a skill of the build in use', async ({ overlay }) => {
+  await boot(overlay, `${BUILD}.xml`, false)
+  await overlay.pressHotkey('Ctrl + Space')
+  const palette = overlay.widget('woke-search')
+  const box = palette.getByRole('textbox', { name: 'Search', exact: true })
+  await expect(box).toBeVisible()
+  await expect(async () => {
+    await box.fill('flameblast')
+    await expect(palette.getByText(`In ${BUILD}`).first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 search skill')
+  await box.fill('build')
+  await expect(palette.getByText(BUILD).first()).toBeVisible()
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 search build')
+})

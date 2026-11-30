@@ -88,6 +88,8 @@ export interface BootOptions {
   // Show the one-off tips (shared/hints.ts). Off by default, so they don't
   // turn up in other tests' screens.
   tips?: boolean
+  // The game the app runs for (default PoE 1).
+  game?: 'poe1' | 'poe2'
 }
 
 let defaultConfigJson: string | null = null
@@ -270,6 +272,7 @@ export class Overlay {
       await this.app.settled(300, 5000)
     }
     this.app.writeConfig(config)
+    this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
     this.app.clearReceived()
     this.app.game.resetInputLog()

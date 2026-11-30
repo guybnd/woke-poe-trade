@@ -21,6 +21,9 @@ import type { DeathRecord, MapCheck, MapEntry, RunRecord } from '@/web/woke/deat
 import { checkFromItem } from '@/web/woke/death-recap/store'
 import { cleanUnknown, matchWaystone, poe2AreaRules, waystoneFits } from '@/web/woke/death-recap/poe2/rules'
 import { deathCards } from '@/web/woke/death-recap/poe2/search'
+import { rateDeathMods } from '@/web/woke/death-recap/poe2/ratings'
+import { defaultWaystoneRatings } from '@/web/woke/map-mods/poe2/waystone-rules'
+import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
 /* eslint-enable import-x/first */
 
 const AREAS = new Poe2Areas(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/areas.json'), 'utf-8')) as Poe2AreaFile)
@@ -98,8 +101,8 @@ describe('PoE 2 deaths from Client.txt', () => {
     expect(deaths[0]).toMatchObject({ name: 'Abyssal Depths', runKey: 'MapAugury:12345' })
   })
 
-  it("Abyss bosses, the Vaal Ruins and the Delirium boss stay the map's run", () => {
-    for (const id of ['Abyss_Boss1', 'IncursionHub', 'Delirium_HungerBoss']) {
+  it("Abyss bosses, the Delirium boss and Expedition sub-areas stay the map's run", () => {
+    for (const id of ['Abyss_Boss1', 'Delirium_HungerBoss', 'ExpeditionSubArea_Catacomb']) {
       const { deaths } = follow([
         area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
         area('10:04:00', id, '777', 80), scene('10:04:01', 'Somewhere'),
@@ -107,6 +110,27 @@ describe('PoE 2 deaths from Client.txt', () => {
       ])
       expect(deaths[0].runKey).toBe('MapAugury:12345')
     }
+  })
+
+  it('a logbook boss or the Vaal Ruins after the hideout is no map', () => {
+    for (const id of ['ExpeditionSubArea_OlrothBoss', 'IncursionHub']) {
+      const { deaths } = follow([
+        area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
+        area('10:03:00', 'HideoutFelled', '1', 65), scene('10:03:01', 'Felled Hideout'),
+        area('10:04:00', id, '777', 80), scene('10:04:01', 'Somewhere'),
+        slain('10:05:00')
+      ])
+      expect(deaths[0].runKey).toBeNull()
+    }
+  })
+
+  it('the Vaal Ruins from inside a map are not that map', () => {
+    const { deaths } = follow([
+      area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
+      area('10:04:00', 'IncursionHub', '777', 80), scene('10:04:01', 'Vaal Ruins'),
+      slain('10:05:00')
+    ])
+    expect(deaths[0].runKey).toBeNull()
   })
 
   it('a scene name with a space before the bracket is trimmed', () => {
@@ -180,5 +204,53 @@ describe('Ctrl+Space card', () => {
     const [card] = deathCards([death({})], new Map(), true, 2000)
     expect(card.sections[1].text?.[0]).toMatch(/price check a waystone/)
     expect(deathCards([], new Map(), true)).toEqual([])
+  })
+})
+
+describe('waystone ratings', () => {
+  const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/waystone-mods.json'), 'utf-8')) as WaystoneData
+
+  it('rates the kept mods and the unread lines with Map mods\' waystone ratings', () => {
+    const rated = rateDeathMods(
+      [{ matcher: 'Players have #% less Recovery Rate of Life and Energy Shield', roll: 40 }, { matcher: '#% more Monster Life', roll: 22 }],
+      ['+26% to Monster Critical Damage Bonus', 'Something new'],
+      data,
+      { ...defaultWaystoneRatings(), '#% more Monster Life': 'deadly' })
+    expect(rated.map(r => [r.text, r.rating])).toEqual([
+      ['22% more Monster Life', 'deadly'],
+      ['Players have 40% less Recovery Rate of Life and Energy Shield', 'warn'],
+      ['+26% to Monster Critical Damage Bonus', 'ok'],
+      ['Something new', 'ok']
+    ])
+    expect(rated[2].key).not.toBeNull()
+    expect(rated[3].key).toBeNull()
+  })
+
+  describe('with PoE 2 stat data', () => {
+    beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') })
+    afterAll(() => { Data.useGameData('poe1') })
+
+    it("finds a mod kept under the stat's first wording, and shows the waystone's", () => {
+      const [r] = rateDeathMods([{ matcher: 'Map contains # additional Abysses', roll: 2 }], [], data, { 'Area contains # additional Abysses': 'good' })
+      expect(r).toMatchObject({ text: 'Area contains 2 additional Abysses', key: 'Area contains # additional Abysses', rating: 'good' })
+    })
+
+    it("a multi-line mod's lines are one row, worst rated first", () => {
+      const rated = rateDeathMods([
+        { matcher: '#% increased Monster Damage', roll: 28 },
+        { matcher: 'Rare Monsters have # additional Modifiers', roll: 2 },
+        { matcher: '#% increased Waystones found in Area', roll: 30 },
+        { matcher: '#% increased Rare Monsters', roll: 25 }
+      ], [], data, { 'Rare Monsters have # additional Modifiers': 'deadly' })
+      expect(rated.map(r => r.text)).toEqual([
+        'Rare Monsters have 2 additional Modifiers\n30% increased Waystones found in Area\n25% increased Rare Monsters',
+        '28% increased Monster Damage'
+      ])
+      expect(rated[0].rating).toBe('deadly')
+    })
+  })
+
+  it('without the mod data, nothing is rated', () => {
+    expect(rateDeathMods([{ matcher: '#% more Monster Life', roll: 22 }], [], null, { '#% more Monster Life': 'deadly' })[0]).toMatchObject({ key: null, rating: 'ok' })
   })
 })

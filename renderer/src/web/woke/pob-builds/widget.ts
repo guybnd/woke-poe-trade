@@ -1,6 +1,7 @@
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
+import { activeGame } from '../game'
 
 export const POB_BUILDS_TYPE = 'woke-pob-builds'
 
@@ -76,6 +77,8 @@ export function isTreeHotkeyTarget (target: string): boolean {
 // from the first PoB widget, which holds the key and is what Settings lists
 // (and checks for clashes); no PoB widget, no key.
 export function treeKeyOf (widgets: readonly Widget[], pobOn: boolean, atlasOn: boolean): string | null {
+  // PoE 2: neither tree is drawn on the game's yet.
+  if (activeGame.value === 'poe2') return null
   if (!pobOn && !atlasOn) return null
   const pob = widgets.find(w => w.wmType === POB_BUILDS_TYPE) as PobBuildsWidget | undefined
   return pob ? treeHotkeyOf(pob) : null
@@ -147,6 +150,10 @@ export interface PobTreeSpec {
   sockets?: Array<{ node: number, item: PobItem }>
   // Mastery node id -> the effect picked on it.
   masteries?: Record<number, number>
+  // PoE 2: the ascendancy's id ("Monk1"), and where each "+5 to any
+  // Attribute" passive went (node id -> attribute).
+  ascendancy?: string
+  attributes?: Record<number, 'str' | 'dex' | 'int'>
 }
 
 export interface PobSkillSet {

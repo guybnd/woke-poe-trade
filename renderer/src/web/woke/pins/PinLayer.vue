@@ -20,6 +20,8 @@ import type { Pin } from './pins'
 import PinFrame from './PinFrame.vue'
 import DockPin from './DockPin.vue'
 import PobPin from './PobPin.vue'
+import { pinGame } from '../pob-builds/build-pins'
+import { activeGame } from '../game'
 
 // Its code (and the atlas tree data) loads only when an atlas tree is pinned.
 const AtlasPin = defineAsyncComponent(() => import('../atlas/AtlasPin.vue'))
@@ -49,6 +51,8 @@ const shown = computed(() => pins.value.flatMap((pin, index): Shown[] => {
     const dock = dockGroup(pin.data.id ?? '')
     return dock ? [{ pin, index, dock }] : []
   }
+  // A build's pins show in its own game only (pob-builds/build-pins.ts).
+  if (isPobPin(pin) && pinGame(pin) !== activeGame.value) return []
   return [{ pin, index, dock: null }]
 }))
 // Pins move without changing size: tell main where their mouse zones went.
