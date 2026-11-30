@@ -194,7 +194,7 @@ import { LOOK_SWATCH } from './look-swatch'
 import { rareLegendAsk } from './gear-drag'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { matchItem } from './match'
+import { matchItem, settleDoc } from './match'
 import { labelBox, layoutLabels } from './shower'
 import { readStyle } from './edits'
 import { poeColour } from './colours'
@@ -312,7 +312,7 @@ const samples = computed(() => {
   const doc = props.store.doc.value
   if (!doc) return []
   // NeverSink as it is now: the same filter without the weights' rules.
-  const ns = { ...doc, blocks: doc.blocks.filter(b => b.type !== WEIGHT_TYPE) }
+  const ns = settleDoc({ ...doc, blocks: doc.blocks.filter(b => b.type !== WEIGHT_TYPE) })
   const m = w.value.mult
   return drops.value.flatMap(d => {
     const { row, it, label } = d

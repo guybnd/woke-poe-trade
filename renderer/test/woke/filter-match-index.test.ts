@@ -1,9 +1,9 @@
-// matchItem indexes a doc from its second walk on (by base, class and
-// rarity): it must decide exactly what a walk of every block decides, and
-// notice when a doc's blocks or lists change.
+// matchItem indexes a settled doc (by base, class and rarity): it must
+// decide exactly what a walk of every block decides, and notice when a
+// doc's blocks or lists change.
 import { describe, expect, it } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { matchItem } from '@/web/woke/loot-filter/match'
+import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import type { MatchResult } from '@/web/woke/loot-filter/match'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -40,7 +40,7 @@ const whole = (doc: FilterDoc, item: ItemFacts, brief = false) => matchItem({ ..
 describe('matchItem index', () => {
   for (const level of ['1-REGULAR', '5-UBER-STRICT'] as const) {
     it(`matches like a walk of every block (${level})`, () => {
-      const doc = parseFilter(neverSink(level))
+      const doc = settleDoc(parseFilter(neverSink(level)))
       const classOf = new Map<string, string>()
       for (const b of doc.blocks) {
         const cls = b.conditions.find(c => c.key === 'Class')?.values[0]
@@ -80,7 +80,7 @@ Show # rings
 `
 
   it('sees a replaced base list, a disabled block and a new block', async () => {
-    const doc = parseFilter(SMALL)
+    const doc = settleDoc(parseFilter(SMALL))
     const chaos = facts('Chaos Orb', { itemClass: 'Stackable Currency' })
     const font = (m: MatchResult) => m.actions.find(a => a.key === 'SetFontSize')?.args[0]
     matchItem(doc, chaos)
@@ -106,7 +106,7 @@ Show # rings
   })
 
   it('keeps an empty class apart from an unknown one', () => {
-    const doc = parseFilter(SMALL)
+    const doc = settleDoc(parseFilter(SMALL))
     const ring = (itemClass: string | undefined) => facts('Iron Ring', { itemClass, rarity: 'Rare' })
     for (const cls of ['', undefined, '', undefined]) {
       expect(outcome(matchItem(doc, ring(cls)))).toEqual(outcome(whole(doc, ring(cls))))
