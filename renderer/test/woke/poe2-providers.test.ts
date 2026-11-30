@@ -15,7 +15,7 @@ function walk (dir: string): string[] {
 describe('PoE 2 Ctrl+Space providers', () => {
   it('finds every module that exports a provider', () => {
     const found = new Set(POE2_PROVIDER_FILES.map(f => path.resolve(REGISTRY, f)))
-    const providers = walk(WOKE).filter(f => /\.ts$/.test(f) && /export const provider: Poe2SearchProvider\b/.test(fs.readFileSync(f, 'utf8')))
+    const providers = walk(WOKE).filter(f => /\.ts$/.test(f) && /export const provider\b/.test(fs.readFileSync(f, 'utf8')))
     expect(providers.length).toBeGreaterThanOrEqual(9)
     for (const f of providers) expect(found, path.relative(WOKE, f)).toContain(f)
   })
