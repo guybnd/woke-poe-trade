@@ -72,12 +72,16 @@ const emit = defineEmits<{ edit: [CStep | null], set: [step: number, chaos: numb
 
 const STEPS: CStep[] = [0, 1, 2, 3, 4, 5]
 const isOff = (s: CStep) => s === 0 ? !props.faintOn : props.off.includes(s)
-// Faint's own text is too see-through to read as a name: a bit stronger here.
-const look = (s: CStep): StylePatch => s === 0
-  ? { ...props.faintLook, text: props.faintLook.text && [props.faintLook.text[0], props.faintLook.text[1], props.faintLook.text[2], 170] }
-  : currencyFullLook(s, props.cat, props.c)
+// Faint's name is a real label like the other steps (Guy 2026-11-30: not an
+// icon, a label crossed out when off): its colour, solid, at Small's size,
+// on a thin edge so it reads as a label.
+const look = (s: CStep): StylePatch => {
+  if (s !== 0) return currencyFullLook(s, props.cat, props.c)
+  const t = props.faintLook.text
+  return { ...props.faintLook, fontSize: currencyFullLook(1, props.cat, props.c).fontSize, text: t && [t[0], t[1], t[2], 255], border: t && [t[0], t[1], t[2], 140] }
+}
 const title = (s: CStep) => s === 0
-  ? 'Faint: piles under the line, small and see-through'
+  ? `Faint: piles under the line, small and see-through${isOff(0) ? ' (off)' : ''}`
   : `${CSTEP_NAMES[s]}${props.samples[s] ? `, e.g. ${props.samples[s]}` : ''}${isOff(s) ? ' (off)' : ''}`
 
 const drag = ref<{ i: number, v: number, id: number } | null>(null)
