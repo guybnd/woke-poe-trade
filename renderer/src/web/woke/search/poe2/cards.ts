@@ -36,13 +36,9 @@ export interface Poe2Item {
   augment?: Poe2Augment[]
 }
 
-// Gear: a base with these classes is a base type, with its uniques.
-const GEAR = new Set([
-  'Amulet', 'Ring', 'Belt', 'Gloves', 'Boots', 'Body Armour', 'Helmet', 'Shield', 'Buckler', 'Focus', 'Quiver',
-  'Bow', 'Crossbow', 'Claw', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Two Hand Axe',
-  'Two Hand Mace', 'Two Hand Sword', 'Spear', 'Staff', 'Warstaff', 'Wand', 'Sceptre', 'Talisman',
-  'Flask', 'Charm', 'Jewel', 'Relic'
-])
+// Gear: a base with these classes is a base type, with its uniques (the
+// martial weapons and armour join below).
+const GEAR = new Set(['Amulet', 'Ring', 'Belt', 'Quiver', 'Staff', 'Wand', 'Sceptre', 'Flask', 'Charm', 'Jewel', 'Relic'])
 const CATEGORY_LABEL: Record<string, string> = {
   'SoulCore': 'Socketable',
   'MapFragment': 'Fragment',
@@ -168,6 +164,7 @@ const sameValues = (a: readonly number[], b: readonly number[]) => a.length === 
 
 const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']
 const ARMOUR = ['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield']
+for (const c of [...MARTIAL, ...ARMOUR]) GEAR.add(c)
 const PLURAL: Record<string, string> = {
   'Body Armour': 'Body armours',
   'Staff': 'Staves',
@@ -420,15 +417,8 @@ export function uniqueLines (u: Poe2UniqueInfo): string[] {
   return [...u.implicit ?? [], ...u.explicit ?? [], ...(u.variants ?? []).flatMap(v => [...v.implicit ?? [], ...v.explicit ?? []])]
 }
 
-function iconFor (kind: Poe2Kind): string {
-  switch (kind) {
-    case 'gem': return 'fas fa-gem'
-    case 'waystone': return 'fas fa-map'
-    case 'omen': return 'fas fa-eye'
-    case 'rune': return 'fas fa-circle-dot'
-    default: return 'fas fa-cube'
-  }
-}
+const ICONS: Partial<Record<Poe2Kind, string>> = { gem: 'gem', waystone: 'map', omen: 'eye', rune: 'circle-dot' }
+const iconFor = (kind: Poe2Kind) => `fas fa-${ICONS[kind] ?? 'cube'}`
 
 // ---- the search ----
 
@@ -460,40 +450,35 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
       cards.push(poe2Card(h.entry, index, deps))
     }
     const shown = new Set(cards.map(c => c.id))
-    return [...cards, ...uniqueModCards(index, deps, q, shown), ...modCards(index, deps, q, shown)]
+    if (q.length < 3) return cards
+    const ws = words(q)
+    const has = (line: string) => ws.every(w => line.toLowerCase().includes(w))
+    const wiki = deps.wiki
+    // Uniques with a mod line that has every word typed ("item rarity"), as
+    // PoE 1's "Uniques with this mod"; then runes and soul cores ("spirit").
+    return [
+      ...cards,
+      ...modHits(index, deps, shown, MOD_GROUP, e => {
+        const u = e.kind === 'unique' ? wiki?.unique(e.name) : undefined
+        return u && uniqueLines(u).find(has)
+      }),
+      ...modHits(index, deps, shown, POE2_MOD_GROUP, e => {
+        const m = e.mods.find(m => has(m.line))
+        return m && `${m.line} · ${m.slots}`
+      })
+    ]
   }
 }
 
-// Runes and soul cores whose mods have every word typed: "dexterity",
-// "spirit", "armour". The line that matched is the result's second line.
-// Uniques with a mod line that has every word typed ("item rarity"), as PoE 1's
-// "Uniques with this mod": dearest first, the line that matched under the name.
-function uniqueModCards (index: Poe2Index, deps: Poe2Deps, q: string, shown: ReadonlySet<string>): LookupCard[] {
-  const wiki = deps.wiki
-  if (!wiki || q.length < 3) return []
-  const ws = words(q)
+// Entries with a line that matched (`hit`: it, else nothing), dearest first,
+// the line under the name.
+function modHits (index: Poe2Index, deps: Poe2Deps, shown: ReadonlySet<string>, group: string, hit: (e: Poe2Entry) => string | undefined): LookupCard[] {
   const out: Array<{ entry: Poe2Entry, line: string, chaos: number | null }> = []
   for (const entry of index.entries) {
-    if (entry.kind !== 'unique' || shown.has(cardId(entry))) continue
-    const u = wiki.unique(entry.name)
-    const line = u && uniqueLines(u).find(l => ws.every(w => l.toLowerCase().includes(w)))
-    if (line) out.push({ entry, line, chaos: deps.price(entry.name, 'UNIQUE') })
+    const line = shown.has(cardId(entry)) ? undefined : hit(entry)
+    if (line) out.push({ entry, line, chaos: deps.price(entry.name, entry.item.namespace) })
   }
   return out.sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.entry.name.localeCompare(b.entry.name))
     .slice(0, POE2_GROUP_LIMIT)
-    .map(({ entry, line }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:umod`, group: MOD_GROUP, sub: line }))
-}
-
-function modCards (index: Poe2Index, deps: Poe2Deps, q: string, shown: ReadonlySet<string>): LookupCard[] {
-  if (q.length < 3) return []
-  const ws = words(q)
-  const out: Array<{ entry: Poe2Entry, hit: Poe2Entry['mods'][number], chaos: number | null }> = []
-  for (const entry of index.entries) {
-    if (!entry.mods.length || shown.has(cardId(entry))) continue
-    const hit = entry.mods.find(m => ws.every(w => m.line.toLowerCase().includes(w)))
-    if (hit) out.push({ entry, hit, chaos: deps.price(entry.name, entry.item.namespace) })
-  }
-  return out.sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.entry.name.localeCompare(b.entry.name))
-    .slice(0, POE2_GROUP_LIMIT)
-    .map(({ entry, hit }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:mod`, group: POE2_MOD_GROUP, sub: `${hit.line} · ${hit.slots}` }))
+    .map(({ entry, line }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:${group}`, group, sub: line }))
 }
