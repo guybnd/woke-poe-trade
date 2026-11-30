@@ -9,6 +9,7 @@
 import { AppConfig } from '@/web/Config'
 import { matchRank } from '../../search/search'
 import type { Lookup, LookupAction, LookupCard, LookupContext, LookupSection } from '../../search/lookups/types'
+import type { Poe2SearchProvider } from '../../search/poe2/registry'
 import { RATE_TITLE } from '../rules'
 import type { ModRating } from '../rules'
 import type { MapModsWidget } from '../widget'
@@ -173,11 +174,15 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
   }
 }
 
-// search/poe2/registry.ts's Poe2SearchProvider.
-export const provider = {
+// Ctrl+Space's PoE 2 registry (search/poe2/registry.ts). The lookup is rebuilt
+// only when the mod list comes in, not per key.
+let cached: { data: WaystoneData | null, look: Lookup } | null = null
+export const provider: Poe2SearchProvider = {
   id: 'waystone-mods',
   lookup: (): Lookup => {
     loadWaystoneData()
-    return waystoneLookup(waystoneData.value)
+    const data = waystoneData.value
+    if (!cached || cached.data !== data) cached = { data, look: waystoneLookup(data) }
+    return cached.look
   }
 }

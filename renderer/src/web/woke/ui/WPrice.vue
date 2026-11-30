@@ -2,16 +2,17 @@
   <span :class="[$style.price, bulkN != null ? $style.bulk : undefined]" class="w-num">
     <template v-if="chaos == null"><span class="w-faint" :title="none" data-no-price>—</span></template>
     <template v-else-if="bulkN != null">
-      1<img src="/images/divine.png" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkText }}
+      1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkText }}
     </template>
     <template v-else>
-      {{ text }}<img :src="useDivine ? '/images/divine.png' : '/images/chaos.png'" :class="$style.coin" :alt="useDivine ? 'div' : 'c'">
+      {{ text }}<img :src="coinSrc(useDivine ? 'div' : 'chaos')" :class="$style.coin" :alt="useDivine ? 'div' : 'c'">
     </template>
     <WThin v-if="thin && chaos != null" :title="typeof thin === 'string' ? thin : undefined" />
   </span>
 </template>
 
 <script setup lang="ts">
+import { coinSrc } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import WThin from './WThin.vue'
 import { bulkPerDivine, formatAmount, NO_PRICE, worthADivine } from './format'

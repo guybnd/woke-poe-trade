@@ -332,8 +332,12 @@ export function calculatedStatToFilter (
 ): StatFilter {
   const { stat, sources, type } = calc
   let filter: StatFilter
+  // woke: a PoE 2 choice with a number of its own (a skill level) searches
+  // that number too, from this item's level up.
+  let optionRoll = false
 
   if (stat.trade.option) {
+    optionRoll = isPoe2Data() && sources[0].stat.translation.string.includes('#')
     filter = {
       tradeId: stat.trade.ids[type],
       statRef: stat.ref,
@@ -344,18 +348,27 @@ export function calculatedStatToFilter (
       reminderText: sources[0].stat.stat.reminderText,
       sources: sources,
       option: {
-        value: sources[0].contributes!.value
+        // woke: PoE 2's choice is the wording's own value ("+3 to Level of all
+        // Arc Skills" is choice 98 with a level of 3); PoE 1 keeps the roll.
+        value: (isPoe2Data() && sources[0].stat.translation.value != null)
+          ? sources[0].stat.translation.value
+          : sources[0].contributes!.value
       },
       disabled: false
     }
   }
+  if (optionRoll) percent = 0
 
   // woke: an eldritch implicit's line has no range in the copy; its tier's comes from the mod data.
   const roll = eldritchRoll(calc.sources, statSourcesTotal(
     calc.sources,
     (item.info.refName === 'Mirrored Tablet') ? 'max' : 'sum'
   ), item.category)
-  const translation = translateStatWithRoll(calc, roll)
+  // An option filter has its wording already, and an option's number is no
+  // wording's value (a PoE 2 skill level), so it's never looked up by it.
+  const translation = stat.trade.option
+    ? { string: sources[0].stat.translation.string, negate: sources[0].stat.translation.negate || false }
+    : translateStatWithRoll(calc, roll)
 
   filter ??= {
     tradeId: stat.trade.ids[type],
@@ -403,7 +416,7 @@ export function calculatedStatToFilter (
     }
   }
 
-  if (roll && !filter.option) {
+  if (roll && (!filter.option || optionRoll)) {
     if (item.rarity === ItemRarity.Magic && (
       item.isUnmodifiable || item.isCorrupted || item.isMirrored
     )) {
