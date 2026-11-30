@@ -12,7 +12,7 @@
 // Vue) and never covers a WInfo card or the item tooltip (v-item-tip).
 //
 // `data-tip-keys="Ctrl + Enter"` on the element adds its shortcut under the
-// text as boxed keys, like WKbd.
+// text as boxed keys, like WKbd. `data-tip-now` shows the card with no wait.
 //
 // Text cut short with "…" (text-overflow: ellipsis, as `.w-trunc` and
 // Tailwind's `truncate` do) and no title of its own shows its whole text the
@@ -188,7 +188,8 @@ export function installTitleTips (doc: Document = document): () => void {
       }
     }
     if (muted || card || timer) return
-    if (Date.now() - lastShown < WARM_MS) show()
+    // `data-tip-now` (a stack bar piece, Guy 2026-11-30): no wait, it's a quick read.
+    if (Date.now() - lastShown < WARM_MS || held?.closest('[data-tip-now]')) show()
     else timer = setTimeout(() => { timer = undefined; show() }, COLD_MS)
   }
 
