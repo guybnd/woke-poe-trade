@@ -193,9 +193,8 @@ export function readSections (doc: FilterDoc): Section2[] {
   }
   // Two names the same in one class: add NeverSink's group words to tell them apart.
   const all = [...byType.values()]
-  for (const s of all) {
-    if (all.some(o => o !== s && o.cls === s.cls && o.name === s.name)) s.name = `${s.name} (${words(s.type)})`
-  }
+  const clash = all.filter(s => all.some(o => o !== s && o.cls === s.cls && o.name === s.name))
+  for (const s of clash) s.name = `${s.name} (${words(s.type)})`
   return all
 }
 

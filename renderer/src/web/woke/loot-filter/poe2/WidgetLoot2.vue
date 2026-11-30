@@ -82,7 +82,7 @@ watch(() => props.config, (c) => {
 })
 
 const state = computed(() => props.config.poe2Loot!)
-const store = useLoot2(() => props.config.poe2Loot!)
+const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }))
 activeLoot2.value = store
 onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
 const mode = ref<'card' | 'editor'>('editor')
@@ -134,7 +134,7 @@ onUnmounted(() => {
 function pickLevel (level: number) {
   const before = state.value.ns.level
   store.setLevel(level, { save: true }).then(() => {
-    if (state.value.ns.level !== before && store.pendingReload.value && !store.newFile.value) store.reloadInGame()
+    if (state.value.ns.level !== before && store.pendingReload.value && !store.newFile.value) store.reloadIfAllowed()
   }).catch(() => {})
 }
 

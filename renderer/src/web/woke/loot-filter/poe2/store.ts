@@ -19,7 +19,11 @@ const DAY = 24 * 60 * 60 * 1000
 
 const stem = (name: string) => name.replace(/\.filter$/i, '')
 
-export function useLoot2 (state: () => Poe2LootState) {
+// PoE 1's reload settings, shared on the widget: chat reload on at all, and
+// held outside town and hideout.
+export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
+
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false })) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -35,9 +39,14 @@ export function useLoot2 (state: () => Poe2LootState) {
   const newFile = ref(false)
   // The last zone's level (most NeverSink rules ask for one), from Client.txt.
   const areaLevel = ref<number | null>(null)
+  // In town or a hideout, where a reload can't catch you mid-fight.
+  const inSafeZone = ref<boolean | null>(null)
   const stopLog = onGameLog((lines) => {
     for (const { ev } of lines) {
-      if (ev?.kind === 'area' && !/town|hideout/i.test(ev.areaId)) areaLevel.value = ev.areaLevel
+      if (ev?.kind !== 'area') continue
+      const safe = /town|hideout/i.test(ev.areaId)
+      inSafeZone.value = safe
+      if (!safe) areaLevel.value = ev.areaLevel
     }
   })
   onUnmounted(() => { stopLog() })
@@ -56,18 +65,37 @@ export function useLoot2 (state: () => Poe2LootState) {
     return (await hostRequest('ns2-read', { version: got.version, style: ns.style, level })).text
   }
 
-  async function load (): Promise<void> {
-    if (loading.value) return
-    loading.value = true
-    error.value = null
-    try {
-      source.value = parseFilter(await readLevel(state().ns.level))
-      checkLatest().catch(() => {})
-    } catch (e) {
-      error.value = `Couldn't get NeverSink's PoE 2 filter: ${e instanceof Error ? e.message : String(e)}`
-    } finally {
-      loading.value = false
-    }
+  // What `source` was read for, so a press made during a load is never lost.
+  const wantKey = () => `${state().ns.version ?? ''}|${state().ns.style}|${state().ns.level}`
+  let loadedKey: string | null = null
+  let running: Promise<void> | null = null
+
+  // Loads until `source` matches what the state asks for: a level, style or
+  // version changed during a load loads again once it's done.
+  function load (): Promise<void> {
+    if (running) return running
+    running = (async () => {
+      loading.value = true
+      error.value = null
+      try {
+        for (let i = 0; i < 5 && loadedKey !== wantKey(); i++) {
+          const level = state().ns.level
+          const text = await readLevel(level)
+          // ns.version may have just been set by a download: key after the read.
+          const key = wantKey()
+          if (state().ns.level !== level) continue
+          source.value = parseFilter(text)
+          loadedKey = key
+        }
+        checkLatest().catch(() => {})
+      } catch (e) {
+        error.value = `Couldn't get NeverSink's PoE 2 filter: ${e instanceof Error ? e.message : String(e)}`
+      } finally {
+        loading.value = false
+        running = null
+      }
+    })()
+    return running
   }
 
   // Once a day: is there a newer NeverSink?
@@ -86,10 +114,15 @@ export function useLoot2 (state: () => Poe2LootState) {
 
   async function updateNeverSink (): Promise<void> {
     const ns = state().ns
-    const got = await hostRequest('ns2-download', { style: ns.style }, 120_000)
-    ns.version = got.version
-    ns.latest = got.version
-    ns.checkedAt = Date.now()
+    try {
+      const got = await hostRequest('ns2-download', { style: ns.style }, 120_000)
+      ns.version = got.version
+      ns.latest = got.version
+      ns.checkedAt = Date.now()
+    } catch (e) {
+      error.value = `Couldn't download NeverSink's PoE 2 filter: ${e instanceof Error ? e.message : String(e)}`
+      return
+    }
     hostRequest('ns2-prune', { keep: 3 }).catch(() => {})
     await load()
   }
@@ -105,10 +138,11 @@ export function useLoot2 (state: () => Poe2LootState) {
   // A strictness press: load that level and, once a file is out, write it.
   async function setLevel (level: number, opts: { save?: boolean } = {}): Promise<void> {
     const to = Math.max(0, Math.min(LEVELS_COUNT - 1, level))
-    if (to === state().ns.level && source.value) return
+    if (to === state().ns.level && source.value && loadedKey === wantKey()) return
     state().ns.level = to
     await load()
-    if (opts.save && state().savedSig != null && !error.value) await save()
+    // Only the level asked for, and only if a later press hasn't moved on.
+    if (opts.save && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
   }
 
   async function save (): Promise<{ created: boolean } | null> {
@@ -130,6 +164,15 @@ export function useLoot2 (state: () => Poe2LootState) {
     }
   }
 
+  // After a save you asked for: reload now when your settings allow it, else
+  // the dock's Reload now waits for a press.
+  function reloadIfAllowed (): void {
+    const p = prefs()
+    if (!p.viaChat) return
+    if (p.whenSafe && inSafeZone.value !== true) return
+    reloadInGame()
+  }
+
   // One chat command, only because you pressed something.
   function reloadInGame (): void {
     pendingReload.value = false
@@ -145,8 +188,9 @@ export function useLoot2 (state: () => Poe2LootState) {
     const key = stepKey(step.type, step.tier)
     const nsVis = source.value?.blocks.find(b => b.type === step.type && b.tier === step.tier && !b.disabled)?.visibility
     // Back to NeverSink's own answer: no change kept.
-    if (vis == null || vis === nsVis) delete s.vis[key]
-    else s.vis[key] = vis
+    const next = Object.fromEntries(Object.entries(s.vis).filter(([k]) => k !== key))
+    if (vis != null && vis !== nsVis) next[key] = vis
+    s.vis = next
   }
 
   function moveItem (type: string, base: string, to: string): void {
@@ -190,6 +234,7 @@ export function useLoot2 (state: () => Poe2LootState) {
     setLevel,
     save,
     reloadInGame,
+    reloadIfAllowed,
     setVis,
     moveItem,
     undoMove,
@@ -211,23 +256,43 @@ export function stepItems (sec: Section2, step: Step2): string[] {
   const out: string[] = []
   for (const base of step.bases) {
     // Hidden catch-alls list everything: only what nothing above takes.
-    const home = homeStepIn(sec, base)
-    if (home === step) out.push(base)
+    if (homeStepIn(sec, base) === step) out.push(base)
   }
   return out
 }
 
-export function homeStepIn (sec: Section2, base: string): Step2 | null {
-  let best: Step2 | null = null
-  let at = Infinity
+// Each base's home step in a section, built once per section (sections are
+// rebuilt whenever the doc changes, so the cache never goes stale).
+const homes = new WeakMap<Section2, Map<string, Step2>>()
+function homeMap (sec: Section2): Map<string, Step2> {
+  let map = homes.get(sec)
+  if (map) return map
+  map = new Map()
+  const at = new Map<string, number>()
   for (const st of sec.steps) {
     for (const b of st.blocks) {
-      if (b.disabled || b.index >= at) continue
-      if (b.conditions.some(c => c.key === 'BaseType' && c.op === '==' && c.values.includes(base))) {
-        best = st
-        at = b.index
+      if (b.disabled) continue
+      for (const c of b.conditions) {
+        if (c.key !== 'BaseType' || c.op !== '==') continue
+        for (const v of c.values) {
+          const was = at.get(v)
+          if (was == null || b.index < was) {
+            at.set(v, b.index)
+            map.set(v, st)
+          }
+        }
       }
     }
   }
-  return best
+  homes.set(sec, map)
+  return map
+}
+
+export function homeStepIn (sec: Section2, base: string): Step2 | null {
+  return homeMap(sec).get(base) ?? null
+}
+
+// Steps that can take a moved item: a live rule with a list of bases.
+export function canTakeItems (step: Step2): boolean {
+  return step.blocks.some(b => !b.disabled && b.conditions.some(c => c.key === 'BaseType' && c.op === '=='))
 }

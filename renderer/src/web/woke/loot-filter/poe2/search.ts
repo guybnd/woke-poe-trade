@@ -50,4 +50,4 @@ export const lookup: Lookup = (query) => {
   return hits.sort((a, b) => Number(b.exact) - Number(a.exact) || a.base.localeCompare(b.base)).slice(0, MAX_CARDS).map(h => h.card)
 }
 
-export const provider: Poe2SearchProvider = { id: 'loot-filter', lookup }
+export const provider: Poe2SearchProvider = { id: 'loot-filter', lookup: () => lookup }

@@ -17,7 +17,7 @@
         </div>
         <Loot2Section :key="`${section.type}:${block.tier}`" :section="section" :store="store" :state="state" :focus-tier="block.tier" />
         <div v-if="canMove" class="flex items-center gap-2">
-          <WButton size="sm" variant="ghost" icon="fas fa-arrows-alt-h" data-loot2-move @click="moveMenu">Move {{ base }} to…</WButton>
+          <WButton size="sm" variant="ghost" icon="fas fa-arrows-alt-h" data-loot2-move data-no-item-tip="a button; the label above carries the item" @click="moveMenu">Move {{ base }} to…</WButton>
         </div>
       </template>
       <div v-else-if="block" class="text-sm">
@@ -42,7 +42,7 @@ import { computed } from 'vue'
 import { WButton, WPanel, WSkeleton, openMenu } from '../../ui'
 import LabelPreview from '../LabelPreview.vue'
 import Loot2Section from './Loot2Section.vue'
-import { homeStepIn } from './store'
+import { canTakeItems, homeStepIn } from './store'
 import type { Loot2Store } from './store'
 import type { Poe2LootState } from './edits'
 import type { ItemFacts2 } from './match'
@@ -52,7 +52,7 @@ const props = defineProps<{
   state: Poe2LootState
   facts: ItemFacts2
 }>()
-const emit = defineEmits<{ close: [], 'open-editor': [at?: { type: string, tier: string }] }>()
+const emit = defineEmits<{ 'close': [], 'open-editor': [at?: { type: string, tier: string }] }>()
 
 const match = computed(() => props.store.match(props.facts))
 const block = computed(() => match.value?.final?.block ?? null)
@@ -67,14 +67,14 @@ function moveMenu (e: MouseEvent) {
   const sec = section.value
   if (!sec) return
   const entries = sec.steps
-    .filter(s => s.tier !== block.value?.tier && s.blocks.some(b => b.conditions.some(c => c.key === 'BaseType' && c.op === '==')))
+    .filter(s => s.tier !== block.value?.tier && canTakeItems(s))
     .map(s => ({ label: `${s.name}${s.visibility === 'Hide' ? ' (hidden)' : ''}`, action: () => props.store.moveItem(sec.type, base.value, s.tier) }))
   openMenu(e, entries)
 }
 
 async function saveAndReload () {
   const res = await props.store.save()
-  if (res && !res.created) props.store.reloadInGame()
+  if (res && !res.created) props.store.reloadIfAllowed()
 }
 </script>
 

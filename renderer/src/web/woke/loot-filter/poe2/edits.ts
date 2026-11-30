@@ -77,8 +77,9 @@ export function applyEdits2 (source: FilterDoc, s: Pick<Poe2LootState, 'vis' | '
   const doc = cloneDoc(source)
   for (const m of s.moves) {
     const group = doc.blocks.filter(b => b.type === m.type && b.tier != null)
-    const into = group.filter(b => b.tier === m.to && baseList(b))
-    // A step with no list of bases can't take one: the move waits.
+    const into = group.filter(b => b.tier === m.to && !b.disabled && baseList(b))
+    // A step with no live list of bases (none, or off at this strictness)
+    // can't take one: the move waits, and the item stays where it was.
     if (!into.length) continue
     // The first rule that lists it wins, so it leaves every step above the
     // target. Steps below keep it (a catch-all like "Hidden" lists every

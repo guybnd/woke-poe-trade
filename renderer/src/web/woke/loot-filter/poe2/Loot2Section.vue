@@ -14,7 +14,8 @@
       <div :class="$style.stepHead">
         <LabelPreview :text="sampleText(open)" :actions="open.actions" :visibility="open.visibility" :scale="1.15" />
         <span class="grow" />
-        <WButton size="sm" variant="ghost" :icon="open.visibility === 'Hide' ? 'fas fa-eye' : 'fas fa-eye-slash'" @click="flip(open)">{{ open.visibility === 'Hide' ? 'Show' : 'Hide' }}</WButton>
+        <span v-if="open.disabled" class="text-xs w-faint">Off at this strictness</span>
+        <WButton v-else size="sm" variant="ghost" :icon="open.visibility === 'Hide' ? 'fas fa-eye' : 'fas fa-eye-slash'" @click="flip(open)">{{ open.visibility === 'Hide' ? 'Show' : 'Hide' }}</WButton>
         <WButton v-if="changedVis(open)" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to NeverSink's ${nsVis(open) ?? 'choice'}`" @click="store.setVis(open, null)">NeverSink's</WButton>
       </div>
       <div v-if="open.when" class="w-faint text-xs" :class="$style.when" :title="open.when">{{ open.when }}</div>
@@ -38,7 +39,7 @@ import { labelCss } from '../label-style'
 import type { RulerSeg } from '../price-scale'
 import { WButton, WIcon, openMenu, vItemTip } from '../../ui'
 import type { Section2, Step2 } from './sections'
-import { stepItems } from './store'
+import { canTakeItems, stepItems } from './store'
 import type { Loot2Store } from './store'
 import type { Poe2LootState } from './edits'
 
@@ -111,7 +112,7 @@ const movedHere = (base: string) => props.state.moves.some(m => m.type === props
 function moveMenu (e: MouseEvent, base: string) {
   const from = open.value
   const entries = props.section.steps
-    .filter(s => s !== from && s.blocks.some(b => b.conditions.some(c => c.key === 'BaseType' && c.op === '==')))
+    .filter(s => s !== from && canTakeItems(s))
     .map(s => ({ label: `Move to ${s.name}${s.visibility === 'Hide' ? ' (hidden)' : ''}`, action: () => props.store.moveItem(props.section.type, base, s.tier) }))
   openMenu(e, entries)
 }

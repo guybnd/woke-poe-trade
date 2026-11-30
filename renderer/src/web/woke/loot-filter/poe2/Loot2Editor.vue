@@ -91,7 +91,7 @@ function hiddenIn (cls: string) {
 async function saveAndReload () {
   const res = await props.store.save()
   // The game only reloads a file it already lists.
-  if (res && !res.created) props.store.reloadInGame()
+  if (res && !res.created) props.store.reloadIfAllowed()
 }
 </script>
 
