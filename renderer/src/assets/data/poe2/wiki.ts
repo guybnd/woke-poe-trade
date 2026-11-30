@@ -1,0 +1,137 @@
+// PoE 2 data read from poe2wiki.net by scripts/build-poe2-wiki-data.mjs:
+//
+//   data/poe2/uniques.json    each unique's base, mod lines, flavour text, and
+//     where it drops when that's restricted.
+//   data/poe2/item-text.json  gems (tags, attribute, tier, level, description)
+//     and stackables (currency, omens, runes and soul cores, fragments): what
+//     they do. For Ctrl+Space.
+//   data/poe2/bosses.json     bosses (unique monsters) and, by the area id
+//     Client.txt logs, which bosses an area has. Same keys as areas.json.
+//
+// All keyed by English name. PoE 2 only: each file is fetched the first time
+// a PoE 2 tool asks, never in PoE 1. Import this module dynamically so PoE 1's
+// startup JS doesn't carry it.
+import { isPoe2Data } from '../index'
+
+export interface Poe2UniqueInfo {
+  base: string
+  // Required level, when above 1.
+  level?: number
+  // Mod lines as the wiki shows them, ranges kept: "(15-30)% increased ...".
+  implicit?: string[]
+  explicit?: string[]
+  flavour?: string[]
+  // Drops only from somewhere (a boss, a league mechanic), told in `drop`.
+  restricted?: true
+  // Never drops (a vendor recipe, a quest reward, or gone).
+  noDrop?: true
+  // The wiki's drop text, plain.
+  drop?: string
+  // The wiki pages that text links: boss names (keys of bosses.json), areas,
+  // league mechanics.
+  from?: string[]
+  // No longer in the game.
+  removed?: true
+}
+
+export interface Poe2Gem {
+  class: 'active' | 'support' | 'meta'
+  tags?: string[]
+  attr?: 'strength' | 'dexterity' | 'intelligence'
+  tier?: number
+  level?: number
+  // The skill's description.
+  text?: string
+}
+
+export interface Poe2Stackable {
+  // The wiki's item class: StackableCurrency, Omen, SoulCore, MapFragment...
+  class: string
+  // What it does (the item's description).
+  text?: string
+  // Stat lines some carry (tower tablets, sanctum relics).
+  stats?: string[]
+  // Runes, soul cores, abyssal eyes: what they add, by slot ("Armour: ...").
+  augment?: { type: string, stats: string[], bonded?: string[], limit?: string }
+  // How it's used ("Right click this item then ...").
+  help?: string
+}
+
+export type Poe2Element = 'physical' | 'fire' | 'cold' | 'lightning' | 'chaos'
+
+export interface Poe2Boss {
+  // Monster level, when the wiki gives one.
+  level?: number
+  // Where the wiki says it's met, as text ("The Red Vale").
+  location?: string
+  // Area ids it's met in (Client.txt's, as in areas.json).
+  areas?: string[]
+  resist?: Poe2Element[]
+  weak?: Poe2Element[]
+  // Damage types it deals, as text ("Physical, Fire").
+  damage?: string
+  // The quest it's part of.
+  quest?: string
+}
+
+export interface Poe2BossArea {
+  name: string
+  // Bosses the wiki places here, by name.
+  bosses: string[]
+  // How many bosses the game puts here, named or not.
+  bossCount?: number
+}
+
+interface WikiHead { source: string, fetched: string }
+export interface Poe2UniqueFile extends WikiHead { uniques: Record<string, Poe2UniqueInfo> }
+export interface Poe2ItemTextFile extends WikiHead { gems: Record<string, Poe2Gem>, stackables: Record<string, Poe2Stackable> }
+export interface Poe2BossFile extends WikiHead { bosses: Record<string, Poe2Boss>, areas: Record<string, Poe2BossArea> }
+
+const own = <T>(o: Record<string, T>, k: string): T | undefined =>
+  Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined
+
+export class Poe2Uniques {
+  constructor (readonly file: Poe2UniqueFile) {}
+  get (name: string) { return own(this.file.uniques, name) }
+}
+
+export class Poe2ItemText {
+  constructor (readonly file: Poe2ItemTextFile) {}
+  gem (name: string) { return own(this.file.gems, name) }
+  stackable (name: string) { return own(this.file.stackables, name) }
+}
+
+export class Poe2Bosses {
+  constructor (readonly file: Poe2BossFile) {}
+  get (name: string) { return own(this.file.bosses, name) }
+  // The bosses of an area id, named by the wiki ([] for none or unknown).
+  inArea (areaId: string): string[] { return own(this.file.areas, areaId)?.bosses ?? [] }
+  // True when the game puts a boss in the area, named by the wiki or not.
+  hasBoss (areaId: string) {
+    const a = own(this.file.areas, areaId)
+    return !!a && (a.bosses.length > 0 || (a.bossCount ?? 0) > 0)
+  }
+}
+
+function loader<F, T> (file: string, wrap: (f: F) => T): () => Promise<T> {
+  let loading: Promise<T> | null = null
+  return () => {
+    if (!isPoe2Data()) return Promise.reject(new Error(`${file} is only loaded in PoE 2`))
+    if (!loading) {
+      loading = fetch(`${import.meta.env.BASE_URL}data/poe2/${file}`)
+        .then(r => {
+          if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`)
+          return r.json() as Promise<F>
+        })
+        .then(wrap)
+        .catch(e => { loading = null; throw e })
+    }
+    return loading
+  }
+}
+
+// Each fetched once. Rejects in PoE 1, and on a failed fetch (the next call
+// tries again).
+export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new Poe2Uniques(f))
+export const loadPoe2ItemText = loader('item-text.json', (f: Poe2ItemTextFile) => new Poe2ItemText(f))
+export const loadPoe2Bosses = loader('bosses.json', (f: Poe2BossFile) => new Poe2Bosses(f))
