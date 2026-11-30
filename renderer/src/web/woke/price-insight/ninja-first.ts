@@ -201,6 +201,6 @@ export function ninjaRates (chaos: number, rate: number | undefined, kind: 'divi
  * Exalted Orb's chaos price). From a divine up, the divines say enough.
  */
 export function withExalts (total: string, chaos: number, rate: number | undefined, exalt: number | undefined): string {
-  if (!(exalt != null && exalt > 0) || (rate && chaos >= rate * 0.94) || /div/.test(total)) return total
+  if (!(exalt != null && exalt > 0) || (rate && chaos >= rate * 0.94)) return total
   return `${total} · ${num(chaos / exalt)} ex`
 }

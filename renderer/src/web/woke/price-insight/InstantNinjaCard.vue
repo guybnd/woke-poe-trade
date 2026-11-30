@@ -160,7 +160,11 @@ const have = computed(() => props.item.stackSize?.value ?? 1)
 // PoE 2: an Exalted Orb's price, the everyday unit there (Guy, 2026-11-30).
 const EXALT_QUERY = { ns: 'ITEM', name: 'Exalted Orb', variant: undefined }
 const isExalt = computed(() => props.item.info.refName === 'Exalted Orb')
-const exalt = computed(() => isPoe2Data() ? findPriceByQuery(EXALT_QUERY)?.chaos : undefined)
+// Read again when poe.ninja's prices reload (the price table itself isn't reactive).
+const exalt = computed(() => {
+  if (!isPoe2Data() || !updatedAt.value) return undefined
+  return findPriceByQuery(EXALT_QUERY)?.chaos
+})
 const stack = computed(() => {
   if (!info.value || have.value <= 1 || isChaos.value) return null
   const chaos = info.value.chaos * have.value
