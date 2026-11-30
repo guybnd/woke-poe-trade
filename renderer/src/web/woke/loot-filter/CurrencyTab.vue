@@ -107,7 +107,7 @@
       <div :class="$style.catHead" role="button" tabindex="0" :aria-expanded="isOpen(g.cat.id)" :data-goto-spot="g.cat.id === 'lgchron' ? 'league-always' : g.cat.id === 'mapend' ? 'map-looks' : g.cat.id === 'jewplain' ? 'jewels-no-price' : g.cat.id === 'orbs' ? 'own-lists' : g.cat.id === 'uniqbossmix' ? 'boss-world' : undefined" @click="toggle(g.cat.id)" @keydown.enter.prevent="toggle(g.cat.id)" @keydown.space.prevent="toggle(g.cat.id)">
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :src="sectionIcon(g.cat).src ?? undefined" :fallback="sectionIcon(g.cat).fa" :title="g.cat.name" size="sm" />
-        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
+        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} custom</span>
           <!-- Guy's H4 + I3 (2026-11-30): the section's settings are two icons that show on hover; one that's set stays lit. -->
           <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.enter.stop @keydown.space.stop>
             <button type="button" class="w-icon-btn" :class="{ [$style.lit]: !!c.cats[g.cat.id], [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"

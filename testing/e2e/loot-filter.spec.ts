@@ -1762,10 +1762,10 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   const star = uniq.locator('[data-loot-collect]').first()
   await star.click()
   await expect(star).toHaveAttribute('aria-pressed', 'true')
-  await expect(uniq).toContainText('1 edited')
+  await expect(uniq).toContainText('1 custom')
   await overlay.snap('loot tab, cards')
   await star.click()
-  await expect(uniq).not.toContainText('edited')
+  await expect(uniq).not.toContainText('custom')
   // Uniques: bases priced by their best unique; boss-only bases are Always.
   await page.locator('[data-loot-class="uniques"]').click()
   const plain = page.locator('[data-currency-cat="uniqplain"]')
@@ -1991,15 +1991,15 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await alch.click()
   const editor = page.locator('[data-currency-editor]')
   await expect(editor).toBeVisible()
-  await editor.getByRole('button', { name: /: step: Price decides/ }).click()
+  await editor.getByRole('button', { name: /: step: By price estimate/ }).click()
   await overlay.snap('currency item editor, step menu')
   await page.getByRole('menuitemradio', { name: /^Tink/ }).click()
-  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('1 edited')
-  await editor.getByRole('button', { name: /: look: Its step's look/ }).click()
+  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('1 custom')
+  await editor.getByRole('button', { name: /: look: Its step/ }).click()
   await page.getByRole('menuitemradio', { name: /^Custom look/ }).click()
   await overlay.snap('currency item editor, own look')
   await editor.getByRole('button', { name: 'Let the price decide again' }).click()
-  await expect(page.locator('[data-currency-cat="orbs"]')).not.toContainText('edited')
+  await expect(page.locator('[data-currency-cat="orbs"]')).not.toContainText('custom')
 
   // Essences sit in tiers; a whole tier switches off in one pick.
   await page.locator('[data-currency-cat="essences"] [aria-expanded]').first().click({ position: { x: 12, y: 10 } })
@@ -2009,11 +2009,11 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // Show it for the whole tier (Guy's M2): the same chip as the section's.
   await deaf.locator('[data-loot-whole-mode] button').click()
   await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
-  await expect(page.locator('[data-currency-cat="essences"]')).toContainText('edited')
+  await expect(page.locator('[data-currency-cat="essences"]')).toContainText('custom')
   await overlay.snap('currency essences by tier, Deafening off')
   await deaf.locator('[data-loot-whole-mode] button').click()
   await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
-  await expect(page.locator('[data-currency-cat="essences"]').first()).not.toContainText('edited')
+  await expect(page.locator('[data-currency-cat="essences"]').first()).not.toContainText('custom')
 
   // Every section has one chip: Always hide / By price estimate / Always show.
   const oils = page.locator('[data-currency-cat="oils"]')

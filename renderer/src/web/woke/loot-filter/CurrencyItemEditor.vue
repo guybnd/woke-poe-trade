@@ -5,12 +5,12 @@
   <div :class="$style.ed" data-currency-editor>
     <div :class="$style.line">
       <template v-if="!slim">
-      <span :class="$style.lab" :title="`${it.name}: its step. Price decides, or a step you pick.`"><i class="fas fa-signal" aria-hidden="true" />
+      <span :class="$style.lab" :title="`${it.name}: its step. By price estimate, or a step you pick.`"><i class="fas fa-signal" aria-hidden="true" />
         <StateChip :model-value="edit.step == null ? 'auto' : String(edit.step)" :options="stepOptions" :title="`${it.name}: step`" dflt="auto" @update:model-value="setStep" /></span>
       <label :class="$style.lab" :title="priceTip"><i class="fas fa-coins" aria-hidden="true" />
         <input :value="edit.price ?? ''" type="number" min="0" step="any" :placeholder="basePrice > 0 ? String(basePrice >= 10 ? Math.round(basePrice) : Number(basePrice.toPrecision(2))) : '–'" :class="[$style.numIn, { [$style.moved]: edit.price != null }]"
           :aria-label="`Your price for ${it.name}, in chaos`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">c</span></label>
-      <span :class="[$style.lab, { [$style.on]: bias !== 100 }]" :title="`Bias: ${bias}%${bias === 100 ? ', none' : ''}. Drag the needle on its Alt+F card to move it. Prices below are shown after it.`" data-currency-editor-bias>
+      <span :class="[$style.lab, { [$style.on]: bias !== 100 }]" :title="`Price bias: ${bias}%${bias === 100 ? ', none' : ''}. Drag the needle on its Alt+F card to move it. Prices below are shown after it.`" data-currency-editor-bias>
         <i class="fas fa-tachometer-alt" aria-hidden="true" />{{ bias }}%
         <button v-if="bias !== 100" type="button" :class="$style.mini" :aria-label="`Reset ${it.name}'s bias`" title="Reset the bias to 100%" @click="put({ mult: undefined })"><i class="fas fa-undo" aria-hidden="true" /></button>
       </span>
@@ -18,7 +18,7 @@
       <label :class="$style.lab" :title="`A stack of this many or more always shows, at least Small (full stack ${it.full.toLocaleString()})`"><i class="fas fa-layer-group" aria-hidden="true" />
         <input :value="edit.supply ?? ''" type="number" min="1" :max="it.full" placeholder="–" :class="[$style.numIn, $style.short, { [$style.moved]: edit.supply != null }]"
           :aria-label="`Always show ${it.name} from this stack size`" @change="setSupply($event.target as HTMLInputElement)"><span :class="$style.unit">of {{ it.full.toLocaleString() }}</span></label>
-      <span :class="$style.lab" :title="`${it.name}: its look. Its step's look, or your own colours, sound, beam and map icon.`"><i class="fas fa-palette" aria-hidden="true" />
+      <span :class="$style.lab" :title="`${it.name}: its look. Its step's, or Custom: your own colours, sound, beam and map icon.`"><i class="fas fa-palette" aria-hidden="true" />
         <StateChip :model-value="edit.look ? 'own' : 'step'" :options="LOOKS" :title="`${it.name}: look`" dflt="step" @update:model-value="v => v === 'own' ? setLook(edit.look ?? {}) : setLook(undefined)" /></span>
       <span class="flex-1" />
       <button v-if="slim" type="button" class="w-icon-btn" :disabled="edit.look == null && (edit.supply == null || edit.supply === 1)" title="Clears your stack and look" aria-label="Clear your stack and look"
@@ -67,11 +67,11 @@ const canBe = computed(() => props.it.uniques ? canBeRows(props.it.uniques, prop
 // The Loot tab's step colours.
 const STEP_CSS = LOOT_STEP_CSS
 const stepOptions = [
-  { value: 'auto', label: 'Price decides', desc: 'Its price × stack picks the step.', dot: 'var(--w-gold)' },
+  { value: 'auto', label: 'By price estimate', desc: 'Its price × stack picks the step.', dot: 'var(--w-gold)' },
   ...CSTEP_NAMES.map((n, i) => ({ value: String(i), label: n, desc: i === 0 ? 'Never shows in maps.' : `Always looks ${n}, whatever the price.`, dot: STEP_CSS[i], hollow: i === 0 }))
 ]
 const LOOKS = [
-  { value: 'step', label: "Its step's look", desc: 'Looks like the rest of its step.', dot: 'var(--w-gold)' },
+  { value: 'step', label: 'Its step', desc: 'Looks like the rest of its step.', dot: 'var(--w-gold)' },
   { value: 'own', label: 'Custom look', desc: 'Your colours, sound, beam and map icon, on top of its step.', dot: 'var(--w-gold-hi)', glow: true }
 ]
 const source = computed(() => props.it.none ? 'no price' : props.it.why ? props.it.why.toLowerCase() : props.it.est ? 'a guess' : 'poe.ninja')

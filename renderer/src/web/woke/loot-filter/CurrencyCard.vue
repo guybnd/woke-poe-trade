@@ -52,6 +52,7 @@
     <div v-if="mode !== 'off'" :class="$style.ruler" data-currency-card-ruler>
       <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
         :bar-attrs="{ title: canDrag ? 'Drag the needle to set the price bias' : undefined, 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
+      <WInfo :class="$style.rulerInfo" :text="RULER_HELP" />
     </div>
     <!-- The flags (Guy 2026-11-30): an icon each, lit when set, the sentence
          on hover; the same on the Loot row editor. -->
@@ -358,7 +359,7 @@ const stackable = computed(() => (it.value?.full ?? 1) > 1 && edit.value.step ==
 const markLabel = computed(() => {
   const v = chaosText(liveWorth.value)
   if (!stackable.value) return it.value?.uniques?.length ? `${v} avg` : v
-  return `${pile.value} · ${v}`
+  return `${stackN.value} · ${v}`
 })
 // While the bias drags, the step its price would get; else what the rules give it.
 const shown = computed<CStep>(() => dragging.value && mode.value === 'auto' && secMode.value !== 'off' && edit.value.step == null ? stepAt(liveWorth.value) : now.value)
@@ -436,7 +437,7 @@ const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
   const main: RulerNeedle = { x: markAt.value, label: markLabel.value }
   if (!canSwap.value) return [main]
-  return [{ x: xOf(sc.value, otherWorth.value), label: `${otherN.value} · ${chaosText(otherWorth.value)}`, dim: true }, main]
+  return [{ x: xOf(sc.value, otherWorth.value), label: `${follow.value === 'one' ? props.stack : 1} · ${chaosText(otherWorth.value)}`, dim: true }, main]
 })
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
@@ -598,6 +599,9 @@ function floorMenu (e: MouseEvent) {
     ...sizes.map(n => ({ label: n === full ? `${n.toLocaleString()} (a full stack)` : `${n.toLocaleString()}+`, checked: floorN.value === n, action: () => { put({ supply: n }); el.focus() } }))
   ])
 }
+const RULER_HELP = `The steps, each as wide as its price range and drawn in its label look; each step's price is under where it starts.
+- The bright needle is the pile you hovered, the faint one a single item (12 | 1 swaps them).
+- Drag the needle to set the price bias; a dashed mark keeps where it sat at 100%.`
 const FLAGS_HELP = `Each icon is lit when it's set; hover one for what it does.
 - **Levelling**: shows as at least Normal below maps.
 - **Stack floor**: a stack this big or more always shows.
@@ -669,7 +673,8 @@ function chaosText (v: number): string {
 .priceIn { width: 5em; background: var(--w-panel-2); color: var(--w-fg); border: 1px solid var(--w-gold); border-radius: var(--w-r-sm); font-size: var(--w-fs-sm); padding: 1px 4px; }
 .link { background: none; border: none; padding: 0; color: var(--w-gold); font-size: var(--w-fs-xs); cursor: pointer; white-space: nowrap; }
 .link:hover { text-decoration: underline; }
-.ruler { display: flex; flex-direction: column; gap: 4px; }
+.ruler { position: relative; display: flex; flex-direction: column; gap: 4px; padding-right: 18px; }
+.rulerInfo { position: absolute; right: 0; top: 18px; }
 .under { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--w-fs-sm); }
 .swap { display: inline-flex; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; }
 .swap button { background: none; border: 0; border-left: 1px solid var(--w-line); padding: 0 7px; color: var(--w-dim); font: inherit; font-size: var(--w-fs-xs); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
