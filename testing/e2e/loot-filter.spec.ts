@@ -2137,6 +2137,29 @@ test('our own filter: a Preview label or a search pick opens its Loot row, not t
   await expect(oldEditor).toHaveCount(0)
 })
 
+// WOKEPOET-777: on our own filter a rare T16 map opened the old card (tier
+// keys 1-5, "Woke > The rest > Maps 16"). Normal maps are the Loot tab's
+// Maps slider, so Alt+F opens the Loot card on that place, as an
+// Originator T16 opens its own row.
+test('our own filter: Alt + F on a normal T16 map opens the Loot card, not the old tier keys', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/map-rare-t16.txt', 'Alt + F')
+  const place = page.locator('[data-currency-card-place]')
+  await expect(place).toContainText('this tier 16 map shows')
+  await expect(page.getByRole('toolbar', { name: 'Quick fixes' })).toHaveCount(0)
+  await overlay.snap('alt f, normal t16 map')
+  await place.locator('[data-currency-card-open]').click()
+  await expect(page.locator('[data-loot-class="maps"]')).toHaveAttribute('aria-pressed', 'true')
+  // An Originator T16 still gets its own row.
+  fakeApp.focusGame(true)
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/map-originator-t16.txt', 'Alt + F')
+  await expect(page.locator('[data-currency-card]')).toBeVisible()
+})
+
 test('tutorial: the first window shows a six-card tour, ? explains each part with Show me, and the first Alt + F has three cards', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.boot({ tips: true, widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
