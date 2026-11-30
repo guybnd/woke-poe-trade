@@ -39,14 +39,20 @@ function makeLookup (): Lookup {
   const league = leagues.selectedId.value
   const data = readIndex()
   if (!data) return () => []
-  // PoE 2's rows have no variant (poe2-ninja.ts). One look per name for this
-  // lookup: it's made again when prices change.
+  // A unique's rows are by base (background/poe2/ninja.ts): its cheapest, the
+  // plain base's (Runeforged and Runemastered ones cost more), as Net worth
+  // counts it. Other rows have no variant. One look per name for this lookup:
+  // it's made again when prices change.
   const seen = new Map<string, number | null>()
   const priceIn = (ns: string, name: string) => {
     const key = `${ns}|${name}`
     let chaos = seen.get(key)
     if (chaos === undefined) {
-      chaos = ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ?? null
+      // A unique flask's row has no base, so no variant.
+      const byBase = ns === 'UNIQUE'
+        ? ninja.findPricesByName(ns, name).reduce<number | null>((m, r) => r.chaos > 0 && (m == null || r.chaos < m) ? r.chaos : m, null)
+        : null
+      chaos = byBase ?? ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ?? null
       seen.set(key, chaos)
     }
     return chaos
