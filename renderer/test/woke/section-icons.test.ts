@@ -1,33 +1,47 @@
 import fs from 'fs'
 import path from 'path'
-import { describe, expect, it } from 'vitest'
-import { ALL_CATEGORIES } from '@/web/woke/loot-filter/currency-weights'
-import { LEVELLING_ICONS, SECTION_ICONS } from '@/web/woke/loot-filter/section-icons'
+import { describe, expect, it, vi } from 'vitest'
 
-// Every Loot section row shows art (WOKEPOET-771): the item it names has an
-// icon in the data under some kind (base, unique, gem, card), or the image
-// ships in public/, or it names a glyph on purpose.
+// Every Loot section row shows art (WOKEPOET-771). The item data is the real
+// one, looked up the way the app does (by kind and English name), so a card,
+// gem or unique looked up as a base shows up here as missing art.
 const pub = path.join(__dirname, '../../public')
-const withIcon = new Set(fs.readFileSync(path.join(pub, 'data/en/items.ndjson'), 'utf8')
-  .split('\n').filter(Boolean).map(l => JSON.parse(l) as { refName: string, icon?: string })
-  .filter(x => x.icon).map(x => x.refName))
+const rows = fs.readFileSync(path.join(pub, 'data/en/items.ndjson'), 'utf8')
+  .split('\n').filter(Boolean).map(l => JSON.parse(l) as { refName: string, namespace: string, icon?: string })
+const byRef = new Map<string, typeof rows>()
+for (const r of rows) { const k = `${r.namespace}:${r.refName}`; byRef.set(k, [...(byRef.get(k) ?? []), r]) }
+vi.mock('@/assets/data', () => ({ ITEM_BY_REF: (ns: string, name: string) => byRef.get(`${ns}:${name}`) }))
+/* eslint-disable import/first */
+import { ALL_CATEGORIES } from '@/web/woke/loot-filter/currency-weights'
+import { LEVELLING_ICONS, SECTION_ICONS, sectionIcon } from '@/web/woke/loot-filter/section-icons'
+import { artByName } from '@/web/woke/ui/game-icons'
+/* eslint-enable import/first */
 
-function drawn (id: string, art: string): boolean {
-  const i = SECTION_ICONS[id]
-  if (i?.src) return fs.existsSync(path.join(pub, i.src))
-  if (i?.fa) return true
-  return withIcon.has(i?.item ?? art)
-}
+const src = (f: string) => fs.readFileSync(path.join(__dirname, '../../src/web/woke/loot-filter', f), 'utf8')
 
 describe('Loot section icons', () => {
   it('every section row has art', () => {
-    expect(ALL_CATEGORIES.filter(c => !drawn(c.id, c.art)).map(c => c.id)).toEqual([])
+    const missing = ALL_CATEGORIES.filter(c => {
+      const i = sectionIcon(c)
+      if (i.src) return i.src.startsWith('/') && !i.src.startsWith('//') ? !fs.existsSync(path.join(pub, i.src)) : false
+      return !SECTION_ICONS[c.id]?.fa
+    })
+    expect(missing.map(c => c.id)).toEqual([])
+  })
+  it('the section header draws sectionIcon', () => {
+    expect(src('CurrencyTab.vue')).toMatch(/<WIcon :src="sectionIcon\(g\.cat\)\.src/)
   })
   it('only names real sections', () => {
     const ids = new Set(ALL_CATEGORIES.map(c => c.id))
     expect(Object.keys(SECTION_ICONS).filter(id => !ids.has(id))).toEqual([])
   })
   it('the Levelling headings have art', () => {
-    expect(Object.values(LEVELLING_ICONS).filter(n => !withIcon.has(n))).toEqual([])
+    expect(Object.values(LEVELLING_ICONS).filter(n => !artByName(n))).toEqual([])
+  })
+  it('the page rail art resolves', () => {
+    const rail = [...src('LootTab.vue').matchAll(/art: '([^']+)', ns: '(\w+)'/g)]
+    expect(rail.length).toBeGreaterThan(5)
+    expect(rail.filter(([, name, ns]) => !byRef.get(`${ns}:${name}`)?.[0]?.icon).map(m => m[1])).toEqual([])
+    expect(fs.existsSync(path.join(pub, 'images/gold.png'))).toBe(true)
   })
 })
