@@ -78,6 +78,8 @@
     <div v-if="kind === 'gold'" :class="$style.goldRuler">
       <span :class="$style.lookLab">Pile size for each step</span>
       <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="setGold" />
+      <!-- One switch for every gold sound (Guy 2026-11-30). -->
+      <WToggle :model-value="c.goldSound !== false" data-loot-gold-sound title="Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent" @update:model-value="(v: boolean) => { if (v) delete c.goldSound; else c.goldSound = false }">Gold sound</WToggle>
     </div>
 
     <slot name="extra" />
