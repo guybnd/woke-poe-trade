@@ -14,6 +14,35 @@ history:
     user: Agent
     date: '2026-11-30T17:36:14.689Z'
     comment: Created ticket.
+    id: a-2026-11-30t17-36-14-689z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T18:21:58.136Z'
+    comment: >-
+      Option A merged: https://github.com/guybnd/woke-poe-trade/pull/1258
+      (release-notes/<branch>.md one file per PR + scripts/release-notes.mjs;
+      lint/types/unit one job). Remaining picks on
+      https://claude.ai/artifact/MenR8Lw63GTKe1fmpTec5N
+    id: a-2026-11-30t18-21-58-136z
+  - type: comment
+    user: Agent
+    comment: >-
+      Picks pending on https://claude.ai/artifact/MenR8Lw63GTKe1fmpTec5N: runner
+      queue (GitHub Pro / PC runner / stay at 20), PoE 2 path scoping, master
+      run cadence, e2e workers.
+    date: '2026-11-30T18:21:59.787Z'
+    id: c-2026-11-30t18-21-59-787z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-11-30T18:21:59.787Z'
+    comment: >-
+      Picks pending on https://claude.ai/artifact/MenR8Lw63GTKe1fmpTec5N: runner
+      queue (GitHub Pro / PC runner / stay at 20), PoE 2 path scoping, master
+      run cadence, e2e workers.
+swimlane: require-input
+needsAction: null
 ---
 Measured 2026-11-30: ~100 Tests runs in 2 h, jobs wait ~3.5 min median for one of GitHub Free's 20 runners at each of 3 steps; PRs run 3-5 times, ~1.4 of them master merges from release-next-notes.md conflicts. PR open to merge median 24 min.
 
