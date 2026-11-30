@@ -96,4 +96,20 @@ describe('unique bases by their average drop', () => {
     expect(normalizeCurrency({ ...cfg, chaseLook: 'T4' }).chaseLook).toBe('T4')
     expect(normalizeCurrency({ ...cfg, chaseLook: 'bad' }).chaseLook).toBeUndefined()
   })
+
+  it('a base with a world unique and a boss-only one goes to Boss drops, also world drops (Guy 2026-11-30)', () => {
+    // Coral Amulet's uniques drop anywhere; add a boss-only one (like Onyx
+    // Amulet's Yoke of Suffering). The price stays the world average.
+    const all = (b: string) => b === 'Coral Amulet' ? [...ON[b], 'Boss Trinket'] : ON[b] ?? []
+    const boss = dropLookup(ITEMS, b => ON[b] ?? [], TIERS, new Set(), all, n => n === 'Boss Trinket')
+    expect(boss(U, 'Coral Amulet')).toMatchObject({ boss: true, chaos: look(U, 'Coral Amulet')!.chaos })
+    expect(boss(U, 'Leather Belt')?.boss).toBeUndefined()
+    const items = new Map(currencyItems(parseFilter(neverSink('1-REGULAR')), boss).map(i => [i.name, i]))
+    expect(items.get('Coral Amulet')?.cat).toBe('uniqbossmix')
+    // Chase uniques keep theirs, boss bases with no world drop stay Boss drops.
+    expect(items.get('Leather Belt')?.cat).toBe('uniqchase')
+    expect(items.get('Cabalist Regalia')?.cat).toBe('uniqboss')
+    // By price estimate: the world average decides; a boss farmer sets Always show.
+    expect(sectionMode(defaultCurrency(), 'uniqbossmix')).toBe('auto')
+  })
 })

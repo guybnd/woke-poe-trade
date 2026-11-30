@@ -103,7 +103,8 @@ async function monsterNames (ids) {
 
 async function main () {
   // name -> { d: 1 } drop disabled, or { r: 1 } restricted; t: where from;
-  // s: that in a word or two for a chip; u: 1 when s is only a guess.
+  // s: that in a word or two for a chip; u: 1 when s is only a guess;
+  // b: 1 when s is a boss.
   const out = {}
   // The rows' monsters and league tags, for the short source.
   const extra = {}
@@ -146,6 +147,10 @@ async function main () {
       disabled: !!entry.d
     })
     entry.s = src.s
+    // A boss drop (not a league mechanic, vendor or event): the Loot tab's
+    // "Boss drops, also world drops" section.
+    // A unique that no longer drops at all is no boss drop either.
+    if (src.boss && !entry.d) entry.b = 1
     if (src.guess) entry.u = 1
   }
   mkdirSync(OUT, { recursive: true })
