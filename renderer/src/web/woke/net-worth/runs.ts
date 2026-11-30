@@ -372,6 +372,14 @@ export function topDrop (run: Run): TopDrop | null {
 export const SAMPLE_MIN_RUNS = 30
 export const SAMPLE_TOP_SHARE = 0.5
 
+// Under this share of the profit the top drop barely moves per map, so
+// "without it" is left out (a 2-drop 1.7 div next to 350 div of profit read as
+// if it explained the number).
+export const WITHOUT_MIN_SHARE = 0.1
+export function worthWithout (top: TopDrop | null, profitChaos: number): top is TopDrop {
+  return !!top && profitChaos > 0 && top.chaos >= profitChaos * WITHOUT_MIN_SHARE
+}
+
 export interface SmallSample { few: boolean, share: number | null }
 // null when the sample is fine. `share`: the top drop's part of the profit
 // when it's over half of it.

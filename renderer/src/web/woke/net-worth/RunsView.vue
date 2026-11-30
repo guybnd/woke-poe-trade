@@ -205,7 +205,7 @@ import { span } from './play-time'
 import Coin from './Coin.vue'
 import WSortHead from '../ui/WSortHead.vue'
 import WBackLink from '../ui/WBackLink.vue'
-import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, SAMPLE_MIN_RUNS } from './runs'
+import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, worthWithout, SAMPLE_MIN_RUNS } from './runs'
 import { kitPrice } from './run-kit'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
@@ -432,7 +432,7 @@ function sampleTextOf (runs: number, profit: number, t: TopDrop | null, s: Small
   const parts: string[] = []
   if (s.few) parts.push(`Only ${runs} ${u}: per ${one} can swing a lot. Over ${SAMPLE_MIN_RUNS} reads steadier.`)
   if (s.share != null && t) parts.push(`Your best drop is ${Math.round(s.share * 100)}% of the profit.`)
-  if (t && runs > 0) parts.push(`Without your best drop (${t.name}, ${amountU(t.chaos)}): ${signed((profit - t.chaos) / runs)}${props.divine ? ' div' : 'c'} a ${one}.`)
+  if (worthWithout(t, profit) && runs > 0) parts.push(`Without your best drop (${t.name}, ${amountU(t.chaos)}): ${signed((profit - t.chaos) / runs)}${props.divine ? ' div' : 'c'} a ${one}.`)
   return parts.join(' ')
 }
 const sampleText = computed(() => totals.value && sample.value ? sampleTextOf(totals.value.runs, totals.value.profitChaos, top.value, sample.value) : '')
