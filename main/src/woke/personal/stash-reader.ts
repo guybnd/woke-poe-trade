@@ -5,11 +5,17 @@
 // The first call lists the tabs and returns tab 0. A manual read then reads
 // every tab; a quiet read (entering your hideout) reads the tabs read longest
 // ago, a few at a time. The endpoint says nothing about which tabs changed.
+//
+// A map tab comes back empty from that endpoint, so it is read through
+// /api/stash (same login, its own rate limit): one call lists its sections
+// with how many maps each holds, and only the special map sections (Nightmare,
+// Valdo, guardians...) are read, each only when its count changed.
 import path from 'path'
 import { dataDir, leagueName, readJson, writeAtomic, writeQueue } from '../data-files'
 import { RateLimiter } from './rate-limit'
-import { StashApiError, isRemoveOnly, parseStashReply } from './stash-parse'
-import type { StashItem, StashTabInfo } from './stash-parse'
+import { StashApiError, apiStashId, isRemoveOnly, parseApiStash, parseStashReply, specialSections } from './stash-parse'
+import type { MapSection, StashItem, StashTabInfo } from './stash-parse'
+import type { LimiterOptions } from './rate-limit'
 import { chosenTabs } from './tab-choice'
 import type { TabChoice } from './tab-choice'
 
@@ -24,9 +30,21 @@ export type Fetcher = (url: string) => Promise<HttpReply>
 
 export type ReadMode = 'manual' | 'auto'
 
+export interface CachedSection extends MapSection {
+  items: StashItem[]
+  // When its items were read; -1 count: not read yet.
+  readAt?: number
+}
+
+// A section whose count stayed the same is read again after this long anyway:
+// one map swapped for another keeps the count.
+export const SECTION_FRESH_MS = 24 * 60 * 60 * 1000
+
 export interface CachedTab extends StashTabInfo {
   readAt: number | null
   items: StashItem[]
+  // A map tab: the special map sections read, each with its own items.
+  sections?: CachedSection[]
 }
 
 export interface StashCache {
@@ -71,6 +89,8 @@ export interface ReaderDeps {
   sleep: (ms: number) => Promise<void>
   onStatus: (s: ReaderStatus) => void
   limiter?: RateLimiter
+  // /api/stash's own limit ("stash-request-limit"), apart from get-stash-items'.
+  apiLimiter?: RateLimiter
   // Which tabs to read in a league; null: not chosen yet. Unset: every tab.
   choice?: (league: string) => Promise<TabChoice | null>
 }
@@ -102,6 +122,20 @@ export async function readSavedAccount (): Promise<string | null> {
 
 export async function saveAccount (account: string | null) {
   await queued(async () => { await writeAtomic(accountFile(), JSON.stringify({ account })) })
+}
+
+// /api/stash/<league>/<stash id>[/<child id>]: the map tab and its sections.
+export const API_LIMITS: LimiterOptions = {
+  minGapMs: 2000,
+  share: 0.6,
+  assumed: [{ max: 15, period: 10, penalty: 60 }, { max: 30, period: 300, penalty: 300 }]
+}
+
+export const MAP_TAB = 'MapStash'
+
+function apiUrl (league: string, stashId: string, childId?: string) {
+  const parts = [league, stashId, ...(childId ? [childId] : [])].map(encodeURIComponent)
+  return `${POE_SITE}/api/stash/${parts.join('/')}`
 }
 
 function stashUrl (league: string, account: string, index: number, withTabs: boolean) {
@@ -145,6 +179,7 @@ export async function fetchAccountName (fetch: Fetcher, limiter?: RateLimiter, n
 
 export class StashReader {
   private limiter: RateLimiter
+  private apiLimiter: RateLimiter
   private running: Promise<ReaderStatus> | null = null
   private status: ReaderStatus = { running: false, progress: null, league: null, account: null, lastReadAt: null, waiting: 0, skipped: 0, listed: 0, chosen: 0, error: null }
   league: string | null = null
@@ -160,6 +195,7 @@ export class StashReader {
 
   constructor (private deps: ReaderDeps) {
     this.limiter = deps.limiter ?? new RateLimiter()
+    this.apiLimiter = deps.apiLimiter ?? new RateLimiter(API_LIMITS)
   }
 
   get current (): ReaderStatus { return { ...this.status } }
@@ -203,21 +239,22 @@ export class StashReader {
   }
 
   // Waits for the rate limiter, then asks; turns refusals into a Stop.
-  private async get (url: string): Promise<HttpReply> {
+  // api: an /api/stash call, where a 403 refuses that tab, not the login.
+  private async get (url: string, limiter = this.limiter, api = false): Promise<HttpReply> {
     if (this.stopped) throw new Stop(STOPPED)
-    const wait = this.limiter.delay(this.deps.now())
+    const wait = limiter.delay(this.deps.now())
     if (wait > MAX_WAIT_MS) {
       throw new Stop({ kind: 'rate-limited', message: 'pathofexile.com asked us to slow down. The rest is read later.', retryAt: this.deps.now() + wait })
     }
     if (wait > 0) await this.deps.sleep(wait)
     if (this.stopped) throw new Stop(STOPPED)
-    this.limiter.record(this.deps.now())
+    limiter.record(this.deps.now())
     const reply = await this.deps.fetch(url)
-    this.limiter.update(reply.status, reply.headers, this.deps.now())
+    limiter.update(reply.status, reply.headers, this.deps.now())
     if (reply.status === 429) {
-      throw new Stop({ kind: 'rate-limited', message: 'pathofexile.com asked us to slow down. The rest is read later.', retryAt: this.limiter.blockedUntil })
+      throw new Stop({ kind: 'rate-limited', message: 'pathofexile.com asked us to slow down. The rest is read later.', retryAt: limiter.blockedUntil })
     }
-    if (isSignedOut(reply)) throw new Stop(SIGNED_OUT)
+    if (isSignedOut(reply) && !(api && reply.status === 403)) throw new Stop(SIGNED_OUT)
     if (reply.status !== 200) throw new Stop({ kind: 'failed', message: `pathofexile.com answered ${reply.status}.` })
     return reply
   }
@@ -229,6 +266,52 @@ export class StashReader {
       // Code 6: forbidden (logged out, or another account's stash).
       if (e instanceof StashApiError && e.code === 6) throw new Stop(SIGNED_OUT)
       throw new Stop({ kind: 'failed', message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  private parseApi (body: string) {
+    try {
+      return parseApiStash(body)
+    } catch (e) {
+      if (e instanceof StashApiError && e.code === 6) throw new Stop(SIGNED_OUT)
+      throw new Stop({ kind: 'failed', message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  // A map tab: one call for its sections, then each special map section whose
+  // count changed (or that wasn't read for a day, or never). The tab's
+  // sections and items are updated after each section, so a read stopped
+  // half way (rate limit) goes on from there next time.
+  private async readMapTab (league: string, tab: CachedTab) {
+    const id = apiStashId(tab.id)
+    if (!id) throw new Stop({ kind: 'failed', message: `Can't read the map tab "${tab.name}".` })
+    const root = this.parseApi((await this.get(apiUrl(league, id), this.apiLimiter, true)).body)
+    const old = new Map((tab.sections ?? []).map(s => [s.id, s]))
+    const now = this.deps.now()
+    const sections: CachedSection[] = []
+    const todo: number[] = []
+    for (const s of specialSections(root.children)) {
+      const before = old.get(s.id)
+      if (s.count === 0) {
+        sections.push({ ...s, items: [], readAt: now })
+      } else if (before && before.count === s.count && before.readAt != null && now - before.readAt < SECTION_FRESH_MS) {
+        sections.push({ ...s, items: before.items, readAt: before.readAt })
+      } else {
+        // Until it's read: what we had, marked unread so it's read next time.
+        sections.push({ ...s, count: -1, items: before?.items ?? [] })
+        todo.push(sections.length - 1)
+      }
+    }
+    const commit = () => {
+      tab.sections = sections.map(s => ({ ...s }))
+      tab.items = sections.flatMap(s => s.items)
+    }
+    commit()
+    for (const at of todo) {
+      const s = sections[at]
+      const reply = this.parseApi((await this.get(apiUrl(league, id, s.id), this.apiLimiter, true)).body)
+      sections[at] = { ...s, count: root.children.find(c => c.id === s.id)!.count, items: reply.items, readAt: this.deps.now() }
+      commit()
     }
   }
 
@@ -326,12 +409,16 @@ export class StashReader {
       const skipped = (all.length - listedTabs.length) + (first.tabs ? 0 : kept?.skipped ?? 0)
       const listed = first.tabs ? listedTabs.length : kept?.listed ?? listedTabs.length
       const byId = new Map((kept?.tabs ?? []).map(t => [t.id, t]))
-      const tabs: CachedTab[] = chosenTabs(choice, listedTabs).map(t => ({ ...t, readAt: byId.get(t.id)?.readAt ?? null, items: byId.get(t.id)?.items ?? [] }))
+      const tabs: CachedTab[] = chosenTabs(choice, listedTabs).map(t => {
+        const was = byId.get(t.id)
+        return { ...t, readAt: was?.readAt ?? null, items: was?.items ?? [], ...(was?.sections ? { sections: was.sections } : {}) }
+      })
       cache = { version: 1, league, account, listedAt: now, tabs, skipped, listed }
       changed = true
       if (!stale()) this.set({ skipped, listed, chosen: tabs.length })
       // The first call also brings tab 0's items; kept only if tab 0 is chosen.
-      const zero = tabs.find(t => t.index === 0)
+      // A map tab's items never come with it.
+      const zero = tabs.find(t => t.index === 0 && t.type !== MAP_TAB)
       if (zero) {
         zero.items = first.items
         zero.readAt = this.deps.now()
@@ -350,9 +437,33 @@ export class StashReader {
       for (let i = 0; i < todo.length; i++) {
         const tab = todo[i]
         try {
-          const reply = this.parse((await this.get(stashUrl(league, account, tab.index, false))).body)
-          tab.items = reply.items
-          tab.readAt = this.deps.now()
+          if (tab.type === MAP_TAB) {
+            // Its own rate limit: a map tab that is slowed down or can't be
+            // read doesn't stop the other tabs. Signed out or turned off does.
+            let done = false
+            let failed = false
+            try {
+              await this.readMapTab(league, tab)
+              done = true
+            } catch (e) {
+              if (this.stopped || (e instanceof Stop && e.error.kind === 'signed-out')) throw e
+              if (e instanceof Stop && e.error.kind === 'rate-limited') waiting++
+              else failed = true
+            }
+            if (done || (failed && tab.readAt != null)) {
+              // Read, or refused after an earlier read: counts with what it had.
+              tab.readAt = this.deps.now()
+            } else if (failed && cache) {
+              // Never read and refused: left out, as if not chosen, so a later
+              // read doesn't book its maps as a gain.
+              cache.tabs = cache.tabs.filter(t => t !== tab)
+            }
+            // Slowed down: the next read goes on from the sections read so far.
+          } else {
+            const reply = this.parse((await this.get(stashUrl(league, account, tab.index, false))).body)
+            tab.items = reply.items
+            tab.readAt = this.deps.now()
+          }
         } catch (e) {
           waiting += todo.length - i
           throw e

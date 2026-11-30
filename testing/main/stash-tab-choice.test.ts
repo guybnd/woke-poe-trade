@@ -44,12 +44,18 @@ describe('templates', () => {
     expect(names(chosenTabs({ template: 'league', ids: [] }, TABS))).toEqual(['Currency', 'Frags', 'Cards', '$ sell', '~price 1 chaos', '~b/o 1 divine', 'Dump', 'Gear'])
   })
 
-  it('map and unique tabs never fit: the site sends none of their items', () => {
+  it('unique tabs never fit: the site sends none of their items', () => {
     for (const t of ['reasonable', 'currency', 'league'] as const) {
-      expect(fitsTemplate(t, tab(20, 'Maps', 'MapStash'))).toBe(false)
       expect(fitsTemplate(t, tab(21, 'Uniques', 'UniqueStash'))).toBe(false)
     }
-    expect(chosenTabs({ template: 'custom', ids: ['t20'] }, [tab(20, 'Maps', 'MapStash')])).toEqual([])
+    expect(chosenTabs({ template: 'custom', ids: ['t21'] }, [tab(21, 'Uniques', 'UniqueStash')])).toEqual([])
+  })
+
+  it('a map tab fits Reasonable and This league, and can be ticked (its special maps are read)', () => {
+    expect(fitsTemplate('reasonable', tab(20, 'Maps', 'MapStash'))).toBe(true)
+    expect(fitsTemplate('league', tab(20, 'Maps', 'MapStash'))).toBe(true)
+    expect(fitsTemplate('currency', tab(20, 'Maps', 'MapStash'))).toBe(false)
+    expect(names(chosenTabs({ template: 'custom', ids: ['t20'] }, [tab(20, 'Maps', 'MapStash')]))).toEqual(['Maps'])
   })
 
   it('remove-only tabs never fit, whatever their type', () => {

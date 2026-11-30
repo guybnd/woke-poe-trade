@@ -28,7 +28,7 @@
           <label :class="[$style.row, UNREADABLE.has(t.type) && $style.off]" :style="t.colour ? { '--tab': t.colour } : undefined">
             <input type="checkbox" :checked="ticked.has(t.id) && !UNREADABLE.has(t.type)" :disabled="UNREADABLE.has(t.type)" @change="tick(t.id, ($event.target as HTMLInputElement).checked)">
             <span class="w-trunc" :class="$style.name">{{ t.name || `Tab ${t.index + 1}` }}</span>
-            <span :class="$style.kind" :title="UNREADABLE.has(t.type) ? `pathofexile.com doesn't send what's in ${typeLabel(t.type).toLowerCase()} tabs` : undefined">{{ typeLabel(t.type) }}{{ UNREADABLE.has(t.type) ? ' · can’t be read' : '' }}</span>
+            <span :class="$style.kind" :title="kindTitle(t.type)">{{ typeLabel(t.type) }}{{ UNREADABLE.has(t.type) ? ' · can’t be read' : t.type === MAP_TAB ? ' · special maps' : '' }}</span>
           </label>
         </li>
         <li v-if="!shown.length" class="w-dim text-xs" :class="$style.none">No tabs match.</li>
@@ -57,7 +57,7 @@ import { computed, onMounted, shallowRef } from 'vue'
 import { WBanner, WButton, WChip, WEmpty, WField, WSelect, WSkeleton, toast } from '../ui'
 import { hostRequest } from '../shared/host'
 import {
-  KIND_OPTIONS, TEMPLATE_HINT, TEMPLATE_LABEL, UNREADABLE, choiceOf, shownTabs, startingPick, ticksFor, typeLabel
+  KIND_OPTIONS, MAP_TAB, TEMPLATE_HINT, TEMPLATE_LABEL, UNREADABLE, choiceOf, shownTabs, startingPick, ticksFor, typeLabel
 } from './tab-picker'
 import type { Picked, SavedSet, TabChoice, TabKind, TabList, TabTemplate } from './tab-picker'
 
@@ -65,6 +65,12 @@ const props = defineProps<{ canCancel: boolean, removeOnly: number, running: boo
 const emit = defineEmits<{ (e: 'done'): void }>()
 
 const TEMPLATES: TabTemplate[] = ['reasonable', 'currency', 'league']
+
+function kindTitle (type: string): string | undefined {
+  if (UNREADABLE.has(type)) return `pathofexile.com doesn't send what's in ${typeLabel(type).toLowerCase()} tabs`
+  if (type === MAP_TAB) return 'Reads the special maps only: Nightmare, Valdo, guardian and conqueror maps. Tiers and unique maps are left out.'
+  return undefined
+}
 
 const list = shallowRef<TabList | null>(null)
 const rootEl = shallowRef<HTMLElement | null>(null)

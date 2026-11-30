@@ -167,6 +167,70 @@ export function parseStashReply (body: string): StashReply {
   return { tabs: 'tabs' in json ? parseTabs(json.tabs) : null, items }
 }
 
+// ---------- the map tab, through /api/stash/<league>/<id>[/<child>] ----------
+// get-stash-items sends a map tab empty. /api/stash (same login) sends the tab
+// with one child per section: each tier, each unique map, and each special map
+// (Nightmare, Valdo, guardians, conquerors...), with how many maps it holds.
+// A child's own reply carries its items, in the usual item shape.
+
+export interface MapSection {
+  id: string
+  // 'special', 'unique', 'tier16'...
+  section: string
+  // The map the section holds, e.g. "Nightmare Map", "The Eradicator".
+  name: string
+  count: number
+}
+
+export interface ApiStashReply {
+  id: string
+  children: MapSection[]
+  items: StashItem[]
+}
+
+// The map tab's id in /api/stash: the first 10 characters of the id
+// get-stash-items lists it by. Null when that id isn't one.
+export function apiStashId (tabId: string): string | null {
+  return /^[0-9a-f]{10}/i.test(tabId) ? tabId.slice(0, 10).toLowerCase() : null
+}
+
+export function parseApiStash (body: string): ApiStashReply {
+  let json: Raw
+  try {
+    json = JSON.parse(body) as Raw
+  } catch {
+    throw new StashApiError('pathofexile.com sent something that isn\'t stash data.', null)
+  }
+  if (json?.error && typeof json.error === 'object') {
+    const e = json.error as Raw
+    throw new StashApiError(str(e.message) || 'pathofexile.com refused the read.', num(e.code) ?? null)
+  }
+  const stash = json?.stash && typeof json.stash === 'object' ? json.stash as Raw : null
+  if (!stash) throw new StashApiError('pathofexile.com sent something that isn\'t stash data.', null)
+  const children: MapSection[] = []
+  if (Array.isArray(stash.children)) {
+    for (const c of stash.children as Raw[]) {
+      if (!c || typeof c !== 'object' || !str(c.id)) continue
+      const meta = (c.metadata && typeof c.metadata === 'object' ? c.metadata : {}) as Raw
+      const map = (meta.map && typeof meta.map === 'object' ? meta.map : {}) as Raw
+      children.push({ id: str(c.id), section: str(map.section), name: clean(str(map.name)), count: Math.max(0, num(meta.items) ?? 0) })
+    }
+  }
+  const items: StashItem[] = []
+  if (Array.isArray(stash.items)) {
+    for (const raw of stash.items) {
+      const item = parseItem(raw)
+      if (item) items.push(item)
+    }
+  }
+  return { id: str(stash.id), children, items }
+}
+
+// The sections read: special maps only. Tiers and unique maps stay unread.
+export function specialSections (children: MapSection[]): MapSection[] {
+  return children.filter(c => c.section === 'special')
+}
+
 // Tabs never worth reading again on a quiet read: only things to take out.
 export function isRemoveOnly (tab: StashTabInfo): boolean {
   return /\(Remove-only\)/i.test(tab.name)

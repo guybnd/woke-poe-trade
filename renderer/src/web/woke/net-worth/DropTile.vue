@@ -8,11 +8,11 @@
     <span :class="$style.text">
       <span v-item-tip="tip" class="w-trunc w-line-name">{{ drop.name }}</span>
       <span class="w-dim w-num text-xs" :class="$style.sub">
-        <span v-if="drop.count > 1">{{ drop.count }} × ·</span>
+        <span v-if="drop.count > 1">{{ drop.count }} ×</span>
         <input v-if="editing" ref="box" v-model="draft" type="number" min="0" step="any" class="w-input px-1 rounded" :class="$style.box"
           :aria-label="`Your price for one ${drop.name}, in chaos`" title="Your price for one, in chaos. Enter keeps it, Esc cancels"
           @keydown.enter.prevent="save" @keydown.esc.prevent.stop="editing = false" @blur="save">
-        <WLineNum v-else :mine="drop.edited" :out="drop.out" :title="`${money(each)} each`" :label="`${drop.edited ? 'Change your' : 'Set your'} price for ${drop.name}`" data-summary-price @edit="startEdit">{{ money(drop.chaos) }}</WLineNum>
+        <WLineNum v-else :mine="drop.edited" :out="drop.out" :title="drop.count > 1 ? `${money(drop.chaos)} for ${drop.count}` : undefined" :label="`${drop.edited ? 'Change your' : 'Set your'} price for ${drop.name}`" data-summary-price @edit="startEdit">{{ money(each) }}</WLineNum>
         <span v-if="drop.out" class="w-line-tag">left out</span>
       </span>
     </span>
