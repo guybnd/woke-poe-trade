@@ -2145,27 +2145,39 @@ test('our own filter: a Preview label or a search pick opens its Loot row, not t
   await expect(oldEditor).toHaveCount(0)
 })
 
-// WOKEPOET-777: on our own filter a rare T16 map opened the old card (tier
-// keys 1-5, "Woke > The rest > Maps 16"). Normal maps are the Loot tab's
-// Maps slider, so Alt+F opens the Loot card on that place, as an
-// Originator T16 opens its own row.
-test('our own filter: Alt + F on a normal T16 map opens the Loot card, not the old tier keys', async ({ overlay, fakeApp }) => {
+// WOKEPOET-777, then Guy's P1: a normal map has a Loot row per tier
+// (Loot › Maps › Normal maps), so Alt+F on a rare T16 opens its tier's row on
+// the Loot card, never the old card with tier keys 1-5. It follows the Maps
+// slider until its row is set by hand.
+test('our own filter: Alt + F on a normal T16 map opens its tier row on the Loot card', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   const page = overlay.page
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem('items/map-rare-t16.txt', 'Alt + F')
-  const place = page.locator('[data-currency-card-place]')
-  await expect(place).toContainText('this tier 16 map shows')
+  const card = page.locator('[data-currency-card="Map (Tier 16)"]')
+  await expect(card).toBeVisible()
+  await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
+  await expect(card.locator('[data-currency-card-floor]')).toContainText('Maps slider')
   await expect(page.getByRole('toolbar', { name: 'Quick fixes' })).toHaveCount(0)
-  await overlay.snap('alt f, normal t16 map')
-  await place.locator('[data-currency-card-open]').click()
+  await overlay.snap('alt f, normal t16 map row')
+  // Always hide, just this tier.
+  await card.locator('[data-currency-card-mode-off]').click()
+  await expect(card.locator('[data-currency-card-now]')).toContainText('Hidden')
+  await card.locator('[data-currency-card-mode-auto]').click()
+  await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
+  // Go to rule opens the row in Loot › Maps › Normal maps.
+  await page.getByRole('button', { name: 'Go to rule ›' }).click()
   await expect(page.locator('[data-loot-class="maps"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-currency-cat="mapnormal"]')).toBeVisible()
+  await expect(page.locator('[data-currency-item="Map (Tier 16)"]')).toBeInViewport()
+  await overlay.snap('loot maps, normal map rows')
   // An Originator T16 still gets its own row.
   fakeApp.focusGame(true)
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
   await overlay.copyItem('items/map-originator-t16.txt', 'Alt + F')
   await expect(page.locator('[data-currency-card]')).toBeVisible()
+  await expect(page.locator('[data-currency-card="Map (Tier 16)"]')).toHaveCount(0)
 })
 
 test('tutorial: the first window shows a six-card tour, ? explains each part with Show me, and the first Alt + F has three cards', async ({ overlay, fakeApp }) => {
