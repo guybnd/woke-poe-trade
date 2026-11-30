@@ -10,6 +10,7 @@ import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
 import type { Poe2Kind } from './groups'
 import { isImageIcon } from '../lookups/types'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
+import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -212,11 +213,12 @@ export function augmentLine (a: Pick<Poe2Augment, 'string' | 'values'>): string 
 
 // ---- links ----
 
+// The same pages as Item info's hotkeys (item-lookup/poe2/links.ts).
 export function poe2dbUrl (name: string): string {
-  return `https://poe2db.tw/us/${encodeURIComponent(name.replaceAll("'", '').replaceAll(' ', '_'))}`
+  return poe2LookupUrl('poedb', { rawText: '', info: { refName: name } }, 'en')
 }
 export function poe2WikiUrl (name: string): string {
-  return `https://www.poe2wiki.net/wiki/${encodeURIComponent(name.replaceAll(' ', '_'))}`
+  return poe2LookupUrl('wiki', { rawText: '', info: { refName: name } }, 'en')
 }
 
 // What the trade site searches for: a unique by name, anything else by base.
