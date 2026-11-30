@@ -74,6 +74,8 @@ export function useCardUndo (store: LootFilterStore, item: () => unknown) {
   const last = computed(() => done.value.at(-1)?.label ?? '')
   return {
     canUndo: computed(() => done.value.length > 0),
+    // The card's own changes, oldest first (the footer's count and hover list).
+    steps: computed(() => done.value.map(m => m.label)),
     canRedo: computed(() => undone.value.length > 0),
     // The change Undo takes back, named in the footer.
     last,

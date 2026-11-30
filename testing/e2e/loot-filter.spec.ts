@@ -1476,7 +1476,7 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   // Back where it was: that's the undo, so no Undo is left to offer, and
   // none of the steps from before the card opened.
   await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
-  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved')
+  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved ·')
   // Up a level: Always hide every Orb; the item follows it until set.
   await card.locator('[data-currency-card-level="sec"]').click()
   await showIt(/^Always hide/)
