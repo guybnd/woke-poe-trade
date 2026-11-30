@@ -137,6 +137,15 @@ describe('PoE 2 items to requests', () => {
     expect(() => createPresets(item, OPTS)).not.toThrow()
   })
 
+  it('two skill-level lines with the same level stay two lines', () => {
+    const item = parseItem(['Item Class: Amulets', 'Rarity: Rare', 'Grim Pendant', 'Gold Amulet', '--------', 'Item Level: 80', '--------',
+      '{ Prefix Modifier "Test" (Tier: 1) }', '+2 to Level of all Arc Skills',
+      '{ Suffix Modifier "of Test" (Tier: 1) }', '+2 to Level of all Comet Skills'].join('\n'))
+    const lines = item.statsByType.filter(s => s.stat.ref === '# to Level of all # Skills')
+    expect(lines.map(s => s.sources.map(src => src.stat.translation.string))).toEqual([['# to Level of all Arc Skills'], ['# to Level of all Comet Skills']])
+    expect(() => createPresets(item, OPTS)).not.toThrow()
+  })
+
   it('a rare crossbow searches its base with PoE 2 stat ids', () => {
     const item = parseItem(fixture('poe2/HighDamageRareItem.txt'))
     const req = asReq(toPoe2Request(createTradeRequest(createFilters(item, OPTS), initUiModFilters(item, { searchStatRange: 10 }))))

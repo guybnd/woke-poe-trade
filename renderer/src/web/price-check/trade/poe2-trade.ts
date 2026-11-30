@@ -54,7 +54,6 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     map_packsize: ['map_filters', 'map_packsize'],
     map_iir: ['map_filters', 'map_iir'],
     map_bonus: ['map_filters', 'map_bonus'],
-    map_revives: ['map_filters', 'map_revives'],
     map_magic_monsters: ['map_filters', 'map_magic_monsters'],
     map_rare_monsters: ['map_filters', 'map_rare_monsters'],
     area_level: ['misc_filters', 'area_level']

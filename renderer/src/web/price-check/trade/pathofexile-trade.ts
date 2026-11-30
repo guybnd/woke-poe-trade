@@ -566,10 +566,6 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
         propSet(query.filters, 'map_filters.filters.map_bonus.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'map_filters.filters.map_bonus.max', typeof input.max === 'number' ? input.max : undefined)
         break
-      case 'item.map_revives':
-        propSet(query.filters, 'map_filters.filters.map_revives.min', typeof input.min === 'number' ? input.min : undefined)
-        propSet(query.filters, 'map_filters.filters.map_revives.max', typeof input.max === 'number' ? input.max : undefined)
-        break
       case 'item.map_magic_monsters':
         propSet(query.filters, 'map_filters.filters.map_magic_monsters.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'map_filters.filters.map_magic_monsters.max', typeof input.max === 'number' ? input.max : undefined)

@@ -30,13 +30,15 @@ export function sumStatsByModType (mods: readonly ParsedModifier[]): StatCalcula
       // Mageblood "Legacy of Gold/Granite/...") is a choice, not a number:
       // each choice is its own line, never summed into a value with no wording.
       const option = isOptionStat(statA.stat)
+      // Same choice = same wording (PoE 2's "+# to Level of all # Skills"
+      // has a choice per skill and its number is the level, not the choice).
       const sameLine = (s: ParsedStat) =>
         s.stat.ref === statA.stat.ref &&
-        (!option || s.roll?.value === statA.roll?.value)
+        (!option || s.translation.string === statA.translation.string)
       if (out.some(merged =>
         merged.type === modA.info.type &&
         merged.stat.ref === statA.stat.ref &&
-        (!option || merged.sources[0]?.stat.roll?.value === statA.roll?.value)
+        (!option || merged.sources[0]?.stat.translation.string === statA.translation.string)
       )) {
         continue
       }

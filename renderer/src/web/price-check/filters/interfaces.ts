@@ -248,7 +248,6 @@ const _INTERNAL_TRADE_IDS = [
   'item.map_item_rarity',
   'item.map_pack_size',
   'item.map_drop_chance',
-  'item.map_revives',
   'item.map_magic_monsters',
   'item.map_rare_monsters',
   'item.heist_job_lockpicking',
