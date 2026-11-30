@@ -155,8 +155,13 @@ const { divine } = usePriceText(prices.snapshot)
 // PoE 2 keeps no market snapshots: its offers are valued from poe.ninja's
 // PoE 2 prices instead (poe2/prices.ts).
 const poe2Prices = shallowRef<(() => PriceLookup) | null>(null)
+let stopPoe2Prices: (() => void) | null = null
 if (isPoe2Data()) {
-  import('./poe2/prices').then(m => { poe2Prices.value = m.poe2PriceLookup }).catch(() => {})
+  import('./poe2/prices').then(m => {
+    poe2Prices.value = m.poe2PriceLookup
+    if (unmounted) return
+    stopPoe2Prices = m.keepPoe2Prices()
+  }).catch(() => {})
 }
 const px = computed<PriceLookup>(() => {
   if (poe2Prices.value) return poe2Prices.value()
@@ -553,6 +558,7 @@ function onCard (open: boolean) {
 onUnmounted(() => {
   unmounted = true
   stopFollowing?.()
+  stopPoe2Prices?.()
   hotkeys.abort()
   clearInterval(clock)
   clearTimeout(lingerTimer)
