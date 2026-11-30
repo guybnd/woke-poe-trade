@@ -1,6 +1,6 @@
 <template>
   <span v-if="v" :class="[$style.chip, $style[v.verdict]]" :title="v.title" data-deck="verdict">
-    <i class="fas fa-layer-group" :class="$style.icon" /> {{ v.label }} · {{ v.perDeck }}/deck
+    <i class="fas fa-layer-group" :class="$style.icon" /> {{ v.label }}
   </span>
 </template>
 
@@ -24,7 +24,8 @@ const store = useDeckStore()
 const { price, deckChaos, divine } = useDeckPrices()
 watch(isDeck, (on) => { if (on) store.load() }, { immediate: true })
 
-const LABEL = { open: 'Open them', luck: 'Open for luck', sell: 'Sell them' } as const
+// The fact, not a verdict word (Guy's pick D1, 2026-11-30): what your opens were worth.
+// The colour says open (green), only with a big hit (amber) or sell (grey); the why is in the hover.
 
 const v = computed(() => {
   if (!isDeck.value || deckChaos.value == null) return null
@@ -35,8 +36,7 @@ const v = computed(() => {
     const verdict = openOrSell(own, deck)
     return {
       verdict,
-      label: LABEL[verdict],
-      perDeck: money(own.perDeck),
+      label: `Your opens: ${money(own.perDeck)} avg`,
       title: `Your ${own.decks.toLocaleString('en-US')} decks give ${money(own.perDeck)} each at today's prices ` +
         `(${money(own.perDeckTrimmed)} without your luckiest 1%). A deck sells for ${money(deck)}.` +
         (verdict === 'luck' ? ' Opening only pays with a lucky hit.' : '')
@@ -48,8 +48,7 @@ const v = computed(() => {
   const verdict = e.perDeck > deck ? 'open' : 'sell'
   return {
     verdict,
-    label: LABEL[verdict],
-    perDeck: `~${money(e.perDeck)}`,
+    label: `Drop rates: ~${money(e.perDeck)} avg`,
     // The full weights credit is on the Stacked decks summary.
     title: `About ${money(e.perDeck)} a deck by card drop rates (a little low); sells for ${money(deck)}. ` +
       `Your own after ${MIN_OWN_DECKS} decks.\nWeights: Prohibited Library`

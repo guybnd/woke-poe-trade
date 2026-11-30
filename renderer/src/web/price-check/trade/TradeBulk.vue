@@ -1,7 +1,7 @@
 <template>
   <div v-if="!error" class="layout-column min-h-0" style="height: auto;">
     <teleport v-if="improved && verdictSlot" :to="verdictSlot">
-      <bulk-verdict :insight="bulkInsight" :unit="selectedCurr === 'xchgChaos' ? 'c' : 'div'" :need="need" :loading="tableLoading" :ninja="ninjaEach" :other="otherMarket" :divine-in-chaos="divineInChaos" />
+      <bulk-verdict :insight="bulkInsight" :unit="selectedCurr === 'xchgChaos' ? 'c' : 'div'" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" />
     </teleport>
     <!-- woke: only for what Faustus's Currency Exchange trades, as in TradeListing (maps aren't). -->
     <div v-if="item.info.exchangeable" :class="$style.legacyMessage">
@@ -142,7 +142,7 @@ import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
 import BulkVerdict from '@/web/woke/price-insight/BulkVerdict.vue'
-import { buildBulkInsight, pickBulkMarket, bulkSideWaiting } from '@/web/woke/price-insight/bulk-insight'
+import { buildBulkInsight, pickBulkMarket, bulkSideWaiting, dropJunkAsks } from '@/web/woke/price-insight/bulk-insight'
 import { priceView } from '@/web/woke/price-insight/view'
 import { chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { ageTone, shortAge } from '@/web/woke/price-insight/listing-rows'
@@ -341,6 +341,20 @@ export default defineComponent({
     const showBrowser = inject<(url: string) => void>('builtin-browser')!
 
     const selectedCurr = shallowRef<'xchgChaos' | 'xchgStable'>('xchgChaos')
+    // woke: poe.ninja's price in a side's currency, for the verdict and to drop junk asks (WOKEPOET-479, 768).
+    const poeninja = usePoeninja()
+    const { selected: selectedLeague } = useLeagues()
+    function ninjaIn (curr: 'xchgChaos' | 'xchgStable'): number | null {
+      if (props.filters.trade.league !== selectedLeague.value?.id) return null
+      const q = exactDetailsId(props.item)
+      const chaos = (chaosOrbRow(props.item, poeninja.xchgRate.value) ?? (q ? poeninja.findPriceByQuery(q) : null))?.chaos
+      if (!chaos) return null
+      if (curr === 'xchgChaos') return chaos
+      const rate = poeninja.xchgRate.value
+      return rate ? chaos / rate : null
+    }
+    // A side's offers without the stray notes far over poe.ninja (Guy's pick Z, WOKEPOET-768).
+    const sideOffers = (curr: 'xchgChaos' | 'xchgStable', listed: readonly PricingResult[]) => dropJunkAsks(listed, ninjaIn(curr))
     // woke: once you pick a currency, the price comparison leaves it alone.
     let userPicked = false
     function pickCurr (curr: 'xchgChaos' | 'xchgStable') {
@@ -355,7 +369,7 @@ export default defineComponent({
 
     const listedNow = computed<readonly PricingResult[]>(() => {
       if (!slowdown.isReady.value || !result.value) return []
-      return result.value[selectedCurr.value].listedLazy.value
+      return sideOffers(selectedCurr.value, result.value[selectedCurr.value].listedLazy.value).kept
     })
 
     // woke: the verdict's slot sits above the mods, as for item listings.
@@ -467,30 +481,23 @@ export default defineComponent({
       showNote("Not sent: the game wasn't in front. Click again")
     })
     onUnmounted(() => { chatDropped.abort() })
-    // woke: poe.ninja's price in the offers' currency, for the verdict to compare (WOKEPOET-479).
-    const poeninja = usePoeninja()
-    const { selected: selectedLeague } = useLeagues()
-    const ninjaEach = computed(() => {
-      if (props.filters.trade.league !== selectedLeague.value?.id) return null
-      const q = exactDetailsId(props.item)
-      const chaos = (chaosOrbRow(props.item, poeninja.xchgRate.value) ?? (q ? poeninja.findPriceByQuery(q) : null))?.chaos
-      if (!chaos) return null
-      if (selectedCurr.value === 'xchgChaos') return chaos
-      const rate = poeninja.xchgRate.value
-      return rate ? chaos / rate : null
+    const ninjaEach = computed(() => ninjaIn(selectedCurr.value))
+    // Junk asks the shown side left out, for the verdict's hover.
+    const junkDropped = computed(() => {
+      if (!slowdown.isReady.value || !result.value) return 0
+      return sideOffers(selectedCurr.value, result.value[selectedCurr.value].listedLazy.value).dropped
     })
     // woke: both currencies' offers, to lead with the cheaper (WOKEPOET-487).
     const sideInsight = (curr: 'xchgChaos' | 'xchgStable') => computed(() => {
       const listed = result.value?.[curr].listed.value?.listed
-      return listed ? buildBulkInsight(listed, need.value) : null
+      return listed ? buildBulkInsight(sideOffers(curr, listed).kept, need.value) : null
     })
     const insights = { xchgChaos: sideInsight('xchgChaos'), xchgStable: sideInsight('xchgStable') }
     // woke: the first search is all there is to compare: a side it held back loads only on a click,
     // so the cheaper side is told only when both came back; otherwise the loaded side leads.
     const bulkInsight = computed(() => {
       if (!slowdown.isReady.value || !result.value) return null
-      const listed = result.value[selectedCurr.value].listedLazy.value
-      return buildBulkInsight(listed, need.value)
+      return buildBulkInsight(listedNow.value, need.value)
     })
     const otherMarket = computed(() => {
       if (!bulkInsight.value) return null
@@ -555,7 +562,7 @@ export default defineComponent({
       nextIdx,
       whispers,
       // The exchange loads its cheapest offers only: more are listed than the plan could see.
-      moreListed: computed(() => (result.value?.[selectedCurr.value].listed.value?.total ?? 0) > listedNow.value.length),
+      moreListed: computed(() => (result.value?.[selectedCurr.value].listed.value?.total ?? 0) > listedNow.value.length + junkDropped.value),
       shownCount: computed(() => listedNow.value.length),
       plan,
       steps,
@@ -572,6 +579,7 @@ export default defineComponent({
       amount: (v: number) => bulkAmount(v),
       ageClass: (ms: number | null) => { const tone = ageTone(ms); return tone ? `w-pc-age-${tone}` : undefined },
       ninjaEach,
+      junkDropped,
       bulkInsight,
       otherMarket,
       // woke: every price says its currency (WOKEPOET-487).

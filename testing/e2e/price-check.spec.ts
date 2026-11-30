@@ -66,7 +66,7 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
   await expect(panel).toContainText('Chaos 5')
   await expect(panel.getByTestId('bulk-each').first()).toHaveText('178')
   // The live verdict says how far it is from poe.ninja.
-  await expect(panel.getByTestId('bulk-verdict-ninja')).toContainText('poe.ninja 180c each')
+  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /poe\.ninja 180c each/)
   // The game copied with Ctrl held (advanced mod text), and nothing else was typed.
   expect(fakeApp.game.keyTaps).toEqual([{ key: 'C', mods: ['Ctrl'] }])
   await overlay.snap('divine orb price check')
@@ -104,6 +104,13 @@ test('currency: in the window, a click on the cached price shows it per divine',
   await expect(verdictPrice).toHaveText('180 per div')
   await verdictPrice.click()
   await expect(verdictPrice).toHaveText('1c')
+  // Chaos for divines trades in the Currency Exchange, not the trade site (Guy's pick Z,
+  // WOKEPOET-768): no live button, no Search, and Enter searches nothing.
+  const panel = overlay.widget('price-check')
+  await expect(panel.getByTestId('ninja-verdict-exchange')).toBeVisible()
+  await expect(panel.getByTestId('ninja-verdict-live')).toHaveCount(0)
+  await overlay.page.keyboard.press('Enter')
+  await overlay.page.waitForTimeout(300)
   expect(fakeApp.requests.some(r => r.url.includes('/api/trade/exchange/'))).toBe(false)
 })
 
@@ -650,7 +657,7 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   const price = panel.getByTestId('bulk-verdict-price')
   // Only the first search ran: the divine offers lead, and nothing waits on the chaos side.
   await expect(price).toHaveText('1 div')
-  await expect(panel.getByTestId('bulk-verdict-other')).toContainText("Chaos offers weren't searched yet")
+  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /Chaos offers weren't searched yet/)
   await expect(panel.locator('.w-pc-matched button').nth(0)).toContainText('?')
   // The divine count isn't double-reduced: the first search's total less the chaos rows it had.
   await expect(panel.locator('.w-pc-matched button').nth(1)).toContainText('1207')
@@ -662,7 +669,7 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   await expect(price).toHaveText('1c')
   await expect(panel).toContainText('Chaos offers, with stock for your 3')
   // The divine offers are named, with their chaos value.
-  await expect(panel.getByTestId('bulk-verdict-other')).toHaveText('Divine offers ask 1 div each (≈ 180c), 180× as much')
+  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /Divine offers ask 1 div each \(≈ 180c\), 180× as much\./)
   // Every price in the table carries its currency's icon.
   const each = panel.getByTestId('bulk-each').first()
   await expect(each).toHaveText('1')
@@ -677,8 +684,7 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   // Picking divine again shows those offers, priced in div with their chaos value, with no new search.
   await panel.locator('.w-pc-matched button').nth(1).click()
   await expect(price).toHaveText('1 div')
-  await expect(panel).toContainText('each ≈ 180c')
-  await expect(panel.getByTestId('bulk-verdict-other')).toContainText('Chaos offers ask 1c each')
+  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /^1 div each ≈ 180c\. .*Chaos offers ask 1c each/)
   await expect(each.locator('img')).toHaveAttribute('alt', 'divine')
   expect(haves).toHaveLength(2)
 })

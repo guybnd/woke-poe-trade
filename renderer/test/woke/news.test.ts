@@ -81,8 +81,8 @@ describe("What's new lines", () => {
     }
     // A price check line without a sample has no button; with one, only where a check by name works.
     expect(hasShowMe({ id: 'x', wmType: 'price-check' })).toBe(false)
-    expect(hasShowMe({ id: 'price-check-seller-spread', wmType: 'price-check' })).toBe(true)
-    expect(hasShowMe({ id: 'price-check-seller-spread', wmType: 'price-check' }, false)).toBe(false)
+    expect(hasShowMe({ id: 'price-check-card-set', wmType: 'price-check' })).toBe(true)
+    expect(hasShowMe({ id: 'price-check-card-set', wmType: 'price-check' }, false)).toBe(false)
     expect(hasShowMe({ id: 'div-card-map-chance', wmType: 'woke-search' }, false)).toBe(true)
     // Your own past searches: nothing to show until you've searched.
     expect(hasShowMe({ id: 'search-recent-queries', wmType: 'woke-search' })).toBe(false)
