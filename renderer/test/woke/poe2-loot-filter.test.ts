@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
+import { readSections, sectionsOf, stepName } from '@/web/woke/loot-filter/poe2/sections'
+import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
+import { applyEdits2, defaultPoe2Loot, editsSig, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
+import { homeStep, stepItems } from '@/web/woke/loot-filter/poe2/store'
+
+const TEXT = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8')
+const doc = parseFilter(TEXT)
+
+const currency = (name: string) => itemFacts2([
+  'Item Class: Stackable Currency', 'Rarity: Currency', name, '--------', 'Stack Size: 1/20'
+].join('\n'), null)
+
+const waystone = (tier: number, extra: string[] = []) => itemFacts2([
+  'Item Class: Waystones', 'Rarity: Normal', `Waystone (Tier ${tier})`, '--------', `Waystone Tier: ${tier}`, '--------', 'Item Level: 80', ...extra
+].join('\n'), null)
+
+describe('PoE 2 loot filter', () => {
+  it('reads NeverSink\'s PoE 2 header and groups', () => {
+    expect(doc.isNeverSink).toBe(true)
+    expect(doc.strictness).toBe('1-REGULAR')
+    const secs = readSections(doc)
+    const cur = secs.find(s => s.type === 'currency')!
+    expect(cur.cls).toBe('currency')
+    expect(cur.steps.map(s => s.name).slice(0, 6)).toEqual(['S', 'A', 'B', 'C', 'D', 'E'])
+    expect(sectionsOf(secs, 'waystones').length).toBeGreaterThan(0)
+    expect(sectionsOf(secs, 'socketables')[0].type).toBe('sockets->general')
+    expect(sectionsOf(secs, 'gold')[0].steps.length).toBeGreaterThan(3)
+  })
+
+  it('names waystone and gold steps', () => {
+    expect(stepName('waystone_t15')).toBe('Tier 15')
+    expect(stepName('stack2lvl')).toBe('Pile 2, levelling')
+    expect(stepName('exhide')).toBe('Hidden')
+  })
+
+  it('writes the file back unchanged with no edits', () => {
+    expect(serializeFilter(applyEdits2(doc, defaultPoe2Loot()))).toBe(serializeFilter(doc))
+  })
+
+  it('finds the rule for currency and waystones (Alt+F)', () => {
+    const m = matchItem2(doc, currency('Divine Orb'))
+    expect(m.final?.block.type).toBe('currency')
+    expect(m.final?.block.tier).toBe('s')
+    expect(m.visibility).toBe('Show')
+    const w = matchItem2(doc, waystone(9))
+    expect(w.final?.block.type).toBe('waystones')
+    expect(w.final?.block.tier).toBe('waystone_t9')
+  })
+
+  it('rune sockets count, with no PoE 1 colours', () => {
+    const f = itemFacts2(['Item Class: Body Armours', 'Rarity: Rare', 'Doom Shell', 'Expert Plate', '--------', 'Sockets: S S '].join('\n'), null)
+    expect(f.socketCount).toBe(2)
+    expect(f.socketGroups).toBeUndefined()
+  })
+
+  it('hides a step and moves an item between steps', () => {
+    const state = defaultPoe2Loot()
+    state.vis['currency|c'] = 'Hide'
+    state.moves.push({ type: 'currency', base: 'Exalted Orb', to: 'a' })
+    const out = applyEdits2(doc, state)
+    expect(matchItem2(out, currency('Orb of Alchemy')).visibility).toBe('Hide')
+    const ex = matchItem2(out, currency('Exalted Orb'))
+    expect(ex.final?.block.tier).toBe('a')
+    expect(ex.visibility).toBe('Show')
+    const secs = readSections(out)
+    expect(homeStep(secs, 'currency', 'Exalted Orb')?.tier).toBe('a')
+    // The hidden catch-all still lists it, but doesn't show it as its own.
+    const cur = secs.find(s => s.type === 'currency')!
+    expect(stepItems(cur, cur.steps.find(s => s.tier === 'exhide')!)).not.toContain('Exalted Orb')
+    // The source doc is untouched.
+    expect(matchItem2(doc, currency('Exalted Orb')).final?.block.tier).toBe('c')
+    // And the file says so.
+    const text = serializeFilter(out)
+    expect(parseFilter(text).blocks.find(b => b.type === 'currency' && b.tier === 'c')?.visibility).toBe('Hide')
+  })
+
+  it('moving down takes the item out of the steps above only', () => {
+    const state = defaultPoe2Loot()
+    state.moves.push({ type: 'currency', base: 'Chaos Orb', to: 'd' })
+    const out = applyEdits2(doc, state)
+    expect(matchItem2(out, currency('Chaos Orb')).final?.block.tier).toBe('d')
+  })
+
+  it('keeps edits sane from a broken config', () => {
+    const s = normalizePoe2Loot({ ns: { level: 99, style: 3 }, vis: { a: 'Show', b: 'nope' }, moves: [{ type: 'x' }], output: 'evil.exe' })
+    expect(s.ns.level).toBe(1)
+    expect(s.ns.style).toBe('')
+    expect(s.vis).toEqual({ a: 'Show' })
+    expect(s.moves).toEqual([])
+    expect(s.output).toBe('NeverSink 2 (woke).filter')
+    expect(editsSig(s)).toBe(editsSig(normalizePoe2Loot(JSON.parse(JSON.stringify(s)))))
+  })
+})
