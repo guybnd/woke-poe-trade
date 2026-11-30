@@ -48,4 +48,13 @@ describe('the chip on a unique list', () => {
     expect(first({ r: 1, s: 'Kingsmarch' })).toBe('Not a random drop: Kingsmarch')
     expect(first({ r: 1, s: 'Restricted', u: 1 })).toBe('Restricted drop: not a random drop on its base')
   })
+
+  it('says which sources are bosses', () => {
+    expect(shortSource({ text: 'Drops from Uber Eater.' }).boss).toBe(true)
+    expect(shortSource({ text: 'Drops from the Maven.' }).boss).toBe(true)
+    expect(shortSource({ text: 'Drops from Curio Display in Heist.' }).boss).toBeUndefined()
+    expect(shortSource({ text: 'Drops from Runic monsters.' }).boss).toBeUndefined()
+    expect(shortSource({ text: 'Obtained from the Genesis Tree.' }).boss).toBeUndefined()
+    expect(shortSource({ text: 'Drops from Rare monsters in Ritual.' }).boss).toBeUndefined()
+  })
 })
