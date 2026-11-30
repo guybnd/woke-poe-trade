@@ -25,7 +25,11 @@ export function stashLike (item: ParsedItem): StashItemLike {
       : ns === 'GEM'
         ? 4
         : item.rarity === ItemRarity.Magic ? 1 : item.rarity === ItemRarity.Rare ? 2 : item.stackSize ? 5 : 0
-  const base = ns === 'UNIQUE' ? (item.uniqueBase?.refName ?? item.info.refName) : item.info.refName
+  let base = ns === 'UNIQUE' ? (item.uniqueBase?.refName ?? item.info.refName) : item.info.refName
+  // A 3.30 map's tier is in its name ("Map (Tier 16)"), which the parser takes
+  // out: the stash names it in full and sends no Map Tier, so it's put back.
+  const tierMap = item.mapTier != null && ns !== 'UNIQUE' && /\bMap$/.test(base)
+  if (tierMap) base = `${base} (Tier ${item.mapTier})`
   return {
     name: ns === 'UNIQUE' ? item.info.refName : '',
     typeLine: base,
@@ -35,7 +39,10 @@ export function stashLike (item: ParsedItem): StashItemLike {
     icon: item.info.icon,
     ...(item.gemLevel != null ? { gemLevel: item.gemLevel } : {}),
     ...(item.quality != null ? { quality: item.quality } : {}),
-    ...(item.mapTier != null ? { mapTier: item.mapTier } : {}),
+    ...(item.mapTier != null && !tierMap ? { mapTier: item.mapTier } : {}),
+    // A map's Elder guardian or conqueror (valuation.ts mapBase) is only in
+    // its mod lines, which the stash sends as mods.
+    ...(tierMap ? { mods: item.statsByType.map(s => s.stat.ref.split('\n')[0]) } : {}),
     ...(item.sockets?.linked ? { links: item.sockets.linked } : {}),
     ...(item.isCorrupted ? { corrupted: true } : {})
   }
