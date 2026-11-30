@@ -259,7 +259,7 @@ const poe2 = activeGame.value === 'poe2'
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },
   { value: 'gear', label: 'Gear' },
-  ...(isHiddenByGame(LOOT_FILTER_TYPE) ? [] : [{ value: 'filter', label: 'Filter' }]),
+  ...(poe2 || isHiddenByGame(LOOT_FILTER_TYPE) ? [] : [{ value: 'filter', label: 'Filter' }]),
   { value: 'notes', label: 'Notes' },
   ...(isHiddenByGame('woke-trade-searches') ? [] : [{ value: 'trades', label: 'Trades' }]),
   // Only with the stash reader on, which reads your character.

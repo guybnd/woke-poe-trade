@@ -1,11 +1,11 @@
 // Death recap's history: one JSON file for all leagues, kept out of config.json
 // so a long list of deaths doesn't slow down every settings save.
-// <userData>/woke-death-recap/deaths.json
+// <userData>/woke-death-recap/deaths.json (PoE 2: woke-death-recap-poe2).
 import path from 'path'
-import { dataDir, readJsonStrict, writeAtomic, writeQueue } from './data-files'
+import { gameDataDir, readJsonStrict, writeAtomic, writeQueue } from './data-files'
 import type { WokeHandlers } from '../../../ipc/woke-ops'
 
-const file = () => path.join(dataDir('woke-death-recap'), 'deaths.json')
+const file = () => path.join(gameDataDir('woke-death-recap'), 'deaths.json')
 const queued = writeQueue()
 
 // Resolves once every death recap write asked for so far is on disk (quitting).
