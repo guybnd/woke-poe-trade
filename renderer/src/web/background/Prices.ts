@@ -5,7 +5,7 @@ import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { loadPoe2Overviews } from './poe2-ninja'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
-import { isListedType, namespaceForType, slugForType } from '@/web/woke/market/types'
+import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
 
 interface NinjaDenseInfo {
   chaos: number
@@ -260,11 +260,6 @@ function readOverviews (jsonBlob: string): PriceDatabase {
   return database
 }
 
-const MAX_UNLISTED_ENTRIES = 500
-// woke: big categories the Market doesn't list, which price checks still look up.
-// Normal cluster jewels are priced by enchant, passive count and item level.
-const LOOKUP_ONLY_TYPES = new Set(['ClusterJewel'])
-
 function entryCount (lines: string): number {
   let count = 0
   for (let at = lines.indexOf('{"name":'); at !== -1; at = lines.indexOf('{"name":', at + 1)) count++
@@ -300,13 +295,12 @@ function splitJsonBlob (jsonBlob: string): PriceDatabase {
       seenBlocks.add(block)
       // A category we don't list yet is searched after the ones we do, so it
       // can't take over a name they share.
-      if (isListedType(type)) {
+      const kind = overviewKind(type, () => entryCount(lines))
+      if (kind === 'listed') {
         database.push({ ns: isSupported.ns, url: isSupported.url, lines })
-      } else if (LOOKUP_ONLY_TYPES.has(type)) {
+      } else if (kind === 'lookup') {
         lookupOnly.push({ ns: isSupported.ns, url: isSupported.url, lines, lookupOnly: true })
-      } else if (entryCount(lines) <= MAX_UNLISTED_ENTRIES) {
-        // A big category we don't list (enchants, cluster jewels) isn't a
-        // league's new currency, and would fill the market tracker.
+      } else if (kind === 'unlisted') {
         unlisted.push({ ns: isSupported.ns, url: isSupported.url, lines })
       }
     }
