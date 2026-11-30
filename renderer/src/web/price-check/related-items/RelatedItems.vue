@@ -79,7 +79,8 @@
           <WItemRow :item="tipOf(row)" :art="false" :info="row.info" :action="canOpen(row) ? 'pick' : null"
             :class="[$style.row, { [$style.me]: row.highlight, [$style.click]: canOpen(row) }]"
             @pick="open(row)">
-            <img :class="$style.art" :src="row.icon" :alt="''">
+            <PriceArt v-if="poe2" :img-class="$style.art" :src="row.icon" :name="row.info.refName" alt="" />
+            <img v-else :class="$style.art" :src="row.icon" :alt="''">
             <span :class="$style.name"><span v-if="row.qty && row.qty > 1" :class="$style.qty">{{ row.qty }} ×</span>{{ row.name }}<span v-if="row.gives" :class="$style.gives">→ {{ row.gives }}</span><span v-if="row.tag" :class="row.ownTag ? $style.kby : $style.tag" :title="row.tagTip">{{ row.tag }}</span><span v-if="row.sub?.tip" v-item-tip="row.sub.tip" :class="$style.ksub">{{ row.sub.text }}</span><span v-else-if="row.sub" :class="$style.ksub">{{ row.sub.text }}</span></span>
             <span :class="$style.price">
               <template v-if="row.price">{{ priceText(row.price) }}<img :class="$style.coin" :src="coin(row.price)" :alt="row.price.currency"></template>
@@ -108,6 +109,8 @@ import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR, isPoe2Data
 import { usePoeninja, CurrencyValue, displayRounding, chaosOfValue, unitText } from '@/web/background/Prices'
 import { getDetailsId } from '../trends/getDetailsId'
 import WItemRow from '@/web/woke/ui/WItemRow.vue'
+// The row's art; PoE 2 marks a Greater/Perfect orb's tier on it.
+import PriceArt from '@/web/woke/price-insight/PriceArt.vue'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
 import { ParsedItem, ItemCategory, ItemRarity } from '@/parser'
 import { priceCheckRequest } from '@/web/woke/ui/tooltip/item-price-check'
@@ -666,6 +669,7 @@ function getItemPrices (queryId: string) {
 export default defineComponent({
   components: {
     WItemRow,
+    PriceArt,
     // The tier line loads with the first unique checked, not at startup.
     UniqueTierLine: defineAsyncComponent(() => import('@/web/woke/loot-filter/UniqueTierLine.vue'))
   },
@@ -982,7 +986,9 @@ export default defineComponent({
       openVersion,
       autoPrice: (chaos: number) => autoCurrency(chaos),
       ratioText: (r: number) => r >= 10 ? String(Math.round(r)) : String(Math.round(r * 10) / 10),
-      coin: (price: CurrencyValue) => priceCoin(price.currency)
+      coin: (price: CurrencyValue) => priceCoin(price.currency),
+      // PoE 2 marks a Greater/Perfect orb's tier on the row's art (P12).
+      poe2: isPoe2Data()
     }
   }
 })

@@ -12,7 +12,7 @@
            Currency Exchange shows it ("120c ⇄ 1 div"); a click flips it to the price each. -->
       <div :class="$style.value">
         <span :class="[$style.headline, { [$style.flip]: ratio || flipped }]" data-testid="bulk-verdict-price" :title="ratio || flipped ? 'Click to flip' : undefined" @click="onFlip">
-          <template v-if="ratio"><span>{{ ratio.n }}</span><img v-if="itemIcon" :src="itemIcon" :alt="itemName" :class="$style.coin"><span v-else :class="$style.itemName" data-no-item-tip="the checked item, named in the window's heading">{{ itemName }}</span><span :class="$style.arr">⇄</span><w-price-text :text="ratio.one" /></template>
+          <template v-if="ratio"><span>{{ ratio.n }}</span><PriceArt v-if="itemIcon && poe2" :src="itemIcon" :name="itemName ?? ''" :alt="itemName" :img-class="$style.coin" /><img v-else-if="itemIcon" :src="itemIcon" :alt="itemName" :class="$style.coin"><span v-else :class="$style.itemName" data-no-item-tip="the checked item, named in the window's heading">{{ itemName }}</span><span :class="$style.arr">⇄</span><w-price-text :text="ratio.one" /></template>
           <w-price-text v-else :text="amount(insight.fair)" />
         </span>
         <WInfo :text="detail" data-testid="bulk-verdict-info" />
@@ -29,6 +29,11 @@
 <script setup lang="ts">
 import WInfo from '../ui/WInfo.vue'
 import WPriceText from '../ui/WPriceText.vue'
+import PriceArt from './PriceArt.vue'
+import { isPoe2Data } from '@/assets/data'
+
+// PoE 2 marks a Greater/Perfect orb's tier on the item's art (P12).
+const poe2 = isPoe2Data()
 import { computed, shallowRef, watch } from 'vue'
 import type { Confidence } from './insight'
 import { bulkAmount, spreadText, JUNK_OVER_NINJA } from './bulk-insight'
