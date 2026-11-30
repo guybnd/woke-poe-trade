@@ -1,0 +1,299 @@
+// PoE 2's campaign route for the Campaign tool (WOKEPOET-729), from Exile-UI's
+// PoE 2 act tracker guide (MIT, https://github.com/Lailloken/Exile-UI), with
+// area names, levels, towns and waypoints from RePoE's PoE 2 WorldAreas export.
+//
+// The guide is rewritten into the exile-leveling route syntax PoE 1's route
+// uses ({enter|G1_4}, {kill|Beira}, #sub, #ifdef LEAGUE_START), so the same
+// parser and the same step rules run it, and Client.txt's area ids move it on.
+//
+//   npm run poe2-route                       fetch both at the pinned commit
+//   npm run poe2-route -- <sha>              another Exile-UI commit (1.0: rerun on its update)
+//   npm run poe2-route -- <sha> <dir>        rebuild from saved files in <dir>:
+//                                            guide.json, areas.json, world_areas.json
+//
+// Writes src/web/woke/poe2/campaign/route.json (bundled into the PoE 2
+// campaign chunk, never loaded in PoE 1).
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const OUT = path.join(HERE, '../src/web/woke/poe2/campaign/route.json')
+
+// Exile-UI's last guide update for 0.5.5 ("act-tracker: minor post-0.5.5 tweaks").
+const COMMIT = '93bf01f1cea3b974bbe8db3e43abadcf5ec48adf'
+const RAW = (sha, file) => `https://raw.githubusercontent.com/Lailloken/Exile-UI/${sha}/data/english/${encodeURIComponent(file)}`
+const WORLD_AREAS = 'https://repoe-fork.github.io/poe2/world_areas.json'
+
+// ---- areas ----
+
+// The route's act number for an area: 1-4 for the acts, 21-23 for the
+// interludes (20 + the interlude, so a 1.0 Act 5 never collides), 0 elsewhere.
+export function chapterOf (id) {
+  let m = /^G(\d+)_/i.exec(id)
+  if (m && /^G\d/i.test(id)) return Number(m[1])
+  m = /^P(\d+)_/i.exec(id)
+  if (m) return 20 + Number(m[1])
+  m = /_Act(\d+)$/i.exec(id)
+  if (m) return Number(m[1])
+  return 0
+}
+
+const isTownId = id => /_town$/i.test(id)
+
+// "2 | 4" → [2, 4]
+function recommendation (text) {
+  const m = /^\s*(\d+)\s*\|\s*(\d+)\s*$/.exec(text ?? '')
+  return m ? [Number(m[1]), Number(m[2])] : null
+}
+
+// AreaRow (route-parse.ts): [name, act, level, isTown, hasWaypoint, parentTown, crafting]
+export function buildAreas (euiAreas, worldAreas) {
+  const rows = Array.isArray(worldAreas) ? worldAreas : Object.values(worldAreas)
+  const byLower = new Map(rows.filter(a => a.id).map(a => [String(a.id).toLowerCase(), a]))
+  const areas = {}
+  const recommend = {}
+  const idOf = new Map()
+  const towns = new Map()
+  for (const a of rows) {
+    if (a.id && isTownId(a.id) && chapterOf(a.id)) towns.set(chapterOf(a.id), a.id)
+  }
+  const add = (euiId, rec) => {
+    const a = byLower.get(euiId.toLowerCase())
+    if (!a) throw new Error(`area ${euiId} is not in WorldAreas`)
+    const id = a.id
+    idOf.set(euiId.toLowerCase(), id)
+    if (areas[id]) return id
+    const chapter = chapterOf(id)
+    const town = isTownId(id)
+    areas[id] = [String(a.name).trim(), chapter, a.area_level ?? 0, town, !!a.has_waypoint, town ? null : (towns.get(chapter) ?? null), []]
+    const r = recommendation(rec)
+    if (r) recommend[id] = r
+    return id
+  }
+  for (const act of euiAreas) for (const a of act) add(a.id, a.recommendation)
+  return { areas, recommend, idOf, add }
+}
+
+// ---- text ----
+
+const ICON_TEXT = {
+  skill: 'Uncut Skill Gem',
+  skill2: 'Uncut Skill Gem',
+  support: 'Uncut Support Gem',
+  support2: 'Uncut Support Gem',
+  spirit: 'Uncut Spirit Gem',
+  spirit2: 'Uncut Spirit Gem',
+  exa: 'Exalted Orb',
+  regal: 'Regal Orb',
+  jeweller: "Jeweller's Orb",
+  artificer: "Artificer's Orb",
+  gcp: "Gemcutter's Prism",
+  rune: 'rune',
+  'b-rune': 'rune',
+  ring: 'ring',
+  flasks: 'flasks',
+  craft: 'crafting'
+}
+// Markers that only place the line on Exile-UI's map: nothing to say.
+const SILENT = new Set(['checkpoint', 'in-out', 'in-out2', 'town', 'town2', 'hideout', 'skip', 'quest', 'lab'])
+const SMALL = new Set(['of', 'the', 'and', 'to', 'in', 'a'])
+
+const words = s => s.replace(/_/g, ' ').replace(/\s+/g, ' ')
+export function titleCase (s) {
+  return words(s).trim().split(' ').map((w, i) => (i > 0 && SMALL.has(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+}
+
+// The text of one guide line, in route syntax. `moves`: the line takes you
+// somewhere (its last area is entered); otherwise areas are only named.
+export function convertLine (raw, idOf, { moves }) {
+  let line = raw.replace(/\s*;;.*$/, '').replace(/\s+/g, ' ').trim()
+    .replace(/\(img:checkpoint\) -travel/g, 'checkpoint-travel')
+    .replace(/ and \(img:checkpoint\)/g, ' and checkpoint')
+    .replace(/\(img:(portal|waypoint)\) (?=areaid)/g, '(img:$1) to ')
+  const ids = [...line.matchAll(/areaid(\w+)/g)]
+  const moveAt = moves && ids.length ? ids[ids.length - 1].index : -1
+  const out = []
+  let i = 0
+  const push = s => { if (s) out.push(s) }
+  const areaId = euiId => {
+    const id = idOf.get(euiId.toLowerCase())
+    if (!id) throw new Error(`area ${euiId} in "${raw}" is not in the area list`)
+    return id
+  }
+  while (i < line.length) {
+    const rest = line.slice(i)
+    let m
+    if ((m = /^\(img:waypoint\) to areaid(\w+)/.exec(rest)) && i + rest.indexOf('areaid') === moveAt) {
+      push(`{waypoint|${areaId(m[1])}}`)
+    } else if ((m = /^areaid(\w+)/.exec(rest))) {
+      push(i === moveAt ? `{enter|${areaId(m[1])}}` : `{area|${areaId(m[1])}}`)
+    } else if ((m = /^\(img:waypoint\)/.exec(rest))) {
+      push('{waypoint_get}')
+    } else if ((m = /^\(img:portal\)/.exec(rest))) {
+      push('{portal|set}')
+    } else if ((m = /^\(img:quest_2\) ?(\(color:[^)]*\))?/.exec(rest))) {
+      // An NPC's name follows, unless a coloured thing (an object) does.
+      if (!m[1]) {
+        const npc = /^\(img:quest_2\) ?([a-z][a-z']*(?: (?!or\b|and\b|to\b|in\b)[a-z][a-z']*)?)(?=[:,(|]|$| )/.exec(rest)
+        if (npc && npc[1].trim()) {
+          push(`{generic|${titleCase(npc[1])}}`)
+          i += npc[0].length
+          continue
+        }
+      } else {
+        i += m[0].length - m[1].length
+        continue
+      }
+    } else if ((m = /^\(img:(\d)\)/.exec(rest))) {
+      push(`{dir|${Number(m[1]) * 45}}`)
+    } else if ((m = /^\(img:arena\)/.exec(rest))) {
+      push('arena')
+    } else if ((m = /^\(img:([\w-]+)\) ?/.exec(rest))) {
+      if (SILENT.has(m[1])) {
+        // Drop the icon and the space after it.
+      } else {
+        push(`{quest_text|${ICON_TEXT[m[1]] ?? words(m[1])}}`)
+        if (m[0].endsWith(' ')) push(' ')
+      }
+    } else if ((m = /^\(color:[^)]*\)(\S+)/.exec(rest))) {
+      push(words(m[1]))
+    } else if ((m = /^\(quest:(\([^()]*\)|[^()]*?)\)/.exec(rest))) {
+      push(`{quest_text|${words(m[1]).trim()}}`)
+    } else if ((m = /^arena:([\w'.&-]+)/.exec(rest))) {
+      push(`{arena|${titleCase(m[1].replace(/^boss_/, '')).replace(/&/g, '&')}}`)
+    } else if ((m = /^<([^>]+)>/.exec(rest))) {
+      push(`{quest_text|${words(m[1])}}`)
+    } else if ((m = /^\|\|/.exec(rest))) {
+      push('→')
+    } else if ((m = /^(kill|defeat) /i.exec(rest)) && /^(\(img:checkpoint\) )?[a-z][\w'&.-]*/.test(rest.slice(m[0].length))) {
+      // A boss: one word, its spaces written as underscores.
+      const after = rest.slice(m[0].length)
+      const b = /^(\(img:checkpoint\) )?([a-z][\w'&-]*)/.exec(after)
+      if (b && !b[2].startsWith('arena') && !/^(the|all|duo)$/.test(b[2])) {
+        push(m[1] + ' ')
+        push(`{kill|${titleCase(b[2]).replace(/ & /g, ' & ')}}`)
+        i += m[0].length + b[0].length
+        continue
+      }
+      push(m[0])
+    } else {
+      m = /^[^({a<|kKdD]+|^./.exec(rest)
+      push(words(m[0]))
+    }
+    i += m[0].length
+  }
+  let text = out.join('').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
+  text = text.replace(/^-\s*/, '').replace(/[,:]$/, '')
+  // First letter up, unless the line starts with a fragment.
+  if (text && !text.startsWith('{')) text = text.charAt(0).toUpperCase() + text.slice(1)
+  return text
+}
+
+// ---- guide ----
+
+// One guide line, sorted: a step of its own, a note under a step, or dropped.
+export function classify (raw) {
+  let line = raw.trim()
+  let cond = null
+  for (;;) {
+    let m
+    if ((m = /^leaguestart:\s*/.exec(line))) { cond = 'LEAGUE_START'; line = line.slice(m[0].length); continue }
+    if ((m = /^twinkrun:\s*/.exec(line))) { cond = '!LEAGUE_START'; line = line.slice(m[0].length); continue }
+    break
+  }
+  // About Exile-UI's own settings and timer.
+  if (/\(quest:optionals\)|0\.5\.5_event|act-tracker_ends_here|using_the_timer/.test(line)) return null
+  line = line.replace(/^\(color:red\)timer-users:\s*/, '')
+  if (/^\(hint\)/.test(line)) return { kind: 'hint', cond, text: line.replace(/^\(hint\)[_\s-]*/, '') }
+  if (/^optional:\s*/.test(line)) return { kind: 'optional', cond, text: line.replace(/^optional:\s*/, '') }
+  if (/^\(color:red\)info:|^how to:|^\(color:yellow\)non-linear/.test(line)) return { kind: 'note', cond, text: line }
+  return { kind: 'step', cond, text: line }
+}
+
+function wrap (cond, text) {
+  if (!cond) return [text]
+  return cond.startsWith('!') ? [`#ifndef ${cond.slice(1)}`, text, '#endif'] : [`#ifdef ${cond}`, text, '#endif']
+}
+
+export function buildRoute (guide, idOf, start) {
+  const lines = []
+  let area = start
+  let chapter = -1
+  for (const act of guide) {
+    for (const group of act) {
+      const isObj = !Array.isArray(group)
+      const groupCond = isObj && group.condition?.[0] === 'league-start' ? (group.condition[1] === 'yes' ? 'LEAGUE_START' : '!LEAGUE_START') : null
+      const raw = isObj ? group.lines : group
+      const items = raw.map(classify).filter(Boolean).map(c => ({ ...c, cond: c.cond ?? groupCond }))
+      // Notes and optional stops before the group's first step go under it.
+      const held = []
+      let stepped = false
+      const ch = chapterOf(area)
+      if (ch && ch !== chapter) {
+        chapter = ch
+        lines.push(`#section Act ${ch}`)
+      }
+      for (const it of items) {
+        if (it.kind === 'step') {
+          const text = convertLine(it.text, idOf, { moves: true })
+          if (!text) continue
+          lines.push(...wrap(it.cond, text))
+          const moved = /\{(?:enter|waypoint)\|([^}]+)\}/g
+          let m; let last = null
+          while ((m = moved.exec(text))) last = m[1]
+          // A conditional move still says where the main line goes next:
+          // league start and twink lines end in the same place.
+          if (last && it.cond !== '!LEAGUE_START') area = last
+          if (!stepped) {
+            stepped = true
+            for (const h of held) lines.push(...wrap(h.cond, `#sub ${h.text}`))
+            held.length = 0
+          }
+        } else {
+          const prefix = it.kind === 'optional' ? 'Optional: ' : ''
+          const text = convertLine(it.text, idOf, { moves: false })
+          if (!text) continue
+          const sub = { cond: it.cond, text: prefix + text }
+          if (stepped) lines.push(...wrap(sub.cond, `#sub ${sub.text}`))
+          else held.push(sub)
+        }
+      }
+      for (const h of held) lines.push(...wrap(h.cond, `#sub ${h.text}`))
+    }
+  }
+  return lines.join('\n') + '\n'
+}
+
+// ---- run ----
+
+async function getJson (url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
+  return r.json()
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const [sha = COMMIT, dir] = process.argv.slice(2)
+  const read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+  const guide = dir ? read('guide.json') : await getJson(RAW(sha, '[leveltracker] default guide 2.json'))
+  const euiAreas = dir ? read('areas.json') : await getJson(RAW(sha, '[leveltracker] areas 2.json'))
+  const world = dir ? read('world_areas.json') : await getJson(WORLD_AREAS)
+  const { areas, recommend, idOf, add } = buildAreas(euiAreas, world)
+  // Areas the guide names but the area list doesn't.
+  const text = JSON.stringify(guide)
+  for (const m of text.matchAll(/areaid(\w+)/g)) if (!idOf.has(m[1].toLowerCase())) add(m[1])
+  const start = idOf.get('g1_1')
+  const route = buildRoute(guide, idOf, start)
+  const out = {
+    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from RePoE PoE 2 WorldAreas`,
+    commit: sha,
+    start: [start, idOf.get('g1_town')],
+    areas,
+    recommend,
+    route
+  }
+  fs.mkdirSync(path.dirname(OUT), { recursive: true })
+  fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n')
+  console.log(`${Object.keys(areas).length} areas, ${route.split('\n').filter(l => l && !l.startsWith('#')).length} steps → ${path.relative(process.cwd(), OUT)}`)
+}

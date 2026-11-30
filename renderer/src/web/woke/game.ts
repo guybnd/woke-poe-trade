@@ -19,7 +19,7 @@ export const gameChoice = shallowRef<GameChoice>('auto')
 // PoE 1 only for good: Atlas, Flips, Disenchant, Scrying, Wickerman, Lab, Lab
 // gems, Megalomaniac, Forbidden pairs, Watcher's Eye, Essence scan, Stacked
 // decks, League mechanics, Challenges.
-export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check'])
+export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check', 'campaign'])
 
 export function hideForGame (game: Game) {
   if (game === 'poe2') limitModules(id => POE2_TOOLS.has(id))

@@ -2,22 +2,23 @@
   <div class="max-w-xl p-2 flex flex-col gap-3">
     <input class="w-input rounded px-1 w-48" placeholder="Widget title" v-model="title" />
     <div class="w-dim text-sm flex items-center gap-1">
-      <span>Route from <a href="https://github.com/HeartofPhos/exile-leveling" target="_blank" class="underline">exile-leveling</a> (MIT)</span>
+      <span>Route from <a :href="source.url" target="_blank" class="underline">{{ source.name }}</a> (MIT)</span>
       <w-info text="Steps move on by themselves as you enter each zone. It reads Client.txt, so check its path in the general settings." />
     </div>
 
     <div>
       <div class="mb-1">Route</div>
       <div class="flex flex-col gap-1">
-        <w-toggle v-model="leagueStart">League start: trials, the Den and other extra stops</w-toggle>
-        <w-toggle v-model="library">Siosa's library gem stop in Act 3</w-toggle>
-        <label class="flex items-center gap-2">
+        <w-toggle v-if="gameId === 'poe2'" v-model="leagueStart">League start: vendor checks, the Act 1 workshop and other extra stops</w-toggle>
+        <w-toggle v-else v-model="leagueStart">League start: trials, the Den and other extra stops</w-toggle>
+        <w-toggle v-if="gameId === 'poe1'" v-model="library">Siosa's library gem stop in Act 3</w-toggle>
+        <label v-if="gameId === 'poe1'" class="flex items-center gap-2">
           <span>Bandits</span>
           <w-select v-model="bandit" :options="BANDITS" class="w-40" />
         </label>
         <div class="flex items-center gap-2">
-          <span class="w-dim">Step {{ Math.min(configWidget.step + 1, total) }} of {{ total }}</span>
-          <button class="btn" @click="configWidget.step = 0">Restart route</button>
+          <span class="w-dim">Step {{ Math.min(progress.step + 1, total) }} of {{ total }}</span>
+          <button class="btn" @click="progress.step = 0">Restart route</button>
         </div>
       </div>
     </div>
@@ -34,7 +35,7 @@
           <input v-model.number="cardBehind" type="number" min="0" max="5" class="w-input rounded px-1 leading-6 w-16">
           <w-info text="Shown faded above the current step, with how long each took. 0 hides them." />
         </label>
-        <w-toggle v-model="showBuild">Show the active PoB build's tree and main gems on the card</w-toggle>
+        <w-toggle v-if="gameId === 'poe1'" v-model="showBuild">Show the active PoB build's tree and main gems on the card</w-toggle>
       </div>
     </div>
 
@@ -66,8 +67,8 @@
       <summary class="cursor-pointer">Personal notes (optional) <w-info text="Extra reminders shown on the card under the route. You don't need these." /></summary>
       <div class="flex flex-col gap-1">
         <label v-for="act in acts" :key="act" class="grid gap-1 items-start" style="grid-template-columns: 5rem 1fr;">
-          <span class="w-dim pt-1">{{ actLabel(act) }}</span>
-          <textarea :value="configWidget.actNotes[String(act)] ?? ''" @input="setActNote(act, $event)"
+          <span class="w-dim pt-1">{{ game?.actLabel(act) }}</span>
+          <textarea :value="configWidget.actNotes[actKey(act)] ?? ''" @input="setActNote(act, $event)"
             rows="2" class="w-input rounded px-1" placeholder="Note for the whole act" />
         </label>
       </div>
@@ -96,19 +97,20 @@ const BANDITS = [
   { value: 'kraityn', label: 'Help Kraityn' },
   { value: 'alira', label: 'Help Alira' }
 ]
-import { defineComponent, computed } from 'vue'
+import { defineComponent, computed, shallowRef } from 'vue'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WInfo from '../ui/WInfo.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
 import { nextId } from '../shared/library'
-import { actLabel } from './log-parse'
 import { PIN_OPTIONS } from './pins'
 import type { PinId } from './pins'
-import { migrateCampaign, migrateFoldedCrafts } from './widget'
+import { emptyState, migrateCampaign, migrateFoldedCrafts } from './widget'
 import type { CampaignWidget } from './widget'
-import { bundledRoute } from './route-data'
-import { stepFromOld } from './route-parse'
+import { DEFAULT_ROUTE_OPTIONS, stepFromOld } from './route-parse'
 import type { RouteOptions } from './route-parse'
+import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
+import type { CampaignGame } from './campaign-game'
+import { activeGame } from '../game'
 
 export default defineComponent({
   name: 'Campaign',
@@ -116,23 +118,34 @@ export default defineComponent({
   props: configProp<CampaignWidget>(),
   setup (props) {
     migrateCampaign(props.configWidget)
-    migrateFoldedCrafts(props.configWidget, old => stepFromOld(bundledRoute(props.configWidget.route), old))
+    // Each game has its own route and step (campaign-game.ts).
+    const gameId = activeGame.value
+    const progress = progressFor(props.configWidget, gameId, () => ({ step: 0, state: emptyState(), route: { ...DEFAULT_ROUTE_OPTIONS }, craftsFolded: true }))
+    // PoE 2's act notes are their own ("poe2-1"), apart from PoE 1's ("1").
+    const actKey = (act: number) => gameId === 'poe2' ? `poe2-${act}` : String(act)
+    const game = shallowRef<CampaignGame | null>(gameId === 'poe1' ? POE1_CAMPAIGN : null)
+    if (!game.value) loadCampaignGame(gameId).then(g => { game.value = g }).catch(() => {})
+    if (gameId === 'poe1') migrateFoldedCrafts(props.configWidget, old => stepFromOld(POE1_CAMPAIGN.route(props.configWidget.route), old))
     function routeOpt<K extends keyof RouteOptions> (key: K) {
       return computed({
-        get: () => props.configWidget.route[key],
-        set: (value: RouteOptions[K]) => { props.configWidget.route = { ...props.configWidget.route, [key]: value } }
+        get: () => progress.route[key],
+        set: (value: RouteOptions[K]) => { progress.route = { ...progress.route, [key]: value } }
       })
     }
     return {
+      gameId,
+      game,
+      actKey,
+      progress,
+      source: computed(() => (game.value ?? POE1_CAMPAIGN).source),
       BANDITS,
       PIN_OPTIONS,
       togglePin (id: PinId) {
         const pins = props.configWidget.pins
         props.configWidget.pins = pins.includes(id) ? pins.filter(p => p !== id) : [...pins, id]
       },
-      acts: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-      actLabel,
-      total: computed(() => bundledRoute(props.configWidget.route).steps.length),
+      acts: gameId === 'poe2' ? [1, 2, 3, 4, 21, 22, 23] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      total: computed(() => game.value?.route(progress.route).steps.length ?? 0),
       title: configModelValue(() => props.configWidget, 'wmTitle'),
       charName: configModelValue(() => props.configWidget, 'charName'),
       showBuild: configModelValue(() => props.configWidget, 'showBuild'),
@@ -145,7 +158,7 @@ export default defineComponent({
       library: routeOpt('library'),
       bandit: routeOpt('bandit'),
       setActNote (act: number, e: Event) {
-        props.configWidget.actNotes = { ...props.configWidget.actNotes, [String(act)]: (e.target as HTMLTextAreaElement).value }
+        props.configWidget.actNotes = { ...props.configWidget.actNotes, [actKey(act)]: (e.target as HTMLTextAreaElement).value }
       },
       addZoneNote () {
         props.configWidget.zoneNotes.push({ id: nextId(props.configWidget.zoneNotes), zone: '', text: '' })
