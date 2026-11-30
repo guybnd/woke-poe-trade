@@ -100,7 +100,9 @@ export const WHOLE_TOOL = new Set(['watchers-eye-finder'])
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client
 // can price check by name (English), which a sample check needs. `reader`: the
-// stash reader is on; without it Net worth has nothing to show.
+// stash reader is on; without it Net worth has nothing to show. The sample
+// checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
+// byName false in PoE 2 (this file stays free of app imports: e2e reads it).
 export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true): boolean {
   if (n.wmType === 'woke-net-worth' && !reader) return false
   if (NOTHING_TO_SHOW.has(n.id)) return false

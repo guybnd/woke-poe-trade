@@ -123,6 +123,7 @@ export const usePoeninja = createGlobalState(() => {
     // woke: prices can arrive before the league list does; selectedId is
     // undefined until then (found by the fake-game tests).
     const league = leagues.selected.value?.id ?? leagues.selectedId.value ?? ''
+    if (isPoe2Data()) return poe2NinjaLeague(league)
     switch (league) {
       case 'Standard': return 'standard'
       case 'Hardcore': return 'hardcore'
@@ -241,6 +242,15 @@ export const usePoeninja = createGlobalState(() => {
     initialLoading: () => isLoading.value && !PRICES_DB.length
   }
 })
+
+// woke: poe.ninja's PoE 2 league in its links: lowercase, no spaces or marks,
+// hardcore as a trailing "hc" ("Forbidden Rites" -> forbiddenrites,
+// "HC Forbidden Rites" -> forbiddenriteshc, "Hardcore" -> hardcore).
+export function poe2NinjaLeague (league: string): string {
+  const hc = /^(HC|Hardcore) ./.test(league)
+  const id = league.replace(/^(HC|Hardcore) /, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  return hc ? `${id}hc` : id
+}
 
 function denseInfoToDetailsId (info: NinjaDenseInfo): string {
   return ((info.variant) ? `${info.name}, ${info.variant}` : info.name)

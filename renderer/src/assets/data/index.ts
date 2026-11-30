@@ -198,6 +198,10 @@ export function pseudoStatByRef (ref: string): Stat | undefined {
       stat.ref === ref &&
       'pseudo' in stat.trade.ids)
   }
+  // woke: PoE 2's data has no pseudo stats: a plain stat of the same wording
+  // ("#% increased Fire Damage") isn't one, and taking it folded the item's own
+  // mods into a filter with no trade id, so they left the price check.
+  if (statOrGroup != null && isPoe2Data() && !('pseudo' in statOrGroup.trade.ids)) return undefined
   return statOrGroup
 }
 
@@ -217,7 +221,9 @@ export async function init (lang: string) {
   // woke: everything loads side by side; it used to be ten requests in a row.
   await Promise.all([
     import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${langDir('en')}/client_strings.js`).then(m => { CLIENT_STRINGS_REF = m.default }),
-    fetch(`${import.meta.env.BASE_URL}data/item-drop.json`).then(r => r.json()).then(d => { ITEM_DROP = d }),
+    // woke: PoE 1's drop groups; PoE 2 names can be the same (its Headhunter
+    // read as The Doctor's reward), so PoE 2 has none.
+    DATA_GAME === 'poe2' ? Promise.resolve().then(() => { ITEM_DROP = [] }) : fetch(`${import.meta.env.BASE_URL}data/item-drop.json`).then(r => r.json()).then(d => { ITEM_DROP = d }),
     fetch(`${import.meta.env.BASE_URL}data/patrons.json`).then(r => r.json()).then(d => { APP_PATRONS = d }),
     loadForLang(lang)
   ])

@@ -1,6 +1,6 @@
 <template>
   <!-- The price check's one-off tour (tour-steps.ts), on the shared tour card. -->
-  <TourCard :steps="TOUR_STEPS" :tour="PRICE_CHECK_TOUR" label="Price check tour" :held="held" data-pc-tour @shown="countShow" />
+  <TourCard :steps="steps" :tour="PRICE_CHECK_TOUR" label="Price check tour" :held="held" data-pc-tour @shown="countShow" />
 </template>
 
 <script setup lang="ts">
@@ -10,7 +10,9 @@
 import { AppConfig } from '@/web/Config'
 import { tourHeld } from '../shared/hints'
 import TourCard from '../shared/TourCard.vue'
-import { PRICE_CHECK_TOUR, TOUR_SHOWS, TOUR_STEPS } from './tour-steps'
+import { PRICE_CHECK_TOUR, TOUR_SHOWS, tourSteps } from './tour-steps'
+
+const steps = tourSteps()
 
 // A sample check from What's new: not now.
 const held = tourHeld()
