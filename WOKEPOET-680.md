@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-680
 title: 'PoE2 rewrite: waystones / map check'
-status: In Progress
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-674
 history:
   - type: activity
@@ -40,10 +40,16 @@ history:
       wt\poe2-waystone-mods, branch poe2-waystone-mods. Data: poe2db 0.5
       waystone (107) + tablet mods.
     id: a-2026-11-30t14-54-33-375z
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-30T15:27:31.452Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-30t15-27-31-452z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-30T15:27:35.616Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-30T14:54:32.040Z'
-  expiresAt: '2026-11-30T15:24:32.040Z'
 ---
 
