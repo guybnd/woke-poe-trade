@@ -306,7 +306,7 @@ test('rules: pick several chips, move them together, hide them together, and see
 
   // Giving a hidden item its own look leaves it hidden.
   await page.getByText('Chaos Orb', { exact: true }).last().click()
-  await page.getByRole('toolbar', { name: 'Picked items' }).getByRole('button', { name: 'Own look' }).click()
+  await page.getByRole('toolbar', { name: 'Picked items' }).getByRole('button', { name: 'Custom look' }).click()
   await expect(page.getByText(/Changes here go to the 1 item/)).toBeVisible()
   // The rule's size slider (the look strip's sliders come first).
   const slider = page.locator('input[type="range"][min="18"]').first()
@@ -1687,8 +1687,8 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
   await overlay.snap('loot section rows, wide')
   await page.locator('[data-loot-ground-open]').click()
-  // Its own tab (pick D): a Loot page's link opens it on that class.
-  await page.locator('[data-currency-page-ruler] [data-loot-legend-open]').click()
+  // Its own tab (pick D): the Drops preview's Legend icon opens it on that class (Guy 2026-11-30).
+  await page.locator('[data-loot-legend-open]').click()
   await expect(page.getByRole('tab', { name: /^Legend/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
   await page.locator('[data-legend-kind="rares"]').click()
@@ -1857,7 +1857,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // All loot is one line until opened (Guy 2026-11-28): its step prices show folded.
   const allOpenBtn = page.locator('[data-loot-all-open]')
   if (await allOpenBtn.getAttribute('aria-expanded') === 'false') {
-    await expect(page.locator('[data-loot-all-prices]')).toContainText('Decent')
+    await expect(allOpenBtn).toHaveAttribute('title', /Decent/)
     await allOpenBtn.click()
   }
   await expect(page.getByRole('group', { name: 'Where each step starts', exact: true })).toBeVisible()
@@ -1901,23 +1901,23 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(orbSteps).toContainText('as All loot')
   // Own ruler (Guy's A): a section gets a ruler of its own, then goes back to the main one.
   const orbRuler = page.locator('[data-currency-cat="orbs"] [data-currency-own-ruler]')
-  await orbRuler.getByRole('button', { name: 'Own ruler' }).click()
+  await orbRuler.getByRole('button', { name: 'Custom prices' }).click()
   await expect(orbRuler.locator('[data-currency-ruler]')).toBeVisible()
-  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('own ruler')
-  await orbRuler.getByRole('button', { name: "Orbs back to All loot's ruler" }).click()
+  await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('custom prices')
+  await orbRuler.getByRole('button', { name: "Orbs back to All loot's step prices" }).click()
   await expect(orbRuler.locator('[data-currency-ruler]')).toHaveCount(0)
   // The page's own bar (Guy 2026-11-28): follows All loot until it gets its own ruler.
   const pageBar = page.locator('[data-currency-page-ruler]')
-  await expect(pageBar).toContainText('as All loot')
+  await expect(pageBar.locator('[data-currency-page-own]')).toHaveAttribute('data-currency-page-own', 'all')
   await expect(pageBar.locator('[data-currency-ruler]')).toBeVisible()
   // Typing a price here gives Currency its own ruler, over All loot; undo goes back.
   const pageNormal = pageBar.getByRole('spinbutton', { name: 'Currency: Normal from this many chaos' })
   await pageNormal.fill('9')
   await pageNormal.press('Enter')
-  await expect(pageBar).toContainText('its own, over All loot')
+  await expect(pageBar.locator('[data-currency-page-own]')).toHaveAttribute('data-currency-page-own', 'custom')
   await overlay.snap('loot tab, currency bar under All loot')
   await pageBar.locator('[data-currency-page-undo]').click()
-  await expect(pageBar).toContainText('as All loot')
+  await expect(pageBar.locator('[data-currency-page-own]')).toHaveAttribute('data-currency-page-own', 'all')
   const alch = page.locator('[data-currency-item="Orb of Alchemy"]')
   await expect(alch).toBeVisible()
   // Guy's A, Y, D1, L1 (2026-11-30): icon headers over the rows, bar pieces in
@@ -1949,7 +1949,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await page.getByRole('menuitemradio', { name: /^Tink/ }).click()
   await expect(page.locator('[data-currency-cat="orbs"]')).toContainText('1 edited')
   await editor.getByRole('button', { name: /: look: Its step's look/ }).click()
-  await page.getByRole('menuitemradio', { name: /^Its own look/ }).click()
+  await page.getByRole('menuitemradio', { name: /^Custom look/ }).click()
   await overlay.snap('currency item editor, own look')
   await editor.getByRole('button', { name: 'Let the price decide again' }).click()
   await expect(page.locator('[data-currency-cat="orbs"]')).not.toContainText('edited')
@@ -2052,7 +2052,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   const ground = await page.locator('[data-loot-page-preview]').boundingBox()
   expect(ground!.x).toBeGreaterThan(ruler!.x + ruler!.width - 1)
   await page.locator('[data-loot-all-open]').click()
-  await expect(page.locator('[data-loot-all-prices]')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Where each step starts', exact: true })).toHaveCount(0)
   await page.locator('[data-loot-all-open]').click()
   // The ground is its own panel and folds to a strip (Guy's S1).
   await page.locator('[data-loot-ground-fold]').click()
@@ -2076,7 +2076,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await openEditor(overlay, fakeApp)
   await page.getByRole('tab', { name: /^Loot/ }).click()
   await page.locator('[data-loot-class="currency"]').click()
-  const prices = page.getByRole('switch', { name: /Prices decide endgame currency/ })
+  const prices = page.getByRole('switch', { name: /^Prices decide endgame currency/ })
   await expect(prices).toBeChecked()
   await prices.click()
   await expect(prices).not.toBeChecked()
@@ -2131,7 +2131,7 @@ test('tutorial: the first window shows a six-card tour, ? explains each part wit
   const tour = page.locator('[data-filter-tour]')
   await expect(tour).toHaveAttribute('data-step', 'all')
   await expect(tour).toContainText('1 of 6')
-  await expect(tour).toContainText('One ruler for everything')
+  await expect(tour).toContainText('One set of step prices for everything')
   await expect(page.locator('[data-tour-ring]')).toBeVisible()
   await overlay.snap('tour card, All loot')
   for (const id of ['section', 'steps', 'mode', 'gear', 'preview']) {

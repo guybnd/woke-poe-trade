@@ -4,9 +4,9 @@
     <div :class="$style.bar">
       <b :class="$style.title">Drops preview</b>
       <slot name="bar" />
-      <WButton size="sm" variant="ghost" icon="fas fa-dice" @click="seed++">Drop a new pile</WButton>
-      <WChip clickable :active="ghosts" title="Also show the drops the filter hides, struck through" @click="ghosts = !ghosts">Show filtered</WChip>
-      <span class="w-dim text-xs w-num">{{ hiddenCount }} of {{ drops.length }} hidden · click a label to open its item</span>
+      <!-- Icons and a count, the words on hover (Guy 2026-11-30). -->
+      <WButton size="sm" variant="ghost" icon="fas fa-dice" aria-label="Drop a new pile" title="Drop a new pile" @click="seed++" />
+      <WChip clickable :active="ghosts" :aria-label="`Show filtered: ${hiddenCount} of ${drops.length} hidden`" :title="`Show filtered: also show the ${hiddenCount} of ${drops.length} drops the filter hides, struck through. Click a label to open its item`" data-pile-filtered @click="ghosts = !ghosts"><i class="fas fa-eye-slash" aria-hidden="true" /> <span class="w-num">{{ hiddenCount }} of {{ drops.length }}</span></WChip>
     </div>
     <div ref="groundEl" :class="$style.ground" :style="{ height: `${placed.height}px` }" data-currency-pile>
       <template v-for="d in placed.list" :key="'b' + d.id">

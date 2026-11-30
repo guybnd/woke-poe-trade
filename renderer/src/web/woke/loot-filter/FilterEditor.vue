@@ -32,9 +32,9 @@
     </div>
     <WEmpty v-else-if="!store.doc.value" :art="{ item: 'Orb of Scouring' }">
       <template v-if="store.error.value">The filter couldn't be read. Pick another one above, or fix the file and press Retry.</template>
-      <template v-else>Start with our own filter, or pick a filter file from the list above.</template>
+      <template v-else>Start with Woke's filter, or pick a filter file from the list above.</template>
       <template #actions>
-        <WButton v-if="!store.error.value" size="sm" variant="primary" icon="fas fa-filter" @click="pickSource('own')">Use our own filter</WButton>
+        <WButton v-if="!store.error.value" size="sm" variant="primary" icon="fas fa-filter" @click="pickSource('own')">Use Woke's filter</WButton>
         <WButton size="sm" icon="fas fa-folder-open" @click="openFolder">Open filter folder</WButton>
       </template>
     </WEmpty>
@@ -253,7 +253,7 @@
               <span class="grow" />
               <WButton v-if="targets.length > 1" size="sm" variant="primary" @click="bulkMoveMenu">Move to</WButton>
               <WButton size="sm" variant="ghost" icon="fas fa-eye-slash" aria-label="Hide" title="Hide these" @click="bulkHide" />
-              <WButton size="sm" variant="ghost" icon="fas fa-paint-brush" aria-label="Own look" title="Change the look of just these, using the controls above" @click="bulkLook = true" />
+              <WButton size="sm" variant="ghost" icon="fas fa-paint-brush" aria-label="Custom look" title="Change the look of just these, using the controls above" @click="bulkLook = true" />
               <WButton size="sm" variant="ghost" icon="fas fa-minus-circle" aria-label="Take off" title="Take these off this tier" @click="bulkTakeOff" />
               <WButton size="sm" variant="ghost" icon="fas fa-times" title="Clear" aria-label="Clear picked items" @click="picked = []" />
             </div>
@@ -279,7 +279,7 @@
             </template>
             <div v-else class="text-xs w-faint">This rule picks items by what they are, not by name, so there's no item list to edit. Change its look or hide it above.</div>
           </template>
-          <WButton v-if="isOwnGroup && ownEditFor(tier)" size="sm" variant="ghost" icon="fas fa-trash" @click="removeEdit(ownEditFor(tier)!)">Remove this own rule</WButton>
+          <WButton v-if="isOwnGroup && ownEditFor(tier)" size="sm" variant="ghost" icon="fas fa-trash" @click="removeEdit(ownEditFor(tier)!)">Remove this custom rule</WButton>
         </template>
         <WEmpty v-else icon="fas fa-layer-group">Pick a tier to restyle it or move its items.</WEmpty>
       </div>

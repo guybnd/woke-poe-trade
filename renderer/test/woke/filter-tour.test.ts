@@ -55,7 +55,7 @@ describe('Alt+F tour', () => {
 
 describe('How the filter works', () => {
   it('has a tile per part, each with somewhere to show', () => {
-    expect(HELP_TILES.map(t => t.name)).toEqual(['All loot', 'Section rulers', 'Steps', 'Section choice', 'Alt+F', 'Gear', 'Preview'])
+    expect(HELP_TILES.map(t => t.name)).toEqual(['All loot', 'Custom steps', 'Steps', 'Section choice', 'Alt+F', 'Gear', 'Preview'])
     for (const t of HELP_TILES) expect('sample' in t.show || t.show.at.length > 0).toBe(true)
   })
 })

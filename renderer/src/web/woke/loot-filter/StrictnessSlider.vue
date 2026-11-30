@@ -6,7 +6,8 @@
   <b :class="$style.val" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
   <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
   <StrictnessMenu :store="store" :config="config" />
-  <button v-if="mine && openAlways" type="button" :class="$style.ov" :title="`What you set by hand that Strictness doesn't move: ${mine}. Open Always on`" data-loot-overrides @click="openAlways()">{{ mine }} override{{ mine === 1 ? '' : 's' }}</button>
+  <!-- An icon and a number (Guy 2026-11-30). Custom steps have their own chip beside it: Strictness still moves those. -->
+  <button v-if="mine && openAlways" type="button" :class="$style.ov" :aria-label="`${mine} set by hand`" :title="`Set by hand: ${mine} ${mine === 1 ? 'row or section' : 'rows and sections'} Strictness doesn't move (a step, Always or hidden). Click to list them`" data-loot-overrides @click="openAlways()"><i class="fas fa-user" aria-hidden="true" /> {{ mine }}</button>
 </template>
 
 <script setup lang="ts">
@@ -40,7 +41,12 @@ const dragLvl = ref<number | null>(null)
 // The overrides chip (Guy's B2): opens the Loot tab's Always on page, where
 // it's offered (not on the Gear tab).
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
-const mine = computed(() => c.value.on ? mineCount(alwaysLists(c.value, props.store.currencyItems.value)) : 0)
+// Leaves out custom steps (the Loot tab's sliders chip counts those): Strictness still moves them.
+const mine = computed(() => {
+  if (!c.value.on) return 0
+  const l = alwaysLists(c.value, props.store.currencyItems.value)
+  return mineCount(l) - (l.shown.find(g => g.id === 'ownsteps')?.rows.filter(r => r.mine).length ?? 0)
+})
 async function setLevel (n: number) {
   const ns = props.config.neversink
   if (!levelsOn(props.config)) {
@@ -62,7 +68,7 @@ async function setLevel (n: number) {
 // a switch saves the file, so unsaved edits went with it: say so.
 function levelNote (overrides: number, hadEdits: boolean): string {
   const out: string[] = []
-  if (overrides && openAlways && !runNotes.overrides) { runNotes.overrides = true; out.push(`your ${overrides} override${overrides === 1 ? '' : 's'} stay as they are`) }
+  if (overrides && openAlways && !runNotes.overrides) { runNotes.overrides = true; out.push(`what you set by hand (${overrides}) stays as it is`) }
   if (hadEdits) out.push('your unsaved edits were saved with it')
   return out.length ? `. ${out.join('; ').replace(/^./, x => x.toUpperCase())}.` : ''
 }
