@@ -125,7 +125,7 @@ const money = (chaos: number) => formatChaos(chaos, props.divine)
 const DROPS_HELP = 'What came into the tabs you track, by value.\n' +
   '- **Currency** shows too, but its count also holds what you traded and sold.\n' +
   '- **Plain maps and fragments** are left out: they count as restocks (Spent and kept). Special maps (Nightmare, Valdo...) show.\n' +
-  '- **Map and unique tabs** aren\'t read: what you keep there isn\'t counted.'
+  '- **Map tab**: a ticked one\'s special maps are read; its tier maps and the unique tab aren\'t.'
 const unit = computed(() => unitOf(props.totals.maps, props.totals.fights))
 const signedMoney = (chaos: number) => formatSigned(chaos, money)
 

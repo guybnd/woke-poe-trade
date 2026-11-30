@@ -57,7 +57,9 @@ export function choiceOf (picked: Picked, ticked: Set<string>, tabs: PickerTab[]
 
 const PLAIN = new Set(['NormalStash', 'PremiumStash', 'QuadStash'])
 // Listed by the site, but it sends none of their items (tab-choice.ts in main).
-export const UNREADABLE = new Set(['MapStash', 'UniqueStash'])
+export const UNREADABLE = new Set(['UniqueStash'])
+// Map tabs: only the special map sections are read (Nightmare, Valdo, guardians...).
+export const MAP_TAB = 'MapStash'
 
 export type TabKind = 'all' | 'special' | 'plain' | 'ticked'
 export const KIND_OPTIONS: Array<{ value: TabKind, label: string }> = [

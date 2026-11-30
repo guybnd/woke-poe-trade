@@ -1,0 +1,102 @@
+{
+ "stash": {
+  "id": "b552e88556",
+  "folder": "5ca6a1a4d3",
+  "name": "Maps",
+  "type": "MapStash",
+  "index": 21,
+  "metadata": {
+   "colour": "7c5436",
+   "layout": {}
+  },
+  "items": [],
+  "children": [
+   {
+    "id": "a63b6072f5",
+    "parent": "b552e88556",
+    "name": "~b/o 1 divine",
+    "type": "MapStash",
+    "metadata": {
+     "public": true,
+     "items": 2,
+     "map": {
+      "section": "special",
+      "name": "Nightmare Map",
+      "index": 1
+     }
+    }
+   },
+   {
+    "id": "83dabd519c",
+    "parent": "b552e88556",
+    "name": "~b/o 1 divine",
+    "type": "MapStash",
+    "metadata": {
+     "public": true,
+     "items": 58,
+     "map": {
+      "section": "special",
+      "name": "Nightmare Map",
+      "index": 0
+     }
+    }
+   },
+   {
+    "id": "6ce2c8c285",
+    "parent": "b552e88556",
+    "name": "1",
+    "type": "MapStash",
+    "metadata": {
+     "items": 31,
+     "map": {
+      "section": "special",
+      "name": "Valdo Map",
+      "index": 0
+     }
+    }
+   },
+   {
+    "id": "30357be5df",
+    "parent": "b552e88556",
+    "name": "1",
+    "type": "MapStash",
+    "metadata": {
+     "items": 24,
+     "map": {
+      "section": "special",
+      "name": "The Eradicator",
+      "index": 0
+     }
+    }
+   },
+   {
+    "id": "bac6dad02e",
+    "parent": "b552e88556",
+    "name": "1",
+    "type": "MapStash",
+    "metadata": {
+     "items": 8,
+     "map": {
+      "section": "unique",
+      "name": "Mao Kun",
+      "index": 0
+     }
+    }
+   },
+   {
+    "id": "05b2ee9e69",
+    "parent": "b552e88556",
+    "name": "1",
+    "type": "MapStash",
+    "metadata": {
+     "items": 72,
+     "map": {
+      "section": "tier16",
+      "name": "Map (Tier 16)",
+      "index": 0
+     }
+    }
+   }
+  ]
+ }
+}
