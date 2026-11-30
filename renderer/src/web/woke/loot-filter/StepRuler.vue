@@ -11,7 +11,7 @@
            2026-11-30): Faint, the steps Strictness squeezes out side by side
            in the zone under the line, then the steps that show. -->
       <template v-for="t in tiled.tiles" :key="`${t.ghost ? 'g' : 's'}${t.step}`">
-        <span v-if="!t.ghost" :ref="el => segEl(t.step, el)" :class="[$style.seg, { [$style.segOff]: isOff(t.step as CStep), [$style.cur]: open === t.step }]" :style="{ left: `${t.a}%`, width: `${t.b - t.a}%`, ...segCss(t.step as CStep) }" :data-ruler-tile="t.step">
+        <span v-if="!t.ghost" :ref="el => segEl(t.step, el)" :class="[$style.seg, { [$style.segOff]: isOff(t.step as CStep), [$style.zone]: t.step === 0, [$style.cur]: open === t.step }]" :style="{ left: `${t.a}%`, width: `${t.b - t.a}%`, ...segCss(t.step as CStep) }" :data-ruler-tile="t.step">
           <!-- The step's on/off (Guy's D1, 2026-11-30): an eye, crossed when off. -->
           <button v-if="hasEye(t.step)" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(t.step as CStep) }]" role="switch" :aria-checked="!isOff(t.step as CStep)"
             :aria-label="`${pfx}Show ${CSTEP_NAMES[t.step]}`" :title="isOff(t.step as CStep) ? `${CSTEP_NAMES[t.step]}: off · click to turn on` : `${CSTEP_NAMES[t.step]}: on · click to turn off`" :data-currency-step-dot="page || pageName ? undefined : t.step" @click="eyeClick(t.step as CStep)"><i :class="isOff(t.step as CStep) ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true" /></button>
@@ -38,8 +38,7 @@
     <!-- One price box per join, centred under it. -->
     <div :class="$style.vals">
       <label v-for="j in tiled.joins" :key="j.handle" :class="$style.val" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }" :data-ruler-price="j.handle">
-        <input :value="round(vals[j.handle])" type="number" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :class="$style.num" :aria-label="`${pfx}${CSTEP_NAMES[j.step]} from this many ${unit}`"
-          @change="typed(j.handle, $event.target as HTMLInputElement)">{{ gold ? '' : 'c' }}
+        <ClickNum :value="round(vals[j.handle])" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :unit="gold ? '' : 'c'" :label="`${pfx}${CSTEP_NAMES[j.step]} from this many ${unit}`" @set="n => emit('set', j.handle, n)" />
       </label>
     </div>
     <!-- A step's settings: a popover under its name (Guy's pick A, 2026-11-30). -->
@@ -53,6 +52,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { tilesOf } from './price-scale'
+import ClickNum from './ClickNum.vue'
 import type { ComponentPublicInstance } from 'vue'
 import { ALL_CATEGORIES, CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
 import type { CStep } from './currency-weights'
@@ -184,7 +184,13 @@ const vals = computed(() => shown.value.map((v, i) => drag.value?.i === i ? drag
 // Log scale, wide enough for the line and Tink with room either side; it
 // stays put while a handle drags (from the prices as they are, not the drag).
 const lo = computed(() => Math.min(props.gold ? 1 : 0.1, shown.value[0] / 2, props.gold ? Infinity : nominal(1) / 2))
-const hi = computed(() => Math.max(props.gold ? 1e5 : 150, shown.value[4] * 1.6))
+// The right end moves in steps of ×4 only, so dropping Tink further right
+// doesn't rescale the ruler under it (it would look like a snap back).
+const hi = computed(() => {
+  const base = props.gold ? 1e5 : 150
+  const need = shown.value[4] * 1.6
+  return need <= base ? base : base * 4 ** Math.ceil(Math.log(need / base) / Math.log(4))
+})
 // The bar's width, for each tile's least width (its name and eye).
 const width = ref(544)
 let ro: ResizeObserver | null = null
@@ -215,8 +221,10 @@ const tiled = computed(() => tilesOf(shown.value, {
   width: width.value,
   lo: lo.value,
   hi: hi.value,
-  // A step that shows also has room for the price box at its start.
-  minPx: (s, ghost, short) => Math.max(textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22), !ghost && s >= 1 && s <= 4 ? 60 : 0)
+  // Each step's own price: a squeezed one keeps the width it would have had.
+  own: props.gold ? undefined : [1, 2, 3, 4, 5].map(k => nominal(k as CStep)),
+  // A step that shows also has room for its price under it.
+  minPx: (s, ghost, short) => Math.max(textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22), !ghost && s >= 1 && s <= 4 ? Math.max(40, textPx(`${round(shown.value[s - 1])}c`) + 14) : 0)
 }))
 const ghostTitle = (s: number) => !props.gold && nominal(s as CStep) < shown.value[0] - 1e-9
   ? `${CSTEP_NAMES[s]}: off at ${props.levelName ?? 'this Strictness'}`
@@ -271,11 +279,6 @@ function bump (i: number, dir: 1 | -1) {
   const d = props.gold ? 1 : 0.01
   emit('set', i, clampAt(i, round(dir > 0 ? Math.max(v * 1.1, v + d) : Math.min(v / 1.1, v - d))))
 }
-function typed (i: number, el: HTMLInputElement) {
-  const n = Number(el.value)
-  el.value = String(round(shown.value[i]))
-  if (el.value.trim() && Number.isFinite(n) && n > 0) emit('set', i, n)
-}
 
 const chaosText = (v: number) => {
   const c = props.gold ? '' : 'c'
@@ -296,12 +299,18 @@ const chaosText = (v: number) => {
   position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
   border: 1px solid transparent; box-sizing: border-box; font-family: var(--w-head); font-size: var(--w-fs-sm); text-shadow: none;
 }
-.segOff { opacity: .35; background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px); text-decoration: line-through; }
+.segOff { opacity: .35; text-decoration: line-through; }
+/* Off steps, Faint's zone and the steps squeezed into it: hatched (as before
+   #1203), over the step's own colour (an inline background). */
+.segOff::after, .zone::after, .ghost::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px);
+}
 .cur { box-shadow: 0 0 0 1px var(--w-fg); z-index: 1; }
 .ghost {
   position: absolute; top: 3px; bottom: 3px; z-index: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
   border: 1px dashed currentColor; box-sizing: border-box; padding: 0; font-family: var(--w-head); font-size: var(--w-fs-xs);
-  opacity: .55; filter: grayscale(.8);
+  opacity: .7; filter: saturate(.7) brightness(.8);
 }
 .ghost:hover { opacity: .9; filter: none; }
 .ghostName { text-decoration: line-through; flex: 1; text-align: center; white-space: nowrap; }
@@ -313,8 +322,4 @@ const chaosText = (v: number) => {
 .handle:hover, .handle:focus-visible, .drag { background: #fff; box-shadow: 0 0 0 2px var(--w-accent, #c8a565); }
 .vals { position: relative; height: 22px; }
 .val { position: absolute; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 1px; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
-.num {
-  width: 3.4em; font-size: var(--w-fs-xs); text-align: right; font-variant-numeric: tabular-nums;
-  background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: inherit; padding: 0 3px;
-}
 </style>
