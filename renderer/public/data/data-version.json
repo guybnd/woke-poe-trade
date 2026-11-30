@@ -1,22 +1,22 @@
 {
   "format": 1,
-  "version": 39,
+  "version": 40,
   "files": {
     "en": {
-      "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
-      "stats": "c8a2f88fa35748a1173467b0f9e8d5a7a693f5f5087155ecb0444025b17b4df8"
+      "items": "700a935f67faaec611e0fd668b132a04668d3c3c595d1f81fdfd3199d9387af9",
+      "stats": "d9077357d319650d4e9454aaada936628cd3bba6e7c39ff81e403499f9ed7905"
     },
     "ru": {
-      "items": "eeb0576b97e4a25ce9888b55ff773569d140edfe02ba252c0588bf68d5a504ee",
-      "stats": "73f1a35414a922c46ca800932b135efebdb5906fba4cd9114155e538289b713d"
+      "items": "e8950d984dc7eea540f747b48b7a0a06a3a86bb4007dea70e488bb54cc2acbd6",
+      "stats": "c656ae04a48eac841a30791e5d8e287dc30687a4c35a9ff14e3880f728f862b9"
     },
     "cmn-Hant": {
-      "items": "2a5e7a729810a7670e8a61db2cfdcdf29ebb471ff075b35a7c7f919f9a550534",
-      "stats": "f52eea09dddcb7885f40d93b8be3d6780581d5e85808808219604380069e0367"
+      "items": "b75f7c1980364f5f9ac8e95284b57a7ee518b3b8d888c6aee7a67109d380a03c",
+      "stats": "c5fafe1efb3c0fb0842ffeba72595ab0ca901bda5d8bc653cd3333b3210f1821"
     },
     "ko": {
-      "items": "c731b297de939be63ce6ecd0020a7dfacb9961e75c9f10968ebe039a816bac93",
-      "stats": "3c2a4833b0e33c2845e10a1d79d36a54577f71ccc9c166f1f5421c6c292d9dd7"
+      "items": "626f73984918b33ca0e21c3773427560cd553fcee001d61b5aab033165d8a83f",
+      "stats": "7d2cf295b28bb47178947989d9e0987687651a1021ade94c8912817446db1e0b"
     }
   },
   "shared": {
