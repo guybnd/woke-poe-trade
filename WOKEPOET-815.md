@@ -1,0 +1,22 @@
+---
+id: WOKEPOET-815
+title: 'CI about 5x faster: runner queue, notes conflicts, scoping'
+status: In Progress
+priority: None
+effort: None
+assignee: unassigned
+tags:
+  - ci
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-11-30T17:36:14.689Z'
+    comment: Created ticket.
+---
+Measured 2026-11-30: ~100 Tests runs in 2 h, jobs wait ~3.5 min median for one of GitHub Free's 20 runners at each of 3 steps; PRs run 3-5 times, ~1.4 of them master merges from release-next-notes.md conflicts. PR open to merge median 24 min.
+
+Pick page: https://claude.ai/artifact/MenR8Lw63GTKe1fmpTec5N (picks pending: runner queue Pro/PC/20, PoE 2 path scoping, master run cadence, e2e workers).
+
+Option A built in PR 1258: release-notes/<branch>.md one file per PR + scripts/release-notes.mjs; lint/types/unit in one job.
