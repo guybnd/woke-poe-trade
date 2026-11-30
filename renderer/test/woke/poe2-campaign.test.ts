@@ -107,3 +107,21 @@ describe('Exile-UI guide lines', () => {
     expect(titleCase('queen_of_filth')).toBe('Queen of Filth')
   })
 })
+
+describe('Ctrl+Space campaign zones', () => {
+  it('finds a zone with its act, levels and route steps', async () => {
+    const { zoneCards } = await import('@/web/woke/poe2/campaign/zones')
+    const [card] = zoneCards('grelwood')
+    expect(card.name).toBe('The Grelwood')
+    expect(card.sub).toContain('Act 1')
+    expect(card.sections[0].rows?.some(r => r.label === 'Suggested character level')).toBe(true)
+    expect(card.sections[1].text?.join(' ')).toContain('Red Vale')
+    expect(zoneCards('gr')).toEqual([])
+  })
+
+  it('loads as a PoE 2 Ctrl+Space provider', async () => {
+    const { provider } = await import('@/web/woke/search/poe2/campaign')
+    expect(provider.id).toBe('campaign')
+    expect(provider.lookup()('kingsmarch', {} as never)[0].name).toBe('Kingsmarch')
+  })
+})

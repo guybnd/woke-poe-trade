@@ -40,6 +40,11 @@ export function poe2ActOf (areaId: string): number | null {
   return m ? 20 + Number(m[1]) : null
 }
 
+// Exile-UI's suggested character levels for a zone.
+export function poe2Recommend (areaId: string): [number, number] | null {
+  return file.recommend[poe2AreaId(areaId)] ?? null
+}
+
 const isPoe2Town = (areaId: string) => /_town$/i.test(areaId)
 
 // Acts are 1-4, interludes 21-23 (20 + the interlude).
