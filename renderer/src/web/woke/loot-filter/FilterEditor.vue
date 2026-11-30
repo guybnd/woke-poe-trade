@@ -289,7 +289,7 @@
     <!-- Rendered below, kept alive so Back returns to the same pile. -->
     <template v-else-if="tab === 'preview'" />
     <LootLegend v-else-if="tab === 'legend'" :key="legendKind ?? 'all'" :class="$style.legendTab" :config="config" :store="store" :start="legendKind" data-legend-tab data-goto-spot="loot-legend" />
-    <LootTab v-else-if="tab === 'currency'" :store="store" :config="config" :focus="tabFocus" @open-rule="r => jumpTo(r.type, r.tier)" />
+    <LootTab v-else-if="tab === 'currency'" ref="lootTab" :store="store" :config="config" :focus="tabFocus" @open-rule="r => jumpTo(r.type, r.tier)" />
     <EquipmentTab v-else-if="tab === 'weights'" :store="store" :config="config" :focus="tabFocus" @open-rule="openRule" />
     <LookPage v-else-if="tab === 'style'" :store="store" :config="config" />
     <!-- A filter file that isn't ours: its own rules, presets and price moves. -->
@@ -1017,6 +1017,7 @@ function goBack () {
 // The mouse's back button undoes the newest of a jump or a folder step in the
 // rule list; forward redoes folder steps.
 const ruleNav = ref<InstanceType<typeof RuleNav> | null>(null)
+const lootTab = ref<{ lastStep: () => number, back: () => void } | null>(null)
 // Ctrl + Z / Y step the filter's changes while this window is up; Ctrl + S
 // saves (and reloads) from inside it, a field too, never with nothing to save
 // (it'd type /itemfilter).
@@ -1028,6 +1029,11 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
   },
   back () {
     const jump = trail.value[trail.value.length - 1]
+    // The Loot tab's own page steps (a row on Always on opened its page),
+    // when they're newer than the editor's last jump.
+    const loot = tab.value === 'currency' ? lootTab.value : null
+    const lootStep = loot?.lastStep() ?? 0
+    if (loot && lootStep && lootStep > (jump?.stamp ?? 0)) { loot.back(); return }
     const onRules = tab.value === 'rules' && ruleNav.value
     if (jump && (!onRules || jump.stamp > ruleNav.value!.lastStep())) goBack()
     else if (onRules) ruleNav.value!.back()
