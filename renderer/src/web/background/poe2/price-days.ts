@@ -7,8 +7,8 @@
 // Only days the app loaded prices count: a day nobody played isn't a gap for
 // every item. The line is in poe.ninja's units (% change from the first
 // priced day, today last), so graphGaps, pricedOnlyToday and graphChaos read
-// it as they read PoE 1's. It is always 7 days long: PoE 2 has no feed-wide
-// day count for them (Market's lastWokePrices is PoE 1's), so they read 7.
+// it as they read PoE 1's. It is always 7 days long, so the feed-wide day
+// count (market/parse.ts feedDays, from the Divine Orb's line) reads 7.
 // Days before the record started take the row's first recorded price when it
 // was priced on the record's first day (nothing says it wasn't), and are
 // empty for a row that turned up later (a new row is priced only today).

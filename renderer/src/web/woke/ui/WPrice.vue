@@ -5,7 +5,7 @@
       1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkText }}
     </template>
     <template v-else>
-      {{ text }}<img :src="coinSrc(coin)" :class="$style.coin" :alt="coin === 'chaos' ? 'c' : coin">
+      {{ text }}<img :src="coinSrc(useDivine ? 'div' : small)" :class="$style.coin" :alt="useDivine ? 'div' : small === 'ex' ? 'ex' : 'c'">
     </template>
     <WThin v-if="thin && chaos != null" :title="typeof thin === 'string' ? thin : undefined" />
   </span>
@@ -33,21 +33,27 @@ const props = withDefaults(defineProps<{
   none?: string
   // A thin market: the shared "!" after the price (WThin); a string is its hover.
   thin?: boolean | string | null
-}>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false })
+  // PoE 2: an Exalted Orb's price in chaos. The small unit is then exalts
+  // ('chaos' as `unit` means exalts too). Left out, PoE 2's poe.ninja rate
+  // (small-unit.ts) is used; PoE 1 has neither.
+  exalt?: number | null
+}>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false, exalt: null })
+
+const rate = computed(() => props.exalt ?? exaltChaos.value ?? null)
+const small = computed<'chaos' | 'ex'>(() => rate.value != null && rate.value > 0 ? 'ex' : 'chaos')
+// The price and the divine in the small unit.
+const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)
+const divineAmount = computed(() => !props.divine ? null : small.value === 'ex' ? props.divine / rate.value! : props.divine)
 
 const useDivine = computed(() => {
-  if (!props.divine || props.chaos == null || props.unit === 'chaos') return false
-  return props.unit === 'div' || worthADivine(props.chaos, props.divine)
+  if (!divineAmount.value || amount.value == null || props.unit === 'chaos') return false
+  return props.unit === 'div' || worthADivine(amount.value, divineAmount.value)
 })
-// PoE 2: under a divine, exalts (small-unit.ts); a forced 'chaos' means them too.
-const exalt = computed(() => useDivine.value ? undefined : exaltChaos.value)
-const coin = computed(() => useDivine.value ? 'div' : exalt.value ? 'ex' : 'chaos')
 const text = computed(() => {
-  if (props.chaos == null) return ''
-  return formatAmount(useDivine.value ? props.chaos / props.divine! : exalt.value ? props.chaos / exalt.value : props.chaos)
+  if (amount.value == null) return ''
+  return formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value)
 })
-// In PoE 2 "1 div / N" only under an exalt, the small unit there.
-const bulkN = computed(() => props.bulk && props.unit === 'auto' && !(exalt.value && props.chaos != null && props.chaos >= exalt.value) ? bulkPerDivine(props.chaos, props.divine) : null)
+const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(amount.value, divineAmount.value) : null)
 const bulkText = computed(() => bulkN.value?.toLocaleString('en-US') ?? '')
 </script>
 

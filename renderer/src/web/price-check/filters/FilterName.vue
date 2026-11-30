@@ -43,6 +43,9 @@
         <rarity-chip v-if="filters.rarity && rarityChip" :rarity="filters.rarity" :stats="stats" />
         <filter-btn-logical v-else-if="filters.rarity?.value === 'magic'"
           :filter="filters.rarity" text="Magic" />
+        <filter-btn-logical v-if="filters.sanctified" data-sanctified-chip
+          title="Sanctified: on, only sanctified items. Off, any."
+          :filter="filters.sanctified" text="Sanctified" />
         <filter-btn-logical v-if="filters.unidentified"
           :filter="filters.unidentified" :text="t('item.unidentified')" />
         <filter-btn-logical v-if="filters.veiled"

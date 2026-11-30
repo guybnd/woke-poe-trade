@@ -46,6 +46,7 @@ import { bestItem, outOfMapsRows } from './story'
 import { itemArt } from '../ui/game-icons'
 import type { NightStory, StripPart } from './story'
 import { vItemTip } from '../ui'
+import { areaRules } from '../shared/area-rules'
 
 const props = defineProps<{
   story: NightStory
@@ -105,6 +106,9 @@ function untip () { hideHelp(tipOwner) }
 onUnmounted(untip)
 
 function tier (level: number): string {
+  // PoE 2's waystone tiers (shared/area-rules.ts); PoE 1 as it was.
+  const r = areaRules()
+  if (r) return r.tierText(level)
   return level >= 68 && level <= 83 ? `T${level - 67}` : `level ${level}`
 }
 function partTitle (p: StripPart): string {

@@ -7,6 +7,7 @@
 import { lineTime } from '../campaign/log-tail'
 import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
 import { isMapArea, mapNameFromArea } from '../shared/map-areas'
+import { areaRules } from '../shared/area-rules'
 import { staysInRun } from '../death-recap/death-log'
 import { isSkippedArea, knownAreaName } from './skip-areas'
 import { NIGHT_GAP_MS } from './story'
@@ -91,6 +92,8 @@ export function npcOf (speaker: string): string | null {
 
 // "T16" for area levels 68-83, else the level.
 export function tierText (areaLevel: number): string {
+  const r = areaRules()
+  if (r) return r.tierText(areaLevel)
   return areaLevel >= 68 && areaLevel <= 83 ? `T${areaLevel - 67}` : `Level ${areaLevel}`
 }
 
@@ -318,8 +321,11 @@ export function isMapRecord (v: unknown): v is MapRecord {
 // unique. A name the data doesn't know keeps the base's form.
 export function mapItemName (
   name: string,
-  lookup: (ns: BaseType['namespace'], name: string) => readonly BaseType[] | undefined = ITEM_BY_REF
+  lookup: (ns: BaseType['namespace'], name: string) => readonly BaseType[] | undefined = ITEM_BY_REF,
+  areaLevel?: number
 ): string {
+  const r = areaRules()
+  if (r) return r.mapItem(name, areaLevel)
   if (lookup('AREA', name)?.length) return `${name} Map`
   if (lookup('UNIQUE', dataUniqueName(name))?.some(u => u.unique?.base === 'Map')) return name
   return `${name} Map`

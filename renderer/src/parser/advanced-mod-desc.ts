@@ -22,6 +22,9 @@ export interface ModifierInfo {
   rollIncr?: number
   // woke: which altar an eldritch implicit came from.
   eldritch?: 'exarch' | 'eater'
+  // woke: PoE 2's desecrated or crafted mod, from its header (parser/poe2/steps.ts).
+  // It searches as the explicit it is; only its look and hover differ.
+  origin?: 'desecrated' | 'crafted'
 }
 
 export function parseModInfoLine (line: string): ModifierInfo {

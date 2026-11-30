@@ -9,7 +9,11 @@
     </span>
     <span v-else :class="[$style.tag, $style.unknown]">Unknown</span>
   </div>
-  <template v-if="run?.mods">
+  <template v-if="run?.mods && poe2">
+    <Poe2DeathMods :run="run" />
+    <div v-if="run.match === 'likely'" :class="$style.note">{{ likelyNote }}</div>
+  </template>
+  <template v-else-if="run?.mods">
     <!-- The rating is the chip (WRateChip, the same on every screen); the row itself takes no click. -->
     <div v-for="mod in rated" :key="mod.matcher"
       :class="[$style.mod, { 'w-dim': mod.rating === 'ok' }]" data-death-mod>
@@ -22,6 +26,9 @@
     </div>
     <div v-if="run.match === 'likely'" :class="$style.note">{{ likelyNote }}</div>
   </template>
+  <div v-else-if="poe2" :class="$style.note">
+    The game doesn't log a waystone's mods. Price check a waystone before opening it to have them kept.
+  </div>
   <div v-else :class="$style.note">
     The game doesn't log a map's mods. Keep its mod list open at the top right to have them read,
     or press <WKbd :keys="hotkey" /> on a map before opening it.
@@ -29,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { WKbd } from '../ui'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import { findMapModsConfig } from '../map-mods/check'
@@ -38,12 +45,16 @@ import { fillRoll, modRatings, RATE_TITLE, setModRatings, withModRating } from '
 import WRateChip from '../ui/WRateChip.vue'
 import type { CheckedMod, ModRating } from '../map-mods/rules'
 import { rateSavedMods } from '../map-mods/data'
+import { activeGame } from '../game'
 import { shortTime } from './death-log'
 import type { RunRecord } from './death-log'
 
 const props = defineProps<{ run: RunRecord | null }>()
 
-const config = computed(() => findMapModsConfig())
+// PoE 2: waystone mods are rated with PoE 2 Map mods' ratings (poe2/Poe2DeathMods.vue).
+const poe2 = activeGame.value === 'poe2'
+const Poe2DeathMods = defineAsyncComponent(() => import('./poe2/Poe2DeathMods.vue'))
+const config = computed(() => poe2 ? null : findMapModsConfig())
 const profileName = computed(() => config.value ? activeProfile(config.value).name : '')
 const hotkey = computed(() => config.value?.hotkey ?? 'Alt + M')
 
@@ -60,6 +71,10 @@ const checkedText = computed(() => {
 
 const likelyNote = computed(() => {
   const n = props.run?.candidates ?? 1
+  if (props.run?.byTier && poe2) {
+    const others = n > 1 ? ` You checked ${n} that fit, so it may not be the one you opened.` : ''
+    return `A waystone doesn't name its map, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}waystone you checked before entering.${others}`
+  }
   if (props.run?.byTier) return `The map you copied had no area name, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}map you checked before entering.`
   return n > 1
     ? `You checked ${n} maps that fit. This is the last one checked before you entered, so it may not be the one you opened.`

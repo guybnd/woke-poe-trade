@@ -2,19 +2,21 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { execFile } from 'child_process'
 import { app } from 'electron'
+import { pobFlavour } from './pob-game'
 
 // Path of Building has no "open this file" argument: whatever it gets on the
 // command line goes to its pob:// web importer, and a file path just opens an
 // empty build. What it does do on start is reopen the build named in the
 // <Mode> element of its Settings.xml. So to open a build we point that element
 // at the file, then start PoB with no arguments.
+// PoE 2 has its own PoB, with its own folders and names (pob-game.ts).
 
-const EXE_NAME = 'Path of Building.exe'
-
-// PoB Community registers pob:// for itself; its open command names the exe.
+// PoB Community registers pob:// (PoE 2's: pob2://) for itself; its open
+// command names the exe.
 async function exeFromRegistry (): Promise<string | null> {
   if (process.platform !== 'win32') return null
-  for (const key of ['HKCU\\Software\\Classes\\pob\\shell\\Open\\command', 'HKCR\\pob\\shell\\Open\\command']) {
+  const scheme = pobFlavour().protocol
+  for (const key of [`HKCU\\Software\\Classes\\${scheme}\\shell\\Open\\command`, `HKCR\\${scheme}\\shell\\Open\\command`]) {
     const out = await new Promise<string>(resolve => {
       execFile('reg', ['query', key, '/ve'], { windowsHide: true, timeout: 5000 }, (err, stdout) => resolve(err ? '' : stdout))
     })
@@ -45,11 +47,12 @@ export async function findPobExe (configured?: string): Promise<string | null> {
   // Explorer's "Copy as path" wraps the path in quotes.
   if (configured) configured = configured.replace(/^"(.*)"$/, '$1')
   if (configured) return (await exists(configured)) ? configured : null
+  const { appFolder, exe } = pobFlavour()
   const candidates = [
     await exeFromRegistry(),
-    path.join(app.getPath('appData'), 'Path of Building Community', EXE_NAME),
-    process.env['ProgramFiles(x86)'] ? path.join(process.env['ProgramFiles(x86)'], 'Path of Building Community', EXE_NAME) : null,
-    process.env.ProgramFiles ? path.join(process.env.ProgramFiles, 'Path of Building Community', EXE_NAME) : null
+    path.join(app.getPath('appData'), appFolder, exe),
+    process.env['ProgramFiles(x86)'] ? path.join(process.env['ProgramFiles(x86)'], appFolder, exe) : null,
+    process.env.ProgramFiles ? path.join(process.env.ProgramFiles, appFolder, exe) : null
   ]
   for (const c of candidates) {
     if (c && await exists(c)) return c
@@ -62,7 +65,7 @@ export async function findPobExe (configured?: string): Promise<string | null> {
 export async function pobSettingsPath (exe: string): Promise<string> {
   const dir = path.dirname(exe)
   return (await exists(path.join(dir, 'installed.cfg')))
-    ? path.join(app.getPath('documents'), 'Path of Building', 'Settings.xml')
+    ? path.join(app.getPath('documents'), pobFlavour().docsFolder, 'Settings.xml')
     : path.join(dir, 'Settings.xml')
 }
 
@@ -71,18 +74,20 @@ function escapeAttr (text: string): string {
 }
 
 // Settings.xml with its <Mode> pointing at the build; everything else kept.
-export function withBuildMode (settingsXml: string | null, buildFile: string, buildName: string): string {
+// root: PoB's root element (PoE 2's PoB reads only PathOfBuilding2).
+export function withBuildMode (settingsXml: string | null, buildFile: string, buildName: string, root = pobFlavour().root): string {
+  const open = new RegExp(`<${root}\\b[^>]*>`)
   const mode = '<Mode mode="BUILD">\n' +
     `\t\t<Arg string="${escapeAttr(buildFile.replace(/\\/g, '/'))}"/>\n` +
     `\t\t<Arg string="${escapeAttr(buildName)}"/>\n` +
     '\t</Mode>'
-  if (settingsXml && /<PathOfBuilding\b[^>]*>/.test(settingsXml)) {
+  if (settingsXml && open.test(settingsXml)) {
     if (/<Mode\b[^>]*\/>|<Mode\b[^>]*>[\s\S]*?<\/Mode>/.test(settingsXml)) {
       return settingsXml.replace(/<Mode\b[^>]*\/>|<Mode\b[^>]*>[\s\S]*?<\/Mode>/, () => mode)
     }
-    return settingsXml.replace(/<PathOfBuilding\b[^>]*>/, open => `${open}\n\t${mode}`)
+    return settingsXml.replace(open, tag => `${tag}\n\t${mode}`)
   }
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<PathOfBuilding>\n\t${mode}\n</PathOfBuilding>\n`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<${root}>\n\t${mode}\n</${root}>\n`
 }
 
 export async function pointPobAtBuild (exe: string, buildFile: string): Promise<void> {
@@ -94,8 +99,9 @@ export async function pointPobAtBuild (exe: string, buildFile: string): Promise<
     // Only a missing file starts fresh: a locked or unreadable one would lose PoB's settings.
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`Couldn't read PoB's Settings.xml: ${(e as Error).message}`)
   }
-  if (xml != null && xml.trim() && !/<PathOfBuilding\b/.test(xml)) throw new Error(`PoB's Settings.xml at ${settings} doesn't look like PoB's; left as it is.`)
+  const { root } = pobFlavour()
+  if (xml != null && xml.trim() && !new RegExp(`<${root}\\b`).test(xml)) throw new Error(`PoB's Settings.xml at ${settings} doesn't look like PoB's; left as it is.`)
   const name = path.basename(buildFile).replace(/\.xml$/i, '')
   await fs.mkdir(path.dirname(settings), { recursive: true })
-  await fs.writeFile(settings, withBuildMode(xml, buildFile, name), 'utf8')
+  await fs.writeFile(settings, withBuildMode(xml, buildFile, name, root), 'utf8')
 }

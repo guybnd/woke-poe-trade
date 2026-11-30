@@ -72,6 +72,12 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
   if (type === 'Currency' && !rows.some(r => r.name === 'Divine Orb')) {
     rows.push({ name: 'Divine Orb', chaos: chaosPerDivine })
   }
+  // So is the Exalted Orb (PoE 2's everyday price unit, the Market's): from
+  // the reply's own rate when its row is missing.
+  const exaltsPerDivine = reply.core?.rates?.exalted
+  if (type === 'Currency' && exaltsPerDivine && exaltsPerDivine > 0 && !rows.some(r => r.name === 'Exalted Orb')) {
+    rows.push({ name: 'Exalted Orb', chaos: toChaos(1 / exaltsPerDivine, chaosPerDivine) })
+  }
   return rows.length ? rows : null
 }
 

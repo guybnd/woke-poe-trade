@@ -186,7 +186,7 @@ import { runUpdateCheck } from '../settings/update-check'
 import { ICON_TOOL_NAMES, iconFor, parseWidgetTitle } from '../tab-bar/tools'
 import { pastedItemText } from './pasted-item'
 import { holdPricesForSearch, useSearchSnapshot } from '../market/price-index'
-import { MARKET_TRACKER_TYPE, marketSearchRequest } from '../market/widget'
+import { MARKET_TRACKER_TYPE, marketSearchRequest, marketState } from '../market/widget'
 import type { MarketTrackerWidget } from '../market/widget'
 import { isThin, itemKey, thinTitle } from '../market/types'
 import { savedStep } from '../price-insight/ninja-trust'
@@ -1688,11 +1688,14 @@ function extraThen (v: PriceItem): number | null {
   return extraPrices.value[`${v.name}\u0000${v.variant}`] ?? null
 }
 function isWatched (item: PriceItem) {
-  return tracker.value?.watchlist?.some(w => itemKey(w) === key(item)) ?? false
+  const t = tracker.value
+  return (t && marketState(t).watchlist)?.some(w => itemKey(w) === key(item)) ?? false
 }
 function toggleWatch (item: PriceItem) {
-  const w = tracker.value
-  if (!w) return
+  const t = tracker.value
+  if (!t) return
+  // This game's watchlist (PoE 2 keeps its own).
+  const w = marketState(t, true)
   if (!w.watchlist) w.watchlist = []
   if (isWatched(item)) w.watchlist = w.watchlist.filter(x => itemKey(x) !== key(item))
   else w.watchlist.push({ type: item.type, name: item.name, variant: item.variant })

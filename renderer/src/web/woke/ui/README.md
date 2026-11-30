@@ -39,7 +39,7 @@ art wherever the game has it, readable fonts (nothing under 11px).
 | Spacing | `--w-s1`…`--w-s6` = 4, 8, 12, 16, 20, 24 px. `--w-pad` 12 is the panel's side padding. |
 | Radius | `--w-r-sm` 4, `--w-r-md` 6, both 2 in the game look; `--w-r-pill` for badges only. (`--w-radius`/`--w-radius-sm` are aliases.) No literal radii. |
 | Game look parts | `--w-frame`, `--w-frame-hi`, `--w-frame-lit`, `--w-frame-shadow` (bronze edges), `--w-gold`, `--w-gold-hi` (label text), `--w-bevel`, `--w-bevel-shadow`, `--w-bevel-primary`, `--w-pressed`, `--w-pressed-shadow`, `--w-well`, `--w-well-line`, `--w-well-shadow`, `--w-chip-line`, `--w-chip-ground`, `--w-chip-on`, `--w-head-ground`, `--w-gold-fade`, `--w-row-fade`, `--w-bad-line`/`-fg`/`-ground`. The plain look resets them to neutral values, so a rule using them never shows bronze in Modern or Classic. |
-| Item colours | `--w-r-*` rarities, `--w-mod-crafted`, `-fractured`, `-enchant`, `-scourge`, `-pseudo`, `-corrupted`. Same in every theme. |
+| Item colours | `--w-r-*` rarities, `--w-mod-crafted`, `-fractured`, `-desecrated`, `-enchant`, `-scourge`, `-pseudo`, `-corrupted`. Same in every theme. |
 | Density | `--w-row-h` 28, 24 when `<html data-woke-density="compact">`. |
 | Motion | `--w-dur-in` 120ms, `--w-dur-out` 80ms, `--w-ease`, `--w-rise`; all zero under reduced motion. `.w-enter` plays the open animation, `.w-flash` flashes a changed value once. |
 | Icons | `--w-icon-sm/md/lg` = 16, 20, 24 px. |

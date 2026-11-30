@@ -105,6 +105,8 @@ import { dockIconEl, showWithOverlay } from '../dock/dock'
 import type { DockMenuAction } from '../dock/dock'
 import { countNewMap, isFarmedMap } from '../shared/map-areas'
 import { usePriceIndex } from '../market/price-index'
+import { isPoe2Data } from '@/assets/data'
+import type { Poe2Drops } from './poe2/drops'
 import { searchPrices, typeLabel } from '../search/search'
 import { onGameLog } from '../shared/game-log'
 import { useZone } from '../shared/zone'
@@ -129,6 +131,11 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 
 const zone = useZone()
 const prices = usePriceIndex()
+// PoE 2: names from its item data and maps from its area table, as their own chunk.
+const poe2 = shallowRef<Poe2Drops | null>(null)
+if (isPoe2Data()) {
+  import('./poe2/drops').then(m => { poe2.value = m.loadPoe2Drops() }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
+}
 const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const searchBox = shallowRef<HTMLElement | null>(null)
@@ -145,7 +152,8 @@ const stripHint = computed(() => {
 })
 
 // Not while levelling: nothing here is about the campaign.
-const dockShow = computed(() => zone.kind !== 'campaign')
+// PoE 2's act ids (G1_1) aren't PoE 1's, so its area table says.
+const dockShow = computed(() => isPoe2Data() ? !(poe2.value?.isCampaign(zone.areaId) ?? false) : zone.kind !== 'campaign')
 
 // Tiles wrap after eight; never narrower than the hint under them.
 const cardWidth = computed(() => {
@@ -185,8 +193,10 @@ interface Result { type: string, name: string, label: string, hint: string }
 const results = computed<Result[]>(() => {
   const q = query.value.trim()
   if (!q) return []
-  const found: Result[] = searchPrices(prices.raw.value?.items ?? [], q, { limit: 6 })
-    .map(g => ({ type: g.type, name: g.name, label: g.name, hint: typeLabel(g.type) }))
+  const found: Result[] = isPoe2Data()
+    ? poe2.value?.search(q, 6) ?? []
+    : searchPrices(prices.raw.value?.items ?? [], q, { limit: 6 })
+        .map(g => ({ type: g.type, name: g.name, label: g.name, hint: typeLabel(g.type) }))
   if (!found.some(r => r.name.toLowerCase() === q.toLowerCase())) {
     found.push({ type: '', name: q, label: `Count "${q}" by that name`, hint: 'Any text' })
   }
@@ -257,7 +267,7 @@ onGameLog((lines) => {
   if (!props.config.autoCountMaps) return
   let changed = false
   for (const { ev } of lines) {
-    if (ev?.kind !== 'area' || !isFarmedMap(ev.areaId)) continue
+    if (ev?.kind !== 'area' || !(isPoe2Data() ? poe2.value?.isMap(ev.areaId) ?? false : isFarmedMap(ev.areaId))) continue
     if (countNewMap(props.config, ev.areaId, ev.seed)) {
       changeMaps(props.config, 1)
       changed = true
@@ -273,7 +283,9 @@ const itemListener = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (!parsed) return
   const name = dropName(parsed)
   const line = findLine(props.config.items, name) ??
-    addLine(props.config, { type: prices.raw.value?.items.find(i => i.name === name)?.type ?? '', name })
+    addLine(props.config, { type: isPoe2Data() ? poe2.value?.typeOf(name) ?? '' : prices.raw.value?.items.find(i => i.name === name)?.type ?? '', name })
+  // PoE 2: a line added before its item data was in gets its type now (a unique's art and tooltip).
+  if (line && isPoe2Data() && !line.type) line.type = poe2.value?.typeOf(name) ?? ''
   if (line) bump(line)
 })
 onUnmounted(() => { itemListener.abort() })

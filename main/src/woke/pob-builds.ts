@@ -6,6 +6,8 @@ import { spawn } from 'child_process'
 import { app, shell } from 'electron'
 import { parseBuild, summarize } from './pob-parse'
 import { findPobExe, pobSettingsPath, pointPobAtBuild } from './pob-launch'
+import { activeGame } from './game'
+import { pobFlavour, rootTagRe } from './pob-game'
 import type { PobDetails, PobSummary } from './pob-parse'
 
 const MAX_BUILDS = 1000
@@ -23,8 +25,9 @@ export interface PobBuildEntry extends PobSummary {
 let pobBuildsDir: string | null = null
 
 export function defaultBuildsDir (): string {
-  // Both PoB Community and the original PoB use this folder by default.
-  return pobBuildsDir ?? path.join(app.getPath('documents'), 'Path of Building', 'Builds')
+  // Both PoB Community and the original PoB use this folder by default
+  // (PoE 2's PoB: Documents\Path of Building (PoE2)\Builds).
+  return pobBuildsDir ?? path.join(app.getPath('documents'), pobFlavour().docsFolder, 'Builds')
 }
 
 const XML_ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' }
@@ -178,26 +181,45 @@ export const LINK_RULES: Array<{ re: RegExp, raw: (id: string) => string }> = [
   { re: /^https?:\/\/(?:www\.)?poedb\.tw\/pob\/([\w-]+)\/?$/i, raw: id => `https://poedb.tw/pob/${id}/raw` }
 ]
 
-export function decodePobCode (code: string): string {
+// PoE 2's PoB imports from these (PoB PoE2's src/Modules/BuildSiteTools.lua).
+export const POE2_LINK_RULES: Array<{ re: RegExp, raw: (id: string) => string }> = [
+  { re: /^https?:\/\/(?:www\.)?pobb\.in\/(?:u\/[^/]+\/)?([\w-]+)\/?$/i, raw: id => `https://pobb.in/pob/${id}` },
+  { re: /^https?:\/\/(?:www\.)?pastebin\.com\/(?:raw\/)?(\w+)\/?$/i, raw: id => `https://pastebin.com/raw/${id}` },
+  { re: /^https?:\/\/(?:www\.)?pastebinp\.com\/(?:raw\/)?(\w+)\/?$/i, raw: id => `https://pastebinp.com/raw/${id}` },
+  { re: /^https?:\/\/(?:www\.)?maxroll\.gg\/poe2\/pob\/([\w-]+)\/?$/i, raw: id => `https://maxroll.gg/poe2/api/pob/${id}` },
+  { re: /^https?:\/\/(?:www\.)?poe2?\.ninja\/(?:poe2\/)?pob\/(\w+)\/?$/i, raw: id => `https://poe.ninja/poe2/pob/raw/${id}` },
+  { re: /^https?:\/\/(?:www\.)?poe2db\.tw\/pob\/([\w-]+)\/?$/i, raw: id => `https://poe2db.tw/pob/${id}/raw` }
+]
+
+const linkRules = () => activeGame() === 'poe2' ? POE2_LINK_RULES : LINK_RULES
+const LINK_SITES = {
+  poe1: 'pobb.in, poe.ninja, maxroll, pob.codes, pastebin, rentry, poedb',
+  poe2: 'pobb.in, poe.ninja, maxroll, poe2db, pastebin'
+}
+
+// In PoE 2 only PoE 2's PoB builds (<PathOfBuilding2>): PoE 2's PoB can't
+// open a PoE 1 build.
+export function decodePobCode (code: string, game = activeGame()): string {
   const clean = code.trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/')
   const notABuild = 'That code is not a Path of Building build'
   let xml: string
   // zlib's own message ("incorrect header check") means nothing to a player.
   try { xml = zlib.inflateSync(Buffer.from(clean, 'base64')).toString('utf8') } catch { throw new Error(notABuild) }
   if (!/<PathOfBuilding/.test(xml)) throw new Error(notABuild)
+  if (game === 'poe2' && !rootTagRe(pobFlavour('poe2')).test(xml)) throw new Error("That's a Path of Exile 1 build: PoE 2's Path of Building can't open it")
   return xml
 }
 
 async function fetchCode (input: string): Promise<string> {
   const text = input.trim()
-  for (const rule of LINK_RULES) {
+  for (const rule of linkRules()) {
     const m = rule.re.exec(text)
     if (!m) continue
     const res = await fetch(rule.raw(m[1]), { headers: { 'User-Agent': 'woke-poe-trade' } })
     if (!res.ok) throw new Error(`Couldn't download the build (${res.status})`)
     return await res.text()
   }
-  if (/^https?:\/\//i.test(text)) throw new Error('That site isn\'t one PoB imports from (pobb.in, poe.ninja, maxroll, pob.codes, pastebin, rentry, poedb); paste the code instead')
+  if (/^https?:\/\//i.test(text)) throw new Error(`That site isn't one PoB imports from (${LINK_SITES[activeGame()]}); paste the code instead`)
   return text
 }
 
@@ -404,7 +426,8 @@ const LIVE_MARK = 'Woke PoE Trade writes this file again on each read'
 // Read each time: PoB may have updated since (a new league's tree).
 async function latestTreeVersion (): Promise<string> {
   const exe = await findPobExe().catch(() => null)
-  const dirs = [exe ? path.dirname(exe) : null, process.env.APPDATA ? path.join(process.env.APPDATA, 'Path of Building Community') : null].filter((d): d is string => !!d)
+  const { appFolder, fallbackTree } = pobFlavour()
+  const dirs = [exe ? path.dirname(exe) : null, process.env.APPDATA ? path.join(process.env.APPDATA, appFolder) : null].filter((d): d is string => !!d)
   for (const dir of dirs) {
     try {
       const lua = await fs.readFile(path.join(dir, 'GameVersions.lua'), 'utf8')
@@ -413,7 +436,7 @@ async function latestTreeVersion (): Promise<string> {
       if (versions.length) return versions[versions.length - 1]
     } catch {}
   }
-  return '3_29'
+  return fallbackTree
 }
 
 // Undo of a delete: writes the build back, never over a file that's there.

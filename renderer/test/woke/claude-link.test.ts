@@ -171,7 +171,7 @@ describe('claude link in PoE 2', () => {
 
   it('offers only the tools with PoE 2 data, in its list order', () => {
     expect(tools().map(t => t.name)).toEqual([...POE2_TOOLS])
-    for (const gone of ['stash', 'net_worth', 'prices', 'pob_build', 'current_character', 'atlas_strategies', 'suggest_filter_change']) {
+    for (const gone of ['stash', 'net_worth', 'pob_build', 'current_character', 'atlas_strategies', 'suggest_filter_change']) {
       expect(tools().some(t => t.name === gone)).toBe(false)
     }
   })
@@ -188,6 +188,16 @@ describe('claude link in PoE 2', () => {
     expect((await run('price_checks', { league: 'Settlers' })).checks).toEqual([])
     expect((await run('last_item')).lastPriceCheck.label).toBe('Expert Bow')
     expect(await run('status')).toMatchObject({ game: 'Path of Exile 2', league: 'Rise of the Abyssal' })
+  })
+
+  it('reads PoE 2 prices in its own league, with exalts', async () => {
+    const asked: unknown[] = []
+    const items = [{ type: 'Currency', name: 'Exalted Orb', variant: '', chaos: 0.01 }, { type: 'Currency', name: 'Divine Orb', variant: '', chaos: 2.5 }]
+    const d = { ...deps(), op: async (name: string, a: any) => { if (name === 'market-latest') { asked.push(a.league); return [{ ts: 1, divine: 2.5, items }] } return null } }
+    const out = await poe2Tools(buildTools(d), d).find(t => t.name === 'prices')!.run({ name: 'Divine Orb' }) as any
+    expect(asked).toEqual(['Rise of the Abyssal', 'Rise of the Abyssal'])
+    expect(out.exaltInChaos).toBe(0.01)
+    expect(out.matches[0]).toMatchObject({ name: 'Divine Orb', chaos: 2.5, exalts: 250 })
   })
 
   it('lists the PoE 2 saved searches, never the PoE 1 ones', async () => {

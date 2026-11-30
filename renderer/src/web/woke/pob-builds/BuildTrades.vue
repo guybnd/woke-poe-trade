@@ -36,13 +36,16 @@ import { cleanPath } from '../shared/saved-tree'
 import { WButton, WEmpty, WSelect, agoPhrase, openMenu } from '../ui'
 import { TRADE_SEARCHES_TYPE, ensureFolder, hotkeyTarget, linkableFolders, pinnedFirst, searchesIn, sortEntries } from '../trade-searches/widget'
 import type { TradeSearchEntry, TradeSearchesWidget } from '../trade-searches/widget'
+import { gameList, gameListRead } from '../trade-searches/game-list'
 import type { PobBuildEntry, PobBuildsWidget } from './widget'
 
 const props = defineProps<{ config: PobBuildsWidget, entry: PobBuildEntry }>()
 
 const searches = computed(() => AppConfig<TradeSearchesWidget>(TRADE_SEARCHES_TYPE))
 
-const folders = computed(() => searches.value ? linkableFolders(searches.value) : [])
+// This game's saved searches (PoE 2 keeps its own list).
+const own = computed(() => searches.value ? gameListRead(searches.value) : undefined)
+const folders = computed(() => own.value ? linkableFolders(own.value) : [])
 
 const folder = computed(() => {
   const name = cleanPath(props.config.tradeFolders?.[props.entry.relPath])
@@ -56,7 +59,7 @@ const folderOptions = computed(() => [
 
 // The linked folder and every folder under it.
 const found = computed(() => {
-  const w = searches.value
+  const w = own.value
   return w && folder.value ? searchesIn(w.entries, folder.value) : []
 })
 const list = computed(() => pinnedFirst(sortEntries(found.value.map(f => f.entry), 'opened')))
@@ -76,7 +79,7 @@ function link (name: string) {
 function makeFolder () {
   const w = searches.value
   if (!w) return
-  link(ensureFolder(w, props.entry.name).name)
+  link(ensureFolder(gameList(w), props.entry.name).name)
 }
 
 // The Trade searches window opens it, as its own hotkeys do.
