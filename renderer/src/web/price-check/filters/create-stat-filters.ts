@@ -344,7 +344,9 @@ export function calculatedStatToFilter (
       reminderText: sources[0].stat.stat.reminderText,
       sources: sources,
       option: {
-        value: sources[0].contributes!.value
+        // woke: a PoE 2 option line can carry a number too ("+2 to Level of
+        // all Arc Skills"): the option is the line's own value (Arc), not the roll.
+        value: (isPoe2Data() ? sources[0].stat.translation.value : undefined) ?? sources[0].contributes!.value
       },
       disabled: false
     }

@@ -4061,3 +4061,8 @@
 {"namespace":"UNIQUE","unique":{"base":"Ring"},"icon":"%NOT_FOUND%","tags":[],"w":1,"h":1}
 {"namespace":"UNIQUE","unique":{"base":"Shaman Mantle"},"icon":"%NOT_FOUND%","tags":["str_int_armour","maraketh_basetype"],"w":2,"h":3}
 {"namespace":"UNIQUE","unique":{"base":"Runemastered Shaman Mantle"},"icon":"%NOT_FOUND%","tags":["str_int_armour","maraketh_basetype","runeforged"],"w":2,"h":3}
+{"name":"Eshtera's Path","refName":"Eshtera's Path","namespace":"UNIQUE","unique":{"base":"Ring"},"icon":""}
+{"name":"Safrin's Resolve","refName":"Safrin's Resolve","namespace":"UNIQUE","unique":{"base":"Ring"},"icon":""}
+{"name":"Zaida's Longevity","refName":"Zaida's Longevity","namespace":"UNIQUE","unique":{"base":"Ring"},"icon":""}
+{"name":"Reverie","refName":"Reverie","namespace":"UNIQUE","unique":{"base":"Shaman Mantle"},"icon":""}
+{"name":"Soul Core of Vizoma","refName":"Soul Core of Vizoma","namespace":"ITEM","icon":""}
