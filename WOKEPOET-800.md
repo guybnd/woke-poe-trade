@@ -29,6 +29,40 @@ history:
     to: Ready
     user: Agent
     date: '2026-11-30T14:49:20.126Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up (Guy: "check if we can make poe2 work as well"): official OAuth
+      API checked from pathofexile.com/developer/docs (2026-11-30). This
+      replaces "Ways forward" 2 and 3 in the body.
+
+      - Account Stashes is "PoE1 only": `GET /stash[/<realm>]/<league>` takes
+      realm xbox or sony only. Public and guild stashes are PoE 1 only too. No
+      PoE 2 stash in any official API.
+
+      - Account Characters supports poe2: `GET /character/poe2` and
+      `/character/poe2/<name>` (equipment, inventory, passives), scope
+      account:characters.
+
+      - A desktop app needs a public client: PKCE, 127.0.0.1 redirect, 10 h
+      access and 7 day refresh tokens, shared rate limit, and an "unverifiable"
+      warning shown to the user. User-Agent must be `OAuth <clientId>/<version>
+      (contact: ...)`.
+
+      - Registration: "We are currently unable to process new applications."
+      Guy's account owns no app; only poe.ninja is authorised on it.
+
+      - The docs say using endpoints outside the docs is against ToS 7i. The PoE
+      1 reader already relies on such endpoints: character-window, /api/stash
+      and trade history.
+
+      Verdict: PoE 2 Net worth from the stash is NO by any official route.
+      What's left: the sales log via /api/trade2/history, characters only if GGG
+      reopens registration, or reading stash tabs on screen (OCR, a big build).
+    date: '2026-11-30T14:55:33.749Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-11-30t14-55-33-749z
 needsAction: null
 ---
 Wave 1 of the PoE 2 plan, brief F5. Spike, nothing ships.
