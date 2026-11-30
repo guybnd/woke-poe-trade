@@ -46,6 +46,14 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T22:43:33.412Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T22:54:14.623Z'
+    comment: >-
+      Follow-up PR 1287 merged: on Map history's All range, sales rows only
+      count this league's maps, and the label says "sales from this league".
+      https://github.com/guybnd/woke-poe-trade/pull/1287
+    id: a-2026-11-30t22-54-14-623z
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1265'
