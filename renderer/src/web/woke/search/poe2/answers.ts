@@ -57,4 +57,4 @@ const REFORGE: LookupCard = {
   actions: [{ label: 'poe2wiki', url: `${GAME_PROFILES.poe2.wiki}Reforging_Bench` }]
 }
 
-export const provider: Poe2SearchProvider = { id: 'answers', lookup: () => poe2Answers }
+export const provider: Poe2SearchProvider = { id: 'answers', order: 40, lookup: () => poe2Answers }
