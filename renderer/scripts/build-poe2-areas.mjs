@@ -4,8 +4,9 @@
 // what kind of place a player entered without a list of names in code.
 //
 // Only the areas the tools need: acts, interludes, towns, hideouts, waystone
-// maps (unique ones and towers too), the Realmgate, the Reliquary Vault and
-// boss arenas ('pinnacle' when the game tags it so, 'boss' for the rest). The 1.0 swap (WOKEPOET-736) is a
+// maps (unique ones and towers too), the Realmgate, the Reliquary Vault, boss
+// arenas ('pinnacle' when the game tags it so, 'boss' for the rest), trials
+// and league areas. Left out: test worlds, the world map screens, sky hubs. The 1.0 swap (WOKEPOET-736) is a
 // rerun of this script on the new export.
 //
 //   curl -o world_areas.json https://repoe-fork.github.io/poe2/world_areas.json
@@ -36,9 +37,16 @@ export function kindOf (a) {
   // Opened with a key, not a waystone, like PoE 1's vaults.
   if (id === 'MapVoidReliquary') return 'vault'
   if (/^MapUnique|^Map_/.test(id)) return 'unique-map'
+  // Trials: entered in the campaign and again at endgame (Sekhemas floors,
+  // Trial of Chaos, Trial of the Ancestors), so they're never 'act'.
+  if (/^Sanctum_|^G2_13$|^G3_10(_|$)|^G4_4_3$/.test(id)) return 'trial'
   if (/^Map[A-Z]/.test(id) && tags.includes('map')) return 'map'
   if (/^G\d+_(?!town|WorldMap)/.test(id) && a.act >= 1 && a.act <= 5) return 'act'
   if (/^P\d+_(?!Town)/.test(id) && a.act === INTERLUDE_ACT) return 'interlude'
+  // League areas: Expedition logbooks and their islands, Simulacrum, Abyss
+  // depths, Breach's hive, Incursion's temple, Precursor vaults. Some sit in the
+  // campaign too (they keep their act).
+  if (/^(Expedition(LogBook|SubArea)_|Delirium_|Abyss_|ChayulaLeague|Incursion|PrecursorVault$|EndgameDoodad_)/.test(id)) return 'league'
   return null
 }
 
@@ -52,21 +60,25 @@ export function buildAreas (worldAreas, version) {
     if (!kind) continue
     const tags = [...(a.tags ?? []), ...(a.area_type_tags ?? [])]
     const row = { name, kind, level: a.area_level }
-    if (kind === 'act' || (kind === 'town' && a.act >= 1 && a.act <= 5)) row.act = a.act
+    if (kind === 'act' || ((kind === 'town' || kind === 'league' || kind === 'trial') && a.act >= 1 && a.act <= 5)) row.act = a.act
     if (kind === 'interlude' || (kind === 'town' && a.act === INTERLUDE_ACT)) {
       const m = /^P(\d+)_/.exec(a.id)
       if (m) row.interlude = Number(m[1])
     }
     if (kind === 'town' && a.act === ENDGAME_ACT) row.endgame = true
-    if (kind === 'map' && (tags.includes('map_tower') || /^MapPrecursorTower/.test(a.id))) row.tower = true
+    if ((kind === 'map' || kind === 'unique-map') && (tags.includes('map_tower') || /^MapPrecursorTower/.test(a.id))) row.tower = true
     if (a.has_waypoint && (kind === 'act' || kind === 'interlude')) row.waypoint = true
     areas[a.id] = row
   }
+  // Named areas a player could be in that no rule took: a new game version may
+  // have added a kind (an Act 5, new interludes). The script prints them.
+  const skipped = rows.filter(a => a.id && String(a.name ?? '').trim() && !UNUSED.test(a.name) && a.area_level > 0 && !areas[a.id]).map(a => a.id)
   const sorted = Object.fromEntries(Object.entries(areas).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
   return {
     source: 'RePoE PoE 2 export of WorldAreas (https://repoe-fork.github.io/poe2/world_areas.json)',
     version,
-    areas: sorted
+    areas: sorted,
+    skipped
   }
 }
 
@@ -76,7 +88,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.error('usage: node scripts/build-poe2-areas.mjs <world_areas.json> <game version>')
     process.exit(1)
   }
-  const out = buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
+  const { skipped, ...out } = buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
   // One area a line: small diffs when the game changes.
   const lines = Object.entries(out.areas).map(([id, row]) => `    ${JSON.stringify(id)}: ${JSON.stringify(row)}`)
   const text = `{\n  "source": ${JSON.stringify(out.source)},\n  "version": ${JSON.stringify(out.version)},\n  "areas": {\n${lines.join(',\n')}\n  }\n}\n`
@@ -84,4 +96,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const kinds = {}
   for (const row of Object.values(out.areas)) kinds[row.kind] = (kinds[row.kind] ?? 0) + 1
   console.log(`${Object.keys(out.areas).length} areas`, kinds)
+  // Check these after a game update: anything a tool needs gets a rule above.
+  console.log(`left out (${skipped.length}): ${skipped.join(' ')}`)
 }

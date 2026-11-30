@@ -1,5 +1,6 @@
 // PoE 2's areas by the id Client.txt logs ('Generating level 1 area "G1_1"'):
-// acts, interludes, towns, hideouts, waystone maps and boss arenas, read from
+// acts, interludes, towns, hideouts, waystone maps, boss arenas, trials and
+// league areas, read from
 // data/poe2/areas.json (built by scripts/build-poe2-areas.mjs, WOKEPOET-729 F4).
 //
 // PoE 2 only: the file is fetched the first time a PoE 2 tool asks, never in
@@ -11,20 +12,20 @@ import { isPoe2Data } from '../index'
 export type Poe2AreaKind =
   | 'act' | 'interlude' | 'town' | 'hideout'
   | 'map' | 'unique-map' | 'vault' | 'hub'
-  | 'boss' | 'pinnacle'
+  | 'boss' | 'pinnacle' | 'trial' | 'league'
 
 export interface Poe2Area {
   name: string
   kind: Poe2AreaKind
   // Monster level.
   level: number
-  // Acts 1-4 (zones and their town).
+  // The act (campaign zones, act towns, and trials or league areas met in an act).
   act?: number
   // Interludes 1-3 (zones and their town).
   interlude?: number
   // The endgame town.
   endgame?: true
-  // A Precursor Tower (a map that reveals the Atlas around it).
+  // A Precursor Tower.
   tower?: true
   // A campaign zone with a waypoint.
   waypoint?: true

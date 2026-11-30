@@ -2,7 +2,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
-// @ts-expect-error plain .mjs build script
 import { buildAreas, kindOf } from '../../scripts/build-poe2-areas.mjs'
 
 describe('PoE 2 areas', () => {
@@ -26,6 +25,9 @@ describe('PoE 2 areas', () => {
     expect(areas.get('MapPrecursorTowerDesert')?.tower).toBe(true)
     expect(areas.kind('MapUberBoss_Monolith')).toBe('pinnacle')
     expect(areas.isBossArena('MapUberBoss_IronCitadel')).toBe(true)
+    expect(areas.isCampaign('G3_10')).toBe(false)
+    expect(areas.kind('Sanctum_3')).toBe('trial')
+    expect(areas.get('ExpeditionSubArea_Kalguur_Act2')).toMatchObject({ kind: 'league', act: 2 })
     expect(areas.get('constructor')).toBeUndefined()
     expect(areas.get('Nowhere')).toBeUndefined()
     // Loaded once.
@@ -54,7 +56,10 @@ describe('build-poe2-areas', () => {
     expect(kindOf(row('HideoutCave'))).toBe('hideout')
     expect(kindOf(row('MapAugury', { act: 10, tags: ['map'] }))).toBe('map')
     expect(kindOf(row('MapUberBoss_Ritual', { act: 10, tags: ['map'], area_type_tags: ['map', 'pinnacle_boss'] }))).toBe('pinnacle')
-    expect(kindOf(row('Sanctum_1', { act: 2 }))).toBe(null)
+    expect(kindOf(row('Sanctum_1', { act: 2 }))).toBe('trial')
+    expect(kindOf(row('G3_10', { act: 3 }))).toBe('trial')
+    expect(kindOf(row('ExpeditionLogBook_Reef', { act: 10 }))).toBe('league')
+    expect(kindOf(row('G_login', { is_town: true }))).toBe(null)
   })
 
   it('drops unused areas and trims names', () => {
@@ -64,5 +69,6 @@ describe('build-poe2-areas', () => {
     ], '0.5')
     expect(out.areas).toEqual({ P2_3: { name: 'Sel Khari Sanctuary', kind: 'interlude', level: 1, interlude: 2, waypoint: true } })
     expect(out.version).toBe('0.5')
+    expect(out.skipped).toEqual([])
   })
 })
