@@ -3,6 +3,8 @@
 // leaves it out. Every group starts Folded. Set in the palette's cog and in
 // Settings > Search.
 import { matchRank } from './search'
+// Static for now (PR 1232): two small group lists.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import { POE2_ITEM_GROUPS, POE2_MOD_GROUP } from './poe2/groups'
 
 export type GroupMode = 'open' | 'folded' | 'off'
