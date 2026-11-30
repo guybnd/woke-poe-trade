@@ -6,6 +6,7 @@ import type { BaseType } from '@/assets/data'
 import { canPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
 import { refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
+import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
@@ -39,6 +40,23 @@ function askForWiki () {
     .catch(e => { console.warn('[search] PoE 2 wiki data', e) })
 }
 
+// poe2db's mod tiers, for what a base can roll. Tried again a minute after a
+// failed load.
+const baseMods = shallowRef<Poe2Deps['baseMods'] | null>(null)
+let tiersAskedAt = 0
+function askForTiers () {
+  if (baseMods.value || Date.now() - tiersAskedAt < 60_000) return
+  tiersAskedAt = Date.now()
+  loadPoe2ModTiers()
+    .then(tiers => {
+      baseMods.value = (base) => {
+        const kind = tiers.kindOf({ name: base.name, category: base.craftable?.category ?? '', tags: base.tags })
+        return kind ? tiers.mods(kind) : []
+      }
+    })
+    .catch(e => { console.warn('[search] PoE 2 mod tiers', e) })
+}
+
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
 let askedAt = 0
 function askForPrices (ask: () => void) {
@@ -53,6 +71,7 @@ function makeLookup (): Lookup {
   const leagues = useLeagues()
   askForPrices(ninja.queuePricesFetch)
   askForWiki()
+  askForTiers()
   // Read here, so the results follow new prices and a league switch.
   const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
@@ -77,6 +96,7 @@ function makeLookup (): Lookup {
     prices,
     canPrice: (name, ns) => canPriceCheck(refForNamespace(name, ns), ITEM_BY_REF(ns as BaseType['namespace'], name)?.[0]),
     wiki: wiki.value ?? undefined,
+    baseMods: baseMods.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }

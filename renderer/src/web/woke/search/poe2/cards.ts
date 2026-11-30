@@ -10,6 +10,7 @@ import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
 import type { Poe2Kind } from './groups'
 import { isImageIcon } from '../lookups/types'
 import type { Poe2Gem, Poe2Stackable, Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
+import type { Poe2Mod } from '@/assets/data/poe2/mod-tiers'
 import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 
@@ -239,6 +240,9 @@ export interface Poe2Deps {
   prices: 'loaded' | 'loading' | 'none'
   // The price check can price it by name (item-price-check.ts canPriceCheck).
   canPrice: (name: string, namespace: string) => boolean
+  // The prefixes and suffixes a base rolls (assets/data/poe2/mod-tiers.ts),
+  // once that's loaded.
+  baseMods?: (base: Poe2Item) => Poe2Mod[]
   // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
   wiki?: {
     unique: (name: string) => Poe2UniqueInfo | undefined
@@ -333,6 +337,7 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     for (const m of entry.mods) bySlot.set(m.slots, [...bySlot.get(m.slots) ?? [], m.line])
     for (const [slots, lines] of bySlot) sections.push({ label: slots, text: lines })
   }
+  if (entry.kind === 'base' && deps.baseMods) sections.push(...modTierSections(deps.baseMods(entry.item)))
   const uniques = entry.kind === 'base' ? index.uniquesOn.get(entry.name) ?? [] : []
   if (uniques.length) {
     const rows = uniques.map(u => itemRow(u, 'UNIQUE', deps))
@@ -365,6 +370,29 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     actions,
     item
   }
+}
+
+// What a base can roll: each mod once, at its best tier, the commonest first
+// (spawn weight), with how many tiers it has and the item level the best needs.
+export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
+  const out: LookupSection[] = []
+  for (const gen of ['prefix', 'suffix'] as const) {
+    const best = new Map<string, { top: Poe2Mod, weight: number }>()
+    for (const m of mods) {
+      if (m.gen !== gen) continue
+      const b = best.get(m.family)
+      if (!b) best.set(m.family, { top: m, weight: m.weight })
+      else {
+        b.weight += m.weight
+        if (m.tier < b.top.tier) b.top = m
+      }
+    }
+    const rows = [...best.values()]
+      .sort((a, b) => b.weight - a.weight || a.top.text.localeCompare(b.top.text))
+      .map(({ top }) => ({ cells: [top.text.replace(/\n/g, ' / '), String(top.tiers), String(top.level)] }))
+    if (rows.length) out.push({ label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows } })
+  }
+  return out
 }
 
 const ATTR: Record<NonNullable<Poe2Gem['attr']>, string> = { strength: 'Strength', dexterity: 'Dexterity', intelligence: 'Intelligence' }

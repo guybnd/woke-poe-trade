@@ -2,12 +2,14 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery } from '@/web/woke/search/poe2/cards'
+import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery, modTierSections } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
 import { MOD_GROUP, chipOf } from '@/web/woke/search/groups'
 import { kindOf as menuKindOf, refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
 import type { Poe2ItemTextFile, Poe2UniqueFile } from '@/assets/data/poe2/wiki'
+import { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
+import type { Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
 
 const ITEMS: Poe2Item[] = readFileSync(join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l))
@@ -184,5 +186,28 @@ describe('PoE 2 cards with the wiki text', () => {
   })
   it('has no unique mod search without the wiki text', () => {
     expect(search('dodge roll avoids').filter(c => c.group === MOD_GROUP)).toEqual([])
+  })
+})
+
+describe('what a PoE 2 base can roll', () => {
+  const tiers = new Poe2ModTiers(read<Poe2ModTierFile>('mod-tiers.json'))
+  const baseMods = (base: Poe2Item) => {
+    const kind = tiers.kindOf({ name: base.name, category: base.craftable?.category ?? '', tags: base.tags })
+    return kind ? tiers.mods(kind) : []
+  }
+  it('lists prefixes and suffixes at their best tier', () => {
+    const card = search('ascetic garb', { baseMods }).find(c => c.name === 'Ascetic Garb')!
+    const pre = card.sections.find(s => s.label === 'Prefixes')!.table!
+    expect(pre.head).toEqual(['Best tier', 'Tiers', 'Item level'])
+    expect(pre.rows.length).toBeGreaterThan(3)
+    expect(card.sections.find(s => s.label === 'Suffixes')!.table!.rows.length).toBeGreaterThan(3)
+  })
+  it('lists each mod once, the commonest first', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'Life', level: 1, text: '+(10-20) to maximum Life', weight: 1000, tier: 3, tiers: 3 },
+      { name: 'b', gen: 'prefix', family: 'Life', level: 60, text: '+(80-90) to maximum Life', weight: 100, tier: 1, tiers: 3 },
+      { name: 'c', gen: 'prefix', family: 'Mana', level: 5, text: '+(5-9) to maximum Mana', weight: 200, tier: 1, tiers: 1 }
+    ])
+    expect(rows).toEqual([{ label: 'Prefixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows: [{ cells: ['+(80-90) to maximum Life', '3', '60'] }, { cells: ['+(5-9) to maximum Mana', '1', '5'] }] } }])
   })
 })
