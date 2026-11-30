@@ -32,14 +32,10 @@ export interface TradeSearchFolder {
   icon?: string
 }
 
-export interface TradeSearchesWidget extends Widget {
-  anchor: Anchor
-  enableHotkeys: boolean
+// The saved list: searches, folders and how the window shows them. PoE 1's is
+// the widget itself; PoE 2's is the widget's `poe2` (game-list.ts).
+export interface TradeSearchList {
   entries: TradeSearchEntry[]
-  // Open saved searches in the league picked in APT's settings (default on).
-  followLeague?: boolean
-  // Beep and flash when an open live search shows a new result (default off).
-  liveAlert?: boolean
   // The folder the price check's save box last saved to.
   lastFolder?: string
   // Folder order and icons (see TradeSearchFolder).
@@ -49,6 +45,17 @@ export interface TradeSearchesWidget extends Widget {
   // The rail's picked view ("all", "pinned", "recent", "live", "folder:<name>") and the list's sort.
   view?: string
   sort?: SearchSort
+}
+
+export interface TradeSearchesWidget extends Widget, TradeSearchList {
+  anchor: Anchor
+  enableHotkeys: boolean
+  // Open saved searches in the league picked in APT's settings (default on).
+  followLeague?: boolean
+  // Beep and flash when an open live search shows a new result (default off).
+  liveAlert?: boolean
+  // PoE 2's own saved list (game-list.ts gameList); PoE 1 never reads it.
+  poe2?: TradeSearchList
 }
 
 export type SearchSort = 'manual' | 'opened' | 'name' | 'count' | 'added'
@@ -82,7 +89,7 @@ export function searchesIn (entries: readonly TradeSearchEntry[], folder: string
 
 // Folders a build can link to: the user's order first, then every other
 // folder and parent folder A to Z, then "Uncategorized" if a search has no folder.
-export function linkableFolders (widget: Pick<TradeSearchesWidget, 'entries' | 'folders'>): string[] {
+export function linkableFolders (widget: Pick<TradeSearchList, 'entries' | 'folders'>): string[] {
   const listed = (widget.folders ?? []).map(f => cleanPath(f.name)).filter(Boolean)
   const all = allPaths([...listed, ...widget.entries.map(e => e.category)])
   const out = [...new Set([...listed, ...all])]
@@ -91,14 +98,14 @@ export function linkableFolders (widget: Pick<TradeSearchesWidget, 'entries' | '
 }
 
 // Folders in rail order: the user's order first, then any others by name.
-export function folderNames (widget: Pick<TradeSearchesWidget, 'entries' | 'folders'>): string[] {
+export function folderNames (widget: Pick<TradeSearchList, 'entries' | 'folders'>): string[] {
   const listed = (widget.folders ?? []).map(f => f.name)
   const seen = new Set(listed)
   const others = [...new Set(widget.entries.map(folderOf))].filter(n => !seen.has(n)).sort((a, b) => a.localeCompare(b))
   return [...listed, ...others]
 }
 
-export function folderIcon (widget: Pick<TradeSearchesWidget, 'folders'>, name: string): string | undefined {
+export function folderIcon (widget: Pick<TradeSearchList, 'folders'>, name: string): string | undefined {
   return widget.folders?.find(f => f.name === name)?.icon
 }
 
@@ -129,7 +136,7 @@ export function pinnedFirst (entries: TradeSearchEntry[]): TradeSearchEntry[] {
 }
 
 // Renames a folder (merging into one of that name if it exists). Returns the new name.
-export function renameFolder (widget: TradeSearchesWidget, from: string, to: string): string {
+export function renameFolder (widget: TradeSearchList, from: string, to: string): string {
   const name = to.trim()
   if (!name || name === from) return from
   for (const e of widget.entries) {
@@ -150,7 +157,7 @@ export function renameFolder (widget: TradeSearchesWidget, from: string, to: str
 }
 
 // Removes a folder; its searches go to Uncategorized.
-export function deleteFolder (widget: TradeSearchesWidget, name: string): void {
+export function deleteFolder (widget: TradeSearchList, name: string): void {
   for (const e of widget.entries) {
     if (folderOf(e) === name) e.category = ''
   }
@@ -161,7 +168,7 @@ export function deleteFolder (widget: TradeSearchesWidget, name: string): void {
 
 // Lists the folder in the rail order (adding it if it's only a category so far) and returns its record.
 // Uncategorized is never stored: it shows only while it holds searches.
-export function ensureFolder (widget: TradeSearchesWidget, name: string): TradeSearchFolder {
+export function ensureFolder (widget: TradeSearchList, name: string): TradeSearchFolder {
   const order = folderNames(widget).filter(n => n !== UNCATEGORIZED)
   if (!order.includes(name)) order.push(name)
   const byName = new Map((widget.folders ?? []).map(f => [f.name, f]))
@@ -169,7 +176,7 @@ export function ensureFolder (widget: TradeSearchesWidget, name: string): TradeS
   return widget.folders.find(f => f.name === name)!
 }
 
-export function moveFolder (widget: TradeSearchesWidget, name: string, by: -1 | 1): void {
+export function moveFolder (widget: TradeSearchList, name: string, by: -1 | 1): void {
   ensureFolder(widget, name)
   const list = widget.folders!
   const i = list.findIndex(f => f.name === name)
