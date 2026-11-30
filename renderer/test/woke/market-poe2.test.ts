@@ -29,6 +29,8 @@ function everyCategory () {
   return async (url: string) => {
     const type = new URL(`https://${url}`).searchParams.get('type')!
     if (type === 'Currency') return new Response(fixture('poe2-ninja/Currency.json'))
+    // PoE 2's Omen category is empty: its omens are in Ritual.
+    if (type === 'Omen') return new Response('nope', { status: 503 })
     const core = { primary: 'divine', rates: { chaos: 2.4, exalted: 250 } }
     if (type in POE2_ITEM_TYPES) {
       return new Response(JSON.stringify({ core, lines: [{ name: `${type} thing`, baseType: 'Base', primaryValue: 0.5, listingCount: 10 }] }))
@@ -41,11 +43,12 @@ describe('Market in PoE 2', () => {
   afterAll(() => Data.useGameData('poe1'))
 
   it('lists every PoE 2 category under its own group and name', async () => {
+    Data.useGameData('poe2')
     const blob = await loadPoe2Overviews('Rites', everyCategory(), store)
     const groups = categoryGroups(chunksOf(blob), POE2_MARKET)
     const types = groups.flatMap(g => g.categories.map(c => c.type))
     // Every category poe.ninja sends is listed, none twice, none under PoE 1's groups.
-    const sent = [...POE2_EXCHANGE_TYPES, ...Object.values(POE2_ITEM_TYPES)].map(t => typeForSlug(slugForType(t)))
+    const sent = [...POE2_EXCHANGE_TYPES.filter(t => t !== 'Omen'), ...Object.values(POE2_ITEM_TYPES)].map(t => typeForSlug(slugForType(t)))
     expect(types.sort()).toEqual([...new Set(sent)].sort())
     expect(groups.map(g => g.label)).toEqual(['General', 'Crafting', 'Equipment & gems'])
     const labels = Object.fromEntries(groups.flatMap(g => g.categories.map(c => [c.type, c.label])))
@@ -53,6 +56,7 @@ describe('Market in PoE 2', () => {
     expect(labels.Essence).toBe('Essences')
     expect(labels.SoulCores).toBe('Soul Cores')
     expect(labels.Delirium).toBe('Distilled Emotions')
+    expect(labels.Ritual).toBe('Omens')
     expect(labels.UncutGems).toBe('Uncut Gems')
     expect(labels.UniqueSanctumRelic).toBe('Unique Relics')
     // Every category the layout names is one poe.ninja sends.
