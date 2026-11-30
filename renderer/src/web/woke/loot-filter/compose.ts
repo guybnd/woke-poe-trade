@@ -4,7 +4,6 @@
 // Pure, so the tests run the same path the save does (store.ts compose).
 import { applyFlasks } from './flask-weights'
 import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts } from './special-gear'
-import { lineAt } from './weight-settings'
 import type { WeightSettings } from './weight-settings'
 import type { ItemEdit } from './currency-settings'
 import { parseFilterCopy } from './parse'
@@ -267,8 +266,9 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
 // Each special row's step from its points on the Gear line at this level.
 export function specialCaseEdits (w: WeightSettings, items: Record<string, ItemEdit>, level: number): Record<string, ItemEdit> {
   const out: Record<string, ItemEdit> = {}
-  const line = lineAt(w.need, level)
-  const loud = loudAt(line, w.loud)
+  const at = withLine(w, level)
+  const line = at.need
+  const loud = loudAt(line, at.loud)
   for (const r of SPECIAL_ROWS) {
     const e = items[r.name]
     if (w.caseOff?.includes(r.name)) { out[r.name] = { ...e, gone: true }; continue }
