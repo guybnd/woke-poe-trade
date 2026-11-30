@@ -31,7 +31,12 @@ describe('tools in PoE 2', () => {
   it('lists only the PoE 2 tools, and their windows count as off', async () => {
     const m = await load()
     m.hideForGame('poe2')
-    expect(m.MODULES.map(x => x.id).sort()).toEqual(['apt-item-info', 'apt-price-check', 'campaign', 'map-mods', 'regex-library', 'run-timer', 'trade', 'trade-searches'])
+    // Exactly the tools that list PoE 2 (each port adds 'poe2' to its games), so
+    // a new port doesn't have to edit a list here.
+    const ids = m.MODULES.map(x => x.id)
+    expect(ids).toEqual(expect.arrayContaining(['apt-item-info', 'apt-price-check', 'campaign', 'death-recap', 'loot-filter', 'map-mods', 'regex-library', 'trade', 'trade-searches']))
+    expect(m.MODULES.every(x => x.games?.includes('poe2'))).toBe(true)
+    expect(ids).not.toContain('atlas')
     const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }
     expect(m.isWidgetTypeOn(config, 'woke-atlas-strategies')).toBe(false)
     expect(m.isWidgetTypeOn(config, 'woke-regex-library')).toBe(true)
