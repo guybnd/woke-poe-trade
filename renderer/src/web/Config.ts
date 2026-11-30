@@ -2,6 +2,7 @@ import { reactive as deepReactive, shallowRef, toRaw, watch } from 'vue'
 import { configForDisk } from './woke/shared/config-disk'
 import { Host } from '@/web/background/IPC'
 import { isPoe2Data } from '@/assets/data'
+import { gamePath } from './woke/game-paths'
 import { HostConfig, ShortcutAction } from '@ipc/types'
 import type * as widget from './overlay/widgets'
 import { wokeGlobalShortcuts, wokeShortcutsFor } from './woke/shortcuts'
@@ -752,8 +753,9 @@ export function getConfigForHost (): HostConfig {
   return {
     shortcuts: filterAptShortcuts(config, actions),
     restoreClipboard: config.restoreClipboard,
-    clientLog: config.clientLog,
-    gameConfig: config.gameConfig,
+    // woke: PoE 2's own picks (woke/game-paths.ts).
+    clientLog: gamePath(config, 'clientLog', isPoe2Data() ? 'poe2' : 'poe1'),
+    gameConfig: gamePath(config, 'gameConfig', isPoe2Data() ? 'poe2' : 'poe1'),
     stashScroll: config.stashScroll,
     overlayKey: config.overlayKey,
     logKeys: config.logKeys,
