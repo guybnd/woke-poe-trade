@@ -231,6 +231,8 @@ import { isImageIcon } from './lookups/types'
 import type { Lookup, LookupAction, LookupCard, LookupContext } from './lookups/types'
 import { countdownLookup, currencyLookup, currencyNamer, webLookup } from './lookups/answers'
 import { keysLookup } from './lookups/keys'
+// Static for now (PR 1232); should move behind import() to keep PoE 2 out of PoE 1's startup JS.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import { poe2ItemsListed, poe2Lookups } from './poe2/registry'
 import { hotkeyFields } from '../settings/hotkey-fields'
 import { calcLookup } from './lookups/calc'
