@@ -6,6 +6,7 @@ import path from 'path'
 import { app, shell } from 'electron'
 import { gameInfo } from './game'
 import { renameRetrying } from './data-files'
+import { runningGames } from './game'
 
 export interface FilterFileEntry {
   name: string
@@ -99,16 +100,18 @@ export async function readFilter (args: { dir?: string, name: string, online?: b
 // Writes via a temp file so the game never reads a half-written filter.
 // `<name>.filter.bak` holds the untouched original when the editor
 // overwrites a filter in place.
-// `created`: the file wasn't there before. The game only lists filter files
-// it found at start-up (or on the refresh beside its filter list), so
-// "/itemfilter" for a new one fails with "Failed to load Item Filter".
+// `created`: the file wasn't there before and the game is running. The game
+// only lists filter files it found at start-up (or on the refresh beside its
+// filter list), so "/itemfilter" for a new one fails with "Failed to load
+// Item Filter". A game that starts later finds it.
 export async function writeFilter (args: { dir?: string, name: string, text: string }): Promise<{ path: string, created: boolean }> {
   const full = resolveFile(args?.dir, args?.name)
   if (typeof args.text !== 'string' || !args.text) throw new Error('Nothing to write')
-  const created = await fs.access(full).then(() => false, () => true)
+  const isNew = await fs.access(full).then(() => false, () => true)
   const tmp = full + '.tmp'
   await fs.writeFile(tmp, args.text, 'utf8')
   await renameRetrying(tmp, full)
+  const created = isNew && (await runningGames(3000).catch(() => [])).length > 0
   return { path: full, created }
 }
 
