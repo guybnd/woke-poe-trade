@@ -585,18 +585,19 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   // changes nothing, and the rank changes only once one is picked.
   const chip = page.locator('[data-rank-pick]').first()
   const base = (await chip.getAttribute('title'))!.split(':')[0]
-  const own = page.locator('[data-weights-own-ranks]')
+  // Your ranks: a count on Base rank whose hover names them (the list lives on Base ranks).
+  const own = page.locator(`[data-weights-own-ranks][title*="${base}"]`)
   await chip.click({ button: 'right' })
   await expect(page.locator('[data-rank-pick-menu]')).toHaveCount(0)
-  await expect(own).not.toContainText(base)
+  await expect(own).toHaveCount(0)
   await chip.click()
   const menu = page.locator('[data-rank-pick-menu]')
   await expect(menu.getByRole('menuitemradio')).toHaveCount(7)
-  await expect(own).not.toContainText(base)
+  await expect(own).toHaveCount(0)
   await overlay.snap('rare weights tab, rank menu')
   await menu.getByRole('menuitemradio', { name: /Don't care/ }).click()
   await expect(menu).toHaveCount(0)
-  await expect(own).toContainText(base)
+  await expect(own).toHaveCount(1)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
   // The Legend (Guy 2026-11-29): every look a rare can get, real bases per rank, and which edge wins.
