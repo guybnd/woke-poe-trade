@@ -39,7 +39,8 @@ Every line starts `YYYY/MM/DD HH:MM:SS <counter> <hex> [LEVEL Client <pid>] `. T
 
 Things a port has to know:
 
-- Count entries by the area line. The zone line repeats every time the world map closes.
+- Count entries by the area line. The zone line repeats every time the world map closes. Story, map log, run timeline and zone already cope; death recap does not (`death-log.ts` calls `onMap` again, and the widget re-reads the map's mods): give it a same-area, same-name guard when it's ported.
+- The screen list (`SCREENS` in `client-log.ts`) is closed: a screen name not in it (a new endgame panel, say) reads as a zone and renames the current one until the next scene line. Add names as logs show them.
 - PoE 2 campaign area ids look like `G1_4`, `G1_town`, `G2_1`, not PoE 1's `1_1_4`. `actFromAreaId` and `isTown` in `campaign/log-parse.ts` don't know them yet (the area data file, F4).
 - Hideout and endgame map area ids weren't in any sample. Verify with a real 1.0 log.
 - Main-side readers (`main/src/woke/game-log-range.ts`, the personal stash hideout check) still read `You have entered`, which PoE 2 doesn't log. They belong to PoE 1-only tools today.
