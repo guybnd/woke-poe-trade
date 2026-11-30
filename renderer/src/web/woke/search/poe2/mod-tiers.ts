@@ -6,6 +6,7 @@ import { shallowRef } from 'vue'
 import { loadPoe2ModTiers, template as modTemplate, type Poe2Gen, type Poe2Mod, type Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { modQueryWords, normText, startsWords, wordsOf } from '../mod-words'
 import type { Lookup, LookupCard, LookupTableRow } from '../lookups/types'
+import type { Poe2SearchProvider } from './registry'
 
 export const MOD_TIERS_GROUP = 'Mod tiers'
 const MAX_CARDS = 6
@@ -183,4 +184,4 @@ function lookup (): Lookup {
   return poe2ModTierLookup(table.value)
 }
 
-export const provider = { id: 'mod-tiers', lookup }
+export const provider: Poe2SearchProvider = { id: 'mod-tiers', lookup }
