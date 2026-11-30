@@ -1,41 +1,62 @@
 <template>
   <!-- Always on (Guy's pick A1, 2026-11-29): what Strictness and prices don't
-       decide, from every page, with Reset on what you set. -->
+       decide, from every page, with Reset on what you set. Tidy-up C
+       (2026-11-30): by page, art and a reason icon per row, detail on hover. -->
   <div :class="$style.wrap" class="w-scroll" data-always-on>
-    <div class="flex items-center gap-2" :class="$style.head">
+    <div :class="$style.head">
       <span :class="$style.title">Always on</span>
-      <span class="w-faint text-xs">shows (or hides) whatever Strictness and prices say</span>
+      <WInfo text="Strictness and prices don't decide these: they show (or hide) whatever an item's price says." />
+      <div class="flex gap-1" role="tablist" aria-label="Always on" :class="$style.tabs">
+        <button type="button" role="tab" :aria-selected="tab === 'shown'" :class="$style.tab" data-always-tab="shown" :title="tabTip('shown')" :aria-label="tabTip('shown')" @click="tab = 'shown'">
+          <i class="fas fa-eye" aria-hidden="true" />{{ alwaysCount(lists.shown) }}<span v-if="mineIn(lists.shown)" :class="$style.yours"> · {{ mineIn(lists.shown) }} yours</span>
+        </button>
+        <button type="button" role="tab" :aria-selected="tab === 'hidden'" :class="$style.tab" data-always-tab="hidden" :title="tabTip('hidden')" :aria-label="tabTip('hidden')" @click="tab = 'hidden'">
+          <i class="fas fa-eye-slash" aria-hidden="true" />{{ alwaysCount(lists.hidden) }}<span v-if="mineIn(lists.hidden)" :class="$style.yours"> · {{ mineIn(lists.hidden) }} yours</span>
+        </button>
+      </div>
     </div>
-    <div class="flex gap-1" role="tablist" aria-label="Always on">
-      <button type="button" role="tab" :aria-selected="tab === 'shown'" :class="$style.tab" data-always-tab="shown" @click="tab = 'shown'">Always shown ({{ alwaysCount(lists.shown) }})</button>
-      <button type="button" role="tab" :aria-selected="tab === 'hidden'" :class="$style.tab" data-always-tab="hidden" @click="tab = 'hidden'">Hidden by hand ({{ alwaysCount(lists.hidden) }})</button>
+    <div :class="$style.tools">
+      <WChip clickable :active="only" :aria-pressed="only" title="Only what you set yourself" data-always-mine @click="only = !only"><i class="fas fa-user" aria-hidden="true" /> Yours</WChip>
+      <WSearchField v-model="query" things="this list" data-always-search />
     </div>
-    <WEmpty v-if="!groups.length" icon="fas fa-thumbtack">{{ tab === 'shown' ? 'Nothing always shows.' : 'Nothing is hidden by hand.' }}</WEmpty>
-    <section v-for="g in groups" :key="g.id" :class="$style.group" :data-always-group="g.id">
-      <div :class="$style.gh"><span>{{ g.name }}</span><span class="w-faint">{{ g.rows.length }}</span></div>
-      <div v-for="r in g.rows" :key="r.key" :class="$style.row" :data-always-row="r.key">
-        <button v-if="r.item && r.open" v-item-tip="{ name: r.item }" type="button" :class="$style.name" :title="`Open ${r.item} on its page`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
-        <span v-else-if="r.item" v-item-tip="{ name: r.item }" :class="$style.name">{{ r.item }}</span>
-        <button v-else-if="r.open" type="button" :class="$style.name" data-no-item-tip="a section's name, not an item" :title="`Open ${r.name}`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
-        <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item">{{ r.name }}</span>
-        <span class="w-faint text-xs" :class="$style.why">{{ PAGE[r.kind] ?? r.kind }} · {{ r.why }}</span>
-        <span v-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }">{{ CSTEP_NAMES[r.step] }}</span>
-        <span v-else :class="$style.step">{{ tab === 'shown' ? 'Always' : 'Hidden' }}</span>
-        <WButton v-if="r.mine && r.reset" size="sm" variant="ghost" :title="`Back to what Strictness and prices say for ${r.item ?? r.name}`" @click="resetAlways(c, r)">Reset</WButton>
-        <span v-else class="w-faint text-xs" :class="$style.dflt">default</span>
+    <WEmpty v-if="!view.pages.length && !view.steps.length" :icon="tab === 'shown' ? 'fas fa-eye' : 'fas fa-eye-slash'">{{ empty }}</WEmpty>
+    <section v-for="p in view.pages" :key="p.kind" :class="$style.group" :data-always-group="p.kind">
+      <div :class="$style.gh" data-no-item-tip="a loot page's name, not an item">
+        <WIcon v-if="p.art" :item="p.art" size="sm" :fallback="REASON.default.icon" /><span>{{ p.name }}</span><span :class="$style.n">{{ p.rows.length }}</span>
+      </div>
+      <div v-for="r in p.rows" :key="r.key" :class="$style.row" :data-always-row="r.key">
+        <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" role="img" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="`${REASON[r.reason].word}: ${r.why}`" />
+        <WIcon v-if="r.art" :item="r.art" size="sm" fallback="fas fa-square" />
+        <button v-if="r.item && r.open" v-item-tip="{ name: r.art ?? r.item }" type="button" :class="$style.name" :aria-label="`Open ${r.item} on its page. ${r.why}`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
+        <span v-else-if="r.item" v-item-tip="{ name: r.art ?? r.item }" :class="$style.name">{{ r.item }}</span>
+        <button v-else-if="r.open" type="button" :class="$style.name" data-no-item-tip="a section's name, not an item" :title="`${r.why}. Click to open`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
+        <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item" :title="r.why">{{ r.name }}</span>
+        <span :class="$style.fill" />
+        <span v-if="r.count != null" :class="$style.count" :title="r.why">{{ r.count }}</span>
+        <span v-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="r.why">{{ CSTEP_NAMES[r.step] }}</span>
+        <button v-if="r.mine && r.reset" type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset: back to what Strictness and prices say for ${r.item ?? r.name}`" :aria-label="`Reset ${r.item ?? r.name}`" @click="resetAlways(c, r)"><i class="fas fa-undo" aria-hidden="true" /></button>
       </div>
     </section>
+    <!-- O1: pages and sections with their own steps fold into one row. -->
+    <div v-if="view.steps.length" :class="[$style.group, $style.row, $style.stepsRow]" data-always-row="ownsteps" :title="stepsTip">
+      <i :class="[REASON.steps.icon, $style.why, $style.whyMine]" aria-hidden="true" />
+      <span :class="$style.name" data-no-item-tip="a count of sections, not an item">Own steps on {{ view.steps.length }}</span>
+      <span :class="$style.fill" />
+      <button type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset all ${view.steps.length} back to All loot's steps: ${view.steps.map(r => r.name).join(', ')}`" :aria-label="`Reset all ${view.steps.length} own steps`" @click="resetSteps"><i class="fas fa-undo" aria-hidden="true" /></button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { WButton, WEmpty, vItemTip } from '../ui'
+import { WChip, WEmpty, WIcon, WInfo, vItemTip } from '../ui'
+import WSearchField from '../ui/WSearchField.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { LootKind } from './currency-weights'
 import { CSTEP_NAMES } from './currency-settings'
-import { alwaysCount, alwaysLists, resetAlways } from './always-on'
+import { alwaysCount, alwaysLists, byPage, mineIn, resetAlways } from './always-on'
+import type { AlwaysReason } from './always-on'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -46,27 +67,54 @@ const emit = defineEmits<{
 }>()
 
 const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
-const PAGE: Partial<Record<LootKind, string>> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', league: 'League items', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', flasks: 'Flasks' }
+const REASON: Record<AlwaysReason, { icon: string, word: string }> = {
+  default: { icon: 'fas fa-thumbtack', word: 'Default' },
+  mine: { icon: 'fas fa-user', word: 'You set it' },
+  floor: { icon: 'fas fa-level-up-alt', word: 'Floor' },
+  steps: { icon: 'fas fa-sliders-h', word: 'Own steps' }
+}
 const c = computed(() => props.config.presets.currency)
 const lists = computed(() => alwaysLists(c.value, props.store.currencyItems.value))
 const tab = ref<'shown' | 'hidden'>('shown')
-const groups = computed(() => lists.value[tab.value])
+const only = ref(false)
+const query = ref('')
+const view = computed(() => byPage(lists.value[tab.value], { only: only.value, q: query.value }))
+const empty = computed(() => query.value.trim() || only.value ? 'Nothing here matches.' : tab.value === 'shown' ? 'Nothing always shows.' : 'Nothing is hidden by hand.')
+function tabTip (t: 'shown' | 'hidden') {
+  const n = alwaysCount(lists.value[t])
+  const m = mineIn(lists.value[t])
+  return `${t === 'shown' ? 'Always shown' : 'Hidden by hand'}: ${n}${m ? `, ${m} you set` : ''}`
+}
+const stepsTip = computed(() => view.value.steps.map(r => `${r.name}: ${r.why}`).join('\n'))
+function resetSteps () {
+  for (const r of view.value.steps) resetAlways(c.value, r)
+}
 </script>
 
 <style module>
-.wrap { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; min-width: 0; }
-.head { padding-bottom: 2px; }
+.wrap { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-width: 0; max-width: 40rem; }
+.head { display: flex; align-items: center; gap: 8px; }
 .title { font-family: var(--w-head); font-size: var(--w-fs-lg); }
-.tab { font-size: var(--w-fs-xs); padding: 2px 9px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); color: var(--w-dim); cursor: pointer; }
+.tabs { margin-left: auto; }
+.tab { display: inline-flex; align-items: center; gap: 5px; font-size: var(--w-fs-xs); padding: 2px 9px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); color: var(--w-dim); cursor: pointer; font-variant-numeric: tabular-nums; }
 .tab[aria-selected='true'] { color: var(--w-text); border-color: var(--w-accent); }
+.yours { color: var(--w-accent); }
+.tools { display: flex; align-items: center; gap: 6px; }
+.tools > :last-child { flex: 1 1 auto; min-width: 0; }
 .tab:focus-visible, .name:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
 .group { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel); }
-.gh { display: flex; justify-content: space-between; padding: 4px 9px; font-size: var(--w-fs-xs); color: var(--w-accent); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--w-line); }
-.row { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 1.2fr) auto 4.5rem; gap: 10px; align-items: center; padding: 3px 9px; border-bottom: 1px solid var(--w-line); }
+.gh { display: flex; align-items: center; gap: 6px; padding: 3px 9px; font-size: var(--w-fs-xs); color: var(--w-accent); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--w-line); }
+.n { margin-left: auto; color: var(--w-faint); }
+.row { display: flex; align-items: center; gap: 7px; padding: 2px 9px; border-bottom: 1px solid var(--w-line); min-height: 24px; }
 .row:last-child { border-bottom: 0; }
-.name { background: none; border: 0; padding: 0; text-align: left; color: #e2d3ad; font-size: var(--w-fs-sm); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.name:hover { text-decoration: underline; }
-.why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.step { font-size: var(--w-fs-xs); padding: 0 6px; border-radius: 2px; background: var(--w-panel-2); white-space: nowrap; text-shadow: none; }
-.dflt { text-align: center; }
+.why { width: 12px; flex: none; text-align: center; font-size: var(--w-fs-xs); color: var(--w-faint); }
+.whyMine { color: var(--w-accent); }
+.name { background: none; border: 0; padding: 0; text-align: left; color: #e2d3ad; font-size: var(--w-fs-sm); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+button.name:hover { text-decoration: underline; }
+.fill { flex: 1 1 auto; }
+.count { color: var(--w-faint); font-size: var(--w-fs-xs); font-variant-numeric: tabular-nums; }
+.step { font-size: var(--w-fs-xs); padding: 0 6px; border-radius: 2px; white-space: nowrap; text-shadow: none; }
+.reset { opacity: .45; }
+.row:hover .reset, .reset:focus-visible { opacity: 1; }
+.stepsRow { border-bottom: 1px solid var(--w-line); }
 </style>
