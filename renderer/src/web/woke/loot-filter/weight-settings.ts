@@ -386,12 +386,12 @@ export const GEAR_LOUD_DEFAULT: readonly number[] = REF.slice(1).map(p => Number
 // Normal, Big and Beam in use at this level.
 export function loudOf (loud: readonly number[], level: number): number[] {
   const r = rung(level)
-  return loud.map((x, i) => Math.min(NEED_MAX * 64, Math.max(NEED_MIN, Number((x * fromPts(r[i + 1] - REF[i + 1])).toPrecision(4)))))
+  return loud.map((x, i) => Math.min(NEED_MAX * 64, Math.max(NEED_MIN, Number((x * fromPts((r[i + 1] as number) - REF[i + 1])).toPrecision(4)))))
 }
 // The saved Normal, Big and Beam that put them at `eff` at this level.
 export function loudSaved (eff: readonly number[], level: number): number[] {
   const r = rung(level)
-  return eff.map((x, i) => Number((x * fromPts(REF[i + 1] - r[i + 1])).toPrecision(4)))
+  return eff.map((x, i) => Number((x * fromPts(REF[i + 1] - (r[i + 1] as number))).toPrecision(4)))
 }
 // Saves one step (0 Normal, 1 Big, 2 Beam) dragged to `eff` at this level:
 // only that one is written, and the saved steps stay in order (the ladder's
