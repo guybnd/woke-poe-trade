@@ -22,6 +22,14 @@ history:
       Graph fix PR 1182 (review clean, CI running). Picks for summary look +
       junk-ask fix: https://claude.ai/artifact/D58k8YqM1tWmfJdEtxMez2
     id: a-2026-11-30t03-00-42-627z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T03:02:38.609Z'
+    comment: >-
+      PR 1182 (graph) merged. Still open: summary look + junk-ask fix (X/Y/Z),
+      waiting on Guy's picks. Also Buy line 127 div (real ~63): remainder lot
+      filled from 1-div junk.
+    id: a-2026-11-30t03-02-38-609z
 ---
 Guy (2026-11-30): Chaos Orb hover card has no graph; bulk summary block above the window card is wordy; numbers look wrong (1 div each ≈ 144c, live 14260% over ninja).
 
