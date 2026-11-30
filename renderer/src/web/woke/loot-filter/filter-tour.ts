@@ -57,14 +57,14 @@ export const ALTF_TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'path',
     title: 'Rule path',
-    target: ['[data-currency-card-rule] [role="group"]', '[data-score-rule] [role="group"]'],
-    text: ['Pick the level you change: this item or its whole section. Loot is All loot: change it on the Loot tab.']
+    target: ['[data-currency-card-rule]', '[data-score-rule] [role="group"]'],
+    text: ['Pick the level you change: All loot › page › section › item. A dot marks a level that is Custom.']
   },
   {
     id: 'needle',
     title: 'Needle',
     target: ['[data-currency-card-bar]', '[data-score-bar]'],
-    text: ['Drag to show this more or less.']
+    text: ['Drag to set the price bias: louder or quieter. The faint needle is one of it.']
   },
   {
     id: 'undo',

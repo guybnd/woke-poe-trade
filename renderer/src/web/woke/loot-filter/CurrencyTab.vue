@@ -217,7 +217,10 @@
             </span>
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" :step-at="v => worthStep(r.it, v)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" @boss-in="n => c.bossIn = toggleBossIn(c, n)" />
+          <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
+          <div v-if="sel === r.it.name" :class="$style.rowBody" data-currency-editor data-goto-spot="loot-kit">
+            <CurrencyCard :store="store" :config="config" :name="r.it.bt ?? r.it.name" :stack="r.it.full" :row="baseByName.get(r.it.name) ?? r.it" in-row />
+          </div>
         </template>
         </template>
       </div>
@@ -241,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
 import { NORMAL_MAP_MODES } from './map-classes'
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
@@ -259,7 +263,6 @@ import StateChip from './StateChip.vue'
 import { countOf } from './store'
 import { sectionIcon } from './section-icons'
 import { SECTION_MODES } from './section-modes'
-import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import LabelPreview from './LabelPreview.vue'
 import StyleEditor from './StyleEditor.vue'
 import StepRuler from './StepRuler.vue'
@@ -272,7 +275,6 @@ import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
-import { toggleBossIn, toggleNotAvg } from './currency-settings'
 import { MAP_STYLES, PALETTES } from './currency-weights'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
@@ -368,8 +370,9 @@ const baseItems = computed<CurrencyItem[]>(() => {
   loadOwnTables()
   return currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.kind === 'gems' ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, props.kind === 'jewels' ? clusterPricesFor(props.store.prices.currentLeague.value) : null).filter(it => props.onlyCat ? it.cat === props.onlyCat : kindOf(it.cat) === props.kind)
 })
+// The row editor is the Alt+F card's body (lazy, like the card).
+const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
 const baseByName = computed(() => new Map(baseItems.value.map(i => [i.name, i])))
-const baseChaos = (name: string) => baseByName.value.get(name)?.chaos ?? 0
 // With your own prices on top.
 const items = computed<CurrencyItem[]>(() => baseItems.value.map(it => withEdit(it, c.value.items[it.name])))
 // Pages whose ground drops real items of every kind (a row name isn't a label).
@@ -428,12 +431,6 @@ function pillsOf (stacks: Array<number | null>, edit: ItemEdit | undefined, it: 
     else out.push({ step: (i + 1) as CStep, text: `${CSTEP_NAMES[i + 1]} ${from}` })
   })
   return out
-}
-
-// The step a worth would get on this row's item by price alone (not your
-// step for it): the Can be list's Step column.
-function worthStep (it: CurrencyItem, chaos: number): CStep {
-  return stepOfPile(stacksFor({ ...it, name: '', chaos }, eff.value), 1, offSteps(it, c.value))
 }
 
 const rows = computed(() => items.value
@@ -927,6 +924,7 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .subHead { display: flex; align-items: center; gap: 8px; padding: 3px 2px; margin-top: 2px; border-bottom: 1px solid var(--w-line); }
 .subFold { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
 .subName { font-size: var(--w-fs-sm); color: #d8c89c; min-width: 5.5rem; }
+.rowBody { margin: 2px 0 6px 26px; padding: 6px 8px; border-left: 2px solid var(--w-gold); background: var(--w-panel-2); }
 .whole { display: inline-flex; align-items: center; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-xs); }
 .sel2 { max-width: 7.5rem; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: inherit; padding: 0 4px; }
 .minLab { color: #e2d3ad; font-size: var(--w-fs-sm); }
