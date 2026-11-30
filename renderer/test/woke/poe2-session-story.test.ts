@@ -69,7 +69,10 @@ describe('Session story in PoE 2', () => {
     usePoe2()
     expect(isMapArea('MapAlpineRidge')).toBe(true)
     expect(isMapArea('MapUniqueLake')).toBe(true)
-    expect(isMapArea('MapHideoutFelled_Claimable')).toBe(false)
+    // Claimable hideouts are run with a waystone (Guy's log: level 66-79).
+    expect(isMapArea('MapHideoutFelled_Claimable')).toBe(true)
+    expect(isTownLike('MapHideoutFelled_Claimable')).toBe(false)
+    expect(isTownLike('HideoutFelled')).toBe(true)
     expect(isMapArea('MapLeaguePortal')).toBe(false)
     expect(isMapArea('MapUberBoss_IronCitadel')).toBe(false)
     expect(isMapArea('MapVoidReliquary')).toBe(false)
@@ -90,7 +93,8 @@ describe('Session story in PoE 2', () => {
   it('falls back to the id when the table is missing or new ids come', () => {
     useAreaRules(poe2AreaRules(null))
     expect(isMapArea('MapSomethingNew')).toBe(true)
-    expect(isMapArea('MapHideoutNew_Claimable')).toBe(false)
+    expect(isMapArea('MapHideoutNew_Claimable')).toBe(true)
+    expect(isMapArea('HideoutNew')).toBe(false)
     expect(isMapArea('MapUberBoss_New')).toBe(false)
     expect(isTownLike('HideoutNew')).toBe(true)
     expect(mapNameFromArea('MapSomethingNew')).toBe('Something New')
@@ -121,6 +125,20 @@ describe('Session story in PoE 2', () => {
     expect(s.mapMs).toBe(15 * 60_000)
     // Hideout 2 + 1 + 1 + 0 (end), the Realmgate 1.
     expect(s.hubMs).toBe(5 * 60_000)
+  })
+
+  it('counts a claimable hideout run with a waystone as a map, with its tier', () => {
+    usePoe2()
+    const finished: MapRecord[] = []
+    const log = new MapLog({ onLeave: () => {}, onDone: r => finished.push({ ...r }) })
+    for (const line of [
+      area('22:00:00', 'HideoutFelled', '1', 65),
+      area('22:01:00', 'MapHideoutShrine_Claimable', '21', 72),
+      scene('22:01:01', 'Shrine Hideout'),
+      area('22:07:00', 'HideoutFelled', '1', 65)
+    ]) log.feed(line, 0)
+    log.finish(at('22:07:00'))
+    expect(finished.map(m => [m.name, tierText(m.areaLevel), m.mapMs / 60_000])).toEqual([['Shrine Hideout', 'T8', 6]])
   })
 
   it('gives the map toast its records, the world map adding nothing', () => {
