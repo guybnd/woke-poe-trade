@@ -1,0 +1,117 @@
+// Ctrl+Space's PoE 2 item answers (search/poe2/cards.ts), on PoE 2's real item data.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, it, expect } from 'vitest'
+import { augmentLine, buildPoe2Index, kindOf, poe2Lookup, slotLabel, tradeQuery } from '@/web/woke/search/poe2/cards'
+import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
+import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
+import { chipOf } from '@/web/woke/search/groups'
+
+const ITEMS: Poe2Item[] = readFileSync(join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
+  .trim().split('\n').map(l => JSON.parse(l))
+const index = buildPoe2Index(ITEMS)
+
+const PRICES: Record<string, number> = { 'Omen of Light': 900, 'Adept Rune': 2, 'Exalted Orb': 1.5 }
+const deps = (over: Partial<Poe2Deps> = {}): Poe2Deps => ({
+  price: (name) => PRICES[name] ?? null,
+  divine: 400,
+  pricesLoaded: true,
+  tradeUrl: (q) => `trade:${JSON.stringify(q)}`,
+  ...over
+})
+const search = (q: string, over?: Partial<Poe2Deps>) => poe2Lookup(index, deps(over))(q, null as never)
+
+describe('PoE 2 item index', () => {
+  it('has one entry per name and kind, with every base a unique is on', () => {
+    const ab = index.entries.filter(e => e.name === 'Ab Aeterno')
+    expect(ab).toHaveLength(1)
+    expect(ab[0].bases).toEqual(['Grand Cuisses', 'Runemastered Grand Cuisses'])
+    expect(index.uniquesOn.get('Grand Cuisses')).toContain('Ab Aeterno')
+    // A rune's copies merge into one, mods not repeated.
+    const adept = index.entries.filter(e => e.name === 'Adept Rune')
+    expect(adept).toHaveLength(1)
+    expect(adept[0].mods).toEqual([{ slots: 'Any gear', line: '+9 to Dexterity' }])
+  })
+  it('sorts each item into its kind', () => {
+    const kind = (n: string) => index.byName.get(n)!.kind
+    expect(kind('Ab Aeterno')).toBe('unique')
+    expect(kind('Adherent Cuffs')).toBe('base')
+    expect(kind('Accelerated Growth')).toBe('gem')
+    expect(kind('Waystone (Tier 15)')).toBe('waystone')
+    expect(kind('Adept Rune')).toBe('rune')
+    expect(kind('Omen of Light')).toBe('omen')
+    expect(kind('Exalted Orb')).toBe('currency')
+    expect(kindOf({ name: 'x', refName: 'x', namespace: 'ITEM', craftable: { category: 'MapFragment' } })).toBe('other')
+  })
+  it('leaves quest items out', () => {
+    expect(index.entries.some(e => e.item.craftable?.category === 'QuestItem')).toBe(false)
+  })
+})
+
+describe('rune mod lines', () => {
+  it('fills the numbers as the game shows them', () => {
+    expect(augmentLine({ string: '# to Dexterity', values: [9] })).toBe('+9 to Dexterity')
+    expect(augmentLine({ string: '#% to Chaos Resistance for each Corrupted Item Equipped', values: [1, 2] })).toBe('(1-2)% to Chaos Resistance for each Corrupted Item Equipped')
+    expect(augmentLine({ string: 'Allies in your Presence deal # to # added Attack Physical Damage', values: [12, 18] })).toBe('Allies in your Presence deal 12 to 18 added Attack Physical Damage')
+    expect(augmentLine({ string: 'Corrupting will always result in change', values: [1, 1] })).toBe('Corrupting will always result in change')
+    expect(augmentLine({ string: 'Prevent #% of Damage from Deflected Hits if you\'ve\nDeflected no Hits Recently', values: [5] })).toBe("Prevent 5% of Damage from Deflected Hits if you've Deflected no Hits Recently")
+  })
+  it('names where a mod applies', () => {
+    expect(slotLabel(['Wand', 'Staff'])).toBe('Wands and staves')
+    expect(slotLabel(['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield'])).toBe('Armour')
+    expect(slotLabel(['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff'])).toBe('Martial weapons')
+    expect(slotLabel(['Helmet'])).toBe('Helmets')
+  })
+})
+
+describe('PoE 2 item search', () => {
+  it('finds a unique with its base, price and links', () => {
+    const card = search('ab aeterno').find(c => c.name === 'Ab Aeterno')!
+    expect(card.group).toBe(POE2_GROUPS.unique)
+    expect(card.sub).toBe('Unique boots')
+    expect(card.sections[0].rows!.map(r => r.label)).toContain('On base')
+    expect(card.actions.map(a => a.label)).toEqual(['Trade site', 'poe2db', 'Wiki', 'Copy name'])
+    expect(card.actions[0]).toEqual({ label: 'Trade site', url: 'trade:{"name":"Ab Aeterno"}' })
+    expect(card.tip).toEqual({ name: 'Ab Aeterno' })
+  })
+  it('lists a base with its defences and uniques', () => {
+    const card = search('grand cuisses').find(c => c.name === 'Grand Cuisses')!
+    expect(card.group).toBe(POE2_GROUPS.base)
+    expect(card.sections.find(s => s.label === 'Uniques on this base')!.rows!.map(r => r.label)).toContain('Ab Aeterno')
+    expect(tradeQuery({ name: 'Grand Cuisses', kind: 'base' })).toEqual({ type: 'Grand Cuisses' })
+  })
+  it('prices from poe.ninja, in the row and the result line', () => {
+    const card = search('omen of light').find(c => c.name === 'Omen of Light')!
+    expect(card.sub).toBe('Omen · 2.3 div')
+    expect(card.sections[0].rows![0]).toMatchObject({ label: 'poe.ninja', chaos: 900 })
+    const unpriced = search('omen of light', { price: () => null, pricesLoaded: false }).find(c => c.name === 'Omen of Light')!
+    expect(unpriced.sections[0].rows![0]).toMatchObject({ value: 'Prices still loading', dim: true })
+  })
+  it("shows a rune's mods by slot", () => {
+    const card = search('adept rune').find(c => c.name === 'Adept Rune')!
+    expect(card.group).toBe(POE2_GROUPS.rune)
+    expect(card.sections.find(s => s.label === 'Any gear')!.text).toEqual(['+9 to Dexterity'])
+  })
+  it('finds waystones and gems', () => {
+    expect(search('waystone (tier 15').find(c => c.name === 'Waystone (Tier 15)')!.sub).toBe('Waystone, tier 15')
+    expect(search('accelerated growth').find(c => c.name === 'Accelerated Growth')!.sub).toBe('Support gem')
+  })
+  it('finds runes and cores by their mods', () => {
+    const hits = search('dexterity').filter(c => c.group === POE2_MOD_GROUP)
+    expect(hits.map(c => c.name)).toContain('Adept Rune')
+    expect(hits.find(c => c.name === 'Adept Rune')!.sub).toBe('+9 to Dexterity · Any gear')
+    // Priced first.
+    expect(hits[0].name).toBe('Adept Rune')
+  })
+  it('needs two letters, and three for the middle of a word', () => {
+    expect(search('a')).toEqual([])
+    expect(search('ute').some(c => c.name === 'Fortitude')).toBe(false)
+  })
+  it('has no trade link without a league', () => {
+    const card = search('omen of light', { tradeUrl: () => null }).find(c => c.name === 'Omen of Light')!
+    expect(card.actions[0].label).toBe('poe2db')
+  })
+  it('puts its groups under the Items chip', () => {
+    for (const g of [...Object.values(POE2_GROUPS), POE2_MOD_GROUP]) expect(chipOf(g)).toBe('items')
+  })
+})

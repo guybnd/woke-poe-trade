@@ -1,0 +1,57 @@
+// PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
+// reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
+import { ITEMS_ITERATOR } from '@/assets/data'
+import { usePoeninja } from '@/web/background/Prices'
+import { useLeagues } from '@/web/background/Leagues'
+import { poeWebApi } from '@/web/Config'
+import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { buildPoe2Index, poe2Lookup } from './cards'
+import type { Poe2Index, Poe2Item } from './cards'
+import type { Lookup } from '../lookups/types'
+import type { Poe2SearchProvider } from './registry'
+
+let index: Poe2Index | null = null
+function readIndex (): Poe2Index | null {
+  if (!index) {
+    const built = buildPoe2Index(ITEMS_ITERATOR('"namespace":"') as Iterable<Poe2Item>)
+    // The data isn't loaded yet: try again on the next search.
+    if (built.entries.length) index = built
+  }
+  return index
+}
+
+// Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
+let askedAt = 0
+function askForPrices (ask: () => void) {
+  if (Date.now() - askedAt < 60_000) return
+  askedAt = Date.now()
+  // Not while the palette's results are being worked out.
+  setTimeout(ask, 0)
+}
+
+function makeLookup (): Lookup {
+  const ninja = usePoeninja()
+  const leagues = useLeagues()
+  askForPrices(ninja.queuePricesFetch)
+  // Read here, so the results follow new prices and a league switch.
+  const loaded = ninja.updatedAt.value != null
+  const divine = ninja.xchgRate.value ?? null
+  const league = leagues.selectedId.value
+  const data = readIndex()
+  if (!data) return () => []
+  const priceIn = (ns: string, name: string) =>
+    ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ??
+    ninja.findPriceByName(ns, name)?.chaos ?? null
+  return poe2Lookup(data, {
+    price: (name, ns) => name === 'Chaos Orb' ? 1 : priceIn(ns, name) ?? (ns !== 'ITEM' ? priceIn('ITEM', name) : null),
+    divine,
+    pricesLoaded: loaded,
+    tradeUrl: (query) => {
+      if (!league) return null
+      const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }
+      return `https://${poeWebApi()}${tradeSitePath('search', encodeURIComponent(league), true)}?q=${encodeURIComponent(JSON.stringify(q))}`
+    }
+  })
+}
+
+export const provider: Poe2SearchProvider = { id: 'items', lists: 'items', lookup: makeLookup }
