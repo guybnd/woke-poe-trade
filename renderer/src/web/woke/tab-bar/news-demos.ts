@@ -95,7 +95,7 @@ const WINDOWLESS = new Set(['price-check'])
 const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
-export const WHOLE_TOOL = new Set(['watchers-eye-finder'])
+export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2'])
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client
