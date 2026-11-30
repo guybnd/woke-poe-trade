@@ -9,7 +9,7 @@ tags:
   - poe2
   - price-check
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -50,6 +50,15 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-11-30T17:32:50.182Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T18:04:17.659Z'
+    comment: >-
+      Audit done: 47 findings (27 sure bugs in branches poe2-pc-rows /
+      poe2-pc-prices, 12 picks, 7 unverified). List:
+      E:\Git\woke\scratch\poe2-pc-audit\bug-list.md. Pick page:
+      https://claude.ai/artifact/SiwFxqEcQek8sTThbn1Aey
+    id: a-2026-11-30t18-04-17-659z
 needsAction: null
 ---
 Price check audit (~70 files): PoE1-only sections (Vestigial, Foulborn, Eldritch, Heist, catalysts, Chance it) behind has().
