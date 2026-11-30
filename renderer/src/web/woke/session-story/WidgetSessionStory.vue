@@ -68,7 +68,7 @@ import { chipPlaceOf, glanceOn } from './glance'
 import type { SessionStoryWidget } from './widget'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, saveConfig } from '@/web/Config'
-import { isModuleOn } from '../modules'
+import { MODULES, isModuleOn } from '../modules'
 
 const props = defineProps<{ config: SessionStoryWidget }>()
 const wm = inject<WidgetManager>('wm')!
@@ -328,6 +328,11 @@ function peekText (s: NightStory): string {
 
 // Session analytics on Map history or Nights; placed the first time if it isn't yet.
 function openAnalytics (id: 'history' | 'nights') {
+  // Not in this game yet (PoE 2, until Session analytics is ported): no switch to point at.
+  if (!MODULES.some(m => m.id === 'session-analytics')) {
+    toast('Map history and past sessions come to PoE 2 with Session analytics. Hover the icon for tonight.', { ms: 4000 })
+    return
+  }
   // Its module off: nothing would open, so point at the switch instead.
   if (!isModuleOn(AppConfig(), 'session-analytics')) {
     toast('Turn on Session analytics (Settings › Sessions) to see your maps and play sessions.', { ms: 4000 })
