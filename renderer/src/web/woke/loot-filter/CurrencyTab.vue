@@ -1,9 +1,10 @@
 <template>
   <!-- The page on the left, its ground in a side panel on the right that
        folds to a strip (Guy's S1, 2026-11-29). -->
-  <div :class="$style.shell">
+  <div :class="[$style.shell, { [$style.embedded]: onlyCat }]">
   <div :class="$style.wrap" class="w-scroll">
-    <div :class="$style.top" data-goto-spot="loot-on">
+    <!-- onlyCat: one section unfolded on the Always on page (Guy's 1A, 2026-11-30), its rows only. -->
+    <div v-if="!onlyCat" :class="$style.top" data-goto-spot="loot-on">
       <!-- Short label, the rest on hover (Guy 2026-11-30: less text, detail on hover). -->
       <WToggle v-model="c.on" :aria-label="TOGGLE_NAME" :title="`${TOGGLE_NAME}. ${statusText}`">Prices decide</WToggle>
       <WInfo :text="INFO" />
@@ -15,7 +16,7 @@
     </div>
 
     <!-- All loot (Guy's H1, 2026-11-28): one card above the page list and the page, so it reads as the global one: Strictness, Maps and the ruler every page and section follows. -->
-    <Teleport :to="topTo || 'body'" :disabled="!topTo" defer>
+    <Teleport v-if="!onlyCat" :to="topTo || 'body'" :disabled="!topTo" defer>
     <div :class="$style.allCard" data-loot-all>
     <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
@@ -61,7 +62,7 @@
     </Teleport>
 
     <!-- The category's own bar (Guy 2026-11-28: "1 bar at the top for all loot, then one per category that override it"): a full ruler, All loot's until you drag a handle or click a dot here. -->
-    <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
+    <div v-if="kind !== 'gold' && !onlyCat" :class="$style.pageCard" data-currency-page-ruler>
       <!-- The page's name sits on its bar's line, the how-to in its hover (Guy 2026-11-30). -->
       <span :class="$style.ownHead" :data-currency-page-own="pageCustom ? 'custom' : 'all'">
         <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${KIND_NAME[kind]} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" role="img" aria-label="custom" /></b>
@@ -75,7 +76,7 @@
     </div>
 
     <!-- Gold has no price: its page's ruler steps piles by size. -->
-    <div v-if="kind === 'gold'" :class="$style.goldRuler">
+    <div v-if="kind === 'gold' && !onlyCat" :class="$style.goldRuler">
       <span :class="$style.lookLab">Pile size for each step</span>
       <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="setGold" />
       <!-- One switch for every gold sound (Guy 2026-11-30). -->
@@ -84,7 +85,7 @@
 
     <slot name="extra" />
 
-    <div :class="$style.tools">
+    <div v-if="!onlyCat" :class="$style.tools">
       <input v-model="query" type="search" placeholder="Find an item" :class="$style.search" aria-label="Find an item">
       <!-- Icons and numbers, the words on hover (Guy 2026-11-30). Edited counts a custom price bias too. -->
       <WChip clickable :active="only === 'all'" title="All items" :aria-label="`All ${rows.length}`" @click="only = 'all'"><i class="fas fa-list" aria-hidden="true" /> {{ rows.length }}</WChip>
@@ -223,7 +224,7 @@
     </div>
     <slot name="after" />
   </div>
-  <aside v-if="PILES[kind] || baseItems.length" :class="[$style.side, { [$style.shut]: !groundOpen }]" data-loot-page-preview>
+  <aside v-if="!onlyCat && (PILES[kind] || baseItems.length)" :class="[$style.side, { [$style.shut]: !groundOpen }]" data-loot-page-preview>
     <button v-if="!groundOpen" type="button" :class="$style.strip" title="Open the drops preview: how this page's loot drops as it is now" aria-label="Open Drops preview" data-loot-ground-open @click="groundOpen = true">
       <i class="fas fa-chevron-left text-xs" aria-hidden="true" /><span>Drops preview</span>
     </button>
@@ -300,9 +301,11 @@ const props = withDefaults(defineProps<{
   // Where the All loot card goes (the Loot tab's top, above its page list);
   // unset, it stays at the top of this page (Equipment's Special gear).
   topTo?: string
-}>(), { kind: 'currency', focusItem: null, topTo: undefined })
+  // Only this section, unfolded, with no page bar or side panel (Always on).
+  onlyCat?: string
+}>(), { kind: 'currency', focusItem: null, topTo: undefined, onlyCat: undefined })
 const KIND_NAME: Record<LootKind, string> = { currency: 'currency', gold: 'gold', fragments: 'fragments', cards: 'divination cards', uniques: 'uniques', gems: 'gems', maps: 'special maps', jewels: 'jewels', league: 'league items', special: 'special gear', flasks: 'life and mana flasks' }
-const CATS = computed(() => ALL_CATEGORIES.filter(x => kindOf(x.id) === props.kind))
+const CATS = computed(() => ALL_CATEGORIES.filter(x => props.onlyCat ? x.id === props.onlyCat : kindOf(x.id) === props.kind))
 // The "?" (help format A: a lead line and bullets, checked by help-format.test.ts).
 const BY = 'poe.ninja price'
 const INFO = props.kind === 'gold'
@@ -363,7 +366,7 @@ const baseItems = computed<CurrencyItem[]>(() => {
   if (!doc || !lookup) return []
   if (props.kind === 'cards') loadCardFacts()
   loadOwnTables()
-  return currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.kind === 'gems' ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, props.kind === 'jewels' ? clusterPricesFor(props.store.prices.currentLeague.value) : null).filter(it => kindOf(it.cat) === props.kind)
+  return currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.kind === 'gems' ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, props.kind === 'jewels' ? clusterPricesFor(props.store.prices.currentLeague.value) : null).filter(it => props.onlyCat ? it.cat === props.onlyCat : kindOf(it.cat) === props.kind)
 })
 const baseByName = computed(() => new Map(baseItems.value.map(i => [i.name, i])))
 const baseChaos = (name: string) => baseByName.value.get(name)?.chaos ?? 0
@@ -543,7 +546,7 @@ function setSubMode (list: Row[], v: string) {
 }
 
 // Folded by default; a search or a filter chip opens what it finds.
-const open = ref(new Set<string>(props.kind === 'gold' ? ['gold'] : []))
+const open = ref(new Set<string>(props.onlyCat ? [props.onlyCat] : props.kind === 'gold' ? ['gold'] : []))
 const filtering = computed(() => query.value.trim() !== '' || only.value !== 'all')
 const isOpen = (id: string) => filtering.value || open.value.has(id)
 // One open settings panel at a time, under its section's header (Guy's H4).
@@ -663,7 +666,8 @@ const allOff = computed(() => c.value.offBy.all ?? [])
 // numbers); a step off everywhere is struck through, as on the ruler.
 const allPrices = computed(() => stepStarts({ ...eff.value, rulers: {} }).map((v, i) => ({ step: (i + 1) as CStep, name: CSTEP_NAMES[i + 1], price: chaosText(v), off: allOff.value.includes(i + 1) })))
 // Picking a step's look opens the card, where its editor shows.
-watch(stepEdit, v => { if (v != null) allOpen.value = true })
+// Not from a section unfolded on Always on: its look editor is on the page's All loot card.
+watch(stepEdit, v => { if (v != null && !props.onlyCat) allOpen.value = true })
 function toggleAll (s: number) {
   setOff('all', flip(allOff.value, s))
 }
@@ -846,6 +850,7 @@ function chaosText (v: number): string {
 .allFold { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 0; color: var(--w-text); cursor: pointer; font-size: var(--w-fs-sm); }
 .shell { display: flex; flex: 1 1 auto; min-height: 0; max-height: min(40rem, calc(78vh / var(--w-ui-scale, 1))); }
 :global([data-w-sized]) .shell { max-height: none; }
+.shell.embedded, :global([data-w-sized]) .shell.embedded { max-height: 24rem; }
 /* The ground's own panel: full height beside the page, scrolls on its own. */
 .side { flex: 0 1 22rem; min-width: 14rem; display: flex; border-left: 1px solid var(--w-line); background: var(--w-panel); }
 .side.shut { flex-basis: auto; min-width: 0; }

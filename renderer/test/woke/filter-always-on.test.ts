@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { alwaysCount, alwaysLists, byPage, mineIn, resetAlways } from '@/web/woke/loot-filter/always-on'
+import { alwaysCount, alwaysLists, byPage, mineIn, resetAlways, setItemStep, setSectionMode } from '@/web/woke/loot-filter/always-on'
 import { defaultCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 
@@ -73,5 +73,22 @@ describe('Always on: by page (tidy-up C)', () => {
     expect(sectionMode(c, 'jewclus')).toBe('auto')
     expect(sectionMode(c, 'jewplain')).toBe('always')
     expect(sectionMode(c, 'jewabyss')).toBe('always')
+  })
+})
+
+describe('Always on: inline changes (2C)', () => {
+  it('sets a section mode and drops it when back to the default; sets and clears an item step', () => {
+    const c = defaultCurrency()
+    setSectionMode(c, 'uniqboss', 'auto')
+    expect(c.catMode.uniqboss).toBe('auto')
+    setSectionMode(c, 'uniqboss', 'always')
+    expect(c.catMode.uniqboss).toBeUndefined()
+    c.items = { 'Divine Orb': { step: 5, price: 100 } }
+    setItemStep(c, 'Divine Orb', 2)
+    expect(c.items['Divine Orb']).toEqual({ step: 2, price: 100 })
+    setItemStep(c, 'Divine Orb', null)
+    expect(c.items['Divine Orb']).toEqual({ price: 100 })
+    setItemStep(c, 'Portal Scroll', 0)
+    expect(c.items['Portal Scroll']).toEqual({ step: 0 })
   })
 })

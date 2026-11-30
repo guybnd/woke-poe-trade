@@ -65,8 +65,8 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
     const kind: LootKind = cat ? kindOf(cat) : 'currency'
     const base = { name, item: name, cat, kind, mine: true, open: !!cat && kind !== 'special', reason: 'mine' as const, art: artOf(it, name), count: null }
     // A step of its own wins over everything else on the row.
-    if (e.step === 0) { hid.push({ ...base, key: `hid:${name}`, why: 'You hid it: own step Hidden', step: null, reset: 'step' }); continue }
-    if (e.step != null) { own.push({ ...base, key: `step:${name}`, why: `You set its own step: ${CSTEP_NAMES[e.step]}`, step: e.step, reset: 'step' }); continue }
+    if (e.step === 0) { hid.push({ ...base, key: `hid:${name}`, why: 'You hid it: its step is Hidden', step: null, reset: 'step' }); continue }
+    if (e.step != null) { own.push({ ...base, key: `step:${name}`, why: `You set its step: ${CSTEP_NAMES[e.step]}`, step: e.step, reset: 'step' }); continue }
     const off = cat !== '' && sectionMode(c, cat) === 'off'
     if (e.min) own.push({ ...base, key: `min:${name}`, why: 'Collecting: every stack', step: e.min, reset: 'min' })
     // A supply under an Off section only shows at 1 (every stack).
@@ -98,11 +98,11 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   }
   for (const [k, list] of Object.entries(c.offBy ?? {})) {
     if (k === 'all' || !known(k)) continue
-    ownSteps.push(stepRow(k, `off:${k}`, list.length ? `Own steps: ${list.map(s => STEP_WORD[s]).join(', ')} off` : 'Own steps: all on', 'offBy'))
+    ownSteps.push(stepRow(k, `off:${k}`, list.length ? `Custom steps: ${list.map(s => STEP_WORD[s]).join(', ')} off` : 'Custom steps: all on', 'offBy'))
   }
   for (const k of Object.keys(c.rulers ?? {})) {
     if (!known(k)) continue
-    ownSteps.push(stepRow(k, `ruler:${k}`, 'Own ruler', 'rulers'))
+    ownSteps.push(stepRow(k, `ruler:${k}`, 'Custom step prices', 'rulers'))
   }
   const sortRows = (l: AlwaysRow[]) => l.sort((a, b) => a.name.localeCompare(b.name))
   const groups = (list: Array<[string, string, AlwaysRow[]]>) => list.filter(([, , rows]) => rows.length).map(([id, name, rows]) => ({ id, name, rows: sortRows(rows) }))
@@ -155,3 +155,19 @@ export const alwaysCount = (l: readonly AlwaysGroup[]): number => l.reduce((a, g
 export const mineCount = (l: { shown: readonly AlwaysGroup[], hidden: readonly AlwaysGroup[] }): number => [...l.shown, ...l.hidden].reduce((a, g) => a + g.rows.filter(r => r.mine).length, 0)
 // What you set yourself on one tab (K2: the tab's gold "yours" part).
 export const mineIn = (l: readonly AlwaysGroup[]): number => l.reduce((a, g) => a + g.rows.filter(r => r.mine).length, 0)
+
+// Inline changes (Guy's 2C, 2026-11-30): a section's mode, or an item's own
+// step, set from the Always on page. Back to the default drops the entry.
+export function setSectionMode (c: Pick<CurrencySettings, 'catMode'>, cat: string, mode: string) {
+  const next = Object.fromEntries(Object.entries(c.catMode ?? {}).filter(([k]) => k !== cat))
+  if (mode !== sectionMode({ catMode: {} }, cat)) next[cat] = mode as CurrencySettings['catMode'][string]
+  c.catMode = next
+}
+export function setItemStep (c: Pick<CurrencySettings, 'items'>, name: string, step: CStep | null) {
+  const rest = Object.fromEntries(Object.entries(c.items ?? {}).filter(([n]) => n !== name))
+  const e = Object.fromEntries(Object.entries(c.items?.[name] ?? {}).filter(([k]) => k !== 'step'))
+  if (step != null) e.step = step
+  c.items = Object.keys(e).length ? { ...rest, [name]: e as CurrencySettings['items'][string] } : rest
+}
+export const isSection = (r: AlwaysRow) => r.key.startsWith('sec:')
+export const isStepRow = (r: AlwaysRow) => r.key.startsWith('step:') || r.key.startsWith('hid:')
