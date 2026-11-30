@@ -196,13 +196,37 @@ describe('waystone ratings', () => {
       data,
       { ...defaultWaystoneRatings(), '#% more Monster Life': 'deadly' })
     expect(rated.map(r => [r.text, r.rating])).toEqual([
-      ['Players have 40% less Recovery Rate of Life and Energy Shield', 'warn'],
       ['22% more Monster Life', 'deadly'],
+      ['Players have 40% less Recovery Rate of Life and Energy Shield', 'warn'],
       ['+26% to Monster Critical Damage Bonus', 'ok'],
       ['Something new', 'ok']
     ])
     expect(rated[2].key).not.toBeNull()
     expect(rated[3].key).toBeNull()
+  })
+
+  describe('with PoE 2 stat data', () => {
+    beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') })
+    afterAll(() => { Data.useGameData('poe1') })
+
+    it("finds a mod kept under the stat's first wording, and shows the waystone's", () => {
+      const [r] = rateDeathMods([{ matcher: 'Map contains # additional Abysses', roll: 2 }], [], data, { 'Area contains # additional Abysses': 'good' })
+      expect(r).toMatchObject({ text: 'Area contains 2 additional Abysses', key: 'Area contains # additional Abysses', rating: 'good' })
+    })
+
+    it("a multi-line mod's lines are one row, worst rated first", () => {
+      const rated = rateDeathMods([
+        { matcher: '#% increased Monster Damage', roll: 28 },
+        { matcher: 'Rare Monsters have # additional Modifiers', roll: 2 },
+        { matcher: '#% increased Waystones found in Area', roll: 30 },
+        { matcher: '#% increased Rare Monsters', roll: 25 }
+      ], [], data, { 'Rare Monsters have # additional Modifiers': 'deadly' })
+      expect(rated.map(r => r.text)).toEqual([
+        'Rare Monsters have 2 additional Modifiers\n30% increased Waystones found in Area\n25% increased Rare Monsters',
+        '28% increased Monster Damage'
+      ])
+      expect(rated[0].rating).toBe('deadly')
+    })
   })
 
   it('without the mod data, nothing is rated', () => {
