@@ -172,6 +172,24 @@ describe('saving', () => {
 describe('reloading in game', () => {
   const area = (areaId: string, areaLevel: number) => sent.log!([{ ev: { kind: 'area', areaId, areaLevel } }])
 
+  // The game only lists filter files it found at start-up (or on the refresh
+  // by its filter list): "/itemfilter" for a brand-new file fails with
+  // "Failed to load Item Filter". The first save says to refresh instead.
+  it('a new filter file waits for a press after the game\'s refresh', async () => {
+    host.reportCreated = true
+    const { store } = await opened()
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    await store.save({ auto: true })
+    store.reloadInGame()
+    expect(sent.chat).toEqual([])
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    // Known to the game from now on: the next save reloads as usual.
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)', '/itemfilter NeverSink (woke)'])
+  })
+
   it('Save + reload sends the command at once, even in a map (regression)', async () => {
     const { store } = await opened()
     area('MapWorldsCemetery', 83)
