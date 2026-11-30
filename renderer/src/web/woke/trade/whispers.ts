@@ -146,7 +146,7 @@ const ENTERED_RE = /^: You have entered .+$/
 
 // Other client languages: APT's chat parser knows every language's whisper
 // and trade site formats.
-function localizedWhisper (line: string, at: number, language: string): TradeEvent | null {
+export function localizedWhisper (line: string, at: number, language: string): TradeEvent | null {
   let entry: LogEntry | null
   try { entry = parseChatLine(line, language) } catch { return null }
   if (!entry?.charName) return null
@@ -167,8 +167,24 @@ function localizedWhisper (line: string, at: number, language: string): TradeEve
   return { kind: channel === 'whisper.from' ? 'whisper-in' : 'whisper-out', at, who: entry.charName, body: entry.body, offer }
 }
 
+// PoE 2 swaps in its own reader at start (web/woke/game.ts, trade/poe2/):
+// its Client.txt and trade site write some lines differently.
+export interface TradeReader {
+  parse: (line: string, fallbackAt: number, language: string) => TradeEvent | null
+  // Short price unit for a currency ("div"), or null for PoE 1's.
+  unit?: (currency: string) => string | null
+}
+const POE1_READER: TradeReader = { parse: parsePoe1TradeLine }
+let reader = POE1_READER
+// null: back to PoE 1's.
+export function useTradeReader (r: TradeReader | null) { reader = r ?? POE1_READER }
+
 // `language`: the game client's (Settings → Game), for whispers in other languages.
 export function parseTradeLine (line: string, fallbackAt = Date.now(), language = 'en'): TradeEvent | null {
+  return reader.parse(line, fallbackAt, language)
+}
+
+function parsePoe1TradeLine (line: string, fallbackAt: number, language: string): TradeEvent | null {
   const cut = line.indexOf('] ')
   if (cut < 0) return null
   const text = line.slice(cut + 2).trimEnd()
@@ -204,6 +220,8 @@ export function offerLabel (o: { item: string, qty: number, bulk: boolean }): st
 
 export function priceLabel (p: TradePrice | null): string {
   if (!p) return 'no price'
+  const own = reader.unit?.(p.currency)
+  if (own) return `${+p.amount.toFixed(2)} ${own}`
   const short = Object.entries(CURRENCY_TAGS).find(([, name]) => name === p.currency)
   const unit = p.currency === 'Divine Orb' ? 'div' : p.currency === 'Chaos Orb' ? 'c' : short ? short[0] : p.currency
   return `${+p.amount.toFixed(2)} ${unit}`

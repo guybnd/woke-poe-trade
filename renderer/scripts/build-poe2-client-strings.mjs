@@ -16,6 +16,11 @@ export const FROM_POE2 = ['CRIT_CHANCE', 'BLOCK_CHANCE', 'VEILED_PREFIX', 'VEILE
 // Same key in both sheets but a different type: PoE 2's goes in under a new name.
 export const RENAMED = { UNIDENTIFIED: 'POE2_UNIDENTIFIED', MAP_TIER: 'POE2_MAP_TIER' }
 
+// PoE 1 mod-name lists for mechanics PoE 2 doesn't have (influence, Delve,
+// veiled, Incursion, Infamous mods). PoE 2 reuses some of the names ("Hunter's"
+// accuracy, "of Infamy" attack speed), so a kept list tagged them wrongly.
+export const EMPTY_IN_POE2 = ['SHAPER_MODS', 'ELDER_MODS', 'CRUSADER_MODS', 'HUNTER_MODS', 'REDEEMER_MODS', 'WARLORD_MODS', 'DELVE_MODS', 'VEILED_MODS', 'INCURSION_MODS', 'INFAMOUS_MODS']
+
 const KEY_LINE = /^ {2}([A-Z0-9_]+):/
 
 export function keyLines (text) {
@@ -32,7 +37,8 @@ export function buildSheet (poe1Text, poe2Text) {
   const poe2 = keyLines(poe2Text)
   const lines = []
   for (const [key, line] of poe1) {
-    lines.push(FROM_POE2.includes(key) && poe2.has(key) ? poe2.get(key) : line)
+    if (EMPTY_IN_POE2.includes(key)) lines.push(`  ${key}: []`)
+    else lines.push(FROM_POE2.includes(key) && poe2.has(key) ? poe2.get(key) : line)
   }
   const added = []
   for (const [key, line] of poe2) {
