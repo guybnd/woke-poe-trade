@@ -79,6 +79,12 @@ export function ninjaPriceOf (): PriceOf {
       const cap = cardCap(cardChance(item.typeLine), deckChaos())
       return { chaos: row.chaos, category: 'cards', graph: row.graph, history: priceHistory('DIVINATION_CARD', item.typeLine), ...(cap != null ? { cap } : {}) }
     }
+    // A Valdo Map: poe.ninja lists each by its own name ("Tempting Vine"),
+    // one row each (its Foil reward is the row's variant).
+    if (item.typeLine === 'Valdo Map' && item.name) {
+      const row = cheapest(ninja.findPricesByName('ITEM', item.name) as Row[])
+      return row ? { chaos: row.chaos, category: 'other', graph: row.graph } : null
+    }
     if (isUniqueFrame(item.frame)) {
       const name = item.name || item.typeLine
       const rows = ninja.findPricesByName('UNIQUE', name) as Row[]

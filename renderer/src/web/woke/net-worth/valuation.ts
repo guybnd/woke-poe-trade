@@ -317,8 +317,8 @@ export function historyName (item: StashItemLike): string {
 const ROLLED_MAP_KEY = /^[MR]:[^|]*\bMap(\|T\d+)?$/
 
 // Keys that baselines before BASELINE_V5 kept 3.30 rolled maps ("Map (Tier
-// 16)", by their own name) and Valdo Maps (each by its name) by, unpriced.
-const TIER_MAP_KEY = /^([MR]:.*\bMap \(Tier \d+\)(\|T\d+)?|.*\bValdo Map)$/
+// 16)") by: each by its own name, unpriced.
+const TIER_MAP_KEY = /^[MR]:.*\bMap \(Tier \d+\)(\|T\d+)?$/
 
 export function itemKey (item: StashItemLike): string {
   // Uniques and rares by name and base (each rare is its own thing). Magic and
@@ -337,9 +337,6 @@ export function itemKey (item: StashItemLike): string {
 // The item as the stash counts it: an unidentified unique PriceOf.identify
 // knows goes by its own name (so its key is the identified one's).
 export function stashItem<T extends StashItemLike> (item: T, identify?: PriceOf['identify']): T {
-  // Valdo Maps, each with its own name, are one row: poe.ninja has no price
-  // that tells them apart (or any).
-  if (item.typeLine === 'Valdo Map' && item.name) return { ...item, name: '' }
   const unid = identify?.(item)
   return unid ? { ...item, name: unid } : item
 }
@@ -469,7 +466,7 @@ export const BASELINE_V2 = '\u0000v2'
 export const BASELINE_V3 = '\u0000v3'
 // Unidentified uniques keyed by their own name (2026-11-25).
 export const BASELINE_V4 = '\u0000v4'
-// 3.30 rolled maps keyed by their base or boss, Valdo Maps as one (2026-11-30).
+// 3.30 rolled maps keyed by their base or boss (2026-11-30).
 export const BASELINE_V5 = '\u0000v5'
 const MARKS = [BASELINE_V2, BASELINE_V3, BASELINE_V4, BASELINE_V5]
 
@@ -527,7 +524,7 @@ export function diffStash (before: Baseline, after: Valuation, at: number): Stas
   // A baseline from before rolled maps had a price kept them by their own
   // names: under their new key they aren't new.
   const oldMaps = !before[BASELINE_V3]
-  // One from before 3.30 maps had a price kept them (and Valdo Maps) by their
+  // One from before 3.30 maps had a price kept them by their
   // own names: under their new keys they aren't new, nor gone under the old.
   const oldTierMaps = !before[BASELINE_V5]
   const renamed = (key: string) => oldTierMaps && before[key] == null && TIER_MAP_KEY.test(key)

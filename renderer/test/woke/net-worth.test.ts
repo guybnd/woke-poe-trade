@@ -86,9 +86,8 @@ describe('since last refresh', () => {
   })
 
   // As /api/stash sends a map tab's special sections in 3.30: no Map Tier, the
-  // guardian or conqueror only in a mod line, Valdo Maps each named.
+  // guardian or conqueror only in a mod line.
   const t16 = (mods: string[], name = '') => item('Map (Tier 16)', 1, { name, frame: 2, mods })
-  const valdo = (name: string) => item('Valdo Map', 1, { name, frame: 10 })
   const NINJA: Record<string, number> = { 'Map (Tier 16)': 2, 'Drox Map (Tier 16)': 24, 'The Purifier Map (Tier 16)': 5, 'Shaper Guardian Map': 3 }
   const ninjaMaps: PriceOf = (i) => i.frame === 0 && NINJA[i.typeLine] != null ? { chaos: NINJA[i.typeLine], category: 'other' } : null
   // prices.ts's rule: a rolled map is priced as its base.
@@ -106,17 +105,12 @@ describe('since last refresh', () => {
     expect(read.unpricedLines).toEqual([])
   })
 
-  it('Valdo Maps are one unpriced row', () => {
-    const read = valueStash([{ name: 'Maps', items: [valdo('Brutal Dregs'), valdo('Silent Reach')] }], viaBase)
-    expect(read.unpricedLines.map(l => [l.key, l.name, l.count])).toEqual([['Valdo Map', 'Valdo Map', 2]])
-  })
-
   it('3.30 maps priced for the first time are not a gain (a baseline from before kept them by name)', () => {
-    const maps = [t16(["Map contains Drox's Citadel"]), t16(['Map is occupied by The Purifier'], 'Anguish Progression'), valdo('Brutal Dregs')]
+    const maps = [t16(["Map contains Drox's Citadel"]), t16(['Map is occupied by The Purifier'], 'Anguish Progression')]
     // As saved before the change: no v5 marker, maps under their old keys.
     const before = baselineOf(valueStash([], priceOf))
     delete before['\u0000v5']
-    for (const k of ['R:Map (Tier 16)', 'R:Anguish Progression Map (Tier 16)', 'Brutal Dregs Valdo Map']) before[k] = { name: k, icon: '', count: 1, unitChaos: 0 }
+    for (const k of ['R:Map (Tier 16)', 'R:Anguish Progression Map (Tier 16)']) before[k] = { name: k, icon: '', count: 1, unitChaos: 0 }
     const after = valueStash([{ name: 'M', items: maps }], viaBase)
     const d = diffStash(before, after, 1)
     expect(d.netChaos).toBe(0)

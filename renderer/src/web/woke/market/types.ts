@@ -63,6 +63,22 @@ export function isListedType (type: string): boolean {
   return SLUG_OF_TYPE.has(type)
 }
 
+const MAX_UNLISTED_ENTRIES = 500
+// Big categories the Market doesn't list, which lookups still need. Normal
+// cluster jewels are priced by enchant, passive count and item level; Valdo
+// Maps (some 1,300 rows, one per map name) by name in Net worth.
+const LOOKUP_ONLY_TYPES = new Set(['ClusterJewel', 'ValdoMap'])
+
+// How a downloaded poe.ninja category is kept (background/Prices.ts): listed
+// (the Market's), lookup only, unlisted (searched after the listed ones, so
+// it can't take over a name they share), or dropped: a big category we don't
+// list (enchants) isn't a league's new currency, and would fill the tracker.
+export function overviewKind (type: string, entries: () => number): 'listed' | 'lookup' | 'unlisted' | null {
+  if (isListedType(type)) return 'listed'
+  if (LOOKUP_ONLY_TYPES.has(type)) return 'lookup'
+  return entries() <= MAX_UNLISTED_ENTRIES ? 'unlisted' : null
+}
+
 export function typeForSlug (slug: string): string | undefined {
   return CATEGORY_TYPES[slug] ?? LEARNED_TYPES.get(slug)
 }
