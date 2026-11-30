@@ -150,7 +150,9 @@ describe('PoE 2 items to requests', () => {
     expect(stats.filter(s => s.tradeId[0].startsWith('item.map_')).map(s => [s.tradeId[0], s.roll?.value, s.disabled])).toEqual([
       ['item.map_item_rarity', 56, false],
       ['item.map_pack_size', 15, false],
-      ['item.map_drop_chance', 125, false]
+      ['item.map_drop_chance', 125, false],
+      ['item.map_rare_monsters', 23, true],
+      ['item.map_magic_monsters', 13, true]
     ])
     const req = asReq(toPoe2Request(createTradeRequest(createFilters(item, OPTS), stats)))
     const map = req.query.filters!.map_filters.filters as Record<string, { min?: number }>

@@ -3,8 +3,9 @@
 // PoE 2-only steps added. Nothing here changes a PoE 1 step: a shared step that
 // needs to work differently gets its own PoE 2 copy in this folder.
 // Loaded only when the overlay runs for PoE 2 (web/woke/game.ts).
-import { CLIENT_STRINGS as _$ } from '@/assets/data'
+import { CLIENT_STRINGS as _$, ITEM_BY_REF, type BaseType } from '@/assets/data'
 import { ItemCategory } from '../meta'
+import { propBase, QUALITY_STATS } from '../calc-q20'
 import { POE1_STEPS, STEP, type GameReader, type ParserFn, type ParserState, type ParserStep, type VirtualParserFn } from '../Parser'
 
 const stepFn = (s: ParserStep): ParserFn | VirtualParserFn => typeof s === 'object' ? s.virtual : s
@@ -64,11 +65,68 @@ export const CATEGORY_NAMES: Record<string, ItemCategory> = {
   'Two Hand Axe': ItemCategory.TwoHandedAxe,
   'Active Skill Gem': ItemCategory.Gem,
   'Support Skill Gem': ItemCategory.Gem,
-  'MetaSkillGem': ItemCategory.Gem
+  'MetaSkillGem': ItemCategory.Gem,
+  'Relic': ItemCategory.SanctumRelic,
+  'ExpeditionLogbook': ItemCategory.ExpeditionLogbook
 }
 export function normalizeCategory (item: ParserState) {
   const mapped = item.category && CATEGORY_NAMES[item.category]
   if (mapped) item.category = mapped
+}
+
+// PoE 2's data repeats some bases: two Ornate Bucklers (120 or 148 Evasion),
+// an Expedition Logbook that is also a Map Fragment, Runemastered bases once
+// per defence mix. Take the one of the copy's item class whose defences fit
+// the copy: the same kinds, the base nearest what the copy's numbers less its
+// quality and mods leave.
+const DEFENCES = [
+  { key: 'armourAR', data: 'ar', refs: QUALITY_STATS.ARMOUR },
+  { key: 'armourEV', data: 'ev', refs: QUALITY_STATS.EVASION },
+  { key: 'armourES', data: 'es', refs: QUALITY_STATS.ENERGY_SHIELD }
+] as const
+const ITEM_CLASS = /^Item Class: (.+)$/m
+const classKey = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '')
+function fitBase (variants: BaseType[], item: ParserState): BaseType {
+  if (variants.length <= 1 || variants.some(v => v.unique || v.disc)) return variants[0]
+  let pool = variants
+  const itemClass = ITEM_CLASS.exec(item.rawText)?.[1]
+  if (itemClass) {
+    const cls = classKey(itemClass).replace(/s$/, '')
+    const same = pool.filter(v => v.craftable && classKey(v.craftable.category) === cls)
+    if (same.length) pool = same
+  }
+  const kinds = DEFENCES.filter(d => item[d.key])
+  if (kinds.length && pool.some(v => v.armour)) {
+    const shaped = pool.filter(v => Object.keys(v.armour ?? {}).length === kinds.length && kinds.every(d => v.armour?.[d.data]))
+    if (shaped.length) pool = shaped
+    const miss = (v: BaseType) => kinds.reduce((sum, d) => {
+      const base = v.armour?.[d.data]?.[0] ?? 0
+      return sum + Math.abs(base - propBase(item[d.key]!, d.refs, item)) / Math.max(base, 1)
+    }, 0)
+    pool = [...pool].sort((a, b) => miss(a) - miss(b))
+  }
+  return pool[0]
+}
+export function pickBase (item: ParserState) {
+  if (!item.info.unique) {
+    const picked = fitBase(item.infoVariants, item)
+    if (picked === item.info) return
+    item.info = picked
+    const category = picked.craftable?.category
+    if (category) item.category = CATEGORY_NAMES[category] ?? category as ItemCategory
+  } else {
+    const bases = ITEM_BY_REF('ITEM', item.info.unique.base)
+    if (bases && bases.length > 1) item.uniqueBase = fitBase(bases, item)
+  }
+}
+
+// A charm's section reads like a flask's ("Quality: +14%", "Currently has 0
+// Charges"); PoE 1's flask step only takes flasks.
+export const parseCharm: ParserFn = (section, item) => {
+  if (item.category !== ItemCategory.Charm) return 'PARSER_SKIPPED'
+  if (!section.some(line => _$.FLASK_CHARGES.test(line))) return 'SECTION_SKIPPED'
+  STEP.parseQualityNested(section, item)
+  return 'SECTION_PARSED'
 }
 
 // "Sockets: S S": rune and soul core sockets, no colours or links.
@@ -120,13 +178,16 @@ export const parseWaystone: ParserFn = (section, item) => {
 
 // ---------------------------------------------------------------- the list
 
-// PoE 1 steps with no PoE 2 meaning.
-const DROP = new Set<unknown>([STEP.parseFoulborn, STEP.parseFated, STEP.parseVestigial, STEP.parseHeistContract, STEP.parseHeistBlueprint])
+// PoE 1 steps with no PoE 2 meaning. A PoE 2 base's defences don't roll, so
+// it has no base percentile.
+const DROP = new Set<unknown>([STEP.parseFoulborn, STEP.parseFated, STEP.parseVestigial, STEP.parseHeistContract, STEP.parseHeistBlueprint, STEP.calcBasePercentile])
 // PoE 1 steps PoE 2 does its own way.
 const SWAP = new Map<unknown, ParserStep[]>([
   [STEP.parseMapTier, [{ virtual: parseWaystoneTier }]],
   [STEP.findInDatabase, [{ virtual: STEP.findInDatabase }, { virtual: normalizeCategory }]],
   [STEP.parseMap, [parseWaystone]],
+  [STEP.parseFlask, [STEP.parseFlask, parseCharm]],
+  [STEP.pickCorrectVariant, [{ virtual: STEP.pickCorrectVariant }, { virtual: pickBase }]],
   [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill, parseFracturedLine]]
 ])
 
