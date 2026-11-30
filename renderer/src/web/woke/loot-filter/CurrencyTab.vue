@@ -911,7 +911,7 @@ function chaosText (v: number): string {
 .pills { display: flex; gap: 3px; flex-wrap: wrap; min-width: 0; }
 .stack { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .stackBar { display: flex; width: 9rem; height: 13px; border-radius: 2px; overflow: hidden; background: #2a261e; flex: none; }
-.stackBar i { display: flex; align-items: center; justify-content: center; overflow: hidden; height: 100%; min-width: 2px; font-size: 9px; font-style: normal; font-weight: 700; line-height: 1; }
+.stackBar i { display: flex; align-items: center; justify-content: center; overflow: hidden; height: 100%; min-width: 2px; font-size: 0.65em; font-style: normal; font-weight: 700; line-height: 1; }
 .stackBar i + i { border-left: 1px solid #191714; }
 .segOff { background: repeating-linear-gradient(135deg, #3a352b 0 3px, #2a261e 3px 6px); }
 .stackNote { font-size: var(--w-fs-xs); color: var(--w-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
