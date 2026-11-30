@@ -65,7 +65,7 @@
         <button v-if="kindOf(it.cat) === 'cards'" type="button" :class="[$style.flag, { [$style.flagOn]: !!edit.min }]" :aria-pressed="!!edit.min"
           :title="`Collecting: every stack shows as at least Normal${edit.min ? '' : ' (off: click to set)'}`" aria-label="Collecting" data-currency-card-collect
           @click="toggleCollect"><i class="fas fa-star" aria-hidden="true" /></button>
-        <button type="button" :class="[$style.flag, { [$style.flagOn]: level === 'sec' ? !!secLook : !!edit.look }]" :aria-expanded="lookOpen"
+        <button v-if="!(normalMap && level === 'sec')" type="button" :class="[$style.flag, { [$style.flagOn]: level === 'sec' ? !!secLook : !!edit.look }]" :aria-expanded="lookOpen"
           :title="level === 'sec' ? (secLook ? `Custom look: ${catName} has its own look. Click to change it` : `Custom look: ${catName} looks like its steps. Click to give it its own`) : edit.look ? `Custom look: ${it.name} has its own look. Click to change it` : `Custom look: ${it.name} looks like its step. Click to give it its own`" aria-label="Custom look" data-currency-card-look
           @click="lookOpen = !lookOpen"><i class="fas fa-palette" aria-hidden="true" /></button>
         <WInfo :text="FLAGS_HELP" />
@@ -87,7 +87,7 @@
       @patch="p => put({ look: { ...edit.look, ...p } })" @reset="put({ look: undefined })" />
     <!-- The section's own look (Guy 2026-11-30): every item in it that has no
          look of its own follows it, Small to Big. -->
-    <LookBox v-else-if="lookOpen" :base="secBaseLook" :look="secLook ?? undefined" :text="it.name" :scope="`every item in ${catName}`" back-to="the section's steps"
+    <LookBox v-else-if="lookOpen && !normalMap" :base="secBaseLook" :after="secAfterLook" :look="secLook ?? undefined" :text="it.name" :scope="`every item in ${catName}`" back-to="the section's steps"
       data-currency-card-sec-look @patch="setSecLook" @reset="setSecLook(null)" />
 
     <CanBeList v-if="canBe.length" :rows="canBe" @not-avg="n => cfg.notAvg = toggleNotAvg(cfg, n)" @boss-in="n => cfg.bossIn = toggleBossIn(cfg, n)" />
@@ -647,8 +647,12 @@ const secBaseLook = computed(() => {
   const i = it.value
   if (!i) return {}
   const cats = Object.fromEntries(Object.entries(cfg.value.cats).filter(([k]) => k !== i.cat))
-  return currencyFullLook(now.value === 0 ? 1 : now.value, i.cat, { ...cfg.value, cats }, { conds: i.conds })
+  return currencyFullLook(secStep.value, i.cat, { ...cfg.value, cats }, { conds: i.conds })
 })
+// The step the section look is shown on: the item's, but never Tink (Tink
+// stays Tink) or hidden.
+const secStep = computed<CStep>(() => Math.min(4, Math.max(1, now.value)) as CStep)
+const secAfterLook = computed(() => it.value ? currencyFullLook(secStep.value, it.value.cat, cfg.value, { conds: it.value.conds }) : {})
 function setSecLook (p: StylePatch | null) {
   const cat = it.value?.cat
   if (!cat) return

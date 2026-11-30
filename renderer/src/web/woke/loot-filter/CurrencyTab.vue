@@ -159,7 +159,7 @@
           </select>
           <button v-if="c.cats[g.cat.id]" type="button" class="w-icon-btn" :title="`${g.cat.name} back to its own colours`" :aria-label="`Reset ${g.cat.name} colours`" @click="setCatLook(g.cat.id, null)"><i class="fas fa-undo" /></button>
           <!-- Size, edge, ground, sound and beam too (Guy 2026-11-30, full section looks). -->
-          <LookBox :class="$style.secLookBox" :base="secBase(g.cat.id, g.sample?.conds)" :look="c.cats[g.cat.id]" :text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}`" back-to="its own colours"
+          <LookBox v-if="g.cat.id !== 'mapnormal'" :class="$style.secLookBox" :base="secLookBase(g.cat.id, g.sample?.conds)" :after="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" :look="c.cats[g.cat.id]" :text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}`" back-to="its own colours"
             data-currency-cat-look-box @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
@@ -700,7 +700,7 @@ function setStepLook (s: number, p: StylePatch | null) {
 }
 // Category colours: the colour, the map icon's shape and the icon and beam colour.
 // A section's look without its own patch (the look box's "before").
-function secBase (id: string, conds?: FilterCondition[]): StylePatch {
+function secLookBase (id: string, conds?: FilterCondition[]): StylePatch {
   const cats = Object.fromEntries(Object.entries(c.value.cats).filter(([k]) => k !== id))
   return currencyFullLook(2, id, { ...c.value, cats }, { conds })
 }

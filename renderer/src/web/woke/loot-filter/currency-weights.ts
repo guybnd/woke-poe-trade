@@ -1358,7 +1358,7 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     if (sec.fontSize != null) out.fontSize = sec.fontSize
     if (sec.border !== undefined) out.border = sec.border
     if (sec.background) out.background = sec.background
-    if (sec.sound !== undefined) out.sound = sec.sound
+    if (sec.sound !== undefined && !(cat === 'gold' && c.goldSound === false)) out.sound = sec.sound
     if (sec.effect !== undefined) out.effect = sec.effect
     if (sec.icon === null) out.icon = null
   }
