@@ -3,12 +3,20 @@ name: Tests
 # Runs on every pull request: unit tests, type checks, and the fake-game
 # tests (the real app driven by a fake Path of Exile; see testing/README.md).
 # A pull request that only touches the website skips the work: see `changes`.
+# A run started by hand on a branch (scripts/woke-check.ps1, before there's a
+# pull request) tests what the branch changed since master, as its pull request
+# would; that pull request then skips its own run for the same commit.
 on:
   pull_request:
   push:
     branches:
       - 'master'
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run every test, not just what the branch changed
+        type: boolean
+        default: false
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -29,6 +37,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       unit: ${{ steps.result.outputs.unit }}
       game: ${{ steps.result.outputs.game }}
@@ -44,42 +53,71 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
         PR: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        FULL: ${{ inputs.full && 'true' || '' }}
       run: |
         unit=true
         game=true
         package=true
         landing=false
         site=true
+        files=
+        listed=false
         if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          # A run started by hand already passed on this very commit (woke-check
+          # before the pull request was opened): every job skips, which counts
+          # as passed, and that run's checks stand for this commit.
+          # Only when the branch has master's tip in it: that run tested the branch,
+          # not its merge with master, so a branch behind master runs as usual.
+          passed=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$HEAD_SHA&event=workflow_dispatch&status=success&per_page=1" --jq '.total_count') || passed=0
+          behind=1
+          if [ "${passed:-0}" -gt 0 ]; then
+            behind=$(gh api "repos/$REPO/compare/master...$HEAD_SHA" --jq '.behind_by') || behind=1
+          fi
+          if [ "${passed:-0}" -gt 0 ] && [ "${behind:-1}" = 0 ]; then
+            echo "This commit already passed a run started by hand, so this run skips."
+            {
+              echo "unit=false"; echo "game=false"; echo "package=false"; echo "landing=false"; echo "site=false"; echo "skip=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # GitHub lists at most 3000 files, so a list that long may be cut short.
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=
-          if [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 3000 ]; then
-            printf '%s\n' "$files" > "$RUNNER_TEMP/pr-files.txt"
-            unit=false
-            game=false
-            package=false
-            site=false
-            while IFS= read -r file; do
-              case "$file" in
-                # Only the website and its screenshots use these.
-                docs/*) site=true ;;
-                testing/fixtures/screens/frames/*|testing/fixtures/lab-layout.jpg) ;;
-                testing/e2e/landing-*.spec.ts) landing=true ;;
-                # Unit tests only: nothing the overlay runs. Before renderer/*,
-                # which would match them too.
-                renderer/test/*) unit=true ;;
-                # The landing page reads the module list, fonts and frame art
-                # from the app, and the version from main.
-                renderer/*) unit=true; game=true; site=true ;;
-                # Install and packaging live in main/ and the workflows.
-                main/package.json) unit=true; game=true; site=true; package=true ;;
-                main/*|.github/workflows/*) unit=true; game=true; package=true ;;
-                # A unit test checks the README's module table.
-                README.md) unit=true ;;
-                *) unit=true; game=true ;;
-              esac
-            done <<< "$files"
-          fi
+          [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 3000 ] && listed=true
+        elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF_NAME" != master ] && [ -z "$FULL" ]; then
+          # A branch started by hand: what it changed since master. A comparison
+          # lists at most 300 files, so one that long runs everything.
+          compare=$(gh api "repos/$REPO/compare/master...$HEAD_SHA") || compare=
+          count=$(printf '%s' "$compare" | jq '.files | length' 2>/dev/null) || count=
+          files=$(printf '%s' "$compare" | jq -r '.files[] | .filename, (.previous_filename // empty)' 2>/dev/null) || files=
+          [ -n "$files" ] && [ -n "$count" ] && [ "$count" -lt 300 ] && listed=true
+        fi
+        if [ "$listed" = true ]; then
+          printf '%s\n' "$files" > "$RUNNER_TEMP/pr-files.txt"
+          unit=false
+          game=false
+          package=false
+          site=false
+          while IFS= read -r file; do
+            case "$file" in
+              # Only the website and its screenshots use these.
+              docs/*) site=true ;;
+              testing/fixtures/screens/frames/*|testing/fixtures/lab-layout.jpg) ;;
+              testing/e2e/landing-*.spec.ts) landing=true ;;
+              # Unit tests only: nothing the overlay runs. Before renderer/*,
+              # which would match them too.
+              renderer/test/*) unit=true ;;
+              # The landing page reads the module list, fonts and frame art
+              # from the app, and the version from main.
+              renderer/*) unit=true; game=true; site=true ;;
+              # Install and packaging live in main/ and the workflows.
+              main/package.json) unit=true; game=true; site=true; package=true ;;
+              main/*|.github/workflows/*) unit=true; game=true; package=true ;;
+              # A unit test checks the README's module table.
+              README.md) unit=true ;;
+              *) unit=true; game=true ;;
+            esac
+          done <<< "$files"
         fi
         echo "Unit tests: $unit, fake-game tests: $game, Windows package: $package"
         echo "unit=$unit" >> "$GITHUB_OUTPUT"
@@ -87,6 +125,7 @@ jobs:
         echo "package=$package" >> "$GITHUB_OUTPUT"
         echo "landing=$landing" >> "$GITHUB_OUTPUT"
         echo "site=$site" >> "$GITHUB_OUTPUT"
+        echo "skip=false" >> "$GITHUB_OUTPUT"
     - if: steps.files.outputs.landing == 'true'
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
     - if: steps.files.outputs.landing == 'true'
@@ -101,14 +140,15 @@ jobs:
       run: |
         npm ci
         npx playwright test --list e2e/landing- > /dev/null
-    - if: steps.files.outputs.landing != 'true' && github.event_name == 'pull_request'
+    - if: steps.files.outputs.landing != 'true' && steps.files.outputs.skip != 'true' && github.event_name != 'push'
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
         sparse-checkout: |
           testing/tools/ci-scope.mjs
           testing/e2e/scope.json
         sparse-checkout-cone-mode: false
-    # On a pull request with its whole file list: only the tests it can reach.
+    # On a pull request or a branch run by hand, with its whole file list: only
+    # the tests it can reach.
     # Otherwise, and whenever this step fails, everything (the jobs read an
     # empty output as "all" too).
     - id: scope
@@ -116,7 +156,7 @@ jobs:
       run: |
         e2e=all
         unit=all
-        if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -s "$RUNNER_TEMP/pr-files.txt" ]; then
+        if [ -s "$RUNNER_TEMP/pr-files.txt" ]; then
           out=$(node testing/tools/ci-scope.mjs < "$RUNNER_TEMP/pr-files.txt")
           echo "Scope: $out"
           e2e=$(node -e 'const s = JSON.parse(process.argv[1]).e2e; console.log(s === "all" ? "all" : s.length ? s.map(f => "e2e/" + f).join(" ") : "none")' "$out")
@@ -163,8 +203,11 @@ jobs:
     - run: node scripts/check-phone.mjs
       working-directory: ./docs
 
-  unit:
-    name: Unit tests, lint, types
+  # Lint and the type checks run beside the unit tests, not before them.
+  # "Unit tests, lint, types" waits for both and fails if either did; a master
+  # ruleset requires that name, so keep it on the last job.
+  lint:
+    name: Lint and types
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
     runs-on: ubuntu-latest
@@ -178,9 +221,9 @@ jobs:
         cache-dependency-path: |
           renderer/package-lock.json
           main/package-lock.json
-    # main too, before the renderer's checks: its tests import some of main's
-    # code. Only the TypeScript and plain JS are used; the native modules and
-    # Electron itself aren't needed for that.
+    # main too: the renderer's tests import some of main's code. Only the
+    # TypeScript and plain JS are used; the native modules and Electron itself
+    # aren't needed for that.
     - uses: ./.github/actions/npm-deps
       with:
         dirs: renderer main
@@ -189,6 +232,28 @@ jobs:
     - name: Type check (app + tests)
       run: npm run typecheck:test
       working-directory: ./renderer
+    - name: Type check (main)
+      run: npx tsc --noEmit
+      working-directory: ./main
+
+  unit-tests:
+    name: Unit tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          renderer/package-lock.json
+          main/package-lock.json
+    - uses: ./.github/actions/npm-deps
+      with:
+        dirs: renderer main
     # A pull request runs the tests that import what it changed (vitest
     # related); "all" (or no answer) runs every test, as pushes always do.
     - name: Unit tests
@@ -205,11 +270,23 @@ jobs:
       working-directory: ./renderer
       env:
         SCOPE: ${{ needs.changes.outputs.unitFiles }}
-        # The loot filter guard's pairs and random mixes: master only.
-        WOKE_FULL_GUARD: ${{ github.event_name != 'pull_request' && '1' || '' }}
-    - name: Type check (main)
-      run: npx tsc --noEmit
-      working-directory: ./main
+        # The loot filter guard's pairs and random mixes: master, or a full run by hand.
+        WOKE_FULL_GUARD: ${{ (github.event_name == 'push' || inputs.full || github.ref_name == 'master') && '1' || '' }}
+
+  unit:
+    name: Unit tests, lint, types
+    needs: [changes, lint, unit-tests]
+    if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Lint, types and unit tests passed
+      env:
+        LINT: ${{ needs.lint.result }}
+        TESTS: ${{ needs.unit-tests.result }}
+      run: |
+        echo "Lint and types: $LINT, unit tests: $TESTS"
+        [ "$LINT" = success ] && [ "$TESTS" = success ]
 
   # The fake-game tests run side by side: the overlay tests in four parts
   # (game-e2e) and the OCR, performance and real Electron checks
