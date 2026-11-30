@@ -58,6 +58,8 @@ describe('PoE 2 regex starters', () => {
     expect(stashMatch(safe, waystone('Players have 30% less Recovery Rate of Life and Energy Shield'))).toBe(false)
     expect(stashMatch(safe, waystone('Players have 20% less Cooldown Recovery Rate'))).toBe(true)
     expect(stashMatch(safe, waystone('+35% Monster Elemental Resistances'))).toBe(true)
+    // The good form of the recovery mod stays.
+    expect(stashMatch(safe, waystone('Players have 20% more Recovery Rate of Life and Energy Shield'))).toBe(true)
   })
 
   it('rares', () => {
@@ -71,12 +73,17 @@ describe('PoE 2 regex starters', () => {
 
   it('runes, by their names', () => {
     const all = by('All runes')
-    const good = by('Greater and Perfect')
+    const good = by('Greater, Perfect and named')
     const lesser = by('Lesser')
-    for (const n of ['Iron Rune', 'Lesser Iron Rune', 'Greater Rune of Alacrity', 'Farrul\'s Rune of Grace', 'Perfect Storm Rune']) {
+    for (const n of ['Iron Rune', 'Lesser Iron Rune', 'Greater Rune of Alacrity', 'Farrul\'s Rune of Grace', 'Perfect Storm Rune', 'Fenumus\' Rune of Agony']) {
       expect(stashMatch(all, `Item Class: Socketables\nRarity: Currency\n${n}`), n).toBe(true)
     }
-    expect(stashMatch(all, 'Plate Vest\n--------\n16% increased Armour, Evasion and Energy Shield (rune)')).toBe(false)
+    for (const n of ['16% increased Armour, Evasion and Energy Shield (rune)', 'Concussive Runes', 'The Runefather\'s Alloy', 'Runeforged Runed Focus', '20% increased effect of Socketed Runes']) {
+      expect(stashMatch(all, n), n).toBe(false)
+    }
+    for (const n of ['Ancient Rune of Control', 'Farrul\'s Rune of Grace', 'Fenumus\' Rune of Agony', 'Courtesan Mannan\'s Rune of Cruelty']) {
+      expect(stashMatch(good, n), n).toBe(true)
+    }
     expect(stashMatch(good, 'Greater Iron Rune')).toBe(true)
     expect(stashMatch(good, 'Perfect Storm Rune')).toBe(true)
     expect(stashMatch(good, 'Greater Rune of Alacrity')).toBe(true)
@@ -93,5 +100,9 @@ describe('PoE 2 regex starters', () => {
     lib.entries = lib.entries.slice(0, 2)
     expect(addPoe2Starters(lib)).toBe(false)
     expect(lib.entries).toHaveLength(2)
+    // A second library window doesn't get a copy.
+    const other = { entries: [] } as unknown as RegexLibraryWidget
+    expect(addPoe2Starters(other, [lib, other])).toBe(false)
+    expect(other.entries).toHaveLength(0)
   })
 })

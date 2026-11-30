@@ -94,7 +94,7 @@ import WTipLine from '../ui/WTipLine.vue'
 import { retireHint } from '../shared/hints'
 import { inject, computed, watch, shallowRef, defineAsyncComponent } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
-import { pushHostConfig, saveConfig } from '@/web/Config'
+import { AppConfig, pushHostConfig, saveConfig } from '@/web/Config'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WChip, WKbd, WEmpty, WButton, openMenu, toast } from '../ui'
@@ -133,16 +133,19 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.wmTitle = 'Regex library'
   props.config.anchor = popupAnchor()
   props.config.enableHotkeys = true
-  // PoE 1's starters are map and chaos recipe strings: PoE 2 gets its own below.
-  props.config.entries = activeGame.value === 'poe2' ? [] : starterEntries()
+  props.config.entries = starterEntries()
   wm.show(props.config.wmId)
 }
 
 // PoE 2's starters (waystones, rares, runes) join the library once, in a
-// "PoE 2" folder. Their own chunk: PoE 1 never loads it.
+// "PoE 2" folder, beside PoE 1's (config is shared by both games). Their own
+// chunk: PoE 1 never loads it.
 if (activeGame.value === 'poe2' && !props.config.poe2Starters) {
   import('./poe2/starters')
-    .then(m => { if (m.addPoe2Starters(props.config)) saveConfig() })
+    .then(m => {
+      const libs = AppConfig().widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[]
+      if (m.addPoe2Starters(props.config, libs)) saveConfig()
+    })
     .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
 }
 

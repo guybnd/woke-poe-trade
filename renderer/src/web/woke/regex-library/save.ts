@@ -5,7 +5,6 @@ import { isModuleOn } from '../modules'
 import { REGEX_LIBRARY_TYPE, starterEntries, GAME_PATCH } from './widget'
 import type { RegexEntry, RegexLibraryWidget } from './widget'
 import { popupAnchor } from '../ui/window-anchor'
-import { activeGame } from '../game'
 
 export type SaveResult = 'saved' | 'exists' | 'module-off'
 
@@ -26,8 +25,7 @@ export function saveToRegexLibrary (entry: { name: string, text: string, categor
       wmFlags: ['invisible-on-blur'],
       anchor: popupAnchor(),
       enableHotkeys: true,
-      // In PoE 2 the window adds PoE 2's starters when it opens.
-      entries: activeGame.value === 'poe2' ? [] : starterEntries()
+      entries: starterEntries()
     } as RegexLibraryWidget)
     lib = config.widgets[config.widgets.length - 1] as RegexLibraryWidget
   }
