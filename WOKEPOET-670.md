@@ -59,6 +59,14 @@ history:
       E:\Git\woke\scratch\poe2-pc-audit\bug-list.md. Pick page:
       https://claude.ai/artifact/SiwFxqEcQek8sTThbn1Aey
     id: a-2026-11-30t18-04-17-659z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T20:40:19.576Z'
+    comment: >-
+      Merged: PR 1274 (prices/listings, 14 fixes + poedb search) and PR 1275
+      (rows/trade2 request, 13 fixes + thousands commas, Runic Ward, repeated
+      bases). Next: option A of the 12 picks.
+    id: a-2026-11-30t20-40-19-576z
 needsAction: null
 ---
 Price check audit (~70 files): PoE1-only sections (Vestigial, Foulborn, Eldritch, Heist, catalysts, Chance it) behind has().
