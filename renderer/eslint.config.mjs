@@ -19,6 +19,22 @@ export default defineConfigWithVueTs(
       'vue/quote-props': 'off'
     }
   },
+  // PoE 2 code stays out of PoE 1's startup JS: files outside a poe2/ folder
+  // reach it only with a dynamic import() (game.ts loads the PoE 2 reader so).
+  // Type imports are fine: they leave no code behind.
+  {
+    files: ['**/*.ts', '**/*.vue'],
+    ignores: ['**/poe2/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/poe2', '**/poe2/**'],
+          allowTypeImports: true,
+          message: 'PoE 2 code loads on demand: use import() here, or move this file into a poe2/ folder.'
+        }]
+      }]
+    }
+  },
   {
     rules: {
       'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
