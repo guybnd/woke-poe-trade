@@ -32,9 +32,16 @@ const LABELS: Record<string, string> = {
   AllflameEmber: 'Allflame Embers'
 }
 
+// The side list's groups, names and art: PoE 1's below, PoE 2's in poe2/market.ts.
+export interface MarketLayout {
+  groups: Array<{ label: string, types: string[] }>
+  labels: Record<string, string>
+  icons: Record<string, string>
+}
+
 // "UniqueWeapon" reads as "Unique Weapons".
-export function categoryLabel (type: string): string {
-  const known = LABELS[type]
+export function categoryLabel (type: string, labels: Record<string, string> = LABELS): string {
+  const known = labels[type] ?? LABELS[type]
   if (known) return known
   const words = type.replace(/([a-z])([A-Z])/g, '$1 $2')
   return /s$/.test(words) ? words : `${words}s`
@@ -111,30 +118,29 @@ function countEntries (lines: string): number {
 }
 
 // A price load is counted once, however often the window opens.
-const groupCache = new WeakMap<DenseChunk[], CategoryGroup[]>()
+const groupCache = new WeakMap<DenseChunk[], { layout?: MarketLayout, groups: CategoryGroup[] }>()
 // Rows of the last category read only: skill gems alone are thousands of rows.
 let rowCache: { chunk: DenseChunk, days: number, rows: MarketRow[] } | null = null
 
 // Categories with at least one price, grouped like poe.ninja's side list.
-export function categoryGroups (chunks: DenseChunk[]): CategoryGroup[] {
-  let groups = groupCache.get(chunks)
-  if (!groups) {
-    groups = readGroups(chunks)
-    groupCache.set(chunks, groups)
-  }
+export function categoryGroups (chunks: DenseChunk[], layout?: MarketLayout): CategoryGroup[] {
+  const hit = groupCache.get(chunks)
+  if (hit && hit.layout === layout) return hit.groups
+  const groups = readGroups(chunks, layout)
+  groupCache.set(chunks, { layout, groups })
   return groups
 }
 
-function readGroups (chunks: DenseChunk[]): CategoryGroup[] {
+function readGroups (chunks: DenseChunk[], layout?: MarketLayout): CategoryGroup[] {
   const byType = new Map<string, Category>()
   for (const chunk of chunks) {
     const type = typeForSlug(chunk.url)
     if (!type || SKIPPED_TYPES.has(type) || byType.has(type)) continue
     const count = countEntries(chunk.lines)
-    if (count) byType.set(type, { type, label: categoryLabel(type), count, chunk, sample: sampleNames(chunk.lines) })
+    if (count) byType.set(type, { type, label: categoryLabel(type, layout?.labels), count, chunk, sample: sampleNames(chunk.lines) })
   }
   const placed = new Set<string>()
-  const groups = CATEGORY_GROUPS.map(g => ({
+  const groups = (layout?.groups ?? CATEGORY_GROUPS).map(g => ({
     label: g.label,
     categories: g.types.flatMap(t => {
       const c = byType.get(t)

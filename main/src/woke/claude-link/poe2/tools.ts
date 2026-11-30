@@ -4,20 +4,20 @@
 //
 // A tool joins PoE 2 by adding its name to POE2_TOOLS, once the app keeps
 // that tool's records for PoE 2. Left out for now, and why:
-//   prices          the Prices tools that save poe.ninja history are PoE 1 only
 //   stash, net_worth  PoE 2 has no stash reader
 //   pob_builds, pob_build, current_character  PoE 1's passive tree and PoB
 //   atlas_strategies  no atlas strategies in PoE 2
 //   suggest_filter_change  the loot filter editor is PoE 1 only
 import { listSettings, settingAllowed } from '../../../../../ipc/claude-link'
 import { outcome } from '../suggestions'
-import { has, iso, num, priceLog, shortCheck, str, type AppConfigLike, type LinkDeps, type PriceLogEntryLike } from '../tools'
+import { has, iso, num, priceLog, round, shortCheck, str, type AppConfigLike, type LinkDeps, type PriceLogEntryLike } from '../tools'
 import type { ToolDef } from '../rpc'
 
 export const POE2_TOOLS = [
   'status',
   'last_item',
   'price_checks',
+  'prices',
   'trade_search',
   'suggest_trade_search',
   'saved_searches',
@@ -28,8 +28,8 @@ export const POE2_TOOLS = [
 
 export const POE2_INSTRUCTIONS = [
   'Woke PoE Trade is running for Path of Exile 2. These tools read its records on this PC: the last item copied in game and the price checks made in this league.',
-  'There is no stash, net worth, poe.ninja history, Path of Building or atlas data for PoE 2 here yet.',
-  'Prices are in chaos orbs unless a field says otherwise.',
+  'There is no stash, net worth, Path of Building or atlas data for PoE 2 here yet.',
+  'Prices are in chaos orbs unless a field says otherwise. In PoE 2 players price in Exalted Orbs: prices also gives each one in exalts.',
   'You cannot whisper or buy. trade_search shows what is listed on the PoE 2 trade site (prices only, rate limited, use it sparingly); suggest_trade_search hands the player a search to open.',
   'suggest_* tools only add a row to the app\'s Suggestions card. Nothing changes until the player presses Apply. Keep titles short and say why in one line.',
   'Read settings before suggest_setting: only the keys it lists can be suggested, with a value of the same type.'
@@ -61,7 +61,7 @@ async function leagueChecks (deps: LinkDeps, league: string): Promise<PriceLogEn
 // Woke windows that run in PoE 2 (modules.ts games), whose settings Claude may
 // suggest; the overlay's own windows (no woke- prefix) and app.* run in both.
 // A tool ported to PoE 2 adds its window type here.
-export const POE2_WIDGETS = new Set(['woke-regex-library', 'woke-trade-searches'])
+export const POE2_WIDGETS = new Set(['woke-regex-library', 'woke-trade-searches', 'woke-market-tracker'])
 
 export function poe2Settings (cfg: AppConfigLike | null): ReturnType<typeof listSettings> {
   const all = listSettings(cfg ?? {})
@@ -171,10 +171,32 @@ function overrides (deps: LinkDeps): Record<string, Partial<ToolDef>> {
   }
 }
 
+// prices in PoE 2: PoE 1's, in PoE 2's league (the market history is PoE 2's
+// own folder), with each price in Exalted Orbs too.
+function poe2Prices (base: ToolDef, deps: LinkDeps): Partial<ToolDef> {
+  return {
+    description: 'poe.ninja prices the app saved for PoE 2: the latest price of items whose name matches (chaos, exalts and divines), the exalt and divine rates, and daily history of the best match.',
+    run: async (a) => {
+      const league = await leagueOf(deps, a.league)
+      const out = await base.run({ ...a, league }) as { matches?: Array<{ name: string, chaos: number | null }> } & Record<string, unknown>
+      const snaps = await deps.op('market-latest', { league, count: 1 }) as Array<{ items: Array<{ type: string, name: string, variant: string, chaos: number }> }> | null
+      const exalt = snaps?.[snaps.length - 1]?.items.find(i => i.type === 'Currency' && i.name === 'Exalted Orb' && !i.variant)?.chaos
+      if (!exalt || !(exalt > 0) || !out.matches) return out
+      return {
+        ...out,
+        exaltInChaos: round(exalt),
+        matches: out.matches.map(m => ({ ...m, exalts: m.chaos != null ? round(m.chaos / exalt) : null }))
+      }
+    }
+  }
+}
+
 // PoE 2's list, in POE2_TOOLS's order, from PoE 1's.
 export function poe2Tools (poe1: ToolDef[], deps: LinkDeps): ToolDef[] {
   const byName = new Map(poe1.map(t => [t.name, t]))
   const over = overrides(deps)
+  const prices = byName.get('prices')
+  if (prices) over.prices = poe2Prices(prices, deps)
   return POE2_TOOLS.map(name => {
     const base = byName.get(name)
     if (!base) throw new Error(`Claude link: no tool ${name}`)

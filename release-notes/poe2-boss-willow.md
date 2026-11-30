@@ -1,0 +1,1 @@
+- PoE 2, Boss runs: the Delirium pinnacle (The Raven Trickster, in The Withered Willow) is listed too, with its six uniques, and the icon shows in its arena.

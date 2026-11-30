@@ -24,6 +24,8 @@ export interface Poe2PinnacleSpec {
   runSeconds: number
   // Other drops than its uniques (no chance known).
   extra?: string[]
+  // false: the wiki doesn't place the boss in this arena (matched by hand).
+  wikiArena?: false
 }
 
 export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
@@ -59,7 +61,11 @@ export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
   },
   { id: 'poe2-arbiter-of-divinity', name: 'The Arbiter of Divinity', areas: ['MapUberBoss_Divinity'], entry: null, runSeconds: 240 },
   { id: 'poe2-aberration', name: 'The Aberration', areas: ['MapUberBoss_FallenStar'], entry: null, runSeconds: 240 },
-  { id: 'poe2-bodach', name: 'The Bodach', areas: ['MapUberBoss_Ritual'], entry: null, runSeconds: 240 }
+  { id: 'poe2-bodach', name: 'The Bodach', areas: ['MapUberBoss_Ritual'], entry: null, runSeconds: 240 },
+  // The Delirium pinnacle, The Withered Willow. The wiki gives the boss no
+  // area id ("The Withered Hollow"), so the arena is matched by hand: the
+  // Delirium uniques it drops (Split Personality and the rest).
+  { id: 'poe2-raven-trickster', name: 'The Raven Trickster', areas: ['MapUberBoss_Delirium'], entry: null, runSeconds: 240, wikiArena: false }
 ]
 
 export const POE2_ESTIMATE_LABEL = 'one unique a kill, split evenly over its list (a guess: no public rates)'

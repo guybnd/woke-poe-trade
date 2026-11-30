@@ -14,6 +14,7 @@ import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
 import { LEVELS_COUNT } from './levels'
+import { isClaimable } from '../../poe2/area-rules'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -44,7 +45,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   const stopLog = onGameLog((lines) => {
     for (const { ev } of lines) {
       if (ev?.kind !== 'area') continue
-      const safe = /town|hideout/i.test(ev.areaId)
+      // A claimable hideout is a waystone map run, not a safe hideout.
+      const safe = /town|hideout/i.test(ev.areaId) && !isClaimable(ev.areaId)
       inSafeZone.value = safe
       if (!safe) areaLevel.value = ev.areaLevel
     }
