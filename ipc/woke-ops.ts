@@ -146,6 +146,11 @@ export interface WokeOps {
   'ns-download': Op<{ style?: string }, { version: string }>
   'ns-read': Op<{ version: string, style?: string, level: number }, { text: string }>
   'ns-prune': Op<{ keep?: number }, void>
+  // NeverSink's PoE 2 filter (its own repo and cache)
+  'ns2-latest': Op<NoArgs, { version: string, changes: string }>
+  'ns2-download': Op<{ style?: string }, { version: string }>
+  'ns2-read': Op<{ version: string, style?: string, level: number }, { text: string }>
+  'ns2-prune': Op<{ keep?: number }, void>
 
   // App and settings
   'perf-stats': Op<NoArgs, Json>

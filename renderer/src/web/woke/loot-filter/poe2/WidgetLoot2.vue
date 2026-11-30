@@ -1,0 +1,200 @@
+<template>
+  <!-- The Loot filter tool in PoE 2 (index.ts loads this instead of PoE 1's
+       widget there): same widget, hotkeys and dock icon, PoE 2's filter. -->
+  <Widget :config="mode === 'card' ? { ...config, anchor: cardAnchor } : config"
+    :move-handles="mode === 'card' ? 'none' : 'corners'" :inline-edit="false" :readonly="true">
+    <DockItem ref="dockRef" id="loot-filter" :art="dockArt" title="Loot filter" :show="dockShow" :menu="dockMenu"
+      :readouts="dockReadouts" :wm-id="config.wmId" card-width="24rem" @activate="openEditor">
+      <template #card>
+        <div :class="$style.dock">
+          <div :class="$style.status">
+            <span :class="$style.levelName">{{ LEVEL_NAMES[state.ns.level] }}</span>
+            <span class="grow" />
+            <span class="w-faint text-xs w-num">{{ state.ns.version ? `NeverSink ${state.ns.version}` : '' }}</span>
+          </div>
+          <div :class="$style.levels" role="group" aria-label="Strictness">
+            <button v-for="(short, i) in LEVEL_SHORT" :key="i" type="button" :class="{ [$style.levelOn]: i === state.ns.level }"
+              :title="LEVEL_NAMES[i]" :aria-label="LEVEL_NAMES[i]" :aria-pressed="i === state.ns.level" @click="pickLevel(i)">{{ short }}</button>
+          </div>
+          <div v-if="store.pendingReload.value && !store.newFile.value" :class="$style.reload">
+            <div class="text-xs">Loot filter saved. The game still uses your old filter.</div>
+            <div class="flex items-center gap-2">
+              <WButton size="sm" variant="primary" @click="store.reloadInGame()">Reload now</WButton>
+              <span v-if="config.reloadHotkey" class="flex items-center gap-1 text-xs w-dim">or press <WKbd :keys="config.reloadHotkey" /></span>
+            </div>
+          </div>
+          <div v-if="config.sampleHotkey" class="w-faint text-xs" data-filter-sample-key><WKbd :keys="config.sampleHotkey" /> on an item: the rule that shows or hides it</div>
+        </div>
+      </template>
+    </DockItem>
+    <Loot2Card v-if="mode === 'card' && sample" :store="store" :state="state" :facts="sampleWithArea" @close="close" @open-editor="openEditorAt" />
+    <Loot2Editor v-else :store="store" :state="state" :focus="focus" />
+  </Widget>
+</template>
+
+<script lang="ts">
+import { widgetLootFilterSpec } from '../../widget-specs'
+
+export default { widget: widgetLootFilterSpec }
+</script>
+
+<script setup lang="ts">
+import { computed, inject, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { MainProcess } from '@/web/background/IPC'
+import { parseClipboard } from '@/parser'
+import type { WidgetManager } from '@/web/overlay/interfaces'
+import Widget from '@/web/overlay/Widget.vue'
+import { WButton, WKbd, gameIcon, toast } from '../../ui'
+import DockItem from '../../dock/DockItem.vue'
+import { dockPinId } from '../../dock/dock'
+import type { DockMenuAction } from '../../dock/dock'
+import { isPinned } from '../../pins/pins'
+import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from '../widget'
+import type { LootFilterWidget } from '../widget'
+import Loot2Card from './Loot2Card.vue'
+import Loot2Editor from './Loot2Editor.vue'
+import { normalizePoe2Loot } from './edits'
+import type { Poe2LootState } from './edits'
+import { itemFacts2 } from './match'
+import type { ItemFacts2 } from './match'
+import { useLoot2 } from './store'
+import { activeLoot2 } from './active'
+import { LEVEL_NAMES, LEVEL_SHORT } from './levels'
+
+// PoE 2's settings live on the same widget, beside PoE 1's (which stay as they are).
+type Widget2 = LootFilterWidget & { poe2Loot?: Poe2LootState }
+
+const props = defineProps<{ config: Widget2 }>()
+const wm = inject<WidgetManager>('wm')!
+
+if (props.config.wmFlags[0] === 'uninitialized') {
+  // PoE 1's fields too, so the tool is ready when PoE 1 starts next.
+  initLootFilterWidget(props.config)
+  wm.show(props.config.wmId)
+}
+normalizeLootFilterWidget(props.config)
+props.config.poe2Loot = normalizePoe2Loot(props.config.poe2Loot)
+if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
+props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
+watch(() => props.config, (c) => {
+  normalizeLootFilterWidget(c)
+  c.poe2Loot = normalizePoe2Loot(c.poe2Loot)
+})
+
+const state = computed(() => props.config.poe2Loot!)
+const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }))
+activeLoot2.value = store
+onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
+const mode = ref<'card' | 'editor'>('editor')
+const focus = shallowRef<{ type: string, tier: string } | null>(null)
+const sample = shallowRef<ItemFacts2 | null>(null)
+const samplePosition = ref({ x: 0, y: 0 })
+const sampleWithArea = computed(() => sample.value ? { ...sample.value, areaLevel: store.areaLevel.value ?? props.config.fallbackAreaLevel } : null!)
+
+function ensureLoaded () {
+  if (!store.source.value && !store.loading.value) store.load().catch(() => {})
+}
+
+const itemEvents = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
+  if (e.target !== LOOT_FILTER_SAMPLE_TARGET) return
+  samplePosition.value = e.position
+  sample.value = itemFacts2(e.clipboard, parseClipboard(e.clipboard).unwrapOr(null))
+  mode.value = 'card'
+  wm.show(props.config.wmId)
+  ensureLoaded()
+})
+const itemFailed = MainProcess.onEvent('MAIN->CLIENT::item-text-failed', (e) => {
+  if (e.target === LOOT_FILTER_SAMPLE_TARGET) toast('The game gave no item text for what is under the mouse.')
+})
+
+const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
+  const step = parseStrictnessTarget(e.target)
+  if (step && step.wmId === props.config.wmId) {
+    pickLevel(state.value.ns.level + (step.dir === 'stricter' ? 1 : -1))
+    return
+  }
+  if (parseReloadHotkeyTarget(e.target) === props.config.wmId) {
+    if (state.value.savedSig != null) store.reloadInGame()
+    else toast('No saved loot filter to reload yet. Save it in the editor first.')
+    return
+  }
+  if (parseEditorHotkeyTarget(e.target) !== props.config.wmId) return
+  mode.value = 'editor'
+  wm.show(props.config.wmId)
+  ensureLoaded()
+})
+
+onUnmounted(() => {
+  itemEvents.abort()
+  itemFailed.abort()
+  hotkeys.abort()
+})
+
+// A strictness press writes the file at once (when one is out) and reloads it.
+function pickLevel (level: number) {
+  const before = state.value.ns.level
+  store.setLevel(level, { save: true }).then(() => {
+    if (state.value.ns.level !== before && store.pendingReload.value && !store.newFile.value) store.reloadIfAllowed()
+  }).catch(() => {})
+}
+
+function close () {
+  wm.hide(props.config.wmId)
+}
+
+function openEditor () {
+  mode.value = 'editor'
+  ensureLoaded()
+}
+
+function openEditorAt (at?: { type: string, tier: string }) {
+  focus.value = at ?? null
+  mode.value = 'editor'
+  wm.show(props.config.wmId)
+}
+
+watch(() => props.config.wmWants, (wants) => {
+  if (wants === 'hide') mode.value = 'editor'
+  else ensureLoaded()
+}, { immediate: true })
+
+// ---- dock icon ----
+const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
+const dockArt = computed(() => gameIcon('Orb of Chance', 'ITEM'))
+const reloadWaiting = computed(() => store.pendingReload.value && !store.newFile.value)
+const dockReadouts = computed(() => reloadWaiting.value ? [{ id: 'reload', text: 'Reload', tone: 'up' as const }] : undefined)
+const dockShow = computed(() => reloadWaiting.value || (Boolean(store.doc.value) &&
+  (wm.active.value || isPinned(dockPinId('loot-filter')) || Boolean(dockRef.value?.pinned))))
+const dockMenu = computed<DockMenuAction[]>(() => [
+  { label: 'Stricter', icon: 'fas fa-filter', action: () => { pickLevel(state.value.ns.level + 1) } },
+  { label: 'Looser', icon: 'fas fa-border-none', action: () => { pickLevel(state.value.ns.level - 1) } }
+])
+watch(() => state.value.ns.level, (l, old) => {
+  if (old != null && l !== old) dockRef.value?.peek(LEVEL_NAMES[l])
+})
+
+// Same placement as PoE 1's card: beside the stash or inventory panel.
+const cardAnchor = computed(() => {
+  const width = wm.size.value.width
+  const poePanelWidth = wm.poePanelWidth.value
+  const side = samplePosition.value.x > (window.screenX + width / 2) ? 'inventory' : 'stash'
+  return {
+    pos: side === 'stash' ? 'cl' : 'cr',
+    y: 50,
+    x: side === 'stash'
+      ? (poePanelWidth / width) * 100
+      : ((width - poePanelWidth) / width) * 100
+  } as const
+})
+</script>
+
+<style module>
+.dock { padding: 6px var(--w-pad) 8px; display: flex; flex-direction: column; gap: 5px; }
+.reload { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--w-line-strong); border-radius: var(--w-radius-sm); background: var(--w-accent-soft); }
+.status { display: flex; align-items: center; gap: var(--w-s2); min-height: 26px; white-space: nowrap; }
+.levelName { font-size: var(--w-fs-lg); }
+.levels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.levels button { position: relative; padding: 5px 0; font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-dim); background: var(--w-line-soft); border: 0; border-radius: var(--w-radius-sm); cursor: pointer; }
+.levels button:hover { background: var(--w-accent-soft); color: var(--w-fg); }
+.levels button.levelOn { background: var(--w-accent); color: var(--w-accent-fg); }
+</style>
