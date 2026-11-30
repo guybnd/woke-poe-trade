@@ -14,6 +14,14 @@ history:
     user: Agent
     date: '2026-11-30T11:21:17.170Z'
     comment: Created ticket.
+    id: a-2026-11-30t11-21-17-170z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T11:42:52.141Z'
+    comment: >-
+      Picks A + A built; review fixes in; PR
+      https://github.com/guybnd/woke-poe-trade/pull/1210
+    id: a-2026-11-30t11-42-52-141z
 ---
 Guy wants profit figures without gains from items going up in price.
 
