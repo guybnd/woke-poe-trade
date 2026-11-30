@@ -7,7 +7,7 @@
 import { promises as fs } from 'fs'
 import path from 'path'
 import { shell } from 'electron'
-import { dataDir, leagueName, listDir, safeName, writeAtomic, writeQueue } from './data-files'
+import { gameDataDir, leagueName, listDir, safeName, writeAtomic, writeQueue } from './data-files'
 import type { WokeHandlers } from '../../../ipc/woke-ops'
 
 // Same as the renderer's SessionRecord (woke/analytics/types.ts); kept loose here.
@@ -15,7 +15,7 @@ interface SessionRecord { id: string, league: string, [k: string]: unknown }
 
 // A folder of JSON records, one file per record, in league folders.
 function recordStore (dirName: string) {
-  const root = () => dataDir(dirName)
+  const root = () => gameDataDir(dirName)
   const fileOf = (s: { id: unknown, league: unknown }): string => {
     if (typeof s.id !== 'string' || !s.id) throw new Error('Session has no id.')
     return path.join(root(), leagueName(s.league), `${safeName(s.id)}.json`)
