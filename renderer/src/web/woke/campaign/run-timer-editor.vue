@@ -3,7 +3,8 @@
     <input class="w-input rounded px-1 w-48" placeholder="Widget title" v-model="title" />
     <div class="flex items-center gap-2 w-dim text-sm">
       How it works
-      <w-info :text="howItWorks" />
+      <w-info v-if="poe2" :text="HELP_POE2" />
+      <w-info v-else :text="HELP_POE1" />
     </div>
     <w-toggle v-model="autoStart">Start a new run when a character enters {{ poe2 ? 'The Riverbank' : 'The Twilight Strand' }}</w-toggle>
     <w-toggle v-if="poe2" v-model="subSplits">Sub-splits for each act's and interlude's last boss (Count Geonor, Jamanra, Doryani…), timed when you enter their area</w-toggle>
@@ -53,12 +54,12 @@ export default defineComponent({
     // PoE 2 keeps its own runs and PB; this page shows and clears the game's own.
     const poe2 = computed(() => runRules.value.game === 'poe2')
     const savedRuns = computed(() => timerStore(props.configWidget)?.history.length ?? 0)
-    const howItWorks = computed(() => poe2.value ? HELP_POE2 : HELP_POE1)
     return {
       confirmClear,
       poe2,
       savedRuns,
-      howItWorks,
+      HELP_POE1,
+      HELP_POE2,
       title: configModelValue(() => props.configWidget, 'wmTitle'),
       autoStart: configModelValue(() => props.configWidget, 'autoStart'),
       subSplits: configModelValue(() => props.configWidget, 'subSplits'),
