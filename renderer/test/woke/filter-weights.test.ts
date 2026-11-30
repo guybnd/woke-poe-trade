@@ -211,6 +211,34 @@ describe('rare weights', () => {
     })
   }
 
+  it('quality per % (Guy 2026-11-30): an old Quality 24%+ row and pin carry over, and 26% counts its own row', () => {
+    const w = normalizeWeights({ mult: { qual: 16 }, always: ['qual'], v: 5 } as never)
+    expect(w.mult.q24).toBe(16)
+    expect(w.mult.q30).toBe(24)
+    expect(w.mult.q23).toBe(defaultWeights().mult.q23)
+    expect(w.always).toEqual(['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'])
+    const doc = parseFilter(SEMI)
+    const bases = filterBases(doc).filter(b => BASE_FACTS[b.name])
+    const it = { ...randomRare(rng(5), bases).it, quality: 26, corruption: 'no' as const, mirrored: false, fractured: false, synthesised: false, fated: false, influenced: false, eldritch: false, links: 0, rgb: false, abyssal: false, strands: 0, enchanted: false, crucible: false }
+    const on = normalizeWeights({ ...defaultWeights(), on: true })
+    expect(stepFor(it, on)).toBe(stepFor(it, { ...on, mult: { ...on.mult, q26: on.mult.q26 } }))
+    expect(stepFor({ ...it, quality: 21 }, on)).toBeLessThanOrEqual(stepFor(it, on))
+  })
+
+  it('a row turned off counts as nothing, and a mark that is off writes no rules', () => {
+    const doc = parseFilter(SEMI)
+    const w = normalizeWeights({ ...defaultWeights(), on: true, off: ['l6', 'i86'] })
+    expect(w.off).toEqual(['l6', 'i86'])
+    const bases = filterBases(doc).filter(b => BASE_FACTS[b.name])
+    const r = rng(8)
+    for (let n = 0; n < 200; n++) {
+      const { it } = randomRare(r, bases)
+      expect(stepFor(it, w)).toBe(stepFor(it, { ...w, off: [], mult: { ...w.mult, l6: 1, i86: 1 } }))
+    }
+    const compiled = applyWeights(doc, w)!
+    expect(compiled.blocks.filter(b => b.type === WEIGHT_TYPE && /^s\d/.test(b.tier ?? '')).some(b => b.conditions.some(c => c.key === 'LinkedSockets' && c.op === '>=' && c.values[0] === '6'))).toBe(false)
+  })
+
   it('any saved multipliers: every rare still lands on its step, in a sane number of rules', () => {
     const r = rng(99)
     for (let round = 0; round < 6; round++) {
