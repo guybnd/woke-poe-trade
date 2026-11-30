@@ -27,6 +27,22 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(page.locator('[data-currency-item="Gold"]')).toBeVisible()
   await expect(page.locator('[data-currency-cat="orbs"]')).toHaveCount(0)
   await overlay.snap('loot tab, gold')
+  // Every step can be turned off, Gold's too (Guy 2026-11-30: "why cant i
+  // turn this off"): the popover's switch, first by the step's name.
+  const goldRuler = page.locator('[data-gold-ruler]')
+  await goldRuler.getByRole('button', { name: 'Gold: Small look and sound', exact: true }).click()
+  const goldPop = page.locator('[data-currency-step-editor]')
+  await goldPop.getByRole('switch', { name: 'Gold: Show Small' }).click()
+  await expect(goldRuler.getByRole('switch', { name: 'Gold: Show Small' })).toHaveAttribute('aria-checked', 'false')
+  await expect(goldPop.getByRole('switch', { name: 'Gold: Show Small' })).toHaveAttribute('aria-checked', 'false')
+  await expect(goldRuler.getByRole('button', { name: 'Gold: Small look and sound', exact: true }).locator('..')).toHaveCSS('text-decoration-line', 'line-through')
+  await overlay.snap('loot tab, gold small off')
+  // Alt-tab to the game: the popover goes with the overlay.
+  fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
+  await expect(goldPop).toHaveCount(0)
+  fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: false, overlay: true, usingHotkey: false } })
+  await goldRuler.getByRole('switch', { name: 'Gold: Show Small' }).click()
+  await expect(goldRuler.getByRole('switch', { name: 'Gold: Show Small' })).toHaveAttribute('aria-checked', 'true')
   // Fragments: priced on the same ladder, folded by boss.
   await page.locator('[data-loot-class="fragments"]').click()
   await expect(page.locator('[data-currency-cat="invites"]')).toBeVisible()

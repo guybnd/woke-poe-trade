@@ -388,7 +388,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { closeOnHide } from './close-on-hide'
 import { WPanel, WButton, WSelect, WTabs, WToggle, WListItem, WChip, WEmpty, WKbd, WBanner, WSkeleton, agoPhrase, openMenu, toast, vItemTip, itemRefFromName } from '../ui'
 import WBackLink from '../ui/WBackLink.vue'
 import ProfileSwitcher from './ProfileSwitcher.vue'
@@ -1047,6 +1048,7 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
 // footer, outside the panel so nothing clips it.
 const chgEl = ref<HTMLElement | null>(null)
 const chgOpen = ref(false)
+onBeforeUnmount(closeOnHide(() => { chgOpen.value = false }))
 const chgPos = ref<Record<string, string>>({})
 let chgTimer: ReturnType<typeof setTimeout> | undefined
 function openChg () {

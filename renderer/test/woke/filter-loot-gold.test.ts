@@ -46,6 +46,14 @@ describe('gold on the Loot tab', () => {
     expect(matchItem(off, gold(4000)).visibility).toBe('Hide')
   })
 
+  it('hides the piles of a gold step turned off (Guy 2026-11-30)', () => {
+    const cfg = { ...defaultCurrency(), on: true, gold: [200, 500, 3000, 10000, 50000] }
+    const doc = parseFilter(SEMI)
+    applyCurrency(doc, { ...cfg, offBy: { all: [], gold: [1] } }, lookup)
+    expect(matchItem(doc, gold(300)).visibility).toBe('Hide')
+    expect(matchItem(doc, gold(600)).visibility).toBe('Show')
+  })
+
   it('keeps a saved ruler only when it climbs', () => {
     expect(normalizeCurrency({ gold: [1, 400, 300, 9000, 9001] }).gold).toEqual(defaultCurrency().gold)
     expect(normalizeCurrency({ gold: [5, 400, 3000, 9000, 9001] }).gold).toEqual([5, 400, 3000, 9000, 9001])

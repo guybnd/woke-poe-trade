@@ -36,6 +36,7 @@ import { RANK_KEYS, WEIGHT_LABEL } from './weights'
 import type { RankKey, WeightKey } from './weights'
 import { points, pointsText } from './weight-samples'
 import { tipZoom } from '../ui/popup-zoom'
+import { closeOnHide } from './close-on-hide'
 
 const props = defineProps<{
   // The base's name, its rank now and, when you changed it, the filter's.
@@ -92,13 +93,17 @@ function onKey (e: KeyboardEvent) { if (e.key === 'Escape') close(true) }
 function onScroll (e: Event) {
   if (!pop.value?.contains(e.target as Node)) close(false)
 }
+// Closed when the overlay hides or its window does (close-on-hide.ts).
+let stopHide: (() => void) | null = null
 async function toggle () {
   if (open.value) { close(false); return }
   open.value = true
   popStyle.value = { width: `${W}px`, left: '0', top: '0', visibility: 'hidden', zoom: String(btn.value ? tipZoom(btn.value) : 1) }
   await nextTick()
+  if (!open.value) return
   place()
   document.addEventListener('mousedown', onDoc, true)
+  stopHide = closeOnHide(() => close(false), () => btn.value)
   document.addEventListener('keydown', onKey, true)
   window.addEventListener('scroll', onScroll, true)
   ;(pop.value?.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus()
@@ -107,6 +112,8 @@ function close (focus: boolean) {
   if (!open.value) return
   open.value = false
   document.removeEventListener('mousedown', onDoc, true)
+  stopHide?.()
+  stopHide = null
   document.removeEventListener('keydown', onKey, true)
   window.removeEventListener('scroll', onScroll, true)
   if (focus) btn.value?.focus()

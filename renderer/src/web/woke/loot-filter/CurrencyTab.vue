@@ -54,8 +54,7 @@
 
     <!-- Gold has no price: its page's ruler steps piles by size. -->
     <div v-if="kind === 'gold' && !onlyCat" :class="$style.goldRuler">
-      <span :class="$style.lookLab">Pile size for each step</span>
-      <StepRuler gold :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" />
+      <StepRuler gold toggles page-name="Gold" :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" @toggle="toggleGoldOff" />
       <!-- One switch for every gold sound (Guy 2026-11-30). -->
       <WToggle :model-value="c.goldSound !== false" data-loot-gold-sound title="Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent" @update:model-value="(v: boolean) => { if (v) delete c.goldSound; else c.goldSound = false }">Gold sound</WToggle>
     </div>
@@ -232,7 +231,8 @@ import { NORMAL_MAP_MODES } from './map-classes'
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
-import { computed, nextTick, ref, watch, inject } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, inject } from 'vue'
+import { closeOnHide } from './close-on-hide'
 import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
 import CurrencyPile from './CurrencyPile.vue'
 import { lootTipRef } from './base-tip'
@@ -686,7 +686,13 @@ function setOff (key: string, list: number[] | null) {
   c.value.offBy = next
 }
 // Back to the same steps as All loot: follows it again.
+// Gold's steps on and off: its own list, or All loot's when it's the same.
+function toggleGoldOff (s: number) {
+  const list = flip(stepsOffIn(c.value, 'gold'), s)
+  setOff('gold', list.join() === allOff.value.join() ? null : list)
+}
 function toggleSecOff (cat: string, s: number) {
+  if (cat === 'gold') { toggleGoldOff(s); return }
   const list = flip(stepsOffIn(c.value, cat), s)
   setOff(cat, list.join() === pageOff.value.join() ? null : list)
 }
@@ -767,6 +773,7 @@ function barOf (steps: number[]) {
 // The swatches' hover card (Guy's L2): each step's name, its look and how many items are on it.
 // Each step shows a real item of the section that lands on it (Guy 2026-11-29): the middle one by price, so it's typical.
 const ladTip = ref<{ name: string, cat: string, picks: Array<CurrencyItem | null>, steps: number[], x: number, y: number } | null>(null)
+onBeforeUnmount(closeOnHide(() => { ladTip.value = null }))
 function showLad (g: { cat: { id: string, name: string }, steps: number[] }, e: MouseEvent) {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   const here = rows.value.filter(x => x.it.cat === g.cat.id)
