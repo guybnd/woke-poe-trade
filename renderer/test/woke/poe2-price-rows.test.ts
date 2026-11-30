@@ -74,6 +74,41 @@ describe('PoE 2 price check rows', () => {
     expect(req.query.filters!.type_filters.filters.category.option).toBe(category)
   })
 
+  it('reads thousands with a comma: the crossbow\'s "414-1,043" physical damage', () => {
+    const { item, stats } = rowsOf('HighDamageRareItem.txt')
+    expect(item.weaponPHYSICAL).toBe(728.5)
+    expect(Math.round(row(stats, 'item.physical_dps')!.roll!.value)).toBe(1507)
+  })
+
+  it('picks the repeated base that fits the copy, of its item class', () => {
+    // Ornate Buckler is in the data with 120 and with 148 Evasion: 412 with 120% increased is the 148 one.
+    expect(parseItem(fixture('poe2/RareBuckler.txt')).info.armour).toEqual({ ev: [148, 148] })
+    // Expedition Logbook is also a Map Fragment in the data.
+    expect(parseItem(fixture('poe2/Logbook.txt')).category).toBe('Expedition Logbook')
+  })
+
+  it('no default range starts above or ends below its value', () => {
+    for (const file of ['RareSpear.txt', 'RareFlail.txt', 'RareTalisman.txt', 'RareFocus.txt', 'RareBuckler.txt', 'RareBucklerRunicWard.txt', 'RareRingResLife.txt', 'HighDamageRareItem.txt', 'ArmourHighValueRareItem.txt', 'UniqueRelic.txt', 'MagicRelic.txt']) {
+      for (const s of rowsOf(file).stats) {
+        const r = s.roll
+        if (!r || typeof r.value !== 'number') continue
+        const { min, max } = r.default
+        if (typeof min === 'number') expect(min, `${file} ${s.text} min`).toBeLessThanOrEqual(r.value)
+        if (typeof max === 'number') expect(max, `${file} ${s.text} max`).toBeGreaterThanOrEqual(r.value)
+      }
+    }
+  })
+
+  it('reads Runic Ward and searches it as ward', () => {
+    // RareBuckler.txt with a "Runic Ward: 36" line added by hand.
+    const { item, preset, stats } = rowsOf('RareBucklerRunicWard.txt')
+    expect(item.armourWARD).toBe(36)
+    const on = stats.map(s => s.tradeId[0] === 'item.ward' ? { ...s, disabled: false } : s)
+    expect(row(stats, 'item.ward')).toBeTruthy()
+    const req = toPoe2Request(createTradeRequest(preset.filters, on)) as unknown as Req
+    expect(req.query.filters!.equipment_filters.filters.ward).toMatchObject({ min: expect.any(Number) })
+  })
+
   it('a spear and a crossbow show APS and crit like a bow', () => {
     const spear = rowsOf('RareSpear.txt').stats
     expect(row(spear, 'item.aps')).toBeTruthy()

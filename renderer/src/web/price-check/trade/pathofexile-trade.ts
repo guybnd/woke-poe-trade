@@ -13,7 +13,7 @@ import { ModifierType } from '@/parser/modifiers'
 import { Cache } from './Cache'
 import { listingTipItem, ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
-import { forActiveGame, poe2CategoryId, tradeApiPath } from './poe2-trade'
+import { forActiveGame, tradeApiPath } from './poe2-trade'
 
 export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Map, 'map'],
@@ -358,8 +358,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
 
   if (activeSearch.category) {
-    // woke: classes only PoE 2 has (crossbows, spears...) get PoE 2's ids.
-    const id = activeSearch.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(activeSearch.category) ?? poe2CategoryId(activeSearch.category)
+    // woke: PoE 2's own classes (crossbows, spears...) are in CATEGORY_TO_TRADE_ID too.
+    const id = activeSearch.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(activeSearch.category)
     if (id) {
       propSet(query.filters, 'type_filters.filters.category.option', id)
     } else {

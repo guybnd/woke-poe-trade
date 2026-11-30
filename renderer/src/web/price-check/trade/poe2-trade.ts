@@ -19,20 +19,6 @@ export function tradeSitePath (kind: Kind, league: string, poe2 = isPoe2Data()):
   return poe2 ? `/trade2/${kind}/poe2/${league}` : `/trade/${kind}/${league}`
 }
 
-// Item classes PoE 2 has and PoE 1 doesn't, by the names in PoE 2's data.
-export const POE2_CATEGORY_TRADE_ID: Record<string, string> = {
-  Crossbow: 'weapon.crossbow',
-  Spear: 'weapon.spear',
-  Flail: 'weapon.flail',
-  Talisman: 'weapon.talisman',
-  Focus: 'armour.focus',
-  Buckler: 'armour.buckler',
-  Charm: 'flask.charm'
-}
-export function poe2CategoryId (category: string, poe2 = isPoe2Data()): string | undefined {
-  return poe2 ? POE2_CATEGORY_TRADE_ID[category] : undefined
-}
-
 // Category ids PoE 1 and PoE 2 spell differently.
 const CATEGORY_RENAMES: Record<string, string> = { 'map': 'map.waystone', 'azmeri.charm': 'flask.charm' }
 

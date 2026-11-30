@@ -121,7 +121,8 @@ export const STEP = {
   parseHeistBlueprint,
   calcBasePercentile,
   parseFlask,
-  parseQualityNested
+  parseQualityNested,
+  pickCorrectVariant
 }
 
 // woke: 3.30 item text marks skill and keyword links ("Trigger Level 10
@@ -757,28 +758,32 @@ function parseMemoryStrandsNested (section: string[], item: ParsedItem): boolean
   return false
 }
 
+// woke: PoE 2 writes thousands with a comma ("414-1,043"); PoE 1 copies have none.
+const parseNum = (text: string) => parseInt(text.replace(/,/g, ''), 10)
+
 function parseArmour (section: string[], item: ParsedItem) {
   let isParsed: SectionParseResult = 'SECTION_SKIPPED'
 
   for (const line of section) {
     if (line.startsWith(_$.ARMOUR)) {
-      item.armourAR = parseInt(line.slice(_$.ARMOUR.length), 10)
+      item.armourAR = parseNum(line.slice(_$.ARMOUR.length))
       isParsed = 'SECTION_PARSED'; continue
     }
     if (line.startsWith(_$.EVASION)) {
-      item.armourEV = parseInt(line.slice(_$.EVASION.length), 10)
+      item.armourEV = parseNum(line.slice(_$.EVASION.length))
       isParsed = 'SECTION_PARSED'; continue
     }
     if (line.startsWith(_$.ENERGY_SHIELD)) {
-      item.armourES = parseInt(line.slice(_$.ENERGY_SHIELD.length), 10)
+      item.armourES = parseNum(line.slice(_$.ENERGY_SHIELD.length))
       isParsed = 'SECTION_PARSED'; continue
     }
-    if (line.startsWith(_$.TAG_WARD)) {
-      item.armourWARD = parseInt(line.slice(_$.TAG_WARD.length), 10)
+    // PoE 2's ward line ("Runic Ward: 50"); the key is in PoE 2's sheet only.
+    if (line.startsWith(_$.TAG_WARD) || (_$.RUNIC_WARD && line.startsWith(_$.RUNIC_WARD))) {
+      item.armourWARD = parseNum(line.slice(line.startsWith(_$.TAG_WARD) ? _$.TAG_WARD.length : _$.RUNIC_WARD!.length))
       isParsed = 'SECTION_PARSED'; continue
     }
     if (line.startsWith(_$.BLOCK_CHANCE)) {
-      item.armourBLOCK = parseInt(line.slice(_$.BLOCK_CHANCE.length), 10)
+      item.armourBLOCK = parseNum(line.slice(_$.BLOCK_CHANCE.length))
       isParsed = 'SECTION_PARSED'; continue
     }
   }
@@ -806,7 +811,7 @@ function parseWeapon (section: string[], item: ParsedItem) {
     if (line.startsWith(_$.PHYSICAL_DAMAGE)) {
       item.weaponPHYSICAL = getRollOrMinmaxAvg(line
         .slice(_$.PHYSICAL_DAMAGE.length)
-        .split('-').map(str => parseInt(str, 10))
+        .split('-').map(parseNum)
       )
       isParsed = 'SECTION_PARSED'; continue
     }
@@ -814,7 +819,7 @@ function parseWeapon (section: string[], item: ParsedItem) {
       item.weaponELEMENTAL =
         line.slice(_$.ELEMENTAL_DAMAGE.length)
           .split(', ')
-          .map(element => getRollOrMinmaxAvg(element.split('-').map(str => parseInt(str, 10))))
+          .map(element => getRollOrMinmaxAvg(element.split('-').map(parseNum)))
           .reduce((sum, x) => sum + x, 0)
 
       isParsed = 'SECTION_PARSED'; continue

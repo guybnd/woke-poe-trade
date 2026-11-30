@@ -85,6 +85,17 @@ export function propAt20Quality (
   }
 }
 
+// The base value under a property's total: the total less quality and the
+// item's own mods (PoE 2 picks between bases by it).
+export function propBase (
+  total: number,
+  statRefs: { flat: string[], incr: string[] },
+  item: ParsedItem
+): number {
+  const { incr, flat } = calcPropBase(statRefs, item)
+  return calcFlat(total, incr.value, getPropQuality(item)) - flat.value
+}
+
 export function calcPropBounds (
   total: number,
   statRefs: { flat: string[], incr: string[] },

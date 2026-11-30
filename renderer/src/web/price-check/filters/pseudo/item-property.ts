@@ -75,10 +75,12 @@ export const ARMOUR_STATS = new Set<string>([
 function armourProps (ctx: FiltersCreationContext) {
   const { item } = ctx
 
-  const baseInfo = item.uniqueBase ?? item.info
+  // woke: a PoE 2 base's defences don't roll: its base is what the copy's
+  // numbers leave (the data's can disagree, which turned the range around).
+  const baseArmour = isPoe2Data() ? undefined : (item.uniqueBase ?? item.info).armour
 
   if (item.armourAR) {
-    const totalQ20 = propAt20Quality(item.armourAR, QUALITY_STATS.ARMOUR, baseInfo.armour?.ar, item)
+    const totalQ20 = propAt20Quality(item.armourAR, QUALITY_STATS.ARMOUR, baseArmour?.ar, item)
 
     ctx.filters.push(propToFilter({
       ref: 'Armour: #',
@@ -90,7 +92,7 @@ function armourProps (ctx: FiltersCreationContext) {
   }
 
   if (item.armourEV) {
-    const totalQ20 = propAt20Quality(item.armourEV, QUALITY_STATS.EVASION, baseInfo.armour?.ev, item)
+    const totalQ20 = propAt20Quality(item.armourEV, QUALITY_STATS.EVASION, baseArmour?.ev, item)
 
     ctx.filters.push(propToFilter({
       ref: 'Evasion Rating: #',
@@ -102,7 +104,7 @@ function armourProps (ctx: FiltersCreationContext) {
   }
 
   if (item.armourES) {
-    const totalQ20 = propAt20Quality(item.armourES, QUALITY_STATS.ENERGY_SHIELD, baseInfo.armour?.es, item)
+    const totalQ20 = propAt20Quality(item.armourES, QUALITY_STATS.ENERGY_SHIELD, baseArmour?.es, item)
 
     ctx.filters.push(propToFilter({
       ref: 'Energy Shield: #',
@@ -114,7 +116,7 @@ function armourProps (ctx: FiltersCreationContext) {
   }
 
   if (item.armourWARD) {
-    const totalQ20 = propAt20Quality(item.armourWARD, QUALITY_STATS.WARD, baseInfo.armour?.ward, item)
+    const totalQ20 = propAt20Quality(item.armourWARD, QUALITY_STATS.WARD, baseArmour?.ward, item)
 
     ctx.filters.push(propToFilter({
       ref: 'Ward: #',
