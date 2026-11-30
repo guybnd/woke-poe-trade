@@ -146,10 +146,23 @@ export function divineTenths (rate: number): Array<{ div: string, chaos: string 
  * rate is known: without prices (not loaded yet, or a league poe.ninja doesn't
  * cover) a Chaos Orb checks like any other currency.
  */
-export function chaosOrbRow (item: { info: { refName: string, namespace: string } }, divineRate: number | null | undefined) {
+export function chaosOrbRow (item: { info: { refName: string, namespace: string } }, divineRate: number | null | undefined, divineGraph?: unknown) {
   if (!divineRate || item.info.namespace !== 'ITEM' || item.info.refName !== 'Chaos Orb') return null
-  // No slug: poe.ninja has no saved line for it.
-  return { name: 'Chaos Orb', variant: undefined, chaos: 1, graph: [] as Array<number | null>, slug: '', url: 'https://poe.ninja/poe1/economy/currency' }
+  // No slug: poe.ninja has no line of its own for it. Its line is the Divine
+  // Orb's turned over: a chaos is worth less as a divine costs more.
+  return { name: 'Chaos Orb', variant: undefined, chaos: 1, graph: invertGraph(divineGraph), slug: '', url: 'https://poe.ninja/poe1/economy/currency' }
+}
+
+/** poe.ninja's % line for the other side of a rate: +100% becomes -50%. */
+export function invertGraph (graph: unknown): Array<number | null> {
+  if (!Array.isArray(graph)) return []
+  return graph.map(v => typeof v === 'number' && Number.isFinite(v) && 1 + v / 100 > 0 ? (1 / (1 + v / 100) - 1) * 100 : null)
+}
+
+/** The app's saved divine prices as a Chaos Orb's line: today's rate over each, so the line ends near 1. */
+export function invertSaved (line: Array<number | null> | null | undefined, divineRate: number): Array<number | null> | null {
+  if (!line?.length || !(divineRate > 0)) return null
+  return line.map(v => v != null && v > 0 ? divineRate / v : null)
 }
 
 /** The hint on a price a click switches (NinjaPrice.flip). */

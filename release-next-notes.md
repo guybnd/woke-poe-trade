@@ -480,3 +480,4 @@
 - Loot filter window: Discard throws away your unsaved changes and puts the last save back, with Undo in its toast. An Undo button names your last change (Ctrl+Z), hovering "N changes" lists them, and the footer line is shorter.
 - Price check: point at a listing's Listed time to see who listed it. The seller's account name shows in place of the time on each of their rows, and those rows light up blue, so you can spot one seller's other prices. Nothing else in the table moves.
 - Net worth, Per hour: the Hideout number under the rate now shows all your hideout and town time in the window, the same as the time bar, instead of 0m. Stash in hideout shows a dash unless you had hideout time with no map between two stash reads, since a stay before a map is read together with that map.
+- Price check, Chaos Orb card: the graph box now shows a line. It is the Divine Orb's price turned over, so it falls when a divine costs more chaos.
