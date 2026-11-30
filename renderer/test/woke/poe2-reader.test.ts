@@ -17,7 +17,7 @@ beforeAll(async () => {
 
 describe('PoE 2 copies', () => {
   // A pre-0.5 "Delirium Precursor Tablet": since 0.5 the base is "Delirium
-  // Tablet" (the Tablet* copies), so this one no longer exists in the game.
+  // Tablet" (the Tablet* copies are Expedition Tablets), so this base no longer drops.
   const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
 
   it('reads every copy but the known gaps, with no mod left unread', () => {
@@ -99,6 +99,14 @@ describe('PoE 2 copies', () => {
       expect(item.newMods.filter(m => m.info.type !== 'implicit').length, name).toBe(mods)
     }
     expect(read('TabletCorruptedFiveMods').isCorrupted).toBe(true)
+  })
+
+  // Exiled Exchange 2 issue 966. EE2 put the keystones in a "filter" stat group
+  // our reader can't resolve; the refresh splits it (refresh-poe2-data.mjs).
+  it('reads a keystone line on a unique', () => {
+    const item = read('UniqueKeystone')
+    expect(item.unknownModifiers.map(u => u.text)).toEqual([])
+    expect(item.newMods.some(m => m.stats.some(s => s.stat.ref === 'Blood Magic'))).toBe(true)
   })
 })
 

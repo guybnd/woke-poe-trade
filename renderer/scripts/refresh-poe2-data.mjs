@@ -11,6 +11,11 @@
 // 3. Rebuilds client_strings.js (build-poe2-client-strings.mjs).
 // 4. Writes the EE2 commit and date into public/data/poe2/README.md.
 // 5. Prints what changed (items and stats added, dropped and changed) to review.
+// 6. Runs scripts/poe2-trade-sync.mjs apply (when present; skip with
+//    --no-trade-sync): the trade site's ids, stats and items EE2 lacks.
+//
+// Stat groups whose strategy our reader doesn't know stop the refresh; EE2's
+// "filter" groups are split into plain stats (flattenStats).
 //
 // The .index.bin files rebuild on their own (vite plugin, test setup). Then run
 // `npx vitest run test/woke/poe2-` and read every new copy in testing/fixtures/poe2.
@@ -39,6 +44,34 @@ export function compactNdjson (text) {
       throw new Error(`line ${i + 1} is not JSON: ${String(e)}`)
     }
   }).join('\n') + '\n'
+}
+
+// Stat group strategies our reader resolves (StatGroupResolver in
+// src/assets/data/interfaces.ts, _resolveTranslation in parser/stat-translations.ts).
+export const KNOWN_STRATS = ['select', 'trivial-merge', 'percent-merge', 'flag-merge']
+
+/**
+ * EE2's "filter" groups (Nov 2026: the keystones plus the jewel's random
+ * keystone line) put stats in one group our reader can't resolve, so every
+ * keystone line came out unread. Each of their stats reads fine on its own (it
+ * was its own line before), so split them back out. Any other strategy we
+ * don't know stops the refresh instead of shipping unread lines.
+ */
+export function flattenStats (ndjson) {
+  const out = []
+  for (const line of ndjson.split('\n')) {
+    if (!line) continue
+    const o = JSON.parse(line)
+    if (!('stats' in o)) { out.push(line); continue }
+    if (o.resolve.strat === 'filter') {
+      for (const s of o.stats) out.push(JSON.stringify(s))
+    } else if (KNOWN_STRATS.includes(o.resolve.strat)) {
+      out.push(line)
+    } else {
+      throw new Error(`stat group "${o.stats[0]?.ref}" uses strategy "${o.resolve.strat}", which our reader doesn't know: add it to flattenStats or the reader`)
+    }
+  }
+  return out.join('\n') + '\n'
 }
 
 const itemKey = (o) => `${o.namespace}:${o.name}`
@@ -74,6 +107,7 @@ function git (repo, ...args) {
 }
 
 function findRepo (given) {
+  if (given && !fs.existsSync(path.join(given, '.git'))) throw new Error(`--repo ${given} is not a git clone`)
   for (const dir of [given, process.env.EE2_REPO, 'E:/Git/woke/scratch/ee2/repo']) {
     if (dir && fs.existsSync(path.join(dir, '.git'))) return dir
   }
@@ -99,17 +133,41 @@ function main () {
   const repo = findRepo(arg('--repo'))
   const ref = arg('--ref') ?? 'origin/dev'
   if (!process.argv.includes('--no-fetch')) {
-    git(repo, 'fetch', '--quiet', 'origin', '+refs/heads/dev:refs/remotes/origin/dev', '+refs/heads/master:refs/remotes/origin/master')
+    // One at a time: a branch EE2 removes (dev after 1.0, say) mustn't stop the other.
+    for (const branch of ['master', 'dev']) {
+      try {
+        git(repo, 'fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`)
+      } catch {
+        console.warn(`could not fetch EE2's ${branch} branch`)
+      }
+    }
   }
   const commit = git(repo, 'rev-parse', '--short=7', `${ref}^{commit}`).trim()
+  if (ref !== 'origin/master') {
+    try {
+      // By date, not ancestry: the clone may be shallow, and EE2 merges dev into master.
+      const lastData = (r) => Number(git(repo, 'log', '-1', '--format=%ct', r, '--', EE2_DATA).trim() || 0)
+      if (lastData('origin/master') > lastData(commit)) {
+        console.warn(`WARNING: EE2 master changed its data after ${ref} last did; consider --ref origin/master`)
+      }
+    } catch {}
+  }
   const date = git(repo, 'log', '-1', '--format=%cs', commit).trim()
   const show = (file) => git(repo, 'show', `${commit}:${EE2_DATA}/${file}`)
   console.log(`Exiled Exchange 2 ${ref} = ${commit} (${date}), from ${repo}`)
 
-  for (const [file, keysOf] of [['items.ndjson', o => [itemKey(o)]], ['stats.ndjson', statKeys]]) {
+  // Build everything before writing anything, so a failure leaves the files as they were.
+  const files = [
+    ['items.ndjson', o => [itemKey(o)], compactNdjson(show('items.ndjson'))],
+    ['stats.ndjson', statKeys, flattenStats(compactNdjson(show('stats.ndjson')))]
+  ]
+  const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), show('client_strings.js'))
+  const readme = path.join(DATA, 'poe2/README.md')
+  const readmeText = setSource(fs.readFileSync(readme, 'utf8'), commit, date)
+
+  for (const [file, keysOf, after] of files) {
     const target = path.join(OUT, file)
     const before = fs.readFileSync(target, 'utf8')
-    const after = compactNdjson(show(file))
     const d = diffData(before, after, keysOf)
     fs.writeFileSync(target, after)
     console.log(`${file}: ${after.split('\n').length - 1} lines`)
@@ -118,13 +176,26 @@ function main () {
     list('changed', d.changed)
   }
 
-  const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), show('client_strings.js'))
   fs.writeFileSync(path.join(OUT, 'client_strings.js'), sheet)
   console.log('client_strings.js: rebuilt')
 
-  const readme = path.join(DATA, 'poe2/README.md')
-  fs.writeFileSync(readme, setSource(fs.readFileSync(readme, 'utf8'), commit, date))
+  fs.writeFileSync(readme, readmeText)
   console.log('README.md: source set')
+
+  // Last: the trade site's ids, stats and items EE2 lacks (scripts/poe2-trade-sync.mjs).
+  if (process.argv.includes('--no-trade-sync')) return
+  const sync = path.join(DATA, '../../../scripts/poe2-trade-sync.mjs')
+  if (!fs.existsSync(sync)) {
+    console.log('trade sync: scripts/poe2-trade-sync.mjs not found, skipped')
+    return
+  }
+  const run = (...args) => execFileSync(process.execPath, [sync, 'apply', ...args], { stdio: 'inherit', cwd: path.dirname(path.dirname(sync)), timeout: 300_000 })
+  try {
+    run()
+  } catch {
+    console.warn('trade sync: the live trade lists failed, using the saved ones (--offline)')
+    run('--offline')
+  }
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) main()

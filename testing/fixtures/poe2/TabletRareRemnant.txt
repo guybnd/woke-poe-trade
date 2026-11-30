@@ -19,15 +19,3 @@ Map has 71(70-100)% increased chance to contain Azmeri Spirits
 Expeditions have +30(30-40)% Surpassing chance to contain an additional Verisium Remnant
 --------
 Can be used in a personal Map Device to add modifiers to a Map.
-[2:46:26 PM] info Windows_NT 10.0.26300 / v0.16.3
-[2:46:28 PM] info [GameLogWatcher] disabled
-[2:46:30 PM] warn [ClipboardPoller] No item text found.
-[2:46:58 PM] info [GameLogWatcher] disabled
-[3:13:09 PM] info [GameLogWatcher] disabled
-[3:13:11 PM] warn [ClipboardPoller] No item text found.
-[3:13:58 PM] info [GameLogWatcher] disabled
-[3:14:21 PM] info [GameLogWatcher] disabled
-[3:14:39 PM] info [GameLogWatcher] disabled
-[3:14:47 PM] info [GameLogWatcher] disabled
-[3:15:13 PM] info [GameLogWatcher] disabled
-[3:16:08 PM] info [GameLogWatcher] disabled
