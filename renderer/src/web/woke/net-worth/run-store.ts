@@ -5,7 +5,7 @@
 import { shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
 import { toast } from '../ui/layer'
-import { readMapDay, dayKey, NIGHTS_COLLECTION, RECENT_MAPS_KEY } from '../session-story/store'
+import { readMapDay, dayKey, nightsCollection, RECENT_MAPS_KEY } from '../session-story/store'
 import { isSkippedArea } from '../session-story/skip-areas'
 import type { MapRecord } from '../session-story/map-log'
 import { addToTally, cleanDoc, compareRows, emptyRun, isLastRun, isRunGlance, lastRunKey, mapsIn, relive, runMapCount, runBoardKey, runGlanceKey, runsKey, runTotals, tallyFrom, topDrop, MAX_DONE_RUNS } from './runs'
@@ -123,7 +123,7 @@ async function readRunDays (run: Run, now: number): Promise<MapRecord[]> {
   // a day file that can't be read (or isn't written yet) never reads 0.
   const [days, recent] = await Promise.all([
     Promise.all(keys.map(k => readMapDay(k).catch(() => []))),
-    readMapDay(RECENT_MAPS_KEY, false, NIGHTS_COLLECTION).catch(() => [])
+    readMapDay(RECENT_MAPS_KEY, false, nightsCollection()).catch(() => [])
   ])
   const byKey = new Map<string, MapRecord>()
   for (const m of [...days.flat(), ...recent]) {

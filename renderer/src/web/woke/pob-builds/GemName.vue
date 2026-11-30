@@ -10,7 +10,8 @@
 // A gem's name in its attribute's colour, with its art and tooltip.
 import { computed, inject } from 'vue'
 import WIcon from '../ui/WIcon.vue'
-import { GEM_CLASS, gemData, gemWhere } from './gems'
+import { GEM_CLASS, gemData, gemWhere, poe2Gems, usePoe2Gems } from './gems'
+import { activeGame } from '../game'
 import { gemArt } from './item-art'
 import { CHARACTER_GEMS_ON, character, gemHave } from './character'
 import { vItemTip } from '../ui/tooltip/item-tip'
@@ -28,8 +29,11 @@ const props = withDefaults(defineProps<{
   column?: boolean
 }>(), { level: undefined, quality: undefined, note: undefined, size: 'md', off: false, struck: false, column: false })
 
-const colour = computed(() => gemData(props.name)?.colour ?? 'w')
-const art = computed(() => gemArt(props.name))
+// PoE 2: its own gem data, and no art (PoE 1's icons would be wrong).
+const poe2 = activeGame.value === 'poe2'
+if (poe2) usePoe2Gems()
+const colour = computed(() => poe2 ? poe2Gems.value?.get(props.name)?.colour ?? 'w' : gemData(props.name)?.colour ?? 'w')
+const art = computed(() => poe2 ? null : gemArt(props.name))
 // Inside a build panel: where that build's class gets the gem.
 const cls = inject(GEM_CLASS, null)
 const where = computed(() => cls ? gemWhere(props.name, cls.value) || undefined : undefined)
@@ -54,7 +58,7 @@ const tipRef = computed<ItemTipRef>(() => {
   const note = [props.note ?? where.value, yoursNote.value].filter(Boolean).join('\n') || undefined
   const level = props.level ?? 1
   return {
-    name: gemData(props.name)?.name ?? props.name,
+    name: (poe2 ? null : gemData(props.name)?.name) ?? props.name,
     type: 'SkillGem',
     // Vaal gems are always corrupted.
     variant: (props.quality ? `${level}/${props.quality}` : String(level)) + (/^Vaal /.test(props.name) ? 'c' : ''),

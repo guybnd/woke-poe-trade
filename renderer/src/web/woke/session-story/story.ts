@@ -12,6 +12,7 @@ import { lineTime } from '../campaign/log-tail'
 import { actFromAreaId, isTownLike, parseLogLine, slainName } from '../campaign/log-parse'
 import { isBossArea } from '../shared/boss-areas'
 import { isMapArea, mapNameFromArea } from '../shared/map-areas'
+import { areaRules } from '../shared/area-rules'
 import { staysInRun } from '../death-recap/death-log'
 import { isSkippedArea, knownAreaName } from './skip-areas'
 import { MyChar, isGameStart } from './my-char'
@@ -212,6 +213,8 @@ export class NightTracker {
 // at area level 68 or more (where maps start: Sanctum, Simulacrum, logbooks,
 // the Eternal lab). Campaign zones (an act in the id), towns and hideouts never.
 export function isEndgameArea (areaId: string, areaLevel: number): boolean {
+  const r = areaRules()
+  if (r) return r.isEndgame(areaId, areaLevel)
   if (isTownLike(areaId) || actFromAreaId(areaId) != null) return false
   // The mine's hub (Niko, a stash), the Rogue Harbour and the Labyrinth (run
   // while levelling, Merciless included) aren't a reason for a session.

@@ -7,6 +7,7 @@
 import { shallowRef } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
 import type { PobDetails } from './widget'
+import { activeGame } from '../game'
 
 export type GemSource = [number, string, string, string, string]
 type Source = GemSource
@@ -27,6 +28,27 @@ export const gemsReady: Promise<void> = import('./gem-sources.json').then(m => {
 }).finally(() => {
   gemsLoaded.value = true
 })
+
+// PoE 2's gems by name, once loaded (poe2/gems.ts): colour from PoE 2's own
+// data, never PoE 1's table (many names are in both, some with other colours).
+export interface Poe2GemInfo { colour: GemColour, support: boolean, text?: string }
+export const poe2Gems = shallowRef<ReadonlyMap<string, Poe2GemInfo> | null>(null)
+let poe2Asked = false
+export function usePoe2Gems () {
+  if (poe2Asked) return
+  poe2Asked = true
+  import('./poe2/gems').then(m => m.load()).catch(e => {
+    poe2Asked = false
+    console.warn('[gems] PoE 2 gem data failed to load', e)
+  })
+}
+
+// A gem's colour in this game's data ('w': not known).
+export function gemColour (name: string): GemColour {
+  if (activeGame.value !== 'poe2') return gemData(name)?.colour ?? 'w'
+  usePoe2Gems()
+  return poe2Gems.value?.get(name)?.colour ?? 'w'
+}
 
 export interface GemData {
   // The item name, as loot filters and the trade site spell it

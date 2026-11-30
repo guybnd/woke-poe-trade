@@ -20,6 +20,7 @@ import { GameConfig } from '../../main/src/host-files/GameConfig'
 import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler } from '../../main/src/woke'
+import { activeGame, setActiveGame, type Game } from '../../main/src/woke/game'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
 import type { AppUpdater } from '../../main/src/AppUpdater'
@@ -69,6 +70,9 @@ export class FakeApp {
   logWatcherReady: Promise<unknown> = Promise.resolve()
 
   private logCount = 0
+
+  // Which game the app runs for (main/src/woke/game.ts), set per boot.
+  setGame (g: Game) { setActiveGame(g) }
 
   constructor (readonly opts: FakeAppOptions, readonly logger: Logger) {
     this.clientLogPath = ''
@@ -295,6 +299,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   initWoke(eventPipe, logger, poeWindow, gameLogWatcher)
   // The real app registers this in initSetup (setup.ts), which needs Electron windows.
   registerWokeHandler('update-check', async () => await fakeUpdater.checkNow())
+  registerWokeHandler('game', async () => ({ game: activeGame(), choice: 'auto' }))
 
   const overlay = new OverlayWindow(eventPipe, logger, poeWindow)
   initWokeOverlay(eventPipe, overlay)
