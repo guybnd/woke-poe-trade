@@ -59,7 +59,9 @@ export function parsePoe2Line (line: string): Poe2LogEvent | null {
   if (body.startsWith('[')) {
     m = SCENE_RE.exec(body)
     if (!m) return null
-    return isScreen(m[1]) ? { kind: 'screen', name: m[1] } : { kind: 'zone', name: m[1] }
+    // Some names come with a space before the bracket ("[Sel Khari Sanctuary ]").
+    const name = m[1].trim()
+    return isScreen(name) ? { kind: 'screen', name } : { kind: 'zone', name }
   }
   if ((m = AREA_RE.exec(body))) return { kind: 'area', areaLevel: Number(m[1]), areaId: m[2], seed: m[3] }
   if (body.startsWith('@')) {
