@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-782
 title: Ruler step panel redesign (Alt+F / Loot)
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -38,7 +38,52 @@ history:
       PR https://github.com/guybnd/woke-poe-trade/pull/1206 opened; review fixes
       in; CI rerunning after a lint fix.
     id: a-2026-11-30t10-22-21-314z
+  - type: comment
+    user: Agent
+    comment: Pick A popover merged in PR 1206.
+    date: '2026-11-30T10:47:08.734Z'
+    completionComment: true
+    id: c-2026-11-30t10-47-08-734z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-11-30T10:47:08.734Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Ruler step popover (pick A) on the All loot, page, section and gold
+      rulers. Merged as f7c18aa. Open: in the real overlay, Esc is taken by the
+      main process (it hides the overlay), so ✕ or a click outside closes the
+      popover there.
+    completionComment: true
+    date: '2026-11-30T10:47:14.832Z'
+    id: c-2026-11-30t10-47-14-832z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-30T10:47:22.782Z'
 needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1206'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 > **TL;DR** Redesign of the ruler step panel shared by the Alt+F card and the Loot tab. Picks pending on the pick page.
 
