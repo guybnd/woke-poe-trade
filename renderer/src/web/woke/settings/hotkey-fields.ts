@@ -16,6 +16,8 @@ import type { NetWorthWidget } from '../net-worth/widget'
 import { SESSION_STORY_TYPE } from '../session-story/widget'
 import type { SessionStoryWidget } from '../session-story/widget'
 import { placedHere } from './merge-live'
+import { gameList } from '../trade-searches/poe2/game-list'
+import type { TradeSearchesWidget } from '../trade-searches/widget'
 
 type W = Widget & Record<string, unknown>
 
@@ -209,7 +211,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
         })
       }
     } else if (w.wmType === 'woke-trade-searches') {
-      for (const e of (w.entries as Array<{ id: number, name: string, hotkeyOverlay: string | null, hotkeyExternal: string | null }>) ?? []) {
+      for (const e of gameList(w as unknown as TradeSearchesWidget).entries ?? []) {
         const o = off || w.enableHotkeys === false
         out.push({ id: `${w.wmId}-${e.id}-o`, label: `${e.name || 'Search'} in the overlay`, group, page: 'trade-searches', off: o, get: () => e.hotkeyOverlay, set: (v) => { e.hotkeyOverlay = v } })
         out.push({ id: `${w.wmId}-${e.id}-x`, label: `${e.name || 'Search'} in your browser`, group, page: 'trade-searches', off: o, get: () => e.hotkeyExternal, set: (v) => { e.hotkeyExternal = v } })

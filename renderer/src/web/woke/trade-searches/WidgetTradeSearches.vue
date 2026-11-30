@@ -38,7 +38,7 @@
             <!-- The list (shared/SavedTree): nested folders that fold, drag, Ctrl /
                  Shift picks, Alt + arrows, F2. A click opens the search here. -->
             <SavedTree :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
-              :folder-icon="path => iconSrc(folderIcon(config, path))" @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu" @item-key="onEntryKey">
+              :folder-icon="path => iconSrc(folderIcon(searchList, path))" @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu" @item-key="onEntryKey">
               <template #item="{ item: entry }">
                 <i v-if="entry.pinned" class="fas fa-thumbtack w-accent text-xs" title="Pinned" />
                 <i v-if="isLiveSearch(entry.url)" class="fas fa-bolt w-accent" title="Live search" />
@@ -63,7 +63,7 @@
               </template>
               <template #after-folder="{ path }">
                 <div v-if="pickingIcon === path" :class="$style.icons" role="group" :aria-label="`Icon for ${path}`">
-                  <button v-for="key in iconChoices" :key="key" type="button" :class="[$style.iconBtn, { [$style.on]: folderIcon(config, path) === key }]"
+                  <button v-for="key in iconChoices" :key="key" type="button" :class="[$style.iconBtn, { [$style.on]: folderIcon(searchList, path) === key }]"
                     :title="key.slice(key.indexOf(':') + 1)" @click="setIcon(path, key)">
                     <img :src="iconSrc(key)!" class="w-game-icon" alt="" @error="(($event.target as HTMLElement).parentElement as HTMLElement).style.display = 'none'">
                   </button>
@@ -72,10 +72,10 @@
               </template>
             </SavedTree>
             <WNoMatch v-if="!tree.rows.value.length && filter" :query="filter" @clear="filter = ''" />
-            <WEmpty v-else-if="!tree.rows.value.length && config.entries.length" icon="far fa-folder-open">
+            <WEmpty v-else-if="!tree.rows.value.length && searchList.entries.length" icon="far fa-folder-open">
               Nothing here yet.
             </WEmpty>
-            <WEmpty v-else-if="!tree.rows.value.length && !(config.folders ?? []).length" :art="{ currency: 'exalted' }">
+            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length" :art="{ currency: 'exalted' }">
               No saved searches. Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.
             </WEmpty>
           </div>
@@ -135,7 +135,8 @@ import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
-import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, leagueOf, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries, withLeague } from './widget'
+import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
+import { gameLeagueOf, gameList, gameWithLeague } from './poe2/game-list'
 import type { OpenTarget, SearchSort, TradeSearchEntry } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
 
@@ -157,6 +158,8 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   wm.show(props.config.wmId)
 }
 
+// PoE 1's list, or PoE 2's own in PoE 2.
+const searchList = computed(() => gameList(props.config))
 const filter = shallowRef('')
 const openId = shallowRef<number | null>(null)
 const webviewEl = shallowRef<HTMLElement & { src: string, executeJavaScript?: (code: string) => Promise<unknown> } | null>(null)
@@ -166,12 +169,12 @@ const league = computed(() => leagues.selectedId.value)
 // Saved league differs from the current one (and we'll rewrite it).
 function otherLeague (entry: TradeSearchEntry): string | null {
   if (props.config.followLeague === false || !league.value) return null
-  const saved = leagueOf(entry.url)
+  const saved = gameLeagueOf(entry.url)
   return saved && saved !== league.value ? saved : null
 }
 
 function urlFor (entry: TradeSearchEntry): string {
-  return props.config.followLeague === false ? entry.url : withLeague(entry.url, league.value)
+  return props.config.followLeague === false ? entry.url : gameWithLeague(entry.url, league.value)
 }
 
 // Live-search ping: counts result rows on the page that's already open (no
@@ -231,7 +234,7 @@ function ping () {
   } catch {}
 }
 
-const openEntry = computed(() => props.config.entries.find(e => e.id === openId.value))
+const openEntry = computed(() => searchList.value.entries.find(e => e.id === openId.value))
 // The rail: views, then folders (each one the `category` its searches share).
 const VIEWS = [
   { id: 'all', label: 'All', icon: 'fas fa-list' },
@@ -246,38 +249,38 @@ const SORTS: Array<{ value: SearchSort, label: string }> = [
   { value: 'count', label: 'Times opened' },
   { value: 'added', label: 'Newest' }
 ]
-const view = computed(() => props.config.view ?? 'all')
+const view = computed(() => searchList.value.view ?? 'all')
 const sort = computed({
-  get: () => props.config.sort ?? 'opened',
-  set: (v: string) => { props.config.sort = v as SearchSort; saveConfig() }
+  get: () => searchList.value.sort ?? 'opened',
+  set: (v: string) => { searchList.value.sort = v as SearchSort; saveConfig() }
 })
 const counts = computed(() => {
   const now = Date.now()
   const out: Record<string, number> = {}
-  for (const v of VIEWS) out[v.id] = props.config.entries.filter(e => inView(e, v.id, now)).length
+  for (const v of VIEWS) out[v.id] = searchList.value.entries.filter(e => inView(e, v.id, now)).length
   return out
 })
 // A folder view from before folders moved into the list: All, with it open.
-if (view.value.startsWith('folder:')) props.config.view = 'all'
+if (view.value.startsWith('folder:')) searchList.value.view = 'all'
 function pickView (id: string) {
   filter.value = ''
-  props.config.view = id
+  searchList.value.view = id
   saveConfig()
 }
 
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 // The folder records (icons, order), by path.
 function folderNamesNow (): string[] {
-  return (props.config.folders ?? []).map(f => f.name)
+  return (searchList.value.folders ?? []).map(f => f.name)
 }
 function setFolderNames (names: string[]) {
   // Two records for one folder (a rename into another): the first, with any icon.
-  const byName = new Map<string, NonNullable<typeof props.config.folders>[number]>()
-  for (const f of props.config.folders ?? []) {
+  const byName = new Map<string, NonNullable<typeof searchList.value.folders>[number]>()
+  for (const f of searchList.value.folders ?? []) {
     const had = byName.get(f.name)
     byName.set(f.name, had ? { ...had, icon: had.icon ?? f.icon } : f)
   }
-  props.config.folders = [...new Set(names)].map(n => byName.get(n) ?? { name: n })
+  searchList.value.folders = [...new Set(names)].map(n => byName.get(n) ?? { name: n })
 }
 // A view other than All shows only its searches, with their folders.
 const shownBy = computed(() => {
@@ -291,8 +294,8 @@ const shownBy = computed(() => {
 // picks, Alt + arrows, inline names. Pinned lead in every sort but My order.
 const tree = useSavedTree<TradeSearchEntry>({
   root: () => panel.value?.el,
-  items: () => props.config.entries,
-  setItems: (list) => { props.config.entries = list; pushHostConfig() },
+  items: () => searchList.value.entries,
+  setItems: (list) => { searchList.value.entries = list; pushHostConfig() },
   folderOf: e => e.category,
   setFolder: (e, folder) => { e.category = folder },
   nameOf: e => e.name || e.url,
@@ -301,8 +304,8 @@ const tree = useSavedTree<TradeSearchEntry>({
   setExtraFolders: setFolderNames,
   folderOrder: folderNamesNow,
   setFolderOrder: setFolderNames,
-  closed: () => props.config.closedFolders ?? [],
-  setClosed: (list) => { props.config.closedFolders = list },
+  closed: () => searchList.value.closedFolders ?? [],
+  setClosed: (list) => { searchList.value.closedFolders = list },
   query: () => filter.value,
   matches: matchesFilter,
   only: () => shownBy.value,
@@ -318,7 +321,7 @@ const tree = useSavedTree<TradeSearchEntry>({
   // Builds whose Trades tab shows a folder keep showing it; so do the view and the save box.
   onFolderMoved (from, to) {
     // Folder records (icons) go with their folders.
-    props.config.folders = (props.config.folders ?? []).map(f => isUnder(f.name, from) ? { ...f, name: movedPath(f.name, from, to) } : f)
+    searchList.value.folders = (searchList.value.folders ?? []).map(f => isUnder(f.name, from) ? { ...f, name: movedPath(f.name, from, to) } : f)
     for (const w of AppConfig().widgets) {
       if (w.wmType !== POB_BUILDS_TYPE) continue
       const links = (w as PobBuildsWidget).tradeFolders
@@ -326,7 +329,7 @@ const tree = useSavedTree<TradeSearchEntry>({
         (w as PobBuildsWidget).tradeFolders = Object.fromEntries(Object.entries(links).map(([rel, f]) => [rel, movedPath(f, from, to)]))
       }
     }
-    if (props.config.lastFolder && isUnder(props.config.lastFolder, from)) props.config.lastFolder = movedPath(props.config.lastFolder, from, to)
+    if (searchList.value.lastFolder && isUnder(searchList.value.lastFolder, from)) searchList.value.lastFolder = movedPath(searchList.value.lastFolder, from, to)
     pickingIcon.value = null
     saveConfig()
   }
@@ -348,7 +351,7 @@ function iconSrc (key: string | undefined): string | null {
 const pickingIcon = shallowRef<string | null>(null)
 
 function setIcon (folder: string, key: string | undefined) {
-  ensureFolder(props.config, folder).icon = key
+  ensureFolder(list.value, folder).icon = key
   pickingIcon.value = null
   saveConfig()
 }
@@ -364,25 +367,25 @@ function folderMenu (e: MouseEvent, folder: string) {
 // No "are you sure": its searches (and folders) move up to the top, with Undo.
 function removeFolder (folder: string) {
   // Undo puts back only what the delete changed, so opens and renames since stay.
-  const moved = props.config.entries.filter(e => isUnder(cleanPath(e.category), folder)).map(e => ({ id: e.id, category: e.category }))
-  const records = JSON.parse(JSON.stringify(props.config.folders ?? [])) as typeof props.config.folders
+  const moved = searchList.value.entries.filter(e => isUnder(cleanPath(e.category), folder)).map(e => ({ id: e.id, category: e.category }))
+  const records = JSON.parse(JSON.stringify(searchList.value.folders ?? [])) as typeof searchList.value.folders
   const { lastFolder } = props.config
-  const closedBefore = props.config.closedFolders
-  for (const e of props.config.entries) if (isUnder(cleanPath(e.category), folder)) e.category = ''
-  props.config.folders = (props.config.folders ?? []).filter(f => !isUnder(f.name, folder))
-  props.config.closedFolders = (closedBefore ?? []).filter(p => !isUnder(p, folder))
-  if (lastFolder && isUnder(lastFolder, folder)) props.config.lastFolder = undefined
+  const closedBefore = searchList.value.closedFolders
+  for (const e of searchList.value.entries) if (isUnder(cleanPath(e.category), folder)) e.category = ''
+  searchList.value.folders = (searchList.value.folders ?? []).filter(f => !isUnder(f.name, folder))
+  searchList.value.closedFolders = (closedBefore ?? []).filter(p => !isUnder(p, folder))
+  if (lastFolder && isUnder(lastFolder, folder)) searchList.value.lastFolder = undefined
   saveConfig()
   toast(`Deleted "${folder}". Its searches are at the top.`, {
     anchor: panel.value?.el,
     undo: () => {
       for (const m of moved) {
-        const e = props.config.entries.find(e => e.id === m.id)
+        const e = searchList.value.entries.find(e => e.id === m.id)
         if (e && !e.category) e.category = m.category
       }
-      props.config.folders = records
-      props.config.closedFolders = closedBefore
-      props.config.lastFolder = lastFolder
+      searchList.value.folders = records
+      searchList.value.closedFolders = closedBefore
+      searchList.value.lastFolder = lastFolder
       saveConfig()
     }
   })
@@ -429,7 +432,7 @@ function open (entry: TradeSearchEntry, where: OpenTarget) {
 
 // Picked in the search palette: open it, as a click on it would.
 onSavedOpen(TRADE_SEARCHES_TYPE, (id) => {
-  const entry = props.config.entries.find(e => String(e.id) === id)
+  const entry = searchList.value.entries.find(e => String(e.id) === id)
   if (entry) open(entry, 'overlay')
 })
 
@@ -440,7 +443,7 @@ function closeBrowser () {
 const hotkeyController = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const parsed = parseHotkeyTarget(e.target)
   if (!parsed || parsed.wmId !== props.config.wmId) return
-  const entry = props.config.entries.find(en => en.id === parsed.entryId)
+  const entry = searchList.value.entries.find(en => en.id === parsed.entryId)
   if (entry) open(entry, parsed.where)
 })
 onUnmounted(() => { hotkeyController.abort() })
@@ -466,15 +469,15 @@ function onEntryKey (e: KeyboardEvent, entry: TradeSearchEntry) {
   if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); togglePin(entry) }
 }
 function removeMany (list: TradeSearchEntry[]) {
-  const out = removeEntries(props.config.entries, list.map(e => e.id))
+  const out = removeEntries(searchList.value.entries, list.map(e => e.id))
   if (!out) return
   if (list.some(e => e.id === openId.value)) closeBrowser()
-  props.config.entries = out.list
+  searchList.value.entries = out.list
   tree.forgetPicks(list.map(e => e.id))
   pushHostConfig()
   toast(list.length === 1 ? `Removed "${list[0].name || 'search'}"` : `Removed ${list.length} searches`, {
     anchor: panel.value?.el,
-    undo: () => { props.config.entries = out.restore(props.config.entries, l => nextId([...l])); pushHostConfig() }
+    undo: () => { searchList.value.entries = out.restore(searchList.value.entries, l => nextId([...l])); pushHostConfig() }
   })
 }
 

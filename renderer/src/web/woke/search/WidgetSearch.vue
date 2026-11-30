@@ -271,6 +271,7 @@ import { REGEX_LIBRARY_TYPE } from '../regex-library/widget'
 import type { RegexLibraryWidget } from '../regex-library/widget'
 import { TRADE_SEARCHES_TYPE } from '../trade-searches/widget'
 import type { TradeSearchesWidget } from '../trade-searches/widget'
+import { gameList } from '../trade-searches/poe2/game-list'
 import { POB_BUILDS_TYPE, lastBuildList, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget } from '../pob-builds/widget'
 import { ATLAS_TYPE } from '../atlas/strategies'
@@ -916,9 +917,14 @@ function loadBuildList () {
     .catch(() => {})
     .finally(() => { buildsLoading = false })
 }
+// PoE 1's saved searches, or PoE 2's own in PoE 2.
+function tradeSearchesNow () {
+  const w = toolOn<TradeSearchesWidget>(TRADE_SEARCHES_TYPE)
+  return w ? gameList(w).entries : undefined
+}
 const saved = computed(() => savedItems({
   regex: toolOn<RegexLibraryWidget>(REGEX_LIBRARY_TYPE)?.entries,
-  trade: toolOn<TradeSearchesWidget>(TRADE_SEARCHES_TYPE)?.entries,
+  trade: tradeSearchesNow(),
   builds: toolOn<PobBuildsWidget>(POB_BUILDS_TYPE) ? lastBuildList.value?.builds : undefined,
   atlas: toolOn<AtlasWidget>(ATLAS_TYPE)?.strategies
 }))

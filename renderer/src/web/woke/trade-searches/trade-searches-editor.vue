@@ -16,7 +16,7 @@
           <button class="leading-none cursor-move w-btn-soft rounded-l w-6 h-6" data-qa="drag-handle">
             <i class="fas fa-grip-vertical w-dim" />
           </button>
-          <input v-model="entry.url" placeholder="https://www.pathofexile.com/trade/search/…"
+          <input v-model="entry.url" :placeholder="urlPlaceholder"
             class="px-1 col-span-2 leading-6"
             :class="(entry.url && !isValidUrl(entry.url)) ? 'w-input w-input-bad' : 'w-input'">
           <button class="leading-none rounded-r w-btn-soft w-6 h-6" @click="removeEntry(entry.id)">
@@ -67,12 +67,16 @@ import { configProp, configModelValue } from '@/web/settings/utils'
 import { parseTags } from '../shared/library'
 import { emptyEntry, exportEntries, isValidUrl, parseImport } from './widget'
 import type { TradeSearchEntry, TradeSearchesWidget } from './widget'
+import { POE2_URL_PLACEHOLDER, gameList } from './poe2/game-list'
+import { isPoe2Data } from '@/assets/data'
 
 export default defineComponent({
   name: 'Trade searches',
   components: { WToggle, DndContainer, WHotkeyCell, WInfo },
   props: configProp<TradeSearchesWidget>(),
   setup (props) {
+    // PoE 1's list, or PoE 2's own in PoE 2.
+    const list = () => gameList(props.configWidget)
     const ioMode = shallowRef<'import' | 'export' | null>(null)
     const ioText = shallowRef('')
     const ioError = shallowRef('')
@@ -88,15 +92,19 @@ export default defineComponent({
         get: () => props.configWidget.followLeague !== false,
         set: (v: boolean) => { props.configWidget.followLeague = v }
       }),
-      entries: configModelValue(() => props.configWidget, 'entries'),
+      entries: computed({
+        get: () => list().entries,
+        set: (v: TradeSearchEntry[]) => { list().entries = v }
+      }),
+      urlPlaceholder: computed(() => isPoe2Data() ? POE2_URL_PLACEHOLDER : 'https://www.pathofexile.com/trade/search/…'),
       ioMode,
       ioText,
       ioError,
       removeEntry (id: number) {
-        props.configWidget.entries = props.configWidget.entries.filter(e => e.id !== id)
+        list().entries = list().entries.filter(e => e.id !== id)
       },
       addEntry () {
-        props.configWidget.entries.push(emptyEntry(props.configWidget.entries))
+        list().entries.push(emptyEntry(list().entries))
       },
       setTags (entry: TradeSearchEntry, e: Event) {
         entry.tags = parseTags((e.target as HTMLInputElement).value)
@@ -104,7 +112,7 @@ export default defineComponent({
       openExport () {
         ioMode.value = 'export'
         ioError.value = ''
-        ioText.value = exportEntries(props.configWidget.entries)
+        ioText.value = exportEntries(list().entries)
       },
       openImport () {
         ioMode.value = 'import'
@@ -113,8 +121,8 @@ export default defineComponent({
       },
       doImport () {
         try {
-          const added = parseImport(ioText.value, props.configWidget.entries)
-          props.configWidget.entries.push(...added)
+          const added = parseImport(ioText.value, list().entries)
+          list().entries.push(...added)
           ioError.value = `Added ${added.length} searches`
           ioText.value = ''
         } catch (err) {
