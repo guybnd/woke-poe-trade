@@ -68,6 +68,7 @@ test('the glance bar drags with the overlay open and keeps its spot', async ({ o
   await overlay.boot({ patch: glanceOn(saved) })
   await enterMap(overlay, bar)
   const again = (await bar.boundingBox())!
-  expect(Math.abs(again.x - after.x)).toBeLessThan(30)
+  // The spot is the bar's centre: its width follows the map timer's text.
+  expect(Math.abs((again.x + again.width / 2) - (after.x + after.width / 2))).toBeLessThan(30)
   expect(Math.abs(again.y - after.y)).toBeLessThan(4)
 })
