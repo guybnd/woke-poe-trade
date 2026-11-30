@@ -2,6 +2,7 @@
 // and components import Config.ts.
 import type { ShortcutAction } from '@ipc/types'
 import type { Widget } from '@/web/overlay/widgets'
+import { isPoe2Data } from '@/assets/data'
 import { REGEX_LIBRARY_TYPE, effectiveText } from './regex-library/widget'
 import type { RegexLibraryWidget } from './regex-library/widget'
 import { TRADE_SEARCHES_TYPE, hotkeyTarget } from './trade-searches/widget'
@@ -177,8 +178,8 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
       // Every key is released first, so a held Alt can't change what gets typed.
       actions.push({ shortcut: lf.reloadHotkey, action: { type: 'trigger-event', target: reloadHotkeyTarget(widget.wmId) } })
     }
-    // Strictness steps: our own filter, or NeverSink from GitHub.
-    if (levelsOn(lf)) {
+    // Strictness steps: our own filter, or NeverSink from GitHub (always, in PoE 2).
+    if (levelsOn(lf) || isPoe2Data()) {
       if (lf.stricterHotkey) actions.push({ shortcut: lf.stricterHotkey, keepModKeys: true, action: { type: 'trigger-event', target: strictnessHotkeyTarget(widget.wmId, 'stricter') } })
       if (lf.looserHotkey) actions.push({ shortcut: lf.looserHotkey, keepModKeys: true, action: { type: 'trigger-event', target: strictnessHotkeyTarget(widget.wmId, 'looser') } })
     }

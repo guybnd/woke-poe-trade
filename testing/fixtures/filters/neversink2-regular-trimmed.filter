@@ -1,0 +1,1018 @@
+#===============================================================================================================
+# NeverSink's Indepth Loot Filter - for Path of Exile 2
+#===============================================================================================================
+# VERSION:  0.10.4
+# TYPE:     1-REGULAR
+# STYLE:    DEFAULT
+# AUTHOR:   NeverSink
+# BUILDNOTES: Filter generated with NeverSink's FilterpolishZ and the domainlanguage Exo.
+#
+#------------------------------------
+# LINKS TO LATEST VERSION AND FILTER EDITOR
+#------------------------------------
+#
+# CUSTOMIZE THE POE 2 FILTER ON: 	https://www.FilterBlade.xyz?game=Poe2
+# GET THE LATEST VERSION ON: 	    https://www.FilterBlade.xyz or https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2
+#
+#------------------------------------
+# INSTALLATION / UPDATE :
+#------------------------------------
+#
+# 0) It's recommended to check for updates once a month or at least before new leagues, to receive economy finetuning and new features!
+# 1) Paste this file into the following folder: %userprofile%/Documents/My Games/Path of Exile 2/
+# 2) INGAME: Escape -> Options -> UI -> Scroll down -> Select the filter from the Dropdown box
+#
+#------------------------------------
+# AUTO-UPDATER SERVICE AND SUPPORT THE DEVELOPMENT
+#------------------------------------
+#
+# Patreon supporters get access to the FilterBlade Auto-Updater that combines 100% automated updates with custom styles and your customizations!
+# It's a great way to support us and get something in return and it helps us on our journey of making our own company and potentially game. Thank you
+# Learn more about the ItemFilter-AutoUpdate feature here: https://www.youtube.com/watch?v=i8RJx0s0zsA
+#
+# PATREON:               		https://www.patreon.com/Neversink
+# OTHER:                        https://www.filterblade.xyz/About
+#
+#------------------------------------
+# CONTACT - if you want to get notifications about updates or just get in touch:
+#------------------------------------
+# For feedback, questions and suggestions please join our discord!
+#
+# DISCORD: https://discord.gg/zFEx92a
+# TWITTER: @NeverSinkDev
+# TWITCH:  https://www.twitch.tv/neversink
+# BSKY:    @neversink.bsky.social
+# FORUM:   https://www.pathofexile.com/forum/view-thread/3693141
+
+#===============================================================================================================
+# [WELCOME] TABLE OF CONTENTS + QUICKJUMP TABLE
+#===============================================================================================================
+# [[0100]] Gold
+#===============================================================================================================
+# !! Waypoint c0.start : "Start - Override ALL rules" : "Gold"
+
+Show # %D7 $type->gold $tier->stack3 !gold_pilehuge
+	StackSize >= 5000
+	BaseType == "Gold"
+	SetFontSize 40
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayEffect Orange
+	MinimapIcon 1 Yellow Cross
+
+Show # %D6 $type->gold $tier->stack2 !gold_pilelarge
+	StackSize >= 2000
+	BaseType == "Gold"
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+	MinimapIcon 1 White Cross
+
+Show # %D5 $type->gold $tier->stack1 !gold_pilemedium
+	StackSize >= 650
+	BaseType == "Gold"
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+
+Show # %D6 $type->gold $tier->stackxl1lvl !gold_pilelarge
+	StackSize >= 500
+	BaseType == "Gold"
+	AreaLevel <= 24
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+	MinimapIcon 1 White Cross
+
+Show # %D6 $type->gold $tier->stackxl2lvl !gold_pilelarge
+	StackSize >= 1000
+	BaseType == "Gold"
+	AreaLevel <= 64
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+	MinimapIcon 1 White Cross
+
+Show # %D5 $type->gold $tier->stack1lvl !gold_pilemedium
+	StackSize >= 100
+	BaseType == "Gold"
+	AreaLevel <= 16
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+
+Show # %D5 $type->gold $tier->stack2lvl !gold_pilemedium
+	StackSize >= 250
+	BaseType == "Gold"
+	AreaLevel <= 34
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+
+Show # %D5 $type->gold $tier->stack3lvl !gold_pilemedium
+	StackSize >= 400
+	BaseType == "Gold"
+	AreaLevel <= 64
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	PlayEffect Orange Temp
+
+Show # %H3 $type->gold $tier->any !gold_pilesmall
+	BaseType == "Gold"
+	SetTextColor 180 180 180
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 20 20 0 180
+
+#===============================================================================================================
+# [[1900]] Socketables - Runes and Soul Cores
+#===============================================================================================================
+# !! Waypoint c7.miscgear.socketables : "Socketables - Runes and Soul Cores" : "Socketables"
+
+Show # %D4 $type->sockets->general $tier->socketleveling1 !currency_d
+	Class == "Augment"
+	BaseType == "Adept Rune" "Charging Rune" "Desert Rune" "Glacial Rune" "Greater Adept Rune" "Greater Charging Rune" "Greater Desert Rune" "Greater Glacial Rune" "Greater Iron Rune" "Greater Resolve Rune" "Greater Robust Rune" "Greater Storm Rune" "Iron Rune" "Lesser Adept Rune" "Lesser Charging Rune" "Lesser Desert Rune" "Lesser Glacial Rune" "Lesser Iron Rune" "Lesser Resolve Rune" "Lesser Robust Rune" "Lesser Storm Rune" "Lesser Ward Rune" "Resolve Rune" "Robust Rune" "Storm Rune" "Ward Rune"
+	AreaLevel <= 64
+	SetFontSize 40
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 240 180 100 255
+	PlayAlertSound 2 300
+	PlayEffect White
+	MinimapIcon 2 White Circle
+
+Show # %D4 $type->sockets->general $tier->socketleveling2 !currency_supply2
+	Class == "Augment"
+	BaseType == "Body Rune" "Greater Body Rune" "Greater Inspiration Rune" "Greater Mind Rune" "Greater Rebirth Rune" "Greater Stone Rune" "Greater Vision Rune" "Inspiration Rune" "Lesser Body Rune" "Lesser Inspiration Rune" "Lesser Mind Rune" "Lesser Rebirth Rune" "Lesser Stone Rune" "Lesser Vision Rune" "Mind Rune" "Rebirth Rune" "Stone Rune" "Vision Rune"
+	AreaLevel <= 64
+	SetFontSize 38
+	SetTextColor 220 175 132
+	SetBorderColor 220 175 132
+
+Show # $type->sockets->general $tier->s !apex_stier
+	Class == "Augment"
+	BaseType == "Aldur's Legacy" "Amanamu's Gaze" "Astrid's Creativity" "Breath of Aldur" "Cadigan's Epiphany" "Citaqualotl's Thesis" "Fox Idol" "Greater Rune of Alacrity" "Greater Rune of Leadership" "Guatelitzi's Thesis" "Idol of Ralakesh" "Idol of Sirrius" "Jiquani's Thesis" "Kurgal's Gaze" "Quipolatl's Thesis" "Raven-Touched Shard" "Serle's Triumph" "Soul Core of Azcapa" "Soul Core of Quipolatl" "Tecrod's Gaze" "Tzamoto's Soul Core of Ferocity" "Ulaman's Gaze" "Xopec's Soul Core of Power"
+	SetFontSize 45
+	SetTextColor 255 0 0 255
+	SetBorderColor 255 0 0 255
+	SetBackgroundColor 255 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+Show # %H8 $type->sockets->general $tier->a !currency_a
+	Class == "Augment"
+	BaseType == "Atziri's Soul Core of Alacrity" "Atziri's Soul Core of Devotion" "Atziri's Soul Core of Inoculation" "Atziri's Soul Core of Vitality" "Betrayal of Aldur" "Countess Seske's Rune of Archery" "Estazunti's Soul Core of Convalescence" "Farrul's Rune of the Chase" "Greater Rune of Tithing" "Guatelitzi's Soul Core of Endurance" "Hedgewitch Assandra's Rune of Wisdom" "Idol of Alira" "Idol of Eeshta" "Idol of Egrin" "Idol of Eramir" "Jiquani's Soul Core of Abundance" "Jiquani's Soul Core of Automation" "Jiquani's Soul Core of Malediction" "Jiquani's Soul Core of Munitions" "Jiquani's Soul Core of Quaking" "Jiquani's Soul Core of Radiance" "Jiquani's Soul Core of Rallying" "Jiquani's Soul Core of Rippling" "Jiquani's Soul Core of Severing" "Jiquani's Soul Core of Snares" "Jiquani's Soul Core of Squalls" "Jiquani's Soul Core of Targeting" "Jiquani's Soul Core of Thundering" "Katla's Gloom" "Kolr's Hunt" "Masterwork Rune" "Medved's Tending" "Opiloti's Soul Core of Assault" "Quipolatl's Soul Core of Flow" "Rabbit Idol" "Saqawal's Rune of the Sky" "Soul Core of Citaqualotl" "Soul Core of Jiquani" "Soul Core of Tacati" "Soul Core of Zantipi" "The Greatwolf's Rune of Claws" "The Greatwolf's Rune of Willpower" "Uhtred's Sidereus" "Vorana's Carnage"
+	SetFontSize 45
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	SetBackgroundColor 245 105 90 255
+	PlayAlertSound 1 300
+	PlayEffect Red
+	MinimapIcon 0 Red Circle
+
+Show # %H7 $type->sockets->general $tier->b !currency_b
+	Class == "Augment"
+	BaseType == "Ancient Rune of Detonation" "Craiceann's Rune of Warding" "Greater Ward Rune" "Hawk Idol" "Idol of Greust" "Idol of Grold" "Idol of Oak" "Idol of the Pharisee" "Idol of Thruldana" "Idol of Yeena" "Ire of Aldur" "Panther Idol" "Passion of Aldur" "Primate Idol" "Rune of Consistency" "Rune of Vitality" "Saqawal's Rune of Memory" "Soul Core of Atmohua" "Soul Core of Cholotl" "Soul Core of Opiloti" "Soul Core of Puhuarte" "Soul Core of Ticaba" "Soul Core of Topotante" "Soul Core of Tzamoto" "Soul Core of Xopec" "Soul Core of Zalatl" "Stoat Idol" "Thane Grannell's Rune of Mastery" "Thane Leld's Rune of Spring" "Thrud's Might" "Warding Rune of Armature" "Warding Rune of Nourishment" "Warding Rune of Stability" "Xipocado's Soul Core of Dominion"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 245 105 90 255
+	PlayAlertSound 2 300
+	PlayEffect Yellow
+	MinimapIcon 1 Yellow Circle
+
+Show # %H6 $type->sockets->general $tier->c !currency_c
+	Class == "Augment"
+	BaseType == "Ancient Rune of Animosity" "Ancient Rune of Control" "Ancient Rune of Decay" "Ancient Rune of Discovery" "Ancient Rune of Dueling" "Ancient Rune of Prowess" "Ancient Rune of Shattering" "Ancient Rune of the Horde" "Ancient Rune of the Titan" "Atmohua's Soul Core of Retreat" "Bear Idol" "Boar Idol" "Cat Idol" "Cholotl's Soul Core of War" "Citaqualotl's Soul Core of Foulness" "Courtesan Mannan's Rune of Cruelty" "Craiceann's Rune of Recovery" "Farrul's Rune of Grace" "Farrul's Rune of the Hunt" "Fenumus' Rune of Agony" "Fenumus' Rune of Draining" "Fenumus' Rune of Spinning" "Greater Rune of Nobility" "Hayoxi's Soul Core of Heatproofing" "Idol of Kraityn" "Idol of Maxarius" "Idol of Silk" "Idol of the Martyr" "Idol of the Sycophant" "Lady Hestra's Rune of Winter" "Ox Idol" "Rune of Accumulation" "Rune of Acrobatics" "Rune of Culmination" "Rune of Foundations" "Rune of Reach" "Rune of Renown" "Rune of the Blossom" "Rune of the Hunt" "Rune of the Prism" "Saqawal's Rune of Erosion" "Snake Idol" "Tacati's Soul Core of Affliction" "Thane Girt's Rune of Wildness" "Thane Myrk's Rune of Summer" "Topotante's Soul Core of Dampening" "Uromoti's Soul Core of Attenuation" "Warding Rune of Annihilation" "Warding Rune of Bodyguards" "Warding Rune of Disintegration" "Warding Rune of Equinox" "Warding Rune of Glancing" "Warding Rune of Heart" "Warding Rune of Hollowing" "Warding Rune of Reinforcement" "Warding Rune of Salvaging" "Wolf Idol" "Zalatl's Soul Core of Insulation"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 245 139 87 255
+	PlayAlertSound 2 300
+	PlayEffect White
+	MinimapIcon 1 Yellow Circle
+
+Show # %H5 $type->sockets->general $tier->d !currency_d
+	Class == "Augment"
+	BaseType == "Ancient Rune of Retaliation" "Ancient Rune of Splinters" "Ancient Rune of Witchcraft" "Greater Adept Rune" "Greater Charging Rune" "Greater Desert Rune" "Greater Glacial Rune" "Greater Iron Rune" "Greater Resolve Rune" "Greater Robust Rune" "Greater Storm Rune" "Owl Idol" "Rune of Confrontation" "Rune of Vital Flame" "Stag Idol" "Warding Rune of Courage" "Warding Rune of Desperation" "Warding Rune of Obsession" "Warding Rune of Protection" "Warding Rune of Symbiosis"
+	SetFontSize 40
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 240 180 100 255
+	PlayAlertSound 2 300
+	PlayEffect White
+	MinimapIcon 2 White Circle
+
+Show # %H4 $type->sockets->general $tier->e !currency_e
+	Class == "Augment"
+	BaseType == "Greater Body Rune" "Greater Inspiration Rune" "Greater Mind Rune" "Greater Rebirth Rune" "Greater Stone Rune" "Greater Vision Rune"
+	SetFontSize 40
+	SetTextColor 240 207 132
+	SetBorderColor 240 207 132
+	PlayEffect White Temp
+	MinimapIcon 2 Grey Circle
+
+Show # %H3 $type->sockets->general $tier->supplylow !currency_supply2
+	Class == "Augment"
+	BaseType == "Adept Rune" "Body Rune" "Charging Rune" "Desert Rune" "Glacial Rune" "Inspiration Rune" "Iron Rune" "Lesser Adept Rune" "Lesser Body Rune" "Lesser Charging Rune" "Lesser Desert Rune" "Lesser Glacial Rune" "Lesser Inspiration Rune" "Lesser Iron Rune" "Lesser Mind Rune" "Lesser Rebirth Rune" "Lesser Resolve Rune" "Lesser Robust Rune" "Lesser Stone Rune" "Lesser Storm Rune" "Lesser Vision Rune" "Lesser Ward Rune" "Mind Rune" "Rebirth Rune" "Resolve Rune" "Robust Rune" "Stone Rune" "Storm Rune" "Vision Rune" "Ward Rune"
+	SetFontSize 38
+	SetTextColor 220 175 132
+	SetBorderColor 220 175 132
+
+Hide # $type->sockets->general $tier->exhide !utility_minimize
+	Class == "Augment"
+	BaseType == "Ancient Rune of Animosity" "Ancient Rune of Control" "Ancient Rune of Decay" "Ancient Rune of Detonation" "Ancient Rune of Discovery" "Ancient Rune of Dueling" "Ancient Rune of Prowess" "Ancient Rune of Retaliation" "Ancient Rune of Shattering" "Ancient Rune of Splinters" "Ancient Rune of the Horde" "Ancient Rune of the Titan" "Ancient Rune of Witchcraft" "Atmohua's Soul Core of Retreat" "Bear Idol" "Boar Idol" "Body Rune" "Cat Idol" "Cholotl's Soul Core of War" "Citaqualotl's Soul Core of Foulness" "Courtesan Mannan's Rune of Cruelty" "Craiceann's Rune of Recovery" "Craiceann's Rune of Warding" "Farrul's Rune of Grace" "Farrul's Rune of the Hunt" "Fenumus' Rune of Agony" "Fenumus' Rune of Draining" "Fenumus' Rune of Spinning" "Greater Body Rune" "Greater Inspiration Rune" "Greater Mind Rune" "Greater Rebirth Rune" "Greater Rune of Nobility" "Greater Stone Rune" "Greater Vision Rune" "Greater Ward Rune" "Hawk Idol" "Hayoxi's Soul Core of Heatproofing" "Idol of Greust" "Idol of Grold" "Idol of Kraityn" "Idol of Maxarius" "Idol of Oak" "Idol of Silk" "Idol of the Martyr" "Idol of the Pharisee" "Idol of the Sycophant" "Idol of Thruldana" "Idol of Yeena" "Inspiration Rune" "Ire of Aldur" "Lady Hestra's Rune of Winter" "Lesser Body Rune" "Lesser Inspiration Rune" "Lesser Mind Rune" "Lesser Rebirth Rune" "Lesser Stone Rune" "Lesser Vision Rune" "Mind Rune" "Owl Idol" "Ox Idol" "Panther Idol" "Passion of Aldur" "Primate Idol" "Rebirth Rune" "Rune of Accumulation" "Rune of Acrobatics" "Rune of Confrontation" "Rune of Consistency" "Rune of Culmination" "Rune of Foundations" "Rune of Reach" "Rune of Renown" "Rune of the Blossom" "Rune of the Hunt" "Rune of the Prism" "Rune of Vital Flame" "Rune of Vitality" "Saqawal's Rune of Erosion" "Saqawal's Rune of Memory" "Snake Idol" "Soul Core of Atmohua" "Soul Core of Cholotl" "Soul Core of Opiloti" "Soul Core of Puhuarte" "Soul Core of Ticaba" "Soul Core of Topotante" "Soul Core of Tzamoto" "Soul Core of Xopec" "Soul Core of Zalatl" "Stag Idol" "Stoat Idol" "Stone Rune" "Tacati's Soul Core of Affliction" "Thane Girt's Rune of Wildness" "Thane Grannell's Rune of Mastery" "Thane Leld's Rune of Spring" "Thane Myrk's Rune of Summer" "Thrud's Might" "Topotante's Soul Core of Dampening" "Uromoti's Soul Core of Attenuation" "Vision Rune" "Warding Rune of Annihilation" "Warding Rune of Armature" "Warding Rune of Bodyguards" "Warding Rune of Courage" "Warding Rune of Desperation" "Warding Rune of Disintegration" "Warding Rune of Equinox" "Warding Rune of Glancing" "Warding Rune of Heart" "Warding Rune of Hollowing" "Warding Rune of Nourishment" "Warding Rune of Obsession" "Warding Rune of Protection" "Warding Rune of Reinforcement" "Warding Rune of Salvaging" "Warding Rune of Stability" "Warding Rune of Symbiosis" "Wolf Idol" "Xipocado's Soul Core of Dominion" "Zalatl's Soul Core of Insulation"
+	SetFontSize 18
+	SetBackgroundColor 20 20 0 0
+
+Show # $type->sockets->general $tier->restex !utility_unknownitem
+	Class == "Augment"
+	BaseType "Idol" "Rune" "Soul Core"
+	SetFontSize 45
+	SetTextColor 0 255 255 255
+	SetBorderColor 0 255 255 255
+	SetBackgroundColor 255 0 255 255
+	PlayAlertSound 3 300
+	PlayEffect Pink
+	MinimapIcon 0 Pink Pentagon
+
+#===============================================================================================================
+# [[2300]] Waystones
+#===============================================================================================================
+# !! Waypoint c9.waystones.all : "Waystones - Override All" : "Maps"
+
+#===============================================================================================================
+# [[2400]] Normal Waystone Progression
+#===============================================================================================================
+# !! Waypoint c9.waystone.special : "Waystones - Override Hider Rules" : "Maps"
+
+#Hide # $type->waystone->hiders $tier->corruptedmaphider !utility_minimize
+#	Corrupted True
+#	Rarity Normal Magic
+#	Class == "Waystones"
+#	SetFontSize 18
+#	SetBackgroundColor 20 20 0 0
+
+#Hide # $type->waystone->hiders $tier->mirroredmaphider !utility_minimize
+#	Mirrored True
+#	Rarity Normal Magic
+#	Class == "Waystones"
+#	SetFontSize 18
+#	SetBackgroundColor 20 20 0 0
+
+#------------------------------------
+#   [2401] Generic Decorators
+#------------------------------------
+# !! Waypoint c9.waystone.decorators.all : "Waystones - Decorators" : "Maps"
+
+Show # $type->waystones $tier->decomap1 !maps_deco1
+	WaystoneTier >= 15
+	Class == "Waystones"
+	SetFontSize 42
+	SetBorderColor 0 0 0 255
+	Continue
+
+Show # $type->waystones $tier->decomap2 !maps_deco2
+	WaystoneTier >= 12
+	WaystoneTier <= 14
+	Class == "Waystones"
+	SetFontSize 40
+	SetBorderColor 0 0 0 255
+	Continue
+
+Show # $type->waystones $tier->decomap3 !maps_deco3
+	WaystoneTier >= 6
+	WaystoneTier <= 11
+	Class == "Waystones"
+	SetFontSize 40
+	SetBorderColor 200 200 200 255
+	Continue
+
+Show # $type->waystones $tier->decomap4 !maps_deco4
+	WaystoneTier >= 1
+	WaystoneTier <= 5
+	Class == "Waystones"
+	SetFontSize 40
+	SetBorderColor 200 200 200 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t16 !maps_decotierupgrade
+	WaystoneTier >= 16
+	Class == "Waystones"
+	AreaLevel < 80
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t15 !maps_decotierupgrade
+	WaystoneTier >= 15
+	Class == "Waystones"
+	AreaLevel < 79
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t14 !maps_decotierupgrade
+	WaystoneTier >= 14
+	Class == "Waystones"
+	AreaLevel < 78
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t13 !maps_decotierupgrade
+	WaystoneTier >= 13
+	Class == "Waystones"
+	AreaLevel < 76
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t12 !maps_decotierupgrade
+	WaystoneTier >= 12
+	Class == "Waystones"
+	AreaLevel < 75
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t11 !maps_decotierupgrade
+	WaystoneTier >= 11
+	Class == "Waystones"
+	AreaLevel < 74
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t10 !maps_decotierupgrade
+	WaystoneTier >= 10
+	Class == "Waystones"
+	AreaLevel < 73
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t9 !maps_decotierupgrade
+	WaystoneTier >= 9
+	Class == "Waystones"
+	AreaLevel < 72
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t8 !maps_decotierupgrade
+	WaystoneTier >= 8
+	Class == "Waystones"
+	AreaLevel < 72
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t7 !maps_decotierupgrade
+	WaystoneTier >= 7
+	Class == "Waystones"
+	AreaLevel < 71
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t6 !maps_decotierupgrade
+	WaystoneTier >= 6
+	Class == "Waystones"
+	AreaLevel < 70
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t5 !maps_decotierupgrade
+	WaystoneTier >= 5
+	Class == "Waystones"
+	AreaLevel < 69
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t4 !maps_decotierupgrade
+	WaystoneTier >= 4
+	Class == "Waystones"
+	AreaLevel < 68
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t3 !maps_decotierupgrade
+	WaystoneTier >= 3
+	Class == "Waystones"
+	AreaLevel < 67
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t2 !maps_decotierupgrade
+	WaystoneTier >= 2
+	Class == "Waystones"
+	AreaLevel < 66
+	SetBorderColor 220 50 0 255
+	Continue
+
+Show # $type->waystones $tier->deco_wsup_t1 !maps_decotierupgrade
+	WaystoneTier >= 1
+	Class == "Waystones"
+	AreaLevel < 65
+	SetBorderColor 220 50 0 255
+	Continue
+
+#Show # $type->waystones $tier->decomap1overleveled !maps_decooverlevel
+#	WaystoneTier >= 1
+#	WaystoneTier <= 11
+#	Class == "Waystones"
+#	AreaLevel >= 78
+#	SetFontSize 38
+#	SetBorderColor 200 200 200 255
+#	Continue
+
+#Show # $type->waystones $tier->decomap2overleveled !maps_decooverlevel
+#	WaystoneTier >= 1
+#	WaystoneTier <= 8
+#	Class == "Waystones"
+#	AreaLevel >= 76
+#	SetFontSize 38
+#	SetBorderColor 200 200 200 255
+#	Continue
+
+#Show # $type->waystones $tier->decomap3overleveled !maps_decooverlevel
+#	WaystoneTier >= 1
+#	WaystoneTier <= 6
+#	Class == "Waystones"
+#	AreaLevel >= 74
+#	SetFontSize 38
+#	SetBorderColor 200 200 200 255
+#	Continue
+
+#Show # $type->waystones $tier->decomap4overleveled !maps_decooverlevel
+#	WaystoneTier >= 1
+#	WaystoneTier <= 3
+#	Class == "Waystones"
+#	AreaLevel >= 72
+#	SetFontSize 38
+#	SetBorderColor 200 200 200 255
+#	Continue
+
+# semi-strict, currently: t14 map, find: t1 map, shown based on t1
+
+Show # $type->waystones $tier->deco_corruptedmod !exotics_corrupthigh
+	AnyEnchantment True
+	Class == "Waystones"
+	SetBorderColor 250 0 0 255
+	Continue
+
+#------------------------------------
+#   [2402] Special Maps
+#------------------------------------
+# !! Waypoint c9.waystone.decorators.special : "Waystones - Special Cases" : "Maps"
+
+Show # $type->waystones $tier->corrupted8high !maps_specialb
+	Corrupted True
+	WaystoneTier >= 14
+	Class == "Waystones"
+	HasExplicitMod >=7 "a" "o" "e" "u" "i" "y"
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 235 220 245 255
+	PlayAlertSound 5 300
+	PlayEffect Red
+	MinimapIcon 0 Purple Square
+
+Show # $type->waystones $tier->enchanted1 !maps_specialb
+	AnyEnchantment True
+	WaystoneTier >= 14
+	Class == "Waystones"
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 235 220 245 255
+	PlayAlertSound 5 300
+	PlayEffect Red
+	MinimapIcon 0 Purple Square
+
+Show # %D5 $type->waystones $tier->enchanted2 !maps_specialc
+	AnyEnchantment True
+	WaystoneTier >= 11
+	WaystoneTier <= 13
+	Class == "Waystones"
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 200 200 200 255
+	PlayAlertSound 4 300
+	PlayEffect Yellow
+	MinimapIcon 2 Purple Square
+
+Show # %D4 $type->waystones $tier->enchanted34 !maps_specialc
+	AnyEnchantment True
+	WaystoneTier >= 1
+	WaystoneTier <= 10
+	Class == "Waystones"
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 200 200 200 255
+	PlayAlertSound 4 300
+	PlayEffect Yellow
+	MinimapIcon 2 Purple Square
+
+Show # %H4 $type->waystones $tier->corrupted8 !maps_specialc
+	Corrupted True
+	Class == "Waystones"
+	HasExplicitMod >=7 "a" "o" "e" "u" "i" "y"
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 200 200 200 255
+	PlayAlertSound 4 300
+	PlayEffect Yellow
+	MinimapIcon 2 Purple Square
+
+#------------------------------------
+#   [2403] Waystone progression
+#------------------------------------
+# !! Waypoint c9.waystone.generic.t16 : "Waystones - t15-t16" : "Maps"
+
+Show # $type->waystones $tier->waystone_t16 !maps_specialb
+	WaystoneTier >= 16
+	Class == "Waystones"
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 235 220 245 255
+	PlayAlertSound 5 300
+	PlayEffect Red
+	MinimapIcon 0 Purple Square
+
+Show # $type->waystones $tier->waystone_t15 !maps_regularhighest
+	WaystoneTier 15
+	Class == "Waystones"
+	SetTextColor 0 0 0 255
+	SetBackgroundColor 235 235 235 255
+	PlayAlertSound 5 300
+	PlayEffect Yellow
+	MinimapIcon 1 Red Square
+
+# !! Waypoint c9.waystone.generic.t14 : "Waystones - t12-t14" : "Maps"
+
+Show # %D5 $type->waystones $tier->waystone_t14 !maps_regularhigh
+	WaystoneTier 14
+	Class == "Waystones"
+	SetTextColor 0 0 0 255
+	SetBackgroundColor 200 200 200 255
+	PlayAlertSound 4 300
+	PlayEffect Yellow Temp
+	MinimapIcon 1 Yellow Square
+
+Show # %DS3 $type->waystones $tier->waystone_t13 !maps_regularhigh
+	WaystoneTier 13
+	Class == "Waystones"
+	SetTextColor 0 0 0 255
+	SetBackgroundColor 200 200 200 255
+	PlayAlertSound 4 300
+	PlayEffect Yellow Temp
+	MinimapIcon 1 Yellow Square
+
+Show # %DS3 $type->waystones $tier->waystone_t12 !maps_regularhigh
+	WaystoneTier 12
+	Class == "Waystones"
+	SetTextColor 0 0 0 255
+	SetBackgroundColor 200 200 200 255
+	PlayAlertSound 4 300
+	PlayEffect Yellow Temp
+	MinimapIcon 1 Yellow Square
+
+# !! Waypoint c9.waystone.generic.t11 : "Waystones - t7-t11" : "Maps"
+
+Show # %DS3 $type->waystones $tier->waystone_t11 !maps_regularmid
+	WaystoneTier 11
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 1 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t10 !maps_regularmid
+	WaystoneTier 10
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 1 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t9 !maps_regularmid
+	WaystoneTier 9
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 1 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t8 !maps_regularmid
+	WaystoneTier 8
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 1 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t7 !maps_regularmid
+	WaystoneTier 7
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 1 White Square
+
+# !! Waypoint c9.waystone.generic.t6 : "Waystones - T1-T6" : "Maps"
+
+Show # %DS3 $type->waystones $tier->waystone_t6 !maps_regularlow
+	WaystoneTier 6
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t5 !maps_regularlow
+	WaystoneTier 5
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t4 !maps_regularlow
+	WaystoneTier 4
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t3 !maps_regularlow
+	WaystoneTier 3
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t2 !maps_regularlow
+	WaystoneTier 2
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Show # %DS3 $type->waystones $tier->waystone_t1 !maps_regularlow
+	WaystoneTier 1
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Show # %D4 $type->waystones $tier->waystone_rares_other !maps_regularlow
+	Rarity Rare
+	Class == "Waystones"
+	SetTextColor 255 255 255 255
+	SetBackgroundColor 20 20 0 255
+	PlayAlertSound 4 300
+	PlayEffect White Temp
+	MinimapIcon 2 White Square
+
+Hide # $type->waystones $tier->exhide !utility_minimize
+	WaystoneTier <= 15
+	Rarity Normal Magic Rare
+	Class == "Waystones"
+	SetFontSize 18
+	SetBackgroundColor 20 20 0 0
+
+Show # $type->waystones $tier->restex !utility_unknownitem
+	Class == "Waystones"
+	SetFontSize 45
+	SetTextColor 0 255 255 255
+	SetBorderColor 0 255 255 255
+	SetBackgroundColor 255 0 255 255
+	PlayAlertSound 3 300
+	PlayEffect Pink
+	MinimapIcon 0 Pink Pentagon
+
+#===============================================================================================================
+# [[2600]] Currency - Regular Currency Tiering
+#===============================================================================================================
+# !! Waypoint c9.currency.single : "Tierlist - Currency - General" : "Currency"
+
+Show # $type->currency $tier->s !apex_stier
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Albino Rhoa Feather" "Altered Collarbone" "Ancient Collarbone" "Ancient Jawbone" "Ancient Rib" "Divine Orb" "Fracturing Orb" "Hinekora's Lock" "Mirror of Kalandra" "Orb of Extraction" "Perfect Chaos Orb" "Perfect Exalted Orb" "Perfect Jeweller's Orb" "Vaal Cultivation Orb"
+	SetFontSize 45
+	SetTextColor 255 0 0 255
+	SetBorderColor 255 0 0 255
+	SetBackgroundColor 255 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+Show # %H8 $type->currency $tier->a !currency_a
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Architect's Orb" "Core Destabiliser" "Crystallised Corruption" "Greater Chaos Orb" "Kamasa's Orb of Sacrifice" "Kopec's Orb of Sacrifice" "Orb of Annulment" "Orb of Chance" "Perfect Regal Orb" "Preserved Collarbone" "Preserved Cranium" "Vaal Armourer's Infuser" "Vaal Blacksmith's Infuser" "Vaal Catalysing Infuser" "Yaomac's Orb of Sacrifice" "Yugul's Orb of Sacrifice"
+	SetFontSize 45
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	SetBackgroundColor 245 105 90 255
+	PlayAlertSound 1 300
+	PlayEffect Red
+	MinimapIcon 0 Red Circle
+
+Show # %H7 $type->currency $tier->b !currency_b
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Ancient Infuser" "Chaos Orb" "Greater Exalted Orb" "Perfect Orb of Augmentation" "Perfect Orb of Transmutation" "Preserved Rib"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 245 105 90 255
+	PlayAlertSound 2 300
+	PlayEffect Yellow
+	MinimapIcon 1 Yellow Circle
+
+Show # %H6 $type->currency $tier->c !currency_c
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Chance Shard" "Exalted Orb" "Gemcutter's Prism" "Glassblower's Bauble" "Gnawed Collarbone" "Greater Jeweller's Orb" "Greater Orb of Transmutation" "Greater Regal Orb" "Orb of Alchemy" "Vaal Arcanist's Infuser" "Vaal Orb"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 245 139 87 255
+	PlayAlertSound 2 300
+	PlayEffect White
+	MinimapIcon 1 Yellow Circle
+
+Show # %H5 $type->currency $tier->d !currency_d
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Armourer's Scrap" "Artificer's Orb" "Blacksmith's Whetstone" "Gnawed Jawbone" "Gnawed Rib" "Greater Orb of Augmentation" "Preserved Jawbone" "Regal Orb" "Vaal Siphoner"
+	SetFontSize 40
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 240 180 100 255
+	PlayAlertSound 2 300
+	PlayEffect White
+	MinimapIcon 2 White Circle
+
+Show # %H3 $type->currency $tier->e !currency_e
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Arcanist's Etcher" "Lesser Jeweller's Orb"
+	SetFontSize 40
+	SetTextColor 240 207 132
+	SetBorderColor 240 207 132
+	PlayEffect White Temp
+	MinimapIcon 2 Grey Circle
+
+Show # %H2 $type->currency $tier->supplymagic !currency_supply2
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Alchemy Shard" "Artificer's Shard" "Orb of Augmentation" "Orb of Transmutation" "Regal Shard"
+	SetFontSize 38
+	SetTextColor 220 175 132
+	SetBorderColor 220 175 132
+
+Show # %H1 $type->currency $tier->supplieslow !currency_supply4
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Scroll of Wisdom" "Transmutation Shard"
+	SetFontSize 35
+	SetTextColor 170 158 130
+
+Hide # $type->currency $tier->exhide !utility_minimize
+	Class == "Incubators" "Stackable Currency"
+	BaseType == "Alchemy Shard" "Ancient Infuser" "Arcanist's Etcher" "Armourer's Scrap" "Artificer's Orb" "Artificer's Shard" "Blacksmith's Whetstone" "Chance Shard" "Chaos Orb" "Exalted Orb" "Gemcutter's Prism" "Glassblower's Bauble" "Gnawed Collarbone" "Gnawed Jawbone" "Gnawed Rib" "Greater Exalted Orb" "Greater Jeweller's Orb" "Greater Orb of Augmentation" "Greater Orb of Transmutation" "Greater Regal Orb" "Lesser Jeweller's Orb" "Orb of Alchemy" "Orb of Augmentation" "Orb of Transmutation" "Perfect Orb of Augmentation" "Perfect Orb of Transmutation" "Preserved Jawbone" "Preserved Rib" "Regal Orb" "Regal Shard" "Scroll of Wisdom" "Transmutation Shard" "Vaal Arcanist's Infuser" "Vaal Orb" "Vaal Siphoner"
+	SetFontSize 18
+	SetBackgroundColor 20 20 0 0
+
+#===============================================================================================================
+# [[2900]] Uniques
+#===============================================================================================================
+# !! Waypoint c11.uniques.all : "Tierlist - Uniques - All" : "Uniques"
+
+#------------------------------------
+#   [2901] Exceptions #1
+#------------------------------------
+
+Show # $type->uniques $tier->sekhemaring !uniques_a
+	Sockets > 0
+	Rarity Unique
+	BaseType == "Ring"
+	SetFontSize 45
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 1 300
+	PlayEffect Red
+	MinimapIcon 0 Yellow Star
+
+#------------------------------------
+#   [2902] Tier 1 and 2 uniques
+#------------------------------------
+# !! Waypoint c11.uniques.t1 : "Tierlist - Uniques - T1, T2" : "Uniques"
+
+Show # $type->uniques $tier->t1 !apex_stier
+	Rarity Unique
+	BaseType == "Aberrant Sledge" "Abyss Tablet" "Armoured Cap" "Armoured Vest" "Ashbark Talisman" "Chain Tiara" "Emerald" "Engraved Bracers" "Exquisite Vest" "Fine Bracers" "Gargantuan Mana Flask" "Glacial Fortress" "Golden Charm" "Grand Manchettes" "Grand Spear" "Heartwood Shortbow" "Incense Relic" "Ornate Gauntlets" "Perching Staff" "Primed Quiver" "Pronged Spear" "Ring" "Ruby" "Sapphire" "Silver Charm" "Stoic Sceptre" "Time-Lost Diamond" "Trarthan Cannon" "Twisted Wand" "Two-Stone Ring" "Ultimate Mana Flask" "Unset Ring" "Vase Relic" "Veridical Chain" "Warding Quarterstaff"
+	SetFontSize 45
+	SetTextColor 255 0 0 255
+	SetBorderColor 255 0 0 255
+	SetBackgroundColor 255 255 255 255
+	PlayAlertSound 6 300
+	PlayEffect Red
+	MinimapIcon 0 Red Star
+
+Show # %H8 $type->uniques $tier->t2 !uniques_a
+	Rarity Unique
+	BaseType == "Array Buckler" "Cinched Boots" "Desolate Crossbow" "Diamond" "Felt Cap" "Garment" "Grand Regalia" "Intricate Crest Shield" "Ironclad Vestments" "Lattice Sandals" "Morning Star" "Permafrost Staff" "Reflecting Staff" "Ritual Tablet" "Sacred Focus" "Sacrificial Regalia" "Shrine Sceptre" "Siphoning Wand" "Spiral Wraps" "Stocky Mitts" "Stone Charm" "Temple Tablet" "Thawing Charm" "Timeless Jewel" "Totemic Greatclub" "Utility Wraps" "Winged Spear"
+	SetFontSize 45
+	SetTextColor 255 255 255 255
+	SetBorderColor 255 255 255 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 1 300
+	PlayEffect Red
+	MinimapIcon 0 Yellow Star
+
+#------------------------------------
+#   [2903] Multi-Unique bases.
+#------------------------------------
+
+Show # $type->uniques $tier->twicecorrupteduniques !uniques_exceptional
+	TwiceCorrupted True
+	Rarity Unique
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 240 190 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Purple
+	MinimapIcon 0 Purple Star
+
+Show # $type->uniques $tier->vaalmodunique !uniques_exceptional
+	HasVaalUniqueMod True
+	Rarity Unique
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 240 190 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Purple
+	MinimapIcon 0 Purple Star
+
+Show # $type->uniques $tier->multispecialhigh !uniques_x
+	Rarity Unique
+	BaseType == "Heavy Belt" "Irradiated Tablet" "Tribal Mask" "Utility Belt"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Blue
+	MinimapIcon 1 Blue Star
+
+Show # %D5 $type->uniques $tier->overqualityuniques !uniques_exceptional
+	Quality >= 21
+	Rarity Unique
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 240 190 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Purple
+	MinimapIcon 0 Purple Star
+
+Show # %D5 $type->uniques $tier->oversocketuniques1 !uniques_exceptional
+	Sockets >= 3
+	Rarity Unique
+	Class == "Body Armours" "Bows" "Crossbows" "Quarterstaves" "Staves" "Talismans" "Two Hand Maces"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 240 190 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Purple
+	MinimapIcon 0 Purple Star
+
+Show # %D5 $type->uniques $tier->oversocketuniques2 !uniques_exceptional
+	Sockets >= 2
+	Rarity Unique
+	Class == "Boots" "Bucklers" "Foci" "Gloves" "Helmets" "One Hand Maces" "Sceptres" "Shields" "Spears" "Wands"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 240 190 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Purple
+	MinimapIcon 0 Purple Star
+
+Show # $type->uniques $tier->multispecial !uniques_x
+	Rarity Unique
+	BaseType == "Bloodstone Amulet" "Fine Belt" "Gold Amulet" "Jade Amulet" "Lazuli Ring" "Overseer Tablet" "Stellar Amulet"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Blue
+	MinimapIcon 1 Blue Star
+
+#------------------------------------
+#   [2904] Low tier exceptions
+#------------------------------------
+# !! Waypoint c11.uniques.low : "Tierlist - Uniques - Low Tier Uniques" : "Uniques"
+
+#Show # %H6 $type->uniques $tier->earlyleague !uniques_b
+#	Rarity Unique
+#	SetFontSize 42
+#	SetTextColor 188 96 37 255
+#	SetBorderColor 188 96 37 255
+#	SetBackgroundColor 53 13 13 255
+#	PlayAlertSound 3 300
+#	PlayEffect Brown
+#	MinimapIcon 1 Brown Star
+
+Show # %D5 $type->uniques $tier->loreweaverecipe !uniques_b
+	Rarity Unique
+	Class == "Rings"
+	SetFontSize 42
+	SetTextColor 188 96 37 255
+	SetBorderColor 188 96 37 255
+	SetBackgroundColor 53 13 13 255
+	PlayAlertSound 3 300
+	PlayEffect Brown
+	MinimapIcon 1 Brown Star
+
+Show # $type->uniques $tier->corrupteduniques !uniques_b
+	AnyEnchantment True
+	Corrupted True
+	Rarity Unique
+	Class == "Amulets" "Belts" "Body Armours" "Boots" "Bows" "Bucklers" "Crossbows" "Foci" "Gloves" "Helmets" "One Hand Maces" "Quarterstaves" "Quivers" "Rings" "Sceptres" "Shields" "Spears" "Staves" "Talismans" "Two Hand Maces" "Wands"
+	SetFontSize 42
+	SetTextColor 188 96 37 255
+	SetBorderColor 188 96 37 255
+	SetBackgroundColor 53 13 13 255
+	PlayAlertSound 3 300
+	PlayEffect Brown
+	MinimapIcon 1 Brown Star
+
+#------------------------------------
+#   [2905] Tier 3 uniques 
+#------------------------------------
+
+Show # %D5 $type->uniques $tier->vaaltypeuniques !uniques_b
+	IsVaalUnique True
+	Rarity Unique
+	SetFontSize 42
+	SetTextColor 188 96 37 255
+	SetBorderColor 188 96 37 255
+	SetBackgroundColor 53 13 13 255
+	PlayAlertSound 3 300
+	PlayEffect Brown
+	MinimapIcon 1 Brown Star
+
+Show # %H5 $type->uniques $tier->t3boss !uniques_xbossdrop
+	Rarity Unique
+	BaseType == "Abyssal Signet" "Closed Helm" "Crucible Tower Shield" "Grand Cuisses" "Grand Visage" "Lapis Amulet" "Moulded Mitts" "Omen Crest Shield" "Penetrating Quiver" "Primal Markings" "Ravenous Staff" "Revered Vestments" "Silk Robe" "Spiritbone Crown" "Ultimate Life Flask" "Venerable Defender" "Visceral Quiver" "Wide Belt" "Wyrm Quarterstaff"
+	SetFontSize 42
+	SetTextColor 188 96 37 255
+	SetBorderColor 188 96 37 255
+	SetBackgroundColor 53 13 13 255
+	PlayAlertSound 3 300
+	PlayEffect Brown
+	MinimapIcon 2 Blue Star
+
+Show # %H5 $type->uniques $tier->t3 !uniques_b
+	Rarity Unique
+	BaseType == "Altar Robe" "Amethyst Charm" "Amphora Relic" "Ancestral Mail" "Anchorite Garb" "Ancient Leggings" "Antidote Charm" "Antler Focus" "Azure Amulet" "Blacksteel Tower Shield" "Bolstered Mitts" "Breach Tablet" "Broadhead Quiver" "Burnished Gauntlets" "Champion Cuirass" "Coffer Relic" "Conqueror Plate" "Corsair Cap" "Corvus Mantle" "Crimson Amulet" "Crude Bow" "Decorated Helm" "Delirium Tablet" "Double Belt" "Dousing Charm" "Embroidered Gloves" "Enlightened Robe" "Face Mask" "Fanatic Bow" "Forked Spear" "Furtive Wraps" "Gargantuan Life Flask" "Giant Maul" "Gilded Vestments" "Gold Circlet" "Gold Ring" "Grounding Charm" "Heavy Bow" "Heavy Crown" "Helix Spear" "Heraldric Tower Shield" "Heroic Armour" "Iron Greaves" "Jewelled Gloves" "Linen Belt" "Long Belt" "Lunar Amulet" "Magus Tiara" "Mail Belt" "Marching Mace" "Martyr Crown" "Ornate Belt" "Pauascale Gloves" "Pelage Targe" "Plate Belt" "Plated Mace" "Plated Vestments" "Prismatic Ring" "Riveted Mitts" "Rope Cuffs" "Ruby Charm" "Sacral Quiver" "Sacrificial Mantle" "Sapphire Charm" "Sapphire Ring" "Seal Relic" "Secured Leggings" "Shaman Mantle" "Smuggler Coat" "Solar Amulet" "Solid Mask" "Spiked Club" "Spined Bracers" "Spired Greathelm" "Staunching Charm" "Stone Greaves" "Stone Tower Shield" "Tapestry Relic" "Tenebrous Crown" "Topaz Charm" "Torment Club" "Torn Gloves" "Transcendent Mana Flask" "Trimmed Greaves" "Vaal Cuirass" "Velvet Cap" "Viper Cap" "Voodoo Focus" "Wrapped Greathelm"
+	SetFontSize 42
+	SetTextColor 188 96 37 255
+	SetBorderColor 188 96 37 255
+	SetBackgroundColor 53 13 13 255
+	PlayAlertSound 3 300
+	PlayEffect Brown
+	MinimapIcon 1 Brown Star
+
+#------------------------------------
+#   [2906] Tier 4 uniques
+#------------------------------------
+
+Show # %H4 $type->uniques $tier->hideable !uniques_c
+	Rarity Unique
+	BaseType == "Acrid Wand" "Aged Cuffs" "Amber Amulet" "Amethyst Ring" "Ancient Mail" "Ancient Visor" "Artillery Bow" "Ashen Staff" "Assassin Garb" "Attuned Wand" "Barbed Spear" "Barricade Tower Shield" "Beaded Circlet" "Blazon Crest Shield" "Blunt Quiver" "Bone Raiment" "Bone Wand" "Braced Sabatons" "Braced Tower Shield" "Brimmed Helm" "Bronze Greaves" "Chain Mail" "Changeling Talisman" "Chiming Staff" "Cleric Vestments" "Cloaked Mail" "Composite Bow" "Covered Sabatons" "Covert Hood" "Cowled Helm" "Crescent Quarterstaff" "Crescent Targe" "Crumbling Maul" "Crystal Focus" "Cultist Crown" "Cultist Greathammer" "Death Mask" "Doubled Gauntlets" "Dualstring Bow" "Dyad Crossbow" "Effigial Tower Shield" "Elementalist Robe" "Elite Greathelm" "Emblem Crest Shield" "Embossed Boots" "Emerald Ring" "Engraved Focus" "Execratus Hammer" "Explorer Armour" "Familial Talisman" "Feathered Robe" "Feathered Sandals" "Feathered Tiara" "Felled Greatclub" "Fierce Greathelm" "Fire Quiver" "Firm Bracers" "Flanged Mace" "Forge Maul" "Full Plate" "Fur Plate" "Gauze Wraps" "Gelid Staff" "Goldcast Cuffs" "Gothic Quarterstaff" "Guarded Helm" "Hardwood Spear" "Hardwood Targe" "Havoc Raiment" "Hermit Garb" "Hewn Mask" "Hexer's Robe" "Hooded Mask" "Horned Crown" "Hunter Hood" "Hunting Shoes" "Hunting Spear" "Intricate Gloves" "Iron Buckler" "Iron Crown" "Iron Cuirass" "Iron Ring" "Ironhead Spear" "Jade Tiara" "Jingling Crest Shield" "Kalguuran Cuffs" "Kalguuran Forgehammer" "Keth Raiment" "Knight Armour" "Lace Hood" "Laced Boots" "Lamellar Mail" "Layered Gauntlets" "Leaden Greathammer" "Leather Buckler" "Leather Vest" "Leatherbound Hood" "Linen Wraps" "Lizardscale Boots" "Long Quarterstaff" "Lumbering Talisman" "Mail Sabatons" "Mail Vestments" "Makeshift Crossbow" "Marabout Garb" "Maraketh Cuirass" "Nettle Talisman" "Oak Greathammer" "Omen Sceptre" "Ornate Buckler" "Painted Tower Shield" "Pathfinder Coat" "Pearl Ring" "Pilgrim Vestments" "Plate Gauntlets" "Plated Buckler" "Plated Raiment" "Pointed Maul" "Pyrophyte Staff" "Quilted Vest" "Raider Plate" "Rampart Tower Shield" "Rattling Sceptre" "Rawhide Belt" "Recurve Bow" "Rhoahide Coat" "Ridged Buckler" "Ringmail Gauntlets" "Rogue Armour" "Rough Greaves" "Ruby Ring" "Rusted Cuirass" "Rusted Greathelm" "Scale Mail" "Scalper's Jacket" "Scout's Vest" "Sectioned Bracers" "Serpentscale Coat" "Shabby Hood" "Shielded Helm" "Shortbow" "Shrouded Vest" "Sigil Crest Shield" "Silk Slippers" "Slim Mace" "Smithing Hammer" "Soldier Greathelm" "Sombre Gloves" "Spiked Buckler" "Splintered Tower Shield" "Stacked Sabatons" "Steel Plate" "Steelpoint Quarterstaff" "Steeltoe Boots" "Stitched Gloves" "Straw Sandals" "Strider Vest" "Studded Greatclub" "Studded Vest" "Suede Bracers" "Tattered Robe" "Tempered Mitts" "Temple Maul" "Tense Crossbow" "Threaded Shoes" "Tideseer Mantle" "Titan Mitts" "Tonal Focus" "Topaz Ring" "Toxic Quiver" "Twig Circlet" "Twig Focus" "Vaal Tower Shield" "Vagabond Armour" "Veiled Mask" "Velour Shoes" "Vermeil Circlet" "Vicious Talisman" "Visored Helm" "Volatile Wand" "Voltaic Staff" "Votive Raiment" "War Spear" "Warden Bow" "Warpick" "Warrior Greathelm" "Waxed Jacket" "Wayfarer Jacket" "Wicker Tiara" "Withered Wand" "Wooden Buckler" "Wooden Club" "Woven Focus" "Wrapped Quarterstaff" "Wrapped Sandals" "Zealot Bow"
+	SetFontSize 40
+	SetTextColor 188 96 37 255
+	PlayAlertSound 3 300
+	PlayEffect Brown
+	MinimapIcon 2 Brown Star
+
+Show # $type->uniques $tier->restex !utility_unknownitem
+	Rarity Unique
+	SetFontSize 45
+	SetTextColor 0 255 255 255
+	SetBorderColor 0 255 255 255
+	SetBackgroundColor 255 0 255 255
+	PlayAlertSound 3 300
+	PlayEffect Pink
+	MinimapIcon 0 Pink Pentagon
+
