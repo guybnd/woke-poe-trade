@@ -17,7 +17,8 @@ const WAIT_MS = 400
 // Types the app's snapshots leave out (market/parse.ts).
 const NOT_SAVED = new Set(['ClusterJewel', 'BaseType'])
 
-export interface DoubtRow { name: string, variant?: string, chaos: number, graph?: Array<number | null>, slug: string }
+// vol: PoE 2's traded volume in divines (poe2/ninja.ts).
+export interface DoubtRow { name: string, variant?: string, chaos: number, graph?: Array<number | null>, slug: string, vol?: number }
 
 export function useNinjaDoubt (row: Ref<DoubtRow | null | undefined>) {
   const leagues = useLeagues()
@@ -65,7 +66,8 @@ export function useNinjaDoubt (row: Ref<DoubtRow | null | undefined>) {
       graph: r.graph,
       days: loaded ? feedDays(loaded.chunks) : undefined,
       history: history.value,
-      category
+      category,
+      vol: r.vol
     })
   })
 }

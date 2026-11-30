@@ -13,6 +13,8 @@ interface NinjaDenseInfo {
   graph: Array<number | null>
   name: string
   variant?: string
+  // woke: PoE 2 exchange rows only, divines traded (poe2/ninja.ts).
+  vol?: number
 }
 
 // `lookupOnly`: loaded so price checks can find its rows, kept out of the Market.
