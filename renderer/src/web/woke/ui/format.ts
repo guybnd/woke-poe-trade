@@ -98,8 +98,12 @@ export function formatClock (ms: number, hours = false): string {
 
 // A time of day, "09:05": always 24 hour with two digits, so time columns
 // stay one width on every locale.
+// One formatter for all calls: toLocaleTimeString builds a new one each time,
+// and lists (the death log) call this per row on every render.
+let timeOfDay: Intl.DateTimeFormat | null = null
 export function formatTimeOfDay (at: number | Date): string {
-  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  timeOfDay ??= new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return timeOfDay.format(new Date(at))
 }
 
 // "45m" or "2h 05m".
