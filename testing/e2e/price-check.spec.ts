@@ -87,6 +87,9 @@ test('currency: a Chaos Orb gets the instant card with the same 0.1 to 1 div pan
   const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
   await expect(tenths).toHaveCount(10)
   await expect(tenths.nth(4)).toHaveText('0.5 div90c')
+  // Its graph is the Divine Orb's turned over: divine 4% → 5% up means a chaos ~1% down.
+  await expect(card.getByTestId('instant-ninja-plot')).toBeVisible()
+  await expect(card.getByTestId('instant-ninja-change')).toHaveText('▼1%')
   await overlay.snap('chaos orb instant check')
   expect(fakeApp.requests.some(r => r.url.includes('/api/trade/exchange/'))).toBe(false)
 })

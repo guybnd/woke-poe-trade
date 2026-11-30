@@ -75,7 +75,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, shall
 import type { ParsedItem } from '@/parser'
 import { ItemCategory } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
-import { ninjaTotal, divineTenths, chaosOrbRow, ninjaRates } from './ninja-first'
+import { ninjaTotal, divineTenths, chaosOrbRow, ninjaRates, invertSaved } from './ninja-first'
 import { isCorpse } from '../shared/corpses'
 import { loadTipCorpse } from '../ui/tooltip/item-tip'
 import type { TipCorpse } from '../ui/tooltip/tip-content'
@@ -128,9 +128,12 @@ const LEFT_GAP = 16
 const ABOVE = 12
 
 const { findPriceByQuery, xchgRate, updatedAt } = usePoeninja()
+// A Chaos Orb's line is the Divine Orb's, turned over (chaosOrbRow).
+const DIVINE_QUERY = { ns: 'ITEM', name: 'Divine Orb', variant: undefined }
+const divineRow = computed(() => props.item.info.refName === 'Chaos Orb' && xchgRate.value ? findPriceByQuery(DIVINE_QUERY) : null)
 const info = computed(() => {
   const q = exactDetailsId(props.item)
-  const row = chaosOrbRow(props.item, xchgRate.value) ?? (q && findPriceByQuery(q))
+  const row = chaosOrbRow(props.item, xchgRate.value, divineRow.value?.graph) ?? (q && findPriceByQuery(q))
   return row && row.chaos > 0 ? row : null
 })
 
@@ -146,7 +149,7 @@ watch(() => props.item.info.refName, (name) => {
   if (!isCorpse(name)) return
   loadTipCorpse(name).then(c => { if (props.item.info.refName === name) corpse.value = c }).catch(() => {})
 }, { immediate: true })
-// A Chaos Orb is 1c: its stack in chaos says nothing, and it has no graph (chaosOrbRow).
+// A Chaos Orb is 1c: its stack in chaos says nothing.
 const isChaos = computed(() => props.item.info.refName === 'Chaos Orb')
 const have = computed(() => props.item.stackSize?.value ?? 1)
 const stack = computed(() => info.value && have.value > 1 && !isChaos.value ? ninjaTotal(info.value.chaos * have.value, isDivine.value ? undefined : xchgRate.value) : null)
@@ -248,13 +251,17 @@ watch(info, async (row) => {
   saved.value = null
   savedLoading.value = false
   const league = leagues.selectedId.value
-  const type = row ? typeForSlug(row.slug) : undefined
-  if (!row || !league || !type || NOT_SAVED.has(type)) return
+  // A Chaos Orb reads the Divine Orb's saved prices, turned over.
+  const chaosOf = row && !row.slug ? divineRow.value : null
+  const src = chaosOf ?? row
+  const type = src ? typeForSlug(src.slug) : undefined
+  if (!row || !src || !league || !type || NOT_SAVED.has(type)) return
   savedLoading.value = true
   const wait = setTimeout(() => { if (info.value === row) savedLoading.value = false }, SAVED_WAIT_MS)
   try {
-    const got = await savedPriceSeries(league, type, DAY_MS, [row.name], DAY_POINTS, 5000)
-    if (info.value === row && savedLoading.value) saved.value = got.rows[`${row.name}\u0000${row.variant ?? ''}`] ?? null
+    const got = await savedPriceSeries(league, type, DAY_MS, [src.name], DAY_POINTS, 5000)
+    const line = got.rows[`${src.name}\u0000${src.variant ?? ''}`] ?? null
+    if (info.value === row && savedLoading.value) saved.value = chaosOf ? invertSaved(line, chaosOf.chaos) : line
   } catch {
     // No saved prices: poe.ninja's daily line stands in.
   } finally {
