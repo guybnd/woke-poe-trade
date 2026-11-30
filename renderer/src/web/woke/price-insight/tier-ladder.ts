@@ -4,6 +4,7 @@
 
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 import { ModifierType } from '@/parser/modifiers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
@@ -29,7 +30,9 @@ onSharedDataChange(() => { data = null })
  *  without tiers rather than late. */
 export async function tierDataSoon (waitMs = 400): Promise<TierData | null> {
   if (data) return data
-  const job = loadModTiers().then(d => { data = d; return d })
+  // PoE 2 reads its own tiers (poe2db's), in its own chunk.
+  const load = isPoe2Data() ? import('./poe2-tier-data').then(m => m.loadPoe2TierData()) : loadModTiers()
+  const job = load.then(d => { data = d; return d })
   return await Promise.race([job, new Promise<null>(resolve => setTimeout(() => resolve(null), waitMs))])
 }
 
@@ -51,7 +54,7 @@ export function rowLadder (d: TierData, item: ParsedItem, f: StatFilter): RowLad
   const text = template(stat.translation.string)
   if ((text.match(/#/g) ?? []).length !== 1) return null
   const base: TipBase = { ar: item.armourAR ? [1, 1] : undefined, ev: item.armourEV ? [1, 1] : undefined, es: item.armourES ? [1, 1] : undefined, wd: item.armourWARD ? [1, 1] : undefined }
-  const key = tierClassKey(item.category, base)
+  const key = d.keyOf ? d.keyOf(item) : tierClassKey(item.category, base)
   if (!key) return null
   const ladder = tierLadder(d, key, text, stat.roll.value, modifier.info.generation)
   if (!ladder || ladder.mine !== modifier.info.tier) return null

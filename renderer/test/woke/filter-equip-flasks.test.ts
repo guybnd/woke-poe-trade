@@ -5,7 +5,7 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { applyFlasks, flaskStep, flaskWeight } from '@/web/woke/loot-filter/flask-weights'
+import { FLASK_BASES, TINCTURE_BASES, applyFlasks, flaskRank, flaskStep, flaskWeight } from '@/web/woke/loot-filter/flask-weights'
 import { WEIGHT_TYPE, defaultWeights } from '@/web/woke/loot-filter/weights'
 import { FLASK_Q_DEFAULT, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { neverSink } from '../helpers/neversink'
@@ -21,7 +21,7 @@ describe('flasks on the Equipment tab', () => {
     const f = w.flasks!.flasks
     expect(flaskWeight(w, 'Quicksilver Flask', 0, 70)).toBe(f.rank.r1)
     expect(flaskWeight(w, 'Quicksilver Flask', 20, 85)).toBeCloseTo(f.rank.r1 * FLASK_Q_DEFAULT[0] * f.i85)
-    expect(flaskWeight(w, 'Bismuth Flask', 26, 85)).toBeCloseTo(f.rank.r3 * FLASK_Q_DEFAULT[6] * f.i85)
+    expect(flaskWeight(w, 'Stibnite Flask', 26, 85)).toBeCloseTo(f.rank.r3 * FLASK_Q_DEFAULT[6] * f.i85)
     // On NeverSink's exotic list: Top (M8).
     expect(flaskWeight(w, 'Iron Flask', 0, 70)).toBe(f.rank.r1)
     w.ranks = { 'Bismuth Flask': 'rj' }
@@ -32,6 +32,19 @@ describe('flasks on the Equipment tab', () => {
     expect(flaskWeight(w, 'Ruby Flask', 0, 70)).toBe(f.rank.r2)
   })
 
+  it("starts a fresh profile on Guy's ranks (2026-11-30)", () => {
+    const w = defaultWeights()
+    const want: Record<string, number> = {
+      Ashbark: 3, 'Blood Sap': 3, Borealwood: 3, Fulgurite: 3, Ironwood: 3, Oakbranch: 2, Poisonberry: 3, Prismatic: 1, Rosethorn: 2, Sporebloom: 3
+    }
+    const flasks: Record<string, number> = {
+      Amethyst: 2, Aquamarine: 3, Basalt: 2, Bismuth: 1, Corundum: 3, Diamond: 1, Gold: 1, Granite: 2, Iron: 1, Jade: 2, Quartz: 2, Quicksilver: 1, Ruby: 2, Sapphire: 2, Silver: 1, Stibnite: 3, Sulphur: 1, Topaz: 2
+    }
+    for (const [n, r] of Object.entries(want)) expect(flaskRank(w, `${n} Tincture`)).toBe(`r${r}`)
+    for (const [n, r] of Object.entries(flasks)) expect(flaskRank(w, `${n} Flask`)).toBe(`r${r}`)
+    expect(Object.keys(want).length + Object.keys(flasks).length).toBe(TINCTURE_BASES.length + FLASK_BASES.length)
+  })
+
   it('writes rules the game takes, in maps only', () => {
     const w = { ...defaultWeights(), on: true }
     const doc = parseFilter(SEMI)
@@ -39,9 +52,9 @@ describe('flasks on the Equipment tab', () => {
     const hit = (f: ItemFacts) => matchItem(doc, f)
     expect(hit(flask('Quicksilver Flask', 20, 85)).final?.block.type).toBe(WEIGHT_TYPE)
     expect(hit(flask('Quicksilver Flask', 20, 85)).visibility).toBe('Show')
-    expect(hit(flask('Bismuth Flask', 0, 70)).visibility).toBe('Hide')
+    expect(hit(flask('Stibnite Flask', 0, 70)).visibility).toBe('Hide')
     expect(hit(flask('Iron Flask', 0, 70)).visibility).toBe('Show')
-    expect(hit(flask('Bismuth Flask', 0, 70, 40)).final?.block.type).not.toBe(WEIGHT_TYPE)
+    expect(hit(flask('Stibnite Flask', 0, 70, 40)).final?.block.type).not.toBe(WEIGHT_TYPE)
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
     expect(applyFlasks(parseFilter(SEMI), defaultWeights())).toEqual([])
   })
@@ -55,8 +68,8 @@ describe('flasks on the Equipment tab', () => {
     expect(flaskStep(w, 'Ruby Flask', 0, 85)).toBe(2)
     expect(flaskStep(w, 'Ruby Flask', 22, 85)).toBe(3)
     // A Rank 3 one needs quality and item level.
-    expect(flaskStep(w, 'Bismuth Flask', 0, 84)).toBe(0)
-    expect(flaskStep(w, 'Bismuth Flask', 26, 85)).toBeGreaterThan(0)
+    expect(flaskStep(w, 'Stibnite Flask', 0, 84)).toBe(0)
+    expect(flaskStep(w, 'Stibnite Flask', 26, 85)).toBeGreaterThan(0)
     // The rares' line doesn't move it; Strictness does.
     expect(flaskStep({ ...w, need: 500 } as typeof w, 'Ruby Flask', 0, 85)).toBe(2)
     expect(flaskStep(w, 'Ruby Flask', 0, 70, 6)).toBe(0)
