@@ -115,6 +115,8 @@ jobs:
               main/*|.github/workflows/*) unit=true; game=true; package=true ;;
               # A unit test checks the README's module table.
               README.md) unit=true ;;
+              # Release notes and other top-level docs: nothing runs them.
+              release-notes/*|*.md) ;;
               *) unit=true; game=true ;;
             esac
           done <<< "$files"
@@ -203,15 +205,17 @@ jobs:
     - run: node scripts/check-phone.mjs
       working-directory: ./docs
 
-  # Lint and the type checks run beside the unit tests, not before them.
-  # "Unit tests, lint, types" waits for both and fails if either did; a master
-  # ruleset requires that name, so keep it on the last job.
-  lint:
-    name: Lint and types
+  # Lint, the type checks and the unit tests in one job: a runner each cost a
+  # wait in GitHub's queue (20 runners shared by every run) and a gate job
+  # after them cost another. Lint and the type checks run in the background
+  # while the unit tests run, and their output is printed after. A master
+  # ruleset requires this job's name.
+  unit:
+    name: Unit tests, lint, types
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -227,33 +231,16 @@ jobs:
     - uses: ./.github/actions/npm-deps
       with:
         dirs: renderer main
-    - run: npm run lint
-      working-directory: ./renderer
-    - name: Type check (app + tests)
-      run: npm run typecheck:test
-      working-directory: ./renderer
-    - name: Type check (main)
-      run: npx tsc --noEmit
-      working-directory: ./main
-
-  unit-tests:
-    name: Unit tests
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-      with:
-        node-version: 22
-        cache: npm
-        cache-dependency-path: |
-          renderer/package-lock.json
-          main/package-lock.json
-    - uses: ./.github/actions/npm-deps
-      with:
-        dirs: renderer main
+    - name: Start lint and type checks
+      run: |
+        # The step shell runs with -e: without +e a failing check would end its
+        # subshell before its exit code was written.
+        set +e
+        mkdir -p "$RUNNER_TEMP/checks"
+        done_code () { echo "$2" > "$RUNNER_TEMP/checks/$1.tmp" && mv "$RUNNER_TEMP/checks/$1.tmp" "$RUNNER_TEMP/checks/$1.code"; }
+        ( cd renderer; npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; done_code lint $? ) &
+        ( cd renderer; npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; done_code types $?
+          cd ../main; npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; done_code main $? ) &
     # A pull request runs the tests that import what it changed (vitest
     # related); "all" (or no answer) runs every test, as pushes always do.
     - name: Unit tests
@@ -272,21 +259,25 @@ jobs:
         SCOPE: ${{ needs.changes.outputs.unitFiles }}
         # The loot filter guard's pairs and random mixes: master, or a full run by hand.
         WOKE_FULL_GUARD: ${{ (github.event_name == 'push' || inputs.full || github.ref_name == 'master') && '1' || '' }}
-
-  unit:
-    name: Unit tests, lint, types
-    needs: [changes, lint, unit-tests]
-    if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-    - name: Lint, types and unit tests passed
-      env:
-        LINT: ${{ needs.lint.result }}
-        TESTS: ${{ needs.unit-tests.result }}
+    # Runs even when the unit tests failed, so one run shows every problem.
+    - name: Lint and type checks
+      if: ${{ !cancelled() }}
       run: |
-        echo "Lint and types: $LINT, unit tests: $TESTS"
-        [ "$LINT" = success ] && [ "$TESTS" = success ]
+        cd "$RUNNER_TEMP/checks" 2>/dev/null || { echo "::error::Lint and type checks never started (an earlier step failed)"; exit 1; }
+        for i in $(seq 1 600); do
+          [ -f lint.code ] && [ -f types.code ] && [ -f main.code ] && break
+          sleep 1
+        done
+        failed=0
+        for c in lint:"Lint" types:"Type check (app + tests)" main:"Type check (main)"; do
+          key=${c%%:*}; label=${c#*:}
+          echo "::group::$label"
+          cat "$key.log" 2>/dev/null
+          echo "::endgroup::"
+          code=$(cat "$key.code" 2>/dev/null || echo missing)
+          if [ "$code" != 0 ]; then echo "::error::$label failed ($code)"; failed=1; fi
+        done
+        exit $failed
 
   # The fake-game tests run side by side: the overlay tests in four parts
   # (game-e2e) and the OCR, performance and real Electron checks
