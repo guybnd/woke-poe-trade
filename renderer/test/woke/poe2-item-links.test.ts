@@ -44,7 +44,7 @@ describe('PoE 2 item links', () => {
     const cards = poe2WebLookup('sigil of power', ctx)
     expect(cards.map(c => c.actions?.[0])).toEqual([
       { label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=sigil%20of%20power' },
-      { label: 'Open poe2db', url: 'https://poe2db.tw/us/search?q=sigil%20of%20power' }
+      { label: 'Open poe2db', url: 'https://www.google.com/search?q=site%3Apoe2db.tw%2Fus%20sigil%20of%20power' }
     ])
     expect(poe2WebLookup('s', ctx)).toEqual([])
   })

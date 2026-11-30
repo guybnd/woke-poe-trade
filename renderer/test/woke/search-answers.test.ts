@@ -103,7 +103,7 @@ describe('webLookup', () => {
     const cards = webLookup('soul of lunaris', ctx())
     expect(cards.map(c => c.actions[0])).toEqual([
       { label: 'Open poewiki', url: 'https://www.poewiki.net/index.php?search=soul%20of%20lunaris' },
-      { label: 'Open poedb', url: 'https://poedb.tw/us/search?q=soul%20of%20lunaris' }
+      { label: 'Open poedb', url: 'https://www.google.com/search?q=site%3Apoedb.tw%2Fus%20soul%20of%20lunaris' }
     ])
     expect(webLookup('x', ctx())).toEqual([])
   })
