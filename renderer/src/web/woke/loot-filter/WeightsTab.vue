@@ -11,7 +11,7 @@
       <span :class="$style.strict" data-gear-strictness data-goto-spot="gear-strictness">
         <StrictnessSlider :store="store" :config="config" />
         <span :class="$style.bias" data-gear-line-bias :title="`The line is ${pointsText(needPoints)} at ${LEVEL_NAMES[lineLevel]}: where Strictness puts it${lineBias ? `, ${pointsText(lineBias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ lineBias ? ` ${pointsText(lineBias)}` : '' }}</span>
-        <button v-if="lineBias" type="button" :class="$style.ib" aria-label="Gear line back to where Strictness puts it" title="Gear line back to where Strictness puts it" @click="setLine(w, STAGE_NEED[lineLevel], lineLevel)"><i class="fas fa-rotate-left" /></button>
+        <button v-if="lineBias" type="button" :class="$style.ib" aria-label="Gear line back to where Strictness puts it" title="Gear line back to where Strictness puts it" @click="w.need = GEAR_NEED_DEFAULT; w.lineV = 1"><i class="fas fa-rotate-left" /></button>
       </span>
       <span class="flex-1" />
       <button type="button" :class="[$style.ib, { [$style.on]: panel === 'looks' }]" :aria-pressed="panel === 'looks'" aria-label="Looks" :title="`Looks: ${lookSummary}`" @click="panel = panel === 'looks' ? 'score' : 'looks'"><i class="fas fa-palette" /></button>
@@ -224,7 +224,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, needAt, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_LADDER, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -247,7 +247,7 @@ const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fr
 // line at Strict, so they stay a bias over Strictness.
 const lineLevel = computed(() => props.store.lineLevel.value)
 const wl = computed(() => withLine(w.value, lineLevel.value))
-const lineBias = computed(() => Math.round(points(needAt(wl.value.need, lineLevel.value)) - points(STAGE_NEED[3])))
+const lineBias = computed(() => Math.round(points(w.value.need) - points(GEAR_NEED_DEFAULT)))
 const needPoints = computed({
   get: () => points(wl.value.need),
   set: (p: number) => { if (Number.isFinite(p)) setLine(w.value, clampNeed(p), lineLevel.value) }
@@ -266,10 +266,11 @@ const pile = computed(() => samplePile(bases.value))
 const drag = ref<{ key: number, p: number } | null>(null)
 const view = computed(() => {
   const need = wl.value.need
-  const loud = [...w.value.loud]
+  const loud = [...wl.value.loud]
   const d = drag.value
   if (!d) return { need, loud }
-  if (d.key === 0) return { need: clampNeed(d.p), loud }
+  // Where Small is hidden the line never goes under Normal.
+  if (d.key === 0) return { need: GEAR_LADDER[Math.max(0, Math.min(6, Math.round(lineLevel.value)))][0] == null ? Math.max(clampNeed(d.p), loud[0]) : clampNeed(d.p), loud }
   loud[d.key - 1] = clampLoud(d.key - 1, d.p)
   return { need, loud }
 })
@@ -461,23 +462,21 @@ const RULER_NAMES = ['Hidden', 'Small', 'Normal', 'Big', 'Beam'] as const
 const rulerStarts = computed(() => [points(view.value.need), ...loudAt(view.value.need, view.value.loud).map(points)].map(p => Math.round(p)))
 const pileShares = computed(() => pileSteps.value.map(pct))
 const handleTitles = computed(() => {
-  const eff = loudAt(wl.value.need, w.value.loud)
+  const eff = loudAt(wl.value.need, wl.value.loud)
   return [
     'Drops under the line are hidden. Drag it to set the Gear line over Strictness; the Strictness slider still moves it.',
-    ...LOUD_NAMES.map((name, i) => `Drops scoring ${pointsText(points(eff[i]))} or more show as ${name}${eff[i] > w.value.loud[i] ? `: held at least 10 points over ${i ? LOUD_NAMES[i - 1] : 'the line'}, so the quieter look stays` : ''}`)
+    ...LOUD_NAMES.map((name, i) => `Drops scoring ${pointsText(points(eff[i]))} or more show as ${name}${eff[i] > wl.value.loud[i] ? `: held at ${i ? LOUD_NAMES[i - 1] : 'the line'}, so ${i ? `there's no ${LOUD_NAMES[i - 1]}` : 'nothing shows Small'}` : ''}`)
   ]
 })
 function clampLoud (key: number, p: number) {
-  const l = w.value.loud
+  const l = wl.value.loud
   const lo = key > 0 ? l[key - 1] : NEED_MIN
   const hi = key < 2 ? l[key + 1] : NEED_MAX * 64
   return Math.min(hi, Math.max(lo, Number(fromPoints(p).toPrecision(4))))
 }
 function setHandle (key: number, p: number) {
   if (key === 0) { needPoints.value = p; return }
-  const l = [...w.value.loud]
-  l[key - 1] = clampLoud(key - 1, p)
-  w.value.loud = l
+  setLoud(w.value, key - 1, clampLoud(key - 1, p), lineLevel.value)
 }
 // While a handle is dragged only the ruler and its shares move.
 function previewHandle (key: number | null, p: number) { drag.value = key == null ? null : { key, p } }
