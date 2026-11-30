@@ -515,4 +515,8 @@
 - Overlay: Win+Shift+S (and Print Screen) snips include the overlay again. It used to vanish the moment the snip took focus from the game; it now stays while the Snipping Tool is in front, however long Windows takes to open it, and hides once you go to another program. Alt+Tab still hides it at once.
 - Loot filter, rulers: new look on every ruler (All loot, page, section and the Alt+F card). There's a slim price track with each step's label floating over it, gold handles on the joins and dotted prices under them. Hidden steps keep their own colour under the hatching, and their label is struck through and faded. On Alt+F the needles show the item's icon with the count, then the chaos icon with the price.
 - Loot filter, Alt+F: dragging a needle on the ruler moves the price bias by how far you drag, so the needle you grab follows the pointer and the other moves with it. Before, a drag started on the faint needle made the bright one jump there. The bright needle is taller with a gold knob, the faint one thin and dim, and each needle's tag stays next to it.
+<<<<<<< HEAD
 - Loot filter: saving a brand-new filter no longer ends in "Failed to load Item Filter". The game only lists filter files it found when it started, so instead of typing /itemfilter for a file it can't see yet, the app tells you to press the refresh button by the item filter list in Options › Game, then Reload now.
+=======
+- Loot filter, rulers: every step panel has the step's on/off switch first, by its name, and the Gold ruler's steps can be turned off too (their eye on the ruler, or the switch). Step panels and the editor's small menus now close when you alt-tab to the game, instead of staying drawn over it.
+>>>>>>> origin/master

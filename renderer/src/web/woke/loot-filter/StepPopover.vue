@@ -6,6 +6,8 @@
     <div ref="pop" data-w-popup :class="$style.pop" :style="popStyle" role="dialog" :aria-label="`${pfx}${name} settings`" data-currency-step-editor :data-currency-step-pop="s" @keydown.esc.stop.prevent="escape">
       <span :class="$style.caret" :style="{ left: `${caretX}px` }" aria-hidden="true" />
       <div :class="$style.head">
+        <button v-if="s === 0" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: faint.on }]" :aria-checked="faint.on" aria-label="Show Faint" :title="faint.on && !faintActive ? 'Faint: on, not at this Strictness' : 'Faint: piles under the line, small and see-through'" data-loot-faint @click="emit('faint', { on: !faint.on })"><i /></button>
+        <button v-else-if="canToggle" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: on }]" :aria-checked="on" :aria-label="`${pfx}Show ${name}`" :title="on ? `${name}: on · click to turn off` : `${name}: off · click to turn on`" data-step-pop-on @click="emit('toggle')"><i /></button>
         <span :class="$style.preview" data-no-item-tip="a sample of the step's label look">
           <LabelPreview :text="sampleText" :actions="[]" :style-override="look" visibility="Show" :extras="false" :scale="0.85" />
         </span>
@@ -14,9 +16,6 @@
         <button v-if="bias != null" type="button" :class="[$style.chip, { [$style.gold]: bias !== 100, [$style.openChip]: menu === 'bias' }]" :aria-expanded="menu === 'bias'"
           :title="`Price bias for every item in ${ownCatName}: ${bias}%`" data-step-bias @click="flip('bias')"><i class="fas fa-arrows-alt-h" aria-hidden="true" /> Price bias <b>{{ bias }}%</b></button>
         <span class="flex-1" />
-        <button v-if="s === 0" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: faint.on }]" :aria-checked="faint.on" aria-label="Show Faint" :title="faint.on && !faintActive ? 'Faint: on, not at this Strictness' : 'Faint: piles under the line, small and see-through'" data-loot-faint @click="emit('faint', { on: !faint.on })"><i /></button>
-        <button v-else-if="canToggle" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: on }]" :aria-checked="on" :aria-label="`${pfx}Show ${name}`" :title="on ? `${name}: on · click to turn off` : `${name}: off · click to turn on`" data-step-pop-on @click="emit('toggle')"><i /></button>
-        <span v-if="s === 0 || canToggle" :class="$style.swWord">{{ (s === 0 ? faint.on : on) ? 'On' : 'Off' }}</span>
         <button v-if="s !== 0" type="button" class="w-icon-btn" :disabled="!custom" :title="custom ? `${name} back to built-in, every section: ${builtInText.replace(/^Built-in: /, '')}` : 'Same as built-in'" aria-label="Back to built-in" data-step-back @click="emit('look', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
         <button type="button" class="w-icon-btn" :class="$style.x" title="Close (Esc)" aria-label="Close" data-step-close @click="emit('close')"><i class="fas fa-times" aria-hidden="true" /></button>
       </div>
@@ -136,6 +135,7 @@ import { DEFAULT_FONT } from './edits'
 import type { StylePatch } from './edits'
 import { ICON_SHAPES, POE_COLOURS, SOUND_IDS, poeColour, shapeGlyph } from './colours'
 import { useActiveFilter } from './active-filter'
+import { closeOnHide } from './close-on-hide'
 import { GAME_SOUND_NAMES, NEVERSINK_SOUNDS, SH_SOUNDS, canPreview, installPackSounds, isPackSound, playSound, soundLabel } from './sounds'
 
 const props = defineProps<{
@@ -285,7 +285,9 @@ function onFocus (e: FocusEvent) {
   if (pop.value?.contains(t) || props.anchor.contains(t)) return
   emit('close')
 }
+let stopHide: (() => void) | null = null
 onMounted(() => {
+  stopHide = closeOnHide(() => emit('close'), () => props.anchor)
   nextTick(() => {
     place()
     ;(pop.value?.querySelector('[data-step-close]') as HTMLElement | null)?.focus({ preventScroll: true })
@@ -297,6 +299,8 @@ onMounted(() => {
   window.addEventListener('resize', place)
 })
 onBeforeUnmount(() => {
+  stopHide?.()
+  stopHide = null
   document.removeEventListener('mousedown', onDoc, true)
   document.removeEventListener('focusin', onFocus, true)
   document.removeEventListener('keydown', onKey, true)
@@ -304,7 +308,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', place)
 })
 // Another step on the same ruler: move under it.
-watch(() => [props.anchor, props.s], () => nextTick(place))
+watch(() => [props.anchor, props.s], () => {
+  stopHide?.()
+  stopHide = closeOnHide(() => emit('close'), () => props.anchor)
+  nextTick(place)
+})
 </script>
 
 <style module>
@@ -343,7 +351,6 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .swOn { border-color: var(--w-gold, #c8a45c); }
 .swOn i { left: 11px; background: var(--w-gold-hi, #e6c98a); }
 .sw:focus-visible { outline: 1px solid var(--w-gold-hi, #e6c98a); }
-.swWord { font-size: var(--w-fs-xs); color: var(--w-dim); min-width: 1.8em; }
 .menu { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #100c08; border: 1px solid var(--w-frame, #b08a4a); border-radius: var(--w-r-sm); }
 .mrow { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .ml { color: var(--w-dim); width: 3.4em; font-size: var(--w-fs-xs); }
