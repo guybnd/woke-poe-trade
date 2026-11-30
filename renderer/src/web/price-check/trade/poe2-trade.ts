@@ -64,10 +64,33 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
 
 type Groups = Record<string, { filters: Record<string, unknown>, disabled?: boolean } | undefined>
 
+// Option stats ("+# to Level of all # Skills", "Upgrades Radius to #") whose
+// filter must name one option by its own id: PoE 2's site lists each option as
+// "<id>|<option>" and quietly matches nothing for "<id>" with the option as a
+// value. The others still take the option as a value, and do so for an option
+// the site's list lacks (a fractured "Allocates #" no one has listed yet),
+// where an "<id>|<option>" it doesn't know fails the whole search. Checked live
+// by `node scripts/poe2-trade-sync.mjs probe`, which reads this list.
+export const POE2_OPTION_BY_ID = ['stat_448592698', 'stat_3891355829', 'stat_264262054', 'stat_3831171903']
+
+type StatGroups = TradeRequest['query']['stats']
+function optionIds (stats: StatGroups): StatGroups {
+  return stats.map(group => ({
+    ...group,
+    filters: group.filters.map(f => {
+      const option = f.value?.option
+      if (option == null || f.id.includes('|') || !POE2_OPTION_BY_ID.includes(f.id.slice(f.id.indexOf('.') + 1))) return f
+      const value = { ...f.value }
+      delete value.option
+      return { ...f, id: `${f.id}|${option}`, value }
+    })
+  }))
+}
+
 // The PoE 1 request, laid out for PoE 2's site. Filters PoE 2 has no place for
 // (sockets and links, heist, sentinel, blight, foulborn...) are left out, so a
-// search never fails on them. Stats pass as they are: PoE 2's data gives them
-// PoE 2's trade ids already.
+// search never fails on them. Stats keep their ids (PoE 2's data gives them
+// PoE 2's trade ids already), but for the option stats above.
 export function toPoe2Request (req: TradeRequest): TradeRequest {
   const groups = (req.query.filters ?? {}) as Groups
   const out: Groups = {}
@@ -89,7 +112,7 @@ export function toPoe2Request (req: TradeRequest): TradeRequest {
   // PoE 1's "Chaos or Divine" price has no PoE 2 match: any currency instead.
   const price = out.trade_filters?.filters.price as { option?: string } | undefined
   if (price?.option === 'chaos_divine') delete out.trade_filters!.filters.price
-  return { ...req, query: { ...req.query, filters: out as TradeRequest['query']['filters'] } }
+  return { ...req, query: { ...req.query, stats: optionIds(req.query.stats ?? []), filters: out as TradeRequest['query']['filters'] } }
 }
 
 export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeRequest {
