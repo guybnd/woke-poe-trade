@@ -25,3 +25,10 @@ describe('splitPriceText', () => {
     expect(splitPriceText('-5c')).toEqual([{ text: '-5', unit: 'c', raw: 'c' }])
   })
 })
+
+describe('exalts', () => {
+  it('reads "46 ex" as an exalt amount, and leaves words with ex alone', () => {
+    expect(splitPriceText('1.6c · 46 ex')).toEqual([{ text: '1.6', unit: 'c', raw: 'c' }, { text: ' · ' }, { text: '46', unit: 'ex', raw: ' ex' }])
+    expect(splitPriceText('2 exalts, 3 extra')).toEqual([{ text: '2 exalts, 3 extra' }])
+  })
+})

@@ -171,8 +171,8 @@ export function flipTitle (price: Pick<NinjaPrice, 'flip'> | null | undefined): 
   return price.flip === 'div' ? 'Click to show it in divines' : 'Click to show it in chaos'
 }
 
-/** One side of an exchange rate: a count of the item or of a currency. */
-export interface RateSide { n: string, of: 'item' | 'c' | 'div' }
+/** One side of an exchange rate: a count of the item or of a currency (ex: PoE 2's Exalted Orb). */
+export interface RateSide { n: string, of: 'item' | 'c' | 'div' | 'ex' }
 /** "1 c ⇄ 1.1 Exalted", or "1 Mirror Shard ⇄ 5 div": whichever side is worth less gets the count. */
 export interface NinjaRate { left: RateSide, right: RateSide }
 
@@ -180,15 +180,27 @@ export interface NinjaRate { left: RateSide, right: RateSide }
  * The instant card's exchange rates (Guy's pick D, 2026-11-25): the item
  * against a chaos and against a divine, as the game's Currency Exchange shows
  * them, so there's no unit to switch. A Divine Orb has no divine line, a Chaos
- * Orb no chaos line.
+ * Orb no chaos line. `exalt`: a PoE 2 Exalted Orb's chaos price, where the
+ * exalt is the everyday unit (Guy, 2026-11-30): a line against it too, but an
+ * Exalted Orb's own card has none.
  */
-export function ninjaRates (chaos: number, rate: number | undefined, kind: 'divine' | 'chaos' | null = null): NinjaRate[] {
+export function ninjaRates (chaos: number, rate: number | undefined, kind: 'divine' | 'chaos' | 'exalted' | null = null, exalt?: number): NinjaRate[] {
   if (!(chaos > 0)) return []
-  const row = (worth: number, of: 'c' | 'div'): NinjaRate => worth >= 1
+  const row = (worth: number, of: 'c' | 'div' | 'ex'): NinjaRate => worth >= 1
     ? { left: { n: '1', of: 'item' }, right: { n: num(worth), of } }
     : { left: { n: '1', of }, right: { n: num(1 / worth), of: 'item' } }
   const out: NinjaRate[] = []
+  if (kind !== 'exalted' && exalt != null && exalt > 0) out.push(row(chaos / exalt, 'ex'))
   if (kind !== 'chaos') out.push(row(chaos, 'c'))
   if (kind !== 'divine' && rate) out.push(row(chaos / rate, 'div'))
   return out
+}
+
+/**
+ * A PoE 2 stack under a divine, in exalts too: "1.6c · 46 ex" (`exalt`: an
+ * Exalted Orb's chaos price). From a divine up, the divines say enough.
+ */
+export function withExalts (total: string, chaos: number, rate: number | undefined, exalt: number | undefined): string {
+  if (!(exalt != null && exalt > 0) || (rate && chaos >= rate * 0.94) || /div/.test(total)) return total
+  return `${total} · ${num(chaos / exalt)} ex`
 }
