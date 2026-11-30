@@ -28,4 +28,4 @@ function lookup (): Lookup {
   return poe2BossLookup(table.value, price)
 }
 
-export const provider: Poe2SearchProvider = { id: 'boss-runs', lookup }
+export const provider: Poe2SearchProvider = { id: 'boss-runs', order: 92, lookup }

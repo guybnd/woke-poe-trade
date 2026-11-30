@@ -16,4 +16,5 @@ function lookup (): Lookup {
   }
 }
 
-export const provider: Poe2SearchProvider = { id: 'run-timer', lookup }
+// Beside the campaign zones (80).
+export const provider: Poe2SearchProvider = { id: 'run-timer', order: 82, lookup }

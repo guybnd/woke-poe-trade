@@ -184,4 +184,4 @@ function lookup (): Lookup {
   return poe2ModTierLookup(table.value)
 }
 
-export const provider: Poe2SearchProvider = { id: 'mod-tiers', lookup }
+export const provider: Poe2SearchProvider = { id: 'mod-tiers', order: 20, lookup }
