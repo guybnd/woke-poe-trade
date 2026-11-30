@@ -12,7 +12,9 @@ const items: Poe2Item[] = [
   { name: 'Heavy Belt', refName: 'Heavy Belt', namespace: 'ITEM', craftable: { category: 'Belt' } },
   { name: 'Waystone (Tier 15)', refName: 'Waystone (Tier 15)', namespace: 'ITEM', craftable: { category: 'Map' }, map: { tier: 15 } },
   { name: 'Uncut Skill Gem', refName: 'Uncut Skill Gem', namespace: 'ITEM', craftable: { category: 'UncutSkillGem' } },
-  { name: 'Spark', refName: 'Spark', namespace: 'GEM', craftable: { category: 'Active Skill Gem' } }
+  { name: 'Spark', refName: 'Spark', namespace: 'GEM', craftable: { category: 'Active Skill Gem' } },
+  { name: 'Briarpatch', refName: 'Briarpatch', namespace: 'GEM', craftable: { category: 'Active Skill Gem' } },
+  { name: 'Briarpatch', refName: 'Briarpatch', namespace: 'UNIQUE', unique: { base: 'Heavy Belt' } }
 ]
 const index = buildPoe2Index(items)
 
@@ -34,6 +36,13 @@ describe('PoE 2 drop counter search', () => {
     const [way] = searchDrops(index, 'waystone', () => false)
     expect(way.hint).toBe('Waystone, tier 15')
     expect(way.type).toBe('')
+  })
+
+  it('a name in two namespaces is the unique, once, as the hotkey reads it', () => {
+    const r = searchDrops(index, 'briar', () => false)
+    expect(r).toHaveLength(1)
+    expect(r[0].type).toBe('Unique')
+    expect(lineType(index.byName.get('Briarpatch'))).toBe('Unique')
   })
 
   it('needs two letters', () => {

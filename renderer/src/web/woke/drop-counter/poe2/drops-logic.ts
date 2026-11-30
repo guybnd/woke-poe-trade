@@ -31,8 +31,9 @@ export function searchDrops (
   const hits: Array<{ entry: Poe2Entry, rank: number }> = []
   const seen = new Set<string>()
   for (const entry of index.entries) {
-    // A name is counted once, whatever namespace it's in (a unique and its flask).
-    if (seen.has(entry.name)) continue
+    // A name is counted once, as the entry its name means everywhere else
+    // (a unique before a gem: Briarpatch), so search and the hotkey agree.
+    if (seen.has(entry.name) || index.byName.get(entry.name) !== entry) continue
     const rank = matchRank(entry.name, query)
     if (rank < 0) continue
     seen.add(entry.name)

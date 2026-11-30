@@ -152,7 +152,8 @@ const stripHint = computed(() => {
 })
 
 // Not while levelling: nothing here is about the campaign.
-const dockShow = computed(() => zone.kind !== 'campaign')
+// PoE 2's act ids (G1_1) aren't PoE 1's, so its area table says.
+const dockShow = computed(() => isPoe2Data() ? !(poe2.value?.isCampaign(zone.areaId) ?? false) : zone.kind !== 'campaign')
 
 // Tiles wrap after eight; never narrower than the hint under them.
 const cardWidth = computed(() => {
@@ -283,6 +284,8 @@ const itemListener = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   const name = dropName(parsed)
   const line = findLine(props.config.items, name) ??
     addLine(props.config, { type: isPoe2Data() ? poe2.value?.typeOf(name) ?? '' : prices.raw.value?.items.find(i => i.name === name)?.type ?? '', name })
+  // PoE 2: a line added before its item data was in gets its type now (a unique's art and tooltip).
+  if (line && isPoe2Data() && !line.type) line.type = poe2.value?.typeOf(name) ?? ''
   if (line) bump(line)
 })
 onUnmounted(() => { itemListener.abort() })
