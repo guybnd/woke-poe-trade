@@ -136,8 +136,8 @@
         <div :class="$style.foot">
           <span><WKbd keys="Up" /> <WKbd keys="Down" /> move</span>
           <span><WKbd keys="Enter" /> {{ enterHint }}</span>
-          <span v-if="itemEntry() && canPriceCheck(itemEntry()!)"><WKbd keys="Alt + Enter" /> trade site</span>
-          <span v-if="itemEntry()"><WKbd keys="Ctrl + F" /> find in stash</span>
+          <span v-if="(itemEntry() && canPriceCheck(itemEntry()!)) || cardItem()"><WKbd keys="Alt + Enter" /> trade site</span>
+          <span v-if="itemEntry() || cardItem()"><WKbd keys="Ctrl + F" /> find in stash</span>
           <span><WKbd keys="Ctrl + P" /> pin to compare</span>
           <span v-if="selected?.line && !queryOk"><WKbd keys="Delete" /> remove</span>
           <span><WKbd keys="Esc" /> back to game</span>
@@ -198,7 +198,7 @@ import type { CorruptedFilter, PriceItem } from '../market/types'
 import { pickRow } from '../shared/price-row'
 import { usePriceText } from '../shared/price'
 import { lookupRequest } from '../item-lookup/lookup'
-import { tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
+import { refForNamespace, tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
 import { priceCheckTradeStatus } from '../shared/trade-status'
 import { canPriceCheck as canCheckByName, cursorPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { ScreenPoint } from '../ui/tooltip/item-price-check'
@@ -231,9 +231,6 @@ import { isImageIcon } from './lookups/types'
 import type { Lookup, LookupAction, LookupCard, LookupContext } from './lookups/types'
 import { countdownLookup, currencyLookup, currencyNamer, webLookup } from './lookups/answers'
 import { keysLookup } from './lookups/keys'
-// Static for now (PR 1232); should move behind import() to keep PoE 2 out of PoE 1's startup JS.
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports
-import { poe2ItemsListed, poe2Lookups } from './poe2/registry'
 import { hotkeyFields } from '../settings/hotkey-fields'
 import { calcLookup } from './lookups/calc'
 import { bossLookup, dropLookupWith } from './lookups/bosses'
@@ -960,11 +957,27 @@ function flipsConfig (): ScarabFlipWidget | null {
   if (!isWidgetTypeOn(config, SCARAB_FLIP_TYPE)) return null
   return (config.widgets.find(w => w.wmType === SCARAB_FLIP_TYPE) as ScarabFlipWidget | undefined) ?? null
 }
+// woke: PoE 2's answers (poe2/registry.ts), their own chunk, loaded when the
+// palette opens in PoE 2: PoE 1 never loads it.
+const poe2Search = shallowRef<typeof import('./poe2/registry') | null>(null)
+let poe2Loading = false
+function loadPoe2Search () {
+  if (poe2Search.value || poe2Loading) return
+  poe2Loading = true
+  import('./poe2/registry')
+    .then(m => { poe2Search.value = m; m.poe2Lookups() })
+    .catch(e => { poe2Loading = false; console.warn('[search] could not load PoE 2 answers', e) })
+}
+// Whichever way the palette opened, the first PoE 2 search loads them too.
+function poe2Answers () {
+  loadPoe2Search()
+  return poe2Search.value?.poe2Lookups() ?? []
+}
 const netWorthWidget = () => AppConfig().widgets.find(w => w.wmType === NET_WORTH_TYPE) as { staleDays?: number, countListed?: boolean } | undefined
 // woke: PoE 2 answers what works there (WOKEPOET-732): sums, currency, saved
 // lines, hotkeys and every PoE 2 provider (poe2/registry.ts, WOKEPOET-803). The rest
 // read PoE 1's bosses, cards, tree and tools.
-const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Lookups(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {
@@ -995,7 +1008,9 @@ function cardSections (cards: LookupCard[], only: string[] | null, skip: string[
   return [...byGroup].map(([label, entries]) => ({ label, entries }))
 }
 function act (action: LookupAction) {
-  if ('url' in action) window.open(action.url)
+  // An item card's trade link is empty without a league (lookups/types.ts CardItem).
+  if ('url' in action && !action.url) toast('Pick a league in the settings first')
+  else if ('url' in action) window.open(action.url)
   else if ('tool' in action) {
     const w = wm.widgets.value.find(w => w.wmType === action.tool)
     if (w) wm.show(w.wmId)
@@ -1013,7 +1028,17 @@ function act (action: LookupAction) {
     askLookupAny()
     checkItemText(action.priceCheck)
     wm.hide(props.config.wmId)
-  } else if ('trade' in action) tradeBeast(action.trade)
+  } else if ('checkItem' in action) {
+    const { name, namespace } = action.checkItem
+    const info = ITEM_BY_REF(namespace as BaseType['namespace'], name)?.[0]
+    askLookupAny()
+    // The palette steps aside once the check opens; one that can't be checked says so.
+    openPriceCheck(refForNamespace(name, namespace), keyboardPoint(), info).then(ok => {
+      if (ok) wm.hide(props.config.wmId)
+      else toast("Can't price check this here: try the trade site")
+    })
+  } else if ('stash' in action) findInStash(action.stash)
+  else if ('trade' in action) tradeBeast(action.trade)
   else if ('copy' in action) copyText(action.copy).then(ok => { if (ok) toast(`Copied ${action.copy}`, { ms: 1800 }) })
   else {
     showAnswer = true
@@ -1060,7 +1085,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const groups = searchPrices(items, q, { corrupted: corrupted.value })
   const priced = pricedNames.value
   // woke: PoE 2's item cards list every item, with more than this list says.
-  const other = isPoe2Data() && poe2ItemsListed() ? [] : searchNamed(gameItems().filter(i => !priced.has(i.refName)), q, i => i.name, 8)
+  const other = isPoe2Data() && poe2Search.value?.poe2ItemsListed() ? [] : searchNamed(gameItems().filter(i => !priced.has(i.refName)), q, i => i.name, 8)
     .map((info): ItemEntry => ({ kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: snapshot.value ? NO_PRICE : 'No saved prices yet', info }))
   // A base brings its uniques: "shagreen" lists Three-step Assault.
   const bases = basesWithUniques(q)
@@ -1189,6 +1214,8 @@ const selected = shallowRef<Entry | null>(null)
 // The foot's Enter hint: what Enter does on the picked row.
 const enterHint = computed(() => {
   const entry = itemEntry()
+  const card = selected.value?.kind === 'lookup' && selected.value.card.item ? selected.value.card : null
+  if (card) return card.actions[0] && 'checkItem' in card.actions[0] ? 'price check' : 'trade site'
   if (!entry) return 'open'
   return canPriceCheck(entry) ? 'price check' : 'trade site'
 })
@@ -1384,6 +1411,11 @@ function onKey (e: KeyboardEvent) {
     e.preventDefault()
     e.stopPropagation()
     move(e.key === 'ArrowDown' ? 1 : -1)
+  } else if (e.key === 'Enter' && e.altKey && cardItem()) {
+    // woke: an item card (PoE 2) takes an item row's keys.
+    e.preventDefault()
+    const trade = cardItem()!.trade
+    if (!e.repeat) { if (trade) window.open(trade); else toast('Pick a league in the settings first') }
   } else if (e.key === 'Enter' && e.altKey && itemEntry()) {
     // Alt+Enter: the trade site, when Enter price checks here.
     e.preventDefault()
@@ -1398,12 +1430,12 @@ function onKey (e: KeyboardEvent) {
     e.preventDefault()
     // Held down: one trade tab, not one per repeat.
     if (selected.value && !e.repeat) run(selected.value)
-  } else if (e.code === 'KeyF' && e.ctrlKey && !e.shiftKey && !e.altKey && itemEntry()) {
+  } else if (e.code === 'KeyF' && e.ctrlKey && !e.shiftKey && !e.altKey && (itemEntry() || cardItem())) {
     e.preventDefault()
-    if (!e.repeat) findInStash(itemEntry()!.name)
-  } else if (e.code === 'KeyC' && e.ctrlKey && e.shiftKey && !e.altKey && itemEntry()) {
+    if (!e.repeat) findInStash((itemEntry() ?? cardItem())!.name)
+  } else if (e.code === 'KeyC' && e.ctrlKey && e.shiftKey && !e.altKey && (itemEntry() || cardItem())) {
     e.preventDefault()
-    if (!e.repeat) copyName(itemEntry()!.name)
+    if (!e.repeat) copyName((itemEntry() ?? cardItem())!.name)
   } else if (e.key === 'Delete' && !queryOk.value && selected.value?.line) {
     // An empty box: Delete takes the picked Saved or Recent line away, one
     // per press (held down, it would clear them all).
@@ -1423,6 +1455,11 @@ function onKey (e: KeyboardEvent) {
 function itemEntry (): PriceEntry | ItemEntry | null {
   const e = selected.value
   return e?.kind === 'price' || e?.kind === 'item' ? e : null
+}
+// woke: a lookup card that is an item (PoE 2's item cards, lookups/types.ts CardItem).
+function cardItem () {
+  const e = selected.value
+  return e?.kind === 'lookup' ? e.card.item ?? null : null
 }
 
 // From the keyboard there's no pointer: near the top of the window, as a paste opens it.
@@ -1839,7 +1876,7 @@ function start (text: string) {
   whenIdle(gameItems)
   // woke: the rest is PoE 1's data, for answers PoE 2 doesn't give. PoE 2's
   // providers load now, so the first search has them.
-  if (isPoe2Data()) { whenIdle(poe2Lookups); return }
+  if (isPoe2Data()) { loadPoe2Search(); return }
   whenIdle(loadCards)
   whenIdle(loadDrops)
   whenIdle(loadGems)
