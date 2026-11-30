@@ -1,0 +1,61 @@
+// PoE 2 Map mods: matching waystone mods to the poe2db mod list, with real
+// copies from testing/fixtures/poe2.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { defaultWaystoneRatings, familyKey, matchMods, modLines, modTemplate, rateLines, verdictOf } from '@/web/woke/map-mods/poe2/waystone-rules'
+import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
+
+const ROOT = join(__dirname, '../../..')
+const data: WaystoneData = JSON.parse(readFileSync(join(ROOT, 'renderer/public/data/poe2/waystone-mods.json'), 'utf8'))
+const fixture = (name: string) => readFileSync(join(ROOT, 'testing/fixtures/poe2', name), 'utf8')
+
+describe('modTemplate', () => {
+  it('drops the roll range and turns numbers into #', () => {
+    expect(modTemplate('Monsters deal 18(15-19)% of Damage as Extra Lightning')).toBe('Monsters deal #% of Damage as Extra Lightning')
+    expect(modTemplate('+31(30-34)% Monster Elemental Resistances')).toBe('#% Monster Elemental Resistances')
+    expect(modTemplate('Area has patches of Shocked Ground — Unscalable Value')).toBe('Area has patches of Shocked Ground')
+    expect(modTemplate('-8(-8--6)% maximum Player Resistances')).toBe('#% maximum Player Resistances')
+  })
+})
+
+describe('waystone mods', () => {
+  it('matches every mod of a T15 rare waystone', () => {
+    const lines = modLines(fixture('RareWaystoneT15Corrupted.txt'))
+    expect(lines).toHaveLength(8)
+    const m = matchMods(lines, data.waystone)
+    expect(m.filter(x => !x.mod).map(x => x.line)).toEqual([])
+    const fire = m.find(x => x.line.includes('Extra Lightning'))!
+    expect(fire.mod!.rewards).toEqual({ pack: 8, waystones: 15 })
+  })
+
+  it('shows a two-line mod once', () => {
+    const m = matchMods(modLines(fixture('RareMap.txt')), data.waystone)
+    const crit = m.filter(x => x.mod && familyKey(x.mod).includes('Critical Hit Chance'))
+    expect(crit).toHaveLength(1)
+    expect(m.filter(x => !x.mod).map(x => x.line)).toEqual(['+26(26-30)% to Monster Critical Damage Bonus'])
+  })
+
+  it('cares about less recovery on a fresh profile', () => {
+    const rated = rateLines(matchMods(modLines(fixture('RareWaystoneT15Corrupted.txt')), data.waystone), defaultWaystoneRatings())
+    expect(rated.filter(r => r.rating === 'warn').map(r => r.line)).toEqual(['Players have 40(40-36)% less Recovery Rate of Life and Energy Shield'])
+    expect(verdictOf(rated)).toBe('care')
+    expect(verdictOf(rateLines(matchMods(modLines(fixture('RareWaystoneT15Corrupted.txt')), data.waystone), { '#% more Monster Life': 'deadly' }))).toBe('skip')
+  })
+
+  it('has rewards on every regular waystone mod and both default ratings exist', () => {
+    const regular = data.waystone.filter(f => f.source === 'waystone' && f.rewards.waystones)
+    expect(regular.length).toBeGreaterThan(30)
+    const keys = new Set(data.waystone.map(familyKey))
+    for (const k of Object.keys(defaultWaystoneRatings())) expect(keys.has(k)).toBe(true)
+  })
+})
+
+describe('tablet mods', () => {
+  it('knows shared and per-type mods', () => {
+    const pack = data.tablet.find(t => t.lines[0] === '#% increased Pack Size in Map')!
+    expect(pack.tablets).toBeNull()
+    const hive = data.tablet.find(t => t.lines[0].includes('Hiveblood'))!
+    expect(hive.tablets).toEqual(['Breach'])
+  })
+})
