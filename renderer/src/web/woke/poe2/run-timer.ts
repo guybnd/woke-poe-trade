@@ -252,6 +252,12 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
       const at = runElapsed(run, now)
       for (let a = run.act; a < here; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
       run.act = here
+    } else if (here != null && isInterlude(here) && !isInterlude(run.act) && !splitAt(run, here)) {
+      // In an interlude while the run is still on an act: acts up to 4 were
+      // missed, then the interlude was entered.
+      const at = runElapsed(run, now)
+      for (let a = run.act; a <= LAST_ACT; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
+      run.act = here
     }
     return true
   }

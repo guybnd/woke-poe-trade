@@ -8,7 +8,7 @@ import { matchesRunTimer, runTimerCard } from './run-timer-card'
 
 function lookup (): Lookup {
   // Read here, so the results follow the timer's runs.
-  const w = AppConfig().widgets.find(x => x.wmType === RUN_TIMER_TYPE) as RunTimerWidget | undefined
+  const w = AppConfig().widgets.find(x => x.wmType === RUN_TIMER_TYPE && x.wmWants === 'show') as RunTimerWidget | undefined
   return (query, ctx) => {
     if (!w || !matchesRunTimer(query)) return []
     const card = runTimerCard(w, ctx.now)

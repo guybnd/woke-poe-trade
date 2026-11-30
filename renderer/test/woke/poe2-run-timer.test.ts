@@ -120,6 +120,17 @@ describe('PoE 2 run timer', () => {
     expect(w.run!.splits.map(s => s.act)).toEqual([1, 2])
   })
 
+  it('catches up into an interlude when its character levels there', () => {
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    applyRunEvent(w, parsePoe2Line(level('Exile', 2)) as LogEvent, 1 * MIN)
+    enter(w, 'G3_1', 50 * MIN)
+    enter(w, 'P2_Town', 90 * MIN)
+    applyRunEvent(w, parsePoe2Line(level('Exile', 55)) as LogEvent, 91 * MIN)
+    expect(w.run!.act).toBe(22)
+    expect(w.run!.splits.map(s => s.act)).toEqual([1, 2, 3, 4])
+  })
+
   it('PB, sum of best, and an unfinished campaign is not a PB', () => {
     const a = widget()
     play(a, CHAPTERS as number[], [10, 20, 30, 40, 5, 6, 7])

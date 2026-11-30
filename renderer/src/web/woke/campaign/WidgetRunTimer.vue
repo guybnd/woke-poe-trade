@@ -234,8 +234,9 @@ hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()
 // This start's game: PoE 1 or PoE 2 rules, and that game's runs and PB.
 const R = runRules
-timerStore(props.config, true)
-const S = computed(() => timerStore(props.config, true))
+const firstStore = timerStore(props.config, true)
+// Made above, outside the computed; a config swapped since then has its own.
+const S = computed(() => timerStore(props.config) ?? firstStore)
 
 // The campaign tracker shows run time in its strip; then this widget only
 // shows the splits panel.

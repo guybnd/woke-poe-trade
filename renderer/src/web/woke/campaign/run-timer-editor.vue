@@ -57,8 +57,7 @@ export default defineComponent({
         : '- A run splits when you first enter each act and ends at the Epilogue after Kitava.',
       "- The strip's buttons start, pause or end a run by hand (overlay active).",
       '- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
-    ].join('
-'))
+    ].join('\n'))
     return {
       confirmClear,
       poe2,
