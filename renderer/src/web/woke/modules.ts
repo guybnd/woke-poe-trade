@@ -95,7 +95,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'challenges', name: 'Challenge guide', description: 'League challenge guide with your progress', group: 'campaign', widgetTypes: ['woke-challenges'], icon: { fa: 'fas fa-trophy', src: '/images/art/ez-myrae-tome.png' }, needs: ['hotkeys', 'network', 'account'] },
 
   { id: 'pob-builds', name: 'PoB builds', description: 'Your Path of Building folder', group: 'builds', widgetTypes: ['woke-pob-builds'], icon: { fa: 'fas fa-diagram-project', item: 'Enlighten Support' }, needs: [] },
-  { id: 'trade-searches', name: 'Trade searches', description: 'Saved trade site searches', group: 'builds', widgetTypes: ['woke-trade-searches'], icon: { fa: 'fas fa-search-dollar', currency: 'exalted' }, needs: ['hotkeys'] },
+  { id: 'trade-searches', name: 'Trade searches', description: 'Saved trade site searches', group: 'builds', widgetTypes: ['woke-trade-searches'], icon: { fa: 'fas fa-search-dollar', currency: 'exalted' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'trade', name: 'Trades', description: 'Trade whispers, quick replies and a sales log', group: 'builds', widgetTypes: ['woke-trade'], icon: { fa: 'fas fa-handshake', src: '/images/art/bust-of-emperor-caspiro.png' }, needs: ['log', 'hotkeys', 'prices'] },
   { id: 'megalo', name: 'Megalomaniac searcher', description: 'A trade search for the Megalomaniac notables your build wants', group: 'builds', widgetTypes: ['woke-megalo'], icon: { fa: 'fas fa-circle-nodes', item: 'Medium Cluster Jewel' }, needs: [] },
   { id: 'watchers-eye', name: "Watcher's Eye finder", description: "Every Watcher's Eye mod for the auras you run, picked and priced in one search", group: 'builds', widgetTypes: ['woke-watchers-eye'], icon: { fa: 'fas fa-eye', item: "Watcher's Eye" }, needs: [] },
@@ -130,14 +130,17 @@ export interface Preset {
   label: string
   // Woke modules switched on; APT features are left as they are.
   on: string[] | 'all'
+  // The games it's offered in (none = PoE 1 only, as ModuleDef.games). Give
+  // PoE 2 its own Mapper, Leveling or Trader list as its tools are ported.
+  games?: Game[]
 }
 
 export const PRESETS: Preset[] = [
-  { id: 'everything', label: 'Everything', on: 'all' },
+  { id: 'everything', label: 'Everything', on: 'all', games: ['poe1', 'poe2'] },
   { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye', 'scrying'] },
   { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo', 'forbidden'] },
   { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye'] },
-  { id: 'price-check-only', label: 'Price check only', on: [] }
+  { id: 'price-check-only', label: 'Price check only', on: [], games: ['poe1', 'poe2'] }
 ]
 
 // Stored in config.json as `woke`.
@@ -173,7 +176,8 @@ export interface WokeModulesConfig {
   // so a failed read keeps a league and a new one can be offered (Leagues.ts).
   leagues?: { list: string[], known: string[] }
   // PoE 2's own league pick and lists (background/Leagues.ts), apart from PoE 1's.
-  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] } }
+  // clientLog/gameConfig: PoE 2's hand-picked paths (game-paths.ts).
+  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null }
   // First-run help in the overlay (tab-bar/welcome.ts). Set when the setup
   // window finishes for the first time; older configs never get it.
   welcome?: WelcomeState

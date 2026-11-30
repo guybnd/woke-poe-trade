@@ -7,6 +7,7 @@ import { REGEX_LIBRARY_TYPE, effectiveText } from './regex-library/widget'
 import type { RegexLibraryWidget } from './regex-library/widget'
 import { TRADE_SEARCHES_TYPE, hotkeyTarget } from './trade-searches/widget'
 import type { TradeSearchesWidget } from './trade-searches/widget'
+import { gameListRead } from './trade-searches/game-list'
 import { LAB_TYPE, hotkeyTarget as labHotkeyTarget } from './lab/lab'
 import type { LabWidget } from './lab/lab'
 import { CHALLENGES_TYPE, challengesShortcuts } from './challenges/widget'
@@ -89,7 +90,7 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     const searches = widget as TradeSearchesWidget
     if (!searches.enableHotkeys) return []
     const actions: ShortcutAction[] = []
-    for (const entry of searches.entries) {
+    for (const entry of gameListRead(searches).entries) {
       if (!entry.url) continue
       if (entry.hotkeyOverlay) {
         actions.push({
