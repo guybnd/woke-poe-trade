@@ -78,6 +78,9 @@ export interface CurrencySettings {
   faint: FaintSettings
   // Maps: normal maps under this tier hide (Guy's M1 slider); 1 shows all.
   mapFrom: number
+  // Normal maps' Show it (Guy 2026-11-30): unset is From tier (the slider);
+  // By price estimate judges each tier row by its price; Always show / hide.
+  mapNormal?: 'auto' | 'always' | 'off'
   // Gold: the pile size where Small, Normal, Decent, Big and Tink start
   // (Guy 2026-11-28: its own sections to slide).
   gold: number[]
@@ -224,6 +227,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     catMode: { ...c?.catMode },
     faint: { on: c?.faint?.on === true, until: Number(c?.faint?.until) || FAINT_UNTIL },
     mapFrom: int(c?.mapFrom, 1, 17) ?? 1,
+    ...(c?.mapNormal === 'auto' || c?.mapNormal === 'always' || c?.mapNormal === 'off' ? { mapNormal: c.mapNormal } : {}),
     ...(Array.isArray(c?.notAvg) && c.notAvg.length ? { notAvg: [...new Set(c.notAvg.filter(n => typeof n === 'string' && NAME.test(n)))].sort() } : {}),
     ...(Array.isArray(c?.bossIn) && c.bossIn.length ? { bossIn: [...new Set(c.bossIn.filter(n => typeof n === 'string' && NAME.test(n)))].sort() } : {}),
     ...(c?.sizeCut === 'on' || c?.sizeCut === 'off' ? { sizeCut: c.sizeCut } : {}),
