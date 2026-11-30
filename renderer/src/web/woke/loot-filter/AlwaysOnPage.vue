@@ -24,7 +24,7 @@
       <div :class="$style.gh" data-no-item-tip="a loot page's name, not an item">
         <WIcon v-if="p.art" :item="p.art" size="sm" :fallback="REASON.default.icon" /><span>{{ p.name }}</span><span :class="$style.n">{{ p.rows.length }}</span>
       </div>
-      <div v-for="r in p.rows" :key="r.key" :class="$style.row" :data-always-row="r.key">
+      <div v-for="r in p.rows" :key="r.key" :class="$style.row" :data-always-row="r.key" @contextmenu="onMenu($event, r)">
         <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" role="img" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="`${REASON[r.reason].word}: ${r.why}`" />
         <WIcon v-if="r.art" :item="r.art" size="sm" fallback="fas fa-square" />
         <button v-if="r.item && r.open" v-item-tip="{ name: r.art ?? r.item }" type="button" :class="$style.name" :aria-label="`Open ${r.item} on its page. ${r.why}`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
@@ -33,30 +33,38 @@
         <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item" :title="r.why">{{ r.name }}</span>
         <span :class="$style.fill" />
         <span v-if="r.count != null" :class="$style.count" :title="r.why">{{ r.count }}</span>
-        <span v-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="r.why">{{ CSTEP_NAMES[r.step] }}</span>
+        <!-- 2C (Guy 2026-11-30): change a section's mode or a row's step right here, or on right-click. -->
+        <StateChip v-if="isSection(r)" :model-value="sectionMode(c, r.cat)" :options="SECTION_MODES" :title="r.name" :dflt="sectionMode({ catMode: {} }, r.cat)" data-always-mode @update:model-value="v => setSectionMode(c, r.cat, v)" />
+        <StateChip v-else-if="isStepRow(r) && r.item" :model-value="String(r.step ?? 0)" :options="STEP_OPTIONS" :title="r.item" data-always-step @update:model-value="v => setItemStep(c, r.item!, Number(v) as CStep)" />
+        <span v-else-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="r.why">{{ CSTEP_NAMES[r.step] }}</span>
         <button v-if="r.mine && r.reset" type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset: back to what Strictness and prices say for ${r.item ?? r.name}`" :aria-label="`Reset ${r.item ?? r.name}`" @click="resetAlways(c, r)"><i class="fas fa-undo" aria-hidden="true" /></button>
       </div>
     </section>
     <!-- O1: pages and sections with their own steps fold into one row. -->
     <div v-if="view.steps.length" :class="[$style.group, $style.row, $style.stepsRow]" data-always-row="ownsteps" :title="stepsTip">
       <i :class="[REASON.steps.icon, $style.why, $style.whyMine]" aria-hidden="true" />
-      <span :class="$style.name" data-no-item-tip="a count of sections, not an item">Own steps on {{ view.steps.length }}</span>
+      <span :class="$style.name" data-no-item-tip="a count of sections, not an item">Custom steps on {{ view.steps.length }}</span>
       <span :class="$style.fill" />
-      <button type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset all ${view.steps.length} back to All loot's steps: ${view.steps.map(r => r.name).join(', ')}`" :aria-label="`Reset all ${view.steps.length} own steps`" @click="resetSteps"><i class="fas fa-undo" aria-hidden="true" /></button>
+      <button type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset all ${view.steps.length} back to All loot's steps: ${view.steps.map(r => r.name).join(', ')}`" :aria-label="`Reset all ${view.steps.length} custom steps`" @click="resetSteps"><i class="fas fa-undo" aria-hidden="true" /></button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { WChip, WEmpty, WIcon, WInfo, vItemTip } from '../ui'
+import { WChip, WEmpty, WIcon, WInfo, openMenu, vItemTip } from '../ui'
+import type { MenuEntry } from '../ui/layer'
+import StateChip from './StateChip.vue'
+import { SECTION_MODES } from './section-modes'
+import { sectionMode } from './currency-weights'
+import type { CStep } from './currency-weights'
 import WSearchField from '../ui/WSearchField.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { LootKind } from './currency-weights'
 import { CSTEP_NAMES } from './currency-settings'
-import { alwaysCount, alwaysLists, byPage, mineIn, resetAlways } from './always-on'
-import type { AlwaysReason } from './always-on'
+import { alwaysCount, alwaysLists, byPage, isSection, isStepRow, mineIn, resetAlways, setItemStep, setSectionMode } from './always-on'
+import type { AlwaysReason, AlwaysRow } from './always-on'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -71,8 +79,10 @@ const REASON: Record<AlwaysReason, { icon: string, word: string }> = {
   default: { icon: 'fas fa-thumbtack', word: 'Default' },
   mine: { icon: 'fas fa-user', word: 'You set it' },
   floor: { icon: 'fas fa-level-up-alt', word: 'Floor' },
-  steps: { icon: 'fas fa-sliders-h', word: 'Own steps' }
+  steps: { icon: 'fas fa-sliders-h', word: 'Custom steps' }
 }
+// An item row's step choices: Hidden to Tink, each in its step's colour.
+const STEP_OPTIONS = CSTEP_NAMES.map((label, i) => ({ value: String(i), label, dot: STEP_CSS[i], ...(i === 0 ? { icon: 'fas fa-eye-slash', hollow: true } : {}) }))
 const c = computed(() => props.config.presets.currency)
 const lists = computed(() => alwaysLists(c.value, props.store.currencyItems.value))
 const tab = ref<'shown' | 'hidden'>('shown')
@@ -86,6 +96,22 @@ function tabTip (t: 'shown' | 'hidden') {
   return `${t === 'shown' ? 'Always shown' : 'Hidden by hand'}: ${n}${m ? `, ${m} you set` : ''}`
 }
 const stepsTip = computed(() => view.value.steps.map(r => `${r.name}: ${r.why}`).join('\n'))
+// Right-click: the same choices as the chip, then Open its page and Reset.
+function onMenu (e: MouseEvent, r: AlwaysRow) {
+  const items: MenuEntry[] = []
+  if (isSection(r)) {
+    const now = sectionMode(c.value, r.cat)
+    for (const o of SECTION_MODES) items.push({ label: o.label, icon: o.icon, checked: o.value === now, action: () => setSectionMode(c.value, r.cat, o.value) })
+  } else if (isStepRow(r) && r.item) {
+    const now = r.step ?? 0
+    const item = r.item
+    CSTEP_NAMES.forEach((label, i) => items.push({ label, checked: i === now, action: () => setItemStep(c.value, item, i as CStep) }))
+  }
+  if (items.length && (r.open || (r.mine && r.reset))) items.push({ separator: true })
+  if (r.open) items.push({ label: 'Open its page', icon: 'fas fa-external-link-alt', action: () => emit('open', { kind: r.kind, item: r.item }) })
+  if (r.mine && r.reset) items.push({ label: 'Reset', icon: 'fas fa-undo', action: () => resetAlways(c.value, r) })
+  if (items.length) openMenu(e, items)
+}
 function resetSteps () {
   for (const r of view.value.steps) resetAlways(c.value, r)
 }
