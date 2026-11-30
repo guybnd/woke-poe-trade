@@ -287,6 +287,7 @@ function onFocus (e: FocusEvent) {
 }
 let stopHide: (() => void) | null = null
 onMounted(() => {
+  stopHide = closeOnHide(() => emit('close'), () => props.anchor)
   nextTick(() => {
     place()
     ;(pop.value?.querySelector('[data-step-close]') as HTMLElement | null)?.focus({ preventScroll: true })
@@ -298,6 +299,8 @@ onMounted(() => {
   window.addEventListener('resize', place)
 })
 onBeforeUnmount(() => {
+  stopHide?.()
+  stopHide = null
   document.removeEventListener('mousedown', onDoc, true)
   document.removeEventListener('focusin', onFocus, true)
   document.removeEventListener('keydown', onKey, true)
@@ -305,7 +308,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', place)
 })
 // Another step on the same ruler: move under it.
-watch(() => [props.anchor, props.s], () => nextTick(place))
+watch(() => [props.anchor, props.s], () => {
+  stopHide?.()
+  stopHide = closeOnHide(() => emit('close'), () => props.anchor)
+  nextTick(place)
+})
 </script>
 
 <style module>
@@ -344,7 +351,6 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .swOn { border-color: var(--w-gold, #c8a45c); }
 .swOn i { left: 11px; background: var(--w-gold-hi, #e6c98a); }
 .sw:focus-visible { outline: 1px solid var(--w-gold-hi, #e6c98a); }
-.swWord { font-size: var(--w-fs-xs); color: var(--w-dim); min-width: 1.8em; }
 .menu { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #100c08; border: 1px solid var(--w-frame, #b08a4a); border-radius: var(--w-r-sm); }
 .mrow { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .ml { color: var(--w-dim); width: 3.4em; font-size: var(--w-fs-xs); }

@@ -692,6 +692,7 @@ function toggleGoldOff (s: number) {
   setOff('gold', list.join() === allOff.value.join() ? null : list)
 }
 function toggleSecOff (cat: string, s: number) {
+  if (cat === 'gold') { toggleGoldOff(s); return }
   const list = flip(stepsOffIn(c.value, cat), s)
   setOff(cat, list.join() === pageOff.value.join() ? null : list)
 }

@@ -114,6 +114,7 @@ async function toggle () {
   // Measured at its real width, hidden, then placed.
   popStyle.value = { width: `${W}px`, left: '0', top: '0', visibility: 'hidden', zoom: String(btn.value ? tipZoom(btn.value) : 1) }
   await nextTick()
+  if (!open.value) return
   place()
   document.addEventListener('mousedown', onDoc, true)
   stopHide = closeOnHide(() => close(false), () => btn.value)
