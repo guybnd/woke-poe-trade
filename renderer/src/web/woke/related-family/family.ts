@@ -3,7 +3,7 @@
 // memory; prices come from the poe.ninja rows the overlay already holds.
 import { isPoe2Data, type BaseType } from '@/assets/data'
 
-interface Rule {
+export interface Rule {
   // A family on top of the item's own one: Tainted Exalted Orb is tainted
   // currency and an exalt. Its members needn't be in no other family.
   also?: boolean
@@ -19,14 +19,14 @@ interface Rule {
 const ESSENCE_TIERS = ['Whispering', 'Muttering', 'Weeping', 'Wailing', 'Screaming', 'Shrieking', 'Deafening']
 const CORRUPT_ESSENCES = new Set(['Essence of Insanity', 'Essence of Horror', 'Essence of Delirium', 'Essence of Hysteria'])
 
-const endsWith = (suffix: string, label: string, extra?: string[], also?: boolean): Rule => ({
+export const endsWith = (suffix: string, label: string, extra?: string[], also?: boolean): Rule => ({
   also,
   extra,
   needle: () => `${suffix}","namespace":"ITEM"`,
   key: ref => (ref.endsWith(suffix) || extra?.includes(ref)) ? suffix : null,
   label: () => label
 })
-const startsWith = (prefix: string, label: string): Rule => ({
+export const startsWith = (prefix: string, label: string): Rule => ({
   needle: () => `"refName":"${prefix}`,
   key: ref => ref.startsWith(prefix) ? prefix : null,
   label: () => label
@@ -92,6 +92,12 @@ const RULES: Rule[] = [
   }
 ]
 
+// PoE 2's own families (poe2/family.ts, loaded with the PoE 2 reader by
+// web/woke/game.ts) come before these in PoE 2.
+let poe2Rules: Rule[] | null = null
+export function usePoe2FamilyRules (rules: Rule[] | null) { poe2Rules = rules }
+const rules = (): Rule[] => (poe2Rules && isPoe2Data()) ? [...poe2Rules, ...RULES] : RULES
+
 export interface Family {
   label: string
   members: BaseType[]
@@ -101,7 +107,7 @@ export interface Family {
 // item and for every member alike (Tainted Catalyst is a catalyst, not tainted
 // currency). An `also` rule adds a family on top.
 function ruleOf (ref: string): { rule: Rule, key: string } | null {
-  for (const rule of RULES) {
+  for (const rule of rules()) {
     if (rule.also) continue
     const key = rule.key(ref)
     if (key != null) return { rule, key }
@@ -132,7 +138,7 @@ export function familiesOf (
   const own = ruleOf(ref)
   const found = [
     ...(own ? [own] : []),
-    ...RULES.filter(r => r.also).map(rule => ({ rule, key: rule.key(ref) })).filter((f): f is { rule: Rule, key: string } => f.key != null)
+    ...rules().filter(r => r.also).map(rule => ({ rule, key: rule.key(ref) })).filter((f): f is { rule: Rule, key: string } => f.key != null)
   ]
   const out: Family[] = []
   for (const { rule, key } of found) {
