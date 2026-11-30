@@ -23,4 +23,4 @@ export const poe2WebLookup: Lookup = (query) => {
   }))
 }
 
-export const provider: Poe2SearchProvider = { id: 'web', lookup: () => poe2WebLookup }
+export const provider: Poe2SearchProvider = { id: 'web', order: 30, lookup: () => poe2WebLookup }

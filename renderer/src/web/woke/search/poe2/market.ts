@@ -82,4 +82,4 @@ function makeLookup (): Lookup {
   }
 }
 
-export const provider: Poe2SearchProvider = { id: 'market', lookup: makeLookup }
+export const provider: Poe2SearchProvider = { id: 'market', order: 22, lookup: makeLookup }

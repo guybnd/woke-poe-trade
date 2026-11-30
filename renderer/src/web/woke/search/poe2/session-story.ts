@@ -14,6 +14,7 @@ let asked = false
 
 export const provider: Poe2SearchProvider = {
   id: 'session-story',
+  order: 25,
   lookup (): Lookup {
     const nights = useNights()
     const on = isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE)
