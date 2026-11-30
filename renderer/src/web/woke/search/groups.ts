@@ -3,6 +3,9 @@
 // leaves it out. Every group starts Folded. Set in the palette's cog and in
 // Settings > Search.
 import { matchRank } from './search'
+// Static for now (PR 1232): two small group lists.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
+import { POE2_ITEM_GROUPS, POE2_MOD_GROUP } from './poe2/groups'
 
 export type GroupMode = 'open' | 'folded' | 'off'
 
@@ -122,7 +125,8 @@ export const CHIPS: ReadonlyArray<{ id: ChipId, label: string }> = [
 ]
 export function chipOf (label: string): ChipId {
   if (label === 'Answer' || label === 'Prices' || label.startsWith('Uniques on ') || label === MOD_GROUP) return 'prices'
-  if (label === 'Other items') return 'items'
+  // woke: PoE 2's item answers (poe2/groups.ts); none of them shows in PoE 1.
+  if (label === 'Other items' || POE2_ITEM_GROUPS.has(label) || label === POE2_MOD_GROUP) return 'items'
   if (label === 'Tools' || label === 'Do it now') return 'tools'
   if (label === 'Settings') return 'settings'
   if (label === 'Search the web') return 'web'

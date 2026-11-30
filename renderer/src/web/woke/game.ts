@@ -7,22 +7,20 @@ import { Host } from '@/web/background/IPC'
 import { hostRequest } from './shared/host'
 import { limitModules } from './modules'
 import { useGameData } from '@/assets/data'
+import { GAME_PROFILES, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
 
-export type Game = 'poe1' | 'poe2'
-export type GameChoice = 'auto' | Game
+export type { Game, GameChoice, GameProfile } from './game-profile'
 
 export const activeGame = shallowRef<Game>('poe1')
 export const gameChoice = shallowRef<GameChoice>('auto')
 
-// Tools that work in PoE 2. Each one joins as it's ported (WOKEPOET-729);
-// price check searches PoE 2's trade site (WOKEPOET-732).
-// PoE 1 only for good: Atlas, Flips, Disenchant, Scrying, Wickerman, Lab, Lab
-// gems, Megalomaniac, Forbidden pairs, Watcher's Eye, Essence scan, Stacked
-// decks, League mechanics, Challenges.
-export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check'])
+// This start's game: its folders, sites and log hook.
+export const gameProfile = (): GameProfile => GAME_PROFILES[activeGame.value]
 
+// Each tool lists the games it works in (ModuleDef.games; none = PoE 1 only).
+// A tool joins PoE 2 as it's ported (WOKEPOET-729) by adding 'poe2' there.
 export function hideForGame (game: Game) {
-  if (game === 'poe2') limitModules(id => POE2_TOOLS.has(id))
+  if (game !== 'poe1') limitModules(m => toolGames(m).includes(game))
 }
 
 // Runs once at startup, before the overlay mounts.
@@ -43,6 +41,13 @@ export async function loadGame (): Promise<void> {
       useGameReader(POE2_READER)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
+    }
+    // Item info's wiki, poedb and Craft of Exile links go to PoE 2's sites.
+    try {
+      const [{ poe2LookupUrl }, { useGameLookupUrl }] = await Promise.all([import('./item-lookup/poe2/links'), import('./item-lookup/lookup')])
+      useGameLookupUrl(poe2LookupUrl)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 item links', e)
     }
   }
 }
