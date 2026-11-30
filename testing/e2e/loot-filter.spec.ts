@@ -1402,6 +1402,17 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(page.getByText('Pick a tier below to move it there.')).toHaveCount(0)
   await expect(page.getByText('By strictness')).toHaveCount(0)
   for (const n of ['Small', 'Normal', 'Decent', 'Big', 'Tink']) await expect(card.locator('[data-currency-card-ruler]')).toContainText(n)
+  // Guy's U1 (2026-11-30): the label says the pile, a faint needle marks one
+  // of it, and 12 | 1 swaps which one the card follows.
+  await expect(card.locator('[data-currency-card-head]')).toContainText('12x Chaos Orb')
+  await expect(card.locator('[data-ruler-needle="dim"]')).toHaveCount(1)
+  await expect(card.locator('[data-ruler-needle-tag="dim"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
+  await card.locator('[data-currency-card-follow-one]').click()
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-currency-card-head]')).not.toContainText('12x')
+  await card.locator('[data-currency-card-follow-pile]').click()
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
   await overlay.snap('currency card')
   // Dragging the needle sets this item's bias, applied on release.
   const bar = card.locator('[data-currency-card-bar]')
@@ -1412,8 +1423,12 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await page.mouse.up()
   await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-decides', /^Chaos Orb \(/)
+  // A dashed mark keeps the 100% spot (Guy's R1).
+  await expect(card.locator('[data-ruler-ghost]')).toHaveCount(1)
+  await overlay.snap('currency card, price bias')
   await card.locator('[data-currency-card-bias-reset]').click()
   await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
+  await expect(card.locator('[data-ruler-ghost]')).toHaveCount(0)
   // A typed price, at the price.
   await card.locator('[data-currency-card-price-edit]').click()
   await card.locator('[data-currency-card-price-in]').fill('500')
