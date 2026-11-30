@@ -123,8 +123,8 @@ const emit = defineEmits<{
 const money = (chaos: number) => formatChaos(chaos, props.divine)
 // What Best drops leaves out, so a missing Divine or map isn't read as lost.
 const DROPS_HELP = 'What came into the tabs you track, by value. The profit counts everything those tabs gained; this list leaves some of it out:\n' +
-  '- **Currency** (Divines, Fracturing Orbs...): it also moves with trades and sales, so one orb can\'t be called a drop.\n' +
-  '- **Maps and fragments**: they count as restocks, used up in Cost a map.\n' +
+  '- **Currency** (Divines, Fracturing Orbs...; a Mirror does show): it also moves with trades and sales, so one orb can\'t be called a drop.\n' +
+  '- **Maps and fragments**: they count as restocks (Spent and kept).\n' +
   '- **Map and unique tabs** can\'t be read at all: what you keep there isn\'t in the profit either.'
 const unit = computed(() => unitOf(props.totals.maps, props.totals.fights))
 const signedMoney = (chaos: number) => formatSigned(chaos, money)

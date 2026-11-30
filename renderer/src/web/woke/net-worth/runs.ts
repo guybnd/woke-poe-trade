@@ -376,8 +376,9 @@ export const SAMPLE_TOP_SHARE = 0.5
 // "without it" is left out (a 2-drop 1.7 div next to 350 div of profit read as
 // if it explained the number).
 export const WITHOUT_MIN_SHARE = 0.1
+// A losing run always keeps it: there "without it" says how much worse it was.
 export function worthWithout (top: TopDrop | null, profitChaos: number): top is TopDrop {
-  return !!top && profitChaos > 0 && top.chaos >= profitChaos * WITHOUT_MIN_SHARE
+  return !!top && top.chaos > 0 && (profitChaos <= 0 || top.chaos >= profitChaos * WITHOUT_MIN_SHARE)
 }
 
 export interface SmallSample { few: boolean, share: number | null }
