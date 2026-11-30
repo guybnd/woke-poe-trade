@@ -178,7 +178,8 @@ describe('PoE 2 passives in Ctrl+Space', () => {
     expect(card.name).toBe("Zealot's Oath")
     expect(card.sub).toBe('Keystone')
     expect(card.sections[0].text).toEqual(['Excess Life Recovery from Regeneration is applied to Energy Shield', 'Energy Shield does not Recharge'])
-    expect(card.actions?.find(a => a.label === 'poe2db')?.url).toMatch(/^https:\/\/poe2db\.tw\/us\/Zealots_Oath$/)
+    const link = card.actions?.find(a => a.label === 'poe2db')
+    expect(link && 'url' in link ? link.url : null).toMatch(/^https:\/\/poe2db\.tw\/us\/Zealots_Oath$/)
   })
 
   it('anoints a notable with its three Distilled Emotions, priced', async () => {
