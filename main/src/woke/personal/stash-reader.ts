@@ -11,7 +11,7 @@
 // with how many maps each holds, and only the special map sections (Nightmare,
 // Valdo, guardians...) are read, each only when its count changed.
 import path from 'path'
-import { dataDir, leagueName, readJson, writeAtomic, writeQueue } from '../data-files'
+import { dataDir, gameDataDir, leagueName, readJson, writeAtomic, writeQueue } from '../data-files'
 import { RateLimiter } from './rate-limit'
 import { StashApiError, apiStashId, isRemoveOnly, parseApiStash, parseStashReply, specialSections } from './stash-parse'
 import type { MapSection, StashItem, StashTabInfo } from './stash-parse'
@@ -106,7 +106,8 @@ const STOPPED: ReaderError = { kind: 'failed', message: 'The stash reader is off
 const PICK_TABS: ReaderError = { kind: 'pick-tabs', message: 'Choose which tabs to read first.' }
 const SIGNED_OUT: ReaderError = { kind: 'signed-out', message: 'Signed out of pathofexile.com. Sign in again in Settings › Game & league.' }
 
-const cacheFile = (league: string) => path.join(dataDir('woke-personal'), 'stash', `${leagueName(league)}.json`)
+const cacheFile = (league: string) => path.join(gameDataDir('woke-personal'), 'stash', `${leagueName(league)}.json`)
+// One pathofexile.com account for both games: kept in PoE 1's folder.
 const accountFile = () => path.join(dataDir('woke-personal'), 'account.json')
 const queued = writeQueue()
 
