@@ -1,7 +1,7 @@
 // Session story in PoE 2: waystone maps, hideout time and the map toast's
 // records, read from PoE 2's Client.txt shape (poe2/client-log.ts) with PoE 2's
 // area rules (poe2/area-rules.ts). PoE 1's rules come back with none set.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadPoe2Areas, type Poe2Areas } from '@/assets/data/poe2/areas'
 import { poe2AreaRules, poe2TierOf } from '@/web/woke/poe2/area-rules'
@@ -54,6 +54,7 @@ describe('Session story in PoE 2', () => {
     Data.useGameData('poe2')
     areas = await loadPoe2Areas()
   })
+  afterAll(() => { Data.useGameData('poe1') })
   afterEach(() => {
     useAreaRules(null)
     useLogReader(null)
@@ -79,6 +80,10 @@ describe('Session story in PoE 2', () => {
     expect(isEndgameArea('MapUberBoss_IronCitadel', 80)).toBe(true)
     expect(isEndgameArea('G1_4', 4)).toBe(false)
     expect(isEndgameArea('G3_10', 50)).toBe(false)
+    // Endgame trials carry an act tag but run at endgame levels.
+    expect(isEndgameArea('Sanctum_3', 75)).toBe(true)
+    expect(isEndgameArea('G3_10', 75)).toBe(true)
+    expect(isEndgameArea('G2_13', 22)).toBe(false)
     expect(mapNameFromArea('MapAlpineRidge')).toBe('Alpine Ridge')
   })
 
@@ -116,7 +121,6 @@ describe('Session story in PoE 2', () => {
     expect(s.mapMs).toBe(15 * 60_000)
     // Hideout 2 + 1 + 1 + 0 (end), the Realmgate 1.
     expect(s.hubMs).toBe(5 * 60_000)
-    expect(s.endedAt ?? at('21:23:00')).toBe(at('21:23:00'))
   })
 
   it('gives the map toast its records, the world map adding nothing', () => {

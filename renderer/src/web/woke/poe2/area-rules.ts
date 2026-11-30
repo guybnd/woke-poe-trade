@@ -48,7 +48,10 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
     isEndgame (id, level) {
       if (isTownLike(id)) return false
       const a = areas?.get(id)
-      if (a && (a.kind === 'act' || a.kind === 'interlude' || a.act != null || a.interlude != null)) return false
+      // Campaign zones never; trials and league areas carry an act tag too but
+      // run at endgame levels (Sekhemas, Trial of Chaos), so the level decides.
+      if (a && (a.kind === 'act' || a.kind === 'interlude')) return false
+      if (a && a.kind !== 'trial' && a.kind !== 'league' && (a.act != null || a.interlude != null)) return false
       if (a && (a.kind === 'boss' || a.kind === 'pinnacle')) return true
       return level >= TIER_1_LEVEL
     },

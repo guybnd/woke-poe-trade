@@ -10,13 +10,17 @@ import { rateTime } from '../../shared/rate-time-now'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
+let asked = false
+
 export const provider: Poe2SearchProvider = {
   id: 'session-story',
   lookup (): Lookup {
     const nights = useNights()
     const on = isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE)
-    // Read once (the store keeps them); the window reads them too.
-    if (on) {
+    // Read once per palette load (the store keeps them; the window reads them
+    // too). Not per key: a locked file would be asked for on every key.
+    if (on && !asked) {
+      asked = true
       nights.load().catch(() => {})
       nights.loadMaps().catch(() => {})
     }
