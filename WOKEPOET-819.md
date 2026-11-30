@@ -53,6 +53,15 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T20:53:46.072Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T21:49:23.762Z'
+    comment: >-
+      Follow-up PR 1277 merged: reads PoE 2's ": <name> is not online." so a
+      buyer who logged off shows as offline. Also fixes the flaky trade.spec
+      Reopen test. The reader now handles every trade line kind in Guy's real
+      PoE 2 Client.txt.
+    id: a-2026-11-30t21-49-23-762z
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
