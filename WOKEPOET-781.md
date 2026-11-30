@@ -16,6 +16,16 @@ history:
     user: Agent
     date: '2026-11-30T09:47:41.577Z'
     comment: Created ticket.
+    id: a-2026-11-30t09-47-41-577z
+  - type: comment
+    user: Agent
+    comment: >-
+      Pick page (all A): https://claude.ai/artifact/FbujRrmriWNE5NVJeTFzdx. PR 1
+      on branch ci-speed (workflow, cache, loot spec split, scoped hand runs);
+      flaky spec fixes follow in PR 2.
+    date: '2026-11-30T09:55:20.602Z'
+    selfAttested: true
+    id: c-2026-11-30t09-55-20-602z
 ---
 > **TL;DR** CI feels slow from reruns and duplicate runs, not run time. Guy picked A on all five fixes (pick page https://claude.ai/artifact/FbujRrmriWNE5NVJeTFzdx).
 
