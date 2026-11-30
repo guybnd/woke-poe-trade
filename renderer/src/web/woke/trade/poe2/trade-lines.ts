@@ -134,4 +134,3 @@ export function poe2Unit (currency: string): string {
 }
 
 export const POE2_TRADE_READER: TradeReader = { parse: parsePoe2TradeLine, unit: poe2Unit }
-
