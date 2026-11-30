@@ -22,8 +22,8 @@ const isSetupWindow = window.location.hash === '#setup'
   // woke: personal-only features (personal.flag) join before anything mounts.
   await Promise.all([
     perfTimeAsync('Startup: load settings', initConfig()),
-    isSetupWindow ? Promise.resolve() : loadPersonal(),
-    loadGame()
+    // Net worth picks its PoE 2 window by the game, so the game comes first.
+    loadGame().then(() => isSetupWindow ? undefined : loadPersonal())
   ])
   tidyPersonal(AppConfig())
   // woke: these two don't depend on each other, so load them side by side.

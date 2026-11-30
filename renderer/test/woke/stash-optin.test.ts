@@ -45,6 +45,7 @@ vi.mock('@/web/woke/settings/pages', async () => {
   }
 })
 vi.mock('@/web/woke/net-worth/WidgetNetWorth.vue', () => ({ default: { widget: { type: 'woke-net-worth', instances: 'multi' } } }))
+vi.mock('@/web/woke/net-worth/WidgetSalesPoe2.vue', () => ({ default: { widget: { type: 'woke-net-worth', instances: 'multi' }, poe2: true } }))
 vi.mock('@/web/woke/editors', () => ({ addEditor () {}, removeEditor () {} }))
 vi.mock('@/web/woke/net-worth/net-worth-editor.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/ui/window-anchor', () => ({ popupAnchor: () => ({ pos: 'cc', x: 50, y: 50 }) }))
