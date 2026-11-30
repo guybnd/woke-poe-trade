@@ -82,6 +82,10 @@ describe('PoE 2 session profit from sales', () => {
   it("keeps this league's maps and maps saved before leagues were noted", () => {
     const ms = [{ league: 'Dawn' }, { league: 'Standard' }, {}]
     expect(leagueMaps(ms, 'Dawn')).toEqual([{ league: 'Dawn' }, {}])
+    // Another league's map between two sales: not counted on the later row.
+    const all = [{ ...map(1, 4), league: 'Dawn' }, { ...map(6, 8), league: 'Standard' }, { ...map(10, 12), league: 'Dawn' }]
+    const rows = salesRows([{ at: 5, chaos: 1 }, { at: 13, chaos: 2 }], leagueMaps(all, 'Dawn'))
+    expect(rows.map(r => [r.at, r.maps])).toEqual([[13, 1], [5, 0]])
   })
 })
 
