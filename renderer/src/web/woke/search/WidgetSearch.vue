@@ -136,8 +136,8 @@
         <div :class="$style.foot">
           <span><WKbd keys="Up" /> <WKbd keys="Down" /> move</span>
           <span><WKbd keys="Enter" /> {{ enterHint }}</span>
-          <span v-if="itemEntry() && canPriceCheck(itemEntry()!)"><WKbd keys="Alt + Enter" /> trade site</span>
-          <span v-if="itemEntry()"><WKbd keys="Ctrl + F" /> find in stash</span>
+          <span v-if="(itemEntry() && canPriceCheck(itemEntry()!)) || cardItem()"><WKbd keys="Alt + Enter" /> trade site</span>
+          <span v-if="itemEntry() || cardItem()"><WKbd keys="Ctrl + F" /> find in stash</span>
           <span><WKbd keys="Ctrl + P" /> pin to compare</span>
           <span v-if="selected?.line && !queryOk"><WKbd keys="Delete" /> remove</span>
           <span><WKbd keys="Esc" /> back to game</span>
@@ -1011,7 +1011,14 @@ function act (action: LookupAction) {
     askLookupAny()
     checkItemText(action.priceCheck)
     wm.hide(props.config.wmId)
-  } else if ('trade' in action) tradeBeast(action.trade)
+  } else if ('checkItem' in action) {
+    const { name, namespace } = action.checkItem
+    const info = ITEM_BY_REF(namespace as BaseType['namespace'], name)?.[0]
+    askLookupAny()
+    void openPriceCheck({ name, rarity: namespace === 'UNIQUE' ? 'unique' : undefined }, { x: window.screenX + window.innerWidth / 2, y: window.screenY + 100 }, info)
+    wm.hide(props.config.wmId)
+  } else if ('stash' in action) findInStash(action.stash)
+  else if ('trade' in action) tradeBeast(action.trade)
   else if ('copy' in action) copyText(action.copy).then(ok => { if (ok) toast(`Copied ${action.copy}`, { ms: 1800 }) })
   else {
     showAnswer = true
@@ -1187,6 +1194,8 @@ const selected = shallowRef<Entry | null>(null)
 // The foot's Enter hint: what Enter does on the picked row.
 const enterHint = computed(() => {
   const entry = itemEntry()
+  const card = selected.value?.kind === 'lookup' && selected.value.card.item ? selected.value.card : null
+  if (card) return card.actions[0] ? 'price check' : 'trade site'
   if (!entry) return 'open'
   return canPriceCheck(entry) ? 'price check' : 'trade site'
 })
@@ -1382,6 +1391,11 @@ function onKey (e: KeyboardEvent) {
     e.preventDefault()
     e.stopPropagation()
     move(e.key === 'ArrowDown' ? 1 : -1)
+  } else if (e.key === 'Enter' && e.altKey && cardItem()) {
+    // woke: an item card (PoE 2) takes an item row's keys.
+    e.preventDefault()
+    const trade = cardItem()!.trade
+    if (!e.repeat) { if (trade) window.open(trade); else toast('Pick a league in the settings first') }
   } else if (e.key === 'Enter' && e.altKey && itemEntry()) {
     // Alt+Enter: the trade site, when Enter price checks here.
     e.preventDefault()
@@ -1396,12 +1410,12 @@ function onKey (e: KeyboardEvent) {
     e.preventDefault()
     // Held down: one trade tab, not one per repeat.
     if (selected.value && !e.repeat) run(selected.value)
-  } else if (e.code === 'KeyF' && e.ctrlKey && !e.shiftKey && !e.altKey && itemEntry()) {
+  } else if (e.code === 'KeyF' && e.ctrlKey && !e.shiftKey && !e.altKey && (itemEntry() || cardItem())) {
     e.preventDefault()
-    if (!e.repeat) findInStash(itemEntry()!.name)
-  } else if (e.code === 'KeyC' && e.ctrlKey && e.shiftKey && !e.altKey && itemEntry()) {
+    if (!e.repeat) findInStash((itemEntry() ?? cardItem())!.name)
+  } else if (e.code === 'KeyC' && e.ctrlKey && e.shiftKey && !e.altKey && (itemEntry() || cardItem())) {
     e.preventDefault()
-    if (!e.repeat) copyName(itemEntry()!.name)
+    if (!e.repeat) copyName((itemEntry() ?? cardItem())!.name)
   } else if (e.key === 'Delete' && !queryOk.value && selected.value?.line) {
     // An empty box: Delete takes the picked Saved or Recent line away, one
     // per press (held down, it would clear them all).
@@ -1421,6 +1435,11 @@ function onKey (e: KeyboardEvent) {
 function itemEntry (): PriceEntry | ItemEntry | null {
   const e = selected.value
   return e?.kind === 'price' || e?.kind === 'item' ? e : null
+}
+// woke: a lookup card that is an item (PoE 2's item cards, lookups/types.ts CardItem).
+function cardItem () {
+  const e = selected.value
+  return e?.kind === 'lookup' ? e.card.item ?? null : null
 }
 
 // From the keyboard there's no pointer: near the top of the window, as a paste opens it.

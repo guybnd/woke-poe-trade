@@ -31,7 +31,12 @@
         </tbody>
       </table>
     </div>
-    <div v-if="card.actions.length" :class="$style.acts">
+    <!-- An item card: the same buttons as an item row. -->
+    <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="!!card.actions[0]" :market="false" :db-name="card.item.dbName"
+      @price="card.actions[0] && $emit('act', card.actions[0])" @trade="card.item.trade ? $emit('act', { label: 'Trade site', url: card.item.trade }) : undefined"
+      @wiki="$emit('act', { label: 'Wiki', url: card.item.wiki })" @poedb="$emit('act', { label: card.item.dbName, url: card.item.db })"
+      @stash="$emit('act', { label: 'Find in stash', stash: card.item.name })" @copy="$emit('act', { label: 'Copy name', copy: card.item.name })" />
+    <div v-else-if="card.actions.length" :class="$style.acts">
       <WButton v-for="a in card.actions" :key="a.label" size="sm" @click="$emit('act', a)">{{ a.label }}</WButton>
     </div>
   </div>
@@ -40,6 +45,7 @@
 <script setup lang="ts">
 import { WButton, WIcon, WPrice, itemRefFromName, vItemTip } from '../ui'
 import { itemArt } from '../ui/game-icons'
+import ItemActions from './ItemActions.vue'
 import { isImageIcon } from './lookups/types'
 import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
 

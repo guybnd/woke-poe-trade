@@ -86,8 +86,16 @@ describe('PoE 2 item search', () => {
       { label: 'Grand Cuisses', item: { name: 'Grand Cuisses' } },
       { label: 'Runemastered Grand Cuisses', item: { name: 'Runemastered Grand Cuisses' } }
     ])
-    expect(card.actions.map(a => a.label)).toEqual(['Trade site', 'poe2db', 'Wiki', 'Copy name'])
-    expect(card.actions[0]).toEqual({ label: 'Trade site', url: 'trade:{"name":"Ab Aeterno"}' })
+    // Enter price checks it; the rest are an item row's buttons.
+    expect(card.actions).toEqual([{ label: 'Price check', checkItem: { name: 'Ab Aeterno', namespace: 'UNIQUE' } }])
+    expect(card.item).toEqual({
+      name: 'Ab Aeterno',
+      namespace: 'UNIQUE',
+      trade: 'trade:{"name":"Ab Aeterno"}',
+      wiki: 'https://www.poe2wiki.net/wiki/Ab_Aeterno',
+      db: 'https://poe2db.tw/us/Ab_Aeterno',
+      dbName: 'poe2db'
+    })
     expect(card.tip).toEqual({ name: 'Ab Aeterno' })
   })
   it('lists a base with its defences and uniques', () => {
@@ -125,7 +133,7 @@ describe('PoE 2 item search', () => {
   })
   it('has no trade link without a league', () => {
     const card = search('omen of light', { tradeUrl: () => null }).find(c => c.name === 'Omen of Light')!
-    expect(card.actions[0].label).toBe('poe2db')
+    expect(card.item!.trade).toBeNull()
   })
   it('puts its groups under the Items chip', () => {
     for (const g of [...Object.values(POE2_GROUPS), POE2_MOD_GROUP]) expect(chipOf(g)).toBe('items')

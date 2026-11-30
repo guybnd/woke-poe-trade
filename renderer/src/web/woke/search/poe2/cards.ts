@@ -313,12 +313,16 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
       .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.label.localeCompare(b.label))
     sections.push({ label: 'Uniques on this base', rows })
   }
-  const actions: LookupAction[] = []
-  const trade = deps.tradeUrl(tradeQuery(entry))
-  if (trade) actions.push({ label: 'Trade site', url: trade })
-  actions.push({ label: 'poe2db', url: poe2dbUrl(entry.name) })
-  actions.push({ label: 'Wiki', url: poe2WikiUrl(entry.name) })
-  actions.push({ label: 'Copy name', copy: entry.name })
+  // An item row's buttons and keys (ItemActions): Enter price checks it here.
+  const actions: LookupAction[] = [{ label: 'Price check', checkItem: { name: entry.name, namespace: entry.item.namespace } }]
+  const item = {
+    name: entry.name,
+    namespace: entry.item.namespace,
+    trade: deps.tradeUrl(tradeQuery(entry)),
+    wiki: poe2WikiUrl(entry.name),
+    db: poe2dbUrl(entry.name),
+    dbName: 'poe2db'
+  }
   const chaos = facts[0].chaos
   return {
     id: cardId(entry),
@@ -328,7 +332,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     icon: entry.item.icon && isImageIcon(entry.item.icon) ? entry.item.icon : iconFor(entry.kind),
     tip: { name: entry.name },
     sections,
-    actions
+    actions,
+    item
   }
 }
 
