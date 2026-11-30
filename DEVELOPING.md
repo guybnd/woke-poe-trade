@@ -78,7 +78,9 @@ Path of Exile is open. Run it from anywhere inside a clone or worktree.
 - With the game open (any `PathOfExile*` process) it pushes the branch and
   waits for the Tests workflow on GitHub instead, printing each job as it
   finishes and the failed logs at the end. A branch without an open PR gets the
-  workflow started by hand, which also builds the Windows package.
+  workflow started by hand, testing what the branch reaches as a PR would
+  (`-Full` for everything). A PR opened after that run passed, on the same
+  commit and with master's tip in the branch, skips its own run.
 - `woke-check local` or `woke-check cloud` forces one, as does
   `WOKE_CHECKS=local|cloud`. The cloud run needs the work committed.
 - Like a pull request, a local run tests only what the branch reaches: the

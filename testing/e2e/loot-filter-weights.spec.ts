@@ -1,0 +1,642 @@
+// The loot filter editor on a NeverSink filter in a temp filter folder.
+// The price check side of the filter, profiles, Base ranks, Currency and Rare weights, the Loot legend.
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import zlib from 'zlib'
+import { test, expect, FIXTURES } from './harness'
+import { filterFolder, lootFilter, openEditor, kaomFilter, ownRule } from './loot-filter-kit'
+
+// Each test boots its own overlay: the file's tests can spread over workers.
+test.describe.configure({ mode: 'parallel' })
+
+// The price check's filter chip: its Fix menu goes to the rule or changes it
+// there, never in one click; an item the filter shows gets just an icon.
+test('price check: a hidden item\'s Fix menu goes to its rule, or shows it', async ({ overlay, fakeApp }) => {
+  test.slow()
+  const folder = kaomFilter(true)
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), reloadWhenSafe: false }] })
+  const page = overlay.page
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const pc = overlay.widget('price-check')
+  const chip = pc.getByText('Your filter hides this')
+  await expect(chip).toBeVisible()
+
+  // Hover: says which rule hides it, and nothing is changed by looking.
+  const pill = pc.locator('[title^="Hidden by"]')
+  await expect(pill).toHaveAttribute('title', 'Hidden by All uniques › Tier 3.')
+  await pill.hover()
+  const fix = pc.getByRole('button', { name: /^Fix/ })
+  await expect(fix).toHaveAttribute('title', 'Go to its rule, or change it here')
+  await fix.hover()
+  await overlay.snap('filter chip, hidden item')
+
+  // Clicking Fix only opens the menu: the filter is untouched.
+  await fix.click()
+  await expect(page.getByRole('menuitem', { name: 'Show it' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Go to rule' })).toBeVisible()
+  await overlay.snap('filter chip, Fix menu')
+  expect(fs.existsSync(path.join(folder, 'NeverSink (woke).filter'))).toBe(false)
+
+  // Go to rule: the editor, on that rule.
+  await page.getByRole('menuitem', { name: 'Go to rule' }).click()
+  const editor = overlay.widget('woke-loot-filter')
+  await expect(editor.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true')
+  // On that rule, not the first one in the file.
+  await expect(editor.getByText('All uniques').first()).toBeVisible()
+  await expect(editor.getByText('Item: Glorious Plate').first()).toBeVisible()
+  await overlay.snap('filter chip, Go to rule opened the editor')
+
+  // Show it, from the menu, writes the filter.
+  // Back to the game.
+  fakeApp.focusGame(true)
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  await expect(chip).toBeVisible()
+  await pc.getByRole('button', { name: /^Fix/ }).click()
+  await page.getByRole('menuitem', { name: 'Show it' }).click()
+  await expect.poll(() => {
+    const out = path.join(folder, 'NeverSink (woke).filter')
+    return fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''
+  }).toMatch(ownRule('Glorious Plate', 'Show'))
+})
+
+
+test('price check: an item the filter shows gets a quiet icon that can hide it', async ({ overlay }) => {
+  test.slow()
+  const folder = kaomFilter(false)
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), reloadWhenSafe: false }] })
+  const page = overlay.page
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const pc = overlay.widget('price-check')
+  const icon = pc.getByRole('button', { name: 'Loot filter: go to rule or hide it' })
+  await expect(icon).toBeVisible()
+  await expect(pc.getByText('Your filter hides this')).toHaveCount(0)
+  await expect(icon).toHaveAttribute('title', /^Your filter shows this: /)
+  await icon.hover()
+  await icon.click()
+  await expect(page.getByRole('menuitem', { name: 'Go to rule' })).toBeVisible()
+  await overlay.snap('filter icon, shown item menu')
+  expect(fs.existsSync(path.join(folder, 'NeverSink (woke).filter'))).toBe(false)
+  // A unique: it says it hides every unique on that base.
+  await page.getByRole('menuitem', { name: 'Hide every unique Glorious Plate' }).click()
+  await expect.poll(() => {
+    const out = path.join(folder, 'NeverSink (woke).filter')
+    return fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''
+  }).toMatch(ownRule('Glorious Plate', 'Hide'))
+})
+
+
+test('price check: a unique\'s side list shows its drop tier and filter tier in the label\'s look, and opens to its rule', async ({ overlay }) => {
+  test.slow()
+  const folder = kaomFilter(false)
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), reloadWhenSafe: false }] })
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const pc = overlay.widget('price-check')
+  const head = pc.locator('[data-unique-tier-head]')
+  await expect(head).toBeVisible()
+  await expect(head).toContainText('Tier')
+  await expect(head.locator('[data-drop-tier]')).toHaveText('T2')
+  await expect(head.locator('[data-filter-tier-chip]')).toContainText('T3')
+  if (await head.getAttribute('aria-expanded') !== 'true') await head.click()
+  const body = pc.locator('[data-unique-tier]')
+  await expect(body.locator('[data-drop-tier-note]')).toContainText('Very rare drop')
+  await expect(body).toContainText('Tier 3')
+  await expect(body).toContainText('by base')
+  await expect(body.getByRole('button', { name: 'Go to rule ›' })).toBeVisible()
+  await overlay.snap('unique filter tier, open')
+  // A click folds it.
+  await head.click()
+  await expect(body).toHaveCount(0)
+})
+
+
+test('profiles: copy the filter as a named profile that saves to its own file, and switch back', async ({ overlay, fakeApp }) => {
+  const folder = filterFolder()
+  await overlay.boot({ widgets: [lootFilter(folder)] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  // One chip in the title bar (Guy's P1): the profile in use, and a menu.
+  const chip = page.locator('[data-profile-chip]')
+  await expect(chip).toHaveText(/NeverSink/, { timeout: 20_000 })
+  await chip.click()
+  await expect(page.getByText('Copy of “NeverSink”')).toBeVisible()
+  // The menu fades in.
+  await page.waitForTimeout(600)
+  await overlay.snap('new profile menu')
+  await page.getByText('Copy of “NeverSink”').click()
+  const name = page.getByLabel('Name of the new profile')
+  await name.fill('Bossing')
+  await overlay.snap('naming a new profile')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(chip).toHaveText(/Bossing/, { timeout: 20_000 })
+  await expect.poll(() => fs.existsSync(path.join(folder, 'Bossing (woke).filter')), { timeout: 20_000 }).toBe(true)
+  await overlay.snap('switched to Bossing')
+  await chip.click()
+  await expect(page.getByText('Rename “Bossing”')).toBeVisible()
+  await page.waitForTimeout(600)
+  await overlay.snap('profile menu')
+  await page.getByText('NeverSink', { exact: true }).click()
+  await expect(chip).toHaveText(/NeverSink/, { timeout: 20_000 })
+  await expect.poll(() => fs.existsSync(path.join(folder, 'NeverSink (woke).filter')), { timeout: 20_000 }).toBe(true)
+})
+
+
+test('Base ranks: drag a base, then the picked set, onto another column', async ({ overlay, fakeApp }) => {
+  // A real NeverSink file: the sample has no gear ranks.
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
+  await overlay.boot({ widgets: [lootFilter(folder)] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  // Base ranks is a section of the Gear tab.
+  await page.getByRole('tab', { name: /^Gear/ }).click()
+  await page.locator('[data-equip-class="ranks"]').click()
+  const lane = (key: string) => page.locator(`[data-lane="${key}"]`)
+  const cards = (key: string) => lane(key).locator('button[draggable="true"]')
+  const nameOf = async (key: string, i: number) => (await cards(key).nth(i).getAttribute('aria-label'))!.split(' · ')[0]
+  const card = (key: string, name: string) => lane(key).getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ·`) })
+
+  // One card, no pick: Unranked to Rank 1.
+  const one = await nameOf('none', 0)
+  await cards('none').first().dragTo(lane('r1'), { targetPosition: { x: 40, y: 12 } })
+  await expect(card('r1', one)).toBeVisible()
+  await expect(card('none', one)).toHaveCount(0)
+
+  // Two picked: dragging either moves both to Never.
+  const a = await nameOf('r2', 0)
+  const b = await nameOf('r2', 1)
+  await cards('r2').nth(0).click()
+  await cards('r2').nth(1).click()
+  await expect(page.getByText('2 picked')).toBeVisible()
+  await overlay.snap('two bases picked, ready to drag')
+  // By hand, to see the columns light up mid-drag.
+  await cards('r2').nth(1).hover()
+  await page.mouse.down()
+  const to = (await lane('never').boundingBox())!
+  await page.mouse.move(to.x + 40, to.y + 12, { steps: 8 })
+  await page.mouse.move(to.x + 44, to.y + 14)
+  await expect(lane('never')).toHaveClass(/laneOver/)
+  await overlay.snap('dragging two bases over Never')
+  await page.mouse.up()
+  for (const n of [a, b]) await expect(card('never', n)).toBeVisible()
+  await expect(page.getByText('2 picked')).toHaveCount(0)
+  await overlay.snap('dragged to Never')
+
+  // A family folds into one row: drag it to move every base in it, open it to
+  // move one.
+  const talismans = lane('exotichi').locator('[data-family="talisman"]')
+  await expect(talismans).toBeVisible()
+  await talismans.click()
+  await expect(talismans).toHaveAttribute('aria-expanded', 'true')
+  await overlay.snap('talismans opened in Exotic, valuable')
+  await talismans.dragTo(lane('exotic'), { targetPosition: { x: 40, y: 12 } })
+  await expect(lane('exotic').locator('[data-family="talisman"]')).toBeVisible()
+  await expect(lane('exotichi').locator('[data-family="talisman"]')).toHaveCount(0)
+  await overlay.snap('talismans moved to Exotic')
+})
+
+
+test('Currency weights: Alt + F on currency: the rule path picks the level, Show it, a typed price, the ruler and a needle you drag for the bias', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  await expect(card).toBeVisible()
+  // Guy's M4: the rule path (Loot › Orbs › Chaos Orb) is the level switch.
+  await expect(card.locator('[data-currency-card-level="sec"]')).toHaveText('Orbs')
+  await expect(card.locator('[data-currency-card-level="item"]')).toHaveAttribute('aria-pressed', 'true')
+  // One answer: the card above doesn't repeat it, and the footer has no
+  // Open editor or Reload now (Go to rule and Save + reload do those).
+  await expect(page.getByText('✓ Shows')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open editor' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Reload now' })).toHaveCount(0)
+  await expect(page.locator('[data-currency-card-now]')).toContainText('Shows')
+  // Each part of the label named, only on hover of the label or its answer
+  // (Guy 2026-11-29 idea 9; 2026-11-30: never always shown).
+  await expect(page.locator('[data-label-parts]')).toBeHidden()
+  await page.locator('[data-currency-card-head]').hover()
+  await expect(page.locator('[data-label-parts] [data-label-part="edge"]')).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(page.locator('[data-label-parts]')).toBeHidden()
+  // No old tier picker under it (Guy: "S3 Corpses").
+  await expect(page.getByText('Pick a tier below to move it there.')).toHaveCount(0)
+  await expect(page.getByText('By strictness')).toHaveCount(0)
+  for (const n of ['Small', 'Normal', 'Decent', 'Big', 'Tink']) await expect(card.locator('[data-currency-card-ruler]')).toContainText(n)
+  // Guy's U1 (2026-11-30): the label says the pile, a faint needle marks one
+  // of it, and 12 | 1 swaps which one the card follows.
+  await expect(card.locator('[data-currency-card-head]')).toContainText('12x Chaos Orb')
+  await expect(card.locator('[data-ruler-needle="dim"]')).toHaveCount(1)
+  await expect(card.locator('[data-ruler-needle-tag="dim"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
+  await card.locator('[data-currency-card-follow-one]').click()
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^1 · /)
+  await expect(card.locator('[data-currency-card-head]')).not.toContainText('12x')
+  await card.locator('[data-currency-card-follow-pile]').click()
+  await expect(card.locator('[data-ruler-needle-tag="main"]')).toHaveText(/^12 · /)
+  await overlay.snap('currency card')
+  // The flags: a stack floor from a menu, and the palette opens the look box in place.
+  await card.locator('[data-currency-card-floor-flag]').click()
+  await page.getByRole('menuitemcheckbox', { name: '5+' }).click()
+  await expect(card.locator('[data-currency-card-floor-flag]')).toHaveText('5+')
+  await expect(card.locator('[data-currency-card-floor-flag]')).toHaveAttribute('aria-pressed', 'true')
+  await card.locator('[data-currency-card-floor-flag]').click()
+  await page.getByRole('menuitemcheckbox', { name: 'Off' }).click()
+  await expect(card.locator('[data-currency-card-floor-flag]')).toHaveAttribute('aria-pressed', 'false')
+  await card.locator('[data-currency-card-look]').click()
+  const lookBox = card.locator('[data-look-box]')
+  await expect(lookBox).toBeVisible()
+  await expect(lookBox.locator('[data-look-box-reset]')).toBeDisabled()
+  await lookBox.locator('[data-look-box-size]').fill('24')
+  await expect(lookBox.locator('[data-look-box-reset]')).toBeEnabled()
+  await overlay.snap('currency card, look box')
+  await lookBox.locator('[data-look-box-reset]').click()
+  await expect(lookBox.locator('[data-look-box-reset]')).toBeDisabled()
+  await card.locator('[data-currency-card-look]').click()
+  await expect(lookBox).toHaveCount(0)
+  // Dragging the needle sets this item's bias, applied on release.
+  const bar = card.locator('[data-currency-card-bar]')
+  const box = (await bar.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.95, box.y + box.height / 2, { steps: 4 })
+  await page.mouse.up()
+  await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
+  await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-decides', /^Chaos Orb \(/)
+  // A dashed mark keeps the 100% spot (Guy's R1).
+  await expect(card.locator('[data-ruler-ghost]')).toHaveCount(1)
+  await overlay.snap('currency card, price bias')
+  await card.locator('[data-currency-card-bias-reset]').click()
+  await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
+  await expect(card.locator('[data-ruler-ghost]')).toHaveCount(0)
+  // A typed price, at the price.
+  await card.locator('[data-currency-card-price-edit]').click()
+  await card.locator('[data-currency-card-price-in]').fill('500')
+  await card.locator('[data-currency-card-price-in]').press('Enter')
+  await expect(card.locator('[data-currency-card-price]')).toContainText('yours')
+  await expect(page.locator('[data-currency-card-now]')).toContainText('Tink')
+  await card.locator('[data-currency-card-price-reset]').click()
+  await expect(card.locator('[data-currency-card-price]')).not.toContainText('yours')
+  // Show it is one dropdown chip (Guy's M2).
+  const showIt = async (name: RegExp) => {
+    await card.locator('[data-currency-card-mode] button').click()
+    await page.getByRole('menuitemradio', { name }).click()
+  }
+  await expect(card.locator('[data-currency-card-mode] button')).toContainText('By price estimate')
+  // Always hide, just this item.
+  await showIt(/^Always hide/)
+  await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
+  await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Always hide')
+  await overlay.snap('currency card, off')
+  // The footer names the item's change, and Undo is offered for it.
+  // The editor's footer (layout A): Unsaved · 1 change, the change named on hover.
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved · 1 change')
+  await expect(page.locator('[data-filter-card-status]')).toHaveAttribute('title', /Chaos Orb: Always hide/)
+  await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
+  await showIt(/^By price estimate/)
+  // Back where it was: that's the undo, so no Undo is left to offer, and
+  // none of the steps from before the card opened.
+  await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
+  await expect(page.locator('[data-filter-card-status]')).not.toContainText('Unsaved ·')
+  // Up a level: Always hide every Orb; the item follows it until set.
+  await card.locator('[data-currency-card-level="sec"]').click()
+  await showIt(/^Always hide/)
+  await expect(page.locator('[data-currency-card-verdict]')).toHaveAttribute('data-why', 'Orbs: Always hide')
+  await card.locator('[data-currency-card-level="item"]').click()
+  await expect(card.locator('[data-currency-card-mode] button')).toContainText('Always hide')
+  await showIt(/^Always show(?! ·)/)
+  await expect(page.locator('[data-currency-card-now]')).not.toContainText('Hidden')
+  await overlay.snap('currency card, section off, item always')
+  // Always show at a step you pick, from the same chip (Guy's F1).
+  await showIt(/^Always show · Big/)
+  await expect(page.locator('[data-currency-card-now]')).toContainText('Big')
+  await expect(card.locator('[data-currency-card-mode] button')).toContainText('Always show · Big')
+  await expect(card.locator('[data-currency-card-mode]')).toHaveAttribute('data-currency-card-at', '4')
+  // The footer names the last change beside Undo (Guy's U2).
+  await expect(page.locator('[data-filter-card-undo]')).toBeVisible()
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved ·')
+  // Ctrl + Z on the card undoes it.
+  await page.keyboard.press('Control+z')
+  // (12 Chaos is 12c: Big from 10c on every level now, so the pile itself
+  // stays Big; the undone part is the step set by hand.)
+  await expect(card.locator('[data-currency-card-mode] button')).not.toContainText('Always show · Big')
+})
+
+
+// Guy 2026-11-30: with its section on Always show, picking By price estimate
+// on the item did nothing (the item had no way to say "by price" over its
+// section). It now sets the item to go by its price.
+test('Currency weights: Alt + F, By price estimate on an item beats the section Always show', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, catMode: { orbs: 'always' } } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  const chip = card.locator('[data-currency-card-mode] button')
+  await expect(chip).toContainText('Always show')
+  await chip.click()
+  await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
+  await expect(chip).toContainText('By price estimate')
+  await expect(page.locator('[data-filter-card-status]')).toHaveAttribute('title', /Chaos Orb/)
+  // The section still says Always show.
+  await card.locator('[data-currency-card-level="sec"]').click()
+  await expect(chip).toContainText('Always show')
+})
+
+
+// Full section looks (Guy 2026-11-30): with the rule path on the section, the
+// palette edits the section's look in place, for every item in it.
+test('Currency weights: Alt + F, the look box on a section edits the section look', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  await card.locator('[data-currency-card-level="sec"]').click()
+  await card.locator('[data-currency-card-look]').click()
+  const box = card.locator('[data-currency-card-sec-look]')
+  await expect(box).toBeVisible()
+  await expect(box).toContainText('every item in Orbs')
+  await box.locator('[data-look-box-size]').fill('24')
+  await expect(box.locator('[data-look-box-reset]')).toBeEnabled()
+  await expect(card.locator('[data-currency-card-look]')).toHaveClass(/flagOn/)
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved ·')
+  await overlay.snap('alt f, section look box')
+  await box.locator('[data-look-box-reset]').click()
+  await expect(box.locator('[data-look-box-reset]')).toBeDisabled()
+})
+
+
+// Guy 2026-11-30: at Uber plus the All loot ruler showed Faint | Decent |
+// Big | Tink: Strictness's line rose past Small's and Normal's prices and they
+// had no width. Each now keeps its own slot, greyed, and its on/off dot turns
+// it back on (this ruler's line goes down to it); off again is Strictness.
+test('Currency weights: at Uber plus, Small and Normal stay on the ruler and turn back on', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/6-UBER-PLUS-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  const ruler = page.locator('[data-currency-ruler]').first()
+  await expect(ruler.locator('[data-currency-step-squeezed="1"]')).toBeVisible()
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()
+  // The on/off is an eye (Guy's D1), crossed when off; its hover names the level.
+  await expect(ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]')).toHaveAttribute('title', 'Normal: off at Uber plus · click to turn on')
+  await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
+  await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
+  await overlay.snap('uber plus ruler, small and normal squeezed')
+  await ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]').click()
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCount(0)
+  const dot = ruler.locator('[data-currency-step-dot="2"]')
+  await expect(dot).toHaveAttribute('title', /on · click to turn off/)
+  await overlay.snap('uber plus ruler, normal turned on')
+  await dot.click()
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()
+})
+
+
+test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
+  test.slow()
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  // Guy 2026-11-28: a gem opened the Currency page (the Loot tab loads late
+  // and its focus was already gone). Currency last: it's the page it opens on anyway.
+  for (const [file, cls] of [['items/gem-transfigured.txt', 'gems'], ['items/card-the-doctor.txt', 'cards'], ['items/essence-deafening-misery.txt', 'currency']]) {
+    // Back in the game: Alt + F works there, not in the editor.
+    fakeApp.focusGame(true)
+    await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
+    await overlay.copyItem(file, 'Alt + F')
+    await expect(page.locator('[data-currency-card], [data-currency-card-place]')).toBeVisible()
+    // A priced item has its row; a section's own rule (Transfigured gems: Always) only its page.
+    const name = await page.locator('[data-currency-card]').getAttribute('data-currency-card', { timeout: 500 }).catch(() => null)
+    await page.getByRole('button', { name: 'Go to rule ›' }).click()
+    await expect(page.locator(`[data-loot-class="${cls}"]`)).toHaveAttribute('aria-pressed', 'true')
+    if (name) await expect(page.locator(`[data-currency-item="${name}"]`)).toBeInViewport()
+    await overlay.snap(`go to rule, ${cls}`)
+  }
+})
+
+
+test('Rare weights: Alt + F on an unidentified rare opens the Score card, and the redesigned tab', async ({ overlay, fakeApp }) => {
+  // NeverSink's real Strict filter (its tiered gear and exotic lists).
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/rare-unid-gloves.txt', 'Alt + F')
+  await expect(page.getByText('Filter rule for this item')).toBeVisible()
+  await expect(page.getByText('Total')).toBeVisible()
+  // Guy's R1: the rule path (Rare gear › the base), the answer, a ruler with the score's needle, no NeverSink view.
+  await expect(page.locator('[data-score-level="base"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-score-answer]')).toContainText(/Shows|Hidden/)
+  await expect(page.locator('[data-score-ruler] [data-ruler-needle-tag="main"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: /NeverSink view/ })).toHaveCount(0)
+  await overlay.snap('score card')
+  // Hovering the label or its answer says what sets each part; never shown otherwise.
+  await expect(page.locator('[data-label-parts]')).toBeHidden()
+  await page.locator('[data-score-answer]').hover()
+  await expect(page.locator('[data-label-parts] [data-label-part="ground"]')).toBeVisible()
+  await overlay.snap('score card, why this look')
+  // Show it on the base: Always hide hides it and says what decides.
+  await page.locator('[data-score-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^Always hide/ }).click()
+  await expect(page.locator('[data-score-answer]')).toContainText('Hidden')
+  await expect(page.locator('[data-score-decides]')).toContainText('Always hide')
+  await overlay.snap('score card, base set to Always hide')
+  await page.locator('[data-score-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^By score/ }).click()
+  await expect(page.locator('[data-score-decides]')).toHaveCount(0)
+  // A score row opens to all its options; on the base level they can't be changed.
+  await page.locator('[data-score-open="t4"]').click()
+  const sec = page.locator('[data-score-section]')
+  await expect(sec.locator('[data-score-section-row="t5"]')).toBeVisible()
+  await expect(sec.getByRole('button', { name: /^Raise/ })).toHaveCount(0)
+  // On Rare gear ‹ › changes it for every rare, says so, and undoes; raising a tier past the next pushes that one up too.
+  await page.locator('[data-score-level="all"]').click()
+  await expect(page.locator('[data-score-line]')).toBeVisible()
+  await sec.locator('[data-score-section-row="t4"]').getByRole('button', { name: /^Raise/ }).click()
+  await expect(page.locator('[data-score-changed]')).toContainText('every rare')
+  for (let i = 0; i < 2; i++) await sec.locator('[data-score-section-row="t4"]').getByRole('button', { name: /^Raise/ }).click()
+  await expect(page.locator('[data-score-changed]')).toContainText('Tier 5')
+  await overlay.snap('score card, drop tiers open')
+  await page.locator('[data-score-changed]').getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('[data-score-changed]')).toHaveCount(0)
+  // Back on the base: its rank.
+  await page.locator('[data-score-level="base"]').click()
+  await page.locator('[data-score-rank="rj"]').click()
+  await expect(page.locator('[data-score-rank="rj"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-score-base-rank]')).toContainText("Don't care")
+  await expect(page.locator('[data-score-rank-reset]')).toBeVisible()
+  await overlay.snap('score card, base set to Don\'t care')
+
+  // Go to rule opens the Rare weights tab.
+  await page.locator('[data-score-go]').click()
+  await expect(page.getByText(/\d+ of \d+ shown/).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Line: / })).toBeVisible()
+  // Dragging the line only previews; the setting changes on release.
+  const line = page.getByRole('button', { name: /^Line: / })
+  const before = await line.getAttribute('aria-label')
+  const box = (await line.boundingBox())!
+  // Grabbed by its label: a step's name can sit over the handle's foot.
+  await page.mouse.move(box.x + box.width / 2, box.y + 6)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + 6, { steps: 5 })
+  await page.mouse.up()
+  await expect(line).not.toHaveAttribute('aria-label', before!)
+  // One Strictness (Guy's A): the Gear tab has the same slider, and a dragged line is a bias over it.
+  const gearStrict = page.locator('[data-gear-strictness]')
+  await expect(gearStrict.getByRole('slider', { name: 'Strictness' })).toBeVisible()
+  await expect(gearStrict.locator('[data-gear-line-bias]')).toHaveText(/^as Strictness [+-]\d+$/)
+  await expect(page.getByText('Your ranks')).toBeVisible()
+  await page.waitForTimeout(800)
+  await overlay.snap('rare weights tab')
+  // A test drop's rank chip opens a menu (Guy's pick A); a stray right-click
+  // changes nothing, and the rank changes only once one is picked.
+  const chip = page.locator('[data-rank-pick]').first()
+  const base = (await chip.getAttribute('title'))!.split(':')[0]
+  const own = page.locator('[data-weights-own-ranks]')
+  await chip.click({ button: 'right' })
+  await expect(page.locator('[data-rank-pick-menu]')).toHaveCount(0)
+  await expect(own).not.toContainText(base)
+  await chip.click()
+  const menu = page.locator('[data-rank-pick-menu]')
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(7)
+  await expect(own).not.toContainText(base)
+  await overlay.snap('rare weights tab, rank menu')
+  await menu.getByRole('menuitemradio', { name: /Don't care/ }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(own).toContainText(base)
+  await page.getByRole('button', { name: /Looks/ }).click()
+  await overlay.snap('rare weights tab, looks open')
+  // The Legend (Guy 2026-11-29): every look a rare can get, real bases per rank, and which edge wins.
+  await page.getByRole('button', { name: /Legend/ }).click()
+  const legend = page.locator('[data-rare-legend]')
+  await expect(legend.locator('[data-rare-legend-order]')).toContainText('Drop tier')
+  expect(await legend.locator('[role="cell"]').count()).toBeGreaterThan(30)
+  await overlay.snap('rare weights tab, legend')
+  // Flasks score on the same line: base rank × quality × item level.
+  await page.locator('[data-equip-class="flasks"]').click()
+  const qs = page.locator('[data-equip-flask="Quicksilver Flask"]')
+  await expect(qs).toBeVisible()
+  await qs.getByRole('button', { name: /rank:/ }).click()
+  await page.getByRole('menuitemradio', { name: /^Don't care/ }).click()
+  await expect(qs.getByRole('button', { name: /rank: Don't care/ })).toBeVisible()
+  // Flasks have their own line: a Good flask shows at item level 85.
+  const ruby = page.locator('[data-equip-flask="Ruby Flask"]')
+  await expect(ruby).toContainText('Small')
+  await overlay.snap('equipment tab, flasks')
+  // Tinctures: the same table, a row per tincture base, each with its icon.
+  await page.locator('[data-equip-class="tinctures"]').click()
+  const oak = page.locator('[data-equip-flask="Oakbranch Tincture"]')
+  await expect(oak).toBeVisible()
+  await expect(oak.getByRole('button', { name: /rank: Good/ })).toBeVisible()
+  await overlay.snap('equipment tab, tinctures')
+  // Base ranks is Equipment's section while Equipment shows; the top tab goes.
+  await page.locator('[data-equip-class="ranks"]').click()
+  await expect(page.locator('[data-equip-ranks] [data-lane="r1"]')).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Base ranks/ })).toHaveCount(0)
+  await overlay.snap('equipment tab, base ranks')
+  // Special gear (Guy's pick B): our own rules for veiled, temple and league
+  // mods, variations, influenced gear and idols, each row at a fixed step.
+  await page.locator('[data-equip-class="special"]').click()
+  const veiled = page.locator('[data-currency-cat="sgveil"]')
+  await expect(veiled).toBeVisible()
+  await expect(page.locator('[data-currency-cat="sginfl"]')).toBeVisible()
+  await veiled.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  await expect(veiled.locator('[data-currency-item="Fractured with a veiled mod"]')).toContainText('Big')
+  await overlay.snap('equipment tab, special gear')
+})
+
+
+test('Rare weights: an identified rare counts its base rank (Guy, 2026-11-29)', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/rare-ring.txt', 'Alt + F')
+  await expect(page.getByText('Filter rule for this item')).toBeVisible()
+  // Its rank is a part of the score, on the name line and as a row, with the rank picks on the base.
+  await expect(page.locator('[data-score-base-rank]')).toBeVisible()
+  await expect(page.locator('[data-score-rank-row]')).toBeVisible()
+  const pts = async () => Number((await page.locator('[data-score-pts] b').innerText()).replace(/[^\d.-]/g, ''))
+  const before = await pts()
+  await page.locator('[data-score-rank="x1"]').click()
+  await expect(page.locator('[data-score-base-rank]')).toHaveText('Exotic base, top')
+  expect(await pts()).toBeGreaterThan(before)
+  await overlay.snap('score card, identified rare')
+})
+
+
+test('Rare weights: Alt + F on a utility flask opens the same score card', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/magic-flask.txt', 'Alt + F')
+  const card = page.locator('[data-score-flask]')
+  await expect(card.locator('[data-score-ruler]')).toBeVisible()
+  await expect(card.locator('[data-score-term="quality"]')).toContainText('20%')
+  await expect(card.locator('[data-score-rank="r1"]')).toHaveAttribute('aria-pressed', 'true')
+  await card.locator('[data-score-rank="rj"]').click()
+  await expect(card.locator('[data-score-answer]')).toContainText('Hidden')
+  await overlay.snap('flask score card')
+})
+
+
+// The Legend (Guy 2026-11-29, idea 7): a Loot page header opens every
+// class's looks from Small to Tink, and each section header has its strip.
+test('Loot legend: the page header opens it, section headers show their ladder', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await expect(page.locator('[data-currency-ladder]').first()).toBeVisible()
+  // Guy's R2: each part of a section row sits in a fixed column, so the rows line up.
+  const lefts = async (sel: string) => await page.locator(`[data-currency-cat] ${sel}`).evaluateAll(els => els.slice(0, 6).map(e => Math.round(e.getBoundingClientRect().left)))
+  for (const sel of ['[data-currency-ladder]', '[data-currency-bar]', '[data-loot-section-mode]']) {
+    const xs = await lefts(sel)
+    expect(xs.length, sel).toBeGreaterThan(3)
+    expect(new Set(xs).size, `${sel} at ${xs.join(', ')}`).toBe(1)
+  }
+  await expect(page.locator('[data-loot-col-head]')).toContainText('When they show')
+  // Guy's L2: the swatches name their steps, and hovering shows each look.
+  await expect(page.locator('[data-currency-ladder]').first()).toHaveText('SNDBT')
+  await page.locator('[data-currency-ladder]').first().hover()
+  await expect(page.locator('[data-currency-ladder-card]')).toContainText('Tink')
+  // Each step shows a real item that lands on it, so the lines name different items.
+  const samples = await page.locator('[data-currency-ladder-card] [data-ladder-pick]').allTextContents()
+  expect(new Set(samples).size, samples.join(', ')).toBe(samples.length)
+  await overlay.snap('loot section rows')
+  await page.mouse.move(0, 0)
+  await expect(page.locator('[data-currency-ladder-card]')).toHaveCount(0)
+  // With room (the drops preview folded) the bar shows; it drops out on a narrow page.
+  await page.locator('[data-loot-ground-fold]').click()
+  await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
+  await overlay.snap('loot section rows, wide')
+  await page.locator('[data-loot-ground-open]').click()
+  // Its own tab (pick D): the Drops preview's Legend icon opens it on that class (Guy 2026-11-30).
+  await page.locator('[data-loot-legend-open]').click()
+  await expect(page.getByRole('tab', { name: /^Legend/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()
+  await page.locator('[data-legend-kind="rares"]').click()
+  await expect(page.locator('[data-rare-legend]')).toBeVisible()
+  await overlay.snap('loot legend')
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await expect(page.locator('[data-loot-legend]')).toHaveCount(0)
+})
+
