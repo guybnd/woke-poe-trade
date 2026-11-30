@@ -18,6 +18,10 @@ export interface IncomeRow {
   // Maps you came out of between the read before and this one.
   maps: number
   perHour: number | null
+  // PoE 2 (analytics/poe2/sales-income.ts): the row is your sales on the trade
+  // site, not a stash read: how many sold, and how many had no price.
+  sales?: number
+  unpriced?: number
 }
 
 // Shorter than this between two reads: no per-hour figure (too noisy).

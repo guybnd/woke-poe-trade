@@ -8,6 +8,7 @@ import { sessionTotals } from '../analytics/stats'
 import { farmingProfit } from './story'
 import type { NightStory } from './story'
 import { useNights } from './store'
+import { salesIncome } from '../analytics/sales-income-ref'
 
 export interface Shown { story: NightStory, live: boolean }
 
@@ -38,11 +39,14 @@ export function useNightList () {
   const sessions = useSessionStore()
   sessions.load().catch(() => {})
   const farmSessions = computed(() => sessions.sessions.value.map(s => ({ startedAt: s.startedAt, endedAt: s.endedAt, profit: sessionTotals(s).profit })))
-  function farmOf (s: NightStory) {
+  // PoE 2: no stash reads, so a night's profit is what you sold in it.
+  const sales = salesIncome()
+  function farmOf (s: NightStory): { chaos: number, sessions: number, from?: string, perMap?: true } | null {
     if (s.profitChaos != null) return null
     // The next night: the one just newer in the list (the live one is newest).
     const i = list.value.findIndex(n => n.story.id === s.id)
     const next = i > 0 ? list.value[i - 1].story.startedAt : null
+    if (sales.value) return sales.value.nightProfit(s, next, store.live.value?.id === s.id ? nowMinute.value : null)
     return farmingProfit(s, next, farmSessions.value)
   }
   function profitOf (s: NightStory): number | null {

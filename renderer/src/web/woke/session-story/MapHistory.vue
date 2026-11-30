@@ -42,10 +42,10 @@
             @mouseenter="tip($event, line.className ? `${line.char}, ${line.className}` : line.char)" @mouseleave="untip">
             {{ line.char }}<template v-if="line.level != null"> · Level {{ line.level }}</template>
           </div>
-          <!-- A Net worth stash read: what came in since the read before. -->
+          <!-- A Net worth stash read: what came in since the read before. PoE 2: what sold since the row before. -->
           <div v-else-if="line.kind === 'read'" :class="$style.read" class="text-xs w-num" data-income-row
             @mouseenter="tip($event, readTip(line.read))" @mouseleave="untip">
-            <span class="w-dim">Stash read<template v-if="line.read.maps"> · {{ line.read.maps }} {{ line.read.maps === 1 ? 'map' : 'maps' }}</template><template v-if="line.read.purchase"> · purchase<template v-if="line.read.spent"> ({{ money(line.read.spent, line.read.rate) }} spent)</template></template><template v-if="line.read.perHour != null && !line.read.purchase"> · {{ money(line.read.perHour, line.read.rate) }}/h</template></span>
+            <span class="w-dim">{{ line.read.sales != null ? `${line.read.sales} sold` : 'Stash read' }}<template v-if="line.read.maps"> · {{ line.read.maps }} {{ line.read.maps === 1 ? 'map' : 'maps' }}</template><template v-if="line.read.purchase"> · purchase<template v-if="line.read.spent"> ({{ money(line.read.spent, line.read.rate) }} spent)</template></template><template v-if="line.read.perHour != null && !line.read.purchase"> · {{ money(line.read.perHour, line.read.rate) }}/h</template></span>
             <span class="ml-auto" :class="line.read.chaos >= 0 ? 'w-up' : 'w-down'">{{ signed(line.read.chaos, line.read.rate) }}</span>
           </div>
           <div v-else class="w-row px-0" :class="[$style.grid, $style.mapRow, { [$style.sel]: isFocus(line.map) }]" data-map-row
@@ -86,6 +86,7 @@ import type { DayLine, HistoryLine } from './history-days'
 import { stashGains } from '../net-worth/gains'
 import type { StashGain } from '../net-worth/valuation'
 import { isSkippedArea } from './skip-areas'
+import { salesIncome } from '../analytics/sales-income-ref'
 import type { MapRecord } from './map-log'
 import { lastDays, readAllMaps, readMapDay, useNights } from './store'
 import { SESSION_STORY_TYPE } from './widget'
@@ -198,7 +199,9 @@ watch(() => [props.league, on.value] as const, () => { if (on.value) readGains()
 // on the Net worth chart: look again each minute while the tab is open.
 watch(() => [store.lastSaved.value, props.now], () => { if (on.value) readGains() })
 // Purchases are worked out over every read, then cut to the range.
-const reads = computed(() => incomeRows(gains.value, maps.value).filter(r => inRange(r.at, props.range, props.now)))
+// PoE 2 has no stash reads: your sales on the trade site stand in for them.
+const sales = salesIncome()
+const reads = computed(() => (sales.value ? sales.value.rows(maps.value) : incomeRows(gains.value, maps.value)).filter(r => inRange(r.at, props.range, props.now)))
 const items = computed(() => interleave(list.value, reads.value))
 // Days fold with a click on their header. Today (or the newest day) starts
 // open and older days folded; a click flips a day from that.
@@ -278,6 +281,14 @@ function mapTip (m: MapRecord): ItemTipRef {
   return skippedRow(m) ? { name: m.name, note: run, noPrice: true, noMenu: true } : { name: item, note: run, noMenu: true }
 }
 function readTip (r: IncomeRow): string {
+  if (r.sales != null) {
+    const what = `${r.sales} ${r.sales === 1 ? 'sale' : 'sales'} on the trade site`
+    const when = r.since != null ? ` between ${clockTime(r.since)} and ${clockTime(r.at)}` : `, the last at ${clockTime(r.at)}`
+    const unpriced = r.unpriced ? `
+${r.unpriced} without a price left out.` : ''
+    return `${what}${when}: ${signed(r.chaos, r.rate)}.${unpriced}
+PoE 2 has no stash reads, so what you sold stands in for your loot.`
+  }
   const since = r.since != null ? ` since the read at ${clockTime(r.since)}` : ''
   return r.purchase
     ? `Stash read at ${clockTime(r.at)}. Marked as a purchase: what was spent is left out of profit.`

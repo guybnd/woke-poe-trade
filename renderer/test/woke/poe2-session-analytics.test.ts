@@ -1,0 +1,101 @@
+// Session analytics in PoE 2: profit from your trade site sales, as PoE 2 has
+// no stash reads (analytics/poe2/sales-income.ts), and its Ctrl+Space answer.
+import { describe, it, expect, vi } from 'vitest'
+import { ref } from 'vue'
+import type { Sale, SalesReply } from '@/web/woke/net-worth/sales'
+import type { NightStory } from '@/web/woke/session-story/story'
+import type { MapRecord } from '@/web/woke/session-story/map-log'
+
+vi.mock('@/web/background/Prices', () => ({
+  usePoeninja: () => ({ updatedAt: ref(1), xchgRate: ref(100), findPriceByQuery: () => null })
+}))
+vi.mock('@/web/background/IPC', () => ({ MainProcess: { onEvent: () => {} }, Host: { isElectron: false } }))
+vi.mock('@/web/woke/ui', () => ({ toast: () => {} }))
+vi.mock('@/web/woke/shared/rate-time-now', () => ({ rateTime: () => 'play' }))
+vi.mock('@/web/woke/session-story/store', () => ({ useNights: () => ({ live: ref(null), nights: ref([]), load: async () => {} }) }))
+vi.mock('@/web/background/Leagues', () => ({ useLeagues: () => ({ selectedId: ref('Dawn') }) }))
+const replies = new Map<string, SalesReply>()
+vi.mock('@/web/woke/shared/host', () => ({
+  hostRequest: async (op: string, args: { league: string }) => op === 'trade-history' ? replies.get(args.league) ?? null : null
+}))
+
+const MIN = 60_000
+const sale = (id: string, at: number, amount: number, currency = 'chaos'): Sale => ({
+  id, at, name: '', typeLine: 'Exalted Orb', baseType: 'Exalted Orb', frameType: 5, stack: 1, icon: '', price: { amount, currency }
+})
+replies.set('Dawn', {
+  league: 'Dawn',
+  readAt: 1,
+  error: null,
+  sales: [sale('a', 10 * MIN, 30), sale('b', 50 * MIN, 1, 'divine'), sale('c', 55 * MIN, 5, 'mirror-of-nothing'), sale('d', 200 * MIN, 7)]
+})
+
+const { nightWindow, salesProfit, salesRows, useSalesIncome } = await import('@/web/woke/analytics/poe2/sales-income')
+const { sessionProfitLookup, wanted } = await import('@/web/woke/search/poe2/session-profit')
+
+const night = (over: Partial<NightStory> = {}): NightStory => ({
+  id: 'n', startedAt: 0, endedAt: 60 * MIN, maps: [], strip: [], mapMs: 0, otherMs: 0, deathsAt: [], profitChaos: null, divine: 100, best: null, ...over
+})
+const map = (enteredAt: number, leftAt: number) => ({ enteredAt, leftAt }) as MapRecord
+
+describe('PoE 2 session profit from sales', () => {
+  it('counts a finished night until the quiet gap after it, or the next night', () => {
+    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, null, null)).toEqual([0, 75 * MIN])
+    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, 70 * MIN, null)).toEqual([0, 70 * MIN])
+    // The live night: up to now.
+    expect(nightWindow({ startedAt: 0, endedAt: 60 * MIN }, null, 90 * MIN)).toEqual([0, 90 * MIN])
+  })
+
+  it('adds up the priced sales and counts the ones without a price apart', () => {
+    const p = salesProfit([{ at: 1, chaos: 30 }, { at: 2, chaos: null }, { at: 99, chaos: 5 }], 0, 50)
+    expect(p).toMatchObject({ chaos: 30, sessions: 1, unpriced: 1, perMap: true })
+    expect(p!.from).toMatch(/trade site/)
+    expect(salesProfit([{ at: 99, chaos: 5 }], 0, 50)).toBeNull()
+  })
+
+  it('makes one Map history row per stretch between maps', () => {
+    const list = [{ at: 5, chaos: 10 }, { at: 25, chaos: 3 }, { at: 28, chaos: 4 }, { at: 29, chaos: null }]
+    const rows = salesRows(list, [map(20, 24), map(1, 4)])
+    // Newest first, as incomeRows gives them.
+    expect(rows.map(r => [r.at, r.chaos, r.sales, r.unpriced ?? 0, r.since, r.maps])).toEqual([
+      [29, 7, 2, 1, 5, 1],
+      [5, 10, 1, 0, null, 0]
+    ])
+    expect(rows.every(r => r.perHour == null && !r.purchase)).toBe(true)
+  })
+
+  it('reads the league\'s sales file and prices it with poe.ninja\'s rates', async () => {
+    const income = useSalesIncome()
+    await vi.waitFor(() => expect(income.list.value.length).toBe(4))
+    // a (30c) + b (1 div = 100c); c has no rate; d is after the night.
+    expect(income.nightProfit(night(), null)).toMatchObject({ chaos: 130, sessions: 2, unpriced: 1 })
+    expect(income.rows([map(20 * MIN, 40 * MIN)]).map(r => r.chaos)).toEqual([107, 30])
+  })
+})
+
+describe('PoE 2 Ctrl+Space: session profit', () => {
+  const ctx = { now: 60 * MIN, divine: null, tools: new Set(['woke-session-analytics']) } as unknown as Parameters<ReturnType<typeof sessionProfitLookup>>[1]
+
+  it('answers profit, per hour and per map, not a short prefix', () => {
+    expect(wanted('pro')).toBe(false)
+    expect(wanted('profit')).toBe(true)
+    expect(wanted('per hour')).toBe(true)
+    expect(wanted('per map')).toBe(true)
+  })
+
+  it('shows sold, per hour and per map for the live session', () => {
+    const live = night({ maps: [{ name: 'A', level: 70, enteredAt: 0, mapMs: 1, otherMs: 0, deaths: 0 }, { name: 'B', level: 70, enteredAt: 1, mapMs: 1, otherMs: 0, deaths: 0 }] as NightStory['maps'] })
+    const cards = sessionProfitLookup(live, null, () => ({ chaos: 120, sessions: 3, unpriced: 0, from: '', perMap: true }))('profit', ctx)
+    expect(cards).toHaveLength(1)
+    const rows = cards[0].sections![0].rows!
+    expect(rows.find(r => r.label === 'Sold')?.chaos).toBe(120)
+    expect(rows.find(r => r.label === 'Per hour')?.chaos).toBe(120)
+    expect(rows.find(r => r.label === 'Per map')?.chaos).toBe(60)
+    expect(cards[0].actions?.[0]).toMatchObject({ open: { tool: 'woke-session-analytics', id: 'history' } })
+  })
+
+  it('says nothing sold yet when there are no sales', () => {
+    const cards = sessionProfitLookup(night(), null, () => null)('per hour', ctx)
+    expect(cards[0].sub).toBe('Nothing sold yet')
+  })
+})
