@@ -62,4 +62,3 @@ export function isPoe2Map (areas: Poe2Areas | null, areaId: string): boolean {
   if (kind) return kind === 'map' || kind === 'unique-map'
   return /^Map/i.test(areaId) && !NOT_A_MAP.test(areaId)
 }
-

@@ -196,7 +196,7 @@ const results = computed<Result[]>(() => {
   const found: Result[] = isPoe2Data()
     ? poe2.value?.search(q, 6) ?? []
     : searchPrices(prices.raw.value?.items ?? [], q, { limit: 6 })
-      .map(g => ({ type: g.type, name: g.name, label: g.name, hint: typeLabel(g.type) }))
+        .map(g => ({ type: g.type, name: g.name, label: g.name, hint: typeLabel(g.type) }))
   if (!found.some(r => r.name.toLowerCase() === q.toLowerCase())) {
     found.push({ type: '', name: q, label: `Count "${q}" by that name`, hint: 'Any text' })
   }
