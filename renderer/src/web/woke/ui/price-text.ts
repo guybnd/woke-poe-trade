@@ -2,13 +2,6 @@
 // can be drawn as its icon (WPriceText.vue). raw is the unit's own text, kept
 // for screen readers and copying.
 
-import { ITEM_BY_REF } from '@/assets/data'
-
-// The Exalted Orb's icon, from the loaded game's data (PoE 2's differs).
-export function exaltIcon (): string {
-  return ITEM_BY_REF('ITEM', 'Exalted Orb')?.[0]?.icon ?? ''
-}
-
 export interface PricePart { text: string, unit?: 'c' | 'div' | 'ex', raw?: string }
 
 // A unit only counts after a whole number or the word "per", and as a word of its own.
