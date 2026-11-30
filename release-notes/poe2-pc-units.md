@@ -1,0 +1,1 @@
+- PoE 2 price check: prices under a divine read in exalts everywhere, results and the exchange offer Exalted / Divine / Chaos, poe.ninja prices with almost no trade volume are marked thin, a fresh PoE 2 profile starts on Runes of Aldur, and Greater / Perfect orbs show their II / III mark on every row.
