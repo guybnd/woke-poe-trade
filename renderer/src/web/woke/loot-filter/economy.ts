@@ -311,7 +311,8 @@ export function dropLookup (
     if (!all.length) return null
     const kept = all.filter(x => !notAvg.has(x.name))
     const priced = kept.length ? kept : all
-    const isChase = (x: { name: string }) => (tiers?.[x.name] ?? 9) <= CHASE_TIER
+    // A boss unique you ticked counts in the average, never as a chase.
+    const isChase = (x: { name: string }) => !ticked.includes(x.name) && (tiers?.[x.name] ?? 9) <= CHASE_TIER
     const chase = priced.filter(isChase)
     const counted = chase.length < priced.length ? priced.filter(x => !isChase(x)) : priced
     const w = (x: { name: string }) => dropWeight(tiers, x.name)
@@ -340,9 +341,10 @@ export function dropLookup (
           out: !priced.includes(x),
           ...(ticked.includes(x.name) ? { boss: true, bossIn: true } : {})
         } as DropUnique)).concat(allOnBase(base)
-          .filter(name => !pool.includes(name) && !isReplica(name))
+          // A ticked boss unique with no price stays listed, so it can be unticked.
+          .filter(name => !all.some(x => x.name === name) && !isReplica(name))
           .map(name => ({ name, hit: find(group.ninja, name, base) }))
-          .map(x => ({ name: x.name, chaos: x.hit?.chaos ?? 0, tier: tiers?.[x.name] ?? null, counted: false, chase: false, out: false, noDrop: true, ...(isBoss(x.name) ? { boss: true } : {}) }))
+          .map(x => ({ name: x.name, chaos: x.hit?.chaos ?? 0, tier: tiers?.[x.name] ?? null, counted: false, chase: false, out: false, noDrop: true, ...(isBoss(x.name) ? { boss: true } : {}), ...(ticked.includes(x.name) ? { bossIn: true } : {}) }))
         ).sort((a, b) => b.chaos - a.chaos)
       }
     }

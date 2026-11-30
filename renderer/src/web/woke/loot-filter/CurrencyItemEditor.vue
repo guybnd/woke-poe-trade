@@ -15,7 +15,7 @@
         <button v-if="bias !== 100" type="button" :class="$style.mini" :aria-label="`Reset ${it.name}'s bias`" title="Reset the bias to 100%" @click="put({ mult: undefined })"><i class="fas fa-undo" aria-hidden="true" /></button>
       </span>
       </template>
-      <label v-if="it.full > 1" :class="$style.lab" :title="`A stack of this many or more always shows, at least Small (full stack ${it.full.toLocaleString()})`"><i class="fas fa-layer-group" aria-hidden="true" />
+      <label :class="$style.lab" :title="`A stack of this many or more always shows, at least Small (full stack ${it.full.toLocaleString()})`"><i class="fas fa-layer-group" aria-hidden="true" />
         <input :value="edit.supply ?? ''" type="number" min="1" :max="it.full" placeholder="–" :class="[$style.numIn, $style.short, { [$style.moved]: edit.supply != null }]"
           :aria-label="`Always show ${it.name} from this stack size`" @change="setSupply($event.target as HTMLInputElement)"><span :class="$style.unit">of {{ it.full.toLocaleString() }}</span></label>
       <span :class="$style.lab" :title="`${it.name}: its look. Its step's look, or your own colours, sound, beam and map icon.`"><i class="fas fa-palette" aria-hidden="true" />

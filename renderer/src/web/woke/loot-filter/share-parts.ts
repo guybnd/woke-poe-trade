@@ -59,8 +59,8 @@ const FIELD_PAGE: Partial<Record<keyof CurrencySettings, SharePart>> = {
   chaseLook: 'uniques',
   notAvg: 'uniques'
 }
-// Never shared: worked out on the fly.
-const SKIP_FIELDS = new Set(['sizeOn', 'estLine'])
+// Never shared: worked out on the fly, or which boss you farm right now (bossIn).
+const SKIP_FIELDS = new Set(['sizeOn', 'estLine', 'bossIn'])
 // Loot fields keyed by section even though they look like plain objects of
 // settings: none so far. Fields keyed by step ('steps') are All loot.
 const BY_STEP = new Set(['steps'])

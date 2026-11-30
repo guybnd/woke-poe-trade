@@ -15,7 +15,7 @@
       </div>
       <label v-else-if="u.noDrop && u.boss" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop data-currency-card-boss
         title="Only a boss drops it, so it's left out of the average. Tick it while you farm that boss to count it in this base's price.">
-        <input type="checkbox" :checked="false" :aria-label="`Count ${u.name} in the average while you farm its boss`" data-loot-boss-in @change="emit('bossIn', u.name)">
+        <input type="checkbox" :checked="Boolean(u.bossIn)" :aria-label="`Count ${u.name} in the average while you farm its boss`" data-loot-boss-in @change="emit('bossIn', u.name)">
         <WIcon :item="u.name" ns="UNIQUE" size="sm" />
         <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
         <span :class="[$style.uqNum, $style.boss]"><i class="fas fa-skull" aria-hidden="true" /> boss only</span>

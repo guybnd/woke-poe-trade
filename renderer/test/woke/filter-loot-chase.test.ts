@@ -127,4 +127,13 @@ describe('unique bases by their average drop', () => {
     const notBoss = dropLookup(items, b => ON[b] ?? [], TIERS, new Set(), all, () => false, new Set(['Boss Trinket']))(U, 'Coral Amulet')!
     expect(notBoss.chaos).toBe(off.chaos)
   })
+
+  it('a ticked boss unique with no price stays listed, and a ticked T0 boss unique is no chase', () => {
+    const all = (b: string) => b === 'Coral Amulet' ? [...ON[b], 'Unpriced Boss', 'Big Boss'] : ON[b] ?? []
+    const isBoss = (n: string) => n === 'Unpriced Boss' || n === 'Big Boss'
+    const p = dropLookup([...ITEMS, line('Big Boss', 900)], b => ON[b] ?? [], { ...TIERS, 'Big Boss': 0 }, new Set(), all, isBoss, new Set(['Unpriced Boss', 'Big Boss']))(U, 'Coral Amulet')!
+    expect(p.drop?.uniques.find(u => u.name === 'Unpriced Boss')).toMatchObject({ noDrop: true, boss: true, bossIn: true })
+    expect(p.drop?.uniques.find(u => u.name === 'Big Boss')).toMatchObject({ counted: true, chase: false, bossIn: true })
+    expect(p.drop?.chase).toEqual([])
+  })
 })
