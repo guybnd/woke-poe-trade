@@ -32,6 +32,8 @@
 </template>
 
 <script setup lang="ts">
+import { gamePath } from '../game-paths'
+import { gameProfile } from '../game'
 import { computed } from 'vue'
 import type { Component } from 'vue'
 import type { Config } from '@/web/Config'
@@ -93,7 +95,7 @@ const uses = computed(() => {
     const account = props.config.accountName.trim()
     out.push({ label: 'Account name', value: account || 'not set', warn: !account, page: 'game', pageName: name('game') })
   }
-  if (needs.has('log')) out.push({ label: 'Game log', value: props.config.clientLog ? 'set' : 'automatic', page: 'game', pageName: name('game') })
+  if (needs.has('log')) out.push({ label: 'Game log', value: gamePath(props.config, 'clientLog', gameProfile().id) ? 'set' : 'automatic', page: 'game', pageName: name('game') })
   if (needs.has('ocr')) out.push({ label: 'Screen reading', value: null, page: 'screen', pageName: name('screen') })
   if (needs.has('hotkeys')) out.push({ label: 'Hotkeys', value: null, page: 'hotkeys', pageName: name('hotkeys') })
   return out

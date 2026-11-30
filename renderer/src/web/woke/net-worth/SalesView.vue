@@ -7,6 +7,8 @@
       <span :class="$style.total" class="w-num" :title="inChaos(sum.chaos)">{{ div(sum.chaos) }}<Coin :chaos="!divine" /></span>
       <span class="w-dim text-xs">{{ sum.count }} {{ sum.count === 1 ? 'sale' : 'sales' }}<template v-if="sum.unpriced"> · {{ sum.unpriced }} in a currency without a price</template><template v-if="outInRange"> · <span data-sales-left-out>{{ outInRange }} left out</span></template></span>
       <WSegmented :model-value="range" :options="RANGES" :class="$style.range" title="Which sales to count" @update:model-value="range = $event as SaleRange" />
+      <!-- PoE 2's window puts its div / chaos switch here. -->
+      <slot name="head" />
     </section>
 
     <!-- Layout 1, ranked bars: one row per type, biggest first; a click filters the table. -->

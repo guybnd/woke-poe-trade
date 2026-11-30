@@ -32,6 +32,7 @@ import type { DockMenuAction } from '../dock/dock'
 import type { ClaudeSuggestion, SuggestionKind } from '@ipc/claude-link'
 import { apply, cleanEdit, resolve, startClaudeLink, suggestions } from './suggestions'
 import type { Applied } from './suggestions'
+import { activeGame } from '../game'
 
 const KIND_LABEL: Record<SuggestionKind, string> = {
   'trade-search': 'Trade search',
@@ -41,7 +42,8 @@ const KIND_LABEL: Record<SuggestionKind, string> = {
 
 onUnmounted(startClaudeLink())
 
-const open = computed(() => suggestions.value.filter(s => s.status === 'new').slice().reverse())
+// Only this game's: PoE 2's rows wait for PoE 2, PoE 1's for PoE 1.
+const open = computed(() => suggestions.value.filter(s => s.status === 'new' && (s.game ?? 'poe1') === activeGame.value).slice().reverse())
 const busy = shallowRef<string | null>(null)
 
 function detail (s: ClaudeSuggestion): string {

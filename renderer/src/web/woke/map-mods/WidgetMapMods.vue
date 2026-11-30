@@ -1,9 +1,12 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <MapRegexBuilder :config="config" />
+    <!-- PoE 2: waystones and tablets (map-mods/poe2), its own chunk. No map
+         scan there: Guy left screen reading out for PoE 2. -->
+    <Poe2MapMods v-if="poe2" :config="config" />
+    <MapRegexBuilder v-else :config="config" />
     <!-- Inside the window: a second root would drop its id and v-show. The
          badge is teleported and the dock icon registers itself. -->
-    <MapScanLayer v-if="scanOwner" :config="config" />
+    <MapScanLayer v-if="scanOwner && !poe2" :config="config" />
   </Widget>
 </template>
 
@@ -15,7 +18,8 @@ export default { widget: widgetMapModsSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, defineAsyncComponent, inject } from 'vue'
+import { isPoe2Data } from '@/assets/data'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import MapRegexBuilder from './MapRegexBuilder.vue'
@@ -28,6 +32,8 @@ const props = defineProps<{
 }>()
 
 const wm = inject<WidgetManager>('wm')!
+const poe2 = isPoe2Data()
+const Poe2MapMods = defineAsyncComponent(() => import('./poe2/Poe2MapMods.vue'))
 
 if (props.config.wmFlags[0] === 'uninitialized') {
   initMapModsWidget(props.config)

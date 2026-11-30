@@ -1,0 +1,36 @@
+// A PoE 2 start shows nothing PoE 1-specific in setup and Settings lists:
+// presets and What's new lines follow the game (WOKEPOET-729 gap brief).
+import { describe, it, expect, vi } from 'vitest'
+
+describe('PoE 2 setup lists', () => {
+  it('offers only presets made for the game', async () => {
+    vi.resetModules()
+    const { PRESETS } = await import('@/web/woke/modules')
+    const { toolGames } = await import('@/web/woke/game-profile')
+    const ids = (game: 'poe1' | 'poe2') => PRESETS.filter(p => toolGames(p).includes(game)).map(p => p.id)
+    expect(ids('poe1')).toEqual(PRESETS.map(p => p.id))
+    expect(ids('poe2')).toEqual(['everything', 'price-check-only'])
+  })
+
+  it("tells PoE 2 only the What's new lines made for it", async () => {
+    vi.resetModules()
+    const news = await import('@/web/woke/tab-bar/news')
+    const line = { id: 'x', wmType: 'price-check', name: 'Price check', note: 'New: x', since: '1.330.25' }
+    expect(news.newsInGame(line, 'poe1')).toBe(true)
+    expect(news.newsInGame(line, 'poe2')).toBe(false)
+    expect(news.newsInGame({ ...line, games: ['poe1', 'poe2'] }, 'poe2')).toBe(true)
+    // liveNews follows this start's game.
+    const before = news.liveNews('0.0.0-test').length
+    news.setNewsGame('poe2')
+    expect(news.liveNews('0.0.0-test').length).toBe(news.NEWS.filter(n => n.games?.includes('poe2')).length)
+    news.setNewsGame('poe1')
+    expect(news.liveNews('0.0.0-test').length).toBe(before)
+  })
+
+  it('names the PoE 2 settings file and folder', async () => {
+    const { GAME_PROFILES } = await import('@/web/woke/game-profile')
+    expect(GAME_PROFILES.poe1.configFile).toBe('production_Config.ini')
+    expect(GAME_PROFILES.poe2.configFile).toBe('poe2_production_Config.ini')
+    expect(GAME_PROFILES.poe2.folder).toBe('Path of Exile 2')
+  })
+})

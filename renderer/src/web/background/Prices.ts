@@ -3,7 +3,6 @@ import { createGlobalState } from '@vueuse/core'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
-import { loadPoe2Overviews } from './poe2-ninja'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
 
@@ -75,9 +74,11 @@ export const usePoeninja = createGlobalState(() => {
     downloadStartTime = Date.now()
     try {
       isLoading.value = true
-      // woke: PoE 2's prices come a category at a time (poe2-ninja.ts).
+      // woke: PoE 2's prices come a category at a time (poe2/ninja.ts), loaded
+      // only in PoE 2 so its code stays out of PoE 1's startup JS.
       let jsonBlob: string
       if (isPoe2Data()) {
+        const { loadPoe2Overviews } = await import('./poe2/ninja')
         jsonBlob = await loadPoe2Overviews(league.id, url => Host.proxy(url, { signal: controller.signal }))
       } else {
         const response = await Host.proxy(`poe.ninja/poe1/api/economy/current/dense/overviews?league=${league.id}&language=en`, {
