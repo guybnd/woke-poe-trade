@@ -34,8 +34,12 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     gem_level: ['misc_filters', 'gem_level'],
     stack_size: ['misc_filters', 'stack_size'],
     identified: ['misc_filters', 'identified'],
-    mirrored: ['misc_filters', 'mirrored']
+    mirrored: ['misc_filters', 'mirrored'],
+    // PoE 2's own (filters/poe2/rows.ts)
+    gem_sockets: ['misc_filters', 'gem_sockets'],
+    sanctified: ['misc_filters', 'sanctified']
   },
+  equipment_filters: { spirit: ['equipment_filters', 'spirit'], rune_sockets: ['equipment_filters', 'rune_sockets'] },
   map_filters: {
     map_tier: ['map_filters', 'map_tier'],
     map_packsize: ['map_filters', 'map_packsize'],

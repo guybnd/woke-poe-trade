@@ -11,7 +11,7 @@
     <span v-else-if="eldritch" class="w-poe-tier"><EldritchMark v-bind="eldritch" /></span>
     <span v-else class="w-poe-tier" :class="{ 'w-poe-t1': isTopTier(tier) }">{{ tier }}</span>
     <!-- woke: a tiered mod's ladder on hover, as on the picked row (price-insight/mod-tip-hover.ts). -->
-    <button type="button" class="w-poe-line-text" :class="`w-poe-k-${look.kind}`" @mouseenter="modTip.enter" @mouseleave="modTip.leave">
+    <button type="button" class="w-poe-line-text" :class="`w-poe-k-${look.kind}`" v-item-tip="filter.itemTip ? { name: filter.itemTip } : null" @mouseenter="modTip.enter" @mouseleave="modTip.leave">
       <span v-if="look.corrupted" class="w-poe-corrupt" />
       <img v-else-if="look.icon" class="w-poe-icon" :src="look.icon" alt="">
       <img v-if="filter.mercenary?.icon" class="w-poe-icon" :src="filter.mercenary.icon" alt="">
@@ -43,6 +43,7 @@ import type { ParsedItem } from '@/parser'
 import { INTERNAL_TRADE_IDS, StatFilter } from './interfaces'
 import ClusterSpotTag from '@/web/woke/cluster-type/ClusterSpotTag.vue'
 import { useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
+import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
 const props = defineProps<{ filter: StatFilter, item?: ParsedItem }>()
 const { t } = useI18n()

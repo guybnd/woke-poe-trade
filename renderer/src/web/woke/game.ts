@@ -44,6 +44,18 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
     }
+    // The price check's PoE 2 rows and chips (Grants Skill, Spirit, runes, Sanctified...)
+    // and the families beside it (runes by tier, essences, soul cores...).
+    try {
+      const [{ POE2_PRICE_ROWS }, { usePoe2PriceRows }, { POE2_FAMILY_RULES }, { usePoe2FamilyRules }] = await Promise.all([
+        import('@/web/price-check/filters/poe2/rows'), import('@/web/price-check/filters/poe2-hooks'),
+        import('./related-family/poe2/family'), import('./related-family/family')
+      ])
+      usePoe2PriceRows(POE2_PRICE_ROWS)
+      usePoe2FamilyRules(POE2_FAMILY_RULES)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 price check rows', e)
+    }
     // Its Client.txt reader too: zone names come from scene lines there.
     try {
       const [{ poe2LogEvent }, { useLogReader }] = await Promise.all([import('./poe2/client-log'), import('./campaign/log-parse')])

@@ -1,0 +1,175 @@
+// PoE 2's own price check rows and chips (the PoE 2 price check picks, Dec
+// 2026), added to the presets PoE 1's code builds. Loaded only for PoE 2
+// (web/woke/game.ts registers it through ../poe2-hooks.ts).
+//
+// - The skill a sceptre, wand or staff grants, searched from its level up
+//   (trade2's skill.* ids). Ticked on sceptres.
+// - Spirit, augmentable (rune) sockets, a skill gem's support sockets, and the
+//   socketed runes' and soul cores' lines (trade2's rune.* ids).
+// - Desecrated and crafted mods marked, for their look and hover. They keep
+//   searching as explicit: trade2's explicit ids find desecrated and crafted
+//   copies too (checked live), desecrated.* and crafted.* only those.
+// - Djinn Barya and Inscribed Ultimatum by area level, not item level.
+// - Magic waystones get the waystone number rows a rare one has; no
+//   suggested quality on waystones.
+// - A Sanctified chip, on for a sanctified item.
+import { CLIENT_STRINGS as _$, STAT_BY_MATCH_STR } from '@/assets/data'
+import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
+import { ModifierType } from '@/parser/modifiers'
+import { tryParseTranslation } from '@/parser/stat-translations'
+import { calculatedStatToFilter, createExactStatFilters, type FiltersCreationContext } from '../create-stat-filters'
+import { createFilters } from '../create-item-filters'
+import { propToFilter } from '../pseudo/item-property'
+import { FilterTag, type FilterOrGroup, type FilterPreset, type InternalTradeId, type ItemFilters, type StatFilter } from '../interfaces'
+import type { Poe2PriceRows, PresetOptions } from '../poe2-hooks'
+import type { TradeRequest } from '../../trade/pathofexile-trade'
+
+// trade2's stat groups our ModifierType has no name for.
+const SKILL = 'skill' as ModifierType
+const RUNE = 'rune' as ModifierType
+
+export const TIPS = {
+  skill: (name: string, level: number) => `The skill this base grants: ${name}, level ${level}. Searched at this level or higher.`,
+  spirit: 'Spirit, as the trade site counts it: the base, its local mods and full quality.',
+  runeSockets: 'Augmentable sockets, for runes and soul cores.',
+  gemSockets: 'Support gem sockets on this skill gem.',
+  rune: 'From a socketed rune or soul core. Searched as an augment.',
+  desecrated: 'Desecrated modifier',
+  crafted: 'Crafted modifier'
+} as const
+
+function ctxOf (item: ParsedItem, opts: PresetOptions): FiltersCreationContext {
+  return { item, searchInRange: opts.searchStatRange, filters: [], groups: [], statsByType: [] }
+}
+
+// A number row searched from the item's own number up.
+function numberRow (ctx: FiltersCreationContext, ref: string, tradeId: string, value: number, on: boolean, tip: string): StatFilter {
+  const f = propToFilter({ ref, tradeId: tradeId as InternalTradeId, roll: { value, min: value, max: value }, sources: [], disabled: !on }, ctx)
+  if (f.roll) { f.roll.min = value; f.roll.default.min = value }
+  f.tip = tip
+  return f
+}
+
+// "Level 17 Purity of Lightning" → a row "Grants Skill: Purity of Lightning",
+// from level 17. A skill with no level (a spear's Spear Throw) has no row.
+const SKILL_LINE = /^Level (\d+) (.+)$/
+export function skillRows (item: ParsedItem, ctx: FiltersCreationContext): StatFilter[] {
+  const out: StatFilter[] = []
+  for (const line of item.grantedSkills ?? []) {
+    const m = SKILL_LINE.exec(line)
+    if (!m) continue
+    const level = Number(m[1])
+    const ids = STAT_BY_MATCH_STR(`${_$.GRANTS_SKILL ?? 'Grants Skill: '}Level # ${m[2]}`)?.stat.trade.ids[SKILL]
+    if (!ids?.length) continue
+    const f = numberRow(ctx, `Grants Skill: ${m[2]}`, ids[0], level, item.category === ItemCategory.Sceptre, TIPS.skill(m[2], level))
+    f.tradeId = ids
+    f.itemTip = m[2]
+    out.push(f)
+  }
+  return out
+}
+
+// What the socketed runes and soul cores give, one row a line, off.
+export function runeRows (item: ParsedItem, opts: PresetOptions): StatFilter[] {
+  const out: StatFilter[] = []
+  for (const line of item.runeMods ?? []) {
+    const parsed = tryParseTranslation({ string: line, unscalable: true }, RUNE, item.category)
+    if (!parsed?.stat.trade.ids[RUNE]?.length) continue
+    const modifier = { info: { type: RUNE, tags: [] }, stats: [parsed] }
+    const f = calculatedStatToFilter({ stat: parsed.stat, type: RUNE, sources: [{ modifier, stat: parsed, contributes: parsed.roll }] }, opts.searchStatRange, item)
+    f.tradeId = parsed.stat.trade.ids[RUNE]
+    f.tag = FilterTag.Enchant
+    f.origin = 'rune'
+    f.tip = TIPS.rune
+    f.disabled = true
+    if (f.roll) { f.roll.min = f.roll.value; f.roll.default.min = f.roll.value }
+    out.push(f)
+  }
+  return out
+}
+
+function topRows (item: ParsedItem, opts: PresetOptions): StatFilter[] {
+  const ctx = ctxOf(item, opts)
+  const rows: StatFilter[] = []
+  if (item.spirit) rows.push(numberRow(ctx, 'Spirit: #', 'item.spirit', item.spirit, item.category === ItemCategory.Sceptre, TIPS.spirit))
+  if (item.runeSockets) rows.push(numberRow(ctx, 'Augmentable Sockets: #', 'item.rune_sockets', item.runeSockets, false, TIPS.runeSockets))
+  if (item.gemSockets) rows.push(numberRow(ctx, 'Gem Sockets: #', 'item.gem_sockets', item.gemSockets, false, TIPS.gemSockets))
+  rows.push(...skillRows(item, ctx), ...runeRows(item, opts))
+  return rows
+}
+
+// A row whose every mod is desecrated (or crafted) wears that look.
+function markOrigins (stats: FilterOrGroup[]) {
+  for (const row of stats) {
+    for (const f of row.group ? row.stats : [row]) {
+      if (f.origin || f.tag === FilterTag.Pseudo || f.tag === FilterTag.Property || !f.sources.length) continue
+      const origin = f.sources[0].modifier.info.origin
+      if (origin && f.sources.every(s => s.modifier.info.origin === origin)) f.origin = origin
+    }
+  }
+}
+
+const TRIAL_ITEMS = new Set(['Djinn Barya', 'Inscribed Ultimatum'])
+
+function tweakFilters (item: ParsedItem, filters: ItemFilters) {
+  // A waystone's quality isn't something to ask for.
+  if (item.category === ItemCategory.Map && filters.quality?.suggested) delete filters.quality
+  // Trial items: the area level is the item, not its item level.
+  if (TRIAL_ITEMS.has(item.info.refName)) {
+    if (filters.itemLevel) filters.itemLevel.disabled = true
+    if (item.areaLevel) filters.areaLevel = { value: item.areaLevel, disabled: false }
+  }
+  if (item.isSanctified) filters.sanctified = { disabled: false }
+}
+
+function presets (item: ParsedItem, out: { presets: FilterPreset[], active: string }, opts: PresetOptions) {
+  let { presets, active } = out
+  // A magic waystone's numbers, as a rare one's: its own preset, first.
+  if (item.category === ItemCategory.Map && item.rarity === ItemRarity.Magic && item.waystone &&
+    !presets.some(p => p.id === 'filters.preset_pseudo')) {
+    const own: FilterPreset = {
+      id: 'filters.preset_pseudo',
+      filters: createFilters(item, { ...opts, exact: true }),
+      stats: createExactStatFilters(item, item.statsByType, { ...opts, mode: 'props' })
+    }
+    presets = [own, ...presets]
+    active = own.id
+  }
+  for (const preset of presets) {
+    tweakFilters(item, preset.filters)
+    markOrigins(preset.stats)
+    const rows = topRows(item, opts)
+    if (!rows.length) continue
+    // Under the item's own properties.
+    let at = 0
+    while (at < preset.stats.length && !preset.stats[at].group && (preset.stats[at] as StatFilter).tag === FilterTag.Property) at++
+    preset.stats.splice(at, 0, ...rows)
+  }
+  return { presets, active }
+}
+
+type Groups = Record<string, { filters: Record<string, unknown> } | undefined>
+function put (query: TradeRequest['query'], group: string, key: string, value: unknown) {
+  const groups = (query.filters ??= {} as TradeRequest['query']['filters']) as unknown as Groups
+  const g = groups[group] ??= { filters: {} }
+  g.filters[key] = value
+}
+
+const ROW_FILTERS: Record<string, [group: string, key: string]> = {
+  'item.spirit': ['equipment_filters', 'spirit'],
+  'item.rune_sockets': ['equipment_filters', 'rune_sockets'],
+  'item.gem_sockets': ['misc_filters', 'gem_sockets']
+}
+
+function request (query: TradeRequest['query'], filters: ItemFilters, stats: FilterOrGroup[]) {
+  for (const stat of stats) {
+    if (stat.group || stat.disabled || !stat.roll) continue
+    const to = ROW_FILTERS[stat.tradeId[0]]
+    if (!to) continue
+    const { min, max } = stat.roll
+    put(query, to[0], to[1], { min: typeof min === 'number' ? min : undefined, max: typeof max === 'number' ? max : undefined })
+  }
+  if (filters.sanctified && !filters.sanctified.disabled) put(query, 'misc_filters', 'sanctified', { option: 'true' })
+}
+
+export const POE2_PRICE_ROWS: Poe2PriceRows = { presets, request }
