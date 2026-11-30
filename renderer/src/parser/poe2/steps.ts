@@ -18,15 +18,31 @@ const stepFn = (s: ParserStep): ParserFn | VirtualParserFn => typeof s === 'obje
 // mods read as the prefixes and suffixes they are. The item's flags are read
 // from the copy itself afterwards (markFracturedAndDesecrated).
 const LINE_MARKS = [' (desecrated)', ' (fractured)']
-const DESECRATED_HEADER = /^\{ Desecrated (Prefix|Suffix) Modifier/
+// A crafted mod's header ("{ Crafted Suffix Modifier "of Calamity" ...") is
+// read the same way: the mod searches as the explicit it is (the trade site's
+// explicit ids find crafted and desecrated copies too, checked live), and
+// markModOrigins gives it its own look.
+const ORIGIN_HEADER = /^\{ (?:Desecrated|Crafted) (Prefix|Suffix) Modifier/
 
 export function prepare (sections: string[][]) {
   for (const section of sections) {
     for (let i = 0; i < section.length; i++) {
       const mark = LINE_MARKS.find(m => section[i].endsWith(m))
       if (mark) section[i] = section[i].slice(0, -mark.length)
-      else section[i] = section[i].replace(DESECRATED_HEADER, '{ $1 Modifier')
+      else section[i] = section[i].replace(ORIGIN_HEADER, '{ $1 Modifier')
     }
+  }
+}
+
+// Each desecrated or crafted mod, by its header in the copy: its name and
+// kind find it among the item's mods (a crafted mod may have no tier).
+const ORIGIN_HEADERS = /^\{ (Desecrated|Crafted) (Prefix|Suffix) Modifier(?: "([^"]*)")?/gm
+export function markModOrigins (item: ParserState) {
+  for (const m of item.rawText.matchAll(ORIGIN_HEADERS)) {
+    const origin = m[1] === 'Desecrated' ? 'desecrated' : 'crafted'
+    const generation = m[2] === 'Prefix' ? 'prefix' : 'suffix'
+    const mod = item.newMods.find(x => !x.info.origin && x.info.generation === generation && (x.info.name ?? '') === (m[3] ?? ''))
+    if (mod) mod.info.origin = origin
   }
 }
 
@@ -129,11 +145,35 @@ export const parseCharm: ParserFn = (section, item) => {
   return 'SECTION_PARSED'
 }
 
-// "Sockets: S S": rune and soul core sockets, no colours or links.
+// "Sockets: S S": rune and soul core sockets, no colours or links. A skill
+// gem's are support sockets: "Sockets: G G G".
 export const parseRuneSockets: ParserFn = (section, item) => {
   if (!section[0]?.startsWith(_$.SOCKETS)) return 'SECTION_SKIPPED'
-  item.runeSockets = (section[0].slice(_$.SOCKETS.length).match(/S/g) ?? []).length
+  const sockets = section[0].slice(_$.SOCKETS.length)
+  if (item.category === ItemCategory.Gem) item.gemSockets = (sockets.match(/G/g) ?? []).length
+  else item.runeSockets = (sockets.match(/S/g) ?? []).length
   return 'SECTION_PARSED'
+}
+
+// "Sanctified" on a line of its own, like "Corrupted".
+export const parseSanctified: ParserFn = (section, item) => {
+  if (section.length !== 1 || section[0] !== (_$.SANCTIFIED ?? 'Sanctified')) return 'SECTION_SKIPPED'
+  item.isSanctified = true
+  return 'SECTION_PARSED'
+}
+
+// A Djinn Barya's and an Inscribed Ultimatum's numbers: "Area Level: 79",
+// "Number of Trials: 10". The trade site searches the area level.
+export const TRIAL_ITEMS = new Set(['Djinn Barya', 'Inscribed Ultimatum'])
+export const parseTrialItem: ParserFn = (section, item) => {
+  if (!TRIAL_ITEMS.has(item.info.refName)) return 'PARSER_SKIPPED'
+  const trials = _$.TRIAL_COUNT ?? 'Number of Trials: '
+  let found = false
+  for (const line of section) {
+    if (line.startsWith(_$.AREA_LEVEL)) { item.areaLevel = Number(line.slice(_$.AREA_LEVEL.length)); found = true }
+    if (line.startsWith(trials)) { item.trialCount = Number(line.slice(trials.length)); found = true }
+  }
+  return found ? 'SECTION_PARSED' : 'SECTION_SKIPPED'
 }
 
 // The section of what socketed runes and soul cores give: "... (rune)".
@@ -188,7 +228,7 @@ const SWAP = new Map<unknown, ParserStep[]>([
   [STEP.parseMap, [parseWaystone]],
   [STEP.parseFlask, [STEP.parseFlask, parseCharm]],
   [STEP.pickCorrectVariant, [{ virtual: STEP.pickCorrectVariant }, { virtual: pickBase }]],
-  [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill, parseFracturedLine]]
+  [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill, parseFracturedLine, parseSanctified, parseTrialItem]]
 ])
 
 export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserStep[] {
@@ -199,7 +239,7 @@ export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserSte
     const swap = SWAP.get(fn)
     out.push(...(swap ?? [step]))
   }
-  out.push({ virtual: parseSpirit }, { virtual: markFracturedAndDesecrated })
+  out.push({ virtual: parseSpirit }, { virtual: markFracturedAndDesecrated }, { virtual: markModOrigins })
   return out
 }
 
