@@ -30,6 +30,8 @@ import { countsHub, countsOff } from '../shared/rate-time'
 import { divineDays } from './divine-days'
 import { rateTime } from '../shared/rate-time-now'
 import type { RateTime } from '../shared/rate-time'
+import { inflationByRead, readGain, todayDiv } from './inflation'
+import { inflationNow } from './inflation-now'
 
 // The live run's dock number (WidgetNetWorth watches it once this loads).
 export { runGlance } from './run-store'
@@ -97,9 +99,16 @@ export const summary = computed(() => {
   const v = valuation.value
   if (!v) return null
   const now = Date.now()
+  const whole = sinceYesterday(history.value, v.chaos, divine.value, now)
+  const day = sinceDayOf(history.value, now)
+  const loot = todayDiv(whole, ledgerRef.value.points, day ? history.value.days[day]?.at ?? null : null, now, divine.value, false)
   return {
     chaos: v.chaos,
-    sinceYesterdayDiv: sinceYesterday(history.value, v.chaos, divine.value, now),
+    // Loot only unless the Loot / + Inflation switch counts price moves.
+    sinceYesterdayDiv: inflationNow() ? whole : loot,
+    // Both, for the hover.
+    todayLootDiv: loot,
+    todayWholeDiv: whole,
     // The day that compares with (glance.ts sinceLabel: "since Tue" after a break).
     sinceDay: sinceDayOf(history.value, now),
     perHourChaos: ratesAt(now).today.perHour,
@@ -143,9 +152,10 @@ async function readMarks (now: number) {
 // Profit per hour of play over the last 1, 2, 3 hours and today, at `now`.
 // A read that just landed counts even before the caller's clock ticks past it.
 // What time counts comes from the Per hour setting (shared/rate-time.ts).
-export function ratesAt (now: number, time: RateTime = rateTime()): PlayRates {
-  // A purchase adds at most 0 (spend.ts).
-  const points = ledgerRef.value.points.map(p => ({ at: p.at, netChaos: p.netChaos == null ? null : p.counted ?? p.netChaos }))
+export function ratesAt (now: number, time: RateTime = rateTime(), withInflation = inflationNow()): PlayRates {
+  // A purchase adds at most 0 (spend.ts). Price moves only with + Inflation.
+  const moves = withInflation ? inflationByRead(ledgerRef.value.points) : null
+  const points = ledgerRef.value.points.map(p => ({ at: p.at, netChaos: readGain(p, moves) }))
   const at = Math.max(now, points[points.length - 1]?.at ?? 0)
   return playRates(points, marksUntil(marks.value, at), at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))
 }
@@ -272,8 +282,9 @@ async function countRead (id: string, readAt: number) {
   // point with old zones.
   await readMarks(Date.now())
   ledgerRef.value = nextLedger
-  const todayDiv = sinceYesterday(next, v.chaos, divine.value, readAt)
-  const g = glanceAt(id, readAt, v.chaos, diff?.netChaos ?? null, todayDiv != null && divine.value ? todayDiv * divine.value : null, sinceDayOf(next, readAt))
+  const day = sinceDayOf(next, readAt)
+  const today = todayDiv(sinceYesterday(next, v.chaos, divine.value, readAt), nextLedger.points, day ? next.days[day]?.at ?? null : null, readAt, divine.value, inflationNow())
+  const g = glanceAt(id, readAt, v.chaos, diff?.netChaos ?? null, today != null && divine.value ? today * divine.value : null, day)
   await hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(id), value: g }).catch(() => {})
   await hostRequest('doc-put', { collection: COLLECTION, key: id, value: next }).catch(() => {})
   await hostRequest('doc-put', { collection: COLLECTION, key: ledgerKey(id), value: nextLedger }).catch(() => {})
@@ -335,10 +346,13 @@ watch([valuation, divine], () => {
 
 // The Per hour choice changed (shared/rate-time.ts): the saved dock number
 // and Ctrl+Space's answer follow now instead of at the next read.
-watch(rateTime, () => {
+watch([rateTime, inflationNow], ([, inf], [, wasInf]) => {
   const last = glance.value
   if (!last || last.league !== loadedFor) return
-  const saved = glanceAt(last.league, last.at, last.chaos, last.netChaos, last.todayChaos ?? null, last.todayFrom)
+  // The Loot / + Inflation switch moves the saved today too.
+  const s = summary.value
+  const todayChaos = inf !== wasInf && s && divine.value && s.sinceYesterdayDiv != null ? s.sinceYesterdayDiv * divine.value : last.todayChaos ?? null
+  const saved = glanceAt(last.league, last.at, last.chaos, last.netChaos, todayChaos, last.todayFrom)
   hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(last.league), value: saved }).catch(() => {})
 })
 

@@ -182,6 +182,9 @@ export interface WokeModulesConfig {
   newsOpen?: string
   // What time every per hour counts (shared/rate-time.ts); unset: carried over.
   rateTime?: RateTime
+  // Net worth's per hour and today count price moves on what you hold too
+  // (net-worth/inflation.ts); unset: loot only.
+  inflation?: boolean
   // Tips for hidden gestures: shown, retired, switched off (shared/hints.ts).
   hints?: HintsConfig
 }
