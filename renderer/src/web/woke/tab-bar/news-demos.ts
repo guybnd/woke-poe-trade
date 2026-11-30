@@ -2,7 +2,6 @@
 // Show me runs a sample instead, then flashes the feature in it
 // (goto-flash.ts). Read only by the dock's card, so not at startup.
 import type { ItemMenuRef } from '../ui/tooltip/item-menu-logic'
-import { isPoe2Data } from '@/assets/data'
 
 export type NewsDemo =
   // A price check of this item (one trade search, as a check is), and the
@@ -102,12 +101,13 @@ export const WHOLE_TOOL = new Set(['watchers-eye-finder'])
 // page the feature lives on, or the tool's own window. `byName`: the client
 // can price check by name (English), which a sample check needs. `reader`: the
 // stash reader is on; without it Net worth has nothing to show. The sample
-// checks are PoE 1 items (Tabula Rasa, The Doctor): none in PoE 2.
+// checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
+// byName false in PoE 2 (this file stays free of app imports: e2e reads it).
 export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true): boolean {
   if (n.wmType === 'woke-net-worth' && !reader) return false
   if (NOTHING_TO_SHOW.has(n.id)) return false
   const demo = NEWS_DEMOS[n.id]
-  if (demo) return !('check' in demo) || (byName && !isPoe2Data())
+  if (demo) return !('check' in demo) || byName
   if (n.goto || n.settingsPage) return true
   return !WINDOWLESS.has(n.wmType)
 }

@@ -190,8 +190,9 @@ describe('waystones on the exchange', () => {
 describe("What's new and the tour", () => {
   it('offers no PoE 1 sample check in PoE 2', () => {
     const line = { id: 'price-check-seller-hover', wmType: 'price-check' }
-    expect(hasShowMe(line)).toBe(false)
-    expect(inPoe1(() => hasShowMe(line))).toBe(true)
+    // The dock passes byName false in PoE 2 (WhatsNew.vue sampleChecks).
+    expect(hasShowMe(line, false)).toBe(false)
+    expect(hasShowMe(line, true)).toBe(true)
   })
 
   it('says exalts, not chaos, in PoE 2', () => {
