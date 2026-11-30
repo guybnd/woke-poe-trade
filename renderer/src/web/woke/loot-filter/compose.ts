@@ -3,6 +3,9 @@
 // edits, the presets' changes to NeverSink's rules, then the safety net.
 // Pure, so the tests run the same path the save does (store.ts compose).
 import { applyFlasks } from './flask-weights'
+import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts } from './special-gear'
+import type { WeightSettings } from './weight-settings'
+import type { ItemEdit } from './currency-settings'
 import { parseFilterCopy } from './parse'
 import type { FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
@@ -25,7 +28,7 @@ import { gemBaseName, renameBases } from './gem-bases'
 import { CLUSTER_PRICE_TYPE, applyClusterPrices } from './cluster-prices'
 import type { ClusterPrice } from './cluster-prices'
 import type { BaseRename } from './gem-bases'
-import { applyWeights, filterBases, withLine } from './weights'
+import { applyWeights, filterBases, loudAt, stepOf, withLine } from './weights'
 import type { IdGroup } from './id-mods'
 import { applyCurrency, recipeStep, scaled, shownLevel } from './currency-weights'
 import { levellingGearBlocks, questlikeBlocks, retireNeverSinkLevelling } from './levelling-gear'
@@ -146,7 +149,11 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // Utility flasks score on the same line (Equipment › Flasks).
   applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
   // Currency weights (beta) the same way: above everything NeverSink has.
-  const currency = applyCurrency(next, migrated.currency, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices)
+  // Special cases (Guy's S5): each special row's points on the Gear line set
+  // its step; off or under the line, it has no rule and the rest decides.
+  const level = shownLevel(migrated.currency, next.strictness)
+  const cur = { ...migrated.currency, items: { ...migrated.currency.items, ...specialCaseEdits(cfg.presets.weights, migrated.currency.items, level) } }
+  const currency = applyCurrency(next, cur, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices)
   // Maps under the Loot tab's tier slider hide.
   applyMapFloor(next, migrated.currency)
   applyMapLooks(next, migrated.currency)
@@ -254,4 +261,21 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   renameBases(next, renameBase)
   dropUnknownBases(next, cfg.own)
   return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [] }
+}
+
+// Each special row's step from its points on the Gear line at this level.
+export function specialCaseEdits (w: WeightSettings, items: Record<string, ItemEdit>, level: number): Record<string, ItemEdit> {
+  const out: Record<string, ItemEdit> = {}
+  const at = withLine(w, level)
+  const line = at.need
+  const loud = loudAt(line, at.loud)
+  for (const r of SPECIAL_ROWS) {
+    const e = items[r.name]
+    if (w.caseOff?.includes(r.name)) { out[r.name] = { ...e, gone: true }; continue }
+    const pts = casePts(r, w.cases, e?.step)
+    let step = GEAR_TO_LOOT[stepOf(Math.pow(2, pts / 10), line, loud)]
+    if (w.caseAlways?.includes(r.name)) step = Math.max(1, step) as typeof step
+    out[r.name] = step ? { ...e, step } : { ...e, gone: true }
+  }
+  return out
 }

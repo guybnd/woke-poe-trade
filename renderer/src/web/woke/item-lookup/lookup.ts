@@ -43,9 +43,15 @@ const POEDB_LANGS: Record<string, string> = {
   'ko': 'kr'
 }
 
-type UrlItem = Pick<ParsedItem, 'rawText'> & { info: Pick<ParsedItem['info'], 'refName'> }
+export type UrlItem = Pick<ParsedItem, 'rawText'> & { info: Pick<ParsedItem['info'], 'refName'> }
+export type LookupUrlFn = (tab: LookupTab, item: UrlItem, language: string) => string
+
+// The other game's sites (PoE 2: item-lookup/poe2/links.ts, set by game.ts).
+let gameLookupUrl: LookupUrlFn | null = null
+export function useGameLookupUrl (fn: LookupUrlFn | null) { gameLookupUrl = fn }
 
 export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): string {
+  if (gameLookupUrl) return gameLookupUrl(tab, item, language)
   const refName = item.info.refName
   switch (tab) {
     case 'wiki':
