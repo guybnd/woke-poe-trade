@@ -23,6 +23,8 @@ export interface ClaudeSuggestion {
   edit?: Record<string, unknown>
   // setting: "<widget type>.<field>" or "app.<field>", and the new value.
   setting?: { key: string, value: SettingValue }
+  // The game it was made in; left out: PoE 1. Each game sees only its own.
+  game?: 'poe2'
 }
 
 export interface ClaudeLinkState {
