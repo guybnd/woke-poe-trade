@@ -82,7 +82,7 @@ function stretchCss (s: RulerSeg): Record<string, string> {
   if (s.ghost || s.off) {
     const edge = s.css.borderColor && s.css.borderColor !== 'transparent' ? s.css.borderColor : 'rgba(0, 0, 0, .55)'
     return s.lightEdge
-      ? { background: `repeating-linear-gradient(135deg, ${edge} 0 3px, ${bg} 3px 7px)` }
+      ? { background: `repeating-linear-gradient(135deg, ${edge} 0 3px, ${bg} 3px 7px)`, filter: 'saturate(.6) brightness(.75)' }
       : { background: `repeating-linear-gradient(135deg, rgba(0, 0, 0, .55) 0 3px, transparent 3px 7px), ${bg}`, filter: 'saturate(.7) brightness(.8)' }
   }
   return { background: bg }

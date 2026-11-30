@@ -798,7 +798,7 @@ function chaosText (v: number): string {
 .link { background: none; border: none; padding: 0; color: var(--w-gold); font-size: var(--w-fs-xs); cursor: pointer; white-space: nowrap; }
 .link:hover { text-decoration: underline; }
 .ruler { position: relative; display: flex; flex-direction: column; gap: 4px; padding-right: 18px; }
-.rulerInfo { position: absolute; right: 0; top: 18px; }
+.rulerInfo { position: absolute; right: 0; top: 21px; }
 .under { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--w-fs-sm); }
 .swap { display: inline-flex; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; }
 .swap button { background: none; border: 0; border-left: 1px solid var(--w-line); padding: 0 7px; color: var(--w-dim); font: inherit; font-size: var(--w-fs-xs); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
