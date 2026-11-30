@@ -66,7 +66,6 @@
       <span :class="$style.ownHead" :data-currency-page-own="pageCustom ? 'custom' : 'all'">
         <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${KIND_NAME[kind]} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" aria-label="custom" /></b>
         <span :class="$style.pageActs">
-        <button type="button" class="w-icon-btn" :aria-label="`${PAGE_LABEL} legend`" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-book-open" aria-hidden="true" /></button>
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
         <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's step prices`" :aria-label="`${PAGE_LABEL} back to All loot's step prices`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
         </span>
@@ -228,10 +227,10 @@
     </button>
     <div v-else :class="$style.sideIn" class="w-scroll">
       <MapsPile v-if="PILES[kind]" :doc="store.doc.value" :priced="pricedNames" :pile="PILES[kind]!.pile" :hint="PILES[kind]!.hint" @go="goTo">
-        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
+        <template #bar><button type="button" class="w-icon-btn" :aria-label="`${PAGE_LABEL} legend`" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-book-open" aria-hidden="true" /></button><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
       </MapsPile>
       <CurrencyPile v-else :items="items" :cfg="eff" :faint="faintActive" :tip="tipOf" @go="goTo">
-        <template #bar><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
+        <template #bar><button type="button" class="w-icon-btn" :aria-label="`${PAGE_LABEL} legend`" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-book-open" aria-hidden="true" /></button><button type="button" class="w-icon-btn" :class="$style.fold" title="Fold the drops preview to a strip" aria-label="Fold Drops preview" data-loot-ground-fold @click="groundOpen = false"><i class="fas fa-chevron-right" /></button></template>
       </CurrencyPile>
     </div>
   </aside>
