@@ -187,12 +187,8 @@
             <span :class="$style.bar" :style="{ width: '8rem' }" data-currency-bar><i v-for="b in barOf(stepsOf(sg.all))" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
           </span>
           <span class="flex-1" />
-          <label :class="$style.whole">{{ kind === 'gems' ? 'Whole band' : g.cat.id === 'jewclus' ? 'Whole size' : 'Whole tier' }}
-            <select :value="sg.step" :class="$style.sel2" :aria-label="`Step for every ${sg.name} item`" @change="setSubStep(sg.all, ($event.target as HTMLSelectElement).value)">
-              <option v-if="sg.step === 'mixed'" value="mixed" disabled>Mixed</option>
-              <option value="auto">Price decides</option>
-              <option v-for="(n, i) in CSTEP_NAMES" :key="n" :value="String(i)">{{ i === 0 ? 'Hidden (off)' : n }}</option>
-            </select></label>
+          <span :class="$style.whole">{{ kind === 'gems' ? 'Whole band' : g.cat.id === 'jewclus' ? 'Whole size' : 'Whole tier' }}
+            <StateChip :model-value="sg.step" :options="sg.step === 'mixed' ? [...SECTION_MODES, MIXED] : SECTION_MODES" :title="`Every ${sg.name} item`" dflt="auto" data-loot-whole-mode @update:model-value="v => setSubMode(sg.all, v)" /></span>
         </div>
         <template v-for="r in (sg.name && !isOpen(`${g.cat.id}/${sg.name}`) ? [] : sg.rows)" :key="r.it.name">
           <!-- Guy's D1: a line where one of an item stops reaching a step. -->
@@ -513,21 +509,21 @@ function normalSample (list: Row[]): CurrencyItem | null {
   const at = list.filter(r => r.one === 2 && !r.note).map(r => r.it).sort((a, b) => a.chaos - b.chaos)
   return at.length ? at[Math.floor(at.length / 2)] : null
 }
-// The step every item of a sub-group has by hand, 'auto' when none has one,
-// 'mixed' otherwise.
+// Show it for every item of a sub-group (Guy's M2): the one they all have,
+// 'mixed' when they differ.
+const MIXED = { value: 'mixed', label: 'Mixed', desc: 'Its items are set differently.', dot: 'var(--w-faint)', hollow: true }
+const modeOf = (e: ItemEdit | undefined) => e?.step === 0 ? 'off' : (e?.step ?? 0) > 0 || (e?.supply === 1 && e?.step == null) ? 'always' : 'auto'
 function wholeStep (list: Row[]): string {
-  const steps = new Set(list.map(r => c.value.items[r.it.name]?.step))
-  if (steps.size !== 1) return 'mixed'
-  const [s] = steps
-  return s == null ? 'auto' : String(s)
+  const modes = new Set(list.map(r => modeOf(c.value.items[r.it.name])))
+  return modes.size === 1 ? [...modes][0] : 'mixed'
 }
-// Sets (or clears) the step of every item in a sub-group; their other edits stay.
-function setSubStep (list: Row[], v: string) {
-  const step = v === 'auto' ? undefined : Number(v) as CStep
+// Sets Show it on every item of a sub-group; their other edits stay.
+function setSubMode (list: Row[], v: string) {
+  if (v === 'mixed') return
   const next = { ...c.value.items }
   for (const r of list) {
-    const rest = Object.fromEntries(Object.entries(next[r.it.name] ?? {}).filter(([k]) => k !== 'step')) as ItemEdit
-    next[r.it.name] = step == null ? rest : { ...rest, step }
+    const rest = Object.fromEntries(Object.entries(next[r.it.name] ?? {}).filter(([k, x]) => k !== 'step' && !(k === 'supply' && x === 1))) as ItemEdit
+    next[r.it.name] = v === 'off' ? { ...rest, step: 0 } : v === 'always' ? { ...rest, supply: 1 } : rest
   }
   c.value.items = Object.fromEntries(Object.entries(next).filter(([, e]) => Object.keys(e).length))
 }

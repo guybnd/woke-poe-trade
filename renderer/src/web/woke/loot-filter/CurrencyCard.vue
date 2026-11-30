@@ -17,12 +17,10 @@
         <WInfo :text="LEVEL_HELP" />
       </div>
       <div :class="$style.line">
-        <button type="button" :class="$style.lblBtn" :title="iconsOnly ? 'Show the words' : 'Icons only'" :aria-pressed="iconsOnly" data-currency-card-mode-compact @click="iconsOnly = !iconsOnly">Show it</button>
-        <ModeTrack :model-value="levelMode" :options="modes" :compact="iconsOnly" data-currency-card-mode @update:model-value="setLevelMode" @menu="(_v, el) => atMenu(el)" />
-        <span v-if="iconsOnly" class="text-xs" data-currency-card-mode-name>{{ modeName }}</span>
+        <span class="w-dim">Show it</span>
+        <StateChip :model-value="chipValue" :options="chipOptions" title="Show it" :dflt="level === 'sec' ? sectionMode({ catMode: {} }, it.cat) : 'auto'" data-currency-card-mode :data-currency-card-at="atStep" @update:model-value="pickChip" />
         <WInfo :text="MODE_HELP" />
       </div>
-      <div class="text-xs w-faint" data-currency-card-level-note>{{ levelNote }}</div>
     </div>
 
     <div :class="$style.verdict">
@@ -54,8 +52,25 @@
     <div v-if="mode !== 'off'" :class="$style.ruler" data-currency-card-ruler>
       <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
         :bar-attrs="{ title: canDrag ? 'Drag the needle to set the price bias' : undefined, 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
-      <div :class="$style.under">
-        <span v-if="canSwap" :class="$style.swap" role="group" aria-label="Which pile the card shows" title="Which pile the card shows: the one you hovered, or one of it. The other stays as a faint needle" data-currency-card-follow>
+    </div>
+    <!-- The flags (Guy 2026-11-30): an icon each, lit when set, the sentence
+         on hover; the same on the Loot row editor. -->
+    <div :class="$style.under" data-currency-card-flags>
+        <button v-if="LV_KINDS.has(kindOf(it.cat))" type="button" :class="[$style.flag, { [$style.flagOn]: !!lvCurrencyOf(cfg, it.name) }]" :aria-pressed="!!lvCurrencyOf(cfg, it.name)"
+          :title="`Levelling: ${it.name} shows as at least Normal below maps${lvCurrencyOf(cfg, it.name) ? '' : ' (off: click to set)'}`" aria-label="Levelling" data-currency-card-levelling
+          @click="setLvCurrency(cfg, it.name, !lvCurrencyOf(cfg, it.name))"><i class="fas fa-seedling" aria-hidden="true" /></button>
+        <button v-if="(it.full ?? 1) > 1" type="button" :class="[$style.flag, { [$style.flagOn]: floorN > 1 }]" :aria-pressed="floorN > 1"
+          :title="floorN > 1 ? `Always shows from ${floorN}: a stack this big shows as at least Small` : 'Stack floor: off. Click to always show it from a stack size'" aria-label="Stack floor" data-currency-card-floor-flag
+          @click="floorMenu"><i class="fas fa-layer-group" aria-hidden="true" /><template v-if="floorN > 1">{{ floorN.toLocaleString() }}+</template></button>
+        <button v-if="kindOf(it.cat) === 'cards'" type="button" :class="[$style.flag, { [$style.flagOn]: !!edit.min }]" :aria-pressed="!!edit.min"
+          :title="`Collecting: every stack shows as at least Normal${edit.min ? '' : ' (off: click to set)'}`" aria-label="Collecting" data-currency-card-collect
+          @click="toggleCollect"><i class="fas fa-star" aria-hidden="true" /></button>
+        <button type="button" :class="[$style.flag, { [$style.flagOn]: !!edit.look }]" :aria-expanded="lookOpen"
+          :title="level === 'sec' ? `Custom look: ${catName}'s look is on the Loot tab` : edit.look ? `Custom look: ${it.name} has its own look. Click to change it` : `Custom look: ${it.name} looks like its step. Click to give it its own`" aria-label="Custom look" data-currency-card-look
+          @click="level === 'sec' ? emit('open-tab', it.cat, it.name) : lookOpen = !lookOpen"><i class="fas fa-palette" aria-hidden="true" /></button>
+        <WInfo :text="FLAGS_HELP" />
+        <span class="grow" />
+        <span v-if="canSwap && mode !== 'off'" :class="$style.swap" role="group" aria-label="Which pile the card shows" title="Which pile the card shows: the one you hovered, or one of it. The other stays as a faint needle" data-currency-card-follow>
           <button type="button" :aria-pressed="follow === 'pile'" data-currency-card-follow-pile @click="follow = 'pile'"><i class="fas fa-layer-group" aria-hidden="true" /> {{ props.stack }}</button>
           <button type="button" :aria-pressed="follow === 'one'" data-currency-card-follow-one @click="follow = 'one'">1</button>
         </span>
@@ -65,23 +80,14 @@
           <button v-if="livePct !== 100" type="button" :class="$style.link" aria-label="Price bias back to 100%" title="Back to 100%" data-currency-card-bias-reset @click="commitPct(100)"><i class="fas fa-undo" aria-hidden="true" /></button>
         </span>
         <WInfo v-if="biasOn" :text="BIAS_HELP" />
-      </div>
     </div>
+    <LookBox v-if="lookOpen && level === 'item'" :base="stepLookNow" :look="edit.look" :text="it.name" :scope="`${it.name} only`" back-to="its step's look"
+      @patch="p => put({ look: { ...edit.look, ...p } })" @reset="put({ look: undefined })" />
 
     <CanBeList v-if="canBe.length" :rows="canBe" @not-avg="n => cfg.notAvg = toggleNotAvg(cfg, n)" @boss-in="n => cfg.bossIn = toggleBossIn(cfg, n)" />
 
-    <label v-if="kindOf(it.cat) === 'cards'" :class="$style.line" data-currency-card-collect>
-      <input type="checkbox" :checked="!!edit.min" @change="toggleCollect"> <span class="text-xs">Collecting: every stack shows as at least Normal</span>
-    </label>
-    <label v-if="LV_KINDS.has(kindOf(it.cat))" :class="$style.line" data-currency-card-levelling>
-      <input type="checkbox" :checked="!!lvCurrencyOf(cfg, it.name)" @change="setLvCurrency(cfg, it.name, !lvCurrencyOf(cfg, it.name))"> <span class="text-xs">Levelling: shows as at least Normal below maps</span>
-    </label>
     <div v-if="sizeLine" class="text-xs w-dim" data-currency-card-size>{{ sizeLine }}</div>
     <div v-if="floorLine" class="text-xs w-dim" data-currency-card-floor>{{ floorLine }}</div>
-    <div :class="$style.fold">
-      <WFoldHead fold="alt-f.currency-more" :class="$style.foldHead"><span>Own stack and look</span></WFoldHead>
-      <CurrencyItemEditor v-if="open.more" :it="it" :edit="edit" :step="now" :base-price="base" :base-look="currencyFullLook(now === 0 ? 1 : now, it.cat, cfg, { conds: it.conds, hidden: now === 0 })" no-avg slim @change="setEdit" />
-    </div>
   </div>
   <div v-else class="flex items-center gap-2 text-xs w-dim" data-currency-card-place>
     <span class="grow">{{ placeLine }}</span>
@@ -90,9 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useFold } from '../ui/fold'
-import WFoldHead from '../ui/WFoldHead.vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CanBeList from './CanBeList.vue'
 import { canBeRows } from './can-be'
 import type { CanBe } from './can-be'
@@ -105,10 +109,10 @@ import type { RulerSeg } from './price-scale'
 import LabelParts from './LabelParts.vue'
 import type { LabelPart } from './LabelParts.vue'
 import { poeColour, shapeGlyph } from './colours'
-import { MODE_ICONS, MODE_TONES, MODE_WORDS } from './section-modes'
-import ModeTrack from './ModeTrack.vue'
-import type { ModeOption } from './ModeTrack.vue'
-import CurrencyItemEditor from './CurrencyItemEditor.vue'
+import { MODE_WORDS, SECTION_MODES } from './section-modes'
+import StateChip from './StateChip.vue'
+import type { ChipOption } from './StateChip.vue'
+import LookBox from './LookBox.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
@@ -149,26 +153,22 @@ const props = defineProps<{
 // `uniques`: the card lists what the base can be, so the card above drops its own list.
 const emit = defineEmits<{ 'open-tab': [cat: string, name: string], 'open-rule': [tier: string], 'place': [p: { cat: string, catName: string, name: string } | null], 'uniques': [listed: boolean], 'row': [has: boolean] }>()
 
-const open = reactive({ more: useFold('alt-f.currency-more') })
-// Click "Show it" to switch the choices to icons only and back (Guy's S1/S4).
-const iconsOnly = useFold('alt-f.mode-icons')
-// What a Change for level sets: Always hide, By price estimate, Always show
-// (Guy 2026-11-28: plain words, the same on the Loot tab's chips).
-const MODES: ModeOption[] = (['auto', 'always', 'off'] as const).map(v => ({ value: v, label: v === 'auto' ? 'By price' : MODE_WORDS[v], title: MODE_WORDS[v], icon: MODE_ICONS[v], tone: MODE_TONES[v], attrs: { [`data-currency-card-mode-${v}`]: '' } }))
-// Always show folds its step in (Guy's F1, 2026-11-29): on the item, picked
-// again it opens the step list, and a set step draws the button in that
-// step's look ("Always show · Big").
-const modes = computed<ModeOption[]>(() => MODES.map(o => {
-  if (o.value !== 'always' || level.value !== 'item') return o
-  const n = atStep.value === 'price' ? null : Number(atStep.value) as CStep
-  const label = n ? `Always show · ${CSTEP_NAMES[n]}` : o.label
-  const title = n ? `Always show, at ${CSTEP_NAMES[n]}. Click for the step` : 'Always show. Click again for the step'
-  return { ...o, label, title, menu: true, lit: n ? stepCss(n) : undefined, attrs: { ...o.attrs, 'data-currency-card-at': atStep.value } }
-}))
-const modeName = computed(() => levelMode.value === 'always' && level.value === 'item' ? modes.value[1].label : MODE_WORDS[levelMode.value as keyof typeof MODE_WORDS])
+// Show it is one dropdown chip (Guy's M2, 2026-11-30): By price estimate,
+// Always show, Always hide, as on the Loot tab; on the item, Always show at a
+// step you pick too ("Always show · Big").
+const chipOptions = computed<ChipOption[]>(() => level.value !== 'item' ? SECTION_MODES : [
+  ...SECTION_MODES,
+  ...([1, 2, 3, 4, 5] as const).map(n => ({ value: `always:${n}`, label: `Always show · ${CSTEP_NAMES[n]}`, desc: `Always looks ${CSTEP_NAMES[n]}, whatever the price.`, icon: 'fas fa-eye', dot: stepCss(n).background }))
+])
+const chipValue = computed(() => level.value === 'item' && mode.value === 'always' && atStep.value !== 'price' ? `always:${atStep.value}` : levelMode.value)
+function pickChip (v: string) {
+  if (!v.startsWith('always:')) { setLevelMode(v); return }
+  if (mode.value !== 'always') setMode('always')
+  setAt(v.slice(7))
+}
 const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
-- **Always show**: at least Small, whatever the price. Click it again to pin a step.
+- **Always show**: at least Small, whatever the price, or at a step you pick.
 - **Always hide**: never shows in maps.`
 const LEVEL_HELP = `The highlighted step is what your changes cover.
 - Click the section to change every item in it, and the item to come back down.
@@ -275,16 +275,6 @@ function stepCss (n: CStep) {
   const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value, { conds: it.value?.conds })
   const border = look.border ? cssColour(look.border) : 'transparent'
   return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}`, textShadow: 'none' }
-}
-function atMenu (el: HTMLElement) {
-  const r = el.getBoundingClientRect()
-  // Focus back on the button after a pick, so the card's keys (Ctrl + Z) still work.
-  const pick = (v: string) => { setAt(v); el.focus() }
-  openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
-    { separator: true, heading: 'Always show, at' },
-    { label: it.value?.fixed != null && secMode.value !== 'auto' ? 'Its set step' : 'Its price · at least Small', checked: atStep.value === 'price', action: () => { pick('price') } },
-    ...([1, 2, 3, 4, 5] as const).map(n => ({ label: CSTEP_NAMES[n], labelStyle: stepCss(n), checked: atStep.value === String(n), action: () => { pick(String(n)) } }))
-  ])
 }
 function setAt (v: string) {
   if (v !== 'price') put({ step: Number(v) as CStep, supply: undefined, priced: undefined })
@@ -518,12 +508,6 @@ function setLevelMode (v: string) {
   if (level.value === 'sec') setSecMode(v)
   else setMode(v)
 }
-const levelNote = computed(() => {
-  const i = it.value
-  if (!i) return ''
-  if (level.value === 'sec') return `Changes every item in ${catName.value}. Click ${i.name} to come back down.${ownRuler.value ? ' It has custom step prices, on the Loot tab.' : ''}`
-  return mode.value === 'auto' && secMode.value !== 'auto' ? `Follows ${catName.value} (${MODE_WORDS[secMode.value as keyof typeof MODE_WORDS]}) until you change it.` : `Changes ${i.name} only.`
-})
 const priceFrom = computed(() => {
   if (edit.value.price != null) return 'yours'
   const n = it.value?.uniques?.filter(u => u.counted).length ?? 0
@@ -598,6 +582,27 @@ watch(() => canBe.value.length > 0, v => emit('uniques', v), { immediate: true }
 onBeforeUnmount(() => emit('uniques', false))
 
 // Collecting (Guy's star N): at least Normal at any stack.
+// The look box (the palette flag), on the item.
+const lookOpen = ref(false)
+const stepLookNow = computed(() => it.value ? currencyFullLook(now.value === 0 ? 1 : now.value, it.value.cat, cfg.value, { conds: it.value.conds }) : {})
+// The stack floor: a stack this big or more always shows (1 is Always show).
+const floorN = computed(() => (edit.value.supply ?? 0) > 1 ? edit.value.supply! : 0)
+function floorMenu (e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement
+  const r = el.getBoundingClientRect()
+  const full = it.value?.full ?? 1
+  const sizes = [2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 5000].filter(n => n < full).concat(full > 1 ? [full] : [])
+  openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
+    { separator: true, heading: 'Always shows from' },
+    { label: 'Off', checked: floorN.value === 0, action: () => { put({ supply: edit.value.supply === 1 ? 1 : undefined }); el.focus() } },
+    ...sizes.map(n => ({ label: n === full ? `${n.toLocaleString()} (a full stack)` : `${n.toLocaleString()}+`, checked: floorN.value === n, action: () => { put({ supply: n }); el.focus() } }))
+  ])
+}
+const FLAGS_HELP = `Each icon is lit when it's set; hover one for what it does.
+- **Levelling**: shows as at least Normal below maps.
+- **Stack floor**: a stack this big or more always shows.
+- **Collecting** (cards): every stack shows as at least Normal.
+- **Custom look**: the item's own size, colours, sound, beam and map icon.`
 function toggleCollect () {
   const { min, ...rest } = edit.value
   setEdit(min ? rest : { ...rest, min: 2 })
@@ -645,8 +650,6 @@ function chaosText (v: number): string {
 </script>
 
 <style module>
-.lblBtn { background: none; border: 0; padding: 0; font: inherit; color: var(--w-dim); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.lblBtn:hover { color: var(--w-fg); }
 .card { display: flex; flex-direction: column; gap: 8px; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--w-fs-sm); }
@@ -676,7 +679,8 @@ function chaosText (v: number): string {
 .pb b { color: var(--w-fg); font-weight: 400; }
 .pbOn { border-color: var(--w-gold); color: var(--w-gold); }
 .pbOn b { color: var(--w-gold-hi, var(--w-gold)); }
+.flag { display: inline-flex; align-items: center; gap: 3px; min-width: 22px; height: 20px; justify-content: center; padding: 0 4px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-faint); font-size: var(--w-fs-xs); cursor: pointer; }
+.flag:hover { color: var(--w-fg); }
+.flagOn { border-color: var(--w-gold); color: var(--w-gold-hi, var(--w-gold)); background: color-mix(in srgb, var(--w-gold) 14%, transparent); }
 .why { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.fold { border-top: 1px solid var(--w-line); padding-top: 6px; }
-.foldHead { font-size: var(--w-fs-xs); }
 </style>
