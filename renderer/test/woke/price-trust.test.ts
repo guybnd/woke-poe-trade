@@ -71,3 +71,18 @@ describe('snapshot prices, new categories and gear', () => {
     expect(items.filter(i => i.held)).toEqual([])
   })
 })
+
+describe('PoE 2', () => {
+  it('doubts no poe.ninja price: PoE 2 prices have no 7-day line', async () => {
+    const Data = await import('@/assets/data')
+    const { ninjaDoubt } = await import('@/web/woke/shared/price-trust')
+    expect(ninjaDoubt({ chaos: 0.4, graph: [], days: 7, category: 'currency' })).toEqual({ kind: 'thin', gaps: 7 })
+    Data.useGameData('poe2')
+    try {
+      expect(ninjaDoubt({ chaos: 0.4, graph: [], days: 7, category: 'currency' })).toBeNull()
+      expect(heldPrice(50, [], 7, 'currency')).toBeNull()
+    } finally {
+      Data.useGameData('poe1')
+    }
+  })
+})
