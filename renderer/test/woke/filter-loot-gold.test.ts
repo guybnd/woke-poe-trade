@@ -70,7 +70,7 @@ describe('gold on the Loot tab', () => {
     // The Gold sound switch turns every pile silent.
     const quiet = normalizeCurrency({ ...cfg, goldSound: false })
     expect(quiet.goldSound).toBe(false)
-    expect(normalizeCurrency({ ...cfg, goldSound: true }).goldSound).toBeUndefined()
+    expect(normalizeCurrency(JSON.parse('{"goldSound":true}')).goldSound).toBeUndefined()
     const doc = parseFilter(SEMI)
     applyCurrency(doc, quiet, lookup)
     for (const n of [600, 20000, 60000]) {
