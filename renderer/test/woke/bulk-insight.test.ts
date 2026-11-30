@@ -1,6 +1,6 @@
 // What sellers with enough stock ask per item on the exchange.
 import { describe, expect, it } from 'vitest'
-import { buildBulkInsight, bulkAmount, bulkSideWaiting, pickBulkMarket, bulkSpread, spreadText } from '@/web/woke/price-insight/bulk-insight'
+import { buildBulkInsight, bulkAmount, bulkSideWaiting, pickBulkMarket, bulkSpread, spreadText, dropJunkAsks } from '@/web/woke/price-insight/bulk-insight'
 import type { BulkListing } from '@/web/woke/price-insight/bulk-insight'
 
 let id = 0
@@ -172,5 +172,21 @@ describe('bulkSpread / spreadText (WOKEPOET-540)', () => {
   it('is on every built insight', () => {
     const insight = buildBulkInsight([offer(15, 50), offer(17, 50), offer(17, 50), offer(18, 50)], 1)!
     expect(insight.spread).toEqual({ low: 15, high: 18, most: 17 })
+  })
+})
+
+describe('dropJunkAsks', () => {
+  const offer = (exchangeAmount: number, itemAmount: number) => ({ exchangeAmount, itemAmount })
+  it('drops asks over 20× poe.ninja, the stray "1 div per chaos" notes', () => {
+    // Chaos for divines on the trade site (Covens, 2026-11-30): one real offer, the rest notes.
+    const listed = [offer(2, 240), offer(1, 1), offer(1, 1), offer(2, 1)]
+    const { kept, dropped } = dropJunkAsks(listed, 1 / 144)
+    expect(kept).toEqual([offer(2, 240)])
+    expect(dropped).toBe(3)
+  })
+  it('keeps everything without a poe.ninja price, and the same list when nothing is dropped', () => {
+    const listed = [offer(1, 1), offer(30, 1)]
+    expect(dropJunkAsks(listed, null)).toEqual({ kept: listed, dropped: 0 })
+    expect(dropJunkAsks(listed, 2).kept).toBe(listed)
   })
 })

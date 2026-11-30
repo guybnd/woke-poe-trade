@@ -65,7 +65,7 @@
       </template>
     </filters-block>
     <!-- woke: over the old results' toolbar, so the listings stay where they are. -->
-    <div v-if="!doSearch" class="flex justify-between items-center" :class="{ 'w-pc-search-row': resultsStale }">
+    <div v-if="!doSearch && !noLiveSearch" class="flex justify-between items-center" :class="{ 'w-pc-search-row': resultsStale }">
       <div class="flex" @mouseenter="handleSearchMouseenter" @mouseleave="cancelSearchHover">
         <!-- woke: a click drops the hover's pending search, or an edit made right after re-searches. -->
         <button class="btn w-pc-primary" :class="{ 'w-pc-glow': searchGlow }" @click="cancelSearchHover(); doSearch = true" style="min-width: 5rem;">{{ t('Search') }}</button>
@@ -278,6 +278,14 @@ export default defineComponent({
       return itemStats.value.some(onStrip) ? itemStats.value.filter(s => !onStrip(s)) : itemStats.value
     })
     const doSearch = ref(false)
+    // woke: chaos for divines trades in the game's Currency Exchange; the trade site's
+    // offers are mostly stray "1 div per chaos" notes, so a Chaos Orb never searches
+    // there (Guy's pick Z, WOKEPOET-768). Sync, so no search starts in between.
+    // Only while poe.ninja's verdict shows instead (ninjaHolds): with poe.ninja first off, or
+    // another league than poe.ninja's, a Chaos Orb searches as before.
+    const noLiveSearch = computed(() => widget.value.wokeNinjaFirst !== false &&
+      chaosOrbRow(props.item, poeninja.xchgRate.value) != null && readNinjaChaos(props.item) != null)
+    watch(doSearch, (on) => { if (on && noLiveSearch.value) doSearch.value = false }, { flush: 'sync' })
     let searchHover: ReturnType<typeof setTimeout> | undefined
     function cancelSearchHover () {
       clearTimeout(searchHover)
@@ -631,6 +639,7 @@ export default defineComponent({
       : apiToSatisfySearch(props.item, itemStats.value, itemFilters.value) === 'bulk'))
 
     return {
+      noLiveSearch,
       proposeSearchName,
       poeMode,
       poeOn,
