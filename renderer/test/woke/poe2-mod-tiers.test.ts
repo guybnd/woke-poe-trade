@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Poe2ModTiers, template, itemLineWording, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
-// @ts-expect-error plain .mjs build script
 import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate } from '../../scripts/build-poe2-mod-tiers.mjs'
 
 const file = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8')) as Poe2ModTierFile
