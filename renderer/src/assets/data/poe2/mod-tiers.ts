@@ -9,9 +9,9 @@
 // startup JS doesn't carry it.
 import { isPoe2Data } from '../index'
 
-type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number]
+type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 1]
 type EssenceRow = [gen: number, family: number, level: number, text: number, essence: number]
-type DesecratedRow = [gen: number, family: number, level: number, text: number, name: number]
+type DesecratedRow = [gen: number, family: number, level: number, text: number, name: number, tier: number, tiers: number]
 
 export interface Poe2ModTierFile {
   v: number
@@ -37,11 +37,16 @@ export interface Poe2Mod {
   level: number
   // "+(30-39) to maximum Life"; several lines joined by "\n".
   text: string
-  // Spawn weight on this kind of gear; 0 when unknown (flasks, charms).
+  // Spawn weight on this kind of gear; 0 when unknown (flasks, charms,
+  // jewels, some weapons) and for desecrated mods.
   weight: number
+  // The weight was borrowed from the nearest tier of its ladder.
+  guessed?: true
+  // Revealed from a desecrated mod, not rolled.
+  desecrated?: true
   // 1 is the best.
   tier: number
-  // How many tiers its kind has here.
+  // How many tiers its ladder has here.
   tiers: number
 }
 
@@ -71,14 +76,15 @@ const CLASS_OF: Record<string, (base: Poe2BaseInfo) => string> = {
 }
 
 export class Poe2ModTiers {
-  private readonly cache = new Map<string, Poe2Mod[]>()
+  private readonly rolled = new Map<string, Poe2Mod[]>()
+  private readonly revealed = new Map<string, Poe2Mod[]>()
 
   constructor (readonly file: Poe2ModTierFile) {}
 
   get built () { return this.file.built }
 
   // The kind of gear a base rolls as ("Helmets_str"), or null for one the data
-  // has no mods for (gems, currency, uniques' own bases still have their class).
+  // has no page for (gems, currency, the str/dex/int gloves, boots and helmets).
   kindOf (base: Poe2BaseInfo): string | null {
     const classes = this.file.classes
     // Jewels have a page per base: "Time-Lost Ruby" -> Time-Lost_Ruby.
@@ -99,14 +105,11 @@ export class Poe2ModTiers {
 
   // Every prefix and suffix that rolls on this kind of gear.
   mods (kind: string): Poe2Mod[] {
-    let out = this.cache.get(kind)
+    let out = this.rolled.get(kind)
     if (out) return out
     const c = this.file.classes[kind]
     if (!c) return []
     const { texts, words } = this.file
-    const counts = new Map<string, number>()
-    const groupKey = (m: ModRow) => `${m[0]}|${m[1]}|${template(texts[m[3]])}`
-    for (const m of c.mods) counts.set(groupKey(m), (counts.get(groupKey(m)) ?? 0) + 1)
     out = c.mods.map(m => ({
       name: words[m[4]],
       gen: genOf(m[0]),
@@ -114,28 +117,60 @@ export class Poe2ModTiers {
       level: m[2],
       text: texts[m[3]],
       weight: m[5],
+      ...(m[8] ? { guessed: true as const } : {}),
       tier: m[6],
-      tiers: counts.get(groupKey(m)) ?? 1
+      tiers: m[7]
     }))
-    this.cache.set(kind, out)
+    this.rolled.set(kind, out)
     return out
   }
 
-  // A mod by the name the advanced copy shows ({ Prefix Modifier "Impenetrable" ... }).
-  // A name can sit on more than one kind of mod; `gen` and `tier` narrow it.
-  find (kind: string, name: string, gen?: Poe2Gen, tier?: number): Poe2Mod | undefined {
-    const all = this.mods(kind).filter(m => m.name === name && (!gen || m.gen === gen))
-    return (tier != null ? all.find(m => m.tier === tier) : undefined) ?? all[0]
+  // The desecrated mods this kind of gear can reveal.
+  desecrated (kind: string): Poe2Mod[] {
+    let out = this.revealed.get(kind)
+    if (out) return out
+    const c = this.file.classes[kind]
+    if (!c) return []
+    const { texts, words } = this.file
+    out = c.desecrated.map(d => ({
+      name: words[d[4]],
+      gen: genOf(d[0]),
+      family: words[d[1]],
+      level: d[2],
+      text: texts[d[3]],
+      weight: 0,
+      desecrated: true as const,
+      tier: d[5],
+      tiers: d[6]
+    }))
+    this.revealed.set(kind, out)
+    return out
+  }
+
+  // A mod by the name the advanced copy shows ({ Prefix Modifier "Impenetrable"
+  // (Tier: 1) }), rolled or desecrated. A name can sit on more than one mod
+  // ("of Potency" twice on Time-Lost Diamonds): `gen`, `tier` and one of the
+  // item's lines under that header ("103(101-110)% increased Armour") narrow it.
+  find (kind: string, name: string, opts: { gen?: Poe2Gen, tier?: number, line?: string } = {}): Poe2Mod | undefined {
+    let all = [...this.mods(kind), ...this.desecrated(kind)]
+      .filter(m => m.name === name && (!opts.gen || m.gen === opts.gen))
+    if (opts.line != null && all.length > 1) {
+      const want = itemLineWording(opts.line)
+      const same = all.filter(m => m.text.split('\n').some(l => template(l) === want))
+      if (same.length) all = same
+    }
+    return (opts.tier != null ? all.find(m => m.tier === opts.tier) : undefined) ?? all[0]
   }
 
   // The chance one new mod of this gen rolls as `mod`, on an item of this level:
   // its weight over the weight of every mod of its gen the level allows. The
   // families already on the item (they can't roll again) come out of the pool.
-  // Null when the weights are unknown.
+  // Null when the weight is unknown. Mods of unknown weight can't be counted
+  // in the pool, so where a page has some the chance reads a little high.
   chance (kind: string, mod: Poe2Mod, itemLevel: number, taken: readonly string[] = []): number | null {
     if (!(mod.weight > 0)) return null
-    if (mod.level > itemLevel) return 0
     const skip = new Set(taken)
+    if (mod.level > itemLevel || skip.has(mod.family)) return 0
     let total = 0
     for (const m of this.mods(kind)) {
       if (m.gen === mod.gen && m.level <= itemLevel && !skip.has(m.family)) total += m.weight
@@ -153,20 +188,20 @@ export class Poe2ModTiers {
       .sort((a, b) => b[2] - a[2])
       .map(e => ({ essence: words[e[4]], gen, family, level: e[2], text: texts[e[3]] }))
   }
-
-  // The desecrated mods this kind of gear can reveal.
-  desecrated (kind: string): Array<Omit<Poe2Mod, 'weight' | 'tier' | 'tiers'>> {
-    const c = this.file.classes[kind]
-    if (!c) return []
-    const { texts, words } = this.file
-    return c.desecrated.map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]] }))
-  }
 }
 
-// A mod line's wording with its numbers taken out (as the build script groups
-// tiers).
+// A mod line's wording with its numbers taken out: "+(76-95) to Armour" and
+// "(-10--5)% reduced Cost" -> "# to Armour", "#% reduced Cost".
 export function template (text: string) {
-  return text.replace(/\+?\(-?[\d.]+-[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
+  return text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
+}
+
+// An item's advanced-copy line in the same form: "+70(70-86) to Armour
+// (desecrated)" -> "# to Armour".
+export function itemLineWording (line: string) {
+  return template(line
+    .replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
+    .replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1'))
 }
 
 let loading: Promise<Poe2ModTiers> | null = null

@@ -21,14 +21,16 @@
 //     cls: the base's item class in PoE 2's data ("Helmet")
 //     tag: the base tag that picks this page among the class's ("str_armour");
 //       items.ndjson lists it in the base's tags. Empty for one-page classes.
-//     mods: [gen, family, level, text, name, weight, tier]
+//     mods: [gen, family, level, text, name, weight, tier, tiers, guessed?]
 //       gen 1 prefix, 2 suffix. family: the mod's families joined by "+";
 //       mods of one family and gen exclude each other. weight: spawn weight
-//       on this kind of gear (0 on flasks and charms: poe2db gives none).
-//       tier: 1 is the best (highest level) of its gen, family and wording
-//       here, as the game's advanced copy numbers it.
+//       on this kind of gear; 0 when poe2db has none (flasks, charms, jewels,
+//       some weapons); guessed 1 when borrowed from the nearest tier of its
+//       ladder. tier: 1 is the best (highest level) of its ladder here (gen,
+//       family and mod id stem), as the game's advanced copy numbers it;
+//       tiers: how many the ladder has.
 //     essence: [gen, family, level, text, essence name]
-//     desecrated: [gen, family, level, text, name]
+//     desecrated: [gen, family, level, text, name, tier, tiers]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -95,35 +97,66 @@ export function plain (html) {
     .split('\n').map(l => l.trim()).filter(Boolean).join('\n')
 }
 
-// "?s=Data%5CMods%2FStrength1" -> "Strength1"
+// "?s=Data%5CMods%2FManaLeechLocal5" -> "ManaLeechLocal5"
 export function modId (hover) {
   const s = decodeURIComponent(String(hover ?? ''))
   const at = s.lastIndexOf('/')
   return at >= 0 ? s.slice(at + 1) : ''
 }
 
-// A mod line's wording with its numbers taken out, so "(46-50)% reduced
-// Duration of Bleeding on You" and "(8-12)% ..." are one kind.
-export function template (text) {
-  return text.replace(/\+?\(-?[\d.]+-[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
+// A tier ladder's id: the mod id without its tier number ("ManaLeechLocal5",
+// "LocalIncreasedPhysicalDamageReductionRatingPercent8_" -> ...Percent).
+// Wording can change between tiers ("Loads an additional bolt", "Loads 2
+// additional bolts"), the id stem doesn't.
+export function ladderOf (id) {
+  return id.replace(/[\d_]+$/, '')
 }
 
-// Tier 1 is the highest level of its kind on this kind of gear: same gen,
-// family and wording (one family can hold several stats, bleed and poison
-// duration both being ReducedAilmentDuration). rows: [gen, family, level,
-// text, ...]; the tier is pushed onto each row.
-export function addTiers (rows, textOf) {
+// A mod line's wording with its numbers taken out ("(-10--5)" too).
+export function template (text) {
+  return text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
+}
+
+// Lines poe2db shows for stats the game never prints
+// ("local jewel effect base radius [150]").
+const INTERNAL = /^[a-z][a-z0-9 %+_-]*\[[-\d, .]+\]$/
+
+// Tier 1 is the highest level of its ladder on this kind of gear. A ladder is
+// one gen and family, and within that the mods that share either their
+// wording or their mod id stem: one family can hold several stats (bleed and
+// poison duration are both ReducedAilmentDuration), the wording can change
+// between tiers ("an additional bolt", "2 additional bolts"), and so can the
+// id (rings' "of the Goliath" Strength). rows: [gen, family, level, ...];
+// ladder(row) and wording(row) give the stem and the wording. The tier and
+// the ladder's length are pushed onto each row; returns row -> its ladder.
+export function addTiers (rows, ladder, wording) {
+  const parent = rows.map((_, i) => i)
+  const root = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
+  const seen = new Map()
+  rows.forEach((m, i) => {
+    for (const key of [`s|${m[0]}|${m[1]}|${ladder(m)}`, `w|${m[0]}|${m[1]}|${wording(m)}`]) {
+      if (seen.has(key)) parent[root(i)] = root(seen.get(key))
+      else seen.set(key, i)
+    }
+  })
   const groups = new Map()
-  for (const m of rows) {
-    const key = `${m[0]}|${m[1]}|${template(textOf(m[3]))}`
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key).push(m)
-  }
+  rows.forEach((m, i) => {
+    const r = root(i)
+    if (!groups.has(r)) groups.set(r, [])
+    groups.get(r).push(m)
+  })
+  const of = new Map()
   for (const group of groups.values()) {
     group.sort((a, b) => b[2] - a[2])
-    group.forEach((m, i) => { m.push(i + 1) })
+    group.forEach((m, i) => { m.push(i + 1, group.length); of.set(m, group) })
   }
-  return rows
+  return of
+}
+
+// poe2db gives a weight as a string ("1000"). The number 1 is its stand-in
+// for a weight it couldn't work out for this page.
+export function weightOf (dropChance) {
+  return typeof dropChance === 'string' ? Number(dropChance) || 0 : null
 }
 
 async function main () {
@@ -144,34 +177,54 @@ async function main () {
   const texts = pool()
   const words = pool()
   const fam = m => words.id((m.ModFamilyList ?? []).join('+'))
+  const ladders = new Map()
   // [gen, family, level, text, name] for a prefix or suffix with wording.
   const row = (m, name) => {
     const gen = Number(m.ModGenerationTypeID)
-    const text = plain(m.str)
+    const text = plain(m.str).split('\n').filter(l => !INTERNAL.test(l)).join('\n')
     name = plain(name)
     if ((gen !== 1 && gen !== 2) || !text || !name) return null
-    return [gen, fam(m), Number(m.Level) || 1, texts.id(text), words.id(name)]
+    const r = [gen, fam(m), Number(m.Level) || 1, texts.id(text), words.id(name)]
+    ladders.set(r, ladderOf(modId(m.hover) || m.Code || text))
+    return r
   }
+  const wording = r => template(texts.list[r[3]])
+  const ladder = r => { const l = ladders.get(r); if (l == null) throw new Error("row without a ladder"); return l }
 
   const classes = {}
+  let guessed = 0
   for (const slug of slugs) {
     const view = modsView(await page(slug))
     if (!view || !Array.isArray(view.normal)) { console.warn(`no mods on ${slug}`); continue }
-    // Mods that never roll on their own (essence-only and the like) have no
-    // weight and no tier. Flask and charm pages give no weights at all: keep
-    // their mods, with weight 0 meaning unknown.
-    const weighted = view.normal.some(m => Number(m.DropChance) > 0)
+    // Mods with weight "0" never roll on their own (essence-only and the
+    // like): no tier. Mods poe2db has no weight for are kept; on a page with
+    // weights they borrow the nearest known weight of their ladder (flagged),
+    // and on a page without any (flasks, charms, jewels, some weapons) their
+    // weight is 0, meaning unknown.
     const mods = []
     for (const m of view.normal) {
-      const weight = Number(m.DropChance) || 0
-      if (weighted && !(weight > 0)) continue
+      const weight = weightOf(m.DropChance)
+      if (weight === 0) continue
       const r = row(m, m.Name)
-      if (r) mods.push([...r, weight])
+      if (r) { r.push(weight ?? -1); mods.push(r) }
     }
     if (!mods.length) { console.warn(`no rollable mods on ${slug}`); continue }
-    addTiers(mods, i => texts.list[i])
-    const essence = [...(view.essence ?? []), ...(view.perfect_essence ?? [])].map(m => row(m, m.Name)).filter(Boolean)
+    const ladderOfRow = addTiers(mods, ladder, wording)
+    const weighted = mods.some(m => m[5] > 0)
+    for (const m of mods) {
+      if (m[5] >= 0) continue
+      const kin = ladderOfRow.get(m).filter(k => k[5] > 0)
+        .sort((a, b) => Math.abs(a[2] - m[2]) - Math.abs(b[2] - m[2]))
+      if (weighted && kin.length) { m[5] = kin[0][5]; m.push(1); guessed++ } else m[5] = 0
+    }
+    // One row per essence and wording (poe2db repeats them per family), and
+    // only essences: the perfect bucket holds alloys too.
+    const seen = new Set()
+    const essence = [...(view.essence ?? []), ...(view.perfect_essence ?? [])]
+      .map(m => row(m, m.Name))
+      .filter(r => r && /\bEssence\b/.test(words.list[r[4]]) && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
     const desecrated = (view.desecrated ?? []).map(m => row(m, m.Name)).filter(Boolean)
+    addTiers(desecrated, ladder, wording)
     classes[slug] = {
       cls: String(view.opt?.ItemClassesCode ?? view.baseitem?.cn ?? ''),
       tag: String(view.opt?.tags ?? ''),
@@ -181,6 +234,7 @@ async function main () {
     }
     console.log(`${slug}: ${mods.length} mods${weighted ? '' : ' (no weights)'}, ${essence.length} essence, ${desecrated.length} desecrated`)
   }
+  console.log(`${guessed} weights borrowed from their ladder`)
 
   const out = JSON.stringify({ v: 1, source: 'poe2db.tw', built: new Date().toISOString().slice(0, 10), texts: texts.list, words: words.list, classes })
   mkdirSync(dirname(OUT), { recursive: true })
