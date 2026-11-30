@@ -165,6 +165,7 @@
 import { computed, h, inject, nextTick, onBeforeUnmount, shallowRef, watch, watchEffect } from 'vue'
 import type { ShallowRef } from 'vue'
 import { WIcon, WInfo, toast } from '../ui'
+import { coinSrc } from '../ui/coins'
 import { useFold } from '../ui/fold'
 import WRateChip from '../ui/WRateChip.vue'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
@@ -210,7 +211,7 @@ const PROP_ICON: Record<string, IconProps> = {
   'Quant': { src: '/images/increased.png', fallback: 'fas fa-arrow-up', title: '' },
   'Rarity': { item: 'Orb of Alchemy', fallback: 'fas fa-gem', title: '' },
   'Pack': { item: 'Bestiary Scarab of the Herd', fallback: 'fas fa-users', title: '' },
-  'Currency': { src: '/images/chaos.png', fallback: 'fas fa-coins', title: '' },
+  'Currency': { get src () { return coinSrc('chaos') }, fallback: 'fas fa-coins', title: '' },
   'Threads': { item: 'Ambush Scarab', fallback: 'fas fa-bug', title: '' },
   'Maps': { src: '/images/maps/normal.png', fallback: 'fas fa-map', title: '' },
   'Div cards': { item: 'Stacked Deck', fallback: 'fas fa-clone', title: '' }
@@ -218,7 +219,7 @@ const PROP_ICON: Record<string, IconProps> = {
 const MAP_ICON = '/images/maps/normal.png'
 // The farming goal buttons draw what they farm (Guy 2026-11-25: icons on chips).
 const GOAL_ICON: Partial<Record<FarmGoal, IconProps>> = {
-  currency: { src: '/images/chaos.png', fallback: 'fas fa-coins', title: '' },
+  currency: { get src () { return coinSrc('chaos') }, fallback: 'fas fa-coins', title: '' },
   atlas: { src: MAP_ICON, fallback: 'fas fa-map', title: '' }
 }
 

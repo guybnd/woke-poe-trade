@@ -70,25 +70,33 @@ export function windowTitleFor (configured: string, game: Game = active): string
   return t
 }
 
-// tasklist /V /FO CSV /NH lines: "Image","PID","Session","#","Mem","Status","User","CPU","Window title".
-export function gamesInTasklist (csv: string): Game[] {
+// One line per PathOfExile* process: "<exe path>\t<window title>". Both games
+// ship a PathOfExileSteam.exe, so the image name can't tell them apart. The
+// exact window title decides first (a PoE 2 install under a folder named
+// "Path of Exile" is still PoE 2); the exe's folder covers a game still
+// loading, with no window yet.
+export const PROCESS_LIST_COMMAND = 'Get-Process PathOfExile* -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Path + [char]9 + $_.MainWindowTitle }'
+
+export function gamesInProcessList (out: string): Game[] {
   const found = new Set<Game>()
-  for (const line of csv.split(/\r?\n/)) {
-    const cols = [...line.matchAll(/"((?:[^"]|"")*)"/g)].map(m => m[1])
-    if (cols.length < 9 || !/^pathofexile/i.test(cols[0])) continue
-    const game = gameOfTitle(cols[8])
+  for (const line of out.split(/\r?\n/)) {
+    const tab = line.indexOf('\t')
+    if (tab < 0) continue
+    const game = gameOfTitle(line.slice(tab + 1)) ?? gameOfPath(line.slice(0, tab).trim())
     if (game) found.add(game)
   }
   return [...found]
 }
 
-// Games with a window open now. Windows only; empty elsewhere or on error.
+// Games running now. Windows only; empty elsewhere or on error. Was
+// `tasklist /V`, which reads every window's title and took minutes on some
+// PCs, so auto never saw the game in time and stayed on the last one.
 export function runningGames (timeoutMs = 10_000): Promise<Game[]> {
   if (process.platform !== 'win32') return Promise.resolve([])
   return new Promise((resolve) => {
-    execFile('tasklist', ['/V', '/FI', 'IMAGENAME eq PathOfExile*', '/FO', 'CSV', '/NH'],
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', PROCESS_LIST_COMMAND],
       { windowsHide: true, timeout: timeoutMs }, (err, stdout) => {
-        resolve(err ? [] : gamesInTasklist(stdout))
+        resolve(err ? [] : gamesInProcessList(stdout))
       })
   })
 }
@@ -127,7 +135,7 @@ export function watchForOtherGame (opts: {
   }
   const start = () => {
     if (timer || done) return
-    timer = setInterval(() => { void check() }, opts.everyMs ?? 20_000)
+    timer = setInterval(() => { void check() }, opts.everyMs ?? 10_000)
   }
   opts.onAttach(stop)
   opts.onDetach(start)
