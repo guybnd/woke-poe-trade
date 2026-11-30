@@ -133,6 +133,12 @@ describe('Ctrl+Space mod tiers in PoE 2', () => {
     expect(cards.every(c => /Rings/.test(c.sub) && /Cold/.test(c.name))).toBe(true)
   })
 
+  it('a slot word that is a mod word reads as the mod', () => {
+    const es = lookup('maximum energy shield', ctx)
+    expect(es.some(c => c.name === '+# to maximum Energy Shield' && !/Shields/.test(c.sub.split(' · ')[2]))).toBe(true)
+    expect(lookup('flask charges', ctx).some(c => /Belts/.test(c.sub))).toBe(true)
+  })
+
   it('stays quiet on short or slot-only queries', () => {
     expect(lookup('li', ctx)).toEqual([])
     expect(lookup('ring', ctx)).toEqual([])

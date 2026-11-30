@@ -137,9 +137,13 @@ export function poe2ModTierLookup (data: Poe2ModTiers): Lookup {
       if (slot) slot.forEach(c => classes.add(c))
       else rest.push(w)
     }
+    // A slot word can be a mod word too ("energy shield", "flask charges",
+    // "with bows"): when every word finds a mod line as it is, that reading wins.
+    const whole = classes.size ? modQueryWords(all.join(' ')) : []
+    const asMods = whole.length ? groupsOf(data).filter(g => startsWords(g.words, whole)) : []
     const parts = modQueryWords(rest.join(' '))
-    if (!parts.length) return []
-    const hits = groupsOf(data).filter(g => (!classes.size || classes.has(g.cls)) && startsWords(g.words, parts))
+    if (!parts.length && !asMods.length) return []
+    const hits = asMods.length ? asMods : groupsOf(data).filter(g => (!classes.size || classes.has(g.cls)) && startsWords(g.words, parts))
     // One card per mod line: the kind of gear with the most tiers of it, the
     // rest named on the card.
     const byLine = new Map<string, Group[]>()
