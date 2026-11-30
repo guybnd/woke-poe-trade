@@ -449,7 +449,7 @@ const segs = computed<RulerSeg[]>(() => {
   if (!r.length) return []
   const faint = isFaint.value
   return segsOf(sc.value, starts.value, s => s === 0 ? (faint ? 'Faint' : '') : CSTEP_NAMES[s], s => s === 0 ? {} : r[s - 1].css)
-    .map(x => x.key === 0 ? { ...x, off: !faint, title: faint ? `Faint: under Small (${chaosText(starts.value[0])}), see-through` : `Under Small (${chaosText(starts.value[0])}): hidden` } : { ...x, off: r[x.key - 1].off, cur: x.key === shown.value, title: `${CSTEP_NAMES[x.key]} from ${chaosText(r[x.key - 1].at)}${r[x.key - 1].off ? ', turned off' : ''}` })
+    .map((x): RulerSeg => x.key === 0 ? { ...x, off: !faint, title: faint ? `Faint: under Small (${chaosText(starts.value[0])}), see-through` : `Under Small (${chaosText(starts.value[0])}): hidden` } : { ...x, off: r[x.key - 1].off, cur: x.key === shown.value, title: `${CSTEP_NAMES[x.key]} from ${chaosText(r[x.key - 1].at)}${r[x.key - 1].off ? ', turned off' : ''}` })
     .concat(squeezed.value)
 })
 // Steps Strictness squeezes out (Guy 2026-11-30): in their own slot at their
