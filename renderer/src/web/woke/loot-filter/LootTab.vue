@@ -16,7 +16,8 @@
           <WIcon v-if="k.art" :item="k.art" :ns="k.ns" :title="k.name" :fallback="k.fa" />
           <i v-else :class="[k.fa, $style.fa]" aria-hidden="true" />
           <span :class="$style.name">{{ k.name }}</span>
-          <span :class="$style.state">{{ stateOf(k.id) }}</span>
+          <span v-if="k.id === 'always' && stateOf(k.id)" :class="$style.state" :title="`${stateOf(k.id)} you set`"><i class="fas fa-user" aria-hidden="true" /> {{ stateOf(k.id) }}</span>
+          <span v-else :class="$style.state">{{ stateOf(k.id) }}</span>
         </button>
       </template>
     </nav>
