@@ -15,6 +15,7 @@ import { clearUndoToasts } from '../ui/layer'
 import { isTownLike } from '../campaign/log-parse'
 import { onGameLog } from '../shared/game-log'
 import { parseFilter, parseFilterCopy, serializeFilter } from './parse'
+import { settleDoc } from './match'
 import { composeFilter } from './compose'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -385,19 +386,19 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       }
     }
     priceMoved = c.outOfPlace
-    doc.value = c.doc
+    doc.value = settleDoc(c.doc)
     publishActiveFilter(api)
   }
 
   // The filter to compare the preview with: NeverSink as it came, or another
   // strictness level with all your changes on it.
   async function compareDoc (against: 'untouched' | number): Promise<FilterDoc | null> {
-    if (against === 'untouched') return baseText.value != null ? parseFilterCopy(baseText.value) : null
+    if (against === 'untouched') return baseText.value != null ? settleDoc(parseFilterCopy(baseText.value)) : null
     const ns = cfg().neversink
-    if (cfg().ownBase) return compose(ownBaseText(LEVEL_IDS[clampLevel(against)])).doc
+    if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)])).doc)
     if (!ns.on) return null
     const { text } = await readNeverSink(ns.version, against)
-    return compose(text).doc
+    return settleDoc(compose(text).doc)
   }
 
   // ---- prices ----
@@ -944,7 +945,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!gameFileStale.value) return null
     if (gameDoc.value) return gameDoc.value
     if (gameText != null) {
-      gameDoc.value = parseFilter(gameText)
+      gameDoc.value = settleDoc(parseFilter(gameText))
       gameText = null
       return gameDoc.value
     }
@@ -955,7 +956,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       hostRequest('filter-read', { dir: cfg().folder, name: outputName(cfg()) })
         .then(({ text }) => {
           if (seq !== gameSeq) return
-          gameDoc.value = parseFilter(text)
+          gameDoc.value = settleDoc(parseFilter(text))
           gameRead = 'idle'
         })
         .catch(() => {

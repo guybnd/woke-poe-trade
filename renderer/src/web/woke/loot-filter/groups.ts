@@ -48,6 +48,10 @@ export function groupName (type: string | null): string {
 export function buildTree (doc: FilterDoc): SectionNode[] {
   const sections: SectionNode[] = []
   const groups = new Map<string, GroupNode>()
+  // Lookups for the loop: a NeverSink copy has ~4800 blocks, and a tier's
+  // base list runs to hundreds of names (this runs on every rebuild).
+  const tiersOf = new Map<GroupNode, Map<string, TierNode>>()
+  const basesOf = new Map<TierNode, Set<string>>()
   for (const b of doc.blocks) {
     const type = b.type ?? `${UNTAGGED_PREFIX}${b.section}`
     let g = groups.get(type)
@@ -67,10 +71,13 @@ export function buildTree (doc: FilterDoc): SectionNode[] {
     g.blockCount++
     if (b.visibility !== 'Hide' && !b.disabled) g.hidden = false
     const tierKey = b.tier ?? `#${b.line}`
-    let t = g.tiers.find(x => x.tier === tierKey)
+    let tiers = tiersOf.get(g)
+    if (!tiers) tiersOf.set(g, tiers = new Map())
+    let t = tiers.get(tierKey)
     if (!t) {
       t = { tier: tierKey, blocks: [], bases: [], visibility: b.visibility, disabled: true }
       g.tiers.push(t)
+      tiers.set(tierKey, t)
     }
     t.blocks.push(b)
     if (!b.disabled) {
@@ -79,7 +86,13 @@ export function buildTree (doc: FilterDoc): SectionNode[] {
     }
     for (const c of b.conditions) {
       if (c.key === 'BaseType' && c.op === '==') {
-        for (const v of c.values) if (!t.bases.includes(v)) t.bases.push(v)
+        let seen = basesOf.get(t)
+        if (!seen) basesOf.set(t, seen = new Set())
+        for (const v of c.values) {
+          if (seen.has(v)) continue
+          seen.add(v)
+          t.bases.push(v)
+        }
       }
     }
   }
