@@ -177,7 +177,8 @@ export interface CurrencyItem {
   // The player typed the price.
   own?: boolean
   // An odd item poe.ninja has no price for at all (Facetor's Lens, Imprint,
-  // Scrying Orb): it shows at least Small (Guy 2026-11-27).
+  // Scrying Orb): it counts as 1c, so it shows at least Small while 1c clears
+  // the line (Guy 2026-11-30; it always showed before).
   free?: boolean
   // Hides from this strictness level up until you set a step or price.
   offFrom?: number
@@ -752,7 +753,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         chaos: (own ?? (priced ? p.chaos : p != null && p.chaos > 0 ? thinPrice(p.chaos, guess) : guess)) * (edits[name]?.mult ?? 1),
         est: own == null && (!priced || Boolean(p?.day1)),
         ...(own != null ? { own: true } : {}),
-        // No price at all: it always shows, as our fallback rule showed it.
+        // No price at all: it counts as 1c (shows while 1c clears the line).
         ...(own == null && !(p != null && p.chaos > 0) ? { free: true } : {}),
         full: 1
       })
@@ -1018,9 +1019,10 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // Always; Always shows every pile at least Small.
   const mode = itemMode(c, it)
   if (mode === 'off' && e?.supply !== 1 && !e?.min) return [null, null, null, null, null]
-  // A plain row that hides from a strictness level (rare jewels from Uber).
-  if (it.offFrom != null && c.level != null && c.level >= it.offFrom && e?.step == null && e?.price == null && e?.supply == null && !e?.min) return [null, null, null, null, null]
   const fx = fixedOf(it, e, mode)
+  // A set-step row that hides from a strictness level (rare jewels from Uber),
+  // unless you set it (a step, price, supply or Collecting).
+  if (fx != null && it.offFrom != null && c.level != null && c.level >= it.offFrom && e?.supply == null && !e?.min) return [null, null, null, null, null]
   if (fx != null && !(fx === 0 && mode === 'always')) return [1, 2, 3, 4, 5].map(s => s === fx ? 1 : null)
   const cut = sizeCutNow(it, c)
   const worth = cut < 1 ? { ...it, chaos: it.chaos * cut } : it
@@ -1031,7 +1033,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
   // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
   // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
-  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < EST_MIN) {
+  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < EST_MIN && c.estLine != null && worth.chaos >= c.estLine) {
     const at = minStack({ ...worth, chaos: EST_MIN }, stepStarts(c, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }

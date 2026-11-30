@@ -29,6 +29,9 @@ describe('high strictness hides', () => {
     expect(stepStarts(at(6), 'cardmap')[0]).toBeGreaterThan(EST_MIN)
     expect(stacksFor(it, at(6))[0]).toBe(4)
     expect(shows({ ...it, full: 1 }, 6)).toBe(false)
+    // A guess under the Semi-strict line means "hide" (white flask rows,
+    // NeverSink's hide tiers): not raised to 1c.
+    expect(stacksFor({ ...it, chaos: 0.1, full: 1 }, at(2))[0]).toBe(null)
   })
 
   it('an item with no price at all counts as 1c, not "always shows"', () => {
