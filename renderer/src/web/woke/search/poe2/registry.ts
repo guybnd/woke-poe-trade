@@ -47,6 +47,8 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('./sales'),
   // Map mods: waystone and precursor tablet mods.
   () => import('../../map-mods/poe2/search'),
+  // The passive tree: keystones, notables, ascendancy notables.
+  () => import('./tree'),
   // Loot filter: which step shows or hides an item.
   () => import('../../loot-filter/poe2/search')
 ]
