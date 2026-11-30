@@ -639,10 +639,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // A strictness the slider moved goes back too, without saving.
     const lvlBefore = levelUnsaved() ? cfg().neversink.level : null
     restoreSettings(to)
-    if (lvlBefore != null) setLevel(cfg().savedLevel!, { hold: true }).catch(() => {})
+    if (lvlBefore != null) setLevel(cfg().savedLevel!, { hold: true, keepMult: true }).catch(() => {})
     return () => {
       restoreSettings(before)
-      if (lvlBefore != null) setLevel(lvlBefore, { hold: true }).catch(() => {})
+      if (lvlBefore != null) setLevel(lvlBefore, { hold: true, keepMult: true }).catch(() => {})
     }
   }
 
@@ -791,7 +791,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // hold: the editor's slider (Guy 2026-11-30): loads the level so you see what
   // it changes, but leaves the file alone; Save + reload or Discard decides.
   let levelSwitch = 0
-  async function setLevel (level: number, opts: { auto?: boolean, hold?: boolean } = {}): Promise<(() => void) | null> {
+  async function setLevel (level: number, opts: { auto?: boolean, hold?: boolean, keepMult?: boolean } = {}): Promise<(() => void) | null> {
     const ns = cfg().neversink
     if (!levelsOn(cfg()) || switching.value) return null
     const profile = cfg().activeProfile
@@ -804,7 +804,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // was while the hotkeys and the ladder move the level: ours decides now.
     const cur = cfg().presets.currency
     const hadMult = cur.mult
-    cur.mult = null
+    // keepMult: Discard (and its Undo) put back the presets as saved, the
+    // multiplier with them; clearing it here would leave Unsaved on.
+    if (!opts.keepMult) cur.mult = null
     // Not saved: the multiplier comes back with the level (levelNotSwitched).
     const keep = () => { if (hadMult != null && cfg().activeProfile === profile && cur.mult == null) cur.mult = hadMult }
     await load()

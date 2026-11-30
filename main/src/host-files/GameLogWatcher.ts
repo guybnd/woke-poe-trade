@@ -5,11 +5,11 @@ import { app } from 'electron'
 import { findGameLogs } from '../woke/game-log-finder'
 import { ServerEvents } from '../server'
 import { Logger } from '../RemoteLogger'
-import { activeGame, gameInfo, gameOfPath, isOtherGamePath, logOfExe } from '../woke/game'
+import { activeGame, GAMES, gameOfPath, isOtherGamePath, logOfExe, type Game } from '../woke/game'
 
 // woke: in the active game's folder (game.ts), so PoE 2 looks in its own.
-export function possibleLogPaths (): string[] {
-  const { folder } = gameInfo()
+export function possibleLogPaths (game: Game = activeGame()): string[] {
+  const { folder } = GAMES[game]
   return (process.platform === 'win32') ? [
     `C:\\Program Files (x86)\\Grinding Gear Games\\${folder}\\logs\\Client.txt`,
     `C:\\Program Files (x86)\\Steam\\steamapps\\common\\${folder}\\logs\\Client.txt`

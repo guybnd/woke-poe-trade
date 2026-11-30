@@ -165,6 +165,10 @@ describe('relaunchArgs', () => {
     expect(relaunchArgs([...argv, NO_AUTO_INSTALL_ARG], false)).toEqual(['--no-updates'])
     expect(relaunchArgs([...argv, NO_AUTO_INSTALL_ARG], true)).toEqual(['--no-updates', NO_AUTO_INSTALL_ARG])
   })
+
+  it('drops --setup, so setup reopens for one restart only', () => {
+    expect(relaunchArgs([...argv, '--setup'], false)).toEqual(['--no-updates'])
+  })
 })
 
 describe('isSpawnFailure', () => {
