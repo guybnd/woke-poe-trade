@@ -241,6 +241,7 @@
 </template>
 
 <script setup lang="ts">
+import { LOOT_STEP_CSS } from './step-css'
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
@@ -321,7 +322,7 @@ const c = computed(() => props.config.presets.currency)
 // on the All loot line, a click opens Always on.
 const ownAll = computed(() => alwaysLists(c.value, props.store.currencyItems.value).shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
-const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
+const STEP_CSS = LOOT_STEP_CSS
 
 // The ruler hands back a price as shown (after Strictness); store it as yours.
 // The Gold ruler shows sizes after Strictness: take it off again.

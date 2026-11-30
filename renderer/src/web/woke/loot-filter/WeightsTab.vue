@@ -180,6 +180,7 @@ Only this profile. Your own rules, build rules and presets still win." />
 </template>
 
 <script setup lang="ts">
+import { GEAR_STEP_CSS } from './step-css'
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
 import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, ref, shallowRef, watch } from 'vue'
@@ -214,8 +215,8 @@ const emit = defineEmits<{ 'open-ranks': [] }>()
 const w = computed(() => props.config.presets.weights)
 // The game's label colour for each rarity.
 const TEXT_OF: Record<string, Colour> = { Rare: [255, 255, 119, 255], Magic: [136, 136, 255, 255], Normal: [200, 200, 200, 255] }
-// The steps' colours: Big is purple in the filter (red is kept for sure-profit drops).
-const STEP_CSS = ['#3a3a3a', '#8a8a8a', '#d8d877', '#29d2a0', '#a05ae6']
+// Gear's step colours (step-css.ts): Beam purple, as in the filter.
+const STEP_CSS = GEAR_STEP_CSS
 
 const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fromPoints(p).toPrecision(4))))
 // The line where Strictness puts it (store.lineLevel); drags set the saved

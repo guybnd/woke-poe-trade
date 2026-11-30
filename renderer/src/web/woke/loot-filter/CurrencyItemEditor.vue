@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { LOOT_STEP_CSS } from './step-css'
 import { computed } from 'vue'
 import StateChip from './StateChip.vue'
 import StyleEditor from './StyleEditor.vue'
@@ -64,7 +65,7 @@ const priceTip = computed(() => `Price: ${props.edit.price != null ? `yours, in 
 const canBe = computed(() => props.it.uniques ? canBeRows(props.it.uniques, props.it.chaos, props.edit.mult ?? 1, props.stepAt ?? (() => props.step)) : [])
 
 // The Loot tab's step colours.
-const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
+const STEP_CSS = LOOT_STEP_CSS
 const stepOptions = [
   { value: 'auto', label: 'Price decides', desc: 'Its price × stack picks the step.', dot: 'var(--w-gold)' },
   ...CSTEP_NAMES.map((n, i) => ({ value: String(i), label: n, desc: i === 0 ? 'Never shows in maps.' : `Always looks ${n}, whatever the price.`, dot: STEP_CSS[i], hollow: i === 0 }))

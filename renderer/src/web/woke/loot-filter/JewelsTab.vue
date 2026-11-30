@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { LOOT_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WIcon, WItemRow } from '../ui'
 import { CSTEP_NAMES, CURRENCY_TYPE, currencyItems, scaled, stacksFor, stepOfPile, withEdit } from './currency-weights'
@@ -38,7 +39,7 @@ import type { LootFilterWidget } from './widget'
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
 const emit = defineEmits<{ (e: 'open-rule', r: { type: string, tier: string }): void, (e: 'open-unique', name: string): void }>()
 
-const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
+const STEP_CSS = LOOT_STEP_CSS
 const open = ref(true)
 const c = computed(() => props.config.presets.currency)
 
