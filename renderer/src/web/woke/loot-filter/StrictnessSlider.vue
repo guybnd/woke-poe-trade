@@ -57,13 +57,12 @@ async function setLevel (n: number) {
   c.value.mult = null
   if (n === ns.level) { dragLvl.value = null; return }
   const auto = props.config.strictAuto
-  const wasPaused = auto.paused
   if (auto.on) auto.paused = true
   // Not saved (Guy 2026-11-30): the editor shows the new level and stays
   // open; its Unsaved bar has Save + reload and Discard.
   const undo = await props.store.setLevel(n, { hold: true }).catch(() => null)
   dragLvl.value = null
-  if (!undo) { auto.paused = wasPaused; return }
+  if (!undo) return
   // Said once a run (Guy's B2): what you set by hand stays where it is.
   if (mine.value && openAlways && !runNotes.overrides) {
     runNotes.overrides = true
