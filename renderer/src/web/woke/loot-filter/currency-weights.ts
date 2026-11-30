@@ -177,8 +177,11 @@ export interface CurrencyItem {
   // The player typed the price.
   own?: boolean
   // An odd item poe.ninja has no price for at all (Facetor's Lens, Imprint,
-  // Scrying Orb): it shows at least Small (Guy 2026-11-27).
+  // Scrying Orb): it counts as 1c, so it shows at least Small while 1c clears
+  // the line (Guy 2026-11-30; it always showed before).
   free?: boolean
+  // Hides from this strictness level up until you set a step or price.
+  offFrom?: number
   // No price now or last league: `chaos` is only a placeholder, shown as
   // "no price" (Guy's price audit, 2026-11-28).
   none?: true
@@ -653,7 +656,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     }
   }
   // A row of conditions with a guess or a fixed step (jewels, special gear).
-  const setRow = (r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, bts: string[], conds: FilterCondition[] }, type: string, bt: string) => {
+  const setRow = (r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, offFrom?: number, bts: string[], conds: FilterCondition[] }, type: string, bt: string) => {
     const own = edits[r.name]?.price
     seen.set(r.name, {
       name: r.name,
@@ -667,6 +670,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       full: 1,
       ...(r.fixed != null ? { fixed: r.fixed } : {}),
       ...(r.floor ? { floor: r.floor } : {}),
+      ...(r.offFrom != null ? { offFrom: r.offFrom } : {}),
       bt,
       bts: [...r.bts],
       conds: r.conds.map(x => ({ ...x, values: [...x.values] }))
@@ -749,7 +753,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         chaos: (own ?? (priced ? p.chaos : p != null && p.chaos > 0 ? thinPrice(p.chaos, guess) : guess)) * (edits[name]?.mult ?? 1),
         est: own == null && (!priced || Boolean(p?.day1)),
         ...(own != null ? { own: true } : {}),
-        // No price at all: it always shows, as our fallback rule showed it.
+        // No price at all: it counts as 1c (shows while 1c clears the line).
         ...(own == null && !(p != null && p.chaos > 0) ? { free: true } : {}),
         full: 1
       })
@@ -876,6 +880,10 @@ export function shownLevel (c: Pick<CurrencySettings, 'mult'>, strictness: strin
 // The min price a slot of the inventory has to be worth to show, by level
 // (Guy's pick F1, 2026-11-29): 0.2c at Semi-strict, about ×2.1 a level, so
 // at Uber plus a 1x1 shows from 4c and a 2x4 unique from 32c.
+// What a guessed price counts as at least (Guy 2026-11-30: unpriced = 1c).
+export const EST_MIN = 1
+// The level small gold piles hide from: Very strict.
+export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
@@ -910,7 +918,11 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
   if (c.slotV === 1) {
     const k = slotMult(shownLevel(c, strictness))
     const g = c.mult ?? strictMult(levelOf(strictness))
-    return { ...c, sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold: g === 1 ? c.gold : c.gold.map(v => Math.max(1, Math.round(v * g))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
+    const gold = g === 1 ? [...c.gold] : c.gold.map(v => Math.max(1, Math.round(v * g)))
+    // Small gold piles hide from Very strict up (Guy 2026-11-30): Small is
+    // squeezed out, so a pile under Normal's size hides.
+    if (shownLevel(c, strictness) >= GOLD_SMALL_OFF_FROM) gold[0] = gold[1]
+    return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
   }
   const m = c.mult ?? strictMult(levelOf(strictness))
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
@@ -1008,16 +1020,21 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   const mode = itemMode(c, it)
   if (mode === 'off' && e?.supply !== 1 && !e?.min) return [null, null, null, null, null]
   const fx = fixedOf(it, e, mode)
+  // A set-step row that hides from a strictness level (rare jewels from Uber),
+  // unless you set it (a step, price, supply or Collecting).
+  if (fx != null && it.offFrom != null && c.level != null && c.level >= it.offFrom && e?.supply == null && !e?.min) return [null, null, null, null, null]
   if (fx != null && !(fx === 0 && mode === 'always')) return [1, 2, 3, 4, 5].map(s => s === fx ? 1 : null)
   const cut = sizeCutNow(it, c)
   const worth = cut < 1 ? { ...it, chaos: it.chaos * cut } : it
   const out = it.type === 'gold' ? [...c.gold] as Array<number | null> : stepStarts(c, it.cat).map(at => minStack(worth, at, c.from[1]))
   // Per slot: under the min price a slot, no step shows (a 2x3 needs 6 times
   // Small's price), whatever its price says.
-  // A guess (no price yet) is held to the line before Strictness at most.
+  // A guess (no price yet, or a thin one) counts as at least 1c (Guy
+  // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
+  // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
   // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
-  if (c.slotV === 1 && it.est && c.estLine != null && it.type !== 'gold' && it.type !== 'maps') {
-    const at = minStack(worth, stepStarts({ ...c, line: c.estLine }, it.cat)[0], c.from[1])
+  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < EST_MIN && c.estLine != null && worth.chaos >= c.estLine) {
+    const at = minStack({ ...worth, chaos: EST_MIN }, stepStarts(c, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }
   // A guessed price never hides an item for its size, and a unique base is
@@ -1028,7 +1045,9 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
     const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
-  const supply = e?.supply ?? (it.free || mode === 'always' ? 1 : null)
+  // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
+  // at least Small while 1c clears the line, and hides past it.
+  const supply = e?.supply ?? (mode === 'always' || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)
@@ -1094,6 +1113,27 @@ export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<
 // The steps off in a section: its own when it sets them, else its page's,
 // else every page's (Guy 2026-11-28).
 export const stepsOffIn = (c: Pick<CurrencySettings, 'offBy'>, cat: string): number[] => c.offBy?.[cat] ?? c.offBy?.[kindOf(cat)] ?? c.offBy?.all ?? []
+
+const LOOT_KINDS = new Set<string>(['currency', 'gold', 'fragments', 'cards', 'uniques', 'gems', 'maps', 'jewels', 'league', 'special', 'flasks'])
+// Step s turned off (or on) at key ('all', a page or a section), and in
+// every page and section under it that sets its own steps (Guy 2026-11-30:
+// Normal off on All loot left single tattoos on Normal through the Tattoos
+// section's own list). A list left the same as the one above it is dropped,
+// so it follows again.
+export function stepDown (offBy: Readonly<Record<string, readonly number[]>>, key: string, s: number, off: boolean): Record<string, number[]> {
+  const next: Record<string, number[]> = Object.fromEntries(Object.entries(offBy).map(([k, v]) => [k, [...v]]))
+  if (!next[key]) next[key] = [...(key === 'all' ? [] : LOOT_KINDS.has(key) ? next.all ?? [] : next[kindOf(key)] ?? next.all ?? [])]
+  const page = (k: string) => LOOT_KINDS.has(k)
+  const under = (k: string) => k === key || key === 'all' || (LOOT_KINDS.has(key) && k !== 'all' && !page(k) && kindOf(k) === key)
+  for (const k of Object.keys(next)) {
+    if (!under(k)) continue
+    const list = next[k].filter(x => x !== s)
+    if (off) list.push(s)
+    next[k] = list.sort((a, b) => a - b)
+  }
+  const above = (k: string): number[] => (page(k) ? undefined : next[kindOf(k)]) ?? next.all ?? []
+  return Object.fromEntries(Object.entries(next).filter(([k, v]) => k === 'all' || !under(k) || v.join() !== above(k).join()))
+}
 
 // The step a pile of `stack` gets: Hidden when it lands on a step turned off.
 export function stepOfPile (stacks: ReadonlyArray<number | null>, stack: number, off: readonly number[] = []): CStep {
