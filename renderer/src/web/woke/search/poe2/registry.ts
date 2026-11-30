@@ -48,7 +48,9 @@ export const POE2_PROVIDERS: Loader[] = [
   // Map mods: waystone and precursor tablet mods.
   () => import('../../map-mods/poe2/search'),
   // The passive tree: keystones, notables, ascendancy notables.
-  () => import('./tree')
+  () => import('./tree'),
+  // Campaign zones: act, level, suggested levels, the route's steps there.
+  () => import('./campaign')
 ]
 
 const loaded = shallowRef<readonly Poe2SearchProvider[] | null>(null)

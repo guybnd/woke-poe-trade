@@ -1,0 +1,1076 @@
+{
+ "source": "Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/93bf01f1cea3b974bbe8db3e43abadcf5ec48adf; areas from RePoE PoE 2 WorldAreas",
+ "commit": "93bf01f1cea3b974bbe8db3e43abadcf5ec48adf",
+ "start": [
+  "G1_1",
+  "G1_town"
+ ],
+ "areas": {
+  "G1_1": [
+   "The Riverbank",
+   1,
+   1,
+   false,
+   false,
+   "G1_town",
+   []
+  ],
+  "G1_town": [
+   "Clearfell Encampment",
+   1,
+   15,
+   true,
+   true,
+   null,
+   []
+  ],
+  "G1_2": [
+   "Clearfell",
+   1,
+   2,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_3": [
+   "Mud Burrow",
+   1,
+   3,
+   false,
+   false,
+   "G1_town",
+   []
+  ],
+  "G1_4": [
+   "The Grelwood",
+   1,
+   4,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_5": [
+   "The Red Vale",
+   1,
+   5,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_6": [
+   "The Grim Tangle",
+   1,
+   6,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_7": [
+   "Cemetery of the Eternals",
+   1,
+   7,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_8": [
+   "Mausoleum of the Praetor",
+   1,
+   8,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_9": [
+   "Tomb of the Consort",
+   1,
+   8,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_10": [
+   "Root Hollow",
+   1,
+   15,
+   false,
+   false,
+   "G1_town",
+   []
+  ],
+  "G1_11": [
+   "Hunting Grounds",
+   1,
+   10,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_12": [
+   "Freythorn",
+   1,
+   11,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_13_1": [
+   "Ogham Farmlands",
+   1,
+   12,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_13_2": [
+   "Ogham Village",
+   1,
+   13,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_14": [
+   "The Manor Ramparts",
+   1,
+   14,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G1_15": [
+   "Ogham Manor",
+   1,
+   15,
+   false,
+   true,
+   "G1_town",
+   []
+  ],
+  "G2_1": [
+   "Vastiri Outskirts",
+   2,
+   16,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_town": [
+   "The Ardura Caravan",
+   2,
+   32,
+   true,
+   true,
+   null,
+   []
+  ],
+  "G2_2": [
+   "Traitor's Passage",
+   2,
+   19,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_3a": [
+   "The Halani Gates",
+   2,
+   20,
+   false,
+   false,
+   "G2_town",
+   []
+  ],
+  "G2_3": [
+   "The Halani Gates",
+   2,
+   20,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_4_1": [
+   "Keth",
+   2,
+   21,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_4_2": [
+   "The Lost City",
+   2,
+   22,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_4_3": [
+   "Buried Shrines",
+   2,
+   23,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_5_1": [
+   "Mastodon Badlands",
+   2,
+   21,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_5_2": [
+   "The Bone Pits",
+   2,
+   22,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_6": [
+   "Valley of the Titans",
+   2,
+   21,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_7": [
+   "The Titan Grotto",
+   2,
+   22,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_8": [
+   "Deshar",
+   2,
+   28,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_9_1": [
+   "Path of Mourning",
+   2,
+   29,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_9_2": [
+   "The Spires of Deshar",
+   2,
+   30,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_10_1": [
+   "Mawdun Quarry",
+   2,
+   17,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_10_2": [
+   "Mawdun Mine",
+   2,
+   18,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_12": [
+   "Dreadnought",
+   2,
+   31,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G2_13": [
+   "Trial of the Sekhemas",
+   2,
+   22,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "ExpeditionSubArea_Kalguur_Act2": [
+   "Skull of the Titan",
+   2,
+   28,
+   false,
+   true,
+   "G2_town",
+   []
+  ],
+  "G3_1": [
+   "Sandswept Marsh",
+   3,
+   33,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_town": [
+   "Ziggurat Encampment",
+   3,
+   44,
+   true,
+   true,
+   null,
+   []
+  ],
+  "G3_2_1": [
+   "Infested Barrens",
+   3,
+   35,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_2_2": [
+   "The Matlan Waterways",
+   3,
+   39,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_4": [
+   "The Venom Crypts",
+   3,
+   35,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_3": [
+   "Jungle Ruins",
+   3,
+   34,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_5": [
+   "Chimeral Wetlands",
+   3,
+   36,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_6_1": [
+   "Jiquani's Machinarium",
+   3,
+   37,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_6_2": [
+   "Jiquani's Sanctum",
+   3,
+   38,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_7": [
+   "The Azak Bog",
+   3,
+   40,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_8": [
+   "The Drowned City",
+   3,
+   40,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_9": [
+   "The Molten Vault",
+   3,
+   41,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_10_Airlock": [
+   "The Temple of Chaos",
+   3,
+   38,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_11": [
+   "Apex of Filth",
+   3,
+   41,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_12": [
+   "Temple of Kopec",
+   3,
+   42,
+   false,
+   false,
+   "G3_town",
+   []
+  ],
+  "G3_14": [
+   "Utzaal",
+   3,
+   43,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_16": [
+   "Aggorat",
+   3,
+   44,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G3_17": [
+   "The Black Chambers",
+   3,
+   45,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "ExpeditionSubArea_Kalguur_Act3": [
+   "Mystic Refuge",
+   3,
+   35,
+   false,
+   true,
+   "G3_town",
+   []
+  ],
+  "G4_town": [
+   "Kingsmarch",
+   4,
+   53,
+   true,
+   true,
+   null,
+   []
+  ],
+  "G4_1_1": [
+   "Isle of Kin",
+   4,
+   46,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_1_2": [
+   "Volcanic Warrens",
+   4,
+   47,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_2_1": [
+   "Kedge Bay",
+   4,
+   46,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_2_2": [
+   "Journey's End",
+   4,
+   47,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_3_1": [
+   "Whakapanu Island",
+   4,
+   46,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_3_2": [
+   "Singing Caverns",
+   4,
+   47,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_4_1": [
+   "Eye of Hinekora",
+   4,
+   46,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_4_2": [
+   "Halls of the Dead",
+   4,
+   47,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_4_3": [
+   "Trial of the Ancestors",
+   4,
+   51,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_5_1": [
+   "Abandoned Prison",
+   4,
+   46,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_5_2": [
+   "Solitary Confinement",
+   4,
+   47,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_7": [
+   "Shrike Island",
+   4,
+   46,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_8a": [
+   "Arastas",
+   4,
+   52,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_8b": [
+   "Arastas",
+   4,
+   52,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_10": [
+   "The Excavation",
+   4,
+   52,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_11_1a": [
+   "Ngakanu",
+   4,
+   53,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_11_1b": [
+   "Ngakanu",
+   4,
+   53,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_11_2": [
+   "Heart of the Tribe",
+   4,
+   53,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "G4_13": [
+   "Plunder's Point",
+   4,
+   53,
+   false,
+   true,
+   "G4_town",
+   []
+  ],
+  "P1_Town": [
+   "The Refuge",
+   21,
+   64,
+   true,
+   true,
+   null,
+   []
+  ],
+  "P1_1": [
+   "Scorched Farmlands",
+   21,
+   54,
+   false,
+   true,
+   "P1_Town",
+   []
+  ],
+  "P1_2": [
+   "Stones of Serle",
+   21,
+   54,
+   false,
+   true,
+   "P1_Town",
+   []
+  ],
+  "P1_3": [
+   "The Blackwood",
+   21,
+   55,
+   false,
+   true,
+   "P1_Town",
+   []
+  ],
+  "P1_4": [
+   "Holten",
+   21,
+   55,
+   false,
+   true,
+   "P1_Town",
+   []
+  ],
+  "P1_5": [
+   "Wolvenhold",
+   21,
+   56,
+   false,
+   true,
+   "P1_Town",
+   []
+  ],
+  "P1_6": [
+   "Holten Estate",
+   21,
+   56,
+   false,
+   true,
+   "P1_Town",
+   []
+  ],
+  "P2_Town": [
+   "The Khari Bazaar",
+   22,
+   64,
+   true,
+   true,
+   null,
+   []
+  ],
+  "P2_1": [
+   "The Khari Crossing",
+   22,
+   54,
+   false,
+   false,
+   "P2_Town",
+   []
+  ],
+  "P2_2": [
+   "Pools of Khatal",
+   22,
+   55,
+   false,
+   true,
+   "P2_Town",
+   []
+  ],
+  "P2_3": [
+   "Sel Khari Sanctuary",
+   22,
+   55,
+   false,
+   true,
+   "P2_Town",
+   []
+  ],
+  "P2_5": [
+   "The Galai Gates",
+   22,
+   56,
+   false,
+   true,
+   "P2_Town",
+   []
+  ],
+  "P2_6": [
+   "Qimah",
+   22,
+   56,
+   false,
+   true,
+   "P2_Town",
+   []
+  ],
+  "P2_7": [
+   "Qimah Reservoir",
+   22,
+   56,
+   false,
+   true,
+   "P2_Town",
+   []
+  ],
+  "P3_Town": [
+   "The Glade",
+   23,
+   64,
+   true,
+   true,
+   null,
+   []
+  ],
+  "P3_1": [
+   "Ashen Forest",
+   23,
+   54,
+   false,
+   false,
+   "P3_Town",
+   []
+  ],
+  "P3_2": [
+   "Kriar Village",
+   23,
+   54,
+   false,
+   true,
+   "P3_Town",
+   []
+  ],
+  "P3_3": [
+   "Glacial Tarn",
+   23,
+   55,
+   false,
+   true,
+   "P3_Town",
+   []
+  ],
+  "P3_4": [
+   "Howling Caves",
+   23,
+   55,
+   false,
+   true,
+   "P3_Town",
+   []
+  ],
+  "P3_5": [
+   "Kriar Peaks",
+   23,
+   56,
+   false,
+   true,
+   "P3_Town",
+   []
+  ],
+  "P3_6": [
+   "Etched Ravine",
+   23,
+   56,
+   false,
+   true,
+   "P3_Town",
+   []
+  ],
+  "P3_7": [
+   "The Cuachic Vault",
+   23,
+   56,
+   false,
+   true,
+   "P3_Town",
+   []
+  ],
+  "G_Endgame_Town": [
+   "The Ziggurat Refuge",
+   0,
+   65,
+   true,
+   true,
+   null,
+   []
+  ]
+ },
+ "recommend": {
+  "G1_2": [
+   2,
+   2
+  ],
+  "G1_4": [
+   2,
+   2
+  ],
+  "G1_5": [
+   2,
+   4
+  ],
+  "G1_6": [
+   4,
+   5
+  ],
+  "G1_7": [
+   5,
+   6
+  ],
+  "G1_8": [
+   7,
+   7
+  ],
+  "G1_9": [
+   6,
+   7
+  ],
+  "G1_11": [
+   7,
+   8
+  ],
+  "G1_12": [
+   9,
+   10
+  ],
+  "G1_13_1": [
+   8,
+   9
+  ],
+  "G1_13_2": [
+   10,
+   11
+  ],
+  "G1_14": [
+   11,
+   12
+  ],
+  "G2_4_2": [
+   19,
+   20
+  ],
+  "G2_4_3": [
+   20,
+   21
+  ],
+  "G2_8": [
+   24,
+   25
+  ],
+  "G2_9_1": [
+   25,
+   26
+  ],
+  "G2_9_2": [
+   26,
+   27
+  ],
+  "G3_2_1": [
+   31,
+   32
+  ],
+  "G3_2_2": [
+   34,
+   35
+  ],
+  "G3_4": [
+   30,
+   31
+  ],
+  "G3_3": [
+   29,
+   30
+  ],
+  "G3_5": [
+   32,
+   33
+  ],
+  "G3_6_1": [
+   33,
+   33
+  ],
+  "G3_6_2": [
+   33,
+   34
+  ],
+  "G3_7": [
+   35,
+   36
+  ],
+  "G3_8": [
+   36,
+   36
+  ],
+  "G3_9": [
+   37,
+   37
+  ],
+  "G3_11": [
+   36,
+   37
+  ],
+  "G3_12": [
+   37,
+   38
+  ],
+  "G3_14": [
+   38,
+   39
+  ],
+  "G3_16": [
+   39,
+   40
+  ],
+  "G3_17": [
+   40,
+   41
+  ],
+  "G4_3_1": [
+   43,
+   43
+  ],
+  "G4_3_2": [
+   43,
+   43
+  ],
+  "G4_4_1": [
+   45,
+   46
+  ],
+  "G4_4_2": [
+   46,
+   47
+  ],
+  "G4_5_1": [
+   43,
+   44
+  ],
+  "G4_5_2": [
+   44,
+   44
+  ],
+  "G4_7": [
+   44,
+   45
+  ],
+  "G4_8b": [
+   47,
+   47
+  ],
+  "G4_10": [
+   47,
+   48
+  ],
+  "G4_11_1b": [
+   48,
+   48
+  ],
+  "G4_11_2": [
+   49,
+   49
+  ]
+ },
+ "route": "#section Act 1\nKill {kill|The Bloated Miller}\nEnter {enter|G1_town}\n{generic|Renly}: {quest_text|Uncut Skill Gem} → enter {enter|G1_2}\n#sub Info: optional rewards {quest_text|Exalted Orb} {quest_text|Uncut Skill Gem} {quest_text|rune} {quest_text|Jeweller's Orb}\n#sub How to: use world-map for guidance\nKill {kill|Beira} → enter {enter|G1_4}\n#sub Optional: {quest_text|Uncut Skill Gem} in mysterious camp\n#sub Optional: {quest_text|Uncut Skill Gem} {arena|Devourer} in {area|G1_3}\n#sub {quest_text|Uncut Support Gem} from {generic|Renly} (reward)\nFollow 2: glow-roots to get {waypoint_get}\n#sub Optional: Ward rune: league → {quest_text|Uncut Skill Gem} {arena|Bramble}\n#sub Optional: Flasks + {quest_text|Uncut Support Gem} {quest_text|witch} in hut\n#sub Mushrooms to {area|G1_6}: {waypoint_get}\nFollow river upstream: {enter|G1_5}\nClear {quest_text|3 obelisks} for {quest_text|3 runes}\n#sub Optional: Atk weapons in refined arms\n{portal|set} to {enter|G1_town}\n{generic|Renly}: {quest_text|runed spikes}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{waypoint|G1_4}\nBreak the 3 runic seals\n{portal|set} to {enter|G1_town}\n{generic|Una}\n{waypoint|G1_6}\nReach {enter|G1_7}\n#sub Optional: {quest_text|Uncut Skill Gem} league → {quest_text|Uncut Support Gem} {arena|Rotten Druid}\nActivate the {waypoint_get} and checkpoint\n#sub Optional: {quest_text|ring} in ancient ruin (edge)\nEnter {enter|G1_9}\nKill {kill|Asinia} {quest_text|(key piece)}\n#sub Optional: {quest_text|Artificer's Orb} league\n#sub Optional: {quest_text|Uncut Support Gem} {quest_text|knight} in treasure\nEnter {enter|G1_7}\nEnter {enter|G1_8}\n#sub Optional: {quest_text|ring} in ancient ruin (edge)\nKill {kill|Draven} {quest_text|(key piece)}\n#sub Optional: {quest_text|Regal Orb} league → {quest_text|Uncut Support Gem} in forg. riches\nEnter {enter|G1_7}\nCheckpoint-travel to {waypoint_get}, open gate\n#sub When it opens, esc: respawn\n#ifdef LEAGUE_START\nKill {kill|Lachlann} {quest_text|(ring)}\n#endif\n#ifdef LEAGUE_START\n{portal|set} to {enter|G1_town}\n#endif\n#ifndef LEAGUE_START\nKill {kill|Lachlann} → leave {quest_text|ring}\n#endif\n#ifndef LEAGUE_START\nEnter {enter|G1_11}\n#endif\n#ifdef LEAGUE_START\n{generic|Una}: {quest_text|hooded one}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#ifdef LEAGUE_START\n{waypoint|G1_11}\n#endif\n2 tasks along the edge\n#sub Optional: {quest_text|Exalted Orb} league → {quest_text|Uncut Support Gem} {quest_text|dryad} → {quest_text|Uncut Skill Gem} ritual\n#sub {area|G1_13_1}: {waypoint_get}\n#sub Kill {kill|Crowbell} {quest_text|(book)}\nFollow edge: {enter|G1_12}\n{waypoint|G1_13_1}\nRoad points to home {quest_text|(lute)}\n#sub Then: follow one of the roads\n#sub Optional: {quest_text|Uncut Skill Gem} in crop circle\nFollow road: {enter|G1_13_2}\n{waypoint|G1_town}\n{generic|Una}: {quest_text|book}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{waypoint|G1_12}\nFind & clear 3 rituals\n#sub Optional: {quest_text|Uncut Support Gem} league\n#sub Cleared rituals point to next\nClear {arena|Ritual} {quest_text|(skull)}\n#ifdef LEAGUE_START\n{portal|set} to {enter|G1_town}\n#endif\n#ifndef LEAGUE_START\n{waypoint|G1_13_2}\n#endif\n#ifdef LEAGUE_START\n{generic|Finn}: ele-res charm\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#ifdef LEAGUE_START\n{waypoint|G1_13_2}\n#endif\n#ifdef LEAGUE_START\nFollow road to workshop\n#endif\n#ifdef LEAGUE_START\n#sub Get {quest_text|tools} + {quest_text|chest}: {quest_text|Artificer's Orb} + {quest_text|rune}\n#endif\nFind & kill {kill|The Executioner}\n#ifndef LEAGUE_START\n#sub Optional: {quest_text|rune} + {quest_text|Artificer's Orb}: follow road to shop\n#endif\n#ifdef LEAGUE_START\n{generic|Leitis} → {portal|set} to {enter|G1_town}\n#endif\n#ifndef LEAGUE_START\n{generic|Leitis} → enter {enter|G1_14}\n#endif\n#ifdef LEAGUE_START\n{generic|Leitis}: {quest_text|Uncut Skill Gem}\n#endif\n#ifdef LEAGUE_START\n{generic|Renly}: {quest_text|rune} + {quest_text|bench}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#ifdef LEAGUE_START\n{waypoint|G1_14}\n#endif\nFollow inner edge: {enter|G1_15}\n#sub Optional: {quest_text|Uncut Skill Gem} league\n#sub Optional: {quest_text|Uncut Support Gem} in gallows (outer edge)\nFloor 1: kill {kill|Candlemass}\n#sub Optional: Alch orb: league\nFloor 3: kill {kill|Geonor}\n#ifdef LEAGUE_START\nEnter {enter|G1_town}\n#endif\n#ifndef LEAGUE_START\n{portal|set} to {enter|G1_town}\n#endif\n#ifndef LEAGUE_START\n{generic|Leitis}: {quest_text|Uncut Skill Gem}\n#endif\n#ifndef LEAGUE_START\n#sub Optional: {generic|Renly}: trade {quest_text|rune} for {quest_text|rune}\n#endif\n{generic|Hooded One}: {enter|G2_1}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#section Act 2\nKill {kill|Rathbreaker} → {portal|set} out\n#sub Optional: {quest_text|Uncut Spirit Gem} league → {quest_text|Uncut Support Gem} in raided camp\n#sub Follow spear-lines to bone passage\n{generic|Zarka}: {quest_text|Uncut Skill Gem} → enter {enter|G2_town}\n{generic|Hooded One}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{generic|Asala}\nDesert map: {enter|G2_10_1}\nReach {enter|G2_10_2}\n#sub Optional: {quest_text|Artificer's Orb} in war cache (edge)\nGo {dir|0} / {dir|45}: kill {kill|Rudja}\n#sub Optional: {quest_text|Exalted Orb} league\n{generic|Risu} → {portal|set} to {enter|G2_town}\n{generic|Risu} → {generic|Asala}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nDesert map: {enter|G2_2}\nReach intersection\n#sub Optional: {quest_text|Uncut Skill Gem} in bell chest\n{quest_text|ascend} early? follow parchment\n#sub Then kill {kill|Balbala} {quest_text|(trial key)}\nFollow blank walls: {enter|G2_3}\nKill {kill|Jamanra} → use arena stairs\n#sub Optional: {quest_text|Gemcutter's Prism} league → {quest_text|atk weap} in tent\nFind → {portal|set} to {enter|G2_town}\n{generic|Zarka}: {quest_text|Uncut Skill Gem} → {generic|Asala}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nIf you want to {quest_text|ascend} early\n#sub Desert map: {area|G2_13}\nDesert map: {enter|G2_5_1}\nLightless passage: {waypoint_get}\n#sub Optional: {quest_text|Jeweller's Orb} league → {quest_text|Uncut Support Gem} in fossil\n#sub Optional: Jawbone: abyss\n#sub Follow cracks in ground\nEnter {enter|G2_5_2}\nKill hyenas {quest_text|(relic)}\nKill {kill|Ekbab} {quest_text|(tusks)}\n{portal|set} to {enter|G2_town}\n{generic|Zarka}: {quest_text|Uncut Support Gem}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nDesert map: {enter|G2_4_1}\nFollow & kill serpents {quest_text|(relic)}\n#sub Optional: Amulet: check 2 arena stairs\nSerpents lead to {arena|Kabala} {quest_text|(book)}\nEnter {enter|G2_4_2} (far end of zone)\nReach {enter|G2_4_3}\n#sub Optional: {quest_text|Uncut Spirit Gem} in tomb → jewel from {quest_text|scarab}\n#sub 1st corridor shows gen. direction\n#sub Find v-shaped bridge along edge\nFind arena heart of keth: kill {kill|Azarian}\n#sub Optional: Resist {quest_text|ring} + {quest_text|rune} in elem. offering\n{generic|Halani}: {quest_text|cinder} → {generic|Halani}: {quest_text|essence}\n{portal|set} to {enter|G2_town}\n{generic|Zarka}: {quest_text|Uncut Support Gem}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nDesert map: {enter|G2_6}\nTraverse 3 canyons for 2 tasks\n#sub Optional: Gnawed rib: abyss\n#sub {quest_text|seals} at the end of each canyon\n#sub Find {waypoint_get} + use {quest_text|relics} in 1 canyon\nEnter {enter|G2_7}\nKill {kill|Zalmarath} {quest_text|(ruby)}\n#sub Optional: {quest_text|Uncut Support Gem} league → {quest_text|rune} in sword\n{portal|set} to {enter|G2_town}\n{generic|Zarka}: {quest_text|Uncut Support Gem} + {quest_text|horn} → {generic|Asala}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nDesert map: {enter|G2_2}\nSound the horn\n{generic|Asala} → desert map: {enter|G2_8}\n{quest_text|ascend} late?: find corpses\n#sub Optional: {quest_text|Artificer's Orb} in side-path nearby\n#sub Then kill vultures {quest_text|(trial key)}\nFind {quest_text|dekhara} for {quest_text|letter}\nEnter {enter|G2_9_1}\nReach {enter|G2_9_2}\n#ifdef LEAGUE_START\n#sub Optional: Dmg issues?: {waypoint_get} to town\n#endif\n#sub {quest_text|book}: give {quest_text|letter} to shambrin\n#sub Optional: {quest_text|Uncut Support Gem} + {quest_text|items} in hushed urn\nFind 2: sister statue → {arena|Tor Gul}\n#sub Statue: g-pattern on map\n#sub {arena|Tor Gul}: far end of zone\n{portal|set} to {enter|G2_town}\n{quest_text|book}: give {quest_text|letter} to shambrin\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{quest_text|ascend} late?: {generic|Zarka} → {generic|Asala}\n#sub Desert map: {area|G2_13}\nDesert map: {enter|G2_12}\nKill {kill|Jamanra} → {generic|Asala}\n{portal|set} to {enter|G2_town}\nGo {dir|315}: {generic|Hooded One}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#sub Wait for quest: \"talk to asala...\"\n#sub Opt. walk skip: esc: char selection\n{generic|Asala}: {enter|G3_1}\n#section Act 3\nReach {enter|G3_town}\n#sub Optional: {quest_text|Uncut Skill Gem} {arena|Rootdredge} → {quest_text|ring} in tree\n#sub Optional: {quest_text|Jeweller's Orb} in azak camp near exit\n#ifdef LEAGUE_START\n{generic|Oswald}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nEnter {enter|G3_3}\nFollow waterway edge: get {waypoint_get}\n#sub Optional: {quest_text|Uncut Support Gem} league → {quest_text|gloves}: camp chest\nFollow snakes: get near crypts\n{quest_text|book}: kill {kill|Silverfist} (center)\nEnter {enter|G3_4}\nFollow humanoid enemies\n#sub Optional: {quest_text|Uncut Skill Gem} league → {quest_text|Uncut Support Gem} in crypt\n#sub Optional: Collarbone: abyss\n#sub Find {quest_text|corpse} for {quest_text|venom}\nUse arena exit to {enter|G3_3}\nEnter {enter|G3_2_1} nearby\n#sub Optional: {quest_text|Uncut Support Gem} league → {quest_text|gloves}: camp chest\nReach {enter|G3_5}\n#sub Optional: {quest_text|boots}: camp chest\n#sub Camp npc can reveal it\nActivate the {waypoint_get}\n{portal|set} to {enter|G3_town}\n#sub Portal = less town walking\n{generic|Servi}: perma buff + {quest_text|Artificer's Orb}\n#sub Cannot be changed later\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nEnter {portal|set} to {enter|G3_5}\n2 tasks along the edge\n#sub Optional: {quest_text|helmet} + log in camp\n#sub Log reveals arena {area|G3_10_Airlock}\n#sub {area|G3_10_Airlock}: {waypoint_get}\n#sub Kill {kill|Chimera} {quest_text|(trial key)}\nEnter {enter|G3_6_1}\nGet {quest_text|core} for altar → {quest_text|2 cores} for\n#sub Optional: {quest_text|Artificer's Orb} league\n#sub {arena|Blackjaw}: room on side edge\n#sub Locked exit: follow red line\nEnter {enter|G3_6_2}\nFind {quest_text|2 cores} for {quest_text|2 generators} (v-shape)\nCheckpoint-travel to start, activate {quest_text|soul core}\nKill {kill|Zicoatl} {quest_text|(core)} → {waypoint|G3_3}\nActivate stone altar\nEnter {enter|G3_2_2}\nFind {waypoint_get} → reach mechanism (end)\n#sub Optional: {quest_text|Uncut Spirit Gem} league\n#sub Optional: {quest_text|spell weap}: hut → {quest_text|belt}: grave\nCheckpoint-travel to {waypoint_get} → enter {enter|G3_7}\nKill {kill|Ignagduk} {quest_text|(skull)}\n#sub Optional: Flameskin ritual\n#sub 25% fire res for rest of zone\n#sub Flame ritual points to her\n{portal|set} to {enter|G3_town}\n{generic|Servi}: ailment charm\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{quest_text|ascension}: {waypoint|G3_10_Airlock}\n#sub Build-dependent: can be done later\nGo {dir|135}: {generic|Alva}, enter {enter|G3_8}\n#ifdef LEAGUE_START\n{enter|G3_9}: {waypoint_get}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Medved's crest: league\n#endif\nReach {enter|G3_11}\nKill {kill|Queen of Filth} {quest_text|(idol)}\n#sub Optional: Qual {quest_text|flasks}: find {quest_text|3 mushrooms}\n#sub Bring them to cauldron\n#sub (opposite the {waypoint_get} + start area)\n{portal|set} to {enter|G3_town}\n#ifdef LEAGUE_START\n{waypoint|G3_9}: kill {kill|Mektul}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#ifdef LEAGUE_START\n#sub {generic|Oswald}: {quest_text|Uncut Skill Gem}, {quest_text|Artificer's Orb}, {quest_text|reforge bench}\n#endif\n#ifdef LEAGUE_START\n#sub Skippable for later if preferred\n#endif\nGo {dir|135} to door: {enter|G3_12}\nFind corner arena exits: kill {kill|Ketzuli}\n#sub Optional: {quest_text|Uncut Spirit Gem} league\n{generic|Alva}: {enter|G3_town}\n#sub Opt. skip: {portal|set} when she says \"wait\"\nEnter the gateway\nFollow stairs to {enter|G3_14}\nKill goliaths {quest_text|(heart)}\n#sub Plan b: next zone (2nd half)\nFind & kill {arena|Napuatzi}\n#sub War-cry sound leads to her\nEnter {enter|G3_16}\nFind plaza and checkpoint → farm {quest_text|heart?}\n#sub Optional: {quest_text|Uncut Skill Gem} league\nUse {quest_text|heart}: blood sacr. (edge)\nEnter {enter|G3_17} (edge)\nFind & defeat {arena|Doryani}\n#sub Zone: mazes connected by bridges\n{portal|set} to {enter|G3_town}\n{generic|Doryani}: {quest_text|cut-scene}\n{generic|Doryani} → {generic|Alva}: {enter|G4_town}\n#sub Info: act 4 league-start shuffle\n#sub {generic|Matiki's Position} is unknown, so\n#sub Every {arena|Boss} has a free matiki step\n#section Act 4\n{generic|Doryani} → {generic|Alva}: {quest_text|charter}\n#ifdef LEAGUE_START\n#sub Optional: Check (extra) vendors\n#endif\n#sub {area|G4_8a}: {quest_text|jewelry/caster}\n#sub {area|G4_11_1a}: {quest_text|atk weapons}\n{generic|Makoru} (ship): {enter|G4_1_1}\n#ifdef LEAGUE_START\nFind {quest_text|map-piece} in boat\n#endif\n#ifdef LEAGUE_START\n#sub Optional: {quest_text|Jeweller's Orb} in delve site\n#endif\n#ifdef LEAGUE_START\n#sub Optional: {quest_text|Gemcutter's Prism} league → {quest_text|Uncut Skill Gem} {quest_text|Uncut Support Gem} in beast pen\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Greater {quest_text|rune} from {arena|Blind Beast}\n#endif\nReach {enter|G4_1_2}\n#ifndef LEAGUE_START\n#sub Optional: {quest_text|Jeweller's Orb} in delve → {quest_text|map} in boat\n#endif\nFollow lava upstream\n#sub Optional: Qual fire/light {quest_text|ring} in nest\n#sub Element = golem killed last\n#sub Can roll multiple ele-mods\n#sub Kill {kill|Krutog} & free matiki?\nMakoru (ship): {enter|G4_2_1}\n#ifdef LEAGUE_START\nFind {quest_text|map-piece} in stash\n#endif\n#ifdef LEAGUE_START\n#sub Optional: {quest_text|Uncut Support Gem} league → optional: alch: tidal cay\n#endif\nReach {enter|G4_2_2}\n#ifndef LEAGUE_START\n#sub Optional: {quest_text|map-piece} in stash\n#endif\nActivate {waypoint_get}\n{generic|Tujen} → kill {kill|Hartlin}\nEnter {portal|set} → {portal|set} to {enter|G4_town}\n{generic|Dannig}: {quest_text|verisium spikes}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nEnter {portal|set} to {enter|G4_2_2}\n{generic|Freya} → kill {kill|Omniphobia}\nMakoru (ship): {enter|G4_3_1}\n{portal|set} to {enter|G4_town}\n{generic|Tujen}: {quest_text|book} + {quest_text|Uncut Skill Gem}\nEnter {portal|set} to {enter|G4_3_1}\n#ifdef LEAGUE_START\nFind 2\n#endif\n#ifdef LEAGUE_START\n#sub Optional: {quest_text|Uncut Support Gem} in crabshell cavern\n#endif\n#ifdef LEAGUE_START\n#sub {quest_text|map-piece}: petr. pirate\n#endif\n#ifdef LEAGUE_START\n#sub {quest_text|fin}: {arena|Great White} (edge)\n#endif\n#ifndef LEAGUE_START\nKill {kill|Great White} (edge)\n#endif\n#ifndef LEAGUE_START\n#sub Optional: {quest_text|map-piece} on pirate\n#endif\nEnter {enter|G4_3_2}\nFollow the singing voice\n#sub Optional: {quest_text|all-res amu}: {quest_text|pearl} in clam\n#sub Give it to {generic|Rog} in {area|G4_town}\n#sub Kill {kill|Diamora} & free matiki?\nMakoru (ship): {enter|G4_11_1a}\nGive {quest_text|shark fin} to {generic|Kaimana}\n#ifdef LEAGUE_START\n#sub Optional: {generic|Ruhaki} (vendor): {quest_text|atk weapons}\n#endif\n#sub {quest_text|buff} is permanent: cannot be changed\nMakoru (ship): {enter|G4_5_1}\n{quest_text|buff}: 30% inc. flask recovery\n#sub Kill necromancers {quest_text|(key)}\n#sub Find chapel, activate {quest_text|statue}\nEnter {enter|G4_5_2}\nReach the end of the zone\n#sub Kill {kill|Prisoner} & free matiki?\nMakoru (ship): {enter|G4_7}\n#ifdef LEAGUE_START\nFind {quest_text|map-piece} in nest\n#endif\nReach the end of the zone\n#ifndef LEAGUE_START\n#sub Optional: {quest_text|map-piece} in nest\n#endif\n#sub Kill {kill|Scourge} & free matiki?\n{portal|set} to {enter|G4_town}\n{generic|Hooded One}\n#ifndef LEAGUE_START\n#sub Optional: Makoru (ship): {area|G4_13}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#ifdef LEAGUE_START\nMakoru (ship): {enter|G4_13}\n#endif\n#ifdef LEAGUE_START\n#sub Clear expedition → enter arena post\n#endif\nMakoru (ship): {enter|G4_4_1}\n{generic|Matiki} → well → survive 3 tests\n#sub Optional: Chaos orb: league\n#sub {quest_text|Uncut Spirit Gem}: waterfall between tests 2 & 3\nPay respects in silent hall\nEnter {enter|G4_4_2}\nComplete 3 tests: {quest_text|tattoos}\n#sub {generic|Totems}: turn in {quest_text|tattoos}\nDefeat yama {quest_text|(silver coin)}\nEnter {enter|G4_4_3}\n{generic|Navali}: {quest_text|tattoo of hinekora}\nMakoru (ship): {enter|G4_8b}\n{generic|Lorandis}: follow & leave\n#sub Optional: 3 {quest_text|Exalted Orb} in bell (cliff side)\n#sub Optional: 3 {quest_text|Regal Orb} in bell (opposite side)\nKill {kill|Torvian}: {enter|G4_10}\nKill {kill|Benedictus}\nEnter the site: {quest_text|cut-scene}\n#sub Esc: respawn when quest says\n#sub \"speak to the hooded one\"\n{portal|set} to {enter|G4_town}\n{generic|Rhodri} (ship): {enter|G4_11_1b}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#ifdef LEAGUE_START\nGreater {quest_text|Jeweller's Orb}: league\n#endif\nReach {enter|G4_11_2}\n#ifndef LEAGUE_START\n#sub Optional: Greater {quest_text|Jeweller's Orb}: league\n#endif\nFind & defeat {arena|Tavakai}\n{generic|Tavakai} → {portal|set} to {enter|G4_town}\n{generic|Hooded One}: vastiri desert\n#sub Non-linear interludes: 2-3-2-1\n#sub This order prioritizes {quest_text|buffs}\n#sub {generic|Hooded One}: ogham\nEnter {enter|P2_Town}\n#section Act 22\nGo {dir|45} to {enter|P2_1}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nGo {dir|0} + {dir|315}: enter arena stairway\nGet {quest_text|molt. gift} → esc: respawn\nFollow {dir|270} edge: {enter|P2_5}\nActivate {waypoint_get}\nGo back to {enter|P2_1}\nCheckpoint-travel to town entrance\n#sub Optional: Vendor: {quest_text|jewelry/caster}\n#sub In a wagon {dir|90} / {dir|45} from here\nGo {dir|90}, kill {kill|Anundr & Akthi}\n{portal|set} to {enter|P2_Town}\n{generic|Risu}: {quest_text|book}\nGo {dir|225} to {enter|P2_1}\nGo {dir|270} to {enter|P2_2}\n{waypoint|P2_Town}\n{generic|Hooded One}: mount kriar\nEnter {enter|P3_Town}\n#section Act 23\nEnter {enter|P3_1}\nReach {enter|P3_2}\n#sub Optional: {quest_text|Uncut Skill Gem} in monument\nKill {kill|Lythara} {quest_text|(skull)}\nEnter {enter|P3_3}\nActivate {waypoint_get}\nFollow {dir|90} edge: {enter|P3_4}\nFind & kill {kill|Yeti} {quest_text|(tusks)}\n{portal|set} to {enter|P3_Town}\n{generic|Hilda}: {quest_text|book}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{waypoint|P3_3}\nFollow {dir|315} edge, kill {kill|Rakkar}\nEnter {enter|P3_5}\nReach {enter|P3_6}\n#sub Optional: Item from {generic|Elder Madox}\n#sub Passage marked by owls (edge)\nReach {enter|P3_7}\nKill {kill|Zolin & Zelina}\n{generic|Doryani}\n#ifdef LEAGUE_START\n{portal|set} to {enter|P3_Town}\n#endif\n#ifndef LEAGUE_START\n{waypoint|P2_2}\n#endif\n#ifdef LEAGUE_START\n{waypoint|P2_2}\n#endif\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n#section Act 22\nReach {enter|P2_3}\nFind & kill {kill|Elzarah}\n#sub Optional: {quest_text|ring/amu/jewel}: loot 2 {quest_text|barya}\n#sub Put into pedestals (edges)\n{generic|Asala} → {portal|set} to {enter|P2_Town}\n{waypoint|P2_5}\nKill {kill|Vornas} → enter {enter|P2_6}\n{quest_text|buff}: find side room\n#sub Either: along the {dir|0} edge\n#sub Or: {dir|135} of arena entrance/exit\n{generic|Jado}: {enter|P2_7}\nKill {kill|Azmadi} → {generic|Grand Barya}\n#sub Optional: Currency: find 2 {quest_text|vials} + wells\n#sub {quest_text|1st}: drop → {quest_text|2nd}: side-room {quest_text|chest}\n{generic|Jado} → {portal|set} to {enter|P2_Town}\n{waypoint|P1_Town}\n{generic|Hooded One}: ogham\n#section Act 21\nEnter {enter|P1_1}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\nGet near wall of darkness\n#sub Optional: {quest_text|Uncut Skill Gem} on corpse by the road\nKill duo, enter {enter|P1_2}\nFind 6 megaliths: kill {kill|Siora}\nTalk to {generic|Una}\nGo back: {enter|P1_1}\n#sub Wait for quest: \"return to...\"\nCheckpoint-travel: wall of darkness\nEnter {enter|P1_3}\nReach {enter|P1_4}\n#sub Optional: Omens in omen altars\nFollow {dir|45} edge: {enter|P1_5}\n#sub Optional: Vendor: greater {quest_text|rune}\n#sub Follow {dir|45} edge to bridge\n#sub Cross bridge & go {dir|225}\nFind & kill {kill|Oswin} {quest_text|(book)}\n#sub {dir|45} or {dir|315} end of the zone\nCheckpoint-travel back to {enter|P1_4}\nFollow {dir|0} edge: {enter|P1_6}\nKill {kill|Elswyth & Wulfric}\n{portal|set} to {enter|P1_Town}\n{generic|Renly}\n#ifdef LEAGUE_START\n#sub Optional: Check vendors\n#endif\n{waypoint|G4_town}\n#section Act 4\n{generic|Hooded One}: {quest_text|book}\n{generic|Hooded One}: travel to oriath\nEnter {enter|G_Endgame_Town}\n{generic|Hooded One}\n#ifdef LEAGUE_START\n{generic|Farrow}\n#endif\n{generic|Doryani}\n#ifdef LEAGUE_START\nUse the map device\n#endif\n"
+}

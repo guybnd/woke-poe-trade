@@ -12,3 +12,5 @@ rebuild it with `npm run poe2-mod-tiers`.
 passive-tree.json is PoE 2's passive tree and ascendancies, built from GGG's
 own export (https://github.com/grindinggear/poe2-skilltree-export) by
 scripts/build-poe2-tree.mjs, and read by src/assets/data/poe2/passive-tree.ts.
+
+campaign-route.json (the Campaign tool's PoE 2 route, from Exile-UI's act guide, MIT, see src/web/woke/poe2/campaign/LICENSE-exile-ui.txt) is its own file too: rebuild it with `npm run poe2-route`.
