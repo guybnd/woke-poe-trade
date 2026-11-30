@@ -465,7 +465,8 @@ const ownStarts = computed(() => {
   const raw = stepStartsRaw(eff.value, cat)
   return [Math.min(stepStarts(cfg.value, cat)[0], raw[1]), ...raw.slice(1)]
 })
-const tl = computed(() => tilesOf(starts.value, { width: barW.value, lo: sc.value.lo, hi: sc.value.hi, own: ownStarts.value, minPx: (s, g, short) => Math.max((short ? 1 : stepName(s).length) * 8 + 12, !g && s >= 1 && s <= 4 ? 40 : 0) }))
+const tl = computed(() => tilesOf(starts.value, { width: barW.value, lo: sc.value.lo, hi: sc.value.hi, own: ownStarts.value, // No handles here: each step keeps room for its whole name.
+  minPx: (s, g) => Math.max(stepName(s).length * 8 + 12, !g && s >= 1 && s <= 4 ? 40 : 0) }))
 const segs = computed<RulerSeg[]>(() => {
   const r = rows.value
   const i = it.value
