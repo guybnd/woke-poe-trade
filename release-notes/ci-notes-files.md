@@ -1,1 +1,0 @@
-- Behind the scenes: release notes are now one file per change, so changes stop colliding while they wait to go in, and the automatic checks on each change run in fewer steps. Nothing in the app changes.

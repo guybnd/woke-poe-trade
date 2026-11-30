@@ -1,1 +1,0 @@
-- Path of Exile 2 (experimental): Ctrl+Space counts the days to PoE 2's 1.0 launch, explains the Reforging Bench (PoE 2's three-into-one recipe) when you search for recipes, and says which uncut gem engraves a gem and the level it needs.
