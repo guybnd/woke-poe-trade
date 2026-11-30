@@ -65,6 +65,18 @@ const NOT_A_BOSS = [
   [/^Synthesis$/, 'Synthesis']
 ]
 
+// Sources a chip names that aren't a boss you can farm: the league
+// mechanics above, and places or packs the "drops from X" pattern catches.
+// The Maven, the King in the Mists and map bosses are bosses.
+const STILL_BOSSES = new Set(['Maven', 'King in the Mists', 'Map bosses'])
+const NOT_BOSSES = new Set([
+  ...MECHANICS.map(([, label]) => label), ...NOT_A_BOSS.map(([, label]) => label), ...Object.values(TAG_LABEL),
+  'Genesis Tree', 'Treasure Clam', 'Labyrinth Troves', 'Altar of Corruption'
+].filter(label => !STILL_BOSSES.has(label)))
+function isBoss (label) {
+  return !NOT_BOSSES.has(label)
+}
+
 function tidy (s) {
   return s.replace(/^the /i, '').replace(/[.,;:]+$/, '').trim()
 }
@@ -108,9 +120,9 @@ export function shortSource ({ text, monsters = [], tags = [], disabled = false 
   if (/\bdrop disabled\b|\bno longer (?:drops|obtainable)\b/i.test(t)) return { s: 'No drop' }
   if (/\bvendor recipe\b/i.test(t)) return { s: 'Vendor recipe' }
   const boss = bossFromText(t)
-  if (boss) return { s: boss, boss: true }
+  if (boss) return { s: boss, ...(isBoss(boss) ? { boss: true } : {}) }
   const fromMonsters = bossFromMonsters(monsters)
-  if (fromMonsters && fromMonsters.length <= MAX) return { s: fromMonsters, boss: true }
+  if (fromMonsters && fromMonsters.length <= MAX) return { s: fromMonsters, ...(isBoss(fromMonsters) ? { boss: true } : {}) }
   for (const [re, label] of MECHANICS) if (re.test(t)) return { s: label }
   for (const tag of tags) {
     if (NOT_A_SOURCE.has(tag)) continue

@@ -149,7 +149,8 @@ async function main () {
     entry.s = src.s
     // A boss drop (not a league mechanic, vendor or event): the Loot tab's
     // "Boss drops, also world drops" section.
-    if (src.boss) entry.b = 1
+    // A unique that no longer drops at all is no boss drop either.
+    if (src.boss && !entry.d) entry.b = 1
     if (src.guess) entry.u = 1
   }
   mkdirSync(OUT, { recursive: true })
