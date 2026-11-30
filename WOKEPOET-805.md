@@ -26,6 +26,16 @@ history:
       search/poe2/registry.ts (poe2-ctrlspace-lookup) reusing lookups/sales.ts
       once that merges.
     id: a-2026-11-30t14-58-04-110z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T15:25:46.545Z'
+    comment: >-
+      Picks C (Net worth = sales only in PoE 2) + B (div/chaos switch) built. PR
+      https://github.com/guybnd/woke-poe-trade/pull/1244 (base game-seam, rebase
+      after 1229). Review done + fixed. Left: Ctrl+Space provider after 1232,
+      live check in PoE 2 via dev build owner, merge.
+    pin: true
+    id: a-2026-11-30t15-25-46-545z
 ---
 Read /api/trade2/history in PoE 2 into its own sales file, show it in PoE 2 (home picked on the mock), chaos/divine via poe2 ninja, feed Ctrl+Space "my sales of X". Same 100-sale cap and rate limits. Worktree wt\poe2-sales, on top of the game seam (PR 1229).
 
