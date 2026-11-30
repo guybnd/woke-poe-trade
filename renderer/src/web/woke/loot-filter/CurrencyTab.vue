@@ -118,8 +118,8 @@
       </div>
       <div v-if="isOpen(g.cat.id)" :class="$style.catBody" role="table" :aria-label="`${g.cat.name} and when they show`">
         <div :class="$style.catLook" data-currency-cat-look>
-          <span :class="$style.lookLab">Look</span>
-          <span :class="$style.catSample" :title="`How a Normal ${g.cat.name} label looks`"><LabelPreview :text="catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c)" visibility="Show" :extras="false" :scale="0.75" /></span>
+          <span :class="$style.lookLab" :title="g.sample ? `How a Normal ${g.cat.name} label looks: ${g.sample.name} is on Normal now` : `How a Normal ${g.cat.name} label looks`" data-currency-cat-sample-tip>Look</span>
+          <span :class="$style.catSample" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" visibility="Show" :extras="false" :scale="0.75" /></span>
           <template v-if="g.cat.id === 'uniqchase'">
             <span :class="$style.lookLab">Style</span>
             <select :value="chaseLookOf(c.chaseLook).id" :class="$style.sel2" aria-label="Chase uniques style" title="The ground, edge and icon colour every chase base gets" data-loot-chase-look
@@ -168,6 +168,14 @@
           </span>
           <StepRuler v-if="c.rulers[g.cat.id]" toggles :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" />
         </div>
+        <!-- Guy's A (2026-11-30): icons over the item columns, kept on top while the rows scroll. -->
+        <div v-if="kind !== 'gold'" :class="[$style.row, $style.rowHead]" data-loot-row-head>
+          <span />
+          <span><i class="fas fa-eye" title="Ticked: it can show. Untick to hide it" aria-label="Shows" /></span>
+          <span :class="$style.price" title="Price for one, poe.ninja" aria-label="Price"><WIcon currency="Chaos Orb" size="sm" /></span>
+          <span title="Its step by pile size, from 1 to a full stack. Hover a piece for its sizes" aria-label="Step by pile size"><i class="fas fa-layer-group" aria-hidden="true" /> 1 &#8594; full</span>
+          <span />
+        </div>
         <template v-for="sg in g.subs" :key="sg.id">
         <div v-if="sg.name" :class="$style.subHead" :data-currency-sub="sg.name">
           <span :class="$style.subFold" role="button" tabindex="0" :aria-expanded="isOpen(`${g.cat.id}/${sg.name}`)"
@@ -186,6 +194,11 @@
             </select></label>
         </div>
         <template v-for="r in (sg.name && !isOpen(`${g.cat.id}/${sg.name}`) ? [] : sg.rows)" :key="r.it.name">
+          <!-- Guy's D1: a line where one of an item stops reaching a step. -->
+          <div v-if="sg.cuts.get(r.it.name)" :class="$style.cut" :title="cutTip(sg.cuts.get(r.it.name)!)" data-loot-step-cut>
+            <span :class="$style.cutChip" :style="miniLook(sg.cuts.get(r.it.name)!.step, g.cat.id)">{{ CSTEP_NAMES[sg.cuts.get(r.it.name)!.step] }}</span>
+            <span v-if="sg.cuts.get(r.it.name)!.price != null" :class="$style.cutPrice">{{ chaosText(sg.cuts.get(r.it.name)!.price!) }}</span>
+          </div>
           <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name, [$style.never]: r.never }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
             <span :class="$style.name"><input v-if="r.it.type !== 'gold'" type="checkbox" :class="$style.onBox" :checked="rowOn(r.it)" :disabled="rowLocked(r.it)" :aria-label="`Show ${rowName(r.it)}`"
               :title="rowTip(r.it)" :data-loot-unique-on="kind === 'uniques' ? '' : undefined" data-loot-row-on @click.stop="toggleOn(r.it.name)" @keydown.stop><button v-if="kind === 'cards'" type="button" :class="[$style.star, { [$style.starOn]: c.items[r.it.name]?.min }]" :aria-pressed="!!c.items[r.it.name]?.min"
@@ -194,7 +207,7 @@
               <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}<span v-if="r.it.est" :class="$style.est"> est.</span></template>
             </span>
             <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
-              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off }" :style="{ width: `${r.widths![j]}%`, background: sg.step && !sg.off ? STEP_CSS[sg.step] : undefined }" :title="segText(sg, CSTEP_NAMES, r.under, r.why)" /></span>
+              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why)" data-tip-now>{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
               <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
               <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ Math.floor(r.it.full).toLocaleString() }}</span>
             </span>
@@ -448,13 +461,51 @@ const groups = computed(() => CATS.value.map(cat => {
   const subs = names
     ? names.map(name => {
         const inSub = all.filter(r => subgroupOf(r.it.name, cat.id) === name)
-        return { id: name, name, all: inSub, shown: inSub.filter(r => r.shows).length, step: wholeStep(inSub), rows: rowsHere.filter(r => subgroupOf(r.it.name, cat.id) === name) }
+        const here = rowsHere.filter(r => subgroupOf(r.it.name, cat.id) === name)
+        return { id: name, name, all: inSub, shown: inSub.filter(r => r.shows).length, step: wholeStep(inSub), rows: here, cuts: cutsOf(here, cat.id) }
       }).filter(sg => sg.rows.length)
-    : [{ id: '', name: '', all, shown: 0, step: 'auto', rows: rowsHere }]
-  return { cat, all: all.length, shown: all.filter(r => r.shows).length, edited: all.filter(r => r.edited).length, rows: rowsHere, subs, steps: stepsOf(all) }
+    : [{ id: '', name: '', all, shown: 0, step: 'auto', rows: rowsHere, cuts: cutsOf(rowsHere, cat.id) }]
+  return { cat, all: all.length, shown: all.filter(r => r.shows).length, edited: all.filter(r => r.edited).length, rows: rowsHere, subs, steps: stepsOf(all), sample: normalSample(all) }
 }).filter(g => g.rows.length))
 
 type Row = (typeof rows.value)[number]
+// Guy's D1 (2026-11-30): rows run dearest first, so a line goes above the
+// first row where one of an item no longer reaches a step, with that step and
+// the price it starts at. Rows a rule decides (a step by hand, a set step)
+// don't count. Uniques get no price: slots and the size cut make one number wrong.
+interface Cut { step: 1 | 2 | 3 | 4 | 5, price: number | null }
+function cutsOf (list: Row[], cat: string): Map<string, Cut> {
+  const out = new Map<string, Cut>()
+  if (props.kind === 'gold') return out
+  const starts = stepStarts(eff.value, cat)
+  const off = stepsOffIn(c.value, cat)
+  const seen = new Set<number>()
+  let prev: number | null = null
+  for (const r of list) {
+    if (r.note || !r.segs?.length) continue
+    // Only rows whose price decides where one lands: a supply, Collecting, a
+    // floor, a guess or the size cut put others out of price order.
+    const worth = r.it.chaos * sizeCutNow(r.it, eff.value)
+    let byPrice = 0
+    for (let k = starts.length; k >= 1; k--) if (worth >= starts[k - 1]) { byPrice = k; break }
+    const s = r.segs[0].step
+    if (s !== byPrice || r.it.est) continue
+    if (prev != null && s < prev && !seen.has(prev)) {
+      seen.add(prev)
+      // A step turned off hides what lands on it: no line for it.
+      if (!off.includes(prev)) out.set(r.it.name, { step: prev as Cut['step'], price: props.kind === 'uniques' ? null : starts[prev - 1] ?? null })
+    }
+    prev = s
+  }
+  return out
+}
+const cutTip = (k: Cut) => k.price != null ? `Above: one shows as at least ${CSTEP_NAMES[k.step]}. Below: one is under ${chaosText(k.price)}` : `Above: one shows as at least ${CSTEP_NAMES[k.step]}. Below: one doesn't`
+// Guy's L1: the section's Look shows an item that's on Normal now (the middle
+// one by price), or the section's own art when none is.
+function normalSample (list: Row[]): CurrencyItem | null {
+  const at = list.filter(r => r.one === 2 && !r.note).map(r => r.it).sort((a, b) => a.chaos - b.chaos)
+  return at.length ? at[Math.floor(at.length / 2)] : null
+}
 // The step every item of a sub-group has by hand, 'auto' when none has one,
 // 'mixed' otherwise.
 function wholeStep (list: Row[]): string {
@@ -659,6 +710,11 @@ function showLad (g: { cat: { id: string, name: string }, steps: number[] }, e: 
 function miniLook (s: 1 | 2 | 3 | 4 | 5, cat: string) {
   return lookOf(currencyFullLook(s, cat, c.value))
 }
+// Guy's Y: a stack bar piece in its step's label look; Hidden keeps the stripes.
+function segLook (s: CStep, cat: string) {
+  const l = lookOf(currencyFullLook(s, cat, c.value))
+  return { background: l.background === 'transparent' ? '#2a261e' : l.background, color: l.color, boxShadow: `inset 0 0 0 1px ${l.borderColor}` }
+}
 function lookOf (l: ReturnType<typeof currencyFullLook>) {
   return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent', color: l.text ? cssColour(l.text) : 'inherit' }
 }
@@ -842,6 +898,12 @@ function chaosText (v: number): string {
   border-radius: var(--w-r-sm);
 }
 .sel { background: var(--w-panel-2); }
+.rowHead { position: sticky; top: -6px; z-index: 2; background: var(--w-panel, #1b1813); color: var(--w-faint); font-size: var(--w-fs-xs); padding-block: 3px; border-bottom: 1px solid var(--w-line); white-space: nowrap; }
+.rowHead :global(img) { width: 14px; height: 14px; vertical-align: middle; }
+.cut { display: flex; align-items: center; gap: 6px; padding: 3px 2px 1px 28px; font-size: var(--w-fs-xs); color: var(--w-faint); }
+.cut::after { content: ''; flex: 1; height: 1px; background: var(--w-line-strong, #5a5140); }
+.cutChip { border: 1.5px solid transparent; padding: 0 6px; font-weight: 600; line-height: 1.3; }
+.cutPrice { font-variant-numeric: tabular-nums; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9b98c; }
 .price { text-align: right; font-variant-numeric: tabular-nums; }
 .est { color: var(--w-faint); font-size: var(--w-fs-xs); }
@@ -849,8 +911,8 @@ function chaosText (v: number): string {
 .ownAll:hover { color: var(--w-fg); border-color: var(--w-accent); }
 .pills { display: flex; gap: 3px; flex-wrap: wrap; min-width: 0; }
 .stack { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.stackBar { display: flex; width: 9rem; height: 10px; border-radius: 2px; overflow: hidden; background: #2a261e; flex: none; }
-.stackBar i { display: block; height: 100%; min-width: 2px; }
+.stackBar { display: flex; width: 9rem; height: 13px; border-radius: 2px; overflow: hidden; background: #2a261e; flex: none; }
+.stackBar i { display: flex; align-items: center; justify-content: center; overflow: hidden; height: 100%; min-width: 2px; font-size: 0.65em; font-style: normal; font-weight: 700; line-height: 1; }
 .stackBar i + i { border-left: 1px solid #191714; }
 .segOff { background: repeating-linear-gradient(135deg, #3a352b 0 3px, #2a261e 3px 6px); }
 .stackNote { font-size: var(--w-fs-xs); color: var(--w-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }

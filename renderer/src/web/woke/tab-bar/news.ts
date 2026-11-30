@@ -31,6 +31,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'loot-filter-step-lines', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Loot rows have icon headers, step lines with their price, and bars in each step’s look' },
   { id: 'loot-filter-always-on', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: an Always on page lists every section and row that shows or hides whatever the prices say' },
   { id: 'loot-filter-per-slot', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Strictness sets a min price a slot, so big uniques need more; your step prices stay put' },
   { id: 'loot-filter-ilvl86-lime', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: item level 86 rares show lime text, so you can tell them apart before picking them up' },

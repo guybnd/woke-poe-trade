@@ -1920,6 +1920,19 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(pageBar).toContainText('as All loot')
   const alch = page.locator('[data-currency-item="Orb of Alchemy"]')
   await expect(alch).toBeVisible()
+  // Guy's A, Y, D1, L1 (2026-11-30): icon headers over the rows, bar pieces in
+  // the step's look with its letter, a line where one stops reaching a step,
+  // and the Look sample is an item on Normal now.
+  const orbs = page.locator('[data-currency-cat="orbs"]')
+  await expect(orbs.locator('[data-loot-row-head]')).toBeVisible()
+  await expect(orbs.locator('[data-loot-row-head] [aria-label="Price"]')).toBeVisible()
+  await expect(orbs.locator('[data-loot-step-cut]').first()).toBeVisible()
+  const lit = orbs.locator('[data-loot-stack-bar] i:not(:empty)').first()
+  await expect(lit).toHaveText(/^[SNDBT]$/)
+  const sampleTip = await orbs.locator('[data-currency-cat-sample-tip]').getAttribute('title')
+  const sampleName = sampleTip?.match(/looks: (.+) is on Normal now$/)?.[1]
+  if (sampleName) await expect(orbs.locator('[data-currency-cat-sample]')).toContainText(sampleName)
+  await overlay.snap('loot tab, orbs rows with headers and step lines')
   // Every row has the Jewels tick box (Guy 2026-11-28): untick hides this
   // one, tick again follows the section.
   const alchOn = alch.locator('[data-loot-row-on]')
