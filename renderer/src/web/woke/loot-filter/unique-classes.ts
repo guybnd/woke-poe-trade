@@ -74,9 +74,10 @@ export const chaseLookOf = (id?: string) => CHASE_LOOKS.find(l => l.id === (id ?
 export const CHASE_DEFAULT = 'T6'
 
 // Replicas drop only from Heist's reward rooms: Always, price lifts them.
-// Boss drops, also world drops shows too (Guy 2026-11-30): a cheap world
-// average must never hide the boss unique on the same base.
-export const UNIQUE_MODES: Record<string, SectionMode> = { uniqboss: 'always', uniqbossmix: 'always', uniqchase: 'always', uniqrep: 'always' }
+// Boss drops, also world drops stays By price estimate (Guy 2026-11-30):
+// cheap world uniques may hide, since players check a boss's drops
+// unfiltered anyway; someone farming that boss sets it to Always show.
+export const UNIQUE_MODES: Record<string, SectionMode> = { uniqboss: 'always', uniqchase: 'always', uniqrep: 'always' }
 
 // NeverSink's tiers that list bases by price. Every other unique tier is a
 // special rule and stays NeverSink's.
