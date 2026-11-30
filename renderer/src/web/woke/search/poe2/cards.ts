@@ -452,6 +452,11 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
       cards.push(poe2Card(h.entry, index, deps))
     }
     const shown = new Set(cards.map(c => c.id))
+    // The closest gems: where to get them, as PoE 1's "Where to get gems".
+    const gemCards = hits.filter(h => h.entry.kind === 'gem' && h.rank < 2).slice(0, 3)
+      .map(h => gemSource(h.entry.name, deps.wiki?.gem(h.entry.name)))
+      .filter((c): c is LookupCard => c != null)
+    cards.push(...gemCards)
     if (q.length < 3) return cards
     const ws = words(q)
     const has = (line: string) => ws.every(w => line.toLowerCase().includes(w))
@@ -469,6 +474,32 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
         return m && `${m.line} · ${m.slots}`
       })
     ]
+  }
+}
+
+// PoE 2 gems are engraved from uncut gems: skills from Uncut Skill Gems,
+// persistent buffs from Uncut Spirit Gems, supports from Uncut Support Gems.
+// A gem's tier is the lowest uncut gem level that can make it (Herald of Ice,
+// tier 4: Uncut Spirit Gems start at level 4; supports run tier 1-5).
+export function gemSource (name: string, gem: Poe2Gem | undefined): LookupCard | null {
+  if (!gem) return null
+  const uncut = gem.class === 'support' ? 'Uncut Support Gem' : gem.tags?.includes('Persistent') ? 'Uncut Spirit Gem' : 'Uncut Skill Gem'
+  const text = gem.tier
+    ? `Engrave it with an ${uncut} of level ${gem.tier} or higher.`
+    : `Engrave it with an ${uncut}.`
+  return {
+    id: `poe2:gem-source:${name}`,
+    group: 'Where to get gems',
+    name: `Where to get ${name}`,
+    title: name,
+    sub: gem.tier ? `${uncut}, level ${gem.tier}+` : uncut,
+    icon: 'fas fa-gem',
+    tip: { name },
+    sections: [
+      { text: [text, gem.class === 'support' ? 'Uncut gems drop anywhere.' : 'Uncut gems drop anywhere, at a level that follows the area level; the gem starts at that level.'] },
+      { rows: [{ label: uncut, item: { name: uncut } }] }
+    ],
+    actions: [{ label: 'poe2wiki', url: poe2WikiUrl(name) }]
   }
 }
 
