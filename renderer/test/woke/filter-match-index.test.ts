@@ -104,4 +104,12 @@ Show # rings
     expect(font(matchItem(doc, { ...ring, rarity: 'Magic' }))).toBeUndefined()
     expect(font(matchItem(doc, ring))).toBe('35')
   })
+
+  it('keeps an empty class apart from an unknown one', () => {
+    const doc = parseFilter(SMALL)
+    const ring = (itemClass: string | undefined) => facts('Iron Ring', { itemClass, rarity: 'Rare' })
+    for (const cls of ['', undefined, '', undefined]) {
+      expect(outcome(matchItem(doc, ring(cls)))).toEqual(outcome(whole(doc, ring(cls))))
+    }
+  })
 })

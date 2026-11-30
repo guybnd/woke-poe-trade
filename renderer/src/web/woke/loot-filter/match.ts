@@ -388,8 +388,9 @@ function walkFor (doc: FilterDoc, item: ItemFacts): FilterBlock[] {
   if (base == null) return doc.blocks
   if (!walkedOnce.has(doc)) { walkedOnce.add(doc); return doc.blocks }
   const ix = freshIndex(doc)
-  const gateKey = `${item.itemClass ?? ''}${item.rarity ?? ''}`
-  const walkKey = `${base}${gateKey}`
+  // An unknown class leaves Class conditions unknown, where '' fails them.
+  const gateKey = `${item.itemClass === undefined ? '\u0000' : item.itemClass}\u0001${item.rarity ?? ''}`
+  const walkKey = `${base}\u0002${gateKey}`
   let walk = ix.walks.get(walkKey)
   if (walk) return walk
   let gated = ix.gated.get(gateKey)
