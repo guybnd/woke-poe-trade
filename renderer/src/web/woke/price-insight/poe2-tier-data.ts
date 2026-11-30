@@ -4,7 +4,6 @@
 // they do in PoE 1, without changing that code. PoE 2 only: loaded as its own
 // chunk by tier-ladder.ts when the game is PoE 2.
 import type { ParsedItem } from '@/parser'
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this file is itself a PoE 2-only chunk (tier-ladder.ts loads it with import())
 import { loadPoe2ModTiers, type Poe2BaseInfo, type Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { TierData } from '@/web/woke/ui/tooltip/mod-tiers'
 
