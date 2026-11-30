@@ -16,11 +16,13 @@ import type { AreaRules, CheckMatch, MapCheck } from '../death-log'
 const CHECK_MAX_AGE_MS = 30 * 60 * 1000
 const BASE_LEVEL = 64
 
-// Reached from inside a map, they stay that map's run. Seen in a real PoE 2
-// Client.txt going back to the same map: the Abyssal Depths and their bosses,
-// the Vaal Ruins (IncursionHub) and the Delirium boss. Expedition's sub-areas
-// too (the act ones are campaign side zones).
-const SIDE_AREA = /^(?:Abyss_Depths|Abyss_Boss|IncursionHub$|Delirium_HungerBoss$|ExpeditionSubArea_(?!Kalguur_Act))/
+// Reached from inside a map, they stay that map's run. From a real PoE 2
+// Client.txt: the Abyssal Depths and their bosses go back to the same map
+// (48 of 51), and so does the Delirium boss. Expedition's sub-areas too, but
+// not its logbook bosses (ExpeditionSubArea_*Boss), which are run from the
+// hideout, nor the Vaal Ruins (IncursionHub), a hub of its own (2 of 37 back
+// to the map). The act ones are campaign side zones.
+const SIDE_AREA = /^(?:Abyss_Depths|Abyss_Boss|Delirium_HungerBoss$|ExpeditionSubArea_(?!Kalguur_Act|\w*Boss$))/
 
 export function waystoneFits (tier: number, level: number): boolean {
   return tier >= 16 ? level >= BASE_LEVEL + 16 : level === BASE_LEVEL + tier

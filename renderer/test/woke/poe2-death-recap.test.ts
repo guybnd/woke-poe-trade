@@ -101,8 +101,8 @@ describe('PoE 2 deaths from Client.txt', () => {
     expect(deaths[0]).toMatchObject({ name: 'Abyssal Depths', runKey: 'MapAugury:12345' })
   })
 
-  it("Abyss bosses, the Vaal Ruins and the Delirium boss stay the map's run", () => {
-    for (const id of ['Abyss_Boss1', 'IncursionHub', 'Delirium_HungerBoss']) {
+  it("Abyss bosses, the Delirium boss and Expedition sub-areas stay the map's run", () => {
+    for (const id of ['Abyss_Boss1', 'Delirium_HungerBoss', 'ExpeditionSubArea_Catacomb']) {
       const { deaths } = follow([
         area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
         area('10:04:00', id, '777', 80), scene('10:04:01', 'Somewhere'),
@@ -110,6 +110,27 @@ describe('PoE 2 deaths from Client.txt', () => {
       ])
       expect(deaths[0].runKey).toBe('MapAugury:12345')
     }
+  })
+
+  it('a logbook boss or the Vaal Ruins after the hideout is no map', () => {
+    for (const id of ['ExpeditionSubArea_OlrothBoss', 'IncursionHub']) {
+      const { deaths } = follow([
+        area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
+        area('10:03:00', 'HideoutFelled', '1', 65), scene('10:03:01', 'Felled Hideout'),
+        area('10:04:00', id, '777', 80), scene('10:04:01', 'Somewhere'),
+        slain('10:05:00')
+      ])
+      expect(deaths[0].runKey).toBeNull()
+    }
+  })
+
+  it('the Vaal Ruins from inside a map are not that map', () => {
+    const { deaths } = follow([
+      area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
+      area('10:04:00', 'IncursionHub', '777', 80), scene('10:04:01', 'Vaal Ruins'),
+      slain('10:05:00')
+    ])
+    expect(deaths[0].runKey).toBeNull()
   })
 
   it('a scene name with a space before the bracket is trimmed', () => {
