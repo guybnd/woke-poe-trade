@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { StashReader, readCache } from '../../main/src/woke/personal/stash-reader'
+import { SECTION_FRESH_MS, StashReader, readCache } from '../../main/src/woke/personal/stash-reader'
 import type { HttpReply } from '../../main/src/woke/personal/stash-reader'
 import { StashApiError, apiStashId, parseApiStash, specialSections } from '../../main/src/woke/personal/stash-parse'
 
@@ -58,24 +58,32 @@ describe('map tab reply', () => {
 })
 
 describe('reading a map tab', () => {
-  const list = JSON.stringify({
-    numTabs: 2,
-    tabs: [
-      { n: 'Currency', i: 0, id: 'c0', type: 'CurrencyStash', colour: { r: 0, g: 0, b: 0 } },
-      { n: 'Maps', i: 1, id: MAP_ID, type: 'MapStash', colour: { r: 0, g: 0, b: 0 } }
-    ],
-    items: []
-  })
+  const TABS = [
+    { n: 'Currency', i: 0, id: 'c0', type: 'CurrencyStash', colour: { r: 0, g: 0, b: 0 } },
+    { n: 'Maps', i: 1, id: MAP_ID, type: 'MapStash', colour: { r: 0, g: 0, b: 0 } },
+    { n: 'Gear', i: 2, id: 'g2', type: 'PremiumStash', colour: { r: 0, g: 0, b: 0 } }
+  ]
 
-  function makeReader (root: () => string) {
+  interface Opts { mapStatus?: number, order?: 'map-first', slowAfter?: number }
+
+  function makeReader (root: () => string, opts: Opts = {}) {
     let clock = 1_000_000
     const asked: string[] = []
+    const tabs = opts.order ? TABS : TABS.slice(0, 2)
+    const list = JSON.stringify({ numTabs: tabs.length, tabs, items: [] })
+    let apiCalls = 0
+    let slowed = false
     const reader = new StashReader({
       fetch: async (url): Promise<HttpReply> => {
         const u = new URL(url)
         if (u.pathname.endsWith('/my-account')) return { status: 200, headers: {}, body: PROFILE }
         if (u.pathname.startsWith('/api/stash/')) {
           asked.push(u.pathname)
+          if (opts.mapStatus) return { status: opts.mapStatus, headers: {}, body: '{"error":{"code":1,"message":"Resource not found"}}' }
+          if (opts.slowAfter != null && !slowed && ++apiCalls > opts.slowAfter) {
+            slowed = true
+            return { status: 429, headers: { 'retry-after': '30' }, body: '' }
+          }
           const parts = u.pathname.split('/')
           return { status: 200, headers: {}, body: parts.length === 5 ? root() : fixture('map-nightmare.json') }
         }
@@ -85,9 +93,9 @@ describe('reading a map tab', () => {
       now: () => clock,
       sleep: async (ms) => { clock += ms },
       onStatus: () => {},
-      choice: async () => ({ template: 'custom', ids: ['c0', MAP_ID] })
+      choice: async () => ({ template: 'custom', ids: ['c0', MAP_ID, 'g2'] })
     })
-    return { reader, asked }
+    return { reader, asked, advance: (ms: number) => { clock += ms } }
   }
 
   it('one call for the sections, one per special section, never by tab index', async () => {
@@ -126,6 +134,47 @@ describe('reading a map tab', () => {
     const maps = (await readCache('Covens'))!.tabs.find(t => t.id === MAP_ID)!
     expect(maps.sections!.map(x => [x.name, x.count])).toEqual([['Nightmare Map', 2], ['Nightmare Map', 58], ['Valdo Map', 30]])
     expect(maps.items).toHaveLength(6)
+  })
+
+  it('reads a same-count section again after a day: a swapped map keeps the count', async () => {
+    const { reader, asked, advance } = makeReader(() => fixture('map-root.json'))
+    await reader.setLeague('Covens')
+    await reader.read('manual')
+    asked.length = 0
+    advance(SECTION_FRESH_MS + 1)
+    await reader.read('manual')
+    expect(asked.filter(p => p.split('/').length === 6)).toHaveLength(4)
+  })
+
+  it('a 403 on the map tab fails that tab only: not signed out, the other tabs still read', async () => {
+    const { reader, asked } = makeReader(() => fixture('map-root.json'), { mapStatus: 403, order: 'map-first' })
+    await reader.setLeague('Covens')
+    const s = await reader.read('manual')
+    expect(s.error).toBeNull()
+    expect(s.account).toBe('Guy#1234')
+    expect(asked).toEqual(['tab 0', '/api/stash/Covens/b552e88556', 'tab 2'])
+    // Never read and refused: left out of the cache, so the rest still counts.
+    const cache = (await readCache('Covens'))!
+    expect(cache.tabs.map(t => t.name)).toEqual(['Currency', 'Gear'])
+    expect(cache.tabs.every(t => t.readAt != null)).toBe(true)
+  })
+
+  it('slowed down half way, the next read goes on from the sections already read', async () => {
+    const { reader, asked, advance } = makeReader(() => fixture('map-root.json'), { slowAfter: 3 })
+    await reader.setLeague('Covens')
+    const s = await reader.read('manual')
+    expect(s.error).toBeNull()
+    expect(s.waiting).toBe(1)
+    let maps = (await readCache('Covens'))!.tabs.find(t => t.id === MAP_ID)!
+    expect(maps.readAt).toBeNull()
+    expect(maps.sections!.filter(x => x.count >= 0)).toHaveLength(2)
+    asked.length = 0
+    advance(10 * 60 * 1000)
+    await reader.read('manual')
+    expect(asked.filter(p => p.split('/').length === 6)).toEqual(['/api/stash/Covens/b552e88556/6ce2c8c285', '/api/stash/Covens/b552e88556/30357be5df'])
+    maps = (await readCache('Covens'))!.tabs.find(t => t.id === MAP_ID)!
+    expect(maps.readAt).not.toBeNull()
+    expect(maps.items).toHaveLength(8)
   })
 
   it('a refused map read says signed out', async () => {
