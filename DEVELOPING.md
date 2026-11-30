@@ -116,9 +116,12 @@ it never mixes with a normal Awakened PoE Trade install. On first run it copies
 data from `%APPDATA%\awakened-poe-trade` when that folder belongs to an earlier
 build of this app (or just the settings when it's plain APT).
 
-1. Bump `version` in `main/package.json` (see **Version numbers** below).
-2. Push a tag `v<version>` (for example `v1.330.0`).
-3. `.github/workflows/release.yml` builds the Windows installer and uploads it
+1. Gather the notes: `node scripts/release-notes.mjs` prints every note since
+   the last release (`release-next-notes.md`, then each PR's file in
+   `release-notes/`). `--fold` moves the files into `release-next-notes.md`.
+2. Bump `version` in `main/package.json` (see **Version numbers** below).
+3. Push a tag `v<version>` (for example `v1.330.0`).
+4. `.github/workflows/release.yml` builds the Windows installer and uploads it
    to a **draft** release. Players and the auto-updater only see it once the
    draft is published on GitHub.
 
