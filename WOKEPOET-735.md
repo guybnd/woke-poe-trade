@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@GUY-PC poe2-pob
+updatedBy: Agent
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -31,6 +31,15 @@ history:
     to: In Progress
     user: claude-code@GUY-PC poe2-pob
     date: '2026-11-30T18:11:39.703Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T18:18:25.293Z'
+    comment: >-
+      Built (branch poe2-pob, on top of poe2-tree / PR 1235): PoE 2 PoB
+      folder/exe/pob2/Settings root, per-game settings, PoE 2 tree panel, pins,
+      Ctrl+Space. Pick page (A built):
+      https://claude.ai/artifact/9Dfd1LQ5gewPKMNHLCQN1B
+    id: a-2026-11-30t18-18-25-293z
 needsAction: null
 claim:
   holder: claude-code@GUY-PC poe2-pob
