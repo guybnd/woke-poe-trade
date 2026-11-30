@@ -192,6 +192,14 @@
       <p v-if="config.presets.weights.on" class="w-dim text-xs" :class="$style.over" data-gear-weights-note>
         A move here also sets the base's rank for the score (Gear › Rare gear).
       </p>
+      <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks (Guy 2026-11-30). -->
+      <div v-if="ownRanks.length" :class="$style.ownRanks" data-gear-own-ranks>
+        <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear"><i class="fas fa-user" /> Your ranks</span>
+        <span v-for="r in ownRanks" :key="r.name" v-item-tip="{ name: r.name }" :class="$style.ownRank">{{ r.name }} <b>{{ OWN_RANK_TEXT[r.to] ?? r.to }}</b>
+          <button type="button" :aria-label="`Back to the filter's rank for ${r.name}`" :title="`Back to the filter's rank for ${r.name}`" @click="dropOwnRank(r.name)"><i class="fas fa-xmark" /></button>
+        </span>
+        <button type="button" :class="$style.ownReset" title="Back to the filter's ranks for all of these" @click="config.presets.weights.ranks = Object.fromEntries(Object.entries(config.presets.weights.ranks).filter(([n]) => !isGearRank(n)))"><i class="fas fa-rotate-left" /> All</button>
+      </div>
       <div :class="$style.card">
         <div class="flex items-center gap-2 flex-wrap">
           <span>{{ buildName ? `Build: ${buildName}` : 'No PoB build linked' }}</span>
@@ -855,9 +863,21 @@ function neverOffBuild () {
   const bases = offBuild.value
   change(x => { for (const b of bases) x.moves[b] = 'never' })
 }
+
+// Your own base ranks from Rare gear's test drops (flasks and tinctures have their own pages).
+const isGearRank = (n: string) => !/ (Flask|Tincture)$/.test(n)
+const OWN_RANK_TEXT: Record<string, string> = { x1: 'X1', x2: 'X2', r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', r0: 'Rank –', rj: "Don't care" }
+const ownRanks = computed(() => Object.entries(props.config.presets.weights.ranks ?? {}).filter(([n]) => isGearRank(n)).map(([name, to]) => ({ name, to: to as string })).sort((x, y) => x.name.localeCompare(y.name)))
+function dropOwnRank (name: string) {
+  props.config.presets.weights.ranks = Object.fromEntries(Object.entries(props.config.presets.weights.ranks).filter(([n]) => n !== name))
+}
 </script>
 
 <style module>
+.ownRanks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
+.ownRank { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--w-text-scale, 1)); background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
+.ownRank button, .ownReset { padding: 0 3px; border: 0; background: none; cursor: pointer; color: var(--w-faint); font-size: calc(11px * var(--w-text-scale, 1)); }
+.ownRank button:hover, .ownReset:hover { color: var(--w-text); }
 .wrap {
   max-height: min(40rem, calc(76vh / var(--w-ui-scale, 1)));
   /* Fills the window once it's resized (WPanel's data-w-sized). */
