@@ -17,6 +17,8 @@ import { CLIENT_STRINGS as _$, STAT_BY_MATCH_STR } from '@/assets/data'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import { tryParseTranslation } from '@/parser/stat-translations'
+import { propAt20Quality } from '@/parser/calc-q20'
+import { TRIAL_ITEMS } from '@/parser/poe2/steps'
 import { calculatedStatToFilter, createExactStatFilters, type FiltersCreationContext } from '../create-stat-filters'
 import { createFilters } from '../create-item-filters'
 import { propToFilter } from '../pseudo/item-property'
@@ -30,7 +32,7 @@ const RUNE = 'rune' as ModifierType
 
 export const TIPS = {
   skill: (name: string, level: number) => `The skill this base grants: ${name}, level ${level}. Searched at this level or higher.`,
-  spirit: 'Spirit, as the trade site counts it: the base, its local mods and full quality.',
+  spirit: 'Spirit, as the trade site counts it: the base, its local mods and 20% quality.',
   runeSockets: 'Augmentable sockets, for runes and soul cores.',
   gemSockets: 'Support gem sockets on this skill gem.',
   rune: 'From a socketed rune or soul core. Searched as an augment.',
@@ -88,14 +90,38 @@ export function runeRows (item: ParsedItem, opts: PresetOptions): StatFilter[] {
   return out
 }
 
-function topRows (item: ParsedItem, opts: PresetOptions): StatFilter[] {
+// The mods behind Spirit (PoE 2's refs, so no stat() check in PoE 1's data).
+const SPIRIT_STATS = { flat: ['# to Spirit'], incr: ['#% increased Spirit'] }
+
+// Spirit at 20% quality, as trade2 counts it, with the usual search range.
+function spiritRow (item: ParsedItem, ctx: FiltersCreationContext): StatFilter {
+  const q20 = propAt20Quality(item.spirit!, SPIRIT_STATS, undefined, item)
+  const f = propToFilter({ ref: 'Spirit: #', tradeId: 'item.spirit', roll: q20.roll, sources: q20.sources, disabled: item.category !== ItemCategory.Sceptre }, ctx)
+  f.tip = TIPS.spirit
+  return f
+}
+
+// `base`: the base item preset, which prices the base, so nothing its mods
+// or socketed runes give (Spirit, rune lines) is a row there.
+function topRows (item: ParsedItem, opts: PresetOptions, base: boolean): StatFilter[] {
   const ctx = ctxOf(item, opts)
   const rows: StatFilter[] = []
-  if (item.spirit) rows.push(numberRow(ctx, 'Spirit: #', 'item.spirit', item.spirit, item.category === ItemCategory.Sceptre, TIPS.spirit))
+  if (item.spirit && !base) rows.push(spiritRow(item, ctx))
   if (item.runeSockets) rows.push(numberRow(ctx, 'Augmentable Sockets: #', 'item.rune_sockets', item.runeSockets, false, TIPS.runeSockets))
   if (item.gemSockets) rows.push(numberRow(ctx, 'Gem Sockets: #', 'item.gem_sockets', item.gemSockets, false, TIPS.gemSockets))
-  rows.push(...skillRows(item, ctx), ...runeRows(item, opts))
+  rows.push(...skillRows(item, ctx))
+  if (!base) rows.push(...runeRows(item, opts))
   return rows
+}
+
+// A ticked Spirit row already counts the Spirit mods: they start unticked,
+// so the search doesn't narrow twice.
+function untickSpiritMods (stats: FilterOrGroup[]) {
+  const spirit = stats.find((s): s is StatFilter => !s.group && s.tradeId[0] === 'item.spirit')
+  if (!spirit || spirit.disabled) return
+  for (const s of stats) {
+    if (!s.group && s !== spirit && (SPIRIT_STATS.flat.includes(s.statRef) || SPIRIT_STATS.incr.includes(s.statRef))) s.disabled = true
+  }
 }
 
 // A row whose every mod is desecrated (or crafted) wears that look.
@@ -109,15 +135,13 @@ function markOrigins (stats: FilterOrGroup[]) {
   }
 }
 
-const TRIAL_ITEMS = new Set(['Djinn Barya', 'Inscribed Ultimatum'])
-
 function tweakFilters (item: ParsedItem, filters: ItemFilters) {
   // A waystone's quality isn't something to ask for.
   if (item.category === ItemCategory.Map && filters.quality?.suggested) delete filters.quality
   // Trial items: the area level is the item, not its item level.
-  if (TRIAL_ITEMS.has(item.info.refName)) {
+  if (TRIAL_ITEMS.has(item.info.refName) && item.areaLevel) {
     if (filters.itemLevel) filters.itemLevel.disabled = true
-    if (item.areaLevel) filters.areaLevel = { value: item.areaLevel, disabled: false }
+    filters.areaLevel = { value: item.areaLevel, disabled: false }
   }
   if (item.isSanctified) filters.sanctified = { disabled: false }
 }
@@ -138,12 +162,13 @@ function presets (item: ParsedItem, out: { presets: FilterPreset[], active: stri
   for (const preset of presets) {
     tweakFilters(item, preset.filters)
     markOrigins(preset.stats)
-    const rows = topRows(item, opts)
+    const rows = topRows(item, opts, preset.id === 'filters.preset_base_item')
     if (!rows.length) continue
     // Under the item's own properties.
     let at = 0
     while (at < preset.stats.length && !preset.stats[at].group && (preset.stats[at] as StatFilter).tag === FilterTag.Property) at++
     preset.stats.splice(at, 0, ...rows)
+    untickSpiritMods(preset.stats)
   }
   return { presets, active }
 }

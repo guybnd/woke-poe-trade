@@ -164,7 +164,7 @@ export const parseSanctified: ParserFn = (section, item) => {
 
 // A Djinn Barya's and an Inscribed Ultimatum's numbers: "Area Level: 79",
 // "Number of Trials: 10". The trade site searches the area level.
-const TRIAL_ITEMS = new Set(['Djinn Barya', 'Inscribed Ultimatum'])
+export const TRIAL_ITEMS = new Set(['Djinn Barya', 'Inscribed Ultimatum'])
 export const parseTrialItem: ParserFn = (section, item) => {
   if (!TRIAL_ITEMS.has(item.info.refName)) return 'PARSER_SKIPPED'
   const trials = _$.TRIAL_COUNT ?? 'Number of Trials: '

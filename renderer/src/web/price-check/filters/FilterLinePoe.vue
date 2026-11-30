@@ -2,7 +2,7 @@
   <!-- woke: PoE mode (window-style.ts). An unpicked stat row drawn as a tooltip line;
        clicking anywhere on it, empty space too, picks it, and FiltersBlock then draws it as a FilterModifier row. -->
   <div class="w-poe-line" :class="{ 'w-poe-child': isChild, 'w-poe-dimmed': isSplit, 'w-poe-hybrid': hybrid, 'w-poe-hybrid-first': hybrid?.first, 'w-poe-hybrid-last': hybrid?.last }"
-    :title="hybrid ? 'One hybrid mod. Click to search it: each of its lines at the bottom of its tier.' : look.label"
+    :title="hybrid ? 'One hybrid mod. Click to search it: each of its lines at the bottom of its tier.' : filter.itemTip ? undefined : look.label"
     @click="onClick">
     <!-- A total opens from its tier (Guy's pick "tier opens it"), so no tag squeezes the text. -->
     <button v-if="canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': isTopTier(tier) }"

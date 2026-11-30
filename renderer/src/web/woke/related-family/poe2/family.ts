@@ -36,6 +36,11 @@ export const POE2_FAMILY_RULES: Rule[] = [
     label: () => 'Named runes'
   },
   {
+    needle: starting('Warding Rune of '),
+    key: ref => ref.startsWith('Warding Rune of ') ? 'warding' : null,
+    label: () => 'Warding runes'
+  },
+  {
     needle: ref => starting(`${ESSENCE_TIER.exec(ref)?.[1]?.concat(' ') ?? ''}Essence of `)(),
     key: ref => {
       const m = ESSENCE_TIER.exec(ref)
@@ -68,8 +73,8 @@ export const POE2_FAMILY_RULES: Rule[] = [
   },
   {
     needle: ending(' Fragment'),
-    key: ref => /(Crisis|Calamity) Fragment$/.test(ref) ? 'crisis' : null,
-    label: () => 'Crisis fragments'
+    key: ref => /(Crisis|Calamity) Fragment$/.test(ref) ? ref.split(' ').slice(-2)[0] : null,
+    label: kind => `${kind} fragments`
   },
   {
     needle: ending('Verisium'),

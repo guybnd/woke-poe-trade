@@ -19,14 +19,14 @@ export interface Rule {
 const ESSENCE_TIERS = ['Whispering', 'Muttering', 'Weeping', 'Wailing', 'Screaming', 'Shrieking', 'Deafening']
 const CORRUPT_ESSENCES = new Set(['Essence of Insanity', 'Essence of Horror', 'Essence of Delirium', 'Essence of Hysteria'])
 
-export const endsWith = (suffix: string, label: string, extra?: string[], also?: boolean): Rule => ({
+const endsWith = (suffix: string, label: string, extra?: string[], also?: boolean): Rule => ({
   also,
   extra,
   needle: () => `${suffix}","namespace":"ITEM"`,
   key: ref => (ref.endsWith(suffix) || extra?.includes(ref)) ? suffix : null,
   label: () => label
 })
-export const startsWith = (prefix: string, label: string): Rule => ({
+const startsWith = (prefix: string, label: string): Rule => ({
   needle: () => `"refName":"${prefix}`,
   key: ref => ref.startsWith(prefix) ? prefix : null,
   label: () => label

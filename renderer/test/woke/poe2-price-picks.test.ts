@@ -72,10 +72,28 @@ describe('PoE 2 price check picks', () => {
   // P5
   it('Spirit is a row, ticked on a sceptre, searched on equipment filters', () => {
     const { stats } = rowsOf('SpectreIncSpirit.txt')
-    expect(row(stats, 'item.spirit')).toMatchObject({ text: 'Spirit: #', disabled: false, roll: { value: 152 } })
+    // 152 with 52% increased: a base of 100, times 1.52, times 1.2 at 20% quality (as trade2 counts it).
+    const spirit = row(stats, 'item.spirit')!
+    expect(spirit).toMatchObject({ text: 'Spirit: #', disabled: false, roll: { value: 182 } })
+    // The usual search range, not the exact number.
+    expect(spirit.roll!.min).toBeLessThan(182)
+    // The increased Spirit mod it counts starts unticked: no narrowing twice.
+    expect(stats.find(s => s.statRef === '#% increased Spirit')?.disabled).toBe(true)
     const req = requestOf('SpectreIncSpirit.txt')
     expect(req.query.filters!.equipment_filters.filters.spirit).toMatchObject({ min: expect.any(Number) })
     expect(statIds(req).some(f => f.id.startsWith('item.'))).toBe(false)
+  })
+
+  it('the base item preset has no Spirit or rune rows', () => {
+    // An item level 82+ rare with no finished-item sign gets a base item preset.
+    const text = fixture('poe2/SpectreIncSpirit.txt').replace('Item Level: 79', 'Item Level: 82')
+    const out = createPresets(parseItem(text), OPTS)
+    const base = out.presets.find(p => p.id === 'filters.preset_base_item')!
+    expect(base).toBeTruthy()
+    const ids = (base.stats as StatFilter[]).map(s => s.tradeId[0])
+    expect(ids).not.toContain('item.spirit')
+    expect(ids).toContain('skill.purity_of_lightning')
+    expect(ids.some(id => id.startsWith('rune.'))).toBe(false)
   })
 
   it('augmentable sockets and rune lines are rows, off, with rune ids', () => {
@@ -136,6 +154,13 @@ describe('PoE 2 price check picks', () => {
     expect(req.query.filters!.type_filters?.filters.ilvl).toBeUndefined()
   })
 
+  it('a trial item with no area level read keeps its item level', () => {
+    const text = fixture('poe2/DjinnBarya.txt').replace(/^Area Level: \d+\n/m, '')
+    const preset = createPresets(parseItem(text), OPTS).presets[0]
+    expect(preset.filters.areaLevel).toBeUndefined()
+    expect(preset.filters.itemLevel?.disabled).toBe(false)
+  })
+
   // P8
   it('a magic waystone gets the waystone rows, and no quality chip', () => {
     const { out, preset, stats } = rowsOf('WaystoneMagic.txt')
@@ -176,7 +201,9 @@ describe('PoE 2 price check picks', () => {
       ['Perfect Essence of Haste', 'Perfect essences', 'Perfect Essence of Ice', 'Greater Essence of Haste'],
       ["Atziri's Soul Core of Alacrity", 'Soul Cores', 'Soul Core of Tacati', null],
       ['Liquid Envy', 'Distilled emotions', 'Diluted Liquid Ire', 'Liquid Verisium'],
-      ['Weathered Crisis Fragment', 'Crisis fragments', 'Faded Crisis Fragment', null],
+      ['Weathered Crisis Fragment', 'Crisis fragments', 'Faded Crisis Fragment', 'Primary Calamity Fragment'],
+      ['Primary Calamity Fragment', 'Calamity fragments', 'Secondary Calamity Fragment', 'Faded Crisis Fragment'],
+      ['Warding Rune of Courage', 'Warding runes', 'Warding Rune of Heart', 'Rune of Vitality'],
       ['Verisium', 'Verisium', 'Exceptional Verisium', null],
       ['Breach Splinter', 'Breach', 'Breachstone', null],
       ['Refined Esh\'s Catalyst', 'Refined catalysts', "Refined Tul's Catalyst", "Esh's Catalyst"]
