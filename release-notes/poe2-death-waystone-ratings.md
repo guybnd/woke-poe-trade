@@ -1,0 +1,1 @@
+- PoE 2, Death recap: a death's waystone mods now show your Map mods waystone ratings (Bad, Care, Want). Rating a mod there saves it in Map mods.
