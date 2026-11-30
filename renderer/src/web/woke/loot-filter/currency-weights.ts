@@ -1132,8 +1132,7 @@ export function stepDown (offBy: Readonly<Record<string, readonly number[]>>, ke
     next[k] = list.sort((a, b) => a - b)
   }
   const above = (k: string): number[] => (page(k) ? undefined : next[kindOf(k)]) ?? next.all ?? []
-  for (const k of Object.keys(next)) if (k !== 'all' && under(k) && next[k].join() === above(k).join()) delete next[k]
-  return next
+  return Object.fromEntries(Object.entries(next).filter(([k, v]) => k === 'all' || !under(k) || v.join() !== above(k).join()))
 }
 
 // The step a pile of `stack` gets: Hidden when it lands on a step turned off.
