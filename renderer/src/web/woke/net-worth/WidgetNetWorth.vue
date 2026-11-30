@@ -86,6 +86,12 @@ useGoto(props.config, 'woke-net-worth', {
       setSection(props.config, 'perHour', true)
       if (foldedOf(props.config.layout).perHour) props.config.layout = { ...props.config.layout, folded: toggleFold(props.config.layout?.folded, 'perHour') }
     },
+    // The Loot / + Inflation switch: in Per hour's head, unfolded.
+    'inflation': () => {
+      props.config.detailsOpen = true
+      setSection(props.config, 'perHour', true)
+      if (foldedOf(props.config.layout).perHour) props.config.layout = { ...props.config.layout, folded: toggleFold(props.config.layout?.folded, 'perHour') }
+    },
     'faustus-box': () => {},
     'past-runs': () => {},
     // The Falling chip by the table's search; with nothing falling, it shows

@@ -174,7 +174,7 @@ export function priceSpikes (points: LedgerPoint[]): Set<number> {
 
 // A glitched read without the glitch, taken off the categories that rose
 // (or fell) with it since the read before. What changed and spends stay.
-function unglitched (points: LedgerPoint[]): LedgerPoint[] {
+export function unglitched (points: LedgerPoint[]): LedgerPoint[] {
   const glitches = priceGlitches(points)
   if (!glitches.size) return points
   let before: LedgerPoint | null = null
