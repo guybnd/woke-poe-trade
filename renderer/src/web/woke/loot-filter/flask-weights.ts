@@ -19,31 +19,36 @@ export const FLASK_SETS = [
   { id: 'tinctures', cls: 'Tinctures', bases: TINCTURE_BASES as readonly string[], what: 'tinctures', tier: 'flasktinc' }
 ] as const
 export type FlaskSetId = (typeof FLASK_SETS)[number]['id']
-// A first guess at what players run most; yours replace it. A tincture is
-// Good until you rank it.
+// Fresh-profile ranks: Guy's own (screenshot, 2026-11-30). Yours replace them.
 const DEFAULT_RANK: Record<string, RankKey> = {
-  ...Object.fromEntries(TINCTURE_BASES.map(b => [b, 'r2' as RankKey])),
-  'Quicksilver Flask': 'r1',
+  'Ashbark Tincture': 'r3',
+  'Blood Sap Tincture': 'r3',
+  'Borealwood Tincture': 'r3',
+  'Fulgurite Tincture': 'r3',
+  'Ironwood Tincture': 'r3',
+  'Oakbranch Tincture': 'r2',
+  'Poisonberry Tincture': 'r3',
+  'Prismatic Tincture': 'r1',
+  'Rosethorn Tincture': 'r2',
+  'Sporebloom Tincture': 'r3',
+  'Amethyst Flask': 'r2',
+  'Aquamarine Flask': 'r3',
+  'Basalt Flask': 'r2',
+  'Bismuth Flask': 'r1',
+  'Corundum Flask': 'r3',
   'Diamond Flask': 'r1',
   'Gold Flask': 'r1',
-  'Silver Flask': 'r1',
-  // On NeverSink's exotic list (M8): Top.
+  'Granite Flask': 'r2',
   'Iron Flask': 'r1',
   'Jade Flask': 'r2',
-  'Granite Flask': 'r2',
-  'Basalt Flask': 'r2',
   'Quartz Flask': 'r2',
-  'Sulphur Flask': 'r2',
-  'Amethyst Flask': 'r2',
-  // Resist flasks are Good by default (Guy, 2026-11-28).
+  'Quicksilver Flask': 'r1',
   'Ruby Flask': 'r2',
   'Sapphire Flask': 'r2',
-  'Topaz Flask': 'r2',
-  // Freeze and stun immunity flasks (Guy's walk: an Aquamarine Flask no rule caught).
-  'Aquamarine Flask': 'r2',
-  'Corundum Flask': 'r2',
-  'Bismuth Flask': 'r3',
-  'Stibnite Flask': 'r3'
+  'Silver Flask': 'r1',
+  'Stibnite Flask': 'r3',
+  'Sulphur Flask': 'r1',
+  'Topaz Flask': 'r2'
 }
 export const FLASK_RANKS: RankKey[] = ['r1', 'r2', 'r3', 'rj']
 export const flaskRank = (w: Pick<WeightSettings, 'ranks'>, base: string): RankKey => {
