@@ -561,6 +561,19 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
         propSet(query.filters, 'map_filters.filters.map_packsize.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'map_filters.filters.map_packsize.max', typeof input.max === 'number' ? input.max : undefined)
         break
+      // woke: PoE 2 waystones (poe2-trade.ts keeps map_filters as they are).
+      case 'item.map_drop_chance':
+        propSet(query.filters, 'map_filters.filters.map_bonus.min', typeof input.min === 'number' ? input.min : undefined)
+        propSet(query.filters, 'map_filters.filters.map_bonus.max', typeof input.max === 'number' ? input.max : undefined)
+        break
+      case 'item.map_magic_monsters':
+        propSet(query.filters, 'map_filters.filters.map_magic_monsters.min', typeof input.min === 'number' ? input.min : undefined)
+        propSet(query.filters, 'map_filters.filters.map_magic_monsters.max', typeof input.max === 'number' ? input.max : undefined)
+        break
+      case 'item.map_rare_monsters':
+        propSet(query.filters, 'map_filters.filters.map_rare_monsters.min', typeof input.min === 'number' ? input.min : undefined)
+        propSet(query.filters, 'map_filters.filters.map_rare_monsters.max', typeof input.max === 'number' ? input.max : undefined)
+        break
       case 'item.heist_job_agility':
         propSet(query.filters, 'heist_filters.filters.heist_agility.min', typeof input.min === 'number' ? input.min : 1)
         propSet(query.filters, 'heist_filters.filters.heist_agility.max', typeof input.max === 'number' ? input.max : undefined)
