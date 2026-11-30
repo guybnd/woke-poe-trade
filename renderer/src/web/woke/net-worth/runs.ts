@@ -354,7 +354,7 @@ export function topDrop (run: Run): TopDrop | null {
   const typed = new Set(run.costs.map(c => c.key))
   let top: TopDrop | null = null
   for (const [k, t] of Object.entries(run.tally)) {
-    if (typed.has(k) || t.cost || isMapCostItem(t.name, undefined)) continue
+    if (typed.has(k) || ((t.cost || isMapCostItem(t.name, undefined)) && !isSpecialMap(t.name))) continue
     // Mirrors are the lucky drop itself, not trade money.
     if ((t.currency || CURRENCY_NAME.test(t.name)) && !/^Mirror/.test(t.name)) continue
     const v = tallyValue(t, run.edits?.[rowKey.tally(k)])
@@ -371,6 +371,15 @@ export function topDrop (run: Run): TopDrop | null {
 // is a small sample.
 export const SAMPLE_MIN_RUNS = 30
 export const SAMPLE_TOP_SHARE = 0.5
+
+// Under this share of the profit the top drop barely moves per map, so
+// "without it" is left out (a 2-drop 1.7 div next to 350 div of profit read as
+// if it explained the number).
+export const WITHOUT_MIN_SHARE = 0.1
+// A losing run always keeps it: there "without it" says how much worse it was.
+export function worthWithout (top: TopDrop | null, profitChaos: number): top is TopDrop {
+  return !!top && top.chaos > 0 && (profitChaos <= 0 || top.chaos >= profitChaos * WITHOUT_MIN_SHARE)
+}
 
 export interface SmallSample { few: boolean, share: number | null }
 // null when the sample is fine. `share`: the top drop's part of the profit
@@ -521,6 +530,16 @@ export function tallyRows (run: Run): { used: TallyRow[], came: TallyRow[], made
     // sold or went drops off (its sale is under Sold).
     made: all.filter(r => r.line.unpriced && r.net > 0 && Math.abs(r.netChaos) < 0.5).sort((a, b) => a.line.name.localeCompare(b.line.name))
   }
+}
+
+// Plain maps you run (restocks): "Map (Tier 16)" and its blighted and
+// Originator kinds. Any other map (Nightmare, Valdo, guardian, conqueror) is a
+// special map: one that comes in is a drop, not a restock (Guy's pick, 30 Nov).
+// Tally names are itemLabel's: "Map (Tier 16) (T16)", "Map (T16, rare)".
+const PLAIN_MAP = /^(Map|Blighted Map|Blight-ravaged Map|Originator Map|Memory-Influenced Map)( \(Tier \d+\))?$/
+const LABEL_TAIL = / \((T\d+(, (rare|magic))?|rare|magic)\)$/
+export function isSpecialMap (name: string): boolean {
+  return /\bMap( \(|$)/.test(name) && !PLAIN_MAP.test(name.replace(LABEL_TAIL, ''))
 }
 
 // Map-cost items (for cost per map): maps, scarabs and fragments.

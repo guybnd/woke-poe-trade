@@ -19,12 +19,12 @@
     </div>
 
     <div :class="$style.panel" data-summary-drops>
-      <div :class="$style.ph"><span>Best drops</span></div>
+      <div :class="$style.ph"><span>Best drops</span> <WInfo :text="DROPS_HELP" /></div>
       <div v-if="s.drops.length" :class="$style.drops">
         <DropTile v-for="d in s.drops" :key="d.key" :drop="d" :divine="divine" :tip="tipFor(tips, d.key.startsWith('manual:') ? null : d.key, d.name, d.count)"
           @price="emit('drop-price', d, $event)" @out="emit('drop-out', d, $event)" @remove="emit('drop-remove', d)" />
       </div>
-      <div v-else class="w-dim text-xs">Nothing but currency came in.</div>
+      <div v-else class="w-dim text-xs">Nothing came in.</div>
       <div v-if="sampleNote" :class="$style.note" class="text-xs" data-summary-sample>{{ sampleNote }}</div>
     </div>
 
@@ -79,13 +79,14 @@
 import { computed, shallowRef, watch } from 'vue'
 import DropTile from './DropTile.vue'
 import WIcon from '../ui/WIcon.vue'
+import WInfo from '../ui/WInfo.vue'
 import { logMechanic } from '../ui/game-icons'
 import { formatChaos, formatSigned, formatTimeOfDay } from '../ui/format'
 import { hostRequest } from '../shared/host'
 import { rateTime } from '../shared/rate-time-now'
 import { tipFor } from './tips'
 import type { TipIndex } from './tips'
-import { countLabel, smallSample, topDrop, unitOf } from './runs'
+import { countLabel, smallSample, topDrop, unitOf, worthWithout } from './runs'
 import type { Run, RunTotals } from './runs'
 import type { RunTime } from './run-time'
 import { readRunMapRecords, runsDoc } from './run-store'
@@ -120,6 +121,11 @@ const emit = defineEmits<{
 }>()
 
 const money = (chaos: number) => formatChaos(chaos, props.divine)
+// What Best drops leaves out, so a missing Divine or map isn't read as lost.
+const DROPS_HELP = 'What came into the tabs you track, by value.\n' +
+  '- **Currency** shows too, but its count also holds what you traded and sold.\n' +
+  '- **Plain maps and fragments** are left out: they count as restocks (Spent and kept). Special maps (Nightmare, Valdo...) show.\n' +
+  '- **Map and unique tabs** aren\'t read: what you keep there isn\'t counted.'
 const unit = computed(() => unitOf(props.totals.maps, props.totals.fights))
 const signedMoney = (chaos: number) => formatSigned(chaos, money)
 
@@ -193,7 +199,7 @@ const sampleNote = computed(() => {
   const u = unit.value
   const many = u === 'run' ? 'maps and fights' : `${u}s`
   if (sm?.share != null) return `${top.name} is ${share}% of the profit. Without it: ${without} a ${u}.`
-  if (sm?.few) return `Only ${t.runs} ${many}, so per ${u} can swing a lot. Without ${top.name}: ${without} a ${u}.`
+  if (sm?.few) return `Only ${t.runs} ${many}, so per ${u} can swing a lot.${worthWithout(top, t.profitChaos) ? ` Without ${top.name}: ${without} a ${u}.` : ''}`
   return `The top drop is ${share}% of the profit: per ${u} holds up without it (${without}).`
 })
 
@@ -215,7 +221,8 @@ watch(s, (sum) => {
   const r = props.run
   // The newest finished run only, once its maps are in.
   if (r.stoppedAt == null || mapsLoading.value || runsDoc.value.done[0]?.id !== r.id) return
-  const best = sum.drops.find(d => !d.out)
+  // The same best drop as the note and past runs (currency isn't one).
+  const best = topDrop(r)
   const last: LastRun = {
     league: props.league,
     id: r.id,
