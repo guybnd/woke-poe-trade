@@ -28,7 +28,8 @@ export function stashLike (item: ParsedItem): StashItemLike {
   let base = ns === 'UNIQUE' ? (item.uniqueBase?.refName ?? item.info.refName) : item.info.refName
   // A 3.30 map's tier is in its name ("Map (Tier 16)"), which the parser takes
   // out: the stash names it in full and sends no Map Tier, so it's put back.
-  const tierMap = item.mapTier != null && ns !== 'UNIQUE' && /\bMap$/.test(base)
+  // Not a unique map (an unidentified one is looked up by its base, "Map").
+  const tierMap = item.mapTier != null && ns !== 'UNIQUE' && item.rarity !== ItemRarity.Unique && /\bMap$/.test(base)
   if (tierMap) base = `${base} (Tier ${item.mapTier})`
   return {
     name: ns === 'UNIQUE' ? item.info.refName : '',

@@ -52,6 +52,13 @@ describe('holding a 3.30 map', () => {
     expect(itemKey(stashLike(parseItem(fixture('items/map-nightmare-330.txt'))))).toBe(itemKey(stashMap('Nightmare Map')))
   })
 
+  it('an unidentified unique map keeps its plain base, so the right refusal shows', async () => {
+    const { holdHovered } = await import('@/web/woke/net-worth/run-hold')
+    await holdHovered(['Item Class: Maps', 'Rarity: Unique', 'Map (Tier 16)', '--------', 'Item Level: 83', '--------', 'Unidentified', ''].join('\n'), 'L', [], null)
+    expect(edits).toEqual([])
+    expect(toasts[0]).toMatch(/more than one unique/)
+  })
+
   it('a sale of that boss map takes the held one; a plain T16 sale does not', async () => {
     const { holdHovered } = await import('@/web/woke/net-worth/run-hold')
     const { heldLeft } = await import('@/web/woke/net-worth/faustus')
