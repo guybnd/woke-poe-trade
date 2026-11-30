@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lookupUrl, useGameLookupUrl } from '@/web/woke/item-lookup/lookup'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
-import { POE2_TOOLS } from '@/web/woke/game'
+import { MODULES } from '@/web/woke/modules'
 import { poe2WebLookup } from '@/web/woke/item-lookup/poe2/search'
 
 const item = { rawText: 'Rarity: Unique\nAstramentis', info: { refName: "Atziri's Disdain" } }
+
+const ctx = {} as Parameters<typeof poe2WebLookup>[1]
 
 describe('PoE 2 item links', () => {
   afterEach(() => useGameLookupUrl(null))
@@ -25,7 +27,7 @@ describe('PoE 2 item links', () => {
   })
 
   it('keep item info hotkeys in PoE 2', () => {
-    expect(POE2_TOOLS.has('apt-item-info')).toBe(true)
+    expect(MODULES.find(m => m.id === 'apt-item-info')?.games).toContain('poe2')
   })
 
   it('drop the Map mods hint where the game has no Map mods', async () => {
@@ -39,11 +41,11 @@ describe('PoE 2 item links', () => {
   })
 
   it('Ctrl+Space searches poe2wiki and poe2db for what you typed', () => {
-    const cards = poe2WebLookup('sigil of power', {} as any)
+    const cards = poe2WebLookup('sigil of power', ctx)
     expect(cards.map(c => c.actions?.[0])).toEqual([
       { label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=sigil%20of%20power' },
       { label: 'Open poe2db', url: 'https://poe2db.tw/us/search?q=sigil%20of%20power' }
     ])
-    expect(poe2WebLookup('s', {} as any)).toEqual([])
+    expect(poe2WebLookup('s', ctx)).toEqual([])
   })
 })
