@@ -45,6 +45,11 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('@/web/woke/item-lookup/poe2/search'),
   () => import('./answers'),
   () => import('./sales'),
+  // Map mods: waystone and precursor tablet mods.
+  () => import('../../map-mods/poe2/search'),
+  // The passive tree: keystones, notables, ascendancy notables.
+  () => import('./tree'),
+  // Campaign zones: act, level, suggested levels, the route's steps there.
   () => import('./campaign')
 ]
 

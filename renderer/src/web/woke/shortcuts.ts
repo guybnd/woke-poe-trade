@@ -15,6 +15,7 @@ import { MAP_MODS_TYPE, MAP_MODS_TARGET } from './map-mods/widget'
 import type { MapModsWidget } from './map-mods/widget'
 import { rollHotkeyTarget, scanHotkeyTarget } from './map-mods/scan'
 import { isModuleOn, isWidgetTypeOn } from './modules'
+import { isPoe2Data } from '@/assets/data'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from './essence-scan/widget'
 import type { EssenceScanWidget } from './essence-scan/widget'
 import { LOOT_FILTER_TYPE, LOOT_FILTER_SAMPLE_TARGET, editorHotkeyTarget, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget } from './loot-filter/widget'
@@ -131,8 +132,9 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     if (mapMods.regexHotkey && mapMods.regexText) {
       actions.push({ shortcut: mapMods.regexHotkey, action: { type: 'stash-search', text: mapMods.regexText } })
     }
-    // Map scan runs in the first Map mods window only (scan-session.ts).
-    if (config.widgets.find(w => w.wmType === MAP_MODS_TYPE)?.wmId === widget.wmId) {
+    // Map scan runs in the first Map mods window only (scan-session.ts). PoE 2
+    // has no map scan (no screen reading there), so its keys stay free.
+    if (!isPoe2Data() && config.widgets.find(w => w.wmType === MAP_MODS_TYPE)?.wmId === widget.wmId) {
       if (mapMods.scanHotkey) {
         actions.push({ shortcut: mapMods.scanHotkey, keepModKeys: true, action: { type: 'trigger-event', target: scanHotkeyTarget(widget.wmId) } })
       }

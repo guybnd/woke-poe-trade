@@ -10,8 +10,66 @@ export interface Passive {
   name: string
   kind: PassiveKind
   stats: string[]
-  // The three oils that anoint it onto an amulet, lowest tier first.
+  // The three oils that anoint it onto an amulet, lowest tier first (PoE 2:
+  // the three Distilled Emotions).
   oils?: string[]
+  // PoE 2: the ascendancy (or class) whose node it is, when not everyone's.
+  owner?: string
+  // PoE 2: a notable only an anoint gives (Delirium's), not on the tree.
+  anointOnly?: true
+  // PoE 2: its node id, for a card id when two notables share a name.
+  key?: string
+  poe2?: true
+}
+
+// PoE 2's keystones, notables and ascendancy notables (with the choices an
+// ascendancy notable opens), from its own tree (assets/data/poe2/passive-tree).
+// Ascendancies GGG hasn't named yet are left out. Nodes a class or ascendancy
+// reads as others (Witch's "Raw Destruction", Abyssal Lich's swaps) are listed
+// under it, as well as the node's own.
+export function poe2Passives (tree: {
+  nodes: Iterable<{ id: number, kind: string, name: string, stats: string[], asc?: string, choiceOf?: number, recipe?: string[], anointOnly?: true }>
+  classes: ReadonlyArray<{ name: string, overrides?: Record<string, number>, ascendancies: ReadonlyArray<{ id: string, name: string | null, overrides?: Record<string, number> }> }>
+  overrides: Record<string, { name: string, stats: string[] }>
+}): Passive[] {
+  const ascendancies = tree.classes.flatMap(c => c.ascendancies)
+  const ascName = new Map(ascendancies.map(a => [a.id, a.name]))
+  const byId = new Map<number, { kind: string, asc?: string, choiceOf?: number, recipe?: string[] }>()
+  const out = new Map<string, Passive>()
+  // Two notables can share a name with different stats ("Puppet Master chance").
+  const keyOf = (p: Passive, owner: string | null | undefined = p.owner) => `${p.kind}|${owner ?? ''}|${p.name}|${p.stats.join('|')}`
+  const add = (p: Passive) => {
+    const key = keyOf(p)
+    if (p.name && !out.has(key)) out.set(key, p)
+  }
+  const kindOf = (n: { kind: string, asc?: string, choiceOf?: number }): PassiveKind | null =>
+    n.asc ? (n.kind === 'notable' || n.choiceOf != null ? 'Ascendancy notable' : null)
+      : n.kind === 'keystone' ? 'Keystone' : n.kind === 'notable' ? 'Notable' : null
+  const lines = (stats: string[]) => stats.flatMap(s => s.split('\n'))
+  for (const n of tree.nodes) {
+    byId.set(n.id, n)
+    const kind = kindOf(n)
+    if (!kind) continue
+    const owner = n.asc ? ascName.get(n.asc) : undefined
+    if (n.asc && !owner) continue
+    add({ name: n.name.trim(), kind, stats: lines(n.stats), ...(owner ? { owner } : {}), ...(n.recipe?.length ? { oils: n.recipe } : {}), ...(n.anointOnly ? { anointOnly: true } : {}), key: String(n.id), poe2: true })
+  }
+  // Swapped nodes take the frame of the node they replace.
+  const swaps = (owner: string | null, pairs: Record<string, number> | undefined) => {
+    if (!owner || !pairs) return
+    for (const [id, overrideId] of Object.entries(pairs)) {
+      const base = byId.get(Number(id))
+      const o = tree.overrides[overrideId]
+      const kind = base && kindOf(base)
+      if (!o || !kind) continue
+      const p: Passive = { name: o.name.trim(), kind, stats: lines(o.stats), owner, key: `${id}:${overrideId}`, poe2: true }
+      // Huntress's "Eagle Eye" is the tree's own Eagle Eye: one card.
+      if (!out.has(keyOf(p, null))) add(p)
+    }
+  }
+  for (const c of tree.classes) swaps(c.name, c.overrides)
+  for (const a of ascendancies) swaps(a.name, a.overrides)
+  return [...out.values()]
 }
 
 const KINDS: Record<string, PassiveKind> = { key: 'Keystone', notable: 'Notable', asc: 'Ascendancy notable' }
@@ -86,20 +144,21 @@ export function anointSection (oils: readonly string[], ctx?: LookupContext): Lo
 // `stat`: the stat line a search by what it does matched, shown under the name.
 export function passiveCard (p: Passive, ctx?: LookupContext, grantedBy: readonly string[] = [], stat?: string): LookupCard {
   const slug = encodeURIComponent(p.name.replaceAll("'", '').replaceAll(' ', '_'))
+  const kind = p.owner ? `${p.owner} ${p.kind === 'Keystone' ? 'keystone' : 'notable'}` : p.anointOnly ? 'Anoint-only notable' : p.kind
   return {
-    id: `passive:${p.kind}:${p.name}`,
+    id: `passive:${p.kind}:${p.key ?? p.name}`,
     group: 'Passive tree',
     name: p.name,
-    sub: stat ? `${p.kind} · ${stat}` : p.kind,
+    sub: stat ? `${kind} · ${stat}` : kind,
     icon: p.kind.includes('Keystone') ? 'fas fa-dharmachakra' : 'fas fa-circle-nodes',
     sections: [
-      { label: p.kind, text: p.stats.length ? p.stats : ['No stats in the tree data.'] },
+      { label: kind, text: p.stats.length ? p.stats : ['No stats in the tree data.'] },
       ...(p.oils ? [anointSection(p.oils, ctx)] : []),
       ...(grantedBy.length ? [{ label: 'Uniques that grant it', rows: grantedBy.map(name => ({ label: name, chaos: ctx?.price(name) ?? null, item: { name }, bulk: true })) }] : [])
     ],
     actions: [
       { label: 'Copy name', copy: p.name },
-      { label: 'poedb', url: `https://poedb.tw/us/${slug}` }
+      p.poe2 ? { label: 'poe2db', url: `https://poe2db.tw/us/${slug}` } : { label: 'poedb', url: `https://poedb.tw/us/${slug}` }
     ]
   }
 }
