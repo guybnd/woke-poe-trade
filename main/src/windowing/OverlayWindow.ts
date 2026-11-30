@@ -8,6 +8,7 @@ import { appIconFile } from '../woke/app-icon'
 import { openWebLink } from '../woke/web-guard'
 import { showNeedsAdmin } from '../woke/run-as-admin'
 import { SnipHold } from './snip-hold'
+import { startForegroundWatch } from './foreground-watch'
 
 // The failsafe: while the window takes clicks for a dock icon or card, check the
 // cursor this often, and give the clicks back to the game once it has been off
@@ -271,7 +272,8 @@ export class OverlayWindow {
       () => { if (!window.isDestroyed()) hide() },
       // A closed window has nothing left to hide.
       () => window.isDestroyed() || this.poeWindow.hasFocus || window.isFocused(),
-      (m) => this.logger.write(m)
+      (m) => this.logger.write(m),
+      startForegroundWatch
     )
     window.hide = () => { if (!snipHold.holdHide()) hide() }
     OverlayController.events.on('focus', () => { snipHold.cancel() })
