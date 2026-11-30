@@ -84,6 +84,7 @@ subtasks:
   - WOKEPOET-734
   - WOKEPOET-735
   - WOKEPOET-736
+  - WOKEPOET-796
 ---
 Branch `poe2` (worktree E:\Git\woke\wt\poe2) off master a6fab2416.
 
