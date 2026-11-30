@@ -21,7 +21,7 @@ type MapRowEdit = { step?: number, supply?: number, look?: StylePatch }
 export function applyMapFloor (doc: FilterDoc, cfg: Pick<CurrencySettings, 'on' | 'mapFrom'> & { items?: Record<string, MapRowEdit> }): FilterBlock | null {
   if (!cfg.on) return null
   // On our own skeleton: above its plain map rules.
-  const anchor = doc.blocks.find(b => b.type === 'maps' && PLAIN_TIER.test(b.tier ?? '')) ?? doc.blocks.find(b => b.type === OWN_REST_TYPE && /^mapsd+$/.test(b.tier ?? ''))
+  const anchor = doc.blocks.find(b => b.type === 'maps' && PLAIN_TIER.test(b.tier ?? '')) ?? doc.blocks.find(b => b.type === OWN_REST_TYPE && /^maps\d+$/.test(b.tier ?? ''))
   if (!anchor) return null
   const cond = (key: string, op: string, values: string[]): FilterCondition => ({ key, op, count: null, values } as FilterCondition)
   const make = (show: boolean, tier: string, note: string, conds: FilterCondition[], look?: StylePatch): FilterBlock => {
