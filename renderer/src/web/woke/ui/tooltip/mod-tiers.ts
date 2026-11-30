@@ -2,6 +2,7 @@
 // PoB build's items, your character's read), from public/data/mod-tiers.json
 // (scripts/build-mod-tiers.mjs: poedb's item class pages). Lines that match no
 // rollable mod (uniques, implicits, influence mods it doesn't list) get none.
+import type { ParsedItem } from '@/parser'
 import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import type { TipBase } from './tip-content'
 
@@ -9,6 +10,9 @@ export interface TierData {
   texts: string[]
   // Per item class: [text index, family, 1 prefix / 2 suffix, level].
   classes: Record<string, Array<[number, string, number, number]>>
+  // The class key of an item, where the data keys its classes its own way
+  // (PoE 2's, price-insight/poe2-tier-data.ts); else tierClassKey.
+  keyOf?: (item: ParsedItem) => string | null
 }
 
 export interface ModTier {

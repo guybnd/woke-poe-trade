@@ -7,9 +7,10 @@
 //                                          daily/<YYYY-MM-DD>.json (array)
 import { promises as fs } from 'fs'
 import path from 'path'
-import { dataDir, readJson, readJsonStrict, safeName, writeAtomic } from './data-files'
+import { gameDataDir, readJson, readJsonStrict, safeName, writeAtomic } from './data-files'
 import type { WokeHandlers } from '../../../ipc/woke-ops'
 import { priceSeries } from './market-series'
+import { activeGame } from './game'
 
 // Same as the renderer's types (market/types.ts); kept loose here.
 interface Snapshot { league: string, ts: number, items: unknown[], divine: number | null }
@@ -19,7 +20,7 @@ const SNAPSHOT_RETENTION_MS = 3 * 24 * 60 * 60 * 1000
 // The intraday movers' spans (renderer market/widget.ts PERIOD_MS; 7 d reads day rows).
 const MOVER_SPANS_MS = [6 * 3600 * 1000, 24 * 3600 * 1000]
 
-const root = () => dataDir('woke-market')
+const root = () => gameDataDir('woke-market')
 const IMPORTED_MARK = () => path.join(root(), 'imported-from-indexeddb')
 
 function leagueDir (league: unknown): string {
@@ -286,6 +287,8 @@ export const marketHandlers: Partial<WokeHandlers> = {
   },
   // One-time move of the old IndexedDB history into files.
   'market-import-status': async () => {
+    // That history is PoE 1's: PoE 2's market starts empty.
+    if (activeGame() !== 'poe1') return { imported: true }
     try {
       await fs.access(IMPORTED_MARK())
       return { imported: true }
