@@ -114,6 +114,12 @@ export interface ParsedItem {
   runeMods?: string[]
   grantedSkills?: string[]
   isDesecrated?: boolean
+  // The "Sanctified" line: an item Sanctification finished (PoE 2).
+  isSanctified?: boolean
+  // A skill gem's support sockets, "Sockets: G G G".
+  gemSockets?: number
+  // A Djinn Barya's or Inscribed Ultimatum's "Number of Trials: 4".
+  trialCount?: number
   spirit?: number
   waystone?: { revives?: number, packSize?: number, magicMonsters?: number, rareMonsters?: number, dropChance?: number, itemRarity?: number, monsterRarity?: number, effectiveness?: number }
   dustEquivalent?: number
