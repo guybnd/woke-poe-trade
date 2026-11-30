@@ -8,7 +8,7 @@
 // (entering your hideout) runs at most every AUTO_EVERY_MS, a manual one at
 // most every MANUAL_GAP_MS, and the limiter uses only part of each window.
 import path from 'path'
-import { dataDir, leagueName, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
+import { gameDataDir, leagueName, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
 import { RateLimiter } from './rate-limit'
 import { POE_SITE } from './stash-reader'
 import type { Fetcher } from './stash-reader'
@@ -86,7 +86,7 @@ export const HISTORY_LIMITS = {
   ]
 }
 
-const defaultDir = () => path.join(dataDir('woke-personal'), 'sales')
+const defaultDir = () => path.join(gameDataDir('woke-personal'), 'sales')
 const queued = writeQueue()
 
 type Raw = Record<string, unknown>
