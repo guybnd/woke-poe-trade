@@ -1150,7 +1150,9 @@ async function openOwn (r: RuleJump, remember = false) {
   if (type === RULE_TYPE) { type = CURRENCY_TYPE; tier = 'own' }
   const lands = type === LOOK_RULE_TYPE || type === GEAR_TYPE || type === WEIGHT_TYPE || type === CURRENCY_TYPE
   // Back and a cleared search only when it goes somewhere.
-  if (lands) { if (remember) rememberPlace(); search.value = '' }
+  // A jump from the Loot tab to another Loot page: the Loot tab keeps that
+  // step itself, so mouse back has no dead press (reviewer 2026-11-30).
+  if (lands) { if (remember && !(type === CURRENCY_TYPE && tab.value === 'currency')) rememberPlace(); search.value = '' }
   if (type === LOOK_RULE_TYPE) { tab.value = 'style'; return }
   if (openOnTab({ type, tier })) return
   toast(`${ruleLabel(r.type, r.tier)} has no page of its own`, { anchor: panel.value?.el })

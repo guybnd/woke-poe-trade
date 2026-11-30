@@ -12,7 +12,7 @@
     <nav :class="$style.rail" class="w-scroll" aria-label="Loot classes" data-no-item-tip="loot class names, not items">
       <!-- Back to the page you came from (Guy 2026-11-30: from Always on);
            the mouse's back button does the same (FilterEditor). -->
-      <WBackLink v-if="trail.length" :to="nameOf(trail[trail.length - 1].sel)" :class="$style.back" title="Back to where you were (mouse back button)" data-loot-back @back="goBack" />
+      <WBackLink v-if="trail.length" :to="nameOf(trail[trail.length - 1].sel)" :class="$style.back" :title="`Back to ${nameOf(trail[trail.length - 1].sel)} (mouse back button)`" :aria-label="`Back to ${nameOf(trail[trail.length - 1].sel)}`" data-loot-back @back="goBack" />
       <template v-for="g in GROUPS" :key="g.id">
         <div v-if="g.name" :class="$style.group">{{ g.name }}</div>
         <button v-for="k in g.rows" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-loot-class="k.id" :data-goto-spot="SPOT[k.id]" @click="sel = k.id">
