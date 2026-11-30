@@ -1,12 +1,14 @@
 // PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
 // reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
+import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR } from '@/assets/data'
+import { loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
 import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { buildPoe2Index, poe2Lookup } from './cards'
-import type { Poe2Index, Poe2Item } from './cards'
+import type { Poe2Deps, Poe2Index, Poe2Item } from './cards'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
@@ -18,6 +20,20 @@ function readIndex (): Poe2Index | null {
     if (built.entries.length) index = built
   }
   return index
+}
+
+// poe2wiki's unique mods and item text: none until both files are in. A
+// failed load is tried again a minute later.
+const wiki = shallowRef<Poe2Deps['wiki'] | null>(null)
+let wikiAskedAt = 0
+function askForWiki () {
+  if (wiki.value || Date.now() - wikiAskedAt < 60_000) return
+  wikiAskedAt = Date.now()
+  Promise.all([loadPoe2Uniques(), loadPoe2ItemText()])
+    .then(([uniques, text]) => {
+      wiki.value = { unique: n => uniques.get(n), gem: n => text.gem(n), stackable: n => text.stackable(n) }
+    })
+    .catch(e => { console.warn('[search] PoE 2 wiki data', e) })
 }
 
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
@@ -33,6 +49,7 @@ function makeLookup (): Lookup {
   const ninja = usePoeninja()
   const leagues = useLeagues()
   askForPrices(ninja.queuePricesFetch)
+  askForWiki()
   // Read here, so the results follow new prices and a league switch.
   const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
@@ -55,6 +72,7 @@ function makeLookup (): Lookup {
     price: (name, ns) => name === 'Chaos Orb' ? 1 : priceIn(ns, name) ?? (ns !== 'ITEM' ? priceIn('ITEM', name) : null),
     divine,
     prices,
+    wiki: wiki.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }

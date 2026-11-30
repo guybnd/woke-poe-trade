@@ -5,11 +5,17 @@ import { describe, it, expect } from 'vitest'
 import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
-import { chipOf } from '@/web/woke/search/groups'
+import { MOD_GROUP, chipOf } from '@/web/woke/search/groups'
+import type { Poe2ItemTextFile, Poe2UniqueFile } from '@/assets/data/poe2/wiki'
 
 const ITEMS: Poe2Item[] = readFileSync(join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l))
 const index = buildPoe2Index(ITEMS)
+
+const read = <T>(file: string): T => JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2', file), 'utf8'))
+const UNIQUES = read<Poe2UniqueFile>('uniques.json').uniques
+const TEXT = read<Poe2ItemTextFile>('item-text.json')
+const WIKI: Poe2Deps['wiki'] = { unique: n => UNIQUES[n], gem: n => TEXT.gems[n], stackable: n => TEXT.stackables[n] }
 
 const PRICES: Record<string, number> = { 'Omen of Light': 900, 'Adept Rune': 2, 'Exalted Orb': 1.5 }
 const deps = (over: Partial<Poe2Deps> = {}): Poe2Deps => ({
@@ -137,5 +143,34 @@ describe('PoE 2 item search', () => {
   })
   it('puts its groups under the Items chip', () => {
     for (const g of [...Object.values(POE2_GROUPS), POE2_MOD_GROUP]) expect(chipOf(g)).toBe('items')
+  })
+})
+
+describe('PoE 2 cards with the wiki text', () => {
+  const wikiSearch = (q: string) => search(q, { wiki: WIKI })
+  it("shows a unique's mods, flavour and where it drops", () => {
+    const card = wikiSearch('ab aeterno').find(c => c.name === 'Ab Aeterno')!
+    expect(card.sections.find(s => s.label === 'Mods')!.text).toContain('Dodge Roll avoids all Hits')
+    expect(card.sections.find(s => s.label === 'Where it drops')!.text).toEqual(['Drops from The Arbiter of Ash.'])
+    expect(card.sections[0].rows!.find(r => r.label === 'Requires level')!.value).toBe('65')
+  })
+  it("shows a gem's tags and what it does", () => {
+    const card = wikiSearch('spark').find(c => c.name === 'Spark')!
+    const rows = card.sections[0].rows!
+    expect(rows.find(r => r.label === 'Tags')!.value).toBe('Spell, Projectile, Lightning, Duration')
+    expect(rows.find(r => r.label === 'Attribute')!.value).toBe('Intelligence')
+    expect(card.sections.some(s => s.text?.[0]?.startsWith('Launch a spray'))).toBe(true)
+  })
+  it('says what an omen and a currency do', () => {
+    expect(wikiSearch('omen of light').find(c => c.name === 'Omen of Light')!.sections.some(s => s.text?.[0]?.includes('Orb of Annulment'))).toBe(true)
+    expect(wikiSearch('exalted orb').find(c => c.name === 'Exalted Orb')!.sections.some(s => s.text?.[0] === 'Augments a Rare item with a new random modifier')).toBe(true)
+  })
+  it('finds uniques by their mods, as PoE 1 does', () => {
+    const hits = wikiSearch('dodge roll avoids').filter(c => c.group === MOD_GROUP)
+    expect(hits.map(c => c.name)).toContain('Ab Aeterno')
+    expect(hits.find(c => c.name === 'Ab Aeterno')!.sub).toBe('Dodge Roll avoids all Hits')
+  })
+  it('has no unique mod search without the wiki text', () => {
+    expect(search('dodge roll avoids').filter(c => c.group === MOD_GROUP)).toEqual([])
   })
 })

@@ -9,6 +9,8 @@ import { formatChaos } from '../../ui/format'
 import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
 import type { Poe2Kind } from './groups'
 import { isImageIcon } from '../lookups/types'
+import type { Poe2Gem, Poe2Stackable, Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
+import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
@@ -235,6 +237,12 @@ export interface Poe2Deps {
   // 'loaded': poe.ninja's prices are in, so no price means none; 'loading':
   // still coming; 'none': poe.ninja has none for this league (or failed).
   prices: 'loaded' | 'loading' | 'none'
+  // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
+  wiki?: {
+    unique: (name: string) => Poe2UniqueInfo | undefined
+    gem: (name: string) => Poe2Gem | undefined
+    stackable: (name: string) => Poe2Stackable | undefined
+  }
 }
 
 function priceRow (entry: Poe2Entry, deps: Poe2Deps): LookupRow {
@@ -291,6 +299,16 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   const sections: LookupSection[] = []
   const facts: LookupRow[] = [priceRow(entry, deps)]
   const kind = kindLine(entry, index)
+  const wiki = deps.wiki
+  const unique = entry.kind === 'unique' ? wiki?.unique(entry.name) : undefined
+  const gem = entry.kind === 'gem' ? wiki?.gem(entry.name) : undefined
+  const stack = entry.kind !== 'unique' && entry.kind !== 'gem' && entry.kind !== 'base' ? wiki?.stackable(entry.name) : undefined
+  if (unique?.level ?? gem?.level) facts.push({ label: 'Requires level', value: String(unique?.level ?? gem?.level) })
+  if (gem) {
+    if (gem.tags?.length) facts.push({ label: 'Tags', value: gem.tags.join(', ') })
+    if (gem.attr) facts.push({ label: 'Attribute', value: ATTR[gem.attr] })
+    if (gem.tier) facts.push({ label: 'Gem tier', value: String(gem.tier) })
+  }
   if (entry.kind === 'unique') {
     facts.push(...defenceRows(index.byName.get(entry.bases[0])?.item).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
@@ -301,6 +319,12 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   sections.push({ rows: facts })
   // Its base, as an item row with the base's tooltip.
   if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
+  if (unique) sections.push(...uniqueSections(unique))
+  if (gem?.text) sections.push({ text: [gem.text] })
+  if (stack?.text) sections.push({ text: [stack.text] })
+  if (stack?.stats?.length) sections.push({ text: stack.stats })
+  if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
+  if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
   if (entry.mods.length) {
     // One section per slot group, its mod lines under it.
     const bySlot = new Map<string, string[]>()
@@ -335,6 +359,28 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     actions,
     item
   }
+}
+
+const ATTR: Record<NonNullable<Poe2Gem['attr']>, string> = { strength: 'Strength', dexterity: 'Dexterity', intelligence: 'Intelligence' }
+
+// A unique's mods, flavour, where it drops and its other versions.
+function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
+  const out: LookupSection[] = []
+  if (u.implicit?.length) out.push({ label: 'Implicit', text: u.implicit })
+  if (u.explicit?.length) out.push({ label: 'Mods', text: u.explicit })
+  if (u.flavour?.length) out.push({ text: [u.flavour.join(' ')] })
+  for (const v of u.variants ?? []) {
+    out.push({ label: `On ${v.base}`, text: [...v.implicit ?? [], ...v.explicit ?? []] })
+  }
+  if (u.removed) out.push({ label: 'Where it drops', text: ['Not in the game now.'] })
+  else if (u.noDrop) out.push({ label: 'Where it drops', text: [u.drop || "Doesn't drop."] })
+  else if (u.restricted && u.drop) out.push({ label: 'Where it drops', text: [u.drop] })
+  return out
+}
+
+// Every mod line of a unique, for its mod search.
+export function uniqueLines (u: Poe2UniqueInfo): string[] {
+  return [...u.implicit ?? [], ...u.explicit ?? [], ...(u.variants ?? []).flatMap(v => [...v.implicit ?? [], ...v.explicit ?? []])]
 }
 
 function iconFor (kind: Poe2Kind): string {
@@ -376,12 +422,31 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
       count.set(h.entry.kind, n + 1)
       cards.push(poe2Card(h.entry, index, deps))
     }
-    return [...cards, ...modCards(index, deps, q, new Set(cards.map(c => c.id)))]
+    const shown = new Set(cards.map(c => c.id))
+    return [...cards, ...uniqueModCards(index, deps, q, shown), ...modCards(index, deps, q, shown)]
   }
 }
 
 // Runes and soul cores whose mods have every word typed: "dexterity",
 // "spirit", "armour". The line that matched is the result's second line.
+// Uniques with a mod line that has every word typed ("item rarity"), as PoE 1's
+// "Uniques with this mod": dearest first, the line that matched under the name.
+function uniqueModCards (index: Poe2Index, deps: Poe2Deps, q: string, shown: ReadonlySet<string>): LookupCard[] {
+  const wiki = deps.wiki
+  if (!wiki || q.length < 3) return []
+  const ws = words(q)
+  const out: Array<{ entry: Poe2Entry, line: string, chaos: number | null }> = []
+  for (const entry of index.entries) {
+    if (entry.kind !== 'unique' || shown.has(cardId(entry))) continue
+    const u = wiki.unique(entry.name)
+    const line = u && uniqueLines(u).find(l => ws.every(w => l.toLowerCase().includes(w)))
+    if (line) out.push({ entry, line, chaos: deps.price(entry.name, 'UNIQUE') })
+  }
+  return out.sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.entry.name.localeCompare(b.entry.name))
+    .slice(0, POE2_GROUP_LIMIT)
+    .map(({ entry, line }) => ({ ...poe2Card(entry, index, deps), id: `${cardId(entry)}:umod`, group: MOD_GROUP, sub: line }))
+}
+
 function modCards (index: Poe2Index, deps: Poe2Deps, q: string, shown: ReadonlySet<string>): LookupCard[] {
   if (q.length < 3) return []
   const ws = words(q)
