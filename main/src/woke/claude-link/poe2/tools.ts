@@ -6,7 +6,6 @@
 // that tool's records for PoE 2. Left out for now, and why:
 //   prices          the Prices tools that save poe.ninja history are PoE 1 only
 //   stash, net_worth  PoE 2 has no stash reader
-//   saved_searches  Trade searches is PoE 1 only (its links are PoE 1's site)
 //   pob_builds, pob_build, current_character  PoE 1's passive tree and PoB
 //   atlas_strategies  no atlas strategies in PoE 2
 //   suggest_filter_change  the loot filter editor is PoE 1 only
@@ -21,6 +20,7 @@ export const POE2_TOOLS = [
   'price_checks',
   'trade_search',
   'suggest_trade_search',
+  'saved_searches',
   'settings',
   'suggest_setting',
   'suggestions'
@@ -61,7 +61,7 @@ async function leagueChecks (deps: LinkDeps, league: string): Promise<PriceLogEn
 // Woke windows that run in PoE 2 (modules.ts games), whose settings Claude may
 // suggest; the overlay's own windows (no woke- prefix) and app.* run in both.
 // A tool ported to PoE 2 adds its window type here.
-export const POE2_WIDGETS = new Set(['woke-regex-library'])
+export const POE2_WIDGETS = new Set(['woke-regex-library', 'woke-trade-searches'])
 
 export function poe2Settings (cfg: AppConfigLike | null): ReturnType<typeof listSettings> {
   const all = listSettings(cfg ?? {})
@@ -114,6 +114,25 @@ function overrides (deps: LinkDeps): Record<string, Partial<ToolDef>> {
         const search = str(a.search)
         const list = (await leagueChecks(deps, league)).filter(e => !search || has(e.label, search)).reverse().slice(0, num(a.limit, 20, 1, 200))
         return { league, count: list.length, checks: list.map(shortCheck) }
+      }
+    },
+    // PoE 2's saved searches are their own list on the Trade searches window
+    // (renderer trade-searches/game-list.ts): `poe2.entries`, never PoE 1's.
+    saved_searches: {
+      description: 'Trade searches saved in the app for PoE 2, with folder, tags, notes and PoE 2 trade site link.',
+      run: async (a) => {
+        const search = str(a.search)
+        const cfg = await deps.config()
+        const entries = (cfg?.widgets ?? [])
+          .filter(w => w && w.wmType === 'woke-trade-searches')
+          .flatMap(w => {
+            const list = (w as { poe2?: { entries?: unknown } }).poe2?.entries
+            return Array.isArray(list) ? list as Array<Record<string, unknown>> : []
+          })
+        const rows = entries
+          .map(e => ({ name: str(e.name), folder: str(e.category) || 'Uncategorized', tags: Array.isArray(e.tags) ? e.tags : [], notes: str(e.notes) || undefined, url: str(e.url), pinned: e.pinned === true || undefined, opened: typeof e.openCount === 'number' ? e.openCount : undefined, lastOpened: iso(e.lastOpened as number) ?? undefined }))
+          .filter(e => !search || has(`${e.name} ${e.folder} ${e.tags.join(' ')} ${e.notes ?? ''}`, search))
+        return { count: rows.length, searches: rows }
       }
     },
     trade_search: {

@@ -40,10 +40,15 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WButton } from '../ui'
 import { TRADE_SEARCHES_TYPE, SAVED_FROM_PRICE_CHECK, UNCATEGORIZED, emptyEntry, folderNames, isValidUrl, nameFromTradeUrl } from './widget'
 import type { TradeSearchesWidget } from './widget'
+import { gameList } from './game-list'
 
 const props = defineProps<{ getLink: () => string, suggestName?: () => string }>()
 
-const target = computed(() => AppConfig<TradeSearchesWidget>(TRADE_SEARCHES_TYPE))
+// PoE 1's list, or PoE 2's own in PoE 2.
+const target = computed(() => {
+  const widget = AppConfig<TradeSearchesWidget>(TRADE_SEARCHES_TYPE)
+  return widget ? gameList(widget) : undefined
+})
 const open = shallowRef(false)
 const justSaved = shallowRef(false)
 const name = shallowRef('')

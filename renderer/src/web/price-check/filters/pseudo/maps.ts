@@ -107,7 +107,7 @@ const WAYSTONE_PROPS: Array<{ key: keyof NonNullable<FiltersCreationContext['ite
   { key: 'rareMonsters', ref: 'Rare Monsters: +#%', tradeId: 'item.map_rare_monsters', on: false }
 ]
 // The Map mods strip, which owns Rarity and Pack rows on PoE 1 maps, is off in
-// PoE 2 (game.ts POE2_TOOLS), so these stay plain rows.
+// PoE 2 (ModuleDef.games), so these stay plain rows.
 function waystoneProps (bulk: boolean, ctx: FiltersCreationContext): void {
   const ws = ctx.item.waystone
   if (bulk || !ws) return

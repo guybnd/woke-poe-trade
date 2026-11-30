@@ -200,6 +200,10 @@ export function pseudoStatByRef (ref: string): Stat | undefined {
       stat.ref === ref &&
       'pseudo' in stat.trade.ids)
   }
+  // woke: PoE 2's data has no pseudo stats: a plain stat of the same wording
+  // ("#% increased Fire Damage") isn't one, and taking it folded the item's own
+  // mods into a filter with no trade id, so they left the price check.
+  if (statOrGroup != null && isPoe2Data() && !('pseudo' in statOrGroup.trade.ids)) return undefined
   return statOrGroup
 }
 
