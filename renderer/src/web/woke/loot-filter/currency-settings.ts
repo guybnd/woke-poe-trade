@@ -90,6 +90,9 @@ export interface CurrencySettings {
   // The palette, a PALETTES id (currency-weights.ts); unset is Classic
   // (Guy 2026-11-29), 'vivid' the look before, each section its own colours.
   palette?: 'classic' | 'vivid'
+  // Gold piles' sound (Guy 2026-11-30: a switch in the Gold section for all
+  // of gold): false turns it off on every step; unset is on.
+  goldSound?: false
   // Uniques left out of their base's average drop (Guy 2026-11-28: a special
   // drop like Precursor's Emblem); toggleNotAvg flips one.
   notAvg?: string[]
@@ -218,6 +221,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(typeof c?.chaseLook === 'string' && /^[A-Z][0-9]$/.test(c.chaseLook) ? { chaseLook: c.chaseLook } : {}),
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
+    ...(c?.goldSound === false ? { goldSound: false as const } : {}),
     // Saved before per slot: only a line, steps or rulers of your own need
     // moving (at the filter's level, by the store); the defaults just follow.
     slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,
