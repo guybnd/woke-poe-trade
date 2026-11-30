@@ -111,6 +111,12 @@ export function salesRows (list: readonly Priced[], maps: readonly Pick<MapRecor
   return rows.reverse()
 }
 
+// The maps that count with one league's sales: that league's, and maps saved
+// before leagues were noted.
+export function leagueMaps<M extends Pick<MapRecord, 'league'>> (maps: readonly M[], league: string | null): M[] {
+  return maps.filter(m => !m.league || m.league === league)
+}
+
 export const useSalesIncome = createGlobalState(() => {
   const leagues = useLeagues()
   const league = computed(() => leagues.selectedId.value ?? null)
@@ -131,8 +137,12 @@ export const useSalesIncome = createGlobalState(() => {
     const [from, to] = nightWindow(night, nextStartedAt, live)
     return salesProfit(list.value, from, to)
   }
+  // Only this league's maps: the sales are this league's (the trade site's
+  // history is read one league at a time), so on Map history's All range
+  // another league's maps would split the rows and pad their map counts.
+  // Maps saved before leagues were noted count as this one.
   function rows (maps: readonly MapRecord[]): IncomeRow[] {
-    return salesRows(list.value, maps)
+    return salesRows(list.value, leagueMaps(maps, league.value))
   }
   return { nightProfit, rows, list }
 })

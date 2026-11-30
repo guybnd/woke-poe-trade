@@ -229,7 +229,8 @@ function dayMoney (d: DayLine): string {
 const lines = computed(() => drawn.value.lines)
 const lineKey = (l: HistoryLine) => l.kind === 'day' || l.kind === 'char' ? l.key : `${l.kind}:${l.at}`
 const RANGE_TEXT: Record<AnalyticsRange, string> = { '7d': 'in 7 days', 'league': 'this league', 'all': 'in all leagues' }
-const rangeText = computed(() => RANGE_TEXT[props.range])
+// PoE 2: the sales rows are this league's only (see analytics/poe2/sales-income.ts).
+const rangeText = computed(() => props.range === 'all' && sales.value ? 'in all leagues, sales from this league' : RANGE_TEXT[props.range])
 // The strip and the log stamp a map with the same log line's time.
 const isFocus = (m: MapRecord) => props.focus != null && m.enteredAt === props.focus
 // A pick waits for the maps to load, then shows once (later loads don't jump back).
