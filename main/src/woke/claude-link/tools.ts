@@ -482,7 +482,7 @@ export function buildTools (deps: LinkDeps): ToolDef[] {
   return tools
 }
 
-export interface PriceLogEntryLike { key: string, league: string, label: string, ts: number, fair: number, low: number, high: number, n: number }
+export interface PriceLogEntryLike { key: string, league: string, label: string, ts: number, fair: number, low: number, high: number, n: number, game?: 'poe2' }
 
 export async function priceLog (deps: LinkDeps): Promise<PriceLogEntryLike[]> {
   const v = await deps.op('doc-get', { collection: 'price-log', key: 'checks' })

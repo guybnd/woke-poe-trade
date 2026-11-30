@@ -10,7 +10,9 @@
 //   pob_builds, pob_build, current_character  PoE 1's passive tree and PoB
 //   atlas_strategies  no atlas strategies in PoE 2
 //   suggest_filter_change  the loot filter editor is PoE 1 only
-import { has, iso, leagueOf, num, priceLog, shortCheck, str, type LinkDeps, type PriceLogEntryLike } from '../tools'
+import { listSettings, settingAllowed } from '../../../../../ipc/claude-link'
+import { outcome } from '../suggestions'
+import { has, iso, num, priceLog, shortCheck, str, type AppConfigLike, type LinkDeps, type PriceLogEntryLike } from '../tools'
 import type { ToolDef } from '../rpc'
 
 export const POE2_TOOLS = [
@@ -35,10 +37,38 @@ export const POE2_INSTRUCTIONS = [
 
 const TRADE_BODY = 'the PoE 2 trade site\'s search body: { "query": { "status": { "option": "online" }, "name": ..., "type": ..., "stats": [...], "filters": {...} }, "sort": { "price": "asc" } }, with PoE 2\'s stat ids.'
 
-// PoE 1's price log has no game in it, only the league: PoE 2's checks are
-// the ones made in a PoE 2 league, so these read one league, the app's by default.
+// PoE 2 keeps its own league pick (renderer Leagues.ts): config.woke.poe2.
+function poe2League (cfg: AppConfigLike | null): string | undefined {
+  const woke = cfg?.woke as { poe2?: { leagueId?: unknown } } | undefined
+  const id = woke?.poe2?.leagueId
+  return typeof id === 'string' && id ? id : undefined
+}
+
+async function leagueOf (deps: LinkDeps, given: unknown): Promise<string> {
+  const g = str(given).trim()
+  if (g) return g
+  const league = poe2League(await deps.config())
+  if (!league) throw new Error("No PoE 2 league is picked in the app's settings. Pass league.")
+  return league
+}
+
+// One price log for both games: PoE 2's checks carry game 'poe2' (both games
+// have a Standard league). Older PoE 2 checks, from before the mark, are left out.
 async function leagueChecks (deps: LinkDeps, league: string): Promise<PriceLogEntryLike[]> {
-  return (await priceLog(deps)).filter(e => e.league === league)
+  return (await priceLog(deps)).filter(e => e.game === 'poe2' && e.league === league)
+}
+
+// Woke windows that run in PoE 2 (modules.ts games), whose settings Claude may
+// suggest; the overlay's own windows (no woke- prefix) and app.* run in both.
+// A tool ported to PoE 2 adds its window type here.
+export const POE2_WIDGETS = new Set(['woke-regex-library'])
+
+export function poe2Settings (cfg: AppConfigLike | null): ReturnType<typeof listSettings> {
+  const all = listSettings(cfg ?? {})
+  return Object.fromEntries(Object.entries(all).filter(([k]) => {
+    const type = k.slice(0, k.indexOf('.'))
+    return !type.startsWith('woke-') || POE2_WIDGETS.has(type)
+  }))
 }
 
 const leagueArg = { type: 'string', description: 'Default: the app\'s league' }
@@ -52,14 +82,14 @@ function overrides (deps: LinkDeps): Record<string, Partial<ToolDef>> {
         const cfg = await deps.config()
         const last = deps.lastItem()
         const open = (await deps.suggestions.list()).filter(s => s.status === 'new').length
-        return { app: 'Woke PoE Trade', game: 'Path of Exile 2', version: deps.appVersion, league: cfg?.leagueId ?? null, lastItemAt: iso(last?.at), openSuggestions: open }
+        return { app: 'Woke PoE Trade', game: 'Path of Exile 2', version: deps.appVersion, league: poe2League(cfg) ?? null, lastItemAt: iso(last?.at), openSuggestions: open }
       }
     },
     last_item: {
       description: 'The last item copied in game (price check or item hotkey), as the game\'s item text, plus the newest price check in the app\'s league.',
       run: async () => {
         const last = deps.lastItem()
-        const league = (await deps.config())?.leagueId
+        const league = poe2League(await deps.config())
         const checks = league ? await leagueChecks(deps, league) : []
         const check = checks.length ? checks[checks.length - 1] : null
         return {
@@ -88,6 +118,23 @@ function overrides (deps: LinkDeps): Record<string, Partial<ToolDef>> {
     },
     trade_search: {
       description: `Runs a search on the PoE 2 trade site through the app's rate limiter and returns the cheapest listings' prices (no seller names). Refused when the limit is close or the last search was under 10 s ago, so it never slows the player's own price checks; wait and try again. query is the same body as suggest_trade_search.`
+    },
+    settings: {
+      description: 'App settings you may suggest changing, as key: current value. Keys are "<window type>.<field>" or "app.<field>". Only settings of what runs in PoE 2.',
+      run: async (a) => {
+        const search = str(a.search)
+        return Object.fromEntries(Object.entries(poe2Settings(await deps.config())).filter(([k]) => !search || has(k, search)))
+      }
+    },
+    suggest_setting: {
+      run: async (a) => {
+        const all = poe2Settings(await deps.config())
+        return outcome(await deps.suggestions.add('setting', a, (key, value) => {
+          if (!(key in all)) return `Unknown or locked setting: ${key}. Call settings for the list.`
+          if (!settingAllowed(key, all[key], value)) return `${key} takes a ${typeof all[key]} (now ${JSON.stringify(all[key])}).`
+          return null
+        }))
+      }
     },
     suggest_trade_search: {
       description: `Adds a trade search to the app's Suggestions card. Apply opens it on the PoE 2 trade site. query is ${TRADE_BODY}`,

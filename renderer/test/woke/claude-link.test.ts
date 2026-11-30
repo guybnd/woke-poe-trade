@@ -148,13 +148,15 @@ describe('claude link tools', () => {
 
 describe('claude link in PoE 2', () => {
   const checks = [
-    { key: 'a', league: 'Settlers', label: 'PoE 1 check', ts: 1, fair: 10, low: 8, high: 12, n: 5 },
-    { key: 'b', league: 'Rise of the Abyssal', label: 'Expert Bow', ts: 2, fair: 30, low: 25, high: 40, n: 7 },
-    { key: 'c', league: 'Settlers', label: 'PoE 1 newest', ts: 3, fair: 1, low: 1, high: 1, n: 1 }
+    { key: 'a', league: 'Standard', label: 'PoE 1 Standard', ts: 1, fair: 10, low: 8, high: 12, n: 5 },
+    { key: 'b', league: 'Rise of the Abyssal', label: 'Expert Bow', ts: 2, fair: 30, low: 25, high: 40, n: 7, game: 'poe2' },
+    { key: 'c', league: 'Settlers', label: 'PoE 1 newest', ts: 3, fair: 1, low: 1, high: 1, n: 1 },
+    { key: 'd', league: 'Standard', label: 'PoE 2 Standard', ts: 4, fair: 2, low: 2, high: 2, n: 2, game: 'poe2' }
   ]
   const deps = (): LinkDeps => ({
     appVersion: '1',
-    config: async () => ({ leagueId: 'Rise of the Abyssal' }),
+    // PoE 2 keeps its own league pick; leagueId is PoE 1's.
+    config: async () => ({ leagueId: 'Settlers', woke: { poe2: { leagueId: 'Rise of the Abyssal' } }, fontSize: 14, widgets: [{ wmType: 'woke-loot-filter', showPreview: true }, { wmType: 'woke-regex-library', compact: false }, { wmType: 'price-check', showSeller: true }] }),
     op: async (name) => name === 'doc-get' ? checks : null,
     dailyHistory: async () => [],
     lastItem: () => ({ text: 'Item Class: Bows', at: 1 }),
@@ -180,11 +182,22 @@ describe('claude link in PoE 2', () => {
     expect(tools().find(t => t.name === 'trade_search')!.description).toMatch(/PoE 2 trade site/)
   })
 
-  it('reads only price checks of the league', async () => {
+  it('reads only PoE 2 price checks of the PoE 2 league', async () => {
     expect((await run('price_checks')).checks.map((c: any) => c.label)).toEqual(['Expert Bow'])
-    expect((await run('price_checks', { league: 'Settlers' })).checks.map((c: any) => c.label)).toEqual(['PoE 1 newest', 'PoE 1 check'])
+    expect((await run('price_checks', { league: 'Standard' })).checks.map((c: any) => c.label)).toEqual(['PoE 2 Standard'])
+    expect((await run('price_checks', { league: 'Settlers' })).checks).toEqual([])
     expect((await run('last_item')).lastPriceCheck.label).toBe('Expert Bow')
     expect(await run('status')).toMatchObject({ game: 'Path of Exile 2', league: 'Rise of the Abyssal' })
+  })
+
+  it('lists only settings of what runs in PoE 2', async () => {
+    const keys = Object.keys(await run('settings'))
+    expect(keys).toEqual(expect.arrayContaining(['app.fontSize', 'woke-regex-library.compact', 'price-check.showSeller']))
+    expect(keys.some(k => k.startsWith('woke-loot-filter.'))).toBe(false)
+    const added: unknown[] = []
+    const d = { ...deps(), suggestions: { list: async () => [], add: async (_k: any, _a: any, check: any) => { added.push(check('woke-loot-filter.showPreview', false)); throw new Error('stop') } } }
+    await expect(poe2Tools(buildTools(d), d).find(t => t.name === 'suggest_setting')!.run({ title: 't', key: 'woke-loot-filter.showPreview', value: false })).rejects.toThrow('stop')
+    expect(added[0]).toMatch(/Unknown or locked/)
   })
 
   it('leaves the PoE 1 list as it was', () => {
