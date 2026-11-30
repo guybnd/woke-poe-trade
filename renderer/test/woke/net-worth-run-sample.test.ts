@@ -36,6 +36,9 @@ describe('special maps are drops, plain maps restocks', () => {
     for (const n of ['Map (Tier 16)', 'Blighted Map (Tier 2)', 'Blight-ravaged Map (Tier 15)', 'Memory-Influenced Map (Tier 16)']) expect(isSpecialMap(n)).toBe(false)
     for (const n of ['Nightmare Map', 'Valdo Map', 'The Purifier Map (Tier 16)']) expect(isSpecialMap(n)).toBe(true)
     expect(isSpecialMap('Divine Orb')).toBe(false)
+    // As the stash labels them (itemLabel): tier and rarity tails.
+    for (const n of ['Map (Tier 16) (T16)', 'Map (T16)', 'Map (Tier 16) (T16, rare)', 'Blighted Map (Tier 16) (T16)', 'Map (T16, magic)']) expect(isSpecialMap(n)).toBe(false)
+    for (const n of ['Nightmare Map (T17, rare)', 'Valdo Map (T16, rare)']) expect(isSpecialMap(n)).toBe(true)
   })
 
   it('a Nightmare Map that came in can be the top drop; a plain map never', () => {

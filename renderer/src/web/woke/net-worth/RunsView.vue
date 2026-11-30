@@ -604,7 +604,7 @@ const COLUMNS: Array<{ id: CompareSort, label: string, tip: string }> = [
   { id: 'perMap', label: 'Per map', tip: 'Best per map or fight first' },
   { id: 'perHour', label: 'Per hour', tip: 'Best per hour first' },
   { id: 'cost', label: 'Cost', tip: 'Cost a map: typed costs plus maps, scarabs and fragments used up. Cheapest first' },
-  { id: 'noTop', label: 'Per map, no best drop', tip: 'Per map with the run\'s single biggest drop taken out (currency and map costs aren\'t drops), so one lucky drop doesn\'t decide it. The drop shows under the number. Best first' }
+  { id: 'noTop', label: 'Per map, no best drop', tip: 'Per map with the run\'s single biggest drop taken out (currency and plain maps aren\'t drops), so one lucky drop doesn\'t decide it. The drop shows under the number. Best first' }
 ]
 const byName = shallowRef(false)
 const SHOW_PAST: Array<{ value: string, label: string, attrs?: Record<string, string> }> = [{ value: 'run', label: 'Each run' }, { value: 'name', label: 'By strategy', attrs: { 'data-by-strategy': '' } }]

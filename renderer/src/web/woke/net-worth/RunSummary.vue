@@ -221,7 +221,8 @@ watch(s, (sum) => {
   const r = props.run
   // The newest finished run only, once its maps are in.
   if (r.stoppedAt == null || mapsLoading.value || runsDoc.value.done[0]?.id !== r.id) return
-  const best = sum.drops.find(d => !d.out)
+  // The same best drop as the note and past runs (currency isn't one).
+  const best = topDrop(r)
   const last: LastRun = {
     league: props.league,
     id: r.id,

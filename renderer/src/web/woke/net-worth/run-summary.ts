@@ -86,12 +86,15 @@ export const KIT_COMPARE_MIN = 3
 // The things that came in worth showing, currency included, each orb its own
 // tile (Guy's pick, 30 Nov: its count also holds trades and sales). Map-cost
 // items are restocks, but a special map (Nightmare, Valdo...) is a drop.
-function dropRows (run: Run): SummaryDrop[] {
+function dropRows (run: Run, mapCostKeys?: ReadonlySet<string>): SummaryDrop[] {
   const { came } = tallyRows(run)
   const out: SummaryDrop[] = []
   for (const r of came as TallyRow[]) {
     const t = r.line
-    if ((t.cost || isMapCostItem(t.name, undefined)) && !isSpecialMap(t.name)) continue
+    // Only what really came in: a pile traded in and out while its price
+    // moved can gain chaos with no more of it (currency churn).
+    if (r.net <= 0) continue
+    if ((t.cost || mapCostKeys?.has(r.key) || isMapCostItem(t.name, undefined)) && !isSpecialMap(t.name)) continue
     const e = run.edits?.[rowKey.tally(r.key)]
     // A left-out drop stays where it was, struck (the shared line item).
     const chaos = tallyValue(t, e?.out ? { ...e, out: undefined } : e)
@@ -272,7 +275,7 @@ export function summarize (i: SummaryInput): RunSummary {
   ].filter((t): t is SummaryTip => t != null).slice(0, MAX_TIPS)
   return {
     usual,
-    drops: dropRows(run),
+    drops: dropRows(run, i.mapCostKeys),
     maps,
     avgMapMs,
     medianMapMs,

@@ -535,9 +535,11 @@ export function tallyRows (run: Run): { used: TallyRow[], came: TallyRow[], made
 // Plain maps you run (restocks): "Map (Tier 16)" and its blighted and
 // Originator kinds. Any other map (Nightmare, Valdo, guardian, conqueror) is a
 // special map: one that comes in is a drop, not a restock (Guy's pick, 30 Nov).
-const PLAIN_MAP = /^(Map|Blighted Map|Blight-ravaged Map|Memory-Influenced Map) \(Tier \d+\)$/
+// Tally names are itemLabel's: "Map (Tier 16) (T16)", "Map (T16, rare)".
+const PLAIN_MAP = /^(Map|Blighted Map|Blight-ravaged Map|Originator Map|Memory-Influenced Map)( \(Tier \d+\))?$/
+const LABEL_TAIL = / \((T\d+(, (rare|magic))?|rare|magic)\)$/
 export function isSpecialMap (name: string): boolean {
-  return /\bMap( \(|$)/.test(name) && !PLAIN_MAP.test(name)
+  return /\bMap( \(|$)/.test(name) && !PLAIN_MAP.test(name.replace(LABEL_TAIL, ''))
 }
 
 // Map-cost items (for cost per map): maps, scarabs and fragments.
