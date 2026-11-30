@@ -34,6 +34,7 @@
 import { computed, onUnmounted, provide, shallowRef, watch, defineAsyncComponent } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'
+import { activeGame } from '../game'
 import { WEmpty } from '../ui'
 import GearRowHead from '../pob-builds/GearRowHead.vue'
 import GemChain from '../pob-builds/GemChain.vue'
@@ -50,7 +51,8 @@ import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
 import type { Pin } from './pins'
 
 // The tree loads on first open: it's big and most sessions never open it.
-const BuildTree = defineAsyncComponent(() => import('../pob-builds/BuildTree.vue'))
+// PoE 2 draws its own tree.
+const BuildTree = defineAsyncComponent(() => activeGame.value === 'poe2' ? import('../pob-builds/poe2/BuildTreePoe2.vue') : import('../pob-builds/BuildTree.vue'))
 
 const props = defineProps<{ pin: Pin }>()
 

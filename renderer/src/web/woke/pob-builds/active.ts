@@ -12,6 +12,7 @@ import { POB_BUILDS_TYPE, pobApi } from './widget'
 import type { PobBuildsWidget, PobDetails } from './widget'
 import { useLivePoints } from './build-model'
 import { livePointsFor } from './character'
+import { activeGame } from '../game'
 
 export const useActiveBuild = createGlobalState(() => {
   // Every loadout follows your character's real passive points when there's
@@ -31,7 +32,9 @@ export const useActiveBuild = createGlobalState(() => {
   const version = shallowRef(0)
 
   // Character from the campaign tracker's Client.txt reading.
-  const campaign = computed(() => AppConfig<CampaignWidget>(CAMPAIGN_TYPE)?.state)
+  // PoE 2: the campaign tracker's state is PoE 1's character, so no level:
+  // the loadout is the one active in PoB.
+  const campaign = computed(() => activeGame.value === 'poe2' ? undefined : AppConfig<CampaignWidget>(CAMPAIGN_TYPE)?.state)
   const level = computed(() => campaign.value?.level ?? null)
   const act = computed(() => campaign.value?.act ?? null)
   const charName = computed(() => campaign.value?.charName ?? '')

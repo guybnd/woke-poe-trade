@@ -378,6 +378,17 @@
    "main/src/woke/tree-overlay.ts",
    "renderer/src/web/woke/pob-builds/"
   ],
+  "pob-poe2.spec.ts": [
+   "main/src/woke/pob-builds.ts",
+   "main/src/woke/pob-game.ts",
+   "main/src/woke/pob-launch.ts",
+   "main/src/woke/pob-parse.ts",
+   "renderer/src/assets/data/poe2/passive-tree.ts",
+   "renderer/src/web/woke/pob-builds/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/trade-searches/game-list.ts",
+   "testing/fixtures/pob-poe2/"
+  ],
   "price-check-add-mod.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

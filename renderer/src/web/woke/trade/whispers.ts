@@ -34,7 +34,8 @@ export type TradeEvent =
   { kind: 'entered', at: number } |
   { kind: 'trade-accepted', at: number } |
   { kind: 'trade-cancelled', at: number } |
-  { kind: 'offline', at: number } |
+  // `who`: PoE 2 names the player; PoE 1 doesn't (the last one you whispered).
+  { kind: 'offline', at: number, who?: string } |
   { kind: 'afk', at: number, on: boolean }
 
 // Trade site tags (as in "listed for 120 divine") to item names. The first
