@@ -37,7 +37,7 @@ import { FLASK_CATEGORIES, FLASK_IDS, FLASK_LOOK, FLASK_PAGE, FLASK_ROWS, FLASK_
 import type { ClusterPrice } from './cluster-prices'
 import { replicaBases, uniquesOnBase } from '../shared/uniques-on-base'
 import { SPECIAL_CATEGORIES, SPECIAL_IDS, SPECIAL_LOOK, SPECIAL_MODES, SPECIAL_ROWS, retireSpecial, specialAnchor } from './special-gear'
-import { BLIGHT_TYPE, MAP_CATEGORIES, MAP_IDS, MAP_KINDS, MAP_LOOK, MAP_MODES, SPECIAL_MAPS, SPECIAL_MAP_CATS } from './map-classes'
+import { BLIGHT_TYPE, MAP_BANDS, MAP_CATEGORIES, MAP_IDS, MAP_KINDS, MAP_LOOK, MAP_MODES, NORMAL_MAP_CAT, SPECIAL_MAPS, SPECIAL_MAP_CATS, normalMapTier } from './map-classes'
 import type { GemBand, GemLine } from './gem-classes'
 import { CURRENCY_TYPE, CSTEP_NAMES, LINE_MAX, LINE_MIN, defaultCurrency } from './currency-settings'
 import { LV_GEMS_UNTIL, LV_UNIQUE_STEP, gateConds, lvConds, lvCurrencyOf } from './levelling'
@@ -578,6 +578,26 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   // poe.ninja, the rest from a guess.
   if (lookup && (ownSkeleton || doc.blocks.some(b => b.type?.startsWith('maps')))) {
     const group: EconomyGroup = { type: 'maps', label: 'Maps', ninja: ['Map'] }
+    // Normal maps (Guy's P1): a row per tier, priced by poe.ninja when it
+    // lists the tier, else a guess. They show by the Maps slider, not price.
+    for (let t = 1; t <= 16; t++) {
+      const name = `Map (Tier ${t})`
+      const p = lookup(group, name)
+      const own = edits[name]?.price
+      seen.set(name, {
+        name,
+        cls: 'Maps',
+        type: 'maps',
+        tier: null,
+        cat: NORMAL_MAP_CAT,
+        chaos: own ?? (p && p.chaos > 0 ? p.chaos : 0.5),
+        est: own == null && (!p || !(p.chaos > 0) || p.thin || Boolean(p.day1)),
+        ...(own != null ? { own: true } : {}),
+        full: 1,
+        bt: name,
+        conds: [c('MapTier', '==', [t]), c('BlightedMap', '', ['False']), c('UberBlightedMap', '', ['False'])]
+      })
+    }
     for (const m of SPECIAL_MAPS) {
       // Unique maps: every one the item data knows, on poe.ninja's
       // UniqueMap page; the cheapest solid line is what any of them sells
@@ -965,6 +985,12 @@ export function itemMode (c: Pick<CurrencySettings, 'items' | 'catMode'>, it: Pi
 }
 export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number | null> {
   const e = c.items[it.name]
+  // A normal map follows the Maps slider, or its own Always show / hide.
+  if (it.cat === NORMAL_MAP_CAT) {
+    const on = normalMapOn(it.name, c)
+    const at = (e?.step ?? 0) > 0 ? e!.step! : 2
+    return [1, 2, 3, 4, 5].map(s => on && s === at ? 1 : null)
+  }
   if (e?.step != null) return [1, 2, 3, 4, 5].map(s => s === e.step ? 1 : null)
   // Its category set by hand: Off hides it unless the item itself is
   // Always; Always shows every pile at least Small.
@@ -1345,7 +1371,19 @@ export function gameTextOf (cat: string, conds?: readonly FilterCondition[] | nu
 }
 // `row`: the item's own conditions (its rarity); `hidden`: a hidden item's
 // look under Alt keeps the section's text, as the filter does.
+// Whether a normal map row shows: its own Always show / hide, else the slider.
+export function normalMapOn (name: string, c: Pick<CurrencySettings, 'items' | 'mapFrom'>): boolean {
+  const e = c.items[name]
+  if (e?.step === 0) return false
+  if ((e?.step ?? 0) > 0 || e?.supply === 1) return true
+  return c.mapFrom <= 16 && (normalMapTier(name) ?? 0) >= c.mapFrom
+}
 export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean }): StylePatch {
+  // A normal map wears its tier's map look (map-floor.ts MAP_BANDS).
+  if (cat === NORMAL_MAP_CAT) {
+    const t = Number(row?.conds?.find(x => x.key === 'MapTier')?.values[0] ?? 16)
+    return { ...readStyle(currencyActions(2)), ...MAP_BANDS.find(b => t >= b.from)!.style, sound: null, effect: null, icon: { size: 2, color: 'White', shape: 'Square' } }
+  }
   const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
   if (!row?.hidden && rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat, row?.conds), 255]
   return look

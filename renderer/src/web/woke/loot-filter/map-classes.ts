@@ -7,8 +7,12 @@
 // them apart): what the cheapest one sells for on poe.ninja, Always shown.
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
+import type { StylePatch } from './edits'
 
 export const MAP_CATEGORIES: LootCategory[] = [
+  // Normal maps, a row per tier (Guy's P1, 2026-11-30): they follow the
+  // Maps slider unless a row is set to Always show or Always hide.
+  { id: 'mapnormal', name: 'Normal maps', art: 'Map' },
   { id: 'mapend', name: 'Endgame maps', art: 'Nightmare Map' },
   { id: 'mapguard', name: 'Guardian and Citadel maps', art: 'Shaper Guardian Map' },
   { id: 'maporig', name: 'Originator maps', art: 'Map' },
@@ -19,6 +23,9 @@ export const MAP_CATEGORIES: LootCategory[] = [
   { id: 'mapuniq', name: 'Unique maps', art: "Acton's Nightmare" }
 ]
 export const MAP_IDS = new Set(MAP_CATEGORIES.map(x => x.id))
+export const NORMAL_MAP_CAT = 'mapnormal'
+// A normal map row's tier: its row is "Map (Tier 16)".
+export const normalMapTier = (name: string): number | null => { const m = /^Map \(Tier (\d+)\)$/.exec(name); return m ? Number(m[1]) : null }
 
 // Each kind's tint (Guy 2026-11-28): the card's fill from Normal up
 // (currency-weights.ts mapCard; plain maps stay white), the beam and the
@@ -97,3 +104,15 @@ export const SPECIAL_MAPS: SpecialMap[] = [
   { cat: 'mapuniq', name: 'Unique map', bts: [], uniqueMaps: true, guess: 5, conds: [cnd('Rarity', '', ['Unique'])] }
 ]
 export const SPECIAL_MAP_CATS = new Set(SPECIAL_MAPS.map(m => m.cat))
+
+// Normal maps' look (Guy's B, 2026-11-28): the black on white map players
+// know, darker for lower tiers, and a white square icon (NeverSink's red one
+// read as Tink). T16's edge is grey, not gold: a coloured card or edge means
+// a special map (Guy 2026-11-28). Only NeverSink's plain tier rules; size, sound and beam stay
+// its own, and your restyles still go on top.
+export const MAP_BANDS: Array<{ from: number, style: StylePatch }> = [
+  { from: 16, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [255, 255, 255, 255] } },
+  { from: 11, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [235, 235, 235, 255] } },
+  { from: 6, style: { text: [0, 0, 0, 255], border: [120, 120, 120, 255], background: [190, 190, 190, 255] } },
+  { from: 1, style: { text: [180, 180, 180, 255], border: [70, 70, 70, 255], background: [0, 0, 0, 200] } }
+]

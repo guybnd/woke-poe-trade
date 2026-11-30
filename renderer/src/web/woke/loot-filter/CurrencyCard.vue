@@ -49,7 +49,7 @@
       </span>
     </div>
 
-    <div v-if="mode !== 'off'" :class="$style.ruler" data-currency-card-ruler>
+    <div v-if="mode !== 'off' && !normalMap" :class="$style.ruler" data-currency-card-ruler>
       <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
         :bar-attrs="{ title: canDrag ? 'Drag the needle to set the price bias' : undefined, 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
       <WInfo :class="$style.rulerInfo" :text="RULER_HELP" />
@@ -114,6 +114,7 @@ import { MODE_WORDS, SECTION_MODES } from './section-modes'
 import StateChip from './StateChip.vue'
 import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
+import { NORMAL_MAP_CAT } from './map-classes'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
@@ -316,6 +317,11 @@ const offWho = computed(() => {
 // alt-f-hides and alt-f-floors, 2026-11-28): say which one caught it.
 const floorLine = computed(() => {
   const note = props.note ?? ''
+  // A normal map shows by the Maps slider (Guy's P1), not its price.
+  if (normalMap.value && mode.value === 'auto') {
+    const from = cfg.value.mapFrom
+    return from > 16 ? 'Maps slider: every normal map hides. Set this tier to Always show to keep it.' : `Maps slider: normal maps show from tier ${from}.`
+  }
   const sec = /: (gem[a-z]+), (always|off)\b/.exec(note)
   if (sec) return sec[2] === 'always' ? `Shown: ${SECTION_NAMES[sec[1]] ?? sec[1]} is set to Always show, which also shows gems poe.ninja doesn't list.` : `Hidden: ${SECTION_NAMES[sec[1]] ?? sec[1]} is set to Always hide.`
   if (/20% quality$/.test(note)) return 'Shown at Small by the 20% quality floor: a Gemcutter\'s Prism at the vendor.'
@@ -455,8 +461,11 @@ const biasTip = computed(() => `Price bias: ${level.value === 'item' ? it.value?
 // The answer: where it lands. Why is the line under the ruler.
 const isFaint = computed(() => !!it.value && faintOn(cfg.value, props.store.doc.value?.strictness ?? null) && !forcedHidden(it.value, cfg.value))
 const secHides = computed(() => secMode.value === 'off' && stacks.value.every(k => k == null))
+// A normal map row (Guy's P1): it follows the Maps slider.
+const normalMap = computed(() => it.value?.cat === NORMAL_MAP_CAT)
 const verdict = computed(() => {
   const s = shown.value
+  if (normalMap.value) return s !== 0 ? 'Shows' : 'Hidden'
   if (mode.value === 'off' || secHides.value) return 'Hidden'
   if (s !== 0) return `Shows · ${CSTEP_NAMES[s]}`
   return pileStep.value === 0 && isFaint.value ? 'Faint' : 'Hidden'

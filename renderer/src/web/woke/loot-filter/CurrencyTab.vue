@@ -119,7 +119,7 @@
         <span :class="$style.ladStrip" data-currency-ladder data-no-item-tip="the section's label looks, named in the hover card" @mouseenter="showLad(g, $event)" @mouseleave="ladTip = null"><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">{{ CSTEP_NAMES[s][0] }}</i></span>
         <span :class="$style.count" :title="`${g.shown} of ${g.all} items can show`"><b>{{ g.shown }}</b> of {{ g.all }}</span>
         <span :class="[$style.bar, $style.wide]" data-currency-bar><i v-for="b in barOf(g.steps)" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
-        <span :class="$style.mode" data-loot-section-mode>
+        <span v-if="g.cat.id !== 'mapnormal'" :class="$style.mode" data-loot-section-mode>
           <StateChip :model-value="sectionMode(c, g.cat.id)" :options="SECTION_MODES" :title="g.cat.name" :dflt="sectionMode({ catMode: {} }, g.cat.id)" @update:model-value="v => setCatMode(g.cat.id, v)" />
         </span>
       </div>

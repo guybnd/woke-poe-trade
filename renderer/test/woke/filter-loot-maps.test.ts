@@ -6,7 +6,7 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { applyMapFloor, applyMapLooks } from '@/web/woke/loot-filter/map-floor'
-import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency, normalMapOn, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
 import { neverSink } from '../helpers/neversink'
 
 const REGULAR = neverSink('1-REGULAR')
@@ -43,6 +43,31 @@ describe('maps on the Loot tab', () => {
     expect(applyMapFloor(doc, { ...defaultCurrency(), mapFrom: 10 })).toBeNull()
     expect(normalizeCurrency({ mapFrom: 12 } as never).mapFrom).toBe(12)
     expect(normalizeCurrency({ mapFrom: 40 } as never).mapFrom).toBe(1)
+  })
+
+  // Guy's P1: a normal map row of your own beats the slider either way.
+  it('a tier row set to Always show or Always hide wins over the slider', () => {
+    const items = { 'Map (Tier 10)': { supply: 1 }, 'Map (Tier 15)': { step: 0 as const } }
+    const doc = parseFilter(REGULAR)
+    expect(applyMapFloor(doc, { ...defaultCurrency(), on: true, mapFrom: 14, items })).not.toBeNull()
+    expect(matchItem(doc, map(10)).visibility).toBe('Show')
+    expect(matchItem(doc, map(11)).visibility).toBe('Hide')
+    expect(matchItem(doc, map(15)).visibility).toBe('Hide')
+    expect(matchItem(doc, map(16)).visibility).toBe('Show')
+    // At tier 1 (every tier shows) a hidden row still hides.
+    const all = parseFilter(REGULAR)
+    expect(applyMapFloor(all, { ...defaultCurrency(), on: true, items })).not.toBeNull()
+    expect(matchItem(all, map(15)).visibility).toBe('Hide')
+    expect(matchItem(all, map(3)).visibility).toBe('Show')
+    expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
+  })
+
+  it('a normal map row shows by the slider', () => {
+    const c = { ...defaultCurrency(), mapFrom: 12 }
+    expect(normalMapOn('Map (Tier 12)', c)).toBe(true)
+    expect(normalMapOn('Map (Tier 11)', c)).toBe(false)
+    expect(normalMapOn('Map (Tier 11)', { ...c, items: { 'Map (Tier 11)': { supply: 1 } } })).toBe(true)
+    expect(normalMapOn('Map (Tier 16)', { ...c, mapFrom: 17 })).toBe(false)
   })
 })
 
