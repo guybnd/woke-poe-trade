@@ -52,7 +52,15 @@ export async function wiki (params) {
     const wait = lastRequest + RATE_MS - Date.now()
     if (wait > 0) await sleep(wait)
     lastRequest = Date.now()
-    const res = await fetch(`${API}?${query}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60_000) })
+    let res
+    try {
+      res = await fetch(`${API}?${query}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60_000) })
+    } catch (e) {
+      // A dropped connection or the timeout: wait and try again, like a 5xx.
+      if (attempt >= 4) throw e
+      await sleep(5000 * 2 ** attempt)
+      continue
+    }
     if ((res.status === 429 || res.status >= 500) && attempt < 4) {
       const after = Number(res.headers.get('retry-after'))
       await sleep(after > 0 ? after * 1000 : 5000 * 2 ** attempt)
@@ -142,7 +150,7 @@ const textLines = (s) => { const t = plainText(s, { lines: true }); return t ? t
 // The pages a bit of wiki markup links to, in order, once each ("[[A|b]]" -> A).
 export function linkedPages (s) {
   const pages = []
-  for (const m of dropHoverDisplays(decode(s)).matchAll(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)) {
+  for (const m of dropHoverDisplays(decode(decode(s))).matchAll(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)) {
     const page = m[1].split('#')[0].trim()
     if (!page || /^(File|Image|Category):/i.test(page)) continue
     const name = page.charAt(0).toUpperCase() + page.slice(1)
@@ -158,11 +166,12 @@ export function buildUniques (rows) {
   for (const r of rows) {
     const name = plainText(r.name)
     if (!name) continue
-    // Several rows of one name (variants, a removed old version): the first
-    // live row wins over the rest.
+    // Several rows of one name: a removed old version loses to a live row; a
+    // live variant with its own base or mods (Grand Spectrum's three jewels)
+    // goes in the first live row's `variants`.
     const removed = !!r['removal version'] || r['is in game'] === '0'
     const old = uniques[name]
-    if (old && (!old.removed || removed)) continue
+    if (old && removed) continue
     const row = { base: plainText(r['base item']) }
     const level = parseInt(r['required level'], 10)
     if (level > 1) row.level = level
@@ -173,6 +182,15 @@ export function buildUniques (rows) {
     if (explicit.length) row.explicit = explicit
     const flavour = textLines(r['flavour text'])
     if (flavour.length) row.flavour = flavour
+    if (old && !old.removed) {
+      const variant = { base: row.base }
+      if (row.implicit) variant.implicit = row.implicit
+      if (row.explicit) variant.explicit = row.explicit
+      const same = (v) => JSON.stringify(v) === JSON.stringify(variant)
+      const main = { base: old.base, ...(old.implicit && { implicit: old.implicit }), ...(old.explicit && { explicit: old.explicit }) }
+      if (!same(main) && !(old.variants ?? []).some(same)) (old.variants ??= []).push(variant)
+      continue
+    }
     if (r['drop enabled'] === '0') row.noDrop = true
     else if (r['is drop restricted'] === '1') row.restricted = true
     const drop = plainText(r['drop text'])
@@ -194,9 +212,17 @@ const GEM_CLASS = { 'Active Skill Gem': 'active', 'Support Skill Gem': 'support'
 // Gem rows (items joined to skill_gems) by name.
 export function buildGems (rows) {
   const gems = {}
+  // Item-granted copies of a gem (a weapon's own Spark) share its name: the
+  // real gem, with a tier and an attribute, wins.
+  const score = (r) => (parseInt(r['gem tier'], 10) > 0 ? 2 : 0) + (r['primary attribute'] && r['primary attribute'] !== 'none' ? 1 : 0)
+  const best = {}
   for (const r of rows) {
     const name = plainText(r.name)
-    if (!name || gems[name] || r['removal version'] || r['is in game'] === '0') continue
+    if (!name || r['removal version'] || r['is in game'] === '0') continue
+    if (best[name] && score(best[name]) >= score(r)) continue
+    best[name] = r
+  }
+  for (const [name, r] of Object.entries(best)) {
     const row = { class: GEM_CLASS[r['class id']] }
     const tags = String(decode(r['gem tags']) || '').split(',').map(t => t.trim()).filter(Boolean)
     if (tags.length) row.tags = tags
@@ -351,7 +377,16 @@ export function buildBosses (areaRows, pages) {
     if (damage) row.damage = damage
     const quest = listText(box.quest)
     if (quest) row.quest = quest
-    bosses[name] = row
+    // Two pages for one boss name (The King in the Mists in Freythorn and as
+    // Ritual's boss): one row, met in both places. A level that differs is
+    // left out rather than wrong for one of them.
+    const old = bosses[name]
+    if (old) {
+      if (old.level !== row.level) delete old.level
+      if (row.location && old.location !== row.location) old.location = old.location ? `${old.location}, ${row.location}` : row.location
+      if (ids.length) old.areas = [...new Set([...(old.areas ?? []), ...ids])].sort()
+      for (const k of ['resist', 'weak', 'damage', 'quest']) if (old[k] === undefined && row[k] !== undefined) old[k] = row[k]
+    } else bosses[name] = row
     for (const id of ids) {
       areas[id] ??= { name: plainText(areaById[id].name), bosses: [] }
       if (!areas[id].bosses.includes(name)) areas[id].bosses.push(name)

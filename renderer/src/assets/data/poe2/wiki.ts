@@ -30,7 +30,10 @@ export interface Poe2UniqueInfo {
   // The wiki pages that text links: boss names (keys of bosses.json), areas,
   // league mechanics.
   from?: string[]
-  // No longer in the game.
+  // Other versions with their own base or mods (Grand Spectrum's Ruby and
+  // Sapphire, Guiding Palm's Fire and Lightning).
+  variants?: Array<{ base: string, implicit?: string[], explicit?: string[] }>
+  // Not in the game: removed, or not out yet.
   removed?: true
 }
 

@@ -1,4 +1,4 @@
-// PoE 2 data from poe2wiki.net (data/poe2/unique-drops.json, bosses.json),
+// PoE 2 data from poe2wiki.net (data/poe2/uniques.json, item-text.json, bosses.json),
 // loaded only in PoE 2.
 import { describe, it, expect, afterEach } from 'vitest'
 import * as Data from '@/assets/data'
@@ -57,9 +57,12 @@ describe('PoE 2 wiki data', () => {
     expect(b.hasBoss('G1_5')).toBe(true)
     expect(b.hasBoss('G1_town')).toBe(false)
     expect(b.inArea('constructor')).toEqual([])
-    // Every area a boss names is in the area list, and lists the boss back.
+    // Every area a boss names lists the boss back, and the other way round.
     for (const [name, boss] of Object.entries(b.file.bosses)) {
       for (const id of boss.areas ?? []) expect(b.inArea(id), `${name} in ${id}`).toContain(name)
+    }
+    for (const [id, area] of Object.entries(b.file.areas)) {
+      for (const name of area.bosses) expect(b.get(name)?.areas, `${id} has ${name}`).toContain(id)
     }
   })
 
@@ -105,13 +108,41 @@ describe('PoE 2 wiki script', () => {
     expect(out.bosses['No box']).toBeUndefined()
   })
 
-  it('keeps the first live row of a unique', () => {
+  it('keeps the first live row of a unique, other live versions as variants', () => {
     const u = buildUniques([
       { name: 'A', 'base item': 'Old Base', 'removal version': '0.2.0', 'drop enabled': '0' },
       { name: 'A', 'base item': 'New Base', 'required level': '40', 'explicit stat text': '(10-20)% to [[Fire Resistance|fire]]&lt;br&gt;&lt;Random modifier&gt;', 'flavour text': 'x&lt;br&gt;y', 'is drop restricted': '1', 'drop text': 'From [[Boss]].' },
-      { name: 'A', 'base item': 'Variant Base' }
+      { name: 'A', 'base item': 'Variant Base', 'explicit stat text': 'Other' },
+      // Same base and mods as the main row: not a variant.
+      { name: 'A', 'base item': 'New Base', 'explicit stat text': '(10-20)% to fire&lt;br&gt;&lt;Random modifier&gt;' },
+      { name: 'A', 'base item': 'Gone Base', 'removal version': '0.3.0' }
     ])
-    expect(u.A).toEqual({ base: 'New Base', level: 40, explicit: ['(10-20)% to fire', '<Random modifier>'], flavour: ['x', 'y'], restricted: true, drop: 'From Boss.', from: ['Boss'] })
+    expect(u.A).toEqual({
+      base: 'New Base', level: 40, explicit: ['(10-20)% to fire', '<Random modifier>'], flavour: ['x', 'y'], restricted: true, drop: 'From Boss.', from: ['Boss'],
+      variants: [{ base: 'Variant Base', explicit: ['Other'] }]
+    })
+  })
+
+  it('picks the real gem over an item-granted copy of the same name', () => {
+    const gems = buildGems([
+      { name: 'Spark', 'class id': 'Active Skill Gem', 'gem tags': 'Trigger,Cold', 'primary attribute': 'none' },
+      { name: 'Spark', 'class id': 'Active Skill Gem', 'gem tags': 'Spell', 'primary attribute': 'intelligence', 'gem tier': '1' }
+    ])
+    expect(gems.Spark).toMatchObject({ tags: ['Spell'], attr: 'intelligence', tier: 1 })
+  })
+
+  it('merges two pages for one boss name', () => {
+    const areas = [
+      { id: 'G1_12', name: 'Freythorn', 'boss monster ids': 'M/K' },
+      { id: 'RitualLeagueBoss', name: 'Crux of Nothingness', 'boss monster ids': 'M/K2' }
+    ]
+    const out = buildBosses(areas, [
+      { title: 'The King in the Mists', wikitext: '{{MonsterBox\n| name = The King in the Mists\n| level = 80\n| location = [[Crux of Nothingness]]\n}}' },
+      { title: 'The King in the Mists (Freythorn)', wikitext: '{{MonsterBox\n| name = The King in the Mists\n| level = 10\n| location = [[Freythorn]]\n| damage = Cold\n}}' }
+    ])
+    expect(out.bosses['The King in the Mists']).toEqual({ location: 'Crux of Nothingness, Freythorn', areas: ['G1_12', 'RitualLeagueBoss'], damage: 'Cold' })
+    expect(out.areas.G1_12.bosses).toEqual(['The King in the Mists'])
+    expect(out.areas.RitualLeagueBoss.bosses).toEqual(['The King in the Mists'])
   })
 
   it('reads gem and stackable rows (aliased fields come back with underscores)', async () => {

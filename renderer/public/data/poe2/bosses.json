@@ -123,7 +123,7 @@
     "The Frostborn Fiend": {"level":65,"location":"Ice Cave","areas":["MapIceCave"]},
     "The Fungus Behemoth": {"level":65,"location":"Seepage","areas":["MapSeepage"]},
     "The Immured Fury": {"location":"Cleansed maps","resist":["fire"]},
-    "The King in the Mists": {"location":"Freythorn","areas":["G1_12"],"resist":["chaos"],"damage":"Physical, Cold, Chaos"},
+    "The King in the Mists": {"location":"Crux of Nothingness, Freythorn","areas":["G1_12","RitualLeagueBoss"],"resist":["physical"],"damage":"Physical, Cold, Chaos"},
     "The Prisoner": {"level":47,"location":"Solitary Confinement","areas":["G4_5_2"],"quest":"Abandoned Prison, The Search"},
     "The Queen of Filth": {"level":41,"location":"Apex of Filth","areas":["G3_11"],"quest":"Legacy of the Vaal"},
     "The Raven Trickster": {"level":79,"location":"The Withered Hollow"},
