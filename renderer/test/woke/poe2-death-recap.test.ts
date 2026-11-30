@@ -98,6 +98,17 @@ describe('PoE 2 deaths from Client.txt', () => {
     expect(deaths[0]).toMatchObject({ name: 'Abyssal Depths', runKey: 'MapAugury:12345' })
   })
 
+  it("Abyss bosses, the Vaal Ruins and the Delirium boss stay the map's run", () => {
+    for (const id of ['Abyss_Boss1', 'IncursionHub', 'Delirium_HungerBoss']) {
+      const { deaths } = follow([
+        area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
+        area('10:04:00', id, '777', 80), scene('10:04:01', 'Somewhere'),
+        slain('10:05:00')
+      ])
+      expect(deaths[0].runKey).toBe('MapAugury:12345')
+    }
+  })
+
   it('a death before the scene line names the area from the table', () => {
     const { deaths } = follow([area('10:01:00', 'MapAugury', '12345', 79), slain('10:01:02')])
     expect(deaths[0].name).toBe('Augury')
