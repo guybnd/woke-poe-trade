@@ -15,11 +15,12 @@ export const activeGame = shallowRef<Game>('poe1')
 export const gameChoice = shallowRef<GameChoice>('poe1')
 
 // Tools that work in PoE 2. Each one joins as it's ported (WOKEPOET-729);
-// price check searches PoE 2's trade site (WOKEPOET-732).
+// price check searches PoE 2's trade site (WOKEPOET-732); item info opens
+// PoE 2's wiki, poe2db and Craft of Exile pages (item-lookup/poe2).
 // PoE 1 only for good: Atlas, Flips, Disenchant, Scrying, Wickerman, Lab, Lab
 // gems, Megalomaniac, Forbidden pairs, Watcher's Eye, Essence scan, Stacked
 // decks, League mechanics, Challenges.
-export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check'])
+export const POE2_TOOLS = new Set(['regex-library', 'apt-price-check', 'apt-item-info'])
 
 export function hideForGame (game: Game) {
   if (game === 'poe2') limitModules(id => POE2_TOOLS.has(id))
@@ -43,6 +44,13 @@ export async function loadGame (): Promise<void> {
       useGameReader(POE2_READER)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
+    }
+    // Item info's wiki, poedb and Craft of Exile links go to PoE 2's sites.
+    try {
+      const [{ poe2LookupUrl }, { useGameLookupUrl }] = await Promise.all([import('./item-lookup/poe2/links'), import('./item-lookup/lookup')])
+      useGameLookupUrl(poe2LookupUrl)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 item links', e)
     }
   }
 }
