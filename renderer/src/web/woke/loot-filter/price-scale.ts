@@ -113,11 +113,14 @@ function fill (nat: number[], min: number[]): number[] {
 
 export function tilesOf (starts: readonly number[], o: TileOpts): Tiled {
   const lg = (v: number) => Math.log(Math.max(v, 1e-9))
-  const span = lg(o.hi) - lg(o.lo)
-  const frac = (a: number, b: number) => Math.max(0, (lg(Math.min(Math.max(b, o.lo), o.hi)) - lg(Math.min(Math.max(a, o.lo), o.hi))) / span * 100)
+  // The ends always outside the line and Tink, so every join maps.
+  const lo = Math.min(o.lo, Math.max(starts[0], 1e-6) / 2)
+  const hi = Math.max(o.hi, starts[4] * 1.25)
+  const span = lg(hi) - lg(lo)
+  const frac = (a: number, b: number) => Math.max(0, (lg(Math.min(Math.max(b, lo), hi)) - lg(Math.min(Math.max(a, lo), hi))) / span * 100)
   const { shown, squeezed } = stepsShown(starts)
   const order = [{ step: 0, ghost: false }, ...squeezed.map(step => ({ step, ghost: true })), ...shown.map(step => ({ step, ghost: false }))]
-  const nat = order.map(t => t.step === 0 ? frac(o.lo, starts[0]) : t.ghost ? 0 : frac(starts[t.step - 1], t.step < 5 ? starts[shown[shown.indexOf(t.step) + 1] - 1] : o.hi))
+  const nat = order.map(t => t.step === 0 ? frac(lo, starts[0]) : t.ghost ? 0 : frac(starts[t.step - 1], t.step < 5 ? starts[shown[shown.indexOf(t.step) + 1] - 1] : hi))
   const pct = (px: number) => px / Math.max(1, o.width) * 100
   const full = order.map(t => pct(o.minPx(t.step, t.ghost, false)))
   const letter = order.map(t => pct(o.minPx(t.step, t.ghost, true)))
@@ -135,8 +138,8 @@ export function tilesOf (starts: readonly number[], o: TileOpts): Tiled {
     ? { step: s, handle: 0, value: starts[0], x: zoneEnd }
     : { step: s, handle: s - 1, value: starts[s - 1], x: tiles.find(t => t.step === s && !t.ghost)!.a })
   // Breakpoints, log price to spot.
-  const pts: Array<[number, number]> = [[lg(o.lo), 0], ...joins.map((j): [number, number] => [lg(j.value), j.x]), [lg(o.hi), 100]]
-    .filter((p, i, all) => i === 0 || p[0] > all[i - 1][0])
+  const all: Array<[number, number]> = [[lg(lo), 0], ...joins.map((j): [number, number] => [lg(j.value), j.x]), [lg(hi), 100]]
+  const pts = all.filter((p, i) => i === 0 || p[0] > all[i - 1][0])
   const x = (v: number) => {
     const l = lg(v)
     if (l <= pts[0][0]) return 0
@@ -150,7 +153,7 @@ export function tilesOf (starts: readonly number[], o: TileOpts): Tiled {
     for (let i = 1; i < pts.length; i++) {
       if (p <= pts[i][1] && pts[i][1] > pts[i - 1][1]) return Math.exp(pts[i - 1][0] + (p - pts[i - 1][1]) / (pts[i][1] - pts[i - 1][1]) * (pts[i][0] - pts[i - 1][0]))
     }
-    return o.hi
+    return hi
   }
   return { tiles, joins, x, v }
 }

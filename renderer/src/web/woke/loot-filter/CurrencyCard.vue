@@ -458,7 +458,7 @@ watch(() => rulerEl.value?.barEl, el => {
 })
 onBeforeUnmount(() => barRo?.disconnect())
 const stepName = (s: number) => s === 0 ? 'Faint' : CSTEP_NAMES[s]
-const tl = computed(() => tilesOf(starts.value, { width: barW.value, lo: sc.value.lo, hi: sc.value.hi, minPx: (s, _g, short) => (short ? 1 : stepName(s).length) * 8 + 12 }))
+const tl = computed(() => tilesOf(starts.value, { width: barW.value, lo: sc.value.lo, hi: sc.value.hi, minPx: (s, g, short) => Math.max((short ? 1 : stepName(s).length) * 8 + 12, !g && s >= 1 && s <= 4 ? 56 : 0) }))
 const segs = computed<RulerSeg[]>(() => {
   const r = rows.value
   const i = it.value
@@ -478,8 +478,9 @@ const segs = computed<RulerSeg[]>(() => {
   })
 })
 // One price per join: the line, then each step that shows.
-const joins = computed<RulerJoin[]>(() => rows.value.length
-  ? tl.value.joins.map(j => {
+const joins = computed<RulerJoin[]>(() => {
+  if (!rows.value.length) return []
+  return tl.value.joins.map(j => {
     const r = rows.value[j.step - 1]
     return {
       x: j.x,
@@ -490,7 +491,7 @@ const joins = computed<RulerJoin[]>(() => rows.value.length
       title: `${CSTEP_NAMES[r.step]} from ${chaosText(j.value)}${r.off ? ', turned off' : stackable.value ? (r.from == null ? ': no stack reaches it' : r.from > 1 ? `: a stack of ${r.from} or more` : ': any stack') : ''}`
     }
   })
-  : [])
+})
 // Where the worth sits on the ruler, in %. None when its step is set by hand.
 const markAt = computed(() => edit.value.step != null || !it.value ? null : tl.value.x(liveWorth.value))
 // The other pile (one, or the one you hovered), with the same bias: a faint needle.

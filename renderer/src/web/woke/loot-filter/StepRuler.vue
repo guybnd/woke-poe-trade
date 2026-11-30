@@ -31,14 +31,14 @@
       </template>
       <!-- One handle per join: the line, then each step that shows. -->
       <button v-for="j in tiled.joins" :key="j.handle" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === j.handle }]" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }"
-        :aria-label="`${pfx}${CSTEP_NAMES[j.handle + 1]} starts at`" :aria-valuenow="vals[j.handle]" :aria-valuetext="chaosText(vals[j.handle])" :title="`${CSTEP_NAMES[j.handle + 1]} from ${chaosText(vals[j.handle])}: drag, or arrow keys`" :data-ruler-handle="j.handle"
+        :aria-label="`${pfx}${CSTEP_NAMES[j.step]} starts at`" :aria-valuenow="vals[j.handle]" :aria-valuetext="chaosText(vals[j.handle])" :title="`${CSTEP_NAMES[j.step]} from ${chaosText(vals[j.handle])}: drag, or arrow keys`" :data-ruler-handle="j.handle"
         @pointerdown="startDrag(j.handle, $event)" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="drag = null"
         @keydown.right.prevent="bump(j.handle, 1)" @keydown.up.prevent="bump(j.handle, 1)" @keydown.left.prevent="bump(j.handle, -1)" @keydown.down.prevent="bump(j.handle, -1)" />
     </div>
     <!-- One price box per join, centred under it. -->
     <div :class="$style.vals">
       <label v-for="j in tiled.joins" :key="j.handle" :class="$style.val" :style="{ left: `${drag?.i === j.handle ? tiled.x(drag.v) : j.x}%` }" :data-ruler-price="j.handle">
-        <input :value="round(vals[j.handle])" type="number" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :class="$style.num" :aria-label="`${pfx}${CSTEP_NAMES[j.handle + 1]} from this many ${unit}`"
+        <input :value="round(vals[j.handle])" type="number" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :class="$style.num" :aria-label="`${pfx}${CSTEP_NAMES[j.step]} from this many ${unit}`"
           @change="typed(j.handle, $event.target as HTMLInputElement)">{{ gold ? '' : 'c' }}
       </label>
     </div>
@@ -215,14 +215,15 @@ const tiled = computed(() => tilesOf(shown.value, {
   width: width.value,
   lo: lo.value,
   hi: hi.value,
-  minPx: (s, ghost, short) => textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22)
+  // A step that shows also has room for the price box at its start.
+  minPx: (s, ghost, short) => Math.max(textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22), !ghost && s >= 1 && s <= 4 ? 60 : 0)
 }))
-const ghostTitle = (s: number) => nominal(s as CStep) < shown.value[0] - 1e-9
+const ghostTitle = (s: number) => !props.gold && nominal(s as CStep) < shown.value[0] - 1e-9
   ? `${CSTEP_NAMES[s]}: off at ${props.levelName ?? 'this Strictness'}`
   : `${CSTEP_NAMES[s]}: starts at the same price as the next step`
 function ghostClick (s: CStep) {
   if (isOff(s)) emit('toggle', s)
-  else if (nominal(s) < shown.value[0] - 1e-9) turnOn(s)
+  else if (!props.gold && nominal(s) < shown.value[0] - 1e-9) turnOn(s)
 }
 
 // Each step drawn in its label look: text, edge and ground.
@@ -237,9 +238,13 @@ function round (v: number): number {
   if (v >= 10) return Math.round(v)
   return Number(v.toPrecision(2))
 }
+// Between the nearest prices strictly under and over it: a squeezed step
+// (same price, no handle of its own) moves along with it (the tab keeps the
+// steps in order).
 function clampAt (i: number, v: number): number {
-  const lo = i > 0 ? shown.value[i - 1] : props.gold ? 1 : 0.01
-  const hi = i < 4 ? shown.value[i + 1] : props.gold ? 1e7 : 1e6
+  const cur = shown.value[i]
+  const lo = [...shown.value.slice(0, i)].reverse().find(x => x < cur - 1e-9) ?? (props.gold ? 1 : 0.01)
+  const hi = shown.value.slice(i + 1).find(x => x > cur + 1e-9) ?? (props.gold ? 1e7 : 1e6)
   return Math.min(hi, Math.max(lo, v))
 }
 function valueAt (clientX: number): number {
