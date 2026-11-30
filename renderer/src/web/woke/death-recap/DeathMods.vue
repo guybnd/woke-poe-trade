@@ -67,7 +67,10 @@ const checkedText = computed(() => {
 
 const likelyNote = computed(() => {
   const n = props.run?.candidates ?? 1
-  if (props.run?.byTier && poe2) return `A waystone doesn't name its map, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}waystone you checked before entering.`
+  if (props.run?.byTier && poe2) {
+    const others = n > 1 ? ` You checked ${n} that fit, so it may not be the one you opened.` : ''
+    return `A waystone doesn't name its map, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}waystone you checked before entering.${others}`
+  }
   if (props.run?.byTier) return `The map you copied had no area name, so these are the mods of the last ${props.run.tier ? `T${props.run.tier} ` : ''}map you checked before entering.`
   return n > 1
     ? `You checked ${n} maps that fit. This is the last one checked before you entered, so it may not be the one you opened.`

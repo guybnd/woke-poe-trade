@@ -46,7 +46,7 @@ export function deathCards (deaths: readonly DeathRecord[], runByKey: ReadonlyMa
       { rows: facts },
       ...(last.runKey
         ? [mods.length
-            ? { label: 'Waystone mods (likely: the last waystone of this tier you checked)', rows: mods }
+            ? { label: `Waystone mods (likely: ${(run?.candidates ?? 1) > 1 ? `the last of ${run!.candidates} waystones of this tier` : 'the last waystone of this tier'} you checked)`, rows: mods }
             : { label: 'Waystone mods', text: ['Not known: price check a waystone before opening it to have its mods kept.'] }]
         : []),
       ...(earlier.length ? [{ label: 'Earlier deaths', rows: earlier }] : [])
@@ -57,11 +57,11 @@ export function deathCards (deaths: readonly DeathRecord[], runByKey: ReadonlyMa
 
 const lookup: Lookup = (query, ctx) => {
   if (!WORDS.test(query.trim())) return []
-  const canOpen = ctx.tools.has(DEATH_RECAP_TYPE)
-  if (!canOpen) return []
+  // Death recap switched off: no deaths are read, so nothing to show.
+  if (!ctx.tools.has(DEATH_RECAP_TYPE)) return []
   const store = useDeathRecap()
   store.load()
-  return deathCards(store.deaths.value, store.runByKey.value, canOpen, ctx.now)
+  return deathCards(store.deaths.value, store.runByKey.value, true, ctx.now)
 }
 
 export const provider: Poe2SearchProvider = { id: 'death-recap', lookup: () => lookup }

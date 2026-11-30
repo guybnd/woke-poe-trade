@@ -113,7 +113,7 @@ import { allAreaMods } from '../map-mods/data'
 import DeathMods from './DeathMods.vue'
 import { parseAreaModLines } from './area-list'
 import { DeathTracker, modDeathStats, ordinal, shortTime, usualText, whenText } from './death-log'
-import type { AreaRules, DeathRecord, LogEvents, MapEntry, RunRecord } from './death-log'
+import type { AreaRules, DeathRecord, LogEvents, MapCheck, MapEntry, RunRecord } from './death-log'
 import type { Poe2DeathRules } from './poe2/rules'
 import { checkFromItem, useDeathRecap } from './store'
 import type { DeathRecapWidget } from './widget'
@@ -200,16 +200,25 @@ const follow = () => followGameLog({
 let unmounted = false
 let stopFollow: (() => void) | null = null
 onUnmounted(() => { unmounted = true; stopFollow?.() })
-if (poe2) {
+// Waystones checked before PoE 2's rules are in wait for them.
+const waitingChecks: MapCheck[] = []
+function loadPoe2 () {
   import('./poe2/rules')
     .then(m => m.loadPoe2DeathRules())
     .then(rules => {
       if (unmounted) return
       poe2Rules = rules
       tracker = new DeathTracker(events, rules.areas satisfies AreaRules)
+      for (const check of waitingChecks.splice(0)) addCheck(check)
       stopFollow = follow()
     })
-    .catch(e => { console.warn('[death-recap] PoE 2 rules did not load', e) })
+    .catch(e => {
+      console.warn('[death-recap] PoE 2 rules did not load, trying again', e)
+      if (!unmounted) setTimeout(loadPoe2, 30_000)
+    })
+}
+if (poe2) {
+  loadPoe2()
 } else {
   follow()
 }
@@ -220,10 +229,15 @@ const items = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   const item = parseClipboard(e.clipboard).unwrapOr(null)
   const check = item && checkFromItem(item, Date.now())
   if (!check) return
-  if (poe2Rules) check.unknown = check.unknown.map(poe2Rules.clean)
-  store.addCheck({ ...check, position: e.position })
+  const placed = { ...check, position: e.position }
+  if (poe2 && !poe2Rules) waitingChecks.push(placed)
+  else addCheck(placed)
 })
 onUnmounted(() => { items.abort() })
+function addCheck (check: MapCheck) {
+  if (poe2Rules) check.unknown = check.unknown.map(poe2Rules.clean)
+  store.addCheck(check)
+}
 
 const last = computed(() => store.deaths.value[0] ?? null)
 const earlier = computed(() => store.deaths.value.slice(1, 3))
