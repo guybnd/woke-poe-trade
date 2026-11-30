@@ -37,7 +37,8 @@ const props = defineProps<{
 // key 0 is the line, 1..3 Normal, Big, Beam; p in points.
 const emit = defineEmits<{ set: [key: number, p: number], preview: [key: number | null, p: number] }>()
 
-const drag = ref<{ key: number, p: number } | null>(null)
+// `from`: where the handle was when the drag began (starts follow the drag).
+const drag = ref<{ key: number, p: number, from: number } | null>(null)
 const lr = ref<{ barEl: HTMLElement | null } | null>(null)
 // The parent passes the clamped spots while a handle is dragged (Normal held
 // over the line and so on), so the ruler and its shares always agree.
@@ -75,12 +76,12 @@ function at (e: PointerEvent): number {
 function start (key: number, e: PointerEvent) {
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   held.value = { ...live.value }
-  drag.value = { key, p: props.starts[key] }
+  drag.value = { key, p: props.starts[key], from: props.starts[key] }
   emit('preview', key, props.starts[key])
 }
 function move (e: PointerEvent) {
   if (!drag.value) return
-  drag.value = { key: drag.value.key, p: at(e) }
+  drag.value = { ...drag.value, p: at(e) }
   emit('preview', drag.value.key, drag.value.p)
 }
 function cancel () {
@@ -94,7 +95,7 @@ function end () {
   drag.value = null
   held.value = null
   emit('preview', null, 0)
-  if (d && Math.round(d.p) !== Math.round(props.starts[d.key])) emit('set', d.key, d.p)
+  if (d && Math.round(d.p) !== Math.round(d.from)) emit('set', d.key, d.p)
 }
 </script>
 
