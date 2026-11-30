@@ -1699,6 +1699,8 @@ test('Loot legend: the page header opens it, section headers show their ladder',
 })
 
 test('Currency weights: categories fold open, an item opens its editor, and the ground pile opens an item', async ({ overlay, fakeApp }) => {
+  // A long walk through the whole Loot tab; it ran near the 45 s limit on CI.
+  test.slow()
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
@@ -1885,7 +1887,6 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(oilsHead).toHaveAttribute('aria-expanded', 'true')
   await page.getByRole('combobox', { name: 'Oils map icon shape' }).selectOption('Star')
   await expect(page.getByRole('button', { name: 'Reset Oils colours', exact: true })).toBeVisible()
-  await overlay.snap('loot tab, section look panel')
   await page.getByRole('button', { name: 'Reset Oils colours', exact: true }).click()
   await oilsHead.click({ position: { x: 12, y: 10 } })
 
@@ -1904,7 +1905,6 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await orbPanel.getByRole('switch', { name: 'Orbs: Show Normal' }).click()
   await expect(page.locator('[data-currency-step="2"]').locator('..')).not.toHaveClass(/off/)
   await expect(orbCustom).toHaveAttribute('data-custom', '')
-  await overlay.snap('loot tab, section customize panel')
   await orbPanel.getByRole('button', { name: "Orbs back to All loot's" }).click()
   await expect(orbCustom).not.toHaveAttribute('data-custom', '')
   // Typing a price there gives Orbs custom step prices; undo follows All loot again.
