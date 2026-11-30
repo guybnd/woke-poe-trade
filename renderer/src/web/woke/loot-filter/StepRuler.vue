@@ -239,7 +239,7 @@ const segs = computed<RulerSeg[]>(() => tiled.value.tiles.map((t): RulerSeg => {
     cur: open.value === s,
     clickable: true,
     eye: hasEye(s) ? { on: !isOff(s), label: `${pfx}Show ${name}`, title: isOff(s) ? `${name}: off · click to turn on` : `${name}: on · click to turn off`, attrs: { 'data-currency-step-dot': props.page || props.pageName ? undefined : s } } : undefined,
-    nameAttrs: { title: title(s), 'aria-label': s === 0 ? `${pfx}Faint settings` : `${pfx}${name} look and sound`, 'aria-expanded': open.value === s, 'aria-haspopup': 'dialog', 'data-currency-step': props.page || props.pageName ? undefined : s },
+    nameAttrs: { 'title': title(s), 'aria-label': s === 0 ? `${pfx}Faint settings` : `${pfx}${name} look and sound`, 'aria-expanded': open.value === s, 'aria-haspopup': 'dialog', 'data-currency-step': props.page || props.pageName ? undefined : s },
     stretchAttrs: { 'data-ruler-tile': s }
   }
 }))

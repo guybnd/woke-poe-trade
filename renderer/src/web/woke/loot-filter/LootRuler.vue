@@ -155,7 +155,7 @@ const edge = (x: number) => x < 6 ? 'left' : x > 94 ? 'right' : 'mid'
 .click .name { cursor: pointer; }
 .click .name:hover, .click .name:focus-visible { text-decoration: underline; outline: none; }
 .off .click .name:hover { text-decoration: line-through underline; }
-.eye { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; padding: 0; border: 0; background: none; color: currentColor; font-size: 9px; cursor: pointer; flex: none; }
+.eye { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; padding: 0; border: 0; background: none; color: currentColor; font-size: calc(9px * var(--w-text-scale, 1)); cursor: pointer; flex: none; }
 .eye:hover, .eye:focus-visible { box-shadow: 0 0 0 1px var(--w-accent, #c8a565); outline: none; }
 .track { position: relative; height: 18px; }
 .lane { position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px #000; }

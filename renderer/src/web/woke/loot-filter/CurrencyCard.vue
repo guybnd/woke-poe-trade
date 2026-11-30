@@ -390,12 +390,6 @@ const pile = computed(() => Math.max(1, Math.min(stackN.value, it.value?.full ??
 const twoPiles = computed(() => stackable.value && props.stack > 1)
 const canSwap = computed(() => twoPiles.value && !props.inRow)
 const stackable = computed(() => (it.value?.full ?? 1) > 1 && edit.value.step == null)
-// What the mark is: this pile's worth, after the bias.
-const markLabel = computed(() => {
-  const v = chaosText(liveWorth.value)
-  if (!stackable.value) return it.value?.uniques?.length ? `${v} avg` : v
-  return `${stackN.value} · ${v}`
-})
 // While the bias drags, the step its price would get; else what the rules give it.
 const shown = computed<CStep>(() => dragging.value && mode.value === 'auto' && secMode.value !== 'off' && edit.value.step == null ? stepAt(liveWorth.value) : now.value)
 // What each part of the label says (Guy 2026-11-29, idea 9): the step and
