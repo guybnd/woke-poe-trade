@@ -54,9 +54,21 @@ history:
       Dev build restarted on master. Live test pending; log lines "Screen snip:
       X in front" show what Windows put in front.
     id: a-2026-11-30t12-50-13-623z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T12:53:00.249Z'
+    comment: Updated implementation link.
+    id: a-2026-11-30t12-53-00-249z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T12:53:01.249Z'
+    comment: >-
+      Guy confirmed on the dev build that snips include the overlay now (PR
+      1215). Worktree sweep ran.
+    id: a-2026-11-30t12-53-01-249z
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
-implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1211'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1215'
 swimlane: null
 diffSummary:
   - file: release-next-notes.md
