@@ -12,7 +12,7 @@
     <template v-if="lookups">
       <span :class="$style.sep" />
       <WButton size="sm" icon="fas fa-book" title="Open the PoE wiki page." @click="$emit('wiki')">Wiki</WButton>
-      <WButton size="sm" icon="fas fa-database" title="Open the poedb page." @click="$emit('poedb')">poedb</WButton>
+      <WButton size="sm" icon="fas fa-database" :title="`Open the ${dbName ?? 'poedb'} page.`" @click="$emit('poedb')">{{ dbName ?? 'poedb' }}</WButton>
     </template>
     <span :class="$style.sep" />
     <WButton size="sm" icon="fas fa-box-open" title="Search your stash for it." data-tip-keys="Ctrl + F" @click="$emit('stash')">Find in stash</WButton>
@@ -32,6 +32,8 @@ defineProps<{
   canPrice: boolean
   // The Market window is placed.
   market: boolean
+  // The database site's name, when it isn't poedb (PoE 2's poe2db).
+  dbName?: string
 }>()
 defineEmits<{
   trade: []
