@@ -44,7 +44,9 @@
       <!-- How sure poe.ninja's price is (ninja-trust.ts, WOKEPOET-534). -->
       <div v-if="doubtLine" :class="$style.doubt" data-testid="ninja-verdict-doubt" :data-doubt="doubt?.kind"><w-price-text :text="doubtLine" /></div>
     </template>
-    <div :class="$style.row">
+    <!-- A Chaos Orb never searches the trade site (CheckedItem noLiveSearch, WOKEPOET-768). -->
+    <div v-if="isChaos" :class="$style.row" data-testid="ninja-verdict-exchange"><span class="w-dim">Chaos for divines trades in the game's Currency Exchange</span></div>
+    <div v-else :class="$style.row">
       <button type="button" class="btn w-pc-primary" :class="[$style.live, { 'w-pc-glow': doubt && doubt.kind !== 'thin' }]" data-testid="ninja-verdict-live" @click="search">
         Check live offers<w-kbd v-if="poeOn" keys="Enter" class="ml-2" />
       </button>
@@ -86,6 +88,7 @@ const info = computed(() => {
 })
 
 const isDivine = computed(() => props.item.info.refName === 'Divine Orb')
+const isChaos = computed(() => chaosOrbRow(props.item, xchgRate.value) != null)
 const have = computed(() => props.filters.stackSize?.value ?? 1)
 const price = computed(() => info.value ? ninjaPrice(info.value.chaos, xchgRate.value, isDivine.value, ninjaCheapUnit.value) : null)
 const stack = computed(() => info.value && have.value > 1 ? ninjaTotal(info.value.chaos * have.value, isDivine.value ? undefined : xchgRate.value) : null)

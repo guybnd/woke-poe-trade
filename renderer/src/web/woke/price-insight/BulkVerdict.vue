@@ -7,24 +7,21 @@
         <span class="flex-1" />
         <span :class="$style.count">{{ insight.sellers }} {{ insight.sellers === 1 ? 'seller' : 'sellers' }}</span>
       </div>
-      <div :class="$style.value">
-        <span :class="$style.headline" data-testid="bulk-verdict-price"><w-price-text :text="amount(insight.fair)" /></span>
-        <span :class="$style.each">each<template v-if="unit !== 'c' && divineInChaos"> ≈ <w-price-text :text="`${bulkAmount(insight.fair * divineInChaos)}c`" /></template><template v-if="need > 1 && !insight.fewWithStock"> · <w-price-text :text="amount(insight.fair * need)" /> for {{ need }}</template><template v-if="insight.fewWithStock && need > 1"> · small stacks counted</template><WInfo v-if="insight.fewWithStock && need > 1" class="ml-1" :text="`Few of the cheapest offers have stock for ${need}, so smaller ones are counted too.`" /></span>
+      <!-- One line, the detail behind the "?" (Guy's pick A, WOKEPOET-768). Under 1 each,
+           the item goes on the left at a count worth one whole currency, as the game's
+           Currency Exchange shows it ("120c ⇄ 1 div"); a click flips it to the price each. -->
+      <div :class="$style.value" data-goto-spot="seller-spread">
+        <span :class="[$style.headline, { [$style.flip]: ratio || flipped }]" data-testid="bulk-verdict-price" :title="ratio || flipped ? 'Click to flip' : undefined" @click="onFlip">
+          <template v-if="ratio"><span>{{ ratio.n }}</span><img v-if="itemIcon" :src="itemIcon" :alt="itemName" :class="$style.coin"><span v-else :class="$style.itemName" data-no-item-tip="the checked item, named in the window's heading">{{ itemName }}</span><span :class="$style.arr">⇄</span><w-price-text :text="ratio.one" /></template>
+          <w-price-text v-else :text="amount(insight.fair)" />
+        </span>
+        <WInfo :text="detail" data-testid="bulk-verdict-info" />
       </div>
-      <!-- What sellers ask, not only the price picked from it (WOKEPOET-540). -->
-      <div v-if="spreadLine" :class="$style.spread" data-testid="bulk-verdict-spread" data-goto-spot="seller-spread"><w-price-text :text="spreadLine" /></div>
-      <div v-if="insight.floor > insight.low" :class="$style.note">An offer at <w-price-text :text="amount(insight.low)" /> sits far under the rest, so it may be worth buying</div>
-      <div v-if="insight.lowStock" :class="$style.note">{{ insight.lowStock }} {{ insight.lowStock === 1 ? 'offer' : 'offers' }} with under {{ need }} in stock left out</div>
-      <div :class="$style.prices">
-        <span><span class="w-dim">Sell fast</span> <w-price-text :text="amount(fast)" /> each</span>
-        <span v-if="amount(insight.fair) !== amount(fast)"><span class="w-dim">Patient</span> <w-price-text :text="amount(insight.fair)" /> each</span>
-      </div>
-      <div v-if="otherNote" :class="$style.other" data-testid="bulk-verdict-other"><span><w-price-text :text="otherNote" /></span></div>
-      <div v-if="ninjaNote" :class="$style.note" data-testid="bulk-verdict-ninja"><w-price-text :text="ninjaNote" /></div>
     </template>
     <div v-else :class="$style.eyebrow">
       <span :class="$style.badge">{{ loading ? '…' : 'No data' }}</span>
       <span>{{ loading ? 'Reading offers…' : 'No offers that can be filled' }}</span>
+      <WInfo v-if="!loading && junk" :text="junkLine" data-testid="bulk-verdict-info" />
     </div>
   </div>
 </template>
@@ -32,9 +29,9 @@
 <script setup lang="ts">
 import WInfo from '../ui/WInfo.vue'
 import WPriceText from '../ui/WPriceText.vue'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import type { Confidence } from './insight'
-import { bulkAmount, spreadText } from './bulk-insight'
+import { bulkAmount, spreadText, JUNK_OVER_NINJA } from './bulk-insight'
 import type { BulkInsight } from './bulk-insight'
 
 const props = defineProps<{
@@ -49,6 +46,11 @@ const props = defineProps<{
   other?: { unit: string, fair?: number, sellers?: number, failed?: boolean, unsearched?: boolean } | null
   /** One divine in chaos, from poe.ninja. */
   divineInChaos?: number | null
+  /** Asks far over poe.ninja left out as stray notes (dropJunkAsks, WOKEPOET-768). */
+  junk?: number
+  /** The item checked, for its side of "120c ⇄ 1 div". */
+  itemIcon?: string
+  itemName?: string
 }>()
 
 // Normal case: the badge's caps come from the --w-caps-* tokens.
@@ -107,6 +109,41 @@ const ninjaNote = computed(() => {
   return `poe.ninja ${amount(ninja)} each · ${gap}`
 })
 
+// The item's side first, at a count worth one whole currency, when one costs under 1.
+const flipped = shallowRef(false)
+watch(() => props.insight, () => { flipped.value = false })
+function onFlip () {
+  if (ratio.value || flipped.value) flipped.value = !flipped.value
+}
+const ratio = computed(() => {
+  const fair = props.insight?.fair
+  if (!fair || fair >= 1 || flipped.value) return null
+  return { n: bulkAmount(1 / fair), one: amountIn(1, props.unit) }
+})
+
+const junkLine = computed(() => props.junk
+  ? `${props.junk} ${props.junk === 1 ? 'ask' : 'asks'} over ${JUNK_OVER_NINJA}× poe.ninja left out: stray notes nobody fills`
+  : null)
+
+// Everything but the price, for the "?" (help-tip format: a lead line, then "- " bullets).
+const detail = computed(() => {
+  const i = props.insight
+  if (!i) return ''
+  const rate = props.divineInChaos
+  const lead = `${amount(i.fair)} each` + (props.unit !== 'c' && rate ? ` ≈ ${bulkAmount(i.fair * rate)}c` : '')
+  const lines: string[] = []
+  if (props.need > 1 && !i.fewWithStock) lines.push(`For your ${props.need}: ${amount(i.fair * props.need)}`)
+  if (spreadLine.value) lines.push(spreadLine.value)
+  lines.push(`Sell fast: ${amount(fast.value)} each` + (amount(i.fair) !== amount(fast.value) ? `, patient: ${amount(i.fair)}` : ''))
+  if (i.floor > i.low) lines.push(`One offer at ${amount(i.low)} is far under the rest: maybe worth buying`)
+  if (i.lowStock) lines.push(`${i.lowStock} ${i.lowStock === 1 ? 'offer' : 'offers'} with under ${props.need} in stock left out`)
+  if (i.fewWithStock && props.need > 1) lines.push(`Few offers have stock for ${props.need}, so smaller ones count too`)
+  if (junkLine.value) lines.push(junkLine.value)
+  if (ninjaNote.value) lines.push(ninjaNote.value)
+  if (otherNote.value) lines.push(otherNote.value)
+  return [lead, ...lines.map(l => `- ${l}`)].join('\n')
+})
+
 // Just under the floor. Under 10 a cut of 3% isn't a price anyone types.
 const fast = computed(() => {
   const floor = props.insight?.floor ?? 0
@@ -149,9 +186,8 @@ const fast = computed(() => {
 .low .badge { color: var(--w-warn); border-color: currentColor; }
 .value { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .headline { font-family: var(--w-num); font-size: calc(28px * var(--w-text-scale, 1)); line-height: calc(32px * var(--w-text-scale, 1)); font-weight: 600; color: var(--w-accent); white-space: nowrap; }
-.each { color: var(--w-dim); font-size: var(--w-fs-sm); }
-.note { color: var(--w-dim); font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
-.spread { font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
-.other { display: flex; align-items: center; gap: 4px; color: var(--w-dim); font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); border-top: 1px dashed var(--w-line-soft); padding-top: 5px; }
-.prices { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--w-fs-sm); }
+.flip { cursor: pointer; }
+.coin { width: calc(26px * var(--w-text-scale, 1)); height: calc(26px * var(--w-text-scale, 1)); object-fit: contain; vertical-align: -5px; margin-left: 2px; }
+.itemName { font-size: var(--w-fs-md); margin-left: 4px; }
+.arr { margin: 0 8px; color: var(--w-dim); font-size: var(--w-fs-md); }
 </style>
