@@ -49,7 +49,7 @@ function makeLookup (): Lookup {
       return {
         label: w.variant ? `${w.name} ${w.variant}` : w.name,
         item: { name: w.name, type: w.type },
-        value: live ? exaltText(live.chaos, w.name === 'Exalted Orb' ? null : exalt, divine) : 'No price'
+        value: !live ? 'No price' : w.name === 'Exalted Orb' && divine ? `1 div / ${Math.round(divine / live.chaos)}` : exaltText(live.chaos, exalt, divine)
       }
     })
     const movers = dayMovers(items)

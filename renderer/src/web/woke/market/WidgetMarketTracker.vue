@@ -76,7 +76,7 @@
               <span v-if="g.variants.length > 1" class="w-trunc" :title="v.variant">{{ v.variant }}</span>
               <span v-else class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(v.type)" :title="v.type">
                 <WIcon :src="ninjaIcon(v.type, v.name) ?? undefined" />{{ v.name }}<span v-if="v.variant" class="w-dim ml-1">{{ v.variant }}</span></span>
-              <WPrice :chaos="searchThen(v)" :divine="latest?.divine" :exalt="exaltFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" class="w-dim" />
+              <WPrice :chaos="searchThen(v)" :divine="latest?.divine" :exalt="exaltThenFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" class="w-dim" />
               <WPrice :chaos="v.chaos" :divine="latest?.divine" :exalt="exaltFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" :thin="isThin(v) && thinTitle(v)" />
               <WDelta :value="searchChange(v)" class="text-right" />
             </div>
@@ -97,7 +97,7 @@
             </button>
             <span class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(m.type)">
               <WIcon :src="ninjaIcon(m.type, m.name) ?? undefined" />{{ m.name }}<span v-if="m.variant" class="w-dim ml-1">{{ m.variant }}</span></span>
-            <WPrice :chaos="m.then" :divine="latest?.divine" :exalt="exaltFor(m.name)" :unit="unitFor(m)" class="w-dim" />
+            <WPrice :chaos="m.then" :divine="latest?.divine" :exalt="exaltThenFor(m.name)" :unit="unitFor(m)" class="w-dim" />
             <WPrice :chaos="m.now" :divine="latest?.divine" :exalt="exaltFor(m.name)" :unit="unitFor(m)" :thin="isThin(m) && thinTitle(m)" />
             <WDelta :value="m.change" class="text-right" />
           </div>
@@ -186,7 +186,7 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 }
 
 // This game's watchlist and filters (PoE 2 keeps its own: marketState).
-marketState(props.config)
+marketState(props.config, true)
 const state = computed(() => marketState(props.config))
 
 const collector = useMarketCollector({ poll: true })
@@ -233,7 +233,7 @@ function searchChange (item: PriceItem) {
   const exNow = exalt.value
   const ratio = unit.value === 'div'
     ? (divNow && divThenPrice.value ? divThenPrice.value / divNow : 1)
-    : (exNow && exThenPrice.value ? exThenPrice.value / exNow : 1)
+    : (exNow && exThenPrice.value && item.name !== 'Exalted Orb' ? exThenPrice.value / exNow : 1)
   return (item.chaos / prev) * ratio - 1
 }
 watch(marketSearchRequest, (text) => {
@@ -253,6 +253,11 @@ const typeOptions = computed(() => [{ value: '', label: 'All categories' }, ...t
 const exalt = computed(() => isPoe2Data() && latest.value ? findExaltPrice(latest.value.items) : null)
 function exaltFor (name: string) {
   return name === 'Exalted Orb' ? null : exalt.value
+}
+// A price from the period's start at that day's exalt, so "then" and "now"
+// agree with the % change.
+function exaltThenFor (name: string) {
+  return name === 'Exalted Orb' ? null : exThenPrice.value ?? exalt.value
 }
 // Alert prices are in the small unit: chaos in PoE 1, exalts in PoE 2.
 const alertUnit = computed(() => isPoe2Data() ? ' ex' : 'c')
@@ -328,7 +333,8 @@ async function loadMovers () {
   // In PoE 2 the small unit is the Exalted Orb: moves and the lowest price in exalts.
   const inEx = exNow != null && unit.value !== 'div'
   movers.value = computeMovers(snap.items, then, {
-    minChaos: (state.value.minChaos || 0) * (exNow ?? 1),
+    // PoE 2 with no exalt price: no floor, rather than reading exalts as chaos.
+    minChaos: exNow ? (state.value.minChaos || 0) * exNow : isPoe2Data() ? 0 : state.value.minChaos || 0,
     type: state.value.typeFilter || undefined,
     limit: 50,
     unit: inEx ? 'div' : unit.value as 'chaos' | 'div',

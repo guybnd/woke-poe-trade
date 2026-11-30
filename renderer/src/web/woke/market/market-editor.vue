@@ -27,7 +27,7 @@ export default defineComponent({
       // This game's own (PoE 2's is in exalts).
       minPrice: computed(() => marketState(w()).minChaos),
       unit: isPoe2Data() ? 'ex' : 'c',
-      setMin: (v: string | number) => { marketState(w()).minChaos = Number(v) || 0 },
+      setMin: (v: string | number) => { marketState(w(), true).minChaos = Number(v) || 0 },
       showThin: computed({ get: () => !!w().showThin, set: (v: boolean) => { w().showThin = v } })
     }
   }

@@ -117,18 +117,17 @@ function countEntries (lines: string): number {
   return n
 }
 
-// A price load is counted once, however often the window opens (one layout per game).
-const groupCache = new WeakMap<DenseChunk[], CategoryGroup[]>()
+// A price load is counted once, however often the window opens.
+const groupCache = new WeakMap<DenseChunk[], { layout?: MarketLayout, groups: CategoryGroup[] }>()
 // Rows of the last category read only: skill gems alone are thousands of rows.
 let rowCache: { chunk: DenseChunk, days: number, rows: MarketRow[] } | null = null
 
 // Categories with at least one price, grouped like poe.ninja's side list.
 export function categoryGroups (chunks: DenseChunk[], layout?: MarketLayout): CategoryGroup[] {
-  let groups = groupCache.get(chunks)
-  if (!groups) {
-    groups = readGroups(chunks, layout)
-    groupCache.set(chunks, groups)
-  }
+  const hit = groupCache.get(chunks)
+  if (hit && hit.layout === layout) return hit.groups
+  const groups = readGroups(chunks, layout)
+  groupCache.set(chunks, { layout, groups })
   return groups
 }
 

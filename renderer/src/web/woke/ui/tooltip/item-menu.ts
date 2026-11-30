@@ -152,12 +152,13 @@ export function itemMenuHead (ref: ItemMenuRef, at: MouseEvent): MenuItemHead | 
       title: watched ? 'Stop watching its price in Market' : 'Watch its price in Market',
       icon: watched ? 'fas fa-star' : 'far fa-star',
       action: () => {
-        const before = tracker.watchlist ?? []
-        tracker.watchlist = watched
+        const list = marketState(marketWin!, true)
+        const before = list.watchlist ?? []
+        list.watchlist = watched
           ? before.filter(w => itemKey(w) !== itemKey(entry))
           : [...before, entry]
         // Undo puts back its price alerts too.
-        toast(watched ? `Stopped watching ${ref.name}` : `Watching ${ref.name} in Market`, { undo: () => { tracker.watchlist = before } })
+        toast(watched ? `Stopped watching ${ref.name}` : `Watching ${ref.name} in Market`, { undo: () => { list.watchlist = before } })
       }
     })
   }

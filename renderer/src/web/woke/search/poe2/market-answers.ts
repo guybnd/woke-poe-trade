@@ -5,7 +5,7 @@ import { isThin } from '../../market/types'
 import type { PriceItem } from '../../market/types'
 import { formatAmount, formatSigned } from '../../ui/format'
 
-const WORDS = ['market', 'movers', 'watchlist', 'prices']
+const WORDS = ['market', 'movers', 'watchlist']
 // Words the card answers to: 3 letters of one of them or more ("mar", "watch").
 export function asksForMarket (query: string): boolean {
   const q = query.trim().toLowerCase()
@@ -29,7 +29,8 @@ export function dayMovers (items: readonly PriceItem[], limit = 5): Array<{ item
   const exItem = items.find(i => i.type === 'Currency' && i.name === 'Exalted Orb' && !i.variant)
   const exThen = exItem?.d1
   const ratio = exNow && exThen ? exThen / exNow : 1
-  const min = 5 * (exNow ?? 1)
+  // No exalt price: no floor, rather than reading 5 ex as 5 chaos.
+  const min = exNow ? 5 * exNow : 0
   const out: Array<{ item: PriceItem, change: number }> = []
   for (const i of items) {
     if (i.d1 == null || !(i.d1 > 0) || i.chaos < min || isThin(i) || i === exItem) continue

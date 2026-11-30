@@ -96,7 +96,10 @@ describe('Market in PoE 2', () => {
     Data.useGameData('poe1')
     expect(marketState(w)).toBe(w)
     Data.useGameData('poe2')
-    const s = marketState(w)
+    // A read writes nothing to the config; a write makes PoE 2's own.
+    expect(marketState(w).watchlist).toEqual([])
+    expect(w.poe2).toBeUndefined()
+    const s = marketState(w, true)
     expect(s).not.toBe(w)
     expect(s.watchlist).toEqual([])
     expect(s.typeFilter).toBe('')

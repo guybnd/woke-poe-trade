@@ -77,11 +77,14 @@ export interface MarketGameState {
 }
 
 // This game's watchlist and filters: PoE 1's are the window's own fields (as
-// they always were), PoE 2's live under `poe2`, made on first use.
-export function marketState (w: MarketTrackerWidget): MarketGameState {
+// they always were), PoE 2's live under `poe2`. Reads never write the config:
+// `create` makes PoE 2's on a write (a star, a pick, a setting).
+export function marketState (w: MarketTrackerWidget, create = false): MarketGameState {
   if (!isPoe2Data()) return w
-  if (!w.poe2) w.poe2 = { watchlist: [], minChaos: 5, typeFilter: '' }
-  return w.poe2
+  if (w.poe2) return w.poe2
+  const fresh: MarketGameState = { watchlist: [], minChaos: 5, typeFilter: '' }
+  if (create) w.poe2 = fresh
+  return create ? w.poe2! : fresh
 }
 
 // Opens the tracker on a search, from the search palette.

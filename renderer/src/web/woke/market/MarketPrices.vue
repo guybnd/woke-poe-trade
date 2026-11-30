@@ -239,7 +239,7 @@ const filtered = computed(() => {
 const shown = computed(() => filtered.value.slice(0, ROW_LIMIT))
 
 function pick (type: string) {
-  marketState(props.config).priceCategory = type
+  marketState(props.config, true).priceCategory = type
   query.value = ''
 }
 function sortBy (sort: MarketSort) {

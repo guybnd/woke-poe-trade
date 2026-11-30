@@ -1633,7 +1633,7 @@ function toggleWatch (item: PriceItem) {
   const t = tracker.value
   if (!t) return
   // This game's watchlist (PoE 2 keeps its own).
-  const w = marketState(t)
+  const w = marketState(t, true)
   if (!w.watchlist) w.watchlist = []
   if (isWatched(item)) w.watchlist = w.watchlist.filter(x => itemKey(x) !== key(item))
   else w.watchlist.push({ type: item.type, name: item.name, variant: item.variant })
