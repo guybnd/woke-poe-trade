@@ -672,7 +672,8 @@ button.count:hover { color: var(--w-fg); }
     linear-gradient(160deg, #24221d, #14120f 70%);
 }
 .pHead { display: flex; align-items: center; gap: 4px; }
-.why { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 3px; border-bottom: 1px solid var(--w-line); }
+/* A fixed height: the list under it never moves as you hover from drop to drop. */
+.why { flex: 0 0 auto; height: calc(50px * var(--w-text-scale, 1)); overflow: hidden; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 3px; padding: 3px; border-bottom: 1px solid var(--w-line); }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--w-text-scale, 1)); padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.35); color: var(--w-fg); white-space: nowrap; }
 .chip > i { font-size: calc(11px * var(--w-text-scale, 1)); }
 .chip > b { font-weight: 400; color: var(--w-gold-hi, #e6c98a); }
