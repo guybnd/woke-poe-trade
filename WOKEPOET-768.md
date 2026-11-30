@@ -14,6 +14,14 @@ history:
     user: Agent
     date: '2026-11-30T02:58:57.865Z'
     comment: Created ticket.
+    id: a-2026-11-30t02-58-57-865z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T03:00:42.627Z'
+    comment: >-
+      Graph fix PR 1182 (review clean, CI running). Picks for summary look +
+      junk-ask fix: https://claude.ai/artifact/D58k8YqM1tWmfJdEtxMez2
+    id: a-2026-11-30t03-00-42-627z
 ---
 Guy (2026-11-30): Chaos Orb hover card has no graph; bulk summary block above the window card is wordy; numbers look wrong (1 div each ≈ 144c, live 14260% over ninja).
 
