@@ -5,7 +5,8 @@
   <div :class="[$style.row, { [$style.moved]: moved, [$style.isOff]: off }]" :title="title" :data-weight-row="k" :data-weight-off="off ? '' : undefined">
     <button type="button" :class="$style.toggle" role="switch" :aria-checked="!off" :aria-label="`${label}: ${off ? 'off' : 'on'}`"
       :title="off ? `${label}: off. It counts as nothing${mark ? ' and has no rules' : ''}. Click to turn it on.` : `${label}: click to turn it off`" @click="emit('toggle')">
-      <i :class="off ? 'fas fa-eye-slash' : icon" :style="{ color: off ? undefined : color }" aria-hidden="true" />
+      <WIcon v-if="art && !off" :item="art" :fallback="icon" size="sm" :title="label" />
+      <i v-else :class="off ? 'fas fa-eye-slash' : icon" :style="{ color: off ? undefined : color }" aria-hidden="true" />
     </button>
     <span :class="$style.name"><slot>{{ label }}</slot></span>
     <span :class="$style.bar" aria-hidden="true"><i v-if="!off" :class="pts < 0 ? $style.down : $style.up" :style="{ width: `${Math.min(50, Math.abs(pts) / 60 * 50)}%` }" /></span>
@@ -19,12 +20,15 @@
 
 <script setup lang="ts">
 import ClickNum from './ClickNum.vue'
+import { WIcon } from '../ui'
 
 defineProps<{
   k: string
   label: string
   pts: number
   icon: string
+  // Game art for the row (an item or currency name); the icon stands in when there is none.
+  art?: string
   color: string
   moved?: boolean
   pinnable?: boolean
