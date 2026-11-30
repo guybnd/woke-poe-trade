@@ -121,7 +121,8 @@ export interface PageGroup { kind: LootKind, name: string, art: string | null, r
 export function byPage (lists: readonly AlwaysGroup[], opt: { only?: boolean, q?: string } = {}): { pages: PageGroup[], steps: AlwaysRow[] } {
   const q = opt.q?.trim().toLowerCase() ?? ''
   const keep = (r: AlwaysRow) => (!opt.only || r.mine) && (!q || r.name.toLowerCase().includes(q))
-  const steps = lists.filter(g => g.id === 'ownsteps').flatMap(g => g.rows).filter(keep)
+  // The fold ignores the filter box: its Reset all always means all of them.
+  const steps = lists.filter(g => g.id === 'ownsteps').flatMap(g => g.rows).filter(r => !opt.only || r.mine)
   const rows = lists.filter(g => g.id !== 'ownsteps').flatMap(g => g.rows).filter(keep)
   const pages = PAGE_ORDER
     .map(kind => ({ kind, name: PAGE_NAME[kind], art: PAGE_ART[kind] ?? null, rows: rows.filter(r => r.kind === kind) }))

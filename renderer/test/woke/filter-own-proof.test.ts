@@ -201,7 +201,7 @@ describe('our own filter against NeverSink Very strict', () => {
     // rows price under the line (ilvl 68-83 Large 9-12 passives, Small under
     // 75; PR 1112's 84 breakpoint) hide, where NeverSink's clustereco t2 shows
     // them. On purpose, flagged to Guy.
-    const clusterLine = (r: Row) => /^jewels->clustereco\/n\d+_i68_t2$/.test(r.ns.rule) && r.ours.rule === 'woke->currency/s0' && /Normal (Large|Small) Cluster Jewel/.test(r.label)
+    const clusterLine = (r: Row) => /^jewels->clustereco\/n(12|9|3|2)_i68_t2$/.test(r.ns.rule) && r.ours.rule === 'woke->currency/s0' && /Normal (Large|Small) Cluster Jewel/.test(r.label)
     const lost = [...rows[kind], ...ruleRows[kind]].filter(r => valuable(r) && r.today.shown && !r.ours.shown && !perSlot(r) && !clusterLine(r)).map(show)
     expect(lost).toEqual([])
   })

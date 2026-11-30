@@ -25,10 +25,10 @@
         <WIcon v-if="p.art" :item="p.art" size="sm" :fallback="REASON.default.icon" /><span>{{ p.name }}</span><span :class="$style.n">{{ p.rows.length }}</span>
       </div>
       <div v-for="r in p.rows" :key="r.key" :class="$style.row" :data-always-row="r.key">
-        <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="REASON[r.reason].word" />
+        <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" role="img" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="`${REASON[r.reason].word}: ${r.why}`" />
         <WIcon v-if="r.art" :item="r.art" size="sm" fallback="fas fa-square" />
-        <button v-if="r.item && r.open" v-item-tip="{ name: r.item }" type="button" :class="$style.name" :aria-label="`Open ${r.item} on its page`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
-        <span v-else-if="r.item" v-item-tip="{ name: r.item }" :class="$style.name">{{ r.item }}</span>
+        <button v-if="r.item && r.open" v-item-tip="{ name: r.art ?? r.item }" type="button" :class="$style.name" :aria-label="`Open ${r.item} on its page. ${r.why}`" @click="emit('open', { kind: r.kind, item: r.item })">{{ r.item }}</button>
+        <span v-else-if="r.item" v-item-tip="{ name: r.art ?? r.item }" :class="$style.name">{{ r.item }}</span>
         <button v-else-if="r.open" type="button" :class="$style.name" data-no-item-tip="a section's name, not an item" :title="`${r.why}. Click to open`" @click="emit('open', { kind: r.kind, item: null })">{{ r.name }}</button>
         <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item" :title="r.why">{{ r.name }}</span>
         <span :class="$style.fill" />
@@ -40,9 +40,9 @@
     <!-- O1: pages and sections with their own steps fold into one row. -->
     <div v-if="view.steps.length" :class="[$style.group, $style.row, $style.stepsRow]" data-always-row="ownsteps" :title="stepsTip">
       <i :class="[REASON.steps.icon, $style.why, $style.whyMine]" aria-hidden="true" />
-      <span :class="$style.name" data-no-item-tip="a count of sections, not an item">{{ view.steps.length }} {{ view.steps.length === 1 ? 'section has' : 'sections have' }} their own steps</span>
+      <span :class="$style.name" data-no-item-tip="a count of sections, not an item">Own steps on {{ view.steps.length }}</span>
       <span :class="$style.fill" />
-      <button type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset all ${view.steps.length}: back to All loot's steps`" :aria-label="`Reset all ${view.steps.length} own steps`" @click="resetSteps"><i class="fas fa-undo" aria-hidden="true" /></button>
+      <button type="button" class="w-icon-btn" :class="$style.reset" :title="`Reset all ${view.steps.length} back to All loot's steps: ${view.steps.map(r => r.name).join(', ')}`" :aria-label="`Reset all ${view.steps.length} own steps`" @click="resetSteps"><i class="fas fa-undo" aria-hidden="true" /></button>
     </div>
   </div>
 </template>
