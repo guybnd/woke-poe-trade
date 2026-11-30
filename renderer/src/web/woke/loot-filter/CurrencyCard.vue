@@ -65,9 +65,9 @@
         <button v-if="kindOf(it.cat) === 'cards'" type="button" :class="[$style.flag, { [$style.flagOn]: !!edit.min }]" :aria-pressed="!!edit.min"
           :title="`Collecting: every stack shows as at least Normal${edit.min ? '' : ' (off: click to set)'}`" aria-label="Collecting" data-currency-card-collect
           @click="toggleCollect"><i class="fas fa-star" aria-hidden="true" /></button>
-        <button type="button" :class="[$style.flag, { [$style.flagOn]: !!edit.look }]" :aria-expanded="lookOpen"
-          :title="level === 'sec' ? `Custom look: ${catName}'s look is on the Loot tab` : edit.look ? `Custom look: ${it.name} has its own look. Click to change it` : `Custom look: ${it.name} looks like its step. Click to give it its own`" aria-label="Custom look" data-currency-card-look
-          @click="level === 'sec' ? emit('open-tab', it.cat, it.name) : lookOpen = !lookOpen"><i class="fas fa-palette" aria-hidden="true" /></button>
+        <button type="button" :class="[$style.flag, { [$style.flagOn]: level === 'sec' ? !!secLook : !!edit.look }]" :aria-expanded="lookOpen"
+          :title="level === 'sec' ? (secLook ? `Custom look: ${catName} has its own look. Click to change it` : `Custom look: ${catName} looks like its steps. Click to give it its own`) : edit.look ? `Custom look: ${it.name} has its own look. Click to change it` : `Custom look: ${it.name} looks like its step. Click to give it its own`" aria-label="Custom look" data-currency-card-look
+          @click="lookOpen = !lookOpen"><i class="fas fa-palette" aria-hidden="true" /></button>
         <WInfo :text="FLAGS_HELP" />
         <span class="grow" />
         <button v-if="inRow" type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your Show it, price, price bias, stack floor and look" aria-label="Let the price decide again"
@@ -85,6 +85,10 @@
     </div>
     <LookBox v-if="lookOpen && level === 'item'" :base="stepLookNow" :look="edit.look" :text="it.name" :scope="`${it.name} only`" back-to="its step's look"
       @patch="p => put({ look: { ...edit.look, ...p } })" @reset="put({ look: undefined })" />
+    <!-- The section's own look (Guy 2026-11-30): every item in it that has no
+         look of its own follows it, Small to Big. -->
+    <LookBox v-else-if="lookOpen" :base="secBaseLook" :look="secLook ?? undefined" :text="it.name" :scope="`every item in ${catName}`" back-to="the section's steps"
+      data-currency-card-sec-look @patch="setSecLook" @reset="setSecLook(null)" />
 
     <CanBeList v-if="canBe.length" :rows="canBe" @not-avg="n => cfg.notAvg = toggleNotAvg(cfg, n)" @boss-in="n => cfg.bossIn = toggleBossIn(cfg, n)" />
 
@@ -130,6 +134,7 @@ import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
+import type { StylePatch } from './edits'
 import { cssColour } from './label-style'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -636,6 +641,21 @@ onBeforeUnmount(() => emit('uniques', false))
 // Collecting (Guy's star N): at least Normal at any stack.
 // The look box (the palette flag), on the item.
 const lookOpen = ref(false)
+// The section's look: its patch, and the step look without it (what reset gives).
+const secLook = computed(() => cfg.value.cats[it.value?.cat ?? ''] ?? null)
+const secBaseLook = computed(() => {
+  const i = it.value
+  if (!i) return {}
+  const cats = Object.fromEntries(Object.entries(cfg.value.cats).filter(([k]) => k !== i.cat))
+  return currencyFullLook(now.value === 0 ? 1 : now.value, i.cat, { ...cfg.value, cats }, { conds: i.conds })
+})
+function setSecLook (p: StylePatch | null) {
+  const cat = it.value?.cat
+  if (!cat) return
+  const next = Object.fromEntries(Object.entries(cfg.value.cats).filter(([k]) => k !== cat))
+  if (p) next[cat] = { ...cfg.value.cats[cat], ...p }
+  cfg.value.cats = next
+}
 const stepLookNow = computed(() => it.value ? currencyFullLook(now.value === 0 ? 1 : now.value, it.value.cat, cfg.value, { conds: it.value.conds }) : {})
 // The stack floor: a stack this big or more always shows (1 is Always show).
 const floorN = computed(() => (edit.value.supply ?? 0) > 1 ? edit.value.supply! : 0)
