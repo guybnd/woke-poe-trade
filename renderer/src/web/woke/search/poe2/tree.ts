@@ -31,4 +31,4 @@ function makeLookup (): Lookup {
   }
 }
 
-export const provider: Poe2SearchProvider = { id: 'tree', lookup: makeLookup }
+export const provider: Poe2SearchProvider = { id: 'tree', order: 70, lookup: makeLookup }

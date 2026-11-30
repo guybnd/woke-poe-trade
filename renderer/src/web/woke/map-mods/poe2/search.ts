@@ -179,6 +179,7 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
 let cached: { data: WaystoneData | null, look: Lookup } | null = null
 export const provider: Poe2SearchProvider = {
   id: 'waystone-mods',
+  order: 60,
   lookup: (): Lookup => {
     loadWaystoneData()
     const data = waystoneData.value

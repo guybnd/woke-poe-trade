@@ -25,5 +25,6 @@ export function poe2SalesLookup (): Lookup {
 
 export const provider: Poe2SearchProvider = {
   id: 'sales',
+  order: 50,
   lookup: poe2SalesLookup
 }

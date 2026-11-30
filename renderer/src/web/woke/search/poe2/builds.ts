@@ -121,4 +121,4 @@ function makeLookup (): Lookup {
   }
 }
 
-export const provider: Poe2SearchProvider = { id: 'builds', lookup: makeLookup }
+export const provider: Poe2SearchProvider = { id: 'builds', order: 95, lookup: makeLookup }

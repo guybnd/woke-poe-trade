@@ -3,4 +3,4 @@
 import type { Poe2SearchProvider } from './registry'
 import { zoneCards } from '../../poe2/campaign/zones'
 
-export const provider: Poe2SearchProvider = { id: 'campaign', lookup: () => (query) => zoneCards(query) }
+export const provider: Poe2SearchProvider = { id: 'campaign', order: 80, lookup: () => (query) => zoneCards(query) }
