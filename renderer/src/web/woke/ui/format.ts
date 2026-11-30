@@ -1,6 +1,7 @@
 // Shared formatting for data age (P11). One 30 s clock for every panel instead
 // of a timer per widget.
 import { shallowRef } from 'vue'
+import { exaltChaos } from './small-unit'
 
 export const nowMinute = shallowRef(Date.now())
 setInterval(() => { nowMinute.value = Date.now() }, 30_000)
@@ -53,10 +54,12 @@ export function worthADivine (chaos: number, divine: number): boolean {
 }
 
 // "45 c" or "1.5 div": divines once it's worth at least one (or when `unit`
-// says so, e.g. so every point on a chart uses the same unit).
-export function formatChaos (chaos: number, divine: number | null | undefined, unit: 'auto' | 'chaos' | 'div' = 'auto'): string {
+// says so, e.g. so every point on a chart uses the same unit). In PoE 2 the
+// small unit is the exalt: "120 ex" (small-unit.ts; 'chaos' means it there).
+export function formatChaos (chaos: number, divine: number | null | undefined, unit: 'auto' | 'chaos' | 'div' = 'auto', exalt = exaltChaos.value): string {
   const useDiv = !!divine && unit !== 'chaos' && (unit === 'div' || worthADivine(chaos, divine))
-  return useDiv ? `${formatAmount(chaos / divine!)} div` : `${formatAmount(chaos)} c`
+  if (useDiv) return `${formatAmount(chaos / divine!)} div`
+  return exalt ? `${formatAmount(chaos / exalt)} ex` : `${formatAmount(chaos)} c`
 }
 
 // Bulk items worth under 1c (lifeforce, low currency) read better as how many
@@ -74,7 +77,9 @@ export function bulkPerDivine (chaos: number | null | undefined, divine: number 
 
 // "1 div / 12,000" for a bulk price (see bulkPerDivine), else formatChaos.
 export function formatUnitPrice (chaos: number, divine: number | null | undefined): string {
-  const n = bulkPerDivine(chaos, divine)
+  // PoE 2: only under an exalt, its small unit.
+  const exalt = exaltChaos.value
+  const n = exalt && chaos >= exalt ? null : bulkPerDivine(chaos, divine)
   return n != null ? `1 div / ${n.toLocaleString('en-US')}` : formatChaos(chaos, divine)
 }
 

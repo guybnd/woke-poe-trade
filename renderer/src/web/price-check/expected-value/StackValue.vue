@@ -31,14 +31,16 @@ export default defineComponent({
     }
   },
   setup (props) {
-    const { findPriceByQuery, autoCurrency } = usePoeninja()
+    const { findPriceByQuery, autoCurrency, exaltRate } = usePoeninja()
     const { selectedId } = useLeagues()
 
     function getPriceFor (n: number) {
       const one = findPriceByQuery(getDetailsId(props.item)!)!
 
+      // woke: PoE 2's small unit is the exalt (small-unit.ts): "0 chaos" said nothing there.
+      const ex = exaltRate.value
       const price = (props.item.info.refName === 'Divine Orb')
-        ? { min: n * one.chaos, max: n * one.chaos, currency: 'chaos' as const }
+        ? (ex ? { min: n * one.chaos / ex, max: n * one.chaos / ex, currency: 'ex' as const } : { min: n * one.chaos, max: n * one.chaos, currency: 'chaos' as const })
         : autoCurrency(n * one.chaos)
 
       return `${displayRounding(price.min)} ${price.currency}`

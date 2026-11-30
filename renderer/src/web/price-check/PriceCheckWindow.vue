@@ -30,15 +30,18 @@
         </button>
         <ui-popover v-if="stableOrbCost" trigger="click" boundary="#price-window" placement="bottom">
           <template #target>
-            <button><i class="fas fa-exchange-alt" /> {{ stableOrbCost }}</button>
+            <!-- woke: PoE 2 reads a divine in exalts, its small unit (small-unit.ts, pick P1 A). -->
+            <button v-if="divInExalts" data-testid="price-window-div-rate" title="A Divine Orb in Exalted Orbs, from poe.ninja"><i class="fas fa-exchange-alt" /> 1 div ⇄ {{ divInExalts }} ex</button>
+            <button v-else><i class="fas fa-exchange-alt" /> {{ stableOrbCost }}</button>
           </template>
           <template #content>
             <item-quick-price class="text-base"
-              :price="{ min: stableOrbCost, max: stableOrbCost, currency: 'chaos' }"
+              :price="divInExalts ? { min: divInExalts, max: divInExalts, currency: 'ex' } : { min: stableOrbCost, max: stableOrbCost, currency: 'chaos' }"
               :item-img="coinSrc('div')"
             />
             <div v-for="i in 9" :key="i">
-              <div class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(stableOrbCost * i / 10) }} c</div>
+              <div v-if="divInExalts" class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(divInExalts * i / 10) }} ex</div>
+              <div v-else class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(stableOrbCost * i / 10) }} c</div>
             </div>
           </template>
         </ui-popover>
@@ -215,7 +218,7 @@ export default defineComponent({
   },
   setup (props) {
     const wm = inject<WidgetManager>('wm')!
-    const { xchgRate, initialLoading: xchgRateLoading, queuePricesFetch } = usePoeninja()
+    const { xchgRate, exaltRate, initialLoading: xchgRateLoading, queuePricesFetch } = usePoeninja()
 
     nextTick(() => {
       props.config.wmWants = 'hide'
@@ -376,6 +379,8 @@ export default defineComponent({
     const leagues = useLeagues()
     const title = computed(() => leagues.selectedId.value || 'Awakened PoE Trade')
     const stableOrbCost = computed(() => (xchgRate.value) ? Math.round(xchgRate.value) : null)
+    // woke: PoE 2 only (exaltRate is unset in PoE 1): a divine in exalts.
+    const divInExalts = computed(() => xchgRate.value && exaltRate.value ? Math.round(xchgRate.value / exaltRate.value) : null)
     const isBrowserShown = computed(() => props.config.wmFlags.includes('has-browser'))
 
     // woke: the tour waits for the 3rd check in the window, and goes once done.
@@ -568,6 +573,7 @@ export default defineComponent({
       closePriceCheck,
       title,
       stableOrbCost,
+      divInExalts,
       xchgRateLoading,
       showCheckPos,
       checkPosition,

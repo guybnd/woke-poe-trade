@@ -105,7 +105,7 @@
 import { computed, defineAsyncComponent, defineComponent, inject, nextTick, PropType, shallowRef, watch } from 'vue'
 import { priceCoin } from '@/web/woke/ui/coins'
 import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
-import { usePoeninja, CurrencyValue, displayRounding } from '@/web/background/Prices'
+import { usePoeninja, CurrencyValue, displayRounding, chaosOfValue, unitText } from '@/web/background/Prices'
 import { getDetailsId } from '../trends/getDetailsId'
 import WItemRow from '@/web/woke/ui/WItemRow.vue'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
@@ -457,7 +457,7 @@ function getBossDrops (item: ParsedItem) {
 
 // A row's price in chaos, for sorting: unpriced last.
 function chaosOfPrice (price?: CurrencyValue) {
-  return !price ? -1 : (price.currency === 'div' ? price.max * (xchgRate.value ?? 1) : price.max)
+  return !price ? -1 : chaosOfValue(price, xchgRate.value)
 }
 
 // woke: a keystone's tooltip, framed as the passive tree frames keystones.
@@ -632,7 +632,7 @@ function priceText (price: CurrencyValue) {
     ? displayRounding(price.min, true)
     : `${displayRounding(price.min, true)}–${displayRounding(price.max, true)}`
 }
-const currencyText = (price: CurrencyValue) => `${priceText(price)} ${price.currency === 'div' ? 'div' : 'c'}`
+const currencyText = (price: CurrencyValue) => `${priceText(price)} ${unitText(price.currency)}`
 
 function getItemPrices (queryId: string) {
   const dropEntry = ITEM_DROP.find(entry => entry.query.includes(queryId) && isRelatedGroup(entry))
@@ -650,7 +650,7 @@ function getItemPrices (queryId: string) {
 
     out.related.push(sideRow(dbItem, findPriceByQueryId(itemId), itemId === queryId, itemId))
   }
-  const chaosOf = (price?: CurrencyValue) => !price ? -1 : (price.currency === 'div' ? price.max * (xchgRate.value ?? 1) : price.max)
+  const chaosOf = (price?: CurrencyValue) => !price ? -1 : chaosOfValue(price, xchgRate.value)
   // A recipe group's items are what it makes, which the recipe list shows.
   for (const itemId of book().used.has(dropEntry) ? [] : realDrops(dropEntry)) {
     const dbItem = findItemByQueryId(itemId)

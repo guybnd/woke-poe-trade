@@ -54,9 +54,9 @@
       <span v-if="change != null" :class="change >= 0 ? 'w-up' : 'w-down'" :title="changeTitle" data-testid="instant-ninja-change">{{ change >= 0 ? '▲' : '▼' }}{{ Math.abs(change) }}%</span>
       <span :class="$style.src" data-testid="instant-ninja-badge" :title="badgeTip" :data-tip-keys="isChaos ? null : (againKeys ?? 'Space')">poe.ninja<template v-if="age">, {{ age }}</template></span>
     </div>
-    <!-- A Divine Orb or Chaos Orb: 0.1 to 1 div in chaos beside the card, for paying part of a divine. -->
+    <!-- A Divine Orb or Chaos Orb: 0.1 to 1 div in chaos (PoE 2: exalts) beside the card, for paying part of a divine. -->
     <div v-if="tenths" :class="$style.tenths" data-testid="instant-ninja-tenths">
-      <div :class="$style.tenthsHead"><span>Divine in chaos</span></div>
+      <div :class="$style.tenthsHead"><span>{{ exalt ? 'Divine in exalts' : 'Divine in chaos' }}</span></div>
       <table :class="$style.tenthsTable">
         <tbody>
           <tr v-for="t in tenths" :key="t.div"><td><w-price-text :text="t.div" /></td><td><w-price-text :text="t.chaos" /></td></tr>
@@ -78,7 +78,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, shall
 import type { ParsedItem } from '@/parser'
 import { ItemCategory } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
-import { ninjaTotal, divineTenths, chaosOrbRow, ninjaRates, invertSaved, withExalts } from './ninja-first'
+import { ninjaTotal, divineTenths, chaosOrbRow, ninjaRates, invertSaved } from './ninja-first'
 import { isPoe2Data } from '@/assets/data'
 import { isCorpse } from '../shared/corpses'
 import { loadTipCorpse } from '../ui/tooltip/item-tip'
@@ -131,7 +131,7 @@ const RIGHT_GAP = 40
 const LEFT_GAP = 16
 const ABOVE = 12
 
-const { findPriceByQuery, xchgRate, updatedAt } = usePoeninja()
+const { findPriceByQuery, xchgRate, updatedAt, exaltRate } = usePoeninja()
 // A Chaos Orb's line is the Divine Orb's, turned over (chaosOrbRow).
 const DIVINE_QUERY = { ns: 'ITEM', name: 'Divine Orb', variant: undefined }
 const divineRow = computed(() => props.item.info.refName === 'Chaos Orb' && xchgRate.value ? findPriceByQuery(DIVINE_QUERY) : null)
@@ -159,23 +159,20 @@ watch(() => props.item.info.refName, (name) => {
 // A Chaos Orb is 1c: its stack in chaos says nothing.
 const isChaos = computed(() => props.item.info.refName === 'Chaos Orb')
 const have = computed(() => props.item.stackSize?.value ?? 1)
-// PoE 2: an Exalted Orb's price, the everyday unit there (Guy, 2026-11-30).
-const EXALT_QUERY = { ns: 'ITEM', name: 'Exalted Orb', variant: undefined }
+// PoE 2: an Exalted Orb's price, the everyday unit there (Guy, 2026-11-30),
+// and its small price unit under a divine (small-unit.ts, pick P1 A).
 const isExalt = computed(() => props.item.info.refName === 'Exalted Orb')
-// Read again when poe.ninja's prices reload (the price table itself isn't reactive).
-const exalt = computed(() => {
-  if (!isPoe2Data() || !updatedAt.value) return undefined
-  return findPriceByQuery(EXALT_QUERY)?.chaos
-})
+const exalt = computed(() => isPoe2Data() ? exaltRate.value : undefined)
+// The unit the item's own prices read in: an Exalted Orb's never in exalts.
+const smallEx = computed(() => isExalt.value ? undefined : exalt.value)
 const stack = computed(() => {
   if (!info.value || have.value <= 1 || isChaos.value) return null
   const chaos = info.value.chaos * have.value
-  const total = ninjaTotal(chaos, isDivine.value ? undefined : xchgRate.value)
-  return isExalt.value || isDivine.value ? total : withExalts(total, chaos, xchgRate.value, exalt.value)
+  return ninjaTotal(chaos, isDivine.value ? undefined : xchgRate.value, smallEx.value)
 })
 const tenths = computed(() => {
-  if (isDivine.value && info.value) return divineTenths(info.value.chaos)
-  if (isChaos.value && xchgRate.value) return divineTenths(xchgRate.value)
+  if (isDivine.value && info.value) return divineTenths(info.value.chaos, exalt.value)
+  if (isChaos.value && xchgRate.value) return divineTenths(xchgRate.value, exalt.value)
   return null
 })
 const age = computed(() => agoPhrase(updatedAt.value))
@@ -194,7 +191,7 @@ const headArt = computed(() => {
   return { backgroundImage: `${file('left')}, ${file('right')}, ${file('middle')}` }
 })
 const doubt = useNinjaDoubt(info)
-const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninjaTotal(c, xchgRate.value)) : null)
+const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninjaTotal(c, xchgRate.value, smallEx.value)) : null)
 // The last day (Guy, 2026-11-23): the prices this app saved about every 30
 // minutes when it was running a day ago, else poe.ninja's last two daily prices.
 const leagues = useLeagues()

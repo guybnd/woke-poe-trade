@@ -5,7 +5,7 @@
       1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkText }}
     </template>
     <template v-else>
-      {{ text }}<img :src="coinSrc(useDivine ? 'div' : 'chaos')" :class="$style.coin" :alt="useDivine ? 'div' : 'c'">
+      {{ text }}<img :src="coinSrc(coin)" :class="$style.coin" :alt="coin === 'chaos' ? 'c' : coin">
     </template>
     <WThin v-if="thin && chaos != null" :title="typeof thin === 'string' ? thin : undefined" />
   </span>
@@ -16,6 +16,7 @@ import { coinSrc } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import WThin from './WThin.vue'
 import { bulkPerDivine, formatAmount, NO_PRICE, worthADivine } from './format'
+import { exaltChaos } from './small-unit'
 
 // Shows a chaos value, switching to divines when it is worth at least one.
 // Pass unit to force one, e.g. so "then" and "now" in a row use the same unit.
@@ -38,11 +39,15 @@ const useDivine = computed(() => {
   if (!props.divine || props.chaos == null || props.unit === 'chaos') return false
   return props.unit === 'div' || worthADivine(props.chaos, props.divine)
 })
+// PoE 2: under a divine, exalts (small-unit.ts); a forced 'chaos' means them too.
+const exalt = computed(() => useDivine.value ? undefined : exaltChaos.value)
+const coin = computed(() => useDivine.value ? 'div' : exalt.value ? 'ex' : 'chaos')
 const text = computed(() => {
   if (props.chaos == null) return ''
-  return formatAmount(useDivine.value ? props.chaos / props.divine! : props.chaos)
+  return formatAmount(useDivine.value ? props.chaos / props.divine! : exalt.value ? props.chaos / exalt.value : props.chaos)
 })
-const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(props.chaos, props.divine) : null)
+// In PoE 2 "1 div / N" only under an exalt, the small unit there.
+const bulkN = computed(() => props.bulk && props.unit === 'auto' && !(exalt.value && props.chaos != null && props.chaos >= exalt.value) ? bulkPerDivine(props.chaos, props.divine) : null)
 const bulkText = computed(() => bulkN.value?.toLocaleString('en-US') ?? '')
 </script>
 

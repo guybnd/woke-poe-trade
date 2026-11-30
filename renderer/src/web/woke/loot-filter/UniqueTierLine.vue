@@ -98,7 +98,7 @@ const price = computed(() => {
   if (chaos == null) return null
   const p = autoCurrency(chaos)
   const text = p.min === p.max ? displayRounding(p.min, true) : `${displayRounding(p.min, true)}–${displayRounding(p.max, true)}`
-  return { text, unit: p.currency === 'div' ? 'divine' : 'chaos', coin: priceCoin(p.currency) }
+  return { text, unit: p.currency === 'div' ? 'divine' : p.currency === 'ex' ? 'exalted' : 'chaos', coin: priceCoin(p.currency) }
 })
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

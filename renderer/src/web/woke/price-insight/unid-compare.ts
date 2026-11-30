@@ -19,8 +19,10 @@ export function identifiedSpread (rows: ReadonlyArray<{ chaos: number }>): Ident
  * "50c to 2.5 div" reads as 50 div: both ends in one unit, divines when the
  * top is a divine or more (as ninjaTotal switches), else chaos.
  */
-export function rangeText (low: number, high: number, rate: number | null | undefined, num: (v: number) => string): string {
+export function rangeText (low: number, high: number, rate: number | null | undefined, num: (v: number) => string, exalt?: number): string {
   if (rate && high >= rate * 0.94) return `${num(low / rate)} to ${num(high / rate)} div`
+  // PoE 2: exalts under a divine (small-unit.ts).
+  if (exalt) return `${num(low / exalt)} to ${num(high / exalt)} ex`
   return `${num(low)} to ${num(high)}c`
 }
 

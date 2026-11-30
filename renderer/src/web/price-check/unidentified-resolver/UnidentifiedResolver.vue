@@ -172,7 +172,7 @@ export default defineComponent({
 
     function priceText (chaos: number) {
       const p = autoCurrency(chaos)
-      return `${displayRounding(p.min)}${p.currency === 'div' ? ' div' : 'c'}`
+      return `${displayRounding(p.min)}${p.currency === 'div' ? ' div' : p.currency === 'ex' ? ' ex' : 'c'}`
     }
 
     // poe.ninja's price, or for a unique whose hidden roll sets its price,
