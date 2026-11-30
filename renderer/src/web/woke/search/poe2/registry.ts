@@ -24,6 +24,16 @@ export interface Poe2SearchProvider {
   // list steps aside once it's in. Only the item answers set it.
   lists?: 'items'
   lookup: () => Lookup
+  // "Do it now" rows: what a PoE 2 tool does on a hotkey (`target`: the
+  // widget-action its hotkey sends), listed under Do it now as PoE 1's are.
+  commands?: () => Poe2Command[]
+}
+
+export interface Poe2Command {
+  name: string
+  // The hotkey shown on the row, if one is set.
+  keys: string | null
+  target: string
 }
 
 type Loader = () => Promise<{ provider: Poe2SearchProvider }>
@@ -33,6 +43,7 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('./items'),
   () => import('./mod-tiers'),
   () => import('@/web/woke/item-lookup/poe2/search'),
+  () => import('./answers'),
   // Map mods: waystone and precursor tablet mods.
   () => import('../../map-mods/poe2/search')
 ]
@@ -66,3 +77,15 @@ export function poe2Lookups (): Lookup[] {
 }
 
 export const poe2ItemsListed = () => !!loaded.value?.some(p => p.lists === 'items')
+
+// Every provider's "Do it now" rows; none until they're in.
+export function poe2Commands (): Poe2Command[] {
+  return (loaded.value ?? []).flatMap(p => {
+    try {
+      return p.commands?.() ?? []
+    } catch (e) {
+      console.warn(`[search] PoE 2 provider ${p.id}`, e)
+      return []
+    }
+  })
+}

@@ -177,7 +177,7 @@ function currencyChanges (b: Partial<CurrencySettings>, a: Partial<CurrencySetti
     for (const n of added) out.push({ tab: L, key: `cur.bossIn.${n}`, where: n, what: 'a boss drop counted in its base’s average', item: n })
     for (const n of removed) out.push({ tab: L, key: `cur.bossIn.${n}`, where: n, what: 'a boss drop left out of its base’s average again', item: n })
   }
-  const known = new Set(['on', 'line', 'from', 'mult', 'bias', 'catMode', 'rulers', 'offBy', 'items', 'steps', 'cats', 'faint', 'mapFrom', 'gold', 'chaseLook', 'mapLook', 'palette', 'notAvg', 'bossIn', 'sizeCut', 'sizeOn', 'slotV', 'estLine'])
+  const known = new Set(['on', 'line', 'from', 'mult', 'bias', 'catMode', 'rulers', 'offBy', 'items', 'steps', 'cats', 'faint', 'mapFrom', 'gold', 'chaseLook', 'mapLook', 'palette', 'notAvg', 'bossIn', 'sizeCut', 'sizeOn', 'slotV', 'estLine', 'level'])
   for (const k of keysOf(b, a)) {
     if (!known.has(k)) out.push(...leaves(L, `cur.${k}`, 'Loot tab', (b as Record<string, unknown>)[k], (a as Record<string, unknown>)[k], [k]))
   }
