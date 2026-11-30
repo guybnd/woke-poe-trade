@@ -80,7 +80,16 @@ function makeLookup (): Lookup {
   // Read here, so the answers follow the build file.
   const d = build.details.value
   const relPath = build.relPath.value
+  // A build file PoB wrote oddly never breaks the palette: no answers instead.
   return (query) => {
+    try {
+      return answers(query)
+    } catch (e) {
+      console.warn('[search] PoE 2 builds', e)
+      return []
+    }
+  }
+  function answers (query: string): LookupCard[] {
     loadList()
     const q = query.trim()
     if (!d || !relPath || q.length < 3) return []

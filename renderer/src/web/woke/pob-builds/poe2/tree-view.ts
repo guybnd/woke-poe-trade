@@ -14,10 +14,9 @@ const HOLE = 1300
 // The build's ascendancy id ("Monk1"): from PoB's ascendancyInternalId, else
 // from its taken nodes. null: none taken.
 export function ascendancyIn (tree: Poe2PassiveTree, spec: PobTreeSpec): string | null {
-  if (spec.ascendancy && tree.ascendancy(spec.ascendancy)) {
-    // A variant (Abyssal Lich) draws its base's nodes.
-    return tree.ascendancy(spec.ascendancy)!.asc.variantOf ?? spec.ascendancy
-  }
+  // A variant (Abyssal Lich) stays itself here: placedNodes draws its base's
+  // nodes and reads them as the variant's.
+  if (spec.ascendancy && tree.ascendancy(spec.ascendancy)) return spec.ascendancy
   for (const id of spec.nodes ?? []) {
     const asc = tree.node(id)?.asc
     if (asc) return asc
@@ -27,20 +26,32 @@ export function ascendancyIn (tree: Poe2PassiveTree, spec: PobTreeSpec): string 
 
 const baseNodes = new WeakMap<Poe2PassiveTree, Map<number, TreeNode>>()
 
+// `asc`: the build's ascendancy id as PoB names it ("Witch3b"). Its class
+// and the ascendancy itself read some nodes as others (Witch's own passives
+// where Sorceress has hers, Abyssal Lich's over Lich's): those are swapped in.
 export function placedNodes (tree: Poe2PassiveTree, asc: string | null): Map<number, TreeNode> {
   let base = baseNodes.get(tree)
   if (!base) {
     base = toTreeNodes(tree)
     baseNodes.set(tree, base)
   }
-  if (!asc) return base
-  const mine = [...base.values()].filter(n => n.asc === asc)
-  if (!mine.length) return base
+  const found = asc ? tree.ascendancy(asc) : undefined
+  if (!asc || !found) return base
+  const drawn = found.asc.variantOf ?? found.asc.id
+  const out = new Map(base)
+  const swapped = new Set([...Object.keys(found.cls.overrides ?? {}), ...Object.keys(found.asc.overrides ?? {})].map(Number))
+  for (const id of swapped) {
+    const n = base.get(id)
+    const read = tree.nodeIn(id, found.cls.name, found.asc.id)
+    if (!n || !read) continue
+    out.set(id, { ...n, name: n.kind === 'asc' && n.name === '' ? '' : read.name, stats: read.stats, icon: read.icon })
+  }
+  const mine = [...out.values()].filter(n => n.asc === drawn)
+  if (!mine.length) return out
   const cx = mine.reduce((s, n) => s + n.x, 0) / mine.length
   const cy = mine.reduce((s, n) => s + n.y, 0) / mine.length
   const span = Math.max(1, ...mine.map(n => Math.hypot(n.x - cx, n.y - cy)))
   const k = Math.min(1, HOLE / span)
-  const out = new Map(base)
   for (const n of mine) out.set(n.id, { ...n, x: (n.x - cx) * k, y: (n.y - cy) * k, placed: true })
   return out
 }

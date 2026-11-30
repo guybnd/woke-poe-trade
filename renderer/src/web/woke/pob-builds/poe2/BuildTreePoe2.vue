@@ -172,8 +172,10 @@ function draw () {
     const a = t.get(link[0])
     const b = t.get(link[1])
     if (!a || !b || a.kind === 'mastery' || b.kind === 'mastery') continue
-    // Only links on one side of the tree: main tree, or this ascendancy.
+    // Only links on one side of the tree: main tree, or this ascendancy
+    // (the others aren't drawn, nor their links).
     if ((a.asc != null) !== (b.asc != null)) continue
+    if ((a.asc != null && !a.placed) || (b.asc != null && !b.placed)) continue
     if (d.node(link[0])?.hideLinks || d.node(link[1])?.hideLinks) continue
     const ca = stateColour(a.id)
     const cb = stateColour(b.id)
