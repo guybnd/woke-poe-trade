@@ -45,6 +45,13 @@ history:
     date: '2026-11-28T01:13:47.984Z'
     selfAttested: true
     id: c-2026-11-28t01-13-47-984z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T23:28:21.278Z'
+    comment: >-
+      PoE 2 morning live-check page (pass/fail per tool, all ports through PR
+      1280): https://claude.ai/artifact/NTNdrPQAnV6pDrSCjA5kfx
+    id: a-2026-11-30t23-28-21-278z
 subtasks:
   - WOKEPOET-662
   - WOKEPOET-663
