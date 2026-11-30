@@ -27,11 +27,13 @@ function cancel () {
 function commit () {
   const box = el.value
   if (!box) return
-  const n = Number(box.value)
+  const typed = box.value.trim()
+  const n = Number(typed)
   const keep = cancelled
   cancelled = false
   box.value = String(props.value)
-  if (!keep && box.value.trim() && Number.isFinite(n) && n > 0 && n !== props.value) emit('set', n)
+  // Only what was typed over: a click away leaves it as it was.
+  if (!keep && typed && typed !== String(props.value) && Number.isFinite(n) && n > 0) emit('set', n)
 }
 </script>
 

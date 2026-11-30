@@ -184,7 +184,13 @@ const vals = computed(() => shown.value.map((v, i) => drag.value?.i === i ? drag
 // Log scale, wide enough for the line and Tink with room either side; it
 // stays put while a handle drags (from the prices as they are, not the drag).
 const lo = computed(() => Math.min(props.gold ? 1 : 0.1, shown.value[0] / 2, props.gold ? Infinity : nominal(1) / 2))
-const hi = computed(() => Math.max(props.gold ? 1e5 : 150, shown.value[4] * 1.6))
+// The right end moves in steps of ×4 only, so dropping Tink further right
+// doesn't rescale the ruler under it (it would look like a snap back).
+const hi = computed(() => {
+  const base = props.gold ? 1e5 : 150
+  const need = shown.value[4] * 1.6
+  return need <= base ? base : base * 4 ** Math.ceil(Math.log(need / base) / Math.log(4))
+})
 // The bar's width, for each tile's least width (its name and eye).
 const width = ref(544)
 let ro: ResizeObserver | null = null
@@ -215,11 +221,10 @@ const tiled = computed(() => tilesOf(shown.value, {
   width: width.value,
   lo: lo.value,
   hi: hi.value,
-  // A step that shows also has room for the price box at its start.
   // Each step's own price: a squeezed one keeps the width it would have had.
   own: props.gold ? undefined : [1, 2, 3, 4, 5].map(k => nominal(k as CStep)),
   // A step that shows also has room for its price under it.
-  minPx: (s, ghost, short) => Math.max(textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22), !ghost && s >= 1 && s <= 4 ? 40 : 0)
+  minPx: (s, ghost, short) => Math.max(textPx(nameOf(s, short)) + ((ghost ? props.toggles : hasEye(s)) ? 20 : 0) + (ghost ? 8 : 22), !ghost && s >= 1 && s <= 4 ? Math.max(40, textPx(`${round(shown.value[s - 1])}c`) + 14) : 0)
 }))
 const ghostTitle = (s: number) => !props.gold && nominal(s as CStep) < shown.value[0] - 1e-9
   ? `${CSTEP_NAMES[s]}: off at ${props.levelName ?? 'this Strictness'}`

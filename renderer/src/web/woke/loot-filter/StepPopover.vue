@@ -333,7 +333,7 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .partBtn { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 2px; color: inherit; font: inherit; cursor: pointer; }
 .car { opacity: .6; }
 .from { cursor: default; }
-.numMoved { border-color: var(--w-gold, #c8a45c); color: #ffe196; }
+.chip .numMoved { color: #ffe196; text-decoration-color: var(--w-gold, #c8a45c); }
 .was { color: var(--w-faint); cursor: pointer; }
 .was:hover { color: var(--w-fg); }
 .range { width: 70px; accent-color: #b5622d; }
