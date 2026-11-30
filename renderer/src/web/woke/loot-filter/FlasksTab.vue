@@ -54,8 +54,9 @@
         <div v-for="r in rows" :key="r.name" :class="$style.row" :data-equip-flask="r.name">
           <span v-item-tip="{ name: r.name }" :class="$style.name"><WIcon :item="r.name" size="sm" />{{ r.name }}</span>
           <span :class="$style.rank"><StateChip :model-value="r.rank" :options="RANKS" :title="`${r.name} rank`" @update:model-value="v => setBaseRank(r.name, v)" /></span>
-          <span v-for="(s, i) in r.steps" :key="i" :class="$style.cell" :data-flask-cell="r.name" :data-step="s" :title="`${BANDS[i].title}: ${STEP_NAMES[s]}`">
+          <span v-for="(s, i) in r.steps" :key="i" :class="$style.cell" :data-flask-cell="r.name" :data-step="s" :title="`${BANDS[i].title}: ${pointsText(r.pts[i])} points, ${STEP_NAMES[s]}`">
             <LabelPreview :text="r.short" :actions="flaskActions(s as Step, classic)" :visibility="s ? 'Show' : 'Hide'" :default-text="MAGIC" :extras="false" :scale="0.8" />
+            <span :class="[$style.pts, { [$style.ptsOff]: !s }]" data-flask-pts>{{ pointsText(r.pts[i]) }}</span>
           </span>
         </div>
       </div>
@@ -73,7 +74,7 @@ import ClickNum from './ClickNum.vue'
 import LabelPreview from './LabelPreview.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
-import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, flaskActions, flaskLine, flaskRank, flaskStep } from './flask-weights'
+import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, flaskActions, flaskLine, flaskRank, flaskStep, flaskWeight } from './flask-weights'
 import type { FlaskSetId } from './flask-weights'
 import { STEP_NAMES } from './weights'
 import type { Step } from './weights'
@@ -155,7 +156,9 @@ const rows = computed(() => bases.value.map(name => ({
   name,
   short: name.replace(/ (Flask|Tincture)$/, ''),
   rank: flaskRank(w.value, name),
-  steps: BANDS.map(b => flaskStep(w.value, name, b.q, b.i, level.value))
+  steps: BANDS.map(b => flaskStep(w.value, name, b.q, b.i, level.value)),
+  // Its score in each band, as Rare gear shows a drop's points.
+  pts: BANDS.map(b => Math.round(points(flaskWeight(w.value, name, b.q, b.i))))
 })))
 function setBaseRank (name: string, v: string) {
   w.value.ranks = { ...w.value.ranks, [name]: v as RankKey }
@@ -188,5 +191,8 @@ function setBaseRank (name: string, v: string) {
 .ch { text-align: center; color: var(--w-faint); }
 .name { min-width: 0; display: flex; align-items: center; gap: 6px; color: #8888ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rank { justify-self: start; }
-.cell { display: flex; justify-content: center; min-width: 0; overflow: hidden; }
+.cell { display: flex; justify-content: center; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+.cell > :first-child { min-width: 0; overflow: hidden; }
+.pts { flex: 0 0 auto; color: var(--w-gold-hi, #e6c98a); font-variant-numeric: tabular-nums; }
+.ptsOff { color: var(--w-faint); }
 </style>
