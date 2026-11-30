@@ -40,7 +40,7 @@ describe('stepChanges', () => {
   })
 
   it('says rare weight values', () => {
-    const b = settings()
+    const b = settings(p => { p.weights.need = 4 })
     const a = settings(p => { p.weights.need = 6; p.weights.mult.l6 = 80 })
     const t = texts(b, a)
     expect(t).toContain('Rare gear · Gear line (at Strict) 4 → 6')
