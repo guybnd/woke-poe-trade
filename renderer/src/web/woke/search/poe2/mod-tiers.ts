@@ -77,7 +77,7 @@ function groupsOf (data: Poe2ModTiers): Group[] {
       g.mods.push(m)
     }
   }
-  for (const g of out) g.mods.sort((a, b) => a.tier - b.tier)
+  for (const g of out) g.mods.sort((a, b) => a.tier - b.tier || b.level - a.level)
   built.set(data, out)
   return out
 }
@@ -89,10 +89,10 @@ export function kindName (kind: string): string {
 }
 
 // "+(30-39) to maximum Life" -> "+(30-39)": the line's numbers, as the copy shows them.
-const rollOf = (text: string) => text.split('\n').map(l => (l.match(/[+-]?\(-?[\d.]+-[\d.]+\)%?|[+-]?\d+(?:\.\d+)?%?/g) ?? []).join(', ')).join(' / ')
+const rollOf = (text: string) => text.split('\n').map(l => (l.match(/[+-]?\(-?[\d.]+--?[\d.]+\)%?|[+-]?\d+(?:\.\d+)?%?/g) ?? []).join(', ')).join(' / ')
 
 // "+(30-39) to maximum Life" -> "+# to maximum Life": the wording, signs kept.
-const shownLine = (text: string) => text.replace(/\(-?[\d.]+-[\d.]+\)|\d+(?:\.\d+)?/g, '#').replace(/\n/g, ' / ')
+const shownLine = (text: string) => text.replace(/\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#').replace(/\n/g, ' / ')
 
 const pct = (p: number) => p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
 
@@ -101,7 +101,8 @@ function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
   const rows: LookupTableRow[] = g.mods.map(m => {
     const p = weighted ? data.chance(g.kind, m, CHANCE_LEVEL) : null
     const cells: LookupTableRow['cells'] = [`T${m.tier}`, rollOf(m.text), String(m.level), m.name]
-    if (weighted) cells.push(p == null ? '' : pct(p))
+    // A borrowed weight (poe2db gives the top tiers none) reads as a guess.
+    if (weighted) cells.push(p == null ? '' : `${m.guessed ? '~' : ''}${pct(p)}`)
     return { cells }
   })
   const head = ['Tier', 'Roll', 'Item level', 'Name']
@@ -113,13 +114,13 @@ function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
   return {
     id: `poe2-mod-tiers|${g.kind}|${g.gen}|${g.template}`,
     group: MOD_TIERS_GROUP,
-    name: g.template.replace(/\n/g, ' / '),
+    name: shownLine(g.mods[0].text),
     sub: `${gen} · ${g.mods.length} tier${g.mods.length === 1 ? '' : 's'} · ${where}${also}`,
     icon: 'fas fa-layer-group',
     title: text,
     sections: [
       { label: `${gen} tiers on ${where}`, table: { head, rows } },
-      ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights.`] }] : [])
+      ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it borrows the next one's).`] }] : [])
     ],
     actions: [{ label: 'Open on poe2db', url: `https://poe2db.tw/us/${encodeURIComponent(g.kind)}#ModifiersCalc` }]
   }
