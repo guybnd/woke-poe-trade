@@ -1,6 +1,6 @@
 // Exchange items poe.ninja prices show that price first; the exchange search waits for a click.
 import { describe, expect, it } from 'vitest'
-import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, divineTenths, chaosOrbRow, invertGraph, invertSaved, flipTitle, ninjaRates } from '@/web/woke/price-insight/ninja-first'
+import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, divineTenths, chaosOrbRow, invertGraph, invertSaved, flipTitle, ninjaRates, withExalts } from '@/web/woke/price-insight/ninja-first'
 
 const base = { api: 'bulk' as const, enabled: undefined, live: false, chaos: 34 }
 
@@ -142,5 +142,22 @@ describe('ninjaRates', () => {
   it('has no divine line without a rate, and nothing without a price', () => {
     expect(ninjaRates(34, undefined).map(t)).toEqual(['1 item = 34 c'])
     expect(ninjaRates(0, 180)).toEqual([])
+  })
+  // PoE 2 (Forbidden Rites, 2026-11-30): a divine 14c, an exalt 1/29c.
+  it('in PoE 2, prices against an Exalted Orb first, but not an exalt against itself', () => {
+    const ex = 14.05 / 404.3
+    expect(ninjaRates(1 / 30.9, 14.05, null, ex).map(t)).toEqual(['1 ex = 1.1 item', '1 c = 30.9 item', '1 div = 434 item'])
+    expect(ninjaRates(ex, 14.05, 'exalted', ex).map(t)).toEqual(['1 c = 28.8 item', '1 div = 404 item'])
+  })
+})
+
+describe('withExalts', () => {
+  const ex = 14.05 / 404.3
+  it('adds exalts to a stack under a divine', () => {
+    expect(withExalts('1.6c', 1.6, 14.05, ex)).toBe('1.6c · 46 ex')
+  })
+  it('leaves divines, and PoE 1 (no exalt price), as they are', () => {
+    expect(withExalts('2 div', 28.1, 14.05, ex)).toBe('2 div')
+    expect(withExalts('1.6c', 1.6, 180, undefined)).toBe('1.6c')
   })
 })

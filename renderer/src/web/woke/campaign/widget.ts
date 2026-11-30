@@ -61,7 +61,12 @@ export interface CampaignWidget extends Widget {
   // Every character's own route step and state, by name, while another is
   // followed (the one followed lives in `step` and `state`).
   chars?: Record<string, CharProfile>
+  // PoE 2's own route, step and characters (campaign-game.ts progressFor).
+  poe2?: CampaignProgress
 }
+
+// The part of the settings that is one game's progress.
+export type CampaignProgress = Pick<CampaignWidget, 'step' | 'state' | 'route' | 'chars' | 'craftsFolded'>
 
 export interface CharProfile {
   step: number
@@ -86,7 +91,7 @@ export function shouldSwitch (followed: string, name: string, streak: number, fo
 
 // Puts the followed character away (if any) and takes out `name`'s own route
 // and state, or a fresh one at `freshStep` for a character not seen before.
-export function switchCharacter (w: CampaignWidget, c: { charName: string, className: string, level: number }, freshStep: number) {
+export function switchCharacter (w: CampaignProgress, c: { charName: string, className: string, level: number }, freshStep: number) {
   const saved = w.chars?.[c.charName]
   const kept = Object.entries(w.chars ?? {}).filter(([name]) => name !== c.charName)
   // The one stored now goes first, so it wins ties (a replay stamps many alike).
@@ -110,7 +115,7 @@ export function switchCharacter (w: CampaignWidget, c: { charName: string, class
 
 // Keeps `state` as the followed character's own: saves the one before under
 // its name (the Twilight Strand starts a new character).
-export function saveCharacter (w: CampaignWidget) {
+export function saveCharacter (w: CampaignProgress) {
   if (!w.state.charName) return
   const kept = Object.entries(w.chars ?? {}).filter(([name]) => name !== w.state.charName)
   kept.unshift([w.state.charName, { step: w.step, state: { ...w.state, stepStarts: { ...(w.state.stepStarts ?? {}) }, gemsGot: [...(w.state.gemsGot ?? [])] } }])
