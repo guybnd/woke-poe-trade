@@ -5,9 +5,10 @@
 // already searches, priced in Chaos Orbs (PoE 2's chaos is a real orb), so
 // every price lookup works unchanged.
 
-// The exchange categories poe.ninja has for PoE 2 (2026-11-29).
+// The exchange categories poe.ninja has for PoE 2 (2026-11-29). Omens are in
+// Ritual; its 'Omen' category is empty.
 export const POE2_EXCHANGE_TYPES = [
-  'Currency', 'Fragments', 'Runes', 'Essences', 'Omen', 'SoulCores', 'Abyss', 'UncutGems',
+  'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
   'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
 ]
 
