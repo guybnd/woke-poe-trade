@@ -26,6 +26,8 @@ export interface SideRow {
   tag?: string
   // The tag is a plain note, not a warning (red is for "corrupted").
   ownTag?: boolean
+  // The tag's hover: why a price is an estimate.
+  tagTip?: string
   // woke: a second name after the item's, with its own tooltip (the keystone
   // an Abyss conquest jewel gives).
   sub?: { text: string, tip: ItemTipRef | null }

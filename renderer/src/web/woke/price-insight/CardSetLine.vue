@@ -15,7 +15,7 @@
     <div v-if="setText" :class="$style.sum" data-testid="instant-card-set-sum">
       <span>{{ tip.n }} cards <w-price-text :text="setText" /></span>
       <template v-if="rewardText">
-        <span :class="$style.dot">·</span><span>reward <w-price-text :text="rewardText" /></span>
+        <span :class="$style.dot">·</span><span :title="rewardPrice?.approx" :data-reward-approx="rewardPrice?.approx ? '' : undefined">reward <w-price-text :text="rewardText" /></span>
         <span v-if="gain" :class="gain.up ? 'w-up' : 'w-down'" data-testid="instant-card-set-gain">{{ gain.text }}</span>
       </template>
     </div>
@@ -59,19 +59,20 @@ const checkable = computed(() => !!reward.value && !!ITEM_BY_REF(reward.value.ns
 const price = usePrice()
 const fmt = (c: number) => formatChaos(c, price.divine.value)
 const setChaos = computed(() => tip.value && props.chaos != null && props.chaos > 0 ? props.chaos * tip.value.n : null)
-const rewardChaos = computed(() => {
+// A unique at a random roll, or corrupted, is an estimate (reward-price.ts): "~".
+const rewardPrice = computed(() => {
   const r = reward.value
-  if (!r || (r.ns === 'UNIQUE' && price.isVariable(r.name))) return null
-  const each = price.priceOf(r.name, { ns: r.ns })?.chaos
-  return each != null && each > 0 ? each * r.count : null
+  return r ? price.rewardOf(r.name, r.ns, r.corrupted) : null
 })
+const rewardChaos = computed(() => rewardPrice.value && reward.value ? rewardPrice.value.chaos * reward.value.count : null)
+const about = computed(() => rewardPrice.value?.approx ? '~' : '')
 const setText = computed(() => setChaos.value != null ? fmt(setChaos.value) : null)
-const rewardText = computed(() => rewardChaos.value != null ? fmt(rewardChaos.value) : null)
+const rewardText = computed(() => rewardChaos.value != null ? about.value + fmt(rewardChaos.value) : null)
 const gain = computed(() => {
   if (setChaos.value == null || rewardChaos.value == null) return null
   const pct = Math.round((rewardChaos.value / setChaos.value - 1) * 100)
-  if (pct === 0) return { text: 'even', up: true }
-  return { text: `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, up: pct > 0 }
+  if (pct === 0) return { text: `${about.value}even`, up: true }
+  return { text: `${about.value}${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`, up: pct > 0 }
 })
 
 // Loaded on the click: the price check path isn't needed until then.
