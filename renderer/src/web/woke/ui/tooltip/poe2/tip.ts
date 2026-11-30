@@ -57,11 +57,10 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
   }
 }
 
-const FRAME_OF_KIND: Record<TipKind, TipFrame> = { unique: 'unique', gem: 'gem-w', card: 'card', item: 'normal' }
-
-// The tooltip for a name: the wiki's text when it has the item, else the name
-// alone (the price strip still shows under it).
-export function poe2Tip (name: string, kind: TipKind, uniques: Poe2Uniques | null, text: Poe2ItemText | null): TipModel {
+// The tooltip for a name: the wiki's text when it has the item, else null so
+// the caller's own fallback (a sale's gem with level and quality) or the name
+// with its price shows instead.
+export function poe2Tip (name: string, kind: TipKind, uniques: Poe2Uniques | null, text: Poe2ItemText | null): TipModel | null {
   if (kind === 'unique') {
     const u = uniques?.get(name)
     if (u) return poe2UniqueTip(name, u)
@@ -70,12 +69,12 @@ export function poe2Tip (name: string, kind: TipKind, uniques: Poe2Uniques | nul
   if (gem) return poe2GemTip(name, gem)
   const stack = text?.stackable(name)
   if (stack) return poe2StackableTip(name, stack)
-  return { name, frame: FRAME_OF_KIND[kind], sections: [] }
+  return null
 }
 
 // Loads the pack (once) and builds the tooltip. A file that fails to load
-// leaves the name-only tooltip.
-export async function loadPoe2Tip (name: string, kind: TipKind): Promise<TipModel> {
+// gives null, like a name the pack lacks.
+export async function loadPoe2Tip (name: string, kind: TipKind): Promise<TipModel | null> {
   const [uniques, text] = await Promise.all([
     kind === 'unique' ? loadPoe2Uniques().catch(() => null) : Promise.resolve(null),
     kind === 'unique' ? Promise.resolve(null) : loadPoe2ItemText().catch(() => null)

@@ -93,7 +93,7 @@ describe('PoE 2 item tooltip', () => {
   const lines = (m: { sections: Array<Array<Array<{ text: string }>>> }) => m.sections.flat().map(l => l.map(p => p.text).join(''))
 
   it("shows PoE 2's Mageblood, not PoE 1's flask mods", () => {
-    const tip = poe2Tip('Mageblood', 'unique', uniques, text)
+    const tip = poe2Tip('Mageblood', 'unique', uniques, text)!
     expect(tip.base).toBe('Utility Belt')
     expect(tip.frame).toBe('unique')
     expect(lines(tip)).toContain('Has (1-3) Charm Slots')
@@ -101,16 +101,16 @@ describe('PoE 2 item tooltip', () => {
   })
 
   it('shows a gem and a stackable from the wiki pack', () => {
-    const gem = poe2Tip("Ahn's Citadel", 'gem', uniques, text)
+    const gem = poe2Tip("Ahn's Citadel", 'gem', uniques, text)!
     expect(gem.frame).toBe('gem-b')
     expect(lines(gem).join(' ')).toMatch(/fissure/)
-    const orb = poe2Tip('Exalted Orb', 'item', uniques, text)
+    const orb = poe2Tip('Exalted Orb', 'item', uniques, text)!
     expect(orb.frame).toBe('currency')
     expect(lines(orb).join(' ')).toMatch(/new random modifier/)
   })
 
-  it('still has a tooltip for a name the pack lacks', () => {
-    expect(poe2Tip('No Such Item', 'item', null, null)).toEqual({ name: 'No Such Item', frame: 'normal', sections: [] })
+  it('leaves a name the pack lacks to the fallback tooltip', () => {
+    expect(poe2Tip('No Such Item', 'item', null, null)).toBeNull()
   })
 })
 
