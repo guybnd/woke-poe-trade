@@ -56,7 +56,9 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('./campaign'),
   // Loot filter: which step shows or hides an item.
   () => import('../../loot-filter/poe2/search'),
-  () => import('@/web/woke/boss-runs/poe2/search')
+  () => import('@/web/woke/boss-runs/poe2/search'),
+  // Your PoB builds and their skills.
+  () => import('./builds')
 ]
 
 const loaded = shallowRef<readonly Poe2SearchProvider[] | null>(null)

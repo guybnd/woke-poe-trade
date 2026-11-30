@@ -1,5 +1,6 @@
 import { shallowRef } from 'vue'
 import { dockCardOwner } from '../dock/dock'
+import { activeGame } from '../game'
 
 // The overlay layer (TreeOverlay.vue) registers here, so the dock icon, its
 // card and its menu can draw the tree as the hotkey does.
@@ -35,7 +36,8 @@ export function registerTreeDrawer (d: TreeDrawer): () => void {
 // Draws the build over the game's tree, or hides it when it shows.
 // Whether the tree is drawn now (or was just hidden).
 export async function toggleBuildTree (quiet = false): Promise<boolean> {
-  if (!drawer) return false
+  // PoE 2's tree isn't read off the screen yet.
+  if (!drawer || activeGame.value === 'poe2') return false
   if (drawer.isOn()) { drawer.stop(); return true }
   // A dock card or menu over the tree would be in the screenshot: close it,
   // and let it fade before the screen is read.
