@@ -522,8 +522,5 @@
 - PoE 2 (early): the app now follows the game you start. Settings › Install › Game is Auto by default: start PoE 2 and the overlay restarts for it on its own, start PoE 1 and it comes back. Picking PoE 1 or PoE 2 there still fixes it. In PoE 2, All tools no longer lists PoE 1's tools (Labyrinth, Wickerman and the rest) as switched off: they're simply not there.
 - Loot filter: saving a brand-new filter no longer ends in "Failed to load Item Filter". The game only lists filter files it found when it started, so instead of typing /itemfilter for a file it can't see yet, the app tells you to press the refresh button by the item filter list in Options › Game, then Reload now.
 - PoE 2, price check: waystones and Mageblood price check again. Both used to leave the last item's search up. A waystone now searches its Item Rarity, Pack Size and Waystone Drop Chance on the trade site's waystone filters.
-<<<<<<< HEAD
 - PoE 2: the app now carries PoE 2 text from poe2wiki.net: every unique's mods, flavour text and where the boss-only and league-only ones drop, every gem's tags and description, what each currency, omen, rune and soul core does, and which boss each area has. PoE 2 tools use it next (Ctrl+Space, the run tracker); PoE 1 never loads it.
-=======
 - PoE 2, price check: poe.ninja prices no longer carry a "Thin market: no price on 7 of the last 7 days" warning. PoE 2's prices come without a 7-day history, so every one used to read as thin.
->>>>>>> origin/master
