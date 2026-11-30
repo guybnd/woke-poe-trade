@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-674
 history:
   - type: activity
@@ -50,6 +50,14 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-11-30T15:27:35.616Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T16:23:00.267Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1247 open, CI green
+      except All JS budget 5615.5/5600 (PoE 2-only chunks, +33 KB). Blocked on
+      Guy's OK to raise budget (asked in thread).
+    id: a-2026-11-30t16-23-00-267z
 needsAction: null
 ---
 
