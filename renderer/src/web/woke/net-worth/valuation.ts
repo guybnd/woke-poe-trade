@@ -20,6 +20,9 @@ export interface StashItemLike {
   mapTier?: number
   links?: number
   corrupted?: boolean
+  // Mod lines (magic, rare and unique gear): a 3.30 map's Elder guardian or
+  // conqueror is only there ("Map is occupied by The Purifier").
+  mods?: string[]
 }
 
 export interface StashTabLike {
@@ -274,15 +277,33 @@ export function gemVariant (item: StashItemLike, exactLevel = false): string {
 }
 
 // A magic or rare map: priced by its base (prices.ts), so counted by it.
+// 3.30 maps are "Map (Tier 16)", and the stash sends them with no Map Tier.
 export function isRolledMap (item: Pick<StashItemLike, 'frame' | 'mapTier' | 'baseType'>): boolean {
-  return (item.frame === 1 || item.frame === 2) && (!!item.mapTier || /\bMap$/.test(item.baseType))
+  return (item.frame === 1 || item.frame === 2) && (!!item.mapTier || /\bMap( \(Tier \d+\))?$/.test(item.baseType))
+}
+
+// The Elder guardian or conqueror a map holds, as poe.ninja names its map
+// ("The Purifier Map (Tier 16)", "Drox Map (Tier 16)"): only in its mod lines.
+const MAP_BOSS = [/^Map is occupied by (The (?:Enslaver|Eradicator|Constrictor|Purifier))$/i, /^Map contains (Al-Hezmin|Baran|Drox|Veritania)'s Citadel$/i]
+
+function mapBoss (mods: readonly string[] | undefined): string | null {
+  for (const line of mods ?? []) {
+    for (const re of MAP_BOSS) {
+      const m = re.exec(line.trim())
+      if (m) return m[1]
+    }
+  }
+  return null
 }
 
 // A rolled map's base as poe.ninja names it: blighted ones keep "Blighted"
-// ("Blighted Strand Map"), which the API's baseType leaves out.
-export function mapBase (item: Pick<StashItemLike, 'typeLine' | 'baseType'>): string {
+// ("Blighted Strand Map"), which the API's baseType leaves out; a guardian or
+// conqueror map goes by its boss ("Drox Map (Tier 16)").
+export function mapBase (item: Pick<StashItemLike, 'typeLine' | 'baseType' | 'mods'>): string {
   const blight = /\b(Blight-ravaged|Blighted) /.exec(item.typeLine)?.[1]
-  return blight && !item.baseType.startsWith(blight) ? `${blight} ${item.baseType}` : item.baseType
+  if (blight) return item.baseType.startsWith(blight) ? item.baseType : `${blight} ${item.baseType}`
+  const boss = mapBoss(item.mods)
+  return boss && !item.baseType.startsWith(boss) ? `${boss} ${item.baseType}` : item.baseType
 }
 
 // The name the app's saved prices (history.ts) know an item by, as prices.ts
@@ -294,6 +315,10 @@ export function historyName (item: StashItemLike): string {
 // Keys of rolled maps (itemKey), which baselines before BASELINE_V3 kept
 // by each map's own name, unpriced.
 const ROLLED_MAP_KEY = /^[MR]:[^|]*\bMap(\|T\d+)?$/
+
+// Keys that baselines before BASELINE_V5 kept 3.30 rolled maps ("Map (Tier
+// 16)") by: each by its own name, unpriced.
+const TIER_MAP_KEY = /^[MR]:.*\bMap \(Tier \d+\)(\|T\d+)?$/
 
 export function itemKey (item: StashItemLike): string {
   // Uniques and rares by name and base (each rare is its own thing). Magic and
@@ -441,11 +466,14 @@ export const BASELINE_V2 = '\u0000v2'
 export const BASELINE_V3 = '\u0000v3'
 // Unidentified uniques keyed by their own name (2026-11-25).
 export const BASELINE_V4 = '\u0000v4'
+// 3.30 rolled maps keyed by their base or boss (2026-11-30).
+export const BASELINE_V5 = '\u0000v5'
+const MARKS = [BASELINE_V2, BASELINE_V3, BASELINE_V4, BASELINE_V5]
 
 // Unpriced and ignored items too, so giving one a price or un-ignoring it later
 // isn't booked as new.
 export function baselineOf (v: Valuation): Baseline {
-  const out: Baseline = { [BASELINE_V2]: { name: '', icon: '', count: 0, unitChaos: 0 }, [BASELINE_V3]: { name: '', icon: '', count: 0, unitChaos: 0 }, [BASELINE_V4]: { name: '', icon: '', count: 0, unitChaos: 0 } }
+  const out: Baseline = Object.fromEntries(MARKS.map(k => [k, { name: '', icon: '', count: 0, unitChaos: 0 }]))
   for (const l of [...v.lines, ...(v.unpricedLines ?? []), ...(v.ignoredLines ?? [])]) {
     const had = out[l.key]
     out[l.key] = { name: l.name, icon: l.icon, count: (had?.count ?? 0) + l.count, unitChaos: Math.max(had?.unitChaos ?? 0, l.unitChaos), cat: l.category }
@@ -496,6 +524,10 @@ export function diffStash (before: Baseline, after: Valuation, at: number): Stas
   // A baseline from before rolled maps had a price kept them by their own
   // names: under their new key they aren't new.
   const oldMaps = !before[BASELINE_V3]
+  // One from before 3.30 maps had a price kept them by their
+  // own names: under their new keys they aren't new, nor gone under the old.
+  const oldTierMaps = !before[BASELINE_V5]
+  const renamed = (key: string) => oldTierMaps && before[key] == null && TIER_MAP_KEY.test(key)
   // One from before unidentified uniques went by their own name kept them by
   // their base: the ones it had aren't new under their name, nor gone under it.
   const gone = new Map<string, number>()
@@ -512,6 +544,7 @@ export function diffStash (before: Baseline, after: Valuation, at: number): Stas
   for (const l of after.lines) {
     if (old && l.mine && before[l.key] == null) continue
     if (oldMaps && before[l.key] == null && ROLLED_MAP_KEY.test(l.key)) continue
+    if (renamed(l.key)) continue
     const had = (before[l.key]?.count ?? 0) + (came.get(l.key) ?? 0)
     if (l.count > had && l.unitChaos > 0) {
       added.push({ key: l.key, name: l.name, icon: l.icon, count: l.count - had, chaos: (l.count - had) * l.unitChaos, cat: l.category, ...(l.tipName && l.tipName !== l.name ? { tip: l.tipName } : {}) })
@@ -525,13 +558,15 @@ export function diffStash (before: Baseline, after: Valuation, at: number): Stas
     for (const l of after.unpricedLines ?? []) {
       if (ignored.has(l.key)) continue
       if (oldMaps && before[l.key] == null && ROLLED_MAP_KEY.test(l.key)) continue
+      if (renamed(l.key)) continue
       const had = (before[l.key]?.count ?? 0) + (came.get(l.key) ?? 0)
       if (l.count > had) unpricedIn.push({ key: l.key, name: l.name, icon: l.icon, count: l.count - had, chaos: 0, cat: l.category })
     }
   }
   for (const [key, b] of Object.entries(before)) {
-    if (key === BASELINE_V2 || key === BASELINE_V3 || key === BASELINE_V4 || ignored.has(key)) continue
+    if (MARKS.includes(key) || ignored.has(key)) continue
     const left = now.get(key)
+    if (!left && oldTierMaps && TIER_MAP_KEY.test(key)) continue
     const has = (left?.count ?? 0) + (gone.get(key) ?? 0)
     const unit = left ? left.unitChaos : after.ownPrices?.[key] ?? b.unitChaos
     if (has < b.count && unit > 0) {
