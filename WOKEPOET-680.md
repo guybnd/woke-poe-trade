@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-680
 title: 'PoE2 rewrite: waystones / map check'
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -58,6 +58,55 @@ history:
       except All JS budget 5615.5/5600 (PoE 2-only chunks, +33 KB). Blocked on
       Guy's OK to raise budget (asked in thread).
     id: a-2026-11-30t16-23-00-267z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1247 merged: PoE 2 Map mods (waystones + tablets, regex, Alt+M card,
+      Ctrl+D strip, Ctrl+Space).
+    date: '2026-11-30T19:55:17.632Z'
+    completionComment: true
+    id: c-2026-11-30t19-55-17-632z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-11-30T19:55:17.632Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      PoE 2 Map mods merged (PR 1247): Waystones + Tablets tabs with reward
+      icons and Bad/Care/Want, stash regex with minimums, Alt+M card, Ctrl+D
+      strip, Ctrl+Space provider. Budget split out as PR 1260 (All JS 7000 KB,
+      Guy's OK). Open picks on
+      https://claude.ai/artifact/2yhuK1EktorsoyPv8BH5q5: one rating set in PoE 2
+      (built), What's new per game (no line yet).
+    completionComment: true
+    date: '2026-11-30T19:55:23.063Z'
+    id: c-2026-11-30t19-55-23-063z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-30T19:55:25.102Z'
 needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1247'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 
