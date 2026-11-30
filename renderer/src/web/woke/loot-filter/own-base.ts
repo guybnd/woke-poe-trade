@@ -122,7 +122,21 @@ const quoted = (names: string[]) => names.map(n => `"${n}"`).join(' ')
 
 // The skeleton's text for a strictness header ("2-SEMI-STRICT"), or the
 // default level when there's none.
+// The strictness level a header names (0 Soft .. 6 Uber plus), 2 when none.
+function levelIn (strictness: string | null): number {
+  const n = Number(/^(\d)/.exec(strictness ?? '')?.[1])
+  return Number.isFinite(n) && n >= 0 && n <= 6 ? n : 2
+}
+// From Very strict, every life, mana and hybrid flask under 20% quality hides
+// in maps, identified magic ones too (Guy 2026-11-30).
+export const FLASKS_OFF_FROM = 4
+// From Uber strict, rare jewels no Loot row took hide (Guy 2026-11-30).
+export const RARE_JEWELS_OFF_FROM = 5
+
 export function ownBaseText (strictness: string | null): string {
+  const level = levelIn(strictness)
+  const flasksOff = level >= FLASKS_OFF_FROM
+  const jewelsOff = level >= RARE_JEWELS_OFF_FROM
   return [
     '#===============================================================================================================',
     '# woke-poe-trade: own loot filter (no NeverSink rules)',
@@ -143,7 +157,7 @@ export function ownBaseText (strictness: string | null): string {
     '',
     `Hide # $type->${OWN_REST_TYPE} $tier->plainflasks`,
     '\tAreaLevel >= 68',
-    '\tRarity Normal',
+    flasksOff ? '\tRarity <= Magic' : '\tRarity Normal',
     '\tQuality < 20',
     `\tClass == ${quoted(FLASK_CLASSES)}`,
     '\tSetFontSize 18',
@@ -175,7 +189,7 @@ export function ownBaseText (strictness: string | null): string {
     '\tBaseType == "Cobalt Jewel" "Crimson Jewel" "Viridian Jewel"',
     '\tSetFontSize 18',
     '',
-    `Show # $type->${OWN_REST_TYPE} $tier->rarejewels`,
+    `${jewelsOff ? 'Hide' : 'Show'} # $type->${OWN_REST_TYPE} $tier->rarejewels`,
     '\tRarity Rare',
     '\tClass == "Abyss Jewels" "Jewels"',
     '\tSetFontSize 40',

@@ -9,6 +9,8 @@
 // most every MANUAL_GAP_MS, and the limiter uses only part of each window.
 import path from 'path'
 import { gameDataDir, leagueName, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
+import { activeGame } from '../game'
+import type { Game } from '../game'
 import { RateLimiter } from './rate-limit'
 import { POE_SITE } from './stash-reader'
 import type { Fetcher } from './stash-reader'
@@ -65,6 +67,8 @@ export interface SalesDeps {
   dir?: () => string
   signedOut?: () => void
   log?: (line: string) => void
+  // The game whose history is read (the overlay's, when left out).
+  game?: () => Game
 }
 
 // Quiet reads at most this often.
@@ -84,6 +88,12 @@ export const HISTORY_LIMITS = {
     { max: 10, period: 600, penalty: 120 },
     { max: 15, period: 10800, penalty: 3600 }
   ]
+}
+
+// PoE 2's trade site keeps its own history (/api/trade2/history), in the
+// same shape as PoE 1's, with the league and no realm segment.
+export function historyUrl (league: string, game: Game): string {
+  return `${POE_SITE}/api/${game === 'poe2' ? 'trade2' : 'trade'}/history/${encodeURIComponent(league)}`
 }
 
 const defaultDir = () => path.join(gameDataDir('woke-personal'), 'sales')
@@ -275,7 +285,7 @@ export class TradeHistory {
     this.limiter.record(now)
     let r
     try {
-      r = await this.deps.fetch(`${POE_SITE}/api/trade/history/${encodeURIComponent(league)}`)
+      r = await this.deps.fetch(historyUrl(league, (this.deps.game ?? activeGame)()))
     } catch (e) {
       this.setError(league, { kind: 'failed', message: (e as Error).message || 'pathofexile.com did not answer.' })
       return await this.reply(league)
