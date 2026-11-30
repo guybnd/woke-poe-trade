@@ -56,7 +56,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
-  'price-check-seller-spread': { check: { name: 'Exalted Orb' }, spot: 'seller-spread' },
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.

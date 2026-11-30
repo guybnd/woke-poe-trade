@@ -10,7 +10,7 @@
       <!-- One line, the detail behind the "?" (Guy's pick A, WOKEPOET-768). Under 1 each,
            the item goes on the left at a count worth one whole currency, as the game's
            Currency Exchange shows it ("120c ⇄ 1 div"); a click flips it to the price each. -->
-      <div :class="$style.value" data-goto-spot="seller-spread">
+      <div :class="$style.value">
         <span :class="[$style.headline, { [$style.flip]: ratio || flipped }]" data-testid="bulk-verdict-price" :title="ratio || flipped ? 'Click to flip' : undefined" @click="onFlip">
           <template v-if="ratio"><span>{{ ratio.n }}</span><img v-if="itemIcon" :src="itemIcon" :alt="itemName" :class="$style.coin"><span v-else :class="$style.itemName" data-no-item-tip="the checked item, named in the window's heading">{{ itemName }}</span><span :class="$style.arr">⇄</span><w-price-text :text="ratio.one" /></template>
           <w-price-text v-else :text="amount(insight.fair)" />

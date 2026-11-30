@@ -562,7 +562,7 @@ export default defineComponent({
       nextIdx,
       whispers,
       // The exchange loads its cheapest offers only: more are listed than the plan could see.
-      moreListed: computed(() => (result.value?.[selectedCurr.value].listed.value?.total ?? 0) > listedNow.value.length),
+      moreListed: computed(() => (result.value?.[selectedCurr.value].listed.value?.total ?? 0) > listedNow.value.length + junkDropped.value),
       shownCount: computed(() => listedNow.value.length),
       plan,
       steps,

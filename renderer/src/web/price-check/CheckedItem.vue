@@ -281,7 +281,10 @@ export default defineComponent({
     // woke: chaos for divines trades in the game's Currency Exchange; the trade site's
     // offers are mostly stray "1 div per chaos" notes, so a Chaos Orb never searches
     // there (Guy's pick Z, WOKEPOET-768). Sync, so no search starts in between.
-    const noLiveSearch = computed(() => chaosOrbRow(props.item, poeninja.xchgRate.value) != null)
+    // Only while poe.ninja's verdict shows instead (ninjaHolds): with poe.ninja first off, or
+    // another league than poe.ninja's, a Chaos Orb searches as before.
+    const noLiveSearch = computed(() => widget.value.wokeNinjaFirst !== false &&
+      chaosOrbRow(props.item, poeninja.xchgRate.value) != null && readNinjaChaos(props.item) != null)
     watch(doSearch, (on) => { if (on && noLiveSearch.value) doSearch.value = false }, { flush: 'sync' })
     let searchHover: ReturnType<typeof setTimeout> | undefined
     function cancelSearchHover () {
