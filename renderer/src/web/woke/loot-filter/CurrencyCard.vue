@@ -462,7 +462,8 @@ const squeezed = computed<RulerSeg[]>(() => {
   const out: RulerSeg[] = []
   for (let s = 1; s <= 4; s++) {
     if (st[s] > st[s - 1] + 1e-9 || (s > 1 && !(raw[s - 1] < st[0]))) continue
-    const lo = s === 1 ? Math.min(raw[0], st[0] / 2) : raw[s - 1]
+    // Small's own price is the line before Strictness.
+    const lo = s === 1 ? Math.min(stepStarts(cfg.value, i.cat)[0], raw[1]) : raw[s - 1]
     const a = xOf(sc.value, lo)
     const b = Math.max(a + 2, xOf(sc.value, Math.min(raw[s], st[0])))
     out.push({ key: 10 + s, a, b, name: CSTEP_NAMES[s], off: true, css: rows.value[s - 1].css, title: `${CSTEP_NAMES[s]}: off at this Strictness. Turn it on with its dot on the Loot tab` })

@@ -22,7 +22,7 @@
       <span v-for="g in ghosts" :key="`g${g.s}`" :class="$style.ghost" :style="{ left: `${g.a}%`, width: `${g.b - g.a}%`, ...segCss(g.s) }" :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'}`" :data-currency-step-squeezed="g.s">
         <!-- The same on/off dot as every step (Guy 2026-11-30: reuse it). -->
         <button v-if="toggles" type="button" :class="[$style.eye, $style.eyeOff]" role="switch" :aria-checked="false" :aria-label="`${pfx}Show ${CSTEP_NAMES[g.s]}`"
-          :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'} · click to turn on`" @click="turnOn(g.s)"><i class="fas fa-eye-slash" aria-hidden="true" /></button>
+          :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'} · click to turn on`" @click="isOff(g.s) ? emit('toggle', g.s) : turnOn(g.s)"><i class="fas fa-eye-slash" aria-hidden="true" /></button>
         <span v-if="g.b - g.a >= 6" :class="$style.ghostName">{{ CSTEP_NAMES[g.s] }}</span>
       </span>
       <button v-for="(v, i) in vals" :key="i" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === i }]" :style="{ left: `${x(v)}%` }"
@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, stepStarts, stepStartsRaw } from './currency-weights'
+import { CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
 import type { CStep } from './currency-weights'
 import type { CurrencySettings } from './currency-settings'
 import type { Colour, StylePatch } from './edits'
@@ -107,6 +107,8 @@ const raw = computed(() => props.gold
 // The line Strictness alone gives this ruler (the default line, scaled).
 const strictLine = computed(() => {
   if (props.gold) return shown.value[0]
+  // A section on its page's ruler: that ruler's line is the line it has.
+  if (!props.page && !props.main && !props.c.rulers?.[props.cat] && props.c.rulers?.[kindOf(props.cat)]) return shown.value[0]
   const k = props.c.line > 0 ? props.eff.line / props.c.line : 1
   return defaultCurrency().line * k * (props.page ? 1 : catMult(props.c, props.cat))
 })
@@ -128,7 +130,8 @@ const ghosts = computed(() => {
 })
 // On by you: its own price is under Strictness's line, and this ruler's line
 // was lowered to show it.
-const onByYou = (s: CStep) => !props.gold && shown.value[0] < strictLine.value - 1e-9 && nominal(s) < strictLine.value - 1e-9 && (s === 4 || shown.value[s] > shown.value[s - 1] + 1e-9)
+// Only a step Strictness alone would squeeze out (it ends under its line).
+const onByYou = (s: CStep) => !props.gold && shown.value[0] < strictLine.value - 1e-9 && raw.value[s] <= strictLine.value + 1e-9 && shown.value[s] > shown.value[s - 1] + 1e-9
 // Turning a squeezed step on lowers this ruler's line to its price (Guy's
 // pick, 2026-11-30). Kept in one place so another meaning can swap in.
 function turnOn (s: CStep) {

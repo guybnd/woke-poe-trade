@@ -658,10 +658,13 @@ function backToStrictness (key: string | null) {
   if (!key) { c.value.line = d; return }
   const r = c.value.rulers[key]
   if (!r) return
+  // What this ruler falls back to without its own (a section: its page's
+  // ruler, else All loot's with its bias); its line is Strictness's.
   const page = key === props.kind
-  const line = d * (page ? 1 : catMult(c.value, key))
+  const rest = Object.fromEntries(Object.entries(c.value.rulers).filter(([k]) => k !== key))
+  const plain = stepStarts({ ...c.value, line: d, rulers: rest }, page ? '' : key)
+  const line = plain[0]
   const next = [line, ...r.slice(1).map(v => Math.max(v, line))]
-  const plain = stepStarts({ ...c.value, rulers: {} }, page ? '' : key)
   setRuler(key, next.every((v, n) => Math.abs(v - plain[n]) < 1e-9) ? null : next)
 }
 // The ruler hands back a price after Strictness: stored before it.
