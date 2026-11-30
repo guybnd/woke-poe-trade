@@ -6,7 +6,7 @@
       <WokeMapVerdictCard v-if="wokeMap"
         :result="wokeMap.result" :config="wokeMap.config" />
       <div v-else class="flex flex-col">
-        <div v-if="wokeIsMapLike(item)" class="bg-gray-900 text-gray-400 text-sm px-2 py-1">Turn on Map mods in Settings to rate this.</div>
+        <div v-if="wokeIsMapLike(item) && isModuleAllowed('map-mods')" class="bg-gray-900 text-gray-400 text-sm px-2 py-1">Turn on Map mods in Settings to rate this.</div>
         <ItemInfo :item="item" />
       </div>
     </template>
@@ -66,6 +66,7 @@ import WokeMapVerdictCard from '@/web/woke/map-mods/MapVerdictCard.vue'
 import ItemLookup from '@/web/woke/item-lookup/ItemLookup.vue'
 import { lookupRequest as lookup } from '@/web/woke/item-lookup/lookup'
 import { wokeMapCheck, ensureMapModsConfig, isMapLike as wokeIsMapLike } from '@/web/woke/map-mods/check'
+import { isModuleAllowed } from '@/web/woke/modules'
 
 const props = defineProps<{
   config: ItemCheckWidget

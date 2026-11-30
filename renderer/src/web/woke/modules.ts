@@ -228,6 +228,9 @@ export function limitModules (allowed: (id: string) => boolean) {
   }
 }
 
+// False for a tool the current game doesn't have (game.ts).
+export function isModuleAllowed (id: string): boolean { return moduleAllowed(id) }
+
 export function addModule (def: ModuleDef, after?: string) {
   if (MODULES.some(m => m.id === def.id) || !moduleAllowed(def.id)) return
   const at = after ? MODULES.findIndex(m => m.id === after) : -1

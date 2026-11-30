@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lookupUrl, useGameLookupUrl } from '@/web/woke/item-lookup/lookup'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { POE2_TOOLS } from '@/web/woke/game'
@@ -25,5 +25,15 @@ describe('PoE 2 item links', () => {
 
   it('keep item info hotkeys in PoE 2', () => {
     expect(POE2_TOOLS.has('apt-item-info')).toBe(true)
+  })
+
+  it('drop the Map mods hint where the game has no Map mods', async () => {
+    vi.resetModules()
+    const m = await import('@/web/woke/modules')
+    const game = await import('@/web/woke/game')
+    expect(m.isModuleAllowed('map-mods')).toBe(true)
+    game.hideForGame('poe2')
+    expect(m.isModuleAllowed('map-mods')).toBe(false)
+    expect(m.isModuleAllowed('apt-item-info')).toBe(true)
   })
 })
