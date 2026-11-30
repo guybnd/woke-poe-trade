@@ -32,7 +32,8 @@ type Loader = () => Promise<{ provider: Poe2SearchProvider }>
 export const POE2_PROVIDERS: Loader[] = [
   () => import('./items'),
   () => import('./mod-tiers'),
-  () => import('./session-story')
+  () => import('./session-story'),
+  () => import('@/web/woke/item-lookup/poe2/search')
 ]
 
 const loaded = shallowRef<readonly Poe2SearchProvider[] | null>(null)

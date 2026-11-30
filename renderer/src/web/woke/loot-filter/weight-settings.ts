@@ -217,6 +217,11 @@ export interface WeightSettings {
   // Rows turned off (Guy 2026-11-30: click a row's icon): a mark drops its
   // rules, any other row counts as nothing (×1). The typed value stays.
   off?: WeightKey[]
+  // Special cases (Guy's S5, 2026-11-30): Special gear's rows score points on
+  // Rare gear's line. By row name: points, turned off (no rule), always shown.
+  cases?: Record<string, number>
+  caseOff?: string[]
+  caseAlways?: string[]
   // The score a utility flask needs to show (Guy's flasks A, 2026-11-28):
   // its own, since rares' line is set for scores in the hundreds.
   flaskLine: number
@@ -336,7 +341,7 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
@@ -470,6 +475,9 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     bases: w?.bases && typeof w.bases === 'object'
       ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off')))
       : {},
-    off: Array.isArray(w?.off) ? [...new Set(w.off.filter(k => WEIGHT_LABEL[k] != null))] : []
+    off: Array.isArray(w?.off) ? [...new Set(w.off.filter(k => WEIGHT_LABEL[k] != null))] : [],
+    cases: w?.cases && typeof w.cases === 'object' ? Object.fromEntries(Object.entries(w.cases).filter(([n, p]) => typeof n === 'string' && n.length < 80 && ok(p, -99, 300))) : {},
+    caseOff: Array.isArray(w?.caseOff) ? [...new Set(w.caseOff.filter(n => typeof n === 'string' && n.length < 80))] : [],
+    caseAlways: Array.isArray(w?.caseAlways) ? [...new Set(w.caseAlways.filter(n => typeof n === 'string' && n.length < 80))] : []
   }
 }
