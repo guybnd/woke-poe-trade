@@ -1,35 +1,32 @@
 <template>
-  <!-- One item, set by hand (Guy's pick E1): its step, its price, a supply
-       stack, its own look, as one line of chips (E1, 2026-11-28). -->
+  <!-- One item, set by hand (Guy's layout A, 2026-11-30): its settings as one
+       strip of icon chips, the words in their hovers; then, on a unique base,
+       the same Can be list as the Alt+F card. -->
   <div :class="$style.ed" data-currency-editor>
     <div :class="$style.line">
       <template v-if="!slim">
-      <span :class="$style.lab">Step</span>
-      <StateChip :model-value="edit.step == null ? 'auto' : String(edit.step)" :options="stepOptions" :title="`${it.name}: step`" dflt="auto" @update:model-value="setStep" />
-      <label :class="$style.lab" :title="`Your price replaces ${source}'s for this item`">Price
+      <span :class="$style.lab" :title="`${it.name}: its step. Price decides, or a step you pick.`"><i class="fas fa-signal" aria-hidden="true" />
+        <StateChip :model-value="edit.step == null ? 'auto' : String(edit.step)" :options="stepOptions" :title="`${it.name}: step`" dflt="auto" @update:model-value="setStep" /></span>
+      <label :class="$style.lab" :title="`Price: ${edit.price != null ? 'yours, in place of ' + source + ''s' : source + ''s'}. Type your own to replace it for this item.`"><i class="fas fa-coins" aria-hidden="true" />
         <input :value="edit.price ?? ''" type="number" min="0" step="any" :placeholder="basePrice > 0 ? String(basePrice >= 10 ? Math.round(basePrice) : Number(basePrice.toPrecision(2))) : '–'" :class="[$style.numIn, { [$style.moved]: edit.price != null }]"
-          :aria-label="`Your price for ${it.name}, in chaos`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">c · {{ edit.price != null ? 'yours' : source }}</span></label>
+          :aria-label="`Your price for ${it.name}, in chaos`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">c</span></label>
+      <span :class="[$style.lab, { [$style.on]: bias !== 100 }]" :title="`Bias: ${bias}%${bias === 100 ? ', none' : ''}. Drag the needle on its Alt+F card to move it. Prices below are shown after it.`" data-currency-editor-bias>
+        <i class="fas fa-tachometer-alt" aria-hidden="true" />{{ bias }}%
+        <button v-if="bias !== 100" type="button" :class="$style.mini" :aria-label="`Reset ${it.name}'s bias`" title="Reset the bias to 100%" @click="put({ mult: undefined })"><i class="fas fa-undo" aria-hidden="true" /></button>
+      </span>
       </template>
-      <label :class="$style.lab" :title="`A stack of this many or more always shows, at least Small (full stack ${it.full.toLocaleString()})`">Always from
+      <label v-if="it.full > 1" :class="$style.lab" :title="`A stack of this many or more always shows, at least Small (full stack ${it.full.toLocaleString()})`"><i class="fas fa-layer-group" aria-hidden="true" />
         <input :value="edit.supply ?? ''" type="number" min="1" :max="it.full" placeholder="–" :class="[$style.numIn, $style.short, { [$style.moved]: edit.supply != null }]"
           :aria-label="`Always show ${it.name} from this stack size`" @change="setSupply($event.target as HTMLInputElement)"><span :class="$style.unit">of {{ it.full.toLocaleString() }}</span></label>
-      <span :class="$style.lab">Look</span>
-      <StateChip :model-value="edit.look ? 'own' : 'step'" :options="LOOKS" :title="`${it.name}: look`" dflt="step" @update:model-value="v => v === 'own' ? setLook(edit.look ?? {}) : setLook(undefined)" />
+      <span :class="$style.lab" :title="`${it.name}: its look. Its step's look, or your own colours, sound, beam and map icon.`"><i class="fas fa-palette" aria-hidden="true" />
+        <StateChip :model-value="edit.look ? 'own' : 'step'" :options="LOOKS" :title="`${it.name}: look`" dflt="step" @update:model-value="v => v === 'own' ? setLook(edit.look ?? {}) : setLook(undefined)" /></span>
       <span class="flex-1" />
       <button v-if="slim" type="button" class="w-icon-btn" :disabled="edit.look == null && (edit.supply == null || edit.supply === 1)" title="Clears your stack and look" aria-label="Clear your stack and look"
         @click="clearSlim"><i class="fas fa-undo" aria-hidden="true" /></button>
-      <button v-else type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your step, price, stack and look" aria-label="Let the price decide again"
+      <button v-else type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your step, price, bias, stack and look" aria-label="Let the price decide again"
         @click="emit('change', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
     </div>
-    <div v-if="!noAvg && it.uniques && (it.uniques.filter(x => !x.noDrop).length > 1 || it.uniques.some(x => x.boss))" :class="$style.line" data-loot-avg-uniques>
-      <span :class="$style.lab" title="Untick a unique to leave it out of this base's average drop (a special drop you never see)">In the average</span>
-      <label v-for="u in it.uniques.filter(x => !x.noDrop || x.boss)" :key="u.name" :class="[$style.uq, { [$style.uqOut]: !u.counted }]" :title="u.boss ? (u.bossIn ? 'A boss drop you count in, while you farm that boss' : 'Only a boss drops it: tick it while you farm that boss to count it in') : u.chase ? 'Chase (T0): never in the average, the base shows in Chase uniques' : u.out ? 'Left out of the average' : u.counted ? 'Counted in the average' : 'Not counted'">
-        <input v-if="u.boss" type="checkbox" :checked="Boolean(u.bossIn)" :aria-label="`Count ${u.name}, a boss drop, in the average`" data-loot-boss-in @change="emit('bossIn', u.name)">
-        <input v-else type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="emit('notAvg', u.name)">
-        <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
-        <span :class="$style.unit">{{ u.boss ? 'boss only' : u.chase ? 'chase' : rarity(u.tier) }} · {{ chaosText(u.chaos) }}</span>
-      </label>
-    </div>
+    <CanBeList v-if="!noAvg && canBe.length" :rows="canBe" data-loot-avg-uniques @not-avg="n => emit('notAvg', n)" @boss-in="n => emit('bossIn', n)" />
     <StyleEditor v-if="edit.look" look-only :look="{ ...stepLook, ...edit.look }" visibility="Show" :preview-text="it.name" @patch="p => setLook({ ...edit.look, ...p })" />
   </div>
 </template>
@@ -38,7 +35,8 @@
 import { computed } from 'vue'
 import StateChip from './StateChip.vue'
 import StyleEditor from './StyleEditor.vue'
-import { vItemTip } from '../ui'
+import CanBeList from './CanBeList.vue'
+import { canBeRows } from './can-be'
 import type { StylePatch } from './edits'
 import { CSTEP_NAMES } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit } from './currency-weights'
@@ -56,11 +54,13 @@ const props = defineProps<{
   noAvg?: boolean
   // The Alt+F card sets the step (Always show at) and the price itself.
   slim?: boolean
+  // The step a worth gets, for the Can be list's Step column.
+  stepAt?: (chaos: number) => CStep
 }>()
 const emit = defineEmits<{ change: [edit: ItemEdit | null], notAvg: [name: string], bossIn: [name: string] }>()
-const RARITY = ['extremely rare', 'very rare', 'very rare', 'rare', 'uncommon', 'common']
-const rarity = (t: number | null) => t == null ? 'untiered' : RARITY[t] ?? ''
-const chaosText = (v: number) => `${v >= 10 ? Math.round(v) : Number(v.toPrecision(2))}c`
+const bias = computed(() => Math.round((props.edit.mult ?? 1) * 100))
+// The same list as the Alt+F card (can-be.ts), its prices after the bias.
+const canBe = computed(() => props.it.uniques ? canBeRows(props.it.uniques, props.it.chaos, props.edit.mult ?? 1, props.stepAt ?? (() => props.step)) : [])
 
 // The Loot tab's step colours.
 const STEP_CSS = ['#3b372f', '#6d6250', '#a08d5e', '#cdb27a', '#ffe196', '#ff4040']
@@ -124,8 +124,8 @@ function clearSlim () { put({ look: undefined, supply: props.edit.supply === 1 ?
 .numIn:hover, .numIn:focus { border-color: var(--w-line); background: var(--w-panel-2); }
 .short { width: 3.2em; }
 .moved { border-color: var(--w-frame); }
-.uq { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.uq input { accent-color: #c8a565; margin: 0; }
-.uqName { color: #af6025; }
-.uqOut .uqName { color: var(--w-faint); text-decoration: line-through; }
+.on { color: var(--w-fg); }
+.mini { background: none; border: 0; padding: 0 2px; color: var(--w-dim); cursor: pointer; font-size: var(--w-fs-xs); }
+.mini:hover { color: var(--w-fg); }
+.lab > i { width: 1em; text-align: center; color: var(--w-faint); }
 </style>
