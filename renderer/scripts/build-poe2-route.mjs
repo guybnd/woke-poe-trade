@@ -227,8 +227,14 @@ export function buildRoute (guide, idOf, start) {
       const raw = isObj ? group.lines : group
       const items = raw.map(classify).filter(Boolean).map(c => ({ ...c, cond: c.cond ?? groupCond }))
       // Notes and optional stops before the group's first step go under it.
+      // A note goes under a step that's in the same route as the note:
+      // notes before the group's first step wait for it, and a note for one
+      // mode (league start or twink) waits for a step that mode keeps, so
+      // the parser never hangs it on some earlier step.
       const held = []
-      let stepped = false
+      let stepCond
+      const fits = (note, cond) => note.cond == null || cond == null || note.cond === cond
+      const emit = (note, cond) => lines.push(...wrap(note.cond ?? cond ?? null, `#sub ${note.text}`))
       const ch = chapterOf(area)
       if (ch && ch !== chapter) {
         chapter = ch
@@ -239,27 +245,26 @@ export function buildRoute (guide, idOf, start) {
           const text = convertLine(it.text, idOf, { moves: true })
           if (!text) continue
           lines.push(...wrap(it.cond, text))
+          stepCond = it.cond
           const moved = /\{(?:enter|waypoint)\|([^}]+)\}/g
           let m; let last = null
           while ((m = moved.exec(text))) last = m[1]
           // A conditional move still says where the main line goes next:
           // league start and twink lines end in the same place.
           if (last && it.cond !== '!LEAGUE_START') area = last
-          if (!stepped) {
-            stepped = true
-            for (const h of held) lines.push(...wrap(h.cond, `#sub ${h.text}`))
-            held.length = 0
-          }
+          for (const h of held.filter(h => fits(h, stepCond))) emit(h, stepCond)
+          for (let i = held.length - 1; i >= 0; i--) if (fits(held[i], stepCond)) held.splice(i, 1)
         } else {
           const prefix = it.kind === 'optional' ? 'Optional: ' : ''
           const text = convertLine(it.text, idOf, { moves: false })
           if (!text) continue
-          const sub = { cond: it.cond, text: prefix + text }
-          if (stepped) lines.push(...wrap(sub.cond, `#sub ${sub.text}`))
-          else held.push(sub)
+          const note = { cond: it.cond, text: prefix + text }
+          if (stepCond !== undefined && fits(note, stepCond)) emit(note, stepCond)
+          else held.push(note)
         }
       }
-      for (const h of held) lines.push(...wrap(h.cond, `#sub ${h.text}`))
+      // Left over: under whatever step came last.
+      for (const h of held) emit(h, null)
     }
   }
   return lines.join('\n') + '\n'

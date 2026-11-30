@@ -17,8 +17,8 @@
           <w-select v-model="bandit" :options="BANDITS" class="w-40" />
         </label>
         <div class="flex items-center gap-2">
-          <span class="w-dim">Step {{ Math.min(progress.step + 1, total) }} of {{ total }}</span>
-          <button class="btn" @click="progress.step = 0">Restart route</button>
+          <span class="w-dim">Step {{ Math.min(progress().step + 1, total) }} of {{ total }}</span>
+          <button class="btn" @click="progress().step = 0">Restart route</button>
         </div>
       </div>
     </div>
@@ -120,7 +120,8 @@ export default defineComponent({
     migrateCampaign(props.configWidget)
     // Each game has its own route and step (campaign-game.ts).
     const gameId = activeGame.value
-    const progress = progressFor(props.configWidget, gameId, () => ({ step: 0, state: emptyState(), route: { ...DEFAULT_ROUTE_OPTIONS }, craftsFolded: true }))
+    // Read through configWidget each time: Undo swaps in a new config object.
+    const progress = () => progressFor(props.configWidget, gameId, () => ({ step: 0, state: emptyState(), route: { ...DEFAULT_ROUTE_OPTIONS }, craftsFolded: true }))
     // PoE 2's act notes are their own ("poe2-1"), apart from PoE 1's ("1").
     const actKey = (act: number) => gameId === 'poe2' ? `poe2-${act}` : String(act)
     const game = shallowRef<CampaignGame | null>(gameId === 'poe1' ? POE1_CAMPAIGN : null)
@@ -128,8 +129,8 @@ export default defineComponent({
     if (gameId === 'poe1') migrateFoldedCrafts(props.configWidget, old => stepFromOld(POE1_CAMPAIGN.route(props.configWidget.route), old))
     function routeOpt<K extends keyof RouteOptions> (key: K) {
       return computed({
-        get: () => progress.route[key],
-        set: (value: RouteOptions[K]) => { progress.route = { ...progress.route, [key]: value } }
+        get: () => progress().route[key],
+        set: (value: RouteOptions[K]) => { const p = progress(); p.route = { ...p.route, [key]: value } }
       })
     }
     return {
@@ -145,7 +146,7 @@ export default defineComponent({
         props.configWidget.pins = pins.includes(id) ? pins.filter(p => p !== id) : [...pins, id]
       },
       acts: gameId === 'poe2' ? [1, 2, 3, 4, 21, 22, 23] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-      total: computed(() => game.value?.route(progress.route).steps.length ?? 0),
+      total: computed(() => game.value?.route(progress().route).steps.length ?? 0),
       title: configModelValue(() => props.configWidget, 'wmTitle'),
       charName: configModelValue(() => props.configWidget, 'charName'),
       showBuild: configModelValue(() => props.configWidget, 'showBuild'),
