@@ -6,6 +6,7 @@ import { ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data/interfaces'
 import { MODULES } from '../modules'
 import { dataUniqueName, isFoulborn } from '../shared/item-identity'
+import { coinSrc } from './coins'
 
 type Ns = BaseType['namespace']
 
@@ -23,10 +24,11 @@ export function gameIcon (name: string, ns: Ns = 'ITEM'): string | null {
 }
 
 // Currency shipped with the app, so prices draw instantly and offline.
+// Chaos, divine and exalt follow the loaded game (PoE 2 has its own art).
 export const CURRENCY_ICONS: Record<string, string> = {
-  chaos: '/images/chaos.png',
-  divine: '/images/divine.png',
-  exalted: '/images/exa.png',
+  get chaos () { return coinSrc('chaos') },
+  get divine () { return coinSrc('div') },
+  get exalted () { return coinSrc('ex') },
   wisdom: '/images/wisdom.png',
   dust: '/images/dust.png'
 }
