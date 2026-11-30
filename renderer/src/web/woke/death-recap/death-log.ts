@@ -171,6 +171,17 @@ export function staysInRun (areaId: string): boolean {
   return isMapSideArea(areaId) || /^ChayulaLeagueTower/i.test(areaId)
 }
 
+// What counts as a map, and what stays part of one. PoE 1's go by area id;
+// PoE 2 brings its own from its area table (poe2/rules.ts).
+export interface AreaRules {
+  isMap: (areaId: string) => boolean
+  staysInRun: (areaId: string) => boolean
+  // A name for the area before the game names it (PoE 1: none, the id stands in).
+  name?: (areaId: string) => string | undefined
+}
+
+export const POE1_AREA_RULES: AreaRules = { isMap: isFarmedMap, staysInRun }
+
 // Which deaths count together for "2nd death in this map".
 export function deathGroup (d: Pick<DeathRecord, 'key' | 'runKey' | 'character'>): string {
   return `${d.runKey ?? d.key}|${d.character}`
@@ -186,13 +197,16 @@ export class DeathTracker {
   private enteredAt = 0
   private returned = false
   private runKey: string | null = null
+  // This visit's map already went to onMap: PoE 2 logs the zone's name again
+  // each time the world map closes.
+  private mapSent = false
   private voices: Array<{ name: string, at: number }> = []
   private readonly visited = new Set<string>()
   // Side areas of the run going on, and its map's key: a portal back into one
   // from the hideout is back in that run.
   private readonly sides = new Map<string, string>()
 
-  constructor (private readonly events: LogEvents) {}
+  constructor (private readonly events: LogEvents, private readonly areas: AreaRules = POE1_AREA_RULES) {}
 
   // The instance you're in now.
   get currentKey () { return this.key }
@@ -205,16 +219,17 @@ export class DeathTracker {
       this.level = ev.areaLevel
       this.key = `${ev.areaId}:${ev.seed ?? ''}`
       this.name = ''
+      this.mapSent = false
       this.enteredAt = at
       this.voices = []
       this.returned = this.visited.has(this.key)
       this.visited.add(this.key)
-      if (staysInRun(ev.areaId)) {
+      if (this.areas.staysInRun(ev.areaId)) {
         // Keeps the run.
         if (this.runKey) this.sides.set(this.key, this.runKey)
         else this.runKey = this.sides.get(this.key) ?? null
       } else {
-        this.runKey = isFarmedMap(ev.areaId) ? this.key : null
+        this.runKey = this.areas.isMap(ev.areaId) ? this.key : null
         // Another map: the last one's side areas are behind you.
         if (this.runKey && [...this.sides.values()].some(k => k !== this.runKey)) this.sides.clear()
       }
@@ -222,7 +237,8 @@ export class DeathTracker {
     }
     if (ev?.kind === 'zone') {
       this.name = ev.name
-      if (isFarmedMap(this.areaId) && !staysInRun(this.areaId)) {
+      if (!this.mapSent && this.areas.isMap(this.areaId) && !this.areas.staysInRun(this.areaId)) {
+        this.mapSent = true
         this.events.onMap({ key: this.key, name: ev.name, level: this.level, at, returned: this.returned })
       }
       return
@@ -240,7 +256,7 @@ export class DeathTracker {
         areaId: this.areaId,
         key: this.key,
         runKey: this.runKey,
-        name: this.name || this.areaId,
+        name: this.name || this.areas.name?.(this.areaId) || this.areaId,
         level: this.level,
         sinceEnterMs: Math.max(0, at - this.enteredAt),
         returned: this.returned,
@@ -320,8 +336,9 @@ export function whenText (at: number, now = Date.now()): string {
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`
 }
 
-export function usualText (usual: number): string {
+// `noun`: what you check, "map" (PoE 1) or "waystone" (PoE 2).
+export function usualText (usual: number, noun = 'map'): string {
   if (usual <= 0) return ''
   const per = 1 / usual
-  return per >= 1.5 ? `1 death in ${Math.round(per)} checked maps` : `${usual.toFixed(1)} deaths per checked map`
+  return per >= 1.5 ? `1 death in ${Math.round(per)} checked ${noun}s` : `${usual.toFixed(1)} deaths per checked ${noun}`
 }
