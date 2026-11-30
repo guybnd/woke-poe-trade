@@ -13,7 +13,7 @@
           </div>
           <!-- The wheel over the steps moves them, the same as over the icon. -->
           <div v-if="current" :class="$style.steps" @wheel="cardWheel">
-            <div :class="$style.actHead"><span>{{ actLabel(current.act) }}</span><span v-if="actStep" class="w-num">{{ actStep.done }} of {{ actStep.total }}</span></div>
+            <div :class="$style.actHead"><span>{{ game?.actLabel(current.act) }}</span><span v-if="actStep" class="w-num">{{ actStep.done }} of {{ actStep.total }}</span></div>
             <div v-if="actStep" :class="$style.prog"><i :style="{ width: `${actStep.done / actStep.total * 100}%` }" /></div>
             <div v-for="d in done" :key="d.step.index" class="flex gap-1.5" :class="$style.done">
               <span>✓</span>
@@ -41,7 +41,7 @@
           </div>
           <!-- Pinned by a click with the overlay open: the card grows to hold the
                step buttons and the full build. -->
-          <CampaignBuild :config="config" :tickable="expanded" :show-tree="expanded" :max-links="expanded ? 2 : 1" />
+          <CampaignBuild v-if="gameId === 'poe1'" :config="config" :tickable="expanded" :show-tree="expanded" :max-links="expanded ? 2 : 1" />
           <div v-if="expanded" class="flex flex-wrap items-center gap-1" :class="$style.build">
             <button class="w-icon-btn" :class="$style.textBtn" @click="move(-1)"><i class="fas fa-chevron-left text-xs" /> Step back</button>
             <button class="w-icon-btn" :class="$style.textBtn" @click="move(1)">Step done <i class="fas fa-chevron-right text-xs" /></button>
@@ -78,18 +78,21 @@ import { hideWhilePlaying, showWithOverlay, tickWhile } from '../dock/dock'
 import { wheelStep } from '../dock/wheel'
 import { reportProblem } from '../dock/health'
 import { pinnedReadouts, pinsTick } from './pins'
-import { actFromAreaId, actLabel, isTown, isTrialFinished } from './log-parse'
+import { isTrialFinished } from './log-parse'
 import { bossKilled } from './boss-lines'
 import CampaignBuild from './CampaignBuild.vue'
 import { isModuleOn } from '../modules'
 import type { LogEvent } from './log-parse'
 import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
-import { emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, routeAsleepAfter, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
+import { emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
 import { actProgress, advanceOnEnter, advanceOnKill, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, upcoming, xpState } from './route-parse'
-import type { RouteStep } from './route-parse'
-import { areaName, bundledRoute, routeData } from './route-data'
+import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
+import type { Route, RouteStep } from './route-parse'
+import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
+import type { CampaignGame } from './campaign-game'
+import { activeGame } from '../game'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
@@ -121,46 +124,61 @@ placeRunTimer()
 // Nothing to open from the tab bar: the icon is the whole tracker.
 if (!props.config.wmFlags.includes('menu::skip')) props.config.wmFlags = [...props.config.wmFlags, 'menu::skip']
 
-const s = computed(() => props.config.state)
+// ---- game ----
+
+// The game this start is for, fixed until a restart. PoE 1's progress lives
+// on the widget as it always has; PoE 2's in its own part (progressFor).
+const gameId = activeGame.value
+// Read through props.config each time: Settings swaps in a new config object.
+const freshProgress = () => ({ step: 0, state: emptyState(), route: { ...DEFAULT_ROUTE_OPTIONS }, craftsFolded: true })
+const P = () => progressFor(props.config, gameId, freshProgress)
+// PoE 2's route loads as its own chunk: until it's in, no route and no log.
+const game = shallowRef<CampaignGame | null>(gameId === 'poe1' ? POE1_CAMPAIGN : null)
+const actOf = (areaId: string) => game.value?.actOf(areaId) ?? null
+const isTown = (areaId: string) => game.value?.isTown(areaId) ?? false
+const areaName = (areaId: string) => game.value?.areaName(areaId) ?? areaId
+const EMPTY_ROUTE: Route = { steps: [], actStarts: new Map(), folded: [] }
+
+const s = computed(() => P().state)
 
 // ---- route ----
 
-const route = computed(() => bundledRoute(props.config.route))
-migrateFoldedCrafts(props.config, old => stepFromOld(route.value, old))
+const route = computed(() => game.value?.route(P().route) ?? EMPTY_ROUTE)
+if (gameId === 'poe1') migrateFoldedCrafts(props.config, old => stepFromOld(route.value, old))
 // Options changed: the step list is different, so find our place again.
-watch(() => `${props.config.route.leagueStart}|${props.config.route.library}|${props.config.route.bandit}`, () => {
+watch(() => `${P().route.leagueStart}|${P().route.library}|${P().route.bandit}`, () => {
   // Saved characters' step times are numbered for the old route too. Their
   // step stays: their own area isn't known (the log names no character).
-  for (const c of Object.values(props.config.chars ?? {})) c.state.stepStarts = {}
+  for (const c of Object.values(P().chars ?? {})) c.state.stepStarts = {}
   // The last-level-up snapshot is in old step numbers: no rollback from it.
   lastOwn.charName = ''
   // Asleep, or somewhere the route never goes (a map, a hideout): keep the place.
-  if (props.config.state.asleep || !props.config.state.areaId) return
+  if (P().state.asleep || !P().state.areaId) return
   // Step numbers mean other steps now, so their times are gone.
-  props.config.state.stepStarts = {}
-  const step = resyncTo(route.value, props.config.state.areaId)
-  if (step > 0) props.config.step = step
+  P().state.stepStarts = {}
+  const step = resyncTo(route.value, P().state.areaId)
+  if (step > 0) P().step = step
   remember()
 })
 
-const current = computed<RouteStep | undefined>(() => route.value.steps[props.config.step])
-const shown = computed(() => upcoming(route.value, props.config.step, Math.max(1, props.config.cardSteps)))
+const current = computed<RouteStep | undefined>(() => route.value.steps[P().step])
+const shown = computed(() => upcoming(route.value, P().step, Math.max(1, props.config.cardSteps)))
 // The current step's chip: recipes of the zone you're in, and its own.
 const nowCrafts = computed(() => {
   const own = current.value?.crafts ?? []
-  return [...new Set([...zoneCrafts(route.value, props.config.step), ...own])]
+  return [...new Set([...zoneCrafts(route.value, P().step), ...own])]
 })
 const craftTail = computed(() => (nowCrafts.value.length ? ` ${craftChip(nowCrafts.value)}` : ''))
-const actStep = computed(() => actProgress(route.value, props.config.step))
+const actStep = computed(() => actProgress(route.value, P().step))
 // Finished steps above the current one, with how long each took.
 const done = computed(() => {
   const starts = s.value.stepStarts ?? {}
-  return behind(route.value, props.config.step, Math.min(5, Math.max(0, Math.floor(props.config.cardBehind || 0))))
+  return behind(route.value, P().step, Math.min(5, Math.max(0, Math.floor(props.config.cardBehind || 0))))
     .map(step => ({ step, took: stepTook(starts, step.index) }))
 })
 
 function setStep (step: number, at: number) {
-  const prev = props.config.step
+  const prev = P().step
   if (step !== prev) {
     // Steps passed going forward are done now (a jump passes several at once).
     const steps = route.value.steps
@@ -168,15 +186,17 @@ function setStep (step: number, at: number) {
     for (let i = prev; i < step && i - prev < 50; i++) {
       if (steps[i]) done.push({ index: i, text: steps[i].parts.map(p => p.text).join('').replace(/\s+/g, ' ').trim() })
     }
-    emitStepChange({ step, prev, at, charName: props.config.state.charName, done })
+    emitStepChange({ step, prev, at, charName: P().state.charName, done })
   }
-  props.config.step = step
-  props.config.state.stepStarts = markStepStart(props.config.state.stepStarts ?? {}, step, at)
+  P().step = step
+  P().state.stepStarts = markStepStart(P().state.stepStarts ?? {}, step, at)
 }
 
 function move (by: number) {
-  const step = Math.min(route.value.steps.length, Math.max(0, props.config.step + by))
-  if (step !== props.config.step) {
+  // PoE 2's route not loaded (yet): an empty route would reset the step to 0.
+  if (!game.value) return
+  const step = Math.min(route.value.steps.length, Math.max(0, P().step + by))
+  if (step !== P().step) {
     setStep(step, Date.now())
     setTimeout(peekStep, 0)
   }
@@ -186,11 +206,11 @@ function move (by: number) {
 // Mouse wheel over the icon or the card's steps: down is done, up is back.
 // Asleep (past the campaign) the route stays put, like the step hotkeys.
 function wheelMove (dir: 1 | -1) {
-  if (!props.config.state.asleep) move(dir)
+  if (!P().state.asleep) move(dir)
 }
 // A card taller than its frame scrolls instead, so its lower part stays reachable.
 function cardWheel (e: WheelEvent) {
-  if (props.config.state.asleep || canScroll(e.currentTarget as HTMLElement)) return
+  if (P().state.asleep || canScroll(e.currentTarget as HTMLElement)) return
   e.preventDefault()
   const dir = wheelStep(e)
   if (dir) wheelMove(dir)
@@ -231,12 +251,12 @@ function lowFor (st: RouteStep) {
 }
 
 function actShort (act: number) {
-  return act === 11 ? 'Epilogue' : `A${act}`
+  return game.value?.actShort(act) ?? ''
 }
 
 // The zone you stand in and the step you're on can be in different acts (the
 // route goes back to towns), so everything about progress reads the step.
-const areaAct = computed(() => actFromAreaId(s.value.areaId))
+const areaAct = computed(() => actOf(s.value.areaId))
 const CampaignViscera = defineAsyncComponent(() => import('../wickerman/CampaignViscera.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 const dockBadge = computed(() => {
@@ -248,13 +268,21 @@ const dockBadge = computed(() => {
 
 // In town there's nothing to kill: measure against the next zone on the route.
 // Past the campaign (asleep), the route says nothing about where you're headed.
-const townNext = computed(() => isTown(s.value.areaId) && !s.value.asleep ? nextFightZone(route.value, props.config.step, routeData) : null)
+const townNext = computed(() => isTown(s.value.areaId) && !s.value.asleep ? nextFightZone(route.value, P().step, game.value!.data) : null)
 const xpAreaLevel = computed(() => isTown(s.value.areaId) ? (townNext.value?.level ?? null) : s.value.areaLevel)
-const xp = computed(() => (s.value.level != null && xpAreaLevel.value != null && actFromAreaId(s.value.areaId) != null)
+// PoE 2 has its own pill (no published XP penalty).
+const levelPill = computed(() => (game.value?.levelPill && s.value.level != null && xpAreaLevel.value != null && actOf(s.value.areaId) != null)
+  ? game.value.levelPill(s.value.level, xpAreaLevel.value, townNext.value?.areaId ?? s.value.areaId, townNext.value != null)
+  : null)
+// PoE 1's XP penalty band.
+const xpPenalty = computed(() => (!game.value?.levelPill && s.value.level != null && xpAreaLevel.value != null && actOf(s.value.areaId) != null)
   ? xpState(s.value.level, xpAreaLevel.value)
   : null)
+// The pill beside your level: band and gap, whichever game.
+const xp = computed(() => levelPill.value ?? xpPenalty.value)
 const xpLabel = computed(() => {
-  const x = xp.value
+  if (levelPill.value) return levelPill.value.label
+  const x = xpPenalty.value
   if (!x) return ''
   const sign = x.diff > 0 ? '+' : x.diff < 0 ? '−' : '±'
   const gap = `${sign}${Math.abs(x.diff)}`
@@ -263,7 +291,8 @@ const xpLabel = computed(() => {
   return `${gap} · full XP`
 })
 const xpTitle = computed(() => {
-  const x = xp.value
+  if (levelPill.value) return levelPill.value.title
+  const x = xpPenalty.value
   if (!x) return ''
   const where = x.diff > 0 ? 'over-levelled for' : x.diff < 0 ? 'under-levelled for' : 'level with'
   const area = townNext.value ? `the next zone, ${areaName(townNext.value.areaId)}` : 'this area'
@@ -282,7 +311,7 @@ const note = computed(() => {
     }
   }
   if (s.value.act != null) {
-    const a = (props.config.actNotes[String(s.value.act)] ?? '').trim()
+    const a = (props.config.actNotes[gameId === 'poe2' ? `poe2-${s.value.act}` : String(s.value.act)] ?? '').trim()
     if (a) parts.push(a)
   }
   return parts.join('\n\n')
@@ -375,33 +404,35 @@ function peekStep () {
 // ---- Client.txt ----
 
 function apply (ev: LogEvent, at: number): boolean {
-  const state = props.config.state
+  const state = P().state
   if (ev.kind === 'area') {
+    const g = game.value!
+    if (g.areaId) ev = { ...ev, areaId: g.areaId(ev.areaId) }
     state.areaId = ev.areaId
     state.areaLevel = ev.areaLevel
-    const act = actFromAreaId(ev.areaId)
+    const act = actOf(ev.areaId)
     if (act != null) state.act = act
     // A new character: back to the start of the route, and follow whoever
     // levels next (unless a name is set in the settings).
     // Twilight Strand: whatever came before was another character's steps.
-    if (ev.areaId === '1_1_1' && props.config.step > 3) {
+    if (ev.areaId === g.firstArea && P().step > 3) {
       // The character before keeps its route, step times and gems for when it's back.
-      saveCharacter(props.config)
+      saveCharacter(P())
       streak = 0
     }
-    if (ev.areaId === '1_1_1') state.stepStarts = {}
-    if (ev.areaId === '1_1_1' && props.config.step > 3) {
-      props.config.step = 0
+    if (ev.areaId === g.firstArea) state.stepStarts = {}
+    if (ev.areaId === g.firstArea && P().step > 3) {
+      P().step = 0
       state.charName = ''
       state.className = ''
       state.level = null
       state.gemsGot = []
     }
-    state.asleep = routeAsleepAfter(state.asleep ?? false, ev.areaId)
+    state.asleep = g.asleepAfter(state.asleep ?? false, ev.areaId)
     // A character past the campaign doesn't walk the route by using towns.
     if (!state.asleep) {
-      const step = advanceOnEnter(route.value, props.config.step, ev.areaId, routeData)
-      if (step !== props.config.step) stepChanged(step, at)
+      const step = advanceOnEnter(route.value, P().step, ev.areaId, g.data)
+      if (step !== P().step) stepChanged(step, at)
     }
   } else if (ev.kind === 'zone') {
     state.zone = ev.name
@@ -420,7 +451,7 @@ function apply (ev: LogEvent, at: number): boolean {
         // The zones walked since the followed character last levelled were the
         // other one's: give the followed one back its place from then.
         if (lastOwn.charName === state.charName) {
-          props.config.step = lastOwn.step
+          P().step = lastOwn.step
           state.stepStarts = lastOwn.stepStarts
         }
         takeOver(ev, at)
@@ -432,7 +463,7 @@ function apply (ev: LogEvent, at: number): boolean {
     followedLevelAt = at
     // The followed name changed (a pin moved in Settings, or the first level-up
     // after a new character's Strand): take that character's own route out.
-    if (ev.charName !== state.charName && (state.charName || props.config.chars?.[ev.charName])) {
+    if (ev.charName !== state.charName && (state.charName || P().chars?.[ev.charName])) {
       takeOver(ev, at)
       return true
     }
@@ -448,10 +479,10 @@ function apply (ev: LogEvent, at: number): boolean {
 // Izaro's trial-finished line ticks off the trial step, in campaign zones
 // only (the lab's own trials say the same lines).
 function applyTrialDone (at: number): boolean {
-  const state = props.config.state
-  if (state.asleep || actFromAreaId(state.areaId) == null) return false
-  const step = advanceOnTrial(route.value, props.config.step, state.areaId)
-  if (step === props.config.step) return false
+  const state = P().state
+  if (state.asleep || actOf(state.areaId) == null) return false
+  const step = advanceOnTrial(route.value, P().step, state.areaId)
+  if (step === P().step) return false
   stepChanged(step, at)
   return true
 }
@@ -459,12 +490,12 @@ function applyTrialDone (at: number): boolean {
 // A boss's dead line (Sin naming the god, say) ticks off that kill step,
 // in campaign zones only.
 function applyBossDone (line: string, at: number): boolean {
-  const state = props.config.state
-  if (state.asleep || actFromAreaId(state.areaId) == null) return false
+  const state = P().state
+  if (state.asleep || actOf(state.areaId) == null) return false
   const kill = bossKilled(line, state.areaId)
   if (kill == null) return false
-  const step = advanceOnKill(route.value, props.config.step, state.areaId, kill)
-  if (step === props.config.step) return false
+  const step = advanceOnKill(route.value, P().step, state.areaId, kill)
+  if (step === P().step) return false
   stepChanged(step, at)
   return true
 }
@@ -474,21 +505,21 @@ function applyBossDone (line: string, at: number): boolean {
 let streak = 0
 let streakName = ''
 // From the last saved line: a restart mid-session isn't taken for a quiet spell.
-let followedLevelAt = props.config.state.updatedAt || 0
+let followedLevelAt = P().state.updatedAt || 0
 
 // The followed character's place at its last level-up: surely its own.
 let lastOwn = { charName: '', step: 0, stepStarts: {} as Record<string, number> }
 function remember () {
-  const st = props.config.state
-  lastOwn = { charName: st.charName, step: props.config.step, stepStarts: { ...(st.stepStarts ?? {}) } }
+  const st = P().state
+  lastOwn = { charName: st.charName, step: P().step, stepStarts: { ...(st.stepStarts ?? {}) } }
 }
 remember()
 
 function takeOver (c: SeenChar, at: number) {
-  const before = props.config.state
+  const before = P().state
   if (before.charName) others.set(before.charName, { charName: before.charName, className: before.className, level: before.level ?? 0 })
   others.delete(c.charName)
-  switchCharacter(props.config, c, resyncTo(route.value, before.areaId))
+  switchCharacter(P(), c, resyncTo(route.value, before.areaId))
   lastOther.value = others.size ? [...others.keys()].pop()! : ''
   streak = 0
   followedLevelAt = at
@@ -502,7 +533,7 @@ const lastOther = shallowRef('')
 const otherChar = computed(() => (lastOther.value ? others.get(lastOther.value) : undefined))
 
 function follow (c: SeenChar) {
-  const state = props.config.state
+  const state = P().state
   if (state.charName) {
     others.set(state.charName, { charName: state.charName, className: state.className, level: state.level ?? 0 })
   }
@@ -524,26 +555,34 @@ function applyLines (lines: LogLine[]) {
   }
   if (changed) {
     now.value = Date.now()
-    props.config.state.updatedAt = at
+    P().state.updatedAt = at
     // Log events arrive while the game has focus, when APT doesn't save config.
     saveConfig()
   }
 }
 
 // Catch up on what happened while the app was closed, then go live.
-followGameLog({
-  since: () => props.config.state.updatedAt,
-  onLines: (lines, live) => { caughtUp = live; applyLines(lines) },
-  onTail: (tail) => {
-    reportProblem('client-log', tail.path == null ? 'Client.txt not found, so the campaign tracker can\'t follow you. Set its path in Settings → General.' : null)
-  }
-})
+function startLog () {
+  followGameLog({
+    since: () => P().state.updatedAt,
+    onLines: (lines, live) => { caughtUp = live; applyLines(lines) },
+    onTail: (tail) => {
+      reportProblem('client-log', tail.path == null ? 'Client.txt not found, so the campaign tracker can\'t follow you. Set its path in Settings → General.' : null)
+    }
+  })
+}
+if (game.value) startLog()
+else {
+  loadCampaignGame(gameId)
+    .then(g => { game.value = g; startLog() })
+    .catch(e => { console.warn('[campaign] could not load the PoE 2 route', e) })
+}
 
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const parsed = parseHotkeyTarget(e.target)
   if (!parsed || parsed.wmId !== props.config.wmId) return
   if (parsed.action === 'card') dockRef.value?.togglePin()
-  else if (!props.config.state.asleep) move(parsed.action === 'next' ? 1 : -1)
+  else if (!P().state.asleep) move(parsed.action === 'next' ? 1 : -1)
   saveConfig()
 })
 

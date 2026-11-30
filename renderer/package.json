@@ -25,6 +25,7 @@
     "essence-data": "node scripts/build-essence-data.mjs",
     "unique-extras": "node scripts/build-unique-extras.mjs",
     "vault-data": "node scripts/build-vault-data.mjs",
+    "poe2-route": "node scripts/build-poe2-route.mjs",
     "poe2-wiki-data": "node scripts/build-poe2-wiki-data.mjs"
   },
   "dependencies": {
