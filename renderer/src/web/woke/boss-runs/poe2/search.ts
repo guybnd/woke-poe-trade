@@ -1,0 +1,31 @@
+// Ctrl+Space in PoE 2: Boss runs' boss cards (boss-cards.ts). A provider for
+// search/poe2/registry.ts; the table loads the first time the palette searches
+// in PoE 2.
+import { shallowRef } from 'vue'
+import { usePoeninja } from '@/web/background/Prices'
+import type { Lookup } from '../../search/lookups/types'
+import type { Poe2SearchProvider } from '../../search/poe2/registry'
+import type { Boss } from '../bosses'
+import { poe2BossLookup } from './boss-cards'
+import { loadPoe2BossRuns, poe2Prices } from './runtime'
+
+const table = shallowRef<Boss[] | null>(null)
+let started = false
+function lookup (): Lookup {
+  if (!table.value) {
+    if (!started) {
+      started = true
+      loadPoe2BossRuns().then(t => { table.value = t.bosses }, (e) => {
+        started = false
+        console.warn('[search] PoE 2 bosses did not load', e)
+      })
+    }
+    return () => []
+  }
+  const ninja = usePoeninja()
+  // Read here, so the cards follow new prices.
+  void ninja.updatedAt.value
+  return poe2BossLookup(table.value, poe2Prices(q => ninja.findPriceByQuery(q)).price)
+}
+
+export const provider: Poe2SearchProvider = { id: 'boss-runs', lookup }

@@ -28,25 +28,25 @@
         </div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Boss runs'" icon="maven" :updated="prices.snapshot.value?.ts ?? null" :fresh-min="40" :stale-min="180" width="68rem" max-height="80vh" :scroll="false">
+    <WPanel ref="panel" :title="config.wmTitle || 'Boss runs'" icon="maven" :updated="pricesTs" :fresh-min="40" :stale-min="180" width="68rem" max-height="80vh" :scroll="false">
       <template #toolbar>
-        <WSegmented v-model="config.tier" :options="tierOptions" />
+        <WSegmented v-if="!poe2" v-model="config.tier" :options="tierOptions" />
         <WSegmented v-model="config.sort" :options="sortOptions" />
-        <WChip clickable :active="!!config.skipThin" title="Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."
-          @click="config.skipThin = !config.skipThin"><i class="fas fa-exclamation-circle" /> Skip low confidence</WChip>
-        <WChip clickable :active="tradeBusy" title="Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."
+        <WChip v-if="!poe2" clickable :active="!!cfg.skipThin" title="Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."
+          @click="cfg.skipThin = !cfg.skipThin"><i class="fas fa-exclamation-circle" /> Skip low confidence</WChip>
+        <WChip v-if="!poe2" clickable :active="tradeBusy" title="Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."
           @click="searchTrade"><i :class="tradeBusy ? 'fas fa-spinner fa-spin' : 'fas fa-search'" /> Search trade</WChip>
       </template>
-      <template v-if="!prices.snapshot.value" #banner>
+      <template v-if="!havePrices" #banner>
         <WBanner tone="info">Waiting for poe.ninja prices.</WBanner>
       </template>
 
       <div :class="$style.layout">
         <!-- ranked list -->
-        <div v-if="!prices.snapshot.value" :class="$style.list"><WSkeleton :rows="9" /></div>
+        <div v-if="!havePrices" :class="$style.list"><WSkeleton :rows="9" /></div>
         <div v-else :class="$style.list" class="w-scroll">
           <div class="w-group-label">Profitable now</div>
-          <WListItem v-for="r in ranked.good" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="config.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
+          <WListItem v-for="r in ranked.good" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
             <span class="flex justify-between gap-2 w-full min-w-0">
               <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span><WChip v-if="r.estimated" title="Uses estimated drop chances, not measured kills">estimate</WChip></span>
               <span :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span></span>
@@ -56,7 +56,7 @@
           <div v-if="!ranked.good.length" class="w-faint text-xs" style="padding: 4px var(--w-pad);">Nothing in profit at these prices.</div>
           <template v-if="ranked.losing.length">
             <div class="w-group-label">Losing money</div>
-            <WListItem v-for="r in ranked.losing" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="config.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
+            <WListItem v-for="r in ranked.losing" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
               <span class="flex justify-between gap-2 w-full min-w-0">
                 <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span><WChip v-if="r.estimated" title="Uses estimated drop chances, not measured kills">estimate</WChip></span>
                 <span class="w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span></span>
@@ -65,7 +65,7 @@
             </WListItem>
           </template>
           <div v-if="ranked.noData.length" class="w-group-label">Needs data</div>
-          <WListItem v-for="r in ranked.noData" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="config.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
+          <WListItem v-for="r in ranked.noData" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
             <span class="flex justify-between gap-2 w-full min-w-0">
               <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc w-dim">{{ r.boss.name }}</span></span>
               <span class="w-faint text-xs flex items-center gap-1">entry <WPrice :chaos="r.entryMissing.length ? null : r.entry" :divine="divine" /></span>
@@ -120,7 +120,7 @@
                     <span v-item-tip="{ name: d.name, type: typeByName.get(d.name) }" class="w-trunc flex items-center gap-1">
                       <WIcon :src="art(d.name)" fallback="fas fa-gem" class="w-line-name" /><span class="w-trunc w-line-name">{{ d.name }}</span><span v-if="d.qty > 1" class="w-dim">×{{ d.qty }}</span>
                       <span v-if="!d.included && !d.tooRare" class="w-line-tag">left out</span>
-                      <WChip v-if="d.tooRare" :title="`Rarer than 1 in ${config.plannedRuns} runs`">rare</WChip>
+                      <WChip v-if="d.tooRare" :title="`Rarer than 1 in ${cfg.plannedRuns} runs`">rare</WChip>
                     </span>
                     <span class="text-right w-num" :class="d.rateSource === 'community' ? 'w-dim' : d.rateSource === 'none' ? 'w-faint' : d.rateSource === 'estimate' ? '' : 'w-accent'" :style="d.rateSource === 'estimate' ? 'color: var(--w-warn);' : ''" :title="rateTitle(d.rateSource)">{{ d.chance == null ? '?' : (d.rateSource === 'estimate' ? '~' : '') + pct(d.chance) }}</span>
                     <span class="flex items-center justify-end gap-1">
@@ -141,14 +141,14 @@
                     <span class="flex items-center gap-1 w-dim">poe.ninja <WPrice :chaos="editingRow.spread?.median" :divine="divine" /></span>
                     <WSegmented :model-value="editingRow.priceMode === 'min' ? 'median' : editingRow.priceMode ?? 'median'" :options="modeOptions" @update:model-value="setMode(editingRow.name, $event)" />
                     <label v-if="editingRow.priceMode === 'custom'" class="flex items-center gap-1 w-dim">Price
-                      <input class="w-input" type="number" min="0" :class="$style.input" style="width: 5rem;" :value="config.customPrices[editingRow.name] ?? ''" placeholder="chaos"
+                      <input class="w-input" type="number" min="0" :class="$style.input" style="width: 5rem;" :value="cfg.customPrices[editingRow.name] ?? ''" placeholder="chaos"
                         @change="setCustomPrice(editingRow.name, ($event.target as HTMLInputElement).value)">c
                     </label>
                     <WButton size="sm" icon="fas fa-external-link-alt" @click="openUnidSearch(editingRow.name)">Unidentified on trade</WButton>
                   </div>
                   </template>
-                  <div v-if="sel.excluded" class="text-xs w-dim" style="padding: 6px var(--w-pad) 0;">{{ sel.excluded }} {{ sel.excluded === 1 ? 'drop' : 'drops' }} left out of the loot<template v-if="config.plannedRuns"> (rarer than 1 in {{ config.plannedRuns }} runs, or switched off)</template>.</div>
-                  <div v-if="sel.entryMissing.length" class="text-xs" style="padding: 6px var(--w-pad) 0; color: var(--w-warn);">No price for {{ sel.entryMissing.join(', ') }}. Profit is hidden. <button type="button" class="w-accent hover:underline" @click="config.ownEntry = true">Count the entry as free</button></div>
+                  <div v-if="sel.excluded" class="text-xs w-dim" style="padding: 6px var(--w-pad) 0;">{{ sel.excluded }} {{ sel.excluded === 1 ? 'drop' : 'drops' }} left out of the loot<template v-if="cfg.plannedRuns"> (rarer than 1 in {{ cfg.plannedRuns }} runs, or switched off)</template>.</div>
+                  <div v-if="sel.entryMissing.length" class="text-xs" style="padding: 6px var(--w-pad) 0; color: var(--w-warn);">No price for {{ sel.entryMissing.join(', ') }}. Profit is hidden. <button type="button" class="w-accent hover:underline" @click="cfg.ownEntry = true">Count the entry as free</button></div>
                   <div class="text-xs w-faint flex items-center gap-2" style="padding: 6px var(--w-pad) 0;">
                     <span v-if="sel.kills >= OWN_RATE_KILLS">Using your own drop rates from {{ sel.kills }} logged kills</span>
                     <span v-else-if="sel.boss.source">Rates: {{ sel.boss.source.label }} · {{ sel.kills }} of {{ OWN_RATE_KILLS }} kills</span>
@@ -267,7 +267,8 @@ Prices are from poe.ninja. **Search trade** prices jewels from unidentified trad
                     <WPrice :chaos="entryPrice(e.name, e.qty)" :divine="divine" />
                   </template>
                 </div>
-                <div v-if="config.ownEntry" class="text-xs w-faint">Counted as free (you own them).</div>
+                <div v-if="cfg.ownEntry" class="text-xs w-faint">Counted as free (you own them).</div>
+                <div v-else-if="sel.boss.entryUnknown" class="text-xs w-faint">Not known yet.</div>
               </div>
               <WButton variant="primary" icon="fas fa-plus" @click="startLog">Log a kill</WButton>
             </div>
@@ -313,6 +314,9 @@ import { useTradePrices } from '../shared/unid-prices'
 import { OWN_RATE_KILLS } from './calc'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
+import { isPoe2Data } from '@/assets/data'
+import { gamePrefs } from './game-prefs'
+import type { Poe2BossRuns } from './poe2/runtime'
 
 const props = defineProps<{
   config: BossRunsWidget
@@ -348,11 +352,30 @@ const tierOptions = [{ value: 'all', label: 'All' }, { value: 'uber', label: 'Ub
 const sortOptions = [{ value: 'hour', label: 'Per hour' }, { value: 'run', label: 'Per run' }, { value: 'safe', label: 'Safest' }]
 
 const prices = usePriceIndex()
+// PoE 2: its own bosses, kills and settings (game-prefs.ts), and prices from
+// poe.ninja's PoE 2 rows, all loaded as a chunk PoE 1 never fetches.
+const poe2 = isPoe2Data()
+const cfg = computed(() => gamePrefs(props.config, poe2))
+const ninja = usePoeninja()
+const poe2Mod = shallowRef<typeof import('./poe2/runtime') | null>(null)
+const poe2Data = shallowRef<Poe2BossRuns | null>(null)
+if (poe2) {
+  import('./poe2/runtime')
+    .then(async m => { poe2Mod.value = m; poe2Data.value = await m.loadPoe2BossRuns() })
+    .catch(e => { console.warn('[boss-runs] PoE 2 bosses did not load', e) })
+}
+const havePrices = computed(() => poe2 ? ninja.updatedAt.value != null : !!prices.snapshot.value)
+const pricesTs = computed(() => poe2 ? ninja.updatedAt.value : prices.snapshot.value?.ts ?? null)
 // One divine rate in every window: live poe.ninja's, else the saved prices' (shared/price-row.ts).
-const liveRate = usePoeninja().xchgRate
+const liveRate = ninja.xchgRate
 const divine = computed(() => divineRate(liveRate.value, prices.snapshot.value?.divine))
 const tradePrices = useTradePrices()
 const px = computed(() => {
+  if (poe2) {
+    // Read here, so prices follow a new poe.ninja load.
+    void ninja.updatedAt.value
+    return poe2Mod.value ? poe2Mod.value.poe2Prices(q => ninja.findPriceByQuery(q)) : priceResolver([])
+  }
   const league = prices.snapshot.value?.league ?? ''
   return priceResolver(prices.snapshot.value?.items ?? [], name => tradePrices.get(league, name))
 })
@@ -368,15 +391,19 @@ function dropThin (d: { name: string, variant?: string, priceSource: string | nu
 // Bosses this arena can hold (shared/zone.ts), across every tier.
 const zone = useZone()
 const arenaBosses = computed(() => {
+  if (poe2) {
+    const ids = poe2Data.value?.arenas.get(zone.areaId) ?? []
+    return allBosses.value.filter(b => ids.includes(b.id)).map(b => evaluateBoss(b, cfg.value, px.value))
+  }
   const ids = zone.kind === 'boss' ? arenaBossIds(zone.areaId, zone.name) : []
-  return bossesAtLevel(BOSSES.filter(b => ids.includes(b.id)), zone.areaLevel).map(b => evaluateBoss(b, props.config, px.value))
+  return bossesAtLevel(BOSSES.filter(b => ids.includes(b.id)), zone.areaLevel).map(b => evaluateBoss(b, cfg.value, px.value))
 })
 
 // Trade lookups only on a click (Search trade): the opened boss's rolled
 // jewels and drops poe.ninja lacks. Until then, and on the icon's card,
 // poe.ninja's price stands, or a trade price looked up earlier.
 const onScreen = computed(() => props.config.wmWants === 'show' && wm.active.value)
-const tradeNames = computed(() => sel.value ? tradeWanted([sel.value.boss], sel.value.boss.id, props.config, px.value) : [])
+const tradeNames = computed(() => sel.value ? tradeWanted([sel.value.boss], sel.value.boss.id, cfg.value, px.value) : [])
 const tradeBusy = computed(() => tradeNames.value.some(n => tradePrices.pending(n)))
 function searchTrade () {
   const league = prices.snapshot.value?.league
@@ -387,7 +414,11 @@ function searchTrade () {
   if (!tradeNames.value.length) { toast('Nothing to look up for this boss'); return }
   tradePrices.request(league, rate, tradeNames.value)
 }
-watch(onScreen, (show) => { if (!show) tradePrices.stop() })
+watch(onScreen, (show) => {
+  if (!show) tradePrices.stop()
+  // PoE 2's prices load when asked (Prices.ts holds off repeats).
+  else if (poe2) ninja.queuePricesFetch()
+}, { immediate: poe2 })
 
 // Every shown boss's rolled uniques with no unidentified price yet: their
 // estimates leave them out until one click checks them all.
@@ -405,12 +436,12 @@ function checkVaries () {
 }
 
 // Nightmare (T17) map bosses depend on the fragments-a-kill setting.
-const fragsPerKill = computed(() => props.config.nightmareFrags ?? DEFAULT_FRAGMENTS_PER_KILL)
-const allBosses = computed(() => [...BOSSES, ...nightmareBosses(fragsPerKill.value)])
+const fragsPerKill = computed(() => cfg.value.nightmareFrags ?? DEFAULT_FRAGMENTS_PER_KILL)
+const allBosses = computed(() => poe2 ? poe2Data.value?.bosses ?? [] : [...BOSSES, ...nightmareBosses(fragsPerKill.value)])
 function setFragsPerKill (text: string, e: Event) {
   const n = Number(text.trim().replace(',', '.'))
   const rounded = Math.round(n * 10) / 10
-  if (Number.isFinite(rounded) && rounded > 0 && rounded <= 20) props.config.nightmareFrags = rounded
+  if (Number.isFinite(rounded) && rounded > 0 && rounded <= 20) cfg.value.nightmareFrags = rounded
   else (e.target as HTMLInputElement).value = String(fragsPerKill.value)
 }
 function estimateLabel (boss: Boss) {
@@ -421,8 +452,8 @@ function estimateLink (boss: Boss) {
 }
 
 const results = computed(() => allBosses.value
-  .filter(b => props.config.tier === 'all' || b.tier === props.config.tier)
-  .map(b => evaluateBoss(b, props.config, px.value)))
+  .filter(b => poe2 || props.config.tier === 'all' || b.tier === props.config.tier)
+  .map(b => evaluateBoss(b, cfg.value, px.value)))
 
 const luckById = computed(() => new Map(results.value.filter(r => r.ready).map(r => [r.boss.id, luck(r)])))
 
@@ -449,18 +480,18 @@ const CARD_DROPS = 8
 function openArenaBoss () {
   const here = arenaBosses.value
   if (!here.length) return
-  const pick = here.find(r => r.boss.id === props.config.selected) ??
+  const pick = here.find(r => r.boss.id === cfg.value.selected) ??
     here.find(r => r.drops.length) ?? here[0]
-  props.config.selected = pick.boss.id
+  cfg.value.selected = pick.boss.id
   if (props.config.tier !== 'all' && props.config.tier !== pick.boss.tier) props.config.tier = 'all'
   tab.value = 'drops'
 }
 
-const sel = computed(() => results.value.find(r => r.boss.id === props.config.selected) ?? results.value[0] ?? null)
+const sel = computed(() => results.value.find(r => r.boss.id === cfg.value.selected) ?? results.value[0] ?? null)
 const lk = computed(() => sel.value ? luckById.value.get(sel.value.boss.id) ?? null : null)
 
 const tab = shallowRef<'drops' | 'kills' | 'rates'>('drops')
-watch(() => props.config.selected, () => { logging.value = null })
+watch(() => cfg.value.selected, () => { logging.value = null })
 
 function subline (r: BossResult) {
   const l = luckById.value.get(r.boss.id)
@@ -489,22 +520,22 @@ function entryPrice (name: string, qty: number) {
 
 function setRunTime (id: string, text: string, e: Event) {
   const s = parseRunTime(text)
-  if (s) props.config.runSeconds[id] = s
+  if (s) cfg.value.runSeconds[id] = s
   else (e.target as HTMLInputElement).value = formatRunTime(sel.value!.runSeconds)
 }
 
 function setRate (id: string, drop: string, text: string) {
   const n = Number(text)
-  const rest = Object.fromEntries(Object.entries(props.config.rates[id] ?? {}).filter(([name]) => name !== drop))
+  const rest = Object.fromEntries(Object.entries(cfg.value.rates[id] ?? {}).filter(([name]) => name !== drop))
   if (text.trim() !== '' && Number.isFinite(n) && n >= 0) rest[drop] = Math.min(n, 100) / 100
-  props.config.rates[id] = rest
+  cfg.value.rates[id] = rest
 }
 
 const dropQuery = shallowRef('')
 const pickKey = (item: { type: string, name: string, variant?: string | null }) => `${item.type}|${item.name}|${item.variant ?? ''}`
 const dropResults = computed(() => prices.search(dropQuery.value))
 function addDrop (id: string, name: string, variant?: string) {
-  const list = props.config.extraDrops[id] ?? (props.config.extraDrops[id] = [])
+  const list = cfg.value.extraDrops[id] ?? (cfg.value.extraDrops[id] = [])
   if (!list.some(d => d.name === name)) list.push({ name, variant })
   dropQuery.value = ''
 }
@@ -531,10 +562,10 @@ function spreadTitle (d: DropRow) {
   return `${d.spread.count} poe.ninja ${d.spread.count === 1 ? 'row' : 'rows'}, ${Math.round(d.spread.min)}c to ${Math.round(d.spread.max)}c. ${ask}`
 }
 function toggleDrop (id: string, name: string, on: boolean, tooRare: boolean) {
-  const rest = Object.fromEntries(Object.entries(props.config.dropToggles[id] ?? {}).filter(([n]) => n !== name))
+  const rest = Object.fromEntries(Object.entries(cfg.value.dropToggles[id] ?? {}).filter(([n]) => n !== name))
   // Only store a choice that differs from the planned-runs rule.
   if (on === tooRare) rest[name] = on
-  props.config.dropToggles[id] = rest
+  cfg.value.dropToggles[id] = rest
 }
 // A drop as a shared profit line (ui/line-item.ts). Leave out is the old
 // On box; your price is My price (any drop, not just rolled ones).
@@ -548,10 +579,10 @@ function leaveDropOut (d: DropRow, out: boolean) {
 // A rolled one (with the price strip) goes to My price, and back to
 // poe.ninja's, as the menu says.
 function setMyDropPrice (d: DropRow, chaos: number | null) {
-  const custom = Object.fromEntries(Object.entries(props.config.customPrices).filter(([k]) => k !== d.name))
+  const custom = Object.fromEntries(Object.entries(cfg.value.customPrices).filter(([k]) => k !== d.name))
   if (chaos != null) custom[d.name] = chaos
-  props.config.customPrices = custom
-  if (d.priceMode != null) props.config.priceModes = { ...props.config.priceModes, [d.name]: chaos != null ? 'custom' : 'median' }
+  cfg.value.customPrices = custom
+  if (d.priceMode != null) cfg.value.priceModes = { ...cfg.value.priceModes, [d.name]: chaos != null ? 'custom' : 'median' }
 }
 const pricing = shallowRef<string | null>(null)
 const priceDraft = shallowRef<string | number>('')
@@ -581,13 +612,13 @@ function dropMenu (e: MouseEvent, d: DropRow) {
   openMenu(e, dropEntries(d), itemMenuHead({ name: d.name, type: typeByName.value.get(d.name) }, e) ?? undefined)
 }
 function setMode (name: string, mode: string) {
-  props.config.priceModes[name] = mode as PriceMode
+  cfg.value.priceModes[name] = mode as PriceMode
 }
 function setCustomPrice (name: string, text: string) {
   const n = Number(text)
-  const rest = Object.fromEntries(Object.entries(props.config.customPrices).filter(([k]) => k !== name))
+  const rest = Object.fromEntries(Object.entries(cfg.value.customPrices).filter(([k]) => k !== name))
   if (text.trim() !== '' && Number.isFinite(n) && n >= 0) rest[name] = n
-  props.config.customPrices = rest
+  cfg.value.customPrices = rest
 }
 function openUnidSearch (name: string) {
   const league = prices.snapshot.value?.league
@@ -617,7 +648,7 @@ const leagues = useLeagues()
 function saveKill () {
   if (!logging.value || !sel.value) return
   const id = sel.value.boss.id
-  const list = props.config.kills[id] ?? (props.config.kills[id] = [])
+  const list = cfg.value.kills[id] ?? (cfg.value.kills[id] = [])
   list.push({
     ts: Date.now(),
     drops: Object.entries(logging.value).map(([name, d]) => ({ name, variant: d.variant, qty: d.qty })),
@@ -626,7 +657,7 @@ function saveKill () {
   logging.value = null
 }
 function killsOf (id: string): KillRecord[] {
-  return props.config.kills[id] ?? []
+  return cfg.value.kills[id] ?? []
 }
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 
@@ -639,24 +670,24 @@ function art (name?: string) {
 
 // No "are you sure": delete now, offer Undo (P9).
 function deleteKill (id: string, index: number) {
-  const before = [...(props.config.kills[id] ?? [])]
-  props.config.kills[id] = before.filter((_k, i) => i !== index)
-  toast('Kill deleted', { anchor: panel.value?.el, undo: () => { props.config.kills[id] = before } })
+  const before = [...(cfg.value.kills[id] ?? [])]
+  cfg.value.kills[id] = before.filter((_k, i) => i !== index)
+  toast('Kill deleted', { anchor: panel.value?.el, undo: () => { cfg.value.kills[id] = before } })
 }
 
 function isExtraDrop (id: string, name: string) {
-  return props.config.extraDrops[id]?.some(d => d.name === name) ?? false
+  return cfg.value.extraDrops[id]?.some(d => d.name === name) ?? false
 }
 function removeDrop (id: string, name: string) {
-  const before = [...(props.config.extraDrops[id] ?? [])]
-  props.config.extraDrops[id] = before.filter(d => d.name !== name)
-  toast(`Removed ${name}`, { anchor: panel.value?.el, undo: () => { props.config.extraDrops[id] = before } })
+  const before = [...(cfg.value.extraDrops[id] ?? [])]
+  cfg.value.extraDrops[id] = before.filter(d => d.name !== name)
+  toast(`Removed ${name}`, { anchor: panel.value?.el, undo: () => { cfg.value.extraDrops[id] = before } })
 }
 
 function bossMenu (e: MouseEvent, r: BossResult) {
-  const open = (t: typeof tab.value) => () => { props.config.selected = r.boss.id; tab.value = t }
+  const open = (t: typeof tab.value) => () => { cfg.value.selected = r.boss.id; tab.value = t }
   openMenu(e, [
-    { label: 'Log a kill', icon: 'fas fa-plus', action: () => { props.config.selected = r.boss.id; nextTick(startLog).catch(() => {}) } },
+    { label: 'Log a kill', icon: 'fas fa-plus', action: () => { cfg.value.selected = r.boss.id; nextTick(startLog).catch(() => {}) } },
     { label: 'Drops', icon: 'fas fa-gem', action: open('drops') },
     { label: 'My kills', icon: 'fas fa-skull', action: open('kills') },
     { label: 'Rates & sources', icon: 'fas fa-percent', action: open('rates') },
@@ -668,7 +699,7 @@ function killMenu (e: MouseEvent, id: string, index: number) {
   openMenu(e, [{ label: 'Remove kill', icon: 'fas fa-trash', danger: true, action: () => deleteKill(id, index) }])
 }
 function killValue (kill: KillRecord) {
-  return kill.drops.reduce((n, d) => n + (killDropPrice(d, px.value, props.config) ?? 0) * d.qty, 0)
+  return kill.drops.reduce((n, d) => n + (killDropPrice(d, px.value, cfg.value) ?? 0) * d.qty, 0)
 }
 
 // The icon's right-click menu.
