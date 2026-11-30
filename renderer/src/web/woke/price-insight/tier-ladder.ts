@@ -31,7 +31,7 @@ onSharedDataChange(() => { data = null })
 export async function tierDataSoon (waitMs = 400): Promise<TierData | null> {
   if (data) return data
   // PoE 2 reads its own tiers (poe2db's), in its own chunk.
-  const load = isPoe2Data() ? import('./poe2-tier-data').then(m => m.loadPoe2TierData()) : loadModTiers()
+  const load = isPoe2Data() ? import('./poe2/tier-data').then(m => m.loadPoe2TierData()) : loadModTiers()
   const job = load.then(d => { data = d; return d })
   return await Promise.race([job, new Promise<null>(resolve => setTimeout(() => resolve(null), waitMs))])
 }
