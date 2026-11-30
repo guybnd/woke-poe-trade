@@ -112,7 +112,7 @@
           <!-- Guy's H4 + I3 (2026-11-30): the section's settings are two icons that show on hover; one that's set stays lit. -->
           <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.enter.stop @keydown.space.stop>
             <button type="button" class="w-icon-btn" :class="{ [$style.lit]: !!c.cats[g.cat.id], [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"
-              :title="`Look: ${g.cat.name}'s colour, map icon and beam${c.cats[g.cat.id] ? ' (custom)' : ''}`" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
+              :title="`Look: ${g.cat.name}'s colour, map icon and beam${c.cats[g.cat.id] ? ' (custom)' : ''}`" :data-goto-spot="g.cat.id === 'orbs' ? 'section-look' : undefined" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
             <button type="button" class="w-icon-btn" :class="{ [$style.lit]: secCustom(g.cat.id), [$style.act]: panelIs(g.cat.id, 'steps') }" :aria-label="`Customize ${g.cat.name}`" :aria-expanded="panelIs(g.cat.id, 'steps')"
               :title="secCustom(g.cat.id) ? `Customize (custom: ${secCustomText(g.cat.id)})` : 'Customize'" :data-custom="secCustom(g.cat.id) ? '' : undefined" data-currency-cat-customize
               :data-goto-spot="g.cat.id === 'orbs' ? 'section-steps' : undefined" @click="openPanel(g.cat.id, 'steps')"><i class="fas fa-sliders-h" aria-hidden="true" /></button>
@@ -158,6 +158,9 @@
             <option v-for="col in POE_COLOURS" :key="col" :value="col" :style="{ color: col.toLowerCase() }">● {{ col }}</option>
           </select>
           <button v-if="c.cats[g.cat.id]" type="button" class="w-icon-btn" :title="`${g.cat.name} back to its own colours`" :aria-label="`Reset ${g.cat.name} colours`" @click="setCatLook(g.cat.id, null)"><i class="fas fa-undo" /></button>
+          <!-- Size, edge, ground, sound and beam too (Guy 2026-11-30, full section looks). -->
+          <LookBox v-if="g.cat.id !== 'mapnormal'" :class="$style.secLookBox" :base="secLookBase(g.cat.id, g.sample?.conds)" :after="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" :look="c.cats[g.cat.id]" :text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}`" back-to="its own colours"
+            data-currency-cat-look-box @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
           <StepRuler v-if="g.cat.id !== 'gold'" toggles :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}"
@@ -264,6 +267,8 @@ import { countOf } from './store'
 import { sectionIcon } from './section-icons'
 import { SECTION_MODES } from './section-modes'
 import LabelPreview from './LabelPreview.vue'
+import LookBox from './LookBox.vue'
+import type { FilterCondition } from './parse'
 import StyleEditor from './StyleEditor.vue'
 import StepRuler from './StepRuler.vue'
 import BiasSlider from './BiasSlider.vue'
@@ -694,6 +699,11 @@ function setStepLook (s: number, p: StylePatch | null) {
   c.value.steps = next
 }
 // Category colours: the colour, the map icon's shape and the icon and beam colour.
+// A section's look without its own patch (the look box's "before").
+function secLookBase (id: string, conds?: FilterCondition[]): StylePatch {
+  const cats = Object.fromEntries(Object.entries(c.value.cats).filter(([k]) => k !== id))
+  return currencyFullLook(2, id, { ...c.value, cats }, { conds })
+}
 function setCatLook (id: string, p: StylePatch | null) {
   const next = Object.fromEntries(Object.entries(c.value.cats).filter(([k]) => k !== id))
   if (p) next[id] = { ...c.value.cats[id], ...p }
@@ -925,6 +935,7 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .subFold { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
 .subName { font-size: var(--w-fs-sm); color: #d8c89c; min-width: 5.5rem; }
 .rowBody { margin: 2px 0 6px 26px; padding: 6px 8px; border-left: 2px solid var(--w-gold); background: var(--w-panel-2); }
+.secLookBox { flex-basis: 100%; }
 .whole { display: inline-flex; align-items: center; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-xs); }
 .sel2 { max-width: 7.5rem; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: inherit; padding: 0 4px; }
 .minLab { color: #e2d3ad; font-size: var(--w-fs-sm); }

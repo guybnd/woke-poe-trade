@@ -1523,6 +1523,30 @@ test('Currency weights: Alt + F, By price estimate on an item beats the section 
   await expect(chip).toContainText('Always show')
 })
 
+// Full section looks (Guy 2026-11-30): with the rule path on the section, the
+// palette edits the section's look in place, for every item in it.
+test('Currency weights: Alt + F, the look box on a section edits the section look', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  await card.locator('[data-currency-card-level="sec"]').click()
+  await card.locator('[data-currency-card-look]').click()
+  const box = card.locator('[data-currency-card-sec-look]')
+  await expect(box).toBeVisible()
+  await expect(box).toContainText('every item in Orbs')
+  await box.locator('[data-look-box-size]').fill('24')
+  await expect(box.locator('[data-look-box-reset]')).toBeEnabled()
+  await expect(card.locator('[data-currency-card-look]')).toHaveClass(/flagOn/)
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved ·')
+  await overlay.snap('alt f, section look box')
+  await box.locator('[data-look-box-reset]').click()
+  await expect(box.locator('[data-look-box-reset]')).toBeDisabled()
+})
+
 test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
   test.slow()
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))

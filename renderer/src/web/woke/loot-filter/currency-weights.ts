@@ -1349,6 +1349,19 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     out.effect = { color, temp: true }
     if (own.sound === undefined) out.sound = { id: '3', volume: 250 }
   }
+  // The section's own look (Guy 2026-11-30, full section looks): its size,
+  // edge, ground, sound and beam on every step from Small to Big; its text
+  // colour and map icon tint the steps above. Tink stays Tink. An item's own
+  // look still goes on top of this.
+  const sec = c.cats[cat]
+  if (sec && step < 5) {
+    if (sec.fontSize != null) out.fontSize = sec.fontSize
+    if (sec.border !== undefined) out.border = sec.border
+    if (sec.background) out.background = sec.background
+    if (sec.sound !== undefined && !(cat === 'gold' && c.goldSound === false)) out.sound = sec.sound
+    if (sec.effect !== undefined) out.effect = sec.effect
+    if (sec.icon === null) out.icon = null
+  }
   return out
 }
 
