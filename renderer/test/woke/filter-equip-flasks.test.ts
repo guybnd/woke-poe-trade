@@ -1,6 +1,5 @@
 // Flasks on the Equipment tab (Guy's F1, 2026-11-27): base rank × quality ×
 // item level, on Rare weights' line and steps.
-import { FLASK_Q_DEFAULT } from '@/web/woke/loot-filter/weight-settings'
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -8,7 +7,7 @@ import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { applyFlasks, flaskStep, flaskWeight } from '@/web/woke/loot-filter/flask-weights'
 import { WEIGHT_TYPE, defaultWeights } from '@/web/woke/loot-filter/weights'
-import { normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
+import { FLASK_Q_DEFAULT, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { neverSink } from '../helpers/neversink'
 
 const SEMI = neverSink('2-SEMI-STRICT')
