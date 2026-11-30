@@ -536,7 +536,7 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
 
   // Go to rule opens the Rare weights tab.
   await page.locator('[data-score-go]').click()
-  await expect(page.getByText(/\d+ of \d+ shown/).first()).toBeVisible()
+  await expect(page.locator('[data-gear-preview-tab]')).toContainText(/\d+ of \d+/)
   await expect(page.getByRole('button', { name: /^Line: / })).toBeVisible()
   // Dragging the line only previews; the setting changes on release.
   const line = page.getByRole('button', { name: /^Line: / })
@@ -552,9 +552,15 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   const gearStrict = page.locator('[data-gear-strictness]')
   await expect(gearStrict.getByRole('slider', { name: 'Strictness' })).toBeVisible()
   await expect(gearStrict.locator('[data-gear-line-bias]')).toHaveText(/^as Strictness [+-]\d+$/)
-  await expect(page.getByText('Your ranks')).toBeVisible()
+  // Guy's S5: one screen, the competing marks in one box, the drops in a side panel.
+  await expect(page.locator('[data-weights-own-ranks]')).toBeVisible()
+  await expect(page.locator('[data-gear-marks]')).toContainText('Best one counts')
   await page.waitForTimeout(800)
   await overlay.snap('rare weights tab')
+  await page.locator('[data-gear-preview-tab]').click()
+  await expect(page.locator('[data-gear-preview] [data-drop]').first()).toBeVisible()
+  await page.locator('[data-gear-preview] [data-drop]').first().hover()
+  await overlay.snap('rare weights tab, drops preview')
   // A test drop's rank chip opens a menu (Guy's pick A); a stray right-click
   // changes nothing, and the rank changes only once one is picked.
   const chip = page.locator('[data-rank-pick]').first()
