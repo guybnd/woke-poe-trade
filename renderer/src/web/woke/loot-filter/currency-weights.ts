@@ -179,6 +179,8 @@ export interface CurrencyItem {
   // An odd item poe.ninja has no price for at all (Facetor's Lens, Imprint,
   // Scrying Orb): it shows at least Small (Guy 2026-11-27).
   free?: boolean
+  // Hides from this strictness level up until you set a step or price.
+  offFrom?: number
   // No price now or last league: `chaos` is only a placeholder, shown as
   // "no price" (Guy's price audit, 2026-11-28).
   none?: true
@@ -653,7 +655,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     }
   }
   // A row of conditions with a guess or a fixed step (jewels, special gear).
-  const setRow = (r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, bts: string[], conds: FilterCondition[] }, type: string, bt: string) => {
+  const setRow = (r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, offFrom?: number, bts: string[], conds: FilterCondition[] }, type: string, bt: string) => {
     const own = edits[r.name]?.price
     seen.set(r.name, {
       name: r.name,
@@ -667,6 +669,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       full: 1,
       ...(r.fixed != null ? { fixed: r.fixed } : {}),
       ...(r.floor ? { floor: r.floor } : {}),
+      ...(r.offFrom != null ? { offFrom: r.offFrom } : {}),
       bt,
       bts: [...r.bts],
       conds: r.conds.map(x => ({ ...x, values: [...x.values] }))
@@ -876,6 +879,10 @@ export function shownLevel (c: Pick<CurrencySettings, 'mult'>, strictness: strin
 // The min price a slot of the inventory has to be worth to show, by level
 // (Guy's pick F1, 2026-11-29): 0.2c at Semi-strict, about ×2.1 a level, so
 // at Uber plus a 1x1 shows from 4c and a 2x4 unique from 32c.
+// What a guessed price counts as at least (Guy 2026-11-30: unpriced = 1c).
+export const EST_MIN = 1
+// The level small gold piles hide from: Very strict.
+export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
@@ -910,7 +917,11 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
   if (c.slotV === 1) {
     const k = slotMult(shownLevel(c, strictness))
     const g = c.mult ?? strictMult(levelOf(strictness))
-    return { ...c, sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold: g === 1 ? c.gold : c.gold.map(v => Math.max(1, Math.round(v * g))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
+    const gold = g === 1 ? [...c.gold] : c.gold.map(v => Math.max(1, Math.round(v * g)))
+    // Small gold piles hide from Very strict up (Guy 2026-11-30): Small is
+    // squeezed out, so a pile under Normal's size hides.
+    if (shownLevel(c, strictness) >= GOLD_SMALL_OFF_FROM) gold[0] = gold[1]
+    return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
   }
   const m = c.mult ?? strictMult(levelOf(strictness))
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
@@ -1007,6 +1018,8 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // Always; Always shows every pile at least Small.
   const mode = itemMode(c, it)
   if (mode === 'off' && e?.supply !== 1 && !e?.min) return [null, null, null, null, null]
+  // A plain row that hides from a strictness level (rare jewels from Uber).
+  if (it.offFrom != null && c.level != null && c.level >= it.offFrom && e?.step == null && e?.price == null && e?.supply == null && !e?.min) return [null, null, null, null, null]
   const fx = fixedOf(it, e, mode)
   if (fx != null && !(fx === 0 && mode === 'always')) return [1, 2, 3, 4, 5].map(s => s === fx ? 1 : null)
   const cut = sizeCutNow(it, c)
@@ -1014,10 +1027,12 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   const out = it.type === 'gold' ? [...c.gold] as Array<number | null> : stepStarts(c, it.cat).map(at => minStack(worth, at, c.from[1]))
   // Per slot: under the min price a slot, no step shows (a 2x3 needs 6 times
   // Small's price), whatever its price says.
-  // A guess (no price yet) is held to the line before Strictness at most.
+  // A guess (no price yet, or a thin one) counts as at least 1c (Guy
+  // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
+  // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
   // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
-  if (c.slotV === 1 && it.est && c.estLine != null && it.type !== 'gold' && it.type !== 'maps') {
-    const at = minStack(worth, stepStarts({ ...c, line: c.estLine }, it.cat)[0], c.from[1])
+  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < EST_MIN) {
+    const at = minStack({ ...worth, chaos: EST_MIN }, stepStarts(c, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }
   // A guessed price never hides an item for its size, and a unique base is
@@ -1028,7 +1043,9 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
     const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
-  const supply = e?.supply ?? (it.free || mode === 'always' ? 1 : null)
+  // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
+  // at least Small while 1c clears the line, and hides past it.
+  const supply = e?.supply ?? (mode === 'always' || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)

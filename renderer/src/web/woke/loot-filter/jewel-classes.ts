@@ -50,6 +50,9 @@ export interface JewelRow {
   // turned off, until you set a step or price (fractured jewels: Guy
   // 2026-11-28, "should have a always on default").
   floor?: CStep
+  // Hides from this strictness level up (5: Uber strict) until you set a
+  // step or price (Guy 2026-11-30: rare jewels hide from Uber strict).
+  offFrom?: number
   conds: FilterCondition[]
 }
 
@@ -78,14 +81,14 @@ export const JEWEL_ROWS: JewelRow[] = [
   { cat: 'jewabyss', name: 'Rare abyss jewel, corrupted', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 5, fixed: 3, conds: [RARE, cnd('Corrupted', '', ['True'])] },
   { cat: 'jewabyss', name: 'Magic abyss jewel with a corrupted implicit', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 1.5, fixed: 2, conds: [MAGIC, IMPLICIT] },
   { cat: 'jewabyss', name: 'Rare abyss jewel, item level 86+', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 1.5, fixed: 2, conds: [RARE, ilvl('>=', 86)] },
-  { cat: 'jewabyss', name: 'Rare abyss jewel, item level 82-85', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.5, fixed: 1, conds: [RARE, ilvl('>=', 82), ilvl('<=', 85)] },
-  { cat: 'jewabyss', name: 'Rare abyss jewel, item level under 82', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.1, fixed: 1, conds: [RARE, ilvl('<', 82)] },
-  { cat: 'jewabyss', name: 'Magic or white abyss jewel, item level 86+', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.4, fixed: 1, conds: [LOW, ilvl('>=', 86)] },
-  { cat: 'jewabyss', name: 'Magic or white abyss jewel, item level under 86', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.1, fixed: 1, conds: [LOW, ilvl('<', 86)] },
+  { cat: 'jewabyss', name: 'Rare abyss jewel, item level 82-85', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.5, fixed: 1, offFrom: 5, conds: [RARE, ilvl('>=', 82), ilvl('<=', 85)] },
+  { cat: 'jewabyss', name: 'Rare abyss jewel, item level under 82', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.1, fixed: 1, offFrom: 5, conds: [RARE, ilvl('<', 82)] },
+  { cat: 'jewabyss', name: 'Magic or white abyss jewel, item level 86+', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.4, fixed: 1, offFrom: 5, conds: [LOW, ilvl('>=', 86)] },
+  { cat: 'jewabyss', name: 'Magic or white abyss jewel, item level under 86', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 0.1, fixed: 1, offFrom: 5, conds: [LOW, ilvl('<', 86)] },
   { cat: 'jewplain', name: 'Rare jewel with a corrupted implicit', cls: 'Jewels', bts: PLAIN_BASES, guess: 5, fixed: 3, conds: [RARE, IMPLICIT] },
   { cat: 'jewplain', name: 'Magic jewel with a corrupted implicit', cls: 'Jewels', bts: PLAIN_BASES, guess: 1.5, fixed: 2, conds: [MAGIC, IMPLICIT] },
-  { cat: 'jewplain', name: 'Rare jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 0.5, fixed: 1, conds: [RARE] },
-  { cat: 'jewplain', name: 'Magic or white jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 0.1, fixed: 1, conds: [LOW] }
+  { cat: 'jewplain', name: 'Rare jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 0.5, fixed: 1, offFrom: 5, conds: [RARE] },
+  { cat: 'jewplain', name: 'Magic or white jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 0.1, fixed: 1, offFrom: 5, conds: [LOW] }
 ]
 
 // NeverSink's jewel rules; ours go above the first of them.
