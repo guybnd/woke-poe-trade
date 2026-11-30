@@ -118,7 +118,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, stepFor, stepOf, termsOf, weightOf } from './weights'
+import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, stepFor, stepOf, termsOf, weightOf } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -204,7 +204,7 @@ const view = computed<View | null>(() => {
   const idr = idItem.value
   if (idr && affixTable.value) {
     const need = dragLine.value != null ? fromPoints(dragLine.value) : lineNow.value
-    const m = w.value.mult
+    const m = liveMult(w.value)
     const bonus: WeightKey = idr === 'Rare' ? 'idr' : 'idm'
     const mods = itemMods(affixTable.value, props.facts.itemClass!, props.facts.explicitModNames, driverSeed.value, m)
     const modsW = mods.reduce((x, d) => x * (d.key ? m[d.key] : 1), 1)
@@ -230,7 +230,7 @@ const view = computed<View | null>(() => {
   if (got.value) {
     const { it } = got.value
     const need = dragLine.value != null ? fromPoints(dragLine.value) : lineNow.value
-    const ws = { mult: w.value.mult, need, always: w.value.always, loud: w.value.loud }
+    const ws = { mult: liveMult(w.value), need, always: w.value.always, loud: w.value.loud, off: w.value.off }
     const counted = new Set(countedTerms(it, ws.mult))
     const rows: Row[] = termsOf(it).filter(k => !RANK_SET.has(k)).map(key => {
       const counts = counted.has(key)
