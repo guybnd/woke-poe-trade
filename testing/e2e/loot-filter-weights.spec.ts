@@ -556,10 +556,10 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
 
   // Go to rule opens the Rare weights tab.
   await page.locator('[data-score-go]').click()
-  await expect(page.getByText(/\d+ of \d+ shown/).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Line: / })).toBeVisible()
+  await expect(page.locator('[data-gear-preview-tab]')).toContainText(/\d+ of \d+/)
+  await expect(page.getByRole('slider', { name: /^Line: / })).toBeVisible()
   // Dragging the line only previews; the setting changes on release.
-  const line = page.getByRole('button', { name: /^Line: / })
+  const line = page.getByRole('slider', { name: /^Line: / })
   const before = await line.getAttribute('aria-label')
   const box = (await line.boundingBox())!
   // Grabbed by its label: a step's name can sit over the handle's foot.
@@ -572,9 +572,15 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   const gearStrict = page.locator('[data-gear-strictness]')
   await expect(gearStrict.getByRole('slider', { name: 'Strictness' })).toBeVisible()
   await expect(gearStrict.locator('[data-gear-line-bias]')).toHaveText(/^as Strictness [+-]\d+$/)
-  await expect(page.getByText('Your ranks')).toBeVisible()
+  // Guy's S5: one screen, the competing marks in one box, the drops in a side panel.
+  await expect(page.locator('[data-weights-own-ranks]')).toBeVisible()
+  await expect(page.locator('[data-gear-marks]')).toContainText('Best one counts')
   await page.waitForTimeout(800)
   await overlay.snap('rare weights tab')
+  await page.locator('[data-gear-preview-tab]').click()
+  await expect(page.locator('[data-gear-preview] [data-drop]').first()).toBeVisible()
+  await page.locator('[data-gear-preview] [data-drop]').first().hover()
+  await overlay.snap('rare weights tab, drops preview')
   // A test drop's rank chip opens a menu (Guy's pick A); a stray right-click
   // changes nothing, and the rank changes only once one is picked.
   const chip = page.locator('[data-rank-pick]').first()
@@ -606,15 +612,17 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await qs.getByRole('button', { name: /rank:/ }).click()
   await page.getByRole('menuitemradio', { name: /^Don't care/ }).click()
   await expect(qs.getByRole('button', { name: /rank: Don't care/ })).toBeVisible()
-  // Flasks have their own line: a Good flask shows at item level 85.
+  // Guy's F3: flasks in Rare gear's words, every chart cell drawn as its label.
+  // A Rank 2 flask shows (Small) with no quality or item level.
   const ruby = page.locator('[data-equip-flask="Ruby Flask"]')
-  await expect(ruby).toContainText('Small')
+  await expect(ruby.locator('[data-flask-cell][data-step="1"]').first()).toBeVisible()
+  await expect(page.locator('[data-flask-quality]')).toBeVisible()
   await overlay.snap('equipment tab, flasks')
   // Tinctures: the same table, a row per tincture base, each with its icon.
   await page.locator('[data-equip-class="tinctures"]').click()
   const oak = page.locator('[data-equip-flask="Oakbranch Tincture"]')
   await expect(oak).toBeVisible()
-  await expect(oak.getByRole('button', { name: /rank: Good/ })).toBeVisible()
+  await expect(oak.getByRole('button', { name: /rank: Rank 2/ })).toBeVisible()
   await overlay.snap('equipment tab, tinctures')
   // Base ranks is Equipment's section while Equipment shows; the top tab goes.
   await page.locator('[data-equip-class="ranks"]').click()

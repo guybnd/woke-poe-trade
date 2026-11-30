@@ -144,7 +144,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // The line where Strictness puts it (Guy's A, 2026-11-29).
   const weights = applyWeights(next, withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), weightBases, cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
-  applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid')
+  applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
   // Currency weights (beta) the same way: above everything NeverSink has.
   const currency = applyCurrency(next, migrated.currency, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices)
   // Maps under the Loot tab's tier slider hide.

@@ -24,3 +24,6 @@ export function takeRanksAsk (reader: keyof typeof seen): boolean {
 // when it's asked within a few seconds.
 export const rareLegendAsk = ref(0)
 export function askRareLegend () { rareLegendAsk.value = Date.now() }
+// What's new › Identified mods: the Gear page shows its cards.
+export const gearScoreAsk = ref(0)
+export function askGearScore () { gearScoreAsk.value = Date.now() }

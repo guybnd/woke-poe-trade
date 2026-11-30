@@ -5,11 +5,12 @@
     :title="title" @click="emit('search')">
     <span :class="$style.label">Base</span>
     <span :class="$style.value">{{ priceText }}</span>
-    <img :class="$style.coin" :src="row.price.currency === 'div' ? '/images/divine.png' : '/images/chaos.png'" :alt="row.price.currency">
+    <img :class="$style.coin" :src="priceCoin(row.price.currency)" :alt="row.price.currency">
   </button>
 </template>
 
 <script setup lang="ts">
+import { priceCoin } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'

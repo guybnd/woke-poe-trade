@@ -1,8 +1,8 @@
 <template>
   <!-- A number to click and type over (Guy 2026-11-30: the app's dotted
        underline, not a box): Enter or leaving saves, Esc puts it back. -->
-  <span :class="$style.wrap"><input ref="el" :value="value" type="number" :min="min" :step="step" :aria-label="label" :title="title" :class="$style.num" :style="{ width: `${Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
-    @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
+  <span :class="[$style.wrap, { [$style.plus]: signed && value > 0 }]"><input ref="el" :value="value" type="number" :min="signed ? undefined : min" :step="step" :aria-label="label" :title="title" :class="[$style.num, { [$style.left]: signed }]" :style="{ width: `${Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
+    @input="el && (el.dataset.touched = '1')" @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
 </template>
 
 <script setup lang="ts">
@@ -16,8 +16,12 @@ const props = withDefaults(defineProps<{
   min?: number
   step?: number | 'any'
   title?: string
-}>(), { unit: '', min: 0.01, step: 'any', title: undefined })
-const emit = defineEmits<{ set: [n: number] }>()
+  // Points: any number, zero and negatives too.
+  signed?: boolean
+  // An emptied box sends clear (ordered rows: back to the step before).
+  clearable?: boolean
+}>(), { unit: '', min: 0.01, step: 'any', title: undefined, signed: false, clearable: false })
+const emit = defineEmits<{ set: [n: number], clear: [] }>()
 const el = ref<HTMLInputElement | null>(null)
 let cancelled = false
 function cancel () {
@@ -32,12 +36,17 @@ function commit () {
   const keep = cancelled
   cancelled = false
   box.value = String(props.value)
+  if (!keep && props.clearable && typed === '' && box.dataset.touched) { delete box.dataset.touched; emit('clear'); return }
+  delete box.dataset.touched
   // Only what was typed over: a click away leaves it as it was.
-  if (!keep && typed && typed !== String(props.value) && Number.isFinite(n) && n > 0) emit('set', n)
+  if (!keep && typed && typed !== String(props.value) && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
 }
 </script>
 
 <style module>
+.plus::before { content: '+'; }
+/* Points: the sign hugs the number. */
+.num.left { text-align: left; }
 .wrap { display: inline-flex; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .num {
   background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: right; cursor: text;

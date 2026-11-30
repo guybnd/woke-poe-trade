@@ -12,6 +12,8 @@ export interface FakeHost {
   // Holds the next write until released, to line up two saves.
   writeGate: Promise<void> | null
   writeFails: number
+  // Say whether a write made a new file, as the app does.
+  reportCreated: boolean
   // The app's keyed documents (doc-get / doc-put), by "collection/key".
   docs: Map<string, unknown>
   request: (name: string, args: Record<string, unknown>) => Promise<unknown>
@@ -27,6 +29,7 @@ export function fakeHost (): FakeHost {
     writes: [],
     writeGate: null,
     writeFails: 0,
+    reportCreated: false,
     docs: new Map(),
     async request (name, args) {
       switch (name) {
@@ -48,9 +51,10 @@ export function fakeHost (): FakeHost {
             host.writeFails--
             throw new Error('EPERM: the game has the file open')
           }
+          const created = !host.files.has(String(args.name))
           host.files.set(String(args.name), String(args.text))
           host.writes.push({ name: String(args.name), text: String(args.text) })
-          return { path: String(args.name) }
+          return host.reportCreated ? { path: String(args.name), created } : { path: String(args.name) }
         }
         case 'ns-read': {
           const text = host.neversink.get(`${String(args.version)}/${String(args.style ?? '')}/${String(args.level)}`)
