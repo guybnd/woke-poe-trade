@@ -10,7 +10,7 @@ import { appPrefs, canRestartApp, restartApp, setAppPrefs } from './app-prefs'
 import type { AppPrefs } from './app-prefs'
 import { findGameLogs } from './game-log-finder'
 import { migration } from './user-data'
-import { activeGame } from './game'
+import { activeGame, isGame } from './game'
 import { registerWokeHandler } from './index'
 import { dismissCrashes, noteRendererError, noteUiTrace, openCrashFolder, openReport, pendingCrash } from './crash-reports'
 import { openWebLink } from './web-guard'
@@ -102,7 +102,10 @@ function prefsView () {
 }
 
 export function initSetup (appUpdater: AppUpdater) {
-  registerWokeHandler('setup-game-logs', async () => await findGameLogs())
+  // The setup window's Game step asks for each game's logs ({ game }).
+  // quick: only where the PC says the game is (no drive sweep).
+  registerWokeHandler('setup-game-logs', async (args: { game?: unknown, quick?: unknown } | null | undefined) =>
+    await findGameLogs({ ...(isGame(args?.game) ? { game: args.game } : {}), quick: args?.quick === true }))
   registerWokeHandler('setup-browse-log', async () => {
     const opts: Electron.OpenDialogOptions = {
       title: 'Find Client.txt (in the game folder, under logs)',
@@ -126,6 +129,9 @@ export function initSetup (appUpdater: AppUpdater) {
   })
   registerWokeHandler('setup-open', async () => { openSetupWindow(); return true })
   registerWokeHandler('app-restart', async () => { restartApp(); return true })
+  // The setup window's Game step: start again for the game picked there, with
+  // setup open again on it.
+  registerWokeHandler('setup-restart', async () => { restartApp(['--setup']); return true })
   registerWokeHandler('update-check', async () => await appUpdater.checkNow())
   // Going back to the previous release (Settings › About).
   registerWokeHandler('rollback-state', async () => await appUpdater.rollbackState())

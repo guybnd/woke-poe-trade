@@ -28,10 +28,12 @@
         :filters="itemFilters" />
       <woke-base-ninja-chip v-if="item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
-    <woke-map-strip :item="item" :stats="itemStats" :filters="itemFilters" :worth="isNightmareMap" :add-mods="!presets.some(p => p.active && p.id === 'filters.preset_bulk')" class="mb-2">
+    <woke-map-strip v-if="!isPoe2" :item="item" :stats="itemStats" :filters="itemFilters" :worth="isNightmareMap" :add-mods="!presets.some(p => p.active && p.id === 'filters.preset_bulk')" class="mb-2">
       <!-- woke: a Nightmare Map's worth sits under the map section (Guy's pick A, 2026-11-21). -->
       <template v-if="isNightmareMap" #worth><woke-nightmare-strip :item="item" /></template>
     </woke-map-strip>
+    <!-- woke: PoE 2 waystones and precursor tablets (map-mods/poe2, its own chunk). -->
+    <woke-poe2-map-strip v-if="poe2MapItem" :item="item" class="mb-2" />
     <!-- woke: a Valdo map: Void and Reward for the trade search, and its mods. -->
     <woke-valdo-strip v-if="item.mapCompletionReward" :item="item" :stats="itemStats" :filters="itemFilters" class="mb-2" />
     <!-- woke: the gem's other versions with poe.ninja prices; a row searches trade only when clicked. -->
@@ -167,6 +169,7 @@ import { provideCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
 import { WTabs } from '@/web/woke/ui'
 import { CATEGORY_TO_TRADE_ID, createTradeRequest } from './trade/pathofexile-trade'
 import { forActiveGame, tradeSitePath } from './trade/poe2-trade'
+import { isPoe2Data } from '@/assets/data'
 import { rawClone } from '@/web/woke/raw-clone'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 // woke: loaded with the first search, not at startup (the startup JS budget).
@@ -190,6 +193,7 @@ export default defineComponent({
   components: {
     // woke: lazy, so the map strip and its checks stay out of the startup bundle.
     WokeMapStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/MapModStrip.vue')),
+    WokePoe2MapStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/poe2/Poe2Strip.vue')),
     WokeListedPriceBar: defineAsyncComponent(() => import('@/web/woke/net-worth/ListedPriceBar.vue')),
     WokeValdoStrip: defineAsyncComponent(() => import('@/web/woke/valdo/ValdoStrip.vue')),
     // Loads when the Flip tab is first opened.
@@ -638,8 +642,13 @@ export default defineComponent({
       // A ticked stat makes the next search an item search, which the card doesn't offer.
       : apiToSatisfySearch(props.item, itemStats.value, itemFilters.value) === 'bulk'))
 
+    const isPoe2 = isPoe2Data()
+    // A PoE 2 waystone or tablet: Map mods' PoE 2 strip, never PoE 1's.
+    const poe2MapItem = computed(() => isPoe2 && /^Item Class: (Waystones|Tablets?|Precursor Tablets?|Tower Augmentations?)\s*$/m.test(props.item.rawText))
     return {
       noLiveSearch,
+      isPoe2,
+      poe2MapItem,
       proposeSearchName,
       poeMode,
       poeOn,

@@ -8,6 +8,7 @@ import os from 'os'
 import path from 'path'
 import type { Logger } from '../RemoteLogger'
 import { appPrefs } from './app-prefs'
+import { activeGame, type Game } from './game'
 import type { WokeIssueRequest } from '../../../ipc/woke-ops'
 import { buildIssue, scrubText, type BuiltIssue, type ScrubNames } from '../../../ipc/issue-report'
 
@@ -31,6 +32,8 @@ export interface CrashReport {
   rendererErrors: string[]
   session: number
   seen: boolean
+  // The game the app was started for; reports saved before it was kept say PoE 1.
+  game?: Game
 }
 
 const dir = () => path.join(app.getPath('userData'), 'crash-reports')
@@ -96,7 +99,8 @@ export function recordCrash (kind: CrashKind, title: string, detail: string): Cr
     log: lastLogLines(),
     rendererErrors: rendererErrors.filter(e => at - e.at < 10 * 60_000).map(e => e.text),
     session: SESSION,
-    seen: kind === 'manual'
+    seen: kind === 'manual',
+    game: activeGame()
   }
   if (kind !== 'manual') {
     write(report)
@@ -270,6 +274,8 @@ export function crashIssue (r: CrashReport, context?: string, names: ScrubNames 
     hint: 'e.g. price checking a map, alt-tabbing, starting a map',
     info: [
       `Version: ${r.version} (Electron ${r.electron}, ${r.os})`,
+      // Only PoE 2 says so: a PoE 1 report reads as it always has.
+      r.game === 'poe2' ? 'Game: Path of Exile 2' : null,
       `When: ${when}`,
       manual ? null : `What happened: ${r.title}`,
       context ?? null

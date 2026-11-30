@@ -7,6 +7,7 @@ import { Host } from '@/web/background/IPC'
 import { hostRequest } from './shared/host'
 import { limitModules } from './modules'
 import { useGameData } from '@/assets/data'
+import { setNewsGame } from './tab-bar/news'
 import { GAME_PROFILES, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
 
 export type { Game, GameChoice, GameProfile } from './game-profile'
@@ -32,6 +33,7 @@ export async function loadGame (): Promise<void> {
     gameChoice.value = r.choice
   } catch {}
   hideForGame(activeGame.value)
+  setNewsGame(activeGame.value)
   useGameData(activeGame.value)
   // PoE 2's item reader, as its own chunk: PoE 1 never loads it.
   // A chunk that fails to load leaves PoE 1's reader; the overlay still opens.
@@ -41,6 +43,13 @@ export async function loadGame (): Promise<void> {
       useGameReader(POE2_READER)
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
+    }
+    // Its Client.txt reader too: zone names come from scene lines there.
+    try {
+      const [{ poe2LogEvent }, { useLogReader }] = await Promise.all([import('./poe2/client-log'), import('./campaign/log-parse')])
+      useLogReader(poe2LogEvent)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 log reader', e)
     }
     // Item info's wiki, poedb and Craft of Exile links go to PoE 2's sites.
     try {

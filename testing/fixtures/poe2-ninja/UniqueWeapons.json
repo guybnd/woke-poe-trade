@@ -1,0 +1,61 @@
+{
+ "core": {
+  "items": [
+   {
+    "id": "divine",
+    "name": "Divine Orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb"
+   }
+  ],
+  "rates": {
+   "exalted": 511.7,
+   "chaos": 7.63
+  },
+  "primary": "divine",
+  "secondary": "chaos"
+ },
+ "lines": [
+  {
+   "id": 562,
+   "name": "Hysseg's Claw",
+   "baseType": "Runemastered Familial Talisman",
+   "primaryValue": 0.7191,
+   "listingCount": 170
+  },
+  {
+   "id": 423,
+   "name": "Matsya",
+   "baseType": "Runeforged Crescent Quarterstaff",
+   "primaryValue": 0.2929,
+   "listingCount": 100
+  },
+  {
+   "id": 427,
+   "name": "Hysseg's Claw",
+   "baseType": "Runeforged Familial Talisman",
+   "primaryValue": 0.07718,
+   "listingCount": 182
+  },
+  {
+   "id": 33,
+   "name": "Matsya",
+   "baseType": "Crescent Quarterstaff",
+   "primaryValue": 0.00391,
+   "listingCount": 4743
+  },
+  {
+   "id": 38,
+   "name": "Hysseg's Claw",
+   "baseType": "Familial Talisman",
+   "primaryValue": 0.00195,
+   "listingCount": 8748
+  }
+ ]
+}

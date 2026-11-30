@@ -31,12 +31,12 @@
     <div class="mb-2">
       <div class="flex-1 mb-1">{{ t(':poe_log_file') }}</div>
       <input v-model.trim="clientLog"
-        class="rounded bg-gray-900 px-1 block w-full font-sans" placeholder="...?/Grinding Gear Games/Path of Exile/logs/Client.txt">
+        class="rounded bg-gray-900 px-1 block w-full font-sans" :placeholder="`...?/Grinding Gear Games/${game.folder}/logs/Client.txt`">
     </div>
     <div class="mb-4">
       <div class="flex-1 mb-1">{{ t(':poe_cfg_file') }}</div>
       <input v-model.trim="gameConfig"
-        class="rounded bg-gray-900 px-1 block w-full font-sans" placeholder="...?/My Games/Path of Exile/production_Config.ini">
+        class="rounded bg-gray-900 px-1 block w-full font-sans" :placeholder="`...?/My Games/${game.folder}/${game.configFile}`">
     </div>
     <hr class="mb-4 mx-8 border-gray-700">
     <div class="mb-2">
@@ -64,6 +64,7 @@ import UiRadio from '@/web/ui/UiRadio.vue'
 import UiCheckbox from '@/web/ui/UiCheckbox.vue'
 import { configModelValue, configProp } from './utils'
 import { AppConfig } from '@/web/Config'
+import { gameProfile } from '@/web/woke/game'
 
 export default defineComponent({
   name: 'settings.general',
@@ -73,6 +74,8 @@ export default defineComponent({
     const { t } = useI18nNs('settings')
 
     return {
+      // woke: this start's game folder and settings file.
+      game: gameProfile(),
       t,
       fontSize: configModelValue(() => props.config, 'fontSize'),
       overlayBackgroundClose: configModelValue(() => props.config, 'overlayBackgroundClose'),

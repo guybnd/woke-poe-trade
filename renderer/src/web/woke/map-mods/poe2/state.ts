@@ -1,0 +1,60 @@
+// PoE 2 Map mods: its saved settings (on the Map mods window, beside PoE 1's
+// profiles, which it never touches) and the mod list it loads.
+import { shallowRef } from 'vue'
+import { dataFileUrl } from '../../app/live-data'
+import type { ModRating } from '../rules'
+import { defaultWaystoneRatings } from './waystone-rules'
+import type { WaystoneData } from './waystone-rules'
+import type { WaystoneMin } from './waystone-regex'
+
+export type Poe2Tab = 'waystone' | 'tablet'
+
+export interface Poe2TabState {
+  ratings: Record<string, ModRating>
+  highlight: 'good' | 'bad'
+  autoTrim: boolean
+}
+
+export interface Poe2MapModsState {
+  waystone: Poe2TabState & { mins: Partial<Record<WaystoneMin, number>> }
+  tablet: Poe2TabState & { type: string | null }
+  tab: Poe2Tab
+  regexText: { waystone: string, tablet: string }
+}
+
+export function defaultPoe2State (): Poe2MapModsState {
+  return {
+    waystone: { ratings: defaultWaystoneRatings(), highlight: 'good', autoTrim: true, mins: {} },
+    tablet: { ratings: {}, highlight: 'good', autoTrim: true, type: null },
+    tab: 'waystone',
+    regexText: { waystone: '', tablet: '' }
+  }
+}
+
+// Fills in what an older or hand-edited config lacks.
+export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState {
+  const d = defaultPoe2State()
+  const s = owner.poe2
+  if (!s || typeof s !== 'object') { owner.poe2 = d; return d }
+  if (!s.waystone || typeof s.waystone.ratings !== 'object') s.waystone = d.waystone
+  if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
+  if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
+  if (s.tab !== 'waystone' && s.tab !== 'tablet') s.tab = 'waystone'
+  if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
+  return s
+}
+
+export const waystoneData = shallowRef<WaystoneData | null>(null)
+let job: Promise<WaystoneData | null> | null = null
+
+export function loadWaystoneData (): Promise<WaystoneData | null> {
+  if (!job) {
+    const mine = fetch(dataFileUrl('poe2/waystone-mods.json'))
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<WaystoneData> })
+      .then(d => { if (job === mine) waystoneData.value = d; return d })
+      // A failed read is tried again on the next ask.
+      .catch(() => { if (job === mine) job = null; return null })
+    job = mine
+  }
+  return job
+}
