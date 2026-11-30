@@ -87,6 +87,8 @@ export function parsePoe2Offer (body: string): TradeOffer | null {
   return { item, qty, price: poe2Price(parsePrice(g.price)), league: g.league, tab: null, note: '', bulk: true }
 }
 
+const OFFLINE_RE = /^: (\S+) is not online\.$/
+
 export function parsePoe2TradeLine (line: string, fallbackAt: number, language: string): TradeEvent | null {
   const ev = parsePoe2Line(line)
   const at = lineTime(line) ?? fallbackAt
@@ -94,6 +96,9 @@ export function parsePoe2TradeLine (line: string, fallbackAt: number, language: 
     const cut = line.indexOf('] ')
     if (cut < 0) return null
     const text = line.slice(cut + 2).trimEnd()
+    // PoE 2 names who isn't online (Guy's Client.txt); PoE 1's wording just in case.
+    const off = OFFLINE_RE.exec(text)
+    if (off) return { kind: 'offline', at, who: off[1] }
     if (text === ': That character is not online.') return { kind: 'offline', at }
     // Whispers in another client language: APT's chat parser.
     if (text.startsWith('@') && language !== 'en') {

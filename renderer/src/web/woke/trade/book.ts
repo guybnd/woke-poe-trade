@@ -207,6 +207,10 @@ export function applyEvent (book: TradeBook, ev: TradeEvent): ApplyResult {
       return { finished: o }
     }
     case 'offline': {
+      if (ev.who) {
+        for (const o of book.offers) if (isOpen(o) && o.who === ev.who) o.offline = true
+        return {}
+      }
       const t = book.lastTarget
       if (!t || ev.at - t.at > 15_000) return {}
       for (const o of book.offers) if (isOpen(o) && o.who === t.who) o.offline = true
