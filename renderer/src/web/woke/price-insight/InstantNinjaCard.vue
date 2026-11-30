@@ -52,7 +52,7 @@
       <div v-if="spark.length > 1" ref="plot" :class="$style.plot" data-testid="instant-ninja-plot"><w-spark :values="spark" :width="plotSize.w" :height="plotSize.h" /></div>
       <div v-else-if="hasHistory && !(range === '24h' && savedLoading)" :class="$style.nograph">No change yet</div>
       <span v-if="change != null" :class="change >= 0 ? 'w-up' : 'w-down'" :title="changeTitle" data-testid="instant-ninja-change">{{ change >= 0 ? '▲' : '▼' }}{{ Math.abs(change) }}%</span>
-      <span :class="$style.src" data-testid="instant-ninja-badge" :title="badgeTip" :data-tip-keys="againKeys ?? 'Space'">poe.ninja<template v-if="age">, {{ age }}</template></span>
+      <span :class="$style.src" data-testid="instant-ninja-badge" :title="badgeTip" :data-tip-keys="isChaos ? null : (againKeys ?? 'Space')">poe.ninja<template v-if="age">, {{ age }}</template></span>
     </div>
     <!-- A Divine Orb or Chaos Orb: 0.1 to 1 div in chaos beside the card, for paying part of a divine. -->
     <div v-if="tenths" :class="$style.tenths" data-testid="instant-ninja-tenths">
@@ -138,7 +138,10 @@ const info = computed(() => {
 })
 
 // Guy's wording (2026-11-22); the key shows boxed under it (title-tip.ts).
-const badgeTip = computed(() => `This is used to provide instant pricing without any delay. For live data, press${props.againKeys ? ' the price check key again' : ''}:`)
+// A Chaos Orb has no live offers (CheckedItem noLiveSearch): no key to promise.
+const badgeTip = computed(() => isChaos.value
+  ? "This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."
+  : `This is used to provide instant pricing without any delay. For live data, press${props.againKeys ? ' the price check key again' : ''}:`)
 
 const isCard = computed(() => props.item.category === ItemCategory.DivinationCard)
 const isDivine = computed(() => props.item.info.refName === 'Divine Orb')

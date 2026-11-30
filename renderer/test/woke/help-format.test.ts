@@ -20,6 +20,8 @@ const DYNAMIC: Record<string, string> = {
   'settings/ModulePage.vue :hint="m.description"': 'module descriptions, checked by the module list test below',
   'settings/ScreenPage.vue :hint="m.description"': 'module descriptions, checked by the module list test below',
   'settings/ScreenPage.vue :hint="f.off ? \'Module off\' : undefined"': 'two words',
+  'price-insight/BulkVerdict.vue :text="detail"': 'the price each as the lead line, then one short bullet per fact that applies (Guy\'s pick A)',
+  'price-insight/BulkVerdict.vue :text="junkLine ?? undefined"': 'one sentence: how many junk asks were left out',
   'session-story/MapHistory.vue tip($event, readTip(line.read))': 'one sentence: the stash read\'s time and change',
   'session-story/NightCard.vue tip($event, partTitle(p))': 'a map name, clock and deaths',
   'session-story/NightCard.vue tip($event, profit.from)': 'a short "From …" line',

@@ -188,3 +188,18 @@ export interface BulkSideState {
 export function bulkSideWaiting (side: BulkSideState): boolean {
   return !side.loaded && !side.failed && side.loading
 }
+
+/** Asks this many times poe.ninja's price are stray notes nobody fills ("1 div per chaos"). */
+export const JUNK_OVER_NINJA = 20
+
+/**
+ * Offers without the junk asks (Guy's pick Z, WOKEPOET-768): a currency tab's
+ * leftover note asks 1 div for one chaos, and a few of those outvote the real
+ * market. Without a poe.ninja price nothing is dropped.
+ */
+export function dropJunkAsks<T extends { exchangeAmount: number, itemAmount: number }> (listed: readonly T[], ninjaEach: number | null | undefined): { kept: readonly T[], dropped: number } {
+  if (!ninjaEach || !(ninjaEach > 0)) return { kept: listed, dropped: 0 }
+  const cap = ninjaEach * JUNK_OVER_NINJA
+  const kept = listed.filter(l => !(l.itemAmount > 0 && l.exchangeAmount / l.itemAmount > cap))
+  return { kept: kept.length === listed.length ? listed : kept, dropped: listed.length - kept.length }
+}
