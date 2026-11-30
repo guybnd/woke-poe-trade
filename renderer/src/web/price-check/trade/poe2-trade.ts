@@ -38,7 +38,7 @@ const CATEGORY_RENAMES: Record<string, string> = { 'map': 'map.waystone', 'azmer
 
 // Filters PoE 2's site has, by group, and where PoE 1's go there.
 const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
-  armour_filters: { ar: ['equipment_filters', 'ar'], ev: ['equipment_filters', 'ev'], es: ['equipment_filters', 'es'], block: ['equipment_filters', 'block'], base_defence_percentile: ['equipment_filters', 'base_defence_percentile'] },
+  armour_filters: { ar: ['equipment_filters', 'ar'], ev: ['equipment_filters', 'ev'], es: ['equipment_filters', 'es'], block: ['equipment_filters', 'block'], ward: ['equipment_filters', 'ward'] },
   weapon_filters: { dps: ['equipment_filters', 'dps'], pdps: ['equipment_filters', 'pdps'], edps: ['equipment_filters', 'edps'], crit: ['equipment_filters', 'crit'], aps: ['equipment_filters', 'aps'] },
   misc_filters: {
     ilvl: ['type_filters', 'ilvl'],
@@ -46,6 +46,7 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     corrupted: ['misc_filters', 'corrupted'],
     fractured_item: ['misc_filters', 'fractured_item'],
     gem_level: ['misc_filters', 'gem_level'],
+    stack_size: ['misc_filters', 'stack_size'],
     identified: ['misc_filters', 'identified'],
     mirrored: ['misc_filters', 'mirrored']
   },
@@ -56,6 +57,7 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     map_bonus: ['map_filters', 'map_bonus'],
     map_magic_monsters: ['map_filters', 'map_magic_monsters'],
     map_rare_monsters: ['map_filters', 'map_rare_monsters'],
+    map_revives: ['map_filters', 'map_revives'],
     area_level: ['misc_filters', 'area_level']
   },
   type_filters: { category: ['type_filters', 'category'], rarity: ['type_filters', 'rarity'] },

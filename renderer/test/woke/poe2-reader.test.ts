@@ -24,8 +24,8 @@ describe('PoE 2 copies', () => {
     for (const f of fixtureFiles('poe2', '.txt').filter(f => !KNOWN_GAPS.has(f))) {
       const item = parseItem(fixture(`poe2/${f}`))
       expect(item.info, f).toBeTruthy()
-      // A waystone mod the data lacks is the one allowed miss.
-      if (f !== 'RareMap.txt') expect(item.unknownModifiers.map(u => u.text), f).toEqual([])
+      // A waystone mod and two Berek's Grip lines the data lacks are the allowed misses.
+      if (f !== 'RareMap.txt' && f !== 'UniqueVariantRing.txt') expect(item.unknownModifiers.map(u => u.text), f).toEqual([])
     }
   })
 

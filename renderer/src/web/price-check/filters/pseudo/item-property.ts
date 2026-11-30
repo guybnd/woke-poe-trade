@@ -1,7 +1,7 @@
 import { calculatedStatToFilter, FiltersCreationContext } from '../create-stat-filters'
 import { calcPropBounds, propAt20Quality, QUALITY_STATS } from '@/parser/calc-q20'
 import { weaponDps } from '@/web/woke/price-insight/weapon-dps'
-import { stat, StatBetter, Stat } from '@/assets/data'
+import { stat, StatBetter, Stat, isPoe2Data } from '@/assets/data'
 import { ARMOUR, WEAPON, ItemCategory } from '@/parser/meta'
 import { ParsedItem } from '@/parser'
 import { ModifierType, StatRoll, StatSource } from '@/parser/modifiers'
@@ -160,8 +160,13 @@ export const WEAPON_STATS = new Set<string>([
   stat('Adds # to # Fire Damage')
 ])
 
+// woke: PoE 2's local crit mod adds to the weapon's Critical Hit Chance.
+const POE2_LOCAL_CRIT = '#% to Critical Hit Chance'
+const POE2_WEAPON_STATS = new Set<string>([...WEAPON_STATS, POE2_LOCAL_CRIT])
+
 function weaponProps (ctx: FiltersCreationContext) {
   const { item } = ctx
+  const poe2 = isPoe2Data()
 
   // woke: the parts come from weapon-dps.ts; Total DPS counts local chaos, as the trade site's does.
   const parts = weaponDps(item)
@@ -209,20 +214,25 @@ function weaponProps (ctx: FiltersCreationContext) {
     }, ctx))
   }
 
-  ctx.filters.push(propToFilter({
-    ref: 'Attacks per Second: #',
-    tradeId: 'item.aps',
-    roll: attackSpeed.roll,
-    sources: attackSpeed.sources,
-    dp: true,
-    disabled: true
-  }, ctx))
+  // A PoE 2 caster weapon (wand, sceptre, staff) has no attack speed.
+  if (!poe2 || item.weaponAS) {
+    ctx.filters.push(propToFilter({
+      ref: 'Attacks per Second: #',
+      tradeId: 'item.aps',
+      roll: attackSpeed.roll,
+      sources: attackSpeed.sources,
+      dp: true,
+      disabled: true
+    }, ctx))
+  }
 
   if (item.weaponCRIT) {
-    const critChance = calcPropBounds(item.weaponCRIT, { incr: ['#% increased Critical Strike Chance'], flat: [] }, item)
+    const critChance = poe2
+      ? calcPropBounds(item.weaponCRIT, { incr: [], flat: [POE2_LOCAL_CRIT] }, item)
+      : calcPropBounds(item.weaponCRIT, { incr: ['#% increased Critical Strike Chance'], flat: [] }, item)
 
     ctx.filters.push(propToFilter({
-      ref: 'Critical Strike Chance: #%',
+      ref: poe2 ? 'Critical Hit Chance: #%' : 'Critical Strike Chance: #%',
       tradeId: 'item.crit',
       roll: critChance.roll,
       sources: critChance.sources,
@@ -237,16 +247,19 @@ function weaponProps (ctx: FiltersCreationContext) {
     item.weaponELEMENTAL ||
     item.weaponPHYSICAL
   ) {
-    removeUsedStats(ctx, WEAPON_STATS)
+    removeUsedStats(ctx, poe2 ? POE2_WEAPON_STATS : WEAPON_STATS)
   }
 }
 
 function removeUsedStats (ctx: FiltersCreationContext, stats: Set<string>) {
   // woke: the local mods behind a property total are kept aside, so PoE mode can
   // still list them as the game's tooltip does (initUiModFilters adds them back).
-  const used = ctx.statsByType.filter(m => stats.has(m.stat.ref))
+  // PoE 2's refs drop PoE 1's leading "+" ("# to Armour").
+  const poe2 = isPoe2Data()
+  const has = (ref: string) => stats.has(ref) || (poe2 && stats.has('+' + ref))
+  const used = ctx.statsByType.filter(m => has(m.stat.ref))
   ctx.inTotal = [...(ctx.inTotal ?? []), ...used]
-  ctx.statsByType = ctx.statsByType.filter(m => !stats.has(m.stat.ref))
+  ctx.statsByType = ctx.statsByType.filter(m => !has(m.stat.ref))
 }
 
 function isSingleAttrArmour (item: ParsedItem) {
@@ -266,6 +279,8 @@ function isPdpsImportant (item: ParsedItem) {
     case ItemCategory.TwoHandedSword:
     case ItemCategory.Bow:
     case ItemCategory.Warstaff:
+    case ItemCategory.Crossbow:
+    case ItemCategory.Spear:
       return true
     default:
       return false

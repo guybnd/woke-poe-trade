@@ -58,7 +58,14 @@ export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Idol, 'idol'],
   [ItemCategory.Graft, 'graft'],
   [ItemCategory.Chart, 'chart'],
-  [ItemCategory.Viscera, 'viscera']
+  [ItemCategory.Viscera, 'viscera'],
+  // PoE 2's own classes (no PoE 1 item has them).
+  [ItemCategory.Crossbow, 'weapon.crossbow'],
+  [ItemCategory.Spear, 'weapon.spear'],
+  [ItemCategory.Flail, 'weapon.flail'],
+  [ItemCategory.Talisman, 'weapon.talisman'],
+  [ItemCategory.Focus, 'armour.focus'],
+  [ItemCategory.Buckler, 'armour.buckler']
 ])
 
 // The trade site splits Viscera by the Wickerman slot the item text names.
@@ -573,6 +580,10 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
       case 'item.map_rare_monsters':
         propSet(query.filters, 'map_filters.filters.map_rare_monsters.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'map_filters.filters.map_rare_monsters.max', typeof input.max === 'number' ? input.max : undefined)
+        break
+      case 'item.map_revives':
+        propSet(query.filters, 'map_filters.filters.map_revives.min', typeof input.min === 'number' ? input.min : undefined)
+        propSet(query.filters, 'map_filters.filters.map_revives.max', typeof input.max === 'number' ? input.max : undefined)
         break
       case 'item.heist_job_agility':
         propSet(query.filters, 'heist_filters.filters.heist_agility.min', typeof input.min === 'number' ? input.min : 1)
