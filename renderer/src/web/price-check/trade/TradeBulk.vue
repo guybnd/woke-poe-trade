@@ -15,12 +15,12 @@
           <button type="button" :class="{ [$style.segOn]: selectedCurr === 'xchgChaos' }" :aria-pressed="selectedCurr === 'xchgChaos'"
             :title="`Offers asking chaos: ${result.xchgChaos.listed.value?.total ?? 'not searched yet, click to search'}`"
             :disabled="!result.both && !result.xchgChaos.listed.value" @click="pickCurr('xchgChaos')">
-            <img src="/images/chaos.png" :class="$style.segIcon" alt="">Chaos <b>{{ result.xchgChaos.listed.value?.total ?? '?' }}</b>
+            <img :src="coinSrc('chaos')" :class="$style.segIcon" alt="">Chaos <b>{{ result.xchgChaos.listed.value?.total ?? '?' }}</b>
           </button>
           <button type="button" :class="{ [$style.segOn]: selectedCurr === 'xchgStable' }" :aria-pressed="selectedCurr === 'xchgStable'"
             :title="`Offers asking divines: ${result.xchgStable.listed.value?.total ?? 'not searched yet, click to search'}`"
             :disabled="!result.both && !result.xchgStable.listed.value" @click="pickCurr('xchgStable')">
-            <img src="/images/divine.png" :class="$style.segIcon" alt="">Divine <b>{{ result.xchgStable.listed.value?.total ?? '?' }}</b>
+            <img :src="coinSrc('div')" :class="$style.segIcon" alt="">Divine <b>{{ result.xchgStable.listed.value?.total ?? '?' }}</b>
           </button>
         </div>
         <span v-if="result" class="ml-1"><online-filter :filters="filters" api="bulk" /></span>
@@ -123,6 +123,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType, computed, watch, ComputedRef, Ref, ShallowRef, shallowRef, shallowReactive, reactive, inject, readonly, onUnmounted } from 'vue'
+import { coinSrc } from '@/web/woke/ui/coins'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18nNs } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
@@ -542,6 +543,7 @@ export default defineComponent({
     const { t } = useI18nNs('trade_result')
 
     return {
+      coinSrc,
       t,
       improved: computed(() => priceView.value === 'improved'),
       // woke: a listing's age, for its colour and the short time beside it.
@@ -583,7 +585,7 @@ export default defineComponent({
       bulkInsight,
       otherMarket,
       // woke: every price says its currency (WOKEPOET-487).
-      unitIcon: computed(() => selectedCurr.value === 'xchgChaos' ? '/images/chaos.png' : '/images/divine.png'),
+      unitIcon: computed(() => coinSrc(selectedCurr.value === 'xchgChaos' ? 'chaos' : 'div')),
       unitName: computed(() => selectedCurr.value === 'xchgChaos' ? 'chaos' : 'divine'),
       divineInChaos: computed(() => poeninja.xchgRate.value ?? null),
       pickCurr,

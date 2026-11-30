@@ -3,6 +3,7 @@
 // Pure: no Vue or IO, and small, so windows loaded at startup can use it.
 import { graphGaps, pricedOnlyToday } from '../market/parse'
 import { THIN_GAPS } from '../market/types'
+import { isPoe2Data } from '@/assets/data'
 
 export type Category = 'currency' | 'fragments' | 'cards' | 'gear' | 'other'
 
@@ -130,6 +131,9 @@ export interface TrustInput {
 /** Why poe.ninja's price may be wrong, or null when nothing points that way. */
 export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
   if (!(p.chaos > 0)) return null
+  // PoE 2's poe.ninja prices come with no 7-day line (background/poe2-ninja.ts),
+  // so every one read as thin ("no price on 7 of the last 7 days"): no doubt there.
+  if (isPoe2Data()) return null
   const history = p.history?.some(v => typeof v === 'number' && v > 0) ? p.history : undefined
   // Gear trades on so few days that a one-day price there is usually real (valuation.ts).
   if (p.category !== 'gear' && p.chaos >= ONE_DAY_MIN && pricedOnlyToday(p.graph, p.days)) {
