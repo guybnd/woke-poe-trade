@@ -77,16 +77,25 @@ describe('PoE 2 unique and item prices', () => {
     expect(rows.map(r => r.variant).sort()).toEqual(['Familial Talisman', 'Runeforged Familial Talisman', 'Runemastered Familial Talisman'])
   })
 
-  it('a flask by name alone, a Sanctum relic as "Relic", a tablet by rarity', () => {
+  it('a flask by name alone, a Sanctum relic as "Relic"', () => {
     expect(itemRows('UniqueFlask', reply('UniqueFlasks'))![0]).not.toHaveProperty('variant')
     expect(itemRows('UniqueSanctumRelic', reply('UniqueSanctumRelics'))![0].variant).toBe('Relic')
-    expect(itemRows('PrecursorTablet', reply('PrecursorTablets'))![0].variant).toBe('Magic')
+  })
+
+  it('leaves out a price from one or two listings, and a row split by its own variant', () => {
+    const core = { rates: { chaos: 8 }, primary: 'divine' }
+    const rows = itemRows('UniqueWeapon', { core, lines: [
+      { name: 'Redbeak', baseType: 'Shortsword', primaryValue: 5601, listingCount: 2 },
+      { name: 'Foo', baseType: 'Bow', variant: 'Foulborn', primaryValue: 90, listingCount: 50 },
+      { name: 'Foo', baseType: 'Bow', primaryValue: 1, listingCount: 50 }
+    ] })
+    expect(rows).toEqual([{ name: 'Foo', variant: 'Bow', chaos: 8 }])
   })
 
   it('names every item category with a slug and a namespace', () => {
     for (const type of Object.values(POE2_ITEM_TYPES)) {
       expect(slugForType(type)).toMatch(/^[a-z-]+s$/)
-      expect(namespaceForType(type)).toBe(type.startsWith('Unique') ? 'UNIQUE' : 'ITEM')
+      expect(namespaceForType(type)).toBe('UNIQUE')
     }
     expect(itemUrl('Runes of Aldur', 'UniqueWeapons')).toBe('poe.ninja/poe2/api/economy/stash/current/item/overview?league=Runes%20of%20Aldur&type=UniqueWeapons')
   })
@@ -118,15 +127,26 @@ describe('loading every PoE 2 category', () => {
 })
 
 describe('PoE 2 price lines from our own record', () => {
-  it('a first load is a one-day record, not a thin market', async () => {
+  // Net worth and the price check read PoE 2 lines with 7 days (no feed-wide
+  // count in PoE 2), so each check below uses the default.
+  it('a first load is a steady line, not a thin market or a one-day price', async () => {
     const blob = await loadPoe2Overviews('Day1', server({ Currency: 'Currency', UniqueAccessories: 'UniqueAccessories' }), memoryStore(), T0)
     const chunks = JSON.parse(blob).overviews.map((o: { type: string }) => ({ ns: 'ITEM', url: slugForType(o.type), lines: JSON.stringify(o) }))
-    const days = feedDays(chunks)
-    expect(days).toBe(1)
+    expect(feedDays(chunks)).toBe(7)
     const g = row(blob, 'Mageblood', 'Utility Belt')!.graph
-    expect(g).toEqual([0])
-    expect(graphGaps(g, days)).toBe(0)
-    expect(pricedOnlyToday(g, days)).toBe(false)
+    expect(g).toEqual([0, 0, 0, 0, 0, 0, 0])
+    expect(graphGaps(g)).toBe(0)
+    expect(pricedOnlyToday(g)).toBe(false)
+  })
+
+  it('a row that turns up after the record started is priced only today', () => {
+    let d = emptyDays()
+    d = recordDay(d, T0, new Map([['old', 5]]))
+    d = recordDay(d, T0 + DAY, new Map([['old', 5], ['new', 50]]))
+    const g = graphOf(d, 'new', 50, T0 + DAY)
+    expect(g).toEqual([null, null, null, null, null, null, 0])
+    expect(pricedOnlyToday(g)).toBe(true)
+    expect(graphGaps(g)).toBe(6)
   })
 
   it('days with prices fill the line; a day the item went unpriced is a gap', async () => {
@@ -137,12 +157,10 @@ describe('PoE 2 price lines from our own record', () => {
       await loadPoe2Overviews('Gaps', server(d === 2 || d === 3 ? { Currency: 'Currency' } : all), store, T0 + d * DAY)
     }
     const blob = await loadPoe2Overviews('Gaps', server(all), store, T0 + 4 * DAY + 60_000)
-    const chunks = JSON.parse(blob).overviews.map((o: { type: string }) => ({ ns: 'ITEM', url: slugForType(o.type), lines: JSON.stringify(o) }))
-    expect(feedDays(chunks)).toBe(5)
-    expect(row(blob, 'Divine Orb')!.graph).toEqual([0, 0, 0, 0, 0])
+    expect(row(blob, 'Divine Orb')!.graph).toEqual([0, 0, 0, 0, 0, 0, 0])
     const g = row(blob, 'Mageblood', 'Utility Belt')!.graph
-    expect(g).toEqual([0, 0, null, null, 0])
-    expect(graphGaps(g, 5)).toBe(3)
+    expect(g).toEqual([0, 0, 0, 0, null, null, 0])
+    expect(graphGaps(g)).toBe(2)
   })
 
   it('a day the app wasn\'t run is no gap', async () => {
@@ -150,7 +168,7 @@ describe('PoE 2 price lines from our own record', () => {
     const all = { Currency: 'Currency', UniqueAccessories: 'UniqueAccessories' }
     await loadPoe2Overviews('Off', server(all), store, T0)
     const blob = await loadPoe2Overviews('Off', server(all), store, T0 + 3 * DAY)
-    expect(row(blob, 'Mageblood', 'Utility Belt')!.graph).toEqual([0, 0])
+    expect(row(blob, 'Mageblood', 'Utility Belt')!.graph).toEqual([0, 0, 0, 0, 0, 0, 0])
     expect(store.saved.get('Off')!.days).toEqual(['2026-12-01', '2026-12-04'])
   })
 
@@ -159,8 +177,8 @@ describe('PoE 2 price lines from our own record', () => {
     d = recordDay(d, T0, new Map([['k', 10]]))
     d = recordDay(d, T0 + DAY, new Map([['k', 15]]))
     const g = graphOf(d, 'k', 20, T0 + DAY)
-    expect(g).toEqual([0, 100])
-    expect(graphChaos(20, g)).toEqual([10, 20])
+    expect(g).toEqual([0, 0, 0, 0, 0, 0, 100])
+    expect(graphChaos(20, g)).toEqual([10, 10, 10, 10, 10, 10, 20])
   })
 
   it('keeps the last 7 days, the same day\'s later price wins, and dead rows go', () => {

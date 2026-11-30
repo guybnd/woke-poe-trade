@@ -7,8 +7,11 @@
 // Only days the app loaded prices count: a day nobody played isn't a gap for
 // every item. The line is in poe.ninja's units (% change from the first
 // priced day, today last), so graphGaps, pricedOnlyToday and graphChaos read
-// it as they read PoE 1's. Its length is the days recorded (up to 7), which is
-// how they tell a new record from a thin market.
+// it as they read PoE 1's. It is always 7 days long: PoE 2 has no feed-wide
+// day count for them (Market's lastWokePrices is PoE 1's), so they read 7.
+// Days before the record started take the row's first recorded price when it
+// was priced on the record's first day (nothing says it wasn't), and are
+// empty for a row that turned up later (a new row is priced only today).
 
 export const DAYS_KEPT = 7
 
@@ -72,7 +75,10 @@ export function graphOf (d: PriceDays, key: string, chaos: number, now = Date.no
   if (!series.length || d.days[d.days.length - 1] !== utcDay(now)) series.push(chaos)
   else series[series.length - 1] = chaos
   series = series.slice(-DAYS_KEPT)
+  const first = series[0]
+  const pad = new Array<number | null>(DAYS_KEPT - series.length).fill(first != null && first > 0 ? first : null)
+  series = [...pad, ...series]
   const base = series.find((v): v is number => v != null && v > 0)
-  if (base == null) return [0]
+  if (base == null) return new Array<number | null>(DAYS_KEPT).fill(0)
   return series.map(v => v == null || !(v > 0) ? null : Math.round((v / base - 1) * 10000) / 100)
 }

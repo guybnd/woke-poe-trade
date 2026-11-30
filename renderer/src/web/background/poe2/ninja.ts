@@ -17,9 +17,11 @@ export const POE2_EXCHANGE_TYPES = [
   'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
 ]
 
-// poe.ninja's PoE 2 item categories (2026-12-01), each with the type name the
+// poe.ninja's PoE 2 unique categories (2026-12-01), each with the type name the
 // rows are filed under: PoE 1's where one exists (so the UNIQUE namespace and
-// the Market's slugs match), else poe.ninja's in the singular.
+// the Market's slugs match), else poe.ninja's in the singular. Its Precursor
+// Tablets category is left out: rows by rarity no lookup asks for, mostly
+// single listings.
 export const POE2_ITEM_TYPES: Record<string, string> = {
   UniqueWeapons: 'UniqueWeapon',
   UniqueArmours: 'UniqueArmour',
@@ -28,8 +30,7 @@ export const POE2_ITEM_TYPES: Record<string, string> = {
   UniqueJewels: 'UniqueJewel',
   UniqueCharms: 'UniqueCharm',
   UniqueTablets: 'UniqueTablet',
-  UniqueSanctumRelics: 'UniqueSanctumRelic',
-  PrecursorTablets: 'PrecursorTablet'
+  UniqueSanctumRelics: 'UniqueSanctumRelic'
 }
 
 interface ExchangeReply {
@@ -40,7 +41,7 @@ interface ExchangeReply {
 
 interface ItemReply {
   core?: { rates?: Record<string, number>, primary?: string }
-  lines?: Array<{ name?: string, baseType?: string, variant?: string, primaryValue?: number }>
+  lines?: Array<{ name?: string, baseType?: string, variant?: string, primaryValue?: number, listingCount?: number }>
 }
 
 export interface Row { name: string, variant?: string, chaos: number }
@@ -71,9 +72,14 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
   return rows.length ? rows : null
 }
 
-// One item category's rows, with PoE 1's variants so price check and Net worth
-// find them the same way (price-check/trends/getDetailsId.ts forUniqueItem): a
-// unique by its base, a flask by name alone, a Sanctum relic as "Relic".
+// One unique category's rows, with PoE 1's variants so price check and Net
+// worth find them the same way (price-check/trends/getDetailsId.ts
+// forUniqueItem): by its base, a flask by name alone, a Sanctum relic as
+// "Relic". Left out: a row poe.ninja splits further by its own variant (none
+// yet; it would read as the plain unique), and one priced from one or two
+// listings (5,601 divines for a Redbeak, 2026-12-01).
+const MIN_LISTINGS = 3
+
 export function itemRows (type: string, reply: ItemReply): Row[] | null {
   const chaosPerDivine = chaosRate(reply)
   if (!chaosPerDivine) return null
@@ -81,11 +87,11 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
   const seen = new Set<string>()
   for (const line of reply.lines ?? []) {
     const name = line.name
-    if (!name || typeof line.primaryValue !== 'number' || !(line.primaryValue > 0)) continue
+    if (!name || line.variant || typeof line.primaryValue !== 'number' || !(line.primaryValue > 0)) continue
+    if (typeof line.listingCount === 'number' && line.listingCount < MIN_LISTINGS) continue
     const variant = type === 'UniqueFlask' ? undefined
       : type === 'UniqueSanctumRelic' ? 'Relic'
-        : type.startsWith('Unique') ? line.baseType || undefined
-          : line.variant || undefined
+        : line.baseType || undefined
     // The first of two rows that read the same is kept (lookups find it first).
     const key = `${name}\n${variant ?? ''}`
     if (seen.has(key)) continue
@@ -124,6 +130,22 @@ export interface DaysStore {
 
 // Its own key, apart from PoE 1's: both games have a "Standard" league.
 const STORE_KEY = 'woke.poe2.priceDays.'
+// A league's record not added to for this long is removed (an old league's).
+const STALE_RECORD_MS = 30 * 24 * 60 * 60 * 1000
+let pruned = false
+
+// Once a session: old leagues' records go, so they don't fill localStorage.
+function pruneOldRecords (now: number) {
+  if (pruned) return
+  pruned = true
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i)
+    if (!key?.startsWith(STORE_KEY)) continue
+    let last: string | undefined
+    try { last = (JSON.parse(localStorage.getItem(key) ?? '') as PriceDays).days?.slice(-1)[0] } catch {}
+    if (!last || Date.parse(last) < now - STALE_RECORD_MS) localStorage.removeItem(key)
+  }
+}
 
 export const localDaysStore: DaysStore = {
   load (league) {
@@ -133,7 +155,10 @@ export const localDaysStore: DaysStore = {
     } catch { return null }
   },
   save (league, days) {
-    try { localStorage.setItem(STORE_KEY + league, JSON.stringify(days)) } catch {}
+    try {
+      pruneOldRecords(Date.now())
+      localStorage.setItem(STORE_KEY + league, JSON.stringify(days))
+    } catch {}
   }
 }
 
