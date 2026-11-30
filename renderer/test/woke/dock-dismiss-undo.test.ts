@@ -1,6 +1,6 @@
 // A dismissal's Undo puts back only the icons it dismissed: undoing an older
-// one leaves a later dismissal alone. Also in dock-menu.spec.ts, where the
-// note's five seconds can run out on a busy CI machine.
+// one leaves a later dismissal alone. dock-menu.spec.ts undoes the latest note
+// only: a note's five seconds can run out there on a busy CI machine.
 import { describe, expect, it, vi } from 'vitest'
 
 const config = { woke: {} as Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
