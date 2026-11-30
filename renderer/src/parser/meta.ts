@@ -52,7 +52,14 @@ export enum ItemCategory {
   Graft = 'Graft',
   Chart = 'Chart',
   Viscera = 'Viscera',
-  MercenaryWarrant = 'Mercenary Warrant'
+  MercenaryWarrant = 'Mercenary Warrant',
+  // PoE 2's own classes, named as its data names them.
+  Crossbow = 'Crossbow',
+  Spear = 'Spear',
+  Flail = 'Flail',
+  Talisman = 'Talisman',
+  Focus = 'Focus',
+  Buckler = 'Buckler'
 }
 
 export const WEAPON_ONE_HANDED_MELEE = new Set([
@@ -62,7 +69,9 @@ export const WEAPON_ONE_HANDED_MELEE = new Set([
   ItemCategory.Claw,
   ItemCategory.Dagger,
   ItemCategory.RuneDagger,
-  ItemCategory.Sceptre
+  ItemCategory.Sceptre,
+  ItemCategory.Spear,
+  ItemCategory.Flail
 ])
 
 export const WEAPON_ONE_HANDED = new Set([
@@ -75,12 +84,14 @@ export const WEAPONE_TWO_HANDED_MELEE = new Set([
   ItemCategory.TwoHandedMace,
   ItemCategory.TwoHandedSword,
   ItemCategory.Staff,
-  ItemCategory.Warstaff
+  ItemCategory.Warstaff,
+  ItemCategory.Talisman
 ])
 
 export const WEAPON = new Set([
   ItemCategory.FishingRod,
   ItemCategory.Bow,
+  ItemCategory.Crossbow,
   ...WEAPON_ONE_HANDED,
   ...WEAPONE_TWO_HANDED_MELEE
 ])
@@ -90,7 +101,9 @@ export const ARMOUR = new Set([
   ItemCategory.Boots,
   ItemCategory.Gloves,
   ItemCategory.Helmet,
-  ItemCategory.Shield
+  ItemCategory.Shield,
+  ItemCategory.Focus,
+  ItemCategory.Buckler
 ])
 
 export const JEWELLERY = new Set([

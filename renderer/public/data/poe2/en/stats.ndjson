@@ -1641,9 +1641,9 @@
 {"ref":"Grants Skill: Level # Wind Dancer","better":1,"matchers":[{"string":"Grants Skill: Level # Wind Dancer"}],"trade":{"ids":{"skill":["skill.wind_dancer"]}}}
 {"ref":"Grants Skill: Level # Withering Presence","better":1,"matchers":[{"string":"Grants Skill: Level # Withering Presence"}],"trade":{"ids":{"skill":["skill.withering_presence"]}}}
 {"ref":"Grants Skill: Level # Wolf Pack","better":1,"matchers":[{"string":"Grants Skill: Level # Wolf Pack"}],"trade":{"ids":{"skill":["skill.wolf_pack"]}}}
-{"ref":"Grants Skill: Parry","better":0,"matchers":[{"string":"Grants Skill: Parry"}],"trade":{"ids":null},"id":"parry"}
-{"ref":"Grants Skill: Raise Shield","better":0,"matchers":[{"string":"Grants Skill: Raise Shield"}],"trade":{"ids":null},"id":"raise_shield"}
-{"ref":"Grants Skill: Spear Throw","better":0,"matchers":[{"string":"Grants Skill: Spear Throw"}],"trade":{"ids":null},"id":"spear_throw"}
+{"ref":"Grants Skill: Parry","better":0,"matchers":[{"string":"Grants Skill: Parry"}],"trade":{"ids":{}},"id":"parry"}
+{"ref":"Grants Skill: Raise Shield","better":0,"matchers":[{"string":"Grants Skill: Raise Shield"}],"trade":{"ids":{}},"id":"raise_shield"}
+{"ref":"Grants Skill: Spear Throw","better":0,"matchers":[{"string":"Grants Skill: Spear Throw"}],"trade":{"ids":{}},"id":"spear_throw"}
 {"ref":"Grants a Frenzy Charge on use","better":1,"matchers":[{"string":"Grants a Frenzy Charge on use"}],"trade":{"ids":{"explicit":["explicit.stat_280890192"]}},"id":"charm_grants_frenzy_charge_when_used"}
 {"ref":"Grants a Power Charge on use","better":1,"matchers":[{"string":"Grants a Power Charge on use"}],"trade":{"ids":{"explicit":["explicit.stat_2566921799"]}},"id":"charm_grants_power_charge_when_used"}
 {"ref":"Grants effect of Dreaming Gloom Shrine","better":1,"matchers":[{"string":"Grants effect of Dreaming Gloom Shrine"}],"trade":{"ids":{"explicit":["explicit.stat_3742268652"]}},"id":"has_unique_chaos_shrine_effect"}
@@ -1703,11 +1703,11 @@
 {"ref":"Has Imperial Seal","better":1,"matchers":[{"string":"Has Imperial Seal"}],"trade":{"ids":{"sanctum":["sanctum.sanctum_effect_44836"]}}}
 {"ref":"Has Iron Manacles","better":1,"matchers":[{"string":"Has Iron Manacles"}],"trade":{"ids":{"sanctum":["sanctum.sanctum_effect_35578"]}}}
 {"ref":"Has Leaking Waterskin","better":1,"matchers":[{"string":"Has Leaking Waterskin"}],"trade":{"ids":{"sanctum":["sanctum.sanctum_effect_61003"]}}}
-{"ref":"Has Logbook Faction: Black Scythe Mercenaries","better":0,"matchers":[{"string":"Black Scythe Mercenaries"}],"trade":{"ids":null},"id":"black_scythe_mercenaries"}
-{"ref":"Has Logbook Faction: Druids of the Broken Circle","better":0,"matchers":[{"string":"Druids of the Broken Circle"}],"trade":{"ids":null},"id":"druids_of_the_broken_circle"}
-{"ref":"Has Logbook Faction: Expedition of Aldur","better":0,"matchers":[{"string":"Expedition of Aldur"}],"trade":{"ids":null},"id":"expedition_of_aldur"}
-{"ref":"Has Logbook Faction: Knights of the Sun","better":0,"matchers":[{"string":"Knights of the Sun"}],"trade":{"ids":null},"id":"knights_of_the_sun"}
-{"ref":"Has Logbook Faction: Order of the Chalice","better":0,"matchers":[{"string":"Order of the Chalice"}],"trade":{"ids":null},"id":"order_of_the_chalice"}
+{"ref":"Has Logbook Faction: Black Scythe Mercenaries","better":0,"matchers":[{"string":"Black Scythe Mercenaries"}],"trade":{"ids":{}},"id":"black_scythe_mercenaries"}
+{"ref":"Has Logbook Faction: Druids of the Broken Circle","better":0,"matchers":[{"string":"Druids of the Broken Circle"}],"trade":{"ids":{}},"id":"druids_of_the_broken_circle"}
+{"ref":"Has Logbook Faction: Expedition of Aldur","better":0,"matchers":[{"string":"Expedition of Aldur"}],"trade":{"ids":{}},"id":"expedition_of_aldur"}
+{"ref":"Has Logbook Faction: Knights of the Sun","better":0,"matchers":[{"string":"Knights of the Sun"}],"trade":{"ids":{}},"id":"knights_of_the_sun"}
+{"ref":"Has Logbook Faction: Order of the Chalice","better":0,"matchers":[{"string":"Order of the Chalice"}],"trade":{"ids":{}},"id":"order_of_the_chalice"}
 {"ref":"Has Low Rivers","better":1,"matchers":[{"string":"Has Low Rivers"}],"trade":{"ids":{"sanctum":["sanctum.sanctum_effect_21680"]}}}
 {"ref":"Has Lustrous Lacquer","better":1,"matchers":[{"string":"Has Lustrous Lacquer"}],"trade":{"ids":{"sanctum":["sanctum.sanctum_effect_379"]}}}
 {"ref":"Has Lustrous Pearl","better":1,"matchers":[{"string":"Has Lustrous Pearl"}],"trade":{"ids":{"sanctum":["sanctum.sanctum_effect_51140"]}}}

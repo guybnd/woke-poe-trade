@@ -282,4 +282,5 @@ export interface TranslationDict {
   WAYSTONE_RARITY?: string
   WAYSTONE_MONSTER_RARITY?: string
   WAYSTONE_EFFECTIVENESS?: string
+  RUNIC_WARD?: string
 }

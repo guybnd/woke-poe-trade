@@ -73,6 +73,7 @@ import { personalOn } from '../personal'
 import { requestGoto } from '../tab-bar/goto'
 import { NEWS_SPOTS } from '../tab-bar/goto-targets'
 import { NEWS_DEMOS, hasShowMe } from '../tab-bar/news-demos'
+import { isPoe2Data } from '@/assets/data'
 import { searchRequest } from '../search/widget'
 import { elementPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { ItemMenuRef } from '../ui/tooltip/item-menu-logic'
@@ -101,11 +102,11 @@ const worth = computed<NewsItem | null>(() => {
   if (!woke || newsIsOff(woke) || !hintPlaceOk()) return null
   const l = worthLine(woke.hints, {
     unseenNews: new Set(lines.value.map(n => n.id)),
-    byName: AppConfig().language === 'en',
+    byName: sampleChecks(),
     reader: personalOn.value,
     toolOn: t => isWidgetTypeOn(AppConfig(), t)
   })
-  return l && hasShowMe(l, AppConfig().language === 'en', personalOn.value) ? { ...l, since: '' } : null
+  return l && hasShowMe(l, sampleChecks(), personalOn.value) ? { ...l, since: '' } : null
 })
 // Its note with key chips; Ctrl + Space reads the player's own search key.
 const worthBits = computed(() => worth.value
@@ -133,7 +134,9 @@ function toggle (g: NewsGroup) {
   uiTrace(`What's new › ${picked.value ? 'open' : 'fold'} ${g.key}`)
 }
 // A sample price check goes by the item's English name.
-const byName = computed(() => AppConfig().language === 'en')
+// A sample check needs English names, and its items are PoE 1's.
+function sampleChecks () { return AppConfig().language === 'en' && !isPoe2Data() }
+const byName = computed(sampleChecks)
 // "New: a Planner tab…" reads "A Planner tab…" under the tool's name.
 function sentence (note: string) {
   const s = note.replace(/^New: /, '')

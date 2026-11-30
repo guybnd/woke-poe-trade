@@ -2,6 +2,8 @@
 // listings priced in chaos, or only those priced in divines. It filters what the
 // search already loaded; it never searches. Pure functions, no Vue.
 
+import { isPoe2Data } from '@/assets/data'
+
 export type CurrencyView = 'all' | 'chaos' | 'divine'
 
 export const CURRENCY_STEPS: ReadonlyArray<{ value: CurrencyView, label: string, what: string }> = [
@@ -53,7 +55,9 @@ export const CHAOS_HUNT_MAX_DIV = 10
  * site rate over the market's, hides cheaper divine listings; that's rare and not handled.)
  */
 export function chaosMayHide (listings: ReadonlyArray<{ priceCurrency: string, priceAmount: number } | null | undefined>, searched: string | null | undefined): boolean {
-  if (!hasCurrencyChoice(searched)) return false
+  // PoE 2 prices in exalts and divines; few list in chaos, so a hunt for one
+  // would only load pages.
+  if (isPoe2Data() || !hasCurrencyChoice(searched)) return false
   let cheapestDiv = Infinity
   for (const l of listings) {
     if (l == null) continue
@@ -61,4 +65,13 @@ export function chaosMayHide (listings: ReadonlyArray<{ priceCurrency: string, p
     if (l.priceCurrency === 'divine') cheapestDiv = Math.min(cheapestDiv, l.priceAmount)
   }
   return cheapestDiv <= CHAOS_HUNT_MAX_DIV
+}
+
+/**
+ * A listing's amount is struck through when its currency is one nobody pays in:
+ * PoE 1's Exalted Orb asks (a 3.x leftover). In PoE 2 exalts are the everyday
+ * currency, so nothing is struck.
+ */
+export function strikesAsk (currency: string | null | undefined): boolean {
+  return currency === 'exalted' && !isPoe2Data()
 }

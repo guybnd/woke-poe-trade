@@ -8,6 +8,9 @@ export interface RouteData {
   areas: Record<string, AreaRow>
   quests: Record<string, string>
   killWaypoints: Record<string, string[]>
+  // Where the route starts and its first town (left out: PoE 1's Twilight
+  // Strand and Lioneye's Watch).
+  start?: [area: string, town: string]
 }
 
 export interface RouteOptions {
@@ -95,7 +98,7 @@ export type OnFragment = (raw: string, before: string, after: string, step: numb
 // sources: route file text in act order.
 export function parseRoute (sources: string[], data: RouteData, opts: RouteOptions = DEFAULT_ROUTE_OPTIONS, onFragment?: OnFragment): Route {
   const defs = defines(opts)
-  const state: ParseState = { area: '1_1_1', lastTown: '1_1_town', portalArea: null }
+  const state: ParseState = { area: data.start?.[0] ?? '1_1_1', lastTown: data.start?.[1] ?? '1_1_town', portalArea: null }
   const steps: RouteStep[] = []
   const actStarts = new Map<number, number>()
   const folded: number[] = []

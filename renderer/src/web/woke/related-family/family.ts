@@ -1,7 +1,7 @@
 // The family a bulk item belongs to (fossils, catalysts, essences of one tier...),
 // for the list beside the price check. Read from the item data already in
 // memory; prices come from the poe.ninja rows the overlay already holds.
-import type { BaseType } from '@/assets/data'
+import { isPoe2Data, type BaseType } from '@/assets/data'
 
 interface Rule {
   // A family on top of the item's own one: Tainted Exalted Orb is tainted
@@ -115,6 +115,10 @@ function inFamily (ref: string, rule: Rule, key: string): boolean {
   return own?.rule === rule && own.key === key
 }
 
+// A bulk item: on the currency exchange. PoE 2's data marks none exchangeable;
+// there, an item with a bulk trade tag is one (Exalted Orbs, omens, catalysts).
+const isBulk = (item: BaseType) => !!item.exchangeable || (isPoe2Data() && item.tradeTag != null)
+
 // `search` is ITEMS_ITERATOR (every item data line holding the text); `byRef`
 // finds a rule's extra members, which no search text covers. The item's own
 // family comes first.
@@ -135,7 +139,7 @@ export function familiesOf (
     const seen = new Set<string>()
     const members: BaseType[] = []
     const add = (item: BaseType | undefined) => {
-      if (!item || item.namespace !== 'ITEM' || !item.exchangeable || seen.has(item.refName)) return
+      if (!item || item.namespace !== 'ITEM' || !isBulk(item) || seen.has(item.refName)) return
       if (!inFamily(item.refName, rule, key)) return
       seen.add(item.refName)
       members.push(item)

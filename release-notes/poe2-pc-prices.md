@@ -1,0 +1,1 @@
+- PoE 2 price check: exalt asks are no longer struck through, PoE 1 drop facts and tooltips stay out of PoE 2, lineage gems get poe.ninja prices, waystones get an Exchange button, poe.ninja links open the right league, and poeprices is off (it doesn't know PoE 2). poedb and poe2db searches now work.

@@ -1,6 +1,7 @@
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { SPECIAL_SUPPORT_GEM, floorToBracket } from '../filters/create-item-filters'
 import { JEWELLERY, ARMOUR, WEAPON } from '@/parser/meta'
+import { isPoe2Data } from '@/assets/data'
 
 export function isValuableBasetype (item: ParsedItem): boolean {
   if (
@@ -24,6 +25,12 @@ export function exactDetailsId (item: ParsedItem) {
 }
 
 export function getDetailsId (item: ParsedItem) {
+  // woke: poe.ninja's PoE 2 rows have no variant: a lineage support gem is
+  // priced by name ("Ahn's Citadel"), a waystone has none yet and keeps its
+  // own name ("Waystone (Tier 15)", the tier already in it).
+  if (isPoe2Data() && (item.category === ItemCategory.Gem || item.category === ItemCategory.Map)) {
+    return { ns: item.info.namespace, name: item.info.refName, variant: undefined }
+  }
   if (item.category === ItemCategory.Gem) {
     return forSkillGem(item)
   }
