@@ -1,4 +1,5 @@
 import type { HeldPrice } from '../shared/price-trust'
+import { isPoe2Data } from '@/assets/data'
 // poe.ninja category slugs (as used by APT's dense overview) mapped to the
 // overview "type" names, which are also the Type column of poe.ninja's
 // per-league data dumps.
@@ -50,7 +51,21 @@ export const CATEGORY_TYPES: Record<string, string> = {
 const SLUG_OF_TYPE = new Map(Object.entries(CATEGORY_TYPES).map(([slug, type]) => [type, slug]))
 const LEARNED_TYPES = new Map<string, string>()
 
+// poe.ninja's PoE 2 category pages whose slug isn't its type's (from Exiled
+// Exchange 2's namespace map): the rest (currency, runes, soul-cores,
+// uncut-gems, lineage-support-gems...) follow the pattern below.
+const POE2_SLUGS: Record<string, string> = {
+  Abyss: 'abyssal-bones',
+  Delirium: 'distilled-emotions',
+  Breach: 'breach-catalyst',
+  Ritual: 'omens',
+  Expedition: 'expedition',
+  Verisium: 'verisium'
+}
+
 export function slugForType (type: string): string {
+  const poe2 = isPoe2Data() && Object.hasOwn(POE2_SLUGS, type) ? POE2_SLUGS[type] : undefined
+  if (poe2) return poe2
   const known = SLUG_OF_TYPE.get(type)
   if (known) return known
   const words = type.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
@@ -80,6 +95,9 @@ export function overviewKind (type: string, entries: () => number): 'listed' | '
 }
 
 export function typeForSlug (slug: string): string | undefined {
+  // PoE 2's "omens" page is its Ritual category, not PoE 1's Omen.
+  const poe2 = isPoe2Data() ? Object.keys(POE2_SLUGS).find(type => POE2_SLUGS[type] === slug) : undefined
+  if (poe2) return poe2
   return CATEGORY_TYPES[slug] ?? LEARNED_TYPES.get(slug)
 }
 
@@ -87,7 +105,8 @@ export function typeForSlug (slug: string): string | undefined {
 export function namespaceForType (type: string): string {
   if (type === 'DivinationCard') return 'DIVINATION_CARD'
   if (type === 'Beast') return 'CAPTURED_BEAST'
-  if (type === 'SkillGem') return 'GEM'
+  // PoE 2's lineage supports are gems in its item data (poe.ninja, PoE 2 only).
+  if (type === 'SkillGem' || type === 'LineageSupportGems') return 'GEM'
   if (type.startsWith('Unique')) return 'UNIQUE'
   return 'ITEM'
 }

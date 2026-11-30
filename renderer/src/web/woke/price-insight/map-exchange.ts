@@ -7,6 +7,7 @@
 // "Shaper, Conqueror & Elder Maps".
 import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 
 const ORIGINATOR = "Area is Influenced by the Originator's Memories"
 // "Area is influenced by The Elder / The Shaper" (ELDER_SHAPER_TRADE_ID in filters/pseudo/map-kind.ts).
@@ -56,6 +57,12 @@ function exchangeEntry (item: ParsedItem): MapExchange | null {
   // Its mods are hidden, so a guardian or the Originator's Memories could be there.
   if (item.isUnidentified) return null
   const refName = item.info.refName
+  // PoE 2: each waystone tier is its own trade2 exchange entry, "waystone-15"
+  // (static data group "Waystones"); none of PoE 1's map entries apply.
+  if (isPoe2Data()) {
+    const t = /^Waystone \(Tier (\d+)\)$/.exec(refName)?.[1]
+    return t ? { tag: `waystone-${t}`, label: refName } : null
+  }
   const tier = item.mapTier
   if (BY_BASE[refName]) return { tag: BY_BASE[refName], label: item.info.name }
   if (!tier) return null

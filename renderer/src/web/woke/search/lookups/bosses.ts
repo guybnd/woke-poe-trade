@@ -63,7 +63,7 @@ function bossActions (boss: Boss, ctx: LookupContext): LookupAction[] {
   const out: LookupAction[] = []
   if (ctx.tools.has(BOSS_RUNS_TYPE)) out.push({ label: 'Open Boss runs', tool: BOSS_RUNS_TYPE })
   if (boss.source) out.push({ label: 'Drop rate source', url: boss.source.url })
-  out.push({ label: 'poedb', url: `https://poedb.tw/us/search?q=${encodeURIComponent(boss.name)}` })
+  out.push({ label: 'poedb', url: `https://www.google.com/search?q=${encodeURIComponent(`site:poedb.tw/us ${boss.name}`)}` })
   return out
 }
 
