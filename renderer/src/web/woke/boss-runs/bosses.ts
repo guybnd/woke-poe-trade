@@ -48,6 +48,9 @@ export interface Boss {
   name: string
   tier: 'uber' | 'pinnacle' | 'nightmare'
   entry: BossEntry[]
+  // The entry isn't known yet (some PoE 2 bosses): profit stays hidden until
+  // the entry counts as free.
+  entryUnknown?: true
   // Default fight + travel time in seconds; the player can change it.
   runSeconds: number
   drops: BossDrop[]

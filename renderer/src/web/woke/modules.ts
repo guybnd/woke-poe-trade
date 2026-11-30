@@ -78,7 +78,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   // 3.30 Covens of Umbra only: remove this entry and wickerman/ when the league ends.
   { id: 'wickerman', name: 'Wickerman (3.30)', description: 'Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one', group: 'economy', widgetTypes: ['woke-wickerman'], runsWithoutWidget: true, icon: { fa: 'fas fa-bone' }, needs: ['log'] },
   { id: 'scrying', name: 'Scrying', description: 'Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs', group: 'economy', widgetTypes: ['woke-scrying'], icon: { fa: 'fas fa-eye', item: 'Scrying Orb' }, needs: ['prices'] },
-  { id: 'boss-runs', name: 'Boss runs', description: 'Profit per boss kill', group: 'economy', widgetTypes: ['woke-boss-runs'], icon: { fa: 'fas fa-skull', mechanic: 'maven' }, needs: ['log', 'prices'] },
+  { id: 'boss-runs', name: 'Boss runs', description: 'Profit per boss kill', group: 'economy', widgetTypes: ['woke-boss-runs'], icon: { fa: 'fas fa-skull', mechanic: 'maven' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
 
   { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, map regex, and map scan (reads hovered maps on screen)', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys', 'ocr'], games: ['poe1', 'poe2'] },
   { id: 'session-story', name: 'Session story', description: 'A summary card when you log off, a per map run toast, and your map history', group: 'mapping', widgetTypes: ['woke-session-story'], icon: { fa: 'fas fa-moon', item: NIGHT_ART }, needs: ['log'] },
