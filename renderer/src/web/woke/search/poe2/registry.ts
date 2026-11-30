@@ -33,6 +33,7 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('./items'),
   () => import('./tree'),
   () => import('./mod-tiers'),
+  () => import('@/web/woke/item-lookup/poe2/search'),
   () => import('./builds')
 ]
 

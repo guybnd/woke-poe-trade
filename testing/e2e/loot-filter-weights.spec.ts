@@ -585,18 +585,19 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   // changes nothing, and the rank changes only once one is picked.
   const chip = page.locator('[data-rank-pick]').first()
   const base = (await chip.getAttribute('title'))!.split(':')[0]
-  const own = page.locator('[data-weights-own-ranks]')
+  // Your ranks: a count on Base rank whose hover names them (the list lives on Base ranks).
+  const own = page.locator(`[data-weights-own-ranks][title*="${base}"]`)
   await chip.click({ button: 'right' })
   await expect(page.locator('[data-rank-pick-menu]')).toHaveCount(0)
-  await expect(own).not.toContainText(base)
+  await expect(own).toHaveCount(0)
   await chip.click()
   const menu = page.locator('[data-rank-pick-menu]')
   await expect(menu.getByRole('menuitemradio')).toHaveCount(7)
-  await expect(own).not.toContainText(base)
+  await expect(own).toHaveCount(0)
   await overlay.snap('rare weights tab, rank menu')
   await menu.getByRole('menuitemradio', { name: /Don't care/ }).click()
   await expect(menu).toHaveCount(0)
-  await expect(own).toContainText(base)
+  await expect(own).toHaveCount(1)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
   // The Legend (Guy 2026-11-29): every look a rare can get, real bases per rank, and which edge wins.
@@ -629,15 +630,16 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await expect(page.locator('[data-equip-ranks] [data-lane="r1"]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /Base ranks/ })).toHaveCount(0)
   await overlay.snap('equipment tab, base ranks')
-  // Special gear (Guy's pick B): our own rules for veiled, temple and league
-  // mods, variations, influenced gear and idols, each row at a fixed step.
-  await page.locator('[data-equip-class="special"]').click()
-  const veiled = page.locator('[data-currency-cat="sgveil"]')
-  await expect(veiled).toBeVisible()
-  await expect(page.locator('[data-currency-cat="sginfl"]')).toBeVisible()
-  await veiled.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
-  await expect(veiled.locator('[data-currency-item="Fractured with a veiled mod"]')).toContainText('Big')
-  await overlay.snap('equipment tab, special gear')
+  // Special gear is Rare gear's special cases now (Guy's S5): points on the
+  // Gear line, a pin and an off switch per row; no page of its own.
+  await expect(page.locator('[data-equip-class="special"]')).toHaveCount(0)
+  await page.locator('[data-equip-class="rares"]').click()
+  const league = page.locator('[data-gear-cases="league"]')
+  await expect(league.locator('[data-weight-row="Fractured with a veiled mod"]')).toBeVisible()
+  await expect(page.locator('[data-gear-cases="kinds"] [data-weight-row="Trinket"]')).toBeVisible()
+  await league.locator('[data-weight-row="Fractured with a veiled mod"] [role="switch"]').click()
+  await expect(league.locator('[data-weight-row="Fractured with a veiled mod"]')).toHaveAttribute('data-weight-off', '')
+  await overlay.snap('rare gear, special cases')
 })
 
 
