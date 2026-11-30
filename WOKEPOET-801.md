@@ -1,0 +1,40 @@
+---
+id: WOKEPOET-801
+title: 'PoE 2: import GGG''s passive tree export (tree + ascendancies)'
+status: In Progress
+priority: None
+effort: S
+assignee: unassigned
+tags:
+  - feature
+createdBy: Agent
+updatedBy: claude-code@guy-pc
+parentId: WOKEPOET-729
+history:
+  - type: activity
+    user: Agent
+    date: '2026-11-30T14:49:44.994Z'
+    comment: Created ticket.
+    id: a-2026-11-30t14-49-44-994z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T14:49:44.994Z'
+    comment: Created as subtask of WOKEPOET-729.
+    id: a-2026-11-30t14-49-44-994z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-11-30T14:49:48.245Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-11-30t14-49-48-245z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-11-30T14:49:48.245Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-11-30T14:49:48.245Z'
+  expiresAt: '2026-11-30T15:19:48.245Z'
+---
+Groundwork for PoE 2 PoB builds (WOKEPOET-735). Repeatable script reading grindinggear/poe2-skilltree-export data.json → renderer/public/data/poe2/passive-tree.json, plus a PoE 2-only loader in renderer/src/assets/data/poe2/. No UI. PoE 1 untouched.
