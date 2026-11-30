@@ -67,7 +67,7 @@ import { configProp, configModelValue } from '@/web/settings/utils'
 import { parseTags } from '../shared/library'
 import { emptyEntry, exportEntries, isValidUrl, parseImport } from './widget'
 import type { TradeSearchEntry, TradeSearchesWidget } from './widget'
-import { POE2_URL_PLACEHOLDER, gameList } from './poe2/game-list'
+import { POE2_URL_PLACEHOLDER, gameList, gameListRead } from './poe2/game-list'
 import { isPoe2Data } from '@/assets/data'
 
 export default defineComponent({
@@ -76,7 +76,9 @@ export default defineComponent({
   props: configProp<TradeSearchesWidget>(),
   setup (props) {
     // PoE 1's list, or PoE 2's own in PoE 2.
-    const list = () => gameList(props.configWidget)
+    // Reads never add PoE 2's list; only a change does.
+    const list = () => gameListRead(props.configWidget)
+    const listToWrite = () => gameList(props.configWidget)
     const ioMode = shallowRef<'import' | 'export' | null>(null)
     const ioText = shallowRef('')
     const ioError = shallowRef('')
@@ -94,17 +96,17 @@ export default defineComponent({
       }),
       entries: computed({
         get: () => list().entries,
-        set: (v: TradeSearchEntry[]) => { list().entries = v }
+        set: (v: TradeSearchEntry[]) => { listToWrite().entries = v }
       }),
       urlPlaceholder: computed(() => isPoe2Data() ? POE2_URL_PLACEHOLDER : 'https://www.pathofexile.com/trade/search/…'),
       ioMode,
       ioText,
       ioError,
       removeEntry (id: number) {
-        list().entries = list().entries.filter(e => e.id !== id)
+        listToWrite().entries = listToWrite().entries.filter(e => e.id !== id)
       },
       addEntry () {
-        list().entries.push(emptyEntry(list().entries))
+        listToWrite().entries.push(emptyEntry(listToWrite().entries))
       },
       setTags (entry: TradeSearchEntry, e: Event) {
         entry.tags = parseTags((e.target as HTMLInputElement).value)
@@ -122,7 +124,7 @@ export default defineComponent({
       doImport () {
         try {
           const added = parseImport(ioText.value, list().entries)
-          list().entries.push(...added)
+          listToWrite().entries.push(...added)
           ioError.value = `Added ${added.length} searches`
           ioText.value = ''
         } catch (err) {

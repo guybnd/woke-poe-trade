@@ -2,7 +2,7 @@
 // their own and trade2 URLs, with PoE 1's list and URLs left as they were.
 import { describe, it, expect } from 'vitest'
 import { reactive } from 'vue'
-import { gameLeagueOf, gameList, gameWithLeague, poe2LeagueOf, poe2WithLeague } from '@/web/woke/trade-searches/poe2/game-list'
+import { gameLeagueOf, gameList, gameListRead, gameWithLeague, poe2LeagueOf, poe2WithLeague } from '@/web/woke/trade-searches/poe2/game-list'
 import { emptyEntry, ensureFolder } from '@/web/woke/trade-searches/widget'
 import type { TradeSearchesWidget } from '@/web/woke/trade-searches/widget'
 
@@ -60,6 +60,15 @@ describe('gameList', () => {
     expect(a).toBe(b)
     a.entries.push({ ...emptyEntry([]), name: 'x', url: POE2_URL })
     expect(w.poe2?.entries.length).toBe(1)
+  })
+
+  it('reading never adds the PoE 2 list', () => {
+    const w = widget()
+    expect(gameListRead(w, false)).toBe(w)
+    expect(gameListRead(w, true).entries).toEqual([])
+    expect(w.poe2).toBeUndefined()
+    gameList(w, true).entries.push({ ...emptyEntry([]), name: 'x', url: POE2_URL })
+    expect(gameListRead(w, true).entries.map(e => e.name)).toEqual(['x'])
   })
 
   it('a broken PoE 2 list starts again empty', () => {

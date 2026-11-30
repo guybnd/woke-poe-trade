@@ -18,6 +18,14 @@ export function gameList (widget: TradeSearchesWidget, poe2 = isPoe2Data()): Tra
   return widget.poe2!
 }
 
+// The same list for reading only: PoE 2's is never made here, so a window
+// that only looks (Settings, hotkeys, Ctrl+Space) never changes the settings.
+const NO_SEARCHES: TradeSearchList = Object.freeze({ entries: Object.freeze([]) as unknown as TradeSearchList['entries'] })
+export function gameListRead (widget: TradeSearchesWidget, poe2 = isPoe2Data()): TradeSearchList {
+  if (!poe2) return widget
+  return Array.isArray(widget.poe2?.entries) ? widget.poe2! : NO_SEARCHES
+}
+
 // PoE 2's trade URLs: /trade2/search/poe2/<League>/<id> (and /exchange/).
 const POE2_LEAGUE_IN_URL = /(\/trade2\/(?:search|exchange)\/poe2\/)([^/?#]+)/
 

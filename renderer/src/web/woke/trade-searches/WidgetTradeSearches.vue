@@ -137,6 +137,7 @@ import { hideWhilePlaying, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
 import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
 import { gameLeagueOf, gameList, gameWithLeague } from './poe2/game-list'
+import { isPoe2Data } from '@/assets/data'
 import type { OpenTarget, SearchSort, TradeSearchEntry } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
 
@@ -322,7 +323,8 @@ const tree = useSavedTree<TradeSearchEntry>({
   onFolderMoved (from, to) {
     // Folder records (icons) go with their folders.
     searchList.value.folders = (searchList.value.folders ?? []).map(f => isUnder(f.name, from) ? { ...f, name: movedPath(f.name, from, to) } : f)
-    for (const w of AppConfig().widgets) {
+    // Build links point at PoE 1's folders (PoB builds is PoE 1 only).
+    for (const w of isPoe2Data() ? [] : AppConfig().widgets) {
       if (w.wmType !== POB_BUILDS_TYPE) continue
       const links = (w as PobBuildsWidget).tradeFolders
       if (links && Object.values(links).some(f => isUnder(f, from))) {
@@ -351,7 +353,7 @@ function iconSrc (key: string | undefined): string | null {
 const pickingIcon = shallowRef<string | null>(null)
 
 function setIcon (folder: string, key: string | undefined) {
-  ensureFolder(list.value, folder).icon = key
+  ensureFolder(searchList.value, folder).icon = key
   pickingIcon.value = null
   saveConfig()
 }
@@ -369,7 +371,7 @@ function removeFolder (folder: string) {
   // Undo puts back only what the delete changed, so opens and renames since stay.
   const moved = searchList.value.entries.filter(e => isUnder(cleanPath(e.category), folder)).map(e => ({ id: e.id, category: e.category }))
   const records = JSON.parse(JSON.stringify(searchList.value.folders ?? [])) as typeof searchList.value.folders
-  const { lastFolder } = props.config
+  const { lastFolder } = searchList.value
   const closedBefore = searchList.value.closedFolders
   for (const e of searchList.value.entries) if (isUnder(cleanPath(e.category), folder)) e.category = ''
   searchList.value.folders = (searchList.value.folders ?? []).filter(f => !isUnder(f.name, folder))
