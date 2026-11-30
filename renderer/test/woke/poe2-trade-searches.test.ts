@@ -72,8 +72,8 @@ describe('gameList', () => {
   })
 
   it('a broken PoE 2 list starts again empty', () => {
-    const w = widget() as TradeSearchesWidget & { poe2: unknown }
-    w.poe2 = { entries: 'nope' }
+    const w = widget()
+    ;(w as unknown as { poe2: unknown }).poe2 = { entries: 'nope' }
     expect(gameList(w, true).entries).toEqual([])
   })
 })
