@@ -89,6 +89,13 @@
 
     <div v-if="sizeLine" class="text-xs w-dim" data-currency-card-size>{{ sizeLine }}</div>
     <div v-if="floorLine" class="text-xs w-dim" data-currency-card-floor>{{ floorLine }}</div>
+    <!-- A normal map: its Show it (the whole of Normal maps) and the tier slider. -->
+    <div v-if="normalMap" :class="$style.line" data-currency-card-map-modes>
+      <span class="w-dim">Normal maps</span>
+      <StateChip :model-value="cfg.mapNormal ?? 'tier'" :options="NORMAL_MAP_MODES" title="Normal maps" dflt="tier" data-currency-card-map-mode @update:model-value="setMapNormal" />
+      <WInfo :text="NORMAL_MAP_HELP" />
+    </div>
+    <MapTierSlider v-if="normalMap" :from="cfg.mapFrom" :tier="normalMapTier(it.name)" :disabled="cfg.mapNormal != null" @set="n => cfg.mapFrom = n" />
   </div>
   <div v-else class="flex items-center gap-2 text-xs w-dim" data-currency-card-place>
     <span class="grow">{{ placeLine }}</span>
@@ -114,7 +121,8 @@ import { MODE_WORDS, SECTION_MODES } from './section-modes'
 import StateChip from './StateChip.vue'
 import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
-import { NORMAL_MAP_CAT } from './map-classes'
+import { NORMAL_MAP_CAT, NORMAL_MAP_HELP, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
+import MapTierSlider from './MapTierSlider.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
@@ -318,10 +326,6 @@ const offWho = computed(() => {
 const floorLine = computed(() => {
   const note = props.note ?? ''
   // A normal map shows by the Maps slider (Guy's P1), not its price.
-  if (normalMap.value && mode.value === 'auto') {
-    const from = cfg.value.mapFrom
-    return from > 16 ? 'Maps slider: every normal map hides. Set this tier to Always show to keep it.' : `Maps slider: normal maps show from tier ${from}.`
-  }
   const sec = /: (gem[a-z]+), (always|off)\b/.exec(note)
   if (sec) return sec[2] === 'always' ? `Shown: ${SECTION_NAMES[sec[1]] ?? sec[1]} is set to Always show, which also shows gems poe.ninja doesn't list.` : `Hidden: ${SECTION_NAMES[sec[1]] ?? sec[1]} is set to Always hide.`
   if (/20% quality$/.test(note)) return 'Shown at Small by the 20% quality floor: a Gemcutter\'s Prism at the vendor.'
@@ -463,6 +467,10 @@ const isFaint = computed(() => !!it.value && faintOn(cfg.value, props.store.doc.
 const secHides = computed(() => secMode.value === 'off' && stacks.value.every(k => k == null))
 // A normal map row (Guy's P1): it follows the Maps slider.
 const normalMap = computed(() => it.value?.cat === NORMAL_MAP_CAT)
+function setMapNormal (v: string) {
+  if (v === 'auto' || v === 'always' || v === 'off') cfg.value.mapNormal = v
+  else delete cfg.value.mapNormal
+}
 const verdict = computed(() => {
   const s = shown.value
   if (normalMap.value) return s !== 0 ? 'Shows' : 'Hidden'

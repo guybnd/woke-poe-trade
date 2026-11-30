@@ -116,3 +116,18 @@ export const MAP_BANDS: Array<{ from: number, style: StylePatch }> = [
   { from: 6, style: { text: [0, 0, 0, 255], border: [120, 120, 120, 255], background: [190, 190, 190, 255] } },
   { from: 1, style: { text: [180, 180, 180, 255], border: [70, 70, 70, 255], background: [0, 0, 0, 200] } }
 ]
+
+// Normal maps' Show it (Guy 2026-11-30, M2 style): From tier follows the
+// slider (the default), By price estimate judges each tier row by its price,
+// Always show / Always hide every tier. A tier row set by hand still wins.
+export const NORMAL_MAP_MODES = [
+  { value: 'tier', label: 'From tier', desc: 'The tier slider decides: from its tier up they show.', dot: 'var(--w-gold)', icon: 'fas fa-sort-numeric-up' },
+  { value: 'auto', label: 'By price estimate', desc: 'Each tier by its price, like other loot. The slider does nothing.', dot: 'var(--w-gold)', icon: 'fas fa-coins' },
+  { value: 'always', label: 'Always show', desc: 'Every tier shows.', dot: 'var(--w-up, #6fbf5a)', glow: true, icon: 'fas fa-eye' },
+  { value: 'off', label: 'Always hide', desc: 'No normal map shows in maps.', dot: 'var(--w-down)', hollow: true, icon: 'fas fa-eye-slash' }
+]
+export const NORMAL_MAP_HELP = `Normal maps' Show it:
+- **From tier**: the tier slider decides (Loot › Maps).
+- **By price estimate**: each tier by its price; the slider is greyed.
+- **Always show** / **Always hide**: every tier.
+- A tier row set to Always show or Always hide wins over all of these.`

@@ -6,7 +6,8 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { applyMapFloor, applyMapLooks } from '@/web/woke/loot-filter/map-floor'
-import { defaultCurrency, normalMapOn, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { applyCurrency, defaultCurrency, normalMapOn, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
+import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 
 const REGULAR = neverSink('1-REGULAR')
@@ -59,6 +60,38 @@ describe('maps on the Loot tab', () => {
     expect(applyMapFloor(all, { ...defaultCurrency(), on: true, items })).not.toBeNull()
     expect(matchItem(all, map(15)).visibility).toBe('Hide')
     expect(matchItem(all, map(3)).visibility).toBe('Show')
+    expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
+  })
+
+  // Normal maps' Show it (Guy 2026-11-30): Always show / Always hide over the
+  // slider, a row set by hand still over that; By price estimate writes no floor.
+  it('Normal maps Show it: Always show, Always hide and By price estimate', () => {
+    const base = { ...defaultCurrency(), on: true, mapFrom: 14 }
+    const always = parseFilter(REGULAR)
+    applyMapFloor(always, { ...base, mapNormal: 'always' })
+    expect(matchItem(always, map(3)).visibility).toBe('Show')
+    const off = parseFilter(REGULAR)
+    applyMapFloor(off, { ...base, mapNormal: 'off', items: { 'Map (Tier 15)': { supply: 1 } } })
+    expect(matchItem(off, map(16)).visibility).toBe('Hide')
+    expect(matchItem(off, map(15)).visibility).toBe('Show')
+    expect(matchItem(off, map(10, { rarity: 'Unique' })).visibility).toBe('Show')
+    const priced = parseFilter(REGULAR)
+    expect(applyMapFloor(priced, { ...base, mapNormal: 'auto' })).toBeNull()
+    expect(normalMapOn('Map (Tier 3)', { ...base, mapNormal: 'always' })).toBe(true)
+    expect(normalMapOn('Map (Tier 16)', { ...base, mapNormal: 'off' })).toBe(false)
+  })
+
+  it('Normal maps By price estimate: each tier by its price, the slider left out', () => {
+    const cfg = { ...defaultCurrency(), on: true, mapFrom: 14, mapNormal: 'auto' as const }
+    const lookup: PriceLookup = (g, base) => g.type === 'maps' && base === 'Map (Tier 5)' ? { chaos: 5, thin: false } : g.type === 'maps' && base === 'Map (Tier 16)' ? { chaos: 0.01, thin: false } : base === 'Divine Orb' ? { chaos: 160, thin: false } : null
+    const doc = parseFilter(REGULAR)
+    applyCurrency(doc, cfg, lookup)
+    applyMapFloor(doc, cfg)
+    // 3.30 maps are named by tier: "Map (Tier 16)".
+    const tier = (t: number) => map(t, { baseType: `Map (Tier ${t})` })
+    expect(matchItem(doc, tier(5)).visibility).toBe('Show')
+    expect(matchItem(doc, tier(16)).visibility).toBe('Hide')
+    expect(matchItem(doc, map(10, { rarity: 'Unique' })).visibility).toBe('Show')
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
   })
 

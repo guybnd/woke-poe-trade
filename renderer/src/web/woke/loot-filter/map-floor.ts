@@ -18,7 +18,7 @@ const PLAIN_TIER = /^maps_[a-z]_t\d+$/
 // Always show under it, or a custom look. Each its own rule above the floor.
 type MapRowEdit = { step?: number, supply?: number, look?: StylePatch }
 
-export function applyMapFloor (doc: FilterDoc, cfg: Pick<CurrencySettings, 'on' | 'mapFrom'> & { items?: Record<string, MapRowEdit> }): FilterBlock | null {
+export function applyMapFloor (doc: FilterDoc, cfg: Pick<CurrencySettings, 'on' | 'mapFrom'> & Partial<Pick<CurrencySettings, 'mapNormal'>> & { items?: Record<string, MapRowEdit> }): FilterBlock | null {
   if (!cfg.on) return null
   // On our own skeleton: above its plain map rules.
   const anchor = doc.blocks.find(b => b.type === 'maps' && PLAIN_TIER.test(b.tier ?? '')) ?? doc.blocks.find(b => b.type === OWN_REST_TYPE && /^maps\d+$/.test(b.tier ?? ''))
@@ -47,15 +47,18 @@ export function applyMapFloor (doc: FilterDoc, cfg: Pick<CurrencySettings, 'on' 
     return b
   }
   const out: FilterBlock[] = []
-  const from = cfg.mapFrom > 1 ? cfg.mapFrom : 1
+  // Normal maps' Show it: Always show is every tier, Always hide none, By price
+  // estimate no floor (currency-weights writes each tier's price rules).
+  const byPrice = cfg.mapNormal === 'auto'
+  const from = cfg.mapNormal === 'always' || byPrice ? 1 : cfg.mapNormal === 'off' ? 17 : cfg.mapFrom > 1 ? cfg.mapFrom : 1
   for (let t = 16; t >= 1; t--) {
     const e = cfg.items?.[`Map (Tier ${t})`]
-    if (!e) continue
+    if (!e || (byPrice && e.step == null && e.supply !== 1)) continue
     const tierCond = [cond('MapTier', '==', [String(t)])]
     const shown = e.step === 0 ? false : (e.step ?? 0) > 0 || e.supply === 1 ? true : t >= from && from <= 16
     const band = MAP_BANDS.find(x => t >= x.from)!.style
     if (!shown && t >= from && from <= 16) out.push(make(false, `map${t}`, `tier ${t} maps, hidden by you`, tierCond))
-    else if (shown && (t < from || from > 16 || e.look)) out.push(make(true, `map${t}`, `tier ${t} maps, ${e.look ? 'your look' : 'shown by you'}`, tierCond, { fontSize: 35, ...band, icon: { size: 2, color: 'White', shape: 'Square' }, ...e.look }))
+    else if (shown && (byPrice || t < from || from > 16 || e.look)) out.push(make(true, `map${t}`, `tier ${t} maps, ${e.look ? 'your look' : 'shown by you'}`, tierCond, { fontSize: 35, ...band, icon: { size: 2, color: 'White', shape: 'Square' }, ...e.look }))
   }
   const floor = from > 1 ? make(false, 'mapfloor', `maps under tier ${from}`, [cond('MapTier', '<', [String(from)])]) : null
   if (floor) out.push(floor)
