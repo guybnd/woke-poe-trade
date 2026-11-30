@@ -4,7 +4,17 @@ import { TAGS, TAG_BY_ID, MINION_LINE, DEFENCE_LINE, MOVEMENT_GEM } from './tags
 import type { TagDef } from './tags'
 
 // The tag list a game scores with: PoE 1's by default, PoE 2's from poe2/tags.ts.
-export interface TagSet { list: readonly TagDef[], byId: ReadonlyMap<string, TagDef> }
+export interface TagSet {
+  list: readonly TagDef[]
+  byId: ReadonlyMap<string, TagDef>
+  // A line about minions, and one about your defences (see tags.ts). PoE 1's
+  // when left out.
+  minion?: RegExp
+  defence?: RegExp
+  // The Minions tag weight that makes a minion build: 3 (a main skill tag)
+  // in PoE 1; PoE 2 has no build import, so a picked tag (2) does.
+  minionBuildAt?: number
+}
 export const POE1_TAG_SET: TagSet = { list: TAGS, byId: TAG_BY_ID }
 
 export const MEGALO_NAME = 'Megalomaniac'
@@ -30,8 +40,8 @@ export function notableTags (n: Notable, tags: TagSet = POE1_TAG_SET): NotableTa
   const out: NotableTags = new Map()
   for (const raw of n.stats) {
     const line = raw.toLowerCase()
-    const minion = MINION_LINE.test(line)
-    const defence = DEFENCE_LINE.test(line)
+    const minion = (tags.minion ?? MINION_LINE).test(line)
+    const defence = (tags.defence ?? DEFENCE_LINE).test(line)
     for (const tag of tags.list) {
       if (!tag.notable.test(line)) continue
       if (tag.self && minion) continue
@@ -102,7 +112,7 @@ export interface Scored {
 }
 
 export function scoreNotables (pool: readonly Notable[], weights: ReadonlyMap<string, number>, tagSet: TagSet = POE1_TAG_SET): Scored[] {
-  const minionBuild = (weights.get('Minions') ?? 0) >= 3
+  const minionBuild = (weights.get('Minions') ?? 0) >= (tagSet.minionBuildAt ?? 3)
   const rows = pool.map(n => {
     const tags = notableTags(n, tagSet)
     let score = 0
@@ -132,7 +142,15 @@ export function defaultOn (rows: readonly Scored[], min = 40, max = 12): Set<str
 
 export type SearchMode = 'count' | 'weight'
 
-export interface SearchPick { statId: string, weight: number, must?: boolean }
+// `option`: an option stat's value (PoE 2's "Allocates #" takes the notable's
+// node hash), sent as the filter's value.option.
+export interface SearchPick { statId: string, weight: number, must?: boolean, option?: number }
+
+type StatFilter = { id: string, value?: { weight?: number, option?: number } }
+function statFilter (p: SearchPick, weight?: number): StatFilter {
+  const value = { ...(p.option != null ? { option: p.option } : {}), ...(weight != null ? { weight } : {}) }
+  return Object.keys(value).length ? { id: p.statId, value } : { id: p.statId }
+}
 
 // Must-haves go in an "and" group: every result has them. In Count mode they
 // count toward "need", so the count group asks only for what's left from the
@@ -140,14 +158,14 @@ export interface SearchPick { statId: string, weight: number, must?: boolean }
 export function megaloQuery (picks: readonly SearchPick[], opts: { mode: SearchMode, need: number, minWeight: number, maxDiv: number | null }) {
   const must = picks.filter(p => p.must).slice(0, 3)
   const rest = picks.filter(p => !must.includes(p)).slice(0, MAX_TRADE_FILTERS - 2 * must.length)
-  const stats: Array<{ type: string, value?: { min: number }, filters: Array<{ id: string, value?: { weight: number } }> }> = []
-  if (must.length) stats.push({ type: 'and', filters: must.map(p => ({ id: p.statId })) })
+  const stats: Array<{ type: string, value?: { min: number }, filters: StatFilter[] }> = []
+  if (must.length) stats.push({ type: 'and', filters: must.map(p => statFilter(p)) })
   if (opts.mode === 'weight') {
-    const filters = [...must, ...rest].map(p => ({ id: p.statId, value: { weight: p.weight } }))
+    const filters = [...must, ...rest].map(p => statFilter(p, p.weight))
     stats.push({ type: 'weight', value: { min: opts.minWeight }, filters })
   } else {
     const left = Math.max(0, Math.min(3, opts.need) - must.length)
-    if (left > 0 && rest.length) stats.push({ type: 'count', value: { min: Math.min(left, rest.length) }, filters: rest.map(p => ({ id: p.statId })) })
+    if (left > 0 && rest.length) stats.push({ type: 'count', value: { min: Math.min(left, rest.length) }, filters: rest.map(p => statFilter(p)) })
   }
   return {
     name: MEGALO_NAME,

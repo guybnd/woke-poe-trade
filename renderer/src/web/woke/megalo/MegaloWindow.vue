@@ -12,7 +12,10 @@
         <section :class="$style.sec">
           <div :class="$style.head">
             <span>Your build's tags</span>
-            <WInfo text="Tags found in your build by itself are marked **•**. Main skill tags count most.
+            <WInfo v-if="poe2" text="Pick the tags your build uses: each notable is scored by the ones it fits.
+- Click a tag to drop it, or add any tag below.
+- With **Minions** picked, minion lines count in full and your own damage lines count less." />
+            <WInfo v-else text="Tags found in your build by itself are marked **•**. Main skill tags count most.
 - Click a tag to drop it, or add any tag below.
 - Your changes stay with this build." />
             <WButton size="sm" variant="ghost" :class="$style.end" data-qa="megalo-add-tags" @click="browse = !browse">{{ browse ? 'Done' : '+ Add tags' }}</WButton>
@@ -124,7 +127,7 @@ import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
 import { TAG_GROUPS } from './tags'
 import { MAX_TRADE_FILTERS, MEGALO_BASE, MEGALO_NAME, POE1_TAG_SET, buildTags, defaultOn, megaloQuery, notablePool, scoreNotables, suggestedMinWeight, tagWeights } from './score'
 import type { BuildSource, FoundTags, Notable, Scored, TagEdits, TagSet } from './score'
-import { activeGame, gameProfile } from '../game'
+import { activeGame } from '../game'
 import { buildKey } from './widget'
 import type { MegaloWidget, NotablePick } from './widget'
 
@@ -173,14 +176,13 @@ async function loadPool () {
   }
 }
 async function loadPoe2 () {
-  pool.value = []
   try {
     const [mod, tags] = await Promise.all([import('./poe2/pool'), import('./poe2/tags')])
     const got = await mod.loadPoe2Pool()
     if (loadedFor !== 'poe2') return
     poe2Mod = mod
     poe2Hash = got.hash
-    tagSet.value = { list: tags.POE2_TAGS, byId: tags.POE2_TAG_BY_ID }
+    tagSet.value = { list: tags.POE2_TAGS, byId: tags.POE2_TAG_BY_ID, minion: tags.POE2_MINION_LINE, defence: tags.POE2_DEFENCE_LINE, minionBuildAt: 2 }
     pool.value = got.pool
     unknown.value = got.unknown
   } catch (e) { console.warn('[megalo] PoE 2 notables did not load', e) }
@@ -200,7 +202,7 @@ onBeforeUnmount(onSharedDataChange(() => {
 // No build to read yet: show the list, save no changes.
 const WAITING = ''
 // A build opened from its own page, when it isn't the one in use.
-const otherPath = computed(() => config.source === 'pob' && config.pobPath && config.pobPath !== active.relPath.value ? config.pobPath : null)
+const otherPath = computed(() => !poe2.value && config.source === 'pob' && config.pobPath && config.pobPath !== active.relPath.value ? config.pobPath : null)
 const other = shallowRef<PobDetails | null>(null)
 const otherFailed = shallowRef(false)
 // PoB may have saved it since: read it again each time the window opens.
@@ -387,10 +389,6 @@ const summary = computed(() => {
 })
 
 function statId (name: string): string | null {
-  if (poe2.value) {
-    const hash = poe2Hash.get(name)
-    return hash != null && poe2Mod ? poe2Mod.allocatesId(hash) : null
-  }
   const s = STAT_BY_REF_V2(`1 Added Passive Skill is ${name}`)
   if (!s || !('trade' in s)) return null
   return s.trade.ids.explicit?.[0] ?? null
@@ -401,12 +399,19 @@ function searchLink (quiet = false): string {
   const say = (text: string) => { if (!quiet) toast(text, { anchor: panel.value?.el }) }
   const league = leagues.selectedId.value
   if (!league) { say('Pick a league in the settings first'); return '' }
-  const picksForTrade = ticked.value.flatMap(r => { const id = statId(r.name); return id ? [{ statId: id, weight: weightOf(r), must: isMust(r.name) }] : [] })
+  // PoE 2: each notable is "Allocates #" with its node hash as the option.
+  const mod = poe2.value ? poe2Mod : null
+  if (poe2.value && !mod) { say('The notable list is still loading'); return '' }
+  const picksForTrade = ticked.value.flatMap(r => {
+    if (mod) { const hash = poe2Hash.get(r.name); return hash != null ? [mod.allocatesPick(hash, weightOf(r), isMust(r.name))] : [] }
+    const id = statId(r.name)
+    return id ? [{ statId: id, weight: weightOf(r), must: isMust(r.name) }] : []
+  })
   if (!picksForTrade.length) { say('Tick at least one notable first'); return '' }
   const opts = { mode: config.mode, need: Math.min(config.need, picksForTrade.length), minWeight: minWeight.value, maxDiv: config.maxDiv }
-  if (poe2.value && poe2Mod) {
-    const q2 = poe2Mod.poe2MegaloQuery(picksForTrade, opts)
-    return poe2Mod.poe2TradeUrl(league, { ...q2, status: priceCheckTradeStatus() }, gameProfile().trade.origin)
+  if (mod) {
+    const q2 = mod.poe2MegaloQuery(picksForTrade, opts)
+    return mod.poe2TradeUrl(league, { ...q2, status: priceCheckTradeStatus() }, getTradeEndpoint())
   }
   const q = megaloQuery(picksForTrade, opts)
   // The international site takes English names, a regional one its own.

@@ -12,7 +12,7 @@ const t = (id: string, group: TagGroup, notable: RegExp, damage?: boolean, self?
 export const POE2_TAGS: readonly TagDef[] = [
   // Damage type
   t('Physical', 'Damage type', /physical|bleed|impale|armour break|\bpin\b/, true),
-  t('Fire', 'Damage type', /\bfire\b|burning|ignite/, true),
+  t('Fire', 'Damage type', /(?<!to |skills )\bfire\b(?! (an? |\d+ )?(additional|projectile|arrow|bolt))|burning|ignite/, true),
   t('Cold', 'Damage type', /\bcold\b|freez|chill|frozen/, true),
   t('Lightning', 'Damage type', /lightning|shock|electrocut/, true),
   t('Chaos', 'Damage type', /\bchaos\b|poison|wither/, true),
@@ -32,12 +32,12 @@ export const POE2_TAGS: readonly TagDef[] = [
   t('Empowered attacks', 'Skill kind', /empowered/),
   t('Grenades', 'Skill kind', /grenade/),
   t('Totems', 'Skill kind', /totem/),
-  t('Triggered spells', 'Skill kind', /trigger|invocation|energy\b(?! shield)/),
+  t('Triggered spells', 'Skill kind', /\btrigger(s|ing)?\b|invocation|\benergy\b(?! shield)/),
   t('Warcries', 'Skill kind', /warcr/),
   t('Combo', 'Skill kind', /\bcombo\b/),
   t('Remnants', 'Skill kind', /remnant/),
   t('Cooldowns', 'Skill kind', /cooldown/),
-  t('Skill duration', 'Skill kind', /skill effect duration|\bduration\b/),
+  t('Skill duration', 'Skill kind', /skill effect duration|skill duration/),
   t('Shapeshift', 'Skill kind', /shapeshift|\bbear\b|\bwolf\b|wyvern/),
   // Minions
   t('Minions', 'Minions', /minion|companion|\bbeast\b|offering|skeleton|zombie/),
@@ -88,7 +88,7 @@ export const POE2_TAGS: readonly TagDef[] = [
   t('Stun & daze', 'Buffs & debuffs', /(?<!avoid |against )\bstun|\bdaze|heavy stun|knock/),
   t('Armour break', 'Buffs & debuffs', /armour break|fully broken/),
   t('Blind', 'Buffs & debuffs', /blind/),
-  t('Hinder & slow', 'Buffs & debuffs', /hinder|maim|\bslow/),
+  t('Hinder & slow', 'Buffs & debuffs', /hinder|maim|\bslow(s|ed|ing)?\b(?! (start|potency of debuffs on you))/),
   t('Pin & immobilise', 'Buffs & debuffs', /\bpin\b|pinned|immobili/),
   t('Infusions', 'Buffs & debuffs', /infusion/),
   t('Volatility', 'Buffs & debuffs', /volatility/),
@@ -126,5 +126,14 @@ export const POE2_TAGS: readonly TagDef[] = [
   t('Attributes', 'Flasks & other', /attributes|per \d+ (strength|dexterity|intelligence)/),
   t('Support gems', 'Flasks & other', /support gem|socketed/)
 ]
+
+// PoE 2's minion line knows companions and beasts too.
+export const POE2_MINION_LINE = /minion|companion|\bbeasts?\b|zombie|skeleton|spectre/
+
+// A line about your defences, in PoE 2's words too ("Magnitude of Ignite on
+// you", "Immune to Poison", "Critical Hits against you", "Armour Break
+// taken"): it doesn't make a notable a fit for a kind of damage or skill.
+// Lines about enemies, penetration or exposure are never yours to defend.
+export const POE2_DEFENCE_LINE = /^(?!.*(penetrat|exposure|enem)).*?(?:^\+?\d+% to [a-z ]*resistances?$|maximum [a-z ]*resistance|\bavoid|cannot be|unaffected|damage reduction|\bremove|damage taken|\btaken\b|\bblock\b|\bon you\b|against you|\bimmune to|\bwhile you are\b.*(ignited|frozen|chilled|shocked|poisoned|bleeding)|\bresistances?\b.*(fire|cold|lightning|chaos)|(fire|cold|lightning|chaos) resistance)/
 
 export const POE2_TAG_BY_ID: ReadonlyMap<string, TagDef> = new Map(POE2_TAGS.map(x => [x.id, x]))
