@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { alwaysCount, alwaysLists, resetAlways } from '@/web/woke/loot-filter/always-on'
-import { defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { alwaysCount, alwaysLists, byPage, mineIn, resetAlways } from '@/web/woke/loot-filter/always-on'
+import { defaultCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 
 const item = (name: string, cat: string, more: Partial<CurrencyItem> = {}) => ({ name, cat, chaos: 1, full: 20, est: false, type: 'currency', cls: 'Stackable Currency', ...more }) as CurrencyItem
@@ -46,5 +46,32 @@ describe('Always on: own steps and rulers', () => {
     for (const r of rows) resetAlways(c, r)
     expect(c.offBy).toEqual({ all: [1], nosuch: [1] })
     expect(c.rulers).toEqual({})
+  })
+})
+
+describe('Always on: by page (tidy-up C)', () => {
+  it('names a one-row floor by its row, groups by page, folds own steps, filters yours and by name', () => {
+    const c = defaultCurrency()
+    c.items = { 'Divine Orb': { step: 5 } }
+    c.offBy = { all: [1], orbs: [1, 2] }
+    const items = [item('Divine Orb', 'orbs'), item('Fractured cluster jewel', 'jewclus', { floor: 3, type: 'jewels', bt: 'Large Cluster Jewel' })]
+    const l = alwaysLists(c, items)
+    const floor = l.shown.find(g => g.id === 'floors')!.rows[0]
+    expect(floor.name).toBe('Fractured cluster jewel')
+    expect(floor.item).toBe('Fractured cluster jewel')
+    expect(floor.art).toBe('Large Cluster Jewel')
+    const v = byPage(l.shown)
+    expect(v.pages.map(p => p.kind)).toEqual(expect.arrayContaining(['currency', 'uniques', 'jewels']))
+    expect(v.pages.flatMap(p => p.rows).some(r => r.reason === 'steps')).toBe(false)
+    expect(v.steps.map(r => r.key)).toEqual(['off:orbs'])
+    expect(byPage(l.shown, { only: true }).pages.flatMap(p => p.rows).map(r => r.key)).toEqual(['step:Divine Orb'])
+    expect(byPage(l.shown, { q: 'divine' }).pages.flatMap(p => p.rows).map(r => r.key)).toEqual(['step:Divine Orb'])
+    expect(mineIn(l.shown)).toBe(2)
+  })
+  it('cluster jewels start By price (Guy 2026-11-30), jewels and abyss jewels Always', () => {
+    const c = defaultCurrency()
+    expect(sectionMode(c, 'jewclus')).toBe('auto')
+    expect(sectionMode(c, 'jewplain')).toBe('always')
+    expect(sectionMode(c, 'jewabyss')).toBe('always')
   })
 })
