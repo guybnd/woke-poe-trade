@@ -1929,7 +1929,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(orbs.locator('[data-loot-step-cut]').first()).toBeVisible()
   const lit = orbs.locator('[data-loot-stack-bar] i:not(:empty)').first()
   await expect(lit).toHaveText(/^[SNDBT]$/)
-  const sampleTip = await orbs.locator('[data-currency-cat-sample]').getAttribute('title')
+  const sampleTip = await orbs.locator('[data-currency-cat-sample-tip]').getAttribute('title')
   const sampleName = sampleTip?.match(/looks: (.+) is on Normal now$/)?.[1]
   if (sampleName) await expect(orbs.locator('[data-currency-cat-sample]')).toContainText(sampleName)
   await overlay.snap('loot tab, orbs rows with headers and step lines')

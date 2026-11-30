@@ -118,8 +118,8 @@
       </div>
       <div v-if="isOpen(g.cat.id)" :class="$style.catBody" role="table" :aria-label="`${g.cat.name} and when they show`">
         <div :class="$style.catLook" data-currency-cat-look>
-          <span :class="$style.lookLab">Look</span>
-          <span :class="$style.catSample" :title="g.sample ? `How a Normal ${g.cat.name} label looks: ${g.sample.name} is on Normal now` : `How a Normal ${g.cat.name} label looks`" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" visibility="Show" :extras="false" :scale="0.75" /></span>
+          <span :class="$style.lookLab" :title="g.sample ? `How a Normal ${g.cat.name} label looks: ${g.sample.name} is on Normal now` : `How a Normal ${g.cat.name} label looks`" data-currency-cat-sample-tip>Look</span>
+          <span :class="$style.catSample" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" visibility="Show" :extras="false" :scale="0.75" /></span>
           <template v-if="g.cat.id === 'uniqchase'">
             <span :class="$style.lookLab">Style</span>
             <select :value="chaseLookOf(c.chaseLook).id" :class="$style.sel2" aria-label="Chase uniques style" title="The ground, edge and icon colour every chase base gets" data-loot-chase-look
@@ -477,14 +477,22 @@ function cutsOf (list: Row[], cat: string): Map<string, Cut> {
   const out = new Map<string, Cut>()
   if (props.kind === 'gold') return out
   const starts = stepStarts(eff.value, cat)
+  const off = stepsOffIn(c.value, cat)
   const seen = new Set<number>()
   let prev: number | null = null
   for (const r of list) {
     if (r.note || !r.segs?.length) continue
+    // Only rows whose price decides where one lands: a supply, Collecting, a
+    // floor, a guess or the size cut put others out of price order.
+    const worth = r.it.chaos * sizeCutNow(r.it, eff.value)
+    let byPrice = 0
+    for (let k = starts.length; k >= 1; k--) if (worth >= starts[k - 1]) { byPrice = k; break }
     const s = r.segs[0].step
+    if (s !== byPrice || r.it.est) continue
     if (prev != null && s < prev && !seen.has(prev)) {
       seen.add(prev)
-      out.set(r.it.name, { step: prev as Cut['step'], price: props.kind === 'uniques' ? null : starts[prev - 1] ?? null })
+      // A step turned off hides what lands on it: no line for it.
+      if (!off.includes(prev)) out.set(r.it.name, { step: prev as Cut['step'], price: props.kind === 'uniques' ? null : starts[prev - 1] ?? null })
     }
     prev = s
   }

@@ -550,7 +550,8 @@ function watchHover () {
   if (watchingHover) return
   watchingHover = true
   document.addEventListener('mouseover', (e) => {
-    const el = tipEl(e.target)
+    // A `data-tip-now` part of a row (a stack bar piece) shows its own title card, not the item.
+    const el = e.target instanceof Element && e.target.closest('[data-tip-now]') ? null : tipEl(e.target)
     if (el === hovered) return
     if (el && el === closed) return
     closed = null
