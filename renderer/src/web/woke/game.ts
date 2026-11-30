@@ -44,5 +44,12 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 item reader', e)
     }
+    // Its Client.txt reader too: zone names come from scene lines there.
+    try {
+      const [{ poe2LogEvent }, { useLogReader }] = await Promise.all([import('./poe2/client-log'), import('./campaign/log-parse')])
+      useLogReader(poe2LogEvent)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 log reader', e)
+    }
   }
 }
