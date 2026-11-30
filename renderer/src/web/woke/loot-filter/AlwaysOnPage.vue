@@ -107,7 +107,7 @@ function resetSteps () {
 .n { margin-left: auto; color: var(--w-faint); }
 .row { display: flex; align-items: center; gap: 7px; padding: 2px 9px; border-bottom: 1px solid var(--w-line); min-height: 24px; }
 .row:last-child { border-bottom: 0; }
-.why { width: 12px; flex: none; text-align: center; font-size: 10px; color: var(--w-faint); }
+.why { width: 12px; flex: none; text-align: center; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .whyMine { color: var(--w-accent); }
 .name { background: none; border: 0; padding: 0; text-align: left; color: #e2d3ad; font-size: var(--w-fs-sm); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 button.name:hover { text-decoration: underline; }
