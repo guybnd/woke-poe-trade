@@ -3,6 +3,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { Host } from '@/web/background/IPC'
 import { Cache } from '../trade/Cache'
 import { usePoeninja } from '@/web/background/Prices'
+import { isPoe2Data } from '@/assets/data'
 
 const cache = new Cache()
 
@@ -32,7 +33,11 @@ export interface RareItemPrice {
 // one request instead of sending two.
 const inflight = new Map<string, Promise<RareItemPrice>>()
 
+// woke: poeprices.info prices PoE 1 items only; a PoE 2 rare is never sent.
+export const poepricesWorks = () => !isPoe2Data()
+
 export function requestPoeprices (item: ParsedItem): Promise<RareItemPrice> {
+  if (!poepricesWorks()) return Promise.reject(new Error('poeprices.info has no PoE 2 prices.'))
   const key = `${useLeagues().selectedId.value}\u0000${item.rawText}`
   let p = inflight.get(key)
   if (!p) {

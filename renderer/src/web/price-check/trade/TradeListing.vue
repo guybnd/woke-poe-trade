@@ -145,7 +145,7 @@
               @contextmenu="row.lead.tipItem && openItemMenu($event, pobMenuRef(row.lead.tipItem))">
               <td class="px-2 whitespace-nowrap text-right">
                 <span class="w-pc-price">
-                  <span class="w-pc-amount" :class="{ 'line-through': row.lead.priceCurrency === 'exalted' }">{{ row.lead.priceAmount }}</span>
+                  <span class="w-pc-amount" :class="{ 'line-through': strikesAsk(row.lead.priceCurrency) }">{{ row.lead.priceAmount }}</span>
                   <img v-if="coinFor(row.lead.priceCurrency)" class="w-pc-coin" :src="coinFor(row.lead.priceCurrency)" :alt="row.lead.priceCurrency">
                   <span v-else class="w-pc-unit">{{ row.lead.priceCurrency }}</span>
                 </span>
@@ -261,6 +261,7 @@ import { AppConfig, rootFontPx } from '@/web/Config'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { ItemFilters, FilterOrGroup } from '../filters/interfaces'
 import { ParsedItem } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 import { ItemCategory } from '@/parser/meta'
 import { socketSummary, socketDots, ownSocketDots } from '@/web/woke/price-insight/listing-tip'
 import { artificialSlowdown } from './artificial-slowdown'
@@ -276,7 +277,7 @@ import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/pri
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 import { pickStatColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
-import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, type CurrencyView } from '@/web/woke/price-insight/price-currency'
+import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, strikesAsk, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, type CurrencyView } from '@/web/woke/price-insight/price-currency'
 import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { nowMinute } from '@/web/woke/ui/format'
 import { textScale } from '@/web/woke/ui/text-scale'
@@ -690,7 +691,8 @@ export default defineComponent({
     const showQuality = computed(() => props.item.category === 'Gem' || Boolean(
       props.filters.quality && !props.filters.quality.disabled))
     // woke: items that can have six sockets list them in their own column (Guy's pick "6L / 6S column").
-    const showSockets = computed(() => props.item.category != null && SIX_SOCKETS.has(props.item.category))
+    // PoE 2 has no links or six-socket gear, so no column there.
+    const showSockets = computed(() => !isPoe2Data() && props.item.category != null && SIX_SOCKETS.has(props.item.category))
     // woke: where colours are searchable, the column shows each listing's colours instead.
     const showColours = computed(() => props.filters.socketColours != null)
     const scrollEl = shallowRef<HTMLElement | null>(null)
@@ -949,6 +951,7 @@ export default defineComponent({
       },
       sellerShort: (lead: PricingResult) => lead.accountName.replace(/#\d+$/, ''),
       showSockets,
+      strikesAsk,
       showColours,
       socketSummary,
       socketDots,

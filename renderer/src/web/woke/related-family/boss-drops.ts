@@ -1,3 +1,5 @@
+import { isPoe2Data } from '@/assets/data'
+
 // Uniques only one boss drops that the item data's drop groups (item-drop.json)
 // don't list: Delve, Abyss, Harvest, Expedition, Settlers and map bosses.
 // Every name was checked on poedb (its "Limit: <boss> Dropped by" line, or the
@@ -30,7 +32,9 @@ export const BOSS_DROPS: ReadonlyArray<{ boss: string, uniques: readonly string[
   { boss: 'Effulgent Blightworm', uniques: ['Putrid Seed'] }
 ]
 
-// The boss that drops a unique, by its English name.
+// The boss that drops a unique, by its English name. PoE 1's bosses: none in
+// PoE 2, where names can be the same (Headhunter, Mageblood).
 export function bossOf (name: string) {
+  if (isPoe2Data()) return null
   return BOSS_DROPS.find(b => b.uniques.includes(name)) ?? null
 }

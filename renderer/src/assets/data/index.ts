@@ -106,7 +106,9 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
         const record = JSON.parse(ndjson.slice(start, end)) as BaseType
         if (record.namespace === ns && record[prop] === name) {
           out.push(record)
-          if (!record.disc && !record.unique) break
+          // woke: PoE 2's data repeats some bases (two Ornate Bucklers with
+          // different Evasion); the reader picks the one that fits the copy.
+          if (!record.disc && !record.unique && !isPoe2Data()) break
         } else { break }
         start = end + 1
       }
@@ -221,7 +223,9 @@ export async function init (lang: string) {
   // woke: everything loads side by side; it used to be ten requests in a row.
   await Promise.all([
     import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${langDir('en')}/client_strings.js`).then(m => { CLIENT_STRINGS_REF = m.default }),
-    fetch(`${import.meta.env.BASE_URL}data/item-drop.json`).then(r => r.json()).then(d => { ITEM_DROP = d }),
+    // woke: PoE 1's drop groups; PoE 2 names can be the same (its Headhunter
+    // read as The Doctor's reward), so PoE 2 has none.
+    DATA_GAME === 'poe2' ? Promise.resolve().then(() => { ITEM_DROP = [] }) : fetch(`${import.meta.env.BASE_URL}data/item-drop.json`).then(r => r.json()).then(d => { ITEM_DROP = d }),
     fetch(`${import.meta.env.BASE_URL}data/patrons.json`).then(r => r.json()).then(d => { APP_PATRONS = d }),
     loadForLang(lang)
   ])

@@ -1,0 +1,20 @@
+Item Class: Bows
+Rarity: Rare
+Grim Song
+Rider Bow
+--------
+Physical Damage: 31-58
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.49 (augmented)
+--------
+Requires: Level 50, 64 Dex
+--------
+Item Level: 75
+--------
+{ Implicit Modifier }
+50% reduced Projectile Range
+--------
+{ Prefix Modifier "Hunter's" (Tier: 2) — Attack }
++300(281-350) to Accuracy Rating
+{ Suffix Modifier "of Infamy" (Tier: 1) — Attack, Speed }
+24(23-25)% increased Attack Speed

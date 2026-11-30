@@ -104,7 +104,7 @@
 <script lang="ts">
 import { computed, defineAsyncComponent, defineComponent, inject, nextTick, PropType, shallowRef, watch } from 'vue'
 import { priceCoin } from '@/web/woke/ui/coins'
-import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR } from '@/assets/data'
+import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { usePoeninja, CurrencyValue, displayRounding } from '@/web/background/Prices'
 import { getDetailsId } from '../trends/getDetailsId'
 import WItemRow from '@/web/woke/ui/WItemRow.vue'
@@ -479,7 +479,8 @@ const conquest = shallowRef<ConquestData | null>(null)
 let conquestJob: Promise<void> | null = null
 function needsConquest (item: ParsedItem) {
   const base = item.info.unique?.base
-  if (base == null || conquest.value || conquestJob) return
+  // woke: PoE 1's conquerors; PoE 2's Timeless jewels aren't these.
+  if (base == null || conquest.value || conquestJob || isPoe2Data()) return
   if (base !== 'Timeless Jewel' && !base.endsWith(' Eye Jewel')) return
   conquestJob = import('@/web/woke/related-family/conquest')
     .then(m => { conquest.value = m })
@@ -514,7 +515,8 @@ interface UniquePack { mod: UniqueInfoData, uniques: TipPack['uniques'] | null, 
 const uniquePack = shallowRef<UniquePack | null>(null)
 let uniqueJob: Promise<void> | null = null
 function needsUniqueInfo (item: ParsedItem) {
-  if (item.rarity !== ItemRarity.Unique || uniquePack.value || uniqueJob) return
+  // woke: PoE 1's unique data (Foulborn, Vestigial, chance); none for PoE 2.
+  if (item.rarity !== ItemRarity.Unique || uniquePack.value || uniqueJob || isPoe2Data()) return
   uniqueJob = Promise.all([import('@/web/woke/related-family/unique-info'), loadTipUniques(), loadTipVestigial(), loadTipDrops().catch(() => null)])
     .then(([mod, uniques, vestigial, drops]) => {
       // Without the unique file there's nothing to show: the next check tries again.
@@ -740,7 +742,7 @@ export default defineComponent({
     // then too, not at startup.
     const vaultTable = shallowRef<{ table: VaultTable, giving: (t: VaultTable, name: string) => Vault[] } | null>(null)
     watch(() => props.item, item => {
-      if (vaultTable.value || !item) return
+      if (vaultTable.value || !item || isPoe2Data()) return
       import('@/web/woke/vaults/vaults')
         .then(async m => { const table = await m.loadVaults(); if (table) vaultTable.value = { table, giving: m.vaultsGiving } })
         .catch(() => {})
@@ -819,7 +821,8 @@ export default defineComponent({
 
     // woke: a unique's drop rarity and loot filter tier. The line says when it
     // has something to show, so a unique with nothing else shows no empty box.
-    const showTier = computed(() => props.item?.rarity === ItemRarity.Unique)
+    // PoE 1's loot filter tiers: none in PoE 2.
+    const showTier = computed(() => props.item?.rarity === ItemRarity.Unique && !isPoe2Data())
     const tierShown = shallowRef(false)
     watch(showTier, on => { if (!on) tierShown.value = false })
 

@@ -9,7 +9,9 @@ export const poe2WebLookup: Lookup = (query) => {
   const enc = encodeURIComponent(q)
   return [
     { site: 'poe2wiki', url: `https://www.poe2wiki.net/index.php?search=${enc}`, icon: 'fas fa-book' },
-    { site: 'poe2db', url: `https://poe2db.tw/us/search?q=${enc}`, icon: 'fas fa-database' }
+    // poe2db's own search (/us/search?q=) only sends you to its home page,
+    // so this searches the site through Google instead.
+    { site: 'poe2db', url: `https://www.google.com/search?q=${encodeURIComponent(`site:poe2db.tw/us ${q}`)}`, icon: 'fas fa-database' }
   ].map(s => ({
     id: `web:${s.site}`,
     group: 'Search the web',
