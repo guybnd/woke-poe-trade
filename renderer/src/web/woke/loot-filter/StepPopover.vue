@@ -359,7 +359,7 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .ml { color: var(--w-dim); width: 3.4em; font-size: var(--w-fs-xs); }
 .v { font-weight: 400; color: var(--w-gold-hi, #e6c98a); font-size: var(--w-fs-xs); min-width: 2.2em; text-align: right; }
 .o { min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--w-line); background: none; color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer; border-radius: 2px; }
-.dotO { font-size: 14px; line-height: 1; padding: 0 2px; }
+.dotO { font-size: var(--w-fs-md); line-height: 1; padding: 0 2px; }
 .sel2 { border-color: var(--w-gold, #c8a45c); color: var(--w-gold-hi, #e6c98a); box-shadow: 0 0 0 1px var(--w-gold, #c8a45c) inset; }
 .note { color: var(--w-faint); font-size: var(--w-fs-xs); }
 .samples { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 6px; border-top: 1px solid var(--w-line); }
