@@ -1,4 +1,4 @@
-import { stat, pseudoStatByRef } from '@/assets/data'
+import { stat, pseudoStatByRef, isPoe2Data } from '@/assets/data'
 import { ItemRarity, ItemCategory } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import { FiltersCreationContext } from '../create-stat-filters'
@@ -92,9 +92,36 @@ function extraProps (ctx: FiltersCreationContext): void {
   }
 }
 
+// woke: a PoE 2 waystone's numbers (Revives, Pack Size, Rarity...), each
+// searched on PoE 2's map filters. PoE 1's map extras and pseudo stats (More
+// Maps, # Modifiers) aren't in PoE 2's data, so none of them are made.
+const WAYSTONE_PROPS: Array<{ key: keyof NonNullable<FiltersCreationContext['item']['waystone']>, ref: string, tradeId: 'item.map_item_rarity' | 'item.map_pack_size' | 'item.map_drop_chance' | 'item.map_revives' | 'item.map_magic_monsters' | 'item.map_rare_monsters', on: boolean }> = [
+  { key: 'itemRarity', ref: 'Item Rarity: +#%', tradeId: 'item.map_item_rarity', on: true },
+  { key: 'packSize', ref: 'Pack Size: +#%', tradeId: 'item.map_pack_size', on: true },
+  { key: 'dropChance', ref: 'Waystone Drop Chance: +#%', tradeId: 'item.map_drop_chance', on: true },
+  { key: 'magicMonsters', ref: 'Magic Monsters: +#%', tradeId: 'item.map_magic_monsters', on: false },
+  { key: 'rareMonsters', ref: 'Rare Monsters: +#%', tradeId: 'item.map_rare_monsters', on: false }
+]
+function waystoneProps (bulk: boolean, ctx: FiltersCreationContext): void {
+  const ws = ctx.item.waystone
+  if (bulk || !ws) return
+  for (const p of WAYSTONE_PROPS) {
+    const value = ws[p.key]
+    if (!value) continue
+    ctx.filters.push(propToFilter({
+      ref: p.ref,
+      tradeId: p.tradeId,
+      roll: { min: 0, max: Number.MAX_SAFE_INTEGER, value },
+      sources: [],
+      disabled: !p.on
+    }, ctx))
+  }
+}
+
 export function mapProps (bulk: boolean, ctx: FiltersCreationContext): void {
   const { item } = ctx
   if (item.category !== ItemCategory.Map || item.mapCompletionReward || item.rarity === ItemRarity.Unique) return
+  if (isPoe2Data()) { waystoneProps(bulk, ctx); return }
 
   // woke: the map's kind (pseudo/map-kind.ts): three filters in place of its influence lines.
   if (item.info.refName === 'Map') ctx.filters.push(...mapKindFilters(item))

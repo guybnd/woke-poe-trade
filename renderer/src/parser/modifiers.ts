@@ -26,9 +26,17 @@ export function sumStatsByModType (mods: readonly ParsedModifier[]): StatCalcula
 
   for (const modA of mods) {
     for (const statA of modA.stats) {
+      // woke: an option stat (every wording is one fixed value, PoE 2's
+      // Mageblood "Legacy of Gold/Granite/...") is a choice, not a number:
+      // each choice is its own line, never summed into a value with no wording.
+      const option = isOptionStat(statA.stat)
+      const sameLine = (s: ParsedStat) =>
+        s.stat.ref === statA.stat.ref &&
+        (!option || s.roll?.value === statA.roll?.value)
       if (out.some(merged =>
+        merged.type === modA.info.type &&
         merged.stat.ref === statA.stat.ref &&
-        merged.type === modA.info.type
+        (!option || merged.sources[0]?.stat.roll?.value === statA.roll?.value)
       )) {
         continue
       }
@@ -36,9 +44,7 @@ export function sumStatsByModType (mods: readonly ParsedModifier[]): StatCalcula
       const sources = mods
         .reduce((filtered, modB) => {
           if (modB.info.type === modA.info.type) {
-            const targetStat = modB.stats.find(statB =>
-              statB.stat.ref === statA.stat.ref
-            )
+            const targetStat = modB.stats.find(sameLine)
             if (targetStat) {
               const roll = (applyIncr(modB.info, targetStat) ?? targetStat).roll
               filtered.push({
@@ -60,6 +66,10 @@ export function sumStatsByModType (mods: readonly ParsedModifier[]): StatCalcula
   }
 
   return out
+}
+
+function isOptionStat (stat: Stat): boolean {
+  return stat.matchers.length > 0 && stat.matchers.every(m => m.value != null)
 }
 
 export function statSourcesTotal (
