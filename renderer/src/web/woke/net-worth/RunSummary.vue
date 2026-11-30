@@ -24,7 +24,7 @@
         <DropTile v-for="d in s.drops" :key="d.key" :drop="d" :divine="divine" :tip="tipFor(tips, d.key.startsWith('manual:') ? null : d.key, d.name, d.count)"
           @price="emit('drop-price', d, $event)" @out="emit('drop-out', d, $event)" @remove="emit('drop-remove', d)" />
       </div>
-      <div v-else class="w-dim text-xs">Nothing but currency came in.</div>
+      <div v-else class="w-dim text-xs">Nothing came in.</div>
       <div v-if="sampleNote" :class="$style.note" class="text-xs" data-summary-sample>{{ sampleNote }}</div>
     </div>
 
@@ -122,10 +122,10 @@ const emit = defineEmits<{
 
 const money = (chaos: number) => formatChaos(chaos, props.divine)
 // What Best drops leaves out, so a missing Divine or map isn't read as lost.
-const DROPS_HELP = 'What came into the tabs you track, by value. The profit counts everything those tabs gained; this list leaves some of it out:\n' +
-  '- **Currency** (Divines, Fracturing Orbs...; a Mirror does show): it also moves with trades and sales, so one orb can\'t be called a drop.\n' +
-  '- **Maps and fragments**: they count as restocks (Spent and kept).\n' +
-  '- **Map and unique tabs** can\'t be read at all: what you keep there isn\'t in the profit either.'
+const DROPS_HELP = 'What came into the tabs you track, by value.\n' +
+  '- **Currency** shows too, but its count also holds what you traded and sold.\n' +
+  '- **Plain maps and fragments** are left out: they count as restocks (Spent and kept). Special maps (Nightmare, Valdo...) show.\n' +
+  '- **Map and unique tabs** aren\'t read: what you keep there isn\'t counted.'
 const unit = computed(() => unitOf(props.totals.maps, props.totals.fights))
 const signedMoney = (chaos: number) => formatSigned(chaos, money)
 

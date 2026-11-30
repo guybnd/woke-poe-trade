@@ -354,7 +354,7 @@ export function topDrop (run: Run): TopDrop | null {
   const typed = new Set(run.costs.map(c => c.key))
   let top: TopDrop | null = null
   for (const [k, t] of Object.entries(run.tally)) {
-    if (typed.has(k) || t.cost || isMapCostItem(t.name, undefined)) continue
+    if (typed.has(k) || ((t.cost || isMapCostItem(t.name, undefined)) && !isSpecialMap(t.name))) continue
     // Mirrors are the lucky drop itself, not trade money.
     if ((t.currency || CURRENCY_NAME.test(t.name)) && !/^Mirror/.test(t.name)) continue
     const v = tallyValue(t, run.edits?.[rowKey.tally(k)])
@@ -530,6 +530,14 @@ export function tallyRows (run: Run): { used: TallyRow[], came: TallyRow[], made
     // sold or went drops off (its sale is under Sold).
     made: all.filter(r => r.line.unpriced && r.net > 0 && Math.abs(r.netChaos) < 0.5).sort((a, b) => a.line.name.localeCompare(b.line.name))
   }
+}
+
+// Plain maps you run (restocks): "Map (Tier 16)" and its blighted and
+// Originator kinds. Any other map (Nightmare, Valdo, guardian, conqueror) is a
+// special map: one that comes in is a drop, not a restock (Guy's pick, 30 Nov).
+const PLAIN_MAP = /^(Map|Blighted Map|Blight-ravaged Map|Memory-Influenced Map) \(Tier \d+\)$/
+export function isSpecialMap (name: string): boolean {
+  return /\bMap( \(|$)/.test(name) && !PLAIN_MAP.test(name)
 }
 
 // Map-cost items (for cost per map): maps, scarabs and fragments.
