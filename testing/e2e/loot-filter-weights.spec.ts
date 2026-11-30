@@ -612,15 +612,17 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   await qs.getByRole('button', { name: /rank:/ }).click()
   await page.getByRole('menuitemradio', { name: /^Don't care/ }).click()
   await expect(qs.getByRole('button', { name: /rank: Don't care/ })).toBeVisible()
-  // Flasks have their own line: a Good flask shows at item level 85.
+  // Guy's F3: flasks in Rare gear's words, every chart cell drawn as its label.
+  // A Rank 2 flask shows (Small) with no quality or item level.
   const ruby = page.locator('[data-equip-flask="Ruby Flask"]')
-  await expect(ruby).toContainText('Small')
+  await expect(ruby.locator('[data-flask-cell][data-step="1"]').first()).toBeVisible()
+  await expect(page.locator('[data-flask-quality]')).toBeVisible()
   await overlay.snap('equipment tab, flasks')
   // Tinctures: the same table, a row per tincture base, each with its icon.
   await page.locator('[data-equip-class="tinctures"]').click()
   const oak = page.locator('[data-equip-flask="Oakbranch Tincture"]')
   await expect(oak).toBeVisible()
-  await expect(oak.getByRole('button', { name: /rank: Good/ })).toBeVisible()
+  await expect(oak.getByRole('button', { name: /rank: Rank 2/ })).toBeVisible()
   await overlay.snap('equipment tab, tinctures')
   // Base ranks is Equipment's section while Equipment shows; the top tab goes.
   await page.locator('[data-equip-class="ranks"]').click()

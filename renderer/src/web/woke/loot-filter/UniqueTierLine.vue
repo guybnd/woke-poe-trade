@@ -46,6 +46,7 @@ const openPref = storedPref<boolean>('woke.uniqueTierOpen', raw => raw === 'true
 // Loaded with the first unique checked, not at startup (RelatedItems.vue;
 // the startup JS budget).
 import { computed, shallowRef, watch } from 'vue'
+import { priceCoin } from '@/web/woke/ui/coins'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
 import { loadTipDropTiers, vItemTip } from '../ui/tooltip/item-tip'
@@ -97,7 +98,7 @@ const price = computed(() => {
   if (chaos == null) return null
   const p = autoCurrency(chaos)
   const text = p.min === p.max ? displayRounding(p.min, true) : `${displayRounding(p.min, true)}–${displayRounding(p.max, true)}`
-  return { text, unit: p.currency === 'div' ? 'divine' : 'chaos', coin: p.currency === 'div' ? '/images/divine.png' : '/images/chaos.png' }
+  return { text, unit: p.currency === 'div' ? 'divine' : 'chaos', coin: priceCoin(p.currency) }
 })
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

@@ -36,6 +36,17 @@ describe('tools in PoE 2', () => {
     expect(m.MODULES.some(x => x.id === 'net-worth')).toBe(false)
   })
 
+  it('takes the other game\'s tools out of All tools, not even listed as off', async () => {
+    const m = await load()
+    expect(m.isHiddenByGame('woke-atlas-strategies')).toBe(false)
+    m.hideForGame('poe2')
+    expect(m.isHiddenByGame('woke-atlas-strategies')).toBe(true)
+    expect(m.isHiddenByGame('woke-net-worth')).toBe(true)
+    expect(m.isHiddenByGame('woke-regex-library')).toBe(false)
+    // APT's own windows (stopwatch, images) work in either game.
+    expect(m.isHiddenByGame('stopwatch')).toBe(false)
+  })
+
   it('a fresh config made in PoE 2 still gets the first preset for PoE 1', async () => {
     const m = await load()
     m.hideForGame('poe2')
