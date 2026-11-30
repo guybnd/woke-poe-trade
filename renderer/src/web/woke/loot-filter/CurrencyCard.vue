@@ -492,14 +492,14 @@ const decides = computed(() => {
   const e = edit.value
   if (layer.value === 'item') {
     const bits = [mode.value === 'always' && e.supply === 1 ? 'Always show' : '', e.price != null ? `your ${chaosText(e.price)} price` : '', e.mult != null ? `your ${itemPct.value}% bias` : '',
-      e.step != null && e.step !== 0 ? `set to ${CSTEP_NAMES[e.step]}` : '', e.step === 0 ? 'Always hide' : '', e.min ? 'Collecting' : '', e.supply != null && e.supply > 1 ? `always from a stack of ${e.supply}` : '', e.look ? 'its own look' : '']
+      e.step != null && e.step !== 0 ? `set to ${CSTEP_NAMES[e.step]}` : '', e.step === 0 ? 'Always hide' : '', e.min ? 'Collecting' : '', e.supply != null && e.supply > 1 ? `always from a stack of ${e.supply}` : '', e.look ? 'a custom look' : '']
     return `${i.name} (${bits.filter(Boolean).join(', ') || 'your settings'})`
   }
   if (layer.value === 'sec') {
     const c = cfg.value
     const offBy = c.offBy[i.cat] ?? []
-    const bits = [secMode.value !== 'auto' ? MODE_WORDS[secMode.value as keyof typeof MODE_WORDS] : '', ownRuler.value ? 'its own ruler' : '', c.bias[i.cat] != null ? `a ${secPct.value}% bias` : '', offBy.length ? `${names(offBy)} off` : '']
-    return `${catName.value} (${bits.filter(Boolean).join(', ') || 'its own settings'})`
+    const bits = [secMode.value !== 'auto' ? MODE_WORDS[secMode.value as keyof typeof MODE_WORDS] : '', ownRuler.value ? 'custom step prices' : '', c.bias[i.cat] != null ? `a ${secPct.value}% bias` : '', offBy.length ? `${names(offBy)} off` : '']
+    return `${catName.value} (${bits.filter(Boolean).join(', ') || 'custom settings'})`
   }
   const offs = off.value.filter(x => x > 0)
   return shown.value === 0 && offs.length ? `${offWho.value} (${names(offs)} off)` : 'All loot'
@@ -518,7 +518,7 @@ function setLevelMode (v: string) {
 const levelNote = computed(() => {
   const i = it.value
   if (!i) return ''
-  if (level.value === 'sec') return `Changes every item in ${catName.value}. Click ${i.name} to come back down.${ownRuler.value ? ' Its steps are its own ruler, on the Loot tab.' : ''}`
+  if (level.value === 'sec') return `Changes every item in ${catName.value}. Click ${i.name} to come back down.${ownRuler.value ? ' It has custom step prices, on the Loot tab.' : ''}`
   return mode.value === 'auto' && secMode.value !== 'auto' ? `Follows ${catName.value} (${MODE_WORDS[secMode.value as keyof typeof MODE_WORDS]}) until you change it.` : `Changes ${i.name} only.`
 })
 const priceFrom = computed(() => {

@@ -69,7 +69,7 @@ const stepOptions = [
 ]
 const LOOKS = [
   { value: 'step', label: "Its step's look", desc: 'Looks like the rest of its step.', dot: 'var(--w-gold)' },
-  { value: 'own', label: 'Its own look', desc: 'Your colours, sound, beam and map icon, on top of its step.', dot: 'var(--w-gold-hi)', glow: true }
+  { value: 'own', label: 'Custom look', desc: 'Your colours, sound, beam and map icon, on top of its step.', dot: 'var(--w-gold-hi)', glow: true }
 ]
 const source = computed(() => props.it.none ? 'no price' : props.it.why ? props.it.why.toLowerCase() : props.it.est ? 'a guess' : 'poe.ninja')
 const stepLook = computed<StylePatch>(() => props.baseLook)
