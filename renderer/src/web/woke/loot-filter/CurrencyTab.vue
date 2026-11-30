@@ -150,7 +150,7 @@
           <div v-if="g.cat.id !== 'gold'" :class="$style.secLine">
             <span :class="$style.lookLab" title="Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card">Price bias</span>
             <BiasSlider :model-value="c.bias[g.cat.id] ?? 100" :label="`${g.cat.name} price bias`" :disabled="biasDead(g.cat.id) || sectionMode(c, g.cat.id) === 'off'" data-cat-bias @update:model-value="n => setBias(g.cat.id, n)" />
-            <span class="w-faint text-xs" data-cat-custom-state>{{ secStateText(g.cat.id) }}</span>
+            <span v-if="secStateText(g.cat.id)" class="w-faint text-xs" :title="secStateTip(g.cat.id)" data-cat-custom-state>{{ secStateText(g.cat.id) }}</span>
             <button v-if="secCustom(g.cat.id)" type="button" class="w-icon-btn" :title="`${g.cat.name}: steps, step prices and price bias back to ${secBase}'s`" :aria-label="`${g.cat.name} back to ${secBase}'s`" data-cat-custom-reset @click="resetSec(g.cat.id)"><i class="fas fa-undo" aria-hidden="true" /></button>
           </div>
         </div>
@@ -544,11 +544,18 @@ function secCustomText (cat: string) {
   const off = c.value.offBy[cat]
   return [off != null ? (off.length ? `${off.map(s => CSTEP_NAMES[s]).join(', ')} off` : 'every step on') : '', c.value.rulers[cat] ? 'step prices' : '', (c.value.bias[cat] ?? 100) !== 100 ? `price bias ${c.value.bias[cat]}%` : ''].filter(Boolean).join(', ')
 }
+// A short label only (Guy 2026-11-30: no hint sentences); the why on hover.
 function secStateText (cat: string) {
-  if (c.value.rulers[cat]) return 'Custom step prices: Strictness still moves them; price bias not used'
+  if (c.value.rulers[cat]) return 'Custom step prices'
+  if (c.value.rulers[props.kind]) return `${PAGE_LABEL} step prices`
+  if (sectionMode(c.value, cat) === 'off') return 'Hidden'
+  return secCustom(cat) ? 'Custom' : ''
+}
+function secStateTip (cat: string) {
+  if (c.value.rulers[cat]) return 'Strictness still moves them; price bias not used'
   if (c.value.rulers[props.kind]) return `${PAGE_LABEL} has custom step prices: price bias not used`
   if (sectionMode(c.value, cat) === 'off') return 'Price bias not used while hidden'
-  return secCustom(cat) ? `Custom: ${secCustomText(cat)}` : `Same as ${secBase.value}: drag a handle, click a step's dot or move the bias to change it here`
+  return secCustom(cat) ? secCustomText(cat) : undefined
 }
 function resetSec (cat: string) {
   setOff(cat, null)

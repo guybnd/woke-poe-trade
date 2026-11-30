@@ -412,7 +412,28 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
   await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
   await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
   await expectTiled(ruler)
+  // Faint's zone and the squeezed steps are hatched, each over its own colour.
+  for (const sel of ['[data-ruler-tile="0"]', '[data-currency-step-squeezed="1"]', '[data-currency-step-squeezed="2"]']) {
+    expect(await ruler.locator(sel).evaluate(el => getComputedStyle(el, '::after').backgroundImage)).toContain('repeating-linear-gradient')
+  }
+  expect(await ruler.locator('[data-currency-step-squeezed="1"]').evaluate(el => el.style.background)).not.toBe(await ruler.locator('[data-currency-step-squeezed="2"]').evaluate(el => el.style.background))
   await overlay.snap('uber plus ruler, small and normal squeezed')
+  // A drag sticks (Guy 2026-11-30: it snapped back): Big's handle, dropped a
+  // third of the way to Tink, stays there and saves its price.
+  const big = ruler.locator('[data-ruler-handle="3"]')
+  const bigPrice = ruler.getByRole('spinbutton', { name: /Big from this many chaos$/ })
+  const before = await bigPrice.inputValue()
+  const hb = (await big.boundingBox())!
+  const tink = (await ruler.locator('[data-ruler-tile="5"]').boundingBox())!
+  const from = hb.x + hb.width / 2
+  const to = from + (tink.x - from) / 3
+  await page.mouse.move(from, hb.y + hb.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to, hb.y + hb.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await expect(bigPrice).not.toHaveValue(before)
+  await expect.poll(async () => { const b = (await big.boundingBox())!; return Math.abs(b.x + b.width / 2 - to) }).toBeLessThan(12)
+  await expectTiled(ruler)
   await ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]').click()
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCount(0)
   const dot = ruler.locator('[data-currency-step-dot="2"]')
