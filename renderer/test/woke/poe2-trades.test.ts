@@ -102,5 +102,7 @@ describe('PoE 2 trade reader in the tool', () => {
     useTradeReader(null)
     expect(parseTradeLine(area)).toBeNull()
     expect(parseTradeLine(at(': You have entered Lioneye\'s Watch.'))?.kind).toBe('entered')
+    // PoE 2's named "not online" line is PoE 2's alone.
+    expect(parseTradeLine(at(': Buyer_one is not online.'))).toBeNull()
   })
 })
