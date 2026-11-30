@@ -1,6 +1,7 @@
 // Ctrl+Space's PoE 2 answers that aren't items (WOKEPOET-803), a provider
-// (registry.ts): the league's day, PoE 2's recipe (the Reforging Bench) and a
-// search of poe2wiki and poe2db. PoE 1's own (lookups/answers.ts) stay PoE 1's.
+// (registry.ts): the 1.0 launch countdown, PoE 2's recipe (the Reforging Bench)
+// and a poe2wiki search. PoE 1's own (lookups/answers.ts) stay PoE 1's. No
+// league-day count: PoE 2's league list has no start dates.
 import { GAME_PROFILES } from '../../game-profile'
 import type { Lookup, LookupCard } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
@@ -15,40 +16,26 @@ const LEAGUE_WORDS = ['league start', 'league end', 'league day', 'league timer'
 
 // PoE 2's 1.0 and its new league: the day only (no hour was given). Move it
 // when the next launch is announced.
-export const NEXT_POE2 = { name: 'Path of Exile 2 1.0', day: Date.UTC(2026, 11, 11) }
+export const NEXT_POE2 = { name: 'Path of Exile 2 1.0', year: 2026, month: 11, day: 11 }
 const RECIPE_WORDS = ['vendor recipe', 'recipe', 'reforge', 'reforging bench', '3 to 1', 'three to one']
 
 export const poe2Answers: Lookup = (query, ctx) => {
   const out: LookupCard[] = []
-  if (wanted(query, LEAGUE_WORDS) && NEXT_POE2.day + 86400e3 > ctx.now) {
-    const n = Math.ceil((NEXT_POE2.day - ctx.now) / 86400e3)
-    out.push({
-      id: 'poe2:next-league',
-      group: 'Countdowns',
-      name: n > 0 ? `${NEXT_POE2.name} launches in ${n} day${n === 1 ? '' : 's'}` : `${NEXT_POE2.name} launches today`,
-      sub: 'Launch countdown',
-      icon: 'fas fa-flag-checkered',
-      sections: [{ rows: [{ label: 'Launches', value: new Date(NEXT_POE2.day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }] }],
-      actions: [{ label: 'Announcements', url: 'https://www.pathofexile.com/forum/view-forum/news' }]
-    })
-  }
-  const league = ctx.league
-  // Standard started years ago: no day count.
-  if (wanted(query, LEAGUE_WORDS) && league?.startedAt && league.startedAt <= ctx.now && ctx.now - league.startedAt < 200 * 86400e3) {
-    out.push({
-      id: 'poe2:league-day',
-      group: 'Countdowns',
-      name: `Day ${Math.floor((ctx.now - league.startedAt) / 86400e3) + 1} of ${league.name}`,
-      sub: 'League age',
-      icon: 'fas fa-calendar-day',
-      sections: [{
-        rows: [
-          { label: 'Started', value: new Date(league.startedAt).toLocaleDateString() },
-          { label: 'Ends', value: 'Not announced yet. GGG usually says a few weeks ahead.', dim: true }
-        ]
-      }],
-      actions: [{ label: 'Announcements', url: 'https://www.pathofexile.com/forum/view-forum/news' }]
-    })
+  if (wanted(query, LEAGUE_WORDS)) {
+    // Calendar days on your clock to the announced day; no hour was given.
+    const today = new Date(ctx.now)
+    const n = Math.round((Date.UTC(NEXT_POE2.year, NEXT_POE2.month, NEXT_POE2.day) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400e3)
+    if (n >= 0) {
+      out.push({
+        id: 'poe2:next-league',
+        group: 'Countdowns',
+        name: n > 0 ? `${NEXT_POE2.name} launches in ${n} day${n === 1 ? '' : 's'}` : `${NEXT_POE2.name} launches today`,
+        sub: 'Launch countdown',
+        icon: 'fas fa-flag-checkered',
+        sections: [{ rows: [{ label: 'Launches', value: `${NEXT_POE2.day} December, GGG's date (no hour given)` }] }],
+        actions: [{ label: 'Announcements', url: 'https://www.pathofexile.com/forum/view-forum/news' }]
+      })
+    }
   }
   if (wanted(query, RECIPE_WORDS)) out.push(REFORGE)
   const q = query.trim()
@@ -56,8 +43,8 @@ export const poe2Answers: Lookup = (query, ctx) => {
     const enc = encodeURIComponent(q)
     const p = GAME_PROFILES.poe2
     for (const s of [
-      { site: 'poe2wiki', url: `${p.wiki.replace(/wiki\/$/, '')}index.php?search=${enc}`, icon: 'fas fa-book' },
-      { site: 'poe2db', url: `${p.poedb}us/search?q=${enc}`, icon: 'fas fa-database' }
+      // poe2db has no search page a link can open; item cards link its pages.
+      { site: 'poe2wiki', url: `${p.wiki.replace(/wiki\/$/, '')}index.php?search=${enc}`, icon: 'fas fa-book' }
     ]) {
       out.push({
         id: `web:${s.site}`,

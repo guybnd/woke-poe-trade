@@ -224,21 +224,13 @@ describe('what a PoE 2 base can roll', () => {
 describe('PoE 2 answers', () => {
   const DAY = 86400e3
   const ctx = (over: Partial<LookupContext> = {}): LookupContext => ({ price: () => null, items: [], tools: new Set(), divine: null, now: 10 * DAY, league: { name: 'Rise of the Abyssal', startedAt: 7.5 * DAY }, ...over })
-  it("says the league's day", () => {
-    expect(poe2Answers('league day', ctx()).find(c => c.id === 'poe2:league-day')!.name).toBe('Day 3 of Rise of the Abyssal')
-    expect(poe2Answers('league day', ctx({ now: 400 * DAY })).some(c => c.id === 'poe2:league-day')).toBe(false)
-    expect(poe2Answers('lea', ctx()).some(c => c.group === 'Countdowns')).toBe(false)
-  })
   it('explains the Reforging Bench for recipes', () => {
     expect(poe2Answers('vendor recipe', ctx()).find(c => c.group === 'Vendor recipes')!.name).toBe('Reforging Bench: three items into one')
     expect(poe2Answers('reforge', ctx()).some(c => c.id === 'poe2:reforge')).toBe(true)
   })
-  it('searches poe2wiki and poe2db', () => {
+  it('searches poe2wiki', () => {
     const web = poe2Answers('mageblood', ctx()).filter(c => c.group === 'Search the web')
-    expect(web.map(c => c.actions[0])).toEqual([
-      { label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=mageblood' },
-      { label: 'Open poe2db', url: 'https://poe2db.tw/us/search?q=mageblood' }
-    ])
+    expect(web.map(c => c.actions[0])).toEqual([{ label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=mageblood' }])
   })
 })
 
@@ -248,6 +240,9 @@ describe('where to get PoE 2 gems', () => {
     expect(gemSource('Herald of Ice', TEXT.gems['Herald of Ice'])!.sub).toBe('Uncut Spirit Gem, level 4+')
     expect(gemSource('Abiding Hex', TEXT.gems['Abiding Hex'])!.sub).toBe('Uncut Support Gem, level 2+')
     expect(gemSource('Nothing', undefined)).toBeNull()
+    // A persistent minion is a skill gem; a gem with no tier isn't engraved.
+    expect(gemSource('Skeletal Sniper', TEXT.gems['Skeletal Sniper'])!.sub).toBe('Uncut Skill Gem, level 1+')
+    expect(gemSource('Bow Shot', TEXT.gems['Bow Shot'])).toBeNull()
   })
   it('shows for the closest gems in a search', () => {
     const cards = search('herald of ice', { wiki: WIKI })
@@ -256,10 +251,11 @@ describe('where to get PoE 2 gems', () => {
 })
 
 describe('PoE 2 launch countdown', () => {
-  it('counts the days to 1.0', () => {
-    const at = (now: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now, league: null }).find(c => c.id === 'poe2:next-league')
-    expect(at(Date.UTC(2026, 10, 30, 12))!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
-    expect(at(Date.UTC(2026, 11, 11, 3))!.name).toBe('Path of Exile 2 1.0 launches today')
-    expect(at(Date.UTC(2026, 11, 12, 1))).toBeUndefined()
+  it('counts calendar days on your clock to 1.0', () => {
+    const at = (y: number, m: number, d: number, h: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now: new Date(y, m, d, h).getTime(), league: null }).find(c => c.id === 'poe2:next-league')
+    expect(at(2026, 10, 30, 23)!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
+    expect(at(2026, 11, 10, 1)!.name).toBe('Path of Exile 2 1.0 launches in 1 day')
+    expect(at(2026, 11, 11, 23)!.name).toBe('Path of Exile 2 1.0 launches today')
+    expect(at(2026, 11, 12, 0)).toBeUndefined()
   })
 })

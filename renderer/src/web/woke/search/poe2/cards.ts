@@ -479,20 +479,20 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
 
 // PoE 2 gems are engraved from uncut gems: skills from Uncut Skill Gems,
 // persistent buffs from Uncut Spirit Gems, supports from Uncut Support Gems.
-// A gem's tier is the lowest uncut gem level that can make it (Herald of Ice,
-// tier 4: Uncut Spirit Gems start at level 4; supports run tier 1-5).
+// A gem's tier is the lowest uncut gem level that can make it: skills run odd
+// tiers 1-13, Spirit gems 4, 8 and 14 (Uncut Spirit Gems start at level 4),
+// supports 1-5. A gem with no tier (lineage supports, skills an item grants)
+// can't be engraved: no card.
 export function gemSource (name: string, gem: Poe2Gem | undefined): LookupCard | null {
-  if (!gem) return null
-  const uncut = gem.class === 'support' ? 'Uncut Support Gem' : gem.tags?.includes('Persistent') ? 'Uncut Spirit Gem' : 'Uncut Skill Gem'
-  const text = gem.tier
-    ? `Engrave it with an ${uncut} of level ${gem.tier} or higher.`
-    : `Engrave it with an ${uncut}.`
+  if (!gem?.tier) return null
+  const uncut = gem.class === 'support' ? 'Uncut Support Gem' : gem.tier % 2 === 0 ? 'Uncut Spirit Gem' : 'Uncut Skill Gem'
+  const text = `Engrave it with an ${uncut} of level ${gem.tier} or higher.`
   return {
     id: `poe2:gem-source:${name}`,
     group: 'Where to get gems',
     name: `Where to get ${name}`,
     title: name,
-    sub: gem.tier ? `${uncut}, level ${gem.tier}+` : uncut,
+    sub: `${uncut}, level ${gem.tier}+`,
     icon: 'fas fa-gem',
     tip: { name },
     sections: [
