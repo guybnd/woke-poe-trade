@@ -5,7 +5,7 @@
 // poe2db by scripts/build-poe2-waystone-mods.mjs). A mod is matched by its
 // lines with every number as "#", the same way the data writes them, so the
 // rating of a family covers all its tiers.
-import type { ModRating } from '../rules'
+import type { ModRating, Verdict } from '../rules'
 
 export type RewardKey = 'rarity' | 'pack' | 'waystones' | 'magicRare' | 'effect'
 export type ModSource = 'waystone' | 'desecrated'
@@ -107,8 +107,6 @@ export function matchMods<T extends { lines: string[] }> (lines: string[], mods:
   return out
 }
 
-export type Verdict = 'run' | 'care' | 'skip'
-
 export interface RatedLine<T> extends LineMatch<T> {
   rating: ModRating
 }
@@ -117,14 +115,13 @@ export function rateLines<T extends { lines: string[] }> (matches: Array<LineMat
   return matches.map(m => ({ ...m, rating: (m.mod && ratings[familyKey(m.mod)]) || 'ok' }))
 }
 
-// Any Bad mod skips the waystone; any Care mod is a careful run.
+// Any Bad mod skips the waystone; any Care mod is a careful run. The same
+// words as PoE 1's card (VERDICT_LABEL: Dangerous, Risky, Safe).
 export function verdictOf (rated: Array<{ rating: ModRating }>): Verdict {
   if (rated.some(r => r.rating === 'deadly')) return 'skip'
-  if (rated.some(r => r.rating === 'warn')) return 'care'
+  if (rated.some(r => r.rating === 'warn')) return 'careful'
   return 'run'
 }
-
-export const VERDICT_WORD: Record<Verdict, string> = { run: 'Run', care: 'Care', skip: 'Skip' }
 
 // A fresh profile's ratings, like PoE 1's: the two mods most builds have to
 // watch, nothing else.
@@ -133,4 +130,18 @@ export function defaultWaystoneRatings (): Record<string, ModRating> {
     '#% maximum Player Resistances': 'warn',
     'Players have #% less Recovery Rate of Life and Energy Shield': 'warn'
   }
+}
+
+// A reward's words, as the tooltip line says it ("15% more Waystones found").
+export const REWARD_WORD: Record<RewardKey, string> = {
+  rarity: 'Item Rarity',
+  pack: 'Pack Size',
+  waystones: 'Waystones found',
+  magicRare: 'Magic and Rare Monsters',
+  effect: 'Monster Effectiveness'
+}
+
+// "5–9" for one number, "80–120 / 11–15" for a two-number mod.
+export function rollText (rolls: Array<[number, number]>): string {
+  return rolls.map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(' / ')
 }

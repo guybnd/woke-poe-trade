@@ -39,7 +39,7 @@ describe('waystone mods', () => {
   it('cares about less recovery on a fresh profile', () => {
     const rated = rateLines(matchMods(modLines(fixture('RareWaystoneT15Corrupted.txt')), data.waystone), defaultWaystoneRatings())
     expect(rated.filter(r => r.rating === 'warn').map(r => r.line)).toEqual(['Players have 40(40-36)% less Recovery Rate of Life and Energy Shield'])
-    expect(verdictOf(rated)).toBe('care')
+    expect(verdictOf(rated)).toBe('careful')
     expect(verdictOf(rateLines(matchMods(modLines(fixture('RareWaystoneT15Corrupted.txt')), data.waystone), { '#% more Monster Life': 'deadly' }))).toBe('skip')
   })
 
@@ -57,5 +57,52 @@ describe('tablet mods', () => {
     expect(pack.tablets).toBeNull()
     const hive = data.tablet.find(t => t.lines[0].includes('Hiveblood'))!
     expect(hive.tablets).toEqual(['Breach'])
+  })
+})
+
+describe('waystone check', () => {
+  it('reads the numbers and holds them to the minimums', async () => {
+    const { checkPoe2Item } = await import('@/web/woke/map-mods/poe2/check')
+    const { defaultPoe2State } = await import('@/web/woke/map-mods/poe2/state')
+    const s = defaultPoe2State()
+    s.waystone.mins = { rarity: 50, pack: 20 }
+    const r = checkPoe2Item(fixture('RareWaystoneT15Corrupted.txt'), data, s)!
+    expect(r.tab).toBe('waystone')
+    expect(r.name).toBe('Ghost Progression')
+    expect(r.base).toBe('Waystone (Tier 15)')
+    expect(r.corrupted).toBe(true)
+    expect(r.numbers).toEqual({ rarity: 56, pack: 15, waystones: 125, revives: 0 })
+    expect(r.mins.map(m => [m.key, m.met])).toEqual([['rarity', true], ['pack', false]])
+    expect(r.verdict).toBe('careful')
+  })
+
+  it('is not for other items', async () => {
+    const { checkPoe2Item } = await import('@/web/woke/map-mods/poe2/check')
+    const { defaultPoe2State } = await import('@/web/woke/map-mods/poe2/state')
+    expect(checkPoe2Item(fixture('RareItem.txt'), data, defaultPoe2State())).toBeNull()
+  })
+})
+
+describe('waystone stash search', () => {
+  it('leaves out Bad mods and adds minimums', async () => {
+    const { waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.waystone.map(f => f.lines.join('\n'))
+    const res = waystoneSearch({
+      ratings: { '#% maximum Player Resistances': 'deadly' },
+      universe,
+      highlight: 'good',
+      mins: { rarity: 50, revives: 1 }
+    })
+    expect(res.missing).toEqual([])
+    expect(res.text.startsWith('"!')).toBe(true)
+    expect(res.text).toContain('"em rarity: .([5-9][0-9]|[1-9][0-9][0-9])%"')
+    expect(res.text).toContain('"ives available: ([1-9]|[1-9][0-9]|[1-9][0-9][0-9])"')
+    // The token matches the mod and no other waystone mod.
+    const tok = new RegExp(res.tokens['#% maximum Player Resistances'], 'i')
+    expect(tok.test('-8(-8--6)% maximum Player Resistances'.replace(/\(.*?\)/, ''))).toBe(true)
+    for (const f of data.waystone) {
+      if (f.lines[0] === '#% maximum Player Resistances') continue
+      expect(f.lines.some(l => tok.test(l.replace(/#/g, '10')))).toBe(false)
+    }
   })
 })
