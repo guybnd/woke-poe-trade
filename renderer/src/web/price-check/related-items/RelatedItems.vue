@@ -103,6 +103,7 @@
 
 <script lang="ts">
 import { computed, defineAsyncComponent, defineComponent, inject, nextTick, PropType, shallowRef, watch } from 'vue'
+import { priceCoin } from '@/web/woke/ui/coins'
 import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR } from '@/assets/data'
 import { usePoeninja, CurrencyValue, displayRounding } from '@/web/background/Prices'
 import { getDetailsId } from '../trends/getDetailsId'
@@ -921,11 +922,11 @@ export default defineComponent({
         const top = Math.max(-1, ...(sec.foul ?? sec.versions ?? []).map(k => k.chaos ?? -1))
         if (top < 0) return null
         const p = autoCurrency(top)
-        return { text: `top ${priceText(p)}`, coin: p.currency === 'div' ? '/images/divine.png' : '/images/chaos.png' }
+        return { text: `top ${priceText(p)}`, coin: priceCoin(p.currency) }
       }
       let top: SideRow | undefined
       for (const r of sec.rows) if (r.price && (!top || chaosOfPrice(r.price) > chaosOfPrice(top.price!))) top = r
-      return top?.price ? { text: `top ${priceText(top.price)}`, coin: top.price.currency === 'div' ? '/images/divine.png' : '/images/chaos.png' } : null
+      return top?.price ? { text: `top ${priceText(top.price)}`, coin: priceCoin(top.price.currency) } : null
     }
     // Open every group, then fold from the last until the list fits above the
     // screen's bottom; the first group always stays open.
@@ -978,7 +979,7 @@ export default defineComponent({
       openVersion,
       autoPrice: (chaos: number) => autoCurrency(chaos),
       ratioText: (r: number) => r >= 10 ? String(Math.round(r)) : String(Math.round(r * 10) / 10),
-      coin: (price: CurrencyValue) => (price.currency === 'div') ? '/images/divine.png' : '/images/chaos.png'
+      coin: (price: CurrencyValue) => priceCoin(price.currency)
     }
   }
 })
