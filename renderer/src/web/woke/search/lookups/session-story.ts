@@ -89,7 +89,7 @@ export function mapsLookup (all: readonly MapRecord[]): Lookup {
       sections: [{
         rows: last.map(m => ({
           label: `${m.name} ${tierText(m.areaLevel)}`,
-          item: { name: mapItemName(m.name) },
+          item: { name: mapItemName(m.name, undefined, m.areaLevel) },
           value: [formatClock(m.mapMs), m.deaths ? `${m.deaths} ${m.deaths === 1 ? 'death' : 'deaths'}` : '', m.npcs.join(', ')].filter(Boolean).join(' · '),
           // Opens Map history at that map's row.
           ...(history ? { action: { label: 'Show', open: { tool: ANALYTICS_TYPE, id: `map:${m.enteredAt}` } } } : {})

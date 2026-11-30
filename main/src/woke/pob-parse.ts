@@ -53,6 +53,10 @@ export interface PobTreeSpec {
   sockets?: Array<{ node: number, item: PobItem }>
   // Mastery node id -> the effect picked on it.
   masteries?: Record<number, number>
+  // PoE 2: the ascendancy's id ("Monk1"), and where each "+5 to any
+  // Attribute" passive went (node id -> attribute).
+  ascendancy?: string
+  attributes?: Record<number, 'str' | 'dex' | 'int'>
 }
 
 export interface PobSkillSet {
@@ -193,7 +197,28 @@ function parseTrees (xml: string, items: Map<string, PobItem>): PobTreeSpec[] {
     // masteryEffects="{node,effect},{node,effect}"
     const masteries: Record<number, number> = {}
     for (const p of (a.masteryEffects ?? '').matchAll(/\{(\d+),(\d+)\}/g)) masteries[Number(p[1])] = Number(p[2])
-    out.push({ title: plainTitle(a.title) || `Tree ${i}`, url, isActive: active === i, nodes, jewels, sockets, masteries, ...(empty ? { divider: true } : {}) })
+    // PoE 2's PoB: <AttributeOverride strNodes="1,2" dexNodes="…" intNodes="…"/>.
+    const attributes: Record<number, 'str' | 'dex' | 'int'> = {}
+    const ao = /<AttributeOverride\b([^>]*?)\/?>/.exec(m[2] ?? '')
+    if (ao) {
+      const oa = attrs(ao[1])
+      for (const k of ['str', 'dex', 'int'] as const) {
+        for (const id of (oa[`${k}Nodes`] ?? '').split(',')) if (/^\d+$/.test(id)) attributes[Number(id)] = k
+      }
+    }
+    const asc = a.ascendancyInternalId && a.ascendancyInternalId !== 'nil' ? { ascendancy: a.ascendancyInternalId } : {}
+    out.push({
+      title: plainTitle(a.title) || `Tree ${i}`,
+      url,
+      isActive: active === i,
+      nodes,
+      jewels,
+      sockets,
+      masteries,
+      ...asc,
+      ...(Object.keys(attributes).length ? { attributes } : {}),
+      ...(empty ? { divider: true } : {})
+    })
   }
   // No (or a stale) activeSpec: PoB opens the first tree.
   if (out.length && !out.some(t => t.isActive)) out[0].isActive = true

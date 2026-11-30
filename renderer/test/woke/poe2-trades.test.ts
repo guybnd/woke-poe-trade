@@ -57,6 +57,17 @@ describe('PoE 2 trade whispers', () => {
     expect(parsePoe2TradeLine(at('[SCENE] Set Source [The Grelwood]'), 0, 'en')).toBeNull()
   })
 
+  it('reads "<name> is not online", and marks that buyer offline', () => {
+    expect(parsePoe2TradeLine(at(': Buyer_one is not online.'), 0, 'en')).toMatchObject({ kind: 'offline', who: 'Buyer_one' })
+    expect(parsePoe2TradeLine(at('#Faker: Buyer_one is not online.'), 0, 'en')).toBeNull()
+    const book = newBook()
+    applyEvent(book, parsePoe2TradeLine(at('@From Buyer_one: Hi, I would like to buy your Ring listed for 5 exalted in Standard (stash tab "x"; position: left 1, top 1)'), 0, 'en')!)
+    applyEvent(book, parsePoe2TradeLine(at('@From Buyer_two: Hi, I would like to buy your Amulet listed for 5 exalted in Standard (stash tab "x"; position: left 2, top 1)'), 0, 'en')!)
+    // No whisper sent first: PoE 2's line says who on its own.
+    applyEvent(book, parsePoe2TradeLine(at(': Buyer_one is not online.'), 0, 'en')!)
+    expect(book.offers.map(o => [o.who, o.offline])).toEqual([['Buyer_one', true], ['Buyer_two', false]])
+  })
+
   it('takes the time from the line', () => {
     expect(parsePoe2TradeLine(at(': Trade accepted.'), 0, 'en')?.at).toBe(new Date(2026, 11, 1, 10, 0, 0).getTime())
   })
@@ -91,5 +102,7 @@ describe('PoE 2 trade reader in the tool', () => {
     useTradeReader(null)
     expect(parseTradeLine(area)).toBeNull()
     expect(parseTradeLine(at(': You have entered Lioneye\'s Watch.'))?.kind).toBe('entered')
+    // PoE 2's named "not online" line is PoE 2's alone.
+    expect(parseTradeLine(at(': Buyer_one is not online.'))).toBeNull()
   })
 })

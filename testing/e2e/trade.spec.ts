@@ -200,8 +200,15 @@ test('the skip key moves the bubble on, and reopening brings it back', async ({ 
     await row.locator('[data-reply="dismiss"]').click()
   }
   await expect(bubble).toHaveCount(0)
-  await icon.locator('[data-offer="Kaltenhalt"]').hover()
-  await icon.locator('[data-offer="Kaltenhalt"] [data-reopen]').click()
+  // The bubble ending shrinks the icon back, so the cursor that opened the card
+  // can be left off it and the card closes under the click (the rows detach).
+  // Rest on the icon as it is now, then reopen; again if the card was redrawn.
+  await expect(async () => {
+    await overlay.hoverDockIcon('trade')
+    const row = icon.locator('[data-offer="Kaltenhalt"]')
+    await row.hover({ timeout: 3000 })
+    await row.locator('[data-reopen]').click({ timeout: 3000 })
+  }).toPass({ timeout: 20_000 })
   await expect(bubble).toContainText('Kaltenhalt')
 })
 

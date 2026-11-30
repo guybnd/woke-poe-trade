@@ -6,14 +6,14 @@
     </div>
 
     <template v-if="links.length">
-      <div :class="$style.k">Your links</div>
+      <div :class="$style.k">{{ poe2 ? 'Your skills' : 'Your links' }}</div>
       <div v-for="(g, i) in links" :key="i" :class="$style.link">
-        <SocketDots :colours="linkColours(g)" />
+        <SocketDots v-if="!poe2" :colours="linkColours(g)" />
         <span class="w-rarity-gem w-trunc">{{ orderedGems(g).map(x => x.name.replace(/ Support$/, '')).join(' · ') }}</span>
       </div>
     </template>
 
-    <button type="button" class="w-btn" :class="$style.draw" @click="drawTree">
+    <button v-if="!poe2" type="button" class="w-btn" :class="$style.draw" @click="drawTree">
       <i class="fas fa-diagram-project" /> {{ drawn ? 'Hide build on passive tree' : 'Draw build on passive tree' }}
       <span v-if="isNew" :class="$style.new">New</span>
       <WKbd v-if="hotkey" :keys="hotkey" class="ml-auto" />
@@ -49,9 +49,12 @@ import { loadPassiveTree, treeDiff } from './passive-tree'
 import { toggleBuildTree, treeOn, treeOverlaySeen } from './tree-toggle'
 import { treeHotkeyOf } from './widget'
 import { WKbd } from '../ui'
+import { activeGame } from '../game'
 import type { TreeNode } from './passive-tree'
 
 const build = useActiveBuild()
+// PoE 2: no sockets to link, no drawing on the game's tree yet.
+const poe2 = activeGame.value === 'poe2'
 
 // Open the tree in game first; the card stays clear of the tree's middle.
 const drawn = treeOn

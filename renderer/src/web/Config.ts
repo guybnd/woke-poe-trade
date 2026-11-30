@@ -55,7 +55,16 @@ export function AppConfig (type?: string) {
 
 export function updateConfig (updates: Config) {
   _config.value = deepReactive(JSON.parse(JSON.stringify(updates)))
+  for (const fn of _onConfigTaken) fn(_config.value!)
   applyFontSize()
+}
+
+// woke: runs on every config taken in (the load, another window's save,
+// Settings) and once now: per-game parts follow this start's game (game.ts).
+const _onConfigTaken: Array<(config: Config) => void> = []
+export function onConfigTaken (fn: (config: Config) => void) {
+  _onConfigTaken.push(fn)
+  if (_config.value) fn(_config.value)
 }
 
 // The root font size sizes the price check, map check and settings window
