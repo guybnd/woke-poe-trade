@@ -7,9 +7,9 @@
       <span v-for="s in STEPS" :key="s" :class="[$style.name, { [$style.off]: isOff(s), [$style.cur]: edit === s }]"
         :style="{ left: `min(${at(s)}%, calc(100% - 4.5rem))`, top: s % 2 ? '0' : '26px' }">
         <button v-if="toggles && s >= 1 && s <= 4" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(s) }]" role="switch" :aria-checked="!isOff(s)"
-          :aria-label="`${pfx}Show ${CSTEP_NAMES[s]}`" :title="isOff(s) ? `${CSTEP_NAMES[s]} is off: click to show it` : `Click to hide ${CSTEP_NAMES[s]}`" :data-currency-step-dot="page ? undefined : s" @click="emit('toggle', s)" />
+          :aria-label="`${pfx}Show ${CSTEP_NAMES[s]}`" :title="isOff(s) ? `${CSTEP_NAMES[s]} is off: click to show it` : `Click to hide ${CSTEP_NAMES[s]}`" :data-currency-step-dot="page || pageName ? undefined : s" @click="emit('toggle', s)" />
         <button type="button" :class="$style.nameBtn" :title="title(s)" :aria-label="s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[s]} look and sound`" :aria-expanded="edit === s"
-          :data-currency-step="page ? undefined : s" @click="emit('edit', edit === s ? null : s)">
+          :data-currency-step="page || pageName ? undefined : s" @click="emit('edit', edit === s ? null : s)">
           <LabelPreview :text="s === 0 ? 'Faint' : CSTEP_NAMES[s]" :style-override="look(s)" visibility="Show" :extras="false" :scale="0.72" />
           <i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
         </button>
