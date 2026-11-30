@@ -110,7 +110,7 @@ function bossFromMonsters (names) {
 
 /**
  * @param {{ text?: string, monsters?: string[], tags?: string[], disabled?: boolean }} row
- * @returns {{ s: string, guess?: boolean }}
+ * @returns {{ s: string, guess?: boolean, boss?: boolean }}
  */
 export function shortSource ({ text, monsters = [], tags = [], disabled = false }) {
   const t = text ?? ''
