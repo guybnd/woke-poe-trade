@@ -28,7 +28,7 @@ export const POE2_STARTERS: readonly Starter[] = [
   { name: 'Unidentified', text: 'unidentified', category: R, tags: ['vendor'], notes: '' },
   // Rune names: "Iron Rune", "Lesser Iron Rune", "Greater Rune of Alacrity".
   { name: 'All runes', text: '"[a-z] rune\\b|rune of"', category: U, tags: [], notes: 'Every rune. Skips gear with a rune in it ("(rune)"), the Runes gems and "Socketed Runes".' },
-  { name: 'Greater, Perfect and named', text: `"(greater|perfect|ancient) [a-z ]*rune|'s? rune of"`, category: U, tags: ['keep'], notes: 'Greater, Perfect and Ancient runes, and named ones like "Farrul’s Rune of Grace".' },
+  { name: 'Greater, Perfect and named', text: '"(greater|perfect|ancient) [a-z ]*rune|\'s? rune of"', category: U, tags: ['keep'], notes: 'Greater, Perfect and Ancient runes, and named ones like "Farrul’s Rune of Grace".' },
   { name: 'Lesser', text: '"lesser [a-z]* rune"', category: U, tags: ['vendor'], notes: 'Lesser runes, to vendor or combine.' }
 ]
 
