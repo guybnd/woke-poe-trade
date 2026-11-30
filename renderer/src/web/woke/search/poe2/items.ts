@@ -11,7 +11,7 @@ import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
 let index: Poe2Index | null = null
-function readIndex (): Poe2Index | null {
+export function readIndex (): Poe2Index | null {
   if (!index) {
     const built = buildPoe2Index(ITEMS_ITERATOR('"namespace":"') as Iterable<Poe2Item>)
     // The data isn't loaded yet: try again on the next search.

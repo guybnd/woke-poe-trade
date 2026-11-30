@@ -244,7 +244,7 @@ function priceRow (entry: Poe2Entry, deps: Poe2Deps): LookupRow {
   return { label: 'poe.ninja', value: why, dim: true }
 }
 
-function kindLine (entry: Poe2Entry, index: Poe2Index): string {
+export function kindLine (entry: Poe2Entry, index: Poe2Index): string {
   const cat = entry.item.craftable?.category
   switch (entry.kind) {
     case 'unique': {
