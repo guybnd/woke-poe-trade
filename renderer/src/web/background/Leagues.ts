@@ -5,7 +5,7 @@ import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
 import { leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
 import { isPoe2Data } from '@/assets/data'
-import { poe2Leagues } from '@/web/price-check/trade/poe2-trade'
+import { poe2Leagues, poe2FirstLeague } from '@/web/price-check/trade/poe2-trade'
 
 // pc-ggg, pc-garena
 export const PERMANENT_SC = ['Standard', '標準模式']
@@ -105,7 +105,11 @@ export const useLeagues = createGlobalState(() => {
       failures = 0
 
       const leagueIsAlive = tradeLeagues.value.some(league => league.id === selectedId.value)
-      if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? '')) {
+      // woke: a fresh PoE 2 profile starts on Runes of Aldur (poe2-trade.ts).
+      const firstPoe2 = isPoe2Data() && !savedLeagueId() ? poe2FirstLeague(tradeLeagues.value.map(l => l.id)) : undefined
+      if (firstPoe2) {
+        selectedId.value = firstPoe2
+      } else if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? '')) {
         if (tradeLeagues.value.length > 1) {
           const TMP_CHALLENGE = 1
           selectedId.value = tradeLeagues.value[TMP_CHALLENGE].id

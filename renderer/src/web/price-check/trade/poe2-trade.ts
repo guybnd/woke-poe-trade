@@ -107,6 +107,14 @@ export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeReq
   return poe2 ? toPoe2Request(req) : req
 }
 
+// PoE 2's league for a fresh profile (Guy's pick P11 A, 2026-12-01): Runes of
+// Aldur when the list has it; else none, and the usual rule (the second
+// listed) picks.
+export const POE2_FIRST_LEAGUE = 'Runes of Aldur'
+export function poe2FirstLeague (ids: readonly string[]): string | undefined {
+  return ids.includes(POE2_FIRST_LEAGUE) ? POE2_FIRST_LEAGUE : undefined
+}
+
 // /api/trade2/data/leagues: { result: [{ id, realm, text }] }. PoE 2's softcore
 // trade leagues, Standard first, the way PoE 1's list reads.
 export function poe2Leagues (json: unknown): string[] {
