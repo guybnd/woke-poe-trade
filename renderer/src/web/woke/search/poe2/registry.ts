@@ -45,6 +45,9 @@ export const POE2_PROVIDERS: Loader[] = [
   () => import('@/web/woke/item-lookup/poe2/search'),
   () => import('./answers'),
   () => import('./sales'),
+  // Map mods: waystone and precursor tablet mods.
+  () => import('../../map-mods/poe2/search'),
+  // Loot filter: which step shows or hides an item.
   () => import('../../loot-filter/poe2/search')
 ]
 

@@ -31,12 +31,13 @@ describe('tools in PoE 2', () => {
   it('lists only the PoE 2 tools, and their windows count as off', async () => {
     const m = await load()
     m.hideForGame('poe2')
-    expect(m.MODULES.map(x => x.id).sort()).toEqual(['apt-item-info', 'apt-price-check', 'loot-filter', 'regex-library', 'trade-searches'])
+    expect(m.MODULES.map(x => x.id).sort()).toEqual(['apt-item-info', 'apt-price-check', 'loot-filter', 'map-mods', 'regex-library', 'trade-searches'])
     const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }
     expect(m.isWidgetTypeOn(config, 'woke-atlas-strategies')).toBe(false)
     expect(m.isWidgetTypeOn(config, 'woke-regex-library')).toBe(true)
     // Hidden tools are off for direct checks too (hotkeys, price check strips).
-    expect(m.isModuleOn(config, 'map-mods')).toBe(false)
+    expect(m.isModuleOn(config, 'map-mods')).toBe(true)
+    expect(m.isModuleOn(config, 'atlas')).toBe(false)
     expect(m.isModuleOn(config, 'apt-item-info')).toBe(true)
     expect(m.isModuleOn(config, 'apt-price-check')).toBe(true)
   })
