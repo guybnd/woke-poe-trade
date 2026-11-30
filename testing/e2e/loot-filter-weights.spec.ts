@@ -4,6 +4,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
+import type { Locator } from '@playwright/test'
 import { test, expect, FIXTURES } from './harness'
 import { filterFolder, lootFilter, openEditor, kaomFilter, ownRule } from './loot-filter-kit'
 
@@ -373,6 +374,25 @@ test('Currency weights: Alt + F, the look box on a section edits the section loo
 })
 
 
+// Guy 2026-11-30 ("buggy as hell"): every step in exactly one tile, the tiles
+// edge to edge with no gaps or overlaps, no name cut off, one price box per handle.
+async function expectTiled (ruler: Locator) {
+  const r = await ruler.evaluate(el => {
+    const tiles = [...el.querySelectorAll<HTMLElement>('[data-ruler-tile]')].map(t => {
+      const b = t.getBoundingClientRect()
+      const name = t.querySelector<HTMLElement>('[data-ruler-name]')
+      return { step: Number(t.dataset.rulerTile), l: b.left, r: b.right, clipped: name ? name.scrollWidth > name.clientWidth + 1 || name.getBoundingClientRect().right > b.right + 1 : false }
+    }).sort((a, b) => a.l - b.l)
+    const prices = [...el.querySelectorAll<HTMLElement>('[data-ruler-price]')].map(p => p.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+    return { tiles, prices: prices.map(p => ({ l: p.left, r: p.right })), handles: el.querySelectorAll('[data-ruler-handle]').length }
+  })
+  expect(r.tiles.map(t => t.step).sort()).toEqual([0, 1, 2, 3, 4, 5])
+  for (let i = 1; i < r.tiles.length; i++) expect(Math.abs(r.tiles[i].l - r.tiles[i - 1].r)).toBeLessThan(1.5)
+  expect(r.tiles.filter(t => t.clipped)).toEqual([])
+  expect(r.prices.length).toBe(r.handles)
+  for (let i = 1; i < r.prices.length; i++) expect(r.prices[i].l).toBeGreaterThanOrEqual(r.prices[i - 1].r - 1)
+}
+
 // Guy 2026-11-30: at Uber plus the All loot ruler showed Faint | Decent |
 // Big | Tink: Strictness's line rose past Small's and Normal's prices and they
 // had no width. Each now keeps its own slot, greyed, and its on/off dot turns
@@ -391,11 +411,13 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
   await expect(ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]')).toHaveAttribute('title', 'Normal: off at Uber plus · click to turn on')
   await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
   await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
+  await expectTiled(ruler)
   await overlay.snap('uber plus ruler, small and normal squeezed')
   await ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]').click()
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCount(0)
   const dot = ruler.locator('[data-currency-step-dot="2"]')
   await expect(dot).toHaveAttribute('title', /on · click to turn off/)
+  await expectTiled(ruler)
   await overlay.snap('uber plus ruler, normal turned on')
   await dot.click()
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()

@@ -49,7 +49,7 @@
     </div>
 
     <div v-if="mode !== 'off' && !normalMap" :class="$style.ruler" data-currency-card-ruler>
-      <LootRuler ref="rulerEl" :segs="segs" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
+      <LootRuler ref="rulerEl" :segs="segs" :min-name="0" :joins="joins" :needles="needles" :ghost="ghostAt" :drag="canDrag"
         :bar-attrs="{ title: canDrag ? 'Drag the needle to set the price bias' : undefined, 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
       <WInfo :class="$style.rulerInfo" :text="RULER_HELP" />
     </div>
@@ -117,7 +117,7 @@ import { WButton, WInfo, WPrice, openMenu } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import LootRuler from './LootRuler.vue'
 import type { RulerJoin, RulerNeedle } from './LootRuler.vue'
-import { scaleOf, segsOf, vOf, xOf } from './price-scale'
+import { scaleOf, tilesOf } from './price-scale'
 import type { RulerSeg } from './price-scale'
 import LabelParts from './LabelParts.vue'
 import type { LabelPart } from './LabelParts.vue'
@@ -444,42 +444,56 @@ const rows = computed<Row[]>(() => {
 // The one ruler (Guy's R1): each step as wide as its price range, in its
 // label look, the prices under the joins.
 const sc = computed(() => scaleOf(starts.value))
+// Every step in one tile, left to right, no gaps (Guy 2026-11-30): Faint,
+// the steps Strictness squeezes out side by side under the line, then the
+// steps that show; prices map onto the tiles (price-scale.ts tilesOf).
+const rulerEl = ref<{ barEl: HTMLElement | null } | null>(null)
+const barW = ref(420)
+let barRo: ResizeObserver | null = null
+watch(() => rulerEl.value?.barEl, el => {
+  barRo?.disconnect()
+  if (!el || typeof ResizeObserver === 'undefined') return
+  barRo = new ResizeObserver(() => { if (el.clientWidth) barW.value = el.clientWidth })
+  barRo.observe(el)
+})
+onBeforeUnmount(() => barRo?.disconnect())
+const stepName = (s: number) => s === 0 ? 'Faint' : CSTEP_NAMES[s]
+const tl = computed(() => tilesOf(starts.value, { width: barW.value, lo: sc.value.lo, hi: sc.value.hi, minPx: (s, g, short) => Math.max((short ? 1 : stepName(s).length) * 8 + 12, !g && s >= 1 && s <= 4 ? 56 : 0) }))
 const segs = computed<RulerSeg[]>(() => {
   const r = rows.value
-  if (!r.length) return []
-  const faint = isFaint.value
-  return segsOf(sc.value, starts.value, s => s === 0 ? (faint ? 'Faint' : '') : CSTEP_NAMES[s], s => s === 0 ? {} : r[s - 1].css)
-    .map((x): RulerSeg => x.key === 0 ? { ...x, off: !faint, title: faint ? `Faint: under Small (${chaosText(starts.value[0])}), see-through` : `Under Small (${chaosText(starts.value[0])}): hidden` } : { ...x, off: r[x.key - 1].off, cur: x.key === shown.value, title: `${CSTEP_NAMES[x.key]} from ${chaosText(r[x.key - 1].at)}${r[x.key - 1].off ? ', turned off' : ''}` })
-    .concat(squeezed.value)
-})
-// Steps Strictness squeezes out (Guy 2026-11-30): in their own slot at their
-// own price, greyed, over the Faint zone. They turn on on the Loot tab's ruler.
-const squeezed = computed<RulerSeg[]>(() => {
   const i = it.value
-  if (!i) return []
+  if (!r.length || !i) return []
+  const faint = isFaint.value
   const raw = stepStartsRaw(eff.value, i.cat)
   const st = starts.value
-  const out: RulerSeg[] = []
-  for (let s = 1; s <= 4; s++) {
-    if (st[s] > st[s - 1] + 1e-9 || (s > 1 && !(raw[s - 1] < st[0]))) continue
-    // Small's own price is the line before Strictness.
-    const lo = s === 1 ? Math.min(stepStarts(cfg.value, i.cat)[0], raw[1]) : raw[s - 1]
-    const a = xOf(sc.value, lo)
-    const b = Math.max(a + 2, xOf(sc.value, Math.min(raw[s], st[0])))
-    out.push({ key: 10 + s, a, b, name: CSTEP_NAMES[s], off: true, css: rows.value[s - 1].css, title: `${CSTEP_NAMES[s]}: off at this Strictness. Turn it on with its dot on the Loot tab` })
-  }
-  return out
+  return tl.value.tiles.map((t): RulerSeg => {
+    const name = t.short ? stepName(t.step)[0] : stepName(t.step)
+    if (t.step === 0) return { key: 0, a: t.a, b: t.b, name: faint ? name : '', css: {}, off: !faint, title: faint ? `Faint: under Small (${chaosText(st[0])}), see-through` : `Under Small (${chaosText(st[0])}): hidden` }
+    if (t.ghost) {
+      const under = t.step === 1 || raw[t.step - 1] < st[0]
+      return { key: 10 + t.step, a: t.a, b: t.b, name, off: true, css: r[t.step - 1].css, title: under ? `${CSTEP_NAMES[t.step]}: off at this Strictness. Turn it on with its dot on the Loot tab` : `${CSTEP_NAMES[t.step]}: starts at the same price as the next step` }
+    }
+    const x = r[t.step - 1]
+    return { key: t.step, a: t.a, b: t.b, name, css: x.css, off: x.off, cur: t.step === shown.value, title: `${CSTEP_NAMES[t.step]} from ${chaosText(x.at)}${x.off ? ', turned off' : ''}` }
+  })
 })
-const joins = computed<RulerJoin[]>(() => rows.value.map(r => ({
-  x: xOf(sc.value, r.at),
-  text: chaosText(r.at),
-  sub: stackable.value && !r.off && r.from != null && r.from > 1 ? `${r.from}+` : undefined,
-  struck: r.off,
-  cur: r.step === shown.value,
-  title: `${CSTEP_NAMES[r.step]} from ${chaosText(r.at)}${r.off ? ', turned off' : stackable.value ? (r.from == null ? ': no stack reaches it' : r.from > 1 ? `: a stack of ${r.from} or more` : ': any stack') : ''}`
-})))
+// One price per join: the line, then each step that shows.
+const joins = computed<RulerJoin[]>(() => {
+  if (!rows.value.length) return []
+  return tl.value.joins.map(j => {
+    const r = rows.value[j.step - 1]
+    return {
+      x: j.x,
+      text: chaosText(j.value),
+      sub: stackable.value && !r.off && r.from != null && r.from > 1 ? `${r.from}+` : undefined,
+      struck: r.off,
+      cur: r.step === shown.value,
+      title: `${CSTEP_NAMES[r.step]} from ${chaosText(j.value)}${r.off ? ', turned off' : stackable.value ? (r.from == null ? ': no stack reaches it' : r.from > 1 ? `: a stack of ${r.from} or more` : ': any stack') : ''}`
+    }
+  })
+})
 // Where the worth sits on the ruler, in %. None when its step is set by hand.
-const markAt = computed(() => edit.value.step != null || !it.value ? null : xOf(sc.value, liveWorth.value))
+const markAt = computed(() => edit.value.step != null || !it.value ? null : tl.value.x(liveWorth.value))
 // The other pile (one, or the one you hovered), with the same bias: a faint needle.
 const otherN = computed(() => follow.value === 'one' ? Math.min(props.stack, it.value?.full ?? 1) : 1)
 const otherWorth = computed(() => {
@@ -491,7 +505,7 @@ const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
   const main: RulerNeedle = { x: markAt.value, label: markLabel.value }
   if (!twoPiles.value) return [main]
-  const other: RulerNeedle = { x: xOf(sc.value, otherWorth.value), label: `${follow.value === 'one' ? props.stack : 1} · ${chaosText(otherWorth.value)}`, dim: true }
+  const other: RulerNeedle = { x: tl.value.x(otherWorth.value), label: `${follow.value === 'one' ? props.stack : 1} · ${chaosText(otherWorth.value)}`, dim: true }
   // On the Loot row the full stack is the bright one.
   return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
@@ -499,7 +513,7 @@ const needles = computed<RulerNeedle[]>(() => {
 const ghostAt = computed(() => {
   const i = it.value
   if (markAt.value == null || !i || Math.abs(liveMult.value - 1) < 1e-9) return null
-  return xOf(sc.value, pileWorth({ chaos: base.value * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1]))
+  return tl.value.x(pileWorth({ chaos: base.value * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1]))
 })
 // The rule path's levels and which are Custom (a dot).
 const PAGE_NAME: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Flasks' }
@@ -614,8 +628,7 @@ const biasOn = computed(() => markAt.value != null && fixed.value == null && edi
 const canDrag = biasOn
 const livePct = computed(() => level.value === 'item' ? dragItem.value ?? itemPct.value : dragSec.value ?? secPct.value)
 // The worth at a spot on the ruler: markAt the other way round.
-const worthAt = (p: number) => vOf(sc.value, p)
-const rulerEl = ref<{ barEl: HTMLElement | null } | null>(null)
+const worthAt = (p: number) => tl.value.v(p)
 const held = ref(false)
 function dragAt (e: PointerEvent) {
   const el = rulerEl.value?.barEl
