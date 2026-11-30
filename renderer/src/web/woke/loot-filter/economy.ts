@@ -276,7 +276,8 @@ export function dropWeight (tiers: Record<string, number> | null, name: string):
 // `noDrop`: a boss or special unique on the base that never drops at random,
 // listed so the Alt+F card shows everything the base can be (Guy 2026-11-28),
 // never in the average.
-export interface DropUnique { name: string, chaos: number, tier: number | null, counted: boolean, chase: boolean, out: boolean, noDrop?: boolean }
+// `boss`: only a boss drops it; `bossIn`: you count it in anyway (bossIn).
+export interface DropUnique { name: string, chaos: number, tier: number | null, counted: boolean, chase: boolean, out: boolean, noDrop?: boolean, boss?: boolean, bossIn?: boolean }
 
 export function dropLookup (
   items: PriceItem[],
@@ -290,7 +291,10 @@ export function dropLookup (
   // (Guy 2026-11-28: a unique Large Cluster Jewel is Voices, ~1200c).
   allOnBase: (base: string) => string[] = uniquesOnBase,
   // A unique only a boss drops (the wiki's drop data).
-  isBoss: (name: string) => boolean = () => false
+  isBoss: (name: string) => boolean = () => false,
+  // Boss uniques you count in their base's average anyway (Guy 2026-11-30:
+  // farming that boss), ticked on the Alt+F card. Off by default.
+  bossIn: ReadonlySet<string> = new Set()
 ): PriceLookup {
   const max = priceLookup(items, uniquesOnBase, 'max', 'drop')
   const best = priceLookup(items, allOnBase, 'max', 'drop')
@@ -299,13 +303,16 @@ export function dropLookup (
     if (!group.unique || group.foulborn || group.replica || group.links || group.special) return max(group, base)
     const world = uniquesOnBase(base).filter(name => !isReplica(name))
     if (!world.length) return { ...(best(group, base) ?? { chaos: 0, thin: true }), noWorld: true }
-    const all = world
+    const ticked = bossIn.size ? allOnBase(base).filter(name => bossIn.has(name) && isBoss(name) && !world.includes(name) && !isReplica(name)) : []
+    const pool = ticked.length ? [...world, ...ticked] : world
+    const all = pool
       .map(name => ({ name, hit: find(group.ninja, name, base) }))
       .filter((x): x is { name: string, hit: PriceItem } => Boolean(x.hit))
     if (!all.length) return null
     const kept = all.filter(x => !notAvg.has(x.name))
     const priced = kept.length ? kept : all
-    const isChase = (x: { name: string }) => (tiers?.[x.name] ?? 9) <= CHASE_TIER
+    // A boss unique you ticked counts in the average, never as a chase.
+    const isChase = (x: { name: string }) => !ticked.includes(x.name) && (tiers?.[x.name] ?? 9) <= CHASE_TIER
     const chase = priced.filter(isChase)
     const counted = chase.length < priced.length ? priced.filter(x => !isChase(x)) : priced
     const w = (x: { name: string }) => dropWeight(tiers, x.name)
@@ -331,11 +338,13 @@ export function dropLookup (
           tier: tiers?.[x.name] ?? null,
           counted: counted.includes(x),
           chase: chase.includes(x),
-          out: !priced.includes(x)
+          out: !priced.includes(x),
+          ...(ticked.includes(x.name) ? { boss: true, bossIn: true } : {})
         } as DropUnique)).concat(allOnBase(base)
-          .filter(name => !world.includes(name) && !isReplica(name))
+          // A ticked boss unique with no price stays listed, so it can be unticked.
+          .filter(name => !all.some(x => x.name === name) && !isReplica(name))
           .map(name => ({ name, hit: find(group.ninja, name, base) }))
-          .map(x => ({ name: x.name, chaos: x.hit?.chaos ?? 0, tier: tiers?.[x.name] ?? null, counted: false, chase: false, out: false, noDrop: true }))
+          .map(x => ({ name: x.name, chaos: x.hit?.chaos ?? 0, tier: tiers?.[x.name] ?? null, counted: false, chase: false, out: false, noDrop: true, ...(isBoss(x.name) ? { boss: true } : {}), ...(ticked.includes(x.name) ? { bossIn: true } : {}) }))
         ).sort((a, b) => b.chaos - a.chaos)
       }
     }

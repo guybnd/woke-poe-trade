@@ -74,32 +74,7 @@
       </div>
     </div>
 
-    <div v-if="canBe.length" :class="$style.uq" data-currency-card-uniques>
-      <div :class="$style.uqHead"><span>Can be</span><WInfo :text="UNIQUES_HELP" /></div>
-      <template v-for="u in canBe" :key="u.key">
-        <div v-if="u.avg" :class="[$style.uqRow, $style.avg]" data-currency-card-avg>
-          <span />
-          <span :class="$style.uqName">Average drop (what the filter uses)</span>
-          <span :class="$style.uqNum" />
-          <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
-          <span :class="$style.uqStep">{{ CSTEP_NAMES[u.step] }}</span>
-        </div>
-        <div v-else-if="u.noDrop" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop>
-          <span />
-          <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
-          <span :class="$style.uqNum"><span :class="$style.chip" title="Drops only from a boss or a special source, never at random, so it's not in the average">can't drop</span></span>
-          <span :class="$style.uqNum">{{ u.chaos > 0 ? chaosText(u.chaos) : '–' }}</span>
-          <span :class="$style.uqStep" />
-        </div>
-        <label v-else :class="[$style.uqRow, { [$style.uqOut]: !u.counted }]">
-          <input type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="cfg.notAvg = toggleNotAvg(cfg, u.name)">
-          <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
-          <span :class="$style.uqNum">{{ u.chase ? 'chase' : u.out ? 'left out' : u.chance }}</span>
-          <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
-          <span :class="$style.uqStep">{{ CSTEP_NAMES[u.step] }}</span>
-        </label>
-      </template>
-    </div>
+    <CanBeList v-if="canBe.length" :rows="canBe" @not-avg="n => cfg.notAvg = toggleNotAvg(cfg, n)" @boss-in="n => cfg.bossIn = toggleBossIn(cfg, n)" />
 
     <label v-if="kindOf(it.cat) === 'cards'" :class="$style.line" data-currency-card-collect>
       <input type="checkbox" :checked="!!edit.min" @change="toggleCollect"> <span class="text-xs">Collecting: every stack shows as at least Normal</span>
@@ -124,7 +99,10 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
-import { WButton, WInfo, WPrice, openMenu, vItemTip } from '../ui'
+import CanBeList from './CanBeList.vue'
+import { canBeRows } from './can-be'
+import type { CanBe } from './can-be'
+import { WButton, WInfo, WPrice, openMenu } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import LabelParts from './LabelParts.vue'
 import type { LabelPart } from './LabelParts.vue'
@@ -136,11 +114,10 @@ import CurrencyItemEditor from './CurrencyItemEditor.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
-import { BIAS_MAX, BIAS_MIN, toggleNotAvg } from './currency-settings'
+import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import { cssColour } from './label-style'
-import { DROP_WEIGHT } from './economy'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
 import { gemLinesOf } from './gem-classes'
@@ -208,11 +185,6 @@ const PRICE_HELP = `The price the filter uses: poe.ninja's, yours if you set one
 const ALL_HELP = computed(() => pileStep.value !== 0
   ? `Its worth lands on a step ${offWho.value} turns off. Turn that step on in the Loot tab, or set this item to Always show.`
   : 'Its worth is under Small. Raise its price or bias, lower the steps in the Loot tab, or set this item to Always show.')
-const UNIQUES_HELP = `Every unique this base can drop as, with its chance, price and the step that price gets.
-- The base is priced by the average drop.
-- Untick a unique to leave it out of the average (a special drop you never see).
-- A chase unique is never in the average: the base shows in Chase uniques.`
-
 const cfg = computed(() => props.config.presets.currency)
 // Kinds the levelling floor covers (levelling.ts): the main currency compile.
 const LV_KINDS = new Set(['currency', 'fragments', 'cards'])
@@ -596,24 +568,8 @@ function commitPct (v: number) {
   else setSecPct(v)
 }
 
-// What the base can be (Guy 2026-11-28: every unique with its price and
-// step, and the average the filter prices it by, between them by price).
-interface CanBe { key: string, avg?: boolean, name: string, chaos: number, step: CStep, chance: string, counted: boolean, chase: boolean, out: boolean, noDrop?: boolean }
-const canBe = computed<CanBe[]>(() => {
-  const list = it.value?.uniques ?? []
-  if (!list.some(u => !u.noDrop)) return []
-  const w = (t: number | null) => t == null ? 45 : DROP_WEIGHT[t] ?? 45
-  const sum = list.filter(u => u.counted).reduce((a, u) => a + w(u.tier), 0)
-  const m = liveMult.value
-  const out: CanBe[] = list.map(u => {
-    const p = sum && u.counted ? w(u.tier) / sum * 100 : 0
-    return { key: u.name, name: u.name, chaos: u.chaos * m, step: stepAt(u.chaos * m * cut.value), chance: p >= 10 ? `${Math.round(p)}%` : `${Number(p.toPrecision(1))}%`, counted: u.counted, chase: u.chase, out: u.out, noDrop: u.noDrop }
-  }).sort((a, b) => b.chaos - a.chaos)
-  const avg = base.value * m
-  const at = out.findIndex(u => u.chaos < avg)
-  out.splice(at < 0 ? out.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg * cut.value), chance: '', counted: true, chase: false, out: false })
-  return out
-})
+// What the base can be (can-be.ts): the list the Loot tab's row panel shows too.
+const canBe = computed<CanBe[]>(() => canBeRows(it.value?.uniques ?? [], base.value * liveMult.value, liveMult.value, v => stepAt(v * cut.value)))
 watch(() => canBe.value.length > 0, v => emit('uniques', v), { immediate: true })
 onBeforeUnmount(() => emit('uniques', false))
 
@@ -710,19 +666,7 @@ function chaosText (v: number): string {
 .under > span { display: flex; flex-direction: column; padding-left: 2px; min-width: 0; }
 .under .cur { color: var(--w-fg); }
 .struck { text-decoration: line-through; color: var(--w-faint); }
-.uq { display: flex; flex-direction: column; gap: 1px; font-size: var(--w-fs-sm); }
-.uqHead { display: flex; align-items: center; gap: 4px; color: var(--w-dim); font-size: var(--w-fs-xs); }
-.uqRow { display: grid; grid-template-columns: 16px 1fr auto 3.6em 3.6em; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; }
-.uqRow input { accent-color: #c8a565; margin: 0; }
-.uqName { color: #af6025; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uqNum { text-align: right; color: var(--w-dim); font-variant-numeric: tabular-nums; font-size: var(--w-fs-xs); }
-.uqStep { color: var(--w-fg); font-size: var(--w-fs-xs); }
-.uqOut .uqName { color: var(--w-faint); text-decoration: line-through; }
-.noDrop .uqName { color: var(--w-dim); }
-.chip { padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: var(--w-faint); white-space: nowrap; }
 .why { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.avg { cursor: default; border-top: 1px dashed var(--w-line); border-bottom: 1px dashed var(--w-line); }
-.avg .uqName { color: var(--w-fg); }
 .fold { border-top: 1px solid var(--w-line); padding-top: 6px; }
 .foldHead { font-size: var(--w-fs-xs); }
 </style>

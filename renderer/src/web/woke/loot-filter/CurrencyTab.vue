@@ -104,7 +104,7 @@
       </div>
     </Teleport>
     <div v-for="g in groups" :key="g.cat.id" :class="$style.cat" :data-currency-cat="g.cat.id">
-      <div :class="$style.catHead" role="button" tabindex="0" :aria-expanded="isOpen(g.cat.id)" :data-goto-spot="g.cat.id === 'lgchron' ? 'league-always' : g.cat.id === 'mapend' ? 'map-looks' : g.cat.id === 'jewplain' ? 'jewels-no-price' : g.cat.id === 'orbs' ? 'own-lists' : undefined" @click="toggle(g.cat.id)" @keydown.enter.prevent="toggle(g.cat.id)" @keydown.space.prevent="toggle(g.cat.id)">
+      <div :class="$style.catHead" role="button" tabindex="0" :aria-expanded="isOpen(g.cat.id)" :data-goto-spot="g.cat.id === 'lgchron' ? 'league-always' : g.cat.id === 'mapend' ? 'map-looks' : g.cat.id === 'jewplain' ? 'jewels-no-price' : g.cat.id === 'orbs' ? 'own-lists' : g.cat.id === 'uniqbossmix' ? 'boss-world' : undefined" @click="toggle(g.cat.id)" @keydown.enter.prevent="toggle(g.cat.id)" @keydown.space.prevent="toggle(g.cat.id)">
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :src="sectionIcon(g.cat).src ?? undefined" :fallback="sectionIcon(g.cat).fa" :title="g.cat.name" size="sm" />
         <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span>
@@ -217,7 +217,7 @@
             </span>
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" />
+          <CurrencyItemEditor v-if="sel === r.it.name" :it="r.it" :edit="c.items[r.it.name] ?? {}" :step="r.one" :base-price="baseChaos(r.it.name)" :base-look="currencyFullLook(r.one === 0 ? 1 : r.one, r.it.cat, c, { conds: r.it.conds, hidden: r.one === 0 })" @change="e => setEdit(r.it.name, e)" :step-at="v => worthStep(r.it, v)" @not-avg="n => c.notAvg = toggleNotAvg(c, n)" @boss-in="n => c.bossIn = toggleBossIn(c, n)" />
         </template>
         </template>
       </div>
@@ -270,7 +270,7 @@ import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
-import { toggleNotAvg } from './currency-settings'
+import { toggleBossIn, toggleNotAvg } from './currency-settings'
 import { MAP_STYLES, PALETTES } from './currency-weights'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
@@ -414,6 +414,12 @@ function pillsOf (stacks: Array<number | null>, edit: ItemEdit | undefined, it: 
     else out.push({ step: (i + 1) as CStep, text: `${CSTEP_NAMES[i + 1]} ${from}` })
   })
   return out
+}
+
+// The step a worth would get on this row's item by price alone (not your
+// step for it): the Can be list's Step column.
+function worthStep (it: CurrencyItem, chaos: number): CStep {
+  return stepOfPile(stacksFor({ ...it, name: '', chaos }, eff.value), 1, offSteps(it, c.value))
 }
 
 const rows = computed(() => items.value
