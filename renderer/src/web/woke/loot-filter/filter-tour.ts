@@ -18,13 +18,13 @@ export const FILTER_TOUR_STEPS: readonly TourStep[] = [
     id: 'all',
     title: 'All loot',
     target: '[data-loot-all]',
-    text: ['One ruler for everything. Open it and drag a handle to see more or less. Click a step\'s dot to turn it off.']
+    text: ['One set of step prices for everything. Open it and drag a handle to see more or less. Click a step\'s dot to turn it off.']
   },
   {
     id: 'section',
-    title: 'Section rulers',
+    title: 'Custom steps',
     target: '[data-currency-page-ruler]',
-    text: ['Each page has its own, and a section can too (Own ruler). Move one and it wins over All loot. Its undo arrow follows All loot again.']
+    text: ['Each page and section can have custom steps (Custom prices). Move one and it wins over All loot. Its undo arrow follows All loot again.']
   },
   {
     id: 'steps',
@@ -36,7 +36,7 @@ export const FILTER_TOUR_STEPS: readonly TourStep[] = [
     id: 'mode',
     title: 'Section choice',
     target: '[data-loot-section-mode]',
-    text: ['By price estimate follows the ruler. Always show or Always hide sets the whole section, whatever the price.']
+    text: ['By price estimate follows the step prices. Always show or Always hide sets the whole section, whatever the price.']
   },
   {
     id: 'gear',
@@ -87,8 +87,8 @@ export interface HelpTile {
 }
 
 export const HELP_TILES: readonly HelpTile[] = [
-  { id: 'all', name: 'All loot', picture: 'steps', text: 'One ruler for everything. Drag a handle; click a step\'s dot to turn it off.', show: { tab: 'currency', at: '[data-loot-all]' } },
-  { id: 'section', name: 'Section rulers', picture: 'steps', text: 'Each page has its own, a section can too. It wins over All loot; undo follows it again.', show: { tab: 'currency', at: '[data-currency-page-ruler]' } },
+  { id: 'all', name: 'All loot', picture: 'steps', text: 'One set of step prices for everything. Drag a handle; click a step\'s dot to turn it off.', show: { tab: 'currency', at: '[data-loot-all]' } },
+  { id: 'section', name: 'Custom steps', picture: 'steps', text: 'Each page, and each section, can have custom steps. It wins over All loot; undo follows it again.', show: { tab: 'currency', at: '[data-currency-page-ruler]' } },
   { id: 'steps', name: 'Steps', picture: 'steps', text: 'Small to Tink: bigger, louder, a beam from Decent up.', show: { tab: 'currency', at: '[data-loot-all] [data-currency-ruler]', open: true } },
   { id: 'mode', name: 'Section choice', picture: 'mode', text: 'By price estimate, Always show or Always hide, for a whole section.', show: { tab: 'currency', at: '[data-loot-section-mode]' } },
   { id: 'altf', name: 'Alt+F', picture: 'keys', text: 'On an item in game: pick the level, drag the needle, Ctrl+Z undoes.', show: { sample: true } },

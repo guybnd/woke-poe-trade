@@ -4,15 +4,14 @@
   <div :class="$style.shell">
   <div :class="$style.wrap" class="w-scroll">
     <div :class="$style.top" data-goto-spot="loot-on">
-      <WToggle v-model="c.on">{{ kind === 'currency' ? 'Prices decide endgame currency' : `Prices decide endgame currency and ${KIND_NAME[kind]}` }}</WToggle>
+      <!-- Short label, the rest on hover (Guy 2026-11-30: less text, detail on hover). -->
+      <WToggle v-model="c.on" :aria-label="TOGGLE_NAME" :title="`${TOGGLE_NAME}. ${statusText}`">Prices decide</WToggle>
       <WInfo :text="INFO" />
-      <span class="w-faint text-xs">{{ statusText }}</span>
+      <span v-if="!statusOk" class="w-faint text-xs">{{ statusText }}</span>
       <span class="flex-1" />
-      <span v-if="kind === 'uniques' && c.slotV !== 1" :class="$style.minLab" data-loot-size-cut title="Big uniques count part of their price: 2x2 75%, 2x3 60%, 2x4 50%. Chase and Always sections skip it.">Size cut
-        <StateChip :model-value="c.sizeCut ?? 'auto'" :options="SIZE_CUTS" title="Size cut" dflt="auto" @update:model-value="v => c.sizeCut = v === 'auto' ? undefined : v as 'on' | 'off'" />
-        <span class="w-faint text-xs">{{ eff.sizeOn ? 'on now' : 'off now' }}</span></span>
-      <button type="button" :class="$style.hidChip" title="List the items that never show" data-currency-hidden @click="only = 'hidden'">{{ rows.length - shownCount }} of {{ rows.length }} never show</button>
-      <WButton v-if="changed" size="sm" variant="ghost" icon="fas fa-undo" title="Line, step prices and category price bias back to the start; your item edits stay" @click="reset">Defaults</WButton>
+      <span v-if="kind === 'uniques' && c.slotV !== 1" :class="$style.minLab" data-loot-size-cut :title="`Big uniques count part of their price: 2x2 75%, 2x3 60%, 2x4 50%. Chase and Always sections skip it. ${eff.sizeOn ? 'On' : 'Off'} now.`">Size cut
+        <StateChip :model-value="c.sizeCut ?? 'auto'" :options="SIZE_CUTS" title="Size cut" dflt="auto" @update:model-value="v => c.sizeCut = v === 'auto' ? undefined : v as 'on' | 'off'" /></span>
+      <WButton v-if="changed" size="sm" variant="ghost" icon="fas fa-undo" aria-label="Defaults" title="Defaults: min price, step prices and section price bias back to the start. Your item edits stay" data-loot-defaults @click="reset" />
     </div>
 
     <!-- All loot (Guy's H1, 2026-11-28): one card above the page list and the page, so it reads as the global one: Strictness, Maps and the ruler every page and section follows. -->
@@ -20,17 +19,16 @@
     <div :class="$style.allCard" data-loot-all>
     <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
-      <button type="button" :class="$style.allFold" :aria-expanded="allOpen" :title="`All loot: every page and section, unless a section has its own${ownCount ? ` (${ownCount} on this page have their own)` : ''}. Click to ${allOpen ? 'fold' : 'open'} the ruler`" data-loot-all-open @click="allOpen = !allOpen"><i class="fas text-xs" :class="allOpen ? 'fa-chevron-down' : 'fa-chevron-right'" /> <b>All loot</b></button>
+      <button type="button" :class="$style.allFold" :aria-expanded="allOpen" :title="`All loot: every page and section, unless it has custom steps${ownCount ? ` (${ownCount} on this page do)` : ''}. Steps start at ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to ${allOpen ? 'fold' : 'open'} the step prices`" data-loot-all-open @click="allOpen = !allOpen"><i class="fas text-xs" :class="allOpen ? 'fa-chevron-down' : 'fa-chevron-right'" /> <b>All loot</b></button>
       <StrictnessSlider :store="store" :config="config" />
-      <select :value="c.palette ?? 'classic'" :class="$style.sel2" aria-label="Palette" data-goto-spot="palette" :title="PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc" data-loot-palette
-        @change="setPalette(($event.target as HTMLSelectElement).value as Palette)">
-        <option v-for="p in PALETTES" :key="p.id" :value="p.id" :title="p.desc">🎨 {{ p.name }}</option>
-      </select>
-      <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :title="`Pages and sections with steps or a ruler of their own, which win over All loot: ${ownAll}`" data-loot-own-all @click="openAlways()">{{ ownAll }} set their own</button>
-      <span class="flex-1" />
-      <button v-if="!allOpen" type="button" :class="$style.allPrices" :title="`Where each step starts, after Strictness: ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to open the ruler`" data-loot-all-prices @click="allOpen = true">
-        <span v-for="p in allPrices" :key="p.step" :class="{ [$style.allOff]: p.off }" :title="p.off ? `${p.name}: off everywhere` : `${p.name} from ${p.price}`"><LabelPreview :text="p.name" :actions="[]" :style-override="currencyFullLook(p.step, sampleCat, c)" visibility="Show" :extras="false" :scale="0.6" /></span>
-      </button>
+      <!-- Palette as an icon (Guy 2026-11-30); the native select sits over it, see-through. -->
+      <label :class="$style.palBtn" data-goto-spot="palette" :title="`Palette: ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.name}. ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc}`">
+        <i class="fas fa-palette" aria-hidden="true" />
+        <select :value="c.palette ?? 'classic'" aria-label="Palette" data-loot-palette @change="setPalette(($event.target as HTMLSelectElement).value as Palette)">
+          <option v-for="p in PALETTES" :key="p.id" :value="p.id" :title="p.desc">{{ p.name }}</option>
+        </select>
+      </label>
+      <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :aria-label="`${ownAll} custom steps`" :title="`Custom steps: ${ownAll} ${ownAll === 1 ? 'page or section has' : 'pages and sections have'} steps or step prices of their own instead of All loot's. Strictness still moves their prices. Click to list them`" data-loot-own-all @click="openAlways()"><i class="fas fa-sliders-h" aria-hidden="true" /> {{ ownAll }}</button>
     </div>
     <template v-if="allOpen">
     <StepRuler main toggles :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
@@ -64,13 +62,14 @@
 
     <!-- The category's own bar (Guy 2026-11-28: "1 bar at the top for all loot, then one per category that override it"): a full ruler, All loot's until you drag a handle or click a dot here. -->
     <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
-      <span :class="$style.ownHead">
-        <b>{{ PAGE_LABEL }}</b>
-        <button type="button" :class="$style.legendBtn" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-palette" aria-hidden="true" /> Legend</button>
-        <span v-if="!c.rulers[kind] && c.offBy[kind] == null" class="w-faint text-xs">as All loot: drag a handle or click a dot to change it for {{ KIND_NAME[kind] }} only</span>
-        <span v-else class="text-xs">its own, over All loot{{ c.rulers[kind] ? '; Strictness still moves it' : '' }}</span>
+      <!-- The page's name sits on its bar's line, the how-to in its hover (Guy 2026-11-30). -->
+      <span :class="$style.ownHead" :data-currency-page-own="pageCustom ? 'custom' : 'all'">
+        <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${KIND_NAME[kind]} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" aria-label="custom" /></b>
+        <span :class="$style.pageActs">
+        <button type="button" class="w-icon-btn" :aria-label="`${PAGE_LABEL} legend`" title="Legend: every class from Small to Tink, with its map icon" data-loot-legend-open @click="askLegend(kind)"><i class="fas fa-book-open" aria-hidden="true" /></button>
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
-        <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's ruler`" :aria-label="`${PAGE_LABEL} back to All loot's ruler`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
+        <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's step prices`" :aria-label="`${PAGE_LABEL} back to All loot's step prices`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
+        </span>
       </span>
       <StepRuler toggles :page="kind" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
         @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" />
@@ -86,11 +85,11 @@
 
     <div :class="$style.tools">
       <input v-model="query" type="search" placeholder="Find an item" :class="$style.search" aria-label="Find an item">
-      <WChip clickable :active="only === 'all'" @click="only = 'all'">All {{ rows.length }}</WChip>
-      <WChip clickable :active="only === 'shown'" @click="only = 'shown'">Can show {{ shownCount }}</WChip>
-      <WChip clickable :active="only === 'hidden'" @click="only = 'hidden'">Always hidden {{ rows.length - shownCount }}</WChip>
-      <WChip clickable :active="only === 'edited'" @click="only = 'edited'">Edited {{ editedCount }}</WChip>
-      <WChip v-if="biasedCount || only === 'biased'" clickable :active="only === 'biased'" title="Items with their own Price bias" data-loot-only-biased @click="only = 'biased'">Own price bias {{ biasedCount }}</WChip>
+      <!-- Icons and numbers, the words on hover (Guy 2026-11-30). Edited counts a custom price bias too. -->
+      <WChip clickable :active="only === 'all'" title="All items" :aria-label="`All ${rows.length}`" @click="only = 'all'"><i class="fas fa-list" aria-hidden="true" /> {{ rows.length }}</WChip>
+      <WChip clickable :active="only === 'shown'" title="Can show" :aria-label="`Can show ${shownCount}`" @click="only = 'shown'"><i class="fas fa-eye" aria-hidden="true" /> {{ shownCount }}</WChip>
+      <WChip clickable :active="only === 'hidden'" title="Always hidden: never shows in maps" :aria-label="`Always hidden ${rows.length - shownCount}`" data-currency-hidden @click="only = 'hidden'"><i class="fas fa-eye-slash" aria-hidden="true" /> {{ rows.length - shownCount }}</WChip>
+      <WChip clickable :active="only === 'edited'" title="Edited, custom price bias included" :aria-label="`Edited ${editedCount}`" @click="only = 'edited'"><i class="fas fa-pen" aria-hidden="true" /> {{ editedCount }}</WChip>
     </div>
 
     <div v-if="!rows.length" class="w-faint text-sm">{{ emptyText }}</div>
@@ -107,7 +106,7 @@
       <div :class="$style.catHead" role="button" tabindex="0" :aria-expanded="isOpen(g.cat.id)" :data-goto-spot="g.cat.id === 'lgchron' ? 'league-always' : g.cat.id === 'mapend' ? 'map-looks' : g.cat.id === 'jewplain' ? 'jewels-no-price' : g.cat.id === 'orbs' ? 'own-lists' : undefined" @click="toggle(g.cat.id)" @keydown.enter.prevent="toggle(g.cat.id)" @keydown.space.prevent="toggle(g.cat.id)">
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :src="sectionIcon(g.cat).src ?? undefined" :fallback="sectionIcon(g.cat).fa" :title="g.cat.name" size="sm" />
-        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span><span v-if="c.rulers[g.cat.id]" :class="$style.edited">own ruler</span></span>
+        <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} edited</span><span v-if="c.rulers[g.cat.id]" :class="$style.edited">custom prices</span></span>
         <span :class="$style.ladStrip" data-currency-ladder data-no-item-tip="the section's label looks, named in the hover card" @mouseenter="showLad(g, $event)" @mouseleave="ladTip = null"><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">{{ CSTEP_NAMES[s][0] }}</i></span>
         <span :class="$style.count" :title="`${g.shown} of ${g.all} items can show`"><b>{{ g.shown }}</b> of {{ g.all }}</span>
         <span :class="[$style.bar, $style.wide]" data-currency-bar><i v-for="b in barOf(g.steps)" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
@@ -158,12 +157,12 @@
           <span :class="$style.ownHead">
             <span :class="$style.lookLab">Prices</span>
             <template v-if="c.rulers[g.cat.id]">
-              <span class="text-xs">Own ruler, Strictness still moves it</span>
-              <button type="button" class="w-icon-btn" :title="`${g.cat.name} back to All loot's ruler`" :aria-label="`${g.cat.name} back to All loot's ruler`" @click="setRuler(g.cat.id, null)"><i class="fas fa-undo" /></button>
+              <span class="text-xs">Custom step prices, Strictness still moves them</span>
+              <button type="button" class="w-icon-btn" :title="`${g.cat.name} back to All loot's step prices`" :aria-label="`${g.cat.name} back to All loot's step prices`" @click="setRuler(g.cat.id, null)"><i class="fas fa-undo" /></button>
             </template>
             <template v-else>
-              <span class="w-faint text-xs">{{ c.rulers[kind] ? `${PAGE_LABEL}'s ruler` : "All loot's ruler" }}{{ c.bias[g.cat.id] ? `, items count at ${c.bias[g.cat.id]}%` : '' }}</span>
-              <WButton size="sm" variant="ghost" icon="fas fa-sliders-h" :title="`Give ${g.cat.name} its own ruler, starting where its steps are now`" @click="ownRuler(g.cat.id)">Own ruler</WButton>
+              <span class="w-faint text-xs">{{ c.rulers[kind] ? `${PAGE_LABEL}'s step prices` : "All loot's step prices" }}{{ c.bias[g.cat.id] ? `, items count at ${c.bias[g.cat.id]}%` : '' }}</span>
+              <WButton size="sm" variant="ghost" icon="fas fa-sliders-h" :title="`Give ${g.cat.name} custom step prices, starting where its steps are now`" @click="ownRuler(g.cat.id)">Custom prices</WButton>
             </template>
           </span>
           <StepRuler v-if="c.rulers[g.cat.id]" toggles :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}" @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" />
@@ -434,7 +433,6 @@ const rows = computed(() => items.value
   .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
 const editedCount = computed(() => rows.value.filter(r => r.edited).length)
-const biasedCount = computed(() => rows.value.filter(r => r.bias).length)
 // An item's own Price bias as the Alt+F card words it ("+25%"), or ''.
 function biasText (m: number | undefined) {
   const p = m == null ? 100 : Math.round(m * 100)
@@ -772,6 +770,11 @@ const statusText = computed(() => {
   const kb = Math.max(1, Math.round(props.store.currencyChars.value / 1024))
   return `${n.toLocaleString()} rules · ${kb} KB`
 })
+// Rules written: the count moves into the toggle's hover. Off or waiting stays on the line.
+const statusOk = computed(() => c.value.on && props.store.currencyRules.value > 0)
+const TOGGLE_NAME = props.kind === 'currency' ? 'Prices decide endgame currency' : `Prices decide endgame currency and ${KIND_NAME[props.kind]}`
+// The page has custom steps (a step turned off here, or custom step prices).
+const pageCustom = computed(() => !!c.value.rulers[props.kind] || c.value.offBy[props.kind] != null)
 
 const changed = computed(() => {
   const d = defaultCurrency()
@@ -799,9 +802,6 @@ function chaosText (v: number): string {
 <style module>
 .allLine { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
 .allFold { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 0; color: var(--w-text); cursor: pointer; font-size: var(--w-fs-sm); }
-.allPrices { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; }
-.allPrices > span { display: inline-flex; pointer-events: none; }
-.allOff { opacity: .45; text-decoration: line-through; }
 .shell { display: flex; flex: 1 1 auto; min-height: 0; max-height: min(40rem, calc(78vh / var(--w-ui-scale, 1))); }
 :global([data-w-sized]) .shell { max-height: none; }
 /* The ground's own panel: full height beside the page, scrolls on its own. */
@@ -812,7 +812,10 @@ function chaosText (v: number): string {
 .strip:hover { background: var(--w-panel-2); }
 .strip span { writing-mode: vertical-rl; }
 .fold { order: -1; }
-.pageCard { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 2px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+.pageCard { display: flex; align-items: center; gap: 10px; padding: 4px 8px 2px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+.pageCard > .ownHead { flex: none; flex-direction: column; align-items: flex-start; gap: 2px; }
+.pageCard > :last-child { flex: 1; min-width: 0; }
+.pageActs { display: flex; gap: 2px; }
 .allCard { display: flex; flex-direction: column; gap: 6px; padding: 5px 10px; border: 1px solid var(--w-accent, #c8a565); border-radius: var(--w-r-sm); background: var(--w-panel); }
 .wrap {
   flex: 1 1 auto;
@@ -864,8 +867,6 @@ function chaosText (v: number): string {
 .catName { font-size: var(--w-fs-sm); color: #e2d3ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 /* One row of dots, cut off when the header is crowded (a squeezed wrap made
    one dot a line and the header as tall as the category). */
-.legendBtn { font-size: var(--w-fs-xs); color: var(--w-dim); padding: 0 6px; }
-.legendBtn:hover { color: var(--w-accent); }
 .ladStrip { display: inline-flex; gap: 2px; flex: none; }
 .ladStrip i { width: 16px; height: 13px; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 0.6em; font-style: normal; font-weight: 700; }
 .subHead { display: flex; align-items: center; gap: 8px; padding: 3px 2px; margin-top: 2px; border-bottom: 1px solid var(--w-line); }
@@ -874,8 +875,10 @@ function chaosText (v: number): string {
 .whole { display: inline-flex; align-items: center; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-xs); }
 .sel2 { max-width: 7.5rem; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: inherit; padding: 0 4px; }
 .minLab { color: #e2d3ad; font-size: var(--w-fs-sm); }
-.hidChip { font-size: var(--w-fs-xs); color: var(--w-dim); background: var(--w-panel); border: 1px solid var(--w-line); border-radius: 10px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
-.hidChip:hover { color: var(--w-accent, #c8a565); }
+.palBtn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; color: var(--w-dim); border-radius: var(--w-r-sm); cursor: pointer; }
+.palBtn:hover, .palBtn:focus-within { color: var(--w-accent); background: var(--w-panel); }
+.palBtn select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.customDot { display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--w-accent); vertical-align: middle; }
 .catSample { display: inline-flex; pointer-events: none; }
 .lookLab { white-space: nowrap; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); }
 .offTog { display: flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); cursor: pointer; }
