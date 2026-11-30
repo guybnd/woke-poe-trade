@@ -175,7 +175,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const savedEdits = ref(startSig())
   // woke: until a save records it, an old config counts as saved if its edits
   // match what the last save wrote.
-  const userDirty = () => {
+  // The slider moved strictness and nothing saved it yet (Guy 2026-11-30).
+  const levelUnsaved = () => levelsOn(cfg()) && cfg().savedLevel != null && cfg().savedLevel !== cfg().neversink.level
+  // The level the loaded base was read at: a save writes that one, even while
+  // a newer level is still loading.
+  let baseLevel: number | null = null
+  // withLevel false: only your edits (a held strictness isn't an "edit" to warn about).
+  const userDirty = (withLevel = true) => {
+    if (withLevel && levelUnsaved()) return true
     const saved = cfg().savedUserSig
     if (saved != null) return saved !== userSig()
     try { return JSON.stringify(JSON.parse(savedEdits.value)[0]) !== JSON.stringify(cfg().edits) } catch { return false }
@@ -270,7 +277,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     flushHistory()
   })
 
-  const dirty = computed(() => signature() !== savedEdits.value)
+  const dirty = computed(() => signature() !== savedEdits.value || levelUnsaved())
   const failed = computed(() => statuses.value.filter(s => !s.ok))
   const updatedSinceSave = computed(() =>
     baseVersion.value != null && cfg().lastVersion != null && baseVersion.value !== cfg().lastVersion)
@@ -616,7 +623,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const unsavedSteps = computed(() => {
     const t = timeline.value
     const from = cfg().savedStepTs ?? 0
-    return t.steps.slice(0, t.at).filter(x => x.ts > from).map(x => ({ ts: x.ts, label: x.label })).reverse()
+    const out = t.steps.slice(0, t.at).filter(x => x.ts > from).map(x => ({ ts: x.ts, label: x.label })).reverse()
+    if (levelUnsaved()) out.unshift({ ts: -1, label: `Strictness: ${LEVEL_NAMES[cfg().savedLevel!] ?? '?'} → ${LEVEL_NAMES[cfg().neversink.level] ?? '?'}` })
+    return out
   })
   // The newest step Undo takes back, or null.
   const lastStep = computed(() => timeline.value.steps[timeline.value.at - 1]?.label ?? null)
@@ -627,8 +636,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!to) return null
     settle()
     const before = copySettings()
+    // A strictness the slider moved goes back too, without saving.
+    const lvlBefore = levelUnsaved() ? cfg().neversink.level : null
     restoreSettings(to)
-    return () => restoreSettings(before)
+    if (lvlBefore != null) setLevel(cfg().savedLevel!, { hold: true }).catch(() => {})
+    return () => {
+      restoreSettings(before)
+      if (lvlBefore != null) setLevel(lvlBefore, { hold: true }).catch(() => {})
+    }
   }
 
   const undoStep = () => { settle(); if (timeline.value.at > 0) goToStep(timeline.value.at - 1) }
@@ -773,8 +788,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // A profile switch is under way (switchProfile): strictness waits.
   const switching = ref(false)
   // Switches strictness and saves. Returns Undo, or null if nothing was saved.
+  // hold: the editor's slider (Guy 2026-11-30): loads the level so you see what
+  // it changes, but leaves the file alone; Save + reload or Discard decides.
   let levelSwitch = 0
-  async function setLevel (level: number, opts: { auto?: boolean } = {}): Promise<(() => void) | null> {
+  async function setLevel (level: number, opts: { auto?: boolean, hold?: boolean } = {}): Promise<(() => void) | null> {
     const ns = cfg().neversink
     if (!levelsOn(cfg()) || switching.value) return null
     const profile = cfg().activeProfile
@@ -794,6 +811,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // A newer switch (a second key press) saves its own level. Going by the switch,
     // not the level: A, B, A has this load's rules out of date with the level right.
     if (mine !== levelSwitch || cfg().activeProfile !== profile) return null
+    if (opts.hold) {
+      // The file still holds the level it had: from now on that's "saved".
+      if (cfg().savedLevel == null) cfg().savedLevel = before
+      return () => { setLevel(before, { hold: true }).then(keep).catch(() => {}) }
+    }
     if (!doc.value || !await save({ auto: opts.auto })) { keep(); return null }
     return () => { setLevel(before).then(keep).catch(() => {}) }
   }
@@ -815,7 +837,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const wasPaused = cfg().strictAuto.paused
     if (cfg().strictAuto.on) cfg().strictAuto.paused = true
     const mine = levelSwitch + 1
-    const hadEdits = userDirty()
+    const hadEdits = userDirty(false)
     const undo = await setLevel(next).catch(() => null)
     // A newer key press took over: that one tells.
     if (mine !== levelSwitch) return
@@ -849,11 +871,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!levelsOn(cfg())) return
     if (next === ns.level) {
       if (auto.on && auto.paused && ladderPick.value === next) auto.paused = false
+      // The slider's held level, picked on the card: that's a yes, save it.
+      if (levelUnsaved() && doc.value) await save({ auto: true }).catch(() => false)
       return
     }
     const before = ns.level
     const wasPaused = auto.paused
-    const hadEdits = userDirty()
+    const hadEdits = userDirty(false)
     if (auto.on) auto.paused = ladderPick.value !== next
     const mine = levelSwitch + 1
     const undo = await setLevel(next, { auto: true }).catch(() => null)
@@ -1005,7 +1029,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       updateReady.value = null
       sourceChanged.value = false
       loading.value = false
-      baseText.value = ownBaseText(LEVEL_IDS[clampLevel(cfg().neversink.level)])
+      baseLevel = cfg().neversink.level
+      baseText.value = ownBaseText(LEVEL_IDS[clampLevel(baseLevel)])
       rebuild()
       baseVersion.value = null
       readGameFilter().catch(() => {})
@@ -1024,10 +1049,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       loadClusterPrices(prices.currentLeague.value)
       try {
         const ns = cfg().neversink
-        const got = await readNeverSink(ns.version, ns.level)
+        const lvl = ns.level
+        const got = await readNeverSink(ns.version, lvl)
         if (seq !== loadSeq) return
         ns.version = got.version
         baseNeedsBackup.value = false
+        baseLevel = lvl
         baseText.value = got.text
         rebuild()
         baseVersion.value = doc.value?.version ?? null
@@ -1281,7 +1308,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         moves: cfg().priceTiers.moves,
         version: doc.value.version,
         settings: copySettings(),
-        stepTs: stepTsNow()
+        stepTs: stepTsNow(),
+        level: baseLevel ?? cfg().neversink.level
       }
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
@@ -1306,6 +1334,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedUserSig = written.user
       cfg().savedSettings = written.settings
       cfg().savedStepTs = written.stepTs
+      cfg().savedLevel = written.level
       pushHistory(written.edits, written.moves)
       cfg().lastVersion = written.version
       lastSaved.value = Date.now()

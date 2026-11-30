@@ -17,11 +17,11 @@ import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { forActiveGame, poe2Leagues, toPoe2Request, tradeApiPath, tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { forActiveGame, poe2Leagues, POE2_OPTION_BY_ID, toPoe2Request, tradeApiPath, tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
 
 // The request as the tests read it.
-interface Req { query: { status?: unknown, type?: string, stats: Array<{ filters: Array<{ id: string }> }>, filters?: Record<string, { filters: Record<string, { option?: string }> }> }, sort?: unknown }
+interface Req { query: { status?: unknown, type?: string, stats: Array<{ filters: Array<{ id: string, value?: { min?: number, option?: number | string } }> }>, filters?: Record<string, { filters: Record<string, { option?: string }> }> }, sort?: unknown }
 const asReq = (r: unknown) => r as Req
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
@@ -85,6 +85,34 @@ describe('the request, laid out for PoE 2', () => {
   })
 })
 
+describe('option stats on PoE 2', () => {
+  const req = (filters: Array<{ id: string, value?: object }>) =>
+    ({ query: { status: { option: 'online' }, stats: [{ type: 'and', filters }], filters: {} } }) as unknown as Parameters<typeof toPoe2Request>[0]
+
+  it('names the option by its own id where the site matches nothing by value', () => {
+    const out = asReq(toPoe2Request(req([
+      { id: 'explicit.stat_448592698', value: { option: 98 } },
+      { id: 'explicit.stat_3891355829', value: { option: 2, min: 1 } },
+      { id: 'explicit.stat_2954116742', value: { option: 50562 } },
+      { id: 'explicit.stat_3299347043', value: { min: 50 } }
+    ])))
+    expect(out.query.stats[0].filters).toEqual([
+      { id: 'explicit.stat_448592698|98', value: {} },
+      { id: 'explicit.stat_3891355829|2', value: { min: 1 } },
+      // "Allocates #" still searches by value, also for an option the site hasn't listed.
+      { id: 'explicit.stat_2954116742', value: { option: 50562 } },
+      { id: 'explicit.stat_3299347043', value: { min: 50 } }
+    ])
+  })
+
+  it('leaves an id that already names its option, and PoE 1, alone', () => {
+    const typed = req([{ id: 'explicit.stat_3418580811|24' }, { id: 'explicit.stat_448592698', value: { option: 98 } }])
+    expect(asReq(toPoe2Request(typed)).query.stats[0].filters[0]).toEqual({ id: 'explicit.stat_3418580811|24' })
+    expect(forActiveGame(typed, false)).toBe(typed)
+    expect(POE2_OPTION_BY_ID.every(id => /^stat_\d+$/.test(id))).toBe(true)
+  })
+})
+
 describe('PoE 2 items to requests', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
@@ -144,6 +172,19 @@ describe('PoE 2 items to requests', () => {
     const lines = item.statsByType.filter(s => s.stat.ref === '# to Level of all # Skills')
     expect(lines.map(s => s.sources.map(src => src.stat.translation.string))).toEqual([['# to Level of all Arc Skills'], ['# to Level of all Comet Skills']])
     expect(() => createPresets(item, OPTS)).not.toThrow()
+    // Each searches by its skill's own id: by value, the site finds nothing.
+    const stats = initUiModFilters(item, { searchStatRange: 10 }).map(s => ({ ...s, disabled: false }))
+    const ids = asReq(toPoe2Request(createTradeRequest(createFilters(item, OPTS), stats))).query.stats.flatMap(g => g.filters.map(f => f.id))
+    expect(ids).toEqual(expect.arrayContaining(['explicit.stat_448592698|98', 'explicit.stat_448592698|37']))
+  })
+
+  it("Mageblood's Legacy lines search each Legacy by its own id", () => {
+    const item = parseItem(fixture('poe2/UniqueMageblood.txt'))
+    const stats = initUiModFilters(item, { searchStatRange: 10 }).map(s => ({ ...s, disabled: false }))
+    const filters = asReq(toPoe2Request(createTradeRequest(createFilters(item, OPTS), stats))).query.stats.flatMap(g => g.filters)
+    const legacy = filters.filter(f => f.id.startsWith('explicit.stat_264262054'))
+    expect(legacy.map(f => f.id).sort()).toEqual(['explicit.stat_264262054|3', 'explicit.stat_264262054|5', 'explicit.stat_264262054|6', 'explicit.stat_264262054|8'])
+    expect(legacy.every(f => f.value?.option == null)).toBe(true)
   })
 
   it('a rare crossbow searches its base with PoE 2 stat ids', () => {
