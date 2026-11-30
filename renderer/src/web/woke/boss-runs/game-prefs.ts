@@ -18,5 +18,10 @@ export function gamePrefs (widget: BossRunsWidget, poe2 = isPoe2Data()): BossPre
   if (!poe2) return widget
   const raw = toRaw(widget)
   if (!raw.poe2 || typeof raw.poe2 !== 'object') raw.poe2 = emptyBossPrefs()
+  else {
+    // A field added later starts at its default.
+    const p = raw.poe2 as unknown as Record<string, unknown>
+    for (const [k, v] of Object.entries(emptyBossPrefs())) if (p[k] == null) p[k] = v
+  }
   return widget.poe2!
 }

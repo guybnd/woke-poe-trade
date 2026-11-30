@@ -170,7 +170,7 @@
                   <div class="flex flex-wrap gap-1">
                     <WChip v-for="d in sel.drops" :key="d.name" v-item-tip="{ name: d.name, type: typeByName.get(d.name), variant: d.variant }" clickable :active="!!logging[d.name]" @click="toggleLogged(d.name, d.variant)">{{ d.name }}<template v-if="(logging[d.name]?.qty ?? 0) > 1"> ×{{ logging[d.name].qty }}</template></WChip>
                   </div>
-                  <WItemPicker v-model="logQuery" :items="logResults" :item-key="pickKey" icon="fas fa-plus" placeholder="Something else… (search prices)"
+                  <WItemPicker v-if="!poe2" v-model="logQuery" :items="logResults" :item-key="pickKey" icon="fas fa-plus" placeholder="Something else… (search prices)"
                     @pick="item => { toggleLogged(item.name, item.variant || undefined); logQuery = '' }">
                     <template #default="{ item }">
                       <span class="w-trunc">{{ item.name }}<span v-if="item.variant" class="w-dim ml-1">{{ item.variant }}</span></span>
@@ -233,7 +233,7 @@ Prices are from poe.ninja. **Search trade** prices jewels from unidentified trad
                   </span>
                 </div>
                 <div style="padding: 8px var(--w-pad);">
-                  <WItemPicker v-model="dropQuery" :items="dropResults" :item-key="pickKey" icon="fas fa-plus" placeholder="Add a drop to this boss…"
+                  <WItemPicker v-if="!poe2" v-model="dropQuery" :items="dropResults" :item-key="pickKey" icon="fas fa-plus" placeholder="Add a drop to this boss…"
                     @pick="item => addDrop(sel.boss.id, item.name, item.variant || undefined)">
                     <template #default="{ item }">
                       <span class="w-trunc">{{ item.name }}<span v-if="item.variant" class="w-dim ml-1">{{ item.variant }}</span></span>
@@ -364,6 +364,11 @@ if (poe2) {
     .then(async m => { poe2Mod.value = m; poe2Data.value = await m.loadPoe2BossRuns() })
     .catch(e => { console.warn('[boss-runs] PoE 2 bosses did not load', e) })
 }
+// PoE 2: a boss none of whose drops has a price yet (poe.ninja's PoE 2
+// uniques not loaded) waits under Needs data, not under Losing money.
+function poe2Ready (r: BossResult): BossResult {
+  return poe2 && r.ready && !(r.loot > 0) ? { ...r, ready: false } : r
+}
 const havePrices = computed(() => poe2 ? ninja.updatedAt.value != null : !!prices.snapshot.value)
 const pricesTs = computed(() => poe2 ? ninja.updatedAt.value : prices.snapshot.value?.ts ?? null)
 // One divine rate in every window: live poe.ninja's, else the saved prices' (shared/price-row.ts).
@@ -393,7 +398,7 @@ const zone = useZone()
 const arenaBosses = computed(() => {
   if (poe2) {
     const ids = poe2Data.value?.arenas.get(zone.areaId) ?? []
-    return allBosses.value.filter(b => ids.includes(b.id)).map(b => evaluateBoss(b, cfg.value, px.value))
+    return allBosses.value.filter(b => ids.includes(b.id)).map(b => poe2Ready(evaluateBoss(b, cfg.value, px.value)))
   }
   const ids = zone.kind === 'boss' ? arenaBossIds(zone.areaId, zone.name) : []
   return bossesAtLevel(BOSSES.filter(b => ids.includes(b.id)), zone.areaLevel).map(b => evaluateBoss(b, cfg.value, px.value))
@@ -438,6 +443,8 @@ function checkVaries () {
 // Nightmare (T17) map bosses depend on the fragments-a-kill setting.
 const fragsPerKill = computed(() => cfg.value.nightmareFrags ?? DEFAULT_FRAGMENTS_PER_KILL)
 const allBosses = computed(() => poe2 ? poe2Data.value?.bosses ?? [] : [...BOSSES, ...nightmareBosses(fragsPerKill.value)])
+// The icon's card in a PoE 2 arena needs prices even with the window shut.
+if (poe2) watch(() => arenaBosses.value.length > 0, (here) => { if (here) ninja.queuePricesFetch() })
 function setFragsPerKill (text: string, e: Event) {
   const n = Number(text.trim().replace(',', '.'))
   const rounded = Math.round(n * 10) / 10
@@ -453,7 +460,7 @@ function estimateLink (boss: Boss) {
 
 const results = computed(() => allBosses.value
   .filter(b => poe2 || props.config.tier === 'all' || b.tier === props.config.tier)
-  .map(b => evaluateBoss(b, cfg.value, px.value)))
+  .map(b => poe2Ready(evaluateBoss(b, cfg.value, px.value))))
 
 const luckById = computed(() => new Map(results.value.filter(r => r.ready).map(r => [r.boss.id, luck(r)])))
 
@@ -483,7 +490,7 @@ function openArenaBoss () {
   const pick = here.find(r => r.boss.id === cfg.value.selected) ??
     here.find(r => r.drops.length) ?? here[0]
   cfg.value.selected = pick.boss.id
-  if (props.config.tier !== 'all' && props.config.tier !== pick.boss.tier) props.config.tier = 'all'
+  if (!poe2 && props.config.tier !== 'all' && props.config.tier !== pick.boss.tier) props.config.tier = 'all'
   tab.value = 'drops'
 }
 
@@ -664,7 +671,8 @@ const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 // Item art by name, using poe.ninja's category to pick the right namespace.
 const typeByName = computed(() => new Map((prices.snapshot.value?.items ?? []).map(i => [i.name, i.type])))
 function art (name?: string) {
-  if (!name) return undefined
+  // PoE 2 has no saved poe.ninja rows to pick the art's kind by: the fallback icon.
+  if (!name || poe2) return undefined
   return ninjaIcon(typeByName.value.get(name) ?? 'Currency', name) ?? undefined
 }
 

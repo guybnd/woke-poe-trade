@@ -110,6 +110,14 @@ describe('PoE 2 settings stay apart from PoE 1', () => {
     expect(gamePrefs(w, true).kills['poe2-xesht']).toHaveLength(1)
     expect(w.kills).toEqual({ 'uber-maven': [] })
   })
+  it('fills fields an older PoE 2 copy lacks', () => {
+    const w = widget()
+    w.poe2 = { selected: 'poe2-xesht', kills: {} } as never
+    const p = gamePrefs(w, true)
+    expect(p.selected).toBe('poe2-xesht')
+    expect(p.dropToggles).toEqual({})
+    expect(p.plannedRuns).toBe(0)
+  })
 })
 
 describe('Ctrl+Space in PoE 2', () => {
