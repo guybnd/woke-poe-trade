@@ -30,7 +30,7 @@ replies.set('Dawn', {
   sales: [sale('a', 10 * MIN, 30), sale('b', 50 * MIN, 1, 'divine'), sale('c', 55 * MIN, 5, 'mirror-of-nothing'), sale('d', 200 * MIN, 7)]
 })
 
-const { nightWindow, salesProfit, salesRows, useSalesIncome } = await import('@/web/woke/analytics/poe2/sales-income')
+const { leagueMaps, nightWindow, salesProfit, salesRows, useSalesIncome } = await import('@/web/woke/analytics/poe2/sales-income')
 const { sessionProfitLookup, wanted } = await import('@/web/woke/search/poe2/session-profit')
 
 const night = (over: Partial<NightStory> = {}): NightStory => ({
@@ -74,6 +74,18 @@ describe('PoE 2 session profit from sales', () => {
     expect(income.nightProfit(night(), null)).toMatchObject({ chaos: 130, sessions: 2, unpriced: 1 })
     // a (10 min) is before the one map listed: left out of Map history.
     expect(income.rows([map(20 * MIN, 40 * MIN)]).map(r => r.chaos)).toEqual([107])
+    // All range: another league's map neither splits the rows nor counts.
+    const other = { ...map(25 * MIN, 30 * MIN), league: 'Standard' }
+    expect(income.rows([map(20 * MIN, 40 * MIN), other]).map(r => [r.chaos, r.maps])).toEqual([[107, 0]])
+  })
+
+  it("keeps this league's maps and maps saved before leagues were noted", () => {
+    const ms = [{ league: 'Dawn' }, { league: 'Standard' }, {}]
+    expect(leagueMaps(ms, 'Dawn')).toEqual([{ league: 'Dawn' }, {}])
+    // Another league's map between two sales: not counted on the later row.
+    const all = [{ ...map(1, 4), league: 'Dawn' }, { ...map(6, 8), league: 'Standard' }, { ...map(10, 12), league: 'Dawn' }]
+    const rows = salesRows([{ at: 5, chaos: 1 }, { at: 13, chaos: 2 }], leagueMaps(all, 'Dawn'))
+    expect(rows.map(r => [r.at, r.maps])).toEqual([[13, 1], [5, 0]])
   })
 })
 

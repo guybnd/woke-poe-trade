@@ -1,0 +1,1 @@
+- PoE 2 (early): Map history's All range no longer mixes other leagues' maps into your sales rows. Sales are read for the league you picked, so the rows only count that league's maps, and the range says "sales from this league".
