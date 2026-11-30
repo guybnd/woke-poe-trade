@@ -1,0 +1,1 @@
+- PoE 2: the Drop counter works in PoE 2. Adding an item searches PoE 2's own items (uniques, bases, waystones, gems, currency), the ones poe.ninja prices first, with what each one is beside it. Maps run count waystone and unique maps from PoE 2's area table; hideouts, the Ziggurat, boss arenas and the reliquary don't count. The +1 hotkey reads PoE 2 items too.
