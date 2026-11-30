@@ -106,7 +106,9 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
         const record = JSON.parse(ndjson.slice(start, end)) as BaseType
         if (record.namespace === ns && record[prop] === name) {
           out.push(record)
-          if (!record.disc && !record.unique) break
+          // woke: PoE 2's data repeats some bases (two Ornate Bucklers with
+          // different Evasion); the reader picks the one that fits the copy.
+          if (!record.disc && !record.unique && !isPoe2Data()) break
         } else { break }
         start = end + 1
       }

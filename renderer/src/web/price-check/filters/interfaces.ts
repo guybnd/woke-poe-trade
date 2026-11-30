@@ -250,6 +250,7 @@ const _INTERNAL_TRADE_IDS = [
   'item.map_drop_chance',
   'item.map_magic_monsters',
   'item.map_rare_monsters',
+  'item.map_revives',
   'item.heist_job_lockpicking',
   'item.heist_job_bruteforce',
   'item.heist_job_perception',

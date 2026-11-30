@@ -1,0 +1,15 @@
+Item Class: Relics
+Rarity: Unique
+The Last Flame
+Incense Relic
+--------
+Requires: Level 45
+--------
+Item Level: 81
+--------
+{ Unique Modifier }
+14(10-15)% increased Honour restored
+{ Unique Modifier }
++4% to Maximum Honour Resistance
+--------
+Place this item on the Relic Altar at the start of the Trial of the Sekhemas
