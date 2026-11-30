@@ -109,5 +109,7 @@ describe('unique bases by their average drop', () => {
     // Chase uniques keep theirs, boss bases with no world drop stay Boss drops.
     expect(items.get('Leather Belt')?.cat).toBe('uniqchase')
     expect(items.get('Cabalist Regalia')?.cat).toBe('uniqboss')
+    // Always show: a cheap world average never hides the boss unique.
+    expect(sectionMode(defaultCurrency(), 'uniqbossmix')).toBe('always')
   })
 })
