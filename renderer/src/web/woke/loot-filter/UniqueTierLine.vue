@@ -43,10 +43,10 @@ const openPref = storedPref<boolean>('woke.uniqueTierOpen', raw => raw === 'true
 </script>
 
 <script setup lang="ts">
-import { priceCoin } from '@/web/woke/ui/coins'
 // Loaded with the first unique checked, not at startup (RelatedItems.vue;
 // the startup JS budget).
 import { computed, shallowRef, watch } from 'vue'
+import { priceCoin } from '@/web/woke/ui/coins'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
 import { loadTipDropTiers, vItemTip } from '../ui/tooltip/item-tip'

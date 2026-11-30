@@ -95,7 +95,7 @@ export const MAP_NUMBER_ICONS: Record<string, { src?: string, item?: string, fa:
   drops: { src: '/images/increased.png', fa: 'fas fa-arrow-up' },
   rarity: { item: 'Orb of Alchemy', fa: 'fas fa-gem' },
   pack: { item: 'Bestiary Scarab of the Herd', fa: 'fas fa-users' },
-  currency: { src: '/images/chaos.png', fa: 'fas fa-coins' },
+  currency: { get src () { return coinSrc('chaos') }, fa: 'fas fa-coins' },
   threads: { item: 'Ambush Scarab', fa: 'fas fa-bug' },
   maps: { src: '/images/maps/normal.png', fa: 'fas fa-map' },
   divCards: { item: 'Stacked Deck', fa: 'fas fa-clone' },

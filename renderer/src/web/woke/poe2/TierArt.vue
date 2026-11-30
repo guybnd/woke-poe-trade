@@ -1,6 +1,6 @@
 <template>
   <!-- An item's art with its PoE 2 currency tier marked (currency-tier.ts). -->
-  <span :class="$style.wrap"><img :src="src" :alt="alt" :class="imgClass"><span v-if="tier" :class="$style.mark" :title="`Tier ${tier}`" data-testid="poe2-tier-mark">{{ TIER_MARK[tier] }}</span></span>
+  <span :class="$style.wrap"><img :src="src" :alt="alt" :class="imgClass"><span v-if="tier" :class="$style.mark" data-testid="poe2-tier-mark">{{ TIER_MARK[tier] }}</span></span>
 </template>
 
 <script setup lang="ts">
