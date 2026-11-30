@@ -96,6 +96,10 @@ export interface ItemFilters {
   }
   areaLevel?: FilterNumeric
   sentinelCharge?: FilterNumeric
+  // woke (PoE 2): on, only sanctified items (filters/poe2/rows.ts).
+  sanctified?: {
+    disabled: boolean
+  }
   // woke: most prefixes / suffixes a listing may have, to find items with open
   // affixes to craft on. null is no cap. `most` is the item's own affix ceiling.
   affixCaps?: {
@@ -220,6 +224,12 @@ export interface StatFilter {
     tradeId: string[]
     roll?: { min: number | '' | undefined, max: number | '' | undefined }
   }
+  /** woke (PoE 2): a desecrated, crafted or rune row: its own look and a hover saying so. */
+  origin?: 'desecrated' | 'crafted' | 'rune'
+  /** woke: the row's hover, in place of its kind's. */
+  tip?: string
+  /** woke: the item the row names (a PoE 2 granted skill's gem): its item tooltip on hover. */
+  itemTip?: string
   /** woke: a cluster jewel notable's place on the jewel (cluster-type/spots.ts). */
   clusterSpot?: { points: number, side: 'front' | 'middle' | 'back' | null }
   disabled: boolean // NOTE: mutable in UI
@@ -263,7 +273,11 @@ const _INTERNAL_TRADE_IDS = [
   'item.heist_target_priceless',
   'item.heist_wings_revealed',
   'item.heist_wings_total',
-  'item.chart_sulphur'
+  'item.chart_sulphur',
+  // PoE 2 (filters/poe2/rows.ts)
+  'item.spirit',
+  'item.rune_sockets',
+  'item.gem_sockets'
 ] as const
 
 export type InternalTradeId = typeof _INTERNAL_TRADE_IDS[number]

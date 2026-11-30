@@ -14,19 +14,20 @@
           </button>
           <!-- woke: a mercenary's skill row is a gem: its tooltip (Guy's rule, merc thread). -->
           <!-- woke: a tiered mod's ladder on hover (tooltip audit G5/I1, price-insight/mod-tip.ts). -->
-          <button v-item-tip="filter.mercenary?.icon ? { name: filter.text } : null" :class="$style.labelBtn" @click="smartToggle" type="submit"
+          <!-- A PoE 2 granted skill's row shows its gem (filters/poe2/rows.ts). -->
+          <button v-item-tip="filter.mercenary?.icon ? { name: filter.text } : filter.itemTip ? { name: filter.itemTip } : null" :class="$style.labelBtn" @click="smartToggle" type="submit"
             @mouseenter="modTipEnter" @mouseleave="modTipLeave" :data-goto-spot="tierSpot">
             <img v-if="filter.mercenary?.icon"
               :src="filter.mercenary.icon">
             <span v-if="filter.not && miniFilter"
               :class="[$style.tag, $style['tag-not']]">{{ t('filters.tag_not') }}</span>
             <!-- woke: PoE mode wraps long mods in the game's colours, never cut short. -->
-            <span v-if="poeKind" class="w-poe-row-text" :class="`w-poe-k-${poeKind.kind}`" :title="poeKind.label">
+            <span v-if="poeKind" class="w-poe-row-text" :class="`w-poe-k-${poeKind.kind}`" :title="filter.itemTip ? undefined : poeKind.label">
               <img v-if="poeKind.icon" class="w-poe-icon" :src="poeKind.icon" alt="">
               <span v-else-if="poeKind.corrupted" class="w-poe-corrupt" />
               <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" :ranges="poeRanges?.ranges" :top="poeRanges?.top" />
             </span>
-            <div v-else class="search-text flex-1 relative flex min-w-0" style="line-height: calc(1rem * var(--w-text-user, 1));">
+            <div v-else class="search-text flex-1 relative flex min-w-0" style="line-height: calc(1rem * var(--w-text-user, 1));" :title="filter.itemTip ? undefined : (filter.tip ?? originTag?.label)">
               <span class="truncate"><item-modifier-text :text="text" :roll="roll?.value" /></span>
               <span class="search-text-full whitespace-pre-wrap"><item-modifier-text :text="text" :roll="roll?.value" /></span>
             </div>
@@ -99,6 +100,9 @@
             :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
             :title="isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and ⇄'"
             @click="actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></button>
+          <!-- woke (PoE 2): a desecrated, crafted or rune row says so (filters/poe2/rows.ts). -->
+          <span v-else-if="originTag" data-origin-tag
+            :class="[$style['tag'], $style[`tag-${originTag.cls}`]]" :title="originTag.label">{{ originTag.word }}</span>
           <span v-else-if="showTag"
             :class="[$style['tag'], $style[`tag-${tag}`]]">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ (filter.sources.length > 1) ? ` x ${filter.sources.length}` : null }}</span>
           <filter-modifier-tiers v-if="!showBounds() && !poe"
@@ -132,6 +136,13 @@
 
 <script lang="ts">
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
+
+// PoE 2 rows marked by where their mod comes from (filters/poe2/rows.ts).
+const ORIGIN_TAGS = {
+  desecrated: { word: 'Desecrated', cls: 'desecrated', label: 'Desecrated modifier' },
+  crafted: { word: 'Crafted', cls: 'crafted', label: 'Crafted modifier' },
+  rune: { word: 'Rune', cls: 'enchant', label: 'Rune or soul core modifier' }
+} as const
 import { mayHaveTiers, useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
 import { defineAsyncComponent, defineComponent, PropType, computed, ref, nextTick, useCssModule, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -382,6 +393,7 @@ export default defineComponent({
       toggleFractured,
       minDrag,
       poeKind: computed(() => kit?.poeLook(props.filter)),
+      originTag: computed(() => props.filter.origin ? ORIGIN_TAGS[props.filter.origin] : undefined),
       poeTierText: computed(() => kit?.poeTier(props.filter) ?? ''),
       // A unique's ranges in the line, as the game's Alt view shows them (pick C, WOKEPOET-420).
       poeRanges: computed(() => kit?.uniqueLineRanges(props.filter, props.item)),
@@ -705,6 +717,8 @@ export default defineComponent({
   @apply bg-red-700 text-red-100; }
 .tag-fractured {
   @apply bg-orange-300 text-black; }
+.tag-desecrated {
+  background: var(--w-mod-desecrated); color: #10180a; }
 .tag-crafted, .tag-synthesised {
   @apply bg-blue-600 text-blue-100; }
 .tag-implicit,

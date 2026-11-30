@@ -1,0 +1,15 @@
+Item Class: Waystones
+Rarity: Magic
+Waystone (Tier 16) of Penetration
+--------
+Waystone Tier: 16
+Revives Available: 5
+Item Rarity: +7% (augmented)
+Waystone Drop Chance: +68% (augmented)
+--------
+Item Level: 82
+--------
+{ Suffix Modifier "of Penetration" (Tier: 1) }
+Monster Damage Penetrates 13(12-14)% Elemental Resistances
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
