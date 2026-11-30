@@ -25,4 +25,4 @@ export const poe2MegaloLookup: Lookup = (query, ctx) => {
   }]
 }
 
-export const provider: Poe2SearchProvider = { id: 'megalo', lookup: () => poe2MegaloLookup }
+export const provider: Poe2SearchProvider = { id: 'megalo', order: 75, lookup: () => poe2MegaloLookup }

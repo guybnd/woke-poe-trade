@@ -87,5 +87,6 @@ function lookup (): Lookup {
 
 export const provider: Poe2SearchProvider = {
   id: 'session-profit',
+  order: 26,
   lookup
 }

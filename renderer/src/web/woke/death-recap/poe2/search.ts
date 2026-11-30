@@ -64,4 +64,4 @@ const lookup: Lookup = (query, ctx) => {
   return deathCards(store.deaths.value, store.runByKey.value, true, ctx.now)
 }
 
-export const provider: Poe2SearchProvider = { id: 'death-recap', lookup: () => lookup }
+export const provider: Poe2SearchProvider = { id: 'death-recap', order: 55, lookup: () => lookup }
