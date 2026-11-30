@@ -1,6 +1,6 @@
 // Ctrl+Space's PoE 2 answers that aren't items (WOKEPOET-803), a provider
-// (registry.ts): the 1.0 launch countdown, PoE 2's recipe (the Reforging Bench)
-// and a poe2wiki search. PoE 1's own (lookups/answers.ts) stay PoE 1's. No
+// (registry.ts): the 1.0 launch countdown and PoE 2's recipe (the Reforging Bench)
+// (the web search is item-lookup/poe2/search.ts); PoE 1's own stay PoE 1's. No
 // league-day count: PoE 2's league list has no start dates.
 import { GAME_PROFILES } from '../../game-profile'
 import type { Lookup, LookupCard } from '../lookups/types'
@@ -38,25 +38,6 @@ export const poe2Answers: Lookup = (query, ctx) => {
     }
   }
   if (wanted(query, RECIPE_WORDS)) out.push(REFORGE)
-  const q = query.trim()
-  if (q.length >= 2) {
-    const enc = encodeURIComponent(q)
-    const p = GAME_PROFILES.poe2
-    for (const s of [
-      // poe2db has no search page a link can open; item cards link its pages.
-      { site: 'poe2wiki', url: `${p.wiki.replace(/wiki\/$/, '')}index.php?search=${enc}`, icon: 'fas fa-book' }
-    ]) {
-      out.push({
-        id: `web:${s.site}`,
-        group: 'Search the web',
-        name: `Search ${s.site} for "${q}"`,
-        sub: 'Opens in your browser',
-        icon: s.icon,
-        sections: [{ text: [`Opens ${s.site}'s search with what you typed.`] }],
-        actions: [{ label: `Open ${s.site}`, url: s.url }]
-      })
-    }
-  }
   return out
 }
 

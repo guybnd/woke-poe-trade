@@ -228,10 +228,6 @@ describe('PoE 2 answers', () => {
     expect(poe2Answers('vendor recipe', ctx()).find(c => c.group === 'Vendor recipes')!.name).toBe('Reforging Bench: three items into one')
     expect(poe2Answers('reforge', ctx()).some(c => c.id === 'poe2:reforge')).toBe(true)
   })
-  it('searches poe2wiki', () => {
-    const web = poe2Answers('mageblood', ctx()).filter(c => c.group === 'Search the web')
-    expect(web.map(c => c.actions[0])).toEqual([{ label: 'Open poe2wiki', url: 'https://www.poe2wiki.net/index.php?search=mageblood' }])
-  })
 })
 
 describe('where to get PoE 2 gems', () => {
