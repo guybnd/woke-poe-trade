@@ -39,7 +39,7 @@ export const groupOf = id => id.slice(0, id.indexOf('.'))
 export const baseOf = id => id.split('|')[0]
 
 // Trade texts mark the item kind a stat is local to; our matchers don't.
-const LOCAL_TAG = / \((Local|Shields|Staves|Maps|Jewel|Charms?|Flasks?|Implicit)\)$/
+const LOCAL_TAG = / \((Local|Global|Shields|Staves|Maps|Jewel|Charms?|Flasks?|Tablets|Gold Piles|Implicit)\)$/
 // Our matchers carry no sign on a rolled number ("+#" reads as "#").
 export const matcherText = text => text.replace(LOCAL_TAG, '').trim().replace(/\+#/g, '#')
 
@@ -54,7 +54,7 @@ export function compactItems (groups) {
 const statsOf = lines => lines.flatMap(s => s.stats ?? [s])
 const idsOf = s => Object.values(s.trade?.ids ?? {}).flat()
 
-export function compare (trade, statLines, itemLines) {
+export function compare (trade, statLines, itemLines, optionById = []) {
   const live = new Map(trade.stats)
   // Bases the site splits into per-option ids.
   const optionBases = new Set(trade.stats.filter(([id]) => id.includes('|')).map(([id]) => baseOf(id)))
@@ -103,15 +103,34 @@ export function compare (trade, statLines, itemLines) {
     else report.newStats.push({ id, text: t })
   }
 
-  const names = new Set(itemLines.flatMap(i => [i.name, i.refName]))
+  // A unique by name and base: one on two bases ("Reverie" on Shaman Mantle
+  // and Runemastered Shaman Mantle) needs a line for each, or the price check
+  // can't read it on the other.
+  const known = new Set(itemLines.flatMap(i => i.namespace === 'UNIQUE'
+    ? [`${i.name}|${i.unique?.base}`, `${i.refName}|${i.unique?.base}`]
+    : [i.name, i.refName]))
   const seen = new Set()
   for (const [group, name, type, disc] of trade.items) {
     // A variant keyed by an internal name ("43432"), not a name of its own.
     if (disc && !name) continue
-    const n = name ?? type
-    if (names.has(n) || seen.has(n) || !/[a-z]/i.test(n)) continue
-    seen.add(n)
-    report.missingItems.push({ group, name: n, base: name ? type : null })
+    const key = name ? `${name}|${type}` : type
+    if (known.has(key) || seen.has(key) || !/[a-z]/i.test(name ?? type)) continue
+    seen.add(key)
+    report.missingItems.push({ group, name: name ?? type, base: name ? type : null })
+  }
+
+  // Warnings only: per-option ids a search could send for a kind the site
+  // lists no such option of. poe2-trade.ts names these stats' options by id,
+  // and the site fails a search on an id it doesn't list. Most are mods no one
+  // has listed yet (a desecrated "Upgrades Radius to Very Large").
+  report.unlistedOptionIds = []
+  for (const s of stats.filter(s => s.trade?.option)) {
+    for (const id of idsOf(s)) {
+      if (!optionById.includes(id.slice(id.indexOf('.') + 1))) continue
+      for (const m of s.matchers) {
+        if (m.value != null && !live.has(`${id}|${m.value}`)) report.unlistedOptionIds.push({ id: `${id}|${m.value}`, text: m.string })
+      }
+    }
   }
   return report
 }
@@ -137,12 +156,23 @@ export function apply (report, statLines, itemLines) {
     }
     ;(stat.trade.ids[groupOf(id)] ??= []).push(id)
   }
+  // A unique: upstream sometimes has its line already, without a name (size
+  // and tags but no name or art). That line gets the name; else a new line
+  // takes its size and tags from the base. Other items need their category,
+  // trade tag and more: left for the data refresh, or by hand.
+  let items = 0
   for (const { name, base } of report.missingItems) {
-    itemLines.push(base
-      ? { name, refName: name, namespace: 'UNIQUE', unique: { base }, icon: '' }
-      : { name, refName: name, namespace: 'ITEM', icon: '' })
+    if (!base) continue
+    const blank = itemLines.find(i => i.namespace === 'UNIQUE' && !i.name && i.unique?.base === base)
+    if (blank) {
+      Object.assign(blank, { name, refName: name })
+    } else {
+      const of = itemLines.find(i => i.namespace === 'ITEM' && i.refName === base)
+      itemLines.push({ name, refName: name, namespace: 'UNIQUE', unique: { base }, icon: '%NOT_FOUND%', tags: of?.tags ?? [], w: of?.w ?? 1, h: of?.h ?? 1 })
+    }
+    items++
   }
-  return { stats: added.size, ids: report.missingIds.length, items: report.missingItems.length }
+  return { stats: added.size, ids: report.missingIds.length, items }
 }
 
 const readNdjson = file => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
@@ -182,7 +212,8 @@ export function describe (r) {
   list('Option values with no per-option id', r.deadOptions.map(d => `- ${d.id}|${d.value}  ${flat(d.text)}`))
   list('Trade ids missing from a stat we read', r.missingIds.map(m => `+ ${m.id}  ${flat(m.ref)}`))
   list('Trade stats we do not read', r.newStats.map(n => `+ ${n.id}  ${flat(n.text)}`))
-  list('Trade items we do not know', r.missingItems.map(i => `+ ${i.group}: ${i.name}${i.base ? ` (${i.base})` : ''}`))
+  list('Trade items we do not know', r.missingItems.map(i => `+ ${i.group}: ${i.name}${i.base ? ` (${i.base})` : '  (not a unique: add by hand or refresh the data)'}`))
+  if (r.unlistedOptionIds?.length) list('Warning, option ids a search could send that the site does not list', r.unlistedOptionIds.map(u => `? ${u.id}  ${flat(u.text)}`))
   return out.join('\n')
 }
 
@@ -252,7 +283,7 @@ async function main () {
   const itemsFile = path.join(DATA, 'items.ndjson')
   const statLines = readNdjson(statsFile)
   const itemLines = readNdjson(itemsFile)
-  const report = compare(trade, statLines, itemLines)
+  const report = compare(trade, statLines, itemLines, readOptionById(fs.readFileSync(TRADE_TS, 'utf8')))
   console.log(describe(report))
   if (mode === 'check') {
     if (problemCount(report)) process.exitCode = 1

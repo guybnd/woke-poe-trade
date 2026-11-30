@@ -25,7 +25,10 @@ describe('compare', () => {
       ['explicit.stat_5|2', 'Upgrades Radius to Large'],
       ['crafted.stat_5|2', 'Upgrades Radius to Large']
     ],
-    items: [['accessory', 'New Ring', 'Gold Ring', null], ['map', null, 'Waystone', '123'], ['currency', null, 'Known Orb', null], ['accessory', null, 'Gold Ring', null]]
+    items: [
+      ['accessory', 'New Ring', 'Gold Ring', null], ['map', null, 'Waystone', '123'], ['currency', null, 'Known Orb', null], ['accessory', null, 'Gold Ring', null],
+      ['armour', 'Two Bases', 'Vest', null], ['armour', 'Two Bases', 'Runemastered Vest', null], ['currency', null, 'New Orb', null]
+    ]
   }
   const statLines = () => [
     stat('# to maximum Life', { explicit: ['explicit.stat_1'] }),
@@ -33,18 +36,30 @@ describe('compare', () => {
     stat('Upgrades Radius to #', { explicit: ['explicit.stat_5'], crafted: ['crafted.stat_5'] },
       [{ string: 'Upgrades Radius to Medium', value: 1 }, { string: 'Upgrades Radius to Large', value: 2 }, { string: 'Upgrades Radius to Huge', value: 7 }], true)
   ]
-  const itemLines = () => [{ name: 'Known Orb', refName: 'Known Orb', namespace: 'ITEM' }, { name: 'Gold Ring', refName: 'Gold Ring', namespace: 'ITEM' }]
+  const itemLines = (): Array<Record<string, unknown>> => [
+    { name: 'Known Orb', refName: 'Known Orb', namespace: 'ITEM' },
+    { name: 'Gold Ring', refName: 'Gold Ring', namespace: 'ITEM', tags: ['ring'], w: 1, h: 1 },
+    { name: 'Two Bases', refName: 'Two Bases', namespace: 'UNIQUE', unique: { base: 'Vest' } },
+    // Upstream's nameless line for a unique it has no name for yet.
+    { namespace: 'UNIQUE', unique: { base: 'Runemastered Vest' }, icon: '%NOT_FOUND%', tags: ['runeforged'], w: 2, h: 3 }
+  ]
 
   it('finds dead ids, unknown options, missing ids, new stats and items', () => {
-    const r = compare(trade, statLines(), itemLines())
+    const r = compare(trade, statLines(), itemLines(), ['stat_5'])
     expect(r.deadIds.map((d: { id: string }) => d.id)).toEqual(['explicit.stat_3'])
     // An option stat's base id counts as listed; an option no kind lists doesn't.
     expect(r.deadOptions.map((d: { id: string, value: number }) => `${d.id}|${d.value}`)).toEqual(['explicit.stat_5|7'])
     expect(r.missingIds.map((m: { id: string }) => m.id)).toEqual(['fractured.stat_1'])
     expect(r.newStats).toEqual([{ id: 'explicit.stat_9', text: 'A new mod' }])
-    // A waystone variant by internal key isn't an item.
-    expect(r.missingItems).toEqual([{ group: 'accessory', name: 'New Ring', base: 'Gold Ring' }])
-    expect(problemCount(r)).toBe(5)
+    // A waystone variant by internal key isn't an item; a unique's second base is.
+    expect(r.missingItems).toEqual([
+      { group: 'accessory', name: 'New Ring', base: 'Gold Ring' },
+      { group: 'armour', name: 'Two Bases', base: 'Runemastered Vest' },
+      { group: 'currency', name: 'New Orb', base: null }
+    ])
+    expect(problemCount(r)).toBe(7)
+    // A search would send crafted.stat_5|1 and |7, which the site lacks: a warning, not a problem.
+    expect(r.unlistedOptionIds.map((u: { id: string }) => u.id)).toEqual(['explicit.stat_5|7', 'crafted.stat_5|1', 'crafted.stat_5|7'])
     expect(describeReport(r)).toContain('+ fractured.stat_1  # to maximum Life')
   })
 
@@ -52,25 +67,29 @@ describe('compare', () => {
     const stats = statLines()
     const items = itemLines()
     const n = apply(compare(trade, stats, items), stats, items)
-    expect(n).toEqual({ ids: 1, stats: 1, items: 1 })
+    expect(n).toEqual({ ids: 1, stats: 1, items: 2 })
     expect(stats[0].trade.ids).toEqual({ explicit: ['explicit.stat_1'], fractured: ['fractured.stat_1'] })
     expect(stats.at(-1)).toEqual({ ref: 'A new mod', better: 1, matchers: [{ string: 'A new mod' }], trade: { ids: { explicit: ['explicit.stat_9'] } } })
-    expect(items.at(-1)).toEqual({ name: 'New Ring', refName: 'New Ring', namespace: 'UNIQUE', unique: { base: 'Gold Ring' }, icon: '' })
-    // Only the dead ones are left.
+    // A new unique takes its base's size and tags; a nameless upstream line gets the name.
+    expect(items.at(-1)).toEqual({ name: 'New Ring', refName: 'New Ring', namespace: 'UNIQUE', unique: { base: 'Gold Ring' }, icon: '%NOT_FOUND%', tags: ['ring'], w: 1, h: 1 })
+    expect(items[3]).toEqual({ name: 'Two Bases', refName: 'Two Bases', namespace: 'UNIQUE', unique: { base: 'Runemastered Vest' }, icon: '%NOT_FOUND%', tags: ['runeforged'], w: 2, h: 3 })
+    // Only the dead ones, and a currency item it can't fill in, are left.
     const again = compare(trade, stats, items)
-    expect([again.missingIds.length, again.newStats.length, again.missingItems.length]).toEqual([0, 0, 0])
+    expect([again.missingIds.length, again.newStats.length, again.missingItems.map((i: { name: string }) => i.name)]).toEqual([0, 0, ['New Orb']])
   })
 
   it('reads trade texts as our matchers do', () => {
     expect(matcherText('+#% to Fire Resistance')).toBe('#% to Fire Resistance')
     expect(matcherText('#% increased Armour (Local)')).toBe('#% increased Armour')
+    expect(matcherText('#% increased Quantity of Gold Piles found (Gold Piles)')).toBe('#% increased Quantity of Gold Piles found')
   })
 })
 
 describe("PoE 2's trade lists and our PoE 2 data", () => {
   const report = compare(readSnapshot(),
     readNdjson('renderer/public/data/poe2/en/stats.ndjson'),
-    readNdjson('renderer/public/data/poe2/en/items.ndjson'))
+    readNdjson('renderer/public/data/poe2/en/items.ndjson'),
+    POE2_OPTION_BY_ID)
 
   it('agree (else run `node scripts/poe2-trade-sync.mjs apply` and look at what is left)', () => {
     expect(problemCount(report), describeReport(report)).toBe(0)
