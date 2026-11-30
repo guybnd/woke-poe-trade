@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -31,6 +31,13 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-11-30T14:49:48.245Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T14:53:13.833Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1235 open; adversarial
+      review and CI running.
+    id: a-2026-11-30t14-53-13-833z
 needsAction: null
 claim:
   holder: claude-code@guy-pc

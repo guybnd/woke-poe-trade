@@ -14,6 +14,14 @@ history:
     user: Agent
     date: '2026-11-30T14:46:26.694Z'
     comment: Created ticket.
+    id: a-2026-11-30t14-46-26-694z
+  - type: activity
+    user: Agent
+    date: '2026-11-30T14:53:11.748Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1234 open, review fixes
+      in, CI running.
+    id: a-2026-11-30t14-53-11-748z
 ---
 Wave 1, brief F3 of the PoE 2 all-tools plan (https://claude.ai/artifact/F7PAZyf1Evnyp76VQdeamB).
 
