@@ -40,7 +40,7 @@
     <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? vals[open - 1] : undefined" :built-in="open && builtIn ? builtIn[open - 1] : undefined" :built-in-name="builtInName ?? 'Built-in'"
       :unit="gold ? 'gold' : 'c'" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
       :faint-look="look(0)" :faint-active="faintActive ?? faintOn" :gold="gold"
-      @close="open = null" @toggle="eyeClick(open)" @price="n => emit('set', open! - 1, n)" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
+      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, n)" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
   </div>
 </template>
 
@@ -105,6 +105,12 @@ function segEl (s: number, el: Element | ComponentPublicInstance | null) {
   else segEls.delete(s)
 }
 const anchor = computed(() => open.value == null ? null : segEls.get(open.value) ?? null)
+// Closing gives focus back to the step's name.
+function closePop () {
+  const el = anchor.value
+  open.value = null
+  ;(el?.querySelector('[aria-haspopup="dialog"]') as HTMLElement | null)?.focus()
+}
 const catArt = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.art ?? id
 // The eye on the ruler and the popover's switch: one toggle.
 function eyeClick (s: CStep) {

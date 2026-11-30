@@ -10,14 +10,14 @@
           <LabelPreview :text="sampleText" :actions="[]" :style-override="look" visibility="Show" :extras="false" :scale="0.85" />
         </span>
         <b :class="$style.name">{{ pfx }}{{ name }}</b>
-        <span v-if="custom" :class="$style.custom" :title="builtInText" data-step-custom>Custom</span>
+        <span v-if="custom" :class="$style.custom" :title="`${builtInText}. The look is ${name}'s for every section`" data-step-custom>Custom</span>
         <button v-if="bias != null" type="button" :class="[$style.chip, { [$style.gold]: bias !== 100, [$style.openChip]: menu === 'bias' }]" :aria-expanded="menu === 'bias'"
           :title="`Price bias for every item in ${ownCatName}: ${bias}%`" data-step-bias @click="flip('bias')"><i class="fas fa-arrows-alt-h" aria-hidden="true" /> Price bias <b>{{ bias }}%</b></button>
         <span class="flex-1" />
         <button v-if="s === 0" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: faint.on }]" :aria-checked="faint.on" aria-label="Show Faint" title="Faint: piles under the line show small and see-through" data-loot-faint @click="emit('faint', { on: !faint.on })"><i /></button>
         <button v-else-if="canToggle" type="button" role="switch" :class="[$style.sw, { [$style.swOn]: on }]" :aria-checked="on" :aria-label="`${pfx}Show ${name}`" :title="on ? `${name}: on · click to turn off` : `${name}: off · click to turn on`" data-step-pop-on @click="emit('toggle')"><i /></button>
         <span v-if="s === 0 || canToggle" :class="$style.swWord">{{ (s === 0 ? faint.on : on) ? 'On' : 'Off' }}</span>
-        <button v-if="s !== 0" type="button" class="w-icon-btn" :disabled="!custom" :title="custom ? `Back to built-in: ${builtInText.replace(/^Built-in: /, '')}` : 'Same as built-in'" aria-label="Back to built-in" data-step-back @click="emit('look', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
+        <button v-if="s !== 0" type="button" class="w-icon-btn" :disabled="!custom" :title="custom ? `${name} back to built-in, every section: ${builtInText.replace(/^Built-in: /, '')}` : 'Same as built-in'" aria-label="Back to built-in" data-step-back @click="emit('look', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
         <button type="button" class="w-icon-btn" :class="$style.x" title="Close (Esc)" aria-label="Close" data-step-close @click="emit('close')"><i class="fas fa-times" aria-hidden="true" /></button>
       </div>
 
@@ -43,7 +43,7 @@
             <s v-if="priceMoved && builtIn != null" :class="$style.was" :title="`${builtInName}: ${round(builtIn)}${unit}. Click to go back`" role="button" tabindex="0" data-step-from-was
               @click.prevent="emit('price', builtIn!)" @keydown.enter.prevent="emit('price', builtIn!)">{{ round(builtIn) }}</s>
           </label>
-          <label :class="$style.chip" title="Text size on the ground">
+          <label :class="$style.chip" :title="`Text size on the ground. Size, sound, beam and map icon are ${name}'s for every section`">
             <i class="fas fa-text-height" aria-hidden="true" /> Size
             <input type="range" min="18" max="45" :value="look.fontSize ?? DEFAULT_FONT" :class="$style.range" :aria-label="`${name} size`" data-step-size
               @change="emit('look', { fontSize: Number(($event.target as HTMLInputElement).value) })">
@@ -288,16 +288,26 @@ function onScroll (e: Event) {
   if (r.bottom < v.top || r.top > v.bottom) emit('close')
   else place()
 }
-onMounted(async () => {
-  await nextTick()
-  place()
+// Keyboard: focus moving outside closes it too (another step's name).
+function onFocus (e: FocusEvent) {
+  const t = e.target as Node
+  if (pop.value?.contains(t) || props.anchor.contains(t)) return
+  emit('close')
+}
+onMounted(() => {
+  nextTick(() => {
+    place()
+    ;(pop.value?.querySelector('[data-step-close]') as HTMLElement | null)?.focus({ preventScroll: true })
+  })
   document.addEventListener('mousedown', onDoc, true)
+  document.addEventListener('focusin', onFocus, true)
   document.addEventListener('keydown', onKey, true)
   window.addEventListener('scroll', onScroll, true)
   window.addEventListener('resize', place)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDoc, true)
+  document.removeEventListener('focusin', onFocus, true)
   document.removeEventListener('keydown', onKey, true)
   window.removeEventListener('scroll', onScroll, true)
   window.removeEventListener('resize', place)

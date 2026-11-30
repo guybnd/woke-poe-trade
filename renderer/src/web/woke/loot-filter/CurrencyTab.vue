@@ -695,7 +695,7 @@ function setFaint (p: Partial<typeof c.value.faint>) {
 // Strictness): All loot's built-in, a page's All loot's, a section's its page's.
 const builtInAll = computed(() => {
   const d = defaultCurrency()
-  return stepStarts({ ...scaled({ ...c.value, line: d.line, from: d.from }, props.store.doc.value?.strictness ?? null), rulers: {} })
+  return stepStarts({ ...scaled({ ...c.value, line: d.line, from: d.from }, props.store.doc.value?.strictness ?? null), rulers: {} }, sampleCat.value)
 })
 const builtInPage = computed(() => stepStarts({ ...eff.value, rulers: {} }, props.kind))
 function builtInSec (cat: string) {
