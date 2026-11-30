@@ -109,6 +109,11 @@ describe('PoE 2 deaths from Client.txt', () => {
     }
   })
 
+  it('a scene name with a space before the bracket is trimmed', () => {
+    const { deaths } = follow([area('10:00:00', 'G2_town', '1', 20), scene('10:00:01', 'Sel Khari Sanctuary '), slain('10:00:30')])
+    expect(deaths[0].name).toBe('Sel Khari Sanctuary')
+  })
+
   it('a death before the scene line names the area from the table', () => {
     const { deaths } = follow([area('10:01:00', 'MapAugury', '12345', 79), slain('10:01:02')])
     expect(deaths[0].name).toBe('Augury')
