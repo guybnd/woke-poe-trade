@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-670
 title: 'PoE2 9: price check audit, PoE1-only sections behind has()'
-status: In Progress
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -40,10 +40,16 @@ history:
       hunters (parsing + live trade2 requests, look/wording vs PoE 1,
       prices/currency/ninja). Worktree wt\poe2-pc-audit, branch poe2-pc-audit.
     id: a-2026-11-30t16-51-57-682z
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-30T17:32:50.175Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-30t17-32-50-175z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-30T17:32:50.182Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-30T16:51:56.260Z'
-  expiresAt: '2026-11-30T17:21:56.260Z'
 ---
 Price check audit (~70 files): PoE1-only sections (Vestigial, Foulborn, Eldritch, Heist, catalysts, Chance it) behind has().
