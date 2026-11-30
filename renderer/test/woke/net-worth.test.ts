@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { MODULES } from '@/web/woke/modules'
 import { personalOn, loadPersonal } from '@/web/woke/personal'
 import {
-  baselineOf, categoryOfSlug, diffStash, emptyHistory, gemVariant, isUniqueFrame, itemKey, itemLabel, perHourToday, recordRead, sinceYesterday, valueStash
+  baselineOf, categoryOfSlug, diffStash, emptyHistory, gemVariant, isRolledMap, isUniqueFrame, itemKey, itemLabel, mapBase, perHourToday, recordRead, sinceYesterday, valueStash
 } from '@/web/woke/net-worth/valuation'
 import { valueByTab } from '@/web/woke/net-worth/ledger'
 import type { PriceOf, StashItemLike } from '@/web/woke/net-worth/valuation'
@@ -83,6 +83,48 @@ describe('since last refresh', () => {
     // From then on a new map is new.
     const next = valueStash([{ name: 'A', items: [rare('Doom Sanctum'), rare('Ghastly Ward'), rare('Fell Ward')] }], mapPrice)
     expect(diffStash(baselineOf(after), next, 2).netChaos).toBe(200)
+  })
+
+  // As /api/stash sends a map tab's special sections in 3.30: no Map Tier, the
+  // guardian or conqueror only in a mod line, Valdo Maps each named.
+  const t16 = (mods: string[], name = '') => item('Map (Tier 16)', 1, { name, frame: 2, mods })
+  const valdo = (name: string) => item('Valdo Map', 1, { name, frame: 10 })
+  const NINJA: Record<string, number> = { 'Map (Tier 16)': 2, 'Drox Map (Tier 16)': 24, 'The Purifier Map (Tier 16)': 5, 'Shaper Guardian Map': 3 }
+  const ninjaMaps: PriceOf = (i) => i.frame === 0 && NINJA[i.typeLine] != null ? { chaos: NINJA[i.typeLine], category: 'other' } : null
+  // prices.ts's rule: a rolled map is priced as its base.
+  const viaBase: PriceOf = (i) => isRolledMap(i) ? ninjaMaps({ ...i, name: '', typeLine: mapBase(i), frame: 0 }) : ninjaMaps(i)
+
+  it('3.30 conqueror and Elder guardian maps are priced by their boss, plain T16 rares by their base', () => {
+    const drox = t16(["Map contains Drox's Citadel"])
+    const purifier = t16(['Area is influenced by The Elder', 'Map is occupied by The Purifier', "Area is Influenced by the Originator's Memories"], 'Anguish Progression')
+    const plain = t16(['Monsters have 70% chance to Avoid Elemental Ailments'], 'Grim Path')
+    expect([drox, purifier, plain].map(mapBase)).toEqual(['Drox Map (Tier 16)', 'The Purifier Map (Tier 16)', 'Map (Tier 16)'])
+    const read = valueStash([{ name: 'Maps', items: [drox, drox, purifier, plain, item('Shaper Guardian Map', 1, { name: 'Mind Choice', frame: 2 })] }], viaBase)
+    expect(read.lines.map(l => [l.key, l.count, l.chaos])).toEqual([
+      ['R:Drox Map (Tier 16)', 2, 48], ['R:The Purifier Map (Tier 16)', 1, 5], ['R:Shaper Guardian Map', 1, 3], ['R:Map (Tier 16)', 1, 2]
+    ])
+    expect(read.unpricedLines).toEqual([])
+  })
+
+  it('Valdo Maps are one unpriced row', () => {
+    const read = valueStash([{ name: 'Maps', items: [valdo('Brutal Dregs'), valdo('Silent Reach')] }], viaBase)
+    expect(read.unpricedLines.map(l => [l.key, l.name, l.count])).toEqual([['Valdo Map', 'Valdo Map', 2]])
+  })
+
+  it('3.30 maps priced for the first time are not a gain (a baseline from before kept them by name)', () => {
+    const maps = [t16(["Map contains Drox's Citadel"]), t16(['Map is occupied by The Purifier'], 'Anguish Progression'), valdo('Brutal Dregs')]
+    // As saved before the change: no v5 marker, maps under their old keys.
+    const before = baselineOf(valueStash([], priceOf))
+    delete before['\u0000v5']
+    for (const k of ['R:Map (Tier 16)', 'R:Anguish Progression Map (Tier 16)', 'Brutal Dregs Valdo Map']) before[k] = { name: k, icon: '', count: 1, unitChaos: 0 }
+    const after = valueStash([{ name: 'M', items: maps }], viaBase)
+    const d = diffStash(before, after, 1)
+    expect(d.netChaos).toBe(0)
+    expect(d.unpricedIn).toBeUndefined()
+    expect(d.unpricedOut).toBeUndefined()
+    // From then on a new one is new.
+    const next = valueStash([{ name: 'M', items: [...maps, t16(["Map contains Drox's Citadel"])] }], viaBase)
+    expect(diffStash(baselineOf(after), next, 2).netChaos).toBe(24)
   })
 
   it('blighted rolled maps keep "Blighted"', () => {
