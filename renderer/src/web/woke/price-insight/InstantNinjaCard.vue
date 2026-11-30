@@ -72,6 +72,8 @@
 
 <script setup lang="ts">
 import { coinSrc } from '@/web/woke/ui/coins'
+// TierArt draws every price icon here, PoE 1 too (the tier mark is PoE 2 only, and tiny).
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import TierArt from '../poe2/TierArt.vue'
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
