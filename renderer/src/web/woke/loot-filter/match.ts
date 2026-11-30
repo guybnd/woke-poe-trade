@@ -45,9 +45,13 @@ function compareNum (op: string, actual: number, expected: number): boolean {
   }
 }
 
+// Parsed once per value list (lists are replaced, never changed in place).
+const numberLists = new WeakMap<string[], number[]>()
+
 function numeric (c: FilterCondition, actual: number | undefined): Tri {
   if (actual == null) return null
-  const values = c.values.map(Number).filter(v => !Number.isNaN(v))
+  let values = numberLists.get(c.values)
+  if (!values) numberLists.set(c.values, values = c.values.map(Number).filter(v => !Number.isNaN(v)))
   if (!values.length) return null
   if (c.op === '!=' || c.op === '!') return values.every(v => actual !== v)
   return values.some(v => compareNum(c.op, actual, v))
@@ -123,12 +127,13 @@ function only (c: FilterCondition, applies: boolean | null, actual: number | und
 }
 
 // BaseType lists run to hundreds of names, and a walk asks every one of them.
-const baseSets = new WeakMap<FilterCondition, Set<string>>()
+// Keyed by the list: an edit replaces it, so a set never goes stale.
+const baseSets = new WeakMap<string[], Set<string>>()
 
 function isBase (c: FilterCondition, base: string | undefined): Tri {
   if (base == null) return null
-  let set = baseSets.get(c)
-  if (!set) baseSets.set(c, set = new Set(c.values))
+  let set = baseSets.get(c.values)
+  if (!set) baseSets.set(c.values, set = new Set(c.values))
   return set.has(base)
 }
 
@@ -276,16 +281,148 @@ export function byBase (doc: FilterDoc): (item: ItemFacts) => FilterDoc {
   }
 }
 
+// Walking every block for every item is what made the editor slow: a
+// NeverSink copy has ~4800 blocks, and the Preview, Equipment and Gear tabs
+// run hundreds of items through it. From a doc's second walk on, the walk
+// only visits blocks that could take the item:
+// - a block with an exact BaseType list only for the bases on it;
+// - any other block only for the item classes and rarities its Class and
+//   Rarity conditions don't rule out (asked once per class and rarity).
+// A skipped block is one whose conditions would come out false, so the
+// result is the same as walking them all. The index notes each block's
+// conditions and lists, and is rebuilt when any of them changed (edits and
+// compose replace lists rather than change them in place; see freshIndex).
+const GATE_KEYS = new Set(['Class', 'Rarity'])
+
+interface BlockNote {
+  block: FilterBlock
+  disabled: boolean
+  conditions: FilterCondition[]
+  count: number
+  // Values of the conditions the index reads, in condition order.
+  lists: string[][]
+}
+
+interface DocIndex {
+  blocks: FilterBlock[]
+  notes: BlockNote[]
+  // Blocks without an exact BaseType list, by position.
+  open: number[]
+  named: Map<string, number[]>
+  // Open blocks left for one class + rarity.
+  gated: Map<string, number[]>
+  // The blocks one base + class + rarity walks, in file order.
+  walks: Map<string, FilterBlock[]>
+}
+
+const exactList = (b: FilterBlock) => b.conditions.find(c => c.key === 'BaseType' && c.op === '==' && c.count == null)
+
+function noteOf (block: FilterBlock): BlockNote {
+  const lists: string[][] = []
+  for (const c of block.conditions) {
+    if (GATE_KEYS.has(c.key) || c.key === 'BaseType') lists.push(c.values)
+  }
+  return { block, disabled: block.disabled, conditions: block.conditions, count: block.conditions.length, lists }
+}
+
+function sameNote (n: BlockNote, block: FilterBlock): boolean {
+  if (n.block !== block || n.disabled !== block.disabled || n.conditions !== block.conditions || n.count !== block.conditions.length) return false
+  let k = 0
+  for (const c of block.conditions) {
+    if ((GATE_KEYS.has(c.key) || c.key === 'BaseType') && n.lists[k++] !== c.values) return false
+  }
+  return true
+}
+
+function buildIndex (doc: FilterDoc): DocIndex {
+  const open: number[] = []
+  const named = new Map<string, number[]>()
+  const notes = doc.blocks.map((b, i) => {
+    const note = noteOf(b)
+    if (b.disabled) return note
+    const list = exactList(b)
+    if (!list) { open.push(i); return note }
+    for (const v of new Set(list.values)) {
+      const at = named.get(v)
+      if (at) at.push(i)
+      else named.set(v, [i])
+    }
+    return note
+  })
+  return { blocks: doc.blocks, notes, open, named, gated: new Map(), walks: new Map() }
+}
+
+function indexValid (ix: DocIndex, doc: FilterDoc): boolean {
+  const blocks = doc.blocks
+  if (ix.blocks !== blocks || ix.notes.length !== blocks.length) return false
+  for (let i = 0; i < blocks.length; i++) {
+    if (!sameNote(ix.notes[i], blocks[i])) return false
+  }
+  return true
+}
+
+// Checking ~4800 blocks costs more than a walk, so it runs once per stretch
+// of synchronous work: a doc changed and walked again in the same stretch
+// isn't seen (compose walks per-base copies from byBase, never its own doc).
+let checked = new WeakSet<DocIndex>()
+let resetQueued = false
+function freshIndex (doc: FilterDoc): DocIndex {
+  let ix = indexes.get(doc)
+  if (ix && checked.has(ix)) return ix
+  if (!ix || !indexValid(ix, doc)) indexes.set(doc, ix = buildIndex(doc))
+  checked.add(ix)
+  if (!resetQueued) {
+    resetQueued = true
+    queueMicrotask(() => { checked = new WeakSet(); resetQueued = false })
+  }
+  return ix
+}
+
+// Docs walked once (a card's own copy) never pay for an index.
+const walkedOnce = new WeakSet<FilterDoc>()
+const indexes = new WeakMap<FilterDoc, DocIndex>()
+
+function walkFor (doc: FilterDoc, item: ItemFacts): FilterBlock[] {
+  const base = item.filterBase ?? item.baseType
+  // An unknown base leaves every exact list unknown, not false.
+  if (base == null) return doc.blocks
+  if (!walkedOnce.has(doc)) { walkedOnce.add(doc); return doc.blocks }
+  const ix = freshIndex(doc)
+  const gateKey = `${item.itemClass ?? ''}${item.rarity ?? ''}`
+  const walkKey = `${base}${gateKey}`
+  let walk = ix.walks.get(walkKey)
+  if (walk) return walk
+  let gated = ix.gated.get(gateKey)
+  if (!gated) {
+    // Only the class and rarity matter to these conditions.
+    const probe = { itemClass: item.itemClass, rarity: item.rarity } as ItemFacts
+    gated = ix.open.filter(i => !doc.blocks[i].conditions.some(c => GATE_KEYS.has(c.key) && evalCondition(c, probe) === false))
+    ix.gated.set(gateKey, gated)
+  }
+  const mine = ix.named.get(base) ?? []
+  const order: FilterBlock[] = []
+  let i = 0
+  let j = 0
+  while (i < gated.length || j < mine.length) {
+    if (j >= mine.length || (i < gated.length && gated[i] < mine[j])) order.push(doc.blocks[gated[i++]])
+    else order.push(doc.blocks[mine[j++]])
+  }
+  ix.walks.set(walkKey, order)
+  return order
+}
+
 export function matchItem (doc: FilterDoc, item: ItemFacts, opts: { brief?: boolean } = {}): MatchResult {
   const layers: BlockMatch[] = []
   const uncertain: BlockMatch[] = []
   let actions: FilterAction[] = []
   let visibility: MatchResult['visibility'] = 'Show'
-  const evaluate = opts.brief ? evalBlockBrief : evalBlock
-  for (const block of doc.blocks) {
+  for (const block of walkFor(doc, item)) {
     if (block.disabled) continue
-    const m = evaluate(block, item)
+    // Most blocks fail: the brief check stops at their first false condition,
+    // and only a block that may take the item gets every condition's result.
+    let m = evalBlockBrief(block, item)
     if (m.result === false) continue
+    if (!opts.brief) m = evalBlock(block, item)
     if (m.result === null) {
       // Continue blocks only layer style, so they can't steal the item.
       if (!block.continue) uncertain.push(m)

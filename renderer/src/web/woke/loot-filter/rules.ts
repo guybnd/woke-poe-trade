@@ -128,8 +128,20 @@ export function gameNameCheck (own?: ReadonlyArray<readonly [string, ...unknown[
     if (/^Map \(Tier \d+\)$/.test(value)) return true
     // Gold has no item in the game data, but the game knows its BaseType.
     if (value === 'Gold') return true
-    return value in BASE_FACTS || !dataLoaded || (['ITEM', 'GEM', 'DIVINATION_CARD'] as const).some(ns => ITEM_BY_REF(ns, value)?.length)
+    return value in BASE_FACTS || !dataLoaded || inGameData(value)
   }
+}
+
+// Every rebuild asks about each of our ~10,000 listed names, and a game data
+// lookup reads and parses its line: remember the answers until the data
+// itself is replaced (another language loads a new lookup).
+let askedOf: unknown = null
+let asked = new Map<string, boolean>()
+function inGameData (value: string): boolean {
+  if (askedOf !== ITEM_BY_REF) { askedOf = ITEM_BY_REF; asked = new Map() }
+  let known = asked.get(value)
+  if (known === undefined) asked.set(value, known = (['ITEM', 'GEM', 'DIVINATION_CARD'] as const).some(ns => ITEM_BY_REF(ns, value)?.length))
+  return known
 }
 
 // Classes a rule may want that NeverSink's file doesn't name.

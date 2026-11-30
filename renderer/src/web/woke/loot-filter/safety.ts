@@ -153,21 +153,29 @@ export function auditBases (doc: FilterDoc, lookup: PriceLookup, minChaos: numbe
     ? { ...doc, blocks: doc.blocks.filter(b => b.type !== SAFETY_RULE_TYPE) }
     : doc
   const rules = byBase(walked)
+  // Each tagged rule's class and exact base lists, read once for all groups.
+  const named: Array<{ type: string, own: boolean, itemClass: string | undefined, lists: string[][] }> = []
+  for (const b of walked.blocks) {
+    if (b.type == null) continue
+    const lists = b.conditions.filter(c => c.key === 'BaseType' && c.op === '==').map(c => c.values)
+    if (!lists.length) continue
+    const itemClass = b.conditions.find(c => c.key === 'Class' && ['', '=', '=='].includes(c.op))?.values[0]
+    named.push({ type: b.type, own: b.type.startsWith('woke->'), itemClass, lists })
+  }
   for (const group of groups) {
     // A base and the Class of a rule that lists it. A tier this level has
     // commented out still names the base, which then falls to a later rule.
     const bases = new Map<string, string | undefined>()
-    for (const b of walked.blocks) {
-      if (b.type == null) continue
-      if (b.type !== group.type && !b.type.startsWith(group.type + '->') && !b.type.startsWith('woke->')) continue
-      const itemClass = b.conditions.find(c => c.key === 'Class' && ['', '=', '=='].includes(c.op))?.values[0]
-      for (const c of b.conditions) {
-        if (c.key !== 'BaseType' || c.op !== '==') continue
-        // Own and build rules count for every group; only keep them for bases
-        // this group prices.
-        for (const base of c.values) {
-          if (b.type.startsWith('woke->') && !lookup(group, base)) continue
-          if (!bases.has(base) || (bases.get(base) == null && itemClass)) bases.set(base, itemClass)
+    for (const b of named) {
+      if (!b.own && b.type !== group.type && !b.type.startsWith(group.type + '->')) continue
+      for (const list of b.lists) {
+        for (const base of list) {
+          // Only a new base, or a class for one that had none, changes the map.
+          if (bases.has(base) && (bases.get(base) != null || !b.itemClass)) continue
+          // Own and build rules count for every group; only keep them for bases
+          // this group prices.
+          if (b.own && !lookup(group, base)) continue
+          bases.set(base, b.itemClass)
         }
       }
     }
