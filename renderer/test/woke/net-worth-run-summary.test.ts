@@ -21,7 +21,7 @@ function input (extra: Partial<SummaryInput> = {}): SummaryInput {
 }
 
 describe('run summary', () => {
-  it('best drops leave out currency and map costs; Mirrors and hand-added items count', () => {
+  it('best drops show currency and special maps, leave out plain maps; hand-added items count', () => {
     const run: Run = {
       ...emptyRun('now', 'Covens', 'Nightmare maps', T0),
       stoppedAt: T0 + H,
@@ -30,18 +30,19 @@ describe('run summary', () => {
         mirror: tl('Mirror of Kalandra', 1, 9000, 0, 0, { currency: true }),
         flame: tl('Forbidden Flame', 1, 180),
         card: tl('The Apothecary', 1, 96),
-        nm: tl('Nightmare Map', 2, 60, 0, 0, { cost: true }),
+        nm: tl('Nightmare Map', 2, 190, 0, 0, { cost: true }),
+        t16: tl('Map (Tier 16)', 20, 900, 0, 0, { cost: true }),
         junk: tl('Grand Spectrum', 3, 54),
         out: tl('Headhunter', 1, 5000)
       },
       edits: { 'tally:out': { out: true } },
-      manual: [{ id: 'm1', name: 'Mageblood', count: 1, each: 120, side: 'in' }]
+      manual: [{ id: 'm1', name: 'Mageblood', count: 1, each: 650, side: 'in' }]
     }
     const s = summarize(input({ run }))
     // A left-out drop stays in its place, struck, without taking a counted slot.
-    expect(s.drops.map(d => d.name)).toEqual(['Mirror of Kalandra', 'Headhunter', 'Forbidden Flame', 'Mageblood', 'The Apothecary'])
+    expect(s.drops.map(d => d.name)).toEqual(['Mirror of Kalandra', 'Headhunter', 'Mageblood', 'Divine Orb', 'Nightmare Map'])
     expect(s.drops.find(d => d.name === 'Headhunter')).toMatchObject({ out: true, chaos: 5000 })
-    expect(s.drops.find(d => d.name === 'Forbidden Flame')?.count).toBe(1)
+    expect(s.drops.find(d => d.name === 'Divine Orb')?.count).toBe(3)
     expect(s.drops.find(d => d.name === 'Mageblood')?.manualId).toBe('m1')
   })
 

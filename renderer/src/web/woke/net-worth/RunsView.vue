@@ -205,7 +205,7 @@ import { span } from './play-time'
 import Coin from './Coin.vue'
 import WSortHead from '../ui/WSortHead.vue'
 import WBackLink from '../ui/WBackLink.vue'
-import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, SAMPLE_MIN_RUNS } from './runs'
+import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, worthWithout, SAMPLE_MIN_RUNS } from './runs'
 import { kitPrice } from './run-kit'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
@@ -432,7 +432,7 @@ function sampleTextOf (runs: number, profit: number, t: TopDrop | null, s: Small
   const parts: string[] = []
   if (s.few) parts.push(`Only ${runs} ${u}: per ${one} can swing a lot. Over ${SAMPLE_MIN_RUNS} reads steadier.`)
   if (s.share != null && t) parts.push(`Your best drop is ${Math.round(s.share * 100)}% of the profit.`)
-  if (t && runs > 0) parts.push(`Without your best drop (${t.name}, ${amountU(t.chaos)}): ${signed((profit - t.chaos) / runs)}${props.divine ? ' div' : 'c'} a ${one}.`)
+  if (worthWithout(t, profit) && runs > 0) parts.push(`Without your best drop (${t.name}, ${amountU(t.chaos)}): ${signed((profit - t.chaos) / runs)}${props.divine ? ' div' : 'c'} a ${one}.`)
   return parts.join(' ')
 }
 const sampleText = computed(() => totals.value && sample.value ? sampleTextOf(totals.value.runs, totals.value.profitChaos, top.value, sample.value) : '')
@@ -604,7 +604,7 @@ const COLUMNS: Array<{ id: CompareSort, label: string, tip: string }> = [
   { id: 'perMap', label: 'Per map', tip: 'Best per map or fight first' },
   { id: 'perHour', label: 'Per hour', tip: 'Best per hour first' },
   { id: 'cost', label: 'Cost', tip: 'Cost a map: typed costs plus maps, scarabs and fragments used up. Cheapest first' },
-  { id: 'noTop', label: 'Per map, no best drop', tip: 'Per map with the run\'s single biggest drop taken out (currency and map costs aren\'t drops), so one lucky drop doesn\'t decide it. The drop shows under the number. Best first' }
+  { id: 'noTop', label: 'Per map, no best drop', tip: 'Per map with the run\'s single biggest drop taken out (currency and plain maps aren\'t drops), so one lucky drop doesn\'t decide it. The drop shows under the number. Best first' }
 ]
 const byName = shallowRef(false)
 const SHOW_PAST: Array<{ value: string, label: string, attrs?: Record<string, string> }> = [{ value: 'run', label: 'Each run' }, { value: 'name', label: 'By strategy', attrs: { 'data-by-strategy': '' } }]

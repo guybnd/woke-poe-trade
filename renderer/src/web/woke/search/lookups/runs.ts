@@ -3,7 +3,7 @@
 // "strategy", "compare runs" or a run's name answers.
 import { formatDuration } from '../../ui/format'
 import { NET_WORTH_TYPE } from '../../net-worth/widget'
-import { runPerHour, smallSample } from '../../net-worth/runs'
+import { runPerHour, smallSample, worthWithout } from '../../net-worth/runs'
 import type { LastRun, RunBoard, RunGlance } from '../../net-worth/runs'
 import type { RateTime } from '../../shared/rate-time'
 import type { Lookup, LookupRow } from './types'
@@ -116,7 +116,7 @@ export function runsLookup (run: RunGlance | null, time: RateTime = 'play', boar
       ...(craft ? [] : [{ label: `Per ${unit}`, value: runs ? amount(run.profitChaos / runs, divine) : '—', dim: !runs }]),
       { label: 'Per hour', value: perHour != null ? amount(perHour, divine, '/h') : 'under 10 min', dim: perHour == null },
       ...(craft ? [] : [{ label: `Cost per ${unit}`, value: run.costPerMapChaos != null ? amount(run.costPerMapChaos, divine).replace(/^[+−]/, '') : '—', dim: run.costPerMapChaos == null }]),
-      ...(run.top && runs && !craft ? [{ label: `Per ${unit} without ${run.top.name}`, value: amount((run.profitChaos - run.top.chaos) / runs, divine) }] : []),
+      ...(worthWithout(run.top ?? null, run.profitChaos) && runs && !craft ? [{ label: `Per ${unit} without ${run.top!.name}`, value: amount((run.profitChaos - run.top!.chaos) / runs, divine) }] : []),
       { label: 'Running', value: formatDuration(Math.max(0, ctx.now - run.startAt)) }
     ]
     return [{

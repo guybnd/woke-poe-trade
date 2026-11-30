@@ -57,10 +57,13 @@ const props = defineProps<{
   // Who the change is for: "Chaos Orb only", "every item in Orbs".
   scope: string
   backTo: string
+  // The look as it will really be, when that isn't just base + look (a
+  // section's colour tints its steps rather than replacing them).
+  after?: StylePatch
 }>()
 const emit = defineEmits<{ patch: [p: StylePatch], reset: [] }>()
 
-const shown = computed<StylePatch>(() => ({ ...props.base, ...props.look }))
+const shown = computed<StylePatch>(() => props.after ?? { ...props.base, ...props.look })
 const changed = computed(() => !!props.look && Object.keys(props.look).length > 0)
 const COLOURS = [
   { key: 'text', short: 'Text', title: 'Text colour' },
