@@ -29,7 +29,7 @@ export const FILTER_TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'steps',
     title: 'Steps',
-    target: ['[data-loot-all-prices]', '[data-loot-all] [data-currency-ruler]'],
+    target: ['[data-loot-all] [data-currency-ruler]', '[data-loot-all-open]'],
     text: ['Small, Normal, Decent, Big, Tink. Each is bigger and louder. Decent and up get a beam.']
   },
   {

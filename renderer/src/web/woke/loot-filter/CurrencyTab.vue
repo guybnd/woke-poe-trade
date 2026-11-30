@@ -10,7 +10,7 @@
       <span v-if="!statusOk" class="w-faint text-xs">{{ statusText }}</span>
       <span class="flex-1" />
       <span v-if="kind === 'uniques' && c.slotV !== 1" :class="$style.minLab" data-loot-size-cut :title="`Big uniques count part of their price: 2x2 75%, 2x3 60%, 2x4 50%. Chase and Always sections skip it. ${eff.sizeOn ? 'On' : 'Off'} now.`">Size cut
-        <StateChip :model-value="c.sizeCut ?? 'auto'" :options="SIZE_CUTS" title="Size cut" dflt="auto" @update:model-value="v => c.sizeCut = v === 'auto' ? undefined : v as 'on' | 'off'" /></span>
+        <StateChip :model-value="c.sizeCut ?? 'auto'" :options="SIZE_CUTS" :title="`Size cut (${eff.sizeOn ? 'on' : 'off'} now)`" dflt="auto" @update:model-value="v => c.sizeCut = v === 'auto' ? undefined : v as 'on' | 'off'" /></span>
       <WButton v-if="changed" size="sm" variant="ghost" icon="fas fa-undo" aria-label="Defaults" title="Defaults: min price, step prices and section price bias back to the start. Your item edits stay" data-loot-defaults @click="reset" />
     </div>
 
@@ -64,7 +64,7 @@
     <div v-if="kind !== 'gold'" :class="$style.pageCard" data-currency-page-ruler>
       <!-- The page's name sits on its bar's line, the how-to in its hover (Guy 2026-11-30). -->
       <span :class="$style.ownHead" :data-currency-page-own="pageCustom ? 'custom' : 'all'">
-        <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${KIND_NAME[kind]} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" aria-label="custom" /></b>
+        <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${KIND_NAME[kind]} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" role="img" aria-label="custom" /></b>
         <span :class="$style.pageActs">
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
         <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's step prices`" :aria-label="`${PAGE_LABEL} back to All loot's step prices`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
@@ -439,7 +439,7 @@ function biasText (m: number | undefined) {
 }
 
 const query = ref('')
-const only = ref<'all' | 'shown' | 'hidden' | 'edited' | 'biased'>('all')
+const only = ref<'all' | 'shown' | 'hidden' | 'edited'>('all')
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
   return rows.value.filter(r =>
@@ -447,8 +447,7 @@ const visible = computed(() => {
     (only.value === 'all' ||
       (only.value === 'shown' && r.shows) ||
       (only.value === 'hidden' && !r.shows) ||
-      (only.value === 'edited' && r.edited) ||
-      (only.value === 'biased' && r.bias)))
+      (only.value === 'edited' && r.edited)))
 })
 
 const groups = computed(() => CATS.value.map(cat => {
@@ -876,6 +875,7 @@ function chaosText (v: number): string {
 .minLab { color: #e2d3ad; font-size: var(--w-fs-sm); }
 .palBtn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; color: var(--w-dim); border-radius: var(--w-r-sm); cursor: pointer; }
 .palBtn:hover, .palBtn:focus-within { color: var(--w-accent); background: var(--w-panel); }
+.palBtn:focus-within { outline: 1px solid var(--w-accent); }
 .palBtn select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .customDot { display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--w-accent); vertical-align: middle; }
 .catSample { display: inline-flex; pointer-events: none; }
