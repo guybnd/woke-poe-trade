@@ -1,0 +1,22 @@
+Item Class: Bucklers
+Rarity: Rare
+Rune Guard
+Ornate Buckler
+--------
+Block chance: 20%
+Evasion Rating: 412 (augmented)
+--------
+Requires: Level 70, 120 Dex
+--------
+Sockets: S
+--------
+Item Level: 82
+--------
+Grants Skill: Parry
+--------
+{ Prefix Modifier "Elegant" (Tier: 1) — Defences, Evasion }
+120(110-129)% increased Evasion Rating
+{ Prefix Modifier "Vigorous" (Tier: 1) — Life }
++120(110-124) to maximum Life
+{ Suffix Modifier "of the Ice" (Tier: 2) — Elemental, Cold, Resistance }
++34(31-35)% to Cold Resistance

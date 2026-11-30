@@ -1,0 +1,28 @@
+Item Class: Spears
+Rarity: Rare
+Agony Impaler
+Spiked Spear
+--------
+Quality: +20% (augmented)
+Physical Damage: 140-234 (augmented)
+Critical Hit Chance: 6.50%
+Attacks per Second: 1.60 (augmented)
+--------
+Requires: Level 78, 89 Str, 160 Dex
+--------
+Sockets: S S
+--------
+Item Level: 81
+--------
+Grants Skill: Spear Throw
+--------
+{ Prefix Modifier "Merciless" (Tier: 1) — Damage, Physical, Attack }
+177(170-179)% increased Physical Damage
+{ Prefix Modifier "Flaring" (Tier: 2) — Damage, Physical, Attack }
+Adds 30(27-40) to 58(47-71) Physical Damage
+{ Suffix Modifier "of Infamy" (Tier: 1) — Attack, Speed }
+24(23-25)% increased Attack Speed
+{ Suffix Modifier "of the Assassin" (Tier: 1) — Attack, Critical }
++4.80(4.51-5)% to Critical Hit Chance
+--------
+Corrupted

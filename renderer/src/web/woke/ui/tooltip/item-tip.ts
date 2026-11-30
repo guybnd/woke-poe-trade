@@ -5,7 +5,7 @@
 // `type` is the poe.ninja row type; leave it out and it's worked out from the
 // name. The text loads from public/data/tips on the first hover.
 import type { ObjectDirective } from 'vue'
-import { ITEM_BY_REF } from '@/assets/data'
+import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, randomDropsFirst, tieredMapBase } from './tip-content'
@@ -69,6 +69,9 @@ onSharedDataChange(() => {
 })
 
 function loadFile (file: keyof TipPack): Promise<void> {
+  // woke: data/tips is PoE 1's; in PoE 2 every file reads as missing, so
+  // nothing (the price check's related items, card drops) shows PoE 1 text.
+  if (isPoe2Data()) return Promise.resolve()
   let job = loading.get(file)
   if (!job) {
     const mine = generation
@@ -210,6 +213,12 @@ async function beastTip (ref: ItemTipRef): Promise<{ model: TipModel, market: Ti
 }
 
 async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, market: TipMarket | null, uniques?: TipBaseUnique[], effects?: TipEffect[] }> {
+  // woke: PoE 2's text comes from its wiki pack (poe2/tip.ts), never PoE 1's.
+  if (isPoe2Data()) {
+    const kind: TipKind = ref.type?.startsWith('Unique') ? 'unique' : kindOfName(ref.name)
+    const { loadPoe2Tip } = await import('./poe2/tip')
+    return { model: await loadPoe2Tip(ref.name, kind), market: marketFor(ref, kind) }
+  }
   if (ref.type === 'Viscera') return visceraTip(ref)
   if (ref.type === 'Beast') return beastTip(ref)
   const listed = ref.uniques?.()

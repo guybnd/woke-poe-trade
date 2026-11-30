@@ -59,8 +59,11 @@ export const KNOWN_STRATS = ['select', 'trivial-merge', 'percent-merge', 'flag-m
  */
 export function flattenStats (ndjson) {
   const out = []
-  for (const line of ndjson.split('\n')) {
+  for (let line of ndjson.split('\n')) {
     if (!line) continue
+    // EE2 writes "ids": null for lines the trade site can't search (a
+    // Logbook's faction, "Grants Skill: Parry"); every reader expects an object.
+    line = line.replace(/"ids":null/g, '"ids":{}')
     const o = JSON.parse(line)
     if (!('stats' in o)) { out.push(line); continue }
     if (o.resolve.strat === 'filter') {

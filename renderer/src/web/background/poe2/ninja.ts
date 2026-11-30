@@ -13,7 +13,7 @@ import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-d
 // 20)", the name the game gives them) and lineage supports by name. Cut skill
 // gems have no poe.ninja price.
 export const POE2_EXCHANGE_TYPES = [
-  'Currency', 'Fragments', 'Runes', 'Essences', 'Omen', 'SoulCores', 'Abyss', 'UncutGems',
+  'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
   'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
 ]
 
