@@ -104,7 +104,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
 
   // APT features: only their hotkeys can be switched off.
   { id: 'apt-price-check', name: 'Price check hotkeys', description: 'Check an item under the cursor', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-coins', currency: 'chaos' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
-  { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'] }
+  { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] }
 ])
 
 // Retired for now (Guy, Nov 2026): kept off every list (launcher, dock,
@@ -241,6 +241,9 @@ export function limitModules (allowed: (def: ModuleDef) => boolean) {
     removeModule(m.id)
   }
 }
+
+// False for a tool the current game doesn't have (game.ts).
+export function isModuleAllowed (id: string): boolean { return !allowedIds || allowedIds.has(id) }
 
 export function addModule (def: ModuleDef, after?: string) {
   if (MODULES.some(m => m.id === def.id) || !moduleAllowed(def)) return

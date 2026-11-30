@@ -11,7 +11,7 @@
       <span :class="$style.strict" data-gear-strictness data-goto-spot="gear-strictness">
         <StrictnessSlider :store="store" :config="config" />
         <span :class="$style.bias" data-gear-line-bias :title="`The line is ${pointsText(needPoints)} at ${LEVEL_NAMES[lineLevel]}: where Strictness puts it${lineBias ? `, ${pointsText(lineBias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ lineBias ? ` ${pointsText(lineBias)}` : '' }}</span>
-        <button v-if="lineBias" type="button" :class="$style.ib" aria-label="Gear line back to where Strictness puts it" title="Gear line back to where Strictness puts it" @click="setLine(w, STAGE_NEED[lineLevel], lineLevel)"><i class="fas fa-rotate-left" /></button>
+        <button v-if="lineBias" type="button" :class="$style.ib" aria-label="Gear line back to where Strictness puts it" title="Gear line back to where Strictness puts it" @click="w.need = GEAR_NEED_DEFAULT; w.lineV = 1"><i class="fas fa-rotate-left" /></button>
       </span>
       <span class="flex-1" />
       <button type="button" :class="[$style.ib, { [$style.on]: panel === 'looks' }]" :aria-pressed="panel === 'looks'" aria-label="Looks" :title="`Looks: ${lookSummary}`" @click="panel = panel === 'looks' ? 'score' : 'looks'"><i class="fas fa-palette" /></button>
@@ -45,84 +45,108 @@
       </div>
       <RareLegend v-else-if="panel === 'legend'" :look="w.look" :bases="bases" :swatch="LOOK_SWATCH" />
 
+      <!-- Guy 2026-11-30: the sections on top, every mark that competes in one box under them. -->
       <div v-else :class="$style.cards">
-        <div :class="$style.col">
-          <div :class="$style.card">
-            <h4 :class="$style.head" title="How good the base is. Set a base's rank in Base ranks, or on a test drop."><i class="fas fa-shield-halved" /> Base rank
-              <button v-if="ownRanks.length" type="button" :class="$style.count" :title="`Ranks you set: ${ownRanks.map(r => `${r.name} ${RANK_TEXT[r.from]} → ${RANK_TEXT[r.to]}`).join(', ')}. Click to open Base ranks.`" @click="emit('open-ranks')"><i class="fas fa-user" /> {{ ownRanks.length }}</button>
-            </h4>
-            <ScoreRow v-for="r in rowsOf('rank')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-            <div v-if="ownRanks.length" :class="$style.ownRanks" data-weights-own-ranks>
-              <span v-for="r in ownRanks" :key="r.name" v-item-tip="{ name: r.name }" :class="$style.ownRank">
-                {{ r.name }} <span class="w-faint">{{ RANK_TEXT[r.from] }} →</span> <b>{{ RANK_TEXT[r.to] }}</b>
-                <button type="button" :class="$style.chipX" :aria-label="`Back to the filter's rank for ${r.name}`" @click="setRank(r.name, null)"><i class="fas fa-xmark" /></button>
-              </span>
-              <button type="button" :class="$style.chipX" aria-label="All bases back to the filter's ranks" title="All bases back to the filter's ranks" @click="w.ranks = {}"><i class="fas fa-rotate-left" /></button>
+        <div :class="$style.top4">
+          <div :class="$style.col">
+            <div :class="$style.card">
+              <h4 :class="$style.head" title="How good the base is. Set a base's rank in Base ranks, or on a test drop."><i class="fas fa-shield-halved" /> Base rank
+                <button v-if="ownRanks.length" type="button" :class="$style.count" :title="`Ranks you set: ${ownRanks.map(r => `${r.name} ${RANK_TEXT[r.from]} → ${RANK_TEXT[r.to]}`).join(', ')}. Click to see them in Base ranks.`" data-weights-own-ranks @click="emit('open-ranks')"><i class="fas fa-user" /> {{ ownRanks.length }}</button>
+              </h4>
+              <ScoreRow v-for="r in rowsOf('rank')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            </div>
+            <div :class="$style.card">
+              <h4 :class="$style.head"><WIcon item="Regal Orb" size="sm" /> Rarity</h4>
+              <ScoreRow v-for="r in rowsOf('rarity')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
             </div>
           </div>
-          <div :class="$style.card">
-            <h4 :class="$style.head"><i class="fas fa-star" /> Rarity</h4>
-            <ScoreRow v-for="r in rowsOf('rarity')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-          </div>
-          <div :class="$style.card">
-            <h4 :class="$style.head"><i class="fas fa-signal" /> Item level</h4>
-            <ScoreRow v-for="r in rowsOf('ilvl')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-          </div>
-        </div>
-
-        <div :class="$style.col">
-          <div :class="$style.card">
-            <h4 :class="$style.head" title="NeverSink's tier for the base and item level"><i class="fas fa-gem" /> Drop tier</h4>
-            <div :class="$style.tierGrid">
-              <span />
-              <span v-for="n in 5" :key="n" :class="$style.tierHead" :title="n === 1 ? 'No drop tier: the label shows no tier' : `Tier ${n}`">{{ n === 1 ? 'None' : `T${n}` }}</span>
-              <template v-for="tr in TIER_ROWS" :key="tr.label">
-                <span :class="$style.tierLabel" :style="{ color: tr.colour }">{{ tr.label }}</span>
-                <span v-for="k in tr.keys" :key="k" :class="[$style.tierCell, { [$style.neg]: ptsOf(k) < 0, [$style.zero]: Math.round(ptsOf(k)) === 0 }]" :title="`${tr.label}, ${WEIGHT_LABEL[k]}`">
-                  <ClickNum :value="Math.round(ptsOf(k))" signed clearable :step="1" :label="`Points for ${tr.label} ${WEIGHT_LABEL[k]}`" @set="n => setPts(k, n)" @clear="clearPts(k)" />
-                </span>
-              </template>
+          <div :class="$style.col">
+            <div :class="$style.card">
+              <h4 :class="$style.head"><WIcon item="Orb of Alchemy" size="sm" /> Item level</h4>
+              <ScoreRow v-for="r in rowsOf('ilvl')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            </div>
+            <div :class="$style.card">
+              <h4 :class="$style.head"><i class="fas fa-table-cells-large" /> Size and age</h4>
+              <ScoreRow v-for="r in rowsOf('size')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
             </div>
           </div>
-          <div :class="$style.card">
-            <h4 :class="$style.head"><i class="fas fa-table-cells-large" /> Size and age</h4>
-            <ScoreRow v-for="r in rowsOf('size')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+          <div :class="$style.col">
+            <div :class="$style.card">
+              <h4 :class="$style.head" title="NeverSink's tier for the base and item level"><WIcon item="Chaos Orb" size="sm" /> Drop tier</h4>
+              <div :class="$style.tierGrid">
+                <span />
+                <span v-for="n in 5" :key="n" :class="$style.tierHead" :title="n === 1 ? 'No drop tier: the label shows no tier' : `Tier ${n}`">{{ n === 1 ? 'None' : `T${n}` }}</span>
+                <template v-for="tr in TIER_ROWS" :key="tr.label">
+                  <span :class="$style.tierLabel" :style="{ color: tr.colour }">{{ tr.label }}</span>
+                  <span v-for="k in tr.keys" :key="k" :class="[$style.tierCell, { [$style.neg]: ptsOf(k) < 0, [$style.zero]: Math.round(ptsOf(k)) === 0 }]" :title="`${tr.label}, ${WEIGHT_LABEL[k]}`">
+                    <ClickNum :value="Math.round(ptsOf(k))" signed clearable :step="1" :label="`Points for ${tr.label} ${WEIGHT_LABEL[k]}`" @set="n => setPts(k, n)" @clear="clearPts(k)" />
+                  </span>
+                </template>
+              </div>
+            </div>
+            <div :class="$style.card">
+              <h4 :class="$style.head"><WIcon item="Vaal Orb" size="sm" /> Corruption</h4>
+              <ScoreRow v-for="r in CORR_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            </div>
           </div>
-          <div :class="$style.card">
-            <h4 :class="$style.head"><i class="fas fa-droplet" /> Corruption</h4>
-            <ScoreRow v-for="r in CORR_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-          </div>
-          <div :class="$style.card" data-goto-spot="id-mods">
-            <h4 :class="$style.head" title="Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower." data-weights-id-note>
-              <i class="fas fa-scroll" /> Identified mods
-            </h4>
-            <ScoreRow v-for="r in rowsOf('idmods')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+          <div :class="$style.col">
+            <div :class="$style.card" data-goto-spot="id-mods">
+              <h4 :class="$style.head" title="Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower." data-weights-id-note><WIcon item="Scroll of Wisdom" size="sm" /> Identified mods</h4>
+              <ScoreRow v-for="r in rowsOf('idmods')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            </div>
+            <div :class="$style.card" data-gear-cases="kinds">
+              <h4 :class="$style.head" title="Not rare gear: their points are their whole score"><WIcon item="Thief's Trinket" size="sm" /> Item kinds</h4>
+              <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+            </div>
           </div>
         </div>
 
         <!-- The marks compete: a drop with several scores only its biggest, and none on corrupted or mirrored gear. -->
-        <div :class="[$style.col, $style.marks]" data-gear-marks>
+        <div :class="$style.marks" data-gear-marks>
           <div :class="$style.marksHead" title="A drop with several of these scores only its biggest. None count on corrupted or mirrored gear."><i class="fas fa-star" /> Best one counts</div>
-          <div :class="$style.card">
-            <h4 :class="$style.head"><i class="fas fa-wand-sparkles" /> Special</h4>
-            <ScoreRow v-for="r in SPECIAL_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-          </div>
-          <div :class="$style.card" data-gear-quality>
-            <h4 :class="$style.head" title="Points for each % of quality over 20: in order, each at least the one before. Empty a box for the one before's value."><i class="fas fa-arrow-up" /> Quality</h4>
-            <div :class="[$style.tierGrid, $style.qualGrid]">
-              <span v-for="k in QUAL_KEYS" :key="k" :class="$style.tierHead">{{ WEIGHT_LABEL[k].replace('%', '') }}</span>
-              <span v-for="k in QUAL_KEYS" :key="k + 'v'" :class="[$style.tierCell, { [$style.neg]: ptsOf(k) < 0, [$style.zero]: Math.round(ptsOf(k)) === 0 }]" :title="`Quality ${WEIGHT_LABEL[k]}`">
-                <ClickNum :value="Math.round(ptsOf(k))" signed clearable :step="1" :label="`Points for quality ${WEIGHT_LABEL[k]}`" @set="n => setPts(k, n)" @clear="clearPts(k)" />
-              </span>
+          <div :class="$style.col">
+            <div :class="$style.card">
+              <h4 :class="$style.head"><WIcon item="Fracturing Orb" size="sm" /> Special</h4>
+              <ScoreRow v-for="r in SPECIAL_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            </div>
+            <div :class="$style.card" data-gear-quality>
+              <h4 :class="$style.head" title="Points for each % of quality over 20: in order, each at least the one before. Empty a box for the one before's value."><WIcon item="Blacksmith's Whetstone" size="sm" /> Quality</h4>
+              <div :class="[$style.tierGrid, $style.qualGrid]">
+                <span v-for="k in QUAL_KEYS" :key="k" :class="$style.tierHead">{{ WEIGHT_LABEL[k].replace('%', '') }}</span>
+                <span v-for="k in QUAL_KEYS" :key="k + 'v'" :class="[$style.tierCell, { [$style.neg]: ptsOf(k) < 0, [$style.zero]: Math.round(ptsOf(k)) === 0 }]" :title="`Quality ${WEIGHT_LABEL[k]}`">
+                  <ClickNum :value="Math.round(ptsOf(k))" signed clearable :step="1" :label="`Points for quality ${WEIGHT_LABEL[k]}`" @set="n => setPts(k, n)" @clear="clearPts(k)" />
+                </span>
+              </div>
             </div>
           </div>
-          <div :class="$style.card">
-            <h4 :class="$style.head"><i class="fas fa-link" /> Sockets</h4>
-            <ScoreRow v-for="r in rowsOf('links')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+          <div :class="$style.col">
+            <div :class="$style.card">
+              <h4 :class="$style.head"><WIcon item="Orb of Fusing" size="sm" /> Sockets</h4>
+              <ScoreRow v-for="r in rowsOf('links')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+            </div>
+            <div :class="[$style.card, $style.legacy]">
+              <h4 :class="$style.head" title="Marks from past leagues: still scored when one drops"><WIcon item="Simulacrum Splinter" size="sm" /> Legacy</h4>
+              <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+              <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+            </div>
           </div>
-          <div :class="[$style.card, $style.legacy]">
-            <h4 :class="$style.head" title="Marks from past leagues: still scored when one drops"><i class="fas fa-clock-rotate-left" /> Legacy</h4>
-            <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
+          <div :class="$style.col">
+            <!-- Special gear's rows, as points on this line (Guy's S5): off has no rule, the pin always shows. -->
+            <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
+              <h4 :class="$style.head" title="Veiled, temple, Delve, beast and mercenary mods"><WIcon item="Veiled Chaos Orb" size="sm" /> League mods</h4>
+              <div :class="$style.sub" style="color: #00f0be"><WIcon item="Veiled Chaos Orb" size="sm" /> Veiled</div>
+              <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <div :class="$style.sub"><i class="fas fa-sitemap" /> Temple</div>
+              <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <div :class="$style.sub"><WIcon item="Pristine Fossil" size="sm" /> Delve, beasts, mercenaries</div>
+              <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+            </div>
+          </div>
+          <div :class="$style.col">
+            <div :class="$style.card" data-gear-cases="more">
+              <h4 :class="$style.head" title="Special gear's rules for fractured, corrupted, enchanted and influenced gear"><WIcon item="Vaal Orb" size="sm" /> More special gear</h4>
+              <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+            </div>
           </div>
         </div>
       </div>
@@ -182,13 +206,15 @@ import { GEAR_STEP_CSS } from './step-css'
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
 import { computed, ref, shallowRef, watch } from 'vue'
-import { WInfo, WToggle, vItemTip } from '../ui'
+import { WIcon, WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
 import RareLegend from './RareLegend.vue'
 import ClickNum from './ClickNum.vue'
 import ScoreRow from './ScoreRow.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
+import { SPECIAL_ROWS as SPECIAL_ROWS_ALL, casePts } from './special-gear'
+import type { SpecialRow } from './special-gear'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { LEVEL_NAMES } from './strictness'
 import { LOOK_SWATCH } from './look-swatch'
@@ -198,7 +224,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, STAGE_NEED, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, needAt, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_LADDER, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -221,7 +247,7 @@ const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fr
 // line at Strict, so they stay a bias over Strictness.
 const lineLevel = computed(() => props.store.lineLevel.value)
 const wl = computed(() => withLine(w.value, lineLevel.value))
-const lineBias = computed(() => Math.round(points(needAt(wl.value.need, lineLevel.value)) - points(STAGE_NEED[3])))
+const lineBias = computed(() => Math.round(points(w.value.need) - points(GEAR_NEED_DEFAULT)))
 const needPoints = computed({
   get: () => points(wl.value.need),
   set: (p: number) => { if (Number.isFinite(p)) setLine(w.value, clampNeed(p), lineLevel.value) }
@@ -240,10 +266,11 @@ const pile = computed(() => samplePile(bases.value))
 const drag = ref<{ key: number, p: number } | null>(null)
 const view = computed(() => {
   const need = wl.value.need
-  const loud = [...w.value.loud]
+  const loud = [...wl.value.loud]
   const d = drag.value
   if (!d) return { need, loud }
-  if (d.key === 0) return { need: clampNeed(d.p), loud }
+  // Where Small is hidden the line never goes under Normal.
+  if (d.key === 0) return { need: GEAR_LADDER[Math.max(0, Math.min(6, Math.round(lineLevel.value)))][0] == null ? Math.max(clampNeed(d.p), loud[0]) : clampNeed(d.p), loud }
   loud[d.key - 1] = clampLoud(d.key - 1, d.p)
   return { need, loud }
 })
@@ -435,23 +462,21 @@ const RULER_NAMES = ['Hidden', 'Small', 'Normal', 'Big', 'Beam'] as const
 const rulerStarts = computed(() => [points(view.value.need), ...loudAt(view.value.need, view.value.loud).map(points)].map(p => Math.round(p)))
 const pileShares = computed(() => pileSteps.value.map(pct))
 const handleTitles = computed(() => {
-  const eff = loudAt(wl.value.need, w.value.loud)
+  const eff = loudAt(wl.value.need, wl.value.loud)
   return [
     'Drops under the line are hidden. Drag it to set the Gear line over Strictness; the Strictness slider still moves it.',
-    ...LOUD_NAMES.map((name, i) => `Drops scoring ${pointsText(points(eff[i]))} or more show as ${name}${eff[i] > w.value.loud[i] ? `: held at least 10 points over ${i ? LOUD_NAMES[i - 1] : 'the line'}, so the quieter look stays` : ''}`)
+    ...LOUD_NAMES.map((name, i) => `Drops scoring ${pointsText(points(eff[i]))} or more show as ${name}${eff[i] > wl.value.loud[i] ? `: held at ${i ? LOUD_NAMES[i - 1] : 'the line'}, so ${i ? `there's no ${LOUD_NAMES[i - 1]}` : 'nothing shows Small'}` : ''}`)
   ]
 })
 function clampLoud (key: number, p: number) {
-  const l = w.value.loud
+  const l = wl.value.loud
   const lo = key > 0 ? l[key - 1] : NEED_MIN
   const hi = key < 2 ? l[key + 1] : NEED_MAX * 64
   return Math.min(hi, Math.max(lo, Number(fromPoints(p).toPrecision(4))))
 }
 function setHandle (key: number, p: number) {
   if (key === 0) { needPoints.value = p; return }
-  const l = [...w.value.loud]
-  l[key - 1] = clampLoud(key - 1, p)
-  w.value.loud = l
+  setLoud(w.value, key - 1, clampLoud(key - 1, p), lineLevel.value)
 }
 // While a handle is dragged only the ruler and its shares move.
 function previewHandle (key: number | null, p: number) { drag.value = key == null ? null : { key, p } }
@@ -510,6 +535,33 @@ const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? [])
 // The marks that compete (weights.ts MARKS), as Special and Sockets; past
 // leagues' marks fold under Legacy. Mirrored always counts: with Corruption.
 const SPECIAL_ROWS = pick(['fract', 'abyss', 'strand', 'ench', 'infl', 'eld'])
+// Special gear's rows as special cases (Guy's S5), by card. Names stay the
+// rows' own (your edits are kept by name); a subhead shortens them.
+const CASE_ICON: Record<string, [string, string]> = { sgveil: ['fas fa-wand-sparkles', '#00f0be'], sgmods: ['fas fa-crown', '#82e696'], sgvar: ['fas fa-bolt', '#96beff'], sginfl: ['fas fa-crown', '#c8a0ff'], sgclass: ['fas fa-star', '#ffaa5a'], sgshroud: ['fas fa-circle-dot', '#e6b478'], sgidol: ['fas fa-circle-dot', '#e6b478'] }
+const CASE_ART: Record<string, string> = { sgveil: 'Veiled Chaos Orb', sginfl: "Awakener's Orb", sgidol: 'Minor Idol', sgshroud: 'Enshrouded Quiver' }
+const caseArt = (r: SpecialRow): string | undefined => /Trinket/.test(r.name) ? "Thief's Trinket" : /Fishing/.test(r.name) ? 'Fishing Rod' : /Relic/.test(r.name) ? 'Urn Relic' : /Delve/.test(r.name) ? 'Pristine Fossil' : /Haunted/.test(r.name) ? 'Stygian Vise' : /corrupt/i.test(r.name) ? 'Vaal Orb' : /Enchanted|Anointed/.test(r.name) ? 'Golden Oil' : /Fractured/.test(r.name) ? 'Fracturing Orb' : /Abyss/.test(r.name) ? 'Murderous Eye Jewel' : /Synthesised/.test(r.name) ? 'Simulacrum Splinter' : /Beast/.test(r.name) ? 'Bestiary Orb' : CASE_ART[r.cat]
+const shortOf = (n: string) => n.replace(/^Temple /, '').replace(/ with a (veiled|temple) mod$/, '').replace(/^Veiled /, '').replace(/^(Beast|Mercenary) mods(: | on )/, '$1: ')
+const caseList = (f: (r: SpecialRow) => boolean) => SPECIAL_ROWS_ALL.filter(f).map(r => ({ ...r, short: shortOf(r.name) }))
+const HAUNTED = (r: SpecialRow) => /Haunted/.test(r.name)
+const CASES = {
+  veiled: caseList(r => r.cat === 'sgveil'),
+  temple: caseList(r => r.cat === 'sgmods' && /temple|Temple/.test(r.name)),
+  league: caseList(r => r.cat === 'sgmods' && !/temple|Temple/.test(r.name) && !HAUNTED(r)),
+  kinds: caseList(r => r.cat === 'sgclass' || r.cat === 'sgshroud'),
+  legacy: caseList(r => r.cat === 'sgidol' || HAUNTED(r)),
+  more: caseList(r => r.cat === 'sgvar' || r.cat === 'sginfl')
+}
+const cur = computed(() => props.config.presets.currency)
+const casePtsOf = (r: SpecialRow) => casePts(r, w.value.cases, cur.value.items[r.name]?.step)
+function caseProps (r: SpecialRow) {
+  const [icon, color] = CASE_ICON[r.cat] ?? ['fas fa-star', 'var(--w-dim)']
+  return { art: caseArt(r), k: r.name, label: r.name, pts: casePtsOf(r), icon, color, pinnable: true, pinned: !!w.value.caseAlways?.includes(r.name), off: !!w.value.caseOff?.includes(r.name), mark: true, title: `${r.name}: its points on this line set its step. Off: no rule, the rest decides.` }
+}
+function setCase (name: string, p: number) { w.value.cases = { ...w.value.cases, [name]: Math.max(-99, Math.min(300, Math.round(p))) } }
+function toggleCase (list: 'caseOff' | 'caseAlways', name: string) {
+  const a = w.value[list] ?? []
+  w.value[list] = a.includes(name) ? a.filter(x => x !== name) : [...a, name]
+}
 const QUAL_KEYS = rowsOf('quality').map(r => r.key)
 const LEGACY_ROWS = pick(['synth', 'cruc', 'fated'])
 const CORR_ROWS = pick(['cp', 'ci', 'dc', 'mirr'])
@@ -529,9 +581,11 @@ function setPts (k: WeightKey, p: number) {
   const m = p <= PTS_FLOOR ? 0 : Number(fromPoints(p).toPrecision(4))
   w.value.mult[k] = Math.min(hi, Math.max(lo, m))
 }
+// Game art per row (Guy 2026-11-30: thematic PoE art, not font icons).
+const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Murderous Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: 'Simulacrum Splinter', links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
-  return { k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key), pinned: w.value.always.includes(r.key), title: moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
+  return { art: ROW_ART[r.key], k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key), pinned: w.value.always.includes(r.key), title: moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
 }
 const isOff = (k: WeightKey) => !!w.value.off?.includes(k)
 // A row's icon turns it off (it counts as nothing; a mark has no rules) and on.
@@ -565,7 +619,7 @@ function togglePin (key: WeightKey) {
 
 const changed = computed(() => {
   const d = defaultWeights()
-  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
+  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || Object.keys(w.value.cases ?? {}).length > 0 || (w.value.caseOff?.length ?? 0) > 0 || (w.value.caseAlways?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
 })
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
@@ -633,6 +687,9 @@ function reset () {
   Object.assign(w.value.mult, d.mult)
   w.value.always = []
   w.value.off = []
+  w.value.cases = {}
+  w.value.caseOff = []
+  w.value.caseAlways = []
   w.value.loud = [...d.loud]
 }
 </script>
@@ -660,7 +717,9 @@ function reset () {
 /* the preview sits on the stage, outside the scrolling cards, so it never scrolls with them */
 .stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
-.cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; align-items: start; }
+.cards { display: flex; flex-direction: column; gap: 6px; }
+.top4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-items: start; }
+.sub { display: flex; align-items: center; gap: 5px; padding: 2px 8px 0; font-size: var(--w-fs-xs); font-variant: small-caps; color: #82e696; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.22); padding-bottom: 2px; }
 .head {
@@ -668,12 +727,12 @@ function reset () {
   font: inherit; font-size: var(--w-fs-xs); color: var(--w-gold-hi, #e6c98a); text-align: left; font-variant: small-caps;
   border: 0; border-bottom: 1px solid var(--w-line); background: linear-gradient(rgba(255, 255, 255, 0.04), transparent);
 }
-.head > i:first-child { color: var(--w-accent, #c8a565); font-size: calc(11px * var(--w-text-scale, 1)); }
+.head > i:first-child, .sub > i { color: var(--w-accent, #c8a565); font-size: calc(11px * var(--w-text-scale, 1)); }
 .chev { margin-left: auto; color: var(--w-faint); font-size: calc(11px * var(--w-text-scale, 1)); }
 .count { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: calc(11px * var(--w-text-scale, 1)); line-height: 1.4; font-variant: normal; }
 button.count { cursor: pointer; margin-left: auto; }
 button.count:hover { color: var(--w-fg); }
-.marks { position: relative; padding: 18px 5px 5px; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
+.marks { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-items: start; padding: 18px 5px 5px; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
 .marksHead { position: absolute; top: 2px; left: 8px; display: flex; align-items: center; gap: 5px; font-size: calc(11px * var(--w-text-scale, 1)); font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); cursor: default; }
 .marksHead > i { font-size: calc(11px * var(--w-text-scale, 1)); }
 .legacy { opacity: 0.8; }
@@ -684,8 +743,6 @@ button.count:hover { color: var(--w-fg); }
 .tierCell { display: flex; justify-content: center; padding: 1px 0; border: 1px solid var(--w-line); border-radius: 2px; background: rgba(0, 0, 0, 0.25); color: var(--w-gold-hi, #e6c98a); }
 .tierCell.neg { color: #e09080; }
 .tierCell.zero { color: var(--w-faint); }
-.ownRanks { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 8px 2px; border-top: 1px solid var(--w-line); }
-.ownRank { display: inline-flex; align-items: center; gap: 3px; font-size: calc(11px * var(--w-text-scale, 1)); background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
 .chipX { padding: 0 2px; border: 0; background: none; color: var(--w-faint); cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); }
 .chipX:hover { color: var(--w-fg); }
 
@@ -759,7 +816,6 @@ button.count:hover { color: var(--w-fg); }
 .seg > button.segOn { background: var(--w-panel-2); color: var(--w-gold-hi, #e6c98a); box-shadow: inset 0 -2px 0 var(--w-accent); }
 
 @container (max-width: 760px) {
-  .cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .marks { grid-column: 1 / -1; }
+  .top4, .marks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 </style>

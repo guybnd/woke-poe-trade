@@ -17,12 +17,12 @@ import { baseRankTable } from './base-ranks'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { allGearBases, baseInfo } from './gear-bases'
 import { BASE_FACTS } from './base-facts'
-import { ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, LOUD_DEFAULT, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE } from './weight-settings'
+import { GEAR_LOUD_DEFAULT, ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE } from './weight-settings'
 import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from './weight-settings'
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
 import type { IdGroup, IdRarity } from './id-mods'
 
-export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, defaultWeights, normalizeWeights, lineAt, lineOf, needAt, setLine, withLine } from './weight-settings'
+export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, GEAR_LADDER, GEAR_NEED_DEFAULT, GEAR_LOUD_DEFAULT, loudOf, loudSaved, setLoud, defaultWeights, normalizeWeights, lineAt, lineOf, needAt, setLine, withLine } from './weight-settings'
 
 // Kept out of weight-settings (startup JS): only the Rare weights tab uses them.
 // The steps a multiplier moves through.
@@ -45,16 +45,16 @@ export type { LookChannel, LookKey, RankKey, WeightKey, WeightRow, WeightGroup, 
 
 export type Step = 0 | 1 | 2 | 3 | 4
 export const STEP_NAMES = ['Hidden', 'Small', 'Normal', 'Big, sound', 'Beam'] as const
-// Normal, Big and Beam start at fixed weights (weight-settings LOUD_DEFAULT);
-// the line only decides what hides (Small starts there). Each starts at
-// least 10 points (×2 weight) above the one under it (Guy's G2a,
-// 2026-11-29), so a high line (Uber, Uber+) still has a Small look.
-export function loudAt (need: number, loud: readonly number[] = LOUD_DEFAULT): [number, number, number] {
-  const n = Math.max(loud[0], need * 2)
-  const b = Math.max(loud[1], n * 2)
-  return [n, b, Math.max(loud[2], b * 2)]
+// Normal, Big and Beam start where the level's ladder puts them (withLine,
+// Guy 2026-11-30); the line decides what hides (Small starts there). A line
+// on or over Normal means no Small at all (Very strict and up); a step
+// pushed under the one below starts with it.
+export function loudAt (need: number, loud: readonly number[] = GEAR_LOUD_DEFAULT): [number, number, number] {
+  const n = Math.max(loud[0], need)
+  const b = Math.max(loud[1], n)
+  return [n, b, Math.max(loud[2], b)]
 }
-export function stepOf (weight: number, need: number, loud: readonly number[] = LOUD_DEFAULT): Step {
+export function stepOf (weight: number, need: number, loud: readonly number[] = GEAR_LOUD_DEFAULT): Step {
   if (!(weight >= need)) return 0
   const l = loudAt(need, loud)
   if (weight >= l[2]) return 4
