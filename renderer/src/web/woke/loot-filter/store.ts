@@ -1294,7 +1294,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         const old = await hostRequest('filter-read', { dir: cfg().folder, name }).then(r => r.text, () => null)
         if (seq === gameSeq && old != null) gameText = old
       }
-      await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(doc.value, header()) })
+      const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(doc.value, header()) })
+      // A file the game hasn't listed yet: "/itemfilter" would fail with
+      // "Failed to load Item Filter" until its filter list is refreshed.
+      if (res?.created) unlisted.value = name.toLowerCase()
       if (!behind) forgetGameFile()
       savedEdits.value = written.sig
       cfg().savedBuildSig = written.build
@@ -1310,7 +1313,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       else {
         netWaitsForReload.value = false
         if (cfg().reloadViaChat) {
-          if (opts.auto) holdReload()
+          if (unlisted.value === name.toLowerCase() && res?.created) toast(NEW_FILE_NOTE, { ms: 15000 })
+          else if (opts.auto) holdReload()
           else reloadInGame(opts.reloadNow === true)
         }
       }
@@ -1327,9 +1331,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     }
   }
 
+  // The output file this app created since it started: the game may not list
+  // it yet. Only a press sends "/itemfilter" for it (after the refresh).
+  const unlisted = ref<string | null>(null)
+  const NEW_FILE_NOTE = 'Saved as a new filter file. The game only sees new filters after a refresh: in Options › Game, press the refresh button by the item filter list, then press Reload now.'
+
   // One chat command, sent because you pressed something. Unless forced,
   // reloadWhenSafe holds it outside town/hideout until you press Reload now.
   function reloadInGame (force = false) {
+    if (unlisted.value != null && unlisted.value === outputName(cfg()).toLowerCase()) {
+      if (!force) return
+      unlisted.value = null
+    }
     if (!force && cfg().reloadWhenSafe && inSafeZone.value !== true) {
       holdReload()
       return
