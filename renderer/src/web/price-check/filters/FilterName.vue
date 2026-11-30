@@ -80,7 +80,7 @@
         </span>
       </template>
       <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
-        :filter="filters.mapTier" :name="t('item.map_tier')" />
+        :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
       <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
         :filter="filters.areaLevel" :name="t('item.area_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
@@ -103,6 +103,7 @@
 import { defineAsyncComponent, defineComponent, PropType, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 import type { CorruptedSearch, ItemFilters } from './interfaces'
 import { CATEGORY_TO_TRADE_ID } from '../trade/pathofexile-trade'
 import { WIcon } from '@/web/woke/ui'
@@ -220,6 +221,8 @@ export default defineComponent({
     const rarityChip = computed(() => hasRarityChip(props.item))
 
     return {
+      // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).
+      poe2: isPoe2Data(),
       t,
       poe: poeOn,
       rarityChip,

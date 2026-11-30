@@ -1,5 +1,5 @@
 <template>
-  <div :style="{ 'min-height': (loading || error) ? '4.5rem' : undefined }">
+  <div v-if="works" :style="{ 'min-height': (loading || error) ? '4.5rem' : undefined }">
     <div v-if="loading" class="py-2 flex justify-center pr-4">
       <div>
         <i class="fas fa-dna fa-spin text-gray-600"></i>
@@ -62,7 +62,7 @@
 <script lang="ts">
 import { defineComponent, watch, ref, PropType, computed } from 'vue'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
-import { getExternalLink, RareItemPrice, requestPoeprices } from './poeprices'
+import { getExternalLink, poepricesWorks, RareItemPrice, requestPoeprices } from './poeprices'
 import FeedbackOption from './FeedbackOption.vue'
 import ItemQuickPrice from '@/web/ui/ItemQuickPrice.vue'
 import { ParsedItem } from '@/parser'
@@ -90,7 +90,11 @@ export default defineComponent({
     const showContrib = ref(false)
     const feedbackSent = ref(false)
 
+    // woke: nothing to show in PoE 2 (poeprices.info is PoE 1 only).
+    const works = poepricesWorks()
+
     watch(() => props.item, async () => {
+      if (!works) return
       try {
         loading.value = true
         error.value = null
@@ -110,6 +114,7 @@ export default defineComponent({
     }
 
     return {
+      works,
       price,
       error,
       loading: computed(() => loading.value || !slowdown.isReady.value),
