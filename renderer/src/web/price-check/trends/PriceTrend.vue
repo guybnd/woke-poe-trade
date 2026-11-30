@@ -8,7 +8,7 @@
     title="poe.ninja price and its 7-day change. Click for the chart." @click="ninjaCardOpen = true">
     <w-spark :values="sparkValues" :width="32" :height="14" />
     <span :class="$style.chipValue">{{ priceText }}</span>
-    <img :class="$style.chipCoin" :src="trend.price.currency === 'div' ? '/images/divine.png' : '/images/chaos.png'" :alt="trend.price.currency">
+    <img :class="$style.chipCoin" :src="priceCoin(trend.price.currency)" :alt="trend.price.currency">
     <span v-if="weekChange != null" :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}%</span>
     <i class="fas fa-chevron-down" :class="$style.chev" />
   </button>
@@ -23,7 +23,7 @@
       <div :class="$style.head">
         <span :class="$style.value">
           <span>{{ priceText }}</span>
-          <img :class="$style.coin" :src="trend.price.currency === 'div' ? '/images/divine.png' : '/images/chaos.png'" :alt="trend.price.currency">
+          <img :class="$style.coin" :src="priceCoin(trend.price.currency)" :alt="trend.price.currency">
         </span>
         <span v-if="weekChange != null" :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}%</span>
         <span class="w-dim">{{ t(':graph_7d') }}</span>
@@ -62,6 +62,7 @@
 
 <script lang="ts">
 import { defineComponent, defineAsyncComponent, PropType, computed, watch } from 'vue'
+import { priceCoin } from '@/web/woke/ui/coins'
 import { useI18nNs } from '@/web/i18n'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
 import { isValuableBasetype, getDetailsId } from './getDetailsId'
@@ -129,6 +130,7 @@ export default defineComponent({
     })
 
     return {
+      priceCoin,
       t,
       trend,
       priceText: computed(() => {

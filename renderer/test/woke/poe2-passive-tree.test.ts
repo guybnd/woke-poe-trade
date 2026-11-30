@@ -43,15 +43,25 @@ describe('PoE 2 passive tree', () => {
     expect(nodes.every(n => n.asc === 'Monk3')).toBe(true)
   })
 
-  it('links both ways, and text has no keyword links', async () => {
+  it('links both ways, never a class start into an ascendancy, and text has no markup', async () => {
     Data.useGameData('poe2')
     const tree = await loadPoe2PassiveTree()
     const start = tree.classStart('Monk')!
     expect(tree.neighbours(start.id).length).toBeGreaterThan(1)
-    for (const id of tree.neighbours(start.id)) expect(tree.neighbours(id)).toContain(start.id)
-    for (const n of tree.file.nodes) {
-      for (const s of [n.name, ...n.stats]) expect(s, String(n.id)).not.toMatch(/\[|\]/)
+    for (const id of tree.neighbours(start.id)) {
+      expect(tree.neighbours(id)).toContain(start.id)
+      expect(tree.node(id)?.asc).toBeUndefined()
     }
+    expect(tree.file.links.some(([a, b]) => a === b)).toBe(false)
+    const texts = [
+      ...tree.file.nodes.flatMap(n => [n.name, ...n.stats, ...(n.flavour ?? [])]),
+      ...Object.values(tree.file.overrides).flatMap(o => [o.name, ...o.stats])
+    ]
+    for (const s of texts) expect(s).not.toMatch(/[[\]<>{}]/)
+    expect(tree.node(1739)?.skill).toBe('Hollow Form')
+    // Delirium's anoint-only notables aren't sockets.
+    expect(tree.file.nodes.filter(n => n.sinister).every(n => n.kind === 'jewel')).toBe(true)
+    expect(tree.file.nodes.some(n => n.anointOnly && n.kind === 'notable' && n.recipe?.length === 3)).toBe(true)
     expect(tree.file.nodes.filter(n => n.kind === 'keystone').length).toBeGreaterThan(20)
     // GGG's socket order keeps ids of sockets no longer on the tree: the order is what counts.
     const sockets = tree.jewelSlots.map(id => tree.node(id)).filter(n => n != null)
@@ -65,12 +75,40 @@ describe('PoE 2 passive tree', () => {
     const abyssal = tree.ascendancy('Abyssal Lich')!.asc
     expect(abyssal.variantOf).toBe('Witch3')
     const [id, overrideId] = Object.entries(abyssal.overrides!)[0]
-    const lich = tree.nodeIn(Number(id), 'Witch3')!
-    const swapped = tree.nodeIn(Number(id), 'Witch3b')!
+    const lich = tree.nodeIn(Number(id), 'Witch', 'Witch3')!
+    const swapped = tree.nodeIn(Number(id), 'Witch', 'Witch3b')!
     expect(lich).toBe(tree.node(Number(id)))
     expect(swapped.name).toBe(tree.file.overrides[overrideId].name)
     expect(swapped.id).toBe(lich.id)
+    expect(swapped.kind).toBe(lich.kind)
+    // Steward of Kulemak grants its own skill.
+    const steward = Object.entries(abyssal.overrides!).find(([, o]) => tree.file.overrides[o].name === 'Steward of Kulemak')!
+    expect(tree.nodeIn(Number(steward[0]), 'Witch', 'Witch3b')?.skill).toBe('Abyssal Apparition')
     expect(tree.ascendancyNodes('Witch3b').map(n => n.id)).toEqual(tree.ascendancyNodes('Witch3').map(n => n.id))
+  })
+})
+
+describe('class overrides', () => {
+  afterEach(() => { Data.useGameData('poe1') })
+  it('reads nodes Witch shares with Sorceress as hers', async () => {
+    Data.useGameData('poe2')
+    const tree = await loadPoe2PassiveTree()
+    expect(tree.class('Witch')?.start).toBe(tree.class('Sorceress')?.start)
+    expect(tree.nodeIn(51184, 'Sorceress')?.name).toBe('Raw Power')
+    const witch = tree.nodeIn(51184, 'Witch')!
+    expect(witch.name).toBe('Raw Destruction')
+    // The node keeps its own frame, whatever GGG flags the override.
+    expect(witch.kind).toBe(tree.node(51184)!.kind)
+    expect(tree.nodeIn(22691, 'Witch')!.kind).toBe(tree.node(22691)!.kind)
+    expect(Object.keys(tree.class('Huntress')?.overrides ?? {}).length).toBeGreaterThan(10)
+    // Ascendancies by name too.
+    const [id] = Object.entries(tree.ascendancy('Abyssal Lich')!.asc.overrides!)[0]
+    expect(tree.nodeIn(Number(id), 'Witch', 'Abyssal Lich')).toEqual(tree.nodeIn(Number(id), 'Witch', 'Witch3b'))
+    // Pathfinder's Path of the Warrior opens main tree nodes one way only.
+    for (const pathId of [57253, 12795]) {
+      for (const n of tree.neighbours(pathId)) expect(tree.node(n)?.asc).toBeDefined()
+    }
+    expect(Object.keys(tree.class('Druid')?.overrides ?? {}).every(id => tree.node(Number(id)))).toBe(true)
   })
 })
 
@@ -80,6 +118,7 @@ describe('build-poe2-tree', () => {
   it('drops keyword links from text', () => {
     expect(plain('[Minion|Minions] deal 10% increased Damage')).toBe('Minions deal 10% increased Damage')
     expect(plain('15% increased chance to [Shock]')).toBe('15% increased chance to Shock')
+    expect(plain('Grants Skill: <underline>{Hollow Form}')).toBe('Grants Skill: Hollow Form')
   })
 
   it('reads node kinds and extras', () => {
@@ -116,7 +155,7 @@ describe('build-poe2-tree', () => {
     // Shadow's ascendancy has nodes but no entry yet.
     expect(tree.classes[1]).toMatchObject({ start: 1, ascendancies: [{ id: 'Shadow1', name: null, start: 4 }] })
     expect(tree.links).toEqual([[2, 3, 10, 20]])
-    expect(tree.overrides[100]).toEqual({ name: 'Cursed Explode', stats: ['Chaos stuff'], icon: 'o.png', notable: true })
+    expect((tree.overrides as Record<string, unknown>)['100']).toEqual({ name: 'Cursed Explode', stats: ['Chaos stuff'], icon: 'o.png', notable: true })
     expect(() => buildTree({ ...data, edges: [{ from: 1, to: 99 }] }, { source: 's', version: 'v' })).toThrow(/missing node/)
     expect(() => buildTree({ ...data, nodes: { ...data.nodes, 1: node(1) } }, { source: 's', version: 'v' })).toThrow(/No start node/)
   })
@@ -129,7 +168,7 @@ describe('PoE 2 passives in Ctrl+Space', () => {
   async function lookup () {
     Data.useGameData('poe2')
     const tree = await loadPoe2PassiveTree()
-    const passives = poe2Passives({ nodes: tree.file.nodes, ascendancies: tree.classes.flatMap(c => c.ascendancies), overrides: tree.file.overrides })
+    const passives = poe2Passives({ nodes: tree.file.nodes, classes: tree.classes, overrides: tree.file.overrides })
     return { passives, find: treeLookup(passives) }
   }
 
@@ -155,11 +194,20 @@ describe('PoE 2 passives in Ctrl+Space', () => {
     const { passives, find } = await lookup()
     const [hollow] = find('hollow form technique', ctx)
     expect(hollow.sub).toBe('Martial Artist notable')
-    expect(hollow.sections.find(s => s.label === 'Grants skill')?.text).toEqual(['Hollow Form'])
-    expect(passives.some(p => p.ascendancy === 'Abyssal Lich' && p.name === 'Rupture the Flesh')).toBe(true)
-    expect(passives.some(p => p.ascendancy === 'Acolyte of Chayula' && p.name === 'Choice of Power')).toBe(true)
+    expect(hollow.sections[0].text).toContain('Grants Skill: Hollow Form')
+    expect(passives.some(p => p.owner === 'Abyssal Lich' && p.name === 'Rupture the Flesh')).toBe(true)
+    expect(passives.some(p => p.owner === 'Acolyte of Chayula' && p.name === 'Choice of Power')).toBe(true)
+    // Two notables share a name: both listed, with their own card ids.
+    const puppet = find('puppet master chance', ctx).filter(c => c.name === 'Puppet Master chance')
+    expect(puppet.length).toBe(2)
+    expect(new Set(puppet.map(c => c.id)).size).toBe(2)
+    // Huntress's Eagle Eye is the tree's own: one card.
+    expect(find('eagle eye', ctx).filter(c => c.name === 'Eagle Eye').length).toBe(1)
+    expect(find("kaom's blessing", ctx)[0].sub).toBe('Anoint-only notable')
+    // Witch's own version of a Sorceress notable.
+    expect(find('raw destruction', ctx)[0].sub).toBe('Witch notable')
     // Ascendancies with no name yet stay out.
-    expect(passives.every(p => p.kind !== 'Ascendancy notable' || p.ascendancy)).toBe(true)
+    expect(passives.every(p => p.kind !== 'Ascendancy notable' || p.owner)).toBe(true)
     // Finds by what it does.
     expect(find('tailwind', ctx).some(c => c.name === 'Gathering Winds' && c.sub.startsWith('Deadeye notable'))).toBe(true)
   })

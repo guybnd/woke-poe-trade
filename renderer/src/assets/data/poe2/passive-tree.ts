@@ -45,6 +45,8 @@ export interface Poe2TreeNode {
   free?: true
   // A socket only a jewel opens, with no links of its own.
   sinister?: true
+  // A notable only an anoint gives (Delirium's): not on the tree, no links.
+  anointOnly?: true
   keystonesInRadius?: number[]
   // The three Distilled Emotions that anoint it ("Liquid Paranoia").
   recipe?: string[]
@@ -69,8 +71,11 @@ export interface Poe2Class {
   str: number
   dex: number
   int: number
-  // Two classes can share a start (Warrior and Marauder).
+  // Two classes share each start (Warrior and Marauder).
   start: number
+  // The second class on a start reads some nearby nodes as others: node id ->
+  // override id (Witch's "Raw Destruction" where Sorceress has "Raw Power").
+  overrides?: Record<string, number>
   ascendancies: Poe2Ascendancy[]
 }
 
@@ -78,7 +83,10 @@ export interface Poe2TreeOverride {
   name: string
   stats: string[]
   icon: string
+  // Reads like a notable (for lists). The node keeps its own frame.
   notable?: true
+  attributes?: [number, number, number]
+  skill?: string
 }
 
 export interface Poe2TreeFile {
@@ -105,6 +113,10 @@ export class Poe2PassiveTree {
   constructor (readonly file: Poe2TreeFile) {
     for (const n of file.nodes) { this.byId.set(n.id, n); this.adjacent.set(n.id, []) }
     for (const [a, b] of file.links) {
+      // Links between the main tree and an ascendancy are for drawing (a class
+      // start to its ascendancy starts) or one way (Pathfinder's Path of the
+      // Warrior opens that start's nodes): points never flow along them.
+      if ((this.byId.get(a)?.asc == null) !== (this.byId.get(b)?.asc == null)) continue
       this.adjacent.get(a)?.push(b)
       this.adjacent.get(b)?.push(a)
     }
@@ -118,13 +130,21 @@ export class Poe2PassiveTree {
 
   node (id: number): Poe2TreeNode | undefined { return this.byId.get(id) }
 
-  // The node as it reads in an ascendancy: Abyssal Lich swaps some of Lich's.
-  nodeIn (id: number, ascendancy: string | undefined): Poe2TreeNode | undefined {
+  // The node as a class (and ascendancy, by id or name) reads it: Witch swaps some of the
+  // nodes she shares with Sorceress, and Abyssal Lich some of Lich's.
+  nodeIn (id: number, className: string, ascendancy?: string): Poe2TreeNode | undefined {
     const node = this.byId.get(id)
-    const override = ascendancy != null ? this.ascById.get(ascendancy)?.asc.overrides?.[id] : undefined
-    const o = override != null ? this.file.overrides[override] : undefined
-    if (!node || !o) return node
-    return { ...node, name: o.name, stats: o.stats, icon: o.icon || node.icon, kind: o.notable ? 'notable' : node.kind }
+    if (!node) return undefined
+    const swap = (n: Poe2TreeNode, overrideId: number | undefined): Poe2TreeNode => {
+      const o = overrideId != null ? this.file.overrides[overrideId] : undefined
+      if (!o) return n
+      const out: Poe2TreeNode = { ...n, name: o.name, stats: o.stats, icon: o.icon || n.icon }
+      if (o.attributes) out.attributes = o.attributes; else delete out.attributes
+      if (o.skill) out.skill = o.skill; else delete out.skill
+      return out
+    }
+    const byClass = swap(node, this.class(className)?.overrides?.[id])
+    return ascendancy != null ? swap(byClass, this.ascendancy(ascendancy)?.asc.overrides?.[id]) : byClass
   }
 
   // Linked nodes, both ways.

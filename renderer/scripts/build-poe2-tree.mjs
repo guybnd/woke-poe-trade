@@ -20,9 +20,19 @@ import { fileURLToPath } from 'url'
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data/poe2/passive-tree.json')
 
-// GGG's text carries keyword links, "[Minion|Minions]" or "[Shock]": keep the
-// words the game shows, which is what PoB and build totals read.
-export const plain = text => text.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]|]+)\]/g, '$1')
+// GGG's text carries keyword links, "[Minion|Minions]" or "[Shock]", and
+// styling, "<underline>{Hollow Form}": keep the words the game shows, which is
+// what PoB and build totals read.
+export const plain = text => text
+  .replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]|]+)\]/g, '$1')
+  .replace(/<[^>]*>\{([^}]*)\}/g, '$1')
+
+// "Grants Skill: Hollow Form" -> "Hollow Form".
+const grantedSkill = stats => stats.map(s => /^Grants Skill: (.+)$/.exec(s)?.[1]).find(Boolean)
+
+const attributesOf = n => n.grantedStrength || n.grantedDexterity || n.grantedIntelligence
+  ? [n.grantedStrength ?? 0, n.grantedDexterity ?? 0, n.grantedIntelligence ?? 0]
+  : undefined
 
 const round = n => Math.round(n * 10) / 10
 
@@ -54,9 +64,8 @@ export function readNode (n) {
   if (n.ascendancyId) out.asc = n.ascendancyId
   // "+5 to any Attribute": the player picks which one.
   if (n.isGenericAttribute) out.anyAttribute = true
-  if (n.grantedStrength || n.grantedDexterity || n.grantedIntelligence) {
-    out.attributes = [n.grantedStrength ?? 0, n.grantedDexterity ?? 0, n.grantedIntelligence ?? 0]
-  }
+  const attributes = attributesOf(n)
+  if (attributes) out.attributes = attributes
   // An ascendancy notable that opens a choice, and the options under it.
   if (n.isMultipleChoice) out.choice = true
   if (n.multipleChoiceParent != null) out.choiceOf = n.multipleChoiceParent
@@ -65,7 +74,7 @@ export function readNode (n) {
     out.unlock = { nodes: n.unlockConstraint.nodes ?? [] }
     if (n.unlockConstraint.ascendancy) out.unlock.asc = n.unlockConstraint.ascendancy
   }
-  if (n.grantedSkill) out.skill = n.grantedSkill.typeLine || n.grantedSkill.baseType
+  if (n.grantedSkill) out.skill = n.grantedSkill.typeLine || n.grantedSkill.baseType || grantedSkill(out.stats)
   if (n.grantedPassivePoints) out.passivePoints = n.grantedPassivePoints
   if (n.weaponPassivePointsGranted || n.passivePointsGranted) {
     out.pointsMoved = { passive: n.passivePointsGranted ?? 0, weapon: n.weaponPassivePointsGranted ?? 0 }
@@ -73,7 +82,9 @@ export function readNode (n) {
   // Taken with the ascendancy at no point cost.
   if (n.isFree) out.free = true
   // Sockets only a jewel opens (no links of their own).
-  if (n.isBlighted) out.sinister = true
+  if (n.isBlighted && n.isJewelSocket) out.sinister = true
+  // Notables only an anoint gives (Delirium's): not on the tree, no links.
+  if (n.isBlighted && !n.isJewelSocket) out.anointOnly = true
   if (n.keystonesInRadius?.length) out.keystonesInRadius = n.keystonesInRadius
   // The three Distilled Emotions that anoint it, by item name ("Liquid Paranoia").
   if (n.recipe?.length) out.recipe = n.recipe.map(r => r.replace(/([a-z])([A-Z])/g, '$1 $2'))
@@ -103,6 +114,12 @@ export function buildTree (data, meta) {
   const listed = new Set(data.classes.flatMap(c => (c.ascendancies ?? []).map(a => a.id)))
   const unlisted = [...new Set(nodes.map(n => n.asc).filter(a => a && !listed.has(a)))].sort()
 
+  // Node id -> override id, without nodes no longer on the tree.
+  const pairs = p => {
+    if (!p || Array.isArray(p)) return null
+    const kept = Object.entries(p).filter(([k]) => ids.has(Number(k)))
+    return kept.length ? Object.fromEntries(kept) : null
+  }
   const classes = data.classes.map((c, i) => {
     const ascendancies = (c.ascendancies ?? []).map(a => {
       const out = { id: a.id, name: a.name ?? null }
@@ -110,8 +127,9 @@ export function buildTree (data, meta) {
       if (start != null) out.start = start
       // A variant of another ascendancy (Abyssal Lich of Lich): these nodes
       // read as the override with that id instead.
-      if (a.overridePairs && !Array.isArray(a.overridePairs) && Object.keys(a.overridePairs).length) {
-        out.overrides = a.overridePairs
+      const overrides = pairs(a.overridePairs)
+      if (overrides) {
+        out.overrides = overrides
         // It shares the base ascendancy's nodes and start: "Witch3b" is Witch3's.
         const base = /^(.*\d)[a-z]$/.exec(a.id)?.[1]
         if (base) out.variantOf = base
@@ -121,7 +139,12 @@ export function buildTree (data, meta) {
     for (const id of unlisted) {
       if (id.replace(/\d.*$/, '') === c.name) ascendancies.push({ id, name: null, start: ascStart.get(id) })
     }
-    return { name: c.name, str: c.base_str, dex: c.base_dex, int: c.base_int, start: startOf.get(i), ascendancies }
+    const out = { name: c.name, str: c.base_str, dex: c.base_dex, int: c.base_int, start: startOf.get(i), ascendancies }
+    // Two classes share each start; the second reads some nearby nodes as
+    // others (Witch's "Raw Destruction" where Sorceress has "Raw Power").
+    const overrides = pairs(c.overridePairs)
+    if (overrides) out.overrides = overrides
+    return out
   })
   for (const c of classes) if (c.start == null) throw new Error(`No start node for ${c.name}`)
 
@@ -130,13 +153,22 @@ export function buildTree (data, meta) {
   for (const e of data.edges) {
     if (e.from === 'root') continue
     if (!ids.has(e.from) || !ids.has(e.to)) throw new Error(`Link ${e.from} - ${e.to} to a missing node`)
+    // GGG's data links one node to itself.
+    if (e.from === e.to) continue
     links.push(e.orbitX != null ? [e.from, e.to, round(e.orbitX), round(e.orbitY)] : [e.from, e.to])
   }
 
   const overrides = {}
   for (const [k, o] of Object.entries(data.skillOverrides ?? {})) {
-    overrides[k] = { name: plain(o.name ?? ''), stats: (o.stats ?? []).map(plain), icon: o.icon ?? '' }
+    const stats = (o.stats ?? []).map(plain)
+    overrides[k] = { name: plain(o.name ?? ''), stats, icon: o.icon ?? '' }
+    // GGG's flag, unreliable: a node keeps its own frame. Only says whether
+    // it reads like a notable, for lists.
     if (o.isNotable) overrides[k].notable = true
+    const attributes = attributesOf(o)
+    if (attributes) overrides[k].attributes = attributes
+    const skill = o.grantedSkill ? grantedSkill(stats) ?? String(o.grantedSkill).split('/').pop() : undefined
+    if (skill) overrides[k].skill = skill
   }
 
   const groups = {}
