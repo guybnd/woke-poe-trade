@@ -1,0 +1,17 @@
+Item Class: Flails
+Rarity: Rare
+Dread Crack
+Great Flail
+--------
+Physical Damage: 40-150 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.50 (augmented)
+--------
+Requires: Level 60, 100 Str
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+160(155-169)% increased Physical Damage
+{ Suffix Modifier "of Celebration" (Tier: 1) — Attack, Speed }
+26(26-28)% increased Attack Speed

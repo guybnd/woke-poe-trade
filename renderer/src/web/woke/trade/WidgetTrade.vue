@@ -103,6 +103,8 @@ import { DEFAULT_REPLIES, REPLY_LABELS, parseHotkeyTarget, replyText } from './w
 import type { ReplyId } from './widget'
 import { artNames, offerLabel, parseTradeLine, priceLabel } from './whispers'
 import { bulkDelta, priceChaos } from './value'
+import type { PriceLookup } from './value'
+import { isPoe2Data } from '@/assets/data'
 import { formatChaos, formatSigned, formatTimeOfDay } from '../ui/format'
 import { usePriceText } from '../shared/price'
 import { tradeTotals, tradesInRange, useOfferHistory, useTradeLog } from './log-store'
@@ -150,7 +152,19 @@ const history = useOfferHistory()
 // --- Prices ---
 const prices = usePriceIndex()
 const { divine } = usePriceText(prices.snapshot)
-const px = computed(() => {
+// PoE 2 keeps no market snapshots: its offers are valued from poe.ninja's
+// PoE 2 prices instead (poe2/prices.ts).
+const poe2Prices = shallowRef<(() => PriceLookup) | null>(null)
+let stopPoe2Prices: (() => void) | null = null
+if (isPoe2Data()) {
+  import('./poe2/prices').then(m => {
+    poe2Prices.value = m.poe2PriceLookup
+    if (unmounted) return
+    stopPoe2Prices = m.keepPoe2Prices()
+  }).catch(() => {})
+}
+const px = computed<PriceLookup>(() => {
+  if (poe2Prices.value) return poe2Prices.value()
   const r = priceResolver(prices.snapshot.value?.items ?? [])
   return { price: (name: string) => name === 'Chaos Orb' ? 1 : r.price(name) }
 })
@@ -544,6 +558,7 @@ function onCard (open: boolean) {
 onUnmounted(() => {
   unmounted = true
   stopFollowing?.()
+  stopPoe2Prices?.()
   hotkeys.abort()
   clearInterval(clock)
   clearTimeout(lingerTimer)

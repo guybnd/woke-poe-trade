@@ -68,7 +68,8 @@
     </div>
     <ui-checkbox class="mb-4"
       v-model="activateStockFilter">{{ t(':select_stock') }}</ui-checkbox>
-    <ui-checkbox class="mb-4"
+    <!-- woke: poeprices.info is PoE 1 only, so no switch in PoE 2. -->
+    <ui-checkbox v-if="!poe2" class="mb-4"
       v-model="requestPricePrediction">{{ t(':show_prediction') }} <span class="bg-gray-700 px-1 rounded">www.poeprices.info</span></ui-checkbox>
     <ui-checkbox class="mb-4"
       v-model="showCursor">{{ t(':cursor_pos') }}</ui-checkbox>
@@ -154,6 +155,7 @@ export default defineComponent({
 
     return {
       t,
+      poe2,
       leagueId: poe2 ? computed<string | undefined>({ get: currentLeague, set: setLeague }) : configModelValue(() => props.config, 'leagueId'),
       customLeagueId: computed<string>({
         get: () => !leagues.list.value.some(league => league.id === currentLeague())

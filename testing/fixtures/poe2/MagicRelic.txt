@@ -1,0 +1,14 @@
+Item Class: Relics
+Rarity: Magic
+Hallowed Urn Relic of the Pious
+--------
+Requires: Level 45
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Hallowed" (Tier: 1) }
++12% to Honour Resistance
+{ Suffix Modifier "of the Pious" (Tier: 2) }
+10% increased Honour restored
+--------
+Place this item on the Relic Altar at the start of the Trial of the Sekhemas

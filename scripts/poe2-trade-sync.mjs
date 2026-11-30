@@ -10,6 +10,10 @@
 // - trade stats we have no id for: a text we already read (the id is added to
 //   that stat) or a new text (a new stat)
 // - trade items (uniques, bases, currency) we don't know by name
+// - bulk exchange entries (/data/static) for an item of ours with no trade tag:
+//   the price check searches an item by its tag on the exchange (Idol of
+//   Estazunti, the Wombgifts, the Gazes). Entries we have no item for are
+//   only listed: adding an item needs more than a name.
 //
 //   node scripts/poe2-trade-sync.mjs check      read the live lists, report
 //   node scripts/poe2-trade-sync.mjs apply      the same, then add the missing
@@ -49,6 +53,47 @@ export function compactStats (groups) {
 }
 export function compactItems (groups) {
   return groups.flatMap(g => g.entries.map(e => [g.id, e.name ?? null, e.type, e.disc ?? null]))
+}
+// [group, id, text]; the group headings ("sep") left out.
+export function compactStatic (groups) {
+  return groups.flatMap(g => g.entries.filter(e => e.text && e.id && e.id !== 'sep').map(e => [g.id, e.id, e.text]))
+}
+
+// Exchange groups whose entries aren't one item each: a waystone is searched
+// as an item (its mods matter), its exchange entry picked by tier in
+// map-exchange.ts, so it keeps no tag.
+export const STATIC_SKIPPED = new Set(['Waystones'])
+
+// Our items with no trade tag that the exchange lists by name, and exchange
+// entries we have no item for.
+export function compareStatic (entries, itemLines) {
+  const byName = new Map()
+  for (const i of itemLines) {
+    // Uniques aren't on the exchange; gems (lineage supports) are.
+    if (i.namespace === 'UNIQUE' || !i.name) continue
+    if (!byName.has(i.name)) byName.set(i.name, [])
+    byName.get(i.name).push(i)
+  }
+  const missingTags = []
+  const unknownStatic = []
+  for (const [group, id, text] of entries) {
+    if (STATIC_SKIPPED.has(group)) continue
+    const ours = byName.get(text)
+    if (!ours) unknownStatic.push({ group, tag: id, name: text })
+    else if (!ours.some(i => i.tradeTag)) missingTags.push({ group, tag: id, name: text })
+  }
+  return { missingTags, unknownStatic }
+}
+
+// Gives each item compareStatic found untagged its exchange tag.
+export function applyStatic (found, itemLines) {
+  let n = 0
+  for (const { tag, name } of found.missingTags) {
+    for (const i of itemLines) {
+      if (i.namespace !== 'UNIQUE' && i.name === name && !i.tradeTag) { i.tradeTag = tag; n++ }
+    }
+  }
+  return n
 }
 
 const statsOf = lines => lines.flatMap(s => s.stats ?? [s])
@@ -136,7 +181,7 @@ export function compare (trade, statLines, itemLines, optionById = []) {
 }
 
 export const problemCount = r =>
-  r.deadIds.length + r.deadOptions.length + r.missingIds.length + r.newStats.length + r.missingItems.length
+  r.deadIds.length + r.deadOptions.length + r.missingIds.length + r.newStats.length + r.missingItems.length + (r.missingTags?.length ?? 0)
 
 // Adds what compare found missing: ids to the stats that read their text, a
 // stat per new text (every kind's id on one stat), an item per new name. Dead
@@ -188,14 +233,16 @@ async function fetchList (kind) {
 }
 
 export function readSnapshot () {
+  const staticFile = path.join(SNAPSHOT, 'static.json')
   return {
     stats: JSON.parse(fs.readFileSync(path.join(SNAPSHOT, 'stats.json'), 'utf8')),
-    items: JSON.parse(fs.readFileSync(path.join(SNAPSHOT, 'items.json'), 'utf8'))
+    items: JSON.parse(fs.readFileSync(path.join(SNAPSHOT, 'items.json'), 'utf8')),
+    static: fs.existsSync(staticFile) ? JSON.parse(fs.readFileSync(staticFile, 'utf8')) : []
   }
 }
 
 async function readLive () {
-  const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')) }
+  const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: compactStatic(await fetchList('static')) }
   // A short or broken list would read as hundreds of dead ids.
   if (trade.stats.length < 5000 || trade.items.length < 2000) throw new Error(`The trade site's lists look short (${trade.stats.length} stats, ${trade.items.length} items): not trusting them`)
   return trade
@@ -213,6 +260,8 @@ export function describe (r) {
   list('Trade ids missing from a stat we read', r.missingIds.map(m => `+ ${m.id}  ${flat(m.ref)}`))
   list('Trade stats we do not read', r.newStats.map(n => `+ ${n.id}  ${flat(n.text)}`))
   list('Trade items we do not know', r.missingItems.map(i => `+ ${i.group}: ${i.name}${i.base ? ` (${i.base})` : '  (not a unique: add by hand or refresh the data)'}`))
+  if (r.missingTags) list('Exchange entries for an item of ours with no trade tag', r.missingTags.map(t => `+ ${t.group}: ${t.name}  ${t.tag}`))
+  if (r.unknownStatic?.length) list('Note, exchange entries we have no item for (not a problem: add with the data refresh)', r.unknownStatic.map(t => `? ${t.group}: ${t.name}  ${t.tag}`))
   if (r.unlistedOptionIds?.length) list('Warning, option ids a search could send that the site does not list', r.unlistedOptionIds.map(u => `? ${u.id}  ${flat(u.text)}`))
   return out.join('\n')
 }
@@ -273,7 +322,8 @@ async function main () {
     const write = (name, rows) => fs.writeFileSync(path.join(SNAPSHOT, name), '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n')
     write('stats.json', trade.stats)
     write('items.json', trade.items)
-    console.log(`Saved ${trade.stats.length} stats and ${trade.items.length} items to ${path.relative(ROOT, SNAPSHOT)}`)
+    write('static.json', trade.static)
+    console.log(`Saved ${trade.stats.length} stats, ${trade.items.length} items and ${trade.static.length} exchange entries to ${path.relative(ROOT, SNAPSHOT)}`)
     return
   }
   if (mode === 'probe') return probe()
@@ -283,16 +333,17 @@ async function main () {
   const itemsFile = path.join(DATA, 'items.ndjson')
   const statLines = readNdjson(statsFile)
   const itemLines = readNdjson(itemsFile)
-  const report = compare(trade, statLines, itemLines, readOptionById(fs.readFileSync(TRADE_TS, 'utf8')))
+  const report = { ...compare(trade, statLines, itemLines, readOptionById(fs.readFileSync(TRADE_TS, 'utf8'))), ...compareStatic(trade.static ?? [], itemLines) }
   console.log(describe(report))
   if (mode === 'check') {
     if (problemCount(report)) process.exitCode = 1
     return
   }
   const n = apply(report, statLines, itemLines)
+  const tags = applyStatic(report, itemLines)
   writeNdjson(statsFile, statLines)
   writeNdjson(itemsFile, itemLines)
-  console.log(`Added ${n.ids} ids to known stats, ${n.stats} new stats, ${n.items} items.${report.deadIds.length || report.deadOptions.length ? ' Dead ids above need a look by hand.' : ''}`)
+  console.log(`Added ${n.ids} ids to known stats, ${n.stats} new stats, ${n.items} items, ${tags} exchange tags.${report.deadIds.length || report.deadOptions.length ? ' Dead ids above need a look by hand.' : ''}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,4 +1,4 @@
-import { stat, pseudoStatByRef } from '@/assets/data'
+import { stat, pseudoStatByRef, isPoe2Data, type Stat } from '@/assets/data'
 import { ItemRarity } from '@/parser/ParsedItem'
 import { ModifierType, StatCalculated, StatSource } from '@/parser/modifiers'
 import { calculatedStatToFilter, FiltersCreationContext } from '../create-stat-filters'
@@ -39,6 +39,8 @@ interface PseudoRule {
     multiplier?: number
     required?: boolean
     keep?: boolean
+    // Counted in PoE 1 only: PoE 2's attributes don't give Life or Mana the same way.
+    poe1?: true
   }>
   mutate?: (filter: StatFilter) => void
 }
@@ -122,7 +124,7 @@ const PSEUDO_RULES: PseudoRule[] = [
     stats: [
       { ref: stat('+# to maximum Life'), required: true },
       ...ATTRIBUTES_INFO.filter(info => info.attributes.includes('str'))
-        .map(info => ({ ref: info.ref, multiplier: 5 / 10, keep: true }))
+        .map(info => ({ ref: info.ref, multiplier: 5 / 10, keep: true, poe1: true as const }))
     ]
   },
   {
@@ -130,7 +132,7 @@ const PSEUDO_RULES: PseudoRule[] = [
     stats: [
       { ref: stat('+# to maximum Mana'), required: true },
       ...ATTRIBUTES_INFO.filter(info => info.attributes.includes('int'))
-        .map(info => ({ ref: info.ref, multiplier: 5 / 10, keep: true }))
+        .map(info => ({ ref: info.ref, multiplier: 5 / 10, keep: true, poe1: true as const }))
     ]
   },
   {
@@ -309,15 +311,28 @@ export function pseudoRuleStats (pseudoRef: string): PseudoRule['stats'] | undef
   return PSEUDO_RULES.find(rule => rule.pseudo === pseudoRef)?.stats
 }
 
+// woke: PoE 2's stat refs drop PoE 1's leading "+" ("#% to Fire Resistance"),
+// as do some of its pseudo stats ("#% total Elemental Resistance"), so a rule
+// written in PoE 1's wording matches either there.
+const sameRef = (ruleRef: string, ref: string, poe2: boolean) =>
+  ruleRef === ref || (poe2 && ruleRef === '+' + ref)
+function rulePseudo (ref: string, poe2: boolean): Stat | undefined {
+  const found = pseudoStatByRef(ref)
+  if (found || !poe2 || !ref.startsWith('+')) return found
+  const bare = pseudoStatByRef(ref.slice(1))
+  return bare?.trade.ids?.pseudo ? bare : undefined
+}
+
 export function filterPseudo (ctx: FiltersCreationContext) {
   const filterByGroup = new Map<string, StatFilter[]>()
+  const poe2 = isPoe2Data()
 
   const appliedRules: PseudoRule[] = []
 
   rulesLoop:
   for (const rule of PSEUDO_RULES) {
     const sources = filterPseudoSources(ctx.statsByType, ({ stat }, source) => {
-      const info = rule.stats.find(info => info.ref === stat.ref)
+      const info = rule.stats.find(info => sameRef(info.ref, stat.ref, poe2) && !(poe2 && info.poe1))
       if (!info) return null
 
       const multi = info.multiplier ?? 1
@@ -335,7 +350,7 @@ export function filterPseudo (ctx: FiltersCreationContext) {
     if (rule.stats.some(s => s.required)) {
       for (const stat of rule.stats) {
         if (stat.required && !sources.some(source =>
-          source.stat.stat.ref === stat.ref)) {
+          sameRef(stat.ref, source.stat.stat.ref, poe2))) {
           continue rulesLoop
         }
       }
@@ -351,7 +366,7 @@ export function filterPseudo (ctx: FiltersCreationContext) {
     }
 
     // woke: PoE 2's data lacks some of PoE 1's pseudo stats; PoE 1 has them all.
-    const pseudoStat = pseudoStatByRef(rule.pseudo)
+    const pseudoStat = rulePseudo(rule.pseudo, poe2)
     if (!pseudoStat) continue
     const filter = calculatedStatToFilter({
       stat: pseudoStat,
@@ -383,8 +398,8 @@ export function filterPseudo (ctx: FiltersCreationContext) {
   }
 
   ctx.statsByType = ctx.statsByType.filter(m =>
-    !appliedRules.some(rule => rule.stats.some(({ ref, keep }) =>
-      m.stat.ref === ref && (!keep || ctx.item.rarity !== ItemRarity.Unique))))
+    !appliedRules.some(rule => rule.stats.some(({ ref, keep, poe1 }) =>
+      sameRef(ref, m.stat.ref, poe2) && !(poe2 && poe1) && (!keep || ctx.item.rarity !== ItemRarity.Unique))))
 
   if (filterByGroup.has('to_x_ele_res')) {
     const resFilters = filterByGroup.get('to_x_ele_res')!

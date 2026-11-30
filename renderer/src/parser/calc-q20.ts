@@ -1,5 +1,5 @@
 import { ParsedItem } from './ParsedItem'
-import { stat } from '@/assets/data'
+import { stat, isPoe2Data } from '@/assets/data'
 import { StatRoll, StatSource, statSourcesTotal } from './modifiers'
 
 export const QUALITY_STATS = {
@@ -85,6 +85,17 @@ export function propAt20Quality (
   }
 }
 
+// The base value under a property's total: the total less quality and the
+// item's own mods (PoE 2 picks between bases by it).
+export function propBase (
+  total: number,
+  statRefs: { flat: string[], incr: string[] },
+  item: ParsedItem
+): number {
+  const { incr, flat } = calcPropBase(statRefs, item)
+  return calcFlat(total, incr.value, getPropQuality(item)) - flat.value
+}
+
 export function calcPropBounds (
   total: number,
   statRefs: { flat: string[], incr: string[] },
@@ -126,6 +137,11 @@ export function calcPropPercentile (
   return Math.min(Math.max(result, 0), 100)
 }
 
+// woke: PoE 2's refs drop PoE 1's leading "+" ("# to Armour").
+export function hasRef (refs: string[], ref: string): boolean {
+  return refs.includes(ref) || (isPoe2Data() && refs.includes('+' + ref))
+}
+
 function calcPropBase (
   statRefs: { flat: string[], incr: string[] },
   item: ParsedItem
@@ -136,9 +152,9 @@ function calcPropBase (
 
   for (const calc of item.statsByType) {
     let total: StatRoll
-    if (statRefs.flat.includes(calc.stat.ref)) {
+    if (hasRef(statRefs.flat, calc.stat.ref)) {
       total = flat
-    } else if (statRefs.incr.includes(calc.stat.ref)) {
+    } else if (hasRef(statRefs.incr, calc.stat.ref)) {
       total = incr
     } else {
       continue
@@ -148,6 +164,20 @@ function calcPropBase (
     total.min += roll.min
     total.max += roll.max
     sources.push(...calc.sources)
+  }
+
+  // A PoE 2 rune or soul core's line ("54% increased Armour, Evasion and
+  // Energy Shield (rune)") is part of the property too; it doesn't roll.
+  for (const line of item.runeMods ?? []) {
+    const nums = (line.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+    if (!nums.length) continue
+    const ref = line.replace(/\d+(?:\.\d+)?/g, '#').replace(/^\+/, '')
+    const total = hasRef(statRefs.flat, ref) ? flat : hasRef(statRefs.incr, ref) ? incr : undefined
+    if (!total) continue
+    const value = nums.reduce((a, b) => a + b, 0) / nums.length
+    total.value += value
+    total.min += value
+    total.max += value
   }
 
   return { incr, flat, sources }
