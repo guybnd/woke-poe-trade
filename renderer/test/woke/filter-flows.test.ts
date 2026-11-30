@@ -585,6 +585,22 @@ describe('sources', () => {
     expect(store.dirty.value).toBe(false)
   })
 
+  it('Discard of a held strictness keeps a saved Loot multiplier, so nothing reads unsaved', async () => {
+    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
+    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
+    const store = useLootFilter(() => config)
+    await store.load()
+    config.presets.currency.mult = 1.25
+    await store.save()
+    expect(store.dirty.value).toBe(false)
+    await store.setLevel(4, { hold: true })
+    expect(store.dirty.value).toBe(true)
+    store.discardUnsaved()
+    await vi.waitFor(() => expect(store.doc.value?.strictness).toBe(LEVELS[1]))
+    expect(config.presets.currency.mult).toBe(1.25)
+    await vi.waitFor(() => expect(store.dirty.value).toBe(false))
+  })
+
   it('changes follow NeverSink from GitHub across strictness levels and versions', async () => {
     for (let i = 0; i < 7; i++) {
       host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
