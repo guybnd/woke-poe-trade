@@ -9,7 +9,7 @@ import { prepareMapStat } from '@/web/map-check/prepare-map-stats'
 import { hostRequest } from '../shared/host'
 import { beforeQuitSave } from '@/web/Config'
 import { deathGroup, matchCheck, runFromCheck } from './death-log'
-import type { DeathRecord, MapCheck, MapEntry, ModLine, RunRecord } from './death-log'
+import type { CheckMatch, DeathRecord, MapCheck, MapEntry, ModLine, RunRecord } from './death-log'
 
 const MAX_DEATHS = 1000
 const MAX_RUNS = 3000
@@ -132,10 +132,11 @@ export const useDeathRecap = createGlobalState(() => {
   }
 
   // A map opened. Replayed lines (live false) don't use up checks: a check
-  // made now says nothing about a map from before it.
-  function enterMap (map: MapEntry, live: boolean) {
+  // made now says nothing about a map from before it. PoE 2 matches its
+  // waystones its own way (poe2/rules.ts).
+  function enterMap (map: MapEntry, live: boolean, match: (checks: MapCheck[], map: MapEntry) => CheckMatch | null = matchCheck) {
     if (!live || map.returned || runByKey.value.has(map.key)) return
-    const found = matchCheck(checks, map)
+    const found = match(checks, map)
     if (!found) return
     checks = checks.filter(c => c !== found.check)
     runs.value = [runFromCheck(map.key, map, found), ...runs.value].slice(0, MAX_RUNS)
