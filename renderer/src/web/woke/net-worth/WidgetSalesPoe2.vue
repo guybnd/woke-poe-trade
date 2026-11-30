@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <DockItem id="net-worth" title="Net worth" :show="config.dockIcon !== false" :wm-id="config.wmId" card-width="20rem" @open-change="onCard">
+    <DockItem id="net-worth" title="Net worth" :show="config.dockIcon !== false" :wm-id="config.wmId" card-width="20rem">
       <template #card>
         <div class="text-xs" :class="$style.card" data-poe2-sales-card>
           <template v-if="today.count">Sold today: <b class="w-num">{{ amount(today.chaos) }}</b><Coin :chaos="!divine" /> from {{ today.count }} {{ today.count === 1 ? 'sale' : 'sales' }}</template>
@@ -70,6 +70,7 @@ import SalesView from './SalesView.vue'
 import { inRange, totals } from './sales'
 import { loadSales, rates, sales, salesFailed, salesReading, salesReply } from './sales-store'
 import { parseHotkeyTarget } from './widget'
+import { useSaleLines } from './sale-lines'
 import type { NetWorthWidget } from './widget'
 
 const props = defineProps<{ config: NetWorthWidget }>()
@@ -90,15 +91,14 @@ const unit = computed(() => props.config.salesUnit ?? 'd')
 
 const onScreen = computed(() => props.config.wmWants === 'show' && wm.active.value)
 const started = shallowRef(false)
-const cardOpen = shallowRef(false)
 watch(onScreen, (yes) => { if (yes) started.value = true }, { immediate: true })
 
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value ?? null)
-// The file main keeps, once the window or the card first opens.
-watch([league, () => started.value || cardOpen.value], ([id, wanted]) => {
-  if (wanted) loadSales(id).catch(() => {})
-}, { immediate: true })
+// The file main keeps (no site call). Read at start too: main's quiet read on
+// entering your hideout reads the league asked for here (PoE 2 has no stash
+// reader league).
+watch(league, (id) => { if (Host.isElectron) loadSales(id).catch(() => {}) }, { immediate: true })
 
 // Signed in or not, asked once the window opens (no call before that).
 const signedIn = shallowRef<boolean | null>(null)
@@ -116,7 +116,9 @@ const amount = (chaos: number) => {
   const d = divine.value ? chaos / divine.value : chaos
   return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
 }
-const today = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())), rates.value))
+// Sales you left out stay out of the card, as in the window's totals.
+const { isOut } = useSaleLines()
+const today = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), rates.value))
 
 const salesError = computed(() => {
   const e = salesReply.value?.error ?? salesFailed.value
@@ -141,7 +143,6 @@ const ninjaAge = computed(() => ninja.updatedAt.value ? agoPhrase(ninja.updatedA
 function refresh () {
   loadSales(league.value, 'manual').catch(() => {})
 }
-function onCard (open: boolean) { cardOpen.value = open }
 
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   if (parseHotkeyTarget(e.target) !== props.config.wmId) return
