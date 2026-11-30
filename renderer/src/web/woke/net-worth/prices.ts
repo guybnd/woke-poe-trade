@@ -28,6 +28,9 @@ function gemRow (rows: Row[], item: StashItemLike): Row | undefined {
 // base at that item level, never for a plain white item.
 const BASE_TYPE_VARIANT = /^(\d+|(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Searing Exarch|Eater of Worlds)\b.*)$/
 
+// The variant of every poe.ninja Valdo Map row (and of no other item row).
+const VALDO_VARIANT = 'T0'
+
 function cheapest (rows: Row[]): Row | undefined {
   return rows.reduce<Row | undefined>((m, r) => !m || r.chaos < m.chaos ? r : m, undefined)
 }
@@ -79,10 +82,11 @@ export function ninjaPriceOf (): PriceOf {
       const cap = cardCap(cardChance(item.typeLine), deckChaos())
       return { chaos: row.chaos, category: 'cards', graph: row.graph, history: priceHistory('DIVINATION_CARD', item.typeLine), ...(cap != null ? { cap } : {}) }
     }
-    // A Valdo Map: poe.ninja lists each by its own name ("Tempting Vine"),
-    // one row each (its Foil reward is the row's variant).
+    // A Valdo Map: poe.ninja lists each by its own name ("Tempting Vine"), one
+    // row each, all with variant "T0" (no other item row has it). An area name
+    // can be an item's too ("Torture Cage"), so only that variant counts.
     if (item.typeLine === 'Valdo Map' && item.name) {
-      const row = cheapest(ninja.findPricesByName('ITEM', item.name) as Row[])
+      const row = ninja.findPriceByQuery({ ns: 'ITEM', name: item.name, variant: VALDO_VARIANT })
       return row ? { chaos: row.chaos, category: 'other', graph: row.graph } : null
     }
     if (isUniqueFrame(item.frame)) {
@@ -107,7 +111,7 @@ export function ninjaPriceOf (): PriceOf {
       return { chaos: exact.chaos, category: categoryOfSlug(slug), graph: exact.graph, history: priceHistory('ITEM', item.typeLine) }
     }
     const any = cheapest((ninja.findPricesByName('ITEM', item.typeLine) as Row[])
-      .filter(r => !(item.frame === 0 && !item.mapTier && BASE_TYPE_VARIANT.test(r.variant ?? ''))))
+      .filter(r => r.variant !== VALDO_VARIANT && !(item.frame === 0 && !item.mapTier && BASE_TYPE_VARIANT.test(r.variant ?? ''))))
     return any ? { chaos: any.chaos, category: 'other', graph: any.graph, history: priceHistory('ITEM', item.typeLine, any.variant) } : null
   }
 

@@ -8,13 +8,15 @@ const ROWS: Record<string, Array<{ name: string, variant: string, chaos: number 
   'Drox Map (Tier 16)': [{ name: 'Drox Map (Tier 16)', variant: 'T0, Gen-24', chaos: 24 }],
   'The Purifier Map (Tier 16)': [{ name: 'The Purifier Map (Tier 16)', variant: 'T0, Gen-24', chaos: 5 }],
   'Map (Tier 16)': [{ name: 'Map (Tier 16)', variant: 'T0, Gen-24', chaos: 2 }],
-  'Tempting Vine': [{ name: 'Tempting Vine', variant: 'T0', chaos: 156 }]
+  'Tempting Vine': [{ name: 'Tempting Vine', variant: 'T0', chaos: 156 }],
+  // An area that is also a base type: the Valdo row and a base type row.
+  'Torture Cage': [{ name: 'Torture Cage', variant: 'T0', chaos: 40 }, { name: 'Torture Cage', variant: '86', chaos: 3 }]
 }
 vi.mock('@/web/background/Prices', () => ({
   usePoeninja: () => ({
     updatedAt: ref(1),
     xchgRate: ref(200),
-    findPriceByQuery: () => null,
+    findPriceByQuery: (q: { ns: string, name: string, variant?: string }) => q.ns === 'ITEM' && q.variant ? ROWS[q.name]?.find(r => r.variant === q.variant) ?? null : null,
     findPricesByName: (ns: string, name: string) => ns === 'ITEM' ? ROWS[name] ?? [] : []
   })
 }))
@@ -34,13 +36,16 @@ describe('special maps from the map tab', () => {
       t16(['Area is influenced by The Elder', 'Map is occupied by The Purifier'], 'Anguish Progression'),
       t16([], 'Grim Path'),
       valdo('Tempting Vine'),
-      valdo('Nowhere Known')
+      valdo('Nowhere Known'),
+      valdo('Torture Cage'),
+      { name: '', typeLine: 'Torture Cage', baseType: 'Torture Cage', frame: 0, stack: 1, icon: '' }
     ] }], ninjaPriceOf())
     expect(read.lines.map(l => [l.name, l.chaos])).toEqual([
-      ['Tempting Vine', 156], ['Drox Map (Tier 16) (rare)', 24], ['The Purifier Map (Tier 16) (rare)', 5], ['Map (Tier 16) (rare)', 2]
+      ['Tempting Vine', 156], ['Torture Cage', 40], ['Drox Map (Tier 16) (rare)', 24], ['The Purifier Map (Tier 16) (rare)', 5], ['Map (Tier 16) (rare)', 2]
     ])
     // A Valdo Map poe.ninja doesn't list stays unpriced, under its own name.
-    expect(read.unpricedLines.map(l => l.name)).toEqual(['Nowhere Known'])
+    // A white Torture Cage never takes the Valdo Map's price.
+    expect(read.unpricedLines.map(l => l.name).sort()).toEqual(['Nowhere Known', 'Torture Cage'])
   })
 })
 
