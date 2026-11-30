@@ -8,12 +8,22 @@
          and sound); the handles at the joins, the prices under them. -->
     <div ref="bar" :class="$style.bar">
       <span v-for="seg in segs" :key="seg.s" :class="[$style.seg, { [$style.segOff]: isOff(seg.s), [$style.cur]: edit === seg.s }]" :style="{ left: `${seg.a}%`, width: `${seg.b - seg.a}%`, ...seg.css }">
+        <!-- The step's on/off (Guy's D1, 2026-11-30): an eye, crossed when off. -->
         <button v-if="toggles && seg.s >= 1 && seg.s <= 4" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(seg.s) }]" role="switch" :aria-checked="!isOff(seg.s)"
-          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="isOff(seg.s) ? `${CSTEP_NAMES[seg.s]} is off: click to show it` : `Click to hide ${CSTEP_NAMES[seg.s]}`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="emit('toggle', seg.s)" />
+          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="isOff(seg.s) ? `${CSTEP_NAMES[seg.s]}: off · click to turn on` : `${CSTEP_NAMES[seg.s]}: on · click to turn off`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="onByYou(seg.s) ? emit('strictness') : emit('toggle', seg.s)"><i :class="isOff(seg.s) ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true" /></button>
         <button type="button" :class="$style.nameBtn" :title="title(seg.s)" :aria-label="seg.s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[seg.s]} look and sound`" :aria-expanded="edit === seg.s"
           :data-currency-step="page || pageName ? undefined : seg.s" @click="emit('edit', edit === seg.s ? null : seg.s)">
           <span v-if="seg.b - seg.a >= 7">{{ seg.s === 0 ? 'Faint' : CSTEP_NAMES[seg.s] }}</span><i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
         </button>
+      </span>
+      <!-- Steps Strictness squeezes out (its line above their price, Guy
+           2026-11-30): each in its own slot, greyed and struck, over the
+           Faint zone; a click turns it on for this ruler. -->
+      <span v-for="g in ghosts" :key="`g${g.s}`" :class="$style.ghost" :style="{ left: `${g.a}%`, width: `${g.b - g.a}%`, ...segCss(g.s) }" :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'}`" :data-currency-step-squeezed="g.s">
+        <!-- The same on/off dot as every step (Guy 2026-11-30: reuse it). -->
+        <button v-if="toggles" type="button" :class="[$style.eye, $style.eyeOff]" role="switch" :aria-checked="false" :aria-label="`${pfx}Show ${CSTEP_NAMES[g.s]}`"
+          :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'} · click to turn on`" @click="isOff(g.s) ? emit('toggle', g.s) : turnOn(g.s)"><i class="fas fa-eye-slash" aria-hidden="true" /></button>
+        <span v-if="g.b - g.a >= 6" :class="$style.ghostName">{{ CSTEP_NAMES[g.s] }}</span>
       </span>
       <button v-for="(v, i) in vals" :key="i" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === i }]" :style="{ left: `${x(v)}%` }"
         :aria-label="`${pfx}${CSTEP_NAMES[i + 1]} starts at`" :aria-valuenow="v" :aria-valuetext="chaosText(v)" :title="`${CSTEP_NAMES[i + 1]} from ${chaosText(v)}: drag, or arrow keys`"
@@ -31,7 +41,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { CSTEP_NAMES, currencyFullLook, catColour, stepStarts } from './currency-weights'
+import { CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
 import type { CStep } from './currency-weights'
 import type { CurrencySettings } from './currency-settings'
 import type { Colour, StylePatch } from './edits'
@@ -59,9 +69,12 @@ const props = defineProps<{
   // loot's; its name goes in front of every control's name.
   page?: string
   pageName?: string
+  // The Strictness level's name, for the hover on a step it puts off.
+  levelName?: string
 }>()
 // Prices come back as shown (after Strictness); the tab turns them into yours.
-const emit = defineEmits<{ edit: [CStep | null], set: [step: number, chaos: number], toggle: [step: number] }>()
+// `strictness`: back to Strictness's line for this ruler (a step you turned on, off again).
+const emit = defineEmits<{ edit: [CStep | null], set: [step: number, chaos: number], toggle: [step: number], strictness: [] }>()
 
 const STEPS: CStep[] = [0, 1, 2, 3, 4, 5]
 const isOff = (s: CStep) => s === 0 ? !props.faintOn : props.off.includes(s)
@@ -85,11 +98,50 @@ const shown = computed(() => props.gold
   : props.page
     ? stepStarts({ ...props.eff, rulers: props.eff.rulers?.[props.page] ? { [props.page]: props.eff.rulers[props.page] } : {} }, props.page)
     : stepStarts(props.main ? { ...props.eff, rulers: {} } : props.eff, props.cat))
+// The same at each step's own price, not held at the line (stepStartsRaw).
+const raw = computed(() => props.gold
+  ? props.eff.gold
+  : props.page
+    ? stepStartsRaw({ ...props.eff, rulers: props.eff.rulers?.[props.page] ? { [props.page]: props.eff.rulers[props.page] } : {} }, props.page)
+    : stepStartsRaw(props.main ? { ...props.eff, rulers: {} } : props.eff, props.cat))
+// The line Strictness alone gives this ruler (the default line, scaled).
+const strictLine = computed(() => {
+  if (props.gold) return shown.value[0]
+  // A section on its page's ruler: that ruler's line is the line it has.
+  if (!props.page && !props.main && !props.c.rulers?.[props.cat] && props.c.rulers?.[kindOf(props.cat)]) return shown.value[0]
+  const k = props.c.line > 0 ? props.eff.line / props.c.line : 1
+  return defaultCurrency().line * k * (props.page ? 1 : catMult(props.c, props.cat))
+})
+// Small's own price: the line before Strictness.
+const smallAt = computed(() => strictLine.value / (props.c.line > 0 ? props.eff.line / props.c.line : 1))
+const nominal = (s: CStep) => s === 1 ? Math.min(smallAt.value, raw.value[0]) : raw.value[s - 1]
+// Squeezed: its own price is under the line, so it has no width.
+const ghosts = computed(() => {
+  if (props.gold) return []
+  const line = shown.value[0]
+  const out: Array<{ s: CStep, a: number, b: number }> = []
+  for (const s of [1, 2, 3, 4] as CStep[]) {
+    if (shown.value[s] > shown.value[s - 1] + 1e-9) continue
+    const a = x(nominal(s))
+    const b = Math.max(a + 2, x(Math.min(raw.value[s], line)))
+    if (nominal(s) < line) out.push({ s, a, b })
+  }
+  return out
+})
+// On by you: its own price is under Strictness's line, and this ruler's line
+// was lowered to show it.
+// Only a step Strictness alone would squeeze out (it ends under its line).
+const onByYou = (s: CStep) => !props.gold && shown.value[0] < strictLine.value - 1e-9 && raw.value[s] <= strictLine.value + 1e-9 && shown.value[s] > shown.value[s - 1] + 1e-9
+// Turning a squeezed step on lowers this ruler's line to its price (Guy's
+// pick, 2026-11-30). Kept in one place so another meaning can swap in.
+function turnOn (s: CStep) {
+  emit('set', 0, nominal(s))
+}
 const pfx = props.pageName ? `${props.pageName}: ` : ''
 const vals = computed(() => shown.value.map((v, i) => drag.value?.i === i ? drag.value.v : v))
 
 // Log scale, wide enough for the line and Tink with room either side.
-const lo = computed(() => Math.log10(Math.min(props.gold ? 1 : 0.1, vals.value[0] / 2)))
+const lo = computed(() => Math.log10(Math.min(props.gold ? 1 : 0.1, vals.value[0] / 2, props.gold ? Infinity : nominal(1) / 2)))
 const hi = computed(() => Math.log10(Math.max(props.gold ? 1e5 : 150, vals.value[4] * 1.6)))
 const x = (v: number) => (Math.log10(Math.max(v, 1e-3)) - lo.value) / (hi.value - lo.value) * 100
 const at = (s: CStep) => s === 0 ? 0 : x(vals.value[s - 1])
@@ -154,9 +206,9 @@ const chaosText = (v: number) => {
 .nameBtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0 4px; color: inherit; font: inherit; cursor: pointer; min-width: 0; height: 100%; flex: 1; justify-content: center; }
 .pen { font-size: var(--w-fs-xs); opacity: 0; transition: opacity .12s; }
 .nameBtn:hover .pen, .nameBtn:focus-visible .pen, .cur .pen { opacity: 1; }
-.eye { width: 9px; height: 9px; border-radius: 50%; padding: 0; margin-left: 4px; border: 1px solid currentColor; background: currentColor; cursor: pointer; flex: none; }
+.eye { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; margin-left: 3px; border: 0; background: none; color: currentColor; font-size: var(--w-fs-xs); cursor: pointer; flex: none; }
 .eye:hover, .eye:focus-visible { box-shadow: 0 0 0 2px var(--w-accent, #c8a565); outline: none; }
-.eyeOff { background: none; }
+.eyeOff { opacity: .8; }
 .bar { position: relative; height: 24px; margin-top: 2px; }
 .seg {
   position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
@@ -164,6 +216,13 @@ const chaosText = (v: number) => {
 }
 .segOff { opacity: .35; background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .45) 4px 6px); text-decoration: line-through; }
 .cur { box-shadow: 0 0 0 1px var(--w-fg); z-index: 1; }
+.ghost {
+  position: absolute; top: 3px; bottom: 3px; z-index: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+  border: 1px dashed currentColor; box-sizing: border-box; padding: 0; font-family: var(--w-head); font-size: var(--w-fs-xs);
+  opacity: .55; filter: grayscale(.8);
+}
+.ghost:hover { opacity: .9; filter: none; }
+.ghostName { text-decoration: line-through; flex: 1; text-align: center; }
 .handle {
   position: absolute; top: -4px; width: 8px; height: 32px; margin-left: -4px; padding: 0; z-index: 2;
   background: #e8dcc0; border: 1px solid #000; border-radius: 2px; cursor: ew-resize; touch-action: none;

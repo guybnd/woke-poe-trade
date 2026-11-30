@@ -1547,6 +1547,34 @@ test('Currency weights: Alt + F, the look box on a section edits the section loo
   await expect(box.locator('[data-look-box-reset]')).toBeDisabled()
 })
 
+// Guy 2026-11-30: at Uber plus the All loot ruler showed Faint | Decent |
+// Big | Tink: Strictness's line rose past Small's and Normal's prices and they
+// had no width. Each now keeps its own slot, greyed, and its on/off dot turns
+// it back on (this ruler's line goes down to it); off again is Strictness.
+test('Currency weights: at Uber plus, Small and Normal stay on the ruler and turn back on', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/6-UBER-PLUS-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  const ruler = page.locator('[data-currency-ruler]').first()
+  await expect(ruler.locator('[data-currency-step-squeezed="1"]')).toBeVisible()
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()
+  // The on/off is an eye (Guy's D1), crossed when off; its hover names the level.
+  await expect(ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]')).toHaveAttribute('title', 'Normal: off at Uber plus · click to turn on')
+  await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
+  await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
+  await overlay.snap('uber plus ruler, small and normal squeezed')
+  await ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]').click()
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCount(0)
+  const dot = ruler.locator('[data-currency-step-dot="2"]')
+  await expect(dot).toHaveAttribute('title', /on · click to turn off/)
+  await overlay.snap('uber plus ruler, normal turned on')
+  await dot.click()
+  await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()
+})
+
 test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
   test.slow()
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
