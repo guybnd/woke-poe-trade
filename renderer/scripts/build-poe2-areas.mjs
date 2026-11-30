@@ -1,0 +1,101 @@
+// Builds PoE 2's area list (public/data/poe2/areas.json) from RePoE's PoE 2
+// export of the game's WorldAreas table (WOKEPOET-729, F4). Keyed by the area
+// id Client.txt logs ('Generating level 1 area "G1_1"'), so log readers know
+// what kind of place a player entered without a list of names in code.
+//
+// Only the areas the tools need: acts, interludes, towns, hideouts, waystone
+// maps (unique ones and towers too), the Realmgate, the Reliquary Vault, boss
+// arenas ('pinnacle' when the game tags it so, 'boss' for the rest), trials
+// and league areas. Left out: test worlds and the world map screens. The 1.0
+// swap (WOKEPOET-736) is a rerun of this script on the new export.
+//
+//   curl -o world_areas.json https://repoe-fork.github.io/poe2/world_areas.json
+//   node scripts/build-poe2-areas.mjs world_areas.json <game version, e.g. 0.5.5.10>
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data/poe2/areas.json')
+
+// Areas the game files keep but no player reaches ("[DNT] Ship", test worlds).
+const UNUSED = /^\[DNT/
+
+// The act number WorldAreas gives interludes (P1_*, P2_*, P3_*) and endgame areas.
+const INTERLUDE_ACT = 6
+const ENDGAME_ACT = 10
+
+export function kindOf (a) {
+  const id = a.id
+  const tags = [...(a.tags ?? []), ...(a.area_type_tags ?? [])]
+  if (/^(PersonalHideout|GuildHideout|Hideout|MapHideout|PlayerAtlasHideout)/.test(id)) return 'hideout'
+  if (a.is_town && id !== 'G_login') return 'town'
+  if (tags.includes('pinnacle_boss')) return 'pinnacle'
+  // Map-device boss arenas that aren't tagged pinnacle: the citadels, league bosses.
+  if (/^MapUberBoss_|^ExpeditionLeagueBoss$|^RitualLeagueBoss$|^Delirium_HungerBoss$|^Abyss_Boss\d$|^ChayulaLeague_TowerBoss$/.test(id)) return 'boss'
+  // The Realmgate: the endgame hub league content opens from.
+  if (id === 'MapLeaguePortal') return 'hub'
+  // Opened with a key, not a waystone, like PoE 1's vaults.
+  if (id === 'MapVoidReliquary') return 'vault'
+  if (/^MapUnique|^Map_/.test(id)) return 'unique-map'
+  // Trials: entered in the campaign and again at endgame (Sekhemas floors,
+  // Trial of Chaos, Trial of the Ancestors), so they're never 'act'.
+  if (/^Sanctum_|^G2_13$|^G3_10(_|$)|^G4_4_3$/.test(id)) return 'trial'
+  if (/^Map[A-Z]/.test(id) && tags.includes('map')) return 'map'
+  if (/^G\d+_(?!town|WorldMap)/.test(id) && a.act >= 1 && a.act <= 5) return 'act'
+  if (/^P\d+_(?!Town)/.test(id) && a.act === INTERLUDE_ACT) return 'interlude'
+  // League areas: Expedition logbooks and their islands, Simulacrum, Abyss
+  // depths, Breach's hive, Incursion's temple, Precursor vaults. Some sit in the
+  // campaign too (they keep their act).
+  if (/^(Expedition(LogBook|SubArea)_|Delirium_|Abyss_|ChayulaLeague|Incursion|PrecursorVault$|EndgameDoodad_)/.test(id)) return 'league'
+  return null
+}
+
+export function buildAreas (worldAreas, version) {
+  const areas = {}
+  const rows = Array.isArray(worldAreas) ? worldAreas : Object.values(worldAreas)
+  for (const a of rows) {
+    const name = String(a.name ?? '').trim()
+    if (!a.id || !name || UNUSED.test(name)) continue
+    const kind = kindOf(a)
+    if (!kind) continue
+    const tags = [...(a.tags ?? []), ...(a.area_type_tags ?? [])]
+    const row = { name, kind, level: a.area_level }
+    if (kind === 'act' || ((kind === 'town' || kind === 'league' || kind === 'trial') && a.act >= 1 && a.act <= 5)) row.act = a.act
+    if (kind === 'interlude' || (kind === 'town' && a.act === INTERLUDE_ACT)) {
+      const m = /^P(\d+)_/.exec(a.id)
+      if (m) row.interlude = Number(m[1])
+    }
+    if (kind === 'town' && a.act === ENDGAME_ACT) row.endgame = true
+    if ((kind === 'map' || kind === 'unique-map') && (tags.includes('map_tower') || /^MapPrecursorTower/.test(a.id))) row.tower = true
+    if (a.has_waypoint && (kind === 'act' || kind === 'interlude')) row.waypoint = true
+    areas[a.id] = row
+  }
+  // Named areas a player could be in that no rule took: a new game version may
+  // have added a kind (an Act 5, new interludes). The script prints them.
+  const skipped = rows.filter(a => a.id && String(a.name ?? '').trim() && !UNUSED.test(a.name) && a.area_level > 0 && !areas[a.id]).map(a => a.id)
+  const sorted = Object.fromEntries(Object.entries(areas).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
+  return {
+    source: 'RePoE PoE 2 export of WorldAreas (https://repoe-fork.github.io/poe2/world_areas.json)',
+    version,
+    areas: sorted,
+    skipped
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const [file, version] = process.argv.slice(2)
+  if (!file || !version) {
+    console.error('usage: node scripts/build-poe2-areas.mjs <world_areas.json> <game version>')
+    process.exit(1)
+  }
+  const { skipped, ...out } = buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
+  // One area a line: small diffs when the game changes.
+  const lines = Object.entries(out.areas).map(([id, row]) => `    ${JSON.stringify(id)}: ${JSON.stringify(row)}`)
+  const text = `{\n  "source": ${JSON.stringify(out.source)},\n  "version": ${JSON.stringify(out.version)},\n  "areas": {\n${lines.join(',\n')}\n  }\n}\n`
+  fs.writeFileSync(OUT, text)
+  const kinds = {}
+  for (const row of Object.values(out.areas)) kinds[row.kind] = (kinds[row.kind] ?? 0) + 1
+  console.log(`${Object.keys(out.areas).length} areas`, kinds)
+  // Check these after a game update: anything a tool needs gets a rule above.
+  console.log(`left out (${skipped.length}): ${skipped.join(' ')}`)
+}

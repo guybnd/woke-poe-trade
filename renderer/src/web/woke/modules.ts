@@ -219,9 +219,17 @@ const optInIds = reactive(new Set<string>())
 // They count as off everywhere (hotkeys, price check strips, Ctrl+Space),
 // and presets still decide them for the other game (hiddenByGame).
 let moduleAllowed: (id: string) => boolean = () => true
+let gameLimited = false
+// A woke tool this game doesn't have: not offered at all, not even as a
+// switched-off row (All tools listed PoE 1's tools as Off in PoE 2). Opt-in
+// tools not turned on count too, which is right while PoE 2 has none.
+export function isHiddenByGame (wmType: string): boolean {
+  return gameLimited && wmType.startsWith('woke-') && !moduleByWidget.has(wmType)
+}
 const hiddenByGame: ModuleDef[] = []
 export function limitModules (allowed: (id: string) => boolean) {
   moduleAllowed = allowed
+  gameLimited = true
   for (const m of MODULES.filter(m => !allowed(m.id))) {
     if (!m.optIn) hiddenByGame.push(m)
     removeModule(m.id)

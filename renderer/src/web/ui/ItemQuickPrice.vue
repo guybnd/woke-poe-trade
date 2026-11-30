@@ -15,14 +15,15 @@
       <span v-else-if="price" :class="{ [$style.golden]: isValuable }">&nbsp;{{ price.currency }}</span>
     </div>
     <div class="w-8 h-8 flex items-center justify-center shrink-0" v-if="!currencyText">
-      <img v-if="isValuable" src="/images/divine.png" class="max-w-full max-h-full">
-      <img v-else src="/images/chaos.png" class="max-w-full max-h-full">
+      <img v-if="isValuable" :src="coinSrc('div')" class="max-w-full max-h-full">
+      <img v-else :src="coinSrc('chaos')" class="max-w-full max-h-full">
     </div>
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent, computed, PropType } from 'vue'
+import { coinSrc } from '@/web/woke/ui/coins'
 import { displayRounding } from '../background/Prices'
 import { BaseType } from '@/assets/data'
 
@@ -73,6 +74,7 @@ export default defineComponent({
     })
 
     return {
+      coinSrc,
       minText,
       maxText,
       imgSize,
