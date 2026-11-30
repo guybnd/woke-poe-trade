@@ -33,7 +33,7 @@ const emit = defineEmits<{ set: [p: number], pin: [] }>()
 <style module>
 .row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 52px 34px 12px; gap: 6px; align-items: center; padding: 1px 8px; font-size: var(--w-fs-xs); line-height: 1.55; }
 .row:hover { background: var(--w-panel); }
-.icon { font-size: 11px; text-align: center; }
+.icon { font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; }
 .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--w-fg); }
 .bar { position: relative; height: 5px; background: rgba(0, 0, 0, 0.35); border-radius: 1px; }
 .bar::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--w-line); }
@@ -44,7 +44,7 @@ const emit = defineEmits<{ set: [p: number], pin: [] }>()
 .neg { color: #e09080; }
 .zero { color: var(--w-faint); }
 .moved .pts { text-shadow: 0 0 6px rgba(230, 201, 138, 0.5); }
-.pin { padding: 0; border: 0; background: none; color: transparent; cursor: pointer; font-size: 10px; }
+.pin { padding: 0; border: 0; background: none; color: transparent; cursor: pointer; font-size: calc(10px * var(--w-text-scale, 1)); }
 .row:hover .pin, .pin:focus-visible { color: var(--w-faint); }
 .pin:hover { color: var(--w-fg) !important; }
 .pin.pinned { color: var(--w-accent, #c8a565); }

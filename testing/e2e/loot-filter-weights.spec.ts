@@ -537,9 +537,9 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
   // Go to rule opens the Rare weights tab.
   await page.locator('[data-score-go]').click()
   await expect(page.locator('[data-gear-preview-tab]')).toContainText(/\d+ of \d+/)
-  await expect(page.getByRole('button', { name: /^Line: / })).toBeVisible()
+  await expect(page.getByRole('slider', { name: /^Line: / })).toBeVisible()
   // Dragging the line only previews; the setting changes on release.
-  const line = page.getByRole('button', { name: /^Line: / })
+  const line = page.getByRole('slider', { name: /^Line: / })
   const before = await line.getAttribute('aria-label')
   const box = (await line.boundingBox())!
   // Grabbed by its label: a step's name can sit over the handle's foot.

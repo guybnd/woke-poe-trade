@@ -91,10 +91,10 @@
             <ScoreRow v-for="r in CORR_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" />
           </div>
           <div :class="$style.card" data-goto-spot="id-mods">
-            <button type="button" :class="[$style.head, $style.foldHead]" :aria-expanded="openFold.idmods" title="Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower." data-weights-id-note @click="openFold.idmods = !openFold.idmods">
-              <i class="fas fa-scroll" /> Identified mods <span :class="$style.count">{{ rowsOf('idmods').length }}</span><i :class="['fas', openFold.idmods ? 'fa-chevron-down' : 'fa-chevron-right', $style.chev]" />
-            </button>
-            <template v-if="openFold.idmods"><ScoreRow v-for="r in rowsOf('idmods')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" /></template>
+            <h4 :class="$style.head" title="Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower." data-weights-id-note>
+              <i class="fas fa-scroll" /> Identified mods
+            </h4>
+            <ScoreRow v-for="r in rowsOf('idmods')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" />
           </div>
         </div>
 
@@ -110,20 +110,24 @@
             <ScoreRow v-for="r in rowsOf('links')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" />
           </div>
           <div :class="[$style.card, $style.legacy]">
-            <button type="button" :class="[$style.head, $style.foldHead]" :aria-expanded="openFold.legacy" title="Marks from past leagues: still scored when one drops" @click="openFold.legacy = !openFold.legacy">
-              <i class="fas fa-clock-rotate-left" /> Legacy <span :class="$style.count">{{ LEGACY_ROWS.length }}</span><i :class="['fas', openFold.legacy ? 'fa-chevron-down' : 'fa-chevron-right', $style.chev]" />
-            </button>
-            <template v-if="openFold.legacy"><ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" /></template>
+            <h4 :class="$style.head" title="Marks from past leagues: still scored when one drops"><i class="fas fa-clock-rotate-left" /> Legacy</h4>
+            <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" />
           </div>
         </div>
       </div>
 
       <!-- The drops preview: a tab on the right edge; it opens over the cards (Guy's S5). -->
-      <button type="button" :class="$style.tab" :aria-expanded="previewOpen" :title="previewOpen ? 'Close the drops preview' : 'Drops preview: the test drops, best first, and why each one shows'" data-gear-preview-tab @click="previewOpen = !previewOpen">
-        <span><i :class="previewOpen ? 'fas fa-chevron-right' : 'fas fa-chevron-left'" /> Drops preview<template v-if="samples.length"> · {{ shownCount }} of {{ samples.length }}</template></span>
+      <button v-if="!previewOpen" type="button" :class="$style.ajar" :aria-expanded="false" :aria-label="`Drops preview: ${shownCount} of ${samples.length} shown`" title="Drops preview: click to slide it open. The test drops, best first, and why each one shows." data-gear-preview-tab @click="previewOpen = true">
+        <span :class="$style.ajarHead"><i class="fas fa-chevron-left" /> {{ shownCount }} of {{ samples.length }}</span>
+        <span :class="$style.ajarList" aria-hidden="true">
+          <span v-for="d in previewRows.slice(0, 18)" :key="d.i" :class="{ [$style.ghost]: d.hidden }" :style="{ borderLeftColor: d.hidden ? 'transparent' : STEP_CSS[samples[d.i].step] }">
+            <LabelPreview :text="d.text" :actions="d.actions" :visibility="d.hidden ? 'Hide' : 'Show'" :default-text="TEXT_OF[samples[d.i].it.rarity ?? 'Rare']" :extras="false" :scale="0.75" />
+          </span>
+        </span>
       </button>
       <aside v-if="previewOpen" :class="$style.preview" data-gear-preview>
         <div :class="$style.pHead">
+          <button type="button" :class="$style.ib" aria-label="Slide the drops preview back" title="Slide it back" data-gear-preview-close @click="previewOpen = false"><i class="fas fa-chevron-right" /></button>
           <span :class="$style.seg">
             <button v-for="g in GROUND_SIDES" :key="g.key" type="button" :class="{ [$style.segOn]: side === g.key }" :aria-pressed="side === g.key" :title="g.tip" @click="side = g.key"><i :class="g.icon" /></button>
           </span>
@@ -165,7 +169,7 @@
 import { GEAR_STEP_CSS } from './step-css'
 // Rare weights (beta, weights.ts): the switch, the line, the test rares and
 // the multipliers, all for this profile.
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { WInfo, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
@@ -501,7 +505,6 @@ function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
   return { k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key), pinned: w.value.always.includes(r.key), title: moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined }
 }
-const openFold = reactive({ idmods: false, legacy: false })
 const panel = ref<'score' | 'looks' | 'legend'>(Date.now() - rareLegendAsk.value < 15_000 ? 'legend' : 'score')
 watch(rareLegendAsk, () => { panel.value = 'legend' })
 const infoText = computed(() => `Scores white, unidentified magic and unidentified rare gear of item level 68+.
@@ -608,7 +611,7 @@ function reset () {
 .ib.on { color: var(--w-gold-hi, #e6c98a); border-color: var(--w-accent, #c8a565); background: rgba(200, 165, 101, 0.12); }
 
 /* the cards: three columns, the competing marks in one box */
-.body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 26px; }
+.body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 62px; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.22); padding-bottom: 2px; }
@@ -617,29 +620,37 @@ function reset () {
   font: inherit; font-size: var(--w-fs-xs); color: var(--w-gold-hi, #e6c98a); text-align: left; font-variant: small-caps;
   border: 0; border-bottom: 1px solid var(--w-line); background: linear-gradient(rgba(255, 255, 255, 0.04), transparent);
 }
-.head > i:first-child { color: var(--w-accent, #c8a565); font-size: 10px; }
-.foldHead { cursor: pointer; margin-bottom: 0; border-bottom: 0; }
-.foldHead[aria-expanded="true"] { border-bottom: 1px solid var(--w-line); margin-bottom: 2px; }
-.chev { margin-left: auto; color: var(--w-faint); font-size: 9px; }
-.count { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: 10px; line-height: 1.4; font-variant: normal; }
+.head > i:first-child { color: var(--w-accent, #c8a565); font-size: calc(10px * var(--w-text-scale, 1)); }
+.chev { margin-left: auto; color: var(--w-faint); font-size: calc(9px * var(--w-text-scale, 1)); }
+.count { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: calc(10px * var(--w-text-scale, 1)); line-height: 1.4; font-variant: normal; }
 button.count { cursor: pointer; margin-left: auto; }
 button.count:hover { color: var(--w-fg); }
 .marks { position: relative; padding: 18px 5px 5px; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
-.marksHead { position: absolute; top: 2px; left: 8px; display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); cursor: default; }
-.marksHead > i { font-size: 9px; }
+.marksHead { position: absolute; top: 2px; left: 8px; display: flex; align-items: center; gap: 5px; font-size: calc(10.5px * var(--w-text-scale, 1)); font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); cursor: default; }
+.marksHead > i { font-size: calc(9px * var(--w-text-scale, 1)); }
 .legacy { opacity: 0.8; }
 .tierGrid { display: grid; grid-template-columns: auto repeat(5, minmax(0, 1fr)); gap: 3px; align-items: center; padding: 3px 8px 4px; font-size: var(--w-fs-xs); }
-.tierHead { text-align: center; color: var(--w-faint); font-size: 10.5px; }
+.tierHead { text-align: center; color: var(--w-faint); font-size: calc(10.5px * var(--w-text-scale, 1)); }
 .tierLabel { white-space: nowrap; padding-right: 4px; }
 .tierCell { display: flex; justify-content: center; padding: 1px 0; border: 1px solid var(--w-line); border-radius: 2px; background: rgba(0, 0, 0, 0.25); color: var(--w-gold-hi, #e6c98a); }
 .tierCell.neg { color: #e09080; }
 .tierCell.zero { color: var(--w-faint); }
 .ownRanks { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 8px 2px; border-top: 1px solid var(--w-line); }
-.ownRank { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
-.chipX { padding: 0 2px; border: 0; background: none; color: var(--w-faint); cursor: pointer; font-size: 10px; }
+.ownRank { display: inline-flex; align-items: center; gap: 3px; font-size: calc(10.5px * var(--w-text-scale, 1)); background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
+.chipX { padding: 0 2px; border: 0; background: none; color: var(--w-faint); cursor: pointer; font-size: calc(10px * var(--w-text-scale, 1)); }
 .chipX:hover { color: var(--w-fg); }
 
-/* the drops preview: a tab on the right edge, a panel over the cards */
+/* the drops preview: ajar on the right edge, a panel over the cards */
+.ajar {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 58px; padding: 0; z-index: 5; overflow: hidden; cursor: pointer; text-align: left;
+  display: flex; flex-direction: column; border: 1px solid rgba(200, 165, 101, 0.45); border-right: 0; border-radius: var(--w-r-sm) 0 0 var(--w-r-sm);
+  background: linear-gradient(90deg, #1e1810, #14100b); box-shadow: -8px 0 16px rgba(0, 0, 0, 0.7); color: var(--w-gold-hi, #e6c98a);
+}
+.ajar:hover, .ajar:focus-visible { border-color: var(--w-accent, #c8a565); outline: none; }
+.ajarHead { display: flex; align-items: center; gap: 4px; padding: 3px 5px; border-bottom: 1px solid var(--w-line); font-size: calc(10px * var(--w-text-scale, 1)); white-space: nowrap; }
+.ajarList { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 0 4px; white-space: nowrap; mask-image: linear-gradient(90deg, #000 55%, transparent); }
+.ajarList > span { border-left: 3px solid transparent; padding-left: 2px; }
+.ajarList > span.ghost { opacity: 0.4; }
 .tab {
   position: absolute; top: 0; right: 0; bottom: 0; width: 22px; padding: 0; z-index: 5;
   display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -648,7 +659,7 @@ button.count:hover { color: var(--w-fg); }
 .tab > span { writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; gap: 6px; font-size: var(--w-fs-xs); white-space: nowrap; }
 .tab:hover, .tab:focus-visible { border-color: var(--w-accent, #c8a565); outline: none; }
 .preview {
-  position: absolute; top: 0; right: 26px; bottom: 0; z-index: 6; width: min(22rem, 70%);
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; width: min(22rem, 75%);
   display: flex; flex-direction: column; gap: 4px; padding: 4px;
   border: 1px solid var(--w-line); border-radius: var(--w-r-sm); box-shadow: -10px 0 24px rgba(0, 0, 0, 0.7);
   background:
@@ -657,8 +668,8 @@ button.count:hover { color: var(--w-fg); }
 }
 .pHead { display: flex; align-items: center; gap: 4px; }
 .why { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 3px; border-bottom: 1px solid var(--w-line); }
-.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.35); color: var(--w-fg); white-space: nowrap; }
-.chip > i { font-size: 9px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: calc(10.5px * var(--w-text-scale, 1)); padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.35); color: var(--w-fg); white-space: nowrap; }
+.chip > i { font-size: calc(9px * var(--w-text-scale, 1)); }
 .chip > b { font-weight: 400; color: var(--w-gold-hi, #e6c98a); }
 .chip.off { opacity: 0.45; text-decoration: line-through; }
 .total { margin-left: auto; font-size: var(--w-fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -669,8 +680,8 @@ button.count:hover { color: var(--w-fg); }
 .drop.focus { box-shadow: inset 0 0 0 1px var(--w-accent, #c8a565); }
 .drop.ghost { opacity: 0.45; }
 .dropLabel { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 3px; overflow: hidden; }
-.mark { font-size: 10px; }
-.dropPts { flex: 0 0 auto; font-size: 10.5px; color: var(--w-gold-hi, #e6c98a); font-variant-numeric: tabular-nums; }
+.mark { font-size: calc(10px * var(--w-text-scale, 1)); }
+.dropPts { flex: 0 0 auto; font-size: calc(10.5px * var(--w-text-scale, 1)); color: var(--w-gold-hi, #e6c98a); font-variant-numeric: tabular-nums; }
 
 /* looks */
 .looks { display: flex; flex-direction: column; gap: 4px; }
