@@ -20,9 +20,9 @@ describe('game of a window title or path', () => {
 })
 
 describe('running games', () => {
-  const line = (exe: string, title: string) => `{exe}\t{title}`
+  const line = (exe: string, title: string) => `${exe}\t${title}`
 
-  it('tells the games apart by the exe''s folder: both ship PathOfExileSteam.exe', () => {
+  it('tells the games apart (both ship PathOfExileSteam.exe)', () => {
     const out = [
       line('F:\\SteamLibrary\\steamapps\\common\\Path of Exile 2\\PathOfExileSteam.exe', 'Path of Exile 2'),
       line('C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile\\PathOfExileSteam.exe', 'Path of Exile')
