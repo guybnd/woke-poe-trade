@@ -1499,6 +1499,28 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(card.locator('[data-currency-card-mode] button')).not.toContainText('Always show · Big')
 })
 
+// Guy 2026-11-30: with its section on Always show, picking By price estimate
+// on the item did nothing (the item had no way to say "by price" over its
+// section). It now sets the item to go by its price.
+test('Currency weights: Alt + F, By price estimate on an item beats its section's Always show', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, catMode: { orbs: 'always' } } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  const chip = card.locator('[data-currency-card-mode] button')
+  await expect(chip).toContainText('Always show')
+  await chip.click()
+  await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
+  await expect(chip).toContainText('By price estimate')
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved: Chaos Orb')
+  // The section still says Always show.
+  await card.locator('[data-currency-card-level="sec"]').click()
+  await expect(chip).toContainText('Always show')
+})
+
 test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
   test.slow()
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))

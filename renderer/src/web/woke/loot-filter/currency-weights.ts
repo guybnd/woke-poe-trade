@@ -958,12 +958,17 @@ export function fixedOf (it: Pick<CurrencyItem, 'fixed'>, e: ItemEdit | undefine
   return mode !== 'auto' && e?.step == null && e?.price == null && !e?.priced && e?.supply == null ? it.fixed : undefined
 }
 
+// The mode an item goes by: By price estimate when you picked that for it
+// (`priced`), over an Always show or Always hide section; else its section's.
+export function itemMode (c: Pick<CurrencySettings, 'items' | 'catMode'>, it: Pick<CurrencyItem, 'name' | 'cat'>): SectionMode {
+  return c.items[it.name]?.priced ? 'auto' : sectionMode(c, it.cat)
+}
 export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number | null> {
   const e = c.items[it.name]
   if (e?.step != null) return [1, 2, 3, 4, 5].map(s => s === e.step ? 1 : null)
   // Its category set by hand: Off hides it unless the item itself is
   // Always; Always shows every pile at least Small.
-  const mode = sectionMode(c, it.cat)
+  const mode = itemMode(c, it)
   if (mode === 'off' && e?.supply !== 1 && !e?.min) return [null, null, null, null, null]
   const fx = fixedOf(it, e, mode)
   if (fx != null && !(fx === 0 && mode === 'always')) return [1, 2, 3, 4, 5].map(s => s === fx ? 1 : null)
@@ -1007,7 +1012,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
 // category's Off without the item's own Always.
 export function forcedHidden (it: Pick<CurrencyItem, 'name' | 'cat' | 'fixed'>, c: Pick<CurrencySettings, 'items' | 'catMode'>): boolean {
   const e = c.items[it.name]
-  const mode = sectionMode(c, it.cat)
+  const mode = itemMode(c, it)
   return e?.step === 0 || (mode === 'off' && e?.supply !== 1 && e?.step == null && !e?.min) || (fixedOf(it, e, mode) === 0 && mode !== 'always')
 }
 
@@ -1043,7 +1048,7 @@ export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<
   // A section set Always (Chase uniques, Boss drops by default) shows
   // whatever steps are turned off (Guy 2026-11-28: chase bases hid with
   // Small and Normal off).
-  if (sectionMode({ catMode: c.catMode ?? {} }, it.cat) === 'always') return []
+  if (!e?.priced && sectionMode({ catMode: c.catMode ?? {} }, it.cat) === 'always') return []
   // A row's own floor (6-links at Big) stays on, like Collecting: turning
   // Big off on the Uniques page mustn't hide every 6-linked unique.
   const floor = it.floor && e?.price == null ? it.floor : undefined

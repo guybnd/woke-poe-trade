@@ -5,7 +5,7 @@
        Show it (By price estimate / Always show / Always hide); then where it
        lands, its price (click to type your own), the ruler (drag the needle
        for the bias), why, every unique the base can be, and what decides. -->
-  <div v-if="it" :class="$style.card" :data-currency-card="it.name">
+  <div v-if="it" ref="cardEl" :class="$style.card" tabindex="-1" :data-currency-card="it.name">
     <div :class="$style.box" data-currency-card-rule>
       <div :class="$style.crumb" role="group" aria-label="What your changes cover">
         <span class="w-dim">Rule:</span>
@@ -162,10 +162,16 @@ const chipOptions = computed<ChipOption[]>(() => level.value !== 'item' ? SECTIO
   ...([1, 2, 3, 4, 5] as const).map(n => ({ value: `always:${n}`, label: `Always show · ${CSTEP_NAMES[n]}`, desc: `Always looks ${CSTEP_NAMES[n]}, whatever the price.`, icon: 'fas fa-eye', dot: stepCss(n).background }))
 ])
 const chipValue = computed(() => level.value === 'item' && mode.value === 'always' && atStep.value !== 'price' ? `always:${atStep.value}` : levelMode.value)
+// After a pick, focus goes back to the card so its keys (Ctrl + Z) work:
+// the chip keeps its own keys to itself.
+const cardEl = ref<HTMLElement | null>(null)
 function pickChip (v: string) {
-  if (!v.startsWith('always:')) { setLevelMode(v); return }
-  if (mode.value !== 'always') setMode('always')
-  setAt(v.slice(7))
+  if (!v.startsWith('always:')) setLevelMode(v)
+  else {
+    if (mode.value !== 'always') setMode('always')
+    setAt(v.slice(7))
+  }
+  setTimeout(() => cardEl.value?.focus({ preventScroll: true }), 0)
 }
 const MODE_HELP = `What this level does with the item:
 - **By price estimate**: its price picks the step on the ruler.
@@ -504,7 +510,7 @@ const decides = computed(() => {
 // (Guy 2026-11-28: no separate All loot line).
 const verdictTip = computed(() => `${whyLine.value ? `${whyLine.value}. ` : ''}Set by ${decides.value}. Click to open it on the Loot tab.`)
 const allHides = computed(() => layer.value === 'all' && shown.value === 0 && verdict.value === 'Hidden')
-const levelMode = computed(() => level.value === 'sec' || mode.value === 'auto' ? secMode.value : mode.value)
+const levelMode = computed(() => level.value === 'sec' || (mode.value === 'auto' && !edit.value.priced) ? secMode.value : mode.value)
 function setLevelMode (v: string) {
   if (level.value === 'sec') setSecMode(v)
   else setMode(v)
@@ -629,7 +635,9 @@ function setMode (v: string) {
   if (fx && (v === 'always' || (v === 'auto' && mode.value === 'off'))) put({ step: undefined, supply: undefined, priced: undefined })
   else if (v === 'off') put({ step: 0, supply: undefined, priced: undefined })
   else if (v === 'always') put({ step: undefined, supply: 1, priced: undefined })
-  else put({ step: undefined, supply: edit.value.supply === 1 ? undefined : edit.value.supply, priced: fx != null ? true : undefined })
+  // By price estimate on the item: over an Always show or Always hide section
+  // too (Guy 2026-11-30: picking it did nothing while the section was Always).
+  else put({ step: undefined, supply: edit.value.supply === 1 ? undefined : edit.value.supply, priced: fx != null || secMode.value !== 'auto' ? true : undefined })
 }
 // Both apply on release (Guy: sliders apply when you let go).
 function setItemPct (v: number) {
@@ -654,7 +662,7 @@ function chaosText (v: number): string {
 </script>
 
 <style module>
-.card { display: flex; flex-direction: column; gap: 8px; }
+.card { display: flex; flex-direction: column; gap: 8px; outline: none; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--w-fs-sm); }
 .cr { padding: 1px 7px; border: 1px solid transparent; border-radius: var(--w-r-sm); background: none; color: var(--w-gold); font: inherit; cursor: pointer; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
