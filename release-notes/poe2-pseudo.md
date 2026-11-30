@@ -1,0 +1,1 @@
+- PoE 2, price check: rare items keep all their mods as rows again. Spell Damage, Fire Damage and other mods that PoE 1 folds into a total were dropped from the search.
