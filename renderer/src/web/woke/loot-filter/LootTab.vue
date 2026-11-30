@@ -10,6 +10,9 @@
     <!-- One list for everything that drops (Guy's layout A, 2026-11-28):
          Your rules first, since they win over everything below. -->
     <nav :class="$style.rail" class="w-scroll" aria-label="Loot classes" data-no-item-tip="loot class names, not items">
+      <!-- Back to the page you came from (Guy 2026-11-30: from Always on);
+           the mouse's back button does the same (FilterEditor). -->
+      <WBackLink v-if="trail.length" :to="nameOf(trail[trail.length - 1].sel)" :class="$style.back" :title="`Back to ${nameOf(trail[trail.length - 1].sel)} (mouse back button)`" :aria-label="`Back to ${nameOf(trail[trail.length - 1].sel)}`" data-loot-back @back="goBack" />
       <template v-for="g in GROUPS" :key="g.id">
         <div v-if="g.name" :class="$style.group">{{ g.name }}</div>
         <button v-for="k in g.rows" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-loot-class="k.id" :data-goto-spot="SPOT[k.id]" @click="sel = k.id">
@@ -41,6 +44,8 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch } from 'vue'
 import { WIcon } from '../ui'
+import WBackLink from '../ui/WBackLink.vue'
+import { navStamp } from './nav'
 import CurrencyTab from './CurrencyTab.vue'
 import MapsTab from './MapsTab.vue'
 import JewelsTab from './JewelsTab.vue'
@@ -148,6 +153,26 @@ function openUnique (name: string) {
   sel.value = 'uniques'
   focusItem.value = name
 }
+// Where you were, for Back and the mouse's back button: every page change
+// but a step back (Guy 2026-11-30: a row on Always on opened its page, and
+// the mouse's back button didn't bring Always on back).
+const trail = ref<Array<{ sel: ClassId, stamp: number }>>([])
+let stepping = false
+watch(sel, (now, was) => {
+  if (stepping) { stepping = false; return }
+  trail.value = [...trail.value.slice(-19), { sel: was, stamp: navStamp() }]
+})
+const nameOf = (id: ClassId) => GROUPS.flatMap(g => g.rows).find(r => r.id === id)?.name ?? 'Back'
+function goBack () {
+  const place = trail.value[trail.value.length - 1]
+  if (!place) return
+  trail.value = trail.value.slice(0, -1)
+  focusItem.value = null
+  if (place.sel === sel.value) return
+  stepping = true
+  sel.value = place.sel
+}
+defineExpose({ lastStep: () => trail.value[trail.value.length - 1]?.stamp ?? 0, back: goBack })
 // The presets the Loot tab covers carry over the first time it's on.
 watch(() => props.config.presets.currency.on, () => migrateLootPresets(props.config.presets), { immediate: true })
 // The priced classes' ids are the engine's kinds.
@@ -159,6 +184,7 @@ const lootKind = computed(() => sel.value as LootKind)
 .allTop { flex: none; padding: 6px 6px 0; }
 .allTop:empty { display: none; }
 .wrap { display: flex; flex: 1 1 auto; min-height: 0; }
+.back { align-self: flex-start; padding: 2px 4px 4px; }
 .rail {
   flex: 0 0 11rem;
   overflow-y: auto;
