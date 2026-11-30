@@ -9,7 +9,7 @@
          separators, the exchange rates, then what your stack is worth. -->
     <div :class="[$style.card, $style[frame]]" data-card data-goto-spot="ninja-card">
       <header :class="[$style.head, { [$style.art]: headArt }]" :style="headArt">
-        <span v-item-tip="{ name: item.info.refName }" :class="$style.name"><img v-if="item.info.icon" :src="item.info.icon" alt="" :class="$style.headIcon"><span :class="$style.nameText">{{ item.info.refName }}</span></span>
+        <span v-item-tip="{ name: item.info.refName }" :class="$style.name"><TierArt v-if="item.info.icon" :src="item.info.icon" :name="item.info.refName" alt="" :img-class="$style.headIcon" :class="$style.headArt" /><span :class="$style.nameText">{{ item.info.refName }}</span></span>
       </header>
       <!-- A corpse: the spectre it raises (tips/corpses.json, the PoE wiki's table). -->
       <section v-if="corpse" :class="$style.block" data-testid="instant-ninja-corpse">
@@ -20,9 +20,9 @@
       <!-- The item against a chaos and a divine, as the game's Currency Exchange shows it. -->
       <section :class="[$style.block, $style.rates]">
         <div v-for="(r, i) in rates" :key="i" :class="$style.rate" :data-testid="i === 0 ? 'instant-ninja-price' : 'instant-ninja-rate'">
-          <span :class="$style.side"><span>{{ r.left.n }}</span><img v-if="sideIcon(r.left.of)" :src="sideIcon(r.left.of)" :alt="sideName(r.left.of)" :class="$style.coin"></span>
+          <span :class="$style.side"><span>{{ r.left.n }}</span><TierArt v-if="sideIcon(r.left.of)" :src="sideIcon(r.left.of)" :name="sideName(r.left.of)" :alt="sideName(r.left.of)" :img-class="$style.coin" /></span>
           <span :class="$style.arr">⇄</span>
-          <span :class="[$style.side, $style.them]"><span>{{ r.right.n }}</span><img v-if="sideIcon(r.right.of)" :src="sideIcon(r.right.of)" :alt="sideName(r.right.of)" :class="$style.coin"></span>
+          <span :class="[$style.side, $style.them]"><span>{{ r.right.n }}</span><TierArt v-if="sideIcon(r.right.of)" :src="sideIcon(r.right.of)" :name="sideName(r.right.of)" :alt="sideName(r.right.of)" :img-class="$style.coin" /></span>
         </div>
         <div v-if="!rates.length" :class="[$style.rate, { [$style.none]: !info }]" data-testid="instant-ninja-price">{{ info ? '—' : 'No poe.ninja price yet' }}</div>
         <div v-if="stack" :class="$style.line" data-testid="instant-ninja-stack">Your {{ have }} = <span :class="$style.fg"><w-price-text :text="stack" /></span></div>
@@ -71,6 +71,8 @@
 </template>
 
 <script setup lang="ts">
+import { coinSrc } from '@/web/woke/ui/coins'
+import TierArt from '../poe2/TierArt.vue'
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { ItemCategory } from '@/parser'
@@ -164,7 +166,7 @@ const tenths = computed(() => {
 const age = computed(() => agoPhrase(updatedAt.value))
 const rates = computed(() => info.value ? ninjaRates(info.value.chaos, xchgRate.value, isDivine.value ? 'divine' : isChaos.value ? 'chaos' : null) : [])
 function sideIcon (of: RateSide['of']): string {
-  return of === 'c' ? '/images/chaos.png' : of === 'div' ? '/images/divine.png' : (props.item.info.icon ?? '')
+  return of === 'c' ? coinSrc('chaos') : of === 'div' ? coinSrc('div') : (props.item.info.icon ?? '')
 }
 function sideName (of: RateSide['of']): string {
   return of === 'c' ? 'Chaos Orb' : of === 'div' ? 'Divine Orb' : props.item.info.refName
@@ -515,7 +517,8 @@ onUnmounted(() => {
 .tenthsTable td:last-child { text-align: right; }
 .tenthsTable tr:nth-child(even) td { background: color-mix(in srgb, var(--w-fg) 5%, transparent); }
 .tenthsTable tr:last-child td { color: var(--w-accent); font-weight: 600; }
-.headIcon { flex: none; width: 1.4em; height: 1.4em; object-fit: contain; margin-right: 4px; }
+.headIcon { flex: none; width: 1.4em; height: 1.4em; object-fit: contain; }
+.headArt { margin-right: 4px; }
 .gbox {
   zoom: calc(var(--w-ui-size, 1) * var(--w-instant-scale, 1));
   flex: 1 1 0;
