@@ -21,7 +21,7 @@
     <div v-else :class="$style.eyebrow">
       <span :class="$style.badge">{{ loading ? '…' : 'No data' }}</span>
       <span>{{ loading ? 'Reading offers…' : 'No offers that can be filled' }}</span>
-      <WInfo v-if="!loading && junk" :text="junkLine" data-testid="bulk-verdict-info" />
+      <WInfo v-if="!loading && junk" :text="junkLine ?? undefined" data-testid="bulk-verdict-info" />
     </div>
   </div>
 </template>
