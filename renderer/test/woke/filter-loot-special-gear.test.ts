@@ -132,7 +132,7 @@ describe('special gear on the Loot tab', () => {
   it("special cases (Guy's S5): points on the Gear line set a row's step; off or under the line, no rule", () => {
     const w = defaultWeights()
     const at = (x: typeof w, items = {}) => specialCaseEdits(x, items, 3)
-    // Big rows (fixed 4) score +60: Big on the default line.
+    // Big rows (fixed 4) score +66: Big at Strict (62).
     expect(at(w)['Fractured with a veiled mod'].step).toBe(4)
     expect(at(w)['Jewel with a veiled mod'].step).toBe(2)
     // A step you set on the old page carries over.
