@@ -280,8 +280,11 @@ export class OverlayWindow {
     this.snipHold = snipHold
   }
 
-  // Win+Shift+S or Print Screen was pressed.
-  armSnipHold = () => { this.snipHold?.arm() }
+  // Win+Shift+S or Print Screen was pressed. Only the game's or the overlay's
+  // own hide can need holding, so a snip from another program starts nothing.
+  armSnipHold = () => {
+    if (this.poeWindow.hasFocus || this.isFocused) this.snipHold?.arm()
+  }
 
   private describeState () {
     const onOff = (b: boolean) => b ? 'on' : 'off'

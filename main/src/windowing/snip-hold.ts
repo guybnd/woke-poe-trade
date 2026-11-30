@@ -15,19 +15,30 @@ import type { StartForegroundWatch } from './foreground-watch'
 export const SNIP_ARM_MS = 20_000
 // A hide never waits longer than this, whatever the watcher says.
 export const SNIP_MAX_HOLD_MS = 60_000
-// The watcher didn't start, or hasn't said anything yet: hide after this.
-export const SNIP_NO_WATCH_MS = 4_000
+// The watcher hasn't said anything yet (PowerShell is slow to start on a busy
+// PC): hide after this.
+export const SNIP_NO_WATCH_MS = 8_000
 // A program other than the Snipping Tool in front: hide after this, unless the
 // game's own focus event arrives first (it lags the watcher a little).
 export const SNIP_OTHER_MS = 300
+// Windows' own shell in front (taskbar, desktop, nothing) before the Snipping
+// Tool has shown up: it may be on its way through, so wait longer.
+export const SNIP_SHELL_MS = 3_000
 
 // uiohook key codes (UiohookKey.S, UiohookKey.PrintScreen).
 const KEY_S = 31
 const KEY_PRINT_SCREEN = 3639
 
 // The programs that draw the snip UI, by Windows version.
+// Other capture tools that own Print Screen get the same treatment.
 export function isSnipProcess (name: string): boolean {
-  return /^(SnippingTool|ScreenClippingHost|ScreenSketch)$/i.test(name)
+  return /^(SnippingTool|ScreenClippingHost|ScreenSketch|ShareX|Greenshot|Lightshot|Flameshot)$/i.test(name)
+}
+
+// Windows' shell, or no window at all: what can be in front for a moment while
+// the snip UI starts.
+export function isShellProcess (name: string): boolean {
+  return name === '' || /^(explorer|ShellExperienceHost|ShellHost|StartMenuExperienceHost|SearchHost|dwm)$/i.test(name)
 }
 
 interface KeyEvent { keycode: number, metaKey: boolean, shiftKey: boolean, ctrlKey: boolean, altKey: boolean }
@@ -43,6 +54,8 @@ export class SnipHold {
   private held = false
   private front = '' // what the watcher last reported in front
   private heardFront = false
+  private sawSnip = false
+  private watchId = 0
   private stopWatch?: () => void
   private armTimer?: NodeJS.Timeout
   private maxTimer?: NodeJS.Timeout
@@ -61,8 +74,13 @@ export class SnipHold {
     this.armedUntil = Date.now() + SNIP_ARM_MS
     if (!this.stopWatch) {
       this.heardFront = false
+      this.sawSnip = false
       this.front = ''
-      this.stopWatch = this.startWatch(this.onFront, this.onWatchFail)
+      const id = ++this.watchId
+      this.stopWatch = this.startWatch(
+        (name) => { if (id === this.watchId) this.onFront(name) },
+        (why) => { if (id === this.watchId) this.onWatchFail(why) }
+      )
     }
     clearTimeout(this.armTimer)
     // Nothing hid in time: no snip came, so stop watching.
@@ -85,14 +103,18 @@ export class SnipHold {
     this.end()
   }
 
-  private readonly onFront = (name: string) => {
+  private onFront (name: string) {
     this.front = name
     this.heardFront = true
+    if (isSnipProcess(name)) this.sawSnip = true
+    // In the log, so a snip that still loses the overlay shows what was in front.
+    this.log(`info [Overlay] Screen snip: ${name || 'nothing'} in front`)
     if (this.held) this.judge()
   }
 
-  private readonly onWatchFail = (why: string) => {
+  private onWatchFail (why: string) {
     this.log(`warn [Overlay] Screen snip: can't see which program is in front (${why})`)
+    this.watchId++
     this.stopWatch = undefined
     if (this.held) this.settle('no foreground watcher')
     else this.end()
@@ -105,7 +127,8 @@ export class SnipHold {
       this.checkTimer = setTimeout(() => { this.settle('watcher silent') }, SNIP_NO_WATCH_MS)
     } else if (!isSnipProcess(this.front)) {
       const front = this.front
-      this.checkTimer = setTimeout(() => { this.settle(`${front || 'nothing'} in front`) }, SNIP_OTHER_MS)
+      const wait = !this.sawSnip && isShellProcess(front) ? SNIP_SHELL_MS : SNIP_OTHER_MS
+      this.checkTimer = setTimeout(() => { this.settle(`${front || 'nothing'} in front`) }, wait)
     }
   }
 
@@ -127,6 +150,7 @@ export class SnipHold {
     this.armTimer = this.maxTimer = this.checkTimer = undefined
     const stop = this.stopWatch
     this.stopWatch = undefined
+    this.watchId++
     stop?.()
   }
 }

@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   SnipHold, isSnipKey, isSnipProcess,
-  SNIP_ARM_MS, SNIP_MAX_HOLD_MS, SNIP_NO_WATCH_MS, SNIP_OTHER_MS
+  SNIP_ARM_MS, SNIP_MAX_HOLD_MS, SNIP_NO_WATCH_MS, SNIP_OTHER_MS, SNIP_SHELL_MS
 } from '../../main/src/windowing/snip-hold'
 
 const key = (keycode: number, mods: Partial<{ metaKey: boolean, shiftKey: boolean, ctrlKey: boolean, altKey: boolean }> = {}) =>
@@ -16,11 +16,13 @@ function setup () {
   let watching = 0
   let front: ((name: string) => void) | undefined
   let fail: ((why: string) => void) | undefined
+  const fails: Array<(why: string) => void> = []
   const lines: string[] = []
   const hold = new SnipHold(() => { hidden++ }, () => back, (m) => lines.push(m), (onName, onFail) => {
     watching++
     front = onName
     fail = onFail
+    fails.push(onFail)
     return () => { watching--; front = undefined }
   })
   // What the wrapped window.hide does.
@@ -33,6 +35,7 @@ function setup () {
     watching: () => watching,
     front: (name: string) => front?.(name),
     fail: (why: string) => fail?.(why),
+    fails,
     setBack: (b: boolean) => { back = b }
   }
 }
@@ -157,6 +160,43 @@ describe('screen snip keeps the overlay', () => {
     expect(t.watching()).toBe(0)
     t.libraryHides()
     expect(t.hidden()).toBe(1)
+  })
+
+  it("Windows' shell in front on the way to a slow snip: waits for it", () => {
+    const t = setup()
+    t.hold.arm()
+    t.front('explorer')
+    t.libraryHides()
+    vi.advanceTimersByTime(SNIP_SHELL_MS - 1)
+    t.front('SnippingTool')
+    vi.advanceTimersByTime(SNIP_MAX_HOLD_MS / 2)
+    expect(t.hidden()).toBe(0)
+    // After the snip, the desktop is just another program.
+    t.front('explorer')
+    vi.advanceTimersByTime(SNIP_OTHER_MS)
+    expect(t.hidden()).toBe(1)
+  })
+
+  it('the shell in front and no snip ever comes: hides', () => {
+    const t = setup()
+    t.hold.arm()
+    t.front('')
+    t.libraryHides()
+    vi.advanceTimersByTime(SNIP_SHELL_MS)
+    expect(t.hidden()).toBe(1)
+  })
+
+  it('a watcher failing after it was replaced changes nothing', () => {
+    const t = setup()
+    t.hold.arm()
+    t.fails[0]('x') // fails before any hold: it's dropped
+    t.hold.arm() // a new watcher
+    t.fails[0]('late exit') // the old one again
+    t.front('SnippingTool')
+    t.libraryHides()
+    vi.advanceTimersByTime(SNIP_NO_WATCH_MS)
+    expect(t.hidden()).toBe(0)
+    expect(t.fails.length).toBe(2)
   })
 
   it('two hides in one snip hide once', () => {

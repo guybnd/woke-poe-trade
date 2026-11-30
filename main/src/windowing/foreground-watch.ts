@@ -3,8 +3,8 @@ import { spawn } from 'child_process'
 // woke: reports the process name of the foreground window each time it
 // changes, from a small PowerShell loop. Started only for a screen snip
 // (snip-hold.ts) and stopped as soon as it's done, so it costs nothing in play.
-// The loop ends by itself when this app is gone, or after MAX_S seconds.
-const MAX_S = 120
+// The loop ends by itself when this app is gone, or after MAX_S seconds (the hold stops it well before).
+const MAX_S = 300
 
 const SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
@@ -30,8 +30,14 @@ export const startForegroundWatch: StartForegroundWatch = (onName, onFail) => {
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'ignore']
   })
-  ps.on('error', (err) => { if (!stopped) onFail(err.message) })
-  ps.on('exit', () => { if (!stopped) onFail('watcher ended') })
+  const fail = (why: string) => {
+    if (stopped) return
+    stopped = true
+    ps.kill()
+    onFail(why)
+  }
+  ps.on('error', (err) => { fail(err.message) })
+  ps.on('exit', () => { fail('watcher ended') })
   let buf = ''
   ps.stdout.setEncoding('utf8')
   ps.stdout.on('data', (chunk: string) => {
