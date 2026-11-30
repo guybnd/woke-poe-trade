@@ -60,7 +60,7 @@ let poe2: Promise<CampaignGame> | null = null
 export function loadCampaignGame (game: 'poe1' | 'poe2'): Promise<CampaignGame> {
   if (game === 'poe1') return Promise.resolve(POE1_CAMPAIGN)
   if (!poe2) {
-    poe2 = import('../poe2/campaign').then(m => m.POE2_CAMPAIGN)
+    poe2 = import('../poe2/campaign').then(m => m.loadPoe2Campaign())
       .catch(e => { poe2 = null; throw e })
   }
   return poe2

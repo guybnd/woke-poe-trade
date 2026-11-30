@@ -5,7 +5,7 @@ import { matchRank } from '../../search/search'
 import { DEFAULT_ROUTE_OPTIONS } from '../../campaign/route-parse'
 import type { Part, RouteStep } from '../../campaign/route-parse'
 import type { LookupCard } from '../../search/lookups/types'
-import { POE2_CAMPAIGN, poe2Recommend } from '.'
+import { POE2_CAMPAIGN, loadPoe2Campaign, poe2Recommend, poe2RouteLoaded } from '.'
 
 export const ZONE_GROUP = 'Campaign zones'
 const MAX_CARDS = 6
@@ -21,6 +21,11 @@ function stepsIn (steps: readonly RouteStep[], areaId: string): RouteStep[] {
 export function zoneCards (query: string): LookupCard[] {
   const q = query.trim()
   if (q.length < 3) return []
+  // The route file loads on the first search; the cards follow it in.
+  if (!poe2RouteLoaded.value) {
+    loadPoe2Campaign().catch(e => { console.warn('[search] PoE 2 campaign route did not load', e) })
+    return []
+  }
   const data = POE2_CAMPAIGN.data
   const route = POE2_CAMPAIGN.route(DEFAULT_ROUTE_OPTIONS)
   const hits: Array<{ id: string, rank: number }> = []

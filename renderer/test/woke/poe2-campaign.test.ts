@@ -1,7 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, it, expect, beforeAll } from 'vitest'
 import { advanceOnEnter, DEFAULT_ROUTE_OPTIONS } from '@/web/woke/campaign/route-parse'
-import { POE2_CAMPAIGN, poe2ActOf, poe2AsleepAfter, poe2LevelPill } from '@/web/woke/poe2/campaign'
+import { POE2_CAMPAIGN, poe2ActOf, poe2AsleepAfter, poe2LevelPill, usePoe2Route } from '@/web/woke/poe2/campaign'
 import { classify, convertLine, titleCase } from '../../scripts/build-poe2-route.mjs'
+
+// The route file the app fetches in PoE 2.
+beforeAll(() => {
+  usePoe2Route(JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/data/poe2/campaign-route.json'), 'utf8')))
+})
 
 const data = POE2_CAMPAIGN.data
 const text = (step: { parts: Array<{ text: string }> }) => step.parts.map(p => p.text).join('')

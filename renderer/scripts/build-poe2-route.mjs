@@ -11,14 +11,14 @@
 //   npm run poe2-route -- <sha> <dir>        rebuild from saved files in <dir>:
 //                                            guide.json, areas.json, world_areas.json
 //
-// Writes src/web/woke/poe2/campaign/route.json (bundled into the PoE 2
-// campaign chunk, never loaded in PoE 1).
+// Writes public/data/poe2/campaign-route.json (fetched by poe2/campaign the
+// first time PoE 2's Campaign tool or Ctrl+Space needs it, never in PoE 1).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const OUT = path.join(HERE, '../src/web/woke/poe2/campaign/route.json')
+const OUT = path.join(HERE, '../public/data/poe2/campaign-route.json')
 
 // Exile-UI's last guide update for 0.5.5 ("act-tracker: minor post-0.5.5 tweaks").
 const COMMIT = '93bf01f1cea3b974bbe8db3e43abadcf5ec48adf'

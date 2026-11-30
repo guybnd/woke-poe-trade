@@ -3,13 +3,15 @@
 // syntax PoE 1's route uses by scripts/build-poe2-route.mjs, so the same
 // parser and step rules run it. Client.txt's area lines ("G1_4") move it on.
 //
-// Its own chunk: loaded only in PoE 2 (campaign/campaign-game.ts).
-import routeJson from './route.json'
+// Its own chunk: loaded only in PoE 2 (campaign/campaign-game.ts). The route
+// itself is data (public/data/poe2/campaign-route.json), fetched on first use,
+// so it isn't JS at all.
+import { shallowRef } from 'vue'
 import { parseRoute } from '../../campaign/route-parse'
 import type { AreaRow, Route, RouteData, RouteOptions } from '../../campaign/route-parse'
 import type { CampaignGame, LevelPill } from '../../campaign/campaign-game'
 
-interface Poe2RouteFile {
+export interface Poe2RouteFile {
   source: string
   commit: string
   start: [string, string]
@@ -19,13 +21,40 @@ interface Poe2RouteFile {
   route: string
 }
 
-const file = routeJson as unknown as Poe2RouteFile
+const EMPTY: Poe2RouteFile = { source: '', commit: '', start: ['G1_1', 'G1_town'], areas: {}, recommend: {}, route: '' }
+let file = EMPTY
+export const poe2RouteData: RouteData = { areas: {}, quests: {}, killWaypoints: {}, start: EMPTY.start }
+let byLower = new Map<string, string>()
+// Set once the file is in: Ctrl+Space's zone cards follow it.
+export const poe2RouteLoaded = shallowRef(false)
 
-export const poe2RouteData: RouteData = { areas: file.areas, quests: {}, killWaypoints: {}, start: file.start }
+// Puts the route file in use (loadPoe2Campaign, tests).
+export function usePoe2Route (f: Poe2RouteFile) {
+  file = f
+  poe2RouteData.areas = f.areas
+  poe2RouteData.start = f.start
+  // Client.txt writes ids as the game files do ("G1_town", "P1_Town"); match
+  // any case, so a log that differs still finds its area.
+  byLower = new Map(Object.keys(f.areas).map(id => [id.toLowerCase(), id]))
+  cache.clear()
+  POE2_CAMPAIGN.firstArea = f.start[0]
+  poe2RouteLoaded.value = true
+}
 
-// Client.txt writes ids as the game files do ("G1_town", "P1_Town"); match
-// any case, so a log that differs still finds its area.
-const byLower = new Map(Object.keys(file.areas).map(id => [id.toLowerCase(), id]))
+let loading: Promise<CampaignGame> | null = null
+// The route file, fetched once (again after a failed fetch).
+export function loadPoe2Campaign (): Promise<CampaignGame> {
+  if (!loading) {
+    loading = fetch(`${import.meta.env.BASE_URL}data/poe2/campaign-route.json`)
+      .then(r => {
+        if (!r.ok) throw new Error(`campaign-route.json: HTTP ${r.status}`)
+        return r.json() as Promise<Poe2RouteFile>
+      })
+      .then(f => { usePoe2Route(f); return POE2_CAMPAIGN })
+      .catch(e => { loading = null; throw e })
+  }
+  return loading
+}
 export function poe2AreaId (logId: string): string {
   return byLower.get(logId.toLowerCase()) ?? logId
 }
@@ -95,7 +124,7 @@ export const POE2_CAMPAIGN: CampaignGame = {
   areaName: id => file.areas[poe2AreaId(id)]?.[0] ?? id,
   actOf: poe2ActOf,
   isTown: isPoe2Town,
-  firstArea: file.start[0],
+  firstArea: EMPTY.start[0],
   actLabel: poe2ActLabel,
   actShort: act => (act > 20 ? `I${act - 20}` : `A${act}`),
   asleepAfter: poe2AsleepAfter,
