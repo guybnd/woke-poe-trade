@@ -49,5 +49,12 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 log reader', e)
     }
+    // And the trade assistant's: trade2's bulk whispers and currency tags.
+    try {
+      const [{ POE2_TRADE_READER }, { useTradeReader }] = await Promise.all([import('./trade/poe2/trade-lines'), import('./trade/whispers')])
+      useTradeReader(POE2_TRADE_READER)
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 trade reader', e)
+    }
   }
 }
