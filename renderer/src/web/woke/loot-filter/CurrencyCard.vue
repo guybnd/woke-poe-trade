@@ -71,6 +71,8 @@
           @click="level === 'sec' ? emit('open-tab', it.cat, it.name) : lookOpen = !lookOpen"><i class="fas fa-palette" aria-hidden="true" /></button>
         <WInfo :text="FLAGS_HELP" />
         <span class="grow" />
+        <button v-if="inRow" type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your Show it, price, price bias, stack floor and look" aria-label="Let the price decide again"
+          data-currency-row-reset @click="setEdit(null)"><i class="fas fa-undo" aria-hidden="true" /></button>
         <span v-if="canSwap && mode !== 'off'" :class="$style.swap" role="group" aria-label="Which pile the card shows" title="Which pile the card shows: the one you hovered, or one of it. The other stays as a faint needle" data-currency-card-follow>
           <button type="button" :aria-pressed="follow === 'pile'" data-currency-card-follow-pile @click="follow = 'pile'"><i class="fas fa-layer-group" aria-hidden="true" /> {{ props.stack }}</button>
           <button type="button" :aria-pressed="follow === 'one'" data-currency-card-follow-one @click="follow = 'one'">1</button>
@@ -150,6 +152,11 @@ const props = defineProps<{
   // The item itself: finds a row named for its kind, not its base (gold by
   // pile size, a special map, a blighted tier).
   facts?: ItemFacts | null
+  // The Loot tab's row editor (Guy's L1, 2026-11-30): the same body, opened
+  // under its row. The row is given; the answer follows one of it and the
+  // bright needle is a full stack.
+  row?: CurrencyItem | null
+  inRow?: boolean
 }>()
 // The item's category and the name its row has on the Loot tab.
 // `uniques`: the card lists what the base can be, so the card above drops its own list.
@@ -197,6 +204,7 @@ const LV_KINDS = new Set(['currency', 'fragments', 'cards'])
 const eff = computed(() => scaled(cfg.value, props.store.doc.value?.strictness ?? null))
 // The item as the filter lists it, with poe.ninja's price (none of yours).
 const raw = computed<CurrencyItem | null>(() => {
+  if (props.row) return props.row
   const doc = props.store.doc.value
   const lookup = props.store.prices.lootLookup.value
   if (!doc || !lookup) return null
@@ -294,7 +302,7 @@ const off = computed(() => it.value ? offSteps(it.value, cfg.value) : [])
 // The pile the card follows (Guy's U1, 2026-11-30): the filter judges the
 // pile, so the one you hovered; 12 | 1 swaps to one of it. The other is a
 // faint needle.
-const follow = ref<'pile' | 'one'>('pile')
+const follow = ref<'pile' | 'one'>(props.inRow ? 'one' : 'pile')
 const stackN = computed(() => follow.value === 'one' ? 1 : props.stack)
 const now = computed<CStep>(() => stepOfPile(stacks.value, stackN.value, off.value))
 const starts = computed(() => stepStarts(eff.value, it.value?.cat ?? ''))
@@ -365,7 +373,8 @@ const liveWorth = computed(() => {
 // Drops never stack past a full stack; a stash pile can, and the rules
 // count it as a full stack.
 const pile = computed(() => Math.max(1, Math.min(stackN.value, it.value?.full ?? 1)))
-const canSwap = computed(() => stackable.value && props.stack > 1)
+const twoPiles = computed(() => stackable.value && props.stack > 1)
+const canSwap = computed(() => twoPiles.value && !props.inRow)
 const stackable = computed(() => (it.value?.full ?? 1) > 1 && edit.value.step == null)
 // What the mark is: this pile's worth, after the bias.
 const markLabel = computed(() => {
@@ -448,8 +457,10 @@ const otherWorth = computed(() => {
 const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
   const main: RulerNeedle = { x: markAt.value, label: markLabel.value }
-  if (!canSwap.value) return [main]
-  return [{ x: xOf(sc.value, otherWorth.value), label: `${follow.value === 'one' ? props.stack : 1} · ${chaosText(otherWorth.value)}`, dim: true }, main]
+  if (!twoPiles.value) return [main]
+  const other: RulerNeedle = { x: xOf(sc.value, otherWorth.value), label: `${follow.value === 'one' ? props.stack : 1} · ${chaosText(otherWorth.value)}`, dim: true }
+  // On the Loot row the full stack is the bright one.
+  return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
