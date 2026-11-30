@@ -11,7 +11,7 @@ export interface TierData {
   // Per item class: [text index, family, 1 prefix / 2 suffix, level].
   classes: Record<string, Array<[number, string, number, number]>>
   // The class key of an item, where the data keys its classes its own way
-  // (PoE 2's, price-insight/poe2-tier-data.ts); else tierClassKey.
+  // (PoE 2's, price-insight/poe2/tier-data.ts); else tierClassKey.
   keyOf?: (item: ParsedItem) => string | null
 }
 
