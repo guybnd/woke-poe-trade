@@ -10,7 +10,7 @@ import type { PriceLookup, UniqueRule } from './economy'
 import { uniquesOnBase } from '../shared/uniques-on-base'
 import { loadTipDrops, loadTipDropTiers } from '../ui/tooltip/item-tip'
 import { onSharedDataChange } from '../app/live-data'
-import { randomDropsOnBase } from './random-drops'
+import { bossDrop, randomDropsOnBase } from './random-drops'
 import type { TipPack } from '../ui/tooltip/tip-content'
 import { divineRate } from '../shared/price-row'
 import { loadDay1, withDay1 } from './day1-prices'
@@ -41,6 +41,7 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   // New data from GitHub, or a load that failed: try again.
   onSharedDataChange(loadDrops)
   const randomOnBase = computed(() => randomDropsOnBase(drops.value))
+  const isBossDrop = computed(() => bossDrop(drops.value))
   // Day-1 prices fill in what the live prices lack (a new league's first
   // days). Live prices still have to be there: without them NeverSink decides.
   const day1 = shallowRef<Day1Table | null>(null)
@@ -60,7 +61,7 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   // "cheapest unique" setting never applies here.
   const lootLookup = computed<PriceLookup | null>(() => {
     if (!index.snapshot.value?.items.length || !dropsReady.value) return null
-    return dropLookup(liveItems.value, randomOnBase.value, dropTiers.value, new Set(notAvg()), uniquesOnBase)
+    return dropLookup(liveItems.value, randomOnBase.value, dropTiers.value, new Set(notAvg()), uniquesOnBase, isBossDrop.value)
   })
   // What this snapshot has at all: a type it lacks isn't priced at zero.
   const pricedTypes = computed(() => new Set((index.snapshot.value?.items ?? []).map(i => i.type)))

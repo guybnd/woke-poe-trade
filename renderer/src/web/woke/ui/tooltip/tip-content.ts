@@ -36,7 +36,8 @@ export interface TipGem {
 // From the wiki (scripts/build-drop-data.mjs): d, never drops; r, only from
 // somewhere in particular (a boss, a league mechanic, a recipe); t, where from;
 // s, that in a word or two for a chip; u, the wiki doesn't say where from.
-export interface TipDrop { d?: 1, r?: 1, t?: string, s?: string, u?: 1 }
+// b: 1 when the source is a boss (not a league mechanic, vendor or event).
+export interface TipDrop { d?: 1, r?: 1, t?: string, s?: string, u?: 1, b?: 1 }
 export interface TipItem { d?: string, u?: string, n?: number }
 export interface TipBase {
   ar?: Range

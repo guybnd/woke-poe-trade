@@ -301,7 +301,12 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // Boss drops. A base with a chase unique on it goes to Chase uniques.
         // A base with no world-drop unique at all (Guy 2026-11-28: Cabalist
         // Regalia, Fishing Rod...) goes there too, whatever NeverSink's tier.
-        const cat = p?.noWorld ? 'uniqboss' : ucat === 'uniqboss' && p?.drop ? 'uniqbossmix' : ucat
+        // Guy 2026-11-30: a base with a world unique and a boss-only one
+        // (Onyx Amulet: Astramentis, Yoke of Suffering) goes to Boss drops,
+        // also world drops, from Uniques or High variance; Early league and
+        // Chase uniques keep theirs. NeverSink's boss tier alone used to
+        // decide it, and the Loot tab's own unique lists never use that tier.
+        const cat = p?.noWorld ? 'uniqboss' : p?.drop && (ucat === 'uniqboss' || (p.boss && (ucat === 'uniqplain' || ucat === 'uniqvar'))) ? 'uniqbossmix' : ucat
         seen.set(name, {
           name,
           cls: UNIQUE_CLS,

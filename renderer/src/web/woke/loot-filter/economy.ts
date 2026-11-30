@@ -97,6 +97,9 @@ export interface PricePoint {
   // No unique on the base drops in the world (boss, league reward, vendor,
   // replica only): the Loot tab puts it with the boss drops.
   noWorld?: true
+  // It has world uniques and also a unique only a boss drops: the Loot tab's
+  // "Boss drops, also world drops" (Guy 2026-11-30).
+  boss?: true
   drop?: { of: number, chase: Array<{ name: string, chaos: number }>, uniques: DropUnique[] }
 }
 
@@ -285,7 +288,9 @@ export function dropLookup (
   // Every unique on the base, boss and special ones too: a base with no
   // world drop is worth its best one, since that's what lies on the ground
   // (Guy 2026-11-28: a unique Large Cluster Jewel is Voices, ~1200c).
-  allOnBase: (base: string) => string[] = uniquesOnBase
+  allOnBase: (base: string) => string[] = uniquesOnBase,
+  // A unique only a boss drops (the wiki's drop data).
+  isBoss: (name: string) => boolean = () => false
 ): PriceLookup {
   const max = priceLookup(items, uniquesOnBase, 'max', 'drop')
   const best = priceLookup(items, allOnBase, 'max', 'drop')
@@ -316,6 +321,7 @@ export function dropLookup (
       ...(swing ? { swing } : {}),
       ...(lead.hit.day1 ? { day1: true } : {}),
       note: counted.length > 1 ? `average of ${counted.length}` : lead.name,
+      ...(allOnBase(base).some(name => !world.includes(name) && !isReplica(name) && isBoss(name)) ? { boss: true as const } : {}),
       drop: {
         of: counted.length,
         chase: chase.map(x => ({ name: x.name, chaos: x.hit.chaos })).sort((a, b) => b.chaos - a.chaos),
