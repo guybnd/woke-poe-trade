@@ -16,7 +16,8 @@ beforeAll(async () => {
 })
 
 describe('PoE 2 copies', () => {
-  // Precursor tablets aren't in the data yet.
+  // A pre-0.5 "Delirium Precursor Tablet": since 0.5 the base is "Delirium
+  // Tablet" (the Tablet* copies), so this one no longer exists in the game.
   const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
 
   it('reads every copy but the known gaps, with no mod left unread', () => {
@@ -82,6 +83,22 @@ describe('PoE 2 copies', () => {
       expect(item.unknownModifiers, name).toEqual([])
     }
     expect(read('RareItem').isDesecrated).toBeFalsy()
+  })
+
+  // 0.5 tablets (copies from Exiled Exchange 2 issues 1068, 1070, 1071).
+  it('reads 0.5 tablets: base, rarity, every mod', () => {
+    for (const [name, rarity, mods] of [
+      ['TabletCorruptedFiveMods', ItemRarity.Rare, 5],
+      ['TabletRareRemnant', ItemRarity.Rare, 4],
+      ['TabletMagic', ItemRarity.Magic, 2]
+    ] as const) {
+      const item = read(name)
+      expect(item.info.refName, name).toBe('Expedition Tablet')
+      expect(item.rarity, name).toBe(rarity)
+      expect(item.unknownModifiers.map(u => u.text), name).toEqual([])
+      expect(item.newMods.filter(m => m.info.type !== 'implicit').length, name).toBe(mods)
+    }
+    expect(read('TabletCorruptedFiveMods').isCorrupted).toBe(true)
   })
 })
 
