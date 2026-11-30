@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-663
 title: 'PoE2 2: detect the game at launch, with a Settings override'
-status: Todo
+status: Ready
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -51,6 +51,19 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-11-30T14:52:56.016Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged as PR 1222: Auto by default, fast Get-Process game check, PoE 1
+      tools out of All tools in PoE 2.
+    date: '2026-11-30T15:01:51.414Z'
+    completionComment: true
+    id: c-2026-11-30t15-01-51-414z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-11-30T15:01:51.414Z'
 needsAction: null
 ---
 Detect PoE1 vs PoE2 at launch; Settings override.
