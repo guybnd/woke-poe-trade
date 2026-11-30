@@ -1,0 +1,20 @@
+Item Class: Rings
+Rarity: Unique
+Berek's Grip
+Two-Stone Ring
+--------
+Requires: Level 38
+--------
+Item Level: 81
+--------
+{ Implicit Modifier — Elemental, Fire, Cold, Resistance }
++12(12-16)% to Fire and Cold Resistances
+--------
+{ Unique Modifier }
++20(15-25)% to Cold Resistance
+{ Unique Modifier }
++22(15-25)% to Lightning Resistance
+{ Unique Modifier }
+25% of Cold Damage taken as Lightning Damage
+{ Unique Modifier }
+Gain 3(1-4)% of Cold Damage as Extra Lightning Damage

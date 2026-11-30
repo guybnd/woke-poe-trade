@@ -1,7 +1,7 @@
 import { CLIENT_STRINGS as _$, STAT_BY_MATCH_STR_V2, STATS_ITERATOR } from '@/assets/data'
 import type { StatMatcher, Stat, StatGroup } from '@/assets/data'
 import type { ModifierType } from './modifiers'
-import { type ItemCategory, ARMOUR, WEAPON, HEIST_EQUIPMENT } from './meta'
+import { ItemCategory, ARMOUR, WEAPON, HEIST_EQUIPMENT } from './meta'
 
 // This file is a little messy and scary,
 // but that's how stats translations are parsed :-D
@@ -153,7 +153,9 @@ export function tryParseTranslation (
       itemCategory: itemCategory,
       roll: (combination.values.length === 1) ? combination.values[0].roll : undefined
     })
-    if (!found || !(modType in found.stat.trade.ids)) {
+    const ids = found?.stat.trade.ids
+    // woke: PoE 2 lists a relic's mods under their own "sanctum" ids only.
+    if (!found || !ids || !(modType in ids || (ids.sanctum && itemCategory === ItemCategory.SanctumRelic))) {
       continue
     }
 

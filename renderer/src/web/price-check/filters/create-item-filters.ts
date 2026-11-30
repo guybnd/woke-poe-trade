@@ -4,7 +4,7 @@ import { MAGIC_ONLY_OR_UNIQUE_ITEM, CONSUMABLE_CRAFTABLE_ITEM, JEWELLERY, WEAPON
 import { getPropQuality } from '@/parser/calc-q20'
 import { tradeTag } from '../trade/common'
 import { ModifierType, ModifierMechanic } from '@/parser/modifiers'
-import { BaseType, ITEM_BY_REF } from '@/assets/data'
+import { BaseType, ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { CATEGORY_TO_TRADE_ID, VISCERA_SLOT_TRADE_ID } from '../trade/pathofexile-trade'
 import { PERMANENT_SC } from '../../background/Leagues'
 import { isCorpse } from '@/web/woke/shared/corpses'
@@ -352,6 +352,12 @@ export function createFilters (
     }
   }
 
+  // woke: PoE 2's copy of an unidentified unique names only its base, which
+  // rares share: the search keeps to uniques.
+  if (!filters.rarity && item.rarity === ItemRarity.Unique && item.isUnidentified && isPoe2Data()) {
+    filters.rarity = { value: 'unique', disabled: false }
+  }
+
   // woke: gear always gets the rarity chip (Any / Magic / Rare), to hunt magic bases.
   if (!filters.rarity && hasRarityChip(item)) {
     filters.rarity = { value: 'nonunique', disabled: false }
@@ -589,7 +595,8 @@ const TAKES_QUALITY = new Set<ItemCategory>([
 ])
 
 function takesQuality (item: ParsedItem): boolean {
-  return TAKES_QUALITY.has(item.category!)
+  // PoE 2's charms take quality too (PoE 1's Azmeri charms don't).
+  return TAKES_QUALITY.has(item.category!) || (item.category === ItemCategory.Charm && isPoe2Data())
 }
 
 // Off, and waiting at 20: the usual question is what a 20% copy is worth. More than 20 keeps its own value.
