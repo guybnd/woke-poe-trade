@@ -32,6 +32,8 @@ export interface RegexLibraryWidget extends Widget {
   closedFolders?: string[]
   // The list's order (WSortButton); unset is My order.
   sortBy?: 'manual' | 'name' | 'hotkey'
+  // PoE 2's starters were added (poe2/starters.ts): they don't come back once deleted.
+  poe2Starters?: boolean
 }
 
 export function emptyEntry (entries: RegexEntry[]): RegexEntry {
