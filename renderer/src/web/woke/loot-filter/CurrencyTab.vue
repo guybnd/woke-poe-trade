@@ -32,7 +32,7 @@
       <button v-if="ownAll && openAlways" type="button" :class="$style.ownAll" :aria-label="`${ownAll} custom steps`" :title="`Custom steps: ${ownAll} ${ownAll === 1 ? 'page or section' : 'pages and sections'} not on All loot's steps. Strictness still moves them. Click to list`" data-loot-own-all @click="openAlways()"><i class="fas fa-sliders-h" aria-hidden="true" /> {{ ownAll }}</button>
     </div>
     <template v-if="allOpen">
-    <StepRuler main toggles :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
+    <StepRuler main toggles :level-name="levelName" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="allOff" :edit="stepEdit" :samples="stepSample"
       @edit="s => stepEdit = s" @set="setShown" @toggle="toggleAll" @strictness="backToStrictness(null)" />
     </template>
     <div v-if="stepEdit === 0" :class="$style.stepEd" data-currency-step-editor>
@@ -71,7 +71,7 @@
         <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's step prices`" :aria-label="`${PAGE_LABEL} back to All loot's step prices`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
         </span>
       </span>
-      <StepRuler toggles :page="kind" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
+      <StepRuler toggles :page="kind" :level-name="levelName" :page-name="PAGE_LABEL" :c="c" :eff="eff" :cat="sampleCat" :faint-look="faintSample" :faint-on="c.faint.on" :off="pageOff" :edit="stepEdit" :samples="{}"
         @edit="s => stepEdit = s" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" @strictness="backToStrictness(kind)" />
     </div>
 
@@ -163,7 +163,7 @@
             data-currency-cat-look-box @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
-          <StepRuler v-if="g.cat.id !== 'gold'" toggles :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}"
+          <StepRuler v-if="g.cat.id !== 'gold'" toggles :level-name="levelName" :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :edit="stepEdit" :samples="{}"
             @edit="s => stepEdit = s" @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" @strictness="backToStrictness(g.cat.id)" />
           <div v-else :class="$style.secLine">
             <span :class="$style.lookLab">Steps</span>
@@ -247,6 +247,7 @@
 </template>
 
 <script setup lang="ts">
+import { LEVEL_NAMES } from './strictness'
 import { defineAsyncComponent } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
 import { NORMAL_MAP_MODES } from './map-classes'
@@ -648,6 +649,8 @@ function setRuler (cat: string, r: number[] | null) {
   if (r) next[cat] = r
   c.value.rulers = next
 }
+// The Strictness level's name, for the rulers' hover on a step it puts off.
+const levelName = computed(() => LEVEL_NAMES[shownLevel(c.value, props.store.doc.value?.strictness ?? null)])
 // A step turned on under Strictness (its ruler's line lowered to it), off
 // again: the ruler's line goes back to where Strictness puts it.
 function backToStrictness (key: string | null) {

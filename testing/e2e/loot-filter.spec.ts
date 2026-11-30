@@ -1561,6 +1561,10 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
   const ruler = page.locator('[data-currency-ruler]').first()
   await expect(ruler.locator('[data-currency-step-squeezed="1"]')).toBeVisible()
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()
+  // The on/off is an eye (Guy's D1), crossed when off; its hover names the level.
+  await expect(ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]')).toHaveAttribute('title', 'Normal: off at Uber plus · click to turn on')
+  await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
+  await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
   await overlay.snap('uber plus ruler, small and normal squeezed')
   await ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]').click()
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCount(0)

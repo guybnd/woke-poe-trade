@@ -8,8 +8,9 @@
          and sound); the handles at the joins, the prices under them. -->
     <div ref="bar" :class="$style.bar">
       <span v-for="seg in segs" :key="seg.s" :class="[$style.seg, { [$style.segOff]: isOff(seg.s), [$style.cur]: edit === seg.s }]" :style="{ left: `${seg.a}%`, width: `${seg.b - seg.a}%`, ...seg.css }">
+        <!-- The step's on/off (Guy's D1, 2026-11-30): an eye, crossed when off. -->
         <button v-if="toggles && seg.s >= 1 && seg.s <= 4" type="button" :class="[$style.eye, { [$style.eyeOff]: isOff(seg.s) }]" role="switch" :aria-checked="!isOff(seg.s)"
-          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="onByYou(seg.s) ? `${CSTEP_NAMES[seg.s]}: on · click to turn off (back to Strictness)` : isOff(seg.s) ? `${CSTEP_NAMES[seg.s]} is off: click to show it` : `Click to hide ${CSTEP_NAMES[seg.s]}`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="onByYou(seg.s) ? emit('strictness') : emit('toggle', seg.s)" />
+          :aria-label="`${pfx}Show ${CSTEP_NAMES[seg.s]}`" :title="isOff(seg.s) ? `${CSTEP_NAMES[seg.s]}: off · click to turn on` : `${CSTEP_NAMES[seg.s]}: on · click to turn off`" :data-currency-step-dot="page || pageName ? undefined : seg.s" @click="onByYou(seg.s) ? emit('strictness') : emit('toggle', seg.s)"><i :class="isOff(seg.s) ? 'fas fa-eye-slash' : 'fas fa-eye'" aria-hidden="true" /></button>
         <button type="button" :class="$style.nameBtn" :title="title(seg.s)" :aria-label="seg.s === 0 ? `${pfx}Faint settings` : `${pfx}${CSTEP_NAMES[seg.s]} look and sound`" :aria-expanded="edit === seg.s"
           :data-currency-step="page || pageName ? undefined : seg.s" @click="emit('edit', edit === seg.s ? null : seg.s)">
           <span v-if="seg.b - seg.a >= 7">{{ seg.s === 0 ? 'Faint' : CSTEP_NAMES[seg.s] }}</span><i class="fas fa-pen" :class="$style.pen" aria-hidden="true" />
@@ -18,10 +19,10 @@
       <!-- Steps Strictness squeezes out (its line above their price, Guy
            2026-11-30): each in its own slot, greyed and struck, over the
            Faint zone; a click turns it on for this ruler. -->
-      <span v-for="g in ghosts" :key="`g${g.s}`" :class="$style.ghost" :style="{ left: `${g.a}%`, width: `${g.b - g.a}%`, ...segCss(g.s) }" :title="`${CSTEP_NAMES[g.s]}: off at this Strictness`" :data-currency-step-squeezed="g.s">
+      <span v-for="g in ghosts" :key="`g${g.s}`" :class="$style.ghost" :style="{ left: `${g.a}%`, width: `${g.b - g.a}%`, ...segCss(g.s) }" :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'}`" :data-currency-step-squeezed="g.s">
         <!-- The same on/off dot as every step (Guy 2026-11-30: reuse it). -->
         <button v-if="toggles" type="button" :class="[$style.eye, $style.eyeOff]" role="switch" :aria-checked="false" :aria-label="`${pfx}Show ${CSTEP_NAMES[g.s]}`"
-          :title="`${CSTEP_NAMES[g.s]}: off at this Strictness · click to turn on`" @click="turnOn(g.s)" />
+          :title="`${CSTEP_NAMES[g.s]}: off at ${levelName ?? 'this Strictness'} · click to turn on`" @click="turnOn(g.s)"><i class="fas fa-eye-slash" aria-hidden="true" /></button>
         <span v-if="g.b - g.a >= 6" :class="$style.ghostName">{{ CSTEP_NAMES[g.s] }}</span>
       </span>
       <button v-for="(v, i) in vals" :key="i" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.i === i }]" :style="{ left: `${x(v)}%` }"
@@ -68,6 +69,8 @@ const props = defineProps<{
   // loot's; its name goes in front of every control's name.
   page?: string
   pageName?: string
+  // The Strictness level's name, for the hover on a step it puts off.
+  levelName?: string
 }>()
 // Prices come back as shown (after Strictness); the tab turns them into yours.
 // `strictness`: back to Strictness's line for this ruler (a step you turned on, off again).
@@ -200,9 +203,9 @@ const chaosText = (v: number) => {
 .nameBtn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0 4px; color: inherit; font: inherit; cursor: pointer; min-width: 0; height: 100%; flex: 1; justify-content: center; }
 .pen { font-size: var(--w-fs-xs); opacity: 0; transition: opacity .12s; }
 .nameBtn:hover .pen, .nameBtn:focus-visible .pen, .cur .pen { opacity: 1; }
-.eye { width: 9px; height: 9px; border-radius: 50%; padding: 0; margin-left: 4px; border: 1px solid currentColor; background: currentColor; cursor: pointer; flex: none; }
+.eye { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; margin-left: 3px; border: 0; background: none; color: currentColor; font-size: 11px; cursor: pointer; flex: none; }
 .eye:hover, .eye:focus-visible { box-shadow: 0 0 0 2px var(--w-accent, #c8a565); outline: none; }
-.eyeOff { background: none; }
+.eyeOff { opacity: .8; }
 .bar { position: relative; height: 24px; margin-top: 2px; }
 .seg {
   position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap;
