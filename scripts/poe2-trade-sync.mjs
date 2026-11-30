@@ -60,7 +60,7 @@ export function compare (trade, statLines, itemLines, optionById = []) {
   const optionBases = new Set(trade.stats.filter(([id]) => id.includes('|')).map(([id]) => baseOf(id)))
   const stats = statsOf(statLines)
   const ours = new Set(stats.flatMap(idsOf))
-  const report = { deadIds: [], deadOptions: [], missingIds: [], newStats: [], missingItems: [] }
+  const report = { deadIds: [], deadOptions: [], missingIds: [], newStats: [], missingItems: [], unlistedOptionIds: [] }
 
   for (const s of stats) {
     for (const id of idsOf(s)) {
@@ -123,7 +123,7 @@ export function compare (trade, statLines, itemLines, optionById = []) {
   // lists no such option of. poe2-trade.ts names these stats' options by id,
   // and the site fails a search on an id it doesn't list. Most are mods no one
   // has listed yet (a desecrated "Upgrades Radius to Very Large").
-  report.unlistedOptionIds = []
+
   for (const s of stats.filter(s => s.trade?.option)) {
     for (const id of idsOf(s)) {
       if (!optionById.includes(id.slice(id.indexOf('.') + 1))) continue
