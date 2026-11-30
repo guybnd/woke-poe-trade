@@ -51,7 +51,9 @@ export const POE2_PROVIDERS: Loader[] = [
   // The passive tree: keystones, notables, ascendancy notables.
   () => import('./tree'),
   // Campaign zones: act, level, suggested levels, the route's steps there.
-  () => import('./campaign')
+  () => import('./campaign'),
+  // Loot filter: which step shows or hides an item.
+  () => import('../../loot-filter/poe2/search')
 ]
 
 const loaded = shallowRef<readonly Poe2SearchProvider[] | null>(null)
