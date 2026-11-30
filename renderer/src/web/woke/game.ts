@@ -12,7 +12,7 @@ export type Game = 'poe1' | 'poe2'
 export type GameChoice = 'auto' | Game
 
 export const activeGame = shallowRef<Game>('poe1')
-export const gameChoice = shallowRef<GameChoice>('poe1')
+export const gameChoice = shallowRef<GameChoice>('auto')
 
 // Tools that work in PoE 2. Each one joins as it's ported (WOKEPOET-729);
 // price check searches PoE 2's trade site (WOKEPOET-732); Trade searches keeps
