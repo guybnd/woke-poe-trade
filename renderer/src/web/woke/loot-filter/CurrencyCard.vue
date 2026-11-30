@@ -121,7 +121,7 @@ import { MODE_WORDS, SECTION_MODES } from './section-modes'
 import StateChip from './StateChip.vue'
 import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
-import { NORMAL_MAP_CAT, NORMAL_MAP_HELP, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
+import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
@@ -141,6 +141,12 @@ import type { CStep, CurrencyItem, ItemEdit, SectionMode } from './currency-weig
 import type { FilterCondition } from './parse'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
+// Normal maps' Show it help (kept in this file: help-format reads it here).
+const NORMAL_MAP_HELP = `Normal maps' Show it:
+- **From tier**: the tier slider decides (Loot › Maps).
+- **By price estimate**: each tier by its price; the slider is greyed.
+- **Always show** / **Always hide**: every tier.
+- A tier row set to Always show or Always hide wins over all of these.`
 
 const props = defineProps<{
   store: LootFilterStore

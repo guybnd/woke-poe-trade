@@ -126,8 +126,3 @@ export const NORMAL_MAP_MODES = [
   { value: 'always', label: 'Always show', desc: 'Every tier shows.', dot: 'var(--w-up, #6fbf5a)', glow: true, icon: 'fas fa-eye' },
   { value: 'off', label: 'Always hide', desc: 'No normal map shows in maps.', dot: 'var(--w-down)', hollow: true, icon: 'fas fa-eye-slash' }
 ]
-export const NORMAL_MAP_HELP = `Normal maps' Show it:
-- **From tier**: the tier slider decides (Loot › Maps).
-- **By price estimate**: each tier by its price; the slider is greyed.
-- **Always show** / **Always hide**: every tier.
-- A tier row set to Always show or Always hide wins over all of these.`

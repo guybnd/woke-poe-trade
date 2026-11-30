@@ -241,7 +241,7 @@
 
 <script setup lang="ts">
 import { LOOT_STEP_CSS } from './step-css'
-import { NORMAL_MAP_HELP, NORMAL_MAP_MODES } from './map-classes'
+import { NORMAL_MAP_MODES } from './map-classes'
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
@@ -283,6 +283,12 @@ import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './cur
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
 import { gemBand, gemLinesOf } from './gem-classes'
+// Normal maps' Show it help (kept in this file: help-format reads it here).
+const NORMAL_MAP_HELP = `Normal maps' Show it:
+- **From tier**: the tier slider decides (Loot › Maps).
+- **By price estimate**: each tier by its price; the slider is greyed.
+- **Always show** / **Always hide**: every tier.
+- A tier row set to Always show or Always hide wins over all of these.`
 
 const props = withDefaults(defineProps<{
   store: LootFilterStore
