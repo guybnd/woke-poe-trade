@@ -111,9 +111,9 @@ export function ninjaIcon (type: string, name: string): string | null {
 }
 
 // An item's art by name whatever kind it is: a base or currency, a unique
-// (Watcher's Eye) or a gem (Enlighten Support).
-function artByName (name: string): string | null {
-  return gameIcon(name) ?? gameIcon(name, 'UNIQUE') ?? gameIcon(name, 'GEM')
+// (Watcher's Eye), a gem (Enlighten Support) or a divination card.
+export function artByName (name: string): string | null {
+  return gameIcon(name) ?? gameIcon(name, 'UNIQUE') ?? gameIcon(name, 'GEM') ?? gameIcon(name, 'DIVINATION_CARD')
 }
 
 // A module's icon: its game art (null when it has none or the art isn't
