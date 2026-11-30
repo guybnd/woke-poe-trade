@@ -180,11 +180,12 @@ export class Poe2PassiveTree {
   }
 }
 
-let loading: Promise<Poe2PassiveTree> | null = null
+let loading: Promise<Poe2TreeFile> | null = null
 
-// The tree, fetched once. Rejects in PoE 1, and on a failed fetch (the next
-// call tries again).
-export function loadPoe2PassiveTree (): Promise<Poe2PassiveTree> {
+// The tree's file, fetched once. Rejects in PoE 1, and on a failed fetch (the
+// next call tries again). Ctrl+Space reads the file alone, so the bundle
+// leaves the Poe2PassiveTree class out until builds use it.
+export function loadPoe2PassiveTreeFile (): Promise<Poe2TreeFile> {
   if (!isPoe2Data()) return Promise.reject(new Error('The PoE 2 passive tree is only loaded in PoE 2'))
   if (!loading) {
     loading = fetch(`${import.meta.env.BASE_URL}data/poe2/passive-tree.json`)
@@ -192,8 +193,16 @@ export function loadPoe2PassiveTree (): Promise<Poe2PassiveTree> {
         if (!r.ok) throw new Error(`passive-tree.json: HTTP ${r.status}`)
         return r.json() as Promise<Poe2TreeFile>
       })
-      .then(file => new Poe2PassiveTree(file))
       .catch(e => { loading = null; throw e })
   }
   return loading
+}
+
+let tree: Poe2PassiveTree | null = null
+
+// The tree with its lookups, built once from the file.
+export async function loadPoe2PassiveTree (): Promise<Poe2PassiveTree> {
+  const file = await loadPoe2PassiveTreeFile()
+  if (tree?.file !== file) tree = new Poe2PassiveTree(file)
+  return tree
 }

@@ -2,7 +2,7 @@
 // (registry.ts): keystones, notables and ascendancy notables from PoE 2's own
 // tree, by name or by what they do, with their anoints and granted skills.
 import { shallowRef } from 'vue'
-import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
+import { loadPoe2PassiveTreeFile } from '@/assets/data/poe2/passive-tree'
 import { poe2Passives, treeLookup } from '../lookups/tree'
 import type { Passive } from '../lookups/tree'
 import type { Lookup } from '../lookups/types'
@@ -13,9 +13,9 @@ let loading = false
 
 function load () {
   loading = true
-  loadPoe2PassiveTree()
-    .then(tree => {
-      passives.value = poe2Passives({ nodes: tree.file.nodes, classes: tree.classes, overrides: tree.file.overrides })
+  loadPoe2PassiveTreeFile()
+    .then(file => {
+      passives.value = poe2Passives(file)
     })
     // The next search tries again.
     .catch(e => { loading = false; console.warn('[search] PoE 2 passive tree did not load', e) })
