@@ -16,6 +16,8 @@ export interface PriceLogEntry {
   high: number
   /** Trusted listings behind the verdict. */
   n: number
+  /** Made in PoE 2; left out: PoE 1 (both have a Standard league). */
+  game?: 'poe2'
 }
 
 const MAX_ENTRIES = 2000

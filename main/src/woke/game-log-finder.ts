@@ -4,7 +4,7 @@ import { execFile } from 'child_process'
 import fs from 'fs/promises'
 import path from 'path'
 import { possibleLogPaths, runningGameLog } from '../host-files/GameLogWatcher'
-import { gameInfo } from './game'
+import { activeGame, GAMES, type Game } from './game'
 
 export interface FoundLog {
   path: string
@@ -52,15 +52,17 @@ const driveFolders = (folder: string) => [
   `Program Files (x86)\\Steam\\steamapps\\common\\${folder}`
 ]
 
-async function candidates (quick: boolean): Promise<Array<{ path: string, source: FoundLog['source'] }>> {
+async function candidates (quick: boolean, game: Game): Promise<Array<{ path: string, source: FoundLog['source'] }>> {
   const out: Array<{ path: string, source: FoundLog['source'] }> = []
-  const { folder } = gameInfo()
-  if (!quick) {
+  const { folder } = GAMES[game]
+  // The running game is only asked for this start's game: the setup window's
+  // look for the other game goes by its folders alone.
+  if (!quick && game === activeGame()) {
     const running = await runningGameLog()
     if (running) out.push({ path: running, source: 'running' })
   }
   if (process.platform !== 'win32') {
-    for (const p of possibleLogPaths()) out.push({ path: p, source: 'folder' })
+    for (const p of possibleLogPaths(game)) out.push({ path: p, source: 'folder' })
     return out
   }
   const ggg = await regQuery(`HKCU\\Software\\GrindingGearGames\\${folder}`, 'InstallLocation')
@@ -69,7 +71,7 @@ async function candidates (quick: boolean): Promise<Array<{ path: string, source
     out.push({ path: path.join(lib, 'steamapps', 'common', folder, 'logs', 'Client.txt'), source: 'steam' })
   }
   if (quick) {
-    for (const p of possibleLogPaths()) out.push({ path: p, source: 'folder' })
+    for (const p of possibleLogPaths(game)) out.push({ path: p, source: 'folder' })
     return out
   }
   const drives = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
@@ -96,9 +98,11 @@ async function statOrNull (p: string) {
 // quick: for every app start with the game closed, so only where the PC says
 // the game is. No process check, and no sweep of every drive: a dead network
 // drive would tie up file reads for the whole app.
-export async function findGameLogs (opts: { quick?: boolean } = {}): Promise<FoundLog[]> {
+// game: whose logs (the setup window's Game step asks for both); this start's
+// game when not given.
+export async function findGameLogs (opts: { quick?: boolean, game?: Game } = {}): Promise<FoundLog[]> {
   const seen = new Map<string, FoundLog>()
-  const list = await candidates(opts.quick === true)
+  const list = await candidates(opts.quick === true, opts.game ?? activeGame())
   const stats = await Promise.all(list.map(c => statOrNull(c.path)))
   list.forEach((c, i) => {
     const s = stats[i]

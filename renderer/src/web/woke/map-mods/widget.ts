@@ -8,6 +8,7 @@ import { DEFAULT_JUICE_WEIGHTS, carryRewordedRatings, defaultProfile } from './r
 import type { JuiceWeights, MapModProfile } from './rules'
 import type { FarmGoal } from './goal-chips'
 import type { FarmTemplate } from './farm-templates'
+import type { Poe2MapModsState } from './poe2/state'
 
 export const MAP_MODS_TYPE = 'woke-map-mods'
 // copy-item target for the checker's own hotkey.
@@ -49,6 +50,9 @@ export interface MapModsWidget extends Widget {
   // Your own Farming buttons (farm-templates.ts), and the one in use.
   farmTemplates?: FarmTemplate[]
   farmTemplate?: string
+  // PoE 2's waystone and tablet ratings, search and minimums (poe2/state.ts).
+  // PoE 1 never reads it.
+  poe2?: Poe2MapModsState
 }
 
 export function initMapModsWidget (w: MapModsWidget) {

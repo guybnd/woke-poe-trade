@@ -877,7 +877,8 @@ let lastSearchAt = 0
 export function lastTradeSearchAt (): number { return lastSearchAt }
 
 // woke: `fresh` skips the cache (Net worth's Faustus read: your listings change).
-export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false): Promise<SearchResult> {
+// asIs: the body is already in this game's own layout (the Claude link's searches).
+export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false): Promise<SearchResult> {
   let data = fresh ? undefined : cache.get<SearchResult>([body, leagueId])
 
   if (!data) {
@@ -898,7 +899,7 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(forActiveGame(body))
+      body: JSON.stringify(asIs ? body : forActiveGame(body))
     })
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, response.headers)
     throwIfRateLimited(RATE_LIMIT_RULES.SEARCH, response)

@@ -3,6 +3,7 @@
     <div class="grid gap-2 items-center" style="grid-template-columns: auto 1fr;">
       <span>Hotkey: show or hide net worth</span>
       <w-hotkey-cell v-model="hotkey" />
+      <template v-if="!poe2">
       <span>Hotkey: open your Faustus listings (Listed tab)</span>
       <w-hotkey-cell v-model="listedHotkey" />
       <span>Hotkey: add the hovered item to the run going (held outside the stash)</span>
@@ -15,14 +16,18 @@
       <w-field v-model="goalName" placeholder="e.g. Mirror" />
       <span>Goal</span>
       <w-field v-model="goalDiv" type="number" suffix="div" />
+      </template>
     </div>
     <w-toggle v-model="dockIcon">Show an icon in the dock</w-toggle>
+    <!-- PoE 2's window is your sales only: the stash's settings stay PoE 1's. -->
+    <template v-if="!poe2">
     <w-toggle v-model="countListed">Count your unsold Faustus listings in your net worth (at poe.ninja's price where known)</w-toggle>
     <w-toggle v-model="listedAuto">Auto-refresh your Faustus listings in hideout, at most every 30 min (one trade search; starts once your listings have been read: a Refresh on the Listed tab or a run's Start)</w-toggle>
     <div class="flex flex-col gap-1">
       <span>Sections in the window</span>
       <w-toggle v-for="s in SECTIONS" :key="s.id" :model-value="sectionOn(configWidget, s.id)" @update:model-value="setSection(configWidget, s.id, $event)">{{ s.label }}</w-toggle>
     </div>
+    </template>
   </div>
 </template>
 
@@ -32,6 +37,7 @@ import WField from '../ui/WField.vue'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
+import { activeGame } from '../game'
 import { SECTIONS, hideBelowChaosOf, hideBelowOf, runHotkeyOf, sectionOn, setSection } from './widget'
 import type { NetWorthWidget } from './widget'
 
@@ -43,6 +49,7 @@ export default defineComponent({
     const w = () => props.configWidget
     return {
       SECTIONS,
+      poe2: computed(() => activeGame.value === 'poe2'),
       sectionOn,
       setSection,
       hotkey: configModelValue(() => props.configWidget, 'hotkey'),
