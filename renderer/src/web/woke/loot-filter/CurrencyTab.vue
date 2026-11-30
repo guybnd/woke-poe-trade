@@ -119,7 +119,10 @@
         <span :class="$style.ladStrip" data-currency-ladder data-no-item-tip="the section's label looks, named in the hover card" @mouseenter="showLad(g, $event)" @mouseleave="ladTip = null"><i v-for="s in LADDER_STEPS" :key="s" :style="miniLook(s, g.cat.id)">{{ CSTEP_NAMES[s][0] }}</i></span>
         <span :class="$style.count" :title="`${g.shown} of ${g.all} items can show`"><b>{{ g.shown }}</b> of {{ g.all }}</span>
         <span :class="[$style.bar, $style.wide]" data-currency-bar><i v-for="b in barOf(g.steps)" :key="b.step" :class="{ [$style.barOff]: !b.step }" :style="{ flexGrow: b.n, background: b.step ? STEP_CSS[b.step] : undefined }" :title="`${CSTEP_NAMES[b.step]}: ${countOf(b.n, 'item')}`" /></span>
-        <span v-if="g.cat.id !== 'mapnormal'" :class="$style.mode" data-loot-section-mode>
+        <span v-if="g.cat.id === 'mapnormal'" :class="$style.mode" data-loot-section-mode data-loot-map-normal-mode data-goto-spot="map-normal-mode" @click.stop @keydown.stop>
+          <StateChip :model-value="c.mapNormal ?? 'tier'" :options="NORMAL_MAP_MODES" title="Normal maps" dflt="tier" @update:model-value="v => setMapNormal(v)" /><WInfo :text="NORMAL_MAP_HELP" />
+        </span>
+        <span v-else :class="$style.mode" data-loot-section-mode>
           <StateChip :model-value="sectionMode(c, g.cat.id)" :options="SECTION_MODES" :title="g.cat.name" :dflt="sectionMode({ catMode: {} }, g.cat.id)" @update:model-value="v => setCatMode(g.cat.id, v)" />
         </span>
       </div>
@@ -242,6 +245,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
+import { NORMAL_MAP_MODES } from './map-classes'
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
@@ -281,6 +285,12 @@ import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './cur
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
 import { gemBand, gemLinesOf } from './gem-classes'
+// Normal maps' Show it help (kept in this file: help-format reads it here).
+const NORMAL_MAP_HELP = `Normal maps' Show it:
+- **From tier**: the tier slider decides (Loot › Maps).
+- **By price estimate**: each tier by its price; the slider is greyed.
+- **Always show** / **Always hide**: every tier.
+- A tier row set to Always show or Always hide wins over all of these.`
 
 const props = withDefaults(defineProps<{
   store: LootFilterStore
@@ -385,6 +395,10 @@ function rowName (it: CurrencyItem): string {
 }
 
 // Every section: Hide / By price / Always (Guy 2026-11-27; words W1 2026-11-28).
+function setMapNormal (v: string) {
+  if (v === 'auto' || v === 'always' || v === 'off') c.value.mapNormal = v
+  else delete c.value.mapNormal
+}
 function setCatMode (cat: string, v: string) {
   const next = Object.fromEntries(Object.entries(c.value.catMode).filter(([k]) => k !== cat))
   if (v !== sectionMode({ catMode: {} }, cat)) next[cat] = v as SectionMode

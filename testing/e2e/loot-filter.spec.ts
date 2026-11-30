@@ -2224,7 +2224,6 @@ test('our own filter: Alt + F on a normal T16 map opens its tier row on the Loot
   const card = page.locator('[data-currency-card="Map (Tier 16)"]')
   await expect(card).toBeVisible()
   await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
-  await expect(card.locator('[data-currency-card-floor]')).toContainText('Maps slider')
   await expect(page.getByRole('toolbar', { name: 'Quick fixes' })).toHaveCount(0)
   await overlay.snap('alt f, normal t16 map row')
   // Always hide, just this tier.
@@ -2234,10 +2233,28 @@ test('our own filter: Alt + F on a normal T16 map opens its tier row on the Loot
   await card.locator('[data-currency-card-mode] button').click()
   await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
   await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
+  // The tier slider on the card (Guy 2026-11-30): a click or Left / Right
+  // moves "Show normal maps from", an editor change like any other.
+  const slider = card.locator('[data-map-tier-slider]')
+  await expect(slider).toBeVisible()
+  await slider.locator('[data-map-tier="10"]').click()
+  await expect(slider.locator('[data-map-tier-from]')).toHaveText('tier 10')
+  await expect(page.locator('[data-filter-card-status]')).toContainText('Unsaved')
+  await slider.getByRole('slider').press('ArrowRight')
+  await expect(slider.locator('[data-map-tier-from]')).toHaveText('tier 11')
+  await overlay.snap('alt f, map tier slider')
+  // Normal maps' Show it: By price estimate greys the slider.
+  await card.locator('[data-currency-card-map-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^By price estimate/ }).click()
+  await expect(slider.getByRole('slider')).toHaveAttribute('aria-disabled', 'true')
+  await card.locator('[data-currency-card-map-mode] button').click()
+  await page.getByRole('menuitemradio', { name: /^From tier/ }).click()
+  await expect(slider.getByRole('slider')).toHaveAttribute('aria-disabled', 'false')
   // Go to rule opens the row in Loot › Maps › Normal maps.
   await page.getByRole('button', { name: 'Go to rule ›' }).click()
   await expect(page.locator('[data-loot-class="maps"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-currency-cat="mapnormal"]')).toBeVisible()
+  await expect(page.locator('[data-loot-map-normal-mode]')).toContainText('From tier')
   await expect(page.locator('[data-currency-item="Map (Tier 16)"]')).toBeInViewport()
   await overlay.snap('loot maps, normal map rows')
   // An Originator T16 still gets its own row.
