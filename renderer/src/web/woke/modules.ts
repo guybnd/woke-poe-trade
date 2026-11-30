@@ -13,6 +13,7 @@ import type { HarvestSwapConfig } from './harvest-swap/families'
 import type { DockConfig } from './dock/dock'
 import type { RateTime } from './shared/rate-time'
 import type { ShortcutAction } from '@ipc/types'
+import type { Game } from './game-profile'
 
 // Session story's art: its tool, dock icon, card and Ctrl+Space answer all
 // show it. Session analytics has its own (Chronicle of Atzoatl), so the two
@@ -43,6 +44,8 @@ export interface ModuleDef {
   optIn?: boolean
   // Works without its window placed (the window is optional): runs while on.
   runsWithoutWidget?: boolean
+  // The games it works in. Left out: PoE 1 only (game.ts hides it in PoE 2).
+  games?: Game[]
 }
 
 export interface ModuleIcon {
@@ -92,16 +95,16 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'challenges', name: 'Challenge guide', description: 'League challenge guide with your progress', group: 'campaign', widgetTypes: ['woke-challenges'], icon: { fa: 'fas fa-trophy', src: '/images/art/ez-myrae-tome.png' }, needs: ['hotkeys', 'network', 'account'] },
 
   { id: 'pob-builds', name: 'PoB builds', description: 'Your Path of Building folder', group: 'builds', widgetTypes: ['woke-pob-builds'], icon: { fa: 'fas fa-diagram-project', item: 'Enlighten Support' }, needs: [] },
-  { id: 'trade-searches', name: 'Trade searches', description: 'Saved trade site searches', group: 'builds', widgetTypes: ['woke-trade-searches'], icon: { fa: 'fas fa-search-dollar', currency: 'exalted' }, needs: ['hotkeys'] },
+  { id: 'trade-searches', name: 'Trade searches', description: 'Saved trade site searches', group: 'builds', widgetTypes: ['woke-trade-searches'], icon: { fa: 'fas fa-search-dollar', currency: 'exalted' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'trade', name: 'Trades', description: 'Trade whispers, quick replies and a sales log', group: 'builds', widgetTypes: ['woke-trade'], icon: { fa: 'fas fa-handshake', src: '/images/art/bust-of-emperor-caspiro.png' }, needs: ['log', 'hotkeys', 'prices'] },
   { id: 'megalo', name: 'Megalomaniac searcher', description: 'A trade search for the Megalomaniac notables your build wants', group: 'builds', widgetTypes: ['woke-megalo'], icon: { fa: 'fas fa-circle-nodes', item: 'Medium Cluster Jewel' }, needs: [] },
   { id: 'watchers-eye', name: "Watcher's Eye finder", description: "Every Watcher's Eye mod for the auras you run, picked and priced in one search", group: 'builds', widgetTypes: ['woke-watchers-eye'], icon: { fa: 'fas fa-eye', item: "Watcher's Eye" }, needs: [] },
   { id: 'forbidden', name: 'Forbidden pair finder', description: 'The Forbidden Flame and Flesh notables your class can take, with what each pair costs', group: 'builds', widgetTypes: ['woke-forbidden'], icon: { fa: 'fas fa-fire', item: 'Forbidden Flame' }, needs: [] },
-  { id: 'regex-library', name: 'Regex library', description: 'Saved stash search strings', group: 'builds', widgetTypes: ['woke-regex-library'], icon: { fa: 'fas fa-search', mechanic: 'stash' }, needs: ['hotkeys'] },
+  { id: 'regex-library', name: 'Regex library', description: 'Saved stash search strings', group: 'builds', widgetTypes: ['woke-regex-library'], icon: { fa: 'fas fa-search', mechanic: 'stash' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
 
   // APT features: only their hotkeys can be switched off.
-  { id: 'apt-price-check', name: 'Price check hotkeys', description: 'Check an item under the cursor', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-coins', currency: 'chaos' }, needs: ['hotkeys'] },
-  { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'] }
+  { id: 'apt-price-check', name: 'Price check hotkeys', description: 'Check an item under the cursor', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-coins', currency: 'chaos' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
+  { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] }
 ])
 
 // Retired for now (Guy, Nov 2026): kept off every list (launcher, dock,
@@ -218,7 +221,9 @@ const optInIds = reactive(new Set<string>())
 // opt-in ones that join later included.
 // They count as off everywhere (hotkeys, price check strips, Ctrl+Space),
 // and presets still decide them for the other game (hiddenByGame).
-let moduleAllowed: (id: string) => boolean = () => true
+let moduleAllowed: (def: ModuleDef) => boolean = () => true
+// The ids moduleAllowed let in, for checks by id (null: every id).
+let allowedIds: Set<string> | null = null
 let gameLimited = false
 // A woke tool this game doesn't have: not offered at all, not even as a
 // switched-off row (All tools listed PoE 1's tools as Off in PoE 2). Opt-in
@@ -227,17 +232,22 @@ export function isHiddenByGame (wmType: string): boolean {
   return gameLimited && wmType.startsWith('woke-') && !moduleByWidget.has(wmType)
 }
 const hiddenByGame: ModuleDef[] = []
-export function limitModules (allowed: (id: string) => boolean) {
+export function limitModules (allowed: (def: ModuleDef) => boolean) {
   moduleAllowed = allowed
+  allowedIds = new Set(MODULES.filter(allowed).map(m => m.id))
   gameLimited = true
-  for (const m of MODULES.filter(m => !allowed(m.id))) {
+  for (const m of MODULES.filter(m => !allowed(m))) {
     if (!m.optIn) hiddenByGame.push(m)
     removeModule(m.id)
   }
 }
 
+// False for a tool the current game doesn't have (game.ts).
+export function isModuleAllowed (id: string): boolean { return !allowedIds || allowedIds.has(id) }
+
 export function addModule (def: ModuleDef, after?: string) {
-  if (MODULES.some(m => m.id === def.id) || !moduleAllowed(def.id)) return
+  if (MODULES.some(m => m.id === def.id) || !moduleAllowed(def)) return
+  allowedIds?.add(def.id)
   const at = after ? MODULES.findIndex(m => m.id === after) : -1
   MODULES.splice(at >= 0 ? at + 1 : MODULES.length, 0, def)
   if (def.optIn) optInIds.add(def.id)
@@ -259,7 +269,7 @@ export function removeModule (id: string) {
 }
 
 export function isModuleOn (config: ConfigLike, id: string): boolean {
-  if (!moduleAllowed(id)) return false
+  if (allowedIds && !allowedIds.has(id)) return false
   if (optInIds.has(id)) return true
   return !config.woke?.off.includes(id)
 }
