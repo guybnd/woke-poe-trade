@@ -1,0 +1,34 @@
+Item Class: Staves
+Rarity: Rare
+Morbid Song
+Chiming Staff
+--------
+Quality: +20% (augmented)
+--------
+Requires: Level 64, 44 (augmented) Int
+--------
+Sockets: S S 
+--------
+Item Level: 82
+--------
+Forged by the Passion of Aldur (rune)
+--------
+Grants Skill: Level 18 Sigil of Power
+--------
+{ Prefix Modifier "Infernal" (Tier: 2) — Damage, Elemental, Fire }
+Gain 63(49-54)% of Damage as Extra Fire Damage
+{ Prefix Modifier "Glyphic" (Tier: 2) — Damage, Caster }
+171(189-208)% increased Spell Damage
+{ Desecrated Prefix Modifier "Smoldering" (Tier: 4) — Damage, Elemental, Fire }
+128(129-148)% increased Fire Damage
+{ Suffix Modifier "of Inferno" (Tier: 1) — Elemental, Fire, Caster, Gem }
++8(7) to Level of all Fire Spell Skills
+{ Suffix Modifier "of Devouring" (Tier: 2) — Mana }
+Gain 27(28-35) Mana per enemy killed
+{ Crafted Suffix Modifier "of the Stars" }
+52(39-47)% increased Cast Speed
+Gain 17(11-16)% of Elemental Damage as Extra Cold Damage
+--------
+Sanctified
+--------
+Note: ~b/o 556 divine
