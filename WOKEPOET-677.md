@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-677
 title: 'PoE2 rewrite: loot filter'
-status: In Progress
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-674
 history:
   - type: activity
@@ -40,10 +40,16 @@ history:
       rulers, Alt+F card, Ctrl+Space). Option A built; pick page:
       https://claude.ai/artifact/XdMEfcFFH8xCYwWthXiUuD
     id: a-2026-11-30t17-52-32-544z
+  - type: activity
+    user: Event Horizon
+    date: '2026-11-30T18:24:33.254Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-11-30t18-24-33-254z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-11-30T18:24:38.451Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-11-30T17:52:31.203Z'
-  expiresAt: '2026-11-30T18:22:31.203Z'
 ---
 
