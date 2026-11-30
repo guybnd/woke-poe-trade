@@ -12,7 +12,7 @@
     <WeightsTab v-if="sel === 'rares'" :store="store" :config="config" :class="$style.main" @open-ranks="sel = 'ranks'" />
     <GearTab v-else-if="sel === 'ranks'" :store="store" :config="config" view="ranks" :class="$style.main" data-equip-ranks @open-rule="r => emit('open-rule', r)" />
     <CurrencyTab v-else-if="sel === 'special'" kind="special" :store="store" :config="config" :focus-item="focusItem" :class="$style.main" data-equip-special />
-    <FlasksTab v-else :key="sel" :config="config" :set="sel" :class="$style.main" />
+    <FlasksTab v-else :key="sel" :store="store" :config="config" :set="sel" :class="$style.main" />
   </div>
 </template>
 
