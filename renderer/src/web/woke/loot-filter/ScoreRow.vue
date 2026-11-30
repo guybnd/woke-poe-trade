@@ -44,7 +44,7 @@ const emit = defineEmits<{ set: [p: number], pin: [] }>()
 .neg { color: #e09080; }
 .zero { color: var(--w-faint); }
 .moved .pts { text-shadow: 0 0 6px rgba(230, 201, 138, 0.5); }
-.pin { padding: 0; border: 0; background: none; color: transparent; cursor: pointer; font-size: calc(10px * var(--w-text-scale, 1)); }
+.pin { padding: 0; border: 0; background: none; color: transparent; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); }
 .row:hover .pin, .pin:focus-visible { color: var(--w-faint); }
 .pin:hover { color: var(--w-fg) !important; }
 .pin.pinned { color: var(--w-accent, #c8a565); }
