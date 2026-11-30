@@ -5,6 +5,7 @@
 // No Vue here: PriceCheckWindow reads the two constants at startup, so this
 // takes only types from the shared tour (TourCard.vue draws it).
 import type { TourStep as SharedStep } from '../shared/tour'
+import { isPoe2Data } from '@/assets/data'
 export type { TourBit, TourTone } from '../shared/tour'
 
 export const PRICE_CHECK_TOUR = 'price-check-tour'
@@ -46,6 +47,15 @@ export const TOUR_STEPS: TourStep[] = [
     ]
   }
 ]
+
+// PoE 2's wording: exalts, not chaos, are its everyday unit.
+const POE2_PRICE_TEXT = "poe.ninja's price, with no trade search spent. When it has a dashed line, click it to read it per divine or in exalts."
+
+// The steps for this game.
+export function tourSteps (): TourStep[] {
+  if (!isPoe2Data()) return TOUR_STEPS
+  return TOUR_STEPS.map(step => step.id === 'price' ? { ...step, text: [POE2_PRICE_TEXT] } : step)
+}
 
 // The next step at or after `from` whose target is on screen, or -1.
 export function nextStep (from: number, onScreen: (step: TourStep) => boolean): number {
