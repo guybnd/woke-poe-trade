@@ -43,6 +43,17 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T12:21:03.364Z'
+  - type: activity
+    user: Agent
+    date: '2026-11-30T12:50:13.623Z'
+    comment: >-
+      Take 2: Guy's Snipping Tool takes many seconds to start, so the 2 s hold
+      failed. PR 1215 merged: after the snip keys a PowerShell foreground
+      watcher runs; the overlay stays while SnippingTool/ScreenClippingHost is
+      in front, waits 3 s through the shell, hides 300 ms after another program.
+      Dev build restarted on master. Live test pending; log lines "Screen snip:
+      X in front" show what Windows put in front.
+    id: a-2026-11-30t12-50-13-623z
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1211'
