@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-801
 title: 'PoE 2: import GGG''s passive tree export (tree + ascendancies)'
-status: Todo
+status: Done
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -48,6 +48,52 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-11-30T15:21:34.134Z'
+  - type: comment
+    user: Agent
+    comment: 'Merged as PR 1235: tree data + loader + Ctrl+Space passive answers.'
+    date: '2026-11-30T20:03:58.395Z'
+    completionComment: true
+    id: c-2026-11-30t20-03-58-395z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-11-30T20:03:58.395Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      PoE 2 passive tree from GGG's export (patch 0.5.5): build-poe2-tree.mjs →
+      data/poe2/passive-tree.json, PoE 2-only loader (class + Abyssal Lich
+      overrides, nodeIn, neighbours), and Ctrl+Space passive answers via the
+      registry (anoints priced, poe2db links). Two adversarial reviews, all
+      fixes in.
+    completionComment: true
+    date: '2026-11-30T20:04:02.228Z'
+    id: c-2026-11-30t20-04-02-228z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-11-30T20:04:03.067Z'
 needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1235'
+swimlane: null
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 Groundwork for PoE 2 PoB builds (WOKEPOET-735). Repeatable script reading grindinggear/poe2-skilltree-export data.json → renderer/public/data/poe2/passive-tree.json, plus a PoE 2-only loader in renderer/src/assets/data/poe2/. No UI. PoE 1 untouched.
