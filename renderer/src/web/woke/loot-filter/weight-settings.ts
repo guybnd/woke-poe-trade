@@ -336,7 +336,7 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: 4, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
@@ -362,26 +362,73 @@ export function lineAt (need: number, level: number): number {
 export function needAt (line: number, level: number): number {
   return clampSaved(line * STAGE_NEED[REF_LEVEL] / stage(level))
 }
-// The settings with the line in use at this level.
-export function withLine<T extends { need: number, lineV?: number }> (w: T, level: number): T {
+// ---- Rare gear's step ladder (Guy 2026-11-30) ------------------------------
+// Strictness no longer slides the whole ruler: each level has its own points
+// for Small (the line), Normal, Big and Beam, and from Very strict on Small
+// is gone (the line sits on Normal). Soft to Uber plus.
+export const GEAR_LADDER: ReadonlyArray<readonly [number | null, number, number, number]> = [
+  [22, 38, 54, 80],
+  [30, 44, 58, 80],
+  [34, 47, 60, 80],
+  [38, 50, 62, 80],
+  [null, 55, 64, 80],
+  [null, 60, 68, 80],
+  [null, 65, 72, 80]
+]
+const fromPts = (p: number) => Math.pow(2, p / 10)
+const pts = (x: number) => 10 * Math.log2(x)
+const rung = (level: number) => GEAR_LADDER[Math.max(0, Math.min(GEAR_LADDER.length - 1, Math.round(level)))]
+const REF = GEAR_LADDER[REF_LEVEL] as readonly [number, number, number, number]
+// The saved `need` and `loud` are the steps at Strict; what a player dragged
+// them off their default is an offset that rides along at every level.
+export const GEAR_NEED_DEFAULT = Number(fromPts(REF[0]).toPrecision(4))
+export const GEAR_LOUD_DEFAULT: readonly number[] = REF.slice(1).map(p => Number(fromPts(p).toPrecision(4)))
+// Normal, Big and Beam in use at this level.
+export function loudOf (loud: readonly number[], level: number): number[] {
+  const r = rung(level)
+  return loud.map((x, i) => clampLine(x * fromPts(r[i + 1] - REF[i + 1])))
+}
+// The saved Normal, Big and Beam that put them at `eff` at this level.
+export function loudSaved (eff: readonly number[], level: number): number[] {
+  const r = rung(level)
+  return eff.map((x, i) => Number((x * fromPts(REF[i + 1] - r[i + 1])).toPrecision(4)))
+}
+// The line in use (where Small starts) at this level. Where Small is hidden
+// it sits on Normal, or over it by as much as the player raised the line.
+function gearLineAt (need: number, loud: readonly number[], level: number): number {
+  const r = rung(level)
+  const off = pts(need) - REF[0]
+  if (r[0] == null) return clampLine(loudOf(loud, level)[0] * fromPts(Math.max(0, off)))
+  return clampLine(fromPts(r[0] + off))
+}
+// The saved `need` that puts the line at `line` at this level.
+function gearNeedAt (line: number, loud: readonly number[], level: number): number {
+  const r = rung(level)
+  if (r[0] == null) return clampSaved(fromPts(REF[0] + Math.max(0, pts(line) - pts(loudOf(loud, level)[0]))))
+  return clampSaved(fromPts(REF[0] + pts(line) - r[0]))
+}
+// The settings with the line and steps in use at this level.
+export function withLine<T extends { need: number, lineV?: number, loud?: readonly number[] }> (w: T, level: number): T {
   const need = lineOf(w, level)
-  return need === w.need ? w : { ...w, need }
+  const loud = w.loud ? loudOf(w.loud, level) : undefined
+  if (need === w.need && (!loud || loud.every((x, i) => x === w.loud![i]))) return w
+  return loud ? { ...w, need, loud } : { ...w, need }
 }
 // The line in use: a line saved before it followed Strictness (lineV 0) is
 // the line itself until the store moves it (useLootFilter).
-export function lineOf (w: { need: number, lineV?: number }, level: number): number {
-  return w.lineV === 0 ? w.need : lineAt(w.need, level)
+export function lineOf (w: { need: number, lineV?: number, loud?: readonly number[] }, level: number): number {
+  return w.lineV === 0 ? w.need : gearLineAt(w.need, w.loud ?? GEAR_LOUD_DEFAULT, level)
 }
-// Sets the line in use at this level, as a bias over Strictness.
-export function setLine (w: { need: number, lineV?: number }, line: number, level: number) {
-  w.need = needAt(line, level)
+// Sets the line in use at this level, as an offset over the ladder.
+export function setLine (w: { need: number, lineV?: number, loud?: readonly number[] }, line: number, level: number) {
+  w.need = gearNeedAt(line, w.loud ?? GEAR_LOUD_DEFAULT, level)
   w.lineV = 1
 }
 // Once, when the filter's level is known: a saved line stays where it is at
-// that level, as a bias over it; the default line just follows the stages.
-export function lineFollows (w: { need: number, lineV?: number }, level: number) {
+// that level, as an offset over it; the old default line keeps its offset.
+export function lineFollows (w: { need: number, lineV?: number, loud?: readonly number[] }, level: number) {
   if (w.lineV === 1) return
-  if (w.need !== STAGE_NEED[REF_LEVEL]) w.need = needAt(w.need, level)
+  if (w.need !== STAGE_NEED[REF_LEVEL]) w.need = gearNeedAt(w.need, w.loud ?? GEAR_LOUD_DEFAULT, level)
   w.lineV = 1
 }
 
@@ -449,7 +496,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     on: typeof w?.on === 'boolean' ? w.on : false,
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
-    loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...LOUD_DEFAULT],
+    loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
     always: Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [],
     look: lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
