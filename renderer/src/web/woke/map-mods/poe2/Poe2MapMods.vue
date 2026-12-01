@@ -122,11 +122,11 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-// The mod tab in use: Juice and Trials keep the last one's search for the paste hotkey.
+// The mod tab in use: Juice and Trials keep the last one's search for the paste
+// hotkey, saved so a restart on either doesn't swap it for the waystone search.
 const isKind = (t: Poe2Tab): t is Poe2ModKind => t === 'waystone' || t === 'tablet'
-const lastKind = shallowRef<Poe2ModKind>(state.value.tab === 'tablet' ? 'tablet' : 'waystone')
-watch(() => state.value.tab, t => { if (isKind(t)) lastKind.value = t })
-const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : lastKind.value)
+watch(() => state.value.tab, t => { if (isKind(t) && state.value.kind !== t) state.value.kind = t }, { immediate: true })
+const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : state.value.kind)
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
 

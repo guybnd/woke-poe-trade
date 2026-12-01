@@ -66,6 +66,22 @@ describe('PoE 2 juice advisor', () => {
     const bad = { poe2: { ...defaultPoe2State(), tab: 'zzz' as never } }
     expect(poe2State(bad).tab).toBe('waystone')
   })
+  it('saves the last mod tab, so Juice keeps its search after a restart', async () => {
+    const { defaultPoe2State, poe2State } = await import('@/web/woke/map-mods/poe2/state')
+    expect(defaultPoe2State().kind).toBe('waystone')
+    const kept = { poe2: { ...defaultPoe2State(), tab: 'juice' as const, kind: 'tablet' as const } }
+    expect(poe2State(kept).kind).toBe('tablet')
+    // Older configs have no kind: the saved tab when it's a mod tab, else waystones.
+    const old = (tab: string) => {
+      const o = { poe2: { ...defaultPoe2State(), tab: tab as never } }
+      delete (o.poe2 as Partial<typeof o.poe2>).kind
+      return poe2State(o).kind
+    }
+    expect(old('tablet')).toBe('tablet')
+    expect(old('waystone')).toBe('waystone')
+    expect(old('juice')).toBe('waystone')
+    expect(poe2State({ poe2: { ...defaultPoe2State(), kind: 'zzz' as never } }).kind).toBe('waystone')
+  })
   it('stays quiet otherwise', () => {
     for (const q of ['rarity', 'juice zzz', 'breach', 'jui']) expect(look(q, ctx), q).toEqual([])
     expect(juiceLookup(null)('juice', ctx)).toEqual([])

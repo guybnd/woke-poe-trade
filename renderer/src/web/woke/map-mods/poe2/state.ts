@@ -29,6 +29,8 @@ export interface Poe2MapModsState {
   // sekhemasKey (search/poe2/trials-guide.ts); Ctrl+Space's trial cards read them.
   trials: { ratings: Record<string, TrialRating> }
   tab: Poe2Tab
+  // The last Waystones/Tablets tab: Juice and Trials keep its search for the paste hotkey.
+  kind: Poe2ModKind
   regexText: { waystone: string, tablet: string }
 }
 
@@ -39,6 +41,7 @@ export function defaultPoe2State (): Poe2MapModsState {
     juice: { goal: 'rarity' },
     trials: { ratings: {} },
     tab: 'waystone',
+    kind: 'waystone',
     regexText: { waystone: '', tablet: '' }
   }
 }
@@ -54,6 +57,8 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.juice || typeof s.juice.goal !== 'string') s.juice = d.juice
   if (!s.trials || !s.trials.ratings || typeof s.trials.ratings !== 'object') s.trials = d.trials
   if (!TABS.includes(s.tab)) s.tab = 'waystone'
+  // Older configs: the saved tab when it's a mod tab, else waystones.
+  if (s.kind !== 'waystone' && s.kind !== 'tablet') s.kind = s.tab === 'tablet' ? 'tablet' : 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }
