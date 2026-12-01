@@ -11,6 +11,7 @@
 // Pure: the input names the strictness, the lists and a price per item.
 import type { Lists2 } from './lists2'
 import { JEWELLERY } from './lists2'
+import { startShowsType } from '../league-start2'
 
 // poe.ninja's price of an item (chaos), or null when it has none.
 export type PriceOf2 = (name: string) => number | null
@@ -23,6 +24,9 @@ export interface Own2Input {
   // poe.ninja's divine price (chaos): steps are shares of a divine, so they
   // follow the economy instead of a fixed number.
   divine: number | null
+  // League start mode (../league-start2.ts): currency, fragments and runes
+  // never hide on price. `level` is already capped.
+  start?: boolean
 }
 
 // Price steps, best first: from this share of a divine up.
@@ -97,20 +101,47 @@ export function priceSteps (names: string[], price: PriceOf2, divine: number | n
   const hide: string[] = []
   for (const n of names) {
     const p = price(n)
-    if (p == null || !(p > 0) || !divine) { rest.push(n); continue }
-    const share = p / divine
-    const step = STEPS.find(s => share >= s.from)
-    if (step) steps.get(step.tier)!.push(n)
-    else if (share < floor) hide.push(n)
-    else rest.push(n)
+    const step = p == null || !(p > 0) ? 'e' : stepOf2(p, divine, floor)
+    if (step === 'e') rest.push(n)
+    else if (step === 'exhide') hide.push(n)
+    else steps.get(step)!.push(n)
   }
   return { steps, rest, hide }
+}
+
+// The step a priced item gets: s..d by its share of a divine, 'exhide' under
+// the floor, else 'e' (shown, the lowest step). No divine rate: 'e'.
+export function stepOf2 (chaos: number, divine: number | null, floor: number): string {
+  if (!divine || !(chaos > 0)) return 'e'
+  const share = chaos / divine
+  const step = STEPS.find(s => share >= s.from)
+  return step ? step.tier : share < floor ? 'exhide' : 'e'
+}
+
+// Strictness' price floor for a group (league start lifts it for currency).
+export function floorOf2 (type: string, level: number, start = false): number {
+  return start && startShowsType(type) ? 0 : FLOOR[level] ?? 0
+}
+
+// Every priced group's type and items: the ones sticky steps hold.
+export function pricedGroups2 (lists: Lists2): Array<{ type: string, names: string[] }> {
+  return [
+    { type: 'currency->splinter', names: lists.splinters },
+    { type: 'currency->essence', names: lists.essences },
+    { type: 'currency->catalysts', names: lists.catalysts },
+    { type: 'currency->emotions', names: lists.emotions },
+    { type: 'currency->omen', names: lists.omens },
+    { type: 'currency', names: lists.currency },
+    { type: 'sockets->general', names: lists.augments },
+    { type: 'fragments->generic', names: lists.fragments },
+    { type: 'gems->lineage', names: lists.lineage }
+  ]
 }
 
 // One priced group: steps s..d, then e (rest, shown), then exhide (hidden).
 function pricedGroup (type: string, cls: string | null, names: string[], input: Own2Input, opts: { tiers?: Record<string, string> } = {}): Rule[] {
   if (!names.length) return []
-  const floor = FLOOR[input.level] ?? 0
+  const floor = floorOf2(type, input.level, input.start)
   const { steps, rest, hide } = priceSteps(names, input.price, input.divine, floor)
   const tierName = (t: string) => opts.tiers?.[t] ?? t
   const base = (list: string[]) => [...(cls ? [`Class == "${cls}"`] : []), `BaseType == ${q(list)}`]
