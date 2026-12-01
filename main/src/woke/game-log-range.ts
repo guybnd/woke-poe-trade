@@ -2,14 +2,15 @@
 // The log is in time order, so the start is found by halving the file
 // rather than reading it all (it grows past 250 MB). Only the lines a run
 // timeline uses come back: zone, level-up and death lines (and, for play
-// time, game starts, AFK and a line every few minutes).
+// time, game starts, AFK and a line every few minutes). PoE 2 names its
+// zones in "[SCENE] Set Source [...]" lines, not "You have entered".
 import { promises as fs } from 'fs'
 import { createReadStream } from 'fs'
 import readline from 'readline'
 
 // "2026/11/04 18:00:01 ..." in local time, as the game writes it.
 const TIME_RE = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2}) /
-const WANTED_RE = /Generating level \d+ area "|\] : You have entered |\] : \S+ \([^)]+\) is now level \d+|\] : \S+ has been slain\./
+const WANTED_RE = /Generating level \d+ area "|\] : You have entered |\] \[SCENE\] Set Source \[|\] : \S+ \([^)]+\) is now level \d+|\] : \S+ has been slain\./
 // With `sessions`: the game starting (and the line before it) and AFK on/off
 // too, for net worth's play time.
 const OPENING_RE = /\*\*\*\*\* LOG FILE OPENING \*\*\*\*\*/

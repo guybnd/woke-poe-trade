@@ -68,7 +68,7 @@
           <div :class="[$style.term, $style.opener]" data-score-rank-row data-score-open="rank" @click="toggle('rank')">
             <i class="fas fa-shield-alt" aria-hidden="true" />
             <span class="grow" :title="flask ? 'Flask rank, this base' : 'Base rank, this base'">{{ view.rankLabel }}<small> · {{ flask ? 'Flask rank' : 'Base rank' }}</small><i :class="['fas', open === 'rank' ? 'fa-caret-up' : 'fa-caret-down', $style.caret]" aria-hidden="true" /></span>
-            <span :class="[$style.pts, $style[signOf(view.rankPts)]]">{{ pointsText(view.rankPts) }}</span>
+            <span :class="[$style.pts, $style[signOf(view.rankPts)]]">{{ pointsText(fit.rank) }}</span>
           </div>
           <ScoreSection v-if="open === 'rank'" :rows="sectionRows('rank')" :step-to="stepTo" :edit="level === 'all' && !flask" :pick="level === 'base'" @bump="bump" @pick="k => setRank(k as RankKey)" />
         </template>
@@ -77,7 +77,7 @@
           <div :class="[$style.term, { [$style.off]: !t.counts, [$style.opener]: t.tunable }]" :data-score-term="t.key" :data-score-open="t.tunable ? t.key : undefined" @click="t.tunable && toggle(t.key)">
             <i :class="t.icon" aria-hidden="true" />
             <span class="grow" :title="t.title">{{ t.label }}<small v-if="t.group"> · {{ t.group }}</small><small v-if="t.hint" :class="$style.hint"> {{ t.hint }}</small><i v-if="t.tunable" :class="['fas', open === t.key ? 'fa-caret-up' : 'fa-caret-down', $style.caret]" aria-hidden="true" /></span>
-            <span :class="[$style.pts, $style[signOf(t.pts)]]">{{ pointsText(t.pts) }}</span>
+            <span :class="[$style.pts, $style[signOf(t.pts)]]">{{ pointsText(fit.rows[ti] ?? t.pts) }}</span>
           </div>
           <ScoreSection v-if="open === t.key" :rows="sectionRows(t.key)" :step-to="stepTo" :edit="level === 'all'" @bump="bump" />
         </template>
@@ -120,7 +120,7 @@ import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
 import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
-import { fromPoints, points, pointsText } from './weight-samples'
+import { fitPoints, fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
 import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
@@ -347,6 +347,21 @@ const metaText = computed(() => {
 })
 // The rank the needle is dragged over (it applies on release).
 const dragRank = ref<RankKey | null>(null)
+// The score's parts as whole points that add up to its Total (Guy
+// 2026-12-01): the base rank and the rows that count. Rows that don't count
+// keep their own value (shown struck out).
+const fit = computed(() => {
+  const v = view.value
+  if (!v) return { rank: 0, rows: [] as number[] }
+  const counted = v.rows.flatMap((r, i) => r.counts ? [i] : [])
+  const parts = [...(v.rankLabel ? [v.rankPts] : []), ...counted.map(i => v.rows[i].pts)]
+  const out = fitPoints(parts, v.pts)
+  const rows = v.rows.map(r => r.pts)
+  let j = 0
+  const rank = v.rankLabel ? out[j++] : v.rankPts
+  for (const i of counted) rows[i] = out[j++]
+  return { rank, rows }
+})
 const shownRank = computed(() => dragRank.value ?? view.value?.rank ?? null)
 const dragged = computed(() => dragRank.value ? view.value?.ranks.find(r => r.key === dragRank.value) ?? null : null)
 const shownPts = computed(() => dragged.value?.pts ?? view.value?.pts ?? 0)

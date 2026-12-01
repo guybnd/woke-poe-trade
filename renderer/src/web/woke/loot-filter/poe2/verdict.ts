@@ -4,6 +4,7 @@
 import type { MatchResult } from '../match'
 import { canTakeItems, homeStepIn } from './sections'
 import type { Section2, Step2 } from './sections'
+import { BUILD_RULE_TYPE } from '../build-rules'
 
 export interface Loot2Verdict {
   tone: 'bad' | 'dim' | 'quiet'
@@ -24,7 +25,7 @@ export type Loot2Fix =
 export function loot2Verdict (m: MatchResult | null, sections: Section2[], valuable: boolean): Loot2Verdict | null {
   if (!m) return null
   const { sec, step } = stepOf(m, sections)
-  const where = sec && step ? `${sec.name} › ${step.name}` : 'a rule of its own'
+  const where = sec && step ? `${sec.name} › ${step.name}` : m.final?.block?.type === BUILD_RULE_TYPE ? "your PoB build's rule (PoB builds › Filter)" : 'a rule of its own'
   if (m.visibility === 'Hide') {
     return { tone: valuable ? 'bad' : 'dim', icon: 'fas fa-eye-slash', label: 'Your filter hides this', title: `Hidden by ${where}.`, step }
   }

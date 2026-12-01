@@ -20,6 +20,7 @@ import {
   addMark, enterArea, finishRun, followLevel, headlineDelta, pauseRun, runElapsed, runStats,
   type CampaignRun, type EventHolder, type RunRules, type SubSplitDef
 } from '../campaign/run-timer'
+import type { TimelineRules } from '../campaign/run-timeline'
 
 export const START_AREA_ID = 'G1_1' // The Riverbank
 export const END_AREA_ID = 'G_Endgame_Town' // The Ziggurat Refuge
@@ -181,12 +182,24 @@ export function applyBossSpeech (): boolean {
 
 export { headlineDelta, pauseRun }
 
+// The Timeline tab: chapters by area, interludes in the order played, and
+// the endgame town ends the run.
+export const POE2_TIMELINE: TimelineRules = {
+  chapterOf,
+  isEnd: areaId => areaId === END_AREA_ID,
+  startAreaId: START_AREA_ID,
+  short: ch => isInterlude(ch) ? `I${ch - INTERLUDE}` : String(ch),
+  // The run's chapter stays the last one played when it finishes.
+  afterLastSplit: run => run.act
+}
+
 export const POE2_RUN_RULES: RunRules = {
   game: 'poe2',
   label: chapterLabel,
   startZone: 'The Riverbank',
   endTitle: 'End run (in the last act or interlude left, this counts as finished)',
-  timeline: false,
+  timeline: POE2_TIMELINE,
+  segmentMs,
   subSplits: SUB_SPLITS,
   applyRunEvent,
   applyBossSpeech,

@@ -5,7 +5,7 @@ import { shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
 import { lineTime } from './log-tail'
 import { TIMELINE_COLLECTION, asTimeline, dropRouteStepsFrom, newTimeline, rebuildTimeline, recordRouteStep, recordStep } from './run-timeline'
-import type { RunTimeline, TimelineInput } from './run-timeline'
+import type { RunTimeline, TimelineInput, TimelineRules } from './run-timeline'
 import type { CampaignRun } from './run-timer'
 
 const SAVE_DELAY_MS = 3000
@@ -48,7 +48,7 @@ export async function timelineMissing (runId: number): Promise<boolean> {
 // A run saved before timelines existed, rebuilt from Client.txt and saved.
 // An empty result is saved too, so a run the log no longer has isn't read
 // for again. Null when Client.txt can't be read right now.
-export async function rebuildFromLog (run: CampaignRun): Promise<RunTimeline | null> {
+export async function rebuildFromLog (run: CampaignRun, rules?: TimelineRules): Promise<RunTimeline | null> {
   const to = run.endedAt ?? (run.startedAt + Math.max(run.elapsedMs, 0) + 7 * 24 * 3600_000)
   let res: { path: string | null, lines: string[] }
   try {
@@ -62,7 +62,7 @@ export async function rebuildFromLog (run: CampaignRun): Promise<RunTimeline | n
     const at = lineTime(line)
     if (at != null) lines.push({ line, at })
   }
-  const tl = rebuildTimeline(run, lines)
+  const tl = rebuildTimeline(run, lines, rules)
   await putTimeline(tl).catch(() => {})
   return tl
 }
