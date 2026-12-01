@@ -9,7 +9,7 @@ export interface AtlasMap { key: string, name: string, areaLevel: number, entere
 
 // Waystone tiers 1-16 are area levels 65-80 (poe2/area-rules.ts).
 export const tierOf = (areaLevel: number) => { const t = areaLevel - 64; return t >= 1 && t <= 16 ? t : null }
-const areaIdOf = (key: string) => key.slice(0, key.indexOf(':') < 0 ? key.length : key.indexOf(':'))
+export const areaIdOf = (key: string) => key.slice(0, key.indexOf(':') < 0 ? key.length : key.indexOf(':'))
 
 export interface AtlasProgress {
   maps: number

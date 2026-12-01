@@ -1095,8 +1095,10 @@ function liveAnswer (q: string): string | null {
 // ---- results ----
 const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: boolean, note?: string }>>(() => {
   if (!open.value) return []
-  // woke: the examples are PoE 1's (mageblood, valdo, vaults...).
-  const examples = () => isPoe2Data() ? [] : cardSections(exampleCards(liveAnswer, lookupTools.value), null)
+  // woke: PoE 2's examples come with its providers (poe2/examples.ts).
+  const examples = () => isPoe2Data()
+    ? cardSections(poe2Search.value ? exampleCards(liveAnswer, lookupTools.value, poe2Search.value.POE2_EXAMPLES) : [], null)
+    : cardSections(exampleCards(liveAnswer, lookupTools.value), null)
   if (helpOpen.value) return examples()
   const items = snapshot.value?.items ?? []
   // Nothing typed yet: your recent lookups, then things to try.
@@ -1964,7 +1966,7 @@ watch(searchRequest, (request) => {
 watch(wm.active, (active) => { if (active && open.value) focusInput(true) })
 // A new "Try: …" in the empty box each open (hidden-features audit, P5).
 const opens = shallowRef(Math.floor(Math.random() * 8))
-const placeholder = computed(() => isPoe2Data() ? 'Search items' : placeholderFor(opens.value))
+const placeholder = computed(() => isPoe2Data() ? (poe2Search.value?.poe2Placeholder(opens.value) ?? 'Search items') : placeholderFor(opens.value))
 watch(open, (now) => {
   if (now) opens.value++
   if (now) focusInput(true)
