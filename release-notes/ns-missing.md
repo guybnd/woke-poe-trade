@@ -1,1 +1,1 @@
-- Loot filter: exotic bases (Runic, Sacrificial Garb, Eventuality Rod and the rest) now always show, white, blue or rare, at any item level. Before, rare weights hid them under item level 86.
+- Loot filter: exotic bases (Runic, Sacrificial Garb, Eventuality Rod and the rest) now show up to Very strict, even as a plain white. Before, rare weights hid them under item level 86.

@@ -33,7 +33,9 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     base: true,
     rows: [
       { key: 'x1', label: 'Exotic base, top', dflt: 64 },
-      { key: 'x2', label: 'Exotic base, other', dflt: 8 },
+      // Guy 2026-12-01: an exotic base shows to Very strict even as a plain
+      // white at item level 75+ (×56 = 58 points), hides from Uber strict.
+      { key: 'x2', label: 'Exotic base, other', dflt: 56 },
       { key: 'r1', label: 'Rank 1', dflt: 8 },
       { key: 'r2', label: 'Rank 2', dflt: 4 },
       { key: 'r3', label: 'Rank 3', dflt: 2 },
@@ -342,13 +344,8 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
-
-// Rows pinned to Always show on a fresh profile (Guy 2026-12-01, WOKEPOET-857
-// follow-up): an "other" exotic base scores ×8, 30 points, under Regular's
-// Small step below item level 86, where NeverSink shows every one loud.
-export const ALWAYS_DEFAULT: readonly WeightKey[] = ['x2']
 
 // Bumped when a saved setting is moved once on load.
 export const WEIGHTS_V = 8
@@ -520,6 +517,9 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
   if (ok(oldQual, 1, 1000) && oldQual !== 8 && !((w?.v ?? 0) >= 6) && w?.mult?.q24 == null) {
     for (const k of ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'] as WeightKey[]) mult[k] = k === 'q24' ? oldQual : Math.max(oldQual, mult[k])
   }
+  // v8 (Guy 2026-12-01): "Exotic base, other" left at the old ×8 goes to
+  // ×56, once, so exotic bases show to Very strict.
+  if (w?.mult && !((w.v ?? 0) >= 8) && mult.x2 === 8) mult.x2 = d.mult.x2
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
@@ -527,12 +527,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
-    always: (() => {
-      const kept = Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [...d.always]
-      // v8: exotic "other" bases pinned once, unless you turned the row off.
-      if (w?.always && !((w.v ?? 0) >= 8) && !w.off?.includes('x2') && !kept.includes('x2')) kept.push('x2')
-      return kept
-    })(),
+    always: Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [],
     look: lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
