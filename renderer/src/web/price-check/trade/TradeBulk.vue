@@ -275,7 +275,7 @@ function useMarketRatioFinder () {
   type MarketRatioMap = Partial<Record<BulkCurr, MarketRatio>>
 
   const { selected: defaultLeague } = useLeagues()
-  const { findPriceByQuery, xchgRate, exaltRate } = usePoeninja()
+  const { findPriceByQuery, xchgRate, exaltRateRaw: exaltRate } = usePoeninja()
   const marketRatio = shallowRef<MarketRatioMap>({})
 
   function find (item: ParsedItem, filters: ItemFilters): void {
@@ -332,7 +332,7 @@ export default defineComponent({
     const { selected: selectedLeague } = useLeagues()
     // One of a side's currency in chaos (unknown: undefined).
     function currInChaos (curr: BulkCurr): number | undefined {
-      return curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? poeninja.xchgRate.value : poeninja.exaltRate.value
+      return curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? poeninja.xchgRate.value : poeninja.exaltRateRaw.value
     }
     function ninjaIn (curr: BulkCurr): number | null {
       if (props.filters.trade.league !== selectedLeague.value?.id) return null
@@ -585,7 +585,7 @@ export default defineComponent({
       unitIcon: computed(() => coinSrc(CURR_COIN[selectedCurr.value])),
       unitName: computed(() => CURR_TAG[selectedCurr.value]),
       divineInChaos: computed(() => poeninja.xchgRate.value ?? null),
-      exaltInChaos: computed(() => poe2 ? poeninja.exaltRate.value ?? null : null),
+      exaltInChaos: computed(() => poe2 ? poeninja.exaltRateRaw.value ?? null : null),
       sides,
       CURR_UNIT,
       CURR_LABEL,

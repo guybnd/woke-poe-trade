@@ -178,7 +178,7 @@ export interface WokeModulesConfig {
   // PoE 2's own league pick and lists (background/Leagues.ts), apart from PoE 1's.
   // clientLog/gameConfig: PoE 2's hand-picked paths (game-paths.ts).
   // defaultCurrency: PoE 2's default listing currency (price-check/trade/poe2-currency.ts).
-  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null, defaultCurrency?: string | null }
+  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null, defaultCurrency?: string | null, smallUnit?: 'ex' | 'chaos' }
   // First-run help in the overlay (tab-bar/welcome.ts). Set when the setup
   // window finishes for the first time; older configs never get it.
   welcome?: WelcomeState

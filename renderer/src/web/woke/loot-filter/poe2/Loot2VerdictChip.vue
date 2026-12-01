@@ -41,7 +41,7 @@ const verdict = computed(() => {
   const store = activeLoot2.value
   if (!store?.doc.value || props.item.rawText === 'VIRTUAL_ITEM' || props.item.rollsFromData) return null
   const facts = { ...itemFacts2(props.item.rawText, props.item), areaLevel: store.areaLevel.value ?? loot2FallbackArea.value }
-  const ex = ninja.exaltRate.value
+  const ex = ninja.exaltRateRaw.value
   const valuable = chaos.value != null && ex != null && ex > 0 && chaos.value >= ex * VALUABLE_EX
   return loot2Verdict(store.match(facts), store.sections.value, valuable)
 })
