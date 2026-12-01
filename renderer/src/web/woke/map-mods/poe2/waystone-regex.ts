@@ -74,11 +74,18 @@ export interface WaystoneSearchInput {
   highlight: 'good' | 'bad'
   mins?: Partial<Record<WaystoneMin, number>>
   autoTrim?: boolean
+  // Shortest token. Tablets pass TABLET_MIN_TOKEN.
+  minToken?: number
 }
 
-// Rare waystone names can't be listed, so tokens are a little longer than PoE
-// 1's map ones.
-const MIN_TOKEN = 4
+// Rare waystone names can't be listed, so tokens are longer than PoE 1's map
+// ones: 4 letters could sit inside a name word ("cent" in a "... Ascent"), so
+// 5 (pick A, WOKEPOET-869; costs about a letter per rated mod).
+const MIN_TOKEN = 5
+// Rare tablet names hid short tokens ("mens" in "Interdimensional Directive"
+// read as the Omens mod): tablets take longer ones (pick A, WOKEPOET-869).
+// A mod with no unique token that long still falls back to a shorter one.
+export const TABLET_MIN_TOKEN = 6
 
 // "at least n", with four-digit numbers too (Waystone Drop Chance can pass 999%).
 export function atLeastAny (n: number): string {
@@ -104,7 +111,7 @@ export function waystoneSearch (input: WaystoneSearchInput): MapRegexResult {
   const minsLength = mins.reduce((n, m) => n + m.length + 1, 0)
   const budget = MAX_SEARCH_LENGTH - minsLength
   const build = (av: string[], wa: string[]) => {
-    const res = buildMapRegex({ avoid: av, want: wa, mins: {}, highlight: input.highlight }, input.universe, extra, MIN_TOKEN)
+    const res = buildMapRegex({ avoid: av, want: wa, mins: {}, highlight: input.highlight }, input.universe, extra, input.minToken ?? MIN_TOKEN)
     const text = [res.text, ...mins].filter(Boolean).join(' ')
     return { ...res, text, length: text.length, tooLong: text.length > MAX_SEARCH_LENGTH }
   }

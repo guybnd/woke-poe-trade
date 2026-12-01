@@ -3,3 +3,6 @@
 docs/loot-filter-guard.md text eol=lf
 # Written by renderer/test/woke/trade-query-golden.test.ts, compared the same way.
 testing/fixtures/trade-queries.json text eol=lf
+# Starts with a #! line, which vitest can't import with a CRLF after it
+# (SyntaxError in discord-release.test.ts on Windows checkouts).
+scripts/discord-release.mjs text eol=lf

@@ -86,7 +86,28 @@ describe('PoE 2 league start mode', () => {
     expect(Object.keys(vis).some(k => k.startsWith('gold|'))).toBe(false)
     expect(vis['currency|supplymagic']).toBe('Show')
     expect(vis['sockets->general|supplylow']).toBe('Show')
-    expect(vis['fragments->generic|exhide']).toBe('Show')
+    // NeverSink's minimise catch-alls (font 18, no background) stay hidden:
+    // every base they list has a step of its own (WOKEPOET-869).
+    expect(Object.keys(vis).filter(k => k.endsWith('|exhide'))).toEqual([])
+    expect(vis['fragments->generic|exhide']).toBeUndefined()
+  })
+
+  it('shows every base of a minimise catch-all through its own step, not font 18', () => {
+    let seen = 0
+    for (const doc of [SEMI, VERY]) {
+      const on = applyEdits2(doc, { ...defaultPoe2Loot(), vis: startVis(doc, {}, ON) })
+      for (const b of doc.blocks) {
+        if (b.tier !== 'exhide' || !b.type || !startShowsType(b.type)) continue
+        if (!b.conditions.find(c => c.key === 'Class')?.values.includes('Stackable Currency')) continue
+        for (const name of b.conditions.find(c => c.key === 'BaseType')?.values ?? []) {
+          const got = matchItem2(on, currency(name))
+          seen++
+          expect(got.visibility, `${b.type} ${name}`).toBe('Show')
+          expect(got.final?.block.tier, `${b.type} ${name}`).not.toBe('exhide')
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(100)
   })
 
   it('keeps a step you hid yourself hidden', () => {

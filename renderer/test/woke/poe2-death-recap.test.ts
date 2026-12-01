@@ -185,7 +185,10 @@ describe('waystone checks', () => {
       const c = checkFromItem(parseItem(fixture('poe2/RareMap.txt')), 1)!
       expect(c.tier).toBe(14)
       expect(c.mods).toContainEqual({ matcher: '#% increased Monster Damage', roll: 28 })
-      expect(c.unknown.map(cleanUnknown)).toEqual(['+26% to Monster Critical Damage Bonus'])
+      // The game's "to Monster Critical Damage Bonus" wording is read now (WOKEPOET-869).
+      expect(c.mods.filter(m => /Critical Damage Bonus/.test(m.matcher))).toEqual([{ matcher: expect.any(String), roll: 26 }])
+      expect(c.unknown.map(cleanUnknown)).toEqual([])
+      expect(cleanUnknown('+26(26-30)% to Monster Critical Damage Bonus')).toBe('+26% to Monster Critical Damage Bonus')
     } finally {
       useGameReader(null)
       Data.useGameData('poe1')
