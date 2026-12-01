@@ -14,6 +14,8 @@ import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from '../edits'
 import type { StylePatch } from '../edits'
 import { defaultLook } from '../look'
 import type { Look } from '../look'
+import { defaultCharms2 } from './charms2'
+import type { CharmPick } from './charms2'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
 import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
@@ -321,8 +323,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value) return null
     const s = state()
     const next = edit.kind === 'move'
-      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look }
-      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look }
+      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look, charms: s.charms }
+      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look, charms: s.charms }
     // Your rules and your build's go first here too: one of them may decide the item.
     const d = applyEdits2(source.value, { ...next, vis: withStart(next.vis) }, buildBlocks.value.map(b => ({ ...b })))
     return matchItem2(d, facts).visibility
@@ -355,6 +357,20 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().rules = []
     state().looks = {}
     state().look = defaultLook()
+    state().charms = defaultCharms2()
+  }
+
+  // ---- flasks and charms ----
+
+  function setCharm (base: string, pick: CharmPick | null): void {
+    const c = state().charms
+    const bases = withoutKey(c.bases, base)
+    if (pick) bases[base] = pick
+    state().charms = { ...c, bases }
+  }
+
+  function setCharmQuality (quality: number | null): void {
+    state().charms = { ...state().charms, quality }
   }
 
   // ---- looks ----
@@ -504,6 +520,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     s.rules = snap.rules
     s.looks = snap.looks ?? {}
     s.look = snap.look ?? defaultLook()
+    s.charms = snap.charms ?? defaultCharms2()
     lastSnap = snap2(s)
     // The watcher runs before the next task: clear the flag after it.
     setTimeout(() => { replaying = false }, 0)
@@ -536,6 +553,28 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       // Only while that step is still the last one in effect.
       if (stepped && history.value.at === at) undoStep()
     }
+  }
+
+  // ---- other strictness levels (the Always on page) ----
+
+  // NeverSink's file at another strictness, read once per version and style.
+  const levelDocs = new Map<string, Promise<FilterDoc>>()
+  function levelSource (level: number): Promise<FilterDoc> | null {
+    const ns = state().ns
+    if (!ns.version) return null
+    const key = `${ns.version}|${ns.style}|${level}`
+    let p = levelDocs.get(key)
+    if (!p) {
+      p = hostRequest('ns2-read', { version: ns.version, style: ns.style, level }).then(r => parseFilter(r.text))
+      levelDocs.set(key, p)
+      p.catch(() => levelDocs.delete(key))
+    }
+    return p
+  }
+
+  // A NeverSink file with your changes and build rules, as it would be written.
+  function withMine (src: FilterDoc): FilterDoc {
+    return applyEdits2(src, state(), buildBlocks.value.map(b => ({ ...b })))
   }
 
   function match (facts: ItemFacts2) {
@@ -582,6 +621,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     setStepLook,
     resetStepLook,
     setLook,
+    setCharm,
+    levelSource,
+    withMine,
+    setCharmQuality,
     match,
     ladderPick,
     recentMaps,
