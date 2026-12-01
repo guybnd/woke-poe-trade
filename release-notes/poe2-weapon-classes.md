@@ -1,0 +1,1 @@
+- PoB builds in PoE 2, Filter tab: "Hide other weapon types while levelling" now works for flail builds (and hides flails for other builds), and for builds wielding a dagger, axe or sword.

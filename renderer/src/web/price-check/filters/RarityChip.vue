@@ -18,6 +18,7 @@ import { computed } from 'vue'
 import { WIcon } from '@/web/woke/ui'
 import type { FilterOrGroup, ItemFilters } from './interfaces'
 import { RARITY_STEPS, rarityStep, nextRarity, magicAffixClash } from './rarity-chip'
+import { isPoe2Data } from '@/assets/data'
 
 const props = defineProps<{
   rarity: NonNullable<ItemFilters['rarity']>
@@ -28,7 +29,9 @@ const now = computed(() => rarityStep(props.rarity))
 const clash = computed(() => now.value === 'magic' ? magicAffixClash(props.stats) : null)
 const title = computed(() => {
   const step = RARITY_STEPS.find(s => s.value === now.value)!
-  const base = `Rarity filter: searching ${step.what}. Click to change: Any, Magic (bases to craft or recombine), Rare.`
+  // PoE 2 has no Recombinator: magic bases are for crafting.
+  const magic = isPoe2Data() ? 'bases to craft' : 'bases to craft or recombine'
+  const base = `Rarity filter: searching ${step.what}. Click to change: Any, Magic (${magic}), Rare.`
   return clash.value ? `${clash.value} ${base}` : base
 })
 </script>
