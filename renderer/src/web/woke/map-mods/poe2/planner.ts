@@ -9,7 +9,7 @@
 import { atLeastTerms } from '../planner'
 import { MAX_SEARCH_LENGTH, atLeast, uniqueToken } from '../regex'
 import type { ModRating } from '../rules'
-import { POE2_TOOLTIP_LINES } from './waystone-regex'
+import { POE2_TOOLTIP_LINES, atLeastAny } from './waystone-regex'
 import { familyKey } from './waystone-rules'
 import type { RewardKey, WaystoneFamily } from './waystone-rules'
 
@@ -125,8 +125,12 @@ function stashSearchAt (minToken: number, rows: Poe2PlanRow[], ticked: Set<strin
   if (problem) return none(problem)
   const tokenOf = (r: Poe2PlanRow): string | null => {
     const mine = r.mod.lines.join('\n').toLowerCase()
-    const others = [...universe.filter(u => u.toLowerCase() !== mine), ...POE2_TOOLTIP_LINES]
-    const t = uniqueToken(r.mod.lines.join('\n'), others, minToken)
+    const others = universe.filter(u => u.toLowerCase() !== mine)
+    // A line another mod shows too ("Area contains # additional Abysses" is a
+    // mod of its own and a line of the Abyssal one) can't stand for this mod.
+    const shared = new Set(others.flatMap(o => o.toLowerCase().split('\n')))
+    const own = r.mod.lines.filter(l => !shared.has(l.toLowerCase()))
+    const t = uniqueToken((own.length ? own : r.mod.lines).join('\n'), [...others, ...POE2_TOOLTIP_LINES], minToken)
     if (t) tokens[r.key] = t
     return t
   }
@@ -146,7 +150,8 @@ function stashSearchAt (minToken: number, rows: Poe2PlanRow[], ticked: Set<strin
   const avoid = [...rows.filter(r => !ticked.has(r.key)), ...alsoAvoid].map(tokenOf).filter((t): t is string => !!t)
   if (avoid.length) terms.push(`"!${[...new Set(avoid)].join('|')}"`)
   const prefix = TOTAL_PREFIX[state.goal]
-  if (state.total > 0 && prefix) terms.push(`"${prefix}${atLeast(state.total)}%"`)
+  // Waystone Drop Chance can pass 999%.
+  if (state.total > 0 && prefix) terms.push(`"${prefix}${state.goal === 'waystones' ? atLeastAny(state.total) : atLeast(state.total)}%"`)
   const text = [...new Set(terms)].join(' ')
   return { text, length: text.length, tooLong: text.length > MAX_SEARCH_LENGTH, tokens }
 }
@@ -155,14 +160,33 @@ function stashSearchAt (minToken: number, rows: Poe2PlanRow[], ticked: Set<strin
 const TOTAL_FILTER: Partial<Record<Poe2PlanGoal, string>> = { rarity: 'map_iir', pack: 'map_packsize', waystones: 'map_bonus' }
 const MAX_TRADE_FILTERS = 35
 
-// A mod's trade stat: `statOf` reads PoE 2's stat data by line ("explicit.stat_…",
-// or the desecrated one for a desecrated mod). null when the data lacks it.
-export type StatOf = (line: string, desecrated: boolean) => string | null
+// A mod's trade stat: `statOf` reads PoE 2's stat data ("explicit.stat_…", or
+// the desecrated one for a desecrated mod). null when the data lacks it.
+export type StatOf = (mod: WaystoneFamily) => string | null
+
+// The texts to look a mod's stat up by, best first: all its lines (a two-line
+// stat's matcher holds both), its first line, then with its lowest roll for
+// each # (a stat written with fixed numbers, "for 3 out of every 10 seconds").
+export function statLookups (mod: WaystoneFamily): string[] {
+  const out = [mod.lines.join('\n'), mod.lines[0]]
+  const rolls = mod.tiers?.[0]
+  if (rolls?.length) {
+    const fill = (t: string) => { let i = 0; return t.replace(/#/g, () => String(rolls[Math.min(i++, rolls.length - 1)][0])) }
+    out.push(fill(mod.lines.join('\n')), fill(mod.lines[0]))
+  }
+  return [...new Set(out)]
+}
+
+// Ticked mods the trade search can't name (no stat in the trade data): it
+// leaves them out, so the counts there are of the rest.
+export function noTradeStat (rows: Poe2PlanRow[], ticked: Set<string>, statOf: StatOf): string[] {
+  return rows.filter(r => ticked.has(r.key) && !statOf(r.mod)).map(r => r.key)
+}
 
 // null when the counts can't be met (poe2PlanProblem says why).
 export function poe2PlanTradeQuery (rows: Poe2PlanRow[], ticked: Set<string>, state: Poe2PlannerState, statOf: StatOf, alsoAvoid: Poe2PlanRow[] = []) {
   if (poe2PlanProblem(rows, ticked, state)) return null
-  const ids = (list: Poe2PlanRow[]) => [...new Set(list.map(r => statOf(r.mod.lines[0], r.desecrated)).filter((id): id is string => !!id))]
+  const ids = (list: Poe2PlanRow[]) => [...new Set(list.map(r => statOf(r.mod)).filter((id): id is string => !!id))]
   const on = rows.filter(r => ticked.has(r.key))
   const stats: Array<{ type: string, value?: { min: number }, filters: Array<{ id: string }> }> = []
   const off = ids([...rows.filter(r => !ticked.has(r.key)), ...alsoAvoid])

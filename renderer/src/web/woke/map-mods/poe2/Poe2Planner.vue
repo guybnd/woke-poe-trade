@@ -33,7 +33,7 @@
                 <span :class="[$style.ps, r.prefix ? $style.P : $style.S]">{{ r.prefix ? 'P' : 'S' }}</span>
                 {{ r.mod.lines.join(', ') }}<span v-if="r.desecrated" :class="$style.tag">Desecrated</span>
               </td>
-              <td v-for="c in POE2_PLAN_GOALS" :key="c" class="w-num" :class="{ [$style.goal]: c === plan.goal }">{{ r.mod.rewards[c] ? `${r.mod.rewards[c]}%` : '–' }}</td>
+              <td v-for="c in POE2_PLAN_GOALS" :key="c" class="w-num" :class="{ [$style.goal]: c === plan.goal }" :title="r.mod.rewards[c] ? `${r.mod.rewards[c]}% more ${REWARD_WORD[c]}` : `No more ${REWARD_WORD[c]}`">{{ r.mod.rewards[c] ? `${r.mod.rewards[c]}%` : '–' }}</td>
             </tr>
           </tbody>
         </table>
@@ -72,6 +72,7 @@
         <span class="w-group-label" style="padding: 0;">Trade search</span>
         <div class="w-dim text-xs">Waystones with {{ tradeWords }}. The trade site counts the mods itself, so any number works.</div>
         <div v-if="problem" class="w-warn text-xs">{{ problem }}</div>
+        <div v-else-if="noStat.length" class="w-warn text-xs" :title="noStat.join(', ')">The trade site has no filter for {{ noStat.length === 1 ? noStat[0] : `${noStat.length} of the ticked mods` }}: it counts the rest.</div>
         <WButton size="sm" variant="primary" icon="fas fa-external-link-alt" :disabled="!ticked.size || !!problem" @click="openTrade">Search trade</WButton>
       </section>
       <section :class="$style.pane" data-testid="poe2-planner-search">
@@ -112,10 +113,10 @@ import RewardIcons from './RewardIcons.vue'
 import { waystoneData } from './state'
 import type { Poe2MapModsState } from './state'
 import { REWARD_WORD, rollText } from './waystone-rules'
-import type { RewardKey } from './waystone-rules'
+import type { RewardKey, WaystoneFamily } from './waystone-rules'
 import {
   POE2_PLAN_GOALS, hasTotal, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch,
-  poe2PlanTradeQuery, poe2RatedAvoid, toggled
+  poe2PlanTradeQuery, poe2RatedAvoid, noTradeStat, statLookups, toggled
 } from './planner'
 import type { Poe2PlanRow, Poe2PlannerState } from './planner'
 
@@ -171,11 +172,16 @@ const tradeWords = computed(() => {
   return parts.join(', ')
 })
 
-// A mod's trade stat in PoE 2's data, by its line with the numbers as #.
-function statOf (line: string, desecrated: boolean): string | null {
-  const ids = STAT_BY_MATCH_STR(line)?.stat.trade?.ids
-  return (desecrated ? ids?.desecrated?.[0] : null) ?? ids?.explicit?.[0] ?? null
+// A mod's trade stat in PoE 2's data (statLookups: its lines, then with numbers).
+function statOf (mod: WaystoneFamily): string | null {
+  for (const text of statLookups(mod)) {
+    const ids = STAT_BY_MATCH_STR(text)?.stat.trade?.ids
+    const id = (mod.source === 'desecrated' ? ids?.desecrated?.[0] : null) ?? ids?.explicit?.[0]
+    if (id) return id
+  }
+  return null
 }
+const noStat = computed(() => noTradeStat(rows.value, ticked.value, statOf))
 const leagues = useLeagues()
 function openTrade () {
   const league = leagues.selectedId.value

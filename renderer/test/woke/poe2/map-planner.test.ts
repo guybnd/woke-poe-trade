@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_POE2_PLANNER, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2PlanTradeQuery, poe2RatedAvoid
+  DEFAULT_POE2_PLANNER, isTicked, statLookups, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2PlanTradeQuery, poe2RatedAvoid
 } from '@/web/woke/map-mods/poe2/planner'
 import type { Poe2PlannerState } from '@/web/woke/map-mods/poe2/planner'
 import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
@@ -13,7 +13,7 @@ const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/da
 const mods = data.waystone
 const universe = mods.map(f => f.lines.join('\n'))
 const state = (patch: Partial<Poe2PlannerState> = {}) => ({ ...DEFAULT_POE2_PLANNER, ...patch })
-const statOf = (line: string, desecrated: boolean) => `${desecrated ? 'desecrated' : 'explicit'}.${line.length}`
+const statOf = (mod: { lines: string[], source: string }) => `${mod.source === 'desecrated' ? 'desecrated' : 'explicit'}.${mod.lines[0].length}`
 
 describe('PoE 2 waystone planner', () => {
   it('lists the mods that add the goal, best first, half the best or more', () => {
@@ -68,6 +68,25 @@ describe('PoE 2 waystone planner', () => {
     expect(count.value?.min).toBe(2)
     expect(q.stats.find(s => s.type === 'not')?.filters.length).toBeGreaterThan(0)
     expect(poe2PlanTradeQuery(rows, new Set(), state({ need: 2 }), statOf)).toBeNull()
+  })
+
+  it('gives a mod sharing a line with another a token of its own, and 1000%+ drop chance totals', () => {
+    const abyssal = mods.find(m => m.lines.length > 1 && m.lines.includes('Area contains # additional Abysses'))!
+    const single = mods.find(m => m.lines.length === 1 && m.lines[0] === 'Area contains # additional Abysses')!
+    const row = (m: typeof abyssal) => ({ mod: m, key: m.lines[0], value: 1, prefix: m.kind === 'P', desecrated: false })
+    const rows = [row(abyssal), row(single)]
+    const s = poe2PlanStashSearch(rows, new Set(rows.map(r => r.key)), state({ need: 1 }), universe)
+    expect(s.tokens[abyssal.lines[0]]).not.toBe(s.tokens[single.lines[0]])
+    const ws = poe2PlanRows(mods, 'waystones').slice(0, 2)
+    const w = poe2PlanStashSearch(ws, new Set(ws.map(r => r.key)), state({ goal: 'waystones', need: 1, total: 300 }), universe)
+    expect(w.text).toContain('[1-9][0-9][0-9][0-9]')
+  })
+
+  it('looks a stat up by all its lines, then with numbers filled in', () => {
+    const marked = mods.find(m => m.lines[0].startsWith('Players are Marked for Death'))!
+    expect(statLookups(marked)[0]).toBe(marked.lines.join('\n'))
+    const noDamage = mods.find(m => m.lines[0].startsWith('Players and their Minions deal no damage'))!
+    expect(statLookups(noDamage)).toContain('Players and their Minions deal no damage for 3 out of every 10 seconds')
   })
 
   it('falls back to rarity for a goal it does not know', () => {
