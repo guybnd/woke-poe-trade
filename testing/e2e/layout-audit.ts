@@ -9,7 +9,8 @@
 // fault is seen its window is saved to <folder>/shots/ with the fault boxed in
 // red. `node tools/layout-report.mjs <folder>` groups them.
 //
-// The gate (WOKE_LAYOUT_GATE=1; off in CI until its baseline comes from CI): the faults in GATED_RULES fail the
+// The gate (WOKE_LAYOUT_GATE=1; on in CI's fake-game jobs on GitHub's Linux
+// runners, where its baseline was built; fonts differ on Windows): the faults in GATED_RULES fail the
 // test unless they are in layout-baseline.json, the faults the app had when
 // the gate came in. The list only shrinks: fix a fault and take its line out.
 // `WOKE_LAYOUT_GATE=write` adds the faults a run finds to the list (for a
@@ -38,7 +39,14 @@ export const GATED_RULES: LayoutRule[] = ['clipped', 'spill', 'scroll-x', 'row-w
 
 // The baseline key: the rule, the widget type and where (widget ids vary).
 export const gateKey = (rule: string, widget: string | null, where: string) =>
-  `${rule} | ${widget ?? 'page'} | ${where.replace(/#widget-\d+/g, '#widget')}`
+  normalizeGateKey(`${rule} | ${widget ?? 'page'} | ${where}`)
+
+// Classes that only say what state a box is in (folded open, unsaved edits,
+// the row picked) come and go with timing, so a key leaves them out; and
+// widget ids vary. The harness puts the baseline's lines through it too.
+const STATE_CLASS = /\.(\$(open|dirtyFrame|hidden|sel|cur|zoomed)|undefined)(?=[.\s]|$)/g
+export const normalizeGateKey = (key: string) =>
+  key.replace(/#widget-\d+/g, '#widget').replace(STATE_CLASS, '')
 
 export interface LayoutIssue {
   rule: LayoutRule
@@ -119,7 +127,9 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
     const frame = frameOf(el)
     const issue: LayoutIssue = {
       rule,
-      widget: el.closest('[id^="widget-"]')?.id ?? null,
+      // The widget's type when the page names it (a widget opened mid-test
+      // isn't in the booted config), else its id for the harness to map.
+      widget: ((w: Element | null) => w?.getAttribute('data-wm-type') || w?.id || null)(el.closest('[id^="widget-"]')),
       where,
       text,
       detail,

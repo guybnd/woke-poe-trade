@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { apply, applyStatic, compare, compareStatic, compactStatic, describe as describeReport, matcherText, problemCount, readOptionById, readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
+import { GAME_WORDINGS, addGameWordings, apply, applyStatic, compare, compareStatic, compactStatic, describe as describeReport, matcherText, problemCount, readOptionById, readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
 import { POE2_OPTION_BY_ID } from '@/web/price-check/trade/poe2-trade'
 
 const ROOT = path.join(__dirname, '../../..')
@@ -129,5 +129,20 @@ describe("PoE 2's trade lists and our PoE 2 data", () => {
     const optionIds = readNdjson('renderer/public/data/poe2/en/stats.ndjson')
       .filter(s => s.trade?.option).flatMap(s => Object.values(s.trade.ids as Record<string, string[]>).flat())
     for (const id of POE2_OPTION_BY_ID) expect(optionIds, id).toContain(`explicit.${id}`)
+  })
+})
+
+describe('game wordings', () => {
+  it('ships every wording the game copy uses, and apply adds one once', () => {
+    const stats = readNdjson('renderer/public/data/poe2/en/stats.ndjson')
+    for (const w of GAME_WORDINGS) {
+      const s = stats.find(x => x.ref === w.ref)
+      expect(s, w.ref).toBeTruthy()
+      expect(s.matchers.map((m: { string: string }) => m.string), w.ref).toContain(w.string)
+    }
+    const lines = [stat('Monsters have #% Critical Damage Bonus', { explicit: ['explicit.stat_57326096'] })]
+    expect(addGameWordings(lines)).toBe(1)
+    expect(addGameWordings(lines)).toBe(0)
+    expect(lines[0].matchers.map(m => m.string)).toEqual(['Monsters have #% Critical Damage Bonus', '#% to Monster Critical Damage Bonus'])
   })
 })

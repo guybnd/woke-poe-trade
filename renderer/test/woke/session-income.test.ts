@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { incomeRows, interleave } from '@/web/woke/session-story/income'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
-import type { StashGain } from '@/web/woke/net-worth/valuation'
+import type { StashGain } from '@/web/woke/shared/stash-gain'
 
 const MIN = 60_000
 const map = (name: string, enteredAt: number, leftAt: number): MapRecord => ({

@@ -11,7 +11,7 @@ import { LAB_TYPE, hotkeyTarget as labHotkeyTarget } from './lab/lab'
 import type { LabWidget } from './lab/lab'
 import { CHALLENGES_TYPE, challengesShortcuts } from './challenges/widget'
 import type { ChallengesWidget } from './challenges/widget'
-import { MAP_MODS_TYPE, MAP_MODS_TARGET } from './map-mods/widget'
+import { MAP_MODS_TYPE, MAP_MODS_TARGET, mapModsPasteText } from './map-mods/widget'
 import type { MapModsWidget } from './map-mods/widget'
 import { rollHotkeyTarget, scanHotkeyTarget } from './map-mods/scan'
 import { isModuleOn, isWidgetTypeOn } from './modules'
@@ -129,8 +129,9 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     if (mapMods.hotkey) {
       actions.push({ shortcut: mapMods.hotkey, action: { type: 'copy-item', target: MAP_MODS_TARGET, focusOverlay: true } })
     }
-    if (mapMods.regexHotkey && mapMods.regexText) {
-      actions.push({ shortcut: mapMods.regexHotkey, action: { type: 'stash-search', text: mapMods.regexText } })
+    const pasteText = mapModsPasteText(mapMods, isPoe2Data())
+    if (mapMods.regexHotkey && pasteText) {
+      actions.push({ shortcut: mapMods.regexHotkey, action: { type: 'stash-search', text: pasteText } })
     }
     // Map scan runs in the first Map mods window only (scan-session.ts). PoE 2
     // has no map scan (no screen reading there), so its keys stay free.

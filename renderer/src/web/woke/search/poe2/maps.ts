@@ -5,7 +5,7 @@
 import { shallowRef } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig } from '@/web/Config'
-import { readAllMaps } from '../../session-story/store'
+import { readAllMaps } from '../../shared/map-history'
 import { SESSION_STORY_TYPE } from '../../session-story/widget'
 import { isWidgetTypeOn } from '../../modules'
 import { mapLookup, runsByMap } from './map-cards'

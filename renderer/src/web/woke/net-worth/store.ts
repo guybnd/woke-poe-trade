@@ -11,9 +11,9 @@ import { lastWokePrices } from '../market/hook'
 import {
   addGain, baselineOf, diffStash, emptyHistory, emptyPrefs, gainOf, historyName, lastDivine, recordRead, sinceDayOf, sinceYesterday, tabSetOf, unidPrefs, valueStash, withTabShift
 } from './valuation'
-import { stashGains, stashGainsStrict, gainsKey } from './gains'
-import { classify, resolveSpends } from './spend'
-import type { SpendMark } from './spend'
+import { stashGains, stashGainsStrict, gainsKey } from '../shared/stash-gains'
+import { classify, resolveSpends } from '../shared/spend'
+import type { SpendMark } from '../shared/spend'
 import { addPoint, keepDiff, sellMinChaos, topChanges, valueByTab, worthSelling } from './ledger'
 import { glanceKey, glanceRates, isGlance, ledgerKey, sinceLabel } from './glance'
 import { keptSales, listedGlance, listedTotal, listedWorth } from './pending-glance'
@@ -32,7 +32,7 @@ import { rateTime } from '../shared/rate-time-now'
 import type { RateTime } from '../shared/rate-time'
 import { inflationByRead, inflationShared, readGain, todayOf } from './inflation'
 import { inflationNow } from './inflation-now'
-import { netWorthDocs } from './docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 
 // The live run's dock number (WidgetNetWorth watches it once this loads).
 export { runGlance } from './run-store'

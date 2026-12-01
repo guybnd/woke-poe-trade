@@ -23,7 +23,7 @@ import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import { configProp } from '@/web/settings/utils'
 import ChipSettings from './ChipSettings.vue'
 import WButton from '../ui/WButton.vue'
-import { DEFAULT_SKIP_AREAS, parseSkipAreas } from './skip-areas'
+import { DEFAULT_SKIP_AREAS, parseSkipAreas } from '../shared/skip-areas'
 import type { SessionStoryWidget } from './widget'
 
 export default defineComponent({

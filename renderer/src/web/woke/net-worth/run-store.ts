@@ -5,15 +5,15 @@
 import { shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
 import { toast } from '../ui/layer'
-import { readMapDay, dayKey, nightsCollection, RECENT_MAPS_KEY } from '../session-story/store'
-import { isSkippedArea } from '../session-story/skip-areas'
-import type { MapRecord } from '../session-story/map-log'
+import { readMapDay, dayKey, nightsCollection, RECENT_MAPS_KEY } from '../shared/map-history'
+import { isSkippedArea } from '../shared/skip-areas'
+import type { MapRecord } from '../shared/map-history'
 import { addToTally, cleanDoc, compareRows, emptyRun, isLastRun, isRunGlance, lastRunKey, mapsIn, relive, runMapCount, runBoardKey, runGlanceKey, runsKey, runTotals, tallyFrom, topDrop, MAX_DONE_RUNS } from './runs'
 import type { CostLine, LivePrice, Outside, Run, RunBoard, RunGlance, RunsDoc } from './runs'
 import type { LedgerPoint } from './ledger'
 import { savedRunBoard } from './board-signal'
 import type { StashDiff } from './valuation'
-import { netWorthDocs } from './docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 
 export const runsDoc = shallowRef<RunsDoc>({ live: null, done: [] })
 // Map instances (enteredAt, leftAt) across the shown run's days.

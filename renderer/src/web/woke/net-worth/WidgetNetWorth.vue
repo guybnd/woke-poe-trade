@@ -51,7 +51,7 @@ import { RUN_HOLD_TARGET, parseHotkeyTarget, parseListedTarget, setSection } fro
 import { glanceFromPoints, glanceLabel, glanceKey, glanceText, isGlance, ledgerKey, nextShows } from './glance'
 import type { Glance } from './glance'
 import { isRunGlance, runGlanceKey } from './runs'
-import { netWorthDocs } from './docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 import type { RunGlance } from './runs'
 import type { LedgerPoint } from './ledger'
 import { isListedWorth, isPendingGlance, keptSales, listedGlance, listedOpenStale, listedTotal, listedWorth, listedWorthKey, pendingGlanceKey, staleIds, DEFAULT_STALE_DAYS } from './pending-glance'

@@ -55,6 +55,17 @@ export interface MapModsWidget extends Widget {
   poe2?: Poe2MapModsState
 }
 
+// The stash search the paste hotkey types, for the game being played. PoE 1's
+// map regex and PoE 2's waystone/tablet search are kept apart: one shared text
+// pasted the other game's search after a game switch until the window was opened.
+export function mapModsPasteText (w: Pick<MapModsWidget, 'regexText' | 'poe2'>, poe2: boolean): string {
+  if (!poe2) return w.regexText
+  const s = w.poe2
+  if (!s?.regexText || typeof s.regexText !== 'object') return ''
+  const kind = s.kind === 'tablet' ? 'tablet' : 'waystone'
+  return typeof s.regexText[kind] === 'string' ? s.regexText[kind] : ''
+}
+
 export function initMapModsWidget (w: MapModsWidget) {
   w.wmTitle = 'Map mods'
   w.wmFlags = ['invisible-on-blur']
@@ -121,6 +132,9 @@ export function normalizeMapModsWidget (w: MapModsWidget) {
   if (w.hotkey === undefined) w.hotkey = null
   if (w.regexHotkey === undefined) w.regexHotkey = null
   if (typeof w.regexText !== 'string') w.regexText = ''
+  // Before the split, PoE 2's window wrote its search here: PoE 1 would paste it.
+  const p2 = w.poe2?.regexText
+  if (w.regexText && p2 && typeof p2 === 'object' && (w.regexText === p2.waystone || w.regexText === p2.tablet)) w.regexText = ''
   // A Map mods window from before the merge never had scan keys.
   if (w.scanHotkey === undefined) w.scanHotkey = null
   if (w.scanRollHotkey === undefined) w.scanRollHotkey = null

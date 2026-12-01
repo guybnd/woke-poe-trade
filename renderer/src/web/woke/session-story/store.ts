@@ -6,57 +6,22 @@ import { createGlobalState } from '@vueuse/core'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { hostRequest } from '../shared/host'
-import { stashGainsBetween } from '../net-worth/gains'
-import { ledgerKey } from '../net-worth/glance'
+import { stashGainsBetween } from '../shared/stash-gains'
 import { NIGHT_GAP_MS, bestDrop, hasPlay, isNightStory, keepNight, summarize } from './story'
 import type { NightDraft, NightStory } from './story'
-import { isMapRecord, keepMap } from './map-log'
-import { isSkippedArea, skipVersion } from './skip-areas'
-import type { MapRecord } from './map-log'
-import { localDay } from '../shared/numbers'
-import { gameCollection } from '../game'
-import { netWorthDocs } from '../net-worth/docs'
+import { isSkippedArea, skipVersion } from '../shared/skip-areas'
+import { RECENT_MAPS_KEY, dayKey, keepMap, mapsCollection, nightsCollection, readMapDay } from '../shared/map-history'
+import type { MapRecord } from '../shared/map-history'
+import { ledgerKey, netWorthDocs } from '../shared/net-worth-docs'
 
-// Each game keeps its own nights and maps (PoE 1: the names they always had).
-export const nightsCollection = () => gameCollection('session-story')
 export const NIGHTS_KEY = 'nights'
 const DRAFT_KEY = 'tonight'
 function isNightDraft (v: unknown): v is NightDraft {
   const d = v as NightDraft | null
   return !!d && typeof d.startedAt === 'number' && typeof d.lastAt === 'number' && Array.isArray(d.segs) && Array.isArray(d.deaths)
 }
-// One small file per day of maps (map-history/2026-11-20.json): saving a map
-// rewrites only its day. Memory holds only the last RECENT maps, also kept in
-// their own small file, for the chip's average, Ctrl+Space and where the log
-// replay starts.
-export const mapsCollection = () => gameCollection('map-history')
-export function dayKey (ms: number): string { return localDay(ms) }
-// The day keys of the last `n` calendar days, newest first. Stepped by the
-// calendar, not by 24 hours: a 25-hour day (clocks back) gave the same day
-// twice, and a 23-hour one skipped a day.
-export function lastDays (now: number, n: number): string[] {
-  const d = new Date(now)
-  const out: string[] = []
-  for (let i = 0; i < n; i++) {
-    out.push(dayKey(d.getTime()))
-    d.setDate(d.getDate() - 1)
-  }
-  return out
-}
 const RECENT = 20
-export const RECENT_MAPS_KEY = 'recent-maps'
 const RECENT_KEY = RECENT_MAPS_KEY
-
-export async function readMapDay (key: string, strict = false, collection = mapsCollection()): Promise<MapRecord[]> {
-  const saved = await (hostRequest(strict ? 'doc-get-strict' : 'doc-get', { collection, key }) as Promise<unknown>)
-  return Array.isArray(saved) ? saved.filter(isMapRecord) : []
-}
-
-// Every saved day, for the history tab (read when it opens, never kept).
-export async function readAllMaps (): Promise<MapRecord[]> {
-  const days = await (hostRequest('doc-list', { collection: mapsCollection() }) as Promise<unknown[]>)
-  return days.flatMap(d => Array.isArray(d) ? d.filter(isMapRecord) : []).sort((a, b) => b.enteredAt - a.enteredAt)
-}
 
 export const useNights = createGlobalState(() => {
   const nights = shallowRef<NightStory[]>([])

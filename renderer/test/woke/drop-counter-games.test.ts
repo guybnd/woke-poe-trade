@@ -9,7 +9,7 @@ import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { addLine, changeMaps, countsFor, dropName, findLine, initDropCounter, minusOne, plusOne, resetCounts } from '@/web/woke/drop-counter/drop-counter'
 import type { DropCounterWidget } from '@/web/woke/drop-counter/drop-counter'
-import { countNewMap } from '@/web/woke/shared/map-areas'
+import { countNewMap } from '@/web/woke/shared/map-runs'
 
 let poe1Name = ''
 let poe2Name = ''
@@ -90,10 +90,35 @@ describe('drop counter: one tally per game', () => {
     const p2 = countsFor(w, 'poe2')
     expect(countNewMap(p2, 'MapCrypt', '11')).toBe(true)
     expect(countNewMap(p2, 'MapCrypt', '11')).toBe(false)
-    expect(p2.lastMapInstance).toContain('MapCrypt')
-    expect(w.lastMapInstance).toBeUndefined()
+    expect(p2.recentMaps).toEqual(['MapCrypt:11'])
+    expect(w.recentMaps).toBeUndefined()
     expect(countNewMap(p1, 'MapStrand', '7')).toBe(true)
     expect(countNewMap(p2, 'MapCrypt', '11')).toBe(false)
-    expect(w.lastMapInstance).toContain('MapStrand')
+    expect(w.recentMaps).toEqual(['MapStrand:7'])
+  })
+
+  it('a portal back into an earlier map is the same run (map A, map B, back to A)', () => {
+    const p1 = countsFor(widget(), 'poe1')
+    expect(countNewMap(p1, 'MapWorldsStrand', '1')).toBe(true)
+    expect(countNewMap(p1, 'MapWorldsCemetery', '2')).toBe(true)
+    expect(countNewMap(p1, 'MapWorldsStrand', '1')).toBe(false)
+    // Only the last 16 are remembered.
+    for (let i = 0; i < 16; i++) countNewMap(p1, 'MapWorldsDunes', String(100 + i))
+    expect(countNewMap(p1, 'MapWorldsStrand', '1')).toBe(true)
+  })
+
+  it('a saved tally from before the list keeps its last map', () => {
+    const p1 = countsFor({ ...widget(), lastMapInstance: 'MapWorldsStrand:1' }, 'poe1')
+    expect(countNewMap(p1, 'MapWorldsStrand', '1')).toBe(false)
+    expect(p1.lastMapInstance).toBeUndefined()
+    expect(p1.recentMaps).toEqual(['MapWorldsStrand:1'])
+  })
+
+  it('PoE 2 gets a copy of the recent maps the first time', () => {
+    const w = widget()
+    countNewMap(w, 'MapWorldsStrand', '1')
+    const p2 = countsFor(w, 'poe2')
+    expect(p2.recentMaps).toEqual(['MapWorldsStrand:1'])
+    expect(p2.recentMaps).not.toBe(w.recentMaps)
   })
 })

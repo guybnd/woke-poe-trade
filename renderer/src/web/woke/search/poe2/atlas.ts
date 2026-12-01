@@ -4,7 +4,7 @@
 import { shallowRef } from 'vue'
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import { useLeagues } from '@/web/background/Leagues'
-import { readAllMaps } from '../../session-story/store'
+import { readAllMaps } from '../../shared/map-history'
 import { asksForAtlas, atlasLookup, atlasProgress } from './atlas-progress'
 import type { AtlasMap, AtlasProgress } from './atlas-progress'
 import type { Lookup } from '../lookups/types'
