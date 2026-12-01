@@ -50,13 +50,13 @@ export const OMEN_CRAFTS: OmenCraft[] = [
   { id: 'chaos', label: 'Chaos Orb', item: 'Chaos Orb', words: ['chaos orb'], test: /Chaos Orb/ },
   { id: 'divine', label: 'Divine Orb', item: 'Divine Orb', words: ['divine'], test: /Divine Orb/ },
   { id: 'chance', label: 'Orb of Chance', item: 'Orb of Chance', words: ['chance'], test: /Orb of Chance/ },
-  { id: 'vaal', label: 'Vaal Orb', item: 'Vaal Orb', words: ['vaal', 'corrupt'], test: /Vaal Orb/ },
+  { id: 'vaal', label: 'Vaal Orb', item: 'Vaal Orb', words: ['vaal'], test: /Vaal Orb/ },
   { id: 'essence', label: 'Essences', words: ['essence'], test: /Essence/ },
-  { id: 'desecrate', label: 'Desecration', words: ['desecrat', 'abyss'], test: /Desecrat/ },
+  { id: 'desecrate', label: 'Desecration', words: ['desecrat'], test: /Desecrat/ },
   { id: 'logbook', label: 'Expedition logbooks', words: ['logbook', 'expedition', 'saga'], test: /Logbook/ },
-  { id: 'survival', label: 'Staying alive', words: ['low life', 'death', 'experience'], test: /Low Life|Experience loss/ },
-  { id: 'gold', label: 'Gold and gambling', words: ['gold', 'gamble', 'vendor'], test: /Gold|Gamble/ },
-  { id: 'encounter', label: 'Encounters', words: ['shrine', 'strongbox', 'exile', 'possessed'], test: /Shrine|Strongbox|Rogue Exile|Possessed/ }
+  { id: 'survival', label: 'Staying alive', words: ['low life'], test: /Low Life|Experience loss/ },
+  { id: 'gold', label: 'Gambling and selling', words: ['gamble', 'vendor'], test: /Gold|Gamble/ },
+  { id: 'encounter', label: 'Encounters', words: ['shrine', 'strongbox', 'possessed'], test: /Shrine|Strongbox|Rogue Exile|Possessed/ }
 ]
 const OTHER: OmenCraft = { id: 'other', label: 'Other', words: [], test: /$^/ }
 
@@ -85,7 +85,7 @@ export function effectLine (omen: Omen): string {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 // "Omen of Sinistral Exaltation" -> "Sinistral Exaltation".
-const shortName = (name: string) => name.replace(/^Omen of (the )?/, '')
+const shortName = (name: string) => name.replace(/^Omen of /, '')
 
 const omenRow = (o: Omen, ctx: LookupContext): LookupRow => ({ label: o.name, item: { name: o.name }, chaos: ctx.price(o.name), bulk: true })
 const byPrice = (ctx: LookupContext) => (a: Omen, b: Omen) => (ctx.price(b.name) ?? -1) - (ctx.price(a.name) ?? -1) || a.name.localeCompare(b.name)
@@ -118,7 +118,8 @@ function guideCard (byCraft: Map<OmenCraft, Omen[]>, ctx: LookupContext): Lookup
   let count = 0
   for (const [craft, list] of byCraft) {
     count += list.length
-    sections.push({ label: craft.label, rows: [...list].sort(byPrice(ctx)).map(o => omenRow(o, ctx)) })
+    // "Exalted Orb omens": a bare item name would need its own tooltip.
+    sections.push({ label: `${craft.label} omens`, rows: [...list].sort(byPrice(ctx)).map(o => omenRow(o, ctx)) })
   }
   return {
     id: 'poe2:omens:guide',
@@ -148,13 +149,18 @@ export function omenLookup (omens: readonly Omen[]): Lookup {
     if ('omen guide'.startsWith(q) || q === 'omens') return [guideCard(byCraft, ctx)]
     if (q.length < 4) return []
     const hits = new Set<OmenCraft>()
+    // A card's own name works too: "omens for exalted orb".
+    const asked = q.replace(/^omens? for\s+/, '')
     for (const [craft] of byCraft) {
-      if (craft.words.some(w => w.startsWith(q) || q.startsWith(w)) || matchRank(craft.label, q) === 0) hits.add(craft)
+      if (craft === OTHER) continue
+      // The start of a word for it ("annul", "desecrat"), or of its name.
+      if (craft.words.some(w => w.startsWith(asked) || asked === w) || matchRank(craft.label, asked) === 0) hits.add(craft)
     }
-    // An omen's own name: its craft, so its siblings show beside it.
-    const named = q.replace(/^omen( of)?\s*/, '')
+    // The start of an omen's own name ("sinistral", "omen of the hunt"): its
+    // craft, so its siblings show beside it.
+    const named = q.replace(/^omen( of)?\s*/, '').replace(/^the\s+/, '')
     if (named.length >= 4) {
-      for (const o of omens) if (matchRank(shortName(o.name), named) >= 0 && matchRank(shortName(o.name), named) < 2) hits.add(craftOf(o))
+      for (const o of omens) if (matchRank(shortName(o.name).replace(/^the /i, ''), named) === 0) hits.add(craftOf(o))
     }
     // In craft order, as the guide lists them.
     return [...byCraft.keys()].filter(c => hits.has(c)).slice(0, 3).map(c => craftCard(c, byCraft.get(c)!, ctx))
@@ -184,7 +190,8 @@ export const provider: Poe2SearchProvider = {
     const list = omens.value
     if (!list) {
       load()
-      return () => []
+      // Asked again as you type, so a failed load is tried again (a minute on).
+      return () => { load(); return [] }
     }
     if (cached?.list !== list) cached = { list, lookup: omenLookup(list) }
     return cached.lookup

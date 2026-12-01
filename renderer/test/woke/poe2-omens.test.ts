@@ -42,7 +42,7 @@ describe('PoE 2 omen guide', () => {
     const rows = card.sections.flatMap(s => s.rows ?? [])
     expect(rows).toHaveLength(omens.length)
     expect(rows.every(r => r.item?.name === r.label)).toBe(true)
-    expect(card.sections.find(s => s.label === 'Exalted Orb')!.rows![0].label).toBe('Omen of Dextral Exaltation')
+    expect(card.sections.find(s => s.label === 'Exalted Orb omens')!.rows![0].label).toBe('Omen of Dextral Exaltation')
   })
   it('a craft word gives its omens, dearest first, with what each does', () => {
     const [card] = look('exalt', ctx)
@@ -55,9 +55,13 @@ describe('PoE 2 omen guide', () => {
   it("an omen's name gives its craft's card", () => {
     expect(look('homogenising', ctx).map(c => c.name)).toEqual(['Omens for Exalted Orb', 'Omens for Regal Orb'])
     expect(look('omen of whittling', ctx).map(c => c.name)).toEqual(['Omens for Chaos Orb'])
+    expect(look('omen of the hunt', ctx).map(c => c.name)).toEqual(['Omens for Encounters'])
+    expect(look('omens for exalted orb', ctx).map(c => c.name)).toEqual(['Omens for Exalted Orb'])
   })
   it('stays quiet on short or unrelated words', () => {
     expect(look('om', ctx)).toEqual([])
     expect(look('fireball', ctx)).toEqual([])
+    // Common words other answers own.
+    for (const q of ['corrupted', 'death recap', 'gold ring', 'rarity', 'vaal temple', 'divine ire', 'chance shard', 'exiled', 'other']) expect(look(q, ctx), q).toEqual([])
   })
 })
