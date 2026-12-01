@@ -19,7 +19,7 @@ import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
 import { installTipAudit, itemNames } from './tip-audit'
 import type { TipGap } from './tip-audit'
-import { installLayoutAudit, GATED_RULES, gateKey } from './layout-audit'
+import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
 import crypto from 'crypto'
 
@@ -454,7 +454,7 @@ export class Overlay {
 
 let baseline: Set<string> | undefined
 function layoutBaseline () {
-  baseline ??= new Set(JSON.parse(fs.readFileSync(path.join(here, 'layout-baseline.json'), 'utf-8')) as string[])
+  baseline ??= new Set((JSON.parse(fs.readFileSync(path.join(here, 'layout-baseline.json'), 'utf-8')) as string[]).map(normalizeGateKey))
   return baseline
 }
 

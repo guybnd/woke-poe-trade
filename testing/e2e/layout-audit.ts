@@ -39,7 +39,14 @@ export const GATED_RULES: LayoutRule[] = ['clipped', 'spill', 'scroll-x', 'row-w
 
 // The baseline key: the rule, the widget type and where (widget ids vary).
 export const gateKey = (rule: string, widget: string | null, where: string) =>
-  `${rule} | ${widget ?? 'page'} | ${where.replace(/#widget-\d+/g, '#widget')}`
+  normalizeGateKey(`${rule} | ${widget ?? 'page'} | ${where}`)
+
+// Classes that only say what state a box is in (folded open, unsaved edits,
+// the row picked) come and go with timing, so a key leaves them out; and
+// widget ids vary. The harness puts the baseline's lines through it too.
+const STATE_CLASS = /\.(\$(open|dirtyFrame|hidden|sel|cur|zoomed)|undefined)(?=[.\s]|$)/g
+export const normalizeGateKey = (key: string) =>
+  key.replace(/#widget-\d+/g, '#widget').replace(STATE_CLASS, '')
 
 export interface LayoutIssue {
   rule: LayoutRule
