@@ -95,12 +95,13 @@ describe('Claude link overlay side in PoE 2', () => {
     expect(res.data.listings.map((l: any) => [l.price, l.currency])).toEqual([[3, 'exalted'], [4, 'exalted']])
     // Prices only: no seller.
     expect(JSON.stringify(res.data)).not.toMatch(/seller0|Char0/)
+    // Straight after: refused, AI apps get one search every 10 s.
+    const again = await ask({ query: suggestion().query })
+    expect(again.ok).toBe(false)
+    expect(again.error).toMatch(/Wait \d+ s/)
   })
 
-  it('refuses a second search within 10 s, and a body with no query', async () => {
-    const res = await ask({ query: suggestion().query })
-    expect(res.ok).toBe(false)
-    expect(res.error).toMatch(/Wait \d+ s/)
+  it('refuses a body with no query', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + 120_000)
     const bad = await ask({ query: { sort: {} } })

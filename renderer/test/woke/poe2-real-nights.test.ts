@@ -190,4 +190,11 @@ describe('two real PoE 2 nights', () => {
     // Arenas not in this log, from the table.
     for (const id of ['BreachDomain_01', 'Abyss_Pinnacle', 'MapUberBoss_IronCitadel', 'ExpeditionLeagueBoss']) expect(zoneKind(id, ''), id).toBe('boss')
   })
+
+  it("boss arenas by their id while the area table isn't in", () => {
+    const rules = poe2AreaRules(null)
+    const table = Object.entries(AREAS.file.areas).filter(([, a]) => a.kind === 'boss' || a.kind === 'pinnacle').map(([id]) => id)
+    for (const id of table) expect(rules.isBoss!(id), id).toBe(true)
+    for (const id of ['MapAlpineRidge', 'HideoutShoreline', 'ExpeditionLogBook_Tundra', 'Abyss_Hub', 'G1_1', 'MapLeaguePortal']) expect(rules.isBoss!(id), id).toBe(false)
+  })
 })

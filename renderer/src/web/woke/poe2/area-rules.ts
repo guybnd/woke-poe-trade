@@ -55,7 +55,7 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
   const isBoss = (id: string) => {
     const k = kind(id)
     if (k) return k === 'boss' || k === 'pinnacle'
-    return /uberboss/i.test(id)
+    return /uberboss|_pinnacle$|^BreachDomain|LeagueBoss|_TowerBoss$|_HungerBoss$|^Abyss_Boss/i.test(id)
   }
   return {
     isMap,
