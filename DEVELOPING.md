@@ -97,6 +97,25 @@ A new fake-game spec needs a line in `testing/e2e/scope.json` naming the
 folders it covers (a test fails until it has one). Without folders, it runs
 only when everything does.
 
+## Runners on the PC
+
+`scripts\pc-runner.cmd` keeps GitHub Actions runners on this PC (two by
+default, in `E:\Git\woke\pc-runner`, labels `self-hosted` and `woke-pc`). The
+Tests workflow sends a run's unit job and its fake-game e2e tests (one part,
+6 workers, `WOKE_PC_WORKERS` to change) there when:
+
+- the run is the owner's, from this repo (never a fork's PR),
+- the runners' heartbeat (repo variable `WOKE_PC_SEEN`, set every 2 minutes
+  while they're up) is under 5 minutes old,
+- and they are free: their queued and running jobs leave room for this run's
+  two (`WOKE_PC_SLOTS` runners).
+
+Anything else runs on GitHub's runners as before. The runners and their jobs
+run at below-normal priority, and keep their installs, overlay build and
+Chromium between runs. `pc-runner stop` sends everything back to GitHub,
+`pc-runner start` brings the runners back (`-AtLogon` also starts them at
+logon), `pc-runner status` shows them.
+
 # How to build
 
 ```shell

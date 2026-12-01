@@ -7,7 +7,9 @@ description: >
   check don't need them); the Windows package job installs main in full on
   its own. Saved right after the install, so what a job adds later (Electron's
   binary in game-checks) never lands in the cache. Run after checkout and
-  setup-node.
+  setup-node. On a self-hosted runner (scripts/pc-runner.ps1) the installs
+  stay in the workspace between runs instead, and npm ci runs only when a
+  package.json or lockfile changed.
 inputs:
   dirs:
     description: Which to install, space-separated (renderer main testing)
@@ -15,17 +17,33 @@ inputs:
 runs:
   using: composite
   steps:
+  - if: runner.environment == 'self-hosted'
+    name: Installs kept on this runner
+    shell: bash
+    env:
+      DIRS: ${{ inputs.dirs }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    run: |
+      for d in $DIRS; do
+        hash=$(cat "$d/package.json" "$d/package-lock.json" | sha1sum | cut -c1-40)
+        if [ "$(cat "$d/node_modules/.woke-hash" 2>/dev/null)" = "$hash" ]; then
+          echo "$d: installs kept"; continue
+        fi
+        flags=
+        [ "$d" = main ] && flags=--ignore-scripts
+        (cd "$d" && npm ci $flags) && echo "$hash" > "$d/node_modules/.woke-hash"
+      done
   - id: renderer
-    if: contains(inputs.dirs, 'renderer')
+    if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'renderer')
     uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: renderer/node_modules
       key: nm-renderer-${{ runner.os }}-node22-${{ hashFiles('renderer/package.json', 'renderer/package-lock.json') }}
-  - if: contains(inputs.dirs, 'renderer') && steps.renderer.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'renderer') && steps.renderer.outputs.cache-hit != 'true'
     run: npm ci
     shell: bash
     working-directory: ./renderer
-  - if: contains(inputs.dirs, 'renderer') && steps.renderer.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'renderer') && steps.renderer.outputs.cache-hit != 'true'
     uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     continue-on-error: true
     with:
@@ -33,18 +51,18 @@ runs:
       key: ${{ steps.renderer.outputs.cache-primary-key }}
 
   - id: main
-    if: contains(inputs.dirs, 'main')
+    if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'main')
     uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: main/node_modules
       key: nm-main-noscripts-${{ runner.os }}-node22-${{ hashFiles('main/package.json', 'main/package-lock.json') }}
-  - if: contains(inputs.dirs, 'main') && steps.main.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'main') && steps.main.outputs.cache-hit != 'true'
     run: npm ci --ignore-scripts
     shell: bash
     working-directory: ./main
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
-  - if: contains(inputs.dirs, 'main') && steps.main.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'main') && steps.main.outputs.cache-hit != 'true'
     uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     continue-on-error: true
     with:
@@ -52,16 +70,16 @@ runs:
       key: ${{ steps.main.outputs.cache-primary-key }}
 
   - id: testing
-    if: contains(inputs.dirs, 'testing')
+    if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'testing')
     uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: testing/node_modules
       key: nm-testing-${{ runner.os }}-node22-${{ hashFiles('testing/package.json', 'testing/package-lock.json') }}
-  - if: contains(inputs.dirs, 'testing') && steps.testing.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'testing') && steps.testing.outputs.cache-hit != 'true'
     run: npm ci
     shell: bash
     working-directory: ./testing
-  - if: contains(inputs.dirs, 'testing') && steps.testing.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'testing') && steps.testing.outputs.cache-hit != 'true'
     uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     continue-on-error: true
     with:

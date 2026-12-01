@@ -2,7 +2,9 @@ name: Fake-game setup
 description: >
   Everything the fake-game jobs share: the installs (npm-deps, kept between
   runs), the overlay built, the OCR files and Chromium. Run after checkout
-  and setup-node.
+  and setup-node. On a self-hosted runner (scripts/pc-runner.ps1, Windows)
+  the workspace keeps the installs, the overlay build and the OCR files, so
+  GitHub's cache is left to the hosted runners.
 runs:
   using: composite
   steps:
@@ -13,22 +15,34 @@ runs:
   # between runs (and between the jobs of one run): about 30 s each time.
   - id: overlay
     name: Get the overlay build
+    if: runner.environment == 'github-hosted'
     uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: renderer/dist
       key: overlay-${{ runner.os }}-${{ hashFiles('renderer/src/**', 'renderer/public/**', 'renderer/index.html', 'renderer/*.mts', 'renderer/*.js', 'renderer/*.json', 'ipc/**') }}
   - name: Build the overlay
-    if: steps.overlay.outputs.cache-hit != 'true'
+    if: runner.environment == 'github-hosted' && steps.overlay.outputs.cache-hit != 'true'
     run: npx vite build
     shell: bash
     working-directory: ./renderer
-  - if: steps.overlay.outputs.cache-hit != 'true'
+  - if: runner.environment == 'github-hosted' && steps.overlay.outputs.cache-hit != 'true'
     uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     continue-on-error: true
     with:
       path: renderer/dist
       key: ${{ steps.overlay.outputs.cache-primary-key }}
+  # Kept in the workspace: the build again only when its inputs changed.
+  - name: Build the overlay (self-hosted)
+    if: runner.environment == 'self-hosted'
+    shell: bash
+    working-directory: ./renderer
+    env:
+      HASH: ${{ hashFiles('renderer/src/**', 'renderer/public/**', 'renderer/index.html', 'renderer/*.mts', 'renderer/*.js', 'renderer/*.json', 'ipc/**') }}
+    run: |
+      if [ "$(cat dist/.woke-hash 2>/dev/null)" = "$HASH" ]; then echo "Overlay build kept"; exit 0; fi
+      npx vite build && echo "$HASH" > dist/.woke-hash
   - name: Cache OCR files
+    if: runner.environment == 'github-hosted'
     uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: testing/.cache/cv-ocr
@@ -40,6 +54,7 @@ runs:
   # Ubuntu's mirrors sometimes crawl (8.5 minutes for 22 MB), so Chromium's system
   # packages are kept between runs. Any that changed are downloaded as usual.
   - name: Cache Chromium's system packages
+    if: runner.os == 'Linux'
     uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: ~/apt-debs
@@ -47,11 +62,13 @@ runs:
       restore-keys: apt-debs-${{ runner.os }}-
   # Playwright's Chromium itself, by the Playwright version in the lockfile.
   - name: Cache Chromium
+    if: runner.environment == 'github-hosted'
     uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: ~/.cache/ms-playwright
       key: ms-playwright-${{ runner.os }}-${{ hashFiles('testing/package-lock.json') }}
   - name: Install Chromium
+    if: runner.os == 'Linux'
     shell: bash
     run: |
       mkdir -p ~/apt-debs
@@ -60,6 +77,13 @@ runs:
       npx playwright install --with-deps chromium
       cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
       echo "Packages to keep: $(ls ~/apt-debs | wc -l)"
+    working-directory: ./testing
+  # Windows needs no system packages; Chromium stays in the user's
+  # ms-playwright folder, so this is quick once it's there.
+  - name: Install Chromium (Windows)
+    if: runner.os == 'Windows'
+    shell: bash
+    run: npx playwright install chromium
     working-directory: ./testing
   - name: Build the fake app
     run: npm run build:host
