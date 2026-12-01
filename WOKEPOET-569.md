@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-569
 title: 'Flaky e2e: map-mods-tabs ''checking a chart shows the verdict card'''
-status: Todo
+status: In Progress
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - test
   - flaky
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -74,5 +74,20 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-11-25t13-09-52-932z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-01T16:31:19.169Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-01t16-31-19-169z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-01T16:31:19.169Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-01T16:31:19.169Z'
+  expiresAt: '2026-12-01T17:01:19.169Z'
 ---
 Failed once in shard 2/4 on PR 864's CI run, passed on re-run. Investigate the timing/flake.

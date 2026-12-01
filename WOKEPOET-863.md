@@ -81,5 +81,7 @@ history:
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1360'
 reviewState: null
+subtasks:
+  - WOKEPOET-869
 ---
 Overnight bug hunt (woke-bug-hunt, PoE 2 mode): price check, loot filter, run timer/Timeline, Map mods + Planner, PoB/Character, Trades, Session story/analytics, Death recap, Boss runs, Drop counter, Logbooks, Settings/setup, Claude link. Skip Ctrl+Space. Real PoE 2 Client.txt + fixtures. Sure bugs in one batch PR with PoE 1 regression checks; design calls on a pick page.
