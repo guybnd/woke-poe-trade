@@ -57,6 +57,27 @@ export const CONDITION_KINDS: ConditionKind[] = [
   { key: 'UnidentifiedItemTier', label: 'Item tier', input: 'tier', min: 2, max: 5 }
 ]
 
+// PoE 2's filter conditions (NeverSink's PoE 2 filter and the game's filter
+// docs): no links, influence or fractured/synthesised items; waystones by
+// WaystoneTier; rune sockets count, up to 4 on gear.
+export const POE2_CONDITION_KINDS: ConditionKind[] = [
+  { key: 'Class', label: 'Item class', input: 'list' },
+  { key: 'BaseType', label: 'Base type', input: 'list' },
+  { key: 'Rarity', label: 'Rarity', input: 'rarity' },
+  { key: 'ItemLevel', label: 'Item level', input: 'number', min: 1, max: 100 },
+  { key: 'AreaLevel', label: 'Area level', input: 'number', min: 1, max: 100 },
+  { key: 'DropLevel', label: 'Base drop level', input: 'number', min: 1, max: 100 },
+  { key: 'Quality', label: 'Quality', input: 'number', min: 0, max: 30 },
+  { key: 'Sockets', label: 'Rune sockets', input: 'number', min: 0, max: 6 },
+  { key: 'StackSize', label: 'Stack size', input: 'number', min: 1, max: 5000 },
+  { key: 'WaystoneTier', label: 'Waystone tier', input: 'number', min: 1, max: 16 },
+  { key: 'Width', label: 'Width', input: 'number', min: 1, max: 2 },
+  { key: 'Height', label: 'Height', input: 'number', min: 1, max: 4 },
+  { key: 'Identified', label: 'Identified', input: 'bool' },
+  { key: 'Corrupted', label: 'Corrupted', input: 'bool' },
+  { key: 'Mirrored', label: 'Mirrored', input: 'bool' }
+]
+
 export const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique']
 export const INFLUENCES = ['Shaper', 'Elder', 'Crusader', 'Hunter', 'Redeemer', 'Warlord']
 export const NUMBER_OPS = ['>=', '<=', '==', '>', '<']
@@ -76,12 +97,13 @@ export function tierLit (op: string, value: number, tier: number): boolean {
   }
 }
 
-export function conditionKind (key: string): ConditionKind | undefined {
-  return CONDITION_KINDS.find(k => k.key === key)
+// `kinds`: the game's list (PoE 1's by default, POE2_CONDITION_KINDS in PoE 2).
+export function conditionKind (key: string, kinds: ConditionKind[] = CONDITION_KINDS): ConditionKind | undefined {
+  return kinds.find(k => k.key === key)
 }
 
-export function newCondition (key: string): FilterCondition {
-  const kind = conditionKind(key)
+export function newCondition (key: string, kinds: ConditionKind[] = CONDITION_KINDS): FilterCondition {
+  const kind = conditionKind(key, kinds)
   switch (kind?.input) {
     case 'number': return { key, op: '>=', count: null, values: [String(kind.min ?? 1)] }
     case 'rarity': return { key, op: '==', count: null, values: ['Rare'] }
@@ -147,11 +169,11 @@ function inGameData (value: string): boolean {
 // Classes a rule may want that NeverSink's file doesn't name.
 const KNOWN_CLASSES = new Set([...WEAPON_CLASSES, 'Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'Quivers', 'Rings', 'Amulets', 'Belts', 'Jewels', 'Abyss Jewels'])
 
-export function ruleProblem (r: OwnRule, knownNames?: NameCheck): string | null {
-  if (r.conditions.some(c => !conditionKind(c.key) || c.values.some(v => v !== cleanValue(v) || !v))) return 'A condition has a value the game can\'t read'
+export function ruleProblem (r: OwnRule, knownNames?: NameCheck, kinds: ConditionKind[] = CONDITION_KINDS): string | null {
+  if (r.conditions.some(c => !conditionKind(c.key, kinds) || c.values.some(v => v !== cleanValue(v) || !v))) return 'A condition has a value the game can\'t read'
   for (const c of r.conditions) {
-    if (!c.values.length) return `${conditionKind(c.key)?.label ?? c.key} is empty`
-    const kind = conditionKind(c.key)
+    if (!c.values.length) return `${conditionKind(c.key, kinds)?.label ?? c.key} is empty`
+    const kind = conditionKind(c.key, kinds)
     if (kind?.input === 'number' || kind?.input === 'tier') {
       const n = Number(c.values[0])
       if (!Number.isInteger(n) || (kind.min != null && n < kind.min) || (kind.max != null && n > kind.max)) {
@@ -172,8 +194,8 @@ export function ruleProblem (r: OwnRule, knownNames?: NameCheck): string | null 
   return null
 }
 
-export function describeCondition (c: FilterCondition): string {
-  const kind = conditionKind(c.key)
+export function describeCondition (c: FilterCondition, kinds: ConditionKind[] = CONDITION_KINDS): string {
+  const kind = conditionKind(c.key, kinds)
   const label = kind?.label ?? c.key
   switch (kind?.input) {
     // "Item tier >= 4": a tier condition is a compare like a number.
@@ -184,8 +206,8 @@ export function describeCondition (c: FilterCondition): string {
   }
 }
 
-export function ruleSummary (r: OwnRule): string {
-  return r.conditions.filter(c => c.values.length).map(describeCondition).join(' · ')
+export function ruleSummary (r: OwnRule, kinds: ConditionKind[] = CONDITION_KINDS): string {
+  return r.conditions.filter(c => c.values.length).map(c => describeCondition(c, kinds)).join(' · ')
 }
 
 // A block the editor adds (own rules, presets): tagged so the editor groups it.
@@ -214,10 +236,10 @@ export function ruleTier (r: OwnRule): string {
   return `r${r.id}`
 }
 
-export function ruleBlocks (rules: OwnRule[], knownNames?: NameCheck): FilterBlock[] {
+export function ruleBlocks (rules: OwnRule[], knownNames?: NameCheck, kinds: ConditionKind[] = CONDITION_KINDS): FilterBlock[] {
   const out: FilterBlock[] = []
   for (const r of rules) {
-    if (!r.on || ruleProblem(r, knownNames)) continue
+    if (!r.on || ruleProblem(r, knownNames, kinds)) continue
     const b = addedBlock(RULE_TYPE, ruleTier(r), r.name.replace(/[\r\n]/g, ' ').slice(0, 60), r.conditions, r.visibility, 'Your rules')
     if (r.visibility !== 'Hide') applyStyle(b, r.patch)
     out.push(b)
