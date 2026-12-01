@@ -57,7 +57,7 @@
 
     <w-setting-section title="Character">
       <w-setting-row label="Follow character"
-        :hint="poe1 ? 'The campaign guide and run timer follow this character's level-ups. Empty: whoever you played last.' : `The campaign guide and run timer follow this ${profile.name} character's level-ups. Empty: whoever you played last.`">
+        :hint="followHint">
         <w-field :model-value="character" placeholder="Latest from Client.txt" @update:model-value="setCharacter(String($event))" />
       </w-setting-row>
       <w-setting-row label="Account name" :hint="poe1 ? 'Highlights your own listings in price check, and syncs the challenge guide from your public profile.' : 'Highlights your own listings in price check.'">
@@ -116,6 +116,7 @@ const leagueId = computed<string | undefined>({
   }
 })
 
+const followHint = `The campaign guide and run timer follow this ${poe1 ? '' : `${profile.name} `}character's level-ups. Empty: whoever you played last.`
 // PoE 2 has no stash reader or strategy runs: its per hour numbers are the sessions'.
 const rateHint = `Every per hour number uses this: ${poe1 ? 'Net worth, strategy runs, ' : ''}Session story, Session analytics and [[Ctrl + Space]].
 - **Play** counts only maps and other areas.
