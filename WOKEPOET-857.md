@@ -70,6 +70,14 @@ history:
     date: '2026-12-01T12:39:40.655Z'
     selfAttested: true
     id: c-2026-12-01t12-39-40-655z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1351 merged: Vermillion Ring moved to exotic x2. NeverSink diff on
+      default prices: 0 items NS loud that we hide.
+    date: '2026-12-01T12:49:12.406Z'
+    selfAttested: true
+    id: c-2026-12-01t12-49-12-406z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1345'
 needsAction: null
 reviewState: null
