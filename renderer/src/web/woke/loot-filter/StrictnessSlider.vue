@@ -54,7 +54,7 @@ const mine = computed(() => {
 const start = computed(() => props.store.leagueStart.value)
 const startLeft = computed(() => start.value ? startDaysLeft(start.value) : 0)
 const startTip = computed(() => start.value
-  ? `League start: every currency and fragment shows, and Strictness goes no stricter than ${LEVEL_NAMES[start.value.cap]}, until poe.ninja's prices settle (${startLeft.value} ${startLeft.value === 1 ? 'day' : 'days'} at most). Click to turn it off for this league`
+  ? `League start: all currency and fragments show, Strictness at most ${LEVEL_NAMES[start.value.cap]}, until prices settle. Click to turn off for this league`
   : '')
 function startOff () {
   props.store.leagueStartOff()

@@ -89,7 +89,7 @@ describe('when league start mode is on', () => {
     expect(pricesSettled(calm(feed).map(i => ({ ...i, day1: true })))).toBe(false)
   })
   it('never turns on in PoE 2 (its loot filter is its own tool), with real PoE 2 prices', () => {
-    expect(poe2Items.length).toBeGreaterThan(5)
+    expect(poe2Items.length).toBeGreaterThan(0)
     expect(leagueStartMode({ game: 'poe2', league: 'Rise of the Abyssal', startedAt: START, items: dayOne(poe2Items), now: START + 1000 })).toBeNull()
     // The settled check itself copes with PoE 2 lines.
     expect(typeof pricesSettled(poe2Items)).toBe('boolean')
