@@ -144,17 +144,21 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
   const flasksOff = level >= FLASKS_OFF_FROM
   const jewelsOff = level >= RARE_JEWELS_OFF_FROM
   const newestFlasks = level <= NEWEST_FLASKS_UNTIL
+  // Soft hides almost nothing (Guy 2026-12-02): the skeleton's hides show
+  // small and plain instead.
+  const soft = level === 0
+  const hideOr = (tier: string) => soft ? `Show # $type->${OWN_REST_TYPE} $tier->${tier}` : `Hide # $type->${OWN_REST_TYPE} $tier->${tier}`
   return [
     '#===============================================================================================================',
     '# woke-poe-trade: own loot filter (no NeverSink rules)',
     `#TYPE: ${strictness ?? '2-SEMI-STRICT'}`,
     '#===============================================================================================================',
     '',
-    `Hide # $type->${OWN_REST_TYPE} $tier->plaingear`,
+    hideOr('plaingear'),
     '\tAreaLevel >= 68',
     '\tRarity <= Magic',
     `\tClass == ${quoted(GEAR_CLASSES)}`,
-    '\tSetFontSize 18',
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
     `Show # $type->${OWN_REST_TYPE} $tier->qualityflasks`,
     '\tAreaLevel < 68',
@@ -172,12 +176,12 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
           ''
         ]
       : []),
-    `Hide # $type->${OWN_REST_TYPE} $tier->plainflasks`,
+    hideOr('plainflasks'),
     '\tAreaLevel >= 68',
     flasksOff ? '\tRarity <= Magic' : '\tRarity Normal',
     '\tQuality < 20',
     `\tClass == ${quoted(FLASK_CLASSES)}`,
-    '\tSetFontSize 18',
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
     // Identified magic ones can carry the mods worth keeping: small.
     `Show # $type->${OWN_REST_TYPE} $tier->idflasks`,
@@ -190,21 +194,21 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
     '\tSetBorderColor 0 0 0 0',
     '\tSetBackgroundColor 0 0 0 180',
     '',
-    `Hide # $type->${OWN_REST_TYPE} $tier->magicflasks`,
+    hideOr('magicflasks'),
     '\tAreaLevel >= 68',
     '\tRarity Magic',
     '\tIdentified False',
     '\tQuality < 20',
     `\tClass == ${quoted(FLASK_CLASSES)}`,
-    '\tSetFontSize 18',
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
-    `Hide # $type->${OWN_REST_TYPE} $tier->plainjewels`,
+    hideOr('plainjewels'),
     '\tAreaLevel >= 68',
     '\tRarity <= Magic',
     '\tIdentified False',
     '\tClass == "Jewels"',
     '\tBaseType == "Cobalt Jewel" "Crimson Jewel" "Viridian Jewel"',
-    '\tSetFontSize 18',
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
     `${jewelsOff ? 'Hide' : 'Show'} # $type->${OWN_REST_TYPE} $tier->rarejewels`,
     '\tRarity Rare',
@@ -266,10 +270,10 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
     '\tSetBorderColor 0 0 0 0',
     '\tSetBackgroundColor 0 0 0 200',
     '',
-    `Hide # $type->${OWN_REST_TYPE} $tier->cheapstack`,
+    hideOr('cheapstack'),
     '\tAreaLevel >= 68',
     `\tBaseType == ${quoted(CHEAP_STACKS)}`,
-    '\tSetFontSize 18',
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
     `Show # $type->${OWN_REST_TYPE} $tier->gold`,
     '\tBaseType == "Gold"',

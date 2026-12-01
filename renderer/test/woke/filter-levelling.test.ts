@@ -33,6 +33,8 @@ const lookup: PriceLookup = (_g, base) => PRICES[base] != null ? { chaos: PRICES
 const on = (f?: (c: CurrencySettings) => void): CurrencySettings => {
   const c = defaultCurrency()
   c.on = true
+  // Price rules alone: no keep-every-currency floor (strictness test picks).
+  c.keep = -1
   c.line = 1
   f?.(c)
   return c

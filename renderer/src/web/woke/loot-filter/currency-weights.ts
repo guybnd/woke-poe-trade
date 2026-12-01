@@ -913,10 +913,6 @@ export function withStart<T extends Pick<CurrencySettings, 'start'>> (c: T, cap:
 // What league start mode shows whatever its price: the Currency and
 // Fragments pages, never gold.
 const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
-// Soft shows every currency item, fragment and card, whatever its price
-// (Guy's pick A on the strictness test page, 2026-12-02: Soft hid Wisdom,
-// Jeweller's Orbs and cheap cards in maps).
-const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 // The least a card or a unique is worth to show, in chaos, from Strict up
 // (Guy's comment on the strictness test, 2026-12-02: "less junk" by Strict
 // on T16; Guy's yes to 2c and 5c). One place to change them.
@@ -927,7 +923,20 @@ export const KIND_MIN: Partial<Record<LootKind, number>> = { cards: 2, uniques: 
 const KIND_MIN_SKIP = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
 export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
   c.level != null && c.level >= KIND_MIN_FROM && !KIND_MIN_SKIP.has(it.cat) ? KIND_MIN[kindOf(it.cat)] ?? 0 : 0
-const softShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'level'>): boolean => c.level === 0 && it.type !== 'gold' && SOFT_KINDS.has(kindOf(it.cat))
+// What shows whatever its price (Guy 2026-12-02: Soft hides almost nothing,
+// it's for learning the looks; currency and fragments are picked up until
+// Strict, and only from Very strict does currency go, bar single shards):
+// at Soft every currency item, fragment and card; through Strict every
+// currency item and fragment but shards.
+const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
+const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
+export const CURRENCY_KEPT_UNTIL = 3
+const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
+  if (c.level == null || it.type === 'gold' || c.keep === -1) return false
+  const kind = kindOf(it.cat)
+  if (c.level === 0) return SOFT_KINDS.has(kind)
+  return c.level <= CURRENCY_KEPT_UNTIL && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF)
+}
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
 // The min price a slot of the inventory has to be worth to show, by level

@@ -179,18 +179,18 @@ export function campaignDrops (): CampaignDrop[] {
 export function recommend (group: string, area: number, now: number): { show: number, why?: string } {
   const keep = { show: now }
   const atLeast = (lvl: number, why: string) => now >= lvl ? keep : { show: lvl, why }
+  // Soft hides almost nothing; currency and fragments stay until Strict, bar
+  // single shards (Guy 2026-12-02).
+  if (group === 'currency' || group === 'essences') return area < 68 && now < 3 ? { show: 6, why: 'levelling supply' } : atLeast(3, 'currency shows through Strict')
   if (area < 68) {
-    // Gear thins out with Strictness while levelling (Guy 2026-12-02); cheap stacks by price.
-    if (/^gear-(white|magic|rare|rgb|4link|6socket)$/.test(group) || ['flask-old', 'shards', 'gold', 'gold-big', 'jewels'].includes(group)) return keep
+    if (/^gear-(white|magic|rare|rgb|4link|6socket)$/.test(group) || ['flask-old', 'shards', 'gold', 'gold-big', 'jewels'].includes(group)) return atLeast(0, 'Soft hides almost nothing')
     if (group === 'cards') return atLeast(0, 'Soft shows every currency item and card')
-    if (group === 'currency') return now >= 3 ? keep : { show: 6, why: 'levelling supply: shows whatever the strictness, like an Orb of Alchemy' }
     return atLeast(3, 'campaign: shows through Strict')
   }
-  if (['currency', 'shards', 'essences', 'cards'].includes(group)) return atLeast(0, 'Soft shows every currency item and card')
   if (group === 'gear-6link') return now === 6 ? keep : { show: 6, why: 'a 6-link shows at every strictness' }
   if (group === 'gear-5link') return atLeast(3, 'a 5-link shows through Strict')
   if (group === 'gear-6socket') return atLeast(2, 'a 6-socket item shows through Semi-strict')
   if (group === 'flask-newest') return atLeast(3, 'the newest life and mana flasks show in maps through Strict')
   if (/^(gear-rare|gear-rare-tier|gear-marked|rare-)/.test(group)) return atLeast(1, 'every rare shows through Regular')
-  return keep
+  return atLeast(0, 'Soft hides almost nothing')
 }

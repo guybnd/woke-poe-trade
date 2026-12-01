@@ -116,6 +116,10 @@ export interface CurrencySettings {
   estLine?: number
   // Worked out by scaled(); never saved: the strictness level in force.
   level?: number
+  // Tests only, never saved: -1 turns off what shows whatever its price
+  // (every currency item and fragment through Strict, every card at Soft),
+  // so price rules can be checked alone.
+  keep?: number
   // League start mode in force (league-start.ts); never saved: the
   // strictest level allowed, and every currency and fragment shows.
   start?: number

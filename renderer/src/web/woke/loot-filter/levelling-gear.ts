@@ -225,7 +225,9 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const t = lvTemplate(cfg, weapons, build)
   const out: FilterBlock[] = []
   const put = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
-    if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
+    // Soft hides almost nothing (Guy 2026-12-02): what levelling hides shows Small.
+    if (conds && step === 0 && level === 0) out.push(gearBlock(1, conds, `${note} (shown at Soft)`, rgb))
+    else if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
   }
   // Gear past its step's level hides (flasks keep their steps), but not
   // exotic or enshrouded bases or influenced items: the rules below judge those.

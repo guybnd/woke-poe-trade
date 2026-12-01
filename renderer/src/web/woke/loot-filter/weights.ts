@@ -406,6 +406,7 @@ export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly We
 export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }): Step {
   const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
   if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= RARE_PIN_UNTIL) return 1
+  if (step === 0 && it.rarity !== 'Rare' && w.level === 0) return 1
   const pins = pinnedKeys(w)
   if (step > 0 || !pins.length) return step
   const has = new Set(termsOf(it))
@@ -816,6 +817,8 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   // Every 6-socket item through Semi-strict, whatever its base (Guy's pick).
   if (w.level != null && w.level <= SOCKET6_PIN_UNTIL) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
   if (w.level != null && w.level <= RARE_PIN_UNTIL) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
+  // Soft hides almost nothing (Guy 2026-12-02): white and magic gear too.
+  if (w.level === 0) pins.push({ k: null, conds: [c('Rarity', '', ['Normal', 'Magic'])], label: 'white and magic at Soft' })
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
     const plain = pre.some(x => x.key === 'Corrupted' && x.values[0] === 'False') && pre.some(x => x.key === 'Mirrored' && x.values[0] === 'False') && !pre.some(x => x.key === 'Identified' && x.values[0] === 'True')
