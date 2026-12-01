@@ -274,6 +274,10 @@
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
   ],
+  "mechanics-poe2.spec.ts": [
+   "renderer/src/web/woke/mechanics/",
+   "renderer/src/web/woke/search/"
+  ],
   "mechanics-rail-names.spec.ts": [
    "renderer/src/web/woke/mechanics/"
   ],

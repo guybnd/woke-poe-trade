@@ -36,7 +36,7 @@
           <div class="w-scroll w-rule-r" :class="$style.col">
             <WBanner v-if="!hasPrices" tone="info">Waiting for poe.ninja prices.</WBanner>
             <!-- Remove when WOKEPOET-156 rewrites the guide for 3.30. -->
-            <WBanner tone="warn">Written for 3.29. Many mechanics change in 3.30; this guide is being updated.</WBanner>
+            <WBanner v-if="!poe2" tone="warn">Written for 3.29. Many mechanics change in 3.30; this guide is being updated.</WBanner>
             <template v-if="mech.id === 'betrayal'">
               <div :class="$style.toolbar">
                 <WSegmented v-model="division" :options="DIVISIONS.map((d, i) => ({ value: String(i), label: d.slice(0, 5) }))" />
@@ -135,6 +135,7 @@
 <script lang="ts">
 import { widgetMechanicsSpec } from '../widget-specs'
 import type { MechanicsWidget } from './widget'
+import type { Mechanic } from './data'
 
 export default { widget: widgetMechanicsSpec }
 </script>
@@ -154,7 +155,8 @@ import { useGoto } from '../tab-bar/goto'
 import { dockIconEl, hideWhilePlaying, saveDock } from '../dock/dock'
 import MechanicPrices from './MechanicPrices.vue'
 import MechanicGlance from './MechanicGlance.vue'
-import { MECHANICS, mechanicById, priceScarabs } from './data'
+import { gameMechanics, mechanicById, priceScarabs } from './data'
+import { isPoe2Mechanics, useGameMechanics } from './poe2-set'
 import { DIVISIONS, MEMBERS, adviceFor, slotKey } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { AdviceKind } from './betrayal'
@@ -189,6 +191,12 @@ useGoto(props.config, 'woke-mechanics', {
     if (props.config.hidden.includes('settlers')) props.config.hidden = props.config.hidden.filter(id => id !== 'settlers')
     props.config.tab = 'settlers'
     props.config.expanded = true
+  },
+  // PoE 2's What's new line opens on its first mechanic.
+  breach: () => {
+    if (props.config.hidden.includes('breach')) props.config.hidden = props.config.hidden.filter(id => id !== 'breach')
+    props.config.tab = 'breach'
+    props.config.expanded = true
   }
 })
 
@@ -219,10 +227,14 @@ const liveRate = usePoeninja().xchgRate
 const divine = computed(() => divineRate(liveRate.value, prices.snapshot.value?.divine))
 const hasPrices = computed(() => items.value.length > 0)
 
-const visible = computed(() => MECHANICS.filter(m => !props.config.hidden.includes(m.id)))
+// PoE 2: its own mechanics (poe2/mechanics.ts), loaded before any shows.
+useGameMechanics()
+const poe2 = isPoe2Mechanics()
+const PLACEHOLDER: Mechanic = { id: 'loading', label: 'League mechanics', short: '…', icon: 'fas fa-puzzle-piece', groups: [], tips: [''] }
+const visible = computed(() => gameMechanics.value.filter(m => !props.config.hidden.includes(m.id)))
 const mech = computed(() => {
   const m = mechanicById(props.config.tab)
-  return (m && !props.config.hidden.includes(m.id)) ? m : (visible.value[0] ?? MECHANICS[0])
+  return (m && !props.config.hidden.includes(m.id)) ? m : (visible.value[0] ?? gameMechanics.value[0] ?? PLACEHOLDER)
 })
 
 const zoneMech = shallowRef<string | null>(null)

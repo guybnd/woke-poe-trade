@@ -1,0 +1,144 @@
+// League mechanics in PoE 2: its own mechanics, priced from poe.ninja's PoE 2
+// categories (background/poe2/ninja.ts: Breach, Delirium, Ritual, Expedition,
+// Abyss, Fragments), the zones and NPCs PoE 2's Client.txt logs for them, and
+// the settings guide. Loads as its own chunk, only in PoE 2. Every area id,
+// speaker and item name here was checked against a real PoE 2 Client.txt and
+// poe.ninja's PoE 2 lists (2026-12-01, Forbidden Rites).
+import type { Mechanic } from '../data'
+import type { MechanicGuide } from '../guide'
+
+export const POE2_MECHANICS: Mechanic[] = [
+  {
+    id: 'breach',
+    label: 'Breach',
+    short: 'BRC',
+    icon: 'fas fa-hand-paper',
+    groups: [
+      { label: 'Catalysts', types: ['Breach'], match: /Catalyst$/, limit: 12 },
+      { label: 'Splinters and Breachstones', types: ['Breach', 'Fragments'], match: /^Breach Splinter$|^Breachstone$|^Breachlord Sac$|^Xesht's Reliquary Key$/ }
+    ],
+    tips: [
+      'Refined catalysts are worth many times the plain ones: pick those up first.',
+      '300 Breach Splinters make a Breachstone for the Twisted Domain and Xesht.'
+    ],
+    zone: /Breach/i
+  },
+  {
+    id: 'delirium',
+    label: 'Delirium',
+    short: 'DLR',
+    icon: 'fas fa-cloud',
+    groups: [
+      { label: 'Liquid emotions', types: ['Delirium'], limit: 12 },
+      { label: 'Simulacrum', types: ['Fragments'], match: /^Simulacrum( Splinter)?$/ }
+    ],
+    tips: [
+      'Ancient and Potent emotions are where the value is: the Diluted ones are nearly worthless.',
+      '300 Simulacrum Splinters make a Simulacrum.'
+    ],
+    zone: /Delirium/i
+  },
+  {
+    id: 'ritual',
+    label: 'Ritual',
+    short: 'RTL',
+    icon: 'fas fa-skull',
+    groups: [
+      { label: 'Omens', types: ['Ritual'], match: /^Omen of /, limit: 12 },
+      { label: 'The King in the Mists', types: ['Ritual', 'Fragments'], match: /King$|^Ritualistic Reliquary Key$/ }
+    ],
+    tips: [
+      'Defer cheap rewards so expensive omens show up again on later altars.'
+    ],
+    zone: /Ritual/i
+  },
+  {
+    id: 'expedition',
+    label: 'Expedition',
+    short: 'EXP',
+    icon: 'fas fa-compass',
+    groups: [
+      { label: 'Logbooks and sagas', types: ['Expedition'], match: /Logbook|Saga$/ },
+      { label: 'Flux', types: ['Expedition'], match: /Flux/, limit: 12 },
+      { label: 'Boss key', types: ['Fragments'], match: /^Olroth's Reliquary Key$/ }
+    ],
+    tips: [
+      'Logbooks are worth running or selling: the sagas drop from their bosses.'
+    ],
+    zone: /Expedition/i
+  },
+  {
+    id: 'abyss',
+    label: 'Abyss',
+    short: 'ABY',
+    icon: 'fas fa-dungeon',
+    groups: [
+      { label: 'Bones', types: ['Abyss'], match: /Jawbone|Rib|Collarbone|Cranium/, limit: 12 },
+      { label: 'Gazes', types: ['Abyss'], match: /Gaze$/ },
+      { label: 'Kulemak', types: ['Fragments'], match: /^Kulemak's Invitation$/ }
+    ],
+    tips: [
+      'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
+    ],
+    zone: /Abyss/i
+  },
+  {
+    id: 'ultimatum',
+    label: 'Trials',
+    short: 'TRL',
+    icon: 'fas fa-dungeon',
+    groups: [
+      { label: 'Trial of Chaos', types: ['Fragments'], match: /Fate$|^The Trialmaster's Reliquary Key$/ },
+      { label: 'Trial of the Sekhemas', types: ['Fragments'], match: /Crisis Fragment$|^Azmeri Reliquary Key$|^Twilight Reliquary Key$/ }
+    ],
+    tips: [
+      'Fates open the Trial of Chaos, Crisis fragments the Trial of the Sekhemas: price them before running or selling.'
+    ],
+    zone: /^Sanctum_|Ultimatum|TrialOfChaos/i
+  }
+]
+
+// PoE 2 NPCs that speak in Client.txt when their mechanic is in the area.
+export const POE2_NPC_MECHANIC: Record<string, string> = {
+  'Strange Voice': 'delirium',
+  'The Trialmaster': 'ultimatum',
+  'Dannig': 'expedition',
+  'Tujen': 'expedition',
+  'Rog': 'expedition',
+  'Gwennen': 'expedition'
+}
+
+// Settings' guide for each PoE 2 mechanic.
+export const POE2_GUIDE: Record<string, MechanicGuide> = {
+  breach: {
+    kind: 'zone',
+    gets: 'Catalysts ranked by price, plus Breach Splinters, Breachstones and the Xesht key.',
+    when: ['You enter a Breach area (the Twisted Domain)']
+  },
+  delirium: {
+    kind: 'zone',
+    gets: 'Liquid emotions ranked by price, plus Simulacrum and its splinters.',
+    when: ['You enter a Delirium area (the Simulacrum)', 'The Strange Voice speaks in a map']
+  },
+  ritual: {
+    kind: 'boss',
+    gets: 'Omens ranked by price, to pick at the altars, plus the King in the Mists fragments.',
+    when: ['You enter the Ritual boss area'],
+    gap: 'Ritual altars in maps log nothing, so the icon comes up only in the boss area. Open it from the launcher for altars.'
+  },
+  expedition: {
+    kind: 'zone',
+    gets: 'Logbooks and sagas, Flux and the Olroth key, by price.',
+    when: ['You enter a logbook area', 'Dannig, Tujen, Rog or Gwennen speaks in a map']
+  },
+  abyss: {
+    kind: 'zone',
+    gets: 'Abyssal bones and gazes ranked by price, plus Kulemak\'s Invitation.',
+    when: ['You enter an Abyss area (the Well of Souls, the Abyssal Depths)']
+  },
+  ultimatum: {
+    kind: 'zone',
+    gets: 'Trial of Chaos fates and Trial of the Sekhemas fragments and keys, by price.',
+    when: ['You enter the Trial of the Sekhemas', 'The Trialmaster speaks']
+  }
+}
