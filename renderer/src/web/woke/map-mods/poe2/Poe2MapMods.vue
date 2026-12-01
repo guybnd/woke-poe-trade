@@ -249,6 +249,8 @@ const regex = computed(() => {
   const res = waystoneSearch({
     ratings: full,
     universe: universe.value,
+    // A magic tablet's name carries its affix names ("... of Madness").
+    names: tab.value === 'waystone' ? undefined : (data.value?.tablet ?? []).map(m => m.name),
     highlight: s.highlight,
     autoTrim: s.autoTrim,
     mins: tab.value === 'waystone' ? state.value.waystone.mins : undefined

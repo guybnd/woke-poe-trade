@@ -172,3 +172,35 @@ describe('review fixes', () => {
     expect(checkPoe2Item(text, data, defaultPoe2State())!.verdict).toBe('careful')
   })
 })
+
+describe('bug hunt fixes', () => {
+  // A stash search term, as the stash box reads it: every quoted term must
+  // match (or, with !, not match) the item's text.
+  const stashMatch = (search: string, text: string) => [...search.matchAll(/"([^"]*)"|(\S+)/g)].map(m => m[1] ?? m[2]).every(t => {
+    const not = t.startsWith('!')
+    const hit = new RegExp(not ? t.slice(1) : t, 'i').test(text)
+    return not ? !hit : hit
+  })
+
+  it('never picks a tablet token that matches a magic tablet\'s affix names', async () => {
+    const { waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.tablet.map(m => m.lines.join('\n'))
+    const names = data.tablet.map(m => m.name)
+    for (const m of data.tablet) {
+      const key = m.lines.join('\n')
+      const res = waystoneSearch({ ratings: { [key]: 'deadly' }, universe, names, highlight: 'bad' })
+      for (const o of data.tablet) if (o !== m && o.name) expect(stashMatch(res.text, o.name), `${key} -> ${o.name}`).toBe(false)
+    }
+    // The real magic tablet ("Elevated Expedition Tablet of Treasure"), as the
+    // stash sees it: a skip search for any mod it doesn't have leaves it dark.
+    const shown = fixture('TabletMagic.txt').replace(/\r/g, '').split('\n').filter(l => !l.startsWith('{'))
+      .map(l => l.replace(/(\d)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, '$1')).join('\n')
+    const own = new Set(matchMods(modLines(fixture('TabletMagic.txt')), data.tablet).map(x => x.mod && familyKey(x.mod)))
+    expect(own.size).toBe(2)
+    for (const m of data.tablet) {
+      if (own.has(familyKey(m))) continue
+      const res = waystoneSearch({ ratings: { [m.lines.join('\n')]: 'deadly' }, universe, names, highlight: 'bad' })
+      expect(stashMatch(res.text, shown), `${m.lines.join(' / ')}: ${res.text}`).toBe(false)
+    }
+  })
+})
