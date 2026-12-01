@@ -165,6 +165,14 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   await page.getByRole('button', { name: 'Reload now' }).last().click()
   await expect.poll(() => fakeApp.game.chat).toEqual(['/itemfilter NeverSink (woke)'])
 
+  // The reload hands the game focus back: open the card again (no NeverSink
+  // update note keeps it up any more).
+  await overlay.pressHotkey(overlay.config.overlayKey)
+  await expect(async () => {
+    await overlay.moveMouse(1000, 900)
+    await overlay.hoverDockIcon('loot-filter')
+    await expect(page.getByRole('button', { name: 'Back to auto' })).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Back to auto' }).click()
   await expect(page.getByRole('button', { name: 'Back to auto' })).toHaveCount(0)
 
@@ -173,7 +181,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   await overlay.moveMouse(1000, 900)
   fakeApp.focusGame(true)
   await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'Reload' })).toHaveCount(0, { timeout: 10_000 })
-  await expect(overlay.dockIcon('loot-filter')).not.toContainText('U')
+  await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'U' })).toHaveCount(0)
 })
 
 
