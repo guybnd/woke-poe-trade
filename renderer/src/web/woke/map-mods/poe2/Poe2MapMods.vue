@@ -2,12 +2,13 @@
   <!-- PoE 2's Map mods window (Guy's picks A, 2026-11-30): PoE 1's layout, with
        a Waystones and a Tablets tab. Left: rate mods, each row showing what the
        mod adds. Right: the stash search and, on waystones, its minimums. Juice
-       (pick B, 2026-12-01): tablet and waystone mods by what you want more of. -->
+       (pick B, 2026-12-01): tablet and waystone mods by what you want more of. Trials: your own trial modifier ratings. -->
   <WPanel :title="config.wmTitle || 'Map mods'" icon="map" width="60rem" max-height="85vh" :scroll="false" fill>
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
     <Poe2Juice v-if="state.tab === 'juice'" :state="state" />
+    <Poe2Trials v-else-if="state.tab === 'trials'" :state="state" />
     <div v-else :class="$style.split" data-testid="poe2-map-mods">
       <div :class="$style.left">
         <div :class="$style.tools">
@@ -108,6 +109,7 @@ import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
 import Poe2Juice from './Poe2Juice.vue'
+import Poe2Trials from './Poe2Trials.vue'
 import RewardIcons from './RewardIcons.vue'
 import { tabletTip, waystoneTip } from './mod-tips'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
@@ -120,10 +122,11 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-// The mod tab in use: Juice keeps the last one's search for the paste hotkey.
+// The mod tab in use: Juice and Trials keep the last one's search for the paste hotkey.
+const isKind = (t: Poe2Tab): t is Poe2ModKind => t === 'waystone' || t === 'tablet'
 const lastKind = shallowRef<Poe2ModKind>(state.value.tab === 'tablet' ? 'tablet' : 'waystone')
-watch(() => state.value.tab, t => { if (t !== 'juice') lastKind.value = t })
-const tab = computed<Poe2ModKind>(() => state.value.tab === 'juice' ? lastKind.value : state.value.tab)
+watch(() => state.value.tab, t => { if (isKind(t)) lastKind.value = t })
+const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : lastKind.value)
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
 
@@ -133,7 +136,8 @@ const data = waystoneData
 const TAB_LIST = [
   { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
   { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
-  { value: 'juice', label: GOTO_TARGETS['woke-map-mods'].juice, title: 'Tablet and waystone mods by what you want more of' }
+  { value: 'juice', label: GOTO_TARGETS['woke-map-mods'].juice, title: 'Tablet and waystone mods by what you want more of' },
+  { value: 'trials', label: GOTO_TARGETS['woke-map-mods'].trials, title: 'Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build' }
 ]
 
 // What's new's Show me: PoE 1's tabs land on Waystones.
@@ -144,7 +148,8 @@ useGoto(props.config, 'woke-map-mods', {
   charts: toWaystones,
   planner: toWaystones,
   scan: toWaystones,
-  juice: () => { state.value.tab = 'juice' }
+  juice: () => { state.value.tab = 'juice' },
+  trials: () => { state.value.tab = 'trials' }
 })
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 

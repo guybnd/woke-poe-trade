@@ -12,6 +12,30 @@ export interface Affliction { name: string, major: boolean, text: string }
 export interface TrialsFile { chaos: ChaosMod[], afflictions: Affliction[] }
 
 export type Danger = 'Deadly' | 'Care' | 'Mild' | 'Trade-off'
+// What a player can rate a modifier or an affliction (Map mods, Trials tab).
+// Wagers keep 'Trade-off': they are no danger to rate.
+export type TrialRating = Exclude<Danger, 'Trade-off'>
+export const TRIAL_RATINGS: readonly TrialRating[] = ['Mild', 'Care', 'Deadly']
+// The player's own ratings by key (chaosKey / sekhemasKey); undefined = none.
+export type TrialRatingOf = (key: string) => TrialRating | undefined
+export const chaosKey = (family: string) => `chaos:${family}`
+export const sekhemasKey = (name: string) => `sekhemas:${name}`
+export const isWager = (family: string) => family.startsWith('Wager')
+// A saved ratings record as a lookup: a value a hand-edited config got wrong
+// counts as no rating.
+export function trialRatingOf (ratings: Readonly<Record<string, unknown>> | null | undefined): TrialRatingOf {
+  return (key) => {
+    const r = ratings?.[key]
+    return (TRIAL_RATINGS as readonly unknown[]).includes(r) ? r as TrialRating : undefined
+  }
+}
+// The ratings after a pick: picking the computed rating takes the player's
+// own away again, so a later change to the defaults still reaches them.
+export function withTrialRating (ratings: Readonly<Record<string, TrialRating>>, key: string, rating: TrialRating, computed: Danger): Record<string, TrialRating> {
+  const next = Object.fromEntries(Object.entries(ratings).filter(([k]) => k !== key))
+  if (rating !== computed) next[key] = rating
+  return next
+}
 
 // Families that can end a run at their top tier whatever the build: you
 // can't act, can't hurt them, or take more damage the longer you stay.
@@ -21,7 +45,7 @@ const NUISANCE = new Set(['Resistant Monsters', 'Shielding Monsters', 'Unstoppab
 // Rated by where a tier sits in its own family (a family can stop at tier
 // 2 or 3), then by what the family does. Wagers trade rewards for danger.
 export function chaosDanger (m: Pick<ChaosMod, 'family' | 'tier'>, top = 5): Danger {
-  if (m.family.startsWith('Wager')) return 'Trade-off'
+  if (isWager(m.family)) return 'Trade-off'
   const atTop = m.tier >= top
   const upper = m.tier * 2 > top
   if (RUN_ENDERS.has(m.family)) return atTop || upper ? 'Deadly' : 'Care'
@@ -40,6 +64,18 @@ export function afflictionDanger (a: Pick<Affliction, 'name' | 'major'>): Danger
   return 'Care'
 }
 
+// The danger with the player's rating over the computed one. A player rates a
+// family as a whole (its top tier's line on the Trials tab), so their rating
+// stands for every tier of it: lower tiers are not stepped down, to keep it
+// plain. A tier nobody rated keeps chaosDanger's own by-tier rating.
+export function chaosRating (m: Pick<ChaosMod, 'family' | 'tier'>, top = 5, ratingOf?: TrialRatingOf): Danger {
+  if (isWager(m.family)) return 'Trade-off'
+  return ratingOf?.(chaosKey(m.family)) ?? chaosDanger(m, top)
+}
+export function afflictionRating (a: Pick<Affliction, 'name' | 'major'>, ratingOf?: TrialRatingOf): Danger {
+  return ratingOf?.(sekhemasKey(a.name)) ?? afflictionDanger(a)
+}
+
 const oneLine = (t: string) => t.replace(/\n/g, ' · ')
 // The tier as the game names it: "Time Paradox II" is tier 3. "I" when the
 // name has no numeral.
@@ -51,7 +87,7 @@ export function chaosFamilies (mods: readonly ChaosMod[]): ChaosFamily[] {
   for (const m of mods) by.set(m.family, [...by.get(m.family) ?? [], m])
   return [...by].map(([family, tiers]) => ({ family, tiers: tiers.sort((a, b) => a.tier - b.tier) }))
 }
-const topTier = (f: ChaosFamily) => f.tiers[f.tiers.length - 1].tier
+export const topTier = (f: ChaosFamily) => f.tiers[f.tiers.length - 1].tier
 
 // Afflictions that share a name (Ghastly Scythe for 1, 2 or 3 rooms): one each.
 export function uniqueAfflictions (list: readonly Affliction[]): Affliction[] {
@@ -64,12 +100,12 @@ const CHAOS_WORDS = ['trial of chaos', 'ultimatum', 'inscribed ultimatum', 'tria
 const SEKHEMAS_WORDS = ['trial of the sekhemas', 'sekhemas', 'afflictions', 'affliction', 'barya', 'djinn barya']
 const asks = (q: string, words: string[]) => q.length >= 4 && words.some(w => w.startsWith(q) || (q.length >= w.length && q.startsWith(w)))
 
-function chaosOverview (fams: readonly ChaosFamily[]): LookupCard {
+function chaosOverview (fams: readonly ChaosFamily[], ratingOf?: TrialRatingOf): LookupCard {
   const rows: LookupTableRow[] = fams.map(f => {
     const top = f.tiers[f.tiers.length - 1]
     const names = [...new Set(f.tiers.map(numeral))]
     // The top tier's own name ("Impending Doom II"), never a bare gem name.
-    return { cells: [{ text: top.name, sub: oneLine(top.text) }, names.length > 1 ? `${names[0]}-${names[names.length - 1]}` : names[0], chaosDanger(top, topTier(f))] }
+    return { cells: [{ text: top.name, sub: oneLine(top.text) }, names.length > 1 ? `${names[0]}-${names[names.length - 1]}` : names[0], chaosRating(top, topTier(f), ratingOf)] }
   })
   return {
     id: 'poe2:trials:chaos',
@@ -85,7 +121,7 @@ function chaosOverview (fams: readonly ChaosFamily[]): LookupCard {
   }
 }
 
-function familyCard (f: ChaosFamily): LookupCard {
+function familyCard (f: ChaosFamily, ratingOf?: TrialRatingOf): LookupCard {
   return {
     id: `poe2:trials:chaos:${f.family}`,
     group: TRIALS_GROUP,
@@ -95,13 +131,13 @@ function familyCard (f: ChaosFamily): LookupCard {
     tip: { name: `${f.family} (Trial of Chaos)` },
     sub: `Trial of Chaos modifier · ${[...new Set(f.tiers.map(numeral))].join(', ')}`,
     icon: 'fas fa-skull',
-    sections: [{ table: { head: ['Tier', 'Does', 'Danger'], rows: f.tiers.map(t => ({ cells: [numeral(t), oneLine(t.text), chaosDanger(t, topTier(f))] })) } }],
+    sections: [{ table: { head: ['Tier', 'Does', 'Danger'], rows: f.tiers.map(t => ({ cells: [numeral(t), oneLine(t.text), chaosRating(t, topTier(f), ratingOf)] })) } }],
     actions: []
   }
 }
 
-function afflictionsCard (list: readonly Affliction[]): LookupCard {
-  const row = (a: Affliction): LookupTableRow => ({ cells: [a.name, oneLine(a.text), afflictionDanger(a)] })
+function afflictionsCard (list: readonly Affliction[], ratingOf?: TrialRatingOf): LookupCard {
+  const row = (a: Affliction): LookupTableRow => ({ cells: [a.name, oneLine(a.text), afflictionRating(a, ratingOf)] })
   const major = list.filter(a => a.major)
   const minor = list.filter(a => !a.major)
   return {
@@ -118,20 +154,22 @@ function afflictionsCard (list: readonly Affliction[]): LookupCard {
   }
 }
 
-function afflictionCard (name: string, list: readonly Affliction[]): LookupCard {
+function afflictionCard (name: string, list: readonly Affliction[], ratingOf?: TrialRatingOf): LookupCard {
   const major = list.some(a => a.major)
   return {
     id: `poe2:trials:affliction:${name}`,
     group: TRIALS_GROUP,
     name,
-    sub: `${major ? 'Major' : 'Minor'} affliction · ${afflictionDanger({ name, major })}`,
+    sub: `${major ? 'Major' : 'Minor'} affliction · ${afflictionRating({ name, major }, ratingOf)}`,
     icon: 'fas fa-hourglass-half',
     sections: [{ text: list.map(a => oneLine(a.text)) }],
     actions: []
   }
 }
 
-export function trialsLookup (file: TrialsFile | null): Lookup {
+// ratingOf: the player's own ratings (Map mods, Trials tab), asked on every
+// search so a new rating shows without building the lookup again.
+export function trialsLookup (file: TrialsFile | null, ratingOf?: TrialRatingOf): Lookup {
   if (!file) return () => []
   const fams = chaosFamilies(file.chaos)
   const afflictions = uniqueAfflictions(file.afflictions)
@@ -139,17 +177,17 @@ export function trialsLookup (file: TrialsFile | null): Lookup {
     const q = query.trim().toLowerCase().replace(/\s+/g, ' ')
     if (q.length < 4) return []
     const out: LookupCard[] = []
-    if (asks(q, CHAOS_WORDS)) out.push(chaosOverview(fams))
-    if (asks(q, SEKHEMAS_WORDS)) out.push(afflictionsCard(afflictions))
+    if (asks(q, CHAOS_WORDS)) out.push(chaosOverview(fams, ratingOf))
+    if (asks(q, SEKHEMAS_WORDS)) out.push(afflictionsCard(afflictions, ratingOf))
     if (out.length) return out
     // A modifier or an affliction by its name's start, typed far enough to
     // mean it ("blood", "temple" and "deadly" alone are other answers'), with
     // the numeral on screen allowed: "drought iii", "time paradox 2".
     const asked = q.replace(/ (?:i|ii|iii|iv|v|vi|\d)$/, '')
     const near = (name: string) => matchRank(name, asked) === 0 && asked.length >= Math.min(name.length, 8)
-    for (const f of fams) if (near(f.family)) out.push(familyCard(f))
+    for (const f of fams) if (near(f.family)) out.push(familyCard(f, ratingOf))
     const names = [...new Set(afflictions.map(a => a.name))]
-    for (const n of names) if (near(n)) out.push(afflictionCard(n, afflictions.filter(a => a.name === n)))
+    for (const n of names) if (near(n)) out.push(afflictionCard(n, afflictions.filter(a => a.name === n), ratingOf))
     return out.slice(0, 4)
   }
 }
