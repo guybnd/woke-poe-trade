@@ -14,7 +14,8 @@
 //
 // Your own changes always apply at once: a price, step, bias or Collecting
 // you set, a unique you leave out of an average (the key changes), and
-// Strictness or a ruler (the steps are worked out again from the held price).
+// Strictness or a ruler (the steps are worked out again from the held price;
+// a level where both prices share a step shows today's but keeps the hold).
 // Guesses (est.) and rows with no price aren't held.
 import type { CurrencyItem } from './currency-weights'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
@@ -29,15 +30,20 @@ export const HOLD_MS = 24 * 3_600_000
 
 export interface StepHold {
   league: string
-  // The price (chaos each, before your bias) each item counts at.
+  // The reference price (chaos each, before your bias) of each item: what
+  // its steps are judged from. It only moves when a new price takes over.
   p: Record<string, number>
-  // Since when a held item's new price has cleared the line.
+  // Since when a held item's new price has cleared the line: positive going
+  // up, negative going down (a turn the other way starts the day again).
   s: Record<string, number>
+  // Items counting at their reference price in the last build instead of
+  // today's (what the Loot tab marks "held").
+  h?: Record<string, 1>
 }
 
 // What the Loot tab shows on a held item.
 export interface HeldInfo {
-  // poe.ninja's price now (with your bias), while the item counts at `chaos`.
+  // poe.ninja's price now, before your bias, while the item counts at `chaos`.
   live: number
   // Since when the new price has cleared the line (absent: not by enough yet).
   since?: number
@@ -57,46 +63,56 @@ function holdable (it: CurrencyItem): boolean {
 const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.mult ?? 1
 
 // Works out which items keep their old price. `hold` null: nothing saved yet
-// (or another league), so every item starts at today's price.
+// (or another league), so every item starts at today's price. Entries for
+// items not priced in this build (a price gone thin for a while, a list not
+// loaded yet) are carried over untouched, so they keep their hold.
 export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number): { items: CurrencyItem[], next: StepHold } {
   const prev = hold && hold.league === league ? hold : null
-  const next: StepHold = { league, p: {}, s: {} }
+  const next: StepHold = { league, p: { ...prev?.p }, s: { ...prev?.s }, h: {} }
   const out = items.map(it => {
     if (!holdable(it)) return it
     const mult = multOf(cfg.items, it.name)
     const key = holdKey(it)
     const live = it.chaos / mult
     const was = prev?.p[key]
-    const keep = (chaos: number, since?: number): CurrencyItem => {
-      next.p[key] = chaos
-      if (since != null) next.s[key] = since
-      return chaos === live ? it : { ...it, chaos: chaos * mult, held: { live: it.chaos, ...(since != null ? { since } : {}) } }
-    }
-    if (was == null || !(was > 0) || was === live) return keep(live)
+    delete next.s[key]
+    // Counts at today's price; `ref` stays what steps are judged from.
+    const take = (ref: number) => { next.p[key] = ref; return it }
+    if (was == null || !(was > 0) || was === live) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
     const old = steps(was)
-    if (steps(live) === old) return keep(live)
-    const edge = live > was ? live / (1 + HOLD_UP) : live * (1 + HOLD_DOWN)
-    const cleared = (live > was ? edge > was : edge < was) && steps(edge) !== old
-    if (!cleared) return keep(was)
-    const since = prev?.s[key] ?? now
-    return now - since >= HOLD_MS ? keep(live) : keep(was, since)
+    // Same steps now: today's price shows. The reference only follows it
+    // once it has moved past the buffer, so a Strictness or bias that lines
+    // the two up for a while doesn't let a held item go.
+    if (steps(live) === old) return take(live > was * (1 + HOLD_UP) || live * (1 + HOLD_DOWN) < was ? live : was)
+    const up = live > was
+    const edge = up ? live / (1 + HOLD_UP) : live * (1 + HOLD_DOWN)
+    const cleared = (up ? edge > was : edge < was) && steps(edge) !== old
+    const held = (since?: number): CurrencyItem => {
+      next.p[key] = was
+      next.h![key] = 1
+      if (since != null) next.s[key] = up ? since : -since
+      return { ...it, chaos: was * mult, held: { live, ...(since != null ? { since } : {}) } }
+    }
+    if (!cleared) return held()
+    const mark = prev?.s[key]
+    const since = mark != null && (mark > 0) === up ? Math.abs(mark) : now
+    return now - since >= HOLD_MS ? take(live) : held(since)
   })
   return { items: out, next }
 }
 
 // The Loot tab's rows: the prices the filter counts them at (holdSteps ran
-// in the last build).
-export function withHold (items: CurrencyItem[], hold: StepHold | null, edits: Record<string, ItemEdit> = {}): CurrencyItem[] {
-  if (!hold) return items
+// in the last build). Rows come without your bias; it goes on after.
+export function withHold (items: CurrencyItem[], hold: StepHold | null): CurrencyItem[] {
+  if (!hold?.h) return items
   return items.map(it => {
     if (!holdable(it)) return it
     const key = holdKey(it)
     const was = hold.p[key]
-    const mult = multOf(edits, it.name)
-    if (was == null || was === it.chaos / mult) return it
+    if (!hold.h![key] || !(was > 0)) return it
     const since = hold.s[key]
-    return { ...it, chaos: was * mult, held: { live: it.chaos, ...(since != null ? { since } : {}) } }
+    return { ...it, chaos: was, held: { live: it.chaos, ...(since != null ? { since: Math.abs(since) } : {}) } }
   })
 }
 
@@ -112,8 +128,8 @@ export function normalizeHold (x: unknown): StepHold | null {
   if (!x || typeof x !== 'object') return null
   const h = x as Partial<StepHold>
   if (typeof h.league !== 'string' || !h.p || typeof h.p !== 'object') return null
-  const nums = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0)) as Record<string, number>
-  return { league: h.league, p: nums(h.p), s: nums(h.s) }
+  const nums = (o: unknown, ok: (v: number) => boolean) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && ok(v))) as Record<string, number>
+  return { league: h.league, p: nums(h.p, v => v > 0), s: nums(h.s, v => v !== 0), h: nums(h.h, v => v === 1) as Record<string, 1> }
 }
 
 // The hover on a held price in the Loot tab.

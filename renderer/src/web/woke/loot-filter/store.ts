@@ -349,7 +349,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // `save`: this is the filter that gets written, so what sticky steps held
   // is kept; a comparison at another strictness only reads it.
   function compose (text: string, save = false) {
-    const league = prices.currentLeague.value
+    // The snapshot's own league: after a league switch the old one's prices
+    // linger until the new ones are read, and must not seed the new league.
+    const league = prices.league.value
+    const holdOn = stepHoldRead && league != null && league === prices.currentLeague.value && prices.lootLookup.value != null
     const c = composeFilter(text, {
       presets: cfg().presets,
       rules: cfg().rules,
@@ -377,7 +380,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       own: cfg().presets.currency.on ? ownNow() : null,
       ids: cfg().presets.weights.on ? idsNow() : null,
       ownBase: cfg().ownBase === true,
-      stepHold: stepHoldRead && league ? { hold: stepHold.value, league, now: Date.now() } : null
+      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now() } : null
     })
     if (save) saveStepHold(c.stepHold)
     return c

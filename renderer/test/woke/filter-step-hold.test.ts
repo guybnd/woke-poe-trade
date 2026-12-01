@@ -34,7 +34,10 @@ describe('sticky steps', () => {
     const a = run(line * 1.5, null, T0).next
     const b = run(line * 1.4, a, T0 + 3_600_000)
     expect(b.items[0].chaos).toBe(line * 1.4)
-    expect(b.next.p[holdKey(card(1))]).toBe(line * 1.4)
+    expect(b.items[0].held).toBeUndefined()
+    // The reference only follows past the buffer.
+    expect(b.next.p[holdKey(card(1))]).toBe(line * 1.5)
+    expect(run(line * 2, b.next, T0 + 7_200_000).next.p[holdKey(card(1))]).toBe(line * 2)
   })
 
   it('a price wobbling across the line keeps its step', () => {
@@ -119,13 +122,47 @@ describe('sticky steps', () => {
       dustList: null, heldBack: () => false, stackHeld: () => false,
       stepHold: { hold, league: 'Keepers', now }
     })
-    const a = build(1000, null, T0)
+    const a = build(8, null, T0)
     const key = Object.keys(a.stepHold!.p).find(k => k.endsWith('|The Apothecary'))!
-    expect(a.stepHold!.p[key]).toBe(1000)
-    // Doubled for an hour: still counts at 1000 if that crossed a line.
-    const b = build(2000, a.stepHold, T0 + 3_600_000)
+    expect(a.stepHold!.p[key]).toBe(8)
+    // Over Big's line (10c) by 40% for an hour: still counts at 8c.
+    const b = build(14, a.stepHold, T0 + 3_600_000)
     const item = b.currencyItems.find(i => i.name === 'The Apothecary')
-    expect(item?.chaos === 2000 || item?.held?.live === 2000).toBe(true)
+    expect(item?.chaos).toBe(8)
+    expect(item?.held?.live).toBe(14)
+    // A day later it takes the new price.
+    const c = build(14, b.stepHold, T0 + 3_600_000 + HOLD_MS)
+    expect(c.currencyItems.find(i => i.name === 'The Apothecary')?.chaos).toBe(14)
+  })
+
+  it('a build at another Strictness does not let a held item go', () => {
+    const hold0 = run(line * 0.95, null, T0).next
+    const r1 = run(line * 1.1, hold0, T0 + 1)
+    expect(r1.items[0].held).toBeDefined()
+    // Steps far apart: both prices on one step there.
+    const loose = { ...cfg, line: cfg.line / 10, from: cfg.from.map(f => f * 10) as CurrencySettings['from'] }
+    const r2 = holdSteps([card(line * 1.1)], loose, stacksFor, r1.next, 'Keepers', T0 + 2)
+    expect(r2.items[0].held).toBeUndefined()
+    const r3 = run(line * 1.1, r2.next, T0 + 3)
+    expect(r3.items[0].held?.live).toBe(line * 1.1)
+  })
+
+  it('a build with the item unpriced keeps its hold (startup, a thin spell)', () => {
+    const r1 = run(line * 1.25, run(line * 0.9, null, T0).next, T0 + 1)
+    const empty = holdSteps([card(line * 1.25, { est: true })], cfg, stacksFor, r1.next, 'Keepers', T0 + 2).next
+    const nothing = holdSteps([], cfg, stacksFor, empty, 'Keepers', T0 + 3).next
+    const r2 = run(line * 1.25, nothing, T0 + 4)
+    expect(r2.items[0].chaos).toBe(line * 0.9)
+    expect(r2.items[0].held?.since).toBe(T0 + 1)
+  })
+
+  it('turning from up to down starts the day again', () => {
+    const mid = line * 1.0001
+    const hold0 = run(mid, null, T0).next
+    const r1 = run(mid * 1.6, hold0, T0)
+    const r2 = run(mid * 0.5, r1.next, T0 + HOLD_MS / 2)
+    expect(r2.items[0].held?.since).toBe(T0 + HOLD_MS / 2)
+    expect(run(mid * 0.5, r2.next, T0 + HOLD_MS).items[0].held).toBeDefined()
   })
 
   // PoE 2's filter (loot-filter/poe2) is its own widget with its own price
