@@ -7,7 +7,10 @@ import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
 
-export type Poe2Tab = 'waystone' | 'tablet'
+// The two kinds of map item, each with its own mods, ratings and search.
+export type Poe2ModKind = 'waystone' | 'tablet'
+// The window's tabs: one per kind, and Juice (tablet and waystone mods by goal).
+export type Poe2Tab = Poe2ModKind | 'juice'
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -18,6 +21,7 @@ export interface Poe2TabState {
 export interface Poe2MapModsState {
   waystone: Poe2TabState & { mins: Partial<Record<WaystoneMin, number>> }
   tablet: Poe2TabState & { type: string | null }
+  juice: { goal: string }
   tab: Poe2Tab
   regexText: { waystone: string, tablet: string }
 }
@@ -26,6 +30,7 @@ export function defaultPoe2State (): Poe2MapModsState {
   return {
     waystone: { ratings: defaultWaystoneRatings(), highlight: 'good', autoTrim: true, mins: {} },
     tablet: { ratings: {}, highlight: 'good', autoTrim: true, type: null },
+    juice: { goal: 'rarity' },
     tab: 'waystone',
     regexText: { waystone: '', tablet: '' }
   }
@@ -39,7 +44,8 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.waystone || typeof s.waystone.ratings !== 'object') s.waystone = d.waystone
   if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
-  if (s.tab !== 'waystone' && s.tab !== 'tablet') s.tab = 'waystone'
+  if (!s.juice || typeof s.juice.goal !== 'string') s.juice = d.juice
+  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'juice') s.tab = 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }

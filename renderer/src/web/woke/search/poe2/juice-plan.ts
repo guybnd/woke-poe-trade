@@ -59,11 +59,19 @@ const tabletsText = (m: TabletMod) => m.tablets?.length ? m.tablets.join(', ') :
 // The best roll's first number, to sort by.
 const top = (m: TabletMod) => m.rolls[0]?.[1] ?? 0
 
+// A goal by its id; an unknown one (an old or hand-edited config) is rarity.
+export const juiceGoal = (id: string | null | undefined): JuiceGoal => JUICE_GOALS.find(g => g.id === id) ?? JUICE_GOALS[0]
+
+// A goal's tablet mods, any tablet's first, then by roll, and the waystone
+// mods that add its reward, biggest first.
+export function juiceMods (goal: JuiceGoal, data: WaystoneData): { tablet: TabletMod[], waystone: WaystoneFamily[] } {
+  return { tablet: tabletModsFor(goal, data.tablet).sort(byUse), waystone: waystoneModsFor(goal, data.waystone) }
+}
+
 export const JUICE_GROUP = 'Juice'
 
 function goalCard (goal: JuiceGoal, data: WaystoneData, mapMods: boolean): LookupCard {
-  const tablet = tabletModsFor(goal, data.tablet).sort(byUse)
-  const way = waystoneModsFor(goal, data.waystone)
+  const { tablet, waystone: way } = juiceMods(goal, data)
   const rows: LookupTableRow[] = tablet.slice(0, 20).map(m => ({ cells: [{ text: modName(m), sub: tabletLine(m) }, m.kind === 'P' ? 'Prefix' : 'Suffix', tabletsText(m)] }))
   const sections: LookupCard['sections'] = []
   if (rows.length) sections.push({ label: 'Tablet mods', table: { head: ['Mod', 'Kind', 'Tablet'], rows } })
