@@ -75,18 +75,18 @@
 <script setup lang="ts">
 // A build's passive tree inside the overlay, drawn with the game's art, with
 // what a tree adds over the one before it. Saves opening a browser over the game.
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import type { WidgetManager } from '@/web/overlay/interfaces'
+import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WKbd, WPanel, WSelect } from '../ui'
 import { markTreeOverlaySeen, treeOverlaySeen } from './tree-toggle'
 import { treeHotkeyOf } from './widget'
 import { useActiveBuild } from './active'
 import { hideTip, showTipAt, tip } from '../ui/tooltip/tooltip'
 import { realSets } from './build-model'
-import { drawnRadius, fitBox, loadPassiveTree, nodeAt, nodeNote, nodeState, NODE_RADIUS, passiveTreeArt, passiveTreeClusters, treeDiff, withMasteries } from './passive-tree'
+import { drawnRadius, loadPassiveTree, nodeNote, nodeState, NODE_RADIUS, passiveTreeArt, passiveTreeClusters, treeDiff, withMasteries } from './passive-tree'
 import { placeAscendancies } from './asc-layout'
 import { buildClusters } from './cluster-graph'
-import type { TreeNode, View } from './passive-tree'
+import type { TreeNode } from './passive-tree'
+import { useTreeCanvas } from './tree-canvas'
 import { filterTotals, groupTotals, matchingNodes, treeTotals } from './tree-totals'
 import { drawTree, loadSheets } from './tree-draw'
 import { changedBy, isTimeless, jewelStats, nodesInRadius, rewritten, socketedJewels, timelessAsk, timelessByNode } from './tree-jewels'
@@ -269,28 +269,20 @@ watch([query, sideOpen, () => shown.value?.title], () => { rowIds.value = null }
 const box = shallowRef<HTMLElement | null>(null)
 const base = shallowRef<HTMLCanvasElement | null>(null)
 const ring = shallowRef<HTMLCanvasElement | null>(null)
-const view = shallowRef<View>({ zoom: 0.1, ox: 0, oy: 0 })
-const hovered = shallowRef<TreeNode | null>(null)
-const panning = shallowRef(false)
-const MIN_ZOOM = 0.03
-const MAX_ZOOM = 0.7
-
-// Canvas pixels per CSS pixel: the screen's, and the panel's own zoom.
-function pxRatio () {
-  const el = box.value
-  if (!el || !el.clientWidth) return 1
-  return el.getBoundingClientRect().width / el.clientWidth * (window.devicePixelRatio || 1)
-}
-
-let frame = 0
-function schedule () {
-  if (frame) return
-  frame = requestAnimationFrame(() => {
-    frame = 0
-    draw()
-    drawRing()
-  })
-}
+// Pan, zoom, fit and hover are shared with PoE 2's tree (tree-canvas.ts).
+const { view, hovered, panning, pxRatio, schedule, fit, zoom, startPan, hover, setHovered } = useTreeCanvas({
+  box,
+  layers: () => [base.value, ring.value],
+  zoom: { start: 0.1, min: 0.03, max: 0.7 },
+  hoverNodes: () => tree.value?.values() ?? null,
+  // Frames this tree and the one before it.
+  fitNodes: () => {
+    const t = tree.value
+    return t ? [...toIds.value, ...fromIds.value].map(id => t.get(id)).filter((n): n is TreeNode => n != null) : []
+  },
+  draw: () => { draw(); drawRing() },
+  hovered: n => { drawRing(); showNodeTip(n) }
+})
 
 function draw () {
   const canvas = base.value
@@ -388,127 +380,22 @@ function drawRing () {
   if (hovered.value) circle(hovered.value, css.getPropertyValue('--w-fg').trim(), 4, 2)
 }
 
-function resize () {
-  const el = box.value
-  if (!el || !base.value || !ring.value || !el.clientWidth) return
-  const px = pxRatio()
-  const w = Math.round(el.clientWidth * px)
-  const h = Math.round(el.clientHeight * px)
-  if (base.value.width === w && base.value.height === h) return
-  // Keeps the same point in the middle.
-  const dx = (w - base.value.width) / 2
-  const dy = (h - base.value.height) / 2
-  for (const c of [base.value, ring.value]) {
-    c.width = w
-    c.height = h
-  }
-  if (!fitted) fit()
-  else view.value = { ...view.value, ox: view.value.ox + dx, oy: view.value.oy + dy }
-  schedule()
-}
-
-// Frames this tree and the one before it.
-let fitted = false
-function fit () {
-  const t = tree.value
-  const canvas = base.value
-  if (!t || !canvas?.width) return
-  fitted = true
-  const nodes = [...toIds.value, ...fromIds.value].map(id => t.get(id)).filter((n): n is TreeNode => n != null)
-  const b = fitBox(nodes) ?? { x: -12000, y: -12000, w: 24000, h: 24000 }
-  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min(canvas.width / b.w, canvas.height / b.h)))
-  view.value = { zoom, ox: canvas.width / 2 - (b.x + b.w / 2) * zoom, oy: canvas.height / 2 - (b.y + b.h / 2) * zoom }
-  schedule()
-}
-
-let observer: ResizeObserver | null = null
-watch(box, (el) => {
-  observer?.disconnect()
-  if (!el) return
-  observer = new ResizeObserver(resize)
-  observer.observe(el)
-  nextTick(resize)
-})
-
 // Not when the switch flips: you may be looking at a part of the tree.
 // The base tree only: a build's clusters rebuilding (PoB saved it) keeps the view.
 watch([() => shown.value?.title, baseTree], () => { nextTick(fit) })
 watch([fromSet, toSet, sheets, jewels], schedule)
 watch(lit, drawRing)
 
-// The overlay can close with no mouse event: leaving the game's focus ends a
-// drag, and the tooltip going away with it ends the hover, so both start fresh.
-const wm = inject<WidgetManager>('wm')
-watch(() => wm?.active.value, (active) => { if (!active) endPan() })
+// The tooltip going away (the overlay closing) ends the hover.
 watch(tip, (t) => {
   if (t || !hovered.value) return
   hovered.value = null
   drawRing()
 })
 
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  if (frame) cancelAnimationFrame(frame)
-  endPan()
-  hideTip()
-})
+// ---- tooltip ----
 
-// ---- pan, zoom, hover ----
-
-// A mouse event as a point on the canvas.
-function canvasPoint (e: MouseEvent) {
-  const canvas = ring.value!
-  const rect = canvas.getBoundingClientRect()
-  return { x: (e.clientX - rect.left) / rect.width * canvas.width, y: (e.clientY - rect.top) / rect.height * canvas.height }
-}
-
-function zoom (e: WheelEvent) {
-  const p = canvasPoint(e)
-  const v = view.value
-  const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, v.zoom * (e.deltaY > 0 ? 1 / 1.2 : 1.2)))
-  const k = next / v.zoom
-  view.value = { zoom: next, ox: p.x - (p.x - v.ox) * k, oy: p.y - (p.y - v.oy) * k }
-  schedule()
-  hover(e)
-}
-
-let panFrom: { x: number, y: number, ox: number, oy: number } | null = null
-
-function startPan (e: MouseEvent) {
-  // Or the drag selects the text beside it.
-  e.preventDefault()
-  const p = canvasPoint(e)
-  panFrom = { x: p.x, y: p.y, ox: view.value.ox, oy: view.value.oy }
-  panning.value = true
-  setHovered(null)
-  // On the window, so letting go outside the tree still ends it.
-  window.addEventListener('mousemove', movePan)
-  window.addEventListener('mouseup', endPan)
-}
-
-function movePan (e: MouseEvent) {
-  if (!panFrom) return
-  // Let go somewhere that never told us.
-  if (!e.buttons) {
-    endPan()
-    return
-  }
-  const p = canvasPoint(e)
-  view.value = { ...view.value, ox: panFrom.ox + p.x - panFrom.x, oy: panFrom.oy + p.y - panFrom.y }
-  schedule()
-}
-
-function endPan () {
-  panFrom = null
-  panning.value = false
-  window.removeEventListener('mousemove', movePan)
-  window.removeEventListener('mouseup', endPan)
-}
-
-function setHovered (n: TreeNode | null) {
-  if (n === hovered.value) return
-  hovered.value = n
-  drawRing()
+function showNodeTip (n: TreeNode | null) {
   if (!n || !ring.value) {
     hideTip()
     return
@@ -549,13 +436,6 @@ function setHovered (n: TreeNode | null) {
     frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' || (n.kind === 'asc' && n.name) ? 'rare' : 'normal',
     note: [nodeNote(nodeState(n.id, fromSet.value, toSet.value)), was, changedNote].filter(Boolean).join(' · ') || undefined
   })
-}
-
-function hover (e: MouseEvent) {
-  const t = tree.value
-  if (!t || panFrom) return
-  const p = canvasPoint(e)
-  setHovered(nodeAt(t.values(), p.x, p.y, view.value, 14 * pxRatio()))
 }
 
 function moved (e: MouseEvent) {
