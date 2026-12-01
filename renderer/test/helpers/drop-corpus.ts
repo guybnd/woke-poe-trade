@@ -36,10 +36,14 @@ export interface SourceItem {
   quality?: number
   foulborn?: boolean
   influences?: string[]
+  fractured?: boolean
+  synthesised?: boolean
   sockets?: Array<{ group: number, sColour?: string, attr?: string }>
   enchants?: string[]
   mods?: string[]
   size?: [number, number]
+  // The drop tier of unidentified gear (the strictness corpus's campaign gear).
+  unidTier?: number
   // What it sold for on trade, for the reader (prices come from the snapshot).
   sold?: { amount: number, currency: string }
 }
@@ -102,7 +106,7 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
   const tier = /\(Tier (\d+)\)/.exec(base)
   const isMap = !!tier || /Map$/.test(base)
   const rarity = i.frame === 1 ? 'Magic' : i.frame === 2 ? 'Rare' : i.frame === 3 || i.frame === 10 ? 'Unique' : 'Normal'
-  const itemClass = i.frame === 4 ? GEM_CLASS(base) : i.frame === 6 ? 'Divination Cards' : i.frame === 15 ? 'Viscera' : isMap ? 'Maps' : baseClasses().get(base)
+  const itemClass = i.frame === 4 ? GEM_CLASS(base) : i.frame === 6 ? 'Divination Cards' : i.frame === 15 ? 'Viscera' : isMap ? 'Maps' : base === 'Gold' ? 'Gold' : baseClasses().get(base)
   const known = BASE_FACTS[base]
   const mods = i.mods ?? []
   const enchants = i.enchants ?? []
@@ -123,11 +127,16 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
     mapTier: tier ? Number(tier[1]) : undefined,
     gemLevel: i.gemLevel,
     ...(i.frame === 4 ? { transfigured: gemInfo(base)?.transfigured === true, filterBase: gemInfo(base)?.transfigured ? gemInfo(base)?.normalVariant : undefined, width: 1, height: 1 } : {}),
-    socketGroups: groups.size ? [...groups.values()] : i.links && i.links >= 5 ? ['RGBRGB'.slice(0, i.links)] : undefined,
+    socketGroups: groups.size || i.sockets ? [...groups.values()] : i.links && i.links >= 5 ? ['RGBRGB'.slice(0, i.links)] : undefined,
+    ...(i.unidTier != null ? { unidentifiedItemTier: i.unidTier } : {}),
     // Gear and jewels drop unidentified; maps, gems and stackables have nothing to hide.
     identified: !(i.unidentified || ((rarity === 'Rare' || rarity === 'Magic' || rarity === 'Unique') && !isMap && i.frame !== 4)),
     corrupted: !!i.corrupted,
     foulborn: !!i.foulborn,
+    ...(i.fractured != null ? { fractured: i.fractured } : {}),
+    ...(i.synthesised != null ? { synthesised: i.synthesised } : {}),
+    // No corpus item is a Fated unique (the stash API would name it).
+    fated: false,
     influences: i.influences?.map(x => x[0].toUpperCase() + x.slice(1)) ?? [],
     zanaMemory: isMap && mods.some(m => /Originator's Memories/.test(m)),
     enchantmentPassiveNum: passives,
