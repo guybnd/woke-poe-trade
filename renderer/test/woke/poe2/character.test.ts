@@ -2,12 +2,14 @@
 // from it, known by <Import lastCharacterHash> (pob-builds/poe2/character.ts).
 import { describe, expect, it, vi } from 'vitest'
 
+import { parseBuild, summarize } from '../../../../main/src/woke/pob-parse'
+import { findImport, poe2CharacterDiff, sha1Hex } from '@/web/woke/pob-builds/poe2/character'
+import { gearDiff } from '@/web/woke/pob-builds/character'
+import type { PobBuildEntry } from '@/web/woke/pob-builds/widget'
+
 vi.mock('@/web/Config', () => ({ AppConfig: () => undefined }))
 vi.mock('@/web/background/IPC', () => ({ Host: { onEvent: () => {} }, MainProcess: { onEvent: () => {} } }))
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async () => null }))
-import { parseBuild, summarize } from '../../../main/src/woke/pob-parse'
-import { findImport, poe2CharacterDiff, sha1Hex } from '@/web/woke/pob-builds/poe2/character'
-import type { PobBuildEntry } from '@/web/woke/pob-builds/widget'
 
 const item = (rarity: string, name: string, base: string) => `Rarity: ${rarity}\n${name}\n${base}\nItem Level: 80`
 
@@ -63,8 +65,7 @@ describe('PoE 2 character import', () => {
 })
 
 describe('gear compare', () => {
-  it('counts the same magic item as a match', async () => {
-    const { gearDiff } = await import('@/web/woke/pob-builds/character')
+  it('counts the same magic item as a match', () => {
     const flask = { name: 'Seething Ultimate Life Flask of the Brewer', base: '', rarity: 'MAGIC' } as never
     expect(gearDiff([{ slot: 'Flask 1', item: flask }], [{ slot: 'Flask 1', item: { ...(flask as object) } as never }])[0].state).toBe('match')
   })
