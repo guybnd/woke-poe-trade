@@ -1,7 +1,7 @@
 // PoE 2's loot filter: NeverSink's PoE 2 filter from GitHub at your strictness,
 // your changes on top, written to "NeverSink 2 (woke).filter" in
 // Documents\My Games\Path of Exile 2 (main picks the game's folder).
-import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
@@ -15,6 +15,14 @@ import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
 import { LEVELS_COUNT } from './levels'
 import { isClaimable } from '../../poe2/area-rules'
+import { isMapArea } from '../../shared/map-areas'
+import { LEVEL_NAMES, ladderTarget, levelForArea, pushArea } from '../strictness'
+import { toast } from '../../ui/layer'
+import { HISTORY2_DOC, HISTORY2_SIZE, emptyHistory2, normalizeHistory2, record2, snap2, snapAt } from './history2'
+import type { History2, Snap2 } from './history2'
+import { applyShared2 } from './share2'
+import type { SharePart2, Shared2 } from './share2'
+import { TIER_1_LEVEL } from './ladder2'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -42,16 +50,35 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   const areaLevel = ref<number | null>(null)
   // In town or a hideout, where a reload can't catch you mid-fight.
   const inSafeZone = ref<boolean | null>(null)
+  // Area levels of the last few waystone maps, for strictness by tier.
+  const recentMaps = shallowRef<number[]>([])
+  // What the tier ladder would pick now, whether or not it's paused.
+  const ladderPick = computed(() => recentMaps.value.length ? levelForArea(state().auto.ladder, Math.max(...recentMaps.value)) : null)
+  // The area line is written while the loading screen is still up.
+  const SWITCH_AFTER_LOAD_MS = 4000
+  let switchTimer: ReturnType<typeof setTimeout> | undefined
   const stopLog = onGameLog((lines) => {
     for (const { ev } of lines) {
       if (ev?.kind !== 'area') continue
       // A claimable hideout is a waystone map run, not a safe hideout.
       const safe = /town|hideout/i.test(ev.areaId) && !isClaimable(ev.areaId)
       inSafeZone.value = safe
-      if (!safe) areaLevel.value = ev.areaLevel
+      if (!safe) {
+        areaLevel.value = ev.areaLevel
+        // Waystone maps only: the acts, trials and boss arenas run at their
+        // own levels and never move the ladder.
+        if (isMapArea(ev.areaId) && ev.areaLevel >= TIER_1_LEVEL) recentMaps.value = pushArea(recentMaps.value, ev.areaLevel)
+      }
+      clearTimeout(switchTimer)
+      // As PoE 1: the ladder switches only in town or a hideout, never mid-map.
+      if (safe) switchTimer = setTimeout(() => { if (inSafeZone.value === true) followLadder() }, SWITCH_AFTER_LOAD_MS)
     }
   })
-  onUnmounted(() => { stopLog() })
+  onUnmounted(() => {
+    stopLog()
+    clearTimeout(switchTimer)
+    flushHistory().catch(() => {})
+  })
 
   async function readLevel (level: number): Promise<string> {
     const ns = state().ns
@@ -210,6 +237,140 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   function resetAll (): void {
     state().vis = {}
     state().moves = []
+    state().rules = []
+  }
+
+  // ---- strictness by waystone tier ----
+
+  let heldFor: number | null = null
+  // In town or a hideout after maps: switch to what the ladder says, and save.
+  // The reload waits for a press (GGG's rules: a command only from a key or
+  // click), so Reload now shows on the dock. Returns true when it switched.
+  function followLadder (): boolean {
+    const s = state()
+    if (loading.value || saving.value || !source.value) return false
+    const target = ladderTarget(s.auto, recentMaps.value)
+    if (target == null || target === s.ns.level) return false
+    // A switch saves, and you haven't said your changes are ready for the game.
+    if (dirty.value && s.savedSig != null) {
+      if (heldFor !== target) toast(`Strictness by tier wants ${LEVEL_NAMES[target]}, but waits until you save your changes.`)
+      heldFor = target
+      return false
+    }
+    heldFor = null
+    const before = s.ns.level
+    const tier = Math.max(...recentMaps.value) - TIER_1_LEVEL + 1
+    setLevel(target, { save: true }).then(() => {
+      if (s.ns.level !== target) return
+      toast(`Loot filter: ${LEVEL_NAMES[target]}, for tier ${tier} waystones.${pendingReload.value && !newFile.value ? ' Reload now to use it.' : ''}`, {
+        undo: () => { s.auto.paused = true; setLevel(before, { save: true }).catch(() => {}) }
+      })
+    }).catch(() => {})
+    return true
+  }
+
+  // A strictness press of yours: the ladder pauses until you resume it, or
+  // pick what it would pick anyway.
+  function pickByHand (level: number): void {
+    const a = state().auto
+    if (!a.on) return
+    a.paused = ladderPick.value == null || ladderPick.value !== level
+  }
+
+  function resumeLadder (): void {
+    state().auto.paused = false
+    followLadder()
+  }
+
+  // ---- own rules ----
+
+  function nextRuleId (): number {
+    return state().rules.reduce((m, r) => Math.max(m, r.id), 0) + 1
+  }
+
+  // ---- history ----
+
+  const history = shallowRef<History2>(emptyHistory2())
+  let historyLoaded = false
+  let historyReadOnly = false
+  let historyTimer: ReturnType<typeof setTimeout> | undefined
+  // Set while Undo or Redo writes the edits, so that isn't a new step.
+  let replaying = false
+  let lastSnap: Snap2 = snap2(state())
+
+  async function flushHistory (): Promise<void> {
+    clearTimeout(historyTimer)
+    historyTimer = undefined
+    if (!historyLoaded || historyReadOnly) return
+    await hostRequest('doc-put', { ...HISTORY2_DOC, value: toRaw(history.value) })
+  }
+
+  function historyChanged (h: History2): void {
+    history.value = h
+    if (!historyLoaded || historyReadOnly) return
+    clearTimeout(historyTimer)
+    historyTimer = setTimeout(() => { flushHistory().catch(() => {}) }, 1000)
+  }
+
+  hostRequest('doc-get-strict', { ...HISTORY2_DOC }).then((file) => {
+    // Steps made before the file was read go on top of it.
+    const made = history.value
+    const read = normalizeHistory2(file)
+    const steps = [...read.steps, ...made.steps].slice(-HISTORY2_SIZE)
+    history.value = made.steps.length ? { steps, at: steps.length - (made.steps.length - made.at) } : read
+    historyLoaded = true
+    if (made.steps.length) historyChanged(history.value)
+  }).catch(() => {
+    // There but unreadable (locked): work from memory this run, never overwrite it.
+    historyReadOnly = true
+    historyLoaded = true
+  })
+
+  // Every change to the edits, from any button, is a step.
+  watch(() => editsSig(state()), () => {
+    const now = snap2(state())
+    if (!replaying) historyChanged(record2(history.value, lastSnap, now))
+    lastSnap = now
+  })
+
+  function setEdits (snap: Snap2): void {
+    replaying = true
+    const s = state()
+    s.vis = snap.vis
+    s.moves = snap.moves
+    s.rules = snap.rules
+    lastSnap = snap2(s)
+    // The watcher runs before the next task: clear the flag after it.
+    setTimeout(() => { replaying = false }, 0)
+  }
+
+  function goToStep (at: number): void {
+    const h = history.value
+    const to = Math.max(0, Math.min(h.steps.length, at))
+    if (to === h.at) return
+    const snap = snapAt(h, to)
+    if (!snap) return
+    setEdits(snap)
+    historyChanged({ ...h, at: to })
+  }
+
+  const undoStep = () => goToStep(history.value.at - 1)
+  const redoStep = () => goToStep(history.value.at + 1)
+
+  // A share code's ticked parts in place of yours: one History step for the
+  // edits. Returns an undo that also puts the tier ladder back.
+  function importShared (c: Shared2, parts: ReadonlySet<SharePart2>): () => void {
+    const s = state()
+    const sig = editsSig(s)
+    const auto = JSON.parse(JSON.stringify(s.auto))
+    applyShared2(s, c, parts)
+    const stepped = editsSig(s) !== sig
+    const at = history.value.at + (stepped ? 1 : 0)
+    return () => {
+      s.auto = auto
+      // Only while that step is still the last one in effect.
+      if (stepped && history.value.at === at) undoStep()
+    }
   }
 
   function match (facts: ItemFacts2) {
@@ -241,7 +402,19 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     moveItem,
     undoMove,
     resetAll,
-    match
+    match,
+    ladderPick,
+    recentMaps,
+    followLadder,
+    pickByHand,
+    resumeLadder,
+    nextRuleId,
+    history,
+    goToStep,
+    undoStep,
+    redoStep,
+    flushHistory,
+    importShared
   }
 }
 

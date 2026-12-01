@@ -22,6 +22,9 @@
           <WButton size="sm" variant="ghost" icon="fas fa-arrows-alt-h" data-loot2-move data-no-item-tip="a button; the label above carries the item" @click="moveMenu">Move {{ base }} to…</WButton>
         </div>
       </template>
+      <div v-else-if="ownRule" class="text-sm" data-loot2-own-hit>
+        <b>{{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }}</b> by your rule “{{ ownRule.name }}”, above NeverSink's.
+      </div>
       <div v-else-if="block" class="text-sm">
         {{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }} by a rule with no NeverSink tag (line {{ block.line }}).
       </div>
@@ -50,6 +53,7 @@ import { canTakeItems, homeStepIn } from './store'
 import type { Loot2Store } from './store'
 import type { Poe2LootState } from './edits'
 import type { ItemFacts2 } from './match'
+import { RULE_TYPE, ruleFor } from '../rules'
 
 const props = defineProps<{
   store: Loot2Store
@@ -65,6 +69,8 @@ const match = computed(() => props.store.match(props.facts))
 const block = computed(() => match.value?.final?.block ?? null)
 const section = computed(() => block.value?.type ? props.store.sections.value.find(s => s.type === block.value!.type) ?? null : null)
 const step = computed(() => section.value?.steps.find(s => s.tier === block.value?.tier) ?? null)
+// One of your own rules took it (they sit above NeverSink's).
+const ownRule = computed(() => block.value?.type === RULE_TYPE ? ruleFor(props.state.rules, block.value.tier) ?? null : null)
 const base = computed(() => props.facts.filterBase ?? props.facts.baseType ?? '')
 // Movable when its group lists it by name (currency, runes, uniques...).
 const canMove = computed(() => !!section.value && !!base.value && !!homeStepIn(section.value, base.value))

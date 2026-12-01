@@ -239,6 +239,12 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-loot-filter-pages.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/poe2/neversink.ts",
+   "renderer/src/web/woke/loot-filter/",
+   "renderer/src/web/woke/poe2/area-rules.ts"
+  ],
   "poe2-map-mods-juice.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/search/poe2/juice-plan.ts",

@@ -9,12 +9,18 @@
         <div :class="$style.dock">
           <div :class="$style.status">
             <span :class="$style.levelName">{{ LEVEL_NAMES[state.ns.level] }}</span>
+            <span class="w-faint text-xs" data-loot2-dock-auto>{{ state.auto.on ? (state.auto.paused ? 'by tier, paused' : 'by tier') : 'manual' }}</span>
             <span class="grow" />
-            <span class="w-faint text-xs w-num">{{ state.ns.version ? `NeverSink ${state.ns.version}` : '' }}</span>
+            <WButton v-if="state.auto.on && state.auto.paused" size="sm" variant="ghost" title="Let your waystone tier pick the strictness again" @click="store.resumeLadder()">Back to auto</WButton>
+            <span v-else class="w-faint text-xs w-num">{{ state.ns.version ? `NeverSink ${state.ns.version}` : '' }}</span>
           </div>
           <div :class="$style.levels" role="group" aria-label="Strictness">
             <button v-for="(short, i) in LEVEL_SHORT" :key="i" type="button" :class="{ [$style.levelOn]: i === state.ns.level }"
               :title="LEVEL_NAMES[i]" :aria-label="LEVEL_NAMES[i]" :aria-pressed="i === state.ns.level" @click="pickLevel(i)">{{ short }}</button>
+          </div>
+          <!-- The tier ladder, each waystone band under the strictness it picks. -->
+          <div v-if="state.auto.on" :class="$style.levels" data-loot2-dock-ladder>
+            <span v-for="(_, i) in LEVEL_SHORT" :key="i" :class="{ [$style.step]: ladderAt[i], [$style.stepOn]: ladderAt[i] && i === state.ns.level }">{{ ladderAt[i] }}</span>
           </div>
           <div v-if="store.pendingReload.value && !store.newFile.value" :class="$style.reload">
             <div class="text-xs">Loot filter saved. The game still uses your old filter.</div>
@@ -28,7 +34,7 @@
       </template>
     </DockItem>
     <Loot2Card v-if="mode === 'card' && sample" :store="store" :state="state" :facts="sampleWithArea" @close="close" @open-editor="openEditorAt" />
-    <Loot2Editor v-else :store="store" :state="state" :focus="focus" />
+    <Loot2Editor v-else :store="store" :state="state" :focus="focus" :page="page" />
   </Widget>
 </template>
 
@@ -60,7 +66,10 @@ import type { ItemFacts2 } from './match'
 import { useLoot2 } from './store'
 import { activeLoot2, loot2FallbackArea } from './active'
 import { setRuleOpener } from '../open-rule'
+import { useGoto } from '../../tab-bar/goto'
+import { GOTO_SPOTS } from '../../tab-bar/goto-targets'
 import { LEVEL_NAMES, LEVEL_SHORT } from './levels'
+import { tierBand } from './ladder2'
 
 // PoE 2's settings live on the same widget, beside PoE 1's (which stay as they are).
 type Widget2 = LootFilterWidget & { poe2Loot?: Poe2LootState }
@@ -132,8 +141,17 @@ onUnmounted(() => {
   hotkeys.abort()
 })
 
+// Under each strictness, the waystone tiers the ladder gives it ("T1-T10").
+const ladderAt = computed(() => {
+  const ladder = state.value.auto.ladder
+  const sorted = [...ladder].sort((a, b) => a.from - b.from)
+  return LEVEL_SHORT.map((_, level) => sorted.map((st, i) => st.level === level ? tierBand(ladder, i) : null).filter(Boolean).join(' '))
+})
+
 // A strictness press writes the file at once (when one is out) and reloads it.
+// It's yours, so the tier ladder pauses (hotkeys, dock and editor alike).
 function pickLevel (level: number) {
+  store.pickByHand(Math.max(0, Math.min(LEVEL_SHORT.length - 1, level)))
   const before = state.value.ns.level
   store.setLevel(level, { save: true }).then(() => {
     if (state.value.ns.level !== before && store.pendingReload.value && !store.newFile.value) store.reloadIfAllowed()
@@ -159,6 +177,19 @@ onUnmounted(setRuleOpener((at) => {
   openEditorAt(at)
   ensureLoaded()
 }))
+
+// What's new's Show me: the editor, on the page a line is about. PoE 1's
+// spots just open the editor here.
+const page = shallowRef<{ id: string } | null>(null)
+const showPage = (id: string) => () => { openEditorAt(); ensureLoaded(); page.value = { id } }
+useGoto(props.config, 'woke-loot-filter', {
+  editor: () => { openEditorAt(); ensureLoaded() },
+  spots: {
+    ...Object.fromEntries(Object.keys(GOTO_SPOTS['woke-loot-filter']).map(k => [k, () => { openEditorAt(); ensureLoaded() }])) as Record<keyof typeof GOTO_SPOTS['woke-loot-filter'], () => void>,
+    'poe2-pages': showPage('own'),
+    'poe2-tiers': showPage('currency')
+  }
+})
 
 watch(() => props.config.wmWants, (wants) => {
   if (wants === 'hide') mode.value = 'editor'
@@ -204,4 +235,6 @@ const cardAnchor = computed(() => {
 .levels button { position: relative; padding: 5px 0; font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-dim); background: var(--w-line-soft); border: 0; border-radius: var(--w-radius-sm); cursor: pointer; }
 .levels button:hover { background: var(--w-accent-soft); color: var(--w-fg); }
 .levels button.levelOn { background: var(--w-accent); color: var(--w-accent-fg); }
+.step { text-align: center; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stepOn { color: var(--w-fg); }
 </style>
