@@ -64,6 +64,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
   'div-card-map-chance': { search: 'Strand Map' },
+  // PoE 2: the Currency Exchange flips worth a look.
+  'search-exchange-flips-poe2': { search: 'flip' },
   // A rolled jewel, unidentified: the unid price card (nothing searched until a click).
   'search-keys-list': { search: 'keys' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
@@ -72,8 +74,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
-  // PoE 2: the Currency Exchange flips worth a look.
-  'search-exchange-flips-poe2': { search: 'flip' },
+  // PoE 2: every omen by the craft it changes (no item answers for this one).
+  'search-omen-guide-poe2': { search: 'omen guide' },
   // A base with no saved price: its Price check button leads.
   'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.
