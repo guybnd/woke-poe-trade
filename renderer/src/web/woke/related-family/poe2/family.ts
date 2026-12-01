@@ -43,7 +43,9 @@ const OMEN_LABEL = new Map(OMEN_CRAFTS.map(([, id, label]) => [id, label]))
 
 export const POE2_FAMILY_RULES: Rule[] = [
   {
-    // Before PoE 1's all-omens list: an omen with no craft (Resurgence) keeps that one.
+    // On top of PoE 1's all-omens list, which stays the omen's own: a craft
+    // with one tradeable omen (Corruption) has no list of its own to show.
+    also: true,
     needle: () => '"refName":"Omen of ',
     key: ref => omenCraft(ref)?.[0] ?? null,
     label: id => `Omens for ${OMEN_LABEL.get(id) ?? id}`
