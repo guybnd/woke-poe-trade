@@ -16,7 +16,8 @@ import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
-import { LEVELS_COUNT } from './levels'
+import { LEVELS_COUNT, LEVEL_NAMES } from './levels'
+import { looserLevel, noAppHeader, noAppName } from '../noapp'
 import { isClaimable } from '../../poe2/area-rules'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -198,6 +199,37 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     }
   }
 
+  // The no-app copy (../noapp.ts): NeverSink one Strictness looser with your
+  // changes and build rules, in its own file. PoE 2's filter holds no prices,
+  // so nothing in it goes stale but NeverSink's own tiers.
+  const exportingNoApp = ref(false)
+  async function exportNoApp (opts: { use?: boolean } = {}): Promise<{ name: string, level: number } | null> {
+    if (!source.value || exportingNoApp.value) return null
+    exportingNoApp.value = true
+    try {
+      const s = state()
+      const from = s.ns.level
+      const level = looserLevel(from)
+      const base = level === from ? source.value : parseFilter(await readLevel(level))
+      const out = applyEdits2(base, s)
+      insertBuildBlocks(out, buildBlocks.value.map(b => ({ ...b })))
+      const name = noAppName(s.output)
+      const at = Date.now()
+      const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
+      await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
+      s.noApp = { name, at, level }
+      if (opts.use) {
+        MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
+      }
+      return { name, level }
+    } catch (e) {
+      error.value = `Couldn't make the no-app copy: ${e instanceof Error ? e.message : String(e)}`
+      return null
+    } finally {
+      exportingNoApp.value = false
+    }
+  }
+
   // After a save you asked for: reload now when your settings allow it, else
   // the dock's Reload now waits for a press.
   function reloadIfAllowed (): void {
@@ -287,6 +319,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   return {
+    exportNoApp,
+    exportingNoApp,
     loading,
     saving,
     error,

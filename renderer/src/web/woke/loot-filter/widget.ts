@@ -127,6 +127,12 @@ export interface LootFilterWidget extends Widget {
   savedClusterSig?: string
   // The same without the net's list: your changes, as last saved.
   savedUserSig?: string
+  // The poe.ninja snapshot the saved file was built from: its time and league
+  // (the startup "prices are days old" check, noapp.ts).
+  savedPricesAt?: number
+  savedPricesLeague?: string
+  // The last no-app copy written (noapp.ts), to know it when the game uses it.
+  noApp?: { name: string, at: number, level: number, league: string | null }
   // The source and its text, as the last save was made from them.
   savedSourceHash?: string
   // Your settings as the last save wrote them, for Discard (Guy's F1,

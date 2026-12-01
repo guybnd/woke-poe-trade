@@ -1,0 +1,51 @@
+// The no-app copy (WOKEPOET-861): a filter one Strictness looser than yours,
+// in a file of its own, safe to play on for weeks without woke running. And
+// the startup check that the saved filter's prices aren't days old.
+
+// Not WOKE_MARK: the editor reads files with that mark as its own output.
+export const NO_APP_MARK = '# WOKE-NO-APP-COPY'
+
+// Days after which the saved filter's prices are worth a rebuild (Guy: 3).
+export const OLD_PRICES_DAYS = 3
+
+export function looserLevel (level: number): number {
+  return Math.max(0, level - 1)
+}
+
+const stemOf = (name: string) => name.replace(/\.filter$/i, '')
+
+// "NeverSink (woke).filter" -> "NeverSink (no app).filter".
+export function noAppName (output: string): string {
+  const stem = stemOf(output).replace(/\s*\(woke\)\s*$/i, '').trim() || 'Loot filter'
+  return `${stem} (no app).filter`
+}
+
+export function isNoAppName (name: string | null | undefined): boolean {
+  return !!name && /\(no app\)(\.filter)?$/i.test(name.trim())
+}
+
+export function dayLabel (ts: number): string {
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+export function noAppHeader (o: { at: number, league: string | null, level: string, from: string | null, pricesAt: number | null }): string[] {
+  return [
+    NO_APP_MARK,
+    `# No-app copy, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
+    o.from ? `# ${o.level}: one looser than your ${o.from}.` : `# ${o.level}.`,
+    o.pricesAt ? `# Prices from ${dayLabel(o.pricesAt)}. Make a new one in woke when you can.` : '# Made without prices. Make a new one in woke when you can.',
+    '# woke never writes to this file again; your woke filter is a separate file.',
+    ''
+  ]
+}
+
+// Whole days the saved filter's prices are behind, when it's worth saying:
+// over OLD_PRICES_DAYS, and the prices now are fresher than the file's.
+export function oldPricesDays (savedAt: number | null | undefined, pricesNow: number | null | undefined, now: number): number | null {
+  if (!savedAt || !pricesNow) return null
+  const days = (now - savedAt) / 86400000
+  if (days < OLD_PRICES_DAYS) return null
+  // A rebuild only helps with newer prices to rebuild from.
+  if (pricesNow - savedAt < 12 * 3600000) return null
+  return Math.floor(days)
+}
