@@ -129,16 +129,19 @@ export function ownSocketDots (layout: string | undefined): Array<{ colour: stri
 
 /** A PoE 2 listing's augment sockets in order, each with the rune or soul core in it. */
 export function runeSlots (item: ListingItem | undefined): Array<{ name?: string, icon?: string }> {
-  const sockets = (item?.sockets ?? []).filter(s => !s.sColour)
-  return sockets.map((_, i) => {
+  const out: Array<{ name?: string, icon?: string }> = []
+  // socketedItems[].socket counts every socket, so keep the full list's index.
+  ;(item?.sockets ?? []).forEach((s, i) => {
+    if (s.type !== 'rune') return
     const inIt = item!.socketedItems?.find(x => x.socket === i)
-    return inIt ? { name: inIt.baseType ?? inIt.typeLine, icon: inIt.icon } : {}
+    out.push(inIt ? { name: inIt.baseType ?? inIt.typeLine, icon: inIt.icon } : {})
   })
+  return out
 }
 
 function socketsText (sockets: ListingItem['sockets']): string {
   // PoE 2: "S S", as its copy text says them.
-  if (sockets?.length && sockets.every(s => !s.sColour)) return sockets.map(() => 'S').join(' ')
+  if (sockets?.length && sockets.every(s => !s.sColour)) return sockets.map(s => s.type === 'gem' ? 'G' : 'S').join(' ')
   const groups = new Map<number, string[]>()
   for (const s of sockets ?? []) {
     groups.set(s.group, [...(groups.get(s.group) ?? []), s.sColour])
