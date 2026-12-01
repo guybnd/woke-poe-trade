@@ -4,7 +4,7 @@ import type { LookupKeys } from '@/web/woke/item-lookup/lookup'
 
 const item = { rawText: 'Rarity: Rare\n+1% & more', info: { refName: "Maligaro's Virtuosity" } }
 const keys: LookupKeys = { wiki: 'Alt + W', poedb: null, coe: 'Alt + C', bookmarks: null }
-const craftable = { info: { craftable: true }, isCorrupted: false, isMirrored: false }
+const craftable = { info: { craftable: { category: 'Helmet' } }, isCorrupted: false, isMirrored: false }
 
 describe('lookupUrl', () => {
   it('links each site for the item', () => {
