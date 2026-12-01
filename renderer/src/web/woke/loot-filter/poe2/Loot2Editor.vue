@@ -39,10 +39,19 @@
           <span :class="$style.name">{{ p.name }}</span>
           <span :class="$style.state">{{ p.id === 'history' && store.history.value.at ? store.history.value.at : '' }}</span>
         </button>
+        <button v-if="shadow" type="button" :class="$style.cls" :aria-pressed="sel === SHADOW" data-loot2-class="shadow"
+          title="Our own PoE 2 filter, judged beside NeverSink's: where they disagree" @click="sel = SHADOW">
+          <i :class="['fas fa-adjust', $style.fa]" aria-hidden="true" />
+          <span :class="$style.name">Shadow</span>
+          <span :class="$style.state">{{ shadowOpen || '' }}</span>
+        </button>
       </nav>
       <Loot2OwnRules v-if="sel === 'own'" :store="store" :state="state" :focus-id="focusRule" />
       <Loot2History v-else-if="sel === 'history'" :store="store" />
       <Loot2Share v-else-if="sel === 'share'" :store="store" :state="state" />
+      <div v-else-if="sel === SHADOW && shadow" :class="$style.main" class="w-scroll">
+        <Loot2Shadow :shadow="shadow" :state="shadow.state()" />
+      </div>
       <div v-else :class="$style.main" class="w-scroll">
         <WSkeleton v-if="store.loading.value && !store.source.value" :rows="5" />
         <template v-else>
@@ -77,6 +86,8 @@ import Loot2OwnRules from './Loot2OwnRules.vue'
 import Loot2History from './Loot2History.vue'
 import Loot2Share from './Loot2Share.vue'
 import { RULE_TYPE } from '../rules'
+import Loot2Shadow from './shadow/Loot2Shadow.vue'
+import { activeShadow2 } from './shadow/active'
 import { CLASSES2, sectionsOf } from './sections'
 import { LEVEL_NAMES, LEVEL_SHORT, STYLES2, styleName } from './levels'
 import type { Loot2Store } from './store'
@@ -119,8 +130,14 @@ watch(() => props.focus, (f) => {
   if (sec) sel.value = sec.cls
 }, { immediate: true })
 watch(classes, (list) => {
-  if (list.length && !OWN_PAGES.has(sel.value) && !list.some(k => k.id === sel.value)) sel.value = list[0].id
+  if (list.length && !OWN_PAGES.has(sel.value) && sel.value !== SHADOW && !list.some(k => k.id === sel.value)) sel.value = list[0].id
 })
+
+// Shadow mode's page: our own filter beside NeverSink's (WOKEPOET-853).
+const SHADOW = 'shadow'
+const shadow = activeShadow2
+// Items checked in game the two disagree on.
+const shadowOpen = computed(() => shadow.value?.state().live.filter(r => r.diff).length ?? 0)
 
 watch(() => props.page, (p) => { if (p) sel.value = p.id })
 
