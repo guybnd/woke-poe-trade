@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-863
 title: PoE 2 bug hunt across every PoE 2 tool
-status: In Progress
+status: Todo
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -42,10 +42,16 @@ history:
       E:\Git\woke\scratch\poe2-bug-hunt\bug-list.md. Fixers on price check, loot
       filter, map mods running.
     id: a-2026-12-01t14-10-47-656z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-01T14:16:17.814Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-01t14-16-17-814z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-01T14:16:18.491Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-01T13:44:01.968Z'
-  expiresAt: '2026-12-01T14:14:01.968Z'
 ---
 Overnight bug hunt (woke-bug-hunt, PoE 2 mode): price check, loot filter, run timer/Timeline, Map mods + Planner, PoB/Character, Trades, Session story/analytics, Death recap, Boss runs, Drop counter, Logbooks, Settings/setup, Claude link. Skip Ctrl+Space. Real PoE 2 Client.txt + fixtures. Sure bugs in one batch PR with PoE 1 regression checks; design calls on a pick page.
