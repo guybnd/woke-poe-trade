@@ -1,0 +1,1 @@
+- Loot filter: Base ranks shows Kalandra's Touch art for plain Ring, and Ring and Ruby Amulet say on hover that they only exist as their unique.
