@@ -36,6 +36,7 @@ export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
   { id: 'mechanics-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-mechanics', goto: 'breach', name: 'League mechanics', note: 'New: in PoE 2, Breach, Delirium, Ritual, Expedition, Abyss and Trials, priced' },
+  { id: 'search-socketables-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "boots runes" or "helmet mana" lists the socketables for a slot, priced, with what each gives' },
   { id: 'pob-character-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-pob-builds', name: 'PoB builds', goto: 'builds', note: "New: in PoE 2, a build's Character tab compares it with your character's PoB import" },
   { id: 'search-omen-guide-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a craft (exalted, annul, desecrate) for its omens, priced, with what each does' },
   { id: 'price-check-poe2-runes', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },

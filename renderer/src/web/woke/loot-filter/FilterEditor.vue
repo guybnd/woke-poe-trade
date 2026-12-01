@@ -20,7 +20,7 @@
       <WBanner v-if="store.error.value">{{ store.error.value }}
         <template #actions><WButton size="sm" @click="refresh">Retry</WButton></template>
       </WBanner>
-      <WBanner v-else-if="banner" :tone="banner.tone" :title="store.updateReady.value && config.neversink.latestChanges ? config.neversink.latestChanges : undefined">{{ banner.text }}
+      <WBanner v-else-if="banner" :tone="banner.tone">{{ banner.text }}
         <template #actions><WButton v-for="a in banner.actions" :key="a.label" size="sm" :variant="a.primary ? 'primary' : 'ghost'" @click="a.run()">{{ a.label }}</WButton></template>
       </WBanner>
     </template>
@@ -435,7 +435,7 @@ import { describeProblem } from './validate'
 import StyleEditor from './StyleEditor.vue'
 import type { LootFilterStore } from './store'
 import { countOf } from './store'
-import { levelsOn, nsDownload, outputName } from './widget'
+import { levelsOn, outputName } from './widget'
 import type { LootFilterWidget } from './widget'
 import { OWN_RULE_TYPE, addEdit, conditionSignature, describeEdit, moveTargets, nextEditId, readStyle, rehome, rehomeOptions } from './edits'
 import { basePrice, livePriceMoves } from './economy'
@@ -586,48 +586,22 @@ const tabOptions = computed(() => [
 // Back to Loot when the profile switches to our own filter on a file's tab.
 watch(ours, o => { if (o && (tab.value === 'rules' || tab.value === 'presets' || tab.value === 'gear' || tab.value === 'prices')) tab.value = 'currency' })
 
-// Online filters are keyed "online:<id>" in the picker; GitHub is "github",
+// Online filters are keyed "online:<id>" in the picker,
 // our own filter "own".
-const sourceKey = computed(() => props.config.ownBase ? 'own' : props.config.neversink.on ? 'github' : props.config.sourceOnline ? `online:${props.config.sourceName}` : props.config.sourceName)
+const sourceKey = computed(() => props.config.ownBase ? 'own' : props.config.sourceOnline ? `online:${props.config.sourceName}` : props.config.sourceName)
 
 interface BannerAction { label: string, run: () => void, primary?: boolean }
-const banner = computed<{ text: string, tone: 'warn' | 'info', actions: BannerAction[] } | null>(() => {
-  const b = bannerOf()
-  // With the NeverSink tab gone, the banner is where an update is applied:
-  // a warning above it still offers Update.
-  if (b && props.store.updateReady.value && !b.actions.some(a => a.label === 'Update')) b.actions.push({ label: 'Update', run: updateNow })
-  return b
-})
+const banner = computed<{ text: string, tone: 'warn' | 'info', actions: BannerAction[] } | null>(() => bannerOf())
 function bannerOf (): { text: string, tone: 'warn' | 'info', actions: BannerAction[] } | null {
   const s = props.store
   const failed = s.failed.value.length
   const review = { label: 'Review changes', run: () => { tab.value = 'changes' } }
   if (s.updatedSinceSave.value) {
-    const last = props.config.lastVersion
-    const found = s.baseVersion.value
-    // An older NeverSink than you saved against is never an update: it came
-    // from an Undo of one. Say so, and offer the way back.
-    if (last && found && found.localeCompare(last, 'en', { numeric: true, sensitivity: 'base' }) < 0 && nsDownload(props.config)) {
-      return {
-        tone: 'warn',
-        text: `This is NeverSink ${found}, older than the ${last} you last saved (an update was undone). Your game copy is still ${last}.`,
-        actions: [{ label: `Back to ${last}`, primary: true, run: () => { s.switchVersion(last).catch(() => {}) } }, review]
-      }
-    }
     const total = s.statuses.value.length
     return { tone: 'warn', actions: [review], text: `NeverSink ${s.baseVersion.value} found (you last saved against ${props.config.lastVersion}). ${total - failed} of ${total} changes reapplied${failed ? `, ${failed} need a new home under Changes` : ''}. Save to update the game's copy.` }
   }
   if (failed) return { tone: 'warn', actions: [review], text: `${failed} change${failed > 1 ? 's need' : ' needs'} a new home in this filter version. See Changes.` }
   if (s.problems.value.length) return { tone: 'warn', actions: [review], text: 'The game would reject this filter as it is. See Changes for the rule to fix.' }
-  const ready = s.updateReady.value
-  if (ready) {
-    const homeless = ready.total - ready.ok
-    return {
-      tone: 'info',
-      text: `NeverSink ${ready.version} is ready. ${ready.ok} of ${ready.total} of your changes fit${homeless ? ` (${homeless} will need a new home)` : ''}.`,
-      actions: [{ label: 'Update', primary: true, run: updateNow }]
-    }
-  }
   if (s.gameFilter.value.loaded === false) {
     return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. Save again; the syntax check will name the rule if one is broken.' }
   }
@@ -639,11 +613,6 @@ function bannerOf (): { text: string, tone: 'warn' | 'info', actions: BannerActi
     }
   }
   return null
-}
-
-async function updateNow () {
-  const undo = await props.store.updateNeverSink()
-  toast(`Updated to NeverSink ${props.config.neversink.version}`, { anchor: panel.value?.el, undo, clickOnly: true })
 }
 
 function homes (edit: FilterEdit): RehomeOption[] {
@@ -940,7 +909,7 @@ function offWhy (t: TierNode): string {
   const type = selType.value
   if (emptied(t)) return 'Every item was moved out of it'
   if (type && props.config.edits.some(e => e.kind === 'visibility' && e.type === type && e.tier === t.tier && e.on === false)) return 'You turned this off'
-  if (levelsOn(props.config)) return `${props.config.ownBase ? 'Our filter' : 'NeverSink'} leaves this out at ${LEVEL_NAMES[props.config.neversink.level]}`
+  if (levelsOn(props.config)) return `Our filter leaves this out at ${LEVEL_NAMES[props.config.neversink.level]}`
   return 'Off in the filter file'
 }
 
@@ -1654,9 +1623,7 @@ async function pickSource (key: string) {
     tab.value = 'currency'
     return
   }
-  if (key === 'github') return
   props.config.ownBase = false
-  if (props.config.neversink.on) props.config.neversink.on = false
   const online = key.startsWith('online:')
   const name = online ? key.slice('online:'.length) : key
   props.config.sourceName = name
@@ -1668,8 +1635,6 @@ async function pickSource (key: string) {
 async function refresh () {
   await props.store.listFiles()
   await props.store.load()
-  // The NeverSink tab's Check now lives here now.
-  if (nsDownload(props.config)) props.store.checkForUpdate(true).catch(() => {})
 }
 
 function openFolder () {
