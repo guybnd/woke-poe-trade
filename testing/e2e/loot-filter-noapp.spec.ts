@@ -66,6 +66,8 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   fs.mkdirSync(cache, { recursive: true })
   const ns = fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink2-regular-trimmed.filter'), 'utf8')
   fs.writeFileSync(path.join(cache, '1-REGULAR.filter'), ns)
+  // The game's filter folder, as a PoE 2 install has it.
+  fs.mkdirSync(path.join(userData, 'Documents', 'My Games', 'Path of Exile 2'), { recursive: true })
   fs.writeFileSync(path.join(cache, '0-SOFT.filter'), ns.replace(/# TYPE:( +)1-REGULAR/, '# TYPE:$10-SOFT'))
   await overlay.boot({
     game: 'poe2',
