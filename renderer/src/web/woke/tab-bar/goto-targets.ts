@@ -38,6 +38,7 @@ export const GOTO_SPOTS = {
 export const NEWS_SPOTS: Record<string, string> = {
   'net-worth-inflation': 'inflation',
   'loot-filter-section-looks': 'section-look',
+  'loot-filter-league-start': 'loot-strictness',
   'loot-filter-one-card': 'loot-kit',
   'loot-filter-normal-maps': 'map-normal-mode',
   'loot-filter-boss-tick-in': 'boss-world',

@@ -264,7 +264,7 @@ import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
 import { alwaysLists } from './always-on'
-import { GOLD_SMALL_OFF_FROM, stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel } from './currency-weights'
+import { GOLD_SMALL_OFF_FROM, stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel, startCapped } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -393,7 +393,7 @@ function setCatMode (cat: string, v: string) {
   c.value.catMode = next
 }
 // Faint (Guy's T1): on below a Strictness you choose.
-const faintActive = computed(() => faintOn(c.value, props.store.doc.value?.strictness ?? null))
+const faintActive = computed(() => faintOn(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
 const faintSample = computed(() => faintLook(catColour(sampleCat.value, c.value).rgb))
 
 interface Pill { step: CStep, text: string }
@@ -421,7 +421,7 @@ const rows = computed(() => items.value
   .map(it => {
     const stacks = stacksFor(it, eff.value)
     const edit = c.value.items[it.name]
-    const off = offSteps(it, c.value)
+    const off = offSteps(it, eff.value)
     const pills = pillsOf(stacks, edit, it, off)
     // The stack bar (Guy's C3): gold keeps its size chips; a step or Off set
     // by hand keeps its words beside the bar.
@@ -598,8 +598,10 @@ const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
 const mult = computed(() => c.value.mult ?? strictMult(level.value))
 // What Strictness does to a ruler price: per slot only Small (0) follows it;
 // before, every step did.
-const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(shownLevel(c.value, props.store.doc.value?.strictness ?? null))) : mult.value
-const eff = computed(() => scaled(c.value, props.store.doc.value?.strictness ?? null))
+const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(liveLevel.value)) : mult.value
+// League start mode's cap on (store.liveCurrency).
+const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
+const liveLevel = computed(() => shownLevel(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
 const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? ['orbs', 'essences', 'oils', 'fossils', 'catalysts']
 // The colours the step ruler shows.
 const sampleCat = ref(SAMPLE_CATS[0])
@@ -633,7 +635,7 @@ function setRuler (cat: string, r: number[] | null) {
   c.value.rulers = next
 }
 // The Strictness level's name, for the rulers' hover on a step it puts off.
-const levelName = computed(() => LEVEL_NAMES[shownLevel(c.value, props.store.doc.value?.strictness ?? null)])
+const levelName = computed(() => LEVEL_NAMES[liveLevel.value])
 // A step turned on under Strictness (its ruler's line lowered to it), off
 // again: the ruler's line goes back to where Strictness puts it.
 function backToStrictness (key: string | null) {
@@ -714,7 +716,7 @@ function setFaint (p: Partial<typeof c.value.faint>) {
 // Strictness): All loot's built-in, a page's All loot's, a section's its page's.
 const builtInAll = computed(() => {
   const d = defaultCurrency()
-  return stepStarts({ ...scaled({ ...c.value, line: d.line, from: d.from }, props.store.doc.value?.strictness ?? null), rulers: {} }, sampleCat.value)
+  return stepStarts({ ...scaled({ ...props.store.liveCurrency.value, line: d.line, from: d.from }, props.store.doc.value?.strictness ?? null), rulers: {} }, sampleCat.value)
 })
 const builtInPage = computed(() => stepStarts({ ...eff.value, rulers: {} }, props.kind))
 function builtInSec (cat: string) {

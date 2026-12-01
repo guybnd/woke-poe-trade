@@ -219,7 +219,7 @@ const ALL_HELP = computed(() => pileStep.value !== 0
 const cfg = computed(() => props.config.presets.currency)
 // Kinds the levelling floor covers (levelling.ts): the main currency compile.
 const LV_KINDS = new Set(['currency', 'fragments', 'cards'])
-const eff = computed(() => scaled(cfg.value, props.store.doc.value?.strictness ?? null))
+const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 // The item as the filter lists it, with poe.ninja's price (none of yours).
 const raw = computed<CurrencyItem | null>(() => {
   if (props.row) return props.row
@@ -316,7 +316,7 @@ function setAt (v: string) {
   else put({ step: undefined, supply: 1, priced: undefined })
 }
 const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null, null, null, null, null])
-const off = computed(() => it.value ? offSteps(it.value, cfg.value) : [])
+const off = computed(() => it.value ? offSteps(it.value, eff.value) : [])
 // The pile the card follows (Guy's U1, 2026-11-30): the filter judges the
 // pile, so the one you hovered; 12 | 1 swaps to one of it. The other is a
 // faint needle.

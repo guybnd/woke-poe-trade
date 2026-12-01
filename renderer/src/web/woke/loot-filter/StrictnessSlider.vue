@@ -5,6 +5,8 @@
     @change="setLevel(Number(($event.target as HTMLInputElement).value))">
   <b :class="$style.val" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
   <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
+  <!-- League start mode (Guy's pick A, 2026-12-01): days left; hover says what it does, click turns it off for this league. -->
+  <button v-if="start" type="button" :class="$style.start" data-league-start :aria-label="`League start mode, ${startLeft} ${startLeft === 1 ? 'day' : 'days'} left. Turn off for this league`" :title="startTip" @click="startOff"><i class="fas fa-flag" aria-hidden="true" /> League start · {{ startLeft }}d</button>
   <StrictnessMenu :store="store" :config="config" />
   <!-- An icon and a number (Guy 2026-11-30). Custom steps have their own chip beside it: Strictness still moves those. -->
   <button v-if="mine && openAlways" type="button" :class="$style.ov" :aria-label="`${mine} set by hand`" :title="`Set by hand: ${mine} ${mine === 1 ? 'row or section' : 'rows and sections'} Strictness doesn't move (a step, Always or hidden). Click to list them`" data-loot-overrides @click="openAlways()"><i class="fas fa-user" aria-hidden="true" /> {{ mine }}</button>
@@ -27,6 +29,7 @@ import type { LootFilterWidget } from './widget'
 import { levelsOn } from './widget'
 import { levelOf, shownLevel, slotMult, strictMult } from './currency-weights'
 import { LEVEL_NAMES } from './strictness'
+import { startDaysLeft } from './league-start'
 import { lineOf } from './weight-settings'
 
 const props = defineProps<{
@@ -47,6 +50,16 @@ const mine = computed(() => {
   const l = alwaysLists(c.value, props.store.currencyItems.value)
   return mineCount(l) - (l.shown.find(g => g.id === 'ownsteps')?.rows.filter(r => r.mine).length ?? 0)
 })
+// League start mode (league-start.ts): on in a new league's first days.
+const start = computed(() => props.store.leagueStart.value)
+const startLeft = computed(() => start.value ? startDaysLeft(start.value) : 0)
+const startTip = computed(() => start.value
+  ? `League start: every currency and fragment shows, and Strictness goes no stricter than ${LEVEL_NAMES[start.value.cap]}, until poe.ninja's prices settle (${startLeft.value} ${startLeft.value === 1 ? 'day' : 'days'} at most). Click to turn it off for this league`
+  : '')
+function startOff () {
+  props.store.leagueStartOff()
+  toast('League start mode off for this league: Strictness and the Currency page are back to your settings.')
+}
 async function setLevel (n: number) {
   const ns = props.config.neversink
   if (!levelsOn(props.config)) {
@@ -91,5 +104,7 @@ const strictLine = computed(() => {
 .range { width: min(22rem, 100%); accent-color: var(--w-accent, #c8a565); }
 .ov { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid var(--w-accent, #c8a565); color: var(--w-accent, #c8a565); background: none; cursor: pointer; white-space: nowrap; }
 .ov:focus-visible { outline: 2px solid var(--w-accent, #c8a565); outline-offset: 1px; }
+.start { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid #6fbf7a; color: #8fd49a; background: none; cursor: pointer; white-space: nowrap; }
+.start:focus-visible { outline: 2px solid #6fbf7a; outline-offset: 1px; }
 .val { font-size: var(--w-fs-sm); color: var(--w-accent, #c8a565); min-width: 6.5em; font-variant-numeric: tabular-nums; }
 </style>
