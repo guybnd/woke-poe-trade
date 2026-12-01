@@ -155,11 +155,22 @@ jobs:
     # empty output as "all" too).
     - id: scope
       continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        BASE: ${{ github.event.pull_request.base.ref || 'master' }}
       run: |
         e2e=all
         unit=all
         if [ -s "$RUNNER_TEMP/pr-files.txt" ]; then
-          out=$(node testing/tools/ci-scope.mjs < "$RUNNER_TEMP/pr-files.txt")
+          # A change to the spec map runs the specs it touched, against the
+          # base branch's copy. No copy: everything, as before.
+          base=
+          if grep -qx 'testing/e2e/scope.json' "$RUNNER_TEMP/pr-files.txt" &&
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/testing/e2e/scope.json?ref=$BASE" > "$RUNNER_TEMP/base-scope.json"; then
+            base="--base $RUNNER_TEMP/base-scope.json"
+          fi
+          out=$(node testing/tools/ci-scope.mjs $base < "$RUNNER_TEMP/pr-files.txt")
           echo "Scope: $out"
           e2e=$(node -e 'const s = JSON.parse(process.argv[1]).e2e; console.log(s === "all" ? "all" : s.length ? s.map(f => "e2e/" + f).join(" ") : "none")' "$out")
           unit=$(node -e 'const s = JSON.parse(process.argv[1]).unit; console.log(s === "all" ? "all" : s.length ? s.join(" ") : "none")' "$out")

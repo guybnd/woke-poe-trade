@@ -73,7 +73,13 @@ function Invoke-Local {
     $files = $branch + @(& git -C $Root diff --name-only HEAD) + @(& git -C $Root ls-files --others --exclude-standard)
     $files = @($files | Where-Object { $_ } | Sort-Object -Unique)
     if ($traced -and $files.Count) {
-      $json = ($files -join "`n") | & node (Join-Path $Root 'testing\tools\ci-scope.mjs')
+      # Master's spec map, so a change to it runs only the specs it touched.
+      $baseScope = Join-Path ([IO.Path]::GetTempPath()) "woke-base-scope-$PID.json"
+      $baseArgs = @()
+      $baseJson = & git -C $Root show origin/master:testing/e2e/scope.json 2>$null
+      if ($LASTEXITCODE -eq 0 -and $baseJson) { [IO.File]::WriteAllText($baseScope, ($baseJson -join "`n")); $baseArgs = @('--base', $baseScope) }
+      $json = ($files -join "`n") | & node (Join-Path $Root 'testing\tools\ci-scope.mjs') @baseArgs
+      Remove-Item $baseScope -ErrorAction SilentlyContinue
       if ($LASTEXITCODE -eq 0 -and $json) {
         $s = $json | ConvertFrom-Json
         if (-not ($s.unit -is [string] -and $s.unit -eq 'all')) { $unitAll = $false; $unitFiles = @($s.unit | Where-Object { $_ }) }
