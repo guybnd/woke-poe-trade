@@ -5,7 +5,7 @@
     <i :class="[verdict.icon, $style.icon]" />
     {{ verdict.label }}
     <button v-if="verdict.step" type="button" :class="$style.fix" aria-haspopup="menu"
-      title="Go to its step, or show the step here" @click="openFixMenu">Fix <i class="fas fa-caret-down" /></button>
+      title="Go to its step in the loot filter editor" @click="openFixMenu">Fix <i class="fas fa-caret-down" /></button>
   </span>
 </template>
 
@@ -48,31 +48,15 @@ const verdict = computed(() => {
 
 function openFixMenu (e: MouseEvent) {
   const v = verdict.value
-  const store = activeLoot2.value
-  if (!v?.step || !store) return
+  if (!v?.step) return
   const step = v.step
   const items: MenuEntry[] = [{
     label: 'Go to rule',
     icon: 'fas fa-arrow-right',
     action: () => { if (!openRuleInEditor({ type: step.type, tier: step.tier })) toast('The loot filter editor is not loaded.') }
   }]
-  if (v.tone !== 'quiet') {
-    items.push({
-      // A PoE 2 change is kept per step: everything in it shows.
-      label: `Show all of ${step.name}`,
-      icon: 'fas fa-eye',
-      action: () => {
-        store.setVis(step, 'Show')
-        store.save().then(res => { if (res && !res.created) store.reloadIfAllowed() }).catch(() => {})
-        toast(`${step.name} now shows`, {
-          undo: () => {
-            store.setVis(step, 'Hide')
-            store.save().then(res => { if (res && !res.created) store.reloadIfAllowed() }).catch(() => {})
-          }
-        })
-      }
-    })
-  }
+  // Changes stay in the editor: a PoE 2 change is kept per step, which can
+  // be a whole class, and saving there is your own opt-in.
   const el = e.currentTarget as HTMLElement
   const r = el.getBoundingClientRect()
   openMenu({ x: r.left, y: r.bottom + 2, from: el }, items)
