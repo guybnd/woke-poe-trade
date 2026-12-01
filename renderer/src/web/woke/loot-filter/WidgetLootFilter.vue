@@ -11,7 +11,7 @@
               <span :class="$style.levelName">{{ LEVEL_NAMES[shownLevel] }}</span>
               <span class="w-faint text-xs">{{ config.strictAuto.on ? (config.strictAuto.paused ? 'auto paused' : 'auto') : 'manual' }}</span>
               <span class="grow" />
-              <span v-if="!(config.strictAuto.on && config.strictAuto.paused)" class="w-faint text-xs w-num">{{ nsDownload(config) ? `NeverSink ${config.neversink.version}` : '' }}</span>
+              <span v-if="!(config.strictAuto.on && config.strictAuto.paused)" class="w-faint text-xs w-num"></span>
               <WButton v-else size="sm" variant="ghost" title="Let your map tier pick the strictness again" @click="backToAuto">Back to auto</WButton>
               <WInfo v-if="keysHelp.length" :keys="keysHelp" />
             </div>
@@ -100,7 +100,7 @@ import { pressedKeys, sortKeys } from './hotkey-match'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
 import { matchItem, sameOutcome } from './match'
-import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, nsDownload, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
+import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
 import type { LootFilterWidget } from './widget'
 
 const props = defineProps<{
@@ -363,8 +363,6 @@ const ladderAt = computed(() => LEVEL_SHORT.map((_, level) => sortedLadder.value
   .filter(Boolean).join(', ')))
 const allNotes = computed<Notice[]>(() => {
   const out: Notice[] = []
-  const ready = store.updateReady.value
-  if (ready) out.push({ id: 'update', value: ready.version, tab: 'changes', text: `NeverSink ${ready.version} is ready: ${ready.ok} of ${ready.total} changes fit${ready.movesTotal > ready.movesFit ? `, and ${ready.movesTotal - ready.movesFit} price moves will go back to NeverSink's tiers` : ''}. Update in the editor.` })
   // Price moves re-tier a filter file that isn't ours; ours prices on Loot.
   const moves = props.config.ownBase ? 0 : store.plan.value?.moves.length ?? 0
   if (moves) out.push({ id: 'prices', value: moves, tab: 'prices', text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })

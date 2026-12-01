@@ -30,7 +30,7 @@
       <span class="w-trunc" :class="{ 'w-dim': d.adds == null || (d.share ?? 0) < 0.1 }">{{ d.text }}</span>
       <span :class="$style.bar"><span :style="{ width: Math.round((d.share ?? 0) * 100) + '%' }" /></span>
       <span v-if="d.adds == null" class="w-faint text-xs" title="Nothing listed without this mod">—</span>
-      <span v-else class="text-xs w-num" :title="'Fair price without it: ' + Math.round(d.without ?? 0) + 'c'">
+      <span v-else class="text-xs w-num" :title="'Fair price without it: ' + Math.round(toSmall(d.without ?? 0)) + smallSuffix()">
         +<w-price :chaos="d.adds" :divine="divine" />
       </span>
     </div>
@@ -55,6 +55,7 @@ import { computed, shallowRef, onUnmounted } from 'vue'
 import { ItemRarity, ParsedItem } from '@/parser'
 import type { ItemFilters, FilterOrGroup } from '@/web/price-check/filters/interfaces'
 import { WPrice } from '../ui'
+import { smallSuffix, toSmall } from '../ui/small-unit'
 import type { Insight, InsightOptions } from './insight'
 import { CANCELLED, driverSeed, pickCandidates, measureDrivers, runLadder, LADDER_LABEL, searchBudget, searchKey, cachedDrivers, cacheDrivers, cachedLadder, cacheLadder } from './drivers'
 import { verdictExpanded } from './view'
