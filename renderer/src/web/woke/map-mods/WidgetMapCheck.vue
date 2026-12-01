@@ -2,6 +2,10 @@
   <Widget :config="config" move-handles="corners" :removable="false" :readonly="true" :inline-edit="false" @moved="config.moved = true">
     <div class="flex flex-col gap-1 items-stretch" data-w-window-sized>
       <Poe2CheckCard v-if="poe2 && poe2Result && mapMods" :result="poe2Result" :config="mapMods" />
+      <!-- PoE 2 0.5: a Logbook or Saga has no mods; its card is the remnants you marked. -->
+      <WPanel v-else-if="poe2 && poe2Expedition" title="Map check" icon="map" :hotkey="mapMods?.hotkey" width="26rem">
+        <Poe2ExpeditionStrip :item="poe2Expedition" always />
+      </WPanel>
       <MapVerdictCard v-else-if="result && mapMods" :result="result" :config="mapMods" can-edit @edit-rewards="openRewards" />
       <WPanel v-else title="Map check" icon="map" :hotkey="mapMods?.hotkey" width="22rem">
         <WEmpty :art="{ mechanic: 'map' }">{{ emptyText }}</WEmpty>
@@ -49,7 +53,11 @@ const result = computed(() => item.value && mapMods.value ? checkMap(item.value,
 // PoE 2: waystones and tablets, read by map-mods/poe2 (its own chunk).
 const poe2 = isPoe2Data()
 const Poe2CheckCard = defineAsyncComponent(() => import('./poe2/Poe2CheckCard.vue'))
+const Poe2ExpeditionStrip = defineAsyncComponent(() => import('./poe2/Poe2ExpeditionStrip.vue'))
 const poe2Text = shallowRef<string | null>(null)
+// A Logbook or Saga (by name, the same in every copy).
+const POE2_EXPEDITION = /^(?:Expedition Logbook|(?:Medved|Vorana|Uhtred|Olroth|Aldur)'s Saga)$/
+const poe2Expedition = shallowRef<ParsedItem | null>(null)
 const poe2Mod = shallowRef<typeof import('./poe2/check') & typeof import('./poe2/state') | null>(null)
 const poe2Result = computed<Poe2CheckResult | null>(() => {
   const mod = poe2Mod.value
@@ -68,7 +76,7 @@ async function loadPoe2 () {
 const poe2NoData = computed(() => !!poe2Text.value && !!poe2Mod.value && !poe2Mod.value.waystoneData.value)
 const emptyText = computed(() => {
   if (!poe2) return "That item isn't a map, invitation, logbook, heist contract or chart."
-  return poe2NoData.value ? "Couldn't load the waystone mod list. Press the key again to retry." : "That item isn't a waystone or a precursor tablet."
+  return poe2NoData.value ? "Couldn't load the waystone mod list. Press the key again to retry." : "That item isn't a waystone, a precursor tablet, a Logbook or a Saga."
 })
 
 // Same placement as APT's item info: next to the stash or inventory panel,
@@ -92,6 +100,8 @@ function check (e: EarlyMapCheck) {
   if (poe2) {
     poe2Text.value = e.clipboard
     item.value = null
+    const parsed = parseClipboard(e.clipboard).unwrapOr(null)
+    poe2Expedition.value = parsed && POE2_EXPEDITION.test(parsed.info.refName) ? parsed : null
     loadPoe2().catch(() => {}).finally(() => wm.show(props.config.wmId))
     return
   }

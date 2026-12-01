@@ -35,7 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
-  { id: 'price-check-poe2-unid-art', since: '1.330.26', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', games: ['poe2'], note: 'New: PoE 2 names unidentified uniques from their art, armour and belts too; unid + a base in Ctrl+Space' },
+  { id: 'map-mods-poe2-expedition', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', name: 'Map mods', goto: 'expedition', note: 'New: rate remnant mods in an Expedition tab; a Logbook or Saga price check lists the ones you marked' },
   { id: 'map-mods-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'trials', name: 'Map mods', note: 'New: in PoE 2, a Trials tab: rate each trial modifier and affliction; Ctrl+Space shows your ratings' },
   { id: 'price-check-exchange-pairs-poe2', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, a currency\'s price card shows its Currency Exchange pairs, and a flip when they disagree' },
   { id: 'map-mods-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'juice', name: 'Map mods', note: 'New: in PoE 2, a Juice tab: pick a goal (rarity, Breach) for the tablet and waystone mods that give it' },
@@ -52,6 +52,7 @@ export const NEWS: NewsItem[] = [
   { id: 'search-exchange-flips-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "flip" lists Currency Exchange pairs that disagree, with the route and the gain' },
   { id: 'search-uncut-gems-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "uncut" prices every uncut gem by level; a gem\'s Where to get card prices its uncut gem' },
   { id: 'boss-runs-poe2', since: '1.330.25', games: ['poe2'], wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
+  { id: 'price-check-poe2-unid-art', since: '1.330.26', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', games: ['poe2'], note: 'New: PoE 2 names unidentified uniques from their art, armour and belts too; unid + a base in Ctrl+Space' },
   { id: 'net-worth-inflation', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: per hour and today count loot only; a Loot / + Inflation switch adds price moves on what you hold' },
   { id: 'net-worth-map-specials', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: your map tab is read now: its Nightmare, Valdo, guardian and conqueror maps count in Net worth' },
   { id: 'loot-filter-section-looks', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: a section can have its own size, colours, sound, beam and map icon, from Alt+F or its header' },
