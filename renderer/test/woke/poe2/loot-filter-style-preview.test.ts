@@ -8,7 +8,7 @@ import path from 'path'
 import zlib from 'zlib'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
-import { applyEdits2, defaultPoe2Loot, editCount, editsSig, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
+import { applyEdits2, clampPatch, defaultPoe2Loot, editCount, editsSig, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { readSections } from '@/web/woke/loot-filter/poe2/sections'
 import { normalizeHistory2, record2, emptyHistory2, snap2, snapAt, changes2 } from '@/web/woke/loot-filter/poe2/history2'
 import { decode2, encode2, partsOf, applyShared2, describeShared2 } from '@/web/woke/loot-filter/poe2/share2'
@@ -136,5 +136,20 @@ describe('PoE 2 Preview pile', () => {
     const rare = samples.find(s => s.facts.rarity === 'Rare')!
     expect(rarityColour(rare.facts)).toEqual([255, 255, 119, 255])
     expect(rarityColour(currency('Divine Orb'))).toEqual([170, 158, 130, 255])
+  })
+})
+
+describe('PoE 2 look safety', () => {
+  it('numbers out of range for the game are clamped, keys in one order', () => {
+    const s = normalizePoe2Loot({ looks: { [divineKey]: { text: [300, -5, 10], fontSize: 999, sound: { id: '2', volume: 9000 }, icon: { size: 7, color: 'Red', shape: 'Star' } } } })
+    expect(s.looks[divineKey]).toEqual({ fontSize: 45, text: [255, 0, 10], sound: { id: '2', volume: 300 }, icon: { size: 2, color: 'Red', shape: 'Star' } })
+    expect(editsSig({ vis: {}, moves: [], looks: { a: { text: [1, 2, 3, 255], fontSize: 30 } } })).toBe(editsSig({ vis: {}, moves: [], looks: { a: { fontSize: 30, text: [1, 2, 3, 255] } } }))
+    expect(clampPatch({ border: null })).toEqual({ border: null })
+  })
+
+  it('a damaged Style setting in a History step reads as safe numbers', () => {
+    const snap = snap2({ vis: {}, moves: [], rules: [], look: { on: true, size: 'x', background: 100, colour: 100 } as never })
+    expect(Number.isFinite(snap.look!.size)).toBe(true)
+    expect(serializeFilter(applyEdits2(doc, { vis: {}, moves: [], look: snap.look }))).not.toContain('NaN')
   })
 })

@@ -4,6 +4,7 @@
 // game would. Pure, so the tests build the same pile the page does.
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from '../parse'
 import type { Colour } from '../edits'
+import { LOOK_RULE_TYPE } from '../look'
 import { evalBlock2, matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
 import type { Section2 } from './sections'
@@ -124,7 +125,7 @@ export function everyStep (sections: Section2[], byName: Map<string, Sample2[]>,
       const samples = (byName.get(name) ?? []).slice().sort((a, b) => Number(a.facts.rarity === 'Unique') - Number(b.facts.rarity === 'Unique'))
       const cands = [...samples.map(s => ({ ...s.facts, areaLevel })), { ...plain(name), areaLevel }]
       const takes = (f: ItemFacts2) => live.some(b => evalBlock2(b, f).result === true)
-      let facts = cands.find(takes)
+      let facts: ItemFacts2 | undefined = cands.find(takes)
       if (!facts) {
         // Shaped to each rule of the step in turn; the area level the page
         // shows wins unless the rule asks for another.
@@ -146,6 +147,8 @@ export function judge (doc: FilterDoc, drops: Drop2[]): Judged2[] {
   return drops.map(d => {
     const m = matchItem2(doc, d.facts)
     const b = m.final?.block
+    // The Style page's own defaults rule isn't a rule you can open.
+    if (b?.type === LOOK_RULE_TYPE) return { ...d, visibility: m.visibility, actions: m.actions, rule: null }
     return { ...d, visibility: m.visibility, actions: m.actions, rule: b?.type && b.tier ? { type: b.type, tier: b.tier } : null }
   })
 }

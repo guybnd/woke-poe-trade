@@ -37,7 +37,7 @@ test('PoE 2 editor: a step\'s look, the Style page and the Preview pile', async 
 
   // A step's Style editor: open the first step of the first section.
   const section = editor.locator('[data-loot2-section]').first()
-  await section.locator('[data-loot2-tag]').last().click()
+  await section.locator('[data-loot2-tag]').last().locator('[data-ruler-name]').click()
   await section.locator('[data-loot2-style-step]').click()
   const style = section.locator('[data-loot2-style-editor]')
   await expect(style).toBeVisible()

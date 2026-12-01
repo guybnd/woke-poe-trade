@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { WEmpty, WField, WIcon, WSegmented, WSkeleton, WToggle, vItemTip } from '../../ui'
 import LabelPreview from '../LabelPreview.vue'
 import { RULE_TYPE } from '../rules'
@@ -73,7 +73,15 @@ const areaOptions = computed(() => {
 })
 const showHidden = ref(false)
 
-const samples = computed(() => poe2Samples())
+// The PoE 2 item data may still be loading: look again until it's in.
+const samples = shallowRef(poe2Samples())
+const retry = samples.value.length ? undefined : setInterval(() => {
+  const got = poe2Samples()
+  if (!got.length) return
+  samples.value = got
+  clearInterval(retry)
+}, 1000)
+onUnmounted(() => clearInterval(retry))
 const byName = computed(() => samplesByName(samples.value))
 
 const pile = computed(() => {

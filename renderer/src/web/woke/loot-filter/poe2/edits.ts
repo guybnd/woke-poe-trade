@@ -9,7 +9,7 @@ import { POE2_CONDITION_KINDS, ruleBlocks } from '../rules'
 import type { OwnRule } from '../rules'
 import { insertBuildBlocks } from '../build-rules'
 import { applyStyle, isPatch } from '../edits'
-import type { StylePatch } from '../edits'
+import type { Colour, StylePatch } from '../edits'
 import { applyLook, lookChanges, normalizeLook } from '../look'
 import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
@@ -104,8 +104,25 @@ export function normalizeLooks (raw: unknown): Record<string, StylePatch> {
   const out: Record<string, StylePatch> = {}
   if (!raw || typeof raw !== 'object') return out
   for (const [k, v] of Object.entries(raw)) {
-    if (/^[^|"\r\n]+\|[^|"\r\n]+$/.test(k) && isPatch(v) && safeStrings(v)) out[k] = v as StylePatch
+    if (/^[^|"\r\n]+\|[^|"\r\n]+$/.test(k) && isPatch(v) && safeStrings(v)) out[k] = clampPatch(v as StylePatch)
   }
+  return out
+}
+
+const clampTo = (n: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo)))
+const clampColour = (c: Colour): Colour => c.map(n => clampTo(n, 0, 255)) as Colour
+
+// Numbers the game takes (a share code or hand edit can hold any), keys in
+// one order, so the same look always reads the same.
+export function clampPatch (p: StylePatch): StylePatch {
+  const out: StylePatch = {}
+  if (p.fontSize !== undefined) out.fontSize = clampTo(p.fontSize, 1, 45)
+  if (p.text !== undefined) out.text = clampColour(p.text)
+  if (p.border !== undefined) out.border = p.border ? clampColour(p.border) : null
+  if (p.background !== undefined) out.background = clampColour(p.background)
+  if (p.sound !== undefined) out.sound = p.sound ? { id: p.sound.id, volume: clampTo(p.sound.volume, 0, 300) } : null
+  if (p.effect !== undefined) out.effect = p.effect ? { color: p.effect.color, temp: Boolean(p.effect.temp) } : null
+  if (p.icon !== undefined) out.icon = p.icon ? { size: clampTo(p.icon.size, 0, 2), color: p.icon.color, shape: p.icon.shape } : null
   return out
 }
 
@@ -134,7 +151,7 @@ type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[], looks?:
 // step looks existed doesn't read as unsaved.
 export function editsSig (s: Edits): string {
   const parts: unknown[] = [Object.entries(s.vis).sort(), s.moves, s.rules ?? []]
-  const looks = Object.entries(s.looks ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const looks = Object.entries(s.looks ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, p]) => [k, clampPatch(p)])
   const look = s.look && lookChanges(s.look) ? s.look : null
   if (looks.length || look) parts.push(looks, look)
   return JSON.stringify(parts)

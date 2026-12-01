@@ -9,8 +9,8 @@ import { parseFilter, serializeFilter } from '../parse'
 import { buildRuleBlocks2 } from './build-rules2'
 import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
-import { applyEdits2, editCount, editsSig, header2 } from './edits'
-import { readStyle } from '../edits'
+import { applyEdits2, clampPatch, editCount, editsSig, header2 } from './edits'
+import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from '../edits'
 import type { StylePatch } from '../edits'
 import { defaultLook } from '../look'
 import type { Look } from '../look'
@@ -359,9 +359,12 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // A change from a step's Style editor, on top of what you set before.
   // Settings the same as NeverSink's aren't kept.
   function setStepLook (step: Step2, patch: StylePatch): void {
-    const src = sourceLook(step) ?? {}
+    const s = sourceLook(step) ?? {}
+    // What the step has with no line of its own: the game's defaults (the
+    // Style editor's reset dots send those).
+    const src: Record<string, unknown> = { fontSize: DEFAULT_FONT, text: DEFAULT_TEXT, background: DEFAULT_BG, border: null, sound: null, effect: null, icon: null, ...s }
     const merged: StylePatch = { ...(state().looks[step.key] ?? {}), ...patch }
-    const kept = Object.fromEntries(Object.entries(merged).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((src as Record<string, unknown>)[k] ?? (v === null ? null : undefined)))) as StylePatch
+    const kept = clampPatch(Object.fromEntries(Object.entries(merged).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(src[k] ?? null))) as StylePatch)
     const next = withoutKey(state().looks, step.key)
     if (Object.keys(kept).length) next[step.key] = kept
     state().looks = next

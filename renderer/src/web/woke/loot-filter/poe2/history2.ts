@@ -4,9 +4,9 @@
 // never mixed with it. A step keeps whole snapshots: PoE 2's edits are small.
 import type { OwnRule } from '../rules'
 import { describeCondition, POE2_CONDITION_KINDS } from '../rules'
-import { isRule2, normalizeLooks } from './edits'
+import { clampPatch, isRule2, normalizeLooks } from './edits'
 import type { StylePatch } from '../edits'
-import { defaultLook, lookChanges, normalizeLook } from '../look'
+import { lookChanges, normalizeLook } from '../look'
 import type { Look } from '../look'
 import type { Move2, Vis2 } from './edits'
 
@@ -41,7 +41,7 @@ export interface History2 {
 export const emptyHistory2 = (): History2 => ({ steps: [], at: 0 })
 
 export function snap2 (s: Snap2): Snap2 {
-  return JSON.parse(JSON.stringify({ vis: s.vis, moves: s.moves, rules: s.rules, looks: s.looks ?? {}, look: s.look ?? defaultLook() }))
+  return JSON.parse(JSON.stringify({ vis: s.vis, moves: s.moves, rules: s.rules, looks: Object.fromEntries(Object.entries(s.looks ?? {}).map(([k, p]) => [k, clampPatch(p)])), look: normalizeLook(s.look) }))
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -52,7 +52,8 @@ function goodSnap (x: unknown): x is Snap2 {
     Object.values(s.vis).every(v => v === 'Show' || v === 'Hide') &&
     Array.isArray(s.moves) && s.moves.every(m => m && typeof m.type === 'string' && typeof m.base === 'string' && typeof m.to === 'string') &&
     Array.isArray(s.rules) && s.rules.every(isRule2) &&
-    (s.looks === undefined || Object.keys(normalizeLooks(s.looks)).length === Object.keys(s.looks).length))
+    (s.looks === undefined || Object.keys(normalizeLooks(s.looks)).length === Object.keys(s.looks).length) &&
+    (s.look === undefined || (typeof s.look === 'object' && s.look !== null)))
 }
 
 // A saved history, or a new one if it's damaged (steps apply as they are, so
