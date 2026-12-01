@@ -142,7 +142,7 @@ test('profiles: copy the filter as a named profile that saves to its own file, a
 })
 
 
-test('Base ranks: drag a base, then the picked set, onto another column', async ({ overlay, fakeApp }) => {
+test('Base ranks: the paper doll, rank filters, bulk picks, keys, a drag and families', async ({ overlay, fakeApp }) => {
   // A real NeverSink file: the sample has no gear ranks.
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
@@ -152,48 +152,52 @@ test('Base ranks: drag a base, then the picked set, onto another column', async 
   // Base ranks is a section of the Gear tab.
   await page.getByRole('tab', { name: /^Gear/ }).click()
   await page.locator('[data-equip-class="ranks"]').click()
-  const lane = (key: string) => page.locator(`[data-lane="${key}"]`)
-  const cards = (key: string) => lane(key).locator('button[draggable="true"]')
-  const nameOf = async (key: string, i: number) => (await cards(key).nth(i).getAttribute('aria-label'))!.split(' · ')[0]
-  const card = (key: string, name: string) => lane(key).getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ·`) })
+  const ranks = page.locator('[data-base-ranks]')
+  await expect(ranks.locator('[data-group="helm"]')).toBeVisible()
+  await overlay.snap('base ranks, all gear')
+  const legend = (k: string) => ranks.locator(`[data-lane="${k}"]`)
+  const rows = ranks.locator('[data-base-rows] [data-base]')
+  const row = (name: string) => ranks.locator(`[data-base-rows] [data-base="${name}"]`)
 
-  // One card, no pick: Unranked to Rank 1.
-  const one = await nameOf('none', 0)
-  await cards('none').first().dragTo(lane('r1'), { targetPosition: { x: 40, y: 12 } })
-  await expect(card('r1', one)).toBeVisible()
-  await expect(card('none', one)).toHaveCount(0)
+  // All weapons, only the unranked ones: rank one to Rank 1 and it leaves the list.
+  await ranks.locator('[data-doll-slot="weapon"]').click()
+  await legend('none').click()
+  await expect(legend('none')).toHaveAttribute('aria-pressed', 'true')
+  const one = (await rows.first().getAttribute('data-base'))!
+  await row(one).getByRole('button', { name: `${one} to Rank 1` }).click()
+  await expect(row(one)).toHaveCount(0)
+  await legend('r1').click()
+  await expect(row(one)).toHaveAttribute('data-lane-now', 'r1')
+  await overlay.snap('a weapon ranked 1, Rank 1 shown')
 
-  // Two picked: dragging either moves both to Never.
-  const a = await nameOf('r2', 0)
-  const b = await nameOf('r2', 1)
-  await cards('r2').nth(0).click()
-  await cards('r2').nth(1).click()
-  await expect(page.getByText('2 picked')).toBeVisible()
-  await overlay.snap('two bases picked, ready to drag')
-  // By hand, to see the columns light up mid-drag.
-  await cards('r2').nth(1).hover()
-  await page.mouse.down()
-  const to = (await lane('never').boundingBox())!
-  await page.mouse.move(to.x + 40, to.y + 12, { steps: 8 })
-  await page.mouse.move(to.x + 44, to.y + 14)
-  await expect(lane('never')).toHaveClass(/laneOver/)
-  await overlay.snap('dragging two bases over Never')
-  await page.mouse.up()
-  for (const n of [a, b]) await expect(card('never', n)).toBeVisible()
-  await expect(page.getByText('2 picked')).toHaveCount(0)
-  await overlay.snap('dragged to Never')
+  // Rank 2 weapons: pick a run with shift, X sends them to Never.
+  await legend('r2').click()
+  const names = await rows.evaluateAll(els => els.slice(0, 3).map(e => (e as HTMLElement).dataset.base!))
+  await row(names[0]).locator('img').click()
+  await row(names[2]).locator('img').click({ modifiers: ['Shift'] })
+  await expect(ranks.locator('[data-base-bulk]')).toContainText('3 picked')
+  await overlay.snap('three weapons picked')
+  await page.keyboard.press('KeyX')
+  await expect(ranks.locator('[data-base-bulk]')).toHaveCount(0)
+  await legend('never').click()
+  for (const n of names) await expect(row(n)).toHaveAttribute('data-lane-now', 'never')
 
-  // A family folds into one row: drag it to move every base in it, open it to
-  // move one.
-  const talismans = lane('exotichi').locator('[data-family="talisman"]')
+  // A drag onto a rank in the legend.
+  await row(names[0]).dragTo(legend('r3'))
+  await legend('r3').click()
+  await expect(row(names[0])).toHaveAttribute('data-lane-now', 'r3')
+
+  // Amulets: Talismans fold into one row whose ranks set them all.
+  await ranks.locator('[data-doll-slot="amulet"]').click()
+  await legend('r3').click()
+  const talismans = ranks.locator('[data-family="talisman"]')
+  await expect(talismans.first()).toBeVisible()
+  await talismans.first().getByRole('button', { name: 'Talismans to Exotic', exact: true }).click()
+  await legend('exotic').click()
   await expect(talismans).toBeVisible()
   await talismans.click()
   await expect(talismans).toHaveAttribute('aria-expanded', 'true')
-  await overlay.snap('talismans opened in Exotic, valuable')
-  await talismans.dragTo(lane('exotic'), { targetPosition: { x: 40, y: 12 } })
-  await expect(lane('exotic').locator('[data-family="talisman"]')).toBeVisible()
-  await expect(lane('exotichi').locator('[data-family="talisman"]')).toHaveCount(0)
-  await overlay.snap('talismans moved to Exotic')
+  await overlay.snap('talismans moved to Exotic, opened')
 })
 
 

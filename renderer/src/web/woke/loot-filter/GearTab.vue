@@ -150,7 +150,7 @@
           <div v-for="part in picked2.parts" :key="part.row" class="flex flex-col gap-1">
             <span class="w-dim text-xs">{{ ROW_LABEL[part.row] }} · {{ part.bases.length }}</span>
             <div class="flex flex-wrap gap-1">
-              <span v-for="b in part.bases.slice(0, part.open ? undefined : 40)" :key="b" v-item-tip="{ name: b, note: baseTitle(b, part.row) }" :class="$style.baseChip">
+              <span v-for="b in part.bases.slice(0, part.open ? undefined : 40)" :key="b" v-item-tip="{ name: b, note: baseTitle(b) }" :class="$style.baseChip">
                 <img v-if="info(b).icon" :src="info(b).icon!" alt="" :class="$style.chipIcon">{{ b }}
               </span>
               <WButton v-if="part.bases.length > 40 && !part.open" size="sm" variant="ghost" @click="openParts.push(part.row)">+{{ part.bases.length - 40 }} more</WButton>
@@ -188,129 +188,34 @@
       </div>
     </template>
 
-    <template v-else>
-      <p v-if="config.presets.weights.on" class="w-dim text-xs" :class="$style.over" data-gear-weights-note>
-        A move here also sets the base's rank for the score (Gear › Rare gear).
-      </p>
-      <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks (Guy 2026-11-30). -->
-      <div v-if="ownRanks.length" :class="$style.ownRanks" data-gear-own-ranks>
-        <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear"><i class="fas fa-user" /> Your ranks</span>
-        <span v-for="r in ownRanks" :key="r.name" v-item-tip="{ name: r.name }" :class="$style.ownRank">{{ r.name }} <b>{{ OWN_RANK_TEXT[r.to] ?? r.to }}</b>
-          <button type="button" :aria-label="`Back to the filter's rank for ${r.name}`" :title="`Back to the filter's rank for ${r.name}`" @click="dropOwnRank(r.name)"><i class="fas fa-xmark" /></button>
-        </span>
-        <button type="button" :class="$style.ownReset" title="Back to the filter's ranks for all of these" @click="config.presets.weights.ranks = Object.fromEntries(Object.entries(config.presets.weights.ranks).filter(([n]) => !isGearRank(n)))"><i class="fas fa-rotate-left" /> All</button>
-      </div>
-      <div :class="$style.card">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span>{{ buildName ? `Build: ${buildName}` : 'No PoB build linked' }}</span>
-          <WToggle v-if="buildName" :model-value="g.build.auto" @update:model-value="v => change(x => { x.build.auto = v })">Take its rare bases</WToggle>
-          <span class="w-faint text-xs">{{ buildCount }} in the Build lane</span>
-        </div>
-        <div v-if="buildName" class="flex flex-wrap gap-1">
-          <WButton size="sm" :disabled="!offBuild.length" :title="offBuild.slice(0, 12).join(', ')" @click="neverOffBuild">Move {{ offBuild.length }} bases my build can't use to Never</WButton>
-        </div>
-      </div>
-
-      <div :class="$style.kinds">
-        <div v-for="grp in KIND_GROUPS" :key="grp.label" :class="$style.kindGroup">
-          <button type="button" :class="[$style.kindGroupHead, grp.kinds.every(k => kinds.includes(k.category)) && $style.kindOn]"
-            :aria-pressed="grp.kinds.every(k => kinds.includes(k.category))" @click="toggleGroup(grp.kinds.map(k => k.category))">{{ grp.label }}</button>
-          <div class="flex flex-wrap gap-1">
-            <button v-for="k in grp.kinds" :key="k.category" type="button" :class="[$style.kind, kinds.includes(k.category) && $style.kindOn]"
-              :aria-pressed="kinds.includes(k.category)" :title="`${k.label}: ${kindCount(k.category)} bases`" @click="toggle(kinds, k.category)">
-              <img v-if="kindIcon(k.category)" :src="kindIcon(k.category)!" alt="" :class="$style.kindIcon">
-              <span>{{ k.label }}</span>
-            </button>
-          </div>
-          <div v-if="grp.label === 'Armour'" class="flex flex-wrap gap-1" data-gear-defences>
-            <button v-for="d in DEFENCES" :key="d" type="button" :class="[$style.kind, defences.includes(d) && $style.kindOn]" :aria-pressed="defences.includes(d)"
-              :title="`${d} armour: needs ${DEFENCE_ATTR[d]}. Weapons and jewellery stay as they are.`" @click="toggle(defences, d)">
-              <span v-for="part in d.split('/')" :key="part" :class="$style.defDot" :style="{ background: DEFENCE_COLOURS[part] }" />
-              <span>{{ d }}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-1">
-        <WField v-model="search" placeholder="Find a base…" style="width: 12rem;" aria-label="Find a base" />
-        <span class="w-dim text-xs" style="margin-left: 6px;">Drop level</span>
-        <WField v-model.number="minLevel" type="number" style="width: 4.5rem;" aria-label="Lowest base drop level" />
-        <span class="w-dim text-xs">and up</span>
-        <WButton v-if="kinds.length || defences.length || search || minLevel" size="sm" variant="ghost" @click="clearFilters">Clear</WButton>
-      </div>
-
-      <div v-if="picked.length" :class="$style.selBar">
-        <span>{{ picked.length }} picked</span>
-        <WButton v-for="l in moveButtons" :key="l.lane" size="sm" @click="moveTo(l.lane)">{{ l.label }}</WButton>
-        <WButton size="sm" variant="ghost" @click="picked = []">Clear</WButton>
-      </div>
-
-      <div :class="$style.lanes" data-goto-spot="gear-ranks">
-        <div v-for="lane in lanes" :key="lane.key" :class="[$style.lane, lane.key === 'build' && $style.buildLane, ...laneDragClass(lane.key)]" :data-lane="lane.key"
-          @dragover="onDragOver($event, lane.key)" @dragleave="onDragLeave($event, lane.key)" @drop="onDrop($event, lane.key)">
-          <div :class="$style.laneHead">
-            <span>{{ lane.label }}</span>
-            <span class="w-faint text-xs">{{ lane.bases.length }}</span>
-          </div>
-          <div :class="$style.laneBody" class="w-scroll">
-            <template v-for="row in laneItems(lane).slice(0, LANE_CAP)" :key="row.kind === 'base' ? row.base : `fam:${row.family.id}`">
-              <div v-if="row.kind === 'family'" role="button" tabindex="0" :class="[$style.base, $style.famRow, row.bases.every(b => drag?.bases.includes(b)) && $style.dragging]" draggable="true" :data-family="row.family.id"
-                :aria-expanded="famOpen(lane.key, row.family.id)" :title="`${row.family.label}: ${row.bases.length} bases. Drag to move them all; click to open and move single ones.`"
-                @click="toggleFam(lane.key, row.family.id)" @keydown.enter.prevent="toggleFam(lane.key, row.family.id)" @dragstart="onDragStartSet($event, row.bases, lane.key)" @dragend="onDragEnd">
-                <WFoldCaret :open="famOpen(lane.key, row.family.id)" />
-                <img v-if="info(row.bases[0]).icon" :src="info(row.bases[0]).icon!" alt="" :class="$style.icon">
-                <span :class="$style.baseText"><span>{{ row.family.label }}</span><span class="w-faint" style="font-size: var(--w-fs-xs, 10px);">{{ row.bases.length }} bases</span></span>
-              </div>
-              <button v-else v-item-tip="{ name: row.base, note: baseTitle(row.base, lane.key) }" type="button" :class="[$style.base, row.inFam && $style.famMember, picked.includes(row.base) && $style.picked, drag?.bases.includes(row.base) && $style.dragging]"
-                :aria-label="baseTitle(row.base, lane.key)" :aria-pressed="picked.includes(row.base)" draggable="true" @click="pick(row.base, $event)" @dragstart="onDragStart($event, row.base, lane.key)" @dragend="onDragEnd">
-                <img v-if="info(row.base).icon" :src="info(row.base).icon!" alt="" :class="$style.icon">
-                <span :class="$style.baseText">
-                  <span>{{ row.base }}</span>
-                  <span class="w-faint" style="font-size: var(--w-fs-xs, 10px);">{{ [info(row.base).slot, info(row.base).defence].filter(Boolean).join(' · ') }}<template v-if="wasRank(row.base, lane.key)"> · was {{ wasRank(row.base, lane.key) }}</template><template v-if="!isExoticLane(lane.key) && exotics.has(row.base)"> · <span style="color: #e0b860;">exotic</span></template></span>
-                </span>
-              </button>
-            </template>
-            <span v-if="lane.bases.length > LANE_CAP" class="w-faint text-xs">+{{ lane.bases.length - LANE_CAP }} more, narrow with search</span>
-          </div>
-        </div>
-      </div>
-      <div class="w-faint text-xs">Click to pick, shift-click for a run. Drag a base, or the picked ones, onto a column to move them. A move applies to every drop tier. "was R2" marks a base moved off its default rank. Exotic: talismans, experimented and other special bases shown by their own rules, before this table; they only reach the table when those rules pass them by. Exotic, valuable: the ones worth about a divine or more. Drag between the two exotic columns to change it; Rare gear's score and text colour follow.</div>
-      <div class="flex gap-1">
-        <WButton size="sm" variant="ghost" :disabled="!movedCount" @click="change(x => { x.moves = {} })">Reset ranks</WButton>
-      </div>
-    </template>
+    <!-- Base ranks: the paper doll (Guy's pick B, 2026-12-01). -->
+    <BaseRanks v-else :store="store" :config="config" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, useCssModule } from 'vue'
-import { isExoticLane, moveExotics, moveWeightRanks, valuableExotics } from './weight-rank'
-import { WButton, WChip, WField, WInfo, WToggle, openMenu, vItemTip } from '../ui'
-import { hideTip } from '../ui/tooltip/tooltip'
+import { WButton, WChip, WInfo, WToggle, openMenu, vItemTip } from '../ui'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { cleanMark, DROP_TIERS, GEAR_ROWS, GEAR_TYPE, NO_TIER, QUALITY_ROWS, exoticBases, QUALITY_STEPS, RANKS, SHOW_FROM, buildBases, gearDefaults, laneOf, magicLikeRares, magicOff, markOf, qualityLookFrom, rankLists, rankSource, shiftAll, takeOver, SLOT_GROUPS, SLOT_ROWS } from './gear'
-import type { GearRarity, GearRow, GearSettings, Lane, SlotGroup } from './gear'
-import { DEFENCES, DEFENCE_ATTR, DEFENCE_COLOURS, KIND_GROUPS, allGearBases, baseInfo, kindIcon } from './gear-bases'
-import type { BaseInfo, Defence } from './gear-bases'
+import { cleanMark, DROP_TIERS, GEAR_ROWS, GEAR_TYPE, NO_TIER, QUALITY_ROWS, exoticBases, QUALITY_STEPS, RANKS, SHOW_FROM, buildBases, gearDefaults, magicLikeRares, magicOff, markOf, qualityLookFrom, rankLists, rankSource, shiftAll, takeOver, SLOT_GROUPS, SLOT_ROWS } from './gear'
+import type { GearRarity, GearRow, GearSettings, SlotGroup } from './gear'
+import { allGearBases, baseInfo } from './gear-bases'
+import type { BaseInfo } from './gear-bases'
 import { DECORATORS, rollPile } from './gear-pile'
 import type { Decorator } from './gear-pile'
 import { matchItem } from './match'
 import { defaultTextColour } from './drops'
 import { ruleLabel } from './parse'
 import LabelPreview from './LabelPreview.vue'
+import BaseRanks from './BaseRanks.vue'
 import { tierLabel } from './names'
 import StyleEditor from './StyleEditor.vue'
 import { applyStyle as applyStyleTo, readStyle } from './edits'
 import type { StylePatch } from './edits'
 import type { FilterAction, FilterBlock } from './parse'
 import type { ItemFacts } from './item-facts'
-import { clickOf, togglePick } from '../shared/picks'
 import WFoldCaret from '../ui/WFoldCaret.vue'
-import { canDrop, dragSet, dropMoves } from './gear-drop'
-import { familyOf, foldFamilies } from './base-families'
-import type { Family } from './base-families'
-import type { GearMove } from './gear-drop'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -323,22 +228,8 @@ const emit = defineEmits<{ (e: 'open-rule', rule: { type: string, tier: string |
 const useCss = useCssModule()
 const RARITIES: GearRarity[] = ['magic', 'rare']
 const ROW_LABEL: Record<GearRow, string> = { build: 'Build bases', exotic: 'Exotic bases', r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', any: 'Unranked (trash)' }
-const LANE_CAP = 80
-const MOVE_TO: Array<{ lane: GearMove, label: string }> = [
-  { lane: 'build', label: 'Add to Build' },
-  { lane: 'unbuild', label: 'Out of Build' },
-  { lane: 'r1', label: 'Rank 1' },
-  { lane: 'r2', label: 'Rank 2' },
-  { lane: 'r3', label: 'Rank 3' },
-  { lane: 'none', label: 'Unranked' },
-  { lane: 'never', label: 'Never' },
-  { lane: 'exotichi', label: 'Exotic, valuable' },
-  { lane: 'exotic', label: 'Exotic' }
-]
 
 const g = computed(() => props.config.presets.gear)
-// The exotic lanes only take exotic bases.
-const moveButtons = computed(() => MOVE_TO.filter(l => !isExoticLane(l.lane) || (picked.value.length && picked.value.every(b => exotics.value.has(b)))))
 
 // NeverSink's tiered gear rules as they came (with your edits): read while
 // the table is off, since on it they are commented out.
@@ -352,12 +243,10 @@ const defaults = computed(() => {
 })
 const shown = computed(() => g.value.on || !defaults.value ? g.value.show : defaults.value.show)
 
-const buildName = computed(() => props.store.buildInput.value?.buildName ?? '')
 const autoBases = computed(() => props.store.buildInput.value?.rareBases ?? [])
 const build = computed(() => buildBases(g.value, autoBases.value))
 const buildCount = computed(() => build.value.length)
 const lists = computed(() => source.value ? rankLists(source.value, g.value) : { r1: [], r2: [], r3: [], never: [] })
-const movedCount = computed(() => Object.keys(g.value.moves).length)
 
 // Takes NeverSink's numbers first, so the first change is the only change.
 function change (fn: (x: GearSettings) => void) {
@@ -662,222 +551,23 @@ const pileGroups = computed(() => [
   { key: 'hidden', label: 'Hidden', drops: pile.value.filter(d => d.visibility === 'Hide') }
 ])
 
-// ---- Base ranks ----
-const search = ref('')
-const kinds = ref<string[]>([])
-function toggleGroup (cats: string[]) {
-  const all = cats.every(c => kinds.value.includes(c))
-  kinds.value = all ? kinds.value.filter(c => !cats.includes(c)) : [...new Set([...kinds.value, ...cats])]
+// Gear bases' facts, the exotic list and a list toggle, for the table.
+// A base chip's hover note: its slot, armour, drop level and the Exotic rules that show it.
+function baseTitle (b: string): string {
+  const i = info(b)
+  const ex = exotics.value.get(b)
+  return [b, i.slot, i.defence, i.dropLevel != null ? `drop level ${i.dropLevel}` : null, ex ? `the Exotic bases rules show it first (${ex.map(tierLabel).join(', ')})` : null].filter(Boolean).join(' · ')
 }
-function clearFilters () {
-  kinds.value = []
-  defences.value = []
-  search.value = ''
-  minLevel.value = 0
-}
-const kindCounts = computed(() => {
-  const m = new Map<string, number>()
-  for (const b of universe.value) { const c = info(b).category; if (c) m.set(c, (m.get(c) ?? 0) + 1) }
-  return m
-})
-const kindCount = (cat: string) => kindCounts.value.get(cat) ?? 0
-const defences = ref<Defence[]>([])
-const ARMOUR_CATS = new Set(KIND_GROUPS.find(g => g.label === 'Armour')?.kinds.map(k => k.category) ?? [])
-const minLevel = ref(0)
-const picked = ref<string[]>([])
-let lastPick: string | null = null
-
 const info = (b: string): BaseInfo => baseInfo(b)
+const exotics = computed(() => props.store.doc.value ? exoticBases(props.store.doc.value) : new Map<string, string[]>())
 function toggle<T> (list: T[], v: T) {
   const i = list.indexOf(v)
   if (i >= 0) list.splice(i, 1)
   else list.push(v)
 }
-function visible (b: string): boolean {
-  const i = info(b)
-  if (search.value.trim() && !b.toLowerCase().includes(search.value.trim().toLowerCase())) return false
-  if (kinds.value.length && (!i.category || !kinds.value.includes(i.category))) return false
-  // Defence picks narrow armour only: weapons and jewellery keep showing.
-  if (defences.value.length && ARMOUR_CATS.has(i.category ?? '') && (!i.defence || !defences.value.includes(i.defence))) return false
-  if (minLevel.value > 0 && (i.dropLevel ?? 0) < minLevel.value) return false
-  return true
-}
-const exotics = computed(() => props.store.doc.value ? exoticBases(props.store.doc.value) : new Map<string, string[]>())
-const lanes = computed(() => {
-  const ranked = new Set([...lists.value.r1, ...lists.value.r2, ...lists.value.r3, ...lists.value.never])
-  const unranked = universe.value.filter(b => !ranked.has(b) && !exotics.value.has(b))
-  const exotic = [...exotics.value.keys()].filter(b => !ranked.has(b) && info(b).slot).sort()
-  const doc = props.store.doc.value
-  const hi = doc ? valuableExotics(doc, props.config.presets.weights.ranks, exotic) : new Set<string>()
-  const lane = (key: string, label: string, bases: string[]) => ({ key, label, bases: bases.filter(visible) })
-  return [
-    lane('build', 'Build', build.value),
-    lane('r1', 'Rank 1', lists.value.r1),
-    lane('r2', 'Rank 2', lists.value.r2),
-    lane('r3', 'Rank 3', lists.value.r3),
-    lane('exotichi', 'Exotic, valuable', exotic.filter(b => hi.has(b))),
-    lane('exotic', 'Exotic', exotic.filter(b => !hi.has(b))),
-    lane('none', 'Unranked (trash)', unranked),
-    lane('never', 'Never', lists.value.never)
-  ]
-})
-// Shift counts its run within the one lane holding both (shared/picks).
-function pick (b: string, e: MouseEvent) {
-  const lane = lastPick ? lanes.value.find(l => l.bases.includes(b) && l.bases.includes(lastPick!)) : undefined
-  picked.value = togglePick(lane?.bases ?? [], picked.value, b, clickOf(e), lastPick)
-  lastPick = b
-}
-function wasRank (b: string, lane: string): string {
-  if (lane === 'build' || !g.value.moves[b] || !source.value) return ''
-  const orig = RANKS.find(r => source.value!.ranks[r].includes(b))
-  return orig ? `R${orig.slice(1)}` : ''
-}
-function baseTitle (b: string, lane: string): string {
-  const i = info(b)
-  const parts = [b, i.slot, i.defence && `${i.defence} (${DEFENCE_ATTR[i.defence]})`, i.dropLevel != null ? `drop level ${i.dropLevel}` : null]
-  const was = wasRank(b, lane)
-  if (was) parts.push(`Default: ${was}`)
-  const ex = exotics.value.get(b)
-  if (ex) parts.push(`The Exotic bases rules show it first (${ex.map(tierLabel).join(', ')}); change those under Rules`)
-  return parts.filter(Boolean).join(' · ')
-}
-function moveTo (lane: GearMove) {
-  const bases = [...picked.value]
-  change(x => { applyMove(x, lane, bases) })
-  picked.value = []
-  lastPick = null
-}
-function applyMove (x: GearSettings, lane: GearMove, bases: string[]) {
-  if (isExoticLane(lane)) {
-    moveExotics(props.store, props.config, bases.filter(b => exotics.value.has(b)), lane)
-    return
-  }
-  if (lane === 'build') {
-    x.build.removed = x.build.removed.filter(b => !bases.includes(b))
-    // Out of Never, or the build lane would drop it again.
-    x.moves = Object.fromEntries(Object.entries(x.moves).filter(([b, l]) => !(l === 'never' && bases.includes(b))))
-    x.build.extra = [...new Set([...x.build.extra, ...bases.filter(b => !autoBases.value.includes(b))])]
-    return
-  }
-  if (lane === 'unbuild') {
-    x.build.extra = x.build.extra.filter(b => !bases.includes(b))
-    x.build.removed = [...new Set([...x.build.removed, ...bases.filter(b => autoBases.value.includes(b))])]
-    return
-  }
-  const moves: Record<string, Lane> = Object.fromEntries(Object.entries(x.moves).filter(([b]) => !bases.includes(b)))
-  for (const b of bases) {
-    // Back where NeverSink had it: no move to remember.
-    const orig = source.value ? laneOf(source.value, { ...x, moves: {} }, b) : 'none'
-    if (orig !== lane) moves[b] = lane
-  }
-  x.moves = moves
-  moveWeightRanks(props.store, props.config, bases, lane)
-}
-
-// Drag a base, or the picked set it's in, onto another column.
-const drag = ref<{ bases: string[], from: string } | null>(null)
-const dropOver = ref<string | null>(null)
-// Families fold in each column (Guy, 2026-11-28); open ones per column.
-const openFams = ref<Set<string>>(new Set())
-const famOpen = (lane: string, fam: string) => openFams.value.has(`${lane}:${fam}`)
-function toggleFam (lane: string, fam: string) {
-  const k = `${lane}:${fam}`
-  const next = new Set(openFams.value)
-  if (!next.delete(k)) next.add(k)
-  openFams.value = next
-}
-// A column's cards: families folded, an open one followed by its bases.
-type LaneItem = { kind: 'base', base: string, inFam: boolean } | { kind: 'family', family: Family, bases: string[] }
-function laneItems (lane: { key: string, bases: string[] }): LaneItem[] {
-  return foldFamilies(lane.bases, b => familyOf(b, info(b).icon)).flatMap((r): LaneItem[] => r.kind === 'base'
-    ? [{ kind: 'base', base: r.base, inFam: false }]
-    : [r, ...(famOpen(lane.key, r.family.id) ? r.bases.map(base => ({ kind: 'base' as const, base, inFam: true })) : [])])
-}
-function onDragStart (e: DragEvent, b: string, from: string) {
-  onDragStartSet(e, dragSet(picked.value, b), from)
-}
-function onDragStartSet (e: DragEvent, bases: string[], from: string) {
-  hideTip()
-  drag.value = { bases, from }
-  if (!e.dataTransfer) return
-  e.dataTransfer.effectAllowed = 'move'
-  // Not text/plain: dropped on a text box it would type the names in.
-  e.dataTransfer.setData('application/x-woke-bases', bases.join('\n'))
-  if (bases.length > 1) {
-    // A count, not the one card under the pointer.
-    const ghost = document.createElement('div')
-    ghost.textContent = `${bases.length} bases`
-    ghost.className = useCss.dragGhost
-    document.body.appendChild(ghost)
-    e.dataTransfer.setDragImage(ghost, 12, 12)
-    setTimeout(() => { ghost.remove() }, 0)
-  }
-}
-function onDragEnd () {
-  drag.value = null
-  dropOver.value = null
-}
-function onDragOver (e: DragEvent, to: string) {
-  if (!drag.value || !canDrop(drag.value.from, to)) return
-  e.preventDefault()
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-  dropOver.value = to
-}
-function onDragLeave (e: DragEvent, to: string) {
-  const into = e.relatedTarget as Node | null
-  if (into && (e.currentTarget as HTMLElement).contains(into)) return
-  if (dropOver.value === to) dropOver.value = null
-}
-function onDrop (e: DragEvent, to: string) {
-  const d = drag.value
-  onDragEnd()
-  if (!d) return
-  const moves = dropMoves(d.from, to)
-  if (!moves.length) return
-  e.preventDefault()
-  change(x => { for (const m of moves) applyMove(x, m, d.bases) })
-  picked.value = picked.value.filter(b => !d.bases.includes(b))
-  lastPick = null
-}
-function laneDragClass (key: string): string[] {
-  if (!drag.value) return []
-  if (dropOver.value === key) return [useCss.laneOver]
-  return canDrop(drag.value.from, key) ? [useCss.laneCan] : key === drag.value.from ? [] : [useCss.laneNo]
-}
-
-// Armour your build doesn't wear (by defence) and weapons it doesn't use.
-const offBuild = computed(() => {
-  const own = build.value.map(info)
-  const wears = new Set(own.filter(i => i.defence).map(i => i.defence))
-  const weapons = new Set(own.filter(i => i.slot && ['1H', '2H', 'Caster', 'Bow'].includes(i.slot)).map(i => i.slot))
-  if (!wears.size && !weapons.size) return []
-  return universe.value.filter(b => {
-    if (lists.value.never.includes(b) || build.value.includes(b)) return false
-    const i = info(b)
-    if (wears.size && i.defence && !wears.has(i.defence)) return true
-    if (weapons.size && i.slot && ['1H', '2H', 'Caster', 'Bow'].includes(i.slot) && !weapons.has(i.slot)) return true
-    return false
-  })
-})
-function neverOffBuild () {
-  const bases = offBuild.value
-  change(x => { for (const b of bases) x.moves[b] = 'never' })
-}
-
-// Your own base ranks from Rare gear's test drops (flasks and tinctures have their own pages).
-const isGearRank = (n: string) => !/ (Flask|Tincture)$/.test(n)
-const OWN_RANK_TEXT: Record<string, string> = { x1: 'X1', x2: 'X2', r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', r0: 'Rank –', rj: "Don't care" }
-const ownRanks = computed(() => Object.entries(props.config.presets.weights.ranks ?? {}).filter(([n]) => isGearRank(n)).map(([name, to]) => ({ name, to: to as string })).sort((x, y) => x.name.localeCompare(y.name)))
-function dropOwnRank (name: string) {
-  props.config.presets.weights.ranks = Object.fromEntries(Object.entries(props.config.presets.weights.ranks).filter(([n]) => n !== name))
-}
 </script>
 
 <style module>
-.ownRanks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
-.ownRank { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--w-text-scale, 1)); background: var(--w-panel-2); border-radius: var(--w-r-sm); padding: 0 2px 0 6px; }
-.ownRank button, .ownReset { padding: 0 3px; border: 0; background: none; cursor: pointer; color: var(--w-faint); font-size: calc(11px * var(--w-text-scale, 1)); }
-.ownRank button:hover, .ownReset:hover { color: var(--w-text); }
 .wrap {
   max-height: min(40rem, calc(76vh / var(--w-ui-scale, 1)));
   /* Fills the window once it's resized (WPanel's data-w-sized). */
@@ -1080,127 +770,4 @@ function dropOwnRank (name: string) {
 }
 .dropWhy:hover { color: #f3d48a; text-decoration: underline; }
 .dropWhy i { font-size: 0.8em; opacity: 0.7; }
-.kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
-.kindGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.kindGroupHead {
-  align-self: flex-start;
-  font-size: var(--w-fs-xs, 11px);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--w-text-dim);
-  background: transparent;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 1.9rem;
-  padding: 0 7px 0 3px;
-  font-size: var(--w-fs-xs, 12px);
-  border-radius: var(--w-r-sm);
-  border: 1px solid var(--w-border);
-  background: rgb(0 0 0 / 20%);
-  color: var(--w-text-dim);
-  cursor: pointer;
-}
-.kind:hover { color: var(--w-text); border-color: var(--w-text-dim); }
-.kindOn { border-color: #e0b860; background: rgb(224 184 96 / 16%); color: #f3d48a; }
-.kindIcon { width: 22px; height: 22px; object-fit: contain; }
-.defDot { width: 9px; height: 9px; border-radius: 50%; margin-left: 3px; }
-.selBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel-2);
-  border: 1px solid var(--w-accent, #e0b860);
-}
-.lanes {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
-}
-.lane {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 6px;
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel-2);
-}
-.buildLane { outline: 1px solid var(--w-accent, #e0b860); }
-.laneHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: var(--w-fs-xs, 12px);
-  font-weight: 600;
-}
-.laneBody {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 22rem;
-}
-.base {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 4px;
-  text-align: left;
-  font-size: var(--w-fs-xs, 11px);
-  border-radius: var(--w-r-sm);
-  border: 1px solid transparent;
-  background: var(--w-panel);
-  color: var(--w-text);
-  cursor: pointer;
-}
-.base:hover { border-color: var(--w-border); }
-.picked { border-color: var(--w-accent, #e0b860); background: rgb(224 184 96 / 14%); }
-.dragging { opacity: 0.45; }
-.famRow { border-color: var(--w-line); background: var(--w-panel-2); }
-.famRow:focus-visible { outline: 2px solid var(--w-accent, #e0b860); }
-.famMember { margin-left: 10px; }
-.laneCan { outline: 1px dashed rgb(224 184 96 / 55%); }
-.laneOver { outline: 2px solid var(--w-accent, #e0b860); background: rgb(224 184 96 / 12%); }
-.laneNo { opacity: 0.5; }
-.dragGhost {
-  position: fixed;
-  top: -100px;
-  left: 0;
-  padding: 3px 8px;
-  border: 1px solid var(--w-accent, #e0b860);
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel, #1a1714);
-  color: var(--w-text, #e8dcc0);
-  font-size: var(--w-fs-xs);
-}
-.icon {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-  flex: none;
-}
-.baseText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 </style>

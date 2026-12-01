@@ -38,6 +38,15 @@ itemBases["Two-Stone Ring"] = {
 }
 itemBases["Two-Stone Ring"] = {
 \timplicit = "+(12-16)% to Cold and Lightning Resistances",
+}
+itemBases["Two-Toned Boots (Armour/Evasion)"] = {
+\timplicit = "+(16-20)% to Fire and Cold Resistances",
+}
+itemBases["Two-Toned Boots (Evasion/Energy Shield)"] = {
+\timplicit = "+(16-20)% to Cold and Lightning Resistances",
+}
+itemBases["Cobra Talisman"] = {
+\tenchant = "+1 to Maximum Frenzy Charges",
 }`
 
 describe('base extras', () => {
@@ -57,8 +66,13 @@ describe('base extras', () => {
   it('skips a hidden legacy copy of a name', () => {
     expect(out['Blunt Arrow Quiver'].im).toEqual(['Adds (7-9) to (13-16) Physical Damage to Attacks'])
   })
-  it('gives no implicit to a name several bases share', () => {
-    expect(out['Two-Stone Ring']).toBeUndefined()
+  // Base ranks' tooltips (Guy, 2026-12-01): every base shows its implicits.
+  it('lists each implicit of a name several bases share', () => {
+    expect(out['Two-Stone Ring']).toEqual({ iv: [['+(12-16)% to Fire and Lightning Resistances'], ['+(12-16)% to Cold and Lightning Resistances']] })
+    expect(out['Two-Toned Boots'].iv).toEqual([['+(16-20)% to Fire and Cold Resistances'], ['+(16-20)% to Cold and Lightning Resistances']])
+  })
+  it("reads a talisman's enchant", () => {
+    expect(out['Cobra Talisman']).toEqual({ en: ['+1 to Maximum Frenzy Charges'] })
   })
 })
 
