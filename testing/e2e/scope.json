@@ -480,6 +480,12 @@
    "renderer/src/web/woke/price-insight/",
    "testing/fake-host/"
   ],
+  "price-check-unid-guess-poe2.spec.ts": [
+   "main/src/woke/unid-art-match.ts",
+   "main/src/woke/unid-art.ts",
+   "renderer/src/web/price-check/unidentified-resolver/",
+   "renderer/src/web/woke/search/poe2/unid.ts"
+  ],
   "price-check-unique-by-name.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
