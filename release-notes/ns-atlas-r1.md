@@ -1,1 +1,1 @@
-- Loot filter: the atlas-only bases (Spiked, Gripped and Fingerless Silk Gloves, Two-Toned Boots, Vanguard Belt, Bone Helmet, Marble and Blue Pearl Amulet, Steel and Cerulean Ring, Convoking Wand, Jewelled Foil) are Rank 1 bases now, so rares on them score one step higher.
+- Loot filter: the atlas-only bases (Spiked, Gripped and Fingerless Silk Gloves, Two-Toned and Fugitive Boots, Vanguard Belt, Bone Helmet, Marble and Blue Pearl Amulet, Steel and Cerulean Ring, Convoking Wand, Jewelled Foil) are Rank 1 bases now, so rares on them score one step higher.
