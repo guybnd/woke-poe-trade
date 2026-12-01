@@ -675,7 +675,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // What the game has selected (production_Config.ini).
   const gameFilter = shallowRef<{ name: string | null, loaded: boolean | null }>({ name: null, loaded: null })
 
-
   // A profile switch is under way (switchProfile): strictness waits.
   const switching = ref(false)
   // Switches strictness and saves. Returns Undo, or null if nothing was saved.
