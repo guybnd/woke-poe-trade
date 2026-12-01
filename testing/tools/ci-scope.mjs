@@ -2,7 +2,7 @@
 // on stdin): the overlay specs (testing/e2e/scope.json) and the renderer files
 // whose unit tests to run (vitest related). "all" when a change reaches
 // shared code. Master and releases run everything and never ask this.
-//   git diff --name-only origin/master... | node testing/tools/ci-scope.mjs
+//   git diff --name-only origin/master... | node testing/tools/ci-scope.mjs [--base master-scope.json]
 // prints {"e2e": "all" | ["a.spec.ts", ...], "unit": "all" | ["src/x.ts", ...]}
 // with unit paths relative to renderer/, as vitest there takes them.
 import fs from 'fs'
@@ -20,22 +20,47 @@ export const SCANS = [
   'test/woke/panel-opacity.test.ts', 'test/woke/readme.test.ts', 'test/woke/text-scale.test.ts'
 ]
 
-// Changes no test can see. README.md is read by readme.test.ts.
-const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /^testing\/e2e\/demo-record/]
+// Changes no test can see (docs, .gitignore files). README.md is read by readme.test.ts.
+const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /^testing\/e2e\/demo-record/, /(^|\/)\.gitignore$/]
 
-export function scope (files, scopeDoc = SCOPE) {
+export function scope (files, scopeDoc = SCOPE, baseDoc = null) {
   files = files.map(f => f.trim().replace(/\\/g, '/')).filter(f => f && !IGNORED.some(r => r.test(f)))
-  return { e2e: e2eScope(files, scopeDoc), unit: unitScope(files) }
+  return { e2e: e2eScope(files, scopeDoc, baseDoc), unit: unitScope(files) }
 }
 
-function e2eScope (files, doc) {
+// PoE 2-only code and data: a poe2 folder anywhere in the path, or a file
+// named poe2-*, build-poe2-* or refresh-poe2-*. When the spec map doesn't
+// list such a file, it runs the PoE 2 specs (every spec with poe2 in its
+// name) instead of everything. The smoke set still starts the app.
+export function isPoe2Path (f) {
+  const segs = f.split('/')
+  const file = segs.pop()
+  return segs.some(s => /^poe2([-.]|$)/.test(s)) || /^((build|refresh)-)?poe2[-.]/.test(file)
+}
+
+function e2eScope (files, doc, baseDoc) {
   const picked = new Set()
   for (const f of files) {
     // Unit tests and main's own tests (run with the OCR job in full) touch nothing the overlay runs.
     if (/^renderer\/test\/|^testing\/main\/|^testing\/vision\//.test(f) || f === 'README.md') continue
     const spec = /^testing\/e2e\/([^/]+\.spec\.ts)$/.exec(f)
     if (spec) { picked.add(spec[1]); continue }
+    // The spec map itself: the specs whose paths changed against master's
+    // copy (the base). Without the base, everything.
+    if (f === 'testing/e2e/scope.json') {
+      if (!baseDoc?.specs) return 'all'
+      for (const [s, paths] of Object.entries(doc.specs)) {
+        if (JSON.stringify(paths) !== JSON.stringify(baseDoc.specs[s])) picked.add(s)
+      }
+      // A changed smoke set: its specs run (they're added below once anything is picked).
+      if (JSON.stringify(doc.smoke) !== JSON.stringify(baseDoc.smoke)) for (const s of doc.smoke) picked.add(s)
+      continue
+    }
     const specs = Object.entries(doc.specs).filter(([, paths]) => paths.some(p => p.endsWith('/') ? f.startsWith(p) : f === p))
+    if (!specs.length && isPoe2Path(f)) {
+      for (const s of Object.keys(doc.specs)) if (/poe2/.test(s)) picked.add(s)
+      continue
+    }
     if (!specs.length) return 'all'
     for (const [s] of specs) picked.add(s)
   }
@@ -62,5 +87,10 @@ function unitScope (files) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const input = fs.readFileSync(0, 'utf8')
-  console.log(JSON.stringify(scope(input.split('\n'))))
+  // --base <file>: master's scope.json, so a change to the map runs only the
+  // specs it touched. A missing or broken copy just runs everything for it.
+  const at = process.argv.indexOf('--base')
+  let base = null
+  if (at > 1) try { base = JSON.parse(fs.readFileSync(process.argv[at + 1], 'utf8')) } catch {}
+  console.log(JSON.stringify(scope(input.split('\n'), SCOPE, base)))
 }

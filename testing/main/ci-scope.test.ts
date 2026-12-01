@@ -62,13 +62,36 @@ describe('a pull request', () => {
   })
 
   it('docs alone run nothing; the README runs the test of its module table', () => {
-    expect(scope(['docs/index.md', 'CHANGELOG.md'])).toEqual({ e2e: [], unit: [] })
+    expect(scope(['docs/index.md', 'CHANGELOG.md', 'renderer/.gitignore'])).toEqual({ e2e: [], unit: [] })
     expect(scope(['README.md'])).toEqual({ e2e: [], unit: ['test/woke/readme.test.ts'] })
   })
 
   it('a parser change runs the specs that copy items', () => {
     const r = scope(['renderer/src/parser/Parser.ts'])
     for (const s of ['loot-filter-weights.spec.ts', 'death-recap.spec.ts', 'map-mods-tabs.spec.ts', 'text-size.spec.ts']) expect(r.e2e).toContain(s)
+  })
+
+  it('PoE 2-only files the map does not list run the PoE 2 specs, not everything', () => {
+    const poe2 = SPECS.filter(s => s.includes('poe2'))
+    for (const f of ['renderer/public/data/poe2/expedition-mods.json', 'renderer/scripts/build-poe2-expedition-mods.mjs', 'testing/fixtures/poe2/LogbookOcean.txt', 'main/src/woke/poe2/neversink.ts']) {
+      const r = scope([f]).e2e as string[]
+      expect(r).toEqual([...new Set([...poe2, ...DOC.smoke])].sort())
+    }
+    // A PoE 2 file in a folder the map lists keeps that folder's specs.
+    expect(scope(['renderer/src/web/price-check/trade/poe2-trade.ts']).e2e).toContain('price-check.spec.ts')
+    // Shared code next to PoE 2 code still runs everything.
+    expect(scope(['renderer/src/web/woke/ui/small-unit.ts', 'renderer/public/data/poe2/trials.json']).e2e).toBe('all')
+    expect(scope(['renderer/src/web/woke/poe2ish.ts']).e2e).toBe('all')
+  })
+
+  it('a change to the spec map runs the specs it touched, given master\'s copy', () => {
+    const base = JSON.parse(JSON.stringify(DOC))
+    delete base.specs['poe2-search-trials.spec.ts']
+    base.specs['trade.spec.ts'] = ['renderer/src/web/woke/trade/old.ts']
+    expect(scope(['testing/e2e/scope.json'], DOC, base).e2e).toEqual(['in-game.spec.ts', 'poe2-search-trials.spec.ts', 'toolkit.spec.ts', 'trade.spec.ts'])
+    expect(scope(['testing/e2e/scope.json'], DOC, DOC).e2e).toEqual([])
+    expect(scope(['testing/e2e/scope.json'], DOC, { ...DOC, smoke: ['toolkit.spec.ts'] }).e2e).toEqual(['in-game.spec.ts', 'toolkit.spec.ts'])
+    expect(scope(['testing/e2e/scope.json']).e2e).toBe('all')
   })
 
   it('price check code runs the price check specs', () => {
