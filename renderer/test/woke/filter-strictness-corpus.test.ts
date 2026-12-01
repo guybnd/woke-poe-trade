@@ -162,7 +162,7 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
       write(items.map((it, i) => {
         const got = shownAt(rows[i])
         if (it.now == null) return { ...it, show: got }
-        const rest = { ...it, now: got }
+        const rest: LevelItem = { ...it, now: got }
         if (got === it.show) { delete rest.now; delete rest.why }
         return rest
       }))
