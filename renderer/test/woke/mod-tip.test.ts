@@ -73,7 +73,7 @@ describe('mod row tooltip', () => {
 
   it('opens the tier table at once over the tier label', async () => {
     const shown: Array<{ mine?: number }> = []
-    vi.doMock('@/web/woke/ui/tooltip/tooltip', () => ({ showTipAt: (_el: unknown, c: { mine?: number }) => { shown.push(c) }, hideTip: () => {} }))
+    vi.doMock('@/web/woke/ui/tooltip/tooltip', () => ({ tip: { value: null }, showTipAt: (_el: unknown, c: { mine?: number }) => { shown.push(c) }, hideTip: () => {} }))
     const real = globalThis.fetch
     vi.stubGlobal('fetch', async (url: string) => new Response(file(String(url).replace(/^.*data\//, ''))))
     try {

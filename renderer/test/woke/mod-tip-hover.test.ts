@@ -5,7 +5,9 @@ import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 
 const shown: unknown[] = []
-vi.mock('@/web/woke/ui/tooltip/tooltip', () => ({ showTipAt: (_el: unknown, c: unknown) => { shown.push(c) }, hideTip: () => {} }))
+const tip: { value: { content: unknown } | null } = { value: null }
+let hides = 0
+vi.mock('@/web/woke/ui/tooltip/tooltip', () => ({ tip, showTipAt: (_el: unknown, c: unknown) => { shown.push(c); tip.value = { content: c } }, hideTip: () => { hides++; tip.value = null } }))
 vi.mock('@/web/woke/price-insight/mod-tip', () => ({ modTipFor: async () => ({ kind: 'mod', steps: [], mine: 2 }), warmModTip: () => {} }))
 vi.mock('vue', async (orig) => ({ ...(await orig<typeof import('vue')>()), onBeforeUnmount: () => {} }))
 
@@ -17,7 +19,7 @@ const el = { isConnected: true, matches: () => true } as unknown as HTMLElement
 const ev = { currentTarget: el } as unknown as MouseEvent
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
 
-afterEach(() => { shown.length = 0; vi.useRealTimers() })
+afterEach(() => { shown.length = 0; tip.value = null; hides = 0; vi.useRealTimers() })
 
 describe('mod row tier table hover', () => {
   it('opens at once over the tier label', async () => {
@@ -61,5 +63,17 @@ describe('mod row tier table hover', () => {
     await vi.dynamicImportSettled()
     await flush()
     expect(shown).toHaveLength(2)
+  })
+  it("leaves a tooltip another row opened after it, such as a listing's", async () => {
+    vi.useFakeTimers()
+    const h = useModTipHover(() => ({ item, filter }))
+    h.enterNow(ev)
+    await vi.dynamicImportSettled()
+    await flush()
+    h.leave()
+    tip.value = { content: { kind: 'item' } }
+    await vi.advanceTimersByTimeAsync(10)
+    expect(hides).toBe(0)
+    expect(tip.value).not.toBeNull()
   })
 })

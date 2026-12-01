@@ -28,7 +28,11 @@ export function poe2TierData (tiers: Poe2ModTiers): TierData {
   const { texts, words, classes } = tiers.file
   const rows: TierData['classes'] = {}
   for (const [kind, c] of Object.entries(classes)) {
-    rows[kind] = c.mods.map(m => [m[3], words[m[1]], m[0], m[2]])
+    rows[kind] = [
+      ...c.mods.map((m): TierData['classes'][string][number] => [m[3], words[m[1]], m[0], m[2]]),
+      // Desecrated (Abyss) mods have tiers of their own, a ladder apart.
+      ...(c.desecrated ?? []).map((m): TierData['classes'][string][number] => [m[3], `desecrated:${words[m[1]]}`, m[0], m[2]])
+    ]
   }
   out = {
     texts,

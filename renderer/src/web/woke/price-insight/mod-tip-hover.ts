@@ -6,7 +6,8 @@ import { onBeforeUnmount } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { hideTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
+import { hideTip, showTipAt, tip } from '@/web/woke/ui/tooltip/tooltip'
+import type { TipContent } from '@/web/woke/ui/tooltip/tooltip'
 
 /** A row that may have tiers: one rolled mod, not a property or a mercenary's gem. */
 export function mayHaveTiers (f: StatFilter): boolean {
@@ -31,6 +32,9 @@ export function useModTipHover (get: () => { item?: ParsedItem, filter: StatFilt
   if (first.item && mayHaveTiers(first.filter)) warmSoon()
   let timer: ReturnType<typeof setTimeout> | undefined
   let on = false
+  // The table this row showed: a later tooltip (a listing's, after the deferred
+  // hide below) is another's, and stays.
+  let shown: TipContent | null = null
   // Each hover gets a number, so a slow answer for an old hover never shows.
   let seq = 0
   // Leaving waits a tick to hide, so sliding from the tier label onto the text
@@ -39,7 +43,7 @@ export function useModTipHover (get: () => { item?: ParsedItem, filter: StatFilt
   function hideNow () {
     clearTimeout(hiding)
     hiding = undefined
-    if (on) { on = false; hideTip() }
+    if (on) { on = false; if (tip.value?.content === shown) hideTip() }
   }
   function open (el: HTMLElement, delay: number) {
     const { item, filter } = get()
@@ -55,6 +59,7 @@ export function useModTipHover (get: () => { item?: ParsedItem, filter: StatFilt
         .then(content => {
           if (mine !== seq || !content || !el.isConnected || !el.matches(':hover')) return
           on = true
+          shown = content
           showTipAt(el, content)
         })
         // No data or a stale chunk after an update: no tooltip, as before.
