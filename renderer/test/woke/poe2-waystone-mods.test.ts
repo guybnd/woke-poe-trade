@@ -132,6 +132,9 @@ describe('Ctrl+Space', () => {
     expect(plan[0].sub).toMatch(/^At least 2 of \d+ ticked mods$/)
     expect(plan[0].actions[0]).toMatchObject({ label: 'Copy stash search' })
     expect(look('waystone planner', ctx)[0].name).toBe('Waystone planner: Item Rarity')
+    expect(look('waystone planner monster rarity', ctx)[0].name).toBe('Waystone planner: Monster Rarity')
+    // Waystone Drop Chance has 20+ mods: the default ticks still give a stash search.
+    expect(look('waystone planner waystones', ctx)[0].actions[0]).toMatchObject({ label: 'Copy stash search' })
     // Plain searches stay clean.
     expect(look('chaos orb', ctx)).toEqual([])
     expect(look('fire', ctx)).toEqual([])

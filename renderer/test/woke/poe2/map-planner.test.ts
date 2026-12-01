@@ -4,10 +4,10 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_POE2_PLANNER, POE2_DEFAULT_TICKS, POE2_PLAN_GOALS, isTicked, statLookups, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2PlanTradeQuery, poe2RatedAvoid, poe2Ticks
+  DEFAULT_POE2_PLANNER, POE2_DEFAULT_TICKS, POE2_PLAN_GOALS, hasTotal, isTicked, statLookups, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2PlanTradeQuery, poe2RatedAvoid, poe2Ticks
 } from '@/web/woke/map-mods/poe2/planner'
 import type { Poe2PlannerState } from '@/web/woke/map-mods/poe2/planner'
-import { matchMods, modLines } from '@/web/woke/map-mods/poe2/waystone-rules'
+import { REWARD_WORD, matchMods, modLines } from '@/web/woke/map-mods/poe2/waystone-rules'
 import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/waystone-mods.json'), 'utf8')) as WaystoneData
@@ -102,6 +102,28 @@ describe('PoE 2 waystone planner', () => {
       }
     }
     expect(checked).toBe(24)
+  })
+
+  it('names Monster Rarity as the 0.5 tooltip does and gives it a total', () => {
+    expect(REWARD_WORD.magicRare).toBe('Monster Rarity')
+    expect(hasTotal('magicRare')).toBe(true)
+    const rows = poe2PlanRows(mods, 'magicRare').slice(0, 2)
+    const ticked = new Set(rows.map(r => r.key))
+    const term = (total: number) => {
+      const s = poe2PlanStashSearch(rows, ticked, state({ goal: 'magicRare', need: 1, total }), universe)
+      expect(s.tooLong).toBe(false)
+      return new RegExp(s.text.match(/"(\(ster rarity[^"]*)"/)![1], 'i')
+    }
+    // RareWaystoneT15Corrupted: "Monster Rarity: +23% (augmented)", "Item Rarity: +56%".
+    const raw = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/RareWaystoneT15Corrupted.txt'), 'utf8')
+    expect(term(20).test(raw)).toBe(true)
+    expect(term(30).test(raw)).toBe(false)
+    expect(term(30).test('Item Rarity: +56%')).toBe(false)
+    // An older copy with the two lines: the rare one counts.
+    expect(term(20).test('Magic Monsters: +40%\nRare Monsters: +25%')).toBe(true)
+    expect(term(30).test('Magic Monsters: +40%\nRare Monsters: +25%')).toBe(false)
+    const q = poe2PlanTradeQuery(rows, ticked, state({ goal: 'magicRare', need: 1, total: 20, tier: 0 }), statOf)!
+    expect(q.filters.map_filters?.filters).toEqual({ map_rare_monsters: { min: 20 } })
   })
 
   it('says why the counts cannot be met', () => {

@@ -127,12 +127,14 @@ export function poe2PlanProblem (rows: Poe2PlanRow[], ticked: Set<string>, state
   return null
 }
 
-// The tooltip line each goal's total is on ("Item Rarity: +80%"). Magic and
-// rare monsters are two lines: no total.
+// The tooltip line each goal's total is on ("Item Rarity: +80%"). Monster
+// Rarity is "Monster Rarity: +23%" on 0.5 waystones; older copies had "Magic
+// Monsters" and "Rare Monsters" lines, and the rare one stands in for it.
 const TOTAL_PREFIX: Partial<Record<Poe2PlanGoal, string>> = {
   rarity: 'em rarity: \\+',
   pack: 'ck size: \\+',
-  waystones: 'op chance: \\+'
+  waystones: 'op chance: \\+',
+  magicRare: '(ster rarity|re monsters): \\+'
 }
 export const hasTotal = (goal: Poe2PlanGoal) => goal in TOTAL_PREFIX
 
@@ -195,7 +197,8 @@ function stashSearchAt (minToken: number, rows: Poe2PlanRow[], ticked: Set<strin
 }
 
 // PoE 2 trade's waystone filters for each goal's total.
-const TOTAL_FILTER: Partial<Record<Poe2PlanGoal, string>> = { rarity: 'map_iir', pack: 'map_packsize', waystones: 'map_bonus' }
+// The site's "Monster Rarity" is map_rare_monsters, as in the price check.
+const TOTAL_FILTER: Partial<Record<Poe2PlanGoal, string>> = { rarity: 'map_iir', pack: 'map_packsize', waystones: 'map_bonus', magicRare: 'map_rare_monsters' }
 const MAX_TRADE_FILTERS = 35
 
 // A mod's trade stat: `statOf` reads PoE 2's stat data ("explicit.stat_…", or

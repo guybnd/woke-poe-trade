@@ -29,10 +29,10 @@ const MAX_ROWS = 24
 const MAX_CARDS = 3
 
 const REWARD_QUERY: Array<[RegExp, RewardKey]> = [
+  [/monsters? rarity|magic|rares?/, 'magicRare'],
   [/rarity/, 'rarity'],
   [/pack/, 'pack'],
   [/waystones?|maps?/, 'waystones'],
-  [/magic|rares?/, 'magicRare'],
   [/effectiveness|harder/, 'effect']
 ]
 const WAYSTONE_WORDS = /\bwaystones?\b|\bmaps?\b/
