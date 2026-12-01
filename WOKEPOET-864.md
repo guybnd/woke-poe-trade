@@ -3,14 +3,14 @@ id: WOKEPOET-864
 title: >-
   PoE 2 loot filter: Gear, Weights, Charms, Preview, Style editor, Always on
   pages
-status: Todo
+status: In Progress
 priority: Medium
 effort: XL
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -37,7 +37,29 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-01T14:16:34.472Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T14:37:33.609Z'
+    comment: >-
+      PR 1/3 merged: https://github.com/guybnd/woke-poe-trade/pull/1357 (Preview
+      page, Style page, step Style editor). PR 2 (Charms + Always on) in
+      testing, PR 3 (Gear + Weights) next.
+    id: a-2026-12-01t14-37-33-609z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-01T14:37:39.612Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-01t14-37-39-612z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-01T14:37:39.612Z'
 needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-01T14:37:39.612Z'
+  expiresAt: '2026-12-01T15:07:39.612Z'
 ---
 Overnight project (pick page VKhLvZkvJZ9LaFaumQh6Y6, choice/lf-editor, recommended A built while Guy sleeps).
 
