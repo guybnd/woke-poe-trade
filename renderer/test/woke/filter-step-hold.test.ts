@@ -174,13 +174,14 @@ describe('sticky steps', () => {
   })
 
   // PoE 2's filter (loot-filter/poe2) is its own widget with its own price
-  // ruler: sticky steps are PoE 1's filter only and must not reach it.
+  // ruler: PoE 1's sticky steps must not reach it (its own filter has its
+  // own, shadow/step-hold2.ts).
   it('PoE 2 filter stays on its own price ruler', () => {
     const dir = join(__dirname, '../../src/web/woke/loot-filter/poe2')
     for (const f of readdirSync(dir, { recursive: true }) as string[]) {
       if (!/\.(ts|vue)$/.test(f)) continue
       const text = readFileSync(join(dir, f), 'utf8')
-      expect(text, f).not.toMatch(/step-hold|from '\.\.\/compose'|from '\.\.\/currency-weights'/)
+      expect(text, f).not.toMatch(/\/step-hold'|from '\.\.\/compose'|from '\.\.\/currency-weights'/)
     }
   })
 })
