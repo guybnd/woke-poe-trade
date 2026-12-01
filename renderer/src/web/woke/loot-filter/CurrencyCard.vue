@@ -129,6 +129,7 @@ import LookBox from './LookBox.vue'
 import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
+import { withHold } from './step-hold'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
@@ -228,7 +229,7 @@ const raw = computed<CurrencyItem | null>(() => {
   if (!doc || !lookup) return null
   loadCardFacts()
   loadOwnTables()
-  const all = currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.gem ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, clusterPricesFor(props.store.prices.currentLeague.value))
+  const all = withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.gem ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, clusterPricesFor(props.store.prices.currentLeague.value)), props.store.stepHold.value)
   if (!props.gem) {
     const hit = itemFor(all, props.name, props.rule)
     const row = (hit && !wrongRarity(hit) ? hit : null) ?? rowFor(all) ?? null

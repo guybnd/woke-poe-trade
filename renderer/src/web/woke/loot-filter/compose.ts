@@ -30,14 +30,16 @@ import type { ClusterPrice } from './cluster-prices'
 import type { BaseRename } from './gem-bases'
 import { applyWeights, filterBases, loudAt, stepOf, withLine } from './weights'
 import type { IdGroup } from './id-mods'
-import { applyCurrency, recipeStep, scaled, shownLevel, startCapped, withStart } from './currency-weights'
+import { applyCurrency, recipeStep, scaled, shownLevel, stacksFor, startCapped, withStart } from './currency-weights'
 import { levellingGearBlocks, questlikeBlocks, retireNeverSinkLevelling } from './levelling-gear'
 import { lvConds } from './levelling'
 import { applyMapFloor, applyMapLooks } from './map-floor'
 import type { CardFacts } from './card-classes'
 import type { GemLine } from './gem-classes'
 import type { OwnTables } from './own-lists'
-import type { CurrencyItem } from './currency-weights'
+import type { CurrencyItem, CurrencySettings } from './currency-weights'
+import { holdSteps } from './step-hold'
+import type { StepHold } from './step-hold'
 import type { BaseRow } from './weights'
 
 // The safety net's rule names (safetyBlocks): items, uniques, stacks20...
@@ -83,6 +85,9 @@ export interface ComposeInput {
   // Write onto our own skeleton (own-base.ts) instead of NeverSink's file,
   // at the strictness NeverSink's file has (NeverSink retirement M3).
   ownBase?: boolean
+  // Sticky steps (step-hold.ts): the prices items counted at last time, for
+  // this league. Absent: prices step as they are (tests, before it's read).
+  stepHold?: { hold: StepHold | null, league: string, now: number } | null
   // League start mode's cap (league-start.ts), or null when it's off.
   startCap?: number | null
 }
@@ -115,6 +120,8 @@ export interface Composed {
   currencyRules: number
   currencyChars: number
   currencyItems: CurrencyItem[]
+  // What sticky steps counted each item at in this build (null: not run).
+  stepHold: StepHold | null
 }
 
 // One name the game doesn't know in a BaseType list and it refuses the whole
@@ -157,7 +164,14 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // its step; off or under the line, it has no rule and the rest decides.
   const level = shownLevel(migrated.currency, next.strictness)
   const cur = { ...migrated.currency, items: { ...migrated.currency.items, ...specialCaseEdits(cfg.presets.weights, migrated.currency.items, level) } }
-  const currency = applyCurrency(next, cur, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices)
+  let stepHold: StepHold | null = null
+  const sh = cfg.stepHold
+  const adjust = sh ? (items: CurrencyItem[], eff: CurrencySettings) => {
+    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now)
+    stepHold = r.next
+    return r.items
+  } : undefined
+  const currency = applyCurrency(next, cur, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices, adjust)
   // Maps under the Loot tab's tier slider hide.
   applyMapFloor(next, migrated.currency)
   applyMapLooks(next, migrated.currency)
@@ -264,7 +278,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // BaseType list and the game refuses to load the whole filter.
   renameBases(next, renameBase)
   dropUnknownBases(next, cfg.own)
-  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [] }
+  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold }
 }
 
 // Each special row's step from its points on the Gear line at this level.

@@ -1,0 +1,145 @@
+// Sticky steps (Guy's pick A, 2026-12-01, WOKEPOET-858): an item the Loot
+// tab steps by its price only changes step once its price has cleared the
+// step's line by 20% going up or 50% going down, and stayed past it for
+// about a day. A price wobbling around a line then never flips the item's
+// look from one poe.ninja refresh to the next.
+//
+// It works on the price each item counts at (`p`, before your bias): while a
+// new price would put the item on other steps, but hasn't cleared the line
+// by the buffer or hasn't held a day, the item keeps counting at the price it
+// had. A move that stays within the same steps just takes the new price.
+// The buffers are the ones the old NeverSink re-tier used (economy.ts
+// planRetier). Fake poe.ninja prices are already held before this
+// (shared/price-trust.ts); this is about real prices sitting on a line.
+//
+// Your own changes always apply at once: a price, step, bias or Collecting
+// you set, a unique you leave out of an average (the key changes), and
+// Strictness or a ruler (the steps are worked out again from the held price;
+// a level where both prices share a step shows today's but keeps the hold).
+// Guesses (est.) and rows with no price aren't held.
+import type { CurrencyItem } from './currency-weights'
+import type { CurrencySettings, ItemEdit } from './currency-settings'
+
+// The steps an item gets at a price (currency-weights.ts stacksFor), passed
+// in so this file stays out of that one's imports.
+export type StepsOf = (it: CurrencyItem, cfg: CurrencySettings) => ReadonlyArray<number | null>
+
+export const HOLD_UP = 0.2
+export const HOLD_DOWN = 0.5
+export const HOLD_MS = 24 * 3_600_000
+
+export interface StepHold {
+  league: string
+  // The reference price (chaos each, before your bias) of each item: what
+  // its steps are judged from. It only moves when a new price takes over.
+  p: Record<string, number>
+  // Since when a held item's new price has cleared the line: positive going
+  // up, negative going down (a turn the other way starts the day again).
+  s: Record<string, number>
+  // Items counting at their reference price in the last build instead of
+  // today's (what the Loot tab marks "held").
+  h?: Record<string, 1>
+}
+
+// What the Loot tab shows on a held item.
+export interface HeldInfo {
+  // poe.ninja's price now, before your bias, while the item counts at `chaos`.
+  live: number
+  // Since when the new price has cleared the line (absent: not by enough yet).
+  since?: number
+}
+
+export function holdKey (it: Pick<CurrencyItem, 'type' | 'name' | 'cat' | 'uniques'>): string {
+  // A unique base's average changes when you leave a unique out or tick a
+  // boss one in: a new key, so the new price applies at once.
+  const out = it.uniques?.filter(u => u.out || u.bossIn).map(u => u.name).sort().join(',')
+  return `${it.cat}|${it.name}${out ? `|${out}` : ''}`
+}
+
+function holdable (it: CurrencyItem): boolean {
+  return !it.est && !it.own && !it.none && !it.free && it.fixed == null && it.type !== 'gold' && it.chaos > 0
+}
+
+const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.mult ?? 1
+
+// Works out which items keep their old price. `hold` null: nothing saved yet
+// (or another league), so every item starts at today's price. Entries for
+// items not priced in this build (a price gone thin for a while, a list not
+// loaded yet) are carried over untouched, so they keep their hold.
+export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number): { items: CurrencyItem[], next: StepHold } {
+  const prev = hold && hold.league === league ? hold : null
+  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {} }
+  const seen = new Set<string>()
+  const out = items.map(it => {
+    if (!holdable(it)) return it
+    const mult = multOf(cfg.items, it.name)
+    const key = holdKey(it)
+    const live = it.chaos / mult
+    const was = prev?.p[key]
+    seen.add(key)
+    // Counts at today's price; `ref` stays what steps are judged from.
+    const take = (ref: number) => { next.p[key] = ref; return it }
+    if (was == null || !(was > 0) || was === live) return take(live)
+    const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
+    const old = steps(was)
+    // Same steps now: today's price shows. The reference only follows it
+    // once it has moved past the buffer, so a Strictness or bias that lines
+    // the two up for a while doesn't let a held item go.
+    if (steps(live) === old) return take(live > was * (1 + HOLD_UP) || live * (1 + HOLD_DOWN) < was ? live : was)
+    const up = live > was
+    const edge = up ? live / (1 + HOLD_UP) : live * (1 + HOLD_DOWN)
+    const cleared = (up ? edge > was : edge < was) && steps(edge) !== old
+    const held = (since?: number): CurrencyItem => {
+      next.p[key] = was
+      next.h![key] = 1
+      if (since != null) next.s[key] = up ? since : -since
+      return { ...it, chaos: was * mult, held: { live, ...(since != null ? { since } : {}) } }
+    }
+    if (!cleared) return held()
+    const mark = prev?.s[key]
+    const since = mark != null && (mark > 0) === up ? Math.abs(mark) : now
+    return now - since >= HOLD_MS ? take(live) : held(since)
+  })
+  for (const [key, since] of Object.entries(prev?.s ?? {})) if (!seen.has(key)) next.s[key] = since
+  return { items: out, next }
+}
+
+// The Loot tab's rows: the prices the filter counts them at (holdSteps ran
+// in the last build). Rows come without your bias; it goes on after.
+export function withHold (items: CurrencyItem[], hold: StepHold | null): CurrencyItem[] {
+  if (!hold?.h) return items
+  return items.map(it => {
+    if (!holdable(it)) return it
+    const key = holdKey(it)
+    const was = hold.p[key]
+    if (!hold.h![key] || !(was > 0)) return it
+    const since = hold.s[key]
+    return { ...it, chaos: was, held: { live: it.chaos, ...(since != null ? { since: Math.abs(since) } : {}) } }
+  })
+}
+
+export function sameHold (a: StepHold | null, b: StepHold | null): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+// Kept in <userData>/woke-docs/loot-filter/step-hold.json: a price for every
+// stepped item is too much for the settings file, which is written whole.
+export const STEP_HOLD_DOC = { collection: 'loot-filter', key: 'step-hold' } as const
+
+export function normalizeHold (x: unknown): StepHold | null {
+  if (!x || typeof x !== 'object') return null
+  const h = x as Partial<StepHold>
+  if (typeof h.league !== 'string' || !h.p || typeof h.p !== 'object') return null
+  const nums = (o: unknown, ok: (v: number) => boolean) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && ok(v))) as Record<string, number>
+  return { league: h.league, p: nums(h.p, v => v > 0), s: nums(h.s, v => v !== 0), h: nums(h.h, v => v === 1) as Record<string, 1> }
+}
+
+// The hover on a held price in the Loot tab.
+export function heldTitle (h: HeldInfo, at = new Date()): string {
+  const c = (n: number) => `${n >= 100 ? Math.round(n).toLocaleString('en-US') : +n.toPrecision(3)}c`
+  const lead = `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
+  if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for a day.`
+  const when = new Date(h.since + HOLD_MS)
+  const time = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return `${lead} Past the step's line since ${new Date(h.since).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}: it moves ${when.getDate() === at.getDate() ? 'at' : 'tomorrow at'} ${time} if it stays there.`
+}
