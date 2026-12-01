@@ -179,10 +179,10 @@
         <footer v-else-if="lookup.market && !lookup.market.unidOnly" :class="$style.strip">
           <!-- One's price from poe.ninja; with a count, what they're worth together. -->
           <WPrice bulk :chaos="lookup.market.chaos" :divine="xchgRate ?? null" />
-          <span v-if="bulkPerDivine(lookup.market.chaos, xchgRate) != null" class="w-dim">({{ formatAmount(lookup.market.chaos) }}c each)</span>
+          <span v-if="bulkPerDivine(small(lookup.market.chaos), small(xchgRate)) != null" class="w-dim">({{ formatAmount(small(lookup.market.chaos)) }}{{ smallUnit }} each)</span>
           <template v-else>
             <span class="w-dim">each</span>
-            <span v-if="lookup.market.chaos > 0 && lookup.market.chaos < 1" class="w-dim">({{ perChaos(lookup.market.chaos) }} per c)</span>
+            <span v-if="small(lookup.market.chaos) > 0 && small(lookup.market.chaos) < 1" class="w-dim">({{ perChaos(small(lookup.market.chaos)) }} per {{ smallUnit.trim() }})</span>
           </template>
           <template v-if="lookup.market.count"><span class="w-faint">·</span><WPrice :chaos="lookup.market.chaos * lookup.market.count" :divine="xchgRate ?? null" /><span class="w-dim">for {{ lookup.market.count }}</span></template>
           <span v-if="lookup.market.variant" class="w-dim">{{ lookup.market.variant }}</span>
@@ -223,6 +223,7 @@ const ListingModGroup = defineAsyncComponent(() => import('./ListingModGroup.vue
 import WDelta from '../WDelta.vue'
 import WPrice from '../WPrice.vue'
 import { agoPhrase, bulkPerDivine, formatAmount } from '../format'
+import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
 import { hideTip, hideTipOnScroll, tip } from './tooltip'
 import { useHint } from '../../shared/hints'
@@ -330,6 +331,16 @@ const modReach = computed(() => {
   if (best.tier === 1) return `Item level ${m.itemLevel}: can roll every tier`
   return `Item level ${m.itemLevel}: T${best.tier} is the best it can roll (T1 needs ${m.steps[0].level})`
 })
+// PoE 2 counts in Exalted Orbs (small-unit.ts), like WPrice beside it: the
+// "each" and "per" notes use the same unit, never chaos.
+function small (chaos: number): number
+function small (chaos: number | undefined | null): number | null
+function small (chaos: number | undefined | null): number | null {
+  if (chaos == null) return null
+  const ex = exaltChaos.value
+  return ex && ex > 0 ? chaos / ex : chaos
+}
+const smallUnit = computed(() => exaltChaos.value && exaltChaos.value > 0 ? ' ex' : 'c')
 // Cheap currency the way traders say it: 1 / price, "5.4 per c".
 const perChaos = (chaos: number) => { const n = 1 / chaos; return n >= 10 ? Math.round(n).toString() : n.toFixed(1) }
 const lookup = computed<LookupTip | null>(() => tip.value?.content.kind === 'lookup' ? tip.value.content : null)

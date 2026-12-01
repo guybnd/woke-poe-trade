@@ -74,6 +74,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-tree-by-stat': { search: 'onslaught' },
   // PoE 2: what each socketable gives in boots, priced.
   'search-socketables-poe2': { search: 'boots runes' },
+  // PoE 2: every omen by the craft it changes (no item answers for this one).
+  'search-omen-guide-poe2': { search: 'omen guide' },
   // A base with no saved price: its Price check button leads.
   'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.
