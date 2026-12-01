@@ -59,6 +59,14 @@ history:
       installed). Remaining: Guy's OK on fork approval setting + runner install,
       then one PC run check.
     id: a-2026-12-01t05-22-55-558z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T08:22:43.457Z'
+    comment: >-
+      Guy deferred the PC runner install and fork-approval change ("another
+      time"). PRs 1328 + 1330 merged; runner support stays inactive until
+      installed. Thread reminder set for 7 days.
+    id: a-2026-12-01t08-22-43-457z
 swimlane: require-input
 needsAction: null
 ---
