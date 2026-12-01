@@ -36,6 +36,8 @@ export interface SourceItem {
   quality?: number
   foulborn?: boolean
   influences?: string[]
+  fractured?: boolean
+  synthesised?: boolean
   sockets?: Array<{ group: number, sColour?: string, attr?: string }>
   enchants?: string[]
   mods?: string[]
@@ -131,6 +133,8 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
     identified: !(i.unidentified || ((rarity === 'Rare' || rarity === 'Magic' || rarity === 'Unique') && !isMap && i.frame !== 4)),
     corrupted: !!i.corrupted,
     foulborn: !!i.foulborn,
+    ...(i.fractured != null ? { fractured: i.fractured } : {}),
+    ...(i.synthesised != null ? { synthesised: i.synthesised } : {}),
     // No corpus item is a Fated unique (the stash API would name it).
     fated: false,
     influences: i.influences?.map(x => x[0].toUpperCase() + x.slice(1)) ?? [],

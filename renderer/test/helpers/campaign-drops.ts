@@ -107,6 +107,35 @@ export function campaignDrops (): CampaignDrop[] {
     for (const [name, base, from] of UNIQUES) if (from <= area) add('uniques', item(src, { name, typeLine: base, baseType: base, frame: 3, ilvl: area, size: size(base) }))
     for (const c of CARDS) add('cards', item(src, { baseType: c, frame: 6, stack: 1 }))
   }
+  // What a mapper hopes for, in white, yellow and red maps too (Guy's
+  // comments, 2026-12-02): quality flasks, big gold piles, rares of a good
+  // drop tier or with a mark, cluster jewels.
+  for (const area of [...CAMPAIGN_AREAS, 83]) {
+    const src = `${area < 68 ? 'campaign' : 'maps'} area ${area}`
+    const add = (group: string, it: SourceItem, stack?: number) => out.push({ group, area, item: it, ...(stack ? { stack } : {}) })
+    for (const n of [600, 3000, 12000]) add('gold-big', item(src, { baseType: 'Gold', frame: 5, stack: n }), n)
+    if (area < 20) continue
+    const life = LIFE.filter(s => dl(`${s} Life Flask`) <= area).reverse()[0]
+    for (const q of [20, 25]) {
+      for (const f of [`${life} Life Flask`, 'Quicksilver Flask', 'Granite Flask', 'Diamond Flask'].filter(f => dl(f) <= area)) {
+        add('flask-quality', item(src, { baseType: f, frame: 0, ilvl: area, quality: q, size: [1, 2] }))
+        add('flask-quality', item(src, { baseType: f, frame: 1, ilvl: area, quality: q, size: [1, 2] }))
+      }
+    }
+    if (area < 68) continue
+    for (const cls of ['Body Armours', 'Boots', 'Rings', 'Two Hand Axes']) {
+      const b = newest(cls, area)
+      if (!b) continue
+      const rare = (extra: Partial<SourceItem>) => item(src, { baseType: b, frame: 2, ilvl: area, size: size(b), sockets: [], unidTier: 1, ...extra })
+      for (const t of [3, 5]) add('gear-rare-tier', rare({ unidTier: t }))
+      add('gear-marked', rare({ influences: ['shaper'] }))
+      add('gear-marked', rare({ fractured: true }))
+      add('gear-marked', rare({ synthesised: true }))
+    }
+    for (const [base, n] of [['Small Cluster Jewel', 2], ['Medium Cluster Jewel', 4], ['Large Cluster Jewel', 8]] as Array<[string, number]>) {
+      add('jewels-cluster', item(src, { baseType: base, frame: 2, ilvl: area, size: [1, 1], unidTier: 1, enchants: [`Adds ${n} Passive Skills`, 'Added Small Passive Skills grant: 12% increased Fire Damage'] }))
+    }
+  }
   return out
 }
 
