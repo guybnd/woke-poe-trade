@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-569
 title: 'Flaky e2e: map-mods-tabs ''checking a chart shows the verdict card'''
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -105,6 +105,33 @@ history:
       rounded to 0 s with all lines in one 450 ms log read) in PR 1368:
       https://github.com/guybnd/woke-poe-trade/pull/1368
     id: a-2026-12-01t17-12-42-586z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T17:54:33.285Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t17-54-33-285z
+  - type: comment
+    user: Agent
+    comment: >-
+      dock-menu :136 already fixed by PR 1205 (no dock-menu flake in 17 master
+      runs on Dec 1). Master-red run-timeline-poe2 spec fixed in PR 1368. Other
+      flakes seen on master today (price-check-add-mod timeouts,
+      poe2-price-check-chips, loot-filter-editor, scarab-flip) are separate.
+    date: '2026-12-01T17:54:38.765Z'
+    completionComment: true
+    id: c-2026-12-01t17-54-38-765z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-01T17:54:38.765Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T17:54:42.339Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1368'
+reviewState: null
 ---
 Failed once in shard 2/4 on PR 864's CI run, passed on re-run. Investigate the timing/flake.
