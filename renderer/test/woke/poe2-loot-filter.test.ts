@@ -98,6 +98,12 @@ describe('PoE 2 loot filter', () => {
 })
 
 describe('PoE 2 rulers by price (pick B)', () => {
+  it('gives middle steps room when prices climb evenly', () => {
+    const l = priceLayout([1, 2, 4, 8, 16, 32])!
+    const w = l.spans.map(s => s.b - s.a)
+    expect(Math.max(...w) / Math.min(...w)).toBeLessThan(1.5)
+  })
+
   it('stretches steps by price, worst first, with joins only between priced steps', () => {
     const l = priceLayout([1, 10, null, 1000])!
     expect(l.spans[0].a).toBe(0)
@@ -107,24 +113,31 @@ describe('PoE 2 rulers by price (pick B)', () => {
     expect(l.spans.every(s => s.b > s.a)).toBe(true)
     expect(l.joins.length).toBe(1)
     expect(l.joins[0].chaos).toBeCloseTo(Math.sqrt(10))
-    // A needle lands inside the step its price belongs to.
-    const x = l.xOf(5)
-    expect(x).toBeGreaterThan(l.spans[1].a)
-    expect(x).toBeLessThan(l.spans[1].b)
+    // A needle stays inside its own step, whatever its price says.
+    for (const [chaos, step] of [[5, 1], [1.2, 1], [900, 0], [0.01, 3]] as const) {
+      const x = l.xOf(chaos, step)
+      expect(x).toBeGreaterThan(l.spans[step].a)
+      expect(x).toBeLessThan(l.spans[step].b)
+    }
   })
 
   it('keeps even stretches with fewer than two priced steps', () => {
     expect(priceLayout([null, 5, null])).toBeNull()
     expect(priceLayout([null, null])).toBeNull()
+    // Prices this close say nothing an even split doesn't.
+    expect(priceLayout([10, 10, 12, 15])).toBeNull()
   })
 
   it('never lets a step to the right read cheaper', () => {
     const l = priceLayout([50, 10, 100])!
     expect(l.spans.every(s => s.b >= s.a)).toBe(true)
+    // Joins still name the steps' own prices.
+    expect(l.joins[0].chaos).toBeCloseTo(Math.sqrt(50 * 10))
   })
 
   it('writes join prices in divines from a divine, else the small unit', () => {
     expect(priceText(300, 150, c => c / 10, 'ex')).toBe('2 div')
     expect(priceText(25, 150, c => c / 10, 'ex')).toBe('2.5 ex')
+    expect(priceText(0.3, 150, c => c / 10, 'ex')).toBe('0.03 ex')
   })
 })

@@ -60,9 +60,18 @@ const props = defineProps<{
 // Prices from poe.ninja (Guy's pick B): each step as wide as its items' prices.
 const ninja = usePoeninja()
 ninja.queuePricesFetch()
+// One look per name for each price download: a miss searches every row.
+let priceMemo = new Map<string, number | null>()
+let memoAt: number | null = null
 const priceOf = (name: string): number | null => {
   if (name === 'Chaos Orb') return 1
-  return ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
+  if (memoAt !== ninja.updatedAt.value) { priceMemo = new Map(); memoAt = ninja.updatedAt.value }
+  let p = priceMemo.get(name)
+  if (p === undefined) {
+    p = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
+    priceMemo.set(name, p)
+  }
+  return p
 }
 
 // Worst on the left, as PoE 1's rulers run cheap to dear.
@@ -87,7 +96,9 @@ const needles = computed<RulerNeedle[]>(() => {
   const l = layout.value
   if (!name || !l) return []
   const p = priceOf(name)
-  return p != null && p > 0 ? [{ x: l.xOf(p), label: `${name} ${money(p)}` }] : []
+  // In the step that takes it (the one Alt+F opened), never a neighbour's.
+  const step = ordered.value.findIndex(s => s.tier === props.focusTier)
+  return p != null && p > 0 && step >= 0 ? [{ x: l.xOf(p, step), label: money(p) }] : []
 })
 
 const segs = computed<RulerSeg[]>(() => {

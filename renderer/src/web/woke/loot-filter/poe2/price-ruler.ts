@@ -20,12 +20,15 @@ export interface PriceLayout {
   spans: Array<{ a: number, b: number }>
   // The joins between priced neighbours: where, and the price there (chaos).
   joins: Array<{ x: number, chaos: number }>
-  // Where a price sits on this ruler, for a needle.
-  xOf: (chaos: number) => number
+  // Where an item of step `step` sits for its price (a needle): always inside
+  // that step's own stretch.
+  xOf: (chaos: number, step: number) => number
 }
 
 // Part of each stretch that stays even, so steps with the same price still show.
 const EVEN = 0.2
+// Prices closer than this from cheapest to dearest: even stretches say it better.
+const MIN_SPREAD = 2
 
 // `prices`: each step's price, worst step first (null: unpriced).
 export function priceLayout (prices: ReadonlyArray<number | null>): PriceLayout | null {
@@ -47,24 +50,29 @@ export function priceLayout (prices: ReadonlyArray<number | null>): PriceLayout 
     else filled[i] = prices[lo!]! * 2 ** (i - lo!)
   }
   for (let i = 1; i < n; i++) filled[i] = Math.max(filled[i], filled[i - 1])
-  const lo = filled[0] / 2
-  const hi = Math.max(filled[n - 1] * 2, lo * 4)
-  const logX = (v: number) => v <= lo ? 0 : v >= hi ? 100 : Math.log(v / lo) / Math.log(hi / lo) * 100
-  // A join sits at the geometric middle of its two steps' prices.
-  const joinChaos = filled.slice(0, -1).map((p, i) => Math.sqrt(p * filled[i + 1]))
-  const at = (j: number) => (1 - EVEN) * logX(joinChaos[j]) + EVEN * ((j + 1) / n) * 100
+  if (filled[n - 1] / filled[0] < MIN_SPREAD) return null
+  // On a log line each step is centred on its price; edges sit halfway between
+  // neighbours, and the end steps reach as far out as their inner half.
+  const L = filled.map(Math.log)
+  const edges = L.slice(0, -1).map((v, j) => (v + L[j + 1]) / 2)
+  const left = L[0] - (edges[0] - L[0])
+  const right = L[n - 1] + (L[n - 1] - edges[n - 2])
+  const pos = (v: number) => (v - left) / (right - left) * 100
+  const at = (j: number) => (1 - EVEN) * pos(edges[j]) + EVEN * ((j + 1) / n) * 100
   const spans = filled.map((_, i) => ({ a: i === 0 ? 0 : at(i - 1), b: i === n - 1 ? 100 : at(i) }))
-  const joins = joinChaos.map((chaos, j) => ({ x: at(j), chaos }))
-    .filter((_, j) => prices[j] != null && prices[j]! > 0 && prices[j + 1] != null && prices[j + 1]! > 0)
-  // A needle uses the same blend: log spot, pulled toward its step's even spot.
-  const xOf = (chaos: number) => {
-    let step = filled.findIndex((_, i) => i === n - 1 || chaos < joinChaos[i])
-    if (step < 0) step = n - 1
-    const s = spans[step]
-    const left = step === 0 ? lo : joinChaos[step - 1]
-    const right = step === n - 1 ? hi : joinChaos[step]
-    const t = right > left ? Math.min(1, Math.max(0, Math.log(Math.max(chaos, left) / left) / Math.log(right / left))) : 0.5
-    return s.a + (s.b - s.a) * t
+  // Joins name real prices only: both steps priced, from their own prices.
+  const joins = edges.map((_, j) => ({ j, x: at(j) }))
+    .filter(({ j }) => prices[j] != null && prices[j]! > 0 && prices[j + 1] != null && prices[j + 1]! > 0)
+    .map(({ j, x }) => ({ x, chaos: Math.sqrt(prices[j]! * prices[j + 1]!) }))
+  const xOf = (chaos: number, step: number) => {
+    const i = Math.min(n - 1, Math.max(0, step))
+    const s = spans[i]
+    const from = i === 0 ? left : edges[i - 1]
+    const to = i === n - 1 ? right : edges[i]
+    const t = chaos > 0 && to > from ? (Math.log(chaos) - from) / (to - from) : 0.5
+    // A little in from the edges, so the needle reads as inside its step.
+    const k = Math.min(0.9, Math.max(0.1, t))
+    return s.a + (s.b - s.a) * k
   }
   return { spans, joins, xOf }
 }
@@ -77,7 +85,7 @@ export function priceText (chaos: number, divine: number | null | undefined, toS
 }
 
 function round (v: number): string {
-  if (v >= 100) return String(Math.round(v))
   if (v >= 10) return String(Math.round(v))
-  return String(Math.round(v * 10) / 10)
+  if (v >= 0.1) return String(Math.round(v * 10) / 10)
+  return String(Number(v.toPrecision(1)))
 }
