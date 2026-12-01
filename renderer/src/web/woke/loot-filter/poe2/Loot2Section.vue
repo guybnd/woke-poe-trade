@@ -12,12 +12,17 @@
     <LootRuler :segs="segs" :joins="joins" :needles="needles" @eye="onEye" @tag="onTag" />
     <div v-if="open" :class="$style.step" :data-loot2-step="open.key">
       <div :class="$style.stepHead">
-        <LabelPreview :text="sampleText(open)" :actions="open.actions" :visibility="open.visibility" :scale="1.15" />
+        <span v-item-tip="{ name: sampleText(open) }"><LabelPreview :text="sampleText(open)" :actions="open.actions" :visibility="open.visibility" :scale="1.15" /></span>
         <span class="grow" />
         <span v-if="open.disabled" class="text-xs w-faint">Off at this strictness</span>
         <WButton v-else size="sm" variant="ghost" :icon="open.visibility === 'Hide' ? 'fas fa-eye' : 'fas fa-eye-slash'" @click="flip(open)">{{ open.visibility === 'Hide' ? 'Show' : 'Hide' }}</WButton>
         <WButton v-if="changedVis(open)" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to NeverSink's ${nsVis(open) ?? 'choice'}`" @click="store.setVis(open, null)">NeverSink's</WButton>
+        <WButton size="sm" variant="ghost" icon="fas fa-palette" :aria-pressed="styling" data-loot2-style-step
+          :title="styling ? 'Close the style editor' : 'Change the look of this step: size, colours, sound, beam and map icon'" @click="styling = !styling">Style</WButton>
+        <WButton v-if="state.looks[open.key]" size="sm" variant="ghost" icon="fas fa-undo" title="Back to NeverSink's look for this step" data-loot2-look-reset @click="store.resetStepLook(open.key)">NeverSink's look</WButton>
       </div>
+      <StyleEditor v-if="styling" :look="ownLook(open)" visibility="Show" :preview-text="sampleText(open)" :source="store.sourceLook(open)"
+        :copy-from="copyFrom" look-only game-sounds data-loot2-style-editor data-no-item-tip="the look's sample label: the item has its tooltip on the label above" @patch="p => store.setStepLook(open!, p)" />
       <div v-if="open.when" class="w-faint text-xs" :class="$style.when" :title="open.when">{{ open.when }}</div>
       <div v-if="items.length" :class="$style.items">
         <button v-for="base in items" :key="base" type="button" :class="[$style.item, { [$style.moved]: movedHere(base) }]" v-item-tip="{ name: base }"
@@ -35,6 +40,10 @@
 import { computed, ref } from 'vue'
 import LootRuler from '../LootRuler.vue'
 import LabelPreview from '../LabelPreview.vue'
+import StyleEditor from '../StyleEditor.vue'
+import { readStyle } from '../edits'
+import type { StylePatch } from '../edits'
+import { ownActions } from '../look'
 import { labelCss } from '../label-style'
 import type { RulerSeg } from '../price-scale'
 import type { RulerJoin, RulerNeedle } from '../LootRuler.vue'
@@ -79,9 +88,15 @@ const ordered = computed(() => [...props.section.steps].reverse())
 const openKey = ref<string | null>(props.focusTier ? `${props.section.type}|${props.focusTier}` : null)
 const open = computed(() => props.section.steps.find(s => s.key === openKey.value) ?? null)
 const items = computed(() => open.value ? stepItems(props.section, open.value) : [])
+// The step's Style editor (PoE 1's tier editor), open below its tag.
+const styling = ref(false)
+// A step's own look, before the Style page's strip.
+const ownLook = (s: Step2): StylePatch => readStyle(ownActions(s.blocks.find(b => !b.disabled) ?? s.blocks[0]))
+const copyFrom = computed(() => props.section.steps.filter(s => s !== open.value).map(s => ({ tier: s.tier, look: ownLook(s), label: s.name })))
 
 const shownCount = computed(() => props.section.steps.filter(s => s.visibility !== 'Hide' && !s.disabled).length)
 const mine = computed(() => props.section.steps.filter(s => props.state.vis[s.key]).length +
+  props.section.steps.filter(s => props.state.looks[s.key]).length +
   props.state.moves.filter(m => m.type === props.section.type).length)
 
 // Read the prices' age too, so the ruler follows new prices.

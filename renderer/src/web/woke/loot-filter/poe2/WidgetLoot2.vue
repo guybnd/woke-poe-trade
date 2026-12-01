@@ -9,6 +9,7 @@
         <div :class="$style.dock">
           <div :class="$style.status">
             <span :class="$style.levelName">{{ LEVEL_NAMES[state.ns.level] }}</span>
+            <Loot2StartChip :start="store.leagueStart.value" @off="dockStartOff" />
             <span class="w-faint text-xs" data-loot2-dock-auto>{{ state.auto.on ? (state.auto.paused ? 'by tier, paused' : 'by tier') : 'manual' }}</span>
             <span class="grow" />
             <WButton v-if="state.auto.on && state.auto.paused" size="sm" variant="ghost" title="Let your waystone tier pick the strictness again" @click="store.resumeLadder()">Back to auto</WButton>
@@ -74,11 +75,19 @@ import { tierBand } from './ladder2'
 import { useShadow2 } from './shadow/store'
 import { activeShadow2 } from './shadow/active'
 import { normalizeShadow } from './shadow/log'
+import { useLeagueStart2 } from './league-start2'
+import Loot2StartChip from './Loot2StartChip.vue'
+import { useLeagues } from '@/web/background/Leagues'
+import { usePoeninja } from '@/web/background/Prices'
+import { localDaysStore } from '@/web/background/poe2/ninja'
 import type { ShadowState } from './shadow/log'
 
 // PoE 2's settings live on the same widget, beside PoE 1's (which stay as they are).
 // Shadow mode's record (our own PoE 2 filter judged beside NeverSink's) too.
-type Widget2 = LootFilterWidget & { poe2Loot?: Poe2LootState, poe2Shadow?: ShadowState }
+// The PoE 2 league league start mode was turned off in (league-start2.ts).
+type Widget2 = LootFilterWidget & { poe2Loot?: Poe2LootState, poe2Shadow?: ShadowState, poe2StartOff?: string }
+
+const normalizeStartOff = (w: Widget2) => { if (typeof w.poe2StartOff !== 'string' || w.poe2StartOff.length > 100) delete w.poe2StartOff }
 
 const props = defineProps<{ config: Widget2 }>()
 const wm = inject<WidgetManager>('wm')!
@@ -91,19 +100,29 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 normalizeLootFilterWidget(props.config)
 props.config.poe2Loot = normalizePoe2Loot(props.config.poe2Loot)
 props.config.poe2Shadow = normalizeShadow(props.config.poe2Shadow)
+normalizeStartOff(props.config)
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
 watch(() => props.config, (c) => {
   normalizeLootFilterWidget(c)
   c.poe2Loot = normalizePoe2Loot(c.poe2Loot)
   c.poe2Shadow = normalizeShadow(c.poe2Shadow)
+  normalizeStartOff(c)
 })
 
 const state = computed(() => props.config.poe2Loot!)
 // Rules from the active PoB build (PoB builds › Filter) go at the top.
 const buildInput = useBuildRuleInput2()
 const buildPending = useBuildPending2()
-const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }), () => buildInput.value, () => buildPending.value)
+// League start mode: the selected PoE 2 league's first days (league-start2.ts).
+const leagues = useLeagues()
+const ninja = usePoeninja()
+const leagueStart = useLeagueStart2(() => leagues.selectedId.value ?? null, () => props.config.poe2StartOff ?? null, l => localDaysStore.load(l), () => ninja.updatedAt.value ?? null)
+function leagueStartOff () {
+  const l = leagues.selectedId.value
+  if (l) props.config.poe2StartOff = l
+}
+const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }), () => buildInput.value, () => buildPending.value, () => leagueStart.value, leagueStartOff)
 activeLoot2.value = store
 onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
 const shadow = useShadow2(store, () => props.config.poe2Loot!, () => props.config.poe2Shadow!)
@@ -175,6 +194,11 @@ function pickLevel (level: number) {
   }).catch(() => {})
 }
 
+function dockStartOff () {
+  leagueStartOff()
+  toast('League start mode off for this league: Strictness and currency are back to your settings.')
+}
+
 function close () {
   wm.hide(props.config.wmId)
 }
@@ -204,7 +228,8 @@ useGoto(props.config, 'woke-loot-filter', {
   spots: {
     ...Object.fromEntries(Object.keys(GOTO_SPOTS['woke-loot-filter']).map(k => [k, () => { openEditorAt(); ensureLoaded() }])) as Record<keyof typeof GOTO_SPOTS['woke-loot-filter'], () => void>,
     'poe2-pages': showPage('own'),
-    'poe2-tiers': showPage('currency')
+    'poe2-tiers': showPage('currency'),
+    'poe2-preview': showPage('preview')
   }
 })
 

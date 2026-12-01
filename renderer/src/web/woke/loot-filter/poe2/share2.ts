@@ -6,15 +6,19 @@
 import { POE2_PREFIXES, packCode, unpackCode } from '../share'
 import type { OwnRule } from '../rules'
 import type { LadderStep } from '../strictness'
-import { isRule2, normalizePoe2Loot } from './edits'
+import { isRule2, normalizeLooks, normalizePoe2Loot } from './edits'
+import type { StylePatch } from '../edits'
+import { lookChanges, normalizeLook } from '../look'
+import type { Look } from '../look'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
 
-export type SharePart2 = 'vis' | 'moves' | 'rules' | 'ladder'
+export type SharePart2 = 'vis' | 'moves' | 'rules' | 'looks' | 'ladder'
 
 export const SHARE_PARTS2: Array<{ key: SharePart2, label: string }> = [
   { key: 'vis', label: 'Shown and hidden steps' },
   { key: 'moves', label: 'Items moved to another step' },
   { key: 'rules', label: 'Your rules' },
+  { key: 'looks', label: 'Step looks and Style' },
   { key: 'ladder', label: 'Strictness by waystone tier' }
 ]
 
@@ -22,6 +26,7 @@ export interface Shared2 {
   vis?: Record<string, Vis2>
   moves?: Move2[]
   rules?: OwnRule[]
+  looks?: { steps: Record<string, StylePatch>, look: Look }
   ladder?: { on: boolean, ladder: LadderStep[] }
 }
 
@@ -31,6 +36,7 @@ export function partsOf (s: Poe2LootState, parts: ReadonlySet<SharePart2>): Shar
   if (parts.has('vis')) out.vis = copy(s.vis)
   if (parts.has('moves')) out.moves = copy(s.moves)
   if (parts.has('rules')) out.rules = copy(s.rules)
+  if (parts.has('looks')) out.looks = { steps: copy(s.looks), look: copy(s.look) }
   if (parts.has('ladder')) out.ladder = { on: s.auto.on, ladder: copy(s.auto.ladder) }
   return out
 }
@@ -40,6 +46,7 @@ export function partCount (c: Shared2, key: SharePart2): number {
     case 'vis': return Object.keys(c.vis ?? {}).length
     case 'moves': return c.moves?.length ?? 0
     case 'rules': return c.rules?.length ?? 0
+    case 'looks': return c.looks ? Object.keys(c.looks.steps).length + (lookChanges(c.looks.look) ? 1 : 0) : 0
     case 'ladder': return c.ladder ? 1 : 0
   }
 }
@@ -67,6 +74,7 @@ export async function decode2 (code: string): Promise<Shared2> {
   if (raw.vis !== undefined) out.vis = clean.vis
   if (raw.moves !== undefined) out.moves = clean.moves.filter(m => !/["\r\n]/.test(m.base + m.type + m.to))
   if (raw.rules !== undefined) out.rules = Array.isArray(raw.rules) ? raw.rules.filter(isRule2) : []
+  if (raw.looks !== undefined) out.looks = { steps: normalizeLooks((raw.looks as { steps?: unknown } | null)?.steps), look: normalizeLook((raw.looks as { look?: Partial<Look> } | null)?.look) }
   if (raw.ladder !== undefined) out.ladder = { on: clean.auto.on, ladder: clean.auto.ladder }
   return out
 }
@@ -79,6 +87,10 @@ export function applyShared2 (s: Poe2LootState, c: Shared2, parts: ReadonlySet<S
   if (parts.has('moves') && c.moves) s.moves = c.moves.map(m => ({ ...m }))
   if (parts.has('rules') && c.rules) {
     s.rules = c.rules.map((r, i) => ({ ...JSON.parse(JSON.stringify(r)), id: i + 1 }))
+  }
+  if (parts.has('looks') && c.looks) {
+    s.looks = JSON.parse(JSON.stringify(c.looks.steps))
+    s.look = { ...c.looks.look }
   }
   if (parts.has('ladder') && c.ladder) {
     s.auto.on = c.ladder.on
@@ -96,6 +108,7 @@ export function describeShared2 (c: Shared2): string {
   n('vis', 'step change', 'step changes')
   n('moves', 'moved item', 'moved items')
   n('rules', 'own rule', 'own rules')
+  n('looks', 'look change', 'look changes')
   if (c.ladder) bits.push(c.ladder.on ? 'a waystone tier ladder' : 'tier ladder off')
   return bits.join(', ') || 'nothing'
 }

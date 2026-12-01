@@ -32,6 +32,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ParsedItem } from '@/parser'
 import * as actions from './hotkeyable-actions'
+import { canCraft } from '@/web/woke/item-lookup/lookup'
 
 const props = defineProps<{
   item: ParsedItem
@@ -44,10 +45,8 @@ function openWiki () { actions.openWiki(props.item) }
 function openPoedb () { actions.openPoedb(props.item) }
 function openCoE () { actions.openCoE(props.item) }
 
-const showCoE = computed(() => {
-  const { item } = props
-  return item.info.craftable && !item.isCorrupted && !item.isMirrored
-})
+// woke: the game's own Craft of Exile classes (PoE 2 marks gems and currency craftable).
+const showCoE = computed(() => canCraft(props.item))
 
 const weaponDPS = computed(() => {
   const { item } = props

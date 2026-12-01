@@ -35,6 +35,8 @@ export function arenaBosses (areaId: string, name: string): string[] {
 
 export function zoneKind (areaId: string, name: string): ZoneKind {
   if ((name && BOSS_ARENAS[name]) || (areaId && bossAreaIds(areaId))) return 'boss'
+  // PoE 2's arenas (MapUberBoss_*) start with "Map" like its maps.
+  if (areaId && areaRules()?.isBoss?.(areaId)) return 'boss'
   // PoE 2's claimable hideouts are run with a waystone: a map, though their
   // id and name say hideout (poe2/area-rules.ts). No rules in PoE 1.
   if (areaId && areaRules()?.isMap(areaId)) return 'map'

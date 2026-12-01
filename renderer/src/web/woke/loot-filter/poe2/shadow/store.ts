@@ -3,7 +3,9 @@
 // (Guy's pick A: they apply to both), judged beside NeverSink's as loaded in
 // the Loot filter tool. NeverSink stays the filter the game reads; nothing
 // here writes a file.
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, toRaw, watch } from 'vue'
+import { useLeagues } from '@/web/background/Leagues'
+import { hostRequest } from '../../../shared/host'
 import { ITEMS_ITERATOR } from '@/assets/data'
 import { usePoeninja } from '@/web/background/Prices'
 import { parseFilter } from '../../parse'
@@ -15,7 +17,10 @@ import type { ItemFacts2 } from '../match'
 import type { Loot2Store } from '../store'
 import { readLists2 } from './lists2'
 import type { Lists2, Poe2DataItem } from './lists2'
-import { ownFilter2Text } from './own2'
+import { floorOf2, ownFilter2Text, pricedGroups2, stepOf2 } from './own2'
+import { STEP_HOLD2_DOC, holdPrices2, normalizeHold2, sameHold2 } from './step-hold2'
+import type { Held2, StepHold2 } from './step-hold2'
+import { cappedLevel } from '../league-start2'
 import { judge2 } from './judge'
 import type { Verdict2 } from './judge'
 import { foldSweep, sweepSamples } from './sweep'
@@ -54,16 +59,73 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
     return p
   }
 
+  // League start mode, as NeverSink's file is read: capped, currency shows.
+  const level = () => cappedLevel(state().ns.level, main.leagueStart.value)
+  const start = () => main.leagueStart.value != null
+
+  // Sticky steps (step-hold2.ts): the price each priced item counts at, from
+  // the saved holds. Until the saved file is read, today's prices (not saved).
+  const leagues = useLeagues()
+  const savedHold = shallowRef<StepHold2 | null>(null)
+  const holdRead = ref(false)
+  // Holds are kept only once our filter has been used (a judge or sweep).
+  const holdUsed = ref(false)
+  hostRequest('doc-get-strict', { ...STEP_HOLD2_DOC }).then((f) => { savedHold.value = normalizeHold2(f); holdRead.value = true }).catch(() => {})
+  // A day passing releases holds even with no new prices.
+  const clock = ref(Date.now())
+  const clockTimer = setInterval(() => { clock.value = Date.now() }, 30 * 60 * 1000)
+  onUnmounted(() => { clearInterval(clockTimer) })
+  const held = computed<Held2 | null>(() => {
+    const l = readLists()
+    const league = leagues.selectedId.value
+    if (!l || !league || !holdRead.value) return null
+    const divine = ninja.xchgRate.value ?? null
+    const live = new Map<string, number>()
+    const floors = new Map<string, number>()
+    for (const g of pricedGroups2(l)) {
+      const floor = floorOf2(g.type, level(), start())
+      for (const n of g.names) {
+        const p = priceOf(n)
+        if (p == null || live.has(n)) continue
+        live.set(n, p)
+        floors.set(n, floor)
+      }
+    }
+    return holdPrices2(live, (n, c) => stepOf2(c, divine, floors.get(n) ?? 0), savedHold.value, league, clock.value)
+  })
+  // Saved when the holds change (once a minute at most).
+  let holdTimer: ReturnType<typeof setTimeout> | undefined
+  let pending: StepHold2 | null = null
+  function writeHold () {
+    clearTimeout(holdTimer)
+    holdTimer = undefined
+    const next = pending
+    pending = null
+    if (!next) return
+    savedHold.value = next
+    hostRequest('doc-put', { ...STEP_HOLD2_DOC, value: toRaw(next) }).catch(() => {})
+  }
+  watch(() => holdUsed.value ? held.value?.next : null, (next) => {
+    if (!next || sameHold2(next, savedHold.value)) return
+    pending = next
+    clearTimeout(holdTimer)
+    holdTimer = setTimeout(writeHold, 60_000)
+  })
+  // Quitting inside the minute still keeps them.
+  onUnmounted(writeHold)
+  const heldPrice = (name: string) => held.value?.price.get(name) ?? priceOf(name)
+
   // Ours at your strictness: rebuilt when the level or prices change.
   const source = computed<FilterDoc | null>(() => {
     const l = readLists()
     if (!l) return null
     // priceOf reads the prices' age, so a new download rebuilds it.
-    return parseFilter(ownFilter2Text({ level: state().ns.level, lists: l, price: priceOf, divine: ninja.xchgRate.value ?? null }))
+    return parseFilter(ownFilter2Text({ level: level(), lists: l, price: heldPrice, divine: ninja.xchgRate.value ?? null, start: start() }))
   })
   const doc = computed<FilterDoc | null>(() => source.value ? applyEdits2(source.value, state()) : null)
 
   function judge (facts: ItemFacts2): Verdict2 | null {
+    holdUsed.value = true
     const a = main.doc.value
     const b = doc.value
     if (!a || !b) return null
@@ -95,6 +157,7 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
 
   function runSweep (): void {
     wanted = true
+    holdUsed.value = true
     const a = main.doc.value
     const b = doc.value
     const l = readLists()
@@ -139,7 +202,7 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
     return true
   }
 
-  return { state: shadow, doc, judge, logLive, sweep, sweepDone, sweepTotal, sweeping, runSweep, stillDiffers, priceOf }
+  return { state: shadow, doc, judge, logLive, sweep, sweepDone, sweepTotal, sweeping, runSweep, stillDiffers, priceOf, held }
 }
 
 export type Shadow2 = ReturnType<typeof useShadow2>

@@ -53,7 +53,7 @@
           <WField v-model="query" icon="fas fa-plus" placeholder="Add an item" class="w-full" @keydown.enter="addFirst" />
           <!-- In the flow, not floating: the panel is short when the list is, and would clip it. -->
           <div v-if="results.length" class="w-surface mt-1 py-1">
-            <button v-for="r in results" :key="r.type + r.name" type="button" class="w-row w-full text-left" style="grid-template-columns: minmax(0,1fr) auto;" @click="addResult(r)">
+            <button v-for="r in results" :key="r.type + r.name" v-item-tip="r.type ? { name: r.name, type: r.type, noMenu: true } : null" type="button" class="w-row w-full text-left" style="grid-template-columns: minmax(0,1fr) auto;" @click="addResult(r)">
               <span class="w-trunc flex items-center gap-1"><WIcon :src="art(r)" fallback="fas fa-hashtag" />{{ r.label }}</span>
               <span class="w-dim text-xs">{{ r.hint }}</span>
             </button>
