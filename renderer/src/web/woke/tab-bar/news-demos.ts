@@ -60,6 +60,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
   'price-check-unique-foulborn': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'foulborn' },
+  // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
+  'search-instill-poe2': { search: 'anoint life' },
   // A unique: its drop tier (and its loot filter tier, with a filter loaded) heads the side list.
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
@@ -72,8 +74,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
-  // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
-  'search-instill-poe2': { search: 'anoint life' },
+  // PoE 2: every omen by the craft it changes (no item answers for this one).
+  'search-omen-guide-poe2': { search: 'omen guide' },
   // A base with no saved price: its Price check button leads.
   'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.

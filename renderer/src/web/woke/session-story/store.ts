@@ -15,6 +15,7 @@ import { isSkippedArea, skipVersion } from './skip-areas'
 import type { MapRecord } from './map-log'
 import { localDay } from '../shared/numbers'
 import { gameCollection } from '../game'
+import { netWorthDocs } from '../net-worth/docs'
 
 // Each game keeps its own nights and maps (PoE 1: the names they always had).
 export const nightsCollection = () => gameCollection('session-story')
@@ -154,7 +155,7 @@ export const useNights = createGlobalState(() => {
     const from = Math.max(story.startedAt, (before?.stashTo ?? 0) + 1)
     const [gains, ledger] = await Promise.all([
       stashGainsBetween(league, from, to).catch(() => null),
-      (hostRequest('doc-get', { collection: gameCollection('net-worth'), key: ledgerKey(league) }) as Promise<{ diffs?: unknown } | null>).catch(() => null)
+      (hostRequest('doc-get', { collection: netWorthDocs(), key: ledgerKey(league) }) as Promise<{ diffs?: unknown } | null>).catch(() => null)
     ])
     const diffs = Array.isArray(ledger?.diffs) ? ledger.diffs as Parameters<typeof bestDrop>[0] : []
     return {

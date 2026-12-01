@@ -3,7 +3,10 @@
 // Hiding the icon now counts as What's new off, and an update keeps it so.
 import { describe, expect, it } from 'vitest'
 import type { WokeModulesConfig } from '@/web/woke/modules'
-import { NEWS, newsFor, newsIsOff, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
+import { NEWS as ALL_NEWS, newsFor, newsInGame, newsIsOff, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
+
+// The lines for the game being played (PoE 1 here).
+const NEWS = ALL_NEWS.filter(n => newsInGame(n))
 import { setNewsOff } from '@/web/woke/tab-bar/news-off'
 
 // The settings file as an older release saved it: the icon hidden, the lines

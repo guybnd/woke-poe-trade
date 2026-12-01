@@ -386,3 +386,9 @@
 .w-pc-currency-coins img { width: 1.15em; height: 1.15em; display: none; }
 .w-pc-currency-coins img.shown { display: block; }
 .w-pc-currency[data-step="all"] .w-pc-currency-coins img + img { margin-left: -.45em; }
+/* PoE 2 augment sockets: rune art, a filled dot when there's no art, a hollow ring when empty. */
+.w-pc-runes { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.w-pc-rune { width: 16px; height: 16px; object-fit: contain; }
+.w-pc-rune-full, .w-pc-rune-empty { width: 9px; height: 9px; border-radius: 50%; margin: 0 3px; }
+.w-pc-rune-full { background: var(--w-dim); }
+.w-pc-rune-empty { box-shadow: inset 0 0 0 1px var(--w-dim); }

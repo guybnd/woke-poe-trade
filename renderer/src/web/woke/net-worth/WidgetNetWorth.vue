@@ -48,9 +48,10 @@ import { agoPhrase, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
 import { toast } from '../ui/layer'
 import { RUN_HOLD_TARGET, parseHotkeyTarget, parseListedTarget, setSection } from './widget'
-import { DOCS, glanceFromPoints, glanceLabel, glanceKey, glanceText, isGlance, ledgerKey, nextShows } from './glance'
+import { glanceFromPoints, glanceLabel, glanceKey, glanceText, isGlance, ledgerKey, nextShows } from './glance'
 import type { Glance } from './glance'
 import { isRunGlance, runGlanceKey } from './runs'
+import { netWorthDocs } from './docs'
 import type { RunGlance } from './runs'
 import type { LedgerPoint } from './ledger'
 import { isListedWorth, isPendingGlance, keptSales, listedGlance, listedOpenStale, listedTotal, listedWorth, listedWorthKey, pendingGlanceKey, staleIds, DEFAULT_STALE_DAYS } from './pending-glance'
@@ -157,10 +158,10 @@ const glance = shallowRef<Glance | null>(null)
 let glanceFor: string | null = null
 async function loadGlance (league: string) {
   glanceFor = league
-  let g: unknown = await hostRequest('doc-get', { collection: DOCS, key: glanceKey(league) }).catch(() => null)
+  let g: unknown = await hostRequest('doc-get', { collection: netWorthDocs(), key: glanceKey(league) }).catch(() => null)
   if (!isGlance(g)) {
     // Read before glances were saved: the chart's last point, till the next read saves one.
-    const led = await (hostRequest('doc-get', { collection: DOCS, key: ledgerKey(league) }) as Promise<{ points?: LedgerPoint[] } | null>).catch(() => null)
+    const led = await (hostRequest('doc-get', { collection: netWorthDocs(), key: ledgerKey(league) }) as Promise<{ points?: LedgerPoint[] } | null>).catch(() => null)
     g = glanceFromPoints(league, led?.points)
   }
   // A read counted meanwhile (store) is newer.
@@ -178,7 +179,7 @@ const runG = shallowRef<RunGlance | null>(null)
 watch(leagueId, (league) => {
   runG.value = null
   if (!league || !Host.isElectron) return
-  hostRequest('doc-get', { collection: DOCS, key: runGlanceKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: runGlanceKey(league) })
     .then((g) => { if (leagueId.value === league && runG.value == null) runG.value = isRunGlance(g) && g.league === league ? g : null })
     .catch(() => {})
 }, { immediate: true })
@@ -251,11 +252,11 @@ watch(leagueId, (league) => {
   glanceSales.value = []
   if (!league || !Host.isElectron) return
   loadLineOut(league).catch(() => {})
-  hostRequest('doc-get', { collection: DOCS, key: pendingGlanceKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: pendingGlanceKey(league) })
     .then((g) => { if (leagueId.value === league && listedGlance.value == null && isPendingGlance(g) && g.league === league) listedGlance.value = g })
     .catch(() => {})
   if (listedWorth.value?.league !== league) listedWorth.value = null
-  hostRequest('doc-get', { collection: DOCS, key: listedWorthKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: listedWorthKey(league) })
     .then((w) => { if (leagueId.value === league && listedWorth.value == null && isListedWorth(w) && w.league === league) listedWorth.value = w })
     .catch(() => {})
 }, { immediate: true })
