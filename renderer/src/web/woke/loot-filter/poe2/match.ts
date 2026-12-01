@@ -1,14 +1,12 @@
 // Which rule of a PoE 2 filter takes an item (Alt+F). PoE 1's matcher does the
 // walking and most conditions; PoE 2 adds its own keys (WaystoneTier, rune
 // Sockets by count, base defences) and drops PoE 1's socket colours and links.
-import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from '../parse'
-import { evalCondition } from '../match'
-import type { BlockMatch, MatchResult } from '../match'
+import type { FilterBlock, FilterCondition, FilterDoc } from '../parse'
+import { bool, evalBlockWith, evalCondition, numeric, walkBlocks } from '../match'
+import type { BlockMatch, MatchResult, Tri } from '../match'
 import { itemFacts } from '../item-facts'
 import type { ItemFacts } from '../item-facts'
 import type { ParsedItem } from '@/parser'
-
-type Tri = boolean | null
 
 export interface ItemFacts2 extends ItemFacts {
   waystoneTier?: number
@@ -49,31 +47,6 @@ export function itemFacts2 (clipboard: string, parsed: ParsedItem | null): ItemF
   return facts
 }
 
-const compare = (op: string, a: number, b: number) => {
-  switch (op) {
-    case '<': return a < b
-    case '<=': return a <= b
-    case '>': return a > b
-    case '>=': return a >= b
-    case '!=': case '!': return a !== b
-    default: return a === b
-  }
-}
-
-function numeric (c: FilterCondition, actual: number | undefined): Tri {
-  if (actual == null) return null
-  const values = c.values.map(Number).filter(v => !Number.isNaN(v))
-  if (!values.length) return null
-  if (c.op === '!=' || c.op === '!') return values.every(v => actual !== v)
-  return values.some(v => compare(c.op, actual, v))
-}
-
-function bool (c: FilterCondition, actual: boolean | undefined): Tri {
-  if (actual == null) return null
-  const want = (c.values[0] ?? 'True').toLowerCase() === 'true'
-  return (actual === want) !== (c.op === '!=' || c.op === '!')
-}
-
 // Keys with no say over which rule takes the item.
 const NO_SAY = new Set(['AlwaysShow'])
 
@@ -91,42 +64,10 @@ export function evalCondition2 (c: FilterCondition, item: ItemFacts2): Tri {
 }
 
 export function evalBlock2 (block: FilterBlock, item: ItemFacts2): BlockMatch {
-  const conditions = block.conditions.map(condition => ({ condition, result: evalCondition2(condition, item) }))
-  let result: Tri = true
-  for (const c of conditions) {
-    if (c.result === false) { result = false; break }
-    if (c.result === null) result = null
-  }
-  return { block, result, conditions }
+  return evalBlockWith(block, c => evalCondition2(c, item))
 }
 
-function mergeActions (base: FilterAction[], top: FilterAction[]): FilterAction[] {
-  return [...base.filter(a => !top.some(t => t.key === a.key)), ...top]
-}
-
-// Walks the filter as the game does: the first block that takes the item wins,
-// Continue blocks on the way add their look.
+// Walks the filter as the game does (PoE 1's walker, every condition checked).
 export function matchItem2 (doc: FilterDoc, item: ItemFacts2): MatchResult {
-  const layers: BlockMatch[] = []
-  const uncertain: BlockMatch[] = []
-  let actions: FilterAction[] = []
-  let visibility: MatchResult['visibility'] = 'Show'
-  for (const block of doc.blocks) {
-    if (block.disabled) continue
-    const m = evalBlock2(block, item)
-    if (m.result === false) continue
-    if (m.result === null) {
-      if (!block.continue) uncertain.push(m)
-      continue
-    }
-    actions = mergeActions(actions, block.actions)
-    visibility = block.visibility
-    if (block.continue) {
-      layers.push(m)
-      continue
-    }
-    return { final: m, layers, uncertain, actions, visibility }
-  }
-  const last = layers.pop() ?? null
-  return { final: last, layers, uncertain, actions, visibility }
+  return walkBlocks(doc.blocks, block => evalBlock2(block, item))
 }
