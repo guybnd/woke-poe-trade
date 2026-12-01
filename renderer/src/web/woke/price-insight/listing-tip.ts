@@ -43,7 +43,10 @@ export interface ListingItem {
   craftedMods?: ListingMod[]
   // Only when the search has pseudo filters: "+205% More Currency".
   pseudoMods?: ListingMod[]
-  sockets?: Array<{ group: number, sColour: string }>
+  // PoE 1: coloured, linked by group. PoE 2: augment sockets, type "rune"
+  // (runes and soul cores), no colour; what sits in them is socketedItems.
+  sockets?: Array<{ group: number, sColour: string, type?: string }>
+  socketedItems?: Array<{ typeLine?: string, baseType?: string, socket?: number, icon?: string }>
   fractured?: boolean
   synthesised?: boolean
   // A Vestigial unique (base "Vestigial Great Crown"); its inherited implicit has flags.vestigial.
@@ -124,7 +127,21 @@ export function ownSocketDots (layout: string | undefined): Array<{ colour: stri
     group.split('-').map((colour, i) => ({ colour: colour.toLowerCase(), link: i > 0 })))
 }
 
+/** A PoE 2 listing's augment sockets in order, each with the rune or soul core in it. */
+export function runeSlots (item: ListingItem | undefined): Array<{ name?: string, icon?: string }> {
+  const out: Array<{ name?: string, icon?: string }> = []
+  // socketedItems[].socket counts every socket, so keep the full list's index.
+  ;(item?.sockets ?? []).forEach((s, i) => {
+    if (s.type !== 'rune') return
+    const inIt = item!.socketedItems?.find(x => x.socket === i)
+    out.push(inIt ? { name: inIt.baseType ?? inIt.typeLine, icon: inIt.icon } : {})
+  })
+  return out
+}
+
 function socketsText (sockets: ListingItem['sockets']): string {
+  // PoE 2: "S S", as its copy text says them.
+  if (sockets?.length && sockets.every(s => !s.sColour)) return sockets.map(s => s.type === 'gem' ? 'G' : 'S').join(' ')
   const groups = new Map<number, string[]>()
   for (const s of sockets ?? []) {
     groups.set(s.group, [...(groups.get(s.group) ?? []), s.sColour])
