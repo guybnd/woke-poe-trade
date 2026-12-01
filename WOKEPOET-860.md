@@ -43,6 +43,6 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-01T09:59:59.860Z'
-  expiresAt: '2026-12-01T10:46:13.409Z'
+  expiresAt: '2026-12-01T11:00:41.053Z'
 ---
 > **TL;DR** Guy picked A: for a new league's first 3 days, all currency shows and Strictness is capped, then it turns off once poe.ninja data is solid. Builds on day-1 prices.
