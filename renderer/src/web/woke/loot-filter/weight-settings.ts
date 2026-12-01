@@ -206,6 +206,9 @@ export interface WeightSettings {
   mult: Record<WeightKey, number>
   // Rows whose gear always shows (at least Small), whatever its score.
   always: WeightKey[]
+  // The Strictness level the filter is built at (compose.ts; never saved):
+  // the level pins below go by it.
+  level?: number
   // Where Normal, Big and Beam start (weights, rising): fixed, so moving the
   // line only hides or shows the low end.
   loud: number[]

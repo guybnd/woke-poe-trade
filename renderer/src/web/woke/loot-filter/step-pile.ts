@@ -85,6 +85,12 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
             stackSize: unique ? undefined : n,
             identified: false,
             corrupted: false,
+            // A fresh drop: none of the special states (unknown made `Foulborn False`
+            // and the levelling hides' conditions miss in the preview).
+            mirrored: false,
+            fractured: false,
+            synthesised: false,
+            foulborn: false,
             influences: [],
             explicitModNames: [],
             areaLevel: area
