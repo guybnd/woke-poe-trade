@@ -1,0 +1,1 @@
+- Search (PoE 2): Currency Exchange helper. "flip" lists the currencies whose exchange pairs (Divine, Exalted, Chaos) disagree, from poe.ninja's read of the in-game exchange, with the route and the gain; "exchange annul" shows one currency's ratio in each pair.

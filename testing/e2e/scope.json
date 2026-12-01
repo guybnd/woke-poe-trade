@@ -512,6 +512,10 @@
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-search-exchange.spec.ts": [
+   "renderer/src/web/woke/search/poe2/exchange.ts",
+   "renderer/src/web/woke/search/poe2/exchange-flips.ts"
+  ],
   "regex-tree.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],

@@ -66,6 +66,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
   'div-card-map-chance': { search: 'Strand Map' },
+  // PoE 2: the Currency Exchange flips worth a look.
+  'search-exchange-flips-poe2': { search: 'flip' },
   // A rolled jewel, unidentified: the unid price card (nothing searched until a click).
   'search-keys-list': { search: 'keys' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
