@@ -74,6 +74,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
+  // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
+  'search-instill-poe2': { search: 'anoint life' },
   // PoE 2: what each socketable gives in boots, priced.
   'search-socketables-poe2': { search: 'boots runes' },
   // PoE 2: every omen by the craft it changes (no item answers for this one).
