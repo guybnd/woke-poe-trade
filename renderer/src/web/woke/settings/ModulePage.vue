@@ -90,7 +90,7 @@ const uses = computed(() => {
   const needs = new Set<ModuleNeed>(modules.value.flatMap(m => m.needs))
   const out: Array<{ label: string, value: string | null, page: string, pageName: string, warn?: boolean }> = []
   const name = (id: string) => PAGE_BY_ID.get(id)?.name ?? id
-  if (needs.has('poll') || needs.has('prices')) out.push({ label: 'League', value: props.config.leagueId ?? null, page: 'game', pageName: name('game') })
+  if (needs.has('poll') || needs.has('prices')) out.push({ label: 'League', value: (gameProfile().id === 'poe2' ? props.config.woke?.poe2?.leagueId : props.config.leagueId) ?? null, page: 'game', pageName: name('game') })
   if (needs.has('account')) {
     const account = props.config.accountName.trim()
     out.push({ label: 'Account name', value: account || 'not set', warn: !account, page: 'game', pageName: name('game') })
