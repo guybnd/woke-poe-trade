@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-823
 title: Adopt NeverSink 8.21.2 in the PoE 1 loot filter
-status: Ready
+status: Done
 priority: High
 effort: M
 assignee: unassigned
@@ -59,8 +59,41 @@ history:
     to: Ready
     user: Agent
     date: '2026-12-01T01:56:07.200Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      NeverSink 8.21.2 ideas in our own filter: PR 1295 (Crystal Belt + Opal
+      Ring exotic, 8 rank moves; picks exotic A, ranks A, rares A) and PR 1315
+      (plain magic takes no crafting cut and is weighted by its own drop tiers,
+      floor removed, size budget 6.5 MB per Guy). NeverSink retired in PR 1297.
+    completionComment: true
+    date: '2026-12-01T03:16:02.733Z'
+    id: c-2026-12-01t03-16-02-733z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T03:16:18.664Z'
 swimlane: null
 needsAction: null
+baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1315'
+diffSummary:
+  - file: release-next-notes.md
+    additions: 1
+    deletions: 0
+  - file: renderer/src/web/woke/loot-filter/CurrencyCard.vue
+    additions: 3
+    deletions: 2
+  - file: renderer/src/web/woke/loot-filter/currency-weights.ts
+    additions: 83
+    deletions: 17
+  - file: renderer/src/web/woke/loot-filter/unique-classes.ts
+    additions: 8
+    deletions: 2
+  - file: renderer/test/woke/filter-loot-special-rolls.test.ts
+    additions: 45
+    deletions: 6
 ---
 > **TL;DR:** NeverSink 8.21.2 (out 2026-11-30) splits tiered gear into rare rules (t5r1) and magic rules (t5r1m, any4m) and drops whites. Our Gear table only reads t\dr\d / any\d, so on 8.21.2 Magic off still shows magic and the table's NeverSink lines are wrong. Picks pending on https://claude.ai/artifact/1HDBMpQsnqkfjkshSHdtJu
 
