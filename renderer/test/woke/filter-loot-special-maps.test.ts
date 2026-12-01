@@ -92,8 +92,10 @@ describe('special maps on the Loot tab', () => {
     applyCurrency(strict, { ...cfg, mult: 50, mapFrom: 14 }, lookup)
     const corr = matchItem(strict, map(16, { corruptedMods: 1, corrupted: true }))
     expect(corr.visibility).toBe('Show')
-    expect(corr.final?.block.tier).toBe('s1')
-    expect(corr.final?.block.actions.find(a => a.key === 'SetTextColor')?.args.slice(0, 3)).toEqual(['255', '120', '165'])
+    // Never under a plain T16's look (Guy's pick A, 2026-12-01): Big, in its kind's tint.
+    expect(corr.final?.block.tier).toBe('s4')
+    expect(corr.final?.block.comment).toMatch(/mapcorr, as a plain tier 11\+ map/)
+    // Under the slider's tier nothing of ours shows it.
     const low = matchItem(strict, map(10, { corruptedMods: 1, corrupted: true }))
     expect(low.final?.block.type).not.toBe(CURRENCY_TYPE)
     // A unique map is the Unique maps row's (Always), never a special map's.

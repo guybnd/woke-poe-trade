@@ -2044,6 +2044,35 @@ function insertBlocks (doc: FilterDoc, at: number, blocks: FilterBlock[]) {
 // Blighted and blight-ravaged maps go where NeverSink's blighted maps start,
 // one compile per kind so each rule, the line's too, keeps its BlightedMap or
 // UberBlightedMap condition and never touches plain maps of those tiers.
+// A special map never looks quieter than a plain map of its tier (Guy's pick
+// A, 2026-12-01, WOKEPOET-859): the base rules show plain T11-16 maps at 45
+// with a sound (Big) and T6-10 at 40 with a sound (Decent), while a special
+// row priced at a 1c guess (corrupted implicits, enchanted, unique maps)
+// sat at Normal. A shown rule under that step gets a copy at the plain
+// look's step for those tiers, above it. A row you set yourself (a step or a
+// look) keeps exactly what you set.
+export const PLAIN_MAP_STEPS: ReadonlyArray<{ from: number, to?: number, step: CStep }> = [{ from: 11, step: 4 }, { from: 6, to: 11, step: 3 }]
+export function withPlainMapFloor (x: CurrencyCompiled, it: CurrencyItem, cfg: CurrencySettings): CurrencyCompiled {
+  const e = cfg.items[it.name]
+  if (e?.step != null || e?.look || forcedHidden(it, cfg)) return x
+  const out: FilterBlock[] = []
+  for (const b of x.blocks) {
+    const s = Number(/^s([1-3])$/.exec(b.tier ?? '')?.[1] ?? 0)
+    if (b.visibility === 'Show' && s > 0) {
+      for (const f of PLAIN_MAP_STEPS) {
+        const from = Math.max(f.from, cfg.mapFrom > 1 ? cfg.mapFrom : 1)
+        if (s >= f.step || (f.to != null && from >= f.to)) continue
+        const tiers = [c('MapTier', '>=', [from]), ...(f.to != null ? [c('MapTier', '<', [f.to])] : [])]
+        out.push(block(f.step, [...b.conditions, ...tiers], `${it.cat}, as a plain tier ${f.from}+ map`, currencyLook(f.step, it.cat, cfg), it.cat))
+      }
+    }
+    out.push(b)
+  }
+  if (out.length === x.blocks.length) return x
+  const added = out.filter(b => !x.blocks.includes(b))
+  return { ...x, blocks: out, chars: x.chars + added.reduce((n, b) => n + 160 + b.conditions.reduce((m, k) => m + k.key.length + 12 + k.values.reduce((j, v) => j + v.length + 3, 0), 0), 0) }
+}
+
 function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null
   const out: CurrencyCompiled[] = []
@@ -2077,7 +2106,7 @@ function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: Currenc
       const rest = x.blocks.filter(b => b.tier !== 'faint' && !b.comment.endsWith(': under the line'))
       if (under) rest.push(block(1, [...under.conditions, ...floor], `${it.cat}, guessed, under the line`, currencyLook(1, it.cat, cfg)))
       return { ...x, blocks: rest }
-    })
+    }).map((x, i) => withPlainMapFloor(x, special[i], cfg))
     const blocks = parts.flatMap(x => x.blocks)
     const shown = blocks.filter(b => b.visibility === 'Show' && b.tier !== 'faint').sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0))
     const rest = blocks.filter(b => !shown.includes(b))
