@@ -10,6 +10,17 @@ export function poe2DefaultCurrency (config: Config): string | null {
   return config.woke?.poe2?.defaultCurrency ?? null
 }
 
+// The unit PoE 2's prices under a divine read in: exalts unless the player
+// picked chaos (small-unit.ts, Guy's pick B, 2026-12-01).
+export function poe2SmallUnit (config: Config): 'ex' | 'chaos' {
+  return config.woke?.poe2?.smallUnit === 'chaos' ? 'chaos' : 'ex'
+}
+
+export function setPoe2SmallUnit (config: Config, unit: 'ex' | 'chaos'): void {
+  const woke = ensureWokeConfig(config).woke
+  woke.poe2 = { ...woke.poe2, smallUnit: unit }
+}
+
 export function setPoe2DefaultCurrency (config: Config, currency: string | null): void {
   const woke = ensureWokeConfig(config).woke
   woke.poe2 = { ...woke.poe2, defaultCurrency: currency }

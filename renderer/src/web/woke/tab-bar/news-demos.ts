@@ -90,6 +90,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-base-step': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'base-preset' },
   // Worth knowing lines (worth-knowing.ts).
   'wk-mod-ctrl-click': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'mod-tiers' },
+  // PoE 2: tablet and waystone mods for more rarity.
+  'search-juice-poe2': { search: 'juice rarity' },
   'wk-search-sums': { search: '2 div + 30c' },
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },

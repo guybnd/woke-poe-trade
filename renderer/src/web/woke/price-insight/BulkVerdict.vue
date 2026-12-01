@@ -53,6 +53,8 @@ const props = defineProps<{
   divineInChaos?: number | null
   /** PoE 2: one Exalted Orb in chaos, its small unit (small-unit.ts). */
   exaltInChaos?: number | null
+  // The player's small unit is the exalt (unset: exalts whenever exaltInChaos is set).
+  smallIsExalt?: boolean
   /** Asks far over poe.ninja left out as stray notes (dropJunkAsks, WOKEPOET-768). */
   junk?: number
   /** The item checked, for its side of "120c ⇄ 1 div". */
@@ -84,7 +86,7 @@ function inChaos (unit: string): number | undefined {
   return props.divineInChaos ?? undefined
 }
 // The small unit prices are converted to: chaos, PoE 2's exalts.
-const small = computed(() => props.exaltInChaos ? 'ex' : 'c')
+const small = computed(() => props.exaltInChaos && props.smallIsExalt !== false ? 'ex' : 'c')
 function amount (value: number) {
   return amountIn(value, props.unit)
 }

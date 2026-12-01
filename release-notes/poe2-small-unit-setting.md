@@ -1,0 +1,1 @@
+- PoE 2: Settings > Price check has "Prices under a divine in" Exalted Orbs (the default) or Chaos Orbs; every PoE 2 price follows it.

@@ -5,7 +5,7 @@ import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
-import { exaltChaos } from '@/web/woke/ui/small-unit'
+import { exaltChaos, exaltRateRaw, setExaltRate } from '@/web/woke/ui/small-unit'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 
 interface NinjaDenseInfo {
@@ -107,7 +107,7 @@ export const usePoeninja = createGlobalState(() => {
       // woke: PoE 2 prices under a divine in exalts (small-unit.ts).
       if (isPoe2Data()) {
         const exalt = findPriceByQuery({ ns: 'ITEM', name: 'Exalted Orb', variant: undefined })
-        if (exalt && exalt.chaos > 0) exaltChaos.value = exalt.chaos
+        if (exalt && exalt.chaos > 0) setExaltRate(exalt.chaos)
       }
       updatedAt.value = lastUpdateTime
       lastFailureTime = 0
@@ -222,7 +222,7 @@ export const usePoeninja = createGlobalState(() => {
     // woke: a load still running is for the old league.
     downloadController?.abort()
     xchgRate.value = undefined
-    exaltChaos.value = undefined
+    setExaltRate(undefined)
     updatedAt.value = null
     PRICES_DB = []
     // woke: the old league's update time mustn't delay the new league's retry.
@@ -251,6 +251,8 @@ export const usePoeninja = createGlobalState(() => {
     xchgRate: readonly(xchgRate),
     // woke: PoE 2's Exalted Orb in chaos (small-unit.ts); unset in PoE 1.
     exaltRate: readonly(exaltChaos),
+    // The rate whatever unit the player shows prices in: for conversions.
+    exaltRateRaw: readonly(exaltRateRaw),
     updatedAt: readonly(updatedAt),
     isLoading: readonly(isLoading),
     findPriceByQuery,
