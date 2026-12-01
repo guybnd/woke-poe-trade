@@ -576,6 +576,7 @@
    "renderer/src/web/woke/map-mods/poe2/"
   ],
   "run-timeline-poe2.spec.ts": [
+   "main/src/woke/game-log-range.ts",
    "renderer/src/web/woke/campaign/",
    "renderer/src/web/woke/poe2/client-log.ts",
    "renderer/src/web/woke/poe2/run-timer.ts"
