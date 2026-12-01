@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -25,6 +25,14 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-01T13:44:01.968Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T13:45:46.090Z'
+    comment: >-
+      Worktree wt\poe2-bug-hunt (branch poe2-bug-hunt). 5 area hunters running:
+      price check, loot filter, Client.txt tools, map mods/logbooks,
+      PoB/trades/settings/Claude link.
+    id: a-2026-12-01t13-45-46-090z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
