@@ -12,7 +12,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
 import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { buildPoe2Index, poe2Lookup } from './cards'
-import type { Poe2Deps, Poe2Index, Poe2Item } from './cards'
+import type { Poe2Deps, Poe2GemLevels, Poe2Index, Poe2Item } from './cards'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
@@ -70,6 +70,19 @@ function askForDrops () {
     .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
 }
 
+// Gems' numbers by level and recommended supports
+// (scripts/build-poe2-gem-levels.mjs). Tried again a minute after a failed load.
+const gemLevels = shallowRef<Poe2Deps['gemLevels'] | null>(null)
+let gemsAskedAt = 0
+function askForGemLevels () {
+  if (gemLevels.value || Date.now() - gemsAskedAt < 60_000) return
+  gemsAskedAt = Date.now()
+  fetch(`${import.meta.env.BASE_URL}data/poe2/gem-levels.json`)
+    .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels> }> })
+    .then(f => { gemLevels.value = (name) => Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined })
+    .catch(e => { console.warn('[search] PoE 2 gem levels', e) })
+}
+
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
 let askedAt = 0
 function askForPrices (ask: () => void) {
@@ -86,6 +99,7 @@ function makeLookup (): Lookup {
   askForWiki()
   askForTiers()
   askForDrops()
+  askForGemLevels()
   // Read here, so the results follow new prices and a league switch.
   const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
@@ -118,6 +132,7 @@ function makeLookup (): Lookup {
     wiki: wiki.value ?? undefined,
     baseMods: baseMods.value ?? undefined,
     dropLevel: dropLevel.value ?? undefined,
+    gemLevels: gemLevels.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }

@@ -1,0 +1,197 @@
+// Builds public/data/poe2/gem-levels.json: each PoE 2 gem's numbers at levels
+// 1, 5, 10, 15 and 20 (cost, cooldown, reservation, what it deals or does),
+// its lines that never change, its quality line, and the supports GGG
+// recommends for it. From RePoE's PoE 2 export of the game data
+// (https://repoe-fork.github.io/poe2/skill_gems.min.json and skills.min.json).
+// Ctrl+Space's gem cards (search/poe2/cards.ts) show it, as PoE 1's gem
+// tooltips show their levels.
+//
+//   node scripts/build-poe2-gem-levels.mjs
+//
+// The export is cached in .poe2-repoe-cache/; delete it to read it again.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
+const OUT = join(RENDERER, 'public/data/poe2/gem-levels.json')
+const CACHE = join(RENDERER, '.poe2-repoe-cache')
+const BASE = 'https://repoe-fork.github.io/poe2/'
+// The app's own PoE 2 item data: only gems it knows.
+const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
+export const LEVELS = [1, 5, 10, 15, 20]
+
+async function cached (file) {
+  const path = join(CACHE, file)
+  if (!existsSync(path)) {
+    const res = await fetch(BASE + file, { signal: AbortSignal.timeout(300_000) })
+    if (!res.ok) throw new Error(`${file}: ${res.status}`)
+    mkdirSync(CACHE, { recursive: true })
+    writeFileSync(path, await res.text())
+  }
+  return JSON.parse(readFileSync(path, 'utf8'))
+}
+
+// "[Fire|Fire] Damage" -> "Fire Damage". A text over several lines is several
+// lines; empty ones are left out.
+export function cleanLines (text) {
+  return String(text).split('\n')
+    .map(l => l
+      .replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2')
+      .replace(/\[([^\]]+)\]/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter(Boolean)
+}
+
+// The quality line at 20% quality. The export gives each stat per 1% quality
+// in thousandths (Fireball's 500 is +10% at 20%), then the game's display
+// handlers apply in order. A line with a number the export leaves out is
+// dropped; an unknown handler fails the build.
+const HANDLERS = {
+  negate: v => -v,
+  divide_by_ten_1dp_if_required: v => v / 10,
+  divide_by_one_hundred_2dp_if_required: v => v / 100,
+  per_minute_to_per_second_2dp_if_required: v => v / 60,
+  milliseconds_to_seconds: v => v / 1000,
+  milliseconds_to_seconds_1dp: v => v / 1000,
+  milliseconds_to_seconds_2dp_if_required: v => v / 1000
+}
+export function qualityLine (q) {
+  if (!q?.stat) return null
+  let missing = false
+  const text = q.stat.replace(/\{([^}]+)\}/g, (m, inner) => {
+    const [id, ...handlers] = inner.split('/')
+    const per = q.stats?.[id]
+    if (per == null) { missing = true; return m }
+    let v = per * 20 / 1000
+    for (const h of handlers) {
+      const fn = HANDLERS[h]
+      if (!fn) throw new Error(`quality handler "${h}" in "${q.stat}": add it to HANDLERS`)
+      v = fn(v)
+    }
+    return String(Math.round(v * 100) / 100)
+  })
+  if (missing) return null
+  const lines = cleanLines(text)
+  if (!lines.length) return null
+  const line = lines.join('; ')
+  // "Limit 2 Summoned Raging Spirits" is what quality adds: "+2", or it reads
+  // as the gem's own limit.
+  if (!/[+-]\d|\b(increased|reduced|more|less|fewer|additional)\b/i.test(line)) return line.replace(/(\d+(?:\.\d+)?)/, '+$1')
+  return line
+}
+
+// "ManaPerMinute": shown per second, as the game does. Ward costs are left
+// out: unchecked in game.
+export function costText (costs) {
+  const out = []
+  for (const [k, v] of Object.entries(costs ?? {})) {
+    const per = /^(\w+?)PerMinute$/.exec(k)
+    if (per) {
+      if (per[1] === 'Ward') continue
+      out.push(`${Math.round(v / 60 * 10) / 10} ${per[1]} per second`)
+    } else if (k !== 'Ward') out.push(`${v} ${k}`)
+  }
+  return out.join(', ')
+}
+const reserveText = (r) => Object.entries(r ?? {}).map(([k, v]) => `${v} ${k.charAt(0).toUpperCase()}${k.slice(1).replace(/_/g, ' ')}`).join(', ')
+
+// The skill a gem is about: not the ammo or reservation stub some gems grant
+// first (crossbow ammo, banners, Blink).
+const STUB = /Reservation|Ammo/
+export function mainSkill (gem, skills) {
+  const granted = (gem.grants_skills ?? []).map(id => ({ id, s: skills[id] })).filter(x => x.s)
+  return (granted.find(x => !STUB.test(x.id) && !x.s.is_support) ?? granted.find(x => !STUB.test(x.id)) ?? granted[0])?.s
+}
+
+// A set's lines; a second or third set's lines carry its label ("Explosion:").
+function setLines (skill, pick) {
+  const out = []
+  const sets = skill.stat_sets ?? []
+  sets.forEach((set, i) => {
+    const t = pick(set)
+    if (!t) return
+    // "VolatileIce" -> "Volatile Ice".
+    const label = i > 0 && typeof set.label?.[0] === 'string' ? set.label[0].replace(/([a-z])([A-Z])/g, '$1 $2') : ''
+    const seen = new Set()
+    for (const text of Object.values(t)) {
+      for (const line of cleanLines(text)) {
+        if (seen.has(line)) continue
+        seen.add(line)
+        out.push(label ? `${label}: ${line}` : line)
+      }
+    }
+  })
+  return out
+}
+
+// One gem per name: the plain skill or support gem over a unique's or an
+// ascendancy's copy of it.
+const SIDE = /Unique|Ascendancy|PlayerDefault/
+export function readGems (gems, skills, known) {
+  const names = new Map()
+  for (const [id, g] of Object.entries(gems)) if (g.base_item?.display_name) names.set(g.base_item.id ?? id, g.base_item.display_name)
+  const byName = new Map()
+  for (const [id, g] of Object.entries(gems)) {
+    const name = g.base_item?.display_name
+    if (!name || g.base_item.release_state !== 'released' || !known.has(name)) continue
+    const had = byName.get(name)
+    if (!had || (SIDE.test(had.id) && !SIDE.test(id))) byName.set(name, { id, g })
+  }
+  const out = {}
+  for (const [name, { g }] of byName) {
+    const skill = mainSkill(g, skills)
+    const granted = (g.grants_skills ?? []).map(id => skills[id]).filter(Boolean)
+    const entry = {}
+    const supports = (g.recommended_supports ?? []).map(s => names.get(s)).filter(n => n && known.has(n))
+    if (supports.length) entry.supports = [...new Set(supports)]
+    if (skill) {
+      if (skill.cast_time) entry.cast = skill.cast_time / 1000
+      const crit = skill.stat_sets?.[0]?.static?.crit_chance
+      if (crit) entry.crit = crit / 100
+      // The quality line: the main skill's, else a stub's.
+      for (const s of [skill, ...granted]) {
+        const q = qualityLine(s.stat_sets?.[0]?.static?.quality_stats?.[0])
+        if (q) { entry.quality = q; break }
+      }
+      const still = setLines(skill, set => set.static?.stat_text)
+      if (still.length) entry.static = still
+      const levels = {}
+      for (const lvl of LEVELS) {
+        // Costs and reservations from whichever granted skill has them.
+        const per = [skill, ...granted].map(s => s.per_level?.[lvl]).filter(Boolean)
+        if (!per.length) continue
+        const row = {}
+        const cost = costText(per.find(p => p.costs && costText(p.costs))?.costs)
+        if (cost) row.cost = cost
+        const reserve = reserveText(per.find(p => p.reservations)?.reservations)
+        if (reserve) row.reserve = reserve
+        const cd = per.find(p => p.cooldown)?.cooldown
+        if (cd) row.cooldown = cd / 1000
+        const lines = setLines(skill, set => set.per_level?.[lvl]?.stat_text)
+        if (lines.length) row.lines = lines
+        levels[lvl] = row
+      }
+      // A gem whose levels all read the same (most supports) keeps none.
+      const rows = Object.values(levels).map(r => JSON.stringify(r))
+      if (rows.length > 1 && new Set(rows).size > 1) entry.levels = levels
+    }
+    if (Object.keys(entry).length) out[name] = entry
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
+}
+
+async function main () {
+  const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => i.name))
+  const gems = readGems(await cached('skill_gems.min.json'), await cached('skills.min.json'), known)
+  const n = Object.keys(gems).length
+  if (n < 300) throw new Error(`only ${n} gems read: has the export changed?`)
+  const body = Object.entries(gems).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n    ')
+  writeFileSync(OUT, `{\n  "source": "${BASE}skill_gems.min.json + skills.min.json",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "levels": ${JSON.stringify(LEVELS)},\n  "gems": {\n    ${body}\n  }\n}\n`)
+  console.log(`${n} gems, ${Object.values(gems).filter(g => g.levels).length} with levels, ${Object.values(gems).filter(g => g.supports).length} with supports -> ${OUT}`)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch(e => { console.error(e); process.exit(1) })
+}

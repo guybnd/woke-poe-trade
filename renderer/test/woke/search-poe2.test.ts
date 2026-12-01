@@ -141,6 +141,47 @@ describe('PoE 2 item search', () => {
     expect(search('waystone (tier 15').find(c => c.name === 'Waystone (Tier 15)')!.sub).toBe('Waystone, tier 15')
     expect(search('accelerated growth').find(c => c.name === 'Accelerated Growth')!.sub).toBe('Support gem')
   })
+  it('shows a gem\'s numbers by level and its recommended supports, once they\'re in', () => {
+    const file = read<{ levels: number[], gems: Record<string, import('@/web/woke/search/poe2/cards').Poe2GemLevels> }>('gem-levels.json')
+    expect(file.levels).toEqual([1, 5, 10, 15, 20])
+    // Every gem and support it names is one the item data has.
+    const gems = new Set(index.entries.filter(e => e.kind === 'gem').map(e => e.name))
+    expect(Object.keys(file.gems).filter(n => !gems.has(n))).toEqual([])
+    expect(Object.values(file.gems).flatMap(g => g.supports ?? []).filter(n => !gems.has(n))).toEqual([])
+    // No game markup or unread numbers left.
+    expect(JSON.stringify(file.gems)).not.toMatch(/\[\w|\{\w/)
+    const fireball = file.gems.Fireball
+    expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 224 to 336 Fire Damage', 'Explosion: Deals 224 to 336 Fire Damage', 'Firebolts: Deals 224 to 336 Fire Damage'] })
+    expect(fireball.quality).toBe('+10% chance to fire 2 additional Projectiles')
+    const card = search('fireball', { gemLevels: n => file.gems[n] }).find(c => c.name === 'Fireball')!
+    const table = card.sections.find(s => s.label === 'By level')!.table!
+    expect(table.rows.map(r => r.cells[0])).toEqual(['1', '5', '10', '15', '20'])
+    expect(table.rows[0].cells.slice(0, 2)).toEqual(['1', '10 Mana'])
+    expect(table.rows[0].cells[2]).toMatch(/^Deals 8 to 12 Fire Damage; Explosion: /)
+    const supports = card.sections.find(s => s.label === 'Recommended supports')!.rows!
+    expect(supports.map(r => r.label)).toContain('Controlled Destruction')
+    expect(supports.every(r => r.item?.name === r.label)).toBe(true)
+    expect(card.sections.find(s => s.label === 'At 20% quality')?.text).toEqual(['+10% chance to fire 2 additional Projectiles'])
+    // Quality numbers through the game's display handlers.
+    expect(file.gems['Frostflame Nova'].quality).toBe('+1 metres to wave radius')
+    expect(file.gems['Eternal Rage'].quality).toBe('Regenerate +0.5 Rage per second')
+    expect(file.gems.Barrage.quality).toBe('Repeats deal 5% more Damage')
+    expect(file.gems['Raging Spirits'].quality).toBe('Limit +2 Summoned Raging Spirits')
+    // The support, not an ascendancy's or a unique's copy of the name.
+    expect(JSON.stringify(file.gems.Unleash)).not.toMatch(/Empowered Skill's cast time/)
+    // The skill itself, not the ammo or reservation stub granted first.
+    expect(file.gems.Blink.levels!['1']).toMatchObject({ cooldown: 4.5, lines: ['Teleports 4 metres'] })
+    expect(file.gems.Blink.cast).toBe(0.7)
+    expect(file.gems['Defiance Banner'].static?.length).toBeGreaterThan(2)
+    expect(file.gems['Explosive Shot'].quality).toBe('30% more Ignite Magnitude')
+    // Per minute costs read per second; no Ward costs; no empty lines.
+    expect(Object.values(file.gems).flatMap(g => Object.values(g.levels ?? {}).map(r => r.cost ?? '')).filter(c => /Minute|Ward/.test(c))).toEqual([])
+    expect(Object.values(file.gems).flatMap(g => [...g.static ?? [], ...Object.values(g.levels ?? {}).flatMap(r => r.lines ?? [])]).filter(l => !l.trim())).toEqual([])
+    // A second set's lines carry its label.
+    expect(fireball.static).toContain('Explosion: Explosion radius is 1.7 metres')
+    // Without the file: the card as before.
+    expect(search('fireball').find(c => c.name === 'Fireball')!.sections.some(s => s.label === 'By level')).toBe(false)
+  })
   it('finds runes and cores by their mods', () => {
     const hits = search('dexterity').filter(c => c.group === POE2_MOD_GROUP)
     expect(hits.map(c => c.name)).toContain('Adept Rune')
