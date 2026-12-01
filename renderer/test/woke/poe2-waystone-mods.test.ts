@@ -219,4 +219,22 @@ describe('bug hunt fixes', () => {
     expect(labels).toContain('Suffix')
     expect(labels.every(l => l && !l.startsWith(' '))).toBe(true)
   })
+
+  it('holds Waystone Drop Chance to a four-digit minimum exactly', async () => {
+    const { atLeastAny, waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    for (const n of [1, 50, 100, 125, 999, 1000, 1001, 1500, 1990, 2000, 9999]) {
+      const re = new RegExp(`^${atLeastAny(n)}$`)
+      for (let k = 1; k <= 9999; k++) if (re.test(String(k)) !== k >= n) throw new Error(`atLeastAny(${n}) on ${k}`)
+    }
+    // The real T15 waystone has +125% Waystone Drop Chance; a 1500% minimum
+    // stays within the stash search's 250 characters.
+    const t15 = fixture('RareWaystoneT15Corrupted.txt').replace(/\r/g, '')
+    expect(t15).toContain('Waystone Drop Chance: +125%')
+    const universe = data.waystone.map(f => f.lines.join('\n'))
+    const term = (v: number) => new RegExp(waystoneSearch({ ratings: {}, universe, highlight: 'good', mins: { waystones: v } }).text.replace(/^"|"$/g, ''), 'i')
+    expect(term(125).test(t15)).toBe(true)
+    expect(term(126).test(t15)).toBe(false)
+    expect(term(1500).test(t15.replace('+125%', '+1250%'))).toBe(false)
+    expect(term(1500).test(t15.replace('+125%', '+1500%'))).toBe(true)
+  })
 })

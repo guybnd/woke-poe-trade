@@ -82,8 +82,7 @@ const MIN_TOKEN = 4
 
 // "at least n", with four-digit numbers too (Waystone Drop Chance can pass 999%).
 export function atLeastAny (n: number): string {
-  const three = atLeast(n)
-  return n >= 1000 ? '[1-9][0-9][0-9][0-9]' : `(${three.replace(/^\((.*)\)$/, '$1')}|[1-9][0-9][0-9][0-9])`
+  return atLeast(n, 4)
 }
 
 export function waystoneSearch (input: WaystoneSearchInput): MapRegexResult {
