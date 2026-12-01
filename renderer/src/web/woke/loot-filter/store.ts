@@ -304,10 +304,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // Identified gear's mod lists (Rare weights): starts the read, gives what's
   // there, from the price check's list of valuable mods.
+  // Kept while the table, the list and the three mod rows' points stay (every
+  // rebuild asked again, and only those go in).
+  let idsKept: { t: unknown, key: string, groups: ReturnType<typeof idGroups> } | null = null
   function idsNow () {
     loadAffixTable()
     const t = affixTable.value
-    return t ? idGroups(t, driverSeed.value, cfg().presets.weights.mult) : null
+    if (!t) return null
+    const m = cfg().presets.weights.mult
+    const key = JSON.stringify([driverSeed.value, m.ig1, m.ig2, m.ig3])
+    if (idsKept?.t !== t || idsKept.key !== key) idsKept = { t, key, groups: idGroups(t, driverSeed.value, m) }
+    return idsKept.groups
   }
 
   const sourceStamp = (text: string) => `${cfg().ownBase ? 'own' : cfg().sourceName}|${hash(text)}`

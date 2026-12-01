@@ -1472,6 +1472,52 @@ export interface CurrencyCompiled {
   chars: number
 }
 
+// Every edit rebuilds the whole filter, and the Loot tab's big compiles come
+// out the same after an edit anywhere else (a Gear page click): they took
+// over half of each rebuild. Not the uniques' compile: its key (every base's
+// uniques) costs about what compiling it does. The last few are kept by a hash of what went in
+// (settings, items, options), and each call hands out its own copy, since
+// later steps change blocks in place.
+const COMPILE_KEEP = 8
+const compiledKept = new Map<string, CurrencyCompiled>()
+function hash53 (s: string): number {
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0)
+}
+const copyBlock = (b: FilterBlock): FilterBlock => ({
+  ...b,
+  conditions: b.conditions.map(x => ({ ...x, values: [...x.values] })),
+  actions: b.actions.map(a => ({ ...a, args: [...a.args] })),
+  raw: [...b.raw],
+  ...(b.unlooked ? { unlooked: b.unlooked.map(a => ({ ...a, args: [...a.args] })) } : {})
+})
+export function compileCurrencyKept (cfg: CurrencySettings, items: CurrencyItem[], opts: Parameters<typeof compileCurrency>[2] = {}): CurrencyCompiled {
+  const json = JSON.stringify([cfg, items, opts], (_k, v: unknown) => v instanceof Set ? [...v] : v instanceof Map ? [...v] : v)
+  const key = `${json.length}:${hash53(json)}`
+  const kept = compiledKept.get(key)
+  if (kept) {
+    compiledKept.delete(key)
+    compiledKept.set(key, kept)
+    return { blocks: kept.blocks.map(copyBlock), items, chars: kept.chars }
+  }
+  const out = compileCurrency(cfg, items, opts)
+  // Kept as a copy: the blocks handed out share their conditions with the items.
+  compiledKept.set(key, { blocks: out.blocks.map(copyBlock), items: [], chars: out.chars })
+  if (compiledKept.size > COMPILE_KEEP) compiledKept.delete(compiledKept.keys().next().value!)
+  return out
+}
+// Tests: compile everything fresh again, and how many compiles are kept.
+export function forgetCompiled (): void { compiledKept.clear() }
+export const compiledKeptCount = () => compiledKept.size
+
 // The section a shown block is for (rarityText).
 const catOf = new WeakMap<FilterBlock, string>()
 const ownText = new WeakSet<FilterBlock>()
@@ -1781,10 +1827,10 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
   const items = all.filter(it => it.cls !== UNIQUE_CLS && it.type !== 'gems' && it.type !== 'maps' && it.type !== 'gold' && it.type !== 'jewels' && it.type !== 'league' && it.type !== 'special' && it.type !== 'flasks')
   const goldItems = all.filter(it => it.type === 'gold')
   const none: CurrencyCompiled = { blocks: [], items: [], chars: 0 }
-  const compiled = items.length ? compileCurrency(eff, items, { faint, lvl: currencyFloors(eff, items) }) : none
-  const gemsOut = gemItems.length ? compileCurrency(eff, gemItems, { faint, floors: gemFloors(eff, lookup), lvl: gemLvFloors(eff) }) : none
+  const compiled = items.length ? compileCurrencyKept(eff, items, { faint, lvl: currencyFloors(eff, items) }) : none
+  const gemsOut = gemItems.length ? compileCurrencyKept(eff, gemItems, { faint, floors: gemFloors(eff, lookup), lvl: gemLvFloors(eff) }) : none
   // Gold on its own, so its rules (the line's too) only ever name Gold.
-  const goldOut = goldItems.length ? compileCurrency(eff, goldItems, { faint }) : none
+  const goldOut = goldItems.length ? compileCurrencyKept(eff, goldItems, { faint }) : none
   const first = doc.chunks.findIndex(ch => ch.kind === 'block')
   insertBlocks(doc, first < 0 ? doc.chunks.length : first, [...compiled.blocks, ...gemsOut.blocks, ...goldOut.blocks])
   // Recipes go where NeverSink's own socket recipes start: below Equipment

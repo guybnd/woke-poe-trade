@@ -1,0 +1,1 @@
+- Loot filter editor: clicks on the Gear page (points, tick boxes, pins, base ranks) respond faster: the Loot tab's rules are reused when a Gear edit leaves them unchanged, and the drops preview only checks the filter for what it shows.
