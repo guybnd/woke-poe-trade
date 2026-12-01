@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-846
 title: 'Gear page: hovering rows lags'
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -14,6 +14,33 @@ history:
     user: Agent
     date: '2026-12-01T05:08:16.035Z'
     comment: Created ticket.
+    id: a-2026-12-01t05-08-16-035z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T05:15:16.334Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t05-15-16-334z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1329: row hover swap by visibility + always-on filter, no
+      multicol relayout on hover.
+    date: '2026-12-01T05:15:16.709Z'
+    completionComment: true
+    id: c-2026-12-01t05-15-16-709z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T05:15:16.709Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T05:15:17.143Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1329'
+needsAction: null
+reviewState: null
 ---
 Guy 2026-12-01: hovering the lines on the Gear page feels laggy.
 
