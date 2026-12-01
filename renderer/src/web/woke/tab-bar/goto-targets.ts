@@ -13,7 +13,9 @@ export const GOTO_TARGETS = {
   'woke-atlas-strategies': { strategies: 'Strategies' },
   'woke-pob-builds': { builds: 'Builds' },
   // Its one place is the editor (the sample card isn't a tab).
-  'woke-loot-filter': { editor: 'Editor' }
+  'woke-loot-filter': { editor: 'Editor' },
+  // With no run going, Show me opens Past runs (their timelines).
+  'woke-run-timer': { timeline: 'Timeline' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,
