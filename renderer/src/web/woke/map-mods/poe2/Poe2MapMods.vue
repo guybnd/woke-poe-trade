@@ -307,11 +307,12 @@ watch(() => regex.value.text, (text) => {
   state.value.regexText[tab.value] = text
 }, { immediate: true })
 // The hotkey's text changes with the search and with a Waystones/Tablets switch.
+// Immediate: a search rebuilt on open (data already loaded) reaches the key too.
 watch(() => mapModsPasteText(props.config, true), () => {
   if (!props.config.regexHotkey) return
   clearTimeout(pushTimer)
   pushTimer = setTimeout(() => { pushHostConfig() }, 600)
-})
+}, { immediate: true })
 
 const { copied, copy: copyText } = useCopy(1200)
 async function copy () { await copyText(regex.value.text) }

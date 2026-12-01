@@ -183,9 +183,6 @@ export function compare (trade, statLines, itemLines, optionById = []) {
 export const problemCount = r =>
   r.deadIds.length + r.deadOptions.length + r.missingIds.length + r.newStats.length + r.missingItems.length + (r.missingTags?.length ?? 0)
 
-// Adds what compare found missing: ids to the stats that read their text, a
-// stat per new text (every kind's id on one stat), an item per new name. Dead
-// ids are only reported: a stat losing its id is a call to make by hand.
 // Wordings the game's own item copy uses that neither EE2 nor trade2 lists,
 // added to the stat by ref on every apply (a data refresh would drop a hand
 // edit). Each was seen on a real copy in testing/fixtures/poe2.
@@ -205,6 +202,9 @@ export function addGameWordings (statLines) {
   return n
 }
 
+// Adds what compare found missing: ids to the stats that read their text, a
+// stat per new text (every kind's id on one stat), an item per new name. Dead
+// ids are only reported: a stat losing its id is a call to make by hand.
 export function apply (report, statLines, itemLines) {
   for (const { id, stat } of report.missingIds) {
     const list = (stat.trade.ids[groupOf(id)] ??= [])
