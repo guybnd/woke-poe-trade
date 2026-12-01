@@ -186,6 +186,25 @@ export const problemCount = r =>
 // Adds what compare found missing: ids to the stats that read their text, a
 // stat per new text (every kind's id on one stat), an item per new name. Dead
 // ids are only reported: a stat losing its id is a call to make by hand.
+// Wordings the game's own item copy uses that neither EE2 nor trade2 lists,
+// added to the stat by ref on every apply (a data refresh would drop a hand
+// edit). Each was seen on a real copy in testing/fixtures/poe2.
+export const GAME_WORDINGS = [
+  // RareMap.txt: "+26(26-30)% to Monster Critical Damage Bonus" (poe2db's wording too).
+  { ref: 'Monsters have #% Critical Damage Bonus', string: '#% to Monster Critical Damage Bonus' }
+]
+
+export function addGameWordings (statLines) {
+  let n = 0
+  for (const { ref, string } of GAME_WORDINGS) {
+    const stat = statLines.flatMap(s => s.stats ?? [s]).find(s => s.ref === ref)
+    if (!stat || stat.matchers.some(m => m.string === string)) continue
+    stat.matchers.push({ string })
+    n++
+  }
+  return n
+}
+
 export function apply (report, statLines, itemLines) {
   for (const { id, stat } of report.missingIds) {
     const list = (stat.trade.ids[groupOf(id)] ??= [])
@@ -217,6 +236,7 @@ export function apply (report, statLines, itemLines) {
     }
     items++
   }
+  addGameWordings(statLines)
   return { stats: added.size, ids: report.missingIds.length, items }
 }
 

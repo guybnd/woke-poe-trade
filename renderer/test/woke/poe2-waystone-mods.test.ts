@@ -213,6 +213,31 @@ describe('bug hunt fixes', () => {
     }
   })
 
+  // WOKEPOET-869 (tablet-names pick A): a short token sat inside a rare
+  // tablet's name. With 4-letter tokens a Bad mod's "inte" lit up the real rare
+  // "Interdimensional Directive", which doesn't have that mod.
+  it('tablet tokens are long enough to miss a real rare tablet name', async () => {
+    const { waystoneSearch, TABLET_MIN_TOKEN } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.tablet.map(m => m.lines.join('\n'))
+    const names = data.tablet.map(m => m.name)
+    const name = 'Interdimensional Directive'
+    const short = data.tablet.filter(m => stashMatch(waystoneSearch({ ratings: { [m.lines.join('\n')]: 'deadly' }, universe, names, highlight: 'bad' }).text, name))
+    expect(short.length).toBeGreaterThan(0)
+    // Every tablet mod alone: none lights up the real rare's name, nor the
+    // real rare tablet when it hasn't that mod.
+    const shown = fixture('TabletRareRemnant.txt').replace(/\r/g, '').split('\n').filter(l => !l.startsWith('{'))
+      .map(l => l.replace(/(\d)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, '$1')).join('\n')
+    const own = new Set(matchMods(modLines(fixture('TabletRareRemnant.txt')), data.tablet).map(x => x.mod && familyKey(x.mod)))
+    expect(own.size).toBeGreaterThan(0)
+    for (const m of data.tablet) {
+      const key = m.lines.join('\n')
+      const r = waystoneSearch({ ratings: { [key]: 'deadly' }, universe, names, highlight: 'bad', minToken: TABLET_MIN_TOKEN })
+      expect(r.text, key).not.toBe('')
+      expect(stashMatch(r.text, name), `${key}: ${r.text}`).toBe(false)
+      if (!own.has(familyKey(m))) expect(stashMatch(r.text, shown), `${key}: ${r.text}`).toBe(false)
+    }
+  })
+
   it('gives Temple tablet mods no name rather than poe2db\'s internal id', async () => {
     const { tabletTip } = await import('@/web/woke/map-mods/poe2/mod-tips')
     const { waystoneLookup } = await import('@/web/woke/map-mods/poe2/search')
