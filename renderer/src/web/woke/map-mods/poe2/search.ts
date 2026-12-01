@@ -5,6 +5,7 @@
 //   "breach tablet mods"          every mod a Breach Tablet can roll
 //   "collector's"                 a tablet mod by its name
 //   "desecrated waystone mods"    the Abyss mods
+//   "dangerous waystone mods"     the build-weakness presets, with your ratings
 //   "remnant mods", "sagas"       Expedition (expedition-search.ts)
 // Fed through search/poe2/registry.ts (its own chunk, PoE 2 only).
 import { AppConfig } from '@/web/Config'
@@ -18,7 +19,7 @@ import { loadWaystoneData, poe2State, waystoneData } from './state'
 import { expeditionData, loadExpeditionData } from './expedition'
 import type { ExpeditionData } from './expedition'
 import { expeditionLookup } from './expedition-search'
-import { REWARD_WORD, familyKey, rollText } from './waystone-rules'
+import { REWARD_WORD, WAYSTONE_PRESETS, familyKey, rollText, waystonePresetRating } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneData, WaystoneFamily } from './waystone-rules'
 import { POE2_PLAN_GOALS, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2RatedAvoid } from './planner'
 import type { Poe2PlanGoal } from './planner'
@@ -89,6 +90,28 @@ function ratings (tab: 'waystone' | 'tablet'): Record<string, ModRating> {
     if (!w || !w.poe2) return {}
     return poe2State(w)[tab].ratings
   } catch { return {} }
+}
+
+// "dangerous waystone mods", "waystone presets": the build weaknesses Map mods
+// rates together (WAYSTONE_PRESETS), each with your rating and its mods.
+const DANGER_WORDS = /\bdanger|\bpresets?\b|\bweak|\bdeadly\b|\bbad\b|\bavoid/
+const RATE_SHORT: Record<ModRating, string> = { deadly: 'Bad', warn: 'Care', good: 'Want', ok: 'Not rated' }
+export function presetsCard (ctx: LookupContext, rated: Record<string, ModRating>): LookupCard {
+  const list = WAYSTONE_PRESETS.map(p => ({ p, r: waystonePresetRating(rated, p) }))
+  const used = list.filter(x => x.r !== 'ok').length
+  return {
+    id: 'poe2-waystone:presets',
+    group: 'Atlas',
+    name: 'Dangerous waystone mods',
+    sub: `${WAYSTONE_PRESETS.length} build weaknesses${used ? ` · ${used} rated` : ''}`,
+    icon: 'fas fa-skull-crossbones',
+    sections: [
+      { rows: list.map(({ p, r }) => ({ label: p.label, value: RATE_SHORT[r], dim: r === 'ok', note: p.why })) },
+      ...list.map(({ p }) => ({ label: p.label, text: p.keys })),
+      { text: ['Rate a whole group at once from the Presets row in Map mods, Waystones tab: Care, then Bad.'] }
+    ],
+    actions: actions(ctx, WAYSTONE_SOURCE)
+  }
 }
 
 const rewardText = (f: WaystoneFamily) => (Object.entries(f.rewards) as Array<[RewardKey, number]>)
@@ -203,6 +226,7 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
         return card ? [card] : []
       }
     }
+    if (waystone && DANGER_WORDS.test(q)) return [presetsCard(ctx, ratings('waystone'))]
     if (waystone && asked && /\bdesecrated\b|\babyss/.test(q)) {
       const mods = data.waystone.filter(f => f.source === 'desecrated')
       return [waystoneCard('poe2-waystone:desecrated', 'Desecrated waystone mods', mods, ctx)]
