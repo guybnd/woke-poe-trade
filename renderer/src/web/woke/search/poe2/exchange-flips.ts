@@ -34,15 +34,18 @@ export interface ExchangeItem {
 export type PairValues = Record<string, number>
 
 // poe.ninja's overview `core.rates` (exalted and chaos per divine) as divines each.
-export function pairValues (rates: Record<string, number> | undefined): PairValues | null {
+export function pairValues (rates: Record<string, number> | undefined, primary = 'divine'): PairValues | null {
+  if (primary !== 'divine') return null
   const ex = rates?.exalted
   const c = rates?.chaos
   if (!ex || !c || ex <= 0 || c <= 0) return null
   return { divine: 1, exalted: 1 / ex, chaos: 1 / c }
 }
 
-// A pair counts with at least this much traded through it, in divines a day.
-export const MIN_VOLUME = 1
+// A pair counts with at least this much traded through it, in divines a day:
+// thinner pairs read wildly off (a Greater Chaos Orb "+235%" through 1.4 div of
+// trade), so both legs of a flip need real trade.
+export const MIN_VOLUME = 10
 // A flip worth a look gains at least this much, before the exchange's gold fee.
 export const MIN_GAIN = 0.05
 
@@ -94,7 +97,7 @@ export function flipsCard (items: readonly ExchangeItem[], values: PairValues, c
     sections: [
       { rows: shown.map((f): LookupRow => ({ label: f.name, item: { name: f.name }, note: pct(f.gain), chaos: ctx.price(f.name), bulk: true })) },
       ...shown.length ? [{ label: 'Route', text: shown.map(route) }] : [],
-      { text: [`From poe.ninja's read of the in-game exchange: pairs with ${MIN_VOLUME} div or more traded a day, the ${items.length} busiest currencies. The exchange's gold fee isn't counted.`] }
+      { text: [`From poe.ninja's read of the in-game exchange: pairs with ${MIN_VOLUME} div or more traded a day, the ${items.length} busiest currencies. These are average rates, not prices you can both buy and sell at, and the exchange's gold fee isn't counted.`] }
     ],
     actions: [{ label: 'Type exchange and a currency for its pairs', search: 'exchange ' }]
   }
@@ -141,7 +144,9 @@ export function exchangeLookup (state: { items: readonly ExchangeItem[], values:
       return state.values ? [flipsCard(state.items, state.values, ctx)] : [loadingCard(true)]
     }
     const m = /^(?:exchange|flip|cx) (.{3,})$/.exec(q) ?? /^(.{3,}) (?:exchange|flip)$/.exec(q)
-    if (!m || !state) return []
+    if (!m) return []
+    if (!state) return [loadingCard()]
+    if (!state.values) return [loadingCard(true)]
     const hits = state.items.filter(i => { const r = matchRank(i.name, m[1]); return r >= 0 && r < 2 }).slice(0, 3)
     return hits.map(i => pairsCard(i, state.values, ctx))
   }

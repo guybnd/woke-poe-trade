@@ -50,6 +50,8 @@ describe('PoE 2 Currency Exchange helper', () => {
   })
   it('says it is reading while the pairs load, and stays quiet otherwise', () => {
     expect(exchangeLookup(null)('flips', ctx)[0].sub).toMatch(/Reading/)
+    expect(exchangeLookup(null)('exchange annul', ctx)[0].sub).toMatch(/Reading/)
+    expect(exchangeLookup(null)('currency exchange', ctx)[0].sub).toMatch(/Reading/)
     expect(exchangeLookup({ items, values })('fireball', ctx)).toEqual([])
     expect(exchangeLookup({ items, values })('exchange', ctx)[0].name).toBe('Currency Exchange flips')
   })

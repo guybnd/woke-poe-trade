@@ -4,7 +4,7 @@
 import { shallowRef } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
-import { busiest, exchangeLookup, pairValues, readPairs } from './exchange-flips'
+import { EXCHANGE_GROUP, busiest, exchangeLookup, pairValues, readPairs } from './exchange-flips'
 import type { Details, ExchangeItem, Overview, PairValues } from './exchange-flips'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
@@ -30,11 +30,16 @@ async function load (league: string) {
         if (r.ok) items.push({ name: c.name, pairs: readPairs(await r.json() as Details) })
       } catch {}
     }
-    state.value = { league, at: Date.now(), items, values: pairValues(o.core?.rates) }
+    const values = pairValues(o.core?.rates, o.core?.primary)
+    // Nothing read is a failure too: tried again a minute on, not kept 15.
+    if (!items.length || !values) throw new Error(items.length ? 'no divine rates' : 'no pairs read')
+    state.value = { league, at: Date.now(), items, values }
   } catch (e) {
     console.warn('[search] PoE 2 exchange pairs', e)
-    // Tried again on the next ask, a minute on.
-    state.value = { league, at: Date.now() - KEEP_MS + 60_000, items: [], values: null }
+    // Keep what was read before, if any; else say it failed. Tried again a minute on.
+    const old = state.value?.league === league && state.value.values ? state.value : null
+    const at = Date.now() - KEEP_MS + 60_000
+    state.value = old ? { ...old, at } : { league, at, items: [], values: null }
   } finally {
     loadingFor = null
   }
@@ -47,13 +52,16 @@ export const provider: Poe2SearchProvider = {
   lookup: () => {
     const league = useLeagues().selectedId.value
     const s = state.value
-    const fresh = s && s.league === league && Date.now() - s.at < KEEP_MS ? s : null
-    if (cached?.s !== fresh) cached = { s: fresh, lookup: exchangeLookup(fresh) }
+    // This league's pairs, shown while a refresh past 15 minutes reads.
+    const mine = s && s.league === league ? s : null
+    const stale = !mine || Date.now() - mine.at >= KEEP_MS
+    if (cached?.s !== mine) cached = { s: mine, lookup: exchangeLookup(mine) }
     const inner = cached.lookup
     return (query, ctx) => {
       const out = inner(query, ctx)
-      // Only fetched when asked for.
-      if (!fresh && league && /^(?:flips?|flipping|exchange|cx)\b/i.test(query.trim())) void load(league)
+      // Only fetched when its card is asked for, and not while the palette
+      // works out its results.
+      if (stale && league && out.some(c => c.group === EXCHANGE_GROUP)) setTimeout(() => { void load(league) }, 0)
       return out
     }
   }
