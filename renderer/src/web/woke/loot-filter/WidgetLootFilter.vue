@@ -93,7 +93,7 @@ import { isPinned } from '../pins/pins'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
 import { canTurnOff, markSeen, noticeAction, visibleNotices } from './notices'
-import { dayLabel, oldPricesDays } from './noapp'
+import { choiceLabel, copyChoices, dayLabel, oldPricesDays } from './noapp'
 import type { Notice } from './notices'
 import SampleCard from './SampleCard.vue'
 import { WEIGHT_TYPE as WEIGHT_TYPE_ID } from './weight-settings'
@@ -395,7 +395,7 @@ const allNotes = computed<Notice[]>(() => {
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
   if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. Open the editor and save again.' })
-  else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your exported filter${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
+  else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
   if (store.sourceChanged.value) out.push({ id: 'source-changed', value: 1, passing: true, tab: 'changes', text: 'The filter you started from has changed. Save to bring your copy up to date.' })
@@ -455,8 +455,8 @@ function switchBack () {
 }
 
 // One Strictness looser, in a file of its own (noapp.ts).
-async function exportNoApp () {
-  const got = await store.exportNoApp()
+async function exportNoApp (level?: number) {
+  const got = await store.exportNoApp(level)
   if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first: the game only sees new filters after that)' : ''}.`, { ms: 10000 })
 }
 
@@ -538,7 +538,13 @@ const dockMenu = computed<DockMenuAction[]>(() => [
         { label: 'Looser', icon: 'fas fa-border-none', action: () => { store.stepLevel(-1).catch(() => {}) } }
       ]
     : []),
-  ...(store.doc.value ? [{ label: 'Export filter', icon: 'fas fa-file-export', action: () => { exportNoApp().catch(() => {}) } }] : []),
+  ...(store.doc.value
+    ? (props.config.ownBase ? copyChoices(props.config.neversink.level) : [{ level: -1, looser: 0 }]).map(c => ({
+        label: c.level < 0 ? 'Offline copy' : `Offline copy: ${choiceLabel(c, LEVEL_NAMES[c.level])}`,
+        icon: 'fas fa-file-export',
+        action: () => { exportNoApp(c.level < 0 ? undefined : c.level).catch(() => {}) }
+      }))
+    : []),
   ...(dismissable.value.length
     ? [
         ...(seeable.value.length ? [{ label: 'See the notice', icon: 'fas fa-eye', action: seeNotice }] : []),

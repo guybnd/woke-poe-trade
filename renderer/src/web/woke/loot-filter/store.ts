@@ -52,7 +52,7 @@ import type { StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
-import { isNoAppName, looserLevel, noAppHeader, noAppName } from './noapp'
+import { isNoAppName, noAppHeader, noAppName } from './noapp'
 import { movesForNoApp } from './noapp-moves'
 
 // "1 change", "3 changes".
@@ -1335,13 +1335,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // only the price moves that still hold in a few weeks. Never touches your
   // woke filter or what the game uses (unless use is set).
   const exportingNoApp = ref(false)
-  async function exportNoApp (): Promise<{ name: string, level: number | null, created: boolean } | null> {
+  async function exportNoApp (pick?: number): Promise<{ name: string, level: number | null, created: boolean } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
       const own = cfg().ownBase === true
       const from = clampLevel(cfg().neversink.level)
-      const level = own ? (cfg().noAppLooser === true ? looserLevel(from) : from) : null
+      const level = own ? clampLevel(Math.min(pick ?? from, from)) : null
       const text = own ? ownBaseText(LEVEL_IDS[level!]) : baseText.value
       const out = settleDoc(compose(text, { moves: movesForNoApp(activeMoves()) }).doc)
       const problems = validateFilter(out)
@@ -1362,7 +1362,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       // A new file: the game can't load it until its filter list is refreshed.
       return { name, level, created: res?.created === true }
     } catch (e) {
-      toast(`Couldn't export the filter: ${(e as Error).message}`)
+      toast(`Couldn't save the offline copy: ${(e as Error).message}`)
       return null
     } finally {
       exportingNoApp.value = false

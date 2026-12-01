@@ -19,11 +19,12 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   const button = page.locator('[data-filter-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.locator('[data-filter-noapp-info]')).toBeVisible()
-  // Your Strictness unless you ask for looser (Guy: a copy to share is your filter).
-  await page.locator('[data-filter-noapp-looser]').click()
+  // Your Strictness unless you ask for looser (Guy: your filter as it is, by default).
   await overlay.snap('no-app copy button')
   await button.click()
-  const file = path.join(folder, 'Loot filter (export).filter')
+  // Its Strictness, picked as you save it (Guy's pick C).
+  await page.getByRole('menuitem', { name: 'One looser (Semi-strict)' }).click()
+  const file = path.join(folder, 'Loot filter (offline).filter')
   await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true)
   const text = fs.readFileSync(file, 'utf8')
   expect(text.startsWith(MARK)).toBe(true)
@@ -31,7 +32,7 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   expect(text).toContain('#TYPE: 2-SEMI-STRICT')
   // Our own woke filter is untouched by it.
   expect(fs.existsSync(path.join(folder, 'Loot filter (woke).filter'))).toBe(false)
-  await expect(page.locator('[data-filter-noapp-saved]')).toContainText('Loot filter (export).filter')
+  await expect(page.locator('[data-filter-noapp-saved]')).toContainText('Loot filter (offline).filter')
   await overlay.snap('no-app copy saved')
 })
 
@@ -86,14 +87,14 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   const button = page.locator('[data-loot2-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.locator('[data-loot2-noapp-info]')).toBeVisible()
-  await page.locator('[data-loot2-noapp-looser]').click()
   await button.click()
+  await page.getByRole('menuitem', { name: 'One looser (Soft)' }).click()
   // In the game's filter folder, under the fake Documents.
   const find = (): string | null => {
     const walk = (dir: string): string | null => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name)
-        if (e.isDirectory()) { const got = walk(p); if (got) return got } else if (e.name === 'NeverSink 2 (export).filter') return p
+        if (e.isDirectory()) { const got = walk(p); if (got) return got } else if (e.name === 'NeverSink 2 (offline).filter') return p
       }
       return null
     }
@@ -106,6 +107,6 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   expect(text.startsWith(MARK)).toBe(true)
   expect(text).toMatch(/# TYPE: +0-SOFT/)
   expect(text).toContain('Soft: one looser than your Regular')
-  await expect(page.locator('[data-loot2-noapp-saved]')).toContainText('NeverSink 2 (export).filter')
+  await expect(page.locator('[data-loot2-noapp-saved]')).toContainText('NeverSink 2 (offline).filter')
   await overlay.snap('poe2 no-app copy saved')
 })

@@ -8,21 +8,36 @@ export const NO_APP_MARK = '# WOKE-NO-APP-COPY'
 // Days after which the saved filter's prices are worth a rebuild (Guy: 3).
 export const OLD_PRICES_DAYS = 3
 
+// The copy's Strictness, picked as you save it (Guy's pick C): yours, one
+// looser, two looser; never below Soft, and no level twice.
+export function copyChoices (level: number): Array<{ level: number, looser: number }> {
+  const out: Array<{ level: number, looser: number }> = []
+  for (let looser = 0; looser <= 2; looser++) {
+    const l = Math.max(0, level - looser)
+    if (!out.some(c => c.level === l)) out.push({ level: l, looser })
+  }
+  return out
+}
+
+export function choiceLabel (c: { looser: number }, name: string): string {
+  return `${['Your Strictness', 'One looser', 'Two looser'][c.looser]} (${name})`
+}
+
 export function looserLevel (level: number): number {
   return Math.max(0, level - 1)
 }
 
 const stemOf = (name: string) => name.replace(/\.filter$/i, '')
 
-// "NeverSink (woke).filter" -> "NeverSink (export).filter" (Guy picked the
-// name over "No-app copy"; a "(no app)" file from before still counts).
+// "NeverSink (woke).filter" -> "NeverSink (offline).filter" (Guy's name: a
+// frozen copy for play without woke; "(no app)"/"(export)" files still count).
 export function noAppName (output: string): string {
   const stem = stemOf(output).replace(/\s*\(woke\)\s*$/i, '').trim() || 'Loot filter'
-  return `${stem} (export).filter`
+  return `${stem} (offline).filter`
 }
 
 export function isNoAppName (name: string | null | undefined): boolean {
-  return !!name && /\((no app|export)\)(\.filter)?$/i.test(name.trim())
+  return !!name && /\((offline|no app|export)\)(\.filter)?$/i.test(name.trim())
 }
 
 export function dayLabel (ts: number): string {
@@ -32,7 +47,7 @@ export function dayLabel (ts: number): string {
 export function noAppHeader (o: { at: number, league: string | null, level: string, from: string | null, pricesAt: number | null }): string[] {
   return [
     NO_APP_MARK,
-    `# Exported filter, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
+    `# Offline copy, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
     o.from ? `# ${o.level}: one looser than your ${o.from}.` : `# ${o.level}.`,
     o.pricesAt ? `# Prices from ${dayLabel(o.pricesAt)}. Make a new one in woke when you can.` : '# Made without prices. Make a new one in woke when you can.',
     '# woke never writes to this file again; your woke filter is a separate file.',
