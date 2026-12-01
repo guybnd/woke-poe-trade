@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-865
 title: 'PoE 2 Ctrl+Space full parity: inventory + missing data'
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -30,5 +30,34 @@ history:
       PR https://github.com/guybnd/woke-poe-trade/pull/1361 open; review fixes
       in; waiting on CI.
     id: a-2026-12-01t14-51-50-002z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T15:43:22.921Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t15-43-22-921z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1361. PoE 2 Ctrl+Space now has: map cards (122 maps, boss
+      names, your runs), essences by mod and slot, Vaal Orb outcomes (101
+      enchantments, worked out from the real base tags), a things-to-try list,
+      "dangerous waystone mods" plus 15 Map mods presets, and base drop levels.
+      Picks are still open on https://claude.ai/artifact/QSLpv6FYiuE1xrJtJDNX6H.
+    date: '2026-12-01T15:43:27.233Z'
+    completionComment: true
+    id: c-2026-12-01t15-43-27-233z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T15:43:27.233Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T15:43:30.214Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1361'
+needsAction: null
+reviewState: null
 ---
 Inventory every info source PoE 1 Ctrl+Space uses, mark PoE 2 relevance/have/missing, import missing data (poe2db, RePoE poe2, poe.ninja), wire into PoE 2 providers. Thread: Ctrl+Space parity overnight. Worktree wt\poe2-cs-parity.
