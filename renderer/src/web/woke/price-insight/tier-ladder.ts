@@ -23,16 +23,26 @@ export interface RowLadder {
 }
 
 let data: TierData | null = null
+// One read at a time: a hover and a right-click share it instead of each starting one.
+let loading: Promise<TierData | null> | null = null
 // A newer download is read on the next right-click.
-onSharedDataChange(() => { data = null })
+onSharedDataChange(() => { data = null; loading = null })
 
 /** The tier data, waiting at most a moment for its first read: the menu opens
  *  without tiers rather than late. */
 export async function tierDataSoon (waitMs = 400): Promise<TierData | null> {
   if (data) return data
   // PoE 2 reads its own tiers (poe2db's), in its own chunk.
-  const load = isPoe2Data() ? import('./poe2/tier-data').then(m => m.loadPoe2TierData()) : loadModTiers()
-  const job = load.then(d => { data = d; return d })
+  let job = loading
+  if (!job) {
+    const mine: Promise<TierData | null> = (isPoe2Data() ? import('./poe2/tier-data').then(m => m.loadPoe2TierData()) : loadModTiers())
+      // A read a newer download overtook doesn't write its older data.
+      .then(d => { if (loading === mine) data = d; return d })
+      // A failed read is tried again next time.
+      .catch(() => null)
+      .finally(() => { if (loading === mine) loading = null })
+    loading = job = mine
+  }
   return await Promise.race([job, new Promise<null>(resolve => setTimeout(() => resolve(null), waitMs))])
 }
 

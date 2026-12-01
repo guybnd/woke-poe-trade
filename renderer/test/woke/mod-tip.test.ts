@@ -70,4 +70,24 @@ describe('mod row tooltip', () => {
     expect(life.mine).toBe(2)
     expect(life.bench).toBeDefined()
   })
+
+  it('opens the tier table at once over the tier label', async () => {
+    const shown: Array<{ mine?: number }> = []
+    vi.doMock('@/web/woke/ui/tooltip/tooltip', () => ({ showTipAt: (_el: unknown, c: { mine?: number }) => { shown.push(c) }, hideTip: () => {} }))
+    const real = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string) => new Response(file(String(url).replace(/^.*data\//, ''))))
+    try {
+      vi.resetModules()
+      const { useModTipHover } = await import('@/web/woke/price-insight/mod-tip-hover')
+      const item = parseItem(RING)
+      const filter = initUiModFilters(item, { searchStatRange: 10 }).filter((f): f is StatFilter => !f.group).find(f => f.statRef === '+# total maximum Life')!
+      const el = { isConnected: true, matches: () => true } as unknown as HTMLElement
+      useModTipHover(() => ({ item, filter })).enterNow({ currentTarget: el } as unknown as MouseEvent)
+      await vi.waitFor(() => expect(shown).toHaveLength(1), { timeout: 3000, interval: 10 })
+      expect(shown[0].mine).toBe(4)
+    } finally {
+      vi.stubGlobal('fetch', real)
+      vi.doUnmock('@/web/woke/ui/tooltip/tooltip')
+    }
+  })
 })

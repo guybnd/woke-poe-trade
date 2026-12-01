@@ -71,6 +71,12 @@ export function benchCraft (data: BenchData, category: string | undefined, text:
 
 const GEN: Record<string, string> = { prefix: 'Prefix', suffix: 'Suffix' }
 
+/** Start reading the tier data (and the bench's) so the first hover has it. */
+export function warmModTip (): void {
+  tierDataSoon(0).catch(() => {})
+  if (!isPoe2Data()) loadBench().catch(() => {})
+}
+
 /** The row's tooltip, or null when the data doesn't know its tiers. */
 export async function modTipFor (item: ParsedItem, f: StatFilter): Promise<ModTip | null> {
   if (f.sources.length === 1 && f.sources[0].modifier.info.eldritch) return await eldritchTip(item, f)

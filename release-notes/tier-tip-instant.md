@@ -1,0 +1,1 @@
+- Price check: hover a mod's tier label (T1, T2...) and its tier table opens at once, in PoE 1 and PoE 2. Hovering the mod's text still waits a moment so passing over rows stays quiet.

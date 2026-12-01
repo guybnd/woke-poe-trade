@@ -8,8 +8,8 @@
     <button v-if="canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': isTopTier(tier) }"
       :title="isSplit ? 'Fold its mods back into the total' : 'Show the mods behind this line'"
       @click="actions!.toggleSplit(filter)">{{ tier || `×${filter.sources.length}` }} {{ isSplit ? '▴' : '▾' }}</button>
-    <span v-else-if="eldritch" class="w-poe-tier"><EldritchMark v-bind="eldritch" /></span>
-    <span v-else class="w-poe-tier" :class="{ 'w-poe-t1': isTopTier(tier) }">{{ tier }}</span>
+    <span v-else-if="eldritch" class="w-poe-tier" @mouseenter="modTip.enterNow" @mouseleave="modTip.leave"><EldritchMark v-bind="eldritch" /></span>
+    <span v-else class="w-poe-tier" :class="{ 'w-poe-t1': isTopTier(tier) }" @mouseenter="modTip.enterNow" @mouseleave="modTip.leave">{{ tier }}</span>
     <!-- woke: a tiered mod's ladder on hover, as on the picked row (price-insight/mod-tip-hover.ts). -->
     <button type="button" class="w-poe-line-text" :class="`w-poe-k-${look.kind}`" v-item-tip="filter.itemTip ? { name: filter.itemTip } : null" @mouseenter="modTip.enter" @mouseleave="modTip.leave">
       <span v-if="look.corrupted" class="w-poe-corrupt" />
