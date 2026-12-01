@@ -10,6 +10,7 @@
         v-show="isVisible(widget.wmId)"
         :config="widget"
         :id="`widget-${widget.wmId}`"
+        :data-wm-type="widget.wmType"
         :is="registry.getWidgetComponent(widget.wmType)" />
     </template>
     <pre v-if="showLogs"
