@@ -202,7 +202,8 @@ export function createFilters (
         disabled: false
       }
     }
-  } else if (item.info.refName === 'Expedition Logbook') {
+  // woke: a PoE 2 0.5 Logbook has no area level; it trades by name in bulk.
+  } else if (item.info.refName === 'Expedition Logbook' && item.areaLevel != null) {
     filters.searchExact = {
       baseType: item.info.name,
       baseTypeTrade: t(opts, item.info)
