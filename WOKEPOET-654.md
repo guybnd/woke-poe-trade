@@ -14,7 +14,12 @@ history:
   - type: activity
     user: Agent
     date: '2026-11-27T04:51:42.883Z'
+    comment: Created ticket.
+  - type: activity
+    user: Agent
+    date: '2026-11-27T04:51:42.883Z'
     comment: Created as subtask of WOKEPOET-621.
+    id: a-2026-11-27t04-51-42-883z
 ---
 Follow-up from the consolidation audit (PRs 945, 947). Left out on purpose because each is risky:
 

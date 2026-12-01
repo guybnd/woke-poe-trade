@@ -14,6 +14,11 @@ history:
   - type: activity
     user: Agent
     date: '2026-11-28T01:13:42.161Z'
+    comment: Created ticket.
+  - type: activity
+    user: Agent
+    date: '2026-11-28T01:13:42.161Z'
     comment: Created as subtask of WOKEPOET-661.
+    id: a-2026-11-28t01-13-42-161z
 ---
 Before 662+, after prep A. Find every PoE1-only feature inside tools and put each behind a per-module switch.

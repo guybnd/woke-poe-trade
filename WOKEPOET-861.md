@@ -31,5 +31,13 @@ history:
     date: '2026-12-01T10:07:28.287Z'
     selfAttested: true
     id: c-2026-12-01t10-07-28-287z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T11:08:14.175Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1347 opened with the
+      recommended picks (pick page still unanswered; re-read before merge).
+      Review findings fixed; local checks green; CI running.
+    id: a-2026-12-01t11-08-14-175z
 ---
 > **TL;DR** Guy picked C: (A) one-click export of a filter one Strictness looser, safe for weeks without the app; (B) on startup, when the saved filter's prices are over 3 days old, suggest a rebuild and confirm the league is the right one (Guy's note).

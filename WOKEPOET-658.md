@@ -14,6 +14,7 @@ history:
     user: Agent
     date: '2026-11-27T11:31:11.201Z'
     comment: Created ticket.
+    id: a-2026-11-27t11-31-11-201z
 ---
 countNewMap (renderer/src/web/woke/shared/map-areas.ts:39-46) keeps only one lastMapInstance (areaId:seed), so map A → map B → back to A counts A twice. A log line with no seed also counts every re-entry.
 

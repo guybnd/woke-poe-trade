@@ -14,6 +14,11 @@ history:
   - type: activity
     user: Agent
     date: '2026-11-28T00:51:24.911Z'
+    comment: Created ticket.
+  - type: activity
+    user: Agent
+    date: '2026-11-28T00:51:24.911Z'
     comment: Created as subtask of WOKEPOET-661.
+    id: a-2026-11-28t00-51-24-911z
 ---
 Launch PoE2 support: What's new line, release notes, website.
