@@ -22,14 +22,12 @@
           <WButton size="sm" variant="ghost" icon="fas fa-arrows-alt-h" data-loot2-move data-no-item-tip="a button; the label above carries the item" @click="moveMenu">Move {{ base }} to…</WButton>
         </div>
       </template>
-<<<<<<< HEAD
       <div v-else-if="ownRule" class="text-sm" data-loot2-own-hit>
         <b>{{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }}</b> by your rule “{{ ownRule.name }}”, above NeverSink's.
-=======
+      </div>
       <div v-else-if="block?.type === BUILD_RULE_TYPE" class="text-sm" data-loot2-build-rule>
         <b>{{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }}</b> by your PoB build's rule: {{ block.comment?.replace(/^.*woke: /, '').replace(/ \(build:.*$/, '') }}.
         <span class="w-faint text-xs">Turn it off in PoB builds › Filter.</span>
->>>>>>> origin/master
       </div>
       <div v-else-if="block" class="text-sm">
         {{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }} by a rule with no NeverSink tag (line {{ block.line }}).
