@@ -50,11 +50,15 @@ const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [] }>()
 <style module>
 .row { display: grid; grid-template-columns: 14px minmax(0, 1fr) 52px 34px 12px; gap: 6px; align-items: center; padding: 1px 8px; font-size: var(--w-fs-xs); line-height: 1.55; }
 .row:hover { background: var(--w-panel); }
-.toggle { padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; color: var(--w-faint); }
+/* Icon and tick box share one cell and swap by visibility: a display (or
+   opacity 0/1) swap made the page re-pack its card columns on every hover,
+   ~16 ms each way (Gear page lag, 2026-12-01). */
+.toggle { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; color: var(--w-faint); }
 .toggle:hover, .toggle:focus-visible { filter: brightness(1.4); outline: none; }
-.box { display: none; color: var(--w-accent, #c8a565); }
-.row:hover .box, .toggle:focus-visible .box { display: inline; }
-.row:hover .face, .toggle:focus-visible .face { display: none; }
+.face, .box { grid-area: 1 / 1; }
+.box { visibility: hidden; color: var(--w-accent, #c8a565); }
+.row:hover .box, .toggle:focus-visible .box { visibility: visible; }
+.row:hover .face, .toggle:focus-visible .face { visibility: hidden; }
 .face { display: inline-flex; justify-content: center; }
 .isOff { opacity: 0.5; }
 .isOff .name { text-decoration: line-through; }
