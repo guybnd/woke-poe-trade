@@ -35,7 +35,6 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
-  { id: 'loot-filter-base-ranks-doll', since: '1.330.26', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: Base ranks is a paper doll: pick a slot, filter by rank or armour, rank many at once with keys or a brush' },
   { id: 'map-mods-poe2-expedition', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', name: 'Map mods', goto: 'expedition', note: 'New: rate remnant mods in an Expedition tab; a Logbook or Saga price check lists the ones you marked' },
   { id: 'map-mods-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'trials', name: 'Map mods', note: 'New: in PoE 2, a Trials tab: rate each trial modifier and affliction; Ctrl+Space shows your ratings' },
   { id: 'price-check-exchange-pairs-poe2', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, a currency\'s price card shows its Currency Exchange pairs, and a flip when they disagree' },
