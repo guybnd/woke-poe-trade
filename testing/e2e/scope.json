@@ -512,6 +512,10 @@
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-search-exchange.spec.ts": [
+   "renderer/src/web/woke/search/poe2/exchange.ts",
+   "renderer/src/web/woke/search/poe2/exchange-flips.ts"
+  ],
   "regex-tree.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
@@ -560,6 +564,10 @@
   "saved-lists.spec.ts": [
    "renderer/src/web/woke/regex-library/",
    "renderer/src/web/woke/trade-searches/"
+  ],
+  "poe2-search-instill.spec.ts": [
+   "renderer/src/web/woke/search/poe2/instill.ts",
+   "renderer/src/assets/data/poe2/passive-tree.ts"
   ],
   "scarab-flip.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
