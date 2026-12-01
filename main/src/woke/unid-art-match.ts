@@ -24,7 +24,10 @@ interface Plane {
 }
 
 export interface Template {
-  // Masked pixels as offsets into a TEMPLATE x TEMPLATE square, zero-mean colours.
+  // Its size in pixels: `px` per cell, times the item's cells (1x1 for a ring).
+  w: number
+  h: number
+  // Masked pixels as offsets into the w x h box, zero-mean colours.
   xs: Int16Array
   ys: Int16Array
   r: Float32Array
@@ -33,8 +36,13 @@ export interface Template {
   norm: number
 }
 
-// The icon is compared at this many pixels a side.
+// A one-slot icon is compared at this many pixels a side.
 export const TEMPLATE = 16
+// A bigger item's (PoE 2 belts, armour, weapons) at this many a cell: the box
+// is several cells, so fewer pixels a cell still hold plenty, and it stays fast.
+export const BIG_CELL_PX = 10
+/** Pixels a cell for an item of w x h cells. */
+export const cellPxFor = (w = 1, h = 1) => (w === 1 && h === 1 ? TEMPLATE : BIG_CELL_PX)
 // Inventory and stash cells, as a part of the game window's height (52.7 px at 1080p).
 export const CELL = 0.0488
 // Normal cells, a little off in case the slot is drawn bigger or smaller, and quad-tab cells.
@@ -44,6 +52,9 @@ export const SCALES = [1, 0.95, 0.9, 0.85, 1.05, 0.5, 0.45]
 export const SURE_MARGIN = 0.05
 // Below this the square isn't the art of any candidate (ground label, chat link).
 export const MIN_SCORE = 0.45
+// A bigger item's box takes in more of the slot and the grid, which fits any
+// art's colour a little: it must match better before it counts.
+export const MIN_SCORE_BIG = 0.7
 
 // Box-filtered resize. Icons (RGBA, colour weighted by alpha) or screen (BGRA, opaque).
 function resample (src: Uint8Array, sw: number, sh: number, tw: number, th: number, bgra: boolean): Plane {
@@ -86,21 +97,27 @@ function resample (src: Uint8Array, sw: number, sh: number, tw: number, th: numb
   return out
 }
 
-/** An icon (RGBA) made ready to compare. Null when it is nearly all see-through. */
-export function makeTemplate (icon: Rgba): Template | null {
-  const p = resample(icon.data, icon.width, icon.height, TEMPLATE, TEMPLATE, false)
+/**
+ * An icon (RGBA) made ready to compare. Null when it is nearly all see-through.
+ * @param cells The item's size in cells (PoE 2 compares big items too).
+ */
+export function makeTemplate (icon: Rgba, cells: { w: number, h: number } = { w: 1, h: 1 }): Template | null {
+  const px = cellPxFor(cells.w, cells.h)
+  const tw = px * cells.w
+  const th = px * cells.h
+  const p = resample(icon.data, icon.width, icon.height, tw, th, false)
   const idx: number[] = []
   for (let i = 0; i < p.a.length; i++) if (p.a[i] > 0.6) idx.push(i)
   const m = idx.length
-  if (m < 10) return null
+  if (m < 10 * cells.w * cells.h) return null
   let mean = 0
   for (const i of idx) mean += p.r[i] + p.g[i] + p.b[i]
   mean /= 3 * m
-  const t: Template = { xs: new Int16Array(m), ys: new Int16Array(m), r: new Float32Array(m), g: new Float32Array(m), b: new Float32Array(m), norm: 0 }
+  const t: Template = { w: tw, h: th, xs: new Int16Array(m), ys: new Int16Array(m), r: new Float32Array(m), g: new Float32Array(m), b: new Float32Array(m), norm: 0 }
   let norm = 0
   idx.forEach((i, k) => {
-    t.xs[k] = i % TEMPLATE
-    t.ys[k] = Math.floor(i / TEMPLATE)
+    t.xs[k] = i % tw
+    t.ys[k] = Math.floor(i / tw)
     t.r[k] = p.r[i] - mean; t.g[k] = p.g[i] - mean; t.b[k] = p.b[i] - mean
     norm += t.r[k] ** 2 + t.g[k] ** 2 + t.b[k] ** 2
   })
@@ -125,8 +142,8 @@ function nccAt (img: Plane, t: Template, ox: number, oy: number): number {
 
 // Best score anywhere in the square: every other spot, then around the best few.
 function bestScore (img: Plane, t: Template): number {
-  const maxX = img.w - TEMPLATE
-  const maxY = img.h - TEMPLATE
+  const maxX = img.w - t.w
+  const maxY = img.h - t.h
   if (maxX < 0 || maxY < 0) return -1
   const top: Array<{ s: number, x: number, y: number }> = []
   for (let y = 0; y <= maxY; y += 2) {
@@ -165,14 +182,17 @@ export interface ArtGuess {
   sure: boolean
 }
 
-/** The square around the mouse at each size it is compared at. */
-export function prepareShot (shot: Rgba, cellPx: number): unknown[] {
+/**
+ * The square around the mouse at each size it is compared at.
+ * @param px Template pixels a cell (cellPxFor the candidates' size).
+ */
+export function prepareShot (shot: Rgba, cellPx: number, px = TEMPLATE): unknown[] {
   const planes: Plane[] = []
   for (const scale of SCALES) {
-    const f = TEMPLATE / (cellPx * scale)
+    const f = px / (cellPx * scale)
     const w = Math.round(shot.width * f)
     const h = Math.round(shot.height * f)
-    if (w >= TEMPLATE && h >= TEMPLATE) planes.push(resample(shot.data, shot.width, shot.height, w, h, true))
+    if (w >= px && h >= px) planes.push(resample(shot.data, shot.width, shot.height, w, h, true))
   }
   return planes
 }
@@ -185,13 +205,35 @@ export function scoreCandidate (prepared: unknown[], template: Template | null):
   return best
 }
 
+// Room for the mouse to sit anywhere on the item, at any size it is compared
+// at: the item's cells each way from the mouse, and this much of a cell more.
+// A one-slot item gets 3.4 cells a side.
+export const MARGIN_CELLS = 0.7
+
+/** The part of the square an item of w x h cells can be in, around the mouse. */
+export function cropSquare (sq: { width: number, height: number, data: Uint8Array, cellPx: number, mx: number, my: number }, cells: { w: number, h: number }) {
+  const halfX = Math.round(sq.cellPx * (cells.w + MARGIN_CELLS))
+  const halfY = Math.round(sq.cellPx * (cells.h + MARGIN_CELLS))
+  const x0 = Math.max(0, sq.mx - halfX)
+  const y0 = Math.max(0, sq.my - halfY)
+  const width = Math.min(sq.width, sq.mx + halfX) - x0
+  const height = Math.min(sq.height, sq.my + halfY) - y0
+  const data = new Uint8Array(Math.max(0, width * height * 4))
+  for (let y = 0; y < height; y++) {
+    const from = ((y0 + y) * sq.width + x0) * 4
+    data.set(sq.data.subarray(from, from + width * 4), y * width * 4)
+  }
+  return { width, height, data }
+}
+
 /** Best first, and whether the best clearly beats every other art. */
-export function finishGuess (candidates: Candidate[], scores: number[]): ArtGuess {
+export function finishGuess (candidates: Candidate[], scores: number[], cells: { w: number, h: number } = { w: 1, h: 1 }): ArtGuess {
+  const min = cells.w === 1 && cells.h === 1 ? MIN_SCORE : MIN_SCORE_BIG
   const ranked = candidates.map((c, i) => ({ name: c.name, art: c.art, score: scores[i] }))
     .sort((a, b) => b.score - a.score)
   const best = ranked[0]
   const rival = ranked.find(r => r.art !== best?.art)
-  const sure = best != null && best.score >= MIN_SCORE &&
+  const sure = best != null && best.score >= min &&
     (rival == null || best.score - rival.score >= SURE_MARGIN)
   return { ranked: ranked.map(({ name, score }) => ({ name, score: Math.round(score * 1000) / 1000 })), sure }
 }
@@ -201,7 +243,7 @@ export function finishGuess (candidates: Candidate[], scores: number[]): ArtGues
  * @param shot BGRA pixels of the square.
  * @param cellPx A normal inventory cell's size in the square's pixels.
  */
-export function rankByArt (shot: Rgba, cellPx: number, candidates: Candidate[]): ArtGuess {
-  const prepared = prepareShot(shot, cellPx)
-  return finishGuess(candidates, candidates.map(c => scoreCandidate(prepared, c.template)))
+export function rankByArt (shot: Rgba, cellPx: number, candidates: Candidate[], cells: { w: number, h: number } = { w: 1, h: 1 }): ArtGuess {
+  const prepared = prepareShot(shot, cellPx, cellPxFor(cells.w, cells.h))
+  return finishGuess(candidates, candidates.map(c => scoreCandidate(prepared, c.template)), cells)
 }

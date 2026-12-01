@@ -46,7 +46,7 @@
 <script lang="ts">
 import { defineComponent, PropType, computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BaseType, ITEMS_ITERATOR } from '@/assets/data'
+import { BaseType, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { ItemRarity, ParsedItem, makeIdentifiedUnique } from '@/parser'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
@@ -55,17 +55,30 @@ import { hostRequest } from '@/web/woke/shared/host'
 import { useUnidPrice } from '@/web/woke/shared/price'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
 import { narrowByInfluence } from '@/web/woke/shared/unique-influences'
+import { noteUnid, type UnidLast } from '@/web/woke/shared/unid-last'
+import type { Poe2UnidRules } from './poe2/rules'
 
 // poecdn icon links carry the item's size: /gen/image/<base64 of [.., .., { w, h }]>/...
-function oneSlotIcon (url: string): boolean {
+function iconCells (url: string): { w: number, h: number } | null {
   const m = /\/gen\/image\/([A-Za-z0-9_-]+)/.exec(url)
-  if (!m) return false
+  if (!m) return null
   try {
     const opts = (JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))) as unknown[])[2] as { w?: number, h?: number }
-    return opts.w === 1 && opts.h === 1
+    return typeof opts.w === 'number' && typeof opts.h === 'number' ? { w: opts.w, h: opts.h } : null
   } catch {
-    return false
+    return null
   }
+}
+
+// The size the art is read at, or null for the plain list. PoE 1 reads one-slot
+// items only (sockets and links are drawn over bigger art); PoE 2 also reads
+// belts, armour and weapons up to 2x4. The candidates share a base, so a size.
+function artCells (list: BaseType[], poe2: boolean): { w: number, h: number } | null {
+  const sizes = list.map(c => iconCells(c.icon))
+  const first = sizes[0]
+  if (!first || !sizes.every(z => z != null && z.w === first.w && z.h === first.h)) return null
+  if (first.w === 1 && first.h === 1) return first
+  return poe2 && first.w <= 2 && first.h <= 4 ? first : null
 }
 
 // 'unsure': the art was read but named no unique clearly (a chat link, art
@@ -91,6 +104,9 @@ export default defineComponent({
     const listOpen = ref(false)
     const baseType = computed(() => origin.value?.info.name ?? '')
     let ask = 0
+    // PoE 2's ruling out (poe2/rules.ts), loaded the first time it's needed.
+    const poe2 = isPoe2Data()
+    const poe2Rules = shallowRef<Poe2UnidRules | null>(null)
 
     function isUnidUnique (item: ParsedItem | null): item is ParsedItem {
       return item != null && item.rarity === ItemRarity.Unique && item.isUnidentified && !item.info.unique
@@ -103,7 +119,7 @@ export default defineComponent({
       const baseType = from.info.refName
       const possible: BaseType[] = []
       for (const match of ITEMS_ITERATOR(JSON.stringify(baseType))) {
-        if (match.namespace === 'UNIQUE' && match.unique!.base === baseType) {
+        if (match.namespace === 'UNIQUE' && match.unique!.base === baseType && !poe2Rules.value?.hidden(match.refName)) {
           // TODO currently ignoring variants
           if (!possible.some(unique => unique.refName === match.refName)) {
             possible.push(match)
@@ -113,16 +129,79 @@ export default defineComponent({
       return possible
     })
     // The ones it can be: "Shaper Item" and the like rule out the uniques that never carry it.
-    const candidates = computed<BaseType[]>(() => narrowByInfluence(onBase.value, origin.value?.influences ?? []))
+    // In PoE 2, the ones that can't drop are ruled out the same way. All ruled out: all stay.
+    const candidates = computed<BaseType[]>(() => {
+      const rules = poe2Rules.value
+      const canDrop = rules ? onBase.value.filter(c => !rules.ruledOut(c.refName)) : onBase.value
+      return narrowByInfluence(canDrop.length ? canDrop : onBase.value, origin.value?.influences ?? [])
+    })
+
+    // For Ctrl+Space's "unid" card (shared/unid-last.ts).
+    function record (how: UnidLast['how'], picked: string | null, order?: string[]) {
+      const fits = candidates.value.map(c => c.refName)
+      const rank = (n: string) => { const i = order?.indexOf(n) ?? -1; return i < 0 ? 999 : i }
+      noteUnid({
+        base: baseType.value,
+        candidates: order ? [...fits].sort((a, b) => rank(a) - rank(b)) : fits,
+        ruledOut: onBase.value.map(c => c.refName).filter(n => !fits.includes(n)),
+        picked,
+        how
+      })
+    }
 
     function select (info: BaseType, byYou: boolean) {
       if (!origin.value) return
       const item = makeIdentifiedUnique(info, origin.value)
       // A guess still on its way mustn't replace the user's own pick.
-      if (byYou) ask++
+      if (byYou) {
+        ask++
+        record('you', info.refName)
+      }
       made.value = { item, byYou }
       listOpen.value = false
       ctx.emit('identify', item)
+    }
+
+    function start (item: ParsedItem, id: number) {
+      origin.value = item
+      const list = candidates.value
+      if (list.length === 1) {
+        guess.value = { state: 'none' }
+        record('only-one', list[0].refName)
+        select(list[0], false)
+        return
+      }
+      // Art it can't read (PoE 1 armour and weapons) gets the list.
+      const cells = artCells(list, poe2)
+      if (!cells) {
+        guess.value = { state: 'none' }
+        record('list', null)
+        return
+      }
+      guess.value = { state: 'reading' }
+      hostRequest('unid-art-guess', { itemText: item.rawText, candidates: list.map(c => ({ name: c.refName, icon: c.icon })), size: cells }, 10_000)
+        .then(res => {
+          if (id !== ask || origin.value !== item || props.item !== item) return
+          if (!res.ranked) {
+            guess.value = { state: 'none' }
+            record('list', null)
+            return
+          }
+          // A weak guess is no guess: a wrong "best match" misleads more than none.
+          const order = res.ranked.map(r => r.name)
+          const best = list.find(c => c.refName === order[0])
+          if (!res.sure || !best) {
+            guess.value = { state: 'unsure' }
+            record('unsure', null)
+            return
+          }
+          guess.value = { state: 'ranked', order }
+          record('art', best.refName, order)
+          select(best, false)
+        })
+        .catch(() => {
+          if (id === ask && origin.value === item) guess.value = { state: 'none' }
+        })
     }
 
     watch(() => props.item, (item) => {
@@ -134,40 +213,17 @@ export default defineComponent({
         guess.value = { state: 'none' }
         return
       }
-      origin.value = item
-      const list = candidates.value
-      if (list.length === 1) {
-        guess.value = { state: 'none' }
-        select(list[0], false)
-        return
-      }
-      // The art is read from one slot: big items (armour, weapons) get the list.
-      if (!list.every(c => oneSlotIcon(c.icon))) {
-        guess.value = { state: 'none' }
-        return
-      }
-      guess.value = { state: 'reading' }
       const id = ++ask
-      hostRequest('unid-art-guess', { itemText: item.rawText, candidates: list.map(c => ({ name: c.refName, icon: c.icon })) }, 10_000)
-        .then(res => {
-          if (id !== ask || origin.value !== item || props.item !== item) return
-          if (!res.ranked) {
-            guess.value = { state: 'none' }
-            return
-          }
-          // A weak guess is no guess: a wrong "best match" misleads more than none.
-          const order = res.ranked.map(r => r.name)
-          const best = list.find(c => c.refName === order[0])
-          if (!res.sure || !best) {
-            guess.value = { state: 'unsure' }
-            return
-          }
-          guess.value = { state: 'ranked', order }
-          select(best, false)
-        })
-        .catch(() => {
-          if (id === ask && origin.value === item) guess.value = { state: 'none' }
-        })
+      if (!poe2 || poe2Rules.value) {
+        start(item, id)
+        return
+      }
+      // PoE 2: its rules first (one fetch, the first time), then the same steps.
+      guess.value = { state: 'reading' }
+      import('./poe2/rules')
+        .then(m => m.loadPoe2UnidRules())
+        .then(r => { poe2Rules.value = r }, () => {})
+        .finally(() => { if (id === ask && props.item === item) start(item, id) })
     }, { immediate: true })
 
     function priceText (chaos: number) {
@@ -219,7 +275,7 @@ export default defineComponent({
       const why = m.byYou
         ? `Your pick of ${onBase.value.length} ${baseType.value} uniques`
         : byInfluence
-          ? `The only ${baseType.value} unique with this influence`
+          ? (poe2 ? `The only ${baseType.value} unique that can drop` : `The only ${baseType.value} unique with this influence`)
           : `Guessed from the art: ${candidates.value.length} ${baseType.value} uniques compared`
       return { icon: m.item.info.icon, name: m.item.info.name, refName: m.item.info.refName, byYou: m.byYou, why }
     })

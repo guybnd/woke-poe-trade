@@ -1,6 +1,6 @@
 // Guessing an unidentified unique from its art (main/src/woke/unid-art-match.ts).
 import { describe, expect, it } from 'vitest'
-import { makeTemplate, rankByArt, CELL, type Candidate, type Rgba } from '../../../main/src/woke/unid-art-match'
+import { makeTemplate, rankByArt, cropSquare, CELL, type Candidate, type Rgba } from '../../../main/src/woke/unid-art-match'
 
 const SIZE = 47
 
@@ -100,5 +100,87 @@ describe('unid art match', () => {
 
   it('skips an icon that is all see-through', () => {
     expect(makeTemplate({ width: 4, height: 4, data: new Uint8Array(64) })).toBeNull()
+  })
+})
+
+// PoE 2 reads bigger items too (belts 2x1, armour 2x3, staves 1x4).
+describe('unid art match: items of several cells', () => {
+  const PX = 47
+  function bigIcon (w: number, h: number, paint: (u: number, v: number) => [number, number, number] | null): Rgba {
+    const W = PX * w; const H = PX * h
+    const data = new Uint8Array(W * H * 4)
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const c = paint(x / W, y / H)
+        if (!c) continue
+        const o = (y * W + x) * 4
+        data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255
+      }
+    }
+    return { width: W, height: H, data }
+  }
+  // Real art is textured all over: a body armour silhouette, painted with its own pattern.
+  const body = (u: number, v: number) => Math.abs(u - 0.5) < 0.2 + 0.2 * Math.min(1, v * 3) && v > 0.05 && v < 0.95
+  const BIG: Record<string, Rgba> = {
+    plate: bigIcon(2, 3, (u, v) => body(u, v) ? [140 + 70 * Math.sin(u * 23) * Math.cos(v * 17), 120 + 50 * Math.sin(v * 31), 70] : null),
+    robe: bigIcon(2, 3, (u, v) => body(u, v) ? [60 + 40 * Math.cos(u * 11 + v * 29), 50 + 60 * Math.sin(v * 13), 150 + 60 * Math.sin(u * 19)] : null),
+    vest: bigIcon(2, 3, (u, v) => body(u, v) ? [120 + 80 * Math.sin((u + v) * 27), 90 + 40 * Math.cos(u * 37), 40 + 30 * Math.sin(v * 41)] : null)
+  }
+
+  // A grid at windowHeight, the item's top left cell at (2, 3), mouse on one of its cells.
+  function kept (art: string | null, windowHeight: number, cells: { w: number, h: number }, mouse: [number, number]) {
+    const cellPx = windowHeight * CELL
+    const W = Math.round(cellPx * 8); const H = Math.round(cellPx * 12)
+    const data = new Uint8Array(W * H * 4)
+    const ox = Math.round(cellPx * 2); const oy = Math.round(cellPx * 3)
+    const img = art ? BIG[art] : null
+    let seed = 11
+    const noise = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 14 }
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let col = [22, 24, 32]
+        if (x % cellPx < 1 || y % cellPx < 1) col = [52, 48, 40]
+        const u = (x - ox) / (cellPx * cells.w); const v = (y - oy) / (cellPx * cells.h)
+        if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+          col = [40, 46, 72]
+          if (img) {
+            const io = (Math.floor(v * img.height) * img.width + Math.floor(u * img.width)) * 4
+            const al = img.data[io + 3] / 255
+            col = col.map((k, i) => k * (1 - al) + img.data[io + i] * al)
+          }
+        }
+        const o = (y * W + x) * 4
+        const [r, g, b] = col.map(k => Math.max(0, Math.min(255, k + noise())))
+        data[o] = b; data[o + 1] = g; data[o + 2] = r; data[o + 3] = 255
+      }
+    }
+    const mx = Math.round(ox + cellPx * mouse[0]); const my = Math.round(oy + cellPx * mouse[1])
+    return { shot: cropSquare({ width: W, height: H, data, cellPx, mx, my }, cells), cellPx }
+  }
+
+  const cells = { w: 2, h: 3 }
+  const cands = (): Candidate[] => Object.keys(BIG).map(name => ({ name, art: name, template: makeTemplate(BIG[name], cells) }))
+
+  it.each([
+    ['plate', 1080, [0.5, 0.5]],
+    ['robe', 1440, [1.6, 2.7]],
+    ['vest', 1080, [1.2, 1.1]]
+  ] as Array<[string, number, [number, number]]>)('picks the 2x3 %s at %ip', (art, height, mouse) => {
+    const { shot, cellPx } = kept(art, height, cells, mouse)
+    const res = rankByArt(shot, cellPx, cands(), cells)
+    expect(res.ranked[0].name).toBe(art)
+    expect(res.sure).toBe(true)
+  })
+
+  it('is not sure on an empty 2x3 slot', () => {
+    const { shot, cellPx } = kept(null, 1080, cells, [0.5, 0.5])
+    expect(rankByArt(shot, cellPx, cands(), cells).sure).toBe(false)
+  })
+
+  it('crops to the item size around the mouse', () => {
+    const sq = { width: 100, height: 200, data: new Uint8Array(100 * 200 * 4), cellPx: 10, mx: 50, my: 100 }
+    expect(cropSquare(sq, { w: 1, h: 1 })).toMatchObject({ width: 34, height: 34 })
+    expect(cropSquare(sq, { w: 2, h: 4 })).toMatchObject({ width: 54, height: 94 })
+    expect(cropSquare({ ...sq, mx: 5 }, { w: 1, h: 1 })).toMatchObject({ width: 22 })
   })
 })
