@@ -41,6 +41,16 @@ history:
       Picks pending on https://claude.ai/artifact/MenR8Lw63GTKe1fmpTec5N: runner
       queue (GitHub Pro / PC runner / stay at 20), PoE 2 path scoping, master
       run cadence, e2e workers.
+  - type: activity
+    user: Agent
+    date: '2026-12-01T05:16:01.160Z'
+    comment: >-
+      Picks built: PoE 2 scoping + e2e 3 workers merged (PR 1328). PC runner
+      (pick B) in PR 1330, inactive until installed; waiting on Guy for
+      fork-approval setting + OK to install (thread "Build CI speed picks"
+      message cmsg_01TFAVQEVFL8KKQ8fhVfpfJo8zZtRr3FkmyCch5YGgiWvq). Master runs:
+      kept every merge (pick A).
+    id: a-2026-12-01t05-16-01-160z
 swimlane: require-input
 needsAction: null
 ---
