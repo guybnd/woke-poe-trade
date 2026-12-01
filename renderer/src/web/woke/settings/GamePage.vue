@@ -1,7 +1,7 @@
 <template>
   <div :class="$style.page">
     <w-setting-section title="League">
-      <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check and trade searches use this one.'">
+      <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check, market, trade searches and your sales all use this one.'">
         <w-select v-if="leagueOptions.length" :model-value="leagueId ?? ''" :options="leagueOptions" @update:model-value="leagueId = $event" />
         <span v-else-if="leagues.isLoading.value" class="w-dim">Loading leagues…</span>
         <span v-else class="w-dim">Couldn't load the league list</span>
@@ -57,7 +57,7 @@
 
     <w-setting-section title="Character">
       <w-setting-row label="Follow character"
-        hint="The campaign guide and run timer follow this character's level-ups. Empty: whoever you played last.">
+        :hint="followHint">
         <w-field :model-value="character" placeholder="Latest from Client.txt" @update:model-value="setCharacter(String($event))" />
       </w-setting-row>
       <w-setting-row label="Account name" :hint="poe1 ? 'Highlights your own listings in price check, and syncs the challenge guide from your public profile.' : 'Highlights your own listings in price check.'">
@@ -65,11 +65,7 @@
       </w-setting-row>
     </w-setting-section>
     <w-setting-section title="Per hour">
-      <w-setting-row label="Time counted" show-hint
-        hint="Every per hour number uses this: Net worth, strategy runs, Session story, Session analytics and [[Ctrl + Space]].
-- **Play** counts only maps and other areas.
-- **Play + hideout** adds hideout and town.
-- **All time** also counts AFK and the game closed.">
+      <w-setting-row label="Time counted" show-hint :hint="rateHint">
         <!-- The live value, as in every tool (not this window's copy), so both stay in step. -->
         <RateTimePick data-rate-time />
       </w-setting-row>
@@ -90,6 +86,8 @@ import { personalOn } from '../personal'
 import { gameProfile } from '../game'
 import { MODULES, ensureWokeConfig } from '../modules'
 import { gamePath, setGamePath } from '../game-paths'
+import { followChar, setFollowChar } from '../campaign/follow-char'
+import type { FollowHolder } from '../campaign/follow-char'
 
 // Personal only (personal.flag): never loaded otherwise.
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
@@ -117,6 +115,13 @@ const leagueId = computed<string | undefined>({
     woke.poe2 = { ...woke.poe2, leagueId: id }
   }
 })
+
+const followHint = `The campaign guide and run timer follow this ${poe1 ? '' : `${profile.name} `}character's level-ups. Empty: whoever you played last.`
+// PoE 2 has no stash reader or strategy runs: its per hour numbers are the sessions'.
+const rateHint = `Every per hour number uses this: ${poe1 ? 'Net worth, strategy runs, ' : ''}Session story, Session analytics and [[Ctrl + Space]].
+- **Play** counts only maps and other areas.
+- **Play + hideout** adds hideout and town.
+- **All time** also counts AFK and the game closed.`
 
 // This game's own Client.txt and settings file (game-paths.ts).
 const clientLog = computed<string | null>({
@@ -161,18 +166,20 @@ type W = { wmType: string } & Record<string, unknown>
 const widget = (type: string) => (props.config.widgets as unknown as W[]).find(w => w.wmType === type)
 const lootFilter = computed(() => widget('woke-loot-filter') as ({ folder: string } & W) | undefined)
 
-// One character for both the campaign guide and the run timer.
+// One character for both the campaign guide and the run timer, this game's
+// (follow-char.ts: PoE 2 keeps its own).
 const character = computed(() => {
   for (const t of ['woke-campaign', 'woke-run-timer']) {
-    const name = widget(t)?.charName
-    if (typeof name === 'string' && name.trim()) return name
+    const w = widget(t) as (FollowHolder & W) | undefined
+    const name = w ? followChar(w) : ''
+    if (name.trim()) return name
   }
   return ''
 })
 function setCharacter (v: string) {
   for (const t of ['woke-campaign', 'woke-run-timer']) {
-    const w = widget(t)
-    if (w) w.charName = v.trim()
+    const w = widget(t) as (FollowHolder & W) | undefined
+    if (w) setFollowChar(w, v.trim())
   }
 }
 

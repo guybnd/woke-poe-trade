@@ -2,6 +2,8 @@
   <!-- Alt+F in PoE 2: the item's label as the filter shows it, the rule that
        takes it, and its group's ruler with that step open. -->
   <WPanel title="Filter rule for this item" icon="wisdom" width="26rem" max-height="34rem" :resizable="false" data-loot2-card>
+    <!-- The first Alt+F's cards (altf-tour.ts), as PoE 1's. -->
+    <TourCard v-if="tourOn" :steps="POE2_ALTF_TOUR_STEPS" :tour="POE2_ALTF_TOUR" label="Alt+F tour" scope="[data-loot2-card] " need-first data-altf-tour @end="tourOn = false" />
     <div :class="$style.body">
       <div :class="$style.label" data-no-item-tip="the item's own label, its name is a sample">
         <LabelPreview :text="facts.name || facts.baseType || 'Item'" :actions="match?.actions ?? []" :visibility="match?.visibility ?? 'Show'" :scale="1.4" />
@@ -31,15 +33,17 @@
     <template #footer>
       <WButton size="sm" variant="ghost" @click="emit('open-editor', block?.type && block.tier ? { type: block.type, tier: block.tier } : undefined)">Open editor</WButton>
       <span class="grow" />
-      <WButton v-if="store.dirty.value && state.savedSig != null" size="sm" variant="primary" @click="saveAndReload">Save and reload</WButton>
+      <WButton v-if="store.dirty.value && state.savedSig != null" size="sm" variant="primary" data-loot2-save @click="saveAndReload">Save and reload</WButton>
       <WButton size="sm" variant="ghost" @click="emit('close')">Close</WButton>
     </template>
   </WPanel>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { WButton, WPanel, WSkeleton, openMenu } from '../../ui'
+import { hintsOff, isHintDone } from '../../shared/hints'
+import { POE2_ALTF_TOUR, POE2_ALTF_TOUR_STEPS } from './altf-tour'
 import LabelPreview from '../LabelPreview.vue'
 import Loot2Section from './Loot2Section.vue'
 import { canTakeItems, homeStepIn } from './store'
@@ -53,6 +57,9 @@ const props = defineProps<{
   facts: ItemFacts2
 }>()
 const emit = defineEmits<{ 'close': [], 'open-editor': [at?: { type: string, tier: string }] }>()
+
+const TourCard = defineAsyncComponent(() => import('../../shared/TourCard.vue'))
+const tourOn = ref(!hintsOff() && !isHintDone(POE2_ALTF_TOUR))
 
 const match = computed(() => props.store.match(props.facts))
 const block = computed(() => match.value?.final?.block ?? null)

@@ -41,8 +41,10 @@ export function appInfoLines (): string[] {
 function privateNames (): string[] {
   const config = AppConfig()
   const out = [config.accountName.replace(/#\d+$/, ''), config.accountName]
-  for (const w of config.widgets as unknown as Array<{ wmType: string, charName?: unknown }>) {
-    if ((w.wmType === 'woke-campaign' || w.wmType === 'woke-run-timer') && typeof w.charName === 'string') out.push(w.charName)
+  // Both games' followed names (follow-char.ts).
+  for (const w of config.widgets as unknown as Array<{ wmType: string, charName?: unknown, charNamePoe2?: unknown }>) {
+    if (w.wmType !== 'woke-campaign' && w.wmType !== 'woke-run-timer') continue
+    for (const n of [w.charName, w.charNamePoe2]) if (typeof n === 'string') out.push(n)
   }
   return [...new Set(out.map(n => n.trim()).filter(Boolean))]
 }
