@@ -24,7 +24,7 @@ import type { Baseline, NetWorthHistory, PricePrefs, StashDiff, StashGain, Stash
 import type { ReaderStatus } from './widget'
 import { markReadSeen, recordRunRead } from './run-store'
 import { kitPrice } from './run-kit'
-import { emptyMarks, feedMarks, marksUntil, playRates, startOfDay, timeIn, trimMarks, RATE_WINDOWS } from './play-time'
+import { emptyMarks, feedMarks, marksFrom, marksUntil, playRates, timeIn, trimMarks } from './play-time'
 import type { PlayMarks, PlayRates } from './play-time'
 import { countedMs, countsHub, countsOff } from '../shared/rate-time'
 import { divineDays } from './divine-days'
@@ -124,15 +124,14 @@ function todayAt (h: NetWorthHistory, points: readonly LedgerPoint[], chaos: num
 const marks = shallowRef<PlayMarks>(emptyMarks())
 // false while Client.txt hasn't been read or couldn't be.
 const marksFromLog = shallowRef(false)
-// The state at a window's start needs the zone before it: read this far back.
-const LOOKBACK_MS = 2 * 3_600_000
-let marksFrom: number | null = null
+let readFrom: number | null = null
 let marksPath: string | null = null
 
 // Reads Client.txt zone lines new since the last time (all of them the first time).
 async function readMarks (now: number) {
-  const from = Math.min(startOfDay(now), now - RATE_WINDOWS[RATE_WINDOWS.length - 1].ms) - LOOKBACK_MS
-  let fresh = marksFrom == null || marks.value.lastAt == null || from < marksFrom
+  // Back to where the first read in the windows began (play-time.ts marksFrom).
+  const from = marksFrom(now, ledgerRef.value.points.map(p => p.at))
+  let fresh = readFrom == null || marks.value.lastAt == null || from < readFrom
   let res: { path: string | null, lines: string[] }
   try {
     res = await hostRequest('game-log-range', { from: fresh ? from : Math.max(marks.value.lastAt!, from), to: now, sessions: true }, 30_000)
@@ -147,7 +146,7 @@ async function readMarks (now: number) {
   if (!res.path) { if (fresh) marksFromLog.value = false; return }
   const base = fresh ? emptyMarks(from) : marks.value
   marks.value = trimMarks(feedMarks(base, res.lines), from)
-  if (fresh) marksFrom = from
+  if (fresh) readFrom = from
   marksPath = res.path
   marksFromLog.value = true
 }
@@ -161,7 +160,12 @@ export function ratesAt (now: number, time: RateTime = rateTime(), withInflation
   const at = Math.max(now, led[led.length - 1]?.at ?? 0)
   const m = marksUntil(marks.value, at)
   // Price moves count for the share of a read's stretch whose time counts.
-  const share = (from: number, to: number) => !marksFromLog.value || !m.length || from < m[0].at || to <= from ? 1 : countedMs(timeIn(m, from, to), time) / (to - from)
+  // Before the log's first mark is unknown: the known part stands for the
+  // whole stretch, so an overnight move isn't counted in full.
+  const share = (from: number, to: number) => {
+    const a = m.length ? Math.max(from, m[0].at) : from
+    return !marksFromLog.value || !m.length || to <= a ? 1 : countedMs(timeIn(m, a, to), time) / (to - a)
+  }
   const moves = withInflation ? inflationShared(inflationByRead(led), led, share) : null
   const points = led.map(p => ({ at: p.at, netChaos: readGain(p, moves) }))
   return playRates(points, m, at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))

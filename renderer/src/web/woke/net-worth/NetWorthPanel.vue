@@ -124,14 +124,14 @@
               <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" :title="rateShown.tip" data-rate-big><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
               <div><span :class="$style.caps">Maps</span><b class="w-num">{{ rateShown.r.maps }}</b></div>
               <div title="The middle map's time: short visits barely move it"><span :class="$style.caps">Median map</span><b class="w-num">{{ rateShown.r.medianMapMs != null ? shortSpan(rateShown.r.medianMapMs) : '—' }}</b></div>
-              <div :title="playedTip"><span :class="$style.caps">Played</span><b class="w-num">{{ span(rateShown.r.playMs) }}</b></div>
+              <div :title="playedTip" data-played><span :class="$style.caps">Played</span><b class="w-num">{{ span(rateShown.r.playMs) }}</b></div>
             </div>
             <!-- Time with no map (crafting, selling) and sales: apart from the rate. -->
             <div v-if="!fold.perHour && hubRow" :class="[$style.tiles, $style.hubTiles]" data-hub-row>
               <div :title="hubRow.tip"><span :class="$style.caps">Hideout</span><b class="w-num">{{ span(hubRow.ms) }}</b></div>
               <div :title="hubRow.soldTip"><span :class="$style.caps">Sold</span><b class="w-num" :class="tone(hubRow.soldChaos)">{{ hubRow.soldChaos ? signed(toDiv(hubRow.soldChaos)) : '0' }}<Coin :chaos="!divine" /></b></div>
               <div :title="hubRow.hubTip"><span :class="$style.caps">Stash in hideout</span><b class="w-num" :class="tone(hubRow.hubChaos)"><template v-if="hubRow.hubChaos != null">{{ signed(toDiv(hubRow.hubChaos)) }}<Coin :chaos="!divine" /></template><template v-else>—</template></b></div>
-              <div title="The stash's whole change in the window, maps and hideout"><span :class="$style.caps">Net</span><b class="w-num" :class="tone(hubRow.netChaos)">{{ signed(toDiv(hubRow.netChaos)) }}<Coin :chaos="!divine" /></b></div>
+              <div :title="hubRow.netTip" data-net><span :class="$style.caps">Net</span><b class="w-num" :class="tone(hubRow.netChaos)">{{ signed(toDiv(hubRow.netChaos)) }}<Coin :chaos="!divine" /></b><span v-if="hubRow.inflationChaos != null && Math.abs(toDiv(hubRow.inflationChaos)) >= 0.05" :class="$style.netPart" class="w-num" data-net-inflation>incl. {{ signed(toDiv(hubRow.inflationChaos)) }}<Coin :chaos="!divine" /> inflation</span></div>
             </div>
             <template v-if="splitTotal > 0 && !fold.perHour">
               <div :class="[$style.split, { [$style.splitPick]: splitLabel }]" @mouseleave="pickSplit(null)">
@@ -325,7 +325,7 @@ import { SECTIONS, hideBelowChaosOf, hideBelowOf, sectionOn, setSection, valueFl
 import type { NetWorthWidget, ReaderStatus } from './widget'
 import { UNREADABLE } from './tab-picker'
 import { RATE_WINDOWS, rateTip, shortSpan, span, startOfDay } from './play-time'
-import { hubTiles } from './hub-row'
+import { hubTiles, netTip, playedTip as playedHover } from './hub-row'
 import { chartHOf, clampChartH, clampMidH, colWeights, dragCols, dragTop, edges, foldedOf, hasChartH, midHOf, toggleFold, topOf } from './layout'
 import type { ColId, FoldId, PanelLayout } from './layout'
 import SplitHandle from './SplitHandle.vue'
@@ -429,7 +429,9 @@ const rateWindow = computed<RateWindow>({
   set: (w) => { props.config.rateWindow = w }
 })
 const rates = computed(() => ratesAt(now.value))
-const playedTip = computed(() => rates.value.withOff ? 'All time, AFK and game closed included' : rates.value.withHub ? 'Time in maps, other areas and hideout' : 'Time in maps and other areas')
+const playedTip = computed(() => playedHover(rateShown.value.r, rates.value.fromLog, rates.value.withHub, rates.value.withOff, span))
+// Loot alone, to tell the price moves in Net apart (+ Inflation on).
+const lootRates = computed(() => inflationNow() ? ratesAt(now.value, rateTime(), false) : null)
 const rateAmount = (chaos: number) => `${signed(toDiv(chaos))} ${unit.value}`
 const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
@@ -443,11 +445,15 @@ const hubRow = computed(() => {
   const r = rateShown.value.r
   const sold = totals(salesInWindow(countedSales.value, rateFrom.value, rates.value.at), saleRates.value)
   if (r.hubMs < 60_000 && !sold.count) return null
+  const loot = lootRates.value?.[rateWindow.value]
+  const inflationChaos = loot ? r.chaos - loot.chaos : null
   return {
     ...hubTiles(r, rates.value.fromLog, rates.value.withHub || rates.value.withOff),
     soldChaos: sold.chaos,
     soldTip: `${sold.count} ${sold.count === 1 ? 'sale' : 'sales'} in the window, counted when they sold. Their currency reaches the stash when you collect it`,
-    netChaos: r.chaos
+    netChaos: r.chaos,
+    inflationChaos,
+    netTip: netTip(r, inflationChaos, sold.chaos, rateAmount)
   }
 })
 // The window's time by kind, for the bar under the numbers.
@@ -1119,6 +1125,7 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles b { font-weight: 500; }
 .hubTiles { margin-top: var(--w-s2); padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); }
+.netPart { font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeLegend { flex-wrap: nowrap; gap: var(--w-s2); white-space: nowrap; overflow: hidden; }
 .timeLegend i { opacity: 1; }
 .halves > .chartBlock { display: flex; flex-direction: column; }
