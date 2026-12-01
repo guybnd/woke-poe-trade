@@ -19,7 +19,12 @@ describe('PoE 2 socketables lookup', () => {
     expect(kindOfSocketable("Atziri's Soul Core of Alacrity")).toBe('core')
     expect(kindOfSocketable('Wolf Idol')).toBe('idol')
     expect(kindOfSocketable('Legacy of Ashrend')).toBe('legacy')
-    expect(kindOfSocketable("Jiquani's Thesis")).toBe('other')
+    // By tags: Aldur's runes and the Vaal cores.
+    const kind = (n: string) => list.find(s => s.name === n)!.kind
+    expect(kind('Carved Cunning')).toBe('rune')
+    expect(kind("Jiquani's Thesis")).toBe('core')
+    expect(kind("Kurgal's Gaze")).toBe('eye')
+    expect(kind('Legacy of Ashrend')).toBe('legacy')
   })
   it('splits a multi-stat line into one value per stat', () => {
     const acc = list.find(s => s.name === 'Rune of Accumulation')
@@ -30,6 +35,11 @@ describe('PoE 2 socketables lookup', () => {
     expect(parseQuery('runes for boots').slot?.label).toBe('Boots')
     const q = parseQuery('boots movement speed')
     expect([q.kind, q.slot?.label, q.rest]).toEqual([null, 'Boots', ['movement', 'speed']])
+    expect(parseQuery('body armour runes').slot?.label).toBe('Body armours')
+    expect(parseQuery('body armour runes').rest).toEqual([])
+    expect(parseQuery('energy shield helmet')).toMatchObject({ slot: { label: 'Helmets' }, rest: ['energy shield'] })
+    expect(parseQuery('armour boots')).toMatchObject({ slot: { label: 'Boots' }, rest: ['armour'] })
+    expect(parseQuery('one hand mace runes')).toMatchObject({ kind: 'rune', slot: { label: 'Maces' }, rest: [] })
   })
   it('"runes" lists runes, dearest first, each row the item', () => {
     const [card] = look('runes', ctx)

@@ -22,9 +22,16 @@ export interface Socketable {
   lines: Array<{ categories: string[], line: string }>
 }
 
-export type SocketKind = 'rune' | 'core' | 'idol' | 'legacy' | 'other'
-const KIND_LABEL: Record<SocketKind, string> = { rune: 'Runes', core: 'Soul cores', idol: 'Idols', legacy: 'Legacies', other: 'Other socketables' }
-export function kindOfSocketable (name: string): SocketKind {
+export type SocketKind = 'rune' | 'core' | 'idol' | 'legacy' | 'eye' | 'other'
+const KIND_LABEL: Record<SocketKind, string> = { rune: 'Runes', core: 'Soul cores', idol: 'Idols', legacy: 'Legacies', eye: 'Abyssal eyes', other: 'Other socketables' }
+// By the data's tags (Aldur's runes and the Vaal soul cores have no kind in
+// their names), a Legacy first: they're tagged runes too.
+export function kindOfSocketable (name: string, tags: readonly string[] = []): SocketKind {
+  if (/^Legacy of /.test(name)) return 'legacy'
+  if (tags.some(t => t.startsWith('soul_core'))) return 'core'
+  if (tags.includes('rune')) return 'rune'
+  if (tags.includes('idol')) return 'idol'
+  if (tags.includes('abyssal_eye')) return 'eye'
   if (/Soul Core/.test(name)) return 'core'
   if (/\bRune\b/.test(name)) return 'rune'
   if (/\bIdol\b/.test(name)) return 'idol'
@@ -32,13 +39,13 @@ export function kindOfSocketable (name: string): SocketKind {
   return 'other'
 }
 
-export function readSocketables (items: Iterable<{ name: string, icon?: string, craftable?: { category: string }, augment?: Poe2Augment[] }>): Socketable[] {
+export function readSocketables (items: Iterable<{ name: string, icon?: string, tags?: string[], craftable?: { category: string }, augment?: Poe2Augment[] }>): Socketable[] {
   const out = new Map<string, Socketable>()
   for (const i of items) {
     if (i.craftable?.category !== 'SoulCore') continue
     let s = out.get(i.name)
     if (!s) {
-      s = { name: i.name, icon: i.icon, kind: kindOfSocketable(i.name), lines: [] }
+      s = { name: i.name, icon: i.icon, kind: kindOfSocketable(i.name, i.tags), lines: [] }
       out.set(i.name, s)
     }
     for (const a of splitAugments(i.augment ?? [])) {
@@ -81,9 +88,10 @@ const KIND_WORDS: Array<{ kind: SocketKind | 'all', words: string[] }> = [
   { kind: 'core', words: ['soul core', 'soul cores', 'cores', 'core'] },
   { kind: 'idol', words: ['idol', 'idols'] },
   { kind: 'legacy', words: ['legacy', 'legacies'] },
+  { kind: 'eye', words: ['abyssal eye', 'abyssal eyes', 'eyes'] },
   { kind: 'all', words: ['socketable', 'socketables', 'sockets', 'augment', 'augments'] }
 ]
-const FILLER = new Set(['for', 'in', 'on', 'to', 'the', 'my', 'best'])
+const FILLER = new Set(['for', 'in', 'on', 'to', 'the', 'my', 'best', 'one', 'two', 'hand', 'handed'])
 
 export const SOCKET_GROUP = 'Socketables'
 // Most rows a card lists.
@@ -105,12 +113,17 @@ export function parseQuery (query: string): { kind: SocketKind | 'all' | null, s
       }
     }
   }
-  let slot: typeof SLOTS[number] | null = null
+  // Two-word slots first; "energy shield" is a stat, not a shield.
+  q = q.replace(/ body armou?rs? /g, ' body ').replace(/ energy shield /g, ' energy_shield ')
+  const words = q.split(' ').filter(Boolean)
+  // The most specific slot named: "armour boots" is boots with armour on.
+  const named = words.map(w => SLOTS.find(s => s.words.includes(w))).filter((s): s is typeof SLOTS[number] => !!s)
+  const slot = named.find(s => s.label !== 'Armour') ?? named[0] ?? null
   const rest: string[] = []
-  for (const w of q.split(' ').filter(Boolean)) {
-    const s = slot ? null : SLOTS.find(s => s.words.includes(w))
-    if (s) slot = s
-    else if (!FILLER.has(w)) rest.push(w)
+  let used = false
+  for (const w of words) {
+    if (!used && slot?.words.includes(w)) { used = true; continue }
+    if (!FILLER.has(w)) rest.push(w.replace('_', ' '))
   }
   return { kind, slot, rest }
 }
@@ -186,9 +199,16 @@ export const provider: Poe2SearchProvider = {
   order: 45,
   lookup: () => {
     if (!list.value) {
-      const read = readSocketables(ITEMS_ITERATOR('"category":"SoulCore"') as Iterable<Socketable & { craftable?: { category: string }, augment?: Poe2Augment[] }>)
-      // The data isn't loaded yet: try again on the next search.
-      if (!read.length) return () => []
+      const read = readSocketables(ITEMS_ITERATOR('"category":"SoulCore"') as Iterable<Socketable & { tags?: string[], craftable?: { category: string }, augment?: Poe2Augment[] }>)
+      // The data isn't loaded yet: tried again as you type.
+      if (!read.length) {
+        return (query, ctx) => {
+          const again = readSocketables(ITEMS_ITERATOR('"category":"SoulCore"') as Iterable<Socketable & { tags?: string[], craftable?: { category: string }, augment?: Poe2Augment[] }>)
+          if (!again.length) return []
+          list.value = again
+          return socketableLookup(again)(query, ctx)
+        }
+      }
       list.value = read
     }
     if (cached?.list !== list.value) cached = { list: list.value, lookup: socketableLookup(list.value) }
