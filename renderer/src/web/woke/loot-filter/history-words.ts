@@ -48,6 +48,13 @@ function num (v: number): string {
 }
 const chaos = (v: unknown) => typeof v === 'number' ? `${num(v)}c` : undefined
 const plain = (v: unknown): string | undefined => v == null ? undefined : typeof v === 'number' ? num(v) : typeof v === 'boolean' ? (v ? 'on' : 'off') : typeof v === 'string' ? v : JSON.stringify(v)
+// A Gear or flask score number as the editor shows it: points (+10 = ×2).
+const pts = (v: unknown): string | undefined => {
+  if (typeof v !== 'number') return plain(v)
+  if (!(v > 0)) return 'never'
+  const r = Math.round(10 * Math.log2(v))
+  return `${r > 0 ? '+' : ''}${r} pts`
+}
 // A Price bias as the sliders word it: the % of its price it counts at.
 const biasPct = (p: unknown) => `${p == null ? 100 : Math.round(Number(p))}%`
 const multPct = (m: unknown) => biasPct(m == null ? null : Number(m) * 100)
@@ -190,14 +197,14 @@ function weightChanges (b: Partial<WeightSettings>, a: Partial<WeightSettings>):
   const E = 'equipment' as const
   const W = 'Rare gear'
   if (!same(b.on, a.on)) out.push({ tab: E, key: 'w.on', where: W, what: a.on ? 'scoring turned on' : 'scoring turned off' })
-  if (!same(b.need, a.need)) out.push({ tab: E, key: 'w.need', where: W, what: 'Gear line (at Strict)', from: plain(b.need), to: plain(a.need) })
-  if (!same(b.flaskLine, a.flaskLine)) out.push({ tab: E, key: 'w.flaskLine', where: 'Flasks', what: 'score needed to show', from: plain(b.flaskLine), to: plain(a.flaskLine) })
+  if (!same(b.need, a.need)) out.push({ tab: E, key: 'w.need', where: W, what: 'Gear line (at Strict)', from: pts(b.need), to: pts(a.need) })
+  if (!same(b.flaskLine, a.flaskLine)) out.push({ tab: E, key: 'w.flaskLine', where: 'Flasks', what: 'score needed to show', from: pts(b.flaskLine), to: pts(a.flaskLine) })
   for (let i = 0; i < 3; i++) {
-    if (!same(b.loud?.[i], a.loud?.[i])) out.push({ tab: E, key: `w.loud.${i}`, where: W, what: `${LOUD_NAMES[i]} from score`, from: plain(b.loud?.[i]), to: plain(a.loud?.[i]) })
+    if (!same(b.loud?.[i], a.loud?.[i])) out.push({ tab: E, key: `w.loud.${i}`, where: W, what: `${LOUD_NAMES[i]} from score`, from: pts(b.loud?.[i]), to: pts(a.loud?.[i]) })
   }
   for (const k of keysOf(b.mult, a.mult)) {
     const key = k as keyof WeightSettings['mult']
-    if (!same(b.mult?.[key], a.mult?.[key])) out.push({ tab: E, key: `w.mult.${k}`, where: W, what: `${WEIGHT_LABEL[key] ?? k} weight`, from: plain(b.mult?.[key]), to: plain(a.mult?.[key]) })
+    if (!same(b.mult?.[key], a.mult?.[key])) out.push({ tab: E, key: `w.mult.${k}`, where: W, what: `${WEIGHT_LABEL[key] ?? k} weight`, from: pts(b.mult?.[key]), to: pts(a.mult?.[key]) })
   }
   if (!same(b.always ?? [], a.always ?? [])) {
     const { added, removed } = setDiff(b.always, a.always)

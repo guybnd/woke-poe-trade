@@ -43,8 +43,8 @@ describe('stepChanges', () => {
     const b = settings(p => { p.weights.need = 4 })
     const a = settings(p => { p.weights.need = 6; p.weights.mult.l6 = 80 })
     const t = texts(b, a)
-    expect(t).toContain('Rare gear · Gear line (at Strict) 4 → 6')
-    expect(t.some(x => /^Rare gear · .* weight \d+ → 80$/.test(x))).toBe(true)
+    expect(t).toContain('Rare gear · Gear line (at Strict) +20 pts → +26 pts')
+    expect(t.some(x => /^Rare gear · .* weight [+-]?\d+ pts → \+63 pts$/.test(x))).toBe(true)
   })
 
   it('says another preset by its name', () => {
