@@ -812,14 +812,23 @@ export default defineComponent({
     // divine rate, which lags poe.ninja's (price-currency.ts), so a converted floor
     // could skip listings. Chaos searches use the dearest chaos listing, divine-only
     // searches the dearest divine one. Overlap is fine: ids already loaded are dropped.
-    const PRICIER_CURRENCIES = new Set(['', 'chaos', 'chaos_divine', 'divine'])
+    // PoE 2: its small unit is the Exalted Orb (trade2's default price is in exalts),
+    // so exalt searches use the dearest exalt listing.
+    const poe2Prices = isPoe2Data()
+    const PRICIER_CURRENCIES = new Set(poe2Prices
+      ? ['', 'exalted', 'exalted_divine', 'divine', 'chaos']
+      : ['', 'chaos', 'chaos_divine', 'divine'])
+    const pricierUnit = () => {
+      const cur = props.filters.trade.currency
+      return cur === 'divine' ? 'divine' : poe2Prices && cur !== 'chaos' ? 'exalted' : 'chaos'
+    }
     const pricierNote = shallowRef('')
     // A floor that brought back only listings already shown: the next click starts above it.
     const pricierPast = shallowRef<number | null>(null)
     watch(searchResult, () => { pricierNote.value = ''; pricierPast.value = null })
     const pricierFloor = computed(() => {
-      const inDivine = props.filters.trade.currency === 'divine'
-      const unit = inDivine ? 'divine' : 'chaos'
+      const unit = pricierUnit()
+      const inDivine = unit === 'divine'
       let top = 0
       for (const r of fetchResults.value) {
         if (r && r.priceCurrency === unit && r.priceAmount > top) top = r.priceAmount
@@ -834,7 +843,10 @@ export default defineComponent({
     // not loaded yet sit above the floor, so the new search finds them again.
     const canPricier = computed(() => !!searchResult.value && sourceCapped.value &&
       !props.stale && pricierFloor.value != null && PRICIER_CURRENCIES.has(props.filters.trade.currency ?? ''))
-    const priceText = (n: number) => props.filters.trade.currency === 'divine' ? `${n} div` : `${n}c`
+    const priceText = (n: number) => {
+      const u = pricierUnit()
+      return u === 'divine' ? `${n} div` : u === 'exalted' ? `${n} ex` : `${n}c`
+    }
     async function pricier () {
       const min = pricierFloor.value
       if (min == null) return

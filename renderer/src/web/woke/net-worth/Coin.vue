@@ -1,12 +1,13 @@
 <template>
-  <img :src="coinSrc(chaos ? 'chaos' : 'div')" :alt="chaos ? 'c' : 'd'" :title="title" :class="$style.coin">
+  <img :src="coinSrc(ex ? 'ex' : chaos ? 'chaos' : 'div')" :alt="ex ? 'ex' : chaos ? 'c' : 'd'" :title="title" :class="$style.coin">
 </template>
 
 <script setup lang="ts">
 import { coinSrc } from '@/web/woke/ui/coins'
-// The unit after a number in the Net worth window: the game's divine or
-// chaos icon, sized to the text around it (as the price check shows prices).
-defineProps<{ chaos?: boolean, title?: string }>()
+// The unit after a number in the Net worth window: the game's divine, chaos
+// or (PoE 2's small unit) exalt icon, sized to the text around it (as the
+// price check shows prices).
+defineProps<{ chaos?: boolean, ex?: boolean, title?: string }>()
 </script>
 
 <style module>

@@ -1,0 +1,1 @@
+- PoE 2: prices read in exalts and divines everywhere: Sales, Session analytics (your typed loot prices too), Ctrl+Space sums and currency tables, price check notes ("~b/o 120 exalted") and hints, Boss runs prices and your typed prices.
