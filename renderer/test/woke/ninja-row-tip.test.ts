@@ -43,7 +43,7 @@ const NO_TEXT: Array<{ type: string, names: string[], why: string }> = [
   { type: 'Map', names: ['Nightmare Map', 'Shaper Guardian Map', 'Vaal Temple Map'], why: 'no tier in the row and no text; the hover adds the map\'s card drops where the card data has it' },
   {
     type: 'BaseType',
-    names: ['Cobalt Jewel', 'Crimson Jewel', 'Ghastly Eye Jewel', 'Hypnotic Eye Jewel', 'Murderous Eye Jewel', 'Searching Eye Jewel', 'Shadowed Ring', 'Two-Stone Ring', 'Viridian Jewel'],
+    names: ['Cobalt Jewel', 'Crimson Jewel', 'Ghastly Eye Jewel', 'Hypnotic Eye Jewel', 'Murderous Eye Jewel', 'Searching Eye Jewel', 'Viridian Jewel'],
     why: 'a base with no stats of its own; the hover adds its top tiers and uniques (withBaseExtras)'
   },
   { type: 'SkillGem', names: ['Arcane Link', 'Dark Pact', 'Dark Pact of Trarthus', 'Fireball of Radiation', 'Minion Pact Support'], why: 'not in RePoE\'s gem data' },

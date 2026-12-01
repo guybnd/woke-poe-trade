@@ -527,7 +527,7 @@ function dropOwnRank (name: string) {
 .lane b { margin-left: auto; font-weight: 400; font-size: var(--w-fs-xs); color: var(--w-dim); font-variant: normal; }
 .laneOn { background: color-mix(in srgb, var(--c) 14%, #100d0a); box-shadow: inset 0 0 0 1px var(--c); }
 .dropOver { outline: 2px solid var(--w-gold-hi, #e6c98a); }
-.brush { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; padding: 0; border: 1px solid transparent; background: none; color: #6d6458; cursor: pointer; font-size: 11px; }
+.brush { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; padding: 0; border: 1px solid transparent; background: none; color: #6d6458; cursor: pointer; font-size: var(--w-fs-xs); }
 .brush:hover { color: var(--c); border-color: #3a3026; }
 .brushOn .brush { color: var(--c); border-color: var(--c); }
 .ladder { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--w-frame, #4a3a26); background: #0d0b08; }

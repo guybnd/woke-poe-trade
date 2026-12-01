@@ -150,7 +150,7 @@
           <div v-for="part in picked2.parts" :key="part.row" class="flex flex-col gap-1">
             <span class="w-dim text-xs">{{ ROW_LABEL[part.row] }} · {{ part.bases.length }}</span>
             <div class="flex flex-wrap gap-1">
-              <span v-for="b in part.bases.slice(0, part.open ? undefined : 40)" :key="b" v-item-tip="{ name: b, note: baseTitle(b, part.row) }" :class="$style.baseChip">
+              <span v-for="b in part.bases.slice(0, part.open ? undefined : 40)" :key="b" v-item-tip="{ name: b, note: baseTitle(b) }" :class="$style.baseChip">
                 <img v-if="info(b).icon" :src="info(b).icon!" alt="" :class="$style.chipIcon">{{ b }}
               </span>
               <WButton v-if="part.bases.length > 40 && !part.open" size="sm" variant="ghost" @click="openParts.push(part.row)">+{{ part.bases.length - 40 }} more</WButton>
@@ -209,6 +209,7 @@ import { defaultTextColour } from './drops'
 import { ruleLabel } from './parse'
 import LabelPreview from './LabelPreview.vue'
 import BaseRanks from './BaseRanks.vue'
+import { tierLabel } from './names'
 import StyleEditor from './StyleEditor.vue'
 import { applyStyle as applyStyleTo, readStyle } from './edits'
 import type { StylePatch } from './edits'
@@ -551,6 +552,12 @@ const pileGroups = computed(() => [
 ])
 
 // Gear bases' facts, the exotic list and a list toggle, for the table.
+// A base chip's hover note: its slot, armour, drop level and the Exotic rules that show it.
+function baseTitle (b: string): string {
+  const i = info(b)
+  const ex = exotics.value.get(b)
+  return [b, i.slot, i.defence, i.dropLevel != null ? `drop level ${i.dropLevel}` : null, ex ? `the Exotic bases rules show it first (${ex.map(tierLabel).join(', ')})` : null].filter(Boolean).join(' · ')
+}
 const info = (b: string): BaseInfo => baseInfo(b)
 const exotics = computed(() => props.store.doc.value ? exoticBases(props.store.doc.value) : new Map<string, string[]>())
 function toggle<T> (list: T[], v: T) {
