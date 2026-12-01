@@ -51,6 +51,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T10:47:51.459Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up: pick page for the 91 NS-loud-we-hide items
+      https://claude.ai/artifact/4xi1L6CWW14AdtBw4giuvJ ; exotic A built in PR
+      1350.
+    date: '2026-12-01T12:10:13.249Z'
+    selfAttested: true
+    id: c-2026-12-01t12-10-13-249z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1345'
 needsAction: null
 reviewState: null
