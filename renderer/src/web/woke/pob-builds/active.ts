@@ -17,7 +17,8 @@ import { activeGame } from '../game'
 export const useActiveBuild = createGlobalState(() => {
   // Every loadout follows your character's real passive points when there's
   // a fresh read of it (character.ts). Set here, before any window asks.
-  useLivePoints(() => livePointsFor(charName.value, level.value))
+  // PoE 2 has no account read of its character (and PoE 1's tree ids).
+  useLivePoints(() => activeGame.value === 'poe2' ? null : livePointsFor(charName.value, level.value))
 
   const pobWidget = computed(() => {
     const cfg = AppConfig()
@@ -31,12 +32,16 @@ export const useActiveBuild = createGlobalState(() => {
   const error = shallowRef('')
   const version = shallowRef(0)
 
-  // Character from the campaign tracker's Client.txt reading.
-  // PoE 2: the campaign tracker's state is PoE 1's character, so no level:
-  // the loadout is the one active in PoB.
-  const campaign = computed(() => activeGame.value === 'poe2' ? undefined : AppConfig<CampaignWidget>(CAMPAIGN_TYPE)?.state)
-  const level = computed(() => campaign.value?.level ?? null)
-  const act = computed(() => campaign.value?.act ?? null)
+  // Character from the campaign tracker's Client.txt reading: each game's
+  // own progress (campaign-game.ts progressFor; PoE 2's lives in `poe2`).
+  const campaign = computed(() => {
+    const w = AppConfig<CampaignWidget>(CAMPAIGN_TYPE)
+    return activeGame.value === 'poe2' ? w?.poe2?.state : w?.state
+  })
+  // PoE 2: no level or act, so the loadout is the one active in PoB (stage
+  // picking counts PoE 1's quest points, build-model.ts QUEST_POINTS).
+  const level = computed(() => activeGame.value === 'poe2' ? null : campaign.value?.level ?? null)
+  const act = computed(() => activeGame.value === 'poe2' ? null : campaign.value?.act ?? null)
   const charName = computed(() => campaign.value?.charName ?? '')
   // Class from Client.txt (ascendancy names work too), else the build's.
   const className = computed(() => campaign.value?.className || details.value?.ascendClassName || details.value?.className || '')
