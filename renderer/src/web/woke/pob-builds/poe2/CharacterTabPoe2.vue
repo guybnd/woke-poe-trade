@@ -50,7 +50,7 @@
       <div v-if="!diff.gear.length" class="w-dim text-xs">No gear in the build's item set.</div>
       <div v-for="r in diff.gear" :key="r.slot" :class="$style.gear">
         <span class="w-faint">{{ slotLabel(r.slot) }}</span>
-        <span class="w-trunc" :class="rarityClass(r.build)" :data-item-tip="r.build ? '' : undefined" @mouseenter="r.build && showTip($event, { kind: 'item', item: r.build, compare: r.worn ?? undefined })" @mouseleave="hideTip">{{ r.build ? r.build.name : '—' }}</span>
+        <span class="w-trunc" :class="rarityClass(r.build)" :data-item-tip="r.build ? '' : undefined" @mouseenter="r.build && showTip($event, { kind: 'item', item: r.build })" @mouseleave="hideTip">{{ r.build ? r.build.name : '—' }}</span>
         <span class="w-trunc" :class="rarityClass(r.worn)" :data-item-tip="r.worn ? '' : undefined" @mouseenter="r.worn && showTip($event, { kind: 'item', item: r.worn })" @mouseleave="hideTip">{{ r.worn ? r.worn.name : 'empty' }}</span>
         <span :class="[$style.state, stateTone(r.state)]">{{ STATE[r.state] }}</span>
       </div>

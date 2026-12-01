@@ -148,4 +148,3 @@ export function usePoe2CharacterDiff (details: Ref<PobDetails | null>, pick: Ref
     return poe2CharacterDiff(c, details.value, n.value, pick.value)
   })
 }
-
