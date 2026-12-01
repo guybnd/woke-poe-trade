@@ -37,6 +37,8 @@ describe('PoE 2 waystone presets', () => {
     const mine = presetsCard(ctx, withPreset({}, WAYSTONE_PRESETS[0], 'deadly'))
     expect(mine.sections[0].rows![0].value).toBe('Bad')
     expect(mine.sub).toMatch(/1 rated/)
+    // A curse by name is a mod search, not the presets.
+    expect(waystoneLookup(data)('waystone mods elemental weakness', ctx)[0].id).not.toBe('poe2-waystone:presets')
     // Plain mod searches are untouched.
     expect(waystoneLookup(data)('waystone mods more rarity', ctx)[0].id).not.toBe('poe2-waystone:presets')
   })

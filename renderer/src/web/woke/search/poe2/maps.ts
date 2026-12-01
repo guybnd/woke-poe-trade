@@ -4,7 +4,10 @@
 // answers are map-cards.ts.
 import { shallowRef } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
+import { AppConfig } from '@/web/Config'
 import { readAllMaps } from '../../session-story/store'
+import { SESSION_STORY_TYPE } from '../../session-story/widget'
+import { isWidgetTypeOn } from '../../modules'
 import { mapLookup, runsByMap } from './map-cards'
 import type { MapRuns, MapsFile } from './map-cards'
 import type { AtlasMap } from './atlas-progress'
@@ -25,12 +28,14 @@ function loadFile () {
 const KEEP_MS = 5 * 60_000
 const runs = shallowRef<{ league: string | null, at: number, byMap: Map<string, MapRuns> } | null>(null)
 let runsBusy = false
+let runsFailedAt = 0
 function loadRuns (league: string | null) {
-  if (runsBusy) return
+  // A failed read is tried again a minute on, not on every key.
+  if (runsBusy || Date.now() - runsFailedAt < 60_000) return
   runsBusy = true
   readAllMaps()
     .then(maps => { runs.value = { league, at: Date.now(), byMap: runsByMap(maps as AtlasMap[], league) } })
-    .catch(e => { console.warn('[search] PoE 2 map runs', e) })
+    .catch(e => { runsFailedAt = Date.now(); console.warn('[search] PoE 2 map runs', e) })
     .finally(() => { runsBusy = false })
 }
 
@@ -42,13 +47,15 @@ export const provider: Poe2SearchProvider = {
     const f = file.value
     if (!f) return (query) => { if (query.trim().length >= 3) loadFile(); return [] }
     const league = useLeagues().selectedId.value ?? null
-    const r = runs.value && runs.value.league === league ? runs.value : null
+    // Your runs come from Session story: with it off, the cards leave them out.
+    const storyOn = isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE)
+    const r = storyOn && runs.value && runs.value.league === league ? runs.value : null
     if (cached?.f !== f || cached.r !== r) cached = { f, r, lookup: mapLookup(f.maps, r?.byMap ?? null) }
     const inner = cached.lookup
     return (query, ctx) => {
       const cards = inner(query, ctx)
       // Your runs are read once a map is asked for, and again 5 minutes on.
-      if (cards.length && (!r || Date.now() - r.at > KEEP_MS)) setTimeout(() => loadRuns(league), 0)
+      if (storyOn && cards.length && (!r || Date.now() - r.at > KEEP_MS)) setTimeout(() => loadRuns(league), 0)
       return cards
     }
   }

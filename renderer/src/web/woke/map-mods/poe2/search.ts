@@ -94,7 +94,7 @@ function ratings (tab: 'waystone' | 'tablet'): Record<string, ModRating> {
 
 // "dangerous waystone mods", "waystone presets": the build weaknesses Map mods
 // rates together (WAYSTONE_PRESETS), each with your rating and its mods.
-const DANGER_WORDS = /\bdanger|\bpresets?\b|\bweak|\bdeadly\b|\bbad\b|\bavoid/
+const DANGER_WORDS = /\bdanger(?:ous)?\b|\bpresets?\b|\bweaknesses\b|\bdeadly\b|\bbad\b|\bavoid\b/
 const RATE_SHORT: Record<ModRating, string> = { deadly: 'Bad', warn: 'Care', good: 'Want', ok: 'Not rated' }
 export function presetsCard (ctx: LookupContext, rated: Record<string, ModRating>): LookupCard {
   const list = WAYSTONE_PRESETS.map(p => ({ p, r: waystonePresetRating(rated, p) }))

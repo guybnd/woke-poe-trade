@@ -1,7 +1,7 @@
 // Builds public/data/poe2/corruption.json: every enchantment a Vaal Orb can
 // add to a PoE 2 item, with the item tags it rolls on, from RePoE's PoE 2
 // export of the game's mods (https://repoe-fork.github.io/poe2/mods.min.json,
-// generation type "corrupted"). Ctrl+Space's Vaal Orb answers
+// generation type "corrupted") and base items (which item classes roll each). Ctrl+Space's Vaal Orb answers
 // (search/poe2/corruption.ts) read it.
 //
 //   node scripts/build-poe2-corruption.mjs
@@ -15,12 +15,16 @@ const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/corruption.json')
 const CACHE = join(RENDERER, '.poe2-repoe-cache')
 const URL = 'https://repoe-fork.github.io/poe2/mods.min.json'
+const BASES = 'https://repoe-fork.github.io/poe2/base_items.min.json'
+const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
+// The item classes a Vaal Orb's enchantments go on.
+const GEAR = new Set(['One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe', 'One Hand Mace', 'Two Hand Mace', 'Spear', 'Dagger', 'Claw', 'Warstaff', 'Flail', 'Wand', 'Staff', 'Bow', 'Crossbow', 'Sceptre', 'Talisman', 'Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus', 'Quiver', 'Amulet', 'Ring', 'Belt'])
 
-async function mods () {
-  const file = join(CACHE, 'mods.min.json')
+async function cached (url) {
+  const file = join(CACHE, url.slice(url.lastIndexOf('/') + 1))
   if (!existsSync(file)) {
-    const res = await fetch(URL, { signal: AbortSignal.timeout(180_000) })
-    if (!res.ok) throw new Error(`mods: ${res.status}`)
+    const res = await fetch(url, { signal: AbortSignal.timeout(180_000) })
+    if (!res.ok) throw new Error(`${url}: ${res.status}`)
     mkdirSync(CACHE, { recursive: true })
     writeFileSync(file, await res.text())
   }
@@ -36,28 +40,63 @@ export function cleanText (text) {
     .replace(/\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)/g, (m, a, b) => Number(a) > Number(b) ? `(${b}-${a})` : m)
 }
 
-export function readEnchants (all) {
+// The game rolls a mod on a base by the first of the mod's spawn weights whose
+// tag the base has: weight 0 there means never, whatever comes later.
+export function rollsOn (mod, tags) {
+  for (const w of mod.spawn_weights ?? []) if (w.tag === 'default' || tags.includes(w.tag)) return w.weight > 0 ? w.tag : null
+  return null
+}
+
+// Each enchantment with the item classes that roll it. `on`: class -> null
+// when every base of the class rolls it, else the tag that lets some bases
+// ("dex_armour": its Evasion bases).
+export function readEnchants (all, bases) {
   const byText = new Map()
-  for (const [id, m] of Object.entries(all)) {
+  for (const m of Object.values(all)) {
     if (m.generation_type !== 'corrupted' || m.domain !== 'item' || !m.text) continue
-    const tags = (m.spawn_weights ?? []).filter(w => w.weight > 0 && w.tag !== 'default').map(w => w.tag)
+    const on = {}
+    for (const [cls, list] of bases) {
+      const tags = new Set()
+      let n = 0
+      for (const b of list) {
+        const t = rollsOn(m, b)
+        if (t) { n++; tags.add(t) }
+      }
+      if (n) on[cls] = n === list.length ? null : [...tags].sort().join(',')
+    }
     // A few are in the data with no item to roll on.
-    if (!tags.length) continue
+    if (!Object.keys(on).length) continue
     // One line per mod: a two-line mod reads as one.
     const text = cleanText(m.text).split('\n').join(', ')
-    const e = byText.get(text) ?? { text, tags: [], ids: [] }
-    for (const t of tags) if (!e.tags.includes(t)) e.tags.push(t)
-    e.ids.push(id)
+    const e = byText.get(text) ?? { text, on: {} }
+    for (const [cls, only] of Object.entries(on)) {
+      // Two mods with one text: all bases if either says so.
+      if (!(cls in e.on) || only === null) e.on[cls] = only
+    }
     byText.set(text, e)
   }
-  return [...byText.values()].map(e => ({ text: e.text, tags: e.tags.sort() })).sort((a, b) => a.text.localeCompare(b.text))
+  return [...byText.values()]
+    .map(e => ({ text: e.text, on: Object.fromEntries(Object.entries(e.on).sort(([a], [b]) => a.localeCompare(b))) }))
+    .sort((a, b) => a.text.localeCompare(b.text))
+}
+
+// Gear bases by item class, each base its tag list: only bases the app's item
+// data has (the game files carry ones not in the game).
+function gearBases (all) {
+  const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.name))
+  const out = new Map()
+  for (const b of Object.values(all)) {
+    if (b.domain !== 'item' || b.release_state !== 'released' || !known.has(b.name) || !GEAR.has(b.item_class)) continue
+    out.set(b.item_class, [...out.get(b.item_class) ?? [], b.tags])
+  }
+  return out
 }
 
 async function main () {
-  const list = readEnchants(await mods())
+  const list = readEnchants(await cached(URL), gearBases(await cached(BASES)))
   if (list.length < 60) throw new Error(`only ${list.length} enchantments read: has the export changed?`)
   const body = list.map(e => JSON.stringify(e)).join(',\n    ')
-  writeFileSync(OUT, `{\n  "source": "${URL} (generation_type corrupted)",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "enchants": [\n    ${body}\n  ]\n}\n`)
+  writeFileSync(OUT, `{\n  "source": "${URL} (generation_type corrupted), ${BASES} (item classes)",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "enchants": [\n    ${body}\n  ]\n}\n`)
   console.log(`${list.length} enchantments -> ${OUT}`)
 }
 

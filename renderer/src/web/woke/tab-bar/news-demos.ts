@@ -91,6 +91,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-map-cards-poe2': { search: 'burial bog' },
   'search-essences-poe2': { search: 'life boots' },
   'search-vaal-outcomes-poe2': { search: 'vaal boots' },
+  'search-waystone-dangers-poe2': { search: 'dangerous waystone mods' },
+  'search-things-to-try-poe2': { search: '?' },
   // A base with no saved price: its Price check button leads.
   'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.

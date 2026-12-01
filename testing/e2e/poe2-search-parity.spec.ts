@@ -76,7 +76,7 @@ test('PoE 1 keeps its own examples and has none of the PoE 2 answers', async ({ 
 
 // Every PoE 2 example answers with more than a web search. The currency sums
 // ("1 div in ex") need poe.ninja's prices, which the fake game has none of.
-const EXAMPLE_QUERIES = ['headhunter', 'burial bog', 'waystone mods more rarity', 'exalted', 'life boots', 'vaal boots', 'unid gold ring', 'item rarity', 'breach', 'atlas', 'death', 'countdown', 'keys']
+const EXAMPLE_QUERIES = ['headhunter', 'burial bog', 'waystone mods more rarity', 'exalted', 'life boots', 'vaal boots', 'dangerous waystone mods', 'unid gold ring', 'item rarity', 'breach', 'atlas', 'death', 'countdown', 'keys']
 test('every PoE 2 example gives an answer', async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   const answered: string[] = []

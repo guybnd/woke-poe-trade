@@ -39,10 +39,15 @@ export function plain (html) {
     .trim()
 }
 
+// "[DNT-UNUSED] Dog Trader": the game's placeholders, never met.
+const realBoss = (name) => !/^\[/.test(name)
+
 // One map per WorldAreas link: the divs after it up to its flavour line.
 export function parseMaps (html) {
   const out = []
-  const re = /<a class="WorldAreas" data-hover="\?s=Data%5CWorldAreas%2F([^"]+)" href="[^"]*">([^<]+)<\/a>(.*?)<div class="FlavourText">(.*?)<\/div>/gs
+  // Each map's block runs to the next map's link: a map with no flavour line
+  // mustn't take its neighbour's.
+  const re = /<a class="WorldAreas" data-hover="\?s=Data%5CWorldAreas%2F([^"]+)" href="[^"]*">([^<]+)<\/a>(.*?)(?=<a class="WorldAreas"|$)/gs
   for (const m of html.matchAll(re)) {
     const id = decodeURIComponent(m[1])
     // The endgame town and the like are on the page too.
@@ -55,7 +60,7 @@ export function parseMaps (html) {
       const cls = d[2] ?? ''
       const inner = d[3]
       if (/^Boss Fights:/.test(plain(inner))) {
-        for (const a of inner.matchAll(/<a [^>]*>([^<]+)<\/a>/g)) bosses.push(plain(a[1]))
+        for (const a of inner.matchAll(/<a [^>]*>([^<]+)<\/a>/g)) if (realBoss(plain(a[1]))) bosses.push(plain(a[1]))
       } else if (/^Island Rumours:/.test(plain(inner))) {
         rumour = plain(inner).replace(/^Island Rumours:\s*/, '')
       } else if (/implicitMod/.test(cls)) {
@@ -68,12 +73,28 @@ export function parseMaps (html) {
     if (bosses.length) map.bosses = bosses
     if (rules.length) map.rules = rules
     if (rumour) map.rumour = rumour
-    const flavour = plain(m[4])
+    const fl = /<div class="FlavourText">(.*?)<\/div>/s.exec(m[3])
+    const flavour = fl ? plain(fl[1]) : ''
     if (flavour) map.flavour = flavour
     if (/^MapUnique/.test(id)) map.unique = true
     out.push(map)
   }
   return out
+}
+
+export function mergeByName (list) {
+  const byName = new Map()
+  for (const m of list) {
+    const had = byName.get(m.name)
+    if (!had) { byName.set(m.name, { ...m }); continue }
+    had.alt = [...had.alt ?? [], m.id]
+    for (const k of ['bosses', 'rules']) {
+      const all = [...new Set([...had[k] ?? [], ...m[k] ?? []])]
+      if (all.length) had[k] = all
+    }
+    for (const k of ['rumour', 'flavour', 'tower']) if (had[k] == null && m[k] != null) had[k] = m[k]
+  }
+  return [...byName.values()]
 }
 
 async function main () {
@@ -90,7 +111,7 @@ async function main () {
     const html = await page(a.name.replace(/ /g, '_'))
     const map = { id, name: a.name }
     const links = /Boss Fights:(.*?)<\/(?:div|td|tr)>/s.exec(html)
-    const bosses = links ? [...links[1].matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map(x => plain(x[1])) : []
+    const bosses = links ? [...links[1].matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map(x => plain(x[1])).filter(realBoss) : []
     if (bosses.length) map.bosses = bosses
     const flavour = /<div class="FlavourText">(.*?)<\/div>/s.exec(html)
     if (flavour && plain(flavour[1])) map.flavour = plain(flavour[1])
@@ -100,6 +121,11 @@ async function main () {
   }
   // Mark the Precursor Towers from the area table.
   for (const m of list) if (areas[m.id]?.tower) m.tower = true
+  // One map per name: the biome copies of a map (5 Precursor Towers) are one
+  // card, its area ids kept for your runs.
+  const merged = mergeByName(list)
+  list.length = 0
+  list.push(...merged)
   list.sort((a, b) => a.name.localeCompare(b.name))
   const body = list.map(m => JSON.stringify(m)).join(',\n    ')
   writeFileSync(OUT, `{\n  "source": "poe2db.tw/us/Waystones",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "maps": [\n    ${body}\n  ]\n}\n`)

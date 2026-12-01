@@ -20,6 +20,8 @@ export interface MapInfo {
   flavour?: string
   unique?: true
   tower?: true
+  // The same map's other area ids (biome copies): runs count them all.
+  alt?: string[]
 }
 export interface MapsFile { source: string, built: string, maps: MapInfo[] }
 
@@ -37,6 +39,19 @@ export function runsByMap (maps: readonly AtlasMap[], league: string | null): Ma
     if (t != null && (r.topTier == null || t > r.topTier)) r.topTier = t
     if (r.last == null || m.enteredAt > r.last) r.last = m.enteredAt
     out.set(id, r)
+  }
+  return out
+}
+
+// A map's runs over all its area ids.
+export function runsOf (m: MapInfo, byMap: Map<string, MapRuns>): MapRuns | undefined {
+  let out: MapRuns | undefined
+  for (const id of [m.id, ...m.alt ?? []]) {
+    const r = byMap.get(id)
+    if (!r) continue
+    out = out
+      ? { runs: out.runs + r.runs, topTier: Math.max(out.topTier ?? -1, r.topTier ?? -1) >= 0 ? Math.max(out.topTier ?? -1, r.topTier ?? -1) : null, last: Math.max(out.last ?? 0, r.last ?? 0) || null }
+      : { ...r }
   }
   return out
 }
@@ -88,7 +103,7 @@ function uniqueList (maps: readonly MapInfo[], runs: Map<string, MapRuns> | null
     name: 'Unique maps',
     sub: `${list.length} unique maps`,
     icon: 'fas fa-map-marked-alt',
-    sections: list.map(m => ({ label: m.name, text: [...m.rules ?? [], ...(runs?.get(m.id)?.runs ? [`Run ${runs.get(m.id)!.runs}× this league`] : [])] })),
+    sections: list.map(m => ({ label: m.name, text: [...m.rules ?? [], ...(runs && runsOf(m, runs)?.runs ? [`Run ${runsOf(m, runs)!.runs}× this league`] : [])] })),
     actions: [{ label: 'poe2db', url: 'https://poe2db.tw/us/Waystones' }]
   }
 }
@@ -102,17 +117,16 @@ export function mapLookup (maps: readonly MapInfo[], runs: Map<string, MapRuns> 
     if (UNIQUE_WORDS.has(q)) return [uniqueList(maps, runs)]
     const hits: Array<{ m: MapInfo, rank: number }> = []
     for (const m of maps) {
-      // Two or three letters find the start of a name only.
+      // Under 5 letters, a name's start or its words' starts only ("ring"
+      // isn't Spring).
       let rank = matchRank(m.name, q)
-      if (rank === 2 && q.length < 4) rank = -1
-      // A boss's name, from 4 letters, ranks after the maps' own names.
-      if (rank < 0 && q.length >= 4) {
-        const b = Math.min(...(m.bosses ?? []).map(b => matchRank(b, q)).filter(r => r >= 0 && r < 2), 9)
-        if (b < 9) rank = 3 + b
-      }
+      if (rank === 2 && q.length < 5) rank = -1
+      // A boss by the start of its whole name ("grudgelash", "the black
+      // crow"), after the maps' own names: "death" isn't Incarnation of Death.
+      if (rank < 0 && q.length >= 4 && (m.bosses ?? []).some(b => matchRank(b, q) === 0)) rank = 3
       if (rank >= 0) hits.push({ m, rank })
     }
     return hits.sort((a, b) => a.rank - b.rank || a.m.name.localeCompare(b.m.name)).slice(0, 4)
-      .map(h => mapCard(h.m, runs ? runs.get(h.m.id) : null))
+      .map(h => mapCard(h.m, runs ? runsOf(h.m, runs) : null))
   }
 }

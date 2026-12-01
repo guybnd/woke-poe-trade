@@ -75,8 +75,8 @@ const SLOT_WORDS: Record<string, string> = {
   helmet: 'helmet',
   helm: 'helmet',
   body: 'body armour',
+  // "armour" alone is a mod word (Essence of Enhancement), not a slot.
   chest: 'body armour',
-  armour: 'body armour',
   shield: 'shield',
   belt: 'belt',
   ring: 'ring',
@@ -182,6 +182,13 @@ export function essenceLookup (essences: readonly Essence[]): Lookup {
   for (const e of essences) byFamily.set(e.family, [...byFamily.get(e.family) ?? [], e])
   return (query, ctx) => {
     if (query.trim().length < 4) return []
+    // An essence by its name ("essence of the body", "greater essence of
+    // ice"): that family's card, every slot.
+    const named = query.trim().toLowerCase().replace(/^(lesser|greater|perfect)\s+/, '')
+    if (/^essence of\s+\S/.test(named)) {
+      const fams = [...byFamily.keys()].filter(f => f.toLowerCase().startsWith(named))
+      if (fams.length) return fams.slice(0, 4).map(f => familyCard(f, byFamily.get(f)!, null, [], ctx)).filter((c): c is LookupCard => c != null)
+    }
     const ask = readAsk(query)
     if (!ask) return []
     // A mod's words, or "essence" with a slot. A bare slot word ("boots") is
@@ -193,7 +200,7 @@ export function essenceLookup (essences: readonly Essence[]): Lookup {
       const c = familyCard(family, list, ask.slot, ask.words, ctx)
       if (c) cards.push(c)
     }
-    // Cheapest top tier first: what you'd buy.
+    // Cheapest first, by each card's cheapest tier.
     const top = (c: LookupCard) => { const p = c.sections[0].rows!.map(r => r.chaos).filter((x): x is number => x != null); return p.length ? Math.min(...p) : Infinity }
     return cards.sort((a, b) => top(a) - top(b) || a.name.localeCompare(b.name)).slice(0, ask.words.length ? 4 : 12)
   }
@@ -216,9 +223,9 @@ function load () {
   askedAt = Date.now()
   loadPoe2ItemText()
     .then(text => {
+      // None read: the minute's wait still holds, so it isn't parsed per key.
       const list = readEssences(text.file.stackables)
       if (list.length) essences.value = list
-      else askedAt = 0
     })
     .catch(e => { console.warn('[search] PoE 2 essences', e) })
 }

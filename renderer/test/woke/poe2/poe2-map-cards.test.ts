@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { mapCard, mapLookup, runsByMap } from '@/web/woke/search/poe2/map-cards'
+import { mapCard, mapLookup, runsByMap, runsOf } from '@/web/woke/search/poe2/map-cards'
 import type { MapsFile } from '@/web/woke/search/poe2/map-cards'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -20,6 +20,7 @@ const logged = [
 describe('PoE 2 map cards', () => {
   it('has every waystone map in the area table, with its boss', () => {
     const ids = new Set(file.maps.map(m => m.id))
+    for (const m of file.maps) for (const id of m.alt ?? []) ids.add(id)
     const missing = Object.entries(areas).filter(([id, a]) => a.kind === 'map' && !ids.has(id)).map(([id]) => id)
     expect(missing).toEqual([])
     expect(file.maps.find(m => m.id === 'MapBurialBog')?.bosses).toEqual(['Grudgelash, Vile Thorn'])
@@ -33,6 +34,21 @@ describe('PoE 2 map cards', () => {
     expect(look('grudgelash', ctx)[0].name).toBe('Burial Bog')
     expect(look('bu', ctx)).toEqual([])
     expect(look('headhunter', ctx)).toEqual([])
+    // A word inside a boss's name or a short part of a map's isn't a map.
+    expect(look('death', ctx)).toEqual([])
+    expect(look('ring', ctx).map(c => c.name)).not.toContain('Spring')
+  })
+  it('has one card per map, no placeholder bosses, and no borrowed flavour', () => {
+    const names = file.maps.map(m => m.name)
+    expect(names.length).toBe(new Set(names).size)
+    expect(file.maps.flatMap(m => m.bosses ?? []).filter(b => /^\[/.test(b))).toEqual([])
+    const tower = file.maps.find(m => m.name === 'Precursor Tower')!
+    expect(tower.alt).toContain('MapPrecursorTowerSwamp')
+    expect(tower.unique).toBeUndefined()
+    expect(mapLookup(file.maps, null)('precursor tower', ctx)).toHaveLength(1)
+    // Its biome copies' runs count together.
+    const runs = runsByMap([{ key: 'MapPrecursorTowerSwamp:1', name: 'Precursor Tower', areaLevel: 70, enteredAt: now, league: 'Rise' }, { key: 'MapPrecursorTowerDesert:1', name: 'Precursor Tower', areaLevel: 72, enteredAt: now - H, league: 'Rise' }], 'Rise')
+    expect(runsOf(tower, runs)).toEqual({ runs: 2, topTier: 8, last: now })
   })
   it('a unique map shows its rules', () => {
     const [card] = mapLookup(file.maps, null)('castaway', ctx)

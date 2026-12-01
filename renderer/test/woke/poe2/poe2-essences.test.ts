@@ -66,6 +66,12 @@ describe('PoE 2 essence crafting', () => {
     expect(names).toContain('Essence of Opulence on Boots')
     expect(names.some(n => /Flames|Sorcery/.test(n))).toBe(false)
   })
+  it('"armour helmet" finds Enhancement on helmets; an essence by name shows its family', () => {
+    expect(look('armour helmet', ctx).map(c => c.name)).toContain('Essence of Enhancement on Helmet')
+    const named = look('essence of the body', ctx)
+    expect(named.map(c => c.name)).toEqual(['Essence of the Body'])
+    expect(look('greater essence of ice', ctx).map(c => c.name)).toEqual(['Essence of Ice'])
+  })
   it('stays quiet for a bare slot or an item name', () => {
     expect(look('boots', ctx)).toEqual([])
     expect(look('headhunter', ctx)).toEqual([])
