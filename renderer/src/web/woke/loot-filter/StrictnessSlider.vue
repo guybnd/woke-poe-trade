@@ -90,7 +90,8 @@ function gearLine (n: number) {
 // What moving it does, as the slider's hover text only (Guy 2026-11-29:
 // the line under it was "sloptext").
 const strictLine = computed(() => {
-  const n = dragLvl.value ?? lvlNow.value
+  // League start mode: the filter uses no stricter than its cap.
+  const n = Math.min(dragLvl.value ?? lvlNow.value, start.value?.cap ?? 6)
   const p = Math.round(Math.abs(strictMult(n) - 1) * 100)
   // Per slot: one min price a slot (a 2x4 needs 8 of them); steps stay put.
   const at = c.value.line * slotMult(n)

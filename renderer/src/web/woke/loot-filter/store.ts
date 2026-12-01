@@ -3,7 +3,7 @@ import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
 import { shownLevel, slotFollows, startCapped, withStart } from './currency-weights'
-import { leagueStartMode } from './league-start'
+import { leagueStartMode, pricesSettled } from './league-start'
 import { activeGame } from '../game'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
@@ -129,6 +129,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
   // league's first days every currency shows and Strictness is capped.
   const startClock = ref(Date.now())
+  const settledIn = ref<string | null>(null)
   const startTimer = setInterval(() => { startClock.value = Date.now() }, 10 * 60 * 1000)
   onUnmounted(() => { clearInterval(startTimer) })
   const leagueStart = computed(() => {
@@ -136,14 +137,20 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return leagueStartMode({
       game: activeGame.value,
       league,
-      startedAt: prices.startedAt.value,
+      startedAt: prices.startedAt?.value ?? null,
       // This league's poe.ninja lines only (none yet: not settled).
-      items: prices.league.value === league ? prices.items.value : [],
+      items: prices.league?.value === league ? prices.items?.value ?? [] : [],
       offIn: cfg().presets.currency.startOff ?? null,
+      settledIn: settledIn.value,
       now: startClock.value
     })
   })
   const startCap = computed(() => leagueStart.value?.cap ?? null)
+  // Settled once, settled for the league (this run): a median move crossing
+  // 15% back and forth mustn't flip the filter on and off.
+  watch(() => [prices.currentLeague.value, prices.league?.value, prices.items?.value] as const, ([league, snap, items]) => {
+    if (league && snap === league && settledIn.value !== league && pricesSettled(items ?? [])) settledIn.value = league
+  }, { immediate: true })
   // The Loot settings as they apply now: league start mode's cap on.
   const liveCurrency = computed(() => withStart(cfg().presets.currency, startCap.value))
   // The level the Gear line follows: the one the Strictness slider shows
@@ -358,7 +365,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // A filter text with everything applied: build rules, price moves, your
   // edits and the safety net. The editor's own doc, and the preview's
   // other strictness levels, are made this way.
-  function compose (text: string) {
+  function compose (text: string, opts: { noStart?: boolean } = {}) {
     return composeFilter(text, {
       presets: cfg().presets,
       rules: cfg().rules,
@@ -386,7 +393,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       own: cfg().presets.currency.on ? ownNow() : null,
       ids: cfg().presets.weights.on ? idsNow() : null,
       ownBase: cfg().ownBase === true,
-      startCap: startCap.value
+      // Another level to compare with: as it is, without league start's cap.
+      startCap: opts.noStart ? null : startCap.value
     })
   }
 
@@ -434,7 +442,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // strictness level with all your changes on it.
   async function compareDoc (against: 'untouched' | number): Promise<FilterDoc | null> {
     if (against === 'untouched') return baseText.value != null ? settleDoc(parseFilterCopy(baseText.value)) : null
-    if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)])).doc)
+    if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)]), { noStart: true }).doc)
     return null
   }
 

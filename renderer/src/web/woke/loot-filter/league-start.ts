@@ -45,6 +45,8 @@ export interface LeagueStartInput {
   items: readonly PriceItem[]
   // The league you turned it off in, if any.
   offIn?: string | null
+  // The league poe.ninja's prices already settled in (kept, so it stays off).
+  settledIn?: string | null
   now?: number
 }
 
@@ -54,7 +56,7 @@ export function leagueStartMode (x: LeagueStartInput): LeagueStart | null {
   if (x.game !== 'poe1' || !x.league || x.startedAt == null) return null
   // Standard and other permanent leagues have no start worth treating.
   if (/^(Standard|Hardcore)$/.test(x.league)) return null
-  if (x.offIn === x.league) return null
+  if (x.offIn === x.league || x.settledIn === x.league) return null
   const until = x.startedAt + START_DAYS * 86400e3
   if (now < x.startedAt || now >= until) return null
   if (pricesSettled(x.items)) return null

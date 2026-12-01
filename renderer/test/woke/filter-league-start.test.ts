@@ -46,6 +46,9 @@ const poe2Items: PriceItem[] = poe2Reply.lines.filter(l => poe2Names.has(l.id) &
   return { type: 'Currency', name: poe2Names.get(l.id)!, variant: '', chaos: l.primaryValue, ...(d1 ? { d1 } : {}) }
 })
 
+// The recorded PoE 1 feed is small (7 currency and fragment lines): to judge
+// settling, the real lines plus 40 more priced like a league's orbs.
+const feed: PriceItem[] = [...poe1Items, ...Array.from({ length: 40 }, (_, n) => ({ type: n % 4 ? 'Currency' : 'Fragment', name: `Test line ${n}`, variant: '', chaos: 0.5 + n }))]
 // Day one of a league: poe.ninja has no yesterday yet.
 const dayOne = (items: PriceItem[]) => items.map(({ d1, ...i }) => i)
 // Prices still jumping: every currency line 40% off yesterday's.
@@ -55,12 +58,13 @@ const calm = (items: PriceItem[]) => items.map(i => ({ ...i, d1: i.chaos * 1.02 
 
 describe('when league start mode is on', () => {
   const base = { game: 'poe1' as const, league: 'Keepers', startedAt: START, items: dayOne(poe1Items) }
-  it('the real PoE 1 feed has enough currency lines to judge', () => {
-    expect(poe1Items.filter(i => i.type === 'Currency' || i.type === 'Fragment').length).toBeGreaterThan(30)
+  it('reads the real PoE 1 feed', () => {
+    expect(poe1Items.some(i => i.type === 'Currency' && i.name === 'Divine Orb')).toBe(true)
+    expect(poe1Items.some(i => i.type === 'Fragment')).toBe(true)
   })
   it('is on for the first 3 days while prices jump', () => {
     expect(leagueStartMode({ ...base, now: START + 1000 })).toEqual({ cap: START_CAP, until: START + START_DAYS * DAY })
-    expect(leagueStartMode({ ...base, items: jumpy(poe1Items), now: START + 1.5 * DAY })?.cap).toBe(2)
+    expect(leagueStartMode({ ...base, items: jumpy(feed), now: START + 1.5 * DAY })?.cap).toBe(2)
     expect(startDaysLeft(leagueStartMode({ ...base, now: START + 1.5 * DAY })!, START + 1.5 * DAY)).toBe(2)
   })
   it('ends at 3 days, before the start, in Standard, or once turned off for the league', () => {
@@ -73,14 +77,16 @@ describe('when league start mode is on', () => {
     expect(leagueStartMode({ ...base, offIn: 'Mercenaries', now: START + 1000 })).not.toBeNull()
   })
   it('ends early once poe.ninja\'s currency prices settle', () => {
-    expect(pricesSettled(dayOne(poe1Items))).toBe(false)
-    expect(pricesSettled(jumpy(poe1Items))).toBe(false)
-    expect(pricesSettled(calm(poe1Items))).toBe(true)
-    expect(leagueStartMode({ ...base, items: calm(poe1Items), now: START + 2 * DAY })).toBeNull()
-    // Too few lines to tell: not settled.
-    expect(pricesSettled(calm(poe1Items).filter(i => i.type === 'Currency').slice(0, 5))).toBe(false)
+    expect(pricesSettled(dayOne(feed))).toBe(false)
+    expect(pricesSettled(jumpy(feed))).toBe(false)
+    expect(pricesSettled(calm(feed))).toBe(true)
+    expect(leagueStartMode({ ...base, items: calm(feed), now: START + 2 * DAY })).toBeNull()
+    // Settled once in this league: stays off when a later snapshot jumps again.
+    expect(leagueStartMode({ ...base, items: jumpy(feed), settledIn: 'Keepers', now: START + 2.5 * DAY })).toBeNull()
+    // Too few lines to tell (the real feed alone): not settled.
+    expect(pricesSettled(calm(poe1Items))).toBe(false)
     // Day-1 stand-ins never count.
-    expect(pricesSettled(calm(poe1Items).map(i => ({ ...i, day1: true })))).toBe(false)
+    expect(pricesSettled(calm(feed).map(i => ({ ...i, day1: true })))).toBe(false)
   })
   it('never turns on in PoE 2 (its loot filter is its own tool), with real PoE 2 prices', () => {
     expect(poe2Items.length).toBeGreaterThan(5)
@@ -106,7 +112,7 @@ describe('what it does to the Loot settings', () => {
   it('shows every currency and fragment, even with Small and Normal off', () => {
     const c = { ...defaultCurrency(), on: true, offBy: { all: [1, 2] } }
     const wis = orb('Scroll of Wisdom', 0.01)
-    const frag = orb('Sacrifice at Dusk', 0.02, 'sacrifice', 'fragments')
+    const frag = orb('Sacrifice at Dusk', 0.02, 'fragother', 'fragments')
     const off = scaled(c, '6-UBER-PLUS-STRICT')
     expect(stepOf(wis, off)).toBe(0)
     const on = scaled(withStart(c, 2), '6-UBER-PLUS-STRICT')
@@ -116,7 +122,7 @@ describe('what it does to the Loot settings', () => {
     expect(stepOf(frag, on)).toBeGreaterThan(0)
   })
   it('leaves rows hidden by hand, gold and other pages alone', () => {
-    const c = withStart({ ...defaultCurrency(), on: true, items: { 'Scroll of Wisdom': { step: 0 } }, catMode: { oils: 'off' } }, 2)
+    const c = withStart({ ...defaultCurrency(), on: true, items: { 'Scroll of Wisdom': { step: 0 as const } }, catMode: { oils: 'off' as const } }, 2)
     const on = scaled(c, '6-UBER-PLUS-STRICT')
     expect(stepOf(orb('Scroll of Wisdom', 0.01), on)).toBe(0)
     expect(stepOf(orb('Clear Oil', 0.01, 'oils', 'currency->oil'), on)).toBe(0)

@@ -595,7 +595,8 @@ async function goTo (name: string) {
 
 // The strictness multiplier: the player's own, or NeverSink's level's.
 const level = computed(() => levelOf(props.store.doc.value?.strictness ?? null))
-const mult = computed(() => c.value.mult ?? strictMult(level.value))
+// League start mode's cap on, as the filter uses it.
+const mult = computed(() => startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null).mult ?? strictMult(level.value))
 // What Strictness does to a ruler price: per slot only Small (0) follows it;
 // before, every step did.
 const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(liveLevel.value)) : mult.value
