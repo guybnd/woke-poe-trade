@@ -101,6 +101,7 @@ export function sameMods (rawText: string, tip: Record<string, unknown> | undefi
 // "6(4-6)%") and no "(implicit)"-style tag.
 function modLine (l: string): string {
   return l.trim()
+    .replace(/ — Unscalable Value$/, '')
     .replace(/(\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g, '$1')
     .replace(/ \((?:implicit|fractured|crafted|enchant|scourge|crucible|desecrated|rune)\)$/, '')
 }

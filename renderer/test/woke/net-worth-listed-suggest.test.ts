@@ -69,6 +69,7 @@ describe('Listed bar: this very copy', () => {
     expect(sameMods(WATCHERS_EYE, THIS_ONE)).toBe(true)
     expect(sameMods(WATCHERS_EYE, OTHER)).toBe(false)
     expect(sameMods(WATCHERS_EYE, undefined)).toBeNull()
+    expect(sameMods(WATCHERS_EYE.replace('Anger\n', 'Anger — Unscalable Value\n'), THIS_ONE)).toBe(true)
   })
 
   it('tells a listing of this copy by its mods (PoE 2)', () => {

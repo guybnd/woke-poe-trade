@@ -338,11 +338,12 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const fetchResults = shallowRef<PricingResult[]>([])
 
   const groupedResults = computed(() => {
-    const out: Array<PricingResult & { listedTimes: number }> = []
+    // memberIds: every listing folded into the row (woke: the Listed bar drops them all with it).
+    const out: Array<PricingResult & { listedTimes: number, memberIds: string[] }> = []
     for (const result of fetchResults.value) {
       if (result == null) break
       if (out.length === 0 || (result.hasFee && !collapseMerchant)) {
-        out.push({ listedTimes: 1, ...result })
+        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
         continue
       }
       // woke: a seller's corrupted and clean copies stay apart.
@@ -358,13 +359,14 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         )
       ))
       if (existingRes) {
+        existingRes.memberIds.push(result.id)
         if (existingRes.stackSize) {
           existingRes.stackSize += result.stackSize!
         } else {
           existingRes.listedTimes += 1
         }
       } else {
-        out.push({ listedTimes: 1, ...result })
+        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
       }
     }
     return out
@@ -669,7 +671,13 @@ export default defineComponent({
     watch([askRows, divine, searchResult, loadedCount, insight], ([list, d, found, loaded, ins]) => {
       // Narrowed: only the loaded listings that fit count, all of them seen.
       const total = filtering.value ? null : found?.total ?? null
-      lastAsks.value = asksOf(list, d ?? null, searchedItem, total, found != null && (filtering.value || loaded >= found.total), loaded, ins.dropped)
+      // The verdict judged grouped rows: a dropped row drops every listing folded into it.
+      const dropped = new Map<string, string>()
+      for (const r of groupedResults.value) {
+        const why = ins.dropped.get(r.id)
+        if (why) for (const id of r.memberIds) dropped.set(id, why)
+      }
+      lastAsks.value = asksOf(list, d ?? null, searchedItem, total, found != null && (filtering.value || loaded >= found.total), loaded, dropped)
     }, { immediate: true })
     onUnmounted(() => { lastAsks.value = null })
 
