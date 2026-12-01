@@ -371,8 +371,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   if (filters.corrupted && filters.corrupted.search !== 'any') {
     propSet(query.filters, 'misc_filters.filters.corrupted.option', String(filters.corrupted.search === 'corrupted'))
   }
-  if (filters.fractured?.value === false) {
-    propSet(query.filters, 'misc_filters.filters.fractured_item.option', String(false))
+  if (filters.fractured) {
+    propSet(query.filters, 'misc_filters.filters.fractured_item.option', String(filters.fractured.value))
   }
   if (filters.imbuedGem?.disabled) {
     propSet(query.filters, 'misc_filters.filters.gem_imbued.option', String(false))

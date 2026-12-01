@@ -3,6 +3,8 @@
 .poe2-mod-tiers-cache/
 .poe2-wiki-cache/
 .poe2-waystone-cache/
+.poe2-maps-cache/
+.poe2-repoe-cache/
 .poe2-expedition-cache/
 .poe2-trials-cache/
 .poe2-refresh-report.md

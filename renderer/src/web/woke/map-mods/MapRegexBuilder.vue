@@ -293,7 +293,9 @@ useGoto(props.config, 'woke-map-mods', {
   // PoE 2's tabs (poe2/Poe2MapMods.vue): nothing here.
   juice: () => {},
   trials: () => {},
-  expedition: () => {}
+  expedition: () => {},
+  // PoE 2's presets row: PoE 1's own opens.
+  spots: { 'poe2-presets': () => { presetsOpen.value = true } }
 })
 
 // Mods the player hurts themselves with vs. mods that add monsters/rewards.

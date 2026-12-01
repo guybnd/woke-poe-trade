@@ -18,9 +18,14 @@ export function poe2TierOf (areaLevel: number): number | null {
   return t >= 1 && t <= TOP_TIER ? t : null
 }
 
-// Abyssal Depths open from an abyss in a map, and go back to it.
-// Unverified with a 1.0 log: add prefixes as logs show them.
-const SIDE_RE = /^Abyss_Depths/i
+// Reached from inside a map, they go back to it: time there is the map's.
+// From a real PoE 2 Client.txt: the Abyssal Depths and their bosses go back to
+// the same map (48 of 51), and so does the Delirium boss. Expedition's
+// sub-areas too, but not its logbook bosses (ExpeditionSubArea_*Boss), run
+// from the hideout, nor the Vaal Ruins (IncursionHub), a hub of its own.
+// The act ones are campaign side zones. Death recap reads the same list.
+export const POE2_SIDE_AREA = /^(?:Abyss_Depths|Abyss_Boss|Delirium_HungerBoss$|ExpeditionSubArea_(?!Kalguur_Act|\w*Boss$))/
+const SIDE_RE = POE2_SIDE_AREA
 
 // A hideout you can claim ("MapHideoutFelled_Claimable") is run from the map
 // device with a waystone first: Guy's PoE 2 log has ten of them at area level
@@ -42,6 +47,8 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
   const isSide = (id: string) => SIDE_RE.test(id)
   const isTownLike = (id: string) => {
     if (isClaimable(id)) return false
+    // The Well of Souls: a league hub visited from the hideout between maps.
+    if (/^Abyss_Hub$/i.test(id)) return true
     const k = kind(id)
     if (k) return k === 'town' || k === 'hideout' || k === 'hub'
     return /hideout|_town$/i.test(id)

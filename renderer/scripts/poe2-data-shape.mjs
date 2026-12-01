@@ -113,6 +113,10 @@ export const FILES = {
     }
   },
   [`${P2}/waystone-mods.json`]: { maps: [], ids: j => ({ 'waystone mods': byField(j.waystone, joinLines), 'tablet mods': byField(j.tablet, o => `${o.name ?? ''}: ${joinLines(o)}`) }) },
+  [`${P2}/maps.json`]: { maps: [], ids: j => ({ 'endgame maps': byField(j.maps, o => `${o.name}: ${(o.bosses ?? []).join(', ')}`) }) },
+  [`${P2}/corruption.json`]: { maps: [], ids: j => ({ 'vaal orb enchantments': byField(j.enchants, o => `${o.text} (${Object.keys(o.on).join(', ')})`) }) },
+  [`${P2}/base-drops.json`]: { maps: ['drops'], ids: j => ({ 'base drop levels': Object.fromEntries(Object.entries(j.drops).map(([k, v]) => [k, String(v)])) }) },
+  [`${P2}/gem-levels.json`]: { maps: ['gems'], ids: j => ({ 'gem levels': byKey(j.gems) }) },
   [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => `${o.name} (tier ${o.tier})`), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
   [`${P2}/expedition-mods.json`]: { maps: [], ids: j => ({ 'remnant mods': byField(j.remnant, o => o.id), 'logbook island mods': byField(j.island, joinLines) }) },
   [`${P2}/en/items.ndjson`]: { read: ndjson, maps: [], ids: r => ({ items: byField(r, o => `${o.namespace}:${o.name}${o.unique?.base ? ` (${o.unique.base})` : ''}`) }) },

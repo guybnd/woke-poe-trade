@@ -126,7 +126,9 @@ export function cleanValue (v: string): string {
 // Why a rule can't be written (it is skipped until fixed), or null.
 // Says whether the game knows a base type or item class. The game refuses the
 // whole filter over one it doesn't, so a rule with a misspelt name is held back.
-export type NameCheck = (key: 'BaseType' | 'Class', value: string) => boolean
+// `classes`: the check knows every class the game has (PoE 2's does), so an
+// unknown class holds a rule back too; otherwise classes are only warned about.
+export type NameCheck = ((key: 'BaseType' | 'Class', value: string) => boolean) & { classes?: boolean }
 
 // Names the filter itself uses, gear bases, and the game data's items and gems.
 // Before the game data has loaded, any base passes (nothing to check against).
@@ -183,10 +185,11 @@ export function ruleProblem (r: OwnRule, knownNames?: NameCheck, kinds: Conditio
   }
   // The game refuses the whole filter over a name it doesn't know.
   if (knownNames) {
-    // Classes are only warned about: no list here holds every class the game has.
-    for (const key of ['BaseType'] as const) {
-      const unknown = r.conditions.filter(c => c.key === key).flatMap(c => c.values).filter(v => !knownNames(key, v))
-      if (unknown.length) return `The game doesn't know ${unknown.slice(0, 3).join(', ')}: check the base type`
+    // Classes are only warned about unless the check knows them all (PoE 2).
+    for (const key of knownNames.classes ? ['BaseType', 'Class'] as const : ['BaseType'] as const) {
+      // A class is a whole name only with ==: without it, it's a substring.
+      const unknown = r.conditions.filter(c => c.key === key && (key === 'BaseType' || c.op === '==')).flatMap(c => c.values).filter(v => !knownNames(key, v))
+      if (unknown.length) return `The game doesn't know ${unknown.slice(0, 3).join(', ')}: check the ${key === 'Class' ? 'item class' : 'base type'}`
     }
   }
   const live = r.conditions.filter(c => c.values.length)

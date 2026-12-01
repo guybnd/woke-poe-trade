@@ -28,6 +28,11 @@
           <span :class="$style.name">Your rules</span>
           <span :class="$style.state">{{ state.rules.length || '' }}</span>
         </button>
+        <button type="button" :class="$style.cls" :aria-pressed="sel === 'always'" data-loot2-class="always" title="What Strictness doesn't decide" @click="sel = 'always'">
+          <i :class="['fas fa-thumbtack', $style.fa]" aria-hidden="true" />
+          <span :class="$style.name">Always on</span>
+          <span :class="$style.state">{{ alwaysMine || '' }}</span>
+        </button>
         <button v-for="k in classes" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-loot2-class="k.id" @click="sel = k.id">
           <WIcon v-if="k.art" :item="k.art" :title="k.name" :fallback="k.fa" />
           <i v-else :class="[k.fa, $style.fa]" aria-hidden="true" />
@@ -35,7 +40,7 @@
           <span :class="$style.state">{{ hiddenIn(k.id) }}</span>
         </button>
         <span :class="$style.gap" />
-        <button v-for="p in PAGES" :key="p.id" type="button" :class="$style.cls" :aria-pressed="sel === p.id" :data-loot2-class="p.id" :data-goto-spot="p.id === 'preview' ? 'poe2-preview' : undefined" @click="sel = p.id">
+        <button v-for="p in PAGES" :key="p.id" type="button" :class="$style.cls" :aria-pressed="sel === p.id" :data-loot2-class="p.id" :data-goto-spot="p.id === 'preview' ? 'poe2-preview' : p.id === 'charms' ? 'poe2-charms' : p.id === 'gearranks' ? 'poe2-gear' : undefined" @click="sel = p.id">
           <i :class="[p.fa, $style.fa]" aria-hidden="true" />
           <span :class="$style.name">{{ p.name }}</span>
           <span :class="$style.state">{{ p.id === 'history' && store.history.value.at ? store.history.value.at : '' }}</span>
@@ -51,6 +56,10 @@
       <Loot2History v-else-if="sel === 'history'" :store="store" />
       <Loot2Share v-else-if="sel === 'share'" :store="store" :state="state" />
       <Loot2Preview v-else-if="sel === 'preview'" :store="store" @open="openAt" />
+      <Loot2Always v-else-if="sel === 'always'" :store="store" :state="state" @open="openAt" @page="id => sel = id" />
+      <Loot2Charms v-else-if="sel === 'charms'" :store="store" :state="state" />
+      <Loot2Gear v-else-if="sel === 'gearranks'" :store="store" :state="state" />
+      <Loot2Weights v-else-if="sel === 'weights'" :store="store" :state="state" />
       <Loot2Style v-else-if="sel === 'style'" :store="store" :state="state" @open="openAt" />
       <div v-else-if="sel === SHADOW && shadow" :class="$style.main" class="w-scroll">
         <Loot2Shadow :shadow="shadow" :state="shadow.state()" />
@@ -100,6 +109,11 @@ import Loot2OwnRules from './Loot2OwnRules.vue'
 import Loot2History from './Loot2History.vue'
 import Loot2Share from './Loot2Share.vue'
 import Loot2Preview from './Loot2Preview.vue'
+import Loot2Always from './Loot2Always.vue'
+import Loot2Charms from './Loot2Charms.vue'
+import Loot2Gear from './Loot2Gear.vue'
+import Loot2Weights from './Loot2Weights.vue'
+import { charmsCount } from './charms2'
 import Loot2Style from './Loot2Style.vue'
 import { RULE_TYPE } from '../rules'
 import Loot2Shadow from './shadow/Loot2Shadow.vue'
@@ -159,12 +173,17 @@ const styleOptions = STYLES2.map(s => ({ value: s, label: styleName(s) }))
 const classes = computed(() => CLASSES2.filter(k => sectionsOf(props.store.sections.value, k.id).length))
 // The pages below the loot classes (Guy's lf-pages pick A, 2026-12-01).
 const PAGES = [
+  { id: 'gearranks', name: 'Gear ranks', fa: 'fas fa-shield-alt' },
+  { id: 'weights', name: 'Weights', fa: 'fas fa-balance-scale' },
+  { id: 'charms', name: 'Charms', fa: 'fas fa-flask' },
   { id: 'preview', name: 'Preview', fa: 'fas fa-eye' },
   { id: 'style', name: 'Style', fa: 'fas fa-palette' },
   { id: 'history', name: 'History', fa: 'fas fa-history' },
   { id: 'share', name: 'Share', fa: 'fas fa-share-alt' }
 ]
-const OWN_PAGES = new Set(['own', 'history', 'share', 'preview', 'style'])
+const OWN_PAGES = new Set(['own', 'always', 'charms', 'gearranks', 'weights', 'history', 'share', 'preview', 'style'])
+// Yours among the Always on rows: steps you showed or hid, rules on, charm picks.
+const alwaysMine = computed(() => Object.keys(props.state.vis).length + props.state.rules.filter(r => r.on).length + charmsCount(props.state.charms))
 const sel = ref('currency')
 const focusRule = ref<number | null>(null)
 const shown = computed(() => sectionsOf(props.store.sections.value, sel.value))

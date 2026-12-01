@@ -57,6 +57,8 @@ const GEAR_CLASS: Record<string, string> = {
   'Talisman': 'Talismans',
   'One Hand Mace': 'One Hand Maces',
   'Two Hand Mace': 'Two Hand Maces',
+  // The game's copy says "Item Class: Flails" (RareFlail.txt).
+  'Flail': 'Flails',
   'Charm': 'Charms'
 }
 

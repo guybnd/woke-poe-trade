@@ -12,7 +12,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
 import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { buildPoe2Index, poe2Lookup } from './cards'
-import type { Poe2Deps, Poe2Index, Poe2Item } from './cards'
+import type { Poe2Deps, Poe2GemLevels, Poe2Index, Poe2Item } from './cards'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
@@ -57,6 +57,32 @@ function askForTiers () {
     .catch(e => { console.warn('[search] PoE 2 mod tiers', e) })
 }
 
+// Gear bases' drop levels (scripts/build-poe2-base-drops.mjs). Tried again a
+// minute after a failed load.
+const dropLevel = shallowRef<Poe2Deps['dropLevel'] | null>(null)
+let dropsAskedAt = 0
+function askForDrops () {
+  if (dropLevel.value || Date.now() - dropsAskedAt < 60_000) return
+  dropsAskedAt = Date.now()
+  fetch(`${import.meta.env.BASE_URL}data/poe2/base-drops.json`)
+    .then(r => { if (!r.ok) throw new Error(`base-drops.json: HTTP ${r.status}`); return r.json() as Promise<{ drops: Record<string, number> }> })
+    .then(f => { dropLevel.value = (name) => Object.prototype.hasOwnProperty.call(f.drops, name) ? f.drops[name] : undefined })
+    .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
+}
+
+// Gems' numbers by level and recommended supports
+// (scripts/build-poe2-gem-levels.mjs). Tried again a minute after a failed load.
+const gemLevels = shallowRef<Poe2Deps['gemLevels'] | null>(null)
+let gemsAskedAt = 0
+function askForGemLevels () {
+  if (gemLevels.value || Date.now() - gemsAskedAt < 60_000) return
+  gemsAskedAt = Date.now()
+  fetch(`${import.meta.env.BASE_URL}data/poe2/gem-levels.json`)
+    .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels> }> })
+    .then(f => { gemLevels.value = (name) => Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined })
+    .catch(e => { console.warn('[search] PoE 2 gem levels', e) })
+}
+
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
 let askedAt = 0
 function askForPrices (ask: () => void) {
@@ -72,6 +98,8 @@ function makeLookup (): Lookup {
   askForPrices(ninja.queuePricesFetch)
   askForWiki()
   askForTiers()
+  askForDrops()
+  askForGemLevels()
   // Read here, so the results follow new prices and a league switch.
   const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
@@ -103,6 +131,8 @@ function makeLookup (): Lookup {
     canPrice: (name, ns) => canPriceCheck(refForNamespace(name, ns), ITEM_BY_REF(ns as BaseType['namespace'], name)?.[0]),
     wiki: wiki.value ?? undefined,
     baseMods: baseMods.value ?? undefined,
+    dropLevel: dropLevel.value ?? undefined,
+    gemLevels: gemLevels.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }

@@ -109,7 +109,7 @@ export function buildTools (deps: LinkDeps): ToolDef[] {
       readOnly: true,
       run: async () => {
         const last = deps.lastItem()
-        const checks = await priceLog(deps)
+        const checks = (await priceLog(deps)).filter(e => e.game !== 'poe2')
         const check = checks.length ? checks[checks.length - 1] : null
         return {
           item: last ? { copiedAt: iso(last.at), text: last.text } : null,
@@ -131,7 +131,7 @@ export function buildTools (deps: LinkDeps): ToolDef[] {
       readOnly: true,
       run: async (a) => {
         const search = str(a.search)
-        const list = (await priceLog(deps)).filter(e => !search || has(e.label, search)).reverse().slice(0, num(a.limit, 20, 1, 200))
+        const list = (await priceLog(deps)).filter(e => e.game !== 'poe2' && (!search || has(e.label, search))).reverse().slice(0, num(a.limit, 20, 1, 200))
         return { count: list.length, checks: list.map(shortCheck) }
       }
     },

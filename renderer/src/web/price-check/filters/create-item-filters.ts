@@ -391,6 +391,10 @@ export function createFilters (
     (item.info.craftable && !item.isCorrupted && !item.isMirrored)
   ) {
     filters.fractured = { value: false }
+  } else if (item.isFractured && !item.newMods.some(mod => mod.info.type === ModifierType.Fractured)) {
+    // woke: a PoE 2 copy can say "Fractured Item" with no mod marked: no row can
+    // search the fractured mod, so the search asks for a fractured item instead.
+    filters.fractured = { value: true }
   }
 
   if (item.isFoil) {

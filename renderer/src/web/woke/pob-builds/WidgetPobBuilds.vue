@@ -145,6 +145,9 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.followChars = {}
   props.config.followOff = []
   props.config.loadouts = {}
+  // Made in PoE 2: its fields are PoE 2's, or the next start's swap files
+  // them under PoE 1 (game-fields.ts reads a missing fieldsGame as poe1).
+  if (activeGame.value !== 'poe1') props.config.fieldsGame = activeGame.value
   wm.show(props.config.wmId)
 }
 migratePobWidget(props.config)

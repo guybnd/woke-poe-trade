@@ -230,6 +230,43 @@ export function tradeQuery (entry: Pick<Poe2Entry, 'name' | 'kind'>): { name?: s
 
 // ---- cards ----
 
+export interface Poe2GemLevel { cost?: string, reserve?: string, cooldown?: number, lines?: string[] }
+export interface Poe2GemLevels {
+  supports?: string[]
+  // Seconds.
+  cast?: number
+  // Percent.
+  crit?: number
+  quality?: string
+  static?: string[]
+  levels?: Record<string, Poe2GemLevel>
+}
+
+// A gem's levels, as rows: what it costs and does at each.
+export function gemLevelSections (g: Poe2GemLevels, price: (name: string) => number | null): LookupSection[] {
+  const out: LookupSection[] = []
+  const facts: LookupRow[] = []
+  if (g.cast) facts.push({ label: 'Cast time', value: `${g.cast} sec` })
+  if (g.crit) facts.push({ label: 'Critical hit chance', value: `${g.crit}%` })
+  if (facts.length) out.push({ rows: facts })
+  if (g.static?.length) out.push({ text: g.static })
+  const levels = Object.entries(g.levels ?? {})
+  if (levels.length) {
+    out.push({
+      label: 'By level',
+      table: {
+        head: ['Level', 'Cost', 'Does'],
+        rows: levels.map(([lvl, r]) => ({
+          cells: [lvl, [r.cost, r.reserve && `Reserves ${r.reserve}`, r.cooldown && `${r.cooldown} sec cooldown`].filter(Boolean).join(', ') || '–', (r.lines ?? []).join('; ') || '–']
+        }))
+      }
+    })
+  }
+  if (g.quality) out.push({ label: 'At 20% quality', text: [g.quality] })
+  if (g.supports?.length) out.push({ label: 'Recommended supports', rows: g.supports.map(n => ({ label: n, item: { name: n }, chaos: price(n), bulk: true })) })
+  return out
+}
+
 export interface Poe2Deps {
   // poe.ninja's price in chaos, or null.
   price: (name: string, namespace: string) => number | null
@@ -244,6 +281,12 @@ export interface Poe2Deps {
   // The prefixes and suffixes a base rolls (assets/data/poe2/mod-tiers.ts),
   // once that's loaded.
   baseMods?: (base: Poe2Item) => Poe2Mod[]
+  // The item level a gear base starts dropping at (data/poe2/base-drops.json),
+  // once that's loaded.
+  dropLevel?: (base: string) => number | undefined
+  // A gem's numbers by level and GGG's recommended supports
+  // (data/poe2/gem-levels.json), once that's loaded.
+  gemLevels?: (gem: string) => Poe2GemLevels | undefined
   // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
   wiki?: {
     unique: (name: string) => Poe2UniqueInfo | undefined
@@ -320,6 +363,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     facts.push(...defenceRows(index.byName.get(entry.bases[0])?.item).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
     facts.push(...defenceRows(entry.item))
+    const drop = deps.dropLevel?.(entry.name)
+    if (drop != null) facts.push({ label: 'Drops from item level', value: String(drop) })
   } else if (entry.kind === 'waystone' && entry.item.map?.tier != null) {
     facts.push({ label: 'Tier', value: String(entry.item.map.tier) })
   }
@@ -328,6 +373,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
   if (unique) sections.push(...uniqueSections(unique))
   if (gem?.text) sections.push({ text: [gem.text] })
+  const levels = entry.kind === 'gem' ? deps.gemLevels?.(entry.name) : undefined
+  if (levels) sections.push(...gemLevelSections(levels, n => deps.price(n, 'GEM') ?? deps.price(n, 'ITEM')))
   if (stack?.text) sections.push({ text: [stack.text] })
   if (stack?.stats?.length) sections.push({ text: stack.stats })
   if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })

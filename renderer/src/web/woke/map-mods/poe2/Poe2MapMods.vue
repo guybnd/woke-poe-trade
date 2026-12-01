@@ -19,6 +19,18 @@
             <WField v-model="search" type="search" icon="fas fa-search" :placeholder="tab === 'waystone' ? 'Find a waystone mod' : 'Find a tablet mod'" class="flex-1" />
             <WSegmented v-model="filter" :options="filterOptions" title="Which mods to list" />
           </div>
+          <!-- Build weaknesses rated together, as PoE 1's presets (WOKEPOET-865). -->
+          <div v-if="tab === 'waystone'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-waystone-presets" data-goto-spot="poe2-presets">
+            <button type="button" :class="$style.fold" :aria-expanded="presetsOpen" title="Groups of mods rated together"
+              @click="presetsOpen = !presetsOpen">
+              Presets <i class="fas" :class="presetsOpen ? 'fa-chevron-up' : 'fa-chevron-down'" />
+            </button>
+            <button v-for="p in shownPresets" :key="p.preset.id" type="button"
+              :class="[$style.preset, $style[p.rating]]" :title="`${p.preset.why}. Click: Care → Bad → off`"
+              @click="cyclePreset(p.preset, p.rating)">{{ p.preset.label }}</button>
+            <button v-if="!presetsOpen && presets.length > shownPresets.length" type="button" :class="$style.preset"
+              @click="presetsOpen = true">+{{ presets.length - shownPresets.length }}</button>
+          </div>
           <div v-if="tab === 'tablet'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-tablet-types">
             <WChip v-for="t in tabletTypes" :key="t.value" clickable :active="(state.tablet.type ?? '') === t.value"
               :title="t.value ? `Mods that roll on a ${t.value} Tablet` : 'Mods on every tablet type'"
@@ -78,18 +90,22 @@
 
         <section v-if="tab === 'waystone'" :class="$style.pane" data-testid="poe2-waystone-mins">
           <span class="w-group-label" style="padding: 0;">Rewards</span>
-          <div class="w-dim text-xs">What a waystone must have. The stash search lights up only waystones that meet every minimum<template v-if="config.hotkey">, and the <WKbd :keys="config.hotkey" /> card shows them</template>.</div>
-          <table :class="$style.rw">
-            <tbody>
-              <tr v-for="key in WAYSTONE_MINS" :key="key">
-                <td><RewardIcons :rewards="{ [MIN_REWARD[key]]: null }" />{{ MIN_WORD[key] }}</td>
-                <td>
-                  <WField type="number" :model-value="state.waystone.mins[key] ?? ''" placeholder="–" :suffix="key === 'revives' ? '' : '%'"
-                    :label="MIN_TITLE[key]" :class="$style.min" @update:model-value="setMin(key, $event)" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-if="skipMins" class="w-dim text-xs" data-testid="poe2-mins-skip-note">Minimums apply to Waystones to run, so they are off while the search lights up Waystones to skip.</div>
+          <div v-else class="w-dim text-xs">What a waystone must have. Minimums apply to Waystones to run: the stash search lights up only waystones that meet every one<template v-if="config.hotkey">, and the <WKbd :keys="config.hotkey" /> card shows them</template>.</div>
+          <!-- A disabled fieldset turns every field in it off. -->
+          <fieldset :disabled="skipMins" :class="[$style.minsSet, { [$style.minsOff]: skipMins }]">
+            <table :class="$style.rw">
+              <tbody>
+                <tr v-for="key in WAYSTONE_MINS" :key="key">
+                  <td><RewardIcons :rewards="{ [MIN_REWARD[key]]: null }" />{{ MIN_WORD[key] }}</td>
+                  <td>
+                    <WField type="number" :model-value="state.waystone.mins[key] ?? ''" placeholder="–" :suffix="key === 'revives' ? '' : '%'"
+                      :label="MIN_TITLE[key]" :class="$style.min" @update:model-value="setMin(key, $event)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </fieldset>
         </section>
       </div>
     </div>
@@ -107,7 +123,7 @@ import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { useCopy } from '../../ui/copy'
 import { GOTO_TARGETS } from '../../tab-bar/goto-targets'
 import { useGoto } from '../../tab-bar/goto'
-import { RATE_HEAD, modListRows } from '../rules'
+import { RATE_HEAD, modListRows, nextPresetRating } from '../rules'
 import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
@@ -119,8 +135,9 @@ import { tabletTip, waystoneTip } from './mod-tips'
 import Poe2Planner from './Poe2Planner.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2ModKind, Poe2Tab } from './state'
-import { familyKey, withRating } from './waystone-rules'
-import type { RewardKey, TabletMod, WaystoneFamily } from './waystone-rules'
+import { WAYSTONE_PRESETS, familyKey, waystonePresetRating, withPreset, withRating } from './waystone-rules'
+import type { RewardKey, TabletMod, WaystoneFamily, WaystonePreset } from './waystone-rules'
+import { useFold } from '../../ui/fold'
 import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, waystoneSearch } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
 
@@ -134,6 +151,8 @@ const isKind = (t: Poe2Tab): t is Poe2ModKind => t === 'waystone' || t === 'tabl
 watch(() => state.value.tab, t => { if (isKind(t) && state.value.kind !== t) state.value.kind = t }, { immediate: true })
 const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : state.value.tab === 'planner' ? 'waystone' : state.value.kind)
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
+// The search applies minimums only to Waystones to run (waystoneSearch).
+const skipMins = computed(() => state.value.waystone.highlight === 'bad')
 const ratings = computed(() => tabState.value.ratings)
 
 loadWaystoneData()
@@ -148,6 +167,9 @@ const TAB_LIST = [
   { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
 ]
 
+// Folded, the presets row shows only the ones in use.
+const presetsOpen = useFold('poe2-map-mods.presets')
+
 // What's new's Show me: PoE 1's tab names land on Waystones; PoE 2's own tabs open.
 const toWaystones = () => { state.value.tab = 'waystone' }
 useGoto(props.config, 'woke-map-mods', {
@@ -158,7 +180,8 @@ useGoto(props.config, 'woke-map-mods', {
   scan: toWaystones,
   juice: () => { state.value.tab = 'juice' },
   trials: () => { state.value.tab = 'trials' },
-  expedition: () => { state.value.tab = 'expedition' }
+  expedition: () => { state.value.tab = 'expedition' },
+  spots: { 'poe2-presets': () => { state.value.tab = 'waystone'; presetsOpen.value = true } }
 })
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 
@@ -222,6 +245,12 @@ function tipOf (key: string): ModLine {
   return tab.value === 'waystone' ? waystoneTip(m as WaystoneFamily) : tabletTip(m as TabletMod)
 }
 
+const presets = computed(() => WAYSTONE_PRESETS.map(preset => ({ preset, rating: waystonePresetRating(state.value.waystone.ratings, preset) })))
+const shownPresets = computed(() => presetsOpen.value ? presets.value : presets.value.filter(p => p.rating !== 'ok'))
+function cyclePreset (preset: WaystonePreset, current: ModRating) {
+  state.value.waystone.ratings = withPreset(state.value.waystone.ratings, preset, nextPresetRating(current))
+}
+
 function setRating (key: string, rating: ModRating) {
   tabState.value.ratings = withRating(tabState.value.ratings, key, rating)
 }
@@ -249,6 +278,8 @@ const regex = computed(() => {
   const res = waystoneSearch({
     ratings: full,
     universe: universe.value,
+    // A magic tablet's name carries its affix names ("... of Madness").
+    names: tab.value === 'waystone' ? undefined : (data.value?.tablet ?? []).map(m => m.name),
     highlight: s.highlight,
     autoTrim: s.autoTrim,
     mins: tab.value === 'waystone' ? state.value.waystone.mins : undefined
@@ -293,6 +324,13 @@ function paste () {
 .right { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--w-panel-2); }
 .pane { display: flex; flex-direction: column; gap: 7px; padding: 10px var(--w-pad); }
 .pane + .pane { border-top: 1px solid var(--w-line); }
+.fold { display: inline-flex; align-items: center; gap: 5px; font-size: var(--w-fs-xs); color: var(--w-dim); margin-right: 2px; }
+.fold:hover { color: var(--w-fg); }
+.fold i { font-size: 0.8em; }
+.preset { font-size: var(--w-fs-sm); padding: 1px 8px; border-radius: var(--w-r-pill); border: 1px solid var(--w-line); background: var(--w-panel-2); color: var(--w-dim); }
+.preset:hover { color: var(--w-fg); }
+.preset.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); background: color-mix(in srgb, var(--w-warn) 12%, transparent); }
+.preset.deadly { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 50%, transparent); background: color-mix(in srgb, var(--w-down) 14%, transparent); }
 .groupHead { padding: 6px var(--w-pad) 3px; font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-dim); }
 .groupHead.deadly { color: var(--w-down); }
 .groupHead.warn { color: var(--w-warn); }
@@ -314,4 +352,6 @@ function paste () {
 .rw { width: 100%; border-collapse: collapse; font-size: var(--w-fs-sm); }
 .rw td { padding: 3px 4px; border-top: 1px solid var(--w-line-soft); white-space: nowrap; }
 .min { width: 5rem; }
+.minsSet { border: 0; margin: 0; padding: 0; min-width: 0; }
+.minsOff { opacity: .45; }
 </style>

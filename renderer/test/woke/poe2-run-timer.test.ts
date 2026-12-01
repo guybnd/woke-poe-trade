@@ -154,6 +154,18 @@ describe('PoE 2 run timer', () => {
     expect(w.run!.zone).toBe('Sel Khari Sanctuary')
   })
 
+  it('keeps the zone clock when the world map closes and logs the zone again', () => {
+    // Real PoE 2 log: area G2_3, its scene, the "[Act 2]" world map, the scene again.
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    enter(w, 'G2_3', 10 * MIN)
+    applyRunEvent(w, { kind: 'zone', name: 'The Halani Gates' }, 10 * MIN)
+    applyRunEvent(w, { kind: 'zone', name: 'Act 2' }, 10 * MIN + 4000)
+    applyRunEvent(w, { kind: 'zone', name: 'The Halani Gates' }, 10 * MIN + 9000)
+    expect(w.run!.zone).toBe('The Halani Gates')
+    expect(w.run!.zoneSinceMs).toBe(10 * MIN)
+  })
+
   it('ending by hand in the last chapter left finishes the campaign', () => {
     const w = widget()
     enter(w, 'G1_1', 0)
@@ -200,5 +212,98 @@ describe('PoE 2 runs kept apart', () => {
     const card = runTimerCard(w, 0)!
     expect(card.sub).toBe('PB 1:58:00')
     expect(card.sections[1].table!.rows.map(r => r.cells[0])).toEqual(['Act 1', 'Act 2', 'Act 3', 'Act 4', 'Interlude 1', 'Interlude 2', 'Interlude 3'])
+  })
+})
+
+// Pick new-char-run: before the first split, a new character takes the run
+// over. Lines from the real PoE 2 Client.txt.
+describe('PoE 2: a new character before the first split', () => {
+  const ev = (line: string) => parsePoe2Line(line) as LogEvent
+  const at = (hms: string) => Date.parse(`2025-12-12T${hms}Z`)
+  const RIVERBANK_A = '2025/12/12 22:07:49 403605546 2caa22da [DEBUG Client 63616] Generating level 1 area "G1_1" with seed 3894562043'
+  const TWO_WOLVES_3 = '2025/12/12 22:28:33 404850015 3ef232c2 [INFO Client 63616] : TwoWolvesContainer (Warrior) is now level 3'
+  const RIVERBANK_B = '2025/12/12 22:31:32 405028953 2caa22da [DEBUG Client 63616] Generating level 1 area "G1_1" with seed 4976749'
+  const WHEKK_2 = '2025/12/12 22:35:11 405247468 3ef232c2 [INFO Client 63616] : whekk (Monk) is now level 2'
+  const WHEKK_3 = '2025/12/12 22:45:04 405840437 3ef232c2 [INFO Client 63616] : whekk (Monk) is now level 3'
+
+  it('a new Riverbank seed starts a new run (2025/12/12, TwoWolvesContainer then whekk)', () => {
+    const w = widget()
+    applyRunEvent(w, ev(RIVERBANK_A), at('22:07:49'))
+    applyRunEvent(w, ev('2025/12/12 22:12:20 403876890 3ef232c2 [INFO Client 63616] : TwoWolvesContainer (Warrior) is now level 2'), at('22:12:20'))
+    applyRunEvent(w, ev('2025/12/12 22:12:38 403894578 2caa22da [DEBUG Client 63616] Generating level 15 area "G1_town" with seed 1'), at('22:12:38'))
+    applyRunEvent(w, ev('2025/12/12 22:14:51 404027156 2caa22da [DEBUG Client 63616] Generating level 2 area "G1_2" with seed 92285038'), at('22:14:51'))
+    applyRunEvent(w, ev(TWO_WOLVES_3), at('22:28:33'))
+    const old = w.run!
+    expect(old.charName).toBe('TwoWolvesContainer')
+    expect(old.startSeed).toBe('3894562043')
+    applyRunEvent(w, ev(RIVERBANK_B), at('22:31:32'))
+    // Could be TwoWolvesContainer in a fresh instance: wait for whekk.
+    expect(w.run).toBe(old)
+    applyRunEvent(w, ev(WHEKK_2), at('22:35:11'))
+    expect(w.run).not.toBe(old)
+    expect(w.run!.startSeed).toBe('4976749')
+    expect(w.run!.charName).toBe('whekk')
+    expect(w.run!.level).toBe(2)
+    expect(w.run!.startedAt).toBe(at('22:31:32'))
+  })
+
+  it('without a new Riverbank, another character reaching level 2 is a party member', () => {
+    const w = widget()
+    applyRunEvent(w, ev(RIVERBANK_A), at('22:07:49'))
+    applyRunEvent(w, ev(TWO_WOLVES_3), at('22:28:33'))
+    const old = w.run
+    applyRunEvent(w, ev(WHEKK_2), at('22:35:11'))
+    expect(w.run).toBe(old)
+    expect(w.run!.charName).toBe('TwoWolvesContainer')
+    // The new character's own later levels carry on in its run.
+    const w2 = widget()
+    applyRunEvent(w2, ev(RIVERBANK_A), at('22:07:49'))
+    applyRunEvent(w2, ev(TWO_WOLVES_3), at('22:28:33'))
+    applyRunEvent(w2, ev(RIVERBANK_B), at('22:31:32'))
+    applyRunEvent(w2, ev(WHEKK_2), at('22:35:11'))
+    const run = w2.run
+    applyRunEvent(w2, ev(WHEKK_3), at('22:45:04'))
+    expect(w2.run).toBe(run)
+    expect(w2.run!.level).toBe(3)
+  })
+
+  it('another character past level 2, or a run following one by name, keeps the run', () => {
+    const w = widget()
+    applyRunEvent(w, ev(RIVERBANK_A), at('22:07:49'))
+    applyRunEvent(w, ev(TWO_WOLVES_3), at('22:28:33'))
+    const run = w.run
+    applyRunEvent(w, ev(WHEKK_3), at('22:45:04'))
+    expect(w.run).toBe(run)
+    expect(w.run!.charName).toBe('TwoWolvesContainer')
+
+    const named = { ...widget(), charName: 'TwoWolvesContainer' }
+    applyRunEvent(named, ev(RIVERBANK_A), at('22:07:49'))
+    applyRunEvent(named, ev(TWO_WOLVES_3), at('22:28:33'))
+    const own = named.run
+    applyRunEvent(named, ev(WHEKK_2), at('22:35:11'))
+    expect(named.run).toBe(own)
+  })
+
+  it('the same Riverbank seed again keeps the run (2026/09/08 17:51 and 18:26)', () => {
+    const w = widget()
+    const t0 = Date.parse('2026-09-08T17:51:17Z')
+    applyRunEvent(w, ev('2026/09/08 17:51:17 456902500 2caa229f [DEBUG Client 34964] Generating level 1 area "G1_1" with seed 4293132862'), t0)
+    const run = w.run
+    applyRunEvent(w, ev('2026/09/08 18:26:58 459043109 2caa229f [DEBUG Client 34964] Generating level 1 area "G1_1" with seed 4293132862'), Date.parse('2026-09-08T18:26:58Z'))
+    applyRunEvent(w, ev('2026/09/08 18:29:35 459200046 3ef23348 [INFO Client 34964] : gemlinyahu (Mercenary) is now level 2'), Date.parse('2026-09-08T18:29:35Z'))
+    expect(w.run).toBe(run)
+    expect(w.run!.startedAt).toBe(t0)
+    expect(w.run!.charName).toBe('gemlinyahu')
+  })
+
+  it('after the first split, only the Riverbank starts a new character', () => {
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    applyRunEvent(w, parsePoe2Line(level('Alpha', 2)) as LogEvent, MIN)
+    enter(w, 'G2_1', 40 * MIN)
+    const run = w.run
+    applyRunEvent(w, parsePoe2Line(level('Beta', 2)) as LogEvent, 41 * MIN)
+    expect(w.run).toBe(run)
+    expect(w.run!.charName).toBe('Alpha')
   })
 })

@@ -6,7 +6,7 @@
 
 const OPENING = '***** LOG FILE OPENING *****'
 // The login server line, when the client writes one (back from character select too).
-const LOGIN_RE = /\] Connected to \S+\.login\.pathofexile\.com\b/
+const LOGIN_RE = /\] Connected to \S+\.login\.pathofexile2?\.com\b/
 
 // The game started, or you logged in: the next death or level-up decides.
 export function isGameStart (line: string): boolean {

@@ -112,6 +112,15 @@ describe('PoE 2 deaths from Client.txt', () => {
     }
   })
 
+  it('a claimable hideout run with a waystone is a map', () => {
+    const { maps, deaths } = follow([
+      area('10:01:00', 'MapHideoutCanal_Claimable', '4242', 72), scene('10:01:01', 'Canal Hideout'),
+      slain('10:05:00')
+    ])
+    expect(maps).toHaveLength(1)
+    expect(deaths[0].runKey).toBe('MapHideoutCanal_Claimable:4242')
+  })
+
   it('a logbook boss or the Vaal Ruins after the hideout is no map', () => {
     for (const id of ['ExpeditionSubArea_OlrothBoss', 'IncursionHub']) {
       const { deaths } = follow([

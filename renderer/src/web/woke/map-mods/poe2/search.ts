@@ -5,6 +5,7 @@
 //   "breach tablet mods"          every mod a Breach Tablet can roll
 //   "collector's"                 a tablet mod by its name
 //   "desecrated waystone mods"    the Abyss mods
+//   "dangerous waystone mods"     the build-weakness presets, with your ratings
 //   "remnant mods", "sagas"       Expedition (expedition-search.ts)
 // Fed through search/poe2/registry.ts (its own chunk, PoE 2 only).
 import { AppConfig } from '@/web/Config'
@@ -18,9 +19,9 @@ import { loadWaystoneData, poe2State, waystoneData } from './state'
 import { expeditionData, loadExpeditionData } from './expedition'
 import type { ExpeditionData } from './expedition'
 import { expeditionLookup } from './expedition-search'
-import { REWARD_WORD, familyKey, rollText } from './waystone-rules'
+import { REWARD_WORD, WAYSTONE_PRESETS, familyKey, rollText, waystonePresetRating } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneData, WaystoneFamily } from './waystone-rules'
-import { POE2_PLAN_GOALS, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2RatedAvoid } from './planner'
+import { POE2_PLAN_GOALS, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2RatedAvoid, poe2Ticks } from './planner'
 import type { Poe2PlanGoal } from './planner'
 
 const MAP_MODS_TYPE = 'woke-map-mods'
@@ -29,10 +30,10 @@ const MAX_ROWS = 24
 const MAX_CARDS = 3
 
 const REWARD_QUERY: Array<[RegExp, RewardKey]> = [
+  [/monsters? rarity|magic|rares?/, 'magicRare'],
   [/rarity/, 'rarity'],
   [/pack/, 'pack'],
   [/waystones?|maps?/, 'waystones'],
-  [/magic|rares?/, 'magicRare'],
   [/effectiveness|harder/, 'effect']
 ]
 const WAYSTONE_WORDS = /\bwaystones?\b|\bmaps?\b/
@@ -61,9 +62,11 @@ function planCard (data: WaystoneData, goal: Poe2PlanGoal | null, ctx: LookupCon
   const rated = ratings('waystone')
   const rows = poe2PlanRows(data.waystone, plan.goal)
   if (!rows.length) return null
-  const ticked = new Set(rows.filter(r => isTicked(r, plan, rated)).map(r => r.key))
-  const problem = poe2PlanProblem(rows, ticked, plan)
-  const search = poe2PlanStashSearch(rows, ticked, plan, data.waystone.map(f => f.lines.join('\n')), poe2RatedAvoid(data.waystone, rows, rated))
+  const universe = data.waystone.map(f => f.lines.join('\n'))
+  const avoid = poe2RatedAvoid(data.waystone, rows, rated)
+  const { ticked, searchRows } = poe2Ticks(rows, plan, rated, universe, avoid)
+  const problem = poe2PlanProblem(searchRows, ticked, plan)
+  const search = poe2PlanStashSearch(searchRows, ticked, plan, universe, avoid)
   const out: LookupAction[] = []
   if (search.text && !search.tooLong) out.push({ label: 'Copy stash search', copy: search.text })
   out.push(...actions(ctx, WAYSTONE_SOURCE))
@@ -91,6 +94,28 @@ function ratings (tab: 'waystone' | 'tablet'): Record<string, ModRating> {
   } catch { return {} }
 }
 
+// "dangerous waystone mods", "waystone presets": the build weaknesses Map mods
+// rates together (WAYSTONE_PRESETS), each with your rating and its mods.
+const DANGER_WORDS = /\bdanger(?:ous)?\b|\bpresets?\b|\bweaknesses\b|\bdeadly\b|\bbad\b|\bavoid\b/
+const RATE_SHORT: Record<ModRating, string> = { deadly: 'Bad', warn: 'Care', good: 'Want', ok: 'Not rated' }
+export function presetsCard (ctx: LookupContext, rated: Record<string, ModRating>): LookupCard {
+  const list = WAYSTONE_PRESETS.map(p => ({ p, r: waystonePresetRating(rated, p) }))
+  const used = list.filter(x => x.r !== 'ok').length
+  return {
+    id: 'poe2-waystone:presets',
+    group: 'Atlas',
+    name: 'Dangerous waystone mods',
+    sub: `${WAYSTONE_PRESETS.length} build weaknesses${used ? ` · ${used} rated` : ''}`,
+    icon: 'fas fa-skull-crossbones',
+    sections: [
+      { rows: list.map(({ p, r }) => ({ label: p.label, value: RATE_SHORT[r], dim: r === 'ok', note: p.why })) },
+      ...list.map(({ p }) => ({ label: p.label, text: p.keys })),
+      { text: ['Rate a whole group at once from the Presets row in Map mods, Waystones tab: Care, then Bad.'] }
+    ],
+    actions: actions(ctx, WAYSTONE_SOURCE)
+  }
+}
+
 const rewardText = (f: WaystoneFamily) => (Object.entries(f.rewards) as Array<[RewardKey, number]>)
   .map(([k, v]) => `${v}% more ${REWARD_WORD[k]}`).join(', ')
 
@@ -110,7 +135,7 @@ function waystoneSection (f: WaystoneFamily, rated: Record<string, ModRating>): 
 function tabletSection (m: TabletMod, rated: Record<string, ModRating>): LookupSection {
   const r = rated[familyKey(m)]
   return {
-    label: `${m.name} · ${m.kind === 'P' ? 'Prefix' : 'Suffix'}`,
+    label: [m.name, m.kind === 'P' ? 'Prefix' : 'Suffix'].filter(Boolean).join(' · '),
     text: [
       ...m.lines,
       ...(m.rolls.length ? [`Rolls ${rollText(m.rolls)}`] : []),
@@ -203,12 +228,13 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
         return card ? [card] : []
       }
     }
+    if (waystone && DANGER_WORDS.test(q)) return [presetsCard(ctx, ratings('waystone'))]
     if (waystone && asked && /\bdesecrated\b|\babyss/.test(q)) {
       const mods = data.waystone.filter(f => f.source === 'desecrated')
       return [waystoneCard('poe2-waystone:desecrated', 'Desecrated waystone mods', mods, ctx)]
     }
     // A tablet mod by its own name ("Collector's", "of the Cartographer").
-    const byName = data.tablet.filter(m => m.name.toLowerCase() === q || (asked && matchRank(m.name, q.replace(MOD_WORDS, '').trim()) === 0))
+    const byName = data.tablet.filter(m => m.name && (m.name.toLowerCase() === q || (asked && matchRank(m.name, q.replace(MOD_WORDS, '').trim()) === 0)))
     const out: LookupCard[] = []
     if (byName.length) out.push(...byName.slice(0, MAX_CARDS).map(m => tabletCard(`poe2-tablet-name:${m.name}:${familyKey(m)}`, `Tablet mod: ${m.name}`, [m], ctx)))
     // By the mod's text: needs "waystone" or "mod" so plain searches stay clean.

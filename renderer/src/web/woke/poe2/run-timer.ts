@@ -17,7 +17,7 @@
 // they were reached in, and an act's time is from the split before it.
 import type { LogEvent } from '../campaign/log-parse'
 import {
-  addMark, enterArea, finishRun, followLevel, headlineDelta, pauseRun, runElapsed, runStats,
+  addMark, enterArea, finishRun, followLevel, headlineDelta, newCharacterRun, pauseRun, runElapsed, runStats,
   type CampaignRun, type EventHolder, type RunRules, type SubSplitDef
 } from '../campaign/run-timer'
 import type { TimelineRules } from '../campaign/run-timeline'
@@ -120,13 +120,16 @@ function isNext (run: CampaignRun, ch: number): boolean {
 export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boolean {
   if (ev.kind === 'area') {
     // A new character starts on The Riverbank.
-    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now)
+    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now, ev.seed)
     if (run === true) return true
     if (!run) return false
     const ch = chapterOf(ev.areaId)
     // A run started by hand on a character already past act 1 begins where it is.
     if (run.areaId === undefined && run.splits.length === 0 && ch != null && ch !== 1) run.act = ch
     run.areaId = ev.areaId
+    // The zone clock starts on entering the area: PoE 2 logs the scene name
+    // again each time the world map closes, which isn't a new zone.
+    run.zoneSinceMs = runElapsed(run, now)
     if (ev.areaId === END_AREA_ID && (run.act === LAST_ACT || isInterlude(run.act))) {
       // The endgame town: the campaign is over.
       if (!splitAt(run, run.act)) run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
@@ -151,10 +154,11 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
   if (ev.kind === 'zone') {
     // PoE 2 can log a scene name with a trailing space.
     run.zone = ev.name.trim()
-    run.zoneSinceMs = runElapsed(run, now)
     return true
   }
   if (ev.kind === 'level') {
+    // A new character takes over before the first split.
+    if (newCharacterRun(w, ev, startRun, now)) return followLevel(w, w.run!, ev)
     if (!followLevel(w, run, ev)) return false
     // Its own character levelling in a later act: lines were missed while the
     // app was closed. The skipped acts get no time of their own.

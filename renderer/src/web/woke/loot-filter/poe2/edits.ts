@@ -6,11 +6,18 @@ import { cloneDoc } from '../parse'
 import type { FilterBlock, FilterDoc } from '../parse'
 import { LEVELS_COUNT } from './levels'
 import { POE2_CONDITION_KINDS, ruleBlocks } from '../rules'
-import type { OwnRule } from '../rules'
+import type { NameCheck, OwnRule } from '../rules'
 import { insertBuildBlocks } from '../build-rules'
 import { applyStyle, isPatch } from '../edits'
 import type { Colour, StylePatch } from '../edits'
 import { applyLook, lookChanges, normalizeLook } from '../look'
+import { charmBlocks, charmsCount, defaultCharms2, normalizeCharms2 } from './charms2'
+import type { Charms2 } from './charms2'
+import { applyGearRanks, normalizeGearRanks2, nsRanks } from './gear2'
+import type { GearRanks2 } from './gear2'
+import { defaultWeights2, normalizeWeights2, weightBlocks, weightsOn } from './weights2'
+import type { Weights2 } from './weights2'
+import { poe2Lists } from './data2'
 import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
@@ -44,6 +51,12 @@ export interface Poe2LootState {
   looks: Record<string, StylePatch>
   // The whole filter's text size, background and colour strength (Style page).
   look: Look
+  // The Flasks and charms page: per base Show or Hide, and a quality from.
+  charms: Charms2
+  // The Gear page: base → rare rank (0 not ranked), over NeverSink's.
+  gearRanks: GearRanks2
+  // The Weights page: a rare's points and the line it shows from.
+  weights: Weights2
   // Strictness by waystone tier: the ladder and whether a manual press paused it.
   auto: StrictnessAuto
   // The file the game reads, in Documents\My Games\Path of Exile 2.
@@ -61,7 +74,7 @@ export interface Poe2LootState {
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), charms: defaultCharms2(), gearRanks: {}, weights: defaultWeights2(), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -88,6 +101,9 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     rules: Array.isArray(r.rules) ? r.rules.filter(isRule2) : [],
     looks: normalizeLooks(r.looks),
     look: normalizeLook(r.look),
+    charms: normalizeCharms2(r.charms),
+    gearRanks: normalizeGearRanks2(r.gearRanks),
+    weights: normalizeWeights2(r.weights),
     auto: normalizeAuto2(r.auto),
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
@@ -145,7 +161,7 @@ export function isRule2 (r: unknown): r is OwnRule {
     ['Show', 'Hide', 'Minimal'].includes(x.visibility as string) && isPatch(x.patch) && safeStrings(x))
 }
 
-type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[], looks?: Record<string, StylePatch>, look?: Look }
+type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[], looks?: Record<string, StylePatch>, look?: Look, charms?: Charms2, gearRanks?: GearRanks2, weights?: Weights2 }
 
 // Looks join the signature only when there are some, so a file saved before
 // step looks existed doesn't read as unsaved.
@@ -154,14 +170,36 @@ export function editsSig (s: Edits): string {
   const looks = Object.entries(s.looks ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, p]) => [k, clampPatch(p)])
   const look = s.look && lookChanges(s.look) ? s.look : null
   if (looks.length || look) parts.push(looks, look)
+  // Flasks and charms only when you set some, for the same reason.
+  if (charmsCount(s.charms)) parts.push({ charms: s.charms })
+  if (Object.keys(s.gearRanks ?? {}).length) parts.push({ gearRanks: Object.entries(s.gearRanks!).sort(([a], [b]) => a.localeCompare(b)) })
+  if (weightsOn(s.weights)) parts.push({ weights: s.weights })
   return JSON.stringify(parts)
 }
 
 export const editCount = (s: Edits) => Object.keys(s.vis).length + s.moves.length + (s.rules?.length ?? 0) +
-  Object.keys(s.looks ?? {}).length + (s.look && lookChanges(s.look) ? 1 : 0)
+  Object.keys(s.looks ?? {}).length + (s.look && lookChanges(s.look) ? 1 : 0) + charmsCount(s.charms) +
+  Object.keys(s.gearRanks ?? {}).length + (weightsOn(s.weights) ? 1 : 0)
 
 function baseList (b: FilterBlock) {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
+}
+
+// Blocks with the base names the game doesn't know taken out of their lists
+// (one unknown base fails the whole file); a block left with an empty list
+// goes. The blocks given aren't touched.
+export function knownBasesOnly (blocks: FilterBlock[], known: NameCheck): FilterBlock[] {
+  const out: FilterBlock[] = []
+  for (const b of blocks) {
+    if (!b.conditions.some(c => c.key === 'BaseType' && c.values.some(v => !known('BaseType', v)))) {
+      out.push(b)
+      continue
+    }
+    const conditions = b.conditions.map(c => c.key === 'BaseType' ? { ...c, values: c.values.filter(v => known('BaseType', v)) } : c)
+    if (conditions.some(c => c.key === 'BaseType' && !c.values.length)) continue
+    out.push({ ...b, conditions, dirty: true })
+  }
+  return out
 }
 
 // NeverSink's file with your changes on top. The source doc isn't touched.
@@ -169,7 +207,14 @@ function baseList (b: FilterBlock) {
 // (the PoB build's rules), as in PoE 1, where your rules win over everything.
 export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
   const doc = cloneDoc(source)
+  const known = poe2NameCheck(source)
+  // The Gear page's ranks, before the moves and looks that act on steps.
+  applyGearRanks(doc, s.gearRanks, isJewellery)
   for (const m of s.moves) {
+    // A base the game doesn't know (from a share code, or renamed in a
+    // patch) would fail the whole file: it stays out, like a move with no
+    // step to take it.
+    if (!known('BaseType', m.base)) continue
     const group = doc.blocks.filter(b => b.type === m.type && b.tier != null)
     const into = group.filter(b => b.tier === m.to && !b.disabled && baseList(b))
     // A step with no live list of bases (none, or off at this strictness)
@@ -212,11 +257,59 @@ export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] =
   }
   // Your rules on top: the first rule that takes an item wins. One the game
   // couldn't read (an unknown base name fails the whole file) is left out.
-  insertBuildBlocks(doc, under)
+  insertBuildBlocks(doc, knownBasesOnly(under, known))
+  // The Flasks and charms page: over NeverSink and your build, under your rules.
+  // The Weights page: over NeverSink and your build, under the Charms page.
+  if (weightsOn(s.weights)) insertBuildBlocks(doc, weightBlocks(s.weights, weightsInput(doc)))
+  if (charmsCount(s.charms)) {
+    const check = poe2NameCheck(doc)
+    insertBuildBlocks(doc, charmBlocks(s.charms, charmLook(doc), (n: string) => check('BaseType', n)))
+  }
   if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
   // The whole filter's look last, so your rules follow it too (as in PoE 1).
   if (s.look) applyLook(doc, s.look)
   return doc
+}
+
+export const isJewellery = (base: string) => / (Ring|Amulet|Belt)$/.test(base)
+
+const NOT_GEAR = new Set(['Charms', 'Life Flasks', 'Mana Flasks'])
+
+// What the Weights page needs from the doc (ranks as written) and the data.
+export function weightsInput (doc: FilterDoc) {
+  const ranks = nsRanks(doc)
+  const lists = poe2Lists()
+  const basesByRank = new Map<number, string[]>()
+  const classes: string[] = []
+  const add = (r: number, b: string) => { const l = basesByRank.get(r); if (l) l.push(b); else basesByRank.set(r, [b]) }
+  if (lists) {
+    for (const [cls, bases] of lists.gear) {
+      if (NOT_GEAR.has(cls)) continue
+      classes.push(cls)
+      for (const b of bases) add(Math.min(5, ranks.get(b) ?? 5), b)
+    }
+  } else {
+    for (const [b, r] of ranks) add(r, b)
+  }
+  // Before the item data is in: the classes NeverSink's T5 (the rest) rules name.
+  if (!classes.length) {
+    for (const b of doc.blocks) {
+      if (b.type !== 'rr' || !/^t5/.test(b.tier ?? '')) continue
+      for (const v of b.conditions.find(c => c.key === 'Class')?.values ?? []) if (!classes.includes(v)) classes.push(v)
+    }
+  }
+  for (const l of basesByRank.values()) l.sort()
+  const look = (type: string, tier: string) => doc.blocks.find(b => !b.disabled && !b.added && b.type === type && b.tier === tier)?.actions ?? null
+  const looks = [null, look('rr', 't4_other') ?? look('rr', 't3_other'), look('rr', 't2_top'), look('rr', 't1_top'), look('ut->rare', 'gear4a')]
+  return { basesByRank, classes: classes.sort(), looks }
+}
+
+// NeverSink's look for its best flasks and charms: the Flasks and charms
+// page shows yours the same way.
+function charmLook (doc: FilterDoc): FilterBlock['actions'] | null {
+  const b = doc.blocks.find(x => !x.disabled && x.visibility === 'Show' && x.type === 'endgame->charms' && !x.added) ??
+    doc.blocks.find(x => !x.disabled && x.visibility === 'Show' && x.type === 'endgame->flasks' && !x.added)
+  return b ? b.actions : null
 }
 
 // The file's first lines: says what wrote it, above NeverSink's own header.
