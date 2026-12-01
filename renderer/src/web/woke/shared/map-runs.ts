@@ -1,7 +1,9 @@
 // The one map tracker: which Client.txt area lines are a new map run, a portal
-// back into one, or a side area of one. Session story (map-log.ts, story.ts),
-// Net worth (play-time.ts), Drop counter and Death recap all feed it the area
-// lines they read, so a map counts the same everywhere. Pure: no Vue or IO, and
+// back into one, or a side area of one. Session story (map-log.ts), Net worth
+// (play-time.ts), Drop counter and Death recap all feed it the area lines they
+// read, so a map counts the same everywhere. Session story's night strip
+// (story.ts) keeps its own side-area link in its saved draft, but counts a
+// night's maps by instance too. Pure: no Vue or IO, and
 // no imports past map-areas.ts (it's in startup JS with the Drop counter).
 import { isFarmedMap, isMapArea, isMapSideArea } from './map-areas'
 

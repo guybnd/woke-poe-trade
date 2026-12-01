@@ -102,7 +102,8 @@ describe('map runs', () => {
   })
 
   it('map A, map B, back to A counts A once in every tool', () => {
-    // Before: the Drop counter counted 4 (it kept only the last map).
+    // Before, only the Drop counter differed: it counted 4 (it kept only the
+    // last map). Session story saves A's second visit into A's record.
     expect(counts(A_B_A)).toEqual({ sessionStory: 3, netWorth: 3, dropCounter: 3, deathRecap: 3 })
   })
 
