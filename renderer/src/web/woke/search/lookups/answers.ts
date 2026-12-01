@@ -1,5 +1,6 @@
 // Quick answers: currency maths, countdowns, and a web search for anything.
 import { formatAmount, formatDuration } from '../../ui/format'
+import { exaltChaos, toSmall } from '../../ui/small-unit'
 import { msUntilLabReset } from '../../lab/lab'
 import { matchRank } from '../search'
 import type { Lookup, LookupCard, LookupRow } from './types'
@@ -80,6 +81,14 @@ export function currencyNamer (currencyNames: readonly string[]) {
   }
 }
 
+// The small unit sums read in: chaos, or in PoE 2 (an exalt rate is set)
+// Exalted Orbs. `orb` is the one whose price is 1 in it.
+function smallUnit (exalt = exaltChaos.value) {
+  return exalt
+    ? { orb: 'Exalted Orb', label: 'In exalts', text: (chaos: number) => `${bigNumber(chaos / exalt)} ex` }
+    : { orb: 'Chaos Orb', label: 'In chaos', text: (chaos: number) => `${bigNumber(chaos)} c` }
+}
+
 export function currencyLookup (currencyNames: readonly string[]): Lookup {
   const names = currencyNamer(currencyNames)
   return (query, ctx) => {
@@ -88,24 +97,26 @@ export function currencyLookup (currencyNames: readonly string[]): Lookup {
     const each = ctx.price(q.from)
     if (each == null) return []
     const chaos = q.amount * each
-    const rows: LookupRow[] = [{ label: 'In chaos', value: `${bigNumber(chaos)} c` }]
+    // The small unit: chaos, or exalts in PoE 2 (exaltChaos is set only there).
+    const sm = smallUnit()
+    const rows: LookupRow[] = [{ label: sm.label, value: sm.text(chaos) }]
     if (ctx.divine && q.from !== 'Divine Orb') rows.push({ label: 'In divines', value: `${bigNumber(chaos / ctx.divine)} div` })
-    let headline = `${bigNumber(chaos)} c`
-    let copy = String(Math.round(chaos * 100) / 100)
-    if (q.to && q.to !== 'Chaos Orb') {
+    let headline = sm.text(chaos)
+    let copy = String(Math.round(toSmall(chaos) * 100) / 100)
+    if (q.to && q.to !== sm.orb) {
       const target = ctx.price(q.to)
       if (target == null) return []
       const n = chaos / target
       headline = `${bigNumber(n)} ${q.to}`
       copy = String(Math.round(n * 100) / 100)
       if (q.to !== 'Divine Orb') rows.push({ label: `In ${q.to}`, value: bigNumber(n) })
-    } else if (q.from === 'Chaos Orb' && ctx.divine) {
+    } else if (q.from === sm.orb && ctx.divine) {
       headline = `${bigNumber(chaos / ctx.divine)} div`
       copy = String(Math.round(chaos / ctx.divine * 100) / 100)
     }
     const rates: LookupRow[] = [q.from, q.to]
-      .filter((n): n is string => !!n && n !== 'Chaos Orb')
-      .map(n => ({ label: `1 ${n}`, value: `${bigNumber(ctx.price(n)!)} c`, item: { name: n, type: 'Currency' } }))
+      .filter((n): n is string => !!n && n !== sm.orb)
+      .map(n => ({ label: `1 ${n}`, value: sm.text(ctx.price(n)!), item: { name: n, type: 'Currency' } }))
     const card: LookupCard = {
       id: `answer:currency:${q.amount}:${q.from}:${q.to ?? ''}`,
       group: 'Answer',

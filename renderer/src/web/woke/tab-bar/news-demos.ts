@@ -56,6 +56,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
+  // PoE 2: every uncut gem by level, priced.
+  'search-uncut-gems-poe2': { search: 'uncut gems' },
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
@@ -70,10 +72,16 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-keys-list': { search: 'keys' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
   'search-unique-mods': { search: 'item rarity' },
+  // PoE 2: every Trial of Chaos modifier with its danger.
+  'search-trials-poe2': { search: 'trial of chaos' },
   // A kind word filters: the heading says Vestigial.
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
+  // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
+  'search-instill-poe2': { search: 'anoint life' },
+  // PoE 2: what each socketable gives in boots, priced.
+  'search-socketables-poe2': { search: 'boots runes' },
   // PoE 2: every omen by the craft it changes (no item answers for this one).
   'search-omen-guide-poe2': { search: 'omen guide' },
   // A base with no saved price: its Price check button leads.
@@ -96,7 +104,7 @@ const WINDOWLESS = new Set(['price-check'])
 // Type-to-search and the item strip's More start from your own keys and items.
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
-const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more'])
+const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2'])

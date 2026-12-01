@@ -81,6 +81,7 @@ export function ratioText (rate: number, pairId: string): string {
 }
 const pct = (v: number) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`
 
+<<<<<<< HEAD
 // "Flip +12%: buy with ex, sell for div", for a flip worth a look; else null.
 export function flipText (f: Flip | null): string | null {
   return f && f.gain >= MIN_GAIN ? `Flip ${pct(f.gain)}: buy with ${PAIR_SHORT[f.buy.id]}, sell for ${PAIR_SHORT[f.sell.id]}` : null
@@ -98,6 +99,8 @@ export function cardPairs (item: ExchangeItem, values: PairValues | null): { pai
   return { pairs, flip: values ? flipText(bestFlip(item, values)) : null }
 }
 
+=======
+>>>>>>> origin/master
 export const EXCHANGE_GROUP = 'Currency Exchange'
 
 export function flipsCard (items: readonly ExchangeItem[], values: PairValues, ctx: LookupContext): LookupCard {
@@ -136,7 +139,11 @@ export function pairsCard (item: ExchangeItem, values: PairValues | null, ctx: L
     group: EXCHANGE_GROUP,
     name: `${item.name} on the exchange`,
     title: item.name,
+<<<<<<< HEAD
     sub: flipText(flip) ?? `${rows.length} pairs`,
+=======
+    sub: flip && flip.gain >= MIN_GAIN ? `Flip ${pct(flip.gain)}: buy with ${PAIR_SHORT[flip.buy.id]}, sell for ${PAIR_SHORT[flip.sell.id]}` : `${rows.length} pairs`,
+>>>>>>> origin/master
     icon: 'fas fa-right-left',
     tip: { name: item.name },
     sections: [

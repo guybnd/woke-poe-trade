@@ -15,7 +15,7 @@
         <WPrice :chaos="row.chaos" :divine="divine" class="justify-end" />
       </div>
     </template>
-    <ExpeditionGlance v-else-if="mech.id === 'expedition'" :items="items" :divine="divine" :vendor="vendor" />
+    <ExpeditionGlance v-else-if="mech.id === 'expedition' && !poe2" :items="items" :divine="divine" :vendor="vendor" />
     <MechanicPrices v-else-if="mech.groups.length" :mech="mech" :items="items" :divine="divine" :top="3" :skip-thin="config.skipThin !== false" />
     <div v-else class="w-dim text-xs" :class="$style.pad">{{ mech.tips[0] }}</div>
   </div>
@@ -33,6 +33,7 @@ import { DIVISIONS } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { Mechanic } from './data'
 import type { MechanicsWidget } from './widget'
+import { isPoe2Mechanics } from './poe2-set'
 
 const props = withDefaults(defineProps<{
   mech: Mechanic
@@ -42,6 +43,8 @@ const props = withDefaults(defineProps<{
   vendor?: string | null
 }>(), { vendor: null })
 
+// PoE 2's Expedition has no PoE 1 refresh currencies: its price groups instead.
+const poe2 = isPoe2Mechanics()
 const { starredGlance, glanceBetrayal, goals, goalRows, goalsDone } = useBetrayalSlots(() => props.config, toRef(props, 'items'))
 </script>
 

@@ -10,7 +10,6 @@ import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { ECONOMY_GROUPS, applyPriceMoves, isVolatile, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
 import type { PriceLookup, PriceMove } from '@/web/woke/loot-filter/economy'
 import { loadGameData } from '../helpers/game-data'
-import { LEVELS, neverSink } from '../helpers/neversink'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 
@@ -387,18 +386,6 @@ describe('auto saves stay out of your way', () => {
   })
 })
 
-describe('updates', () => {
-  it('never offers a version older than the one in use', async () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.9//${i}`, neverSink(LEVELS[i]))
-    host.latestVersion = '8.20.2'
-    const config = widget({ neversink: { on: true, version: '8.20.9', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
-    const store = make(() => config)
-    await store.load()
-    await store.checkForUpdate(true)
-    expect(store.updateReady.value).toBeNull()
-  })
-})
-
 describe('old prices', () => {
   const hours = (n: number) => Date.now() - n * 3600000
 
@@ -421,10 +408,8 @@ describe('old prices', () => {
 })
 
 describe('auto strictness and your unsaved changes', () => {
-  const github = () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.2//${i}`, neverSink(LEVELS[i]))
-    return widget({ neversink: { on: true, version: '8.20.2', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: Date.now() } })
-  }
+  // NeverSink is retired: auto strictness runs on our own filter.
+  const github = () => widget({ ownBase: true, neversink: { ...widget().neversink, on: true } })
   const enter = (areaId: string, areaLevel: number) => sent.log!([{ ev: { kind: 'area', areaId, areaLevel } }])
 
   it('waits, says so, and switches once you have saved', async () => {
@@ -432,14 +417,14 @@ describe('auto strictness and your unsaved changes', () => {
     const store = make(() => config)
     await store.load()
     await store.save()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'group', type: 'woke->rest', hidden: true })
     vi.useFakeTimers()
     enter('MapWorldsBeach', 83)
     enter('HideoutLuxurious', 1)
     await vi.advanceTimersByTimeAsync(4100)
     expect(config.neversink.level).toBe(1)
     expect(sent.toasts.join(' ')).toMatch(/waits until you save/)
-    expect(written().blocks.find(b => b.tier === 't1exalted')?.visibility).not.toBe('Hide')
+    expect(written().blocks.find(b => b.type === 'woke->rest')?.visibility).not.toBe('Hide')
     vi.useRealTimers()
     await store.save()
     vi.useFakeTimers()

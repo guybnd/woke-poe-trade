@@ -1,6 +1,7 @@
 // A calculator in the search: "70 * 38" or "50d / 7" shows its answer as the
 // top row, and Enter copies it. A small parser, never eval.
 import type { Lookup, LookupCard, LookupRow } from './types'
+import { exaltChaos, smallLabel, toSmall } from '../../ui/small-unit'
 
 // A value with how many times it's in chaos: 0 a plain number, 1 an amount of
 // currency (in chaos), -1 "per chaos" on the way to one of the others.
@@ -205,6 +206,11 @@ function copyNumber (n: number, decimals = 6): string {
   return t.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: decimals })
 }
 
+// A chaos amount as a sum shows it: "40 c", or "1,230 ex" in PoE 2.
+function smallText (chaos: number): string {
+  return `${calcNumber(toSmall(chaos), 2)} ${smallLabel()}`
+}
+
 export function calcLookup (unit: (word: string) => string | null): Lookup {
   return (query, ctx) => {
     const r = evaluate(query, unit, ctx.price)
@@ -214,19 +220,21 @@ export function calcLookup (unit: (word: string) => string | null): Lookup {
     let copy: string
     const rows: LookupRow[] = []
     if (r.deg === 1) {
-      // Money: in divines when you typed divines, else in chaos.
+      // Money: in divines when you typed divines, else in the small unit
+      // (chaos, or exalts in PoE 2: exaltChaos is set only there).
       const inDiv = ctx.divine != null && ctx.divine > 0 && r.units.includes('Divine Orb')
       const div = ctx.divine ? r.value / ctx.divine : null
-      headline = inDiv && div != null ? `${calcNumber(div, 2)} div` : `${calcNumber(r.value, 2)} c`
-      copy = inDiv && div != null ? copyNumber(div, 2) : copyNumber(r.value, 2)
-      rows.push({ label: 'In chaos', value: `${calcNumber(r.value, 2)} c` })
+      headline = inDiv && div != null ? `${calcNumber(div, 2)} div` : smallText(r.value)
+      copy = copyNumber(inDiv && div != null ? div : toSmall(r.value), 2)
+      rows.push({ label: exaltChaos.value ? 'In exalts' : 'In chaos', value: smallText(r.value) })
       if (div != null) rows.push({ label: 'In divines', value: `${calcNumber(div, 2)} div` })
     } else {
       headline = calcNumber(r.value)
       copy = copyNumber(r.value)
     }
-    const rates: LookupRow[] = r.units.filter(n => n !== 'Chaos Orb')
-      .map(n => ({ label: `1 ${n}`, value: `${calcNumber(ctx.price(n)!, 2)} c`, item: { name: n, type: 'Currency' } }))
+    const smallOrb = exaltChaos.value ? 'Exalted Orb' : 'Chaos Orb'
+    const rates: LookupRow[] = r.units.filter(n => n !== smallOrb)
+      .map(n => ({ label: `1 ${n}`, value: smallText(ctx.price(n)!), item: { name: n, type: 'Currency' } }))
     const card: LookupCard = {
       id: `answer:calc:${typed}`,
       group: 'Answer',
