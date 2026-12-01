@@ -738,7 +738,7 @@ function reset () {
 }
 :global([data-w-sized]) .wrap { max-height: none; }
 .top { display: flex; align-items: center; gap: 8px; }
-.strict { display: inline-flex; align-items: center; gap: 6px; font-size: var(--w-fs-xs); }
+.strict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--w-fs-xs); }
 .bias { color: var(--w-dim); white-space: nowrap; }
 .ib { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); color: var(--w-dim); cursor: pointer; font-size: var(--w-fs-xs); }
 .ib:hover, .ib:focus-visible { color: var(--w-gold-hi, #e6c98a); border-color: var(--w-accent, #c8a565); outline: none; }

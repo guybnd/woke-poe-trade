@@ -122,7 +122,7 @@ const strictLine = computed(() => {
 .ov:focus-visible { outline: 2px solid var(--w-accent, #c8a565); outline-offset: 1px; }
 .start { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid #6fbf7a; color: #8fd49a; background: none; cursor: pointer; white-space: nowrap; }
 .start:focus-visible { outline: 2px solid #6fbf7a; outline-offset: 1px; }
-.tune { display: inline-flex; border: 1px solid var(--w-border, #4a3c26); border-radius: 10px; overflow: hidden; }
+.tune { display: inline-flex; flex: none; border: 1px solid var(--w-border, #4a3c26); border-radius: 10px; overflow: hidden; }
 .tuneBtn { font-size: var(--w-fs-xs); padding: 1px 8px; border: 0; background: none; color: #a8987a; cursor: pointer; white-space: nowrap; }
 .tuneBtn + .tuneBtn { border-left: 1px solid var(--w-border, #4a3c26); }
 .tuneOn { background: rgba(200, 165, 101, 0.18); color: var(--w-accent, #c8a565); }
