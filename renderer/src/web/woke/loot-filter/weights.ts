@@ -386,8 +386,32 @@ export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly Wei
 }
 // Pins on rows that are off don't pin.
 const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => w.off?.length ? w.always.filter(k => !w.off!.includes(k)) : w.always
-export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud'> & { off?: readonly WeightKey[] }): Step {
-  const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
+// NeverSink 8.21.2's idea (WOKEPOET-823): the drop tier a plain magic base
+// of each rank shows Small from, one behind where a plain item level 83 rare
+// of that rank starts showing. Tier 5 rares only: no magic.
+type MagicW = Pick<WeightSettings, 'mult' | 'need' | 'magicBehind'> & { off?: readonly WeightKey[] }
+export function magicFrom (w: MagicW): Partial<Record<'r1' | 'r2' | 'r3', number>> {
+  const out: Partial<Record<'r1' | 'r2' | 'r3', number>> = {}
+  if (w.magicBehind === false) return out
+  const m = liveMult(w)
+  for (const r of ['r1', 'r2', 'r3'] as const) {
+    const t = ([2, 3, 4, 5] as const).find(n => m[r] * m[`t${n}` as WeightKey] * m.i83 * m.wr >= w.need)
+    if (t != null && t < 5) out[r] = t + 1
+  }
+  return out
+}
+// It works like a pin: what would hide shows Small instead.
+function magicFloor (it: WeightItem, w: MagicW): boolean {
+  if (it.rarity !== 'Magic' || it.itemLevel >= 86) return false
+  if (it.rank !== 'r1' && it.rank !== 'r2' && it.rank !== 'r3') return false
+  const t = magicFrom(w)[it.rank]
+  return t != null && it.tier >= t
+}
+
+export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'magicBehind'> & { off?: readonly WeightKey[] }): Step {
+  const live = liveMult(w)
+  const step = stepOf(weightOf(it, live), w.need, w.loud)
+  if (step === 0 && magicFloor(it, w)) return 1
   const pins = livePins(w)
   if (step > 0 || !pins.length) return step
   const has = new Set(termsOf(it))
@@ -794,6 +818,13 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   // A base set to Always show (Guy's R1 card): its rares pin like a row.
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
+  // Plain magic of a rank from its drop tier (magicFrom) pins the same way:
+  // Small wherever it would hide, as stepFor counts it.
+  const from = magicFrom(w)
+  for (const r of ['r1', 'r2', 'r3'] as const) {
+    const t = from[r]
+    if (t != null && exotic[r].length) pins.push({ k: null, conds: [c('Rarity', '', ['Magic']), F('Identified'), c('ItemLevel', '<', [86]), c('BaseType', '==', exotic[r]), c('UnidentifiedItemTier', '>=', [t])], label: `magic ${WEIGHT_LABEL[r].toLowerCase()}, one drop tier behind rares` })
+  }
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
     const plain = pre.some(x => x.key === 'Corrupted' && x.values[0] === 'False') && pre.some(x => x.key === 'Mirrored' && x.values[0] === 'False') && !pre.some(x => x.key === 'Identified' && x.values[0] === 'True')
