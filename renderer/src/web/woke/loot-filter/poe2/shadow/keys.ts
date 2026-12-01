@@ -5,14 +5,14 @@ import { GOLD_PILES } from './sweep'
 
 const GROUP: Record<string, string> = {
   'Stackable Currency': 'Currency',
-  Omen: 'Omens',
-  Augment: 'Runes and soul cores',
-  Waystones: 'Waystones',
+  'Omen': 'Omens',
+  'Augment': 'Runes and soul cores',
+  'Waystones': 'Waystones',
   'Vault Keys': 'Vault keys',
   'Support Gems': 'Lineage gems',
   'Skill Gems': 'Gems',
-  Relics: 'Relics',
-  Jewels: 'Jewels'
+  'Relics': 'Relics',
+  'Jewels': 'Jewels'
 }
 
 export function liveKey (f: ItemFacts2, named?: { name: string, type?: string }): { key: string, label: string, item: { name: string, type?: string }, group: string } {
@@ -23,8 +23,9 @@ export function liveKey (f: ItemFacts2, named?: { name: string, type?: string })
     return { key: `gold|${pile}`, label: `Gold, ${f.stackSize ?? pile}`, item: { name: 'Gold' }, group: 'Gold' }
   }
   if (f.rarity === 'Unique') {
+    // An identified unique by its own name, else its base.
     const name = named?.name && named.name !== base ? named.name : base
-    return { key: `unique|${base}`, label: base, item: { name, type: base }, group: 'Uniques' }
+    return { key: `unique|${base}`, label: name, item: { name }, group: 'Uniques' }
   }
   if (/^Uncut .* Gem$/.test(base) && f.gemLevel != null) {
     return { key: `uncut|${base}|${f.gemLevel}`, label: `${base}, level ${f.gemLevel}`, item: { name: base }, group: 'Uncut gems' }

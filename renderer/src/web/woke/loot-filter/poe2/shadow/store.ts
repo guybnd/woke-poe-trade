@@ -58,8 +58,7 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
   const source = computed<FilterDoc | null>(() => {
     const l = readLists()
     if (!l) return null
-    // Read so a new price download rebuilds it.
-    void ninja.updatedAt.value
+    // priceOf reads the prices' age, so a new download rebuilds it.
     return parseFilter(ownFilter2Text({ level: state().ns.level, lists: l, price: priceOf, divine: ninja.xchgRate.value ?? null }))
   })
   const doc = computed<FilterDoc | null>(() => source.value ? applyEdits2(source.value, state()) : null)

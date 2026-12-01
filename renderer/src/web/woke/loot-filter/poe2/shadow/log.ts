@@ -109,10 +109,9 @@ export function recordLive (s: ShadowState, j: Judged, chaos: number | null, now
 }
 
 export function setMark (s: ShadowState, key: string, mark: Mark2 | null): void {
-  const next = { ...s.marks }
-  if (mark && next[key] !== mark) next[key] = mark
-  else delete next[key]
-  s.marks = next
+  // The same mark again takes it off.
+  const rest = Object.fromEntries(Object.entries(s.marks).filter(([k]) => k !== key))
+  s.marks = mark && s.marks[key] !== mark ? { ...rest, [key]: mark } : rest
 }
 
 export interface Checklist {

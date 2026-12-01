@@ -53,12 +53,11 @@ export function sweepSamples (lists: Lists2): Sample2[] {
   }
   for (const n of lists.relics) out.push({ ...stack(n, 'Relics', 'Relics'), facts: { name: n, baseType: n, itemClass: 'Relics', rarity: 'Magic', identified: true, corrupted: false } })
   for (const base of [...lists.uniquesOn.keys()].sort()) {
-    const names = lists.uniquesOn.get(base)!
     out.push({
       key: `unique|${base}`,
       label: base,
-      // The tooltip shows the first unique on the base.
-      item: { name: names[0], type: base },
+      // The row names the base (an unidentified unique shows only that).
+      item: { name: base },
       group: 'Uniques',
       facts: { name: base, baseType: base, rarity: 'Unique', identified: false, corrupted: false, itemLevel: 82 }
     })
