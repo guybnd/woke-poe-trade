@@ -22,7 +22,10 @@ export type DropLayout = 'list' | 'strip'
 export interface DropCounts {
   items: DropLine[]
   maps: number
-  // Last map instance counted ("areaId:seed"), so a portal back in doesn't count.
+  // The last maps counted ("areaId:seed", newest last), so a portal back into
+  // one doesn't count again (shared/map-runs.ts).
+  recentMaps?: string[]
+  // Before the list: the one last map. Read once into recentMaps.
   lastMapInstance?: string
 }
 
@@ -53,7 +56,7 @@ export function countsFor (w: DropCounterWidget, game: 'poe1' | 'poe2'): DropCou
     w.poe2 = {
       items: (w.items ?? []).map(l => ({ type: l.type, name: l.name, drops: [...l.drops] })),
       maps: w.maps ?? 0,
-      ...(w.lastMapInstance ? { lastMapInstance: w.lastMapInstance } : {})
+      ...(w.recentMaps ? { recentMaps: [...w.recentMaps] } : w.lastMapInstance ? { lastMapInstance: w.lastMapInstance } : {})
     }
   }
   return w.poe2

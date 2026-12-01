@@ -13,8 +13,8 @@ import { actFromAreaId, isTownLike, parseLogLine, slainName } from '../campaign/
 import { isBossArea } from '../shared/boss-areas'
 import { isMapArea, mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
-import { staysInRun } from '../death-recap/death-log'
-import { isSkippedArea, knownAreaName } from './skip-areas'
+import { staysInRun } from '../shared/map-runs'
+import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { MyChar, isGameStart } from './my-char'
 
 export const NIGHT_GAP_MS = 15 * 60_000

@@ -15,7 +15,7 @@ import { lineOutDoc, loadLineOut, outIdsOf } from '../../net-worth/line-out-stor
 import { NIGHT_GAP_MS } from '../../session-story/story'
 import type { NightStory } from '../../session-story/story'
 import type { IncomeRow } from '../../session-story/income'
-import type { MapRecord } from '../../session-story/map-log'
+import type { MapRecord } from '../../shared/map-history'
 
 // A session's profit as the night card shows it (NightCard's `farm`).
 export interface SalesProfit {

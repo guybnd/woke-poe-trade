@@ -5,7 +5,8 @@
 // killer, no damage, no map mods. Mods only exist if the map was checked with
 // the item copy hotkeys before it was opened, so they're matched to the map by
 // name and level, and a match says how sure it is.
-import { isFarmedMap, isMapSideArea } from '../shared/map-areas'
+import { isFarmedMap } from '../shared/map-areas'
+import { MapRuns, staysInRun } from '../shared/map-runs'
 import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
 import { formatTimeOfDay } from '../ui/format'
@@ -165,11 +166,6 @@ export interface LogEvents {
   onDeath: (death: Omit<DeathRecord, 'nth'>) => void
 }
 
-// Reached from inside a map, on top of the areas farming counts: they stay that
-// map's run. Only keeps a run that's going, so one entered from a hideout has none.
-export function staysInRun (areaId: string): boolean {
-  return isMapSideArea(areaId) || /^ChayulaLeagueTower/i.test(areaId)
-}
 
 // What counts as a map, and what stays part of one. PoE 1's go by area id;
 // PoE 2 brings its own from its area table (poe2/rules.ts).
@@ -201,12 +197,14 @@ export class DeathTracker {
   // each time the world map closes.
   private mapSent = false
   private voices: Array<{ name: string, at: number }> = []
+  // Areas other than maps been in before (maps: `runs`).
   private readonly visited = new Set<string>()
-  // Side areas of the run going on, and its map's key: a portal back into one
-  // from the hideout is back in that run.
-  private readonly sides = new Map<string, string>()
+  // Which map run you're in, side areas included (shared/map-runs.ts).
+  private readonly runs: MapRuns
 
-  constructor (private readonly events: LogEvents, private readonly areas: AreaRules = POE1_AREA_RULES) {}
+  constructor (private readonly events: LogEvents, private readonly areas: AreaRules = POE1_AREA_RULES) {
+    this.runs = new MapRuns([], { isMap: areas.isMap, staysInRun: areas.staysInRun })
+  }
 
   // The instance you're in now.
   get currentKey () { return this.key }
@@ -222,17 +220,12 @@ export class DeathTracker {
       this.mapSent = false
       this.enteredAt = at
       this.voices = []
-      this.returned = this.visited.has(this.key)
-      this.visited.add(this.key)
-      if (this.areas.staysInRun(ev.areaId)) {
-        // Keeps the run.
-        if (this.runKey) this.sides.set(this.key, this.runKey)
-        else this.runKey = this.sides.get(this.key) ?? null
-      } else {
-        this.runKey = this.areas.isMap(ev.areaId) ? this.key : null
-        // Another map: the last one's side areas are behind you.
-        if (this.runKey && [...this.sides.values()].some(k => k !== this.runKey)) this.sides.clear()
-      }
+      const step = this.runs.enter(ev.areaId, ev.seed)
+      // A map: back through a portal into one of the last few. Elsewhere:
+      // been in this instance before.
+      this.returned = step.kind === 'map' ? !step.isNew : this.visited.has(this.key)
+      if (step.kind !== 'map') this.visited.add(this.key)
+      this.runKey = step.kind === 'map' ? step.key : step.kind === 'side' ? step.runKey : null
       return
     }
     if (ev?.kind === 'zone') {

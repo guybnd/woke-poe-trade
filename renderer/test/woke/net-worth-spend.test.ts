@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { classify, markAction, resolveSpends, RETURN_WINDOW_MS } from '@/web/woke/net-worth/spend'
-import type { SpendFields } from '@/web/woke/net-worth/spend'
-import { gainsBetween } from '@/web/woke/net-worth/valuation'
-import type { StashGain } from '@/web/woke/net-worth/valuation'
+import { classify, markAction, resolveSpends, RETURN_WINDOW_MS } from '@/web/woke/shared/spend'
+import type { SpendFields } from '@/web/woke/shared/spend'
+import { gainsBetween } from '@/web/woke/shared/stash-gain'
+import type { StashGain } from '@/web/woke/shared/stash-gain'
 
 const DIV = 200
 const H = 3_600_000

@@ -84,7 +84,7 @@ import Coin from './Coin.vue'
 import { tipPlacement } from './ledger'
 import type { SeriesPoint } from './ledger'
 import type { Category } from './valuation'
-import type { SpendMark } from './spend'
+import type { SpendMark } from '../shared/spend'
 import { groupSales, mapOf, soldSummary, timeTicks, valueTicks } from './chart-marks'
 import type { ChartMap, ChartSale } from './chart-marks'
 

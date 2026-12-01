@@ -2,7 +2,7 @@
 // line item, ui/line-item.ts), one small doc per league: the ids of each.
 import { computed, shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
-import { netWorthDocs } from './docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 
 export type OutKind = 'sale' | 'listed'
 export interface LineOutDoc { league: string, sale: string[], listed: string[] }

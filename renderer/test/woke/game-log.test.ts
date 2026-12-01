@@ -10,7 +10,8 @@ import { bundledRoute, routeData } from '@/web/woke/campaign/route-data'
 import { actProgress, advanceOnEnter, resyncTo, DEFAULT_ROUTE_OPTIONS, xpMultiplier } from '@/web/woke/campaign/route-parse'
 import { routeAsleepAfter } from '@/web/woke/campaign/widget'
 import type { RouteOptions } from '@/web/woke/campaign/route-parse'
-import { countNewMap, isMapArea, isMapSideArea } from '@/web/woke/shared/map-areas'
+import { isMapArea, isMapSideArea } from '@/web/woke/shared/map-areas'
+import { countNewMap } from '@/web/woke/shared/map-runs'
 import { expeditionVendorForSpeaker, mechanicForSpeaker, zoneTracker } from '@/web/woke/mechanics/zone'
 import { BOSS_AREAS, bossAreaIds } from '@/web/woke/shared/boss-areas'
 import { BOSS_ARENAS, arenaBosses, zoneKind } from '@/web/woke/shared/zone'
@@ -104,7 +105,7 @@ describe('campaign route', () => {
 
 describe('map areas', () => {
   it('counts each map instance once, not each portal back in', () => {
-    const s: { lastMapInstance?: string } = {}
+    const s: { recentMaps?: string[] } = {}
     let maps = 0
     for (const line of logLines('mapping-session.txt')) {
       const e = parseLogLine(line)
@@ -116,7 +117,7 @@ describe('map areas', () => {
   })
 
   it('a Vaal side area is part of the map, not a new one', () => {
-    const s: { lastMapInstance?: string } = {}
+    const s: { recentMaps?: string[] } = {}
     let maps = 0
     const enter = (areaId: string, seed: string) => {
       if (isMapArea(areaId) && countNewMap(s, areaId, seed)) maps++
