@@ -9,7 +9,7 @@
       <span class="grow" />
       <span v-if="mine" class="text-xs" :class="$style.mine" :title="`${mine} change${mine === 1 ? '' : 's'} of yours in this section`"><i class="fas fa-user" aria-hidden="true" /> {{ mine }}</span>
     </header>
-    <LootRuler :segs="segs" @eye="onEye" @tag="onTag" />
+    <LootRuler :segs="segs" :joins="joins" :needles="needles" @eye="onEye" @tag="onTag" />
     <div v-if="open" :class="$style.step" :data-loot2-step="open.key">
       <div :class="$style.stepHead">
         <LabelPreview :text="sampleText(open)" :actions="open.actions" :visibility="open.visibility" :scale="1.15" />
@@ -37,6 +37,10 @@ import LootRuler from '../LootRuler.vue'
 import LabelPreview from '../LabelPreview.vue'
 import { labelCss } from '../label-style'
 import type { RulerSeg } from '../price-scale'
+import type { RulerJoin, RulerNeedle } from '../LootRuler.vue'
+import { usePoeninja } from '@/web/background/Prices'
+import { smallLabel, toSmall } from '../../ui/small-unit'
+import { priceLayout, priceText, stepPrice } from './price-ruler'
 import { WButton, WIcon, openMenu, vItemTip } from '../../ui'
 import type { Section2, Step2 } from './sections'
 import { canTakeItems, stepItems } from './store'
@@ -49,7 +53,17 @@ const props = defineProps<{
   state: Poe2LootState
   // A step to open first (Alt+F's "Open in editor").
   focusTier?: string | null
+  // Alt+F: the item's needle on the ruler, by its poe.ninja price.
+  needleItem?: string | null
 }>()
+
+// Prices from poe.ninja (Guy's pick B): each step as wide as its items' prices.
+const ninja = usePoeninja()
+ninja.queuePricesFetch()
+const priceOf = (name: string): number | null => {
+  if (name === 'Chaos Orb') return 1
+  return ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
+}
 
 // Worst on the left, as PoE 1's rulers run cheap to dear.
 const ordered = computed(() => [...props.section.steps].reverse())
@@ -61,15 +75,31 @@ const shownCount = computed(() => props.section.steps.filter(s => s.visibility !
 const mine = computed(() => props.section.steps.filter(s => props.state.vis[s.key]).length +
   props.state.moves.filter(m => m.type === props.section.type).length)
 
+// Read the prices' age too, so the ruler follows new prices.
+const layout = computed(() => {
+  if (ninja.updatedAt.value == null) return null
+  return priceLayout(ordered.value.map(s => stepPrice(props.section, s, priceOf)))
+})
+const money = (chaos: number) => priceText(chaos, ninja.xchgRate.value, toSmall, smallLabel())
+const joins = computed<RulerJoin[]>(() => layout.value?.joins.map(j => ({ x: j.x, text: money(j.chaos) })) ?? [])
+const needles = computed<RulerNeedle[]>(() => {
+  const name = props.needleItem
+  const l = layout.value
+  if (!name || !l) return []
+  const p = priceOf(name)
+  return p != null && p > 0 ? [{ x: l.xOf(p), label: `${name} ${money(p)}` }] : []
+})
+
 const segs = computed<RulerSeg[]>(() => {
   const n = ordered.value.length || 1
+  const spans = layout.value?.spans
   return ordered.value.map((s, i) => {
     const css = labelCss(s.actions)
     const hidden = s.visibility === 'Hide' || s.disabled
     return {
       key: i,
-      a: (i / n) * 100,
-      b: ((i + 1) / n) * 100,
+      a: spans ? spans[i].a : (i / n) * 100,
+      b: spans ? spans[i].b : ((i + 1) / n) * 100,
       name: s.name,
       css: { background: css.background, color: css.color, borderColor: css.border },
       off: hidden,

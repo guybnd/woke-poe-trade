@@ -6,6 +6,7 @@ import { readSections, sectionsOf, stepName } from '@/web/woke/loot-filter/poe2/
 import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
 import { applyEdits2, defaultPoe2Loot, editsSig, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { homeStep, stepItems } from '@/web/woke/loot-filter/poe2/store'
+import { priceLayout, priceText } from '@/web/woke/loot-filter/poe2/price-ruler'
 
 const TEXT = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8')
 const doc = parseFilter(TEXT)
@@ -93,5 +94,37 @@ describe('PoE 2 loot filter', () => {
     expect(s.moves).toEqual([])
     expect(s.output).toBe('NeverSink 2 (woke).filter')
     expect(editsSig(s)).toBe(editsSig(normalizePoe2Loot(JSON.parse(JSON.stringify(s)))))
+  })
+})
+
+describe('PoE 2 rulers by price (pick B)', () => {
+  it('stretches steps by price, worst first, with joins only between priced steps', () => {
+    const l = priceLayout([1, 10, null, 1000])!
+    expect(l.spans[0].a).toBe(0)
+    expect(l.spans[3].b).toBe(100)
+    for (let i = 1; i < 4; i++) expect(l.spans[i].a).toBeCloseTo(l.spans[i - 1].b)
+    // Dearer steps take more room on a log line than an even split would give the cheap one.
+    expect(l.spans.every(s => s.b > s.a)).toBe(true)
+    expect(l.joins.length).toBe(1)
+    expect(l.joins[0].chaos).toBeCloseTo(Math.sqrt(10))
+    // A needle lands inside the step its price belongs to.
+    const x = l.xOf(5)
+    expect(x).toBeGreaterThan(l.spans[1].a)
+    expect(x).toBeLessThan(l.spans[1].b)
+  })
+
+  it('keeps even stretches with fewer than two priced steps', () => {
+    expect(priceLayout([null, 5, null])).toBeNull()
+    expect(priceLayout([null, null])).toBeNull()
+  })
+
+  it('never lets a step to the right read cheaper', () => {
+    const l = priceLayout([50, 10, 100])!
+    expect(l.spans.every(s => s.b >= s.a)).toBe(true)
+  })
+
+  it('writes join prices in divines from a divine, else the small unit', () => {
+    expect(priceText(300, 150, c => c / 10, 'ex')).toBe('2 div')
+    expect(priceText(25, 150, c => c / 10, 'ex')).toBe('2.5 ex')
   })
 })
