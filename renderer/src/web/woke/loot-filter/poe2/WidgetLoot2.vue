@@ -225,7 +225,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   { label: 'Looser', icon: 'fas fa-border-none', action: () => { pickLevel(state.value.ns.level - 1) } },
   ...(store.doc.value
     ? [{
-        label: 'Export filter',
+        label: 'Offline copy',
         icon: 'fas fa-file-export',
         action: () => {
           store.exportNoApp().then(got => {

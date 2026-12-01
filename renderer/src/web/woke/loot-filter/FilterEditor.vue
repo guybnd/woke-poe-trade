@@ -381,9 +381,9 @@
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
         <WButton v-if="unsaved && config.savedSettings" size="sm" variant="ghost" icon="fas fa-trash-alt" :class="$style.discard" title="Back to what your last save wrote; Undo brings it all back" data-filter-discard @click="discard">Discard</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-folder-open" title="Open the filter folder" aria-label="Open the filter folder" @click="openFolder" />
-        <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the exported filter" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
+        <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the offline copy" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
         <WButton v-else-if="!noAppDone" size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value" data-goto-spot="noapp-copy" data-filter-noapp
-          :title="config.ownBase && config.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Export filter</WButton>
+          :title="config.ownBase && config.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Offline copy</WButton>
         <WToggle v-if="!noAppDone && config.ownBase" :model-value="config.noAppLooser === true" class="text-xs" data-filter-noapp-looser @update:model-value="config.noAppLooser = $event">Looser</WToggle>
         <WInfo v-if="!noAppDone" :text="NO_APP_HELP" data-filter-noapp-info />
         <WButton v-if="config.reloadViaChat && store.outputSaved.value && !unsaved" size="sm" variant="ghost" title="Type /itemfilter in chat now to reload the saved filter" @click="store.reloadInGame(true)">Reload now</WButton>
@@ -1650,7 +1650,7 @@ function openFolder () {
 // The no-app copy (noapp.ts): the footer says what it wrote, with Use it now,
 // for a little while.
 // The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
-const NO_APP_HELP = `A backup filter for when woke isn't running, saved beside your woke filter, which stays as it is.
+const NO_APP_HELP = `A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.
 - Keeps your changes, build rules and the safety net at today's prices.
 - At your Strictness. Turn on Looser for weeks off: it shows a bit more as prices drift.
 - Leaves out price moves that hid or lowered an item: those go stale first.

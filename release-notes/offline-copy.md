@@ -1,0 +1,1 @@
+- Loot filter: Export filter is now called Offline copy and saves to "<name> (offline).filter". It's a frozen copy of your filter that woke never rewrites, for play while woke isn't running.

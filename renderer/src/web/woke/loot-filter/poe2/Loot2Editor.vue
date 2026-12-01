@@ -70,12 +70,12 @@
       <span class="grow" />
       <template v-if="noAppDone">
         <span class="text-xs w-dim" data-loot2-noapp-saved>Saved {{ noAppDone.name }}, {{ LEVEL_NAMES[noAppDone.level] }}<template v-if="noAppDone.created">. Refresh the item filter list in game to pick it</template></span>
-        <WButton v-if="!noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the exported filter" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
+        <WButton v-if="!noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the offline copy" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
       </template>
       <template v-else>
         <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
         <WButton size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value || store.loading.value" data-loot2-noapp
-          :title="state.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Export filter</WButton>
+          :title="state.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Offline copy</WButton>
         <WToggle :model-value="state.noAppLooser === true" class="text-xs" data-loot2-noapp-looser @update:model-value="state.noAppLooser = $event">Looser</WToggle>
         <WInfo :text="NO_APP_HELP" data-loot2-noapp-info />
       </template>
@@ -117,7 +117,7 @@ const stem = (n: string) => n.replace(/\.filter$/i, '')
 // The no-app copy (../noapp.ts): the footer says what it wrote, with Use it
 // now, for a little while.
 // The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
-const NO_APP_HELP = `A backup filter for when woke isn't running, saved beside your woke filter, which stays as it is.
+const NO_APP_HELP = `A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.
 - NeverSink at your Strictness, with your changes and build rules.
 - Turn on Looser for weeks off: it shows a bit more as prices drift.
 - Pick it in the game's item filter list.`
