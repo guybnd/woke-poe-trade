@@ -378,6 +378,10 @@
    "main/src/woke/tree-overlay.ts",
    "renderer/src/web/woke/pob-builds/"
   ],
+  "poe2-search-answers.spec.ts": [
+   "renderer/src/web/woke/search/",
+   "renderer/src/assets/data/poe2/"
+  ],
   "pob-poe2.spec.ts": [
    "main/src/woke/pob-builds.ts",
    "main/src/woke/pob-game.ts",
