@@ -597,10 +597,12 @@ let priceOpened = ''
 // Your price is typed in the small unit: exalts in PoE 2 once the exalt rate
 // is known, chaos otherwise; it's saved in chaos either way. The rate is held
 // while a box is open, so the saved chaos matches what was shown.
-const smallWord = computed(() => exaltChaos.value ? 'exalts' : 'chaos')
+// The open box's label follows the held rate, not the live one.
+const heldExalt = shallowRef<number | undefined>(undefined)
+const smallWord = computed(() => (pricing.value ? heldExalt.value : exaltChaos.value) ? 'exalts' : 'chaos')
 let priceExalt: number | undefined
 function startPrice (d: DropRow) {
-  priceExalt = exaltChaos.value
+  priceExalt = heldExalt.value = exaltChaos.value
   priceDraft.value = priceOpened = d.price != null && d.price > 0 ? String(Number(toSmall(d.price, priceExalt).toPrecision(6))) : ''
   pricing.value = d.name
 }

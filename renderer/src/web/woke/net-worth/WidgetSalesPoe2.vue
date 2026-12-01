@@ -88,7 +88,8 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 hideWhilePlaying(props.config)
 
 // 'c' is the small unit, as saved before exalts: in PoE 2 it reads in exalts.
-const UNITS = [{ value: 'd', label: 'div' }, { value: 'c', label: 'ex' }]
+// Chaos until poe.ninja's exalt rate is in (the amounts are chaos till then).
+const UNITS = computed(() => [{ value: 'd', label: 'div' }, { value: 'c', label: exaltChaos.value ? 'ex' : 'chaos' }])
 const unit = computed(() => props.config.salesUnit ?? 'd')
 
 const onScreen = computed(() => props.config.wmWants === 'show' && wm.active.value)
