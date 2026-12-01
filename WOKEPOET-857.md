@@ -78,6 +78,14 @@ history:
     date: '2026-12-01T12:49:12.406Z'
     selfAttested: true
     id: c-2026-12-01t12-49-12-406z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1353 merged: 13 atlas-only bases Rank 2 -> Rank 1 (Guy chose Rank 1
+      over a new Atlas rank).
+    date: '2026-12-01T13:12:54.240Z'
+    selfAttested: true
+    id: c-2026-12-01t13-12-54-240z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1345'
 needsAction: null
 reviewState: null
