@@ -2,7 +2,10 @@
 // the welcome card on the first open after setup, then the rail's buttons
 // named beside them for a few opens.
 import { test, expect } from './harness'
-import { NEWS } from '../../renderer/src/web/woke/tab-bar/news'
+import { NEWS as ALL_NEWS, newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
+
+// The fake game boots as PoE 1: a PoE 2-only line never shows there.
+const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
 
 test('first open after setup: the welcome card, then the rail names its buttons', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: c => { c.woke.welcome = { due: true, labelOpens: 2 } } })

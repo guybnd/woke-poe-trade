@@ -43,18 +43,15 @@ export const LOGBOOK = 'Expedition Logbook'
 
 export type ExpeditionItemKind = 'logbook' | 'saga'
 
+// price-check/CheckedItem.vue and map-mods/WidgetMapCheck.vue test the same
+// names with their own regex, before this chunk loads: keep them in step.
+
 // By the item's name: 0.5's item class for these isn't pinned down, and the
 // name is the same in every copy.
 export function expeditionItemKind (refName: string): ExpeditionItemKind | null {
   if (refName === LOGBOOK) return 'logbook'
   if (refName === ALDURS_SAGA || SAGA_BOSS[refName]) return 'saga'
   return null
-}
-
-// A 0.4-or-older Logbook copy has areas with factions and mods ("Area Level:
-// 79", "Knights of the Sun"); 0.5's reveals an Ocean Biome instead.
-export function isOceanLogbook (text: string): boolean {
-  return /Reveals an Ocean Biome/.test(text) || !/^Area Level: \d+/m.test(text)
 }
 
 // What a Saga does, in short.
@@ -64,7 +61,9 @@ export function sagaLine (refName: string): string | null {
   return boss ? `Your next Logbook's biome has ${boss.split(',')[0]} in it` : null
 }
 
-export const remnantKey = (m: { lines: string[] }) => m.lines[0]
+// A remnant mod's key, what its rating is saved under: all its lines, since
+// two mods can share a first line ("50% increased number of Rare Monsters").
+export const remnantKey = (m: { lines: string[] }) => m.lines.join('\n')
 
 // A fresh set of ratings, like the waystones' two: the remnant mods almost
 // every build has to watch. Everything else is the player's call.

@@ -9,7 +9,7 @@
     </div>
     <template v-if="rated.length">
       <div class="w-dim text-xs">Remnants to watch for:</div>
-      <div v-for="r in rated" :key="r.mod.lines[0]" :class="$style.mod">
+      <div v-for="r in rated" :key="remnantKey(r.mod)" :class="$style.mod">
         <WRateChip :rating="r.rating" @rate="rate(r.mod, $event)" />
         <span v-mod-tip="{ head: r.mod.kind === 'S' ? 'Remnant upside' : 'Remnant downside', text: r.mod.lines, notes: [RATE_TITLE[r.rating]] }" class="flex-1 w-trunc">{{ r.mod.lines.join(', ') }}</span>
       </div>

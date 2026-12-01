@@ -20,7 +20,7 @@ import { POE2_READER } from '@/parser/poe2/steps'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { apiToSatisfySearch } from '@/web/price-check/trade/common'
 import { basePriceItem } from '@/web/woke/ui/tooltip/item-menu-logic'
-import { defaultRemnantRatings, expeditionItemKind, isOceanLogbook, ratedRemnants, remnantKey, sagaLine } from '@/web/woke/map-mods/poe2/expedition'
+import { defaultRemnantRatings, expeditionItemKind, ratedRemnants, remnantKey, sagaLine } from '@/web/woke/map-mods/poe2/expedition'
 import type { ExpeditionData } from '@/web/woke/map-mods/poe2/expedition'
 import { expeditionLookup } from '@/web/woke/map-mods/poe2/expedition-search'
 import { poe2State } from '@/web/woke/map-mods/poe2/state'
@@ -60,9 +60,9 @@ describe('PoE 2 0.5 Logbook and Saga price check', () => {
     expect(item).toBeNull()
   })
 
-  it('an old Logbook copy with areas still reads as one', () => {
-    expect(isOceanLogbook(fixture('poe2/LogbookOcean.txt'))).toBe(true)
-    expect(isOceanLogbook(fixture('poe2/Logbook.txt'))).toBe(false)
+  it('a Logbook copy of the old kind, with areas, keeps its area presets', () => {
+    const { presets } = createPresets(parseItem(fixture('poe2/Logbook.txt')), OPTS)
+    expect(presets.length).toBe(2)
   })
 })
 
@@ -72,6 +72,9 @@ describe('remnant mods', () => {
     expect(data.remnant.some(m => m.kind === 'P' && m.lines[0] === "Monsters' Hits can't be Evaded")).toBe(true)
     expect(data.remnant.some(m => m.kind === 'S')).toBe(true)
     expect(data.island.filter(m => m.boss).map(m => m.boss)).toEqual(['Medved', 'Vorana', 'Uhtred', 'Olroth'])
+    // Each mod has its own key (two share the first line).
+    expect(new Set(data.remnant.map(remnantKey)).size).toBe(data.remnant.length)
+    expect(new Set(data.island.map(m => m.lines[0])).size).toBe(data.island.length)
     // Every default rating names a real mod.
     const keys = new Set(data.remnant.map(remnantKey))
     for (const k of Object.keys(defaultRemnantRatings())) expect(keys.has(k), k).toBe(true)

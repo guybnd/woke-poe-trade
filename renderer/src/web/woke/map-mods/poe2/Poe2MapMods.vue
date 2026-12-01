@@ -253,9 +253,10 @@ const meterWidth = computed(() => `${Math.min(100, regex.value.length / MAX_SEAR
 
 // The paste hotkey uses the open tab's search.
 let pushTimer: ReturnType<typeof setTimeout> | undefined
-watch(() => regex.value.text, (text) => {
+// The tab is watched too: back from Expedition (no stash search, the hotkey
+// keeps what it had) the text may be unchanged while the tab's search differs.
+watch(() => [regex.value.text, state.value.tab] as const, ([text]) => {
   // Before the mod list is in, the search has no tokens to be unique against.
-  // Remnants have no stash search: the waystone one stays on the hotkey.
   if (!data.value || state.value.tab === 'expedition') return
   state.value.regexText[tab.value] = text
   if (props.config.regexText === text) return

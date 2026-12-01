@@ -2,9 +2,12 @@
 // who update see what's new while they play, can open each feature, and
 // dismiss each line.
 import { test, expect } from './harness'
-import { NEWS } from '../../renderer/src/web/woke/tab-bar/news'
+import { NEWS as ALL_NEWS, newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 import { NO_TABS, gotoTargets } from '../../renderer/src/web/woke/tab-bar/goto-targets'
 import { NEWS_DEMOS } from '../../renderer/src/web/woke/tab-bar/news-demos'
+
+// The fake game boots as PoE 1: a PoE 2-only line never shows there.
+const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
 
 test('players who update get a What\'s new icon in the dock; a hover lists the lines', async ({ overlay }) => {
   await overlay.boot({ whatsNew: true })
