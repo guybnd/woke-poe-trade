@@ -4,7 +4,7 @@
   <div :class="$style.wrap" data-equip-tab>
     <nav :class="$style.rail" aria-label="Equipment classes">
       <button v-for="k in CLASSES" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-equip-class="k.id" :data-goto-spot="k.id === 'tinctures' ? 'equip-tinctures' : undefined" @click="sel = k.id">
-        <span :class="$style.sw" :style="{ background: k.rgb }" aria-hidden="true" />
+        <WIcon :item="k.art" size="sm" :fallback="k.fa" :title="k.name" />
         <span :class="$style.name">{{ k.name }}</span>
         <span :class="$style.state">{{ k.id === 'ranks' ? movedText : config.presets.weights.on ? 'On' : 'Off' }}</span>
       </button>
@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import WeightsTab from './WeightsTab.vue'
+import { WIcon } from '../ui'
 import GearTab from './GearTab.vue'
 import FlasksTab from './FlasksTab.vue'
 import type { LootFilterStore } from './store'
@@ -28,10 +29,11 @@ const emit = defineEmits<{ 'open-rule': [r: { type: string, tier: string | null,
 // Base ranks (Guy's pick, 2026-11-28): one place to rank a base, here while
 // Equipment shows; the Base ranks top tab otherwise.
 const CLASSES = [
-  { id: 'rares', name: 'Rare gear', rgb: '#ffff77' },
-  { id: 'ranks', name: 'Base ranks', rgb: '#c8b48c' },
-  { id: 'flasks', name: 'Flasks', rgb: '#8888ff' },
-  { id: 'tinctures', name: 'Tinctures', rgb: '#96dc8c' }
+  // Game art per class (Guy 2026-12-01).
+  { id: 'rares', name: 'Rare gear', rgb: '#ffff77', art: 'Vaal Regalia', fa: 'fas fa-shirt' },
+  { id: 'ranks', name: 'Base ranks', rgb: '#c8b48c', art: "Armourer's Scrap", fa: 'fas fa-ranking-star' },
+  { id: 'flasks', name: 'Flasks', rgb: '#8888ff', art: 'Quicksilver Flask', fa: 'fas fa-flask' },
+  { id: 'tinctures', name: 'Tinctures', rgb: '#96dc8c', art: 'Prismatic Tincture', fa: 'fas fa-vial' }
 ] as const
 type ClassId = (typeof CLASSES)[number]['id']
 // A flask rule (Alt+F on a flask) opens on Flasks; "ranks" on Base ranks; a
@@ -49,7 +51,6 @@ const movedText = computed(() => { const n = Object.keys(props.config.presets.ge
 .cls:hover { background: var(--w-panel-2); }
 .cls[aria-pressed='true'] { border-color: var(--w-accent); background: var(--w-panel-2); }
 .cls:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
-.sw { width: 9px; height: 9px; border-radius: 2px; flex: none; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .state { font-size: var(--w-fs-xs); color: var(--w-dim); }
 .main { flex: 1 1 auto; min-width: 0; }
