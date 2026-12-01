@@ -50,11 +50,12 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     rows: [
       { key: 'wr', label: 'Rare', dflt: 1 },
       // White and magic are worth their base, item level and marks (Guy
-      // 2026-11-28): no cut of their own. Plain crafting bases are many, so
-      // they take one (an exotic base or a mark counts in full).
+      // 2026-11-28). Plain white crafting bases are many, so they take a cut
+      // (an exotic base or a mark counts in full); magic has its own drop
+      // tier rows instead (Guy 2026-12-01).
       { key: 'wm', label: 'Magic', dflt: 1 },
       { key: 'wn', label: 'White', dflt: 1 },
-      { key: 'wc', label: 'Plain crafting base, white or magic', dflt: 0.25 },
+      { key: 'wc', label: 'Plain crafting base, white', dflt: 0.25 },
       // Crafting bases: raise (or pin) when hunting ilvl 86 white or magic bases.
       { key: 'w86', label: 'White or magic, ilvl 86', dflt: 1 }
     ]
@@ -234,9 +235,6 @@ export interface WeightSettings {
   lineV: number
   // Settings version: 1 moved No rank and Large to their penalties once.
   v: number
-  // Plain magic gear shows one drop tier behind rares of its rank (NeverSink
-  // 8.21.2's idea, WOKEPOET-823). Absent: on.
-  magicBehind?: boolean
 }
 
 export type BaseMode = 'always' | 'off'
@@ -538,7 +536,6 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
       return { flasks: normalizeFlaskSet(w?.flasks?.flasks, fresh), tinctures: normalizeFlaskSet(w?.flasks?.tinctures, fresh) }
     })(),
     v: WEIGHTS_V,
-    ...(w?.magicBehind === false ? { magicBehind: false } : {}),
     ranks: w?.ranks && typeof w.ranks === 'object'
       ? Object.fromEntries(Object.entries(w.ranks).filter(([n, r]) => typeof n === 'string' && n.length < 80 && RANK_KEYS.includes(r)))
       : {},
