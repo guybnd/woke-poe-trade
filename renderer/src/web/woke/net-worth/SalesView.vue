@@ -4,10 +4,10 @@
   </WEmpty>
   <div v-else :class="$style.body">
     <section :class="$style.head">
-      <span :class="$style.total" class="w-num" :title="inChaos(sum.chaos)">{{ div(sum.chaos) }}<Coin :chaos="!divine" /></span>
+      <span :class="$style.total" class="w-num" :title="inChaos(sum.chaos)">{{ div(sum.chaos) }}<Coin :chaos="!divine" :ex="smallEx" /></span>
       <span class="w-dim text-xs">{{ sum.count }} {{ sum.count === 1 ? 'sale' : 'sales' }}<template v-if="sum.unpriced"> · {{ sum.unpriced }} in a currency without a price</template><template v-if="outInRange"> · <span data-sales-left-out>{{ outInRange }} left out</span></template></span>
       <WSegmented :model-value="range" :options="RANGES" :class="$style.range" title="Which sales to count" @update:model-value="range = $event as SaleRange" />
-      <!-- PoE 2's window puts its div / chaos switch here. -->
+      <!-- PoE 2's window puts its div / exalt switch here. -->
       <slot name="head" />
     </section>
 
@@ -17,7 +17,7 @@
         :title="typeTip(t)" @click="type = type === t.id ? null : t.id">
         <span class="flex items-center gap-1 min-w-0"><img v-if="t.best?.icon" :src="t.best.icon" alt="" class="w-game-icon" :class="$style.typeIcon"><span class="w-trunc">{{ t.label }}</span></span>
         <i :style="{ width: Math.max(2, t.share * 100) + '%' }" />
-        <b class="w-num">{{ div(t.chaos) }}<Coin :chaos="!divine" /></b>
+        <b class="w-num">{{ div(t.chaos) }}<Coin :chaos="!divine" :ex="smallEx" /></b>
         <span class="w-num w-dim">{{ t.count }}</span>
       </button>
     </section>
@@ -35,7 +35,7 @@
           <tr>
             <th v-for="c in COLS" :key="c.key" :class="{ [$style.left]: c.key === 'item' }" :aria-sort="sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'">
               <WSortHead :label="c.key === 'value' ? 'Sold for' : c.label" :active="sort.key === c.key" :desc="sort.dir !== 'asc'" :align="c.key === 'item' ? 'left' : 'right'" :title="c.tip" @sort="sortBy(c.key)">
-                <Coin v-if="c.key === 'value'" :chaos="!divine" />
+                <Coin v-if="c.key === 'value'" :chaos="!divine" :ex="smallEx" />
               </WSortHead>
             </th>
           </tr>
@@ -67,6 +67,7 @@ import { WButton, WChip, WEmpty, WLineActs, vItemTip } from '../ui'
 import { saleTip } from './sale-tip'
 import { useSaleLines } from './sale-lines'
 import { formatAmount, nowMinute, formatTimeOfDay } from '../ui/format'
+import { exaltChaos, toSmall } from '../ui/small-unit'
 import WSegmented from '../ui/WSegmented.vue'
 import Coin from './Coin.vue'
 import WSortHead from '../ui/WSortHead.vue'
@@ -123,13 +124,18 @@ const sorted = computed(() => sortSales(rows.value, sort.value, rates.value, mar
 // A row shows what it sold for (2 div reads 2 div); totals use each sale's day rate.
 const chaosOf = (s: Sale) => saleChaos({ price: s.price }, rates.value)
 const fmt = (n: number) => formatAmount(n)
-const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`
-const toDiv = (chaos: number) => props.divine ? chaos / props.divine : chaos
+// Without a divine rate amounts read in the small unit: exalts in PoE 2
+// (exaltChaos is set only there), chaos in PoE 1.
+const smallEx = computed(() => !props.divine && !!exaltChaos.value)
+const inChaos = (chaos: number) => exaltChaos.value
+  ? `${formatAmount(Math.round(toSmall(chaos) * 10) / 10)} exalted`
+  : `${formatAmount(Math.round(chaos))} chaos`
+const toDiv = (chaos: number) => props.divine ? chaos / props.divine : toSmall(chaos)
 const div = (chaos: number) => {
   const d = toDiv(chaos)
   return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
 }
-const unit = computed(() => props.divine ? 'd' : 'c')
+const unit = computed(() => props.divine ? 'd' : smallEx.value ? 'ex' : 'c')
 function typeTip (t: TypeRow) {
   const priced = t.count - t.unpriced
   const lines = [`${t.label}: ${div(t.chaos)} ${unit.value} from ${t.count} ${t.count === 1 ? 'sale' : 'sales'}`]

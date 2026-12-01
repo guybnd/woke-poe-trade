@@ -384,6 +384,24 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
     expect(normalizeWeights({ ...moved, mult: { ...moved.mult, wn: 0.1 } }).mult.wn).toBe(0.1)
   })
 
+  it('plain magic shows one drop tier behind rares of its rank (NeverSink 8.21.2 idea), and not when off', () => {
+    const rows = filterBases(parseFilter(SEMI))
+    const base = rows.find(b => b.rank === 'r1' && !b.old)!
+    const item = (rarity: 'Rare' | 'Magic', tier: number): ItemFacts => ({ name: base.name, baseType: base.name, itemClass: base.cls, rarity, unidentifiedItemTier: tier, itemLevel: 84, areaLevel: 83, identified: false, corrupted: false, mirrored: false, fractured: false, synthesised: false, replica: false, foulborn: false, vestigial: false, influences: [], explicitModNames: [] } as unknown as ItemFacts)
+    // A line plain magic of rank 1 never reaches on its own weight.
+    const w = on(x => { x.need = 12 })
+    const doc = parseFilter(SEMI)
+    applyWeights(doc, w)
+    const shows = (rarity: 'Rare' | 'Magic', tier: number) => matchItem(doc, item(rarity, tier)).visibility === 'Show'
+    const rareFrom = [2, 3, 4, 5].find(t => shows('Rare', t))!
+    expect(rareFrom).toBeLessThan(5)
+    expect(shows('Magic', rareFrom + 1)).toBe(true)
+    expect(shows('Magic', rareFrom)).toBe(false)
+    const off = parseFilter(SEMI)
+    applyWeights(off, { ...w, magicBehind: false })
+    expect(matchItem(off, item('Magic', rareFrom + 1)).visibility).not.toBe('Show')
+  })
+
   it('white and magic are worth their base and marks; plain crafting bases take a cut', () => {
     const w = on()
     const rows = filterBases(parseFilter(SEMI))

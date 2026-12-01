@@ -102,10 +102,10 @@
               <BeastRecipes v-if="beastBox" v-bind="beastBox" :price="beastPrice" :divine="divine" @recipe="openRecipe" @beast="openBeast" @trade="tradeBeast" />
               <CardDrops v-if="cardDropName" :name="cardDropName" />
               <div v-if="conv" :class="$style.convBox" :style="{ '--conv-cols': convCols }">
-                <div :class="[$style.conv, $style.gridHead]"><span v-item-tip="{ name: selected.group.name, type: selected.group.type }">{{ selected.group.name }}</span><span v-if="conv.rows[0].chaos != null" class="text-right">Chaos</span><span v-if="conv.rows[0].div != null" class="text-right">Divines</span></div>
+                <div :class="[$style.conv, $style.gridHead]"><span v-item-tip="{ name: selected.group.name, type: selected.group.type }">{{ selected.group.name }}</span><span v-if="conv.rows[0].chaos != null" class="text-right">{{ exaltChaos ? 'Exalts' : 'Chaos' }}</span><span v-if="conv.rows[0].div != null" class="text-right">Divines</span></div>
                 <div v-for="r in conv.rows" :key="r.amount" :class="[$style.conv, $style.row]">
                   <span class="w-num">{{ convNumber(r.amount) }}</span>
-                  <WPriceText v-if="r.chaos != null" class="w-num text-right" :text="`${convNumber(r.chaos)}c`" />
+                  <WPriceText v-if="r.chaos != null" class="w-num text-right" :text="exaltChaos ? `${convNumber(r.chaos)} ex` : `${convNumber(r.chaos)}c`" />
                   <WPriceText v-if="r.div != null" class="w-num text-right" :text="`${convNumber(r.div)} div`" />
                 </div>
                 <div v-if="conv.perDivine" class="w-dim" :class="$style.small">1 Divine Orb buys {{ convNumber(conv.perDivine) }}</div>
@@ -172,6 +172,7 @@ import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
 import { WPanel, WButton, WPrice, WPriceText, WDelta, WIcon, WKbd, itemRefFromName, ninjaIcon, nowMinute, toast, vItemTip, agoPhrase } from '../ui'
 import { NO_PRICE } from '../ui/format'
+import { exaltChaos, toSmall } from '../ui/small-unit'
 import { ninjaArt } from '../market/ninja-icons'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
 import { copyText } from '../ui/copy'
@@ -294,7 +295,8 @@ import { useNights } from '../session-story/store'
 import { SESSION_STORY_TYPE } from '../session-story/widget'
 import { hostRequest } from '../shared/host'
 import { NET_WORTH_TYPE } from '../net-worth/widget'
-import { DOCS as NET_WORTH_DOCS, glanceKey, isGlance } from '../net-worth/glance'
+import { glanceKey, isGlance } from '../net-worth/glance'
+import { netWorthDocs } from '../net-worth/docs'
 import { lineOutKey } from '../net-worth/line-out-store'
 import type { LineOutDoc } from '../net-worth/line-out-store'
 import type { Glance } from '../net-worth/glance'
@@ -345,11 +347,17 @@ const query = shallowRef('')
 // A step of 5x or more over a day or a week ago: maybe a few fake listings.
 // A price other windows hold (market/parse.ts held) gets the mark too.
 type Stepped = { chaos: number, d1?: number, d7?: number, held?: HeldPrice }
+// "12.5c", or in PoE 2 "380 ex" (exaltChaos is set only there).
+function stepPrice (c: number): string {
+  const n = toSmall(c)
+  const t = n >= 1 ? String(Math.round(n * 10) / 10) : n.toPrecision(2)
+  return exaltChaos.value ? `${t} ex` : `${t}c`
+}
 const stepOf = (v: Stepped) => v.held ? (v.held.chaos ?? 0) : savedStep(v.chaos, v.d1, v.d7)
 function stepTitle (v: Stepped) {
-  if (v.held) return heldText(v.held, c => `${c >= 1 ? Math.round(c * 10) / 10 : c.toPrecision(2)}c`) + ' Check live offers before you trust it.'
+  if (v.held) return heldText(v.held, stepPrice) + ' Check live offers before you trust it.'
   const usual = stepOf(v)
-  return usual == null ? '' : `Was ${usual >= 1 ? Math.round(usual * 10) / 10 : usual.toPrecision(2)}c a day or a week ago. A sudden step like this is often a few fake listings: check live offers before you trust it.`
+  return usual == null ? '' : `Was ${stepPrice(usual)} a day or a week ago. A sudden step like this is often a few fake listings: check live offers before you trust it.`
 }
 const corrupted = shallowRef<CorruptedFilter>('any')
 const input = shallowRef<HTMLInputElement | null>(null)
@@ -810,16 +818,16 @@ const lastRun = shallowRef<LastRun | null>(null)
 function loadNetWorthGlance () {
   const league = AppConfig().leagueId
   if (!league || !isWidgetTypeOn(AppConfig(), NET_WORTH_TYPE)) { netWorthGlance.value = null; runGlance.value = null; runBoard.value = null; lastRun.value = null; return }
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: lastRunKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: lastRunKey(league) })
     .then((l) => { lastRun.value = isLastRun(l) && l.league === league ? l : null })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: runBoardKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: runBoardKey(league) })
     .then((b) => { runBoard.value = isRunBoard(b) && b.league === league ? b : null })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: runGlanceKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: runGlanceKey(league) })
     .then((g) => { runGlance.value = isRunGlance(g) && g.league === league ? g : null })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: glanceKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: glanceKey(league) })
     .then((g) => { netWorthGlance.value = isGlance(g) && g.league === league ? g : null })
     .catch(() => {})
 }
@@ -836,16 +844,16 @@ function loadSales () {
   const league = AppConfig().leagueId
   lineOut.value = { sale: new Set(), listed: new Set() }
   if (!league || !isWidgetTypeOn(AppConfig(), NET_WORTH_TYPE)) { salesList.value = null; listedDoc.value = null; cheapestChecks.value = null; return }
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: lineOutKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: lineOutKey(league) })
     .then((d) => {
       const doc = d as Partial<LineOutDoc> | null
       if (doc?.league === league) lineOut.value = { sale: new Set(Array.isArray(doc.sale) ? doc.sale : []), listed: new Set(Array.isArray(doc.listed) ? doc.listed : []) }
     })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: cheapestKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: cheapestKey(league) })
     .then((d) => { cheapestChecks.value = isCheapestDoc(d) && d.league === league ? d : null })
     .catch(() => { cheapestChecks.value = null })
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: pendingKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: pendingKey(league) })
     .then((d) => { listedDoc.value = isPendingDoc(d) && d.league === league ? d : null })
     .catch(() => { listedDoc.value = null })
   hostRequest('trade-history', { league, read: 'none' })
@@ -1273,7 +1281,7 @@ const conv = computed(() => {
   const e = selected.value
   if (e?.kind !== 'price' || e.group.type !== 'Currency') return null
   const each = e.group.variants[0]?.chaos
-  return each == null ? null : currencyConversions(e.group.name, each, divine.value)
+  return each == null ? null : currencyConversions(e.group.name, each, divine.value, exaltChaos.value)
 })
 // Every unique on a selected base, priced ones dearest first, then the rest by name.
 // A base with no price, or one poe.ninja prices as a base type (Spine Bow).

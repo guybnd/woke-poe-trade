@@ -1,0 +1,1 @@
+- PoE 2: Net worth, Ctrl+Space and Session story keep their saved numbers apart from PoE 1's, so a PoE 2 Standard league no longer shows PoE 1 Standard's glance, runs or listings. A pinned atlas tree stays in PoE 1, and item hovers say "ex each" and "per ex" instead of chaos.

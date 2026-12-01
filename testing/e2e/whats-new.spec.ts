@@ -6,7 +6,7 @@ import { NEWS as ALL_NEWS, newsInGame } from '../../renderer/src/web/woke/tab-ba
 import { NO_TABS, gotoTargets } from '../../renderer/src/web/woke/tab-bar/goto-targets'
 import { NEWS_DEMOS } from '../../renderer/src/web/woke/tab-bar/news-demos'
 
-// The fake game boots as PoE 1: a PoE 2-only line never shows there.
+// The fake game boots PoE 1: PoE 2's lines show in PoE 2 only.
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
 
 test('players who update get a What\'s new icon in the dock; a hover lists the lines', async ({ overlay }) => {

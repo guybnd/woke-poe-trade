@@ -67,7 +67,7 @@
 import { computed, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import { hostRequest } from '../shared/host'
-import { gameCollection } from '../game'
+import { netWorthDocs } from '../net-worth/docs'
 import { formatChaos, formatClock, nowMinute, formatSigned, formatTimeOfDay } from '../ui/format'
 import { tickWhile } from '../dock/dock'
 import { tierText, usualMapMs } from './map-log'
@@ -175,7 +175,7 @@ function readRun () {
   const league = AppConfig().leagueId
   if (!league) { run.value = null; return }
   const seq = ++readSeq
-  hostRequest('doc-get', { collection: gameCollection('net-worth'), key: `${league}-run-glance` })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: `${league}-run-glance` })
     .then((g) => {
       if (seq !== readSeq) return
       const o = g as SavedGlance | null

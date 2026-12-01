@@ -17,7 +17,8 @@
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
       </template>
       <woke-build-fit-chip :item="item" />
-      <woke-filter-verdict-chip :item="item" />
+      <woke-filter-verdict-chip v-if="!isPoe2" :item="item" />
+      <woke-loot2-verdict-chip v-else :item="item" />
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
       <woke-vaal-chip v-if="isGem && tradeAPI === 'trade'" :item="item" :league="itemFilters.trade.league" />
@@ -219,6 +220,8 @@ export default defineComponent({
     WokeHighRollChip: defineAsyncComponent(() => import('@/web/woke/price-insight/HighRollChip.vue')),
     WokeBaseNinjaChip: defineAsyncComponent(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
     WokeFilterVerdictChip,
+    // woke: PoE 2's filter chip, its own chunk (loot-filter/poe2).
+    WokeLoot2VerdictChip: defineAsyncComponent(() => import('@/web/woke/loot-filter/poe2/Loot2VerdictChip.vue')),
     WokeDeckVerdictChip: defineAsyncComponent(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
     PricePrediction,
     TradeListing,

@@ -36,7 +36,7 @@ describe("what's new", () => {
   it('a fresh setup sees nothing new; seen lines drop out once their line is gone', async () => {
     const { NEWS, markNewsSeen, newsFor, newsInGame } = await import('@/web/woke/tab-bar/news')
     const woke = fresh()
-    // Tests run as PoE 1: the first line PoE 1 shows.
+    // The newest line for the game being played (PoE 1 here).
     const first = NEWS.find(n => newsInGame(n))!
     expect(newsFor(first.wmType, woke.seenNews, '0.0.0-test')?.id).toBe(first.id)
     startWelcome(woke)

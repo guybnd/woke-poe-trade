@@ -278,6 +278,11 @@ export function createFilters (
   if (JEWELLERY.has(item.category!) && !item.quality) {
     filters.notCatalysed = { disabled: true }
   }
+  // woke: PoE 2 catalysed jewellery. trade2 has no catalyst stats, only the
+  // item's quality: an off chip to find copies with at least this much.
+  if (JEWELLERY.has(item.category!) && item.catalystKind && item.quality) {
+    filters.quality = { value: item.quality, disabled: true }
+  }
 
   if (item.quality && item.quality >= 20 && !JEWELLERY.has(item.category!)) {
     if (

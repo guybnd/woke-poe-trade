@@ -4,7 +4,7 @@
 import { test, expect } from './harness'
 import { NEWS as ALL_NEWS, newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 
-// The fake game boots as PoE 1: a PoE 2-only line never shows there.
+// The fake game boots PoE 1: PoE 2's lines show in PoE 2 only.
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
 
 test('first open after setup: the welcome card, then the rail names its buttons', async ({ overlay, fakeApp }) => {
