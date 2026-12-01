@@ -176,6 +176,7 @@
       <BuildTrades v-else-if="details && tab === 'trades'" :config="config" :entry="entry" />
 
       <!-- Your character against this build -->
+      <CharacterTabPoe2 v-else-if="poe2 && details && tab === 'character'" :config="config" :details="details" :pick="pick" :rel-path="entry.relPath" @tree="emit('tree-character', $event)" />
       <CharacterTab v-else-if="details && tab === 'character'" :config="config" :details="details" :pick="pick" @tree="emit('tree-character', $event)" />
 
       <!-- Notes -->
@@ -213,6 +214,8 @@ import type { BuildRuleSwitches } from '../loot-filter/build-rules'
 import BuildCosts from './BuildCosts.vue'
 import BuildTrades from './BuildTrades.vue'
 import CharacterTab from './CharacterTab.vue'
+// PoE 2's reads your character from its PoB import: its own chunk.
+const CharacterTabPoe2 = defineAsyncComponent(() => import('./poe2/CharacterTabPoe2.vue'))
 import { CHARACTER_GEMS_ON, character } from './character'
 import { personalOn } from '../personal'
 import GearRowHead from './GearRowHead.vue'
@@ -248,22 +251,22 @@ const act = build.act
 const charName = build.charName
 const error = shallowRef('')
 
+// In PoE 2: no loot filter tool, and your character is its PoB import.
+const poe2 = activeGame.value === 'poe2'
 const tab = shallowRef<'leveling' | 'gear' | 'filter' | 'notes' | 'trades' | 'character'>('leveling')
 // Signed out of the stash reader: the tab goes with it.
-watch(personalOn, (on) => { if (!on && tab.value === 'character') tab.value = 'leveling' })
+watch(personalOn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
 onBeforeUnmount(hideTip)
-// In PoE 2: no loot filter or trade searches tools, and no character to read.
-const poe2 = activeGame.value === 'poe2'
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },
   { value: 'gear', label: 'Gear' },
   ...(poe2 || isHiddenByGame(LOOT_FILTER_TYPE) ? [] : [{ value: 'filter', label: 'Filter' }]),
   { value: 'notes', label: 'Notes' },
   ...(isHiddenByGame('woke-trade-searches') ? [] : [{ value: 'trades', label: 'Trades' }]),
-  // Only with the stash reader on, which reads your character.
-  ...(personalOn.value && !poe2 ? [{ value: 'character', label: 'Character' }] : [])
+  // PoE 1: only with the stash reader on, which reads your character.
+  ...(poe2 || personalOn.value ? [{ value: 'character', label: 'Character' }] : [])
 ])
 
 const isActive = computed(() => props.config.activeBuild === props.entry.relPath)

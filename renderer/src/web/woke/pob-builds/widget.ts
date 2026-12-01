@@ -55,6 +55,8 @@ export interface PobBuildsWidget extends Widget {
   // Each read of your character is saved as a PoB build, Live/<name>.xml in
   // the builds folder. Missing = on.
   characterLiveBuild?: boolean
+  // PoE 2: the build picked as your character's PoB import, when several are.
+  poe2CharacterBuild?: string
 }
 
 export const TREE_HOTKEY_DEFAULT = 'Alt + T'
@@ -103,7 +105,8 @@ export function migratePobWidget (w: PobBuildsWidget) {
 export type PobStats = Partial<Record<
   'FullDPS' | 'CombinedDPS' | 'TotalDPS' | 'TotalDotDPS' | 'MinionTotalDPS' | 'Life' | 'EnergyShield' | 'Mana' | 'TotalEHP' |
   'FireResist' | 'ColdResist' | 'LightningResist' | 'ChaosResist' |
-  'FireResistOverCap' | 'ColdResistOverCap' | 'LightningResistOverCap' | 'ChaosResistOverCap', number>>
+  'FireResistOverCap' | 'ColdResistOverCap' | 'LightningResistOverCap' | 'ChaosResistOverCap' |
+  'Str' | 'Dex' | 'Int' | 'ReqStr' | 'ReqDex' | 'ReqInt', number>>
 
 export interface PobBuildEntry {
   relPath: string
@@ -116,6 +119,8 @@ export interface PobBuildEntry {
   mainSkill: string
   // Older app versions don't send it.
   stats?: PobStats
+  // sha1 of the character PoB last imported into it (PoB's Import tab).
+  importHash?: string
 }
 
 export interface PobGem {

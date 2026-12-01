@@ -129,6 +129,9 @@ export function livePointsFor (name: string, level: number | null): LivePoints |
 }
 
 export const CHARACTER_TREE = 'Your character'
+// PoE 2: your character's tree from its PoB import (poe2/character.ts sets it),
+// for the tree window's compare, as characterTreeSpec is in PoE 1.
+export const poe2CharacterTree = shallowRef<PobTreeSpec | null>(null)
 const CLUSTER_IDS = 0x10000
 
 // The character's tree as a PoB tree, for the tree window's compare.
@@ -171,7 +174,8 @@ export function gearDiff (build: Array<{ slot: string, item: PobItem }>, worn: A
     else {
       const wb = itemBase(want).toLowerCase()
       const hb = itemBase(have).toLowerCase()
-      state = wb && wb === hb ? (sameName(want, have) ? 'match' : 'base') : 'differs'
+      // A magic item has no base of its own: the same name is the same item.
+      state = wb && wb === hb ? (sameName(want, have) ? 'match' : 'base') : !wb && !hb && want.rarity === have.rarity && sameName(want, have) ? 'match' : 'differs'
     }
     // Rings and flasks in another order are still the same gear.
     if (want && state !== 'match') {

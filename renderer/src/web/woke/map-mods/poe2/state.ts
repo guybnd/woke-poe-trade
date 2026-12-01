@@ -6,8 +6,9 @@ import type { ModRating } from '../rules'
 import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
+import type { Poe2PlannerState } from './planner'
 
-export type Poe2Tab = 'waystone' | 'tablet'
+export type Poe2Tab = 'waystone' | 'tablet' | 'planner'
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -19,6 +20,8 @@ export interface Poe2MapModsState {
   waystone: Poe2TabState & { mins: Partial<Record<WaystoneMin, number>> }
   tablet: Poe2TabState & { type: string | null }
   tab: Poe2Tab
+  // The Planner tab's goal, ticks and counts (planner.ts).
+  planner?: Partial<Poe2PlannerState>
   regexText: { waystone: string, tablet: string }
 }
 
@@ -39,7 +42,7 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.waystone || typeof s.waystone.ratings !== 'object') s.waystone = d.waystone
   if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
-  if (s.tab !== 'waystone' && s.tab !== 'tablet') s.tab = 'waystone'
+  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'planner') s.tab = 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }
