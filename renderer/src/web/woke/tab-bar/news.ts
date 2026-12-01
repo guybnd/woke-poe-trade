@@ -35,9 +35,10 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
-  { id: 'pob-character-poe2', since: '1.330.26', wmType: 'woke-pob-builds', name: 'PoB builds', goto: 'builds', note: "New: in PoE 2, a build's Character tab compares it with your character's PoB import" },
-  { id: 'price-check-poe2-runes', since: '1.330.26', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
-  { id: 'boss-runs-poe2', since: '1.330.25', wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
+  { id: 'pob-character-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-pob-builds', name: 'PoB builds', goto: 'builds', note: "New: in PoE 2, a build's Character tab compares it with your character's PoB import" },
+  { id: 'search-omen-guide-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a craft (exalted, annul, desecrate) for its omens, priced, with what each does' },
+  { id: 'price-check-poe2-runes', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
+  { id: 'boss-runs-poe2', since: '1.330.25', games: ['poe2'], wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
   { id: 'net-worth-inflation', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: per hour and today count loot only; a Loot / + Inflation switch adds price moves on what you hold' },
   { id: 'net-worth-map-specials', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: your map tab is read now: its Nightmare, Valdo, guardian and conqueror maps count in Net worth' },
   { id: 'loot-filter-section-looks', since: '1.330.25', wmType: 'woke-loot-filter', goto: 'editor', name: 'Loot filter', note: 'New: a section can have its own size, colours, sound, beam and map icon, from Alt+F or its header' },
