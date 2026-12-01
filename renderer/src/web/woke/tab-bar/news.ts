@@ -126,7 +126,6 @@ export const NEWS: NewsItem[] = [
   { id: 'net-worth-listed', since: '1.330.18', wmType: 'woke-net-worth', name: 'Net worth', goto: 'listed', note: 'New: a Listed tab: what you have up at Faustus, unsold, and for how long' }
 ]
 
-
 // New lines go in their own file, news/<branch>.ts (export default [ ...lines ]),
 // so two pull requests never edit the same lines of this file and merging one
 // doesn't put the other in conflict. They come first, newest release first.
