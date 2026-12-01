@@ -92,6 +92,9 @@ export interface CampaignRun {
   townSinceMs?: number | null
   // Paused because the game closed; the next area entered resumes it.
   pausedByClose?: boolean
+  // The start area's seed when the run began there. Before the first split,
+  // the start area with another seed is a new character's (see enterArea).
+  startSeed?: string
 }
 
 export interface RunTimerWidget extends Widget {
@@ -224,18 +227,24 @@ export function gameRestarted (w: Pick<RunTimerWidget, 'run'>, lastAt: number | 
 // time closes or opens. Returns the run to carry on with, or null for none.
 export function enterArea (
   w: EventHolder, areaId: string, startAreaId: string,
-  start: (w: HistoryHolder, now: number) => void, now: number
+  start: (w: HistoryHolder, now: number) => void, now: number, seed?: string
 ): CampaignRun | null | true {
   // Coming back to the start area in the same run (before the first split)
-  // keeps the run going.
+  // keeps the run going: its seed is the same instance's. Another seed there
+  // before the first split is a new character's start area (PoE 2 log
+  // 2025/12/12 22:31: TwoWolvesContainer's run, then whekk on a new Riverbank).
   if (areaId === startAreaId && w.autoStart &&
-    (!w.run || w.run.finished || w.run.splits.length > 0)) {
+    (!w.run || w.run.finished || w.run.splits.length > 0 ||
+      (seed != null && w.run.startSeed != null && w.run.startSeed !== seed))) {
     start(w, now)
     w.run!.areaId = areaId
+    if (seed != null) w.run!.startSeed = seed
     return true
   }
   const run = w.run
   if (!run || run.finished) return null
+  // A run started by hand, then its start area: that instance is the run's.
+  if (areaId === startAreaId && seed != null && run.startSeed == null && run.splits.length === 0) run.startSeed = seed
   if (run.pausedByClose) {
     run.pausedByClose = false
     resumeRun(run, now)
@@ -247,6 +256,23 @@ export function enterArea (
   }
   if (isTownLike(areaId)) run.townSinceMs = runElapsed(run, now)
   return run
+}
+
+// Before the run's first split, another character reaching level 2 is a new
+// character: its run starts now (when its start area wasn't seen with a new
+// seed). Following one character by name keeps that one. True when it did.
+export function newCharacterRun (
+  w: EventHolder, ev: { charName: string, level: number },
+  start: (w: HistoryHolder, now: number) => void, now: number
+): boolean {
+  const run = w.run
+  if (!run || run.finished || run.splits.length > 0 || !w.autoStart || w.charName.trim()) return false
+  if (!run.charName || run.charName === ev.charName || ev.level !== 2) return false
+  const { areaId, zone } = run
+  start(w, now)
+  w.run!.areaId = areaId
+  w.run!.zone = zone
+  return true
 }
 
 // A level-up of the run's character: false when it's someone else's.
@@ -265,7 +291,7 @@ export function followLevel (w: Pick<RunTimerWidget, 'charName'>, run: CampaignR
 export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boolean {
   if (ev.kind === 'area') {
     // A new character starts on the Twilight Strand.
-    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now)
+    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now, ev.seed)
     if (run === true) return true
     if (!run) return false
     const act = actFromAreaId(ev.areaId)
@@ -299,6 +325,7 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     return true
   }
   if (ev.kind === 'level') {
+    if (newCharacterRun(w, ev, startRun, now)) return followLevel(w, w.run!, ev)
     if (!followLevel(w, run, ev)) return false
     // Its own character levelling in a later act means the run really is
     // there: lines were missed while the app was closed. The skipped acts get

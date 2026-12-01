@@ -17,7 +17,7 @@
 // they were reached in, and an act's time is from the split before it.
 import type { LogEvent } from '../campaign/log-parse'
 import {
-  addMark, enterArea, finishRun, followLevel, headlineDelta, pauseRun, runElapsed, runStats,
+  addMark, enterArea, finishRun, followLevel, headlineDelta, newCharacterRun, pauseRun, runElapsed, runStats,
   type CampaignRun, type EventHolder, type RunRules, type SubSplitDef
 } from '../campaign/run-timer'
 import type { TimelineRules } from '../campaign/run-timeline'
@@ -120,7 +120,7 @@ function isNext (run: CampaignRun, ch: number): boolean {
 export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boolean {
   if (ev.kind === 'area') {
     // A new character starts on The Riverbank.
-    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now)
+    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now, ev.seed)
     if (run === true) return true
     if (!run) return false
     const ch = chapterOf(ev.areaId)
@@ -157,6 +157,8 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     return true
   }
   if (ev.kind === 'level') {
+    // A new character takes over before the first split.
+    if (newCharacterRun(w, ev, startRun, now)) return followLevel(w, w.run!, ev)
     if (!followLevel(w, run, ev)) return false
     // Its own character levelling in a later act: lines were missed while the
     // app was closed. The skipped acts get no time of their own.
