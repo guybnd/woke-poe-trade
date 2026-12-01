@@ -32,6 +32,7 @@ import { rateTime } from '../shared/rate-time-now'
 import type { RateTime } from '../shared/rate-time'
 import { inflationByRead, inflationShared, readGain, todayOf } from './inflation'
 import { inflationNow } from './inflation-now'
+import { netWorthDocs } from './docs'
 
 // The live run's dock number (WidgetNetWorth watches it once this loads).
 export { runGlance } from './run-store'
@@ -48,7 +49,6 @@ export interface Ledger {
 }
 const emptyLedger = (): Ledger => ({ points: [], diffs: [], tabChaos: { prev: {}, last: {} } })
 
-const COLLECTION = 'net-worth'
 // Your prices and ignored items (Set my price, Ignore item), per league.
 const prefsKey = (league: string) => `${league}-prices`
 
@@ -193,13 +193,13 @@ async function loadLeague (id: string) {
   // Strict reads (undefined: the file is there but couldn't be read, locked
   // by antivirus or a sync tool); null only when there's no file yet.
   const [saved, cache, led, own, gains, base, lastGlance] = await Promise.all([
-    (hostRequest('doc-get-strict', { collection: COLLECTION, key: id }) as Promise<NetWorthHistory | null>).catch(() => undefined),
+    (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: id }) as Promise<NetWorthHistory | null>).catch(() => undefined),
     (hostRequest('stash-cache', { league: id }) as Promise<CachedStash | null>).catch(() => null),
-    (hostRequest('doc-get-strict', { collection: COLLECTION, key: ledgerKey(id) }) as Promise<Ledger | null>).catch(() => undefined),
-    (hostRequest('doc-get-strict', { collection: COLLECTION, key: prefsKey(id) }) as Promise<PricePrefs | null>).catch(() => undefined),
+    (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: ledgerKey(id) }) as Promise<Ledger | null>).catch(() => undefined),
+    (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: prefsKey(id) }) as Promise<PricePrefs | null>).catch(() => undefined),
     stashGains(id),
-    (hostRequest('doc-get', { collection: COLLECTION, key: `${id}-baseline` }) as Promise<Baseline | null>).catch(() => null),
-    hostRequest('doc-get', { collection: COLLECTION, key: glanceKey(id) }).catch(() => null)
+    (hostRequest('doc-get', { collection: netWorthDocs(), key: `${id}-baseline` }) as Promise<Baseline | null>).catch(() => null),
+    hostRequest('doc-get', { collection: netWorthDocs(), key: glanceKey(id) }).catch(() => null)
   ])
   if (loadedFor !== id) return
   baseline.value = base
@@ -240,8 +240,8 @@ async function countRead (id: string, readAt: number) {
   // The tabs read: a different choice (tab picker) isn't a gain or a loss.
   const tabs = tabSetOf(stash.value.tabs)
   const [before, beforeTabs] = await Promise.all([
-    (hostRequest('doc-get-strict', { collection: COLLECTION, key: baseKey }) as Promise<Baseline | null>).catch(() => undefined),
-    (hostRequest('doc-get-strict', { collection: COLLECTION, key: tabsKey }) as Promise<string | null>).catch(() => undefined)
+    (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: baseKey }) as Promise<Baseline | null>).catch(() => undefined),
+    (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: tabsKey }) as Promise<string | null>).catch(() => undefined)
   ])
   // The last read couldn't be read (locked): this one counts at the next
   // read, against it, instead of replacing it.
@@ -264,7 +264,7 @@ async function countRead (id: string, readAt: number) {
     if (old) {
       const gains = [...waiting, gain].reduce(addGain, old)
       gainsRef.value = gains
-      const ok = await hostRequest('doc-put', { collection: COLLECTION, key: gainsKey(id), value: gains }).then(() => true, () => false)
+      const ok = await hostRequest('doc-put', { collection: netWorthDocs(), key: gainsKey(id), value: gains }).then(() => true, () => false)
       missedGains = ok ? null : { league: id, gains: [...waiting, gain] }
     } else {
       missedGains = { league: id, gains: [...waiting, gain] }
@@ -291,13 +291,13 @@ async function countRead (id: string, readAt: number) {
   ledgerRef.value = nextLedger
   const today = todayAt(next, nextLedger.points, v.chaos, readAt, inflationNow()).div
   const g = glanceAt(id, readAt, v.chaos, diff?.netChaos ?? null, today != null && divine.value ? today * divine.value : null, sinceDayOf(next, readAt))
-  await hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(id), value: g }).catch(() => {})
-  await hostRequest('doc-put', { collection: COLLECTION, key: id, value: next }).catch(() => {})
-  await hostRequest('doc-put', { collection: COLLECTION, key: ledgerKey(id), value: nextLedger }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: glanceKey(id), value: g }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: id, value: next }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: ledgerKey(id), value: nextLedger }).catch(() => {})
   const nextBase = baselineOf(v)
   if (loadedFor === id) baseline.value = nextBase
-  await hostRequest('doc-put', { collection: COLLECTION, key: baseKey, value: nextBase }).catch(() => {})
-  await hostRequest('doc-put', { collection: COLLECTION, key: tabsKey, value: tabs }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: baseKey, value: nextBase }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: tabsKey, value: tabs }).catch(() => {})
   // A strategy run going: this read's changes join its tally (run-store.ts).
   // Its kit lines priced live take this read's prices.
   await recordRunRead(id, diff, nextLedger.points, divine.value, kitPrice(v.lines))
@@ -347,7 +347,7 @@ watch([valuation, divine], () => {
   if (JSON.stringify(selling) === JSON.stringify(last.selling)) return
   const saved = { ...last, selling }
   glance.value = saved
-  hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(last.league), value: saved }).catch(() => {})
+  hostRequest('doc-put', { collection: netWorthDocs(), key: glanceKey(last.league), value: saved }).catch(() => {})
 })
 
 // The Per hour choice changed (shared/rate-time.ts): the saved dock number
@@ -359,7 +359,7 @@ watch([rateTime, inflationNow], ([, inf], [, wasInf]) => {
   const t = inf !== wasInf ? todayAt(history.value, ledgerRef.value.points, last.chaos, last.at, inf).div : null
   const todayChaos = t != null && divine.value ? t * divine.value : last.todayChaos ?? null
   const saved = glanceAt(last.league, last.at, last.chaos, last.netChaos, todayChaos, last.todayFrom)
-  hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(last.league), value: saved }).catch(() => {})
+  hostRequest('doc-put', { collection: netWorthDocs(), key: glanceKey(last.league), value: saved }).catch(() => {})
 })
 
 // The points' purchase fields from the gains, worked out in time order
@@ -402,7 +402,7 @@ export function setSpendMark (at: number, mark: SpendMark | null, amountChaos?: 
     else delete g.markChaos
     const nextGains = gains.map((x, j) => j === i ? g : x)
     try {
-      await hostRequest('doc-put', { collection: COLLECTION, key: gainsKey(id), value: nextGains })
+      await hostRequest('doc-put', { collection: netWorthDocs(), key: gainsKey(id), value: nextGains })
     } catch {
       toast("Couldn't save that. Try again")
       return
@@ -411,12 +411,12 @@ export function setSpendMark (at: number, mark: SpendMark | null, amountChaos?: 
     const led = ledgerRef.value
     const nextLedger = { ...led, points: withSpends(led.points, nextGains) }
     ledgerRef.value = nextLedger
-    await hostRequest('doc-put', { collection: COLLECTION, key: ledgerKey(id), value: nextLedger }).catch(() => {})
+    await hostRequest('doc-put', { collection: netWorthDocs(), key: ledgerKey(id), value: nextLedger }).catch(() => {})
     // The saved dock number follows, when this was the last read.
     const last = glance.value
     if (last && last.league === id) {
       const saved = glanceAt(id, last.at, last.chaos, last.netChaos, last.todayChaos ?? null, last.todayFrom)
-      await hostRequest('doc-put', { collection: COLLECTION, key: glanceKey(id), value: saved }).catch(() => {})
+      await hostRequest('doc-put', { collection: netWorthDocs(), key: glanceKey(id), value: saved }).catch(() => {})
     }
   })
 }
@@ -440,7 +440,7 @@ export const pricePrefs = computed(() => prefs.value)
 // A failed read is tried again (before the next save or read).
 async function retryPrefs (id: string) {
   if (prefsFor === id || loadedFor !== id) return
-  const own = await (hostRequest('doc-get-strict', { collection: COLLECTION, key: prefsKey(id) }) as Promise<PricePrefs | null>).catch(() => undefined)
+  const own = await (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: prefsKey(id) }) as Promise<PricePrefs | null>).catch(() => undefined)
   if (own === undefined || loadedFor !== id) return
   prefs.value = cleanPrefs(own)
   prefsFor = id
@@ -458,7 +458,7 @@ function savePrefs (next: PricePrefs): boolean {
   prefs.value = next
   queue(async () => {
     try {
-      await hostRequest('doc-put', { collection: COLLECTION, key: prefsKey(id), value: next })
+      await hostRequest('doc-put', { collection: netWorthDocs(), key: prefsKey(id), value: next })
     } catch {
       // Not saved: put it back, unless something else changed it since.
       if (prefs.value === next && prefsFor === id) prefs.value = before

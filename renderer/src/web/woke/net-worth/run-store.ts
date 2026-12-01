@@ -13,8 +13,7 @@ import type { CostLine, LivePrice, Outside, Run, RunBoard, RunGlance, RunsDoc } 
 import type { LedgerPoint } from './ledger'
 import { savedRunBoard } from './board-signal'
 import type { StashDiff } from './valuation'
-
-const COLLECTION = 'net-worth'
+import { netWorthDocs } from './docs'
 
 export const runsDoc = shallowRef<RunsDoc>({ live: null, done: [] })
 // Map instances (enteredAt, leftAt) across the shown run's days.
@@ -40,11 +39,11 @@ export function loadRuns (league: string): Promise<void> {
   readOk = false
   runsDoc.value = { live: null, done: [] }
   runGlance.value = null
-  const glance = (hostRequest('doc-get', { collection: COLLECTION, key: runGlanceKey(league) }) as Promise<unknown>)
+  const glance = (hostRequest('doc-get', { collection: netWorthDocs(), key: runGlanceKey(league) }) as Promise<unknown>)
     .then((g) => { if (loadedFor === league && runGlance.value == null && isRunGlance(g) && g.league === league) runGlance.value = g })
     .catch(() => {})
   // Strict: null only when there's no file yet; a locked one throws.
-  loading = (hostRequest('doc-get-strict', { collection: COLLECTION, key: runsKey(league) }) as Promise<unknown>)
+  loading = (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: runsKey(league) }) as Promise<unknown>)
     .then((d) => { if (loadedFor === league) { runsDoc.value = cleanDoc(d); readOk = true; saveBoard(league, runsDoc.value) } })
     .catch(() => { if (loadedFor === league) loading = null })
     .then(() => glance)
@@ -57,7 +56,7 @@ async function save (league: string, next: RunsDoc): Promise<boolean> {
     return false
   }
   try {
-    await hostRequest('doc-put', { collection: COLLECTION, key: runsKey(league), value: next })
+    await hostRequest('doc-put', { collection: netWorthDocs(), key: runsKey(league), value: next })
   } catch {
     toast("Couldn't save the run. Try again")
     return false
@@ -93,7 +92,7 @@ function saveBoard (league: string, doc: RunsDoc) {
   if (json === boardWas) return
   boardWas = json
   savedRunBoard.value = board
-  hostRequest('doc-put', { collection: COLLECTION, key: runBoardKey(league), value: board }).catch(() => { boardWas = '' })
+  hostRequest('doc-put', { collection: netWorthDocs(), key: runBoardKey(league), value: board }).catch(() => { boardWas = '' })
 }
 
 // Every map from the start's day to today (map history keeps one file a day).
@@ -211,7 +210,7 @@ async function saveGlance (league: string, run: Run | null, points: readonly Led
     if (time) { g.time = time; g.timeTo = timeTo }
     if (t.faustusChaos) g.faustusChaos = t.faustusChaos
   }
-  await hostRequest('doc-put', { collection: COLLECTION, key: runGlanceKey(league), value: g }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: runGlanceKey(league), value: g }).catch(() => {})
   runGlance.value = g
 }
 export const runGlance = shallowRef<RunGlance | null>(null)
@@ -338,8 +337,8 @@ export function deleteRun (league: string, id: string) {
     const doc = runsDoc.value
     await save(league, { live: doc.live, done: doc.done.filter(r => r.id !== id) })
     // Ctrl+Space's last run, if it was this one.
-    const last = await (hostRequest('doc-get', { collection: COLLECTION, key: lastRunKey(league) }) as Promise<unknown>).catch(() => null)
-    if (isLastRun(last) && last.id === id) await hostRequest('doc-put', { collection: COLLECTION, key: lastRunKey(league), value: null }).catch(() => {})
+    const last = await (hostRequest('doc-get', { collection: netWorthDocs(), key: lastRunKey(league) }) as Promise<unknown>).catch(() => null)
+    if (isLastRun(last) && last.id === id) await hostRequest('doc-put', { collection: netWorthDocs(), key: lastRunKey(league), value: null }).catch(() => {})
   })
 }
 
