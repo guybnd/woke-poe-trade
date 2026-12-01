@@ -6,7 +6,10 @@
   <div :class="$style.wrap" class="w-scroll" data-loot2-always>
     <div :class="$style.head">
       <span :class="$style.title">Always on</span>
-      <WInfo text="Strictness doesn't decide these. Shown: still shown at Uber plus strict. Hidden: already hidden at Soft. Yours are what you set: a step you showed or hid, your rules, and the Flasks and charms page." />
+      <WInfo text="Strictness doesn't decide these.
+- **Shown**: still shown at Uber plus strict.
+- **Hidden**: already hidden at Soft.
+- **Yours**: a step you showed or hid, your rules, and the Charms page." />
       <div class="flex gap-1" role="tablist" aria-label="Always on">
         <button v-for="t in TABS" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" :class="$style.tab" :data-loot2-always-tab="t.id" :title="t.title" @click="tab = t.id">
           <i :class="t.icon" aria-hidden="true" />{{ count(t.id) }}<span v-if="mine(t.id)" :class="$style.yours"> · {{ mine(t.id) }} yours</span>
