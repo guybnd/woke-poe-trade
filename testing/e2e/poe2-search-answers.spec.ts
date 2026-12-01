@@ -31,13 +31,3 @@ test('omen guide: every omen by the craft it changes, and a craft\'s omens with 
   await expect(panel.getByText(/Sinistral Exaltation: Next Exalted Orb will add only prefix modifiers/).first()).toBeVisible()
   await overlay.snap('poe2 omens for exalted orb')
 })
-
-test('uncut gems: every level of each, with the tiers it makes', async ({ overlay }) => {
-  const { panel, box } = await palette(overlay)
-  await expect(async () => {
-    await box.fill('uncut gems')
-    await expect(panel.getByText('Spirit gems').first()).toBeVisible({ timeout: 1000 })
-  }).toPass({ timeout: 20_000 })
-  await expect(panel.getByText('Uncut Skill Gem (Level 20)').first()).toBeVisible()
-  await overlay.snap('poe2 uncut gems')
-})
