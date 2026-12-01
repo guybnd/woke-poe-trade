@@ -1,0 +1,1 @@
+- Loot filter Gear: the icons you picked for special mods (league icons for veiled, temple, Delve, beasts and mercenaries, the game's synthesised symbol), and Imbued now reads Imbued gem.
