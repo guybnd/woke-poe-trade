@@ -133,9 +133,6 @@ export interface LootFilterWidget extends Widget {
   savedPricesLeague?: string
   // The last no-app copy written (noapp.ts), to know it when the game uses it.
   noApp?: { name: string, at: number, level: number, league: string | null }
-  // The No-app copy one Strictness looser (for weeks off), else at yours (Guy:
-  // your filter as it is, by default).
-  noAppLooser?: boolean
   // The source and its text, as the last save was made from them.
   savedSourceHash?: string
   // Your settings as the last save wrote them, for Discard (Guy's F1,

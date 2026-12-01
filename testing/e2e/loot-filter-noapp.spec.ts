@@ -20,9 +20,10 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.locator('[data-filter-noapp-info]')).toBeVisible()
   // Your Strictness unless you ask for looser (Guy: your filter as it is, by default).
-  await page.locator('[data-filter-noapp-looser]').click()
   await overlay.snap('no-app copy button')
   await button.click()
+  // Its Strictness, picked as you save it (Guy's pick C).
+  await page.getByRole('menuitem', { name: 'One looser (Semi-strict)' }).click()
   const file = path.join(folder, 'Loot filter (offline).filter')
   await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true)
   const text = fs.readFileSync(file, 'utf8')
@@ -86,8 +87,8 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   const button = page.locator('[data-loot2-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.locator('[data-loot2-noapp-info]')).toBeVisible()
-  await page.locator('[data-loot2-noapp-looser]').click()
   await button.click()
+  await page.getByRole('menuitem', { name: 'One looser (Soft)' }).click()
   // In the game's filter folder, under the fake Documents.
   const find = (): string | null => {
     const walk = (dir: string): string | null => {

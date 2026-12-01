@@ -383,8 +383,7 @@
         <WButton size="sm" variant="ghost" icon="fas fa-folder-open" title="Open the filter folder" aria-label="Open the filter folder" @click="openFolder" />
         <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the offline copy" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
         <WButton v-else-if="!noAppDone" size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value" data-goto-spot="noapp-copy" data-filter-noapp
-          :title="config.ownBase && config.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Offline copy</WButton>
-        <WToggle v-if="!noAppDone && config.ownBase" :model-value="config.noAppLooser === true" class="text-xs" data-filter-noapp-looser @update:model-value="config.noAppLooser = $event">Looser</WToggle>
+          title="Save a copy: pick its Strictness" @click="pickNoApp">Offline copy</WButton>
         <WInfo v-if="!noAppDone" :text="NO_APP_HELP" data-filter-noapp-info />
         <WButton v-if="config.reloadViaChat && store.outputSaved.value && !unsaved" size="sm" variant="ghost" title="Type /itemfilter in chat now to reload the saved filter" @click="store.reloadInGame(true)">Reload now</WButton>
         <WButton size="sm" variant="primary" :disabled="store.saving.value || !store.doc.value" title="Ctrl + S" @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}<span v-if="unsaved" :class="$style.keys">Ctrl S</span></WButton>
@@ -435,6 +434,7 @@ import RuleBuilder from './RuleBuilder.vue'
 import { RULE_TYPE, nameCheck, newRule, ruleProblem, ruleSummary } from './rules'
 import type { OwnRule } from './rules'
 import { LEVEL_NAMES } from './strictness'
+import { choiceLabel, copyChoices } from './noapp'
 import HistoryList from './HistoryList.vue'
 import { exampleItem } from './example-item'
 import { describeProblem } from './validate'
@@ -1652,13 +1652,19 @@ function openFolder () {
 // The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
 const NO_APP_HELP = `A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.
 - Keeps your changes, build rules and the safety net at today's prices.
-- At your Strictness. Turn on Looser for weeks off: it shows a bit more as prices drift.
+- Pick its Strictness as you save it: yours, or looser for weeks off as prices drift.
 - Leaves out price moves that hid or lowered an item: those go stale first.
 - Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.`
 const noAppDone = shallowRef<{ name: string, level: number | null, created: boolean } | null>(null)
 let noAppTimer: ReturnType<typeof setTimeout> | undefined
-async function exportNoApp () {
-  const got = await props.store.exportNoApp()
+// Our own filter: pick the copy's Strictness first (Guy's pick C).
+function pickNoApp (e: MouseEvent) {
+  if (!props.config.ownBase) { exportNoApp().catch(() => {}); return }
+  const from = props.config.neversink.level
+  openMenu(e, copyChoices(from).map(c => ({ label: choiceLabel(c, LEVEL_NAMES[c.level]), icon: 'fas fa-file-export', action: () => { exportNoApp(c.level).catch(() => {}) } })))
+}
+async function exportNoApp (level?: number) {
+  const got = await props.store.exportNoApp(level)
   if (!got) return
   noAppDone.value = got
   // The game lists a new filter file only after a refresh: Use it now would fail.

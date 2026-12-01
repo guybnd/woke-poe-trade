@@ -8,6 +8,21 @@ export const NO_APP_MARK = '# WOKE-NO-APP-COPY'
 // Days after which the saved filter's prices are worth a rebuild (Guy: 3).
 export const OLD_PRICES_DAYS = 3
 
+// The copy's Strictness, picked as you save it (Guy's pick C): yours, one
+// looser, two looser; never below Soft, and no level twice.
+export function copyChoices (level: number): Array<{ level: number, looser: number }> {
+  const out: Array<{ level: number, looser: number }> = []
+  for (let looser = 0; looser <= 2; looser++) {
+    const l = Math.max(0, level - looser)
+    if (!out.some(c => c.level === l)) out.push({ level: l, looser })
+  }
+  return out
+}
+
+export function choiceLabel (c: { looser: number }, name: string): string {
+  return `${['Your Strictness', 'One looser', 'Two looser'][c.looser]} (${name})`
+}
+
 export function looserLevel (level: number): number {
   return Math.max(0, level - 1)
 }

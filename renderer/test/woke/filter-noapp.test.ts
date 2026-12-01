@@ -11,7 +11,7 @@ import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
-import { NO_APP_MARK, isNoAppName, looserLevel, noAppHeader, noAppName, oldPricesDays } from '@/web/woke/loot-filter/noapp'
+import { NO_APP_MARK, choiceLabel, copyChoices, isNoAppName, looserLevel, noAppHeader, noAppName, oldPricesDays } from '@/web/woke/loot-filter/noapp'
 import { movesForNoApp } from '@/web/woke/loot-filter/noapp-moves'
 import { NEVERSINK_OUTPUT, OWN_OUTPUT } from '@/web/woke/loot-filter/widget'
 import { OUTPUT2, applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
@@ -22,6 +22,13 @@ const DAY = 86400000
 beforeAll(loadGameData)
 
 describe('no-app copy', () => {
+  it('offers yours, one and two looser, never below Soft or twice', () => {
+    expect(copyChoices(3).map(c => c.level)).toEqual([3, 2, 1])
+    expect(copyChoices(1).map(c => c.level)).toEqual([1, 0])
+    expect(copyChoices(0).map(c => c.level)).toEqual([0])
+    expect(choiceLabel({ looser: 1 }, 'Semi-strict')).toBe('One looser (Semi-strict)')
+  })
+
   it('is one Strictness looser, never below Soft', () => {
     expect(looserLevel(3)).toBe(2)
     expect(looserLevel(0)).toBe(0)

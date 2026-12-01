@@ -1,1 +1,1 @@
-- Loot filter: Export filter is now called Offline copy and saves to "<name> (offline).filter". It's a frozen copy of your filter that woke never rewrites, for play while woke isn't running.
+- Loot filter: Export filter is now called Offline copy, saved to "<name> (offline).filter": a frozen copy of your filter that woke never rewrites, for play while woke is closed. The button (and the loot filter icon's right-click menu) asks which Strictness the copy gets: yours, one looser, or two looser. The Looser switch is gone.
