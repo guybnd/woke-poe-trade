@@ -23,3 +23,27 @@ export function chaosOfValue (price: { max: number, currency: Unit }, divine: nu
 export function unitText (currency: Unit): string {
   return currency === 'div' ? 'div' : currency === 'ex' ? 'ex' : 'c'
 }
+
+// The small unit a price under a divine reads in: exalts in PoE 2 once the
+// exalt rate is known, chaos otherwise (PoE 1, or PoE 2 before prices load).
+// Prices stay in chaos; these only turn them into the number shown or typed.
+
+/** The small unit's label: 'ex' in PoE 2, 'c' otherwise. */
+export function smallLabel (exalt = exaltChaos.value): 'ex' | 'c' {
+  return exalt ? 'ex' : 'c'
+}
+
+/** A chaos amount in the small unit (exalts in PoE 2, else unchanged). */
+export function toSmall (chaos: number, exalt = exaltChaos.value): number {
+  return exalt ? chaos / exalt : chaos
+}
+
+/** An amount typed in the small unit back in chaos, as it's saved. */
+export function fromSmall (n: number, exalt = exaltChaos.value): number {
+  return exalt ? n * exalt : n
+}
+
+/** What follows a small-unit number written tight: "40c", or "40 ex" in PoE 2. */
+export function smallSuffix (exalt = exaltChaos.value): string {
+  return exalt ? ' ex' : 'c'
+}

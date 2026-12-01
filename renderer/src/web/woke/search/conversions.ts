@@ -3,7 +3,7 @@
 
 export interface ConversionRow {
   amount: number
-  /** null when the currency is the Chaos Orb itself. */
+  /** In the small unit (chaos, or exalts in PoE 2); null for that unit's own orb. */
   chaos: number | null
   /** null when the currency is the Divine Orb itself, or no divine price. */
   div: number | null
@@ -15,18 +15,21 @@ export interface Conversions {
   perDivine: number | null
 }
 
-export function currencyConversions (name: string, each: number, divine: number | null | undefined): Conversions | null {
+// `exalt`: an Exalted Orb's chaos price, PoE 2 only; the small column then
+// reads in exalts and the Exalted Orb is the one that has no small column.
+export function currencyConversions (name: string, each: number, divine: number | null | undefined, exalt?: number): Conversions | null {
   if (!(each > 0)) return null
-  const isChaos = name === 'Chaos Orb'
+  const unit = exalt && exalt > 0 ? exalt : 1
+  const isSmall = name === (unit !== 1 ? 'Exalted Orb' : 'Chaos Orb')
   const isDivine = name === 'Divine Orb'
   const div = divine && divine > 0 ? divine : null
-  if (isChaos && !div) return null
+  if (isSmall && !div) return null
   const amounts = isDivine || (div != null && each >= div)
     ? [1, 2, 5, 10]
-    : each < 1 ? [10, 100, 1000] : [1, 10, 100]
+    : each / unit < 1 ? [10, 100, 1000] : [1, 10, 100]
   const rows = amounts.map(amount => ({
     amount,
-    chaos: isChaos ? null : amount * each,
+    chaos: isSmall ? null : amount * each / unit,
     div: isDivine || !div ? null : amount * each / div
   }))
   return { rows, perDivine: isDivine || !div ? null : div / each }

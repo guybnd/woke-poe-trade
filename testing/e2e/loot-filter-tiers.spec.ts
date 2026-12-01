@@ -117,11 +117,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   test.slow()
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.copyFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), path.join(folder, 'NeverSink.filter'))
-  const cache = path.join(fakeApp.opts.userData, 'woke', 'neversink', '8.20.1', 'DEFAULT')
-  fs.mkdirSync(cache, { recursive: true })
-  const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
-  for (const l of LEVELS) fs.writeFileSync(path.join(cache, `${l}.filter`), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', `${l}.filter.gz`))))
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 2, latest: null, latestChanges: '', checkedAt: Date.now() } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], ownBase: true, neversink: { on: true, version: null, prevVersion: null, style: '', level: 2, latest: null, latestChanges: '', checkedAt: null } }] })
   const page = overlay.page
   fakeApp.focusGame(true)
   const level = (name: string) => page.getByRole('button', { name, exact: true })
@@ -169,6 +165,14 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   await page.getByRole('button', { name: 'Reload now' }).last().click()
   await expect.poll(() => fakeApp.game.chat).toEqual(['/itemfilter NeverSink (woke)'])
 
+  // The reload hands the game focus back: open the card again (no NeverSink
+  // update note keeps it up any more).
+  await overlay.pressHotkey(overlay.config.overlayKey)
+  await expect(async () => {
+    await overlay.moveMouse(1000, 900)
+    await overlay.hoverDockIcon('loot-filter')
+    await expect(page.getByRole('button', { name: 'Back to auto' })).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Back to auto' }).click()
   await expect(page.getByRole('button', { name: 'Back to auto' })).toHaveCount(0)
 
@@ -177,7 +181,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   await overlay.moveMouse(1000, 900)
   fakeApp.focusGame(true)
   await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'Reload' })).toHaveCount(0, { timeout: 10_000 })
-  await expect(overlay.dockIcon('loot-filter')).not.toContainText('U')
+  await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'U' })).toHaveCount(0)
 })
 
 
