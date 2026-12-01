@@ -58,7 +58,8 @@ import type { Poe2LootState } from './edits'
 import { itemFacts2 } from './match'
 import type { ItemFacts2 } from './match'
 import { useLoot2 } from './store'
-import { activeLoot2 } from './active'
+import { activeLoot2, loot2FallbackArea } from './active'
+import { setRuleOpener } from '../open-rule'
 import { LEVEL_NAMES, LEVEL_SHORT } from './levels'
 
 // PoE 2's settings live on the same widget, beside PoE 1's (which stay as they are).
@@ -85,6 +86,7 @@ const state = computed(() => props.config.poe2Loot!)
 const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }))
 activeLoot2.value = store
 onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
+watch(() => props.config.fallbackAreaLevel, (l) => { loot2FallbackArea.value = l }, { immediate: true })
 const mode = ref<'card' | 'editor'>('editor')
 const focus = shallowRef<{ type: string, tier: string } | null>(null)
 const sample = shallowRef<ItemFacts2 | null>(null)
@@ -152,6 +154,11 @@ function openEditorAt (at?: { type: string, tier: string }) {
   mode.value = 'editor'
   wm.show(props.config.wmId)
 }
+// "Go to rule" from the price check's filter chip (Loot2VerdictChip.vue).
+onUnmounted(setRuleOpener((at) => {
+  openEditorAt(at)
+  ensureLoaded()
+}))
 
 watch(() => props.config.wmWants, (wants) => {
   if (wants === 'hide') mode.value = 'editor'
