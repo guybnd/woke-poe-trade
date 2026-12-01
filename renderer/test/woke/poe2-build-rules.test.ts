@@ -46,6 +46,33 @@ describe('PoE 2 build rules', () => {
     expect(WEAPON_CLASSES2).not.toContain('Claws')
   })
 
+  it("flails, daggers, axes and swords count as the build's weapon", () => {
+    expect(weaponClassesOf2(['Great Flail', 'Arcane Dirk', 'Broadsword', 'Arched Greataxe'])).toEqual(['Flails', 'Daggers', 'One Hand Swords', 'Two Hand Axes'])
+  })
+
+  it('a flail build hides a magic bow while levelling and keeps a real PoE 2 flail', () => {
+    const doc = applyEdits2(NS2, defaultPoe2Loot())
+    insertBuildBlocks(doc, buildRuleBlocks2(input({ weaponClasses: weaponClassesOf2(['Great Flail']) }), { uniques: false, bases: false, hideWeapons: true }))
+    const bow = matchItem2(doc, { ...item('poe2/HunterPrefixBow.txt', 30), rarity: 'Magic' as const })
+    expect(bow.final?.block.tier).toBe('otherweapons')
+    expect(bow.visibility).toBe('Hide')
+    const flail = matchItem2(doc, { ...item('poe2/RareFlail.txt', 30), rarity: 'Magic' as const })
+    expect(flail.final?.block.tier).not.toBe('otherweapons')
+  })
+
+  it('a wand build hides a real PoE 2 magic flail while levelling', () => {
+    const flail = matchItem2(withBuild({ uniques: false, bases: false, hideWeapons: true }), { ...item('poe2/RareFlail.txt', 30), rarity: 'Magic' as const })
+    expect(flail.final?.block.tier).toBe('otherweapons')
+    expect(flail.visibility).toBe('Hide')
+  })
+
+  it('a dagger build gets the rule, and never writes a class the game may not have', () => {
+    const [hide] = buildRuleBlocks2(input({ weaponClasses: weaponClassesOf2(['Arcane Dirk']) }), { uniques: false, bases: false, hideWeapons: true })
+    const classes = hide.conditions.find(c => c.key === 'Class')!.values
+    expect(classes).toEqual(WEAPON_CLASSES2)
+    expect(classes).not.toContain('Daggers')
+  })
+
   it('makes no gem or link rules, and levelling ends at area level 65', () => {
     const blocks = buildRuleBlocks2(input(), { uniques: true, bases: true, hideWeapons: true })
     expect(blocks.map(b => b.tier)).toEqual(['uniques', 'bases', 'otherweapons'])
