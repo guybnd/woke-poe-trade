@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-729
 title: 'PoE2 support: audit + plan (poe2 branch)'
-status: Todo
+status: Done
 priority: High
 effort: S
 assignee: unassigned
@@ -74,6 +74,19 @@ history:
     comment: >-
       Guy picked: one app + game switch, 0.5 now, scope C+ (trades, session log,
       campaign runner, PoB, Ctrl+Space), EE2 data. Split into WOKEPOET-730..736.
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: audit and plan done, Guy picked, split into 730-736
+      (730-735 Done; 736 open for 1.0 on Dec 11).
+    date: '2026-12-01T16:37:47.200Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-47-200z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:47.201Z'
 needsAction: null
 swimlane: null
 subtasks:

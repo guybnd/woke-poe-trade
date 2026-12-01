@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-856
 title: Close the gaps where our loot filter trails NeverSink
-status: Todo
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
@@ -20,6 +20,19 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-01T09:53:23.708Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: all five gaps built as subtasks 857-861, all Done (PRs
+      1343-1352); weekly NeverSink diff at 0.
+    date: '2026-12-01T16:37:11.628Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-11-628z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:11.628Z'
 subtasks:
   - WOKEPOET-857
   - WOKEPOET-858

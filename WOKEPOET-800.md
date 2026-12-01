@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-800
 title: PoE 2 stash and character API spike (F5)
-status: Ready
+status: Done
 priority: None
 effort: S
 assignee: unassigned
@@ -63,7 +63,22 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-11-30t14-55-33-749z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: spike answered (no PoE 2 stash or character read; sales via
+      trade2 history), Guy picked Net worth Sales-only in PoE 2, shipped in PRs
+      1244/1265/1287.
+    date: '2026-12-01T16:37:12.771Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-12-771z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:12.771Z'
 needsAction: null
+reviewState: null
 ---
 Wave 1 of the PoE 2 plan, brief F5. Spike, nothing ships.
 

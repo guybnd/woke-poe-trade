@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-788
 title: Gear tab premium redesign
-status: In Progress
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
@@ -32,6 +32,20 @@ history:
       (quality per %, special cases as marks, rows off), then Flasks/Tinctures
       F3.
     id: a-2026-11-30t14-16-48-591z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: Gear page redesign shipped (S5 look PR 1221 through PR
+      1243, per-level ladder PR 1252).
+    date: '2026-12-01T16:37:09.330Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-09-330z
+  - type: status_change
+    from: In Progress
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:09.330Z'
+needsAction: null
 ---
 Guy: the Gear page in the filter editor should look premium. Pick page with Rare gear layouts (C drops on the score track, A cards + ground, B lifts and cuts) and Flasks table (F1 step labels, F2 strip): https://claude.ai/artifact/QruepeU1YhmXcYLSKDXtEo
 Consistent with ruler redesign A (slim track, floating tags, dotted click-to-edit numbers, crossed-out hidden steps).

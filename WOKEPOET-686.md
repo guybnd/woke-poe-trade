@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-686
 title: 'PoE2 prep C: mark the PoE1-only modules'
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -15,10 +15,25 @@ history:
     user: Agent
     date: '2026-11-28T01:13:43.498Z'
     comment: Created ticket.
+    id: a-2026-11-28t01-13-43-498z
   - type: activity
     user: Agent
     date: '2026-11-28T01:13:43.498Z'
     comment: Created as subtask of WOKEPOET-661.
     id: a-2026-11-28t01-13-43-498z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: PoE 1-only modules marked by the games field in modules.ts
+      (PR 1229).
+    date: '2026-12-01T16:37:46.353Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-46-353z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:46.353Z'
+needsAction: null
 ---
 Before 662+, after prep B. Mark the modules that are PoE1-only.

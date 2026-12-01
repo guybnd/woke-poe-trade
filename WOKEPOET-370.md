@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-370
 title: 'Alt+F unique list + tier tooltip: mark drop-restricted uniques'
-status: Ready
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
@@ -61,7 +61,27 @@ history:
       woke/restricted-safety (from 61773d30, #615 already merged); review fixed,
       checks green, handed to the coordinator to merge.
     id: a-2026-11-18t10-10-45-981z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T16:37:05.175Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t16-37-05-175z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: woke/restricted-safety merged as PR 616 (2026-11-18), after
+      #615.
+    date: '2026-12-01T16:37:08.166Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-08-166z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:08.166Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/616'
+reviewState: null
 ---
 Guy (2026-11-18): on the Alt+F "Can drop as" list (#549), chip uniques that can't drop from random monsters (boss-only, league mechanic, vendor recipe / div card, Vaal transform, drop-disabled), so it's easier to decide whether to show or hide the base. Same info in the base hover tooltip under "Items in this tier" in the tier editor.
 

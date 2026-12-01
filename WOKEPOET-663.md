@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-663
 title: 'PoE2 2: detect the game at launch, with a Settings override'
-status: Ready
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -64,6 +64,26 @@ history:
     to: Ready
     user: Agent
     date: '2026-11-30T15:01:51.414Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T16:37:03.733Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t16-37-03-733z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: merged as PR 1222 (game detect at launch, Settings
+      override).
+    date: '2026-12-01T16:37:06.120Z'
+    completionComment: true
+    id: c-2026-12-01t16-37-06-120z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T16:37:06.120Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1222'
+reviewState: null
 ---
 Detect PoE1 vs PoE2 at launch; Settings override.
