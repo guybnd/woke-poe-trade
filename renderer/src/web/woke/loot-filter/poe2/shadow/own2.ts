@@ -96,7 +96,7 @@ export const QUALITY_FLASK_HIDE_FROM = 5
 
 // The numbers above as one set, which the filter reads: the PoE 2 strictness
 // test (poe2-strictness-corpus.test.ts) tunes them against NeverSink's PoE 2
-// filter, level by level (Guy 2026-12-02).
+// filter, level by level (Guy 2026-12-02); setTune2 tries other numbers.
 export interface Tune2 {
   floor: readonly number[],
   gold: readonly number[],
@@ -319,7 +319,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
     out.push({ vis: 'Show', type: 'waystones', tier: `waystone_t${t}`, conds: ['Class == "Waystones"', `WaystoneTier == ${t}`], look })
   }
 
-  // Gold: big piles loud, small ones hide in maps from Strict.
+  // Gold: big piles loud, small ones hide in maps from Very strict.
   out.push({ vis: 'Show', type: 'gold', tier: 'stack3', conds: ['BaseType == "Gold"', 'StackSize >= 5000'], look: LOOKS.c })
   out.push({ vis: 'Show', type: 'gold', tier: 'stack2', conds: ['BaseType == "Gold"', 'StackSize >= 1000'], look: LOOKS.e })
   const goldFloor = tune.gold[level] ?? 0
@@ -336,7 +336,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   // Flasks and charms of 18 quality and up show anywhere.
   out.push({ vis: 'Show', type: 'endgame->charms', tier: 'qualitycharms', conds: ['Class == "Charms"', 'Quality >= 18'], look: LOOKS.e })
   out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'qualityflasks', conds: ['Class == "Life Flasks" "Mana Flasks"', 'Quality >= 18'], look: LOOKS.e })
-  // Any quality shows too, until Very strict.
+  // Any quality shows too, through Very strict.
   if (level < tune.qualityFlaskHideFrom) {
     out.push({ vis: 'Show', type: 'endgame->charms', tier: 'somequalitycharms', conds: ['Rarity Normal Magic', 'Class == "Charms"', 'Quality > 0'], look: LOOKS.plain })
     out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'somequalityflasks', conds: ['Rarity Normal Magic', 'Class == "Life Flasks" "Mana Flasks"', 'Quality > 0'], look: LOOKS.plain })
@@ -354,7 +354,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   }
 
   // Normal and magic gear, flasks and charms: hidden in maps, shown while
-  // levelling until the strictest levels.
+  // levelling until Strict.
   if (gearClasses.length) {
     const cls = `Class == ${q(gearClasses)}`
     if (level >= tune.plainHideFrom) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicendgame', conds: ['Rarity Normal Magic', cls, inMaps], look: LOOKS.hidden })

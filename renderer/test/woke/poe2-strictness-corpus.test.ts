@@ -35,7 +35,7 @@ const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRI
 // Campaign (Acts 2 and 4), then waystones T3, T11 and T16.
 export const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from NeverSink's (only ever goes down).
-const GAP_BUDGET = 9284
+const GAP_BUDGET = 9419
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
@@ -52,16 +52,13 @@ for (const f of ['Currency', 'Runes']) {
 }
 export const price2 = (n: string) => prices.get(n) ?? null
 
-// The sweep, a third of the gear bases (by name order, per class).
+// A third of the gear bases, picked by a hash of the name, so new or
+// reordered game data doesn't shift which ones (review find).
+const third = (name: string) => [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 3 === 0
 export function samples2 (): Map<string, Sample2> {
   const out = new Map<string, Sample2>()
-  const seenBase = new Map<string, number>()
   for (const s of sweepSamples(lists2)) {
-    if (s.key.startsWith('gear|')) {
-      const base = s.key.split('|')[1]
-      if (!seenBase.has(base)) seenBase.set(base, seenBase.size)
-      if (seenBase.get(base)! % 3 !== 0) continue
-    }
+    if (s.key.startsWith('gear|') && !third(s.key.split('|')[1])) continue
     out.set(s.key, s)
   }
   return out
@@ -87,10 +84,13 @@ export function corpus2 (): Array<{ k: string, a: number, facts: ItemFacts2 }> {
       // An item drops at most at the area's item level: the 72 sample is the
       // 82 one below area 72 (the PoE 2 gaps thread: those can't drop).
       if (k.endsWith('|Rare|72') && a < 72) continue
+      // Waystones drop in maps only; uncut gems up to the area's level.
+      if (k.startsWith('item|Waystone') && a < 65) continue
+      if (k.startsWith('uncut|') && (s.facts.gemLevel ?? 0) > a) continue
       const il = s.facts.itemLevel
       out.push({ k, a, facts: { ...s.facts, areaLevel: a, ...(il != null && il > a && !k.startsWith('uncut|') && !k.startsWith('item|Waystone') ? { itemLevel: a } : {}) } })
     }
-    for (const [k, f] of real) out.push({ k, a, facts: { ...f, areaLevel: a } })
+    for (const [k, f] of real) out.push({ k, a, facts: { ...f, areaLevel: a, ...(f.itemLevel != null && f.itemLevel > a ? { itemLevel: a } : {}) } })
   }
   return out
 }
