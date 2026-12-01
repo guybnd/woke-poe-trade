@@ -90,10 +90,14 @@ const RARITY_TEXT: Array<[string, number[]]> = [
   ['Rare', [255, 255, 119]]
 ]
 
-export function buildRuleBlocks (input: BuildRuleInput, on: BuildRuleSwitches): FilterBlock[] {
+// What differs by game: where levelling ends and which weapon classes there are.
+export interface BuildRuleGame { levellingBelow: number, weaponClasses: string[] }
+export const POE1_BUILD_RULES: BuildRuleGame = { levellingBelow: LEVELLING_BELOW, weaponClasses: WEAPON_CLASSES }
+
+export function buildRuleBlocks (input: BuildRuleInput, on: BuildRuleSwitches, game: BuildRuleGame = POE1_BUILD_RULES): FilterBlock[] {
   const out: FilterBlock[] = []
   const name = input.buildName
-  const levelling = cond('AreaLevel', '<', [String(LEVELLING_BELOW)])
+  const levelling = cond('AreaLevel', '<', [String(game.levellingBelow)])
 
   if (on.gems && input.gems.length) {
     out.push(block('gems', 'gems in your build', name, 'Show', [
@@ -162,7 +166,7 @@ export function buildRuleBlocks (input: BuildRuleInput, on: BuildRuleSwitches): 
   }
 
   if (on.hideWeapons && input.weaponClasses.length) {
-    const others = WEAPON_CLASSES.filter(c => !input.weaponClasses.includes(c))
+    const others = game.weaponClasses.filter(c => !input.weaponClasses.includes(c))
     if (others.length) {
       out.push(block('otherweapons', 'white and blue weapons your build does not use', name, 'Hide', [
         levelling,

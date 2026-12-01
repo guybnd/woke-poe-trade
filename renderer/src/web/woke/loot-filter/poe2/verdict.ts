@@ -2,6 +2,7 @@
 // step of your PoE 2 filter takes the checked item, and whether it hides it.
 import type { MatchResult } from '../match'
 import type { Section2, Step2 } from './sections'
+import { BUILD_RULE_TYPE } from '../build-rules'
 
 export interface Loot2Verdict {
   tone: 'bad' | 'dim' | 'quiet'
@@ -17,7 +18,7 @@ export function loot2Verdict (m: MatchResult | null, sections: Section2[], valua
   const b = m.final?.block
   const sec = b?.type ? sections.find(s => s.type === b.type) : undefined
   const step = sec?.steps.find(st => st.tier === b!.tier)
-  const where = sec && step ? `${sec.name} › ${step.name}` : 'a rule of its own'
+  const where = sec && step ? `${sec.name} › ${step.name}` : b?.type === BUILD_RULE_TYPE ? "your PoB build's rule (PoB builds › Filter)" : 'a rule of its own'
   if (m.visibility === 'Hide') {
     return { tone: valuable ? 'bad' : 'dim', icon: 'fas fa-eye-slash', label: 'Your filter hides this', title: `Hidden by ${where}.`, step }
   }

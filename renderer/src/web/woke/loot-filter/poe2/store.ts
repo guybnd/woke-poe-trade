@@ -6,6 +6,8 @@ import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
 import { parseFilter, serializeFilter } from '../parse'
+import { insertBuildBlocks } from '../build-rules'
+import { buildRuleBlocks2, useBuildRuleInput2 } from './build-rules2'
 import type { FilterDoc } from '../parse'
 import { applyEdits2, editCount, editsSig, header2 } from './edits'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
@@ -30,9 +32,19 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   const error = ref<string | null>(null)
   // NeverSink's file at this strictness, parsed; and with your changes.
   const source = shallowRef<FilterDoc | null>(null)
-  const doc = computed<FilterDoc | null>(() => source.value ? applyEdits2(source.value, state()) : null)
+  // Rules from the active PoB build go first, as in PoE 1 (the editor's
+  // sections leave them out: they're set in PoB builds › Filter).
+  const buildInput = useBuildRuleInput2()
+  const buildBlocks = computed(() => buildRuleBlocks2(buildInput.value, state().buildRules))
+  const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([buildInput.value, state().buildRules]) : '')
+  const doc = computed<FilterDoc | null>(() => {
+    if (!source.value) return null
+    const d = applyEdits2(source.value, state())
+    insertBuildBlocks(d, buildBlocks.value.map(b => ({ ...b })))
+    return d
+  })
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
-  const dirty = computed(() => editsSig(state()) !== state().savedSig)
+  const dirty = computed(() => editsSig(state()) !== state().savedSig || buildSig.value !== state().savedBuildSig)
   const changes = computed(() => editCount(state()))
   // Saved, but the game still has the old file loaded.
   const pendingReload = ref(false)
@@ -155,6 +167,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const s = state()
       const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(doc.value, header2(s.ns)) })
       s.savedSig = editsSig(s)
+      s.savedBuildSig = buildSig.value
       if (res.created) newFile.value = true
       pendingReload.value = true
       return { created: res.created }
@@ -225,6 +238,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     sections,
     dirty,
     changes,
+    buildBlocks,
     pendingReload,
     newFile,
     areaLevel,
