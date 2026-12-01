@@ -10,6 +10,7 @@ import { checkLiveDataNow, rescheduleLiveDataChecks, startLiveDataChecks, useDow
 import { useLeagues } from './web/background/Leagues'
 import { loadPersonal, tidyPersonal } from './web/woke/personal'
 import { activeGame, loadGame } from './web/woke/game'
+import './web/woke/tab-bar/news-files'
 import { swapPobGameFields, type GameFieldsWidget } from './web/woke/pob-builds/game-fields'
 
 // woke: the first-run setup window loads this page with #setup. It needs no

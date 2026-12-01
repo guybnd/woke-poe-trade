@@ -12,6 +12,11 @@ const require = createRequire(import.meta.url)
 const dir = fileURLToPath(new URL('../../renderer/src/web/woke/tab-bar/news/', import.meta.url))
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.ts')) : []
 const mods: Record<string, { default: NewsItem[] }> = {}
-for (const f of files) mods['./news/' + f] = require(dir + f)
+for (const f of files) {
+  // A compiled file can come back wrapped: { default: { default: [...] } }.
+  const m = require(dir + f)
+  const lines = Array.isArray(m.default) ? m.default : Array.isArray(m.default?.default) ? m.default.default : m
+  mods['./news/' + f] = { default: lines }
+}
 
 export const ALL_NEWS: NewsItem[] = [...newsFromFiles(mods), ...NEWS]

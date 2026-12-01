@@ -746,7 +746,7 @@
   ],
   "whats-new.spec.ts": [
    "renderer/src/web/woke/dock/",
-   "renderer/src/web/woke/tab-bar/news.ts"
+   "renderer/src/web/woke/tab-bar/news.ts", "renderer/src/web/woke/tab-bar/news/"
   ],
   "wickerman-dock.spec.ts": [
    "renderer/src/web/woke/wickerman/"

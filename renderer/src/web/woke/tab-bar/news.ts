@@ -129,8 +129,9 @@ export const NEWS: NewsItem[] = [
 // New lines go in their own file, news/<branch>.ts (export default [ ...lines ]),
 // so two pull requests never edit the same lines of this file and merging one
 // doesn't put the other in conflict. They come first, newest release first.
-// Vite gathers them; outside Vite (the e2e harness in node) import.meta.env is
-// unset and testing/e2e/news-all.ts reads the folder instead.
+// news-files.ts gathers them (import.meta.glob, so the app's main.ts and the
+// unit tests' setup import it; it stays out of this file, which node-side e2e
+// code imports too, and testing/e2e/news-all.ts reads the folder there).
 export function newsFromFiles (mods: Record<string, { default: NewsItem[] }>): NewsItem[] {
   const ver = (s: string) => s.split('.').map(n => n.padStart(6, '0')).join('.')
   return Object.keys(mods).sort()
@@ -139,8 +140,6 @@ export function newsFromFiles (mods: Record<string, { default: NewsItem[] }>): N
     .sort((a, b) => ver(b.n.since).localeCompare(ver(a.n.since)) || a.i - b.i)
     .map(x => x.n)
 }
-const NEWS_FILES = import.meta.env ? import.meta.glob<{ default: NewsItem[] }>('./news/*.ts', { eager: true }) : {}
-NEWS.unshift(...newsFromFiles(NEWS_FILES))
 
 // A line shows for the release it ships in and the next one, then expires.
 // A new league (major.LEAGUE.patch) restarts the count, so the league's first
