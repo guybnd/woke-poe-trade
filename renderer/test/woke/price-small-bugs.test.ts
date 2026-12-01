@@ -18,11 +18,12 @@ vi.mock('@/web/Config', () => ({
 
 /* eslint-disable import/first */
 import { createPresets } from '@/web/price-check/filters/create-presets'
-import { clearTradeCache, requestTradeResultList } from '@/web/price-check/trade/pathofexile-trade'
+import { clearTradeCache, createTradeRequest, requestTradeResultList } from '@/web/price-check/trade/pathofexile-trade'
 import { RATE_LIMIT_RULES } from '@/web/price-check/trade/common'
 import { Cache } from '@/web/price-check/trade/Cache'
 import { DEFAULT_SEED, pickCandidates } from '@/web/woke/price-insight/drivers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
+import { roundRoll } from '@/web/price-check/filters/util'
 /* eslint-enable import/first */
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
@@ -39,6 +40,31 @@ describe('price check filters', () => {
     const candidates = pickCandidates(statsFor('items/rare-ring.txt'), DEFAULT_SEED)
     const life = candidates.find(c => c.statRef === '+# total maximum Life')
     expect(life?.score).toBeGreaterThan(10)
+  })
+
+  // Bug hunt (Dec 2026): Math.trunc(1.15 * 100) is 114, so 1.15 showed as 1.14.
+  it('rounds a two-decimal roll to itself', () => {
+    for (const v of [1.15, 1.13, 1.16, 0.57, 2.07, -1.15]) expect(roundRoll(v, true)).toBe(v)
+    expect(roundRoll(1.159, true)).toBe(1.15)
+    expect(roundRoll(12.9, true)).toBe(12)
+    // A real PoE 1 sword at 1.15 attacks per second.
+    const text = fixture('items/rare-fractured.txt').replace('Attacks per Second: 1.50', 'Attacks per Second: 1.15')
+    const { presets, active } = createPresets(parseItem(text), OPTS)
+    const aps = (presets.find(p => p.id === active)!.stats as StatFilter[]).find(f => f.statRef === 'Attacks per Second: #')!
+    expect(aps.roll!.value).toBe(1.15)
+    expect(aps.roll!.default.min).toBeLessThanOrEqual(1.15)
+  })
+
+  it('a PoE 1 fractured item searches its fractured mod, not a fractured-item flag', () => {
+    const { presets, active } = createPresets(parseItem(fixture('items/rare-fractured.txt')), OPTS)
+    const preset = presets.find(p => p.id === active)!
+    expect(preset.filters.fractured).toBeUndefined()
+    const req = createTradeRequest(preset.filters, preset.stats)
+    expect(req.query.filters.misc_filters?.filters.fractured_item).toBeUndefined()
+    // An unfractured craftable rare still says "not fractured".
+    const ring = createPresets(parseItem(fixture('items/rare-ring.txt')), OPTS)
+    const ringPreset = ring.presets.find(p => p.id === ring.active)!
+    expect(createTradeRequest(ringPreset.filters, ringPreset.stats).query.filters.misc_filters?.filters.fractured_item).toEqual({ option: 'false' })
   })
 
   it('leave a perfect armour base unticked on a unique', () => {

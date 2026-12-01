@@ -88,7 +88,7 @@ describe('PoE 2 price check rows', () => {
   })
 
   it('no default range starts above or ends below its value', () => {
-    for (const file of ['RareSpear.txt', 'RareFlail.txt', 'RareTalisman.txt', 'RareFocus.txt', 'RareBuckler.txt', 'RareBucklerRunicWard.txt', 'RareRingResLife.txt', 'HighDamageRareItem.txt', 'ArmourHighValueRareItem.txt', 'UniqueRelic.txt', 'MagicRelic.txt']) {
+    for (const file of ['RareSpear.txt', 'RareFlail.txt', 'RareTalisman.txt', 'RareFocus.txt', 'RareBuckler.txt', 'RareBucklerRunicWard.txt', 'RareRingResLife.txt', 'HighDamageRareItem.txt', 'ArmourHighValueRareItem.txt', 'UniqueRelic.txt', 'MagicRelic.txt', 'FracturedItem.txt', 'FracturedItemNoModMarked.txt']) {
       for (const s of rowsOf(file).stats) {
         const r = s.roll
         if (!r || typeof r.value !== 'number') continue
@@ -225,6 +225,46 @@ describe('PoE 2 price check rows', () => {
     // The weapon's own rune-raised physical damage sits inside its bounds too.
     const pdps = row(rowsOf('BowThreeAugments.txt').stats, 'item.physical_dps')!
     expect(pdps.roll!.min).toBeLessThanOrEqual(pdps.roll!.value)
+  })
+
+  // Bug hunt (Dec 2026): 1.15 attacks per second read as 1.14 (float truncation),
+  // under its own default min.
+  it('attacks per second keeps its value: 1.15 is 1.15', () => {
+    const aps = row(rowsOf('FracturedItem.txt').stats, 'item.aps')!
+    expect(aps.roll!.value).toBe(1.15)
+  })
+
+  it('a mod marked " (fractured)" leads the search as the fractured mod', () => {
+    const { stats } = rowsOf('FracturedItem.txt')
+    const lead = stats.filter(s => s.fracLead)
+    expect(lead.map(s => s.tradeId[0])).toEqual(['fractured.stat_1940865751'])
+    expect(lead[0].disabled).toBe(false)
+    const req = requestOf('FracturedItem.txt')
+    const on = req.query.stats.flatMap(g => g.filters).filter(f => !(f as { disabled?: boolean }).disabled)
+    expect(on.map(f => f.id)).toEqual(['fractured.stat_1940865751'])
+  })
+
+  it('a fractured item with no mod marked searches fractured items', () => {
+    const req = requestOf('FracturedItemNoModMarked.txt')
+    expect(req.query.filters!.misc_filters.filters.fractured_item).toEqual({ option: 'true' })
+    // The marked copy searches its fractured mod instead; a plain rare asks nothing.
+    expect(requestOf('FracturedItem.txt').query.filters!.misc_filters?.filters.fractured_item).toBeUndefined()
+    expect(requestOf('RareSpear.txt').query.filters!.misc_filters?.filters.fractured_item).toBeUndefined()
+  })
+
+  it("Pricier's floor reaches a waystone's search, which starts on any currency", () => {
+    for (const file of ['WaystoneMagic.txt', 'RareWaystoneT15Corrupted.txt', 'Logbook.txt']) {
+      const { preset, stats } = rowsOf(file)
+      expect(preset.filters.trade.currency, file).toBe('chaos_divine')
+      const plain = toPoe2Request(createTradeRequest(preset.filters, stats)) as unknown as Req
+      expect(plain.query.filters!.trade_filters?.filters.price, file).toBeUndefined()
+      // As loadPricier (TradeListing.vue) sets it.
+      const request = createTradeRequest(preset.filters, stats)
+      const price = (request.query.filters.trade_filters ??= { filters: {} }).filters
+      price.price = { ...price.price, min: 12 } as typeof price.price
+      const req = toPoe2Request(request) as unknown as Req
+      expect(req.query.filters!.trade_filters.filters.price, file).toEqual({ min: 12 })
+    }
   })
 
   it('PoE 2 data has no null trade ids', () => {
