@@ -110,7 +110,7 @@ function waystoneSection (f: WaystoneFamily, rated: Record<string, ModRating>): 
 function tabletSection (m: TabletMod, rated: Record<string, ModRating>): LookupSection {
   const r = rated[familyKey(m)]
   return {
-    label: `${m.name} · ${m.kind === 'P' ? 'Prefix' : 'Suffix'}`,
+    label: [m.name, m.kind === 'P' ? 'Prefix' : 'Suffix'].filter(Boolean).join(' · '),
     text: [
       ...m.lines,
       ...(m.rolls.length ? [`Rolls ${rollText(m.rolls)}`] : []),
@@ -208,7 +208,7 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
       return [waystoneCard('poe2-waystone:desecrated', 'Desecrated waystone mods', mods, ctx)]
     }
     // A tablet mod by its own name ("Collector's", "of the Cartographer").
-    const byName = data.tablet.filter(m => m.name.toLowerCase() === q || (asked && matchRank(m.name, q.replace(MOD_WORDS, '').trim()) === 0))
+    const byName = data.tablet.filter(m => m.name && (m.name.toLowerCase() === q || (asked && matchRank(m.name, q.replace(MOD_WORDS, '').trim()) === 0)))
     const out: LookupCard[] = []
     if (byName.length) out.push(...byName.slice(0, MAX_CARDS).map(m => tabletCard(`poe2-tablet-name:${m.name}:${familyKey(m)}`, `Tablet mod: ${m.name}`, [m], ctx)))
     // By the mod's text: needs "waystone" or "mod" so plain searches stay clean.

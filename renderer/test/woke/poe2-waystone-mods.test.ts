@@ -203,4 +203,20 @@ describe('bug hunt fixes', () => {
       expect(stashMatch(res.text, shown), `${m.lines.join(' / ')}: ${res.text}`).toBe(false)
     }
   })
+
+  it('gives Temple tablet mods no name rather than poe2db\'s internal id', async () => {
+    const { tabletTip } = await import('@/web/woke/map-mods/poe2/mod-tips')
+    const { waystoneLookup } = await import('@/web/woke/map-mods/poe2/search')
+    expect(data.tablet.filter(m => /[a-z][A-Z]/.test(m.name) && !/\s/.test(m.name)).map(m => m.name)).toEqual([])
+    const beacon = data.tablet.find(m => m.lines[0] === '#% increased Pack Size for Monsters around Vaal Beacons in Map')!
+    expect(beacon.name).toBe('')
+    expect(tabletTip(beacon).head).toBe('Tablet suffix')
+    expect(tabletTip(data.tablet.find(m => m.name === 'Collector\'s')!).head).toBe('Tablet prefix "Collector\'s"')
+    // Ctrl+Space: the mod's own section, with no empty name before its kind.
+    const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as unknown as LookupContext
+    const temple = waystoneLookup(data)('temple tablet mods', ctx)
+    const labels = temple[0].sections.map(s => s.label)
+    expect(labels).toContain('Suffix')
+    expect(labels.every(l => l && !l.startsWith(' '))).toBe(true)
+  })
 })

@@ -154,6 +154,10 @@ const waystoneMods = [
   ...families(waystoneRows(waystones, 'DesecratedWaystoneMods'), 'desecrated')
 ]
 
+// poe2db names some Temple tablet mods by their internal id
+// ("TowerIncursionPackSize"): those have no name in game, so none here.
+const modName = name => /[a-z][A-Z]/.test(name) && !/\s/.test(name) ? '' : name
+
 // Tablet mods: the shared ones roll on every tablet ("default" spawn tag),
 // the rest only on their own type.
 const tabletMods = new Map()
@@ -166,7 +170,7 @@ for (const type of TABLETS) {
     const own = m.spawn_no.some(t => t.startsWith('tower_augment_'))
     let mod = tabletMods.get(key)
     if (!mod) {
-      mod = { lines: lines.map(l => l.text), kind: m.ModGenerationTypeID === '2' ? 'S' : 'P', name: m.Name, rolls: lines.flatMap(l => l.rolls), tablets: own ? [] : null }
+      mod = { lines: lines.map(l => l.text), kind: m.ModGenerationTypeID === '2' ? 'S' : 'P', name: modName(m.Name), rolls: lines.flatMap(l => l.rolls), tablets: own ? [] : null }
       tabletMods.set(key, mod)
     }
     if (own && mod.tablets && !mod.tablets.includes(type)) mod.tablets.push(type)
