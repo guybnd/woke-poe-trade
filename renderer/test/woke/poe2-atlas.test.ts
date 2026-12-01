@@ -1,0 +1,46 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { asksForAtlas, atlasLookup, atlasProgress, tierOf } from '@/web/woke/search/poe2/atlas-progress'
+import type { AtlasArea, AtlasMap } from '@/web/woke/search/poe2/atlas-progress'
+import type { LookupContext } from '@/web/woke/search/lookups/types'
+
+const areas = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/areas.json'), 'utf8')).areas as Record<string, AtlasArea>
+const towers = Object.values(areas).filter(a => a.tower && a.kind === 'map').map(a => a.name)
+const ctx: LookupContext = { price: () => null, items: [], tools: new Set(), divine: null, now: 0, league: null }
+const map = (key: string, name: string, areaLevel: number, league = 'Dawn', enteredAt = 1): AtlasMap => ({ key, name, areaLevel, league, enteredAt })
+const maps = [
+  map('MapAlpineRidge:1', 'Alpine Ridge', 79),
+  map('MapAlpineRidge:2', 'Alpine Ridge', 80),
+  map('MapBluff:3', 'Bluff', 70),
+  map('MapSwampTower:4', 'Sinking Spire', 72),
+  map('MapBluff:9', 'Bluff', 75, 'Standard')
+]
+
+describe('PoE 2 atlas progress', () => {
+  it('reads waystone tiers from area level', () => {
+    expect([tierOf(65), tierOf(80), tierOf(64), tierOf(81)]).toEqual([1, 16, null, null])
+  })
+  it("counts this league's maps, towers and tiers", () => {
+    const p = atlasProgress(maps, 'Dawn', id => areas[id], towers)
+    expect(p.maps).toBe(4)
+    expect(p.distinct).toBe(3)
+    expect(p.topTier).toBe(16)
+    expect(p.byTier[0]).toEqual({ tier: 16, maps: 1 })
+    expect(p.towers).toEqual(['Alpine Ridge', 'Bluff', 'Sinking Spire'])
+    expect(p.towerRuns).toBe(4)
+    expect(p.towersLeft).not.toContain('Bluff')
+    expect(p.towersLeft.length).toBeGreaterThan(0)
+  })
+  it('"atlas" and "towers" answer; a card says when nothing is logged', () => {
+    expect(asksForAtlas('atla')).toBe(true)
+    expect(asksForAtlas('tower')).toBe(true)
+    expect(asksForAtlas('alpine')).toBe(false)
+    const p = atlasProgress(maps, 'Dawn', id => areas[id], towers)
+    const [card] = atlasLookup(p, 'Dawn')('atlas', ctx)
+    expect(card.sub).toMatch(/^4 maps · top tier 16 · 3 towers/)
+    const empty = atlasProgress([], 'Dawn', id => areas[id], towers)
+    expect(atlasLookup(empty, 'Dawn')('atlas', ctx)[0].sections[0].text![0]).toMatch(/No maps logged in Dawn/)
+    expect(atlasLookup(null, 'Dawn')('atlas', ctx)).toEqual([])
+  })
+})
