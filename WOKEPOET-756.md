@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-756
 title: 'Untangle Session story, Net worth and Session analytics'
-status: Todo
+status: In Progress
 priority: Low
 effort: M
 assignee: unassigned
 tags:
   - refactor
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -35,6 +35,21 @@ history:
     date: '2026-11-29T14:42:19.351Z'
     selfAttested: true
     id: c-2026-11-29t14-42-19-351z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-01T16:46:04.829Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-01t16-46-04-829z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-01T16:46:04.829Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-01T16:46:04.829Z'
+  expiresAt: '2026-12-01T17:16:04.829Z'
 ---
 Later cleanup Guy asked for (2026-11-29). WOKEPOET-755 only fixed the Runs count (Client.txt via run-time.ts, max with map history).
 
