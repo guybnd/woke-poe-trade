@@ -220,7 +220,7 @@ import { isHiddenByGame } from '../modules'
 import type { LootFilterWidget } from '../loot-filter/widget'
 import type { BuildRuleSwitches } from '../loot-filter/build-rules'
 import type { Poe2LootState } from '../loot-filter/poe2/edits'
-import { BUILD2_ROWS } from '../loot-filter/poe2/build-rules2'
+import type { Build2Key } from '../loot-filter/poe2/build-rules2'
 import BuildCosts from './BuildCosts.vue'
 import BuildTrades from './BuildTrades.vue'
 import CharacterTab from './CharacterTab.vue'
@@ -595,6 +595,12 @@ const filterWidget = computed(() => {
 })
 // PoE 2's switches, kept with its own filter settings (no gem or link rules).
 const poe2Rules = computed(() => poe2 ? (filterWidget.value as (LootFilterWidget & { poe2Loot?: Poe2LootState }) | undefined)?.poe2Loot?.buildRules : undefined)
+// PoE 2 has no gem or link rules: gems drop uncut, sockets have no colours.
+const BUILD2_ROWS: Array<{ key: Build2Key, label: string }> = [
+  { key: 'uniques', label: 'My uniques' },
+  { key: 'bases', label: 'My rare bases' },
+  { key: 'hideWeapons', label: 'Hide other weapon types while levelling' }
+]
 const FILTER_ROWS: Array<{ key: keyof BuildRuleSwitches, label: string }> = [
   { key: 'gems', label: 'Show my gems while levelling' },
   { key: 'links', label: 'Linked items in my colours while levelling' },

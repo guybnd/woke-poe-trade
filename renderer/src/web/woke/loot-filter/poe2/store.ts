@@ -7,7 +7,8 @@ import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
 import { parseFilter, serializeFilter } from '../parse'
 import { insertBuildBlocks } from '../build-rules'
-import { buildRuleBlocks2, useBuildRuleInput2 } from './build-rules2'
+import { buildRuleBlocks2 } from './build-rules2'
+import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
 import { applyEdits2, editCount, editsSig, header2 } from './edits'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
@@ -26,7 +27,7 @@ const stem = (name: string) => name.replace(/\.filter$/i, '')
 // held outside town and hideout.
 export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
 
-export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false })) {
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -34,9 +35,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   const source = shallowRef<FilterDoc | null>(null)
   // Rules from the active PoB build go first, as in PoE 1 (the editor's
   // sections leave them out: they're set in PoB builds › Filter).
-  const buildInput = useBuildRuleInput2()
-  const buildBlocks = computed(() => buildRuleBlocks2(buildInput.value, state().buildRules))
-  const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([buildInput.value, state().buildRules]) : '')
+  const buildBlocks = computed(() => buildRuleBlocks2(build(), state().buildRules))
+  const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([build(), state().buildRules]) : '')
   const doc = computed<FilterDoc | null>(() => {
     if (!source.value) return null
     const d = applyEdits2(source.value, state())

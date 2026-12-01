@@ -1,11 +1,7 @@
 // Rules made from the active PoB 2 build, at the top of the PoE 2 filter: the
 // same rules as PoE 1's (build-rules.ts) less the two PoE 2 has no use for.
 // Gems drop uncut there, never by name, and sockets have no colours or links.
-import { computed } from 'vue'
-import type { ComputedRef } from 'vue'
 import { ITEM_BY_REF } from '@/assets/data'
-import { useActiveBuild } from '../../pob-builds/active'
-import { buildFacts } from '../../pob-builds/build-model'
 import { buildRuleBlocks } from '../build-rules'
 import type { BuildRuleGame, BuildRuleInput, BuildRuleSwitches } from '../build-rules'
 import type { FilterBlock } from '../parse'
@@ -14,12 +10,6 @@ export type Build2Key = 'uniques' | 'bases' | 'hideWeapons'
 export type Build2Switches = Record<Build2Key, boolean>
 
 export const DEFAULT_BUILD2: Build2Switches = { uniques: true, bases: false, hideWeapons: false }
-
-export const BUILD2_ROWS: Array<{ key: Build2Key, label: string }> = [
-  { key: 'uniques', label: 'My uniques' },
-  { key: 'bases', label: 'My rare bases' },
-  { key: 'hideWeapons', label: 'Hide other weapon types while levelling' }
-]
 
 // Waystones start at area level 65: below it you are in the campaign.
 export const LEVELLING_BELOW2 = 65
@@ -67,23 +57,4 @@ export function buildRuleBlocks2 (input: BuildRuleInput | null, on: Build2Switch
   if (!input) return []
   const switches: BuildRuleSwitches = { gems: false, links: false, ...on }
   return buildRuleBlocks({ ...input, gems: [], linkColours: [] }, switches, POE2_BUILD_RULES)
-}
-
-// The active build, boiled down to what the rules need.
-export function useBuildRuleInput2 (): ComputedRef<BuildRuleInput | null> {
-  const build = useActiveBuild()
-  return computed(() => {
-    const d = build.details.value
-    if (!d) return null
-    const facts = buildFacts(d, build.level.value, build.act.value, build.loadout.value)
-    const name = (build.relPath.value ?? '').split('/').pop()!.replace(/\.xml$/i, '')
-    return {
-      buildName: name || d.mainSkill || 'build',
-      gems: [],
-      linkColours: [],
-      uniqueBases: [...new Set(facts.uniques.map(u => u.base).filter(Boolean))],
-      rareBases: facts.bases.map(b => b.base),
-      weaponClasses: weaponClassesOf2(facts.weaponBases)
-    }
-  })
 }

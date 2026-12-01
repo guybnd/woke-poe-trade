@@ -58,6 +58,7 @@ import type { Poe2LootState } from './edits'
 import { itemFacts2 } from './match'
 import type { ItemFacts2 } from './match'
 import { useLoot2 } from './store'
+import { useBuildRuleInput2 } from './build-input2'
 import { activeLoot2, loot2FallbackArea } from './active'
 import { setRuleOpener } from '../open-rule'
 import { LEVEL_NAMES, LEVEL_SHORT } from './levels'
@@ -83,7 +84,9 @@ watch(() => props.config, (c) => {
 })
 
 const state = computed(() => props.config.poe2Loot!)
-const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }))
+// Rules from the active PoB build (PoB builds › Filter) go at the top.
+const buildInput = useBuildRuleInput2()
+const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }), () => buildInput.value)
 activeLoot2.value = store
 onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
 watch(() => props.config.fallbackAreaLevel, (l) => { loot2FallbackArea.value = l }, { immediate: true })

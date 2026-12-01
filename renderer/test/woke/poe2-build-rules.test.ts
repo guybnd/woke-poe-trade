@@ -1,14 +1,11 @@
 // PoB build rules in the PoE 2 loot filter (PoB builds › Filter in PoE 2):
 // real PoE 2 items against NeverSink's PoE 2 filter, and PoE 1's rules as before.
-import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'
 
-vi.mock('@/web/woke/pob-builds/active', () => ({ useActiveBuild: () => ({}) }))
-
-/* eslint-disable import-x/first */
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { insertBuildBlocks, buildRuleBlocks } from '@/web/woke/loot-filter/build-rules'
 import type { BuildRuleInput } from '@/web/woke/loot-filter/build-rules'
@@ -17,7 +14,6 @@ import { buildRuleBlocks2, normalizeBuild2, weaponClassesOf2, WEAPON_CLASSES2 } 
 import { itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
 import { readSections } from '@/web/woke/loot-filter/poe2/sections'
 import { loot2Verdict } from '@/web/woke/loot-filter/poe2/verdict'
-/* eslint-enable import-x/first */
 
 const NS2 = parseFilter(fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8'))
 
@@ -85,7 +81,7 @@ describe('PoE 2 build rules', () => {
 
   it('writes them at the top of the file; off writes nothing', () => {
     const text = serializeFilter(withBuild())
-    expect(text.indexOf('woke: bases of the uniques in your build')).toBeLessThan(text.indexOf('$type->'))
+    expect(text.indexOf('woke: bases of the uniques in your build')).toBeLessThan(text.search(/\$type->(?!woke)/))
     expect(serializeFilter(withBuild({ uniques: false, bases: false, hideWeapons: false }))).toBe(serializeFilter(NS2))
   })
 

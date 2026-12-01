@@ -408,6 +408,7 @@
    "main/src/woke/pob-launch.ts",
    "main/src/woke/pob-parse.ts",
    "renderer/src/assets/data/poe2/passive-tree.ts",
+   "renderer/src/web/woke/loot-filter/poe2/build-rules2.ts",
    "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/trade-searches/game-list.ts",

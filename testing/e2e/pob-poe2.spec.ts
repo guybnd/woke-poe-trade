@@ -61,8 +61,6 @@ test("the Filter tab sets PoE 2's build rules: no gem or link rows", async ({ ov
   const detail = await openBuild(overlay, [{
     wmType: 'woke-loot-filter',
     wmFlags: ['invisible-on-blur'],
-    sampleHotkey: 'Alt + F',
-    editorHotkey: 'Alt + Shift + F',
     poe2Loot: { buildRules: { uniques: true, bases: false, hideWeapons: false } }
   }])
   await detail.getByRole('tab', { name: 'Filter' }).click()
