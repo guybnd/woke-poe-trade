@@ -126,6 +126,12 @@ describe('Ctrl+Space', () => {
     expect(breach[0].sections[0].text!.join(' ')).toContain('Breach Tablet only')
     expect(look("collector's", ctx)[0].name).toBe("Tablet mod: Collector's")
     expect(look('desecrated waystone mods', ctx)[0].sections.length).toBeGreaterThan(10)
+    // The Planner: its mods for a reward, with the stash search to copy.
+    const plan = look('waystone planner pack', ctx)
+    expect(plan[0].name).toBe('Waystone planner: Pack Size')
+    expect(plan[0].sub).toMatch(/^At least 2 of \d+ ticked mods$/)
+    expect(plan[0].actions[0]).toMatchObject({ label: 'Copy stash search' })
+    expect(look('waystone planner', ctx)[0].name).toBe('Waystone planner: Item Rarity')
     // Plain searches stay clean.
     expect(look('chaos orb', ctx)).toEqual([])
     expect(look('fire', ctx)).toEqual([])

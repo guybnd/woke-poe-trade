@@ -37,7 +37,7 @@
 		<PlayerStat stat="ReqStr" value="65"/>
 		<PlayerStat stat="Dex" value="70"/>
 		<PlayerStat stat="ReqDex" value="62"/>
-		<PlayerStat stat="Int" value="178"/>
+		<PlayerStat stat="Int" value="140"/>
 		<PlayerStat stat="ReqInt" value="150"/>
 		<PlayerStat stat="Devotion" value="0"/>
 		<PlayerStat stat="Tribute" value="0"/>
@@ -91,8 +91,8 @@
 		<PlayerStat stat="EffectiveSpellSuppressionChance" value="0"/>
 		<PlayerStat stat="FireResist" value="75"/>
 		<PlayerStat stat="FireResistOverCap" value="17"/>
-		<PlayerStat stat="ColdResist" value="75"/>
-		<PlayerStat stat="ColdResistOverCap" value="9"/>
+		<PlayerStat stat="ColdResist" value="68"/>
+		<PlayerStat stat="ColdResistOverCap" value="0"/>
 		<PlayerStat stat="LightningResist" value="75"/>
 		<PlayerStat stat="LightningResistOverCap" value="33"/>
 		<PlayerStat stat="ChaosResist" value="74"/>
