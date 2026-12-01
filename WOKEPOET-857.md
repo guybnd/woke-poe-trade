@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-857
 title: 'Filter coverage: CI check every game item hits a rule + weekly NeverSink diff'
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -31,7 +31,28 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-01T10:34:28.524Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1345: filter-coverage.test.ts (every PoE 1 item reaches our
+      rules, never the pink catch-all; ~4 s), Wombgift/Forbidden Tome class fix,
+      weekly neversink-diff.yml (NS latest vs ours with poe.ninja prices → job
+      summary + one review issue, never applied).
+    date: '2026-12-01T10:47:48.302Z'
+    completionComment: true
+    id: c-2026-12-01t10-47-48-302z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T10:47:48.302Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T10:47:51.459Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1345'
 needsAction: null
+reviewState: null
 ---
 > **TL;DR** Guy picked C: (A) a CI test that every PoE 1 base/item in the game data reaches one of our rules, not the pink catch-all; (B) a weekly job diffing NeverSink's latest filter against ours (items NS shows loud that we hide, and the reverse) into a review list.
