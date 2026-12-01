@@ -190,6 +190,12 @@ describe('claude link in PoE 2', () => {
     expect(await run('status')).toMatchObject({ game: 'Path of Exile 2', league: 'Rise of the Abyssal' })
   })
 
+  it('keeps PoE 2 checks out of PoE 1\'s tools', async () => {
+    const run1 = async (name: string) => await buildTools(deps()).find(t => t.name === name)!.run({}) as any
+    expect((await run1('price_checks')).checks.map((c: any) => c.label)).toEqual(['PoE 1 newest', 'PoE 1 Standard'])
+    expect((await run1('last_item')).lastPriceCheck.label).toBe('PoE 1 newest')
+  })
+
   it('reads PoE 2 prices in its own league, with exalts', async () => {
     const asked: unknown[] = []
     const items = [{ type: 'Currency', name: 'Exalted Orb', variant: '', chaos: 0.01 }, { type: 'Currency', name: 'Divine Orb', variant: '', chaos: 2.5 }]

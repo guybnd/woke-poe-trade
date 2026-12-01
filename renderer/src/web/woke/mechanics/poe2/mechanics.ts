@@ -1,7 +1,8 @@
 // League mechanics in PoE 2: its own mechanics, priced from poe.ninja's PoE 2
 // categories (background/poe2/ninja.ts: Breach, Delirium, Ritual, Expedition,
 // Abyss, Fragments), the zones and NPCs PoE 2's Client.txt logs for them, and
-// the settings guide. Loads as its own chunk, only in PoE 2. Every area id,
+// the settings guide. poe.ninja's "Fragments" reads back as PoE 1's Fragment
+// type (market/types.ts typeForSlug), so the groups ask for Fragment. Loads as its own chunk, only in PoE 2. Every area id,
 // speaker and item name here was checked against a real PoE 2 Client.txt and
 // poe.ninja's PoE 2 lists (2026-12-01, Forbidden Rites).
 import type { Mechanic } from '../data'
@@ -15,7 +16,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     icon: 'fas fa-hand-paper',
     groups: [
       { label: 'Catalysts', types: ['Breach'], match: /Catalyst$/, limit: 12 },
-      { label: 'Splinters and Breachstones', types: ['Breach', 'Fragments'], match: /^Breach Splinter$|^Breachstone$|^Breachlord Sac$|^Xesht's Reliquary Key$/ }
+      { label: 'Splinters and Breachstones', types: ['Breach', 'Fragment'], match: /^Breach Splinter$|^Breachstone$|^Breachlord Sac$|^Xesht's Reliquary Key$/ }
     ],
     tips: [
       'Refined catalysts are worth many times the plain ones: pick those up first.',
@@ -30,7 +31,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     icon: 'fas fa-cloud',
     groups: [
       { label: 'Liquid emotions', types: ['Delirium'], limit: 12 },
-      { label: 'Simulacrum', types: ['Fragments'], match: /^Simulacrum( Splinter)?$/ }
+      { label: 'Simulacrum', types: ['Fragment'], match: /^Simulacrum( Splinter)?$/ }
     ],
     tips: [
       'Ancient and Potent emotions are where the value is: the Diluted ones are nearly worthless.',
@@ -45,7 +46,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     icon: 'fas fa-skull',
     groups: [
       { label: 'Omens', types: ['Ritual'], match: /^Omen of /, limit: 12 },
-      { label: 'The King in the Mists', types: ['Ritual', 'Fragments'], match: /King$|^Ritualistic Reliquary Key$/ }
+      { label: 'The King in the Mists', types: ['Ritual', 'Fragment'], match: /King$|^Ritualistic Reliquary Key$/ }
     ],
     tips: [
       'Defer cheap rewards so expensive omens show up again on later altars.'
@@ -60,7 +61,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     groups: [
       { label: 'Logbooks and sagas', types: ['Expedition'], match: /Logbook|Saga$/ },
       { label: 'Flux', types: ['Expedition'], match: /Flux/, limit: 12 },
-      { label: 'Boss key', types: ['Fragments'], match: /^Olroth's Reliquary Key$/ }
+      { label: 'Boss key', types: ['Fragment'], match: /^Olroth's Reliquary Key$/ }
     ],
     tips: [
       'Logbooks are worth running or selling: the sagas drop from their bosses.'
@@ -75,7 +76,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     groups: [
       { label: 'Bones', types: ['Abyss'], match: /Jawbone|Rib|Collarbone|Cranium/, limit: 12 },
       { label: 'Gazes', types: ['Abyss'], match: /Gaze$/ },
-      { label: 'Kulemak', types: ['Fragments'], match: /^Kulemak's Invitation$/ }
+      { label: 'Kulemak', types: ['Fragment'], match: /^Kulemak's Invitation$/ }
     ],
     tips: [
       'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
@@ -88,8 +89,8 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'TRL',
     icon: 'fas fa-dungeon',
     groups: [
-      { label: 'Trial of Chaos', types: ['Fragments'], match: /Fate$|^The Trialmaster's Reliquary Key$/ },
-      { label: 'Trial of the Sekhemas', types: ['Fragments'], match: /Crisis Fragment$|^Azmeri Reliquary Key$|^Twilight Reliquary Key$/ }
+      { label: 'Trial of Chaos', types: ['Fragment'], match: /Fate$|^The Trialmaster's Reliquary Key$/ },
+      { label: 'Trial of the Sekhemas', types: ['Fragment'], match: /Crisis Fragment$|^Azmeri Reliquary Key$|^Twilight Reliquary Key$/ }
     ],
     tips: [
       'Fates open the Trial of Chaos, Crisis fragments the Trial of the Sekhemas: price them before running or selling.'

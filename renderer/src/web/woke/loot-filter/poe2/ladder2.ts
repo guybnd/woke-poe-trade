@@ -32,10 +32,14 @@ export function normalizeAuto2 (raw: unknown): StrictnessAuto {
   }
 }
 
+// A map's area level as a waystone tier, 1 to 16: corrupted and Delirium maps
+// above area level 80 are still tier 16.
+export const tierOfLevel = (level: number): number => poe2TierOf(level) ?? (level < TIER_1_LEVEL ? 1 : 16)
+
 // "T1-T10", "T11-T15", "T16+" for the ladder's step i (sorted by tier).
 export function tierBand (ladder: LadderStep[], i: number): string {
   const sorted = [...ladder].sort((a, b) => a.from - b.from)
-  const tier = (level: number) => poe2TierOf(level) ?? (level < TIER_1_LEVEL ? 1 : 16)
+  const tier = tierOfLevel
   const from = tier(sorted[i].from)
   const next = sorted[i + 1]
   if (!next) return `T${from}+`

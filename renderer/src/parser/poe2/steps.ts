@@ -24,12 +24,25 @@ const LINE_MARKS = [' (desecrated)', ' (fractured)']
 // markModOrigins gives it its own look.
 const ORIGIN_HEADER = /^\{ (?:Desecrated|Crafted) (Prefix|Suffix) Modifier/
 
+// A mod line marked " (fractured)" turns its header into the "{ Fractured
+// Prefix Modifier ..." one the advanced view writes for some fractured mods,
+// so the mod reads as fractured (the mark alone was dropped and the mod read as
+// a plain explicit, and the item's fractured search had no fractured row).
+const PLAIN_HEADER = /^\{ (Prefix|Suffix) Modifier/
+const FRACTURED_MARK = ' (fractured)'
+
 export function prepare (sections: string[][]) {
   for (const section of sections) {
+    let header = -1
     for (let i = 0; i < section.length; i++) {
+      if (section[i].startsWith('{ ')) header = i
       const mark = LINE_MARKS.find(m => section[i].endsWith(m))
-      if (mark) section[i] = section[i].slice(0, -mark.length)
-      else section[i] = section[i].replace(ORIGIN_HEADER, '{ $1 Modifier')
+      if (mark) {
+        section[i] = section[i].slice(0, -mark.length)
+        if (mark === FRACTURED_MARK && header >= 0) {
+          section[header] = section[header].replace(PLAIN_HEADER, '{ Fractured $1 Modifier')
+        }
+      } else section[i] = section[i].replace(ORIGIN_HEADER, '{ $1 Modifier')
     }
   }
 }

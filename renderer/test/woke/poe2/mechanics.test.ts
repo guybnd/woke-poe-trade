@@ -7,12 +7,16 @@ import { MECHANICS, gameMechanics, mechanicForZone, priceGroup } from '@/web/wok
 import { NPC_MECHANIC, mechanicForSpeaker, setNpcMechanics, zoneTracker } from '@/web/woke/mechanics/zone'
 import type { PriceItem } from '@/web/woke/market/types'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
+import { slugForType, typeForSlug } from '@/web/woke/market/types'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => undefined }))
 vi.mock('@/web/background/IPC', () => ({ Host: { onEvent: () => {} }, MainProcess: { onEvent: () => {} } }))
 vi.mock('@/web/background/Prices', () => ({ usePoeninja: () => ({ updatedAt: { value: null } }) }))
+vi.mock('@/assets/data', async (orig) => ({ ...await orig<object>(), isPoe2Data: () => true }))
 
-const item = (type: string, name: string, chaos: number): PriceItem => ({ type, name, variant: '', chaos })
+// Each row filed the way the Market reads it back: poe.ninja's PoE 2 category
+// (background/poe2/ninja.ts) through its slug, so "Fragments" lands in Fragment.
+const item = (ninjaType: string, name: string, chaos: number): PriceItem => ({ type: typeForSlug(slugForType(ninjaType)) ?? ninjaType, name, variant: '', chaos })
 // Names as poe.ninja's PoE 2 lists had them (2026-12-01).
 const ITEMS: PriceItem[] = [
   item('Breach', 'Refined Sibilant Catalyst', 2000), item('Breach', 'Xoph\'s Catalyst', 20), item('Breach', 'Breach Splinter', 1), item('Breach', 'Breachstone', 600),
@@ -66,6 +70,7 @@ describe('PoE 2 league mechanics', () => {
       for (const g of m.groups) expect(priceGroup(g, ITEMS).length, `${m.id}: ${g.label}`).toBeGreaterThan(0)
       expect(POE2_GUIDE[m.id], m.id).toBeDefined()
     }
+    expect(item('Fragments', 'Simulacrum', 1).type).toBe('Fragment')
     const breach = POE2_MECHANICS.find(m => m.id === 'breach')!
     expect(priceGroup(breach.groups[0], ITEMS).map(r => r.item.name)).toEqual(['Refined Sibilant Catalyst', 'Xoph\'s Catalyst'])
   })

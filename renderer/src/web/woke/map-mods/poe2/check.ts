@@ -64,7 +64,8 @@ export function checkPoe2Item (text: string, data: WaystoneData, state: Poe2MapM
       const m = NUMBER_LINE[k].exec(clean)
       if (m) numbers[k] = Number(m[1])
     }
-    for (const k of WAYSTONE_MINS) {
+    // Minimums apply to Waystones to run only, as the stash search's.
+    for (const k of state.waystone.highlight === 'bad' ? [] : WAYSTONE_MINS) {
       const need = state.waystone.mins[k]
       if (need && need > 0) mins.push({ key: k, need, value: numbers[k], met: numbers[k] >= need })
     }

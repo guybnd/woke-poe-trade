@@ -15,7 +15,7 @@ export function waystoneTip (f: WaystoneFamily): ModLine {
 
 export function tabletTip (t: TabletMod): ModLine {
   return {
-    head: `Tablet ${t.kind === 'P' ? 'prefix' : 'suffix'} "${t.name}"`,
+    head: `Tablet ${t.kind === 'P' ? 'prefix' : 'suffix'}${t.name ? ` "${t.name}"` : ''}`,
     text: t.lines,
     notes: [t.rolls.length ? `Rolls ${rollText(t.rolls)}` : null, t.tablets ? `${t.tablets.join(', ')} Tablet only` : 'Every tablet type']
   }

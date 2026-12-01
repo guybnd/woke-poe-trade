@@ -6,7 +6,7 @@ import { cloneDoc } from '../parse'
 import type { FilterBlock, FilterDoc } from '../parse'
 import { LEVELS_COUNT } from './levels'
 import { POE2_CONDITION_KINDS, ruleBlocks } from '../rules'
-import type { OwnRule } from '../rules'
+import type { NameCheck, OwnRule } from '../rules'
 import { insertBuildBlocks } from '../build-rules'
 import { applyStyle, isPatch } from '../edits'
 import type { Colour, StylePatch } from '../edits'
@@ -185,14 +185,36 @@ function baseList (b: FilterBlock) {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
 }
 
+// Blocks with the base names the game doesn't know taken out of their lists
+// (one unknown base fails the whole file); a block left with an empty list
+// goes. The blocks given aren't touched.
+export function knownBasesOnly (blocks: FilterBlock[], known: NameCheck): FilterBlock[] {
+  const out: FilterBlock[] = []
+  for (const b of blocks) {
+    if (!b.conditions.some(c => c.key === 'BaseType' && c.values.some(v => !known('BaseType', v)))) {
+      out.push(b)
+      continue
+    }
+    const conditions = b.conditions.map(c => c.key === 'BaseType' ? { ...c, values: c.values.filter(v => known('BaseType', v)) } : c)
+    if (conditions.some(c => c.key === 'BaseType' && !c.values.length)) continue
+    out.push({ ...b, conditions, dirty: true })
+  }
+  return out
+}
+
 // NeverSink's file with your changes on top. The source doc isn't touched.
 // `under`: blocks that go on top of NeverSink's but under your own rules
 // (the PoB build's rules), as in PoE 1, where your rules win over everything.
 export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
   const doc = cloneDoc(source)
+  const known = poe2NameCheck(source)
   // The Gear page's ranks, before the moves and looks that act on steps.
   applyGearRanks(doc, s.gearRanks, isJewellery)
   for (const m of s.moves) {
+    // A base the game doesn't know (from a share code, or renamed in a
+    // patch) would fail the whole file: it stays out, like a move with no
+    // step to take it.
+    if (!known('BaseType', m.base)) continue
     const group = doc.blocks.filter(b => b.type === m.type && b.tier != null)
     const into = group.filter(b => b.tier === m.to && !b.disabled && baseList(b))
     // A step with no live list of bases (none, or off at this strictness)
@@ -235,7 +257,7 @@ export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] =
   }
   // Your rules on top: the first rule that takes an item wins. One the game
   // couldn't read (an unknown base name fails the whole file) is left out.
-  insertBuildBlocks(doc, under)
+  insertBuildBlocks(doc, knownBasesOnly(under, known))
   // The Flasks and charms page: over NeverSink and your build, under your rules.
   // The Weights page: over NeverSink and your build, under the Charms page.
   if (weightsOn(s.weights)) insertBuildBlocks(doc, weightBlocks(s.weights, weightsInput(doc)))

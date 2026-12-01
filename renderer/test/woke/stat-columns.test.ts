@@ -241,8 +241,8 @@ describe('colours', () => {
 
 describe('showing them', () => {
   it('doesn\'t round yours a second time, which can change it', () => {
-    // 1.15 truncates to 1.14 through float error, in the filter and here alike.
-    const speed = { ...onlyColumn(filter({ value: 1.14 })), dp: true }
+    // 1.15 stays 1.15 (float error once truncated it to 1.14), in the filter and here alike.
+    const speed = { ...onlyColumn(filter({ value: 1.15 })), dp: true }
     expect(statTone(1.15, speed)).toBeNull()
   })
 

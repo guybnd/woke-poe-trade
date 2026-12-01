@@ -102,8 +102,14 @@ export function toPoe2Request (req: TradeRequest): TradeRequest {
     out.type_filters!.filters.category = { ...category, option: CATEGORY_RENAMES[category.option] }
   }
   // PoE 1's "Chaos or Divine" price has no PoE 2 match: any currency instead.
-  const price = out.trade_filters?.filters.price as { option?: string } | undefined
-  if (price?.option === 'chaos_divine') delete out.trade_filters!.filters.price
+  // A floor (Pricier's min) stays: only the option goes.
+  const price = out.trade_filters?.filters.price as { option?: string, min?: number, max?: number } | undefined
+  if (price?.option === 'chaos_divine') {
+    const range = { ...price }
+    delete range.option
+    if (range.min != null || range.max != null) out.trade_filters!.filters.price = range
+    else delete out.trade_filters!.filters.price
+  }
   return { ...req, query: { ...req.query, stats: optionIds(req.query.stats ?? []), filters: out as TradeRequest['query']['filters'] } }
 }
 
