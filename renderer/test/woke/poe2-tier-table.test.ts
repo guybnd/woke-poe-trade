@@ -146,3 +146,32 @@ describe('Ctrl+Space mod tiers in PoE 2', () => {
     expect(lookup('ring', ctx)).toEqual([])
   })
 })
+
+describe('PoE 2 tier label hover', () => {
+  beforeAll(async () => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+    useGameReader(POE2_READER)
+  })
+
+  it('opens the PoE 2 tier table at once over the tier label', async () => {
+    const shown: Array<{ mine?: number, steps?: Array<{ min: number, max: number }> }> = []
+    vi.doMock('@/web/woke/ui/tooltip/tooltip', () => ({ showTipAt: (_el: unknown, c: typeof shown[number]) => { shown.push(c) }, hideTip: () => {} }))
+    const real = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(join(__dirname, '../../public/data', String(url).replace(/^.*data\//, '')), 'utf8')))
+    try {
+      const { useModTipHover } = await import('@/web/woke/price-insight/mod-tip-hover')
+      const { item, stats } = rows('ArmourHighValueRareItem.txt')
+      const filter = row(stats, '# to Strength')
+      const el = { isConnected: true, matches: () => true } as unknown as HTMLElement
+      const h = useModTipHover(() => ({ item, filter }))
+      h.enterNow({ currentTarget: el } as unknown as MouseEvent)
+      await vi.waitFor(() => expect(shown).toHaveLength(1), { timeout: 3000, interval: 10 })
+      expect(shown[0].mine).toBe(1)
+      expect(shown[0].steps![0]).toMatchObject({ min: 31, max: 33 })
+    } finally {
+      vi.stubGlobal('fetch', real)
+      vi.doUnmock('@/web/woke/ui/tooltip/tooltip')
+    }
+  })
+})

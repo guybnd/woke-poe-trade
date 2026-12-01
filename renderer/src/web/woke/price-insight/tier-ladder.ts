@@ -33,11 +33,16 @@ onSharedDataChange(() => { data = null; loading = null })
 export async function tierDataSoon (waitMs = 400): Promise<TierData | null> {
   if (data) return data
   // PoE 2 reads its own tiers (poe2db's), in its own chunk.
-  const job = loading ??= (isPoe2Data() ? import('./poe2/tier-data').then(m => m.loadPoe2TierData()) : loadModTiers())
-    .then(d => { data = d; return d })
-    // A failed read is tried again next time.
-    .catch(() => null)
-    .finally(() => { loading = null })
+  let job = loading
+  if (!job) {
+    const mine: Promise<TierData | null> = (isPoe2Data() ? import('./poe2/tier-data').then(m => m.loadPoe2TierData()) : loadModTiers())
+      // A read a newer download overtook doesn't write its older data.
+      .then(d => { if (loading === mine) data = d; return d })
+      // A failed read is tried again next time.
+      .catch(() => null)
+      .finally(() => { if (loading === mine) loading = null })
+    loading = job = mine
+  }
   return await Promise.race([job, new Promise<null>(resolve => setTimeout(() => resolve(null), waitMs))])
 }
 

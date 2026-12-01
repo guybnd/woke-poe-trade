@@ -49,4 +49,17 @@ describe('mod row tier table hover', () => {
     await flush()
     expect(shown).toHaveLength(0)
   })
+
+  it('moves the table from the tier label onto the text without a gap', async () => {
+    vi.useFakeTimers()
+    const h = useModTipHover(() => ({ item, filter }))
+    h.enterNow(ev)
+    await vi.dynamicImportSettled()
+    await flush()
+    h.leave()
+    h.enter(ev)
+    await vi.dynamicImportSettled()
+    await flush()
+    expect(shown).toHaveLength(2)
+  })
 })

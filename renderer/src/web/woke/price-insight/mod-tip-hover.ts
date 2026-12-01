@@ -33,9 +33,20 @@ export function useModTipHover (get: () => { item?: ParsedItem, filter: StatFilt
   let on = false
   // Each hover gets a number, so a slow answer for an old hover never shows.
   let seq = 0
+  // Leaving waits a tick to hide, so sliding from the tier label onto the text
+  // (or back) moves the table instead of closing it and waiting again.
+  let hiding: ReturnType<typeof setTimeout> | undefined
+  function hideNow () {
+    clearTimeout(hiding)
+    hiding = undefined
+    if (on) { on = false; hideTip() }
+  }
   function open (el: HTMLElement, delay: number) {
     const { item, filter } = get()
-    if (!item || !mayHaveTiers(filter)) return
+    const moving = hiding != null
+    clearTimeout(hiding)
+    hiding = undefined
+    if (!item || !mayHaveTiers(filter)) { hideNow(); return }
     clearTimeout(timer)
     const mine = ++seq
     const run = () => {
@@ -49,7 +60,8 @@ export function useModTipHover (get: () => { item?: ParsedItem, filter: StatFilt
         // No data or a stale chunk after an update: no tooltip, as before.
         .catch(() => {})
     }
-    if (delay > 0) timer = setTimeout(run, delay)
+    // From the tier label onto the text, the table is already up: move it, no gap.
+    if (delay > 0 && !(moving && on)) timer = setTimeout(run, delay)
     else run()
   }
   /** Over the mod's text: after a moment. */
@@ -59,8 +71,10 @@ export function useModTipHover (get: () => { item?: ParsedItem, filter: StatFilt
   function leave () {
     clearTimeout(timer)
     seq++
-    if (on) { on = false; hideTip() }
+    if (!on) return
+    clearTimeout(hiding)
+    hiding = setTimeout(hideNow, 0)
   }
-  onBeforeUnmount(leave)
+  onBeforeUnmount(() => { clearTimeout(timer); seq++; hideNow() })
   return { enter, enterNow, leave }
 }
