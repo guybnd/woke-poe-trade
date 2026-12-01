@@ -27,8 +27,10 @@ const shown = (level: string, areaLevel: number, rarity: string, big = false) =>
 
 describe('exotic bases', () => {
   it('show white, blue and rare up to Very strict at item level 75 and 83', () => {
-    for (const areaLevel of [75, 83]) for (const rarity of ['Normal', 'Magic', 'Rare']) {
-      expect(shown('4-VERY-STRICT', areaLevel, rarity), `${rarity}, area ${areaLevel}`).toBe(1)
+    for (const areaLevel of [75, 83]) {
+      for (const rarity of ['Normal', 'Magic', 'Rare']) {
+        expect(shown('4-VERY-STRICT', areaLevel, rarity), `${rarity}, area ${areaLevel}`).toBe(1)
+      }
     }
     // Item level 68 to 74 counts half: Regular still shows them.
     expect(shown('1-REGULAR', 68, 'Normal')).toBe(1)

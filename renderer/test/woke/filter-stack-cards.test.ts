@@ -13,7 +13,7 @@ import { ownFilter } from '../helpers/own-filter'
 beforeAll(async () => { await loadGameData(); await loadOwnTables() }, 60000)
 
 // Today's poe.ninja prices for them: all under 0.1c.
-const PRICES: Record<string, number> = { 'Divine Orb': 160, 'Chaos Orb': 1, 'Rain of Chaos': 0.09, 'The Catalyst': 0.05, Loyalty: 0.002, "The Flora's Gift": 0.006, "The Saint's Treasure": 0.05, 'Glimmer of Hope': 0.05, 'Jack in the Box': 0.08, 'The Lover': 0.01 }
+const PRICES: Record<string, number> = { 'Divine Orb': 160, 'Chaos Orb': 1, 'Rain of Chaos': 0.09, 'The Catalyst': 0.05, 'Loyalty': 0.002, "The Flora's Gift": 0.006, "The Saint's Treasure": 0.05, 'Glimmer of Hope': 0.05, 'Jack in the Box': 0.08, 'The Lover': 0.01 }
 const lookup: PriceLookup = (_g, base) => PRICES[base] != null ? { chaos: PRICES[base], thin: false } : null
 const card = (name: string) => ({ name, baseType: name, itemClass: 'Divination Cards', rarity: 'Normal', stackSize: 1, areaLevel: 83, influences: [], explicitModNames: [] } as unknown as ItemFacts)
 
