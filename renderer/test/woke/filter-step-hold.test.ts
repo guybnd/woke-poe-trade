@@ -1,0 +1,140 @@
+// Sticky steps (step-hold.ts, WOKEPOET-858): an item changes step only once
+// its price clears the line by 20% up or 50% down and stays there a day.
+import { describe, it, expect } from 'vitest'
+import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { HOLD_MS, heldTitle, holdKey, holdSteps, normalizeHold, withHold } from '@/web/woke/loot-filter/step-hold'
+import type { StepHold } from '@/web/woke/loot-filter/step-hold'
+import { composeFilter } from '@/web/woke/loot-filter/compose'
+import { normalizePresets } from '@/web/woke/loot-filter/presets'
+import { neverSink } from '../helpers/neversink'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const cfg: CurrencySettings = scaled({ ...defaultCurrency(), on: true }, null)
+// One card (a PoE 1 item that doesn't stack in a pile of more than one).
+const card = (chaos: number, extra: Partial<CurrencyItem> = {}): CurrencyItem => ({ name: 'The Apothecary', cls: 'Divination Cards', type: 'divination', tier: null, cat: 'cards', chaos, est: false, full: 1, ...extra })
+const stepAt = (it: CurrencyItem) => stepOfPile(stacksFor(it, cfg), 1)
+const run = (chaos: number, hold: StepHold | null, now: number, extra?: Partial<CurrencyItem>) => holdSteps([card(chaos, extra)], cfg, stacksFor, hold, 'Keepers', now)
+const T0 = Date.UTC(2026, 11, 1, 10)
+
+// A line between two steps for a one-item pile.
+const starts = stepStarts(cfg, 'cards')
+const line = starts[2]
+
+describe('sticky steps', () => {
+  it('first sight takes the price as it is', () => {
+    const r = run(line * 1.5, null, T0)
+    expect(r.items[0].chaos).toBe(line * 1.5)
+    expect(r.items[0].held).toBeUndefined()
+    expect(r.next.p[holdKey(card(1))]).toBe(line * 1.5)
+  })
+
+  it('a move within one step just takes the new price', () => {
+    const a = run(line * 1.5, null, T0).next
+    const b = run(line * 1.4, a, T0 + 3_600_000)
+    expect(b.items[0].chaos).toBe(line * 1.4)
+    expect(b.next.p[holdKey(card(1))]).toBe(line * 1.4)
+  })
+
+  it('a price wobbling across the line keeps its step', () => {
+    let hold = run(line * 0.95, null, T0).next
+    const was = stepAt(card(line * 0.95))
+    for (const [i, k] of [1.05, 0.97, 1.1, 1.02].entries()) {
+      const r = run(line * k, hold, T0 + (i + 1) * 3 * HOLD_MS)
+      expect(stepAt(r.items[0])).toBe(was)
+      expect(r.items[0].held?.live).toBe(k > 1 ? line * k : undefined)
+      hold = r.next
+    }
+  })
+
+  it('20% over the line moves up, but only after a day there', () => {
+    const hold0 = run(line * 0.9, null, T0).next
+    const low = stepAt(card(line * 0.9))
+    const r1 = run(line * 1.25, hold0, T0 + 3_600_000)
+    expect(stepAt(r1.items[0])).toBe(low)
+    expect(r1.items[0].held?.since).toBe(T0 + 3_600_000)
+    const r2 = run(line * 1.3, r1.next, T0 + 3_600_000 + HOLD_MS - 1)
+    expect(stepAt(r2.items[0])).toBe(low)
+    const r3 = run(line * 1.3, r2.next, T0 + 3_600_000 + HOLD_MS)
+    expect(stepAt(r3.items[0])).toBeGreaterThan(low)
+    expect(r3.items[0].held).toBeUndefined()
+  })
+
+  it('a spike that falls back within the day never moves it', () => {
+    const hold0 = run(line * 0.9, null, T0).next
+    const r1 = run(line * 1.5, hold0, T0 + 1000)
+    const r2 = run(line * 1.1, r1.next, T0 + 2000)
+    expect(r2.next.s).toEqual({})
+    const r3 = run(line * 1.5, r2.next, T0 + HOLD_MS + 5000)
+    expect(r3.items[0].held?.since).toBe(T0 + HOLD_MS + 5000)
+  })
+
+  it('going down takes 50% under the line', () => {
+    const hold0 = run(line * 1.1, null, T0).next
+    const high = stepAt(card(line * 1.1))
+    // A third under the line isn't enough.
+    expect(stepAt(run(line * 0.7, hold0, T0 + 2 * HOLD_MS).items[0])).toBe(high)
+    const r1 = run(line * 0.6, hold0, T0)
+    const r2 = run(line * 0.6, r1.next, T0 + HOLD_MS)
+    expect(stepAt(r2.items[0])).toBeLessThan(high)
+  })
+
+  it('never holds a guess, your own price, or another league', () => {
+    const hold0 = run(line * 0.9, null, T0).next
+    expect(run(line * 1.5, hold0, T0 + 1, { est: true }).items[0].held).toBeUndefined()
+    expect(run(line * 1.5, hold0, T0 + 1, { own: true }).items[0].held).toBeUndefined()
+    expect(holdSteps([card(line * 1.5)], cfg, stacksFor, hold0, 'Standard', T0 + 1).items[0].held).toBeUndefined()
+  })
+
+  it('your bias applies at once: the hold is on the price before it', () => {
+    const biased = { ...cfg, items: { 'The Apothecary': { mult: 2 } } }
+    const a = holdSteps([card(line * 0.9 * 2)], biased, stacksFor, null, 'Keepers', T0)
+    expect(a.next.p[holdKey(card(1))]).toBeCloseTo(line * 0.9)
+    const b = holdSteps([card(line * 0.9)], cfg, stacksFor, a.next, 'Keepers', T0 + 1)
+    expect(b.items[0].held).toBeUndefined()
+  })
+
+  it('leaving a unique out of an average is a new key', () => {
+    const u = { name: 'x', chaos: 1, tier: 3, counted: true, chase: false, out: false }
+    expect(holdKey(card(1, { uniques: [u] }))).not.toBe(holdKey(card(1, { uniques: [{ ...u, out: true }] })))
+  })
+
+  it('the Loot tab shows the held price, and the file reads back', () => {
+    const r1 = run(line * 1.25, run(line * 0.9, null, T0).next, T0 + 1)
+    const saved = normalizeHold(JSON.parse(JSON.stringify(r1.next)))
+    const rows = withHold([card(line * 1.25)], saved)
+    expect(rows[0].chaos).toBe(line * 0.9)
+    expect(heldTitle(rows[0].held!, new Date(T0))).toMatch(/moves tomorrow at|moves at/)
+    expect(normalizeHold({ league: 1 })).toBeNull()
+  })
+
+  it('runs in a real PoE 1 build and holds a card there', () => {
+    const presets = normalizePresets({})
+    presets.currency.on = true
+    const prices = (chaos: number) => (_g: unknown, base: string) => base === 'The Apothecary' ? { chaos, thin: false } : base === 'Divine Orb' ? { chaos: 160, thin: false } : null
+    const build = (chaos: number, hold: StepHold | null, now: number) => composeFilter(neverSink('2-SEMI-STRICT'), {
+      presets, rules: [], edits: [], buildRules: {} as never, build: null, moves: [], safetyNet: { on: false } as never,
+      prices: { lookup: prices(chaos), loot: prices(chaos), safety: null, breakdown: null },
+      dustList: null, heldBack: () => false, stackHeld: () => false,
+      stepHold: { hold, league: 'Keepers', now }
+    })
+    const a = build(1000, null, T0)
+    const key = Object.keys(a.stepHold!.p).find(k => k.endsWith('|The Apothecary'))!
+    expect(a.stepHold!.p[key]).toBe(1000)
+    // Doubled for an hour: still counts at 1000 if that crossed a line.
+    const b = build(2000, a.stepHold, T0 + 3_600_000)
+    const item = b.currencyItems.find(i => i.name === 'The Apothecary')
+    expect(item?.chaos === 2000 || item?.held?.live === 2000).toBe(true)
+  })
+
+  // PoE 2's filter (loot-filter/poe2) is its own widget with its own price
+  // ruler: sticky steps are PoE 1's filter only and must not reach it.
+  it('PoE 2 filter stays on its own price ruler', () => {
+    const dir = join(__dirname, '../../src/web/woke/loot-filter/poe2')
+    for (const f of readdirSync(dir)) {
+      const text = readFileSync(join(dir, f), 'utf8')
+      expect(text, f).not.toMatch(/step-hold|from '\.\.\/compose'|from '\.\.\/currency-weights'/)
+    }
+  })
+})

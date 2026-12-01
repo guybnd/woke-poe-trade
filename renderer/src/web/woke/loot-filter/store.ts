@@ -45,6 +45,8 @@ import type { BaseVerdict } from './safety'
 import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
+import { normalizeHold, sameHold, STEP_HOLD_DOC } from './step-hold'
+import type { StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
@@ -328,8 +330,27 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // A filter text with everything applied: build rules, price moves, your
   // edits and the safety net. The editor's own doc, and the preview's
   // other strictness levels, are made this way.
-  function compose (text: string) {
-    return composeFilter(text, {
+  // Sticky steps (step-hold.ts): the prices items counted at, in their own
+  // file. Until it's read, builds don't use it, and don't write it.
+  const stepHold = shallowRef<StepHold | null>(null)
+  let stepHoldRead = false
+  let stepHoldTimer: ReturnType<typeof setTimeout> | undefined
+  ;(hostRequest('doc-get', STEP_HOLD_DOC) as Promise<unknown>).then(v => { stepHold.value = normalizeHold(v) }, () => {}).finally(() => {
+    stepHoldRead = true
+    if (baseText.value != null && cfg().presets.currency.on) rebuild()
+  })
+  function saveStepHold (next: StepHold | null) {
+    if (!next || sameHold(stepHold.value, next)) return
+    stepHold.value = next
+    clearTimeout(stepHoldTimer)
+    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...STEP_HOLD_DOC, value: toRaw(stepHold.value) }).catch(() => {}) }, 2000)
+  }
+
+  // `save`: this is the filter that gets written, so what sticky steps held
+  // is kept; a comparison at another strictness only reads it.
+  function compose (text: string, save = false) {
+    const league = prices.currentLeague.value
+    const c = composeFilter(text, {
       presets: cfg().presets,
       rules: cfg().rules,
       edits: cfg().edits,
@@ -355,8 +376,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       gems: cfg().presets.currency.on ? gemLines.value : null,
       own: cfg().presets.currency.on ? ownNow() : null,
       ids: cfg().presets.weights.on ? idsNow() : null,
-      ownBase: cfg().ownBase === true
+      ownBase: cfg().ownBase === true,
+      stepHold: stepHoldRead && league ? { hold: stepHold.value, league, now: Date.now() } : null
     })
+    if (save) saveStepHold(c.stepHold)
+    return c
   }
 
   // Own rules and presets as last built, to rebuild when the UI edits them.
@@ -366,7 +390,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   function rebuild () {
     if (baseText.value == null) { doc.value = null; return }
     builtRulesSig = rulesSig()
-    const c = compose(baseText.value)
+    const c = compose(baseText.value, true)
     buildBlockCount.value = c.buildCount
     weightRules.value = c.weightRules
     weightChars.value = c.weightChars
@@ -1383,6 +1407,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     priceAgeHours,
     problems,
     applyPrices,
+    stepHold,
     lockItem,
     unmovePrice,
     goToStep,

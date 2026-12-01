@@ -1,0 +1,1 @@
+- Loot filter: an item priced by poe.ninja now changes step only once its price clears the step's line by 20% going up or 50% going down and stays there about a day, so looks stop flipping when a price sits on a line. Held prices show **held** in the Loot tab, with the live price on hover.

@@ -29,6 +29,7 @@ import { LOOT_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WIcon, WItemRow } from '../ui'
 import { CSTEP_NAMES, CURRENCY_TYPE, currencyItems, scaled, stacksFor, stepOfPile, withEdit } from './currency-weights'
+import { withHold } from './step-hold'
 import type { CurrencyItem } from './currency-weights'
 import { isJewelBase } from './jewel-classes'
 import { UNIQUE_CLS } from './unique-classes'
@@ -50,7 +51,7 @@ const uniques = computed(() => {
   const lookup = props.store.prices.lootLookup.value
   if (!doc || !lookup) return []
   const eff = scaled(c.value, doc.strictness)
-  return currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {})
+  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}), props.store.stepHold.value)
     .filter(it => it.cls === UNIQUE_CLS && isJewelBase(it.bt ?? it.name))
     .map(raw => {
       const it = withEdit(raw, c.value.items[raw.name])

@@ -45,6 +45,7 @@ import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-
 import { itemSource } from './own-lists'
 import type { OwnTables } from './own-lists'
 import { OWN_REST_TYPE, ownBottom, ownUniqueSpecials } from './own-base'
+import type { HeldInfo } from './step-hold'
 
 export { CURRENCY_TYPE, CSTEP_NAMES, FAINT_UNTIL, LINE_MIN, LINE_MAX, BIAS_MIN, BIAS_MAX, MULT_MIN, MULT_MAX, defaultCurrency, normalizeCurrency } from './currency-settings'
 export type { CStep, CurrencySettings, FaintSettings, ItemEdit, SectionMode } from './currency-settings'
@@ -217,6 +218,8 @@ export interface CurrencyItem {
   // the filter gives each its own rule at that price, so a 6-linked chase
   // unique keeps its plain step (Tink) while the row stays Big.
   per?: Array<{ bt: string, chaos: number }>
+  // Counting at an older price so its step doesn't flip (step-hold.ts).
+  held?: HeldInfo
 }
 
 const SHARD_OF: Record<string, string> = {
@@ -1810,7 +1813,9 @@ function lvFloor (blocks: FilterBlock[], f: LvFloor, list: CurrencyItem[], cfg: 
 
 // Writes the rules above everything else in the filter (like the rare
 // weights: build rules, presets and your own rules then go on top).
-export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: PriceLookup | null, cards: CardFacts | null = null, gems: readonly GemLine[] | null = null, lists: OwnTables | null = null, clusters: readonly ClusterPrice[] | null = null): CurrencyCompiled | null {
+// `adjust`: a last say on the priced items before they're stepped (sticky
+// steps, step-hold.ts), with the settings at this strictness.
+export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: PriceLookup | null, cards: CardFacts | null = null, gems: readonly GemLine[] | null = null, lists: OwnTables | null = null, clusters: readonly ClusterPrice[] | null = null, adjust?: (items: CurrencyItem[], eff: CurrencySettings) => CurrencyItem[]): CurrencyCompiled | null {
   // Without prices every item would be a guess: leave it to NeverSink. On
   // our own skeleton there's no NeverSink to leave it to, so the guesses
   // (item-guesses.json, day-1 prices) decide until prices come.
@@ -1819,9 +1824,10 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
     if (ownBottom(doc) < 0) return null
     lookup = () => null
   }
-  const all = currencyItems(doc, lookup, cfg.items, cards, gems, lists, clusters)
-  if (!all.length) return null
+  const priced = currencyItems(doc, lookup, cfg.items, cards, gems, lists, clusters)
+  if (!priced.length) return null
   const eff = scaled(cfg, doc.strictness)
+  const all = adjust ? adjust(priced, eff) : priced
   const faint = faintOn(cfg, doc.strictness)
   const gemItems = all.filter(it => it.type === 'gems')
   const items = all.filter(it => it.cls !== UNIQUE_CLS && it.type !== 'gems' && it.type !== 'maps' && it.type !== 'gold' && it.type !== 'jewels' && it.type !== 'league' && it.type !== 'special' && it.type !== 'flasks')
