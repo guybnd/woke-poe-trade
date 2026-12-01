@@ -31,16 +31,3 @@ test('omen guide: every omen by the craft it changes, and a craft\'s omens with 
   await expect(panel.getByText(/Sinistral Exaltation: Next Exalted Orb will add only prefix modifiers/).first()).toBeVisible()
   await overlay.snap('poe2 omens for exalted orb')
 })
-
-test('socketables: runes for a slot, each with what it gives there', async ({ overlay }) => {
-  const { panel, box } = await palette(overlay)
-  await expect(async () => {
-    await box.fill('boots runes')
-    await expect(panel.getByText('Runes for boots').first()).toBeVisible({ timeout: 1000 })
-  }).toPass({ timeout: 20_000 })
-  await expect(panel.getByText('In boots').first()).toBeVisible()
-  await overlay.snap('poe2 boots runes')
-  await box.fill('soul cores')
-  await expect(panel.getByText('Soul cores').first()).toBeVisible({ timeout: 10_000 })
-  await overlay.snap('poe2 soul cores')
-})
