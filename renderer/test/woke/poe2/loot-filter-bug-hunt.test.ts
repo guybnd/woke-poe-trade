@@ -86,9 +86,9 @@ describe('strictness by tier', () => {
 describe('own PoE 2 filter', () => {
   it('hides a waystone from exactly `gap` tiers above it (tier t is area 64 + t)', () => {
     const w = (t: number, area: number) => ({ ...itemFacts2(['Item Class: Waystones', 'Rarity: Normal', `Waystone (Tier ${t})`, '--------', `Waystone Tier: ${t}`].join('\n'), null), areaLevel: area })
-    // Very strict: gap 6. Tier 2 is area 66, so it hides in tier 8 (area 72).
-    expect(matchItem2(own(4), w(2, 72)).visibility).toBe('Hide')
-    expect(matchItem2(own(4), w(2, 71)).visibility).toBe('Show')
+    // Uber strict: gap 5. Tier 2 is area 66, so it hides in tier 7 (area 71).
+    expect(matchItem2(own(5), w(2, 71)).visibility).toBe('Hide')
+    expect(matchItem2(own(5), w(2, 70)).visibility).toBe('Show')
   })
 
   it('gives flails their own gear rules, not the catch-all', () => {

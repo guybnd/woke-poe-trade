@@ -145,11 +145,12 @@ describe('PoE 2 shadow filter: our own filter', () => {
     expect(m.visibility).toBe('Hide')
   })
 
-  it('waystones well below your map hide from Very strict, never at Strict', () => {
+  // From Uber strict since the tuning against NeverSink 2 (2026-12-02).
+  it('waystones well below your map hide from Uber strict, never at Very strict', () => {
     const w = (t: number, area: number) => ({ ...itemFacts2(['Item Class: Waystones', 'Rarity: Normal', `Waystone (Tier ${t})`, '--------', `Waystone Tier: ${t}`, '--------', 'Item Level: 80'].join('\n'), null), areaLevel: area })
-    expect(matchItem2(own(4), w(2, 80)).visibility).toBe('Hide')
-    expect(matchItem2(own(4), w(14, 80)).visibility).toBe('Show')
-    expect(matchItem2(own(3), w(2, 80)).visibility).toBe('Show')
+    expect(matchItem2(own(5), w(2, 80)).visibility).toBe('Hide')
+    expect(matchItem2(own(5), w(14, 80)).visibility).toBe('Show')
+    expect(matchItem2(own(4), w(2, 80)).visibility).toBe('Show')
   })
 
   it('shows uniques at every strictness', () => {

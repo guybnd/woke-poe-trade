@@ -41,14 +41,16 @@ export const STEPS = [
 
 // Below this share of a divine a priced item hides, by strictness. Soft and
 // Regular hide nothing priced.
-export const FLOOR = [0, 0, 0.0005, 0.001, 0.002, 0.004, 0.008]
+// Strict and Very strict tuned to NeverSink's PoE 2 levels (2026-12-02,
+// poe2-strictness-corpus.test.ts).
+export const FLOOR = [0, 0, 0.0005, 0.0005, 0.0005, 0.004, 0.008]
 
 // Gold piles shown in maps, by strictness (smaller ones hide there).
-export const GOLD_FLOOR = [0, 0, 0, 150, 300, 600, 1200]
+export const GOLD_FLOOR = [0, 0, 0, 0, 600, 600, 1200]
 // Uncut gems below this level hide in maps.
-export const UNCUT_FLOOR = [0, 0, 0, 0, 8, 12, 16]
-// Waystones this many tiers below the map you're in hide (0: none hide), from Very strict.
-export const WAYSTONE_GAP = [0, 0, 0, 0, 6, 5, 4]
+export const UNCUT_FLOOR = [0, 0, 0, 0, 0, 20, 20]
+// Waystones this many tiers below the map you're in hide (0: none hide), from Uber strict.
+export const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
 // Our own rare base ranks (base-ranks2.json), seeded from NeverSink 2 0.10.4a:
 // exotic bases (x1 louder than x2, breach the Breach Ring), rare gear bases
 // r1..r4 best first (every other base is rank 5), jewellery j1..j4.
@@ -81,16 +83,52 @@ export const RARE_BANDS: Array<{ rank: number, tier: string, min: number, max?: 
 export const JEWELLERY_RANK_82 = [4, 4, 4, 4, 4, 3, 2]
 export const JEWELLERY_RANK_65 = [4, 4, 4, 4, 3, 2, 1]
 // Plain Breach Rings (normal or magic, under item level 82) show up to this strictness.
-const BREACH_LOW_UPTO = 4
+export const BREACH_LOW_UPTO = 4
 // Rares in maps that no rank shows hide from this strictness (Soft shows them small).
-const RARE_HIDE_FROM = 1
+export const RARE_HIDE_FROM = 1
 // Normal and magic gear in maps hides from this strictness up.
-const PLAIN_HIDE_FROM = 1
+export const PLAIN_HIDE_FROM = 1
 // While levelling, plain normal and magic gear hides from this strictness up.
-const LEVELLING_HIDE_FROM = 4
+export const LEVELLING_HIDE_FROM = 3
 // Flasks and charms with any quality show (maps too) below this strictness:
-// through Strict, as NeverSink's endgame->charms|qualitycharms does.
-export const QUALITY_FLASK_HIDE_FROM = 4
+// through Very strict (tuned to NeverSink 2, 2026-12-02).
+export const QUALITY_FLASK_HIDE_FROM = 5
+
+// The numbers above as one set, which the filter reads: the PoE 2 strictness
+// test (poe2-strictness-corpus.test.ts) tunes them against NeverSink's PoE 2
+// filter, level by level (Guy 2026-12-02); setTune2 tries other numbers.
+export interface Tune2 {
+  floor: readonly number[],
+  gold: readonly number[],
+  uncut: readonly number[],
+  waystoneGap: readonly number[]
+  jewellery82: readonly number[],
+  jewellery65: readonly number[]
+  // Each RARE_BANDS row's upTo, in order.
+  bandUpTo: readonly number[]
+  breachLowUpTo: number,
+  rareHideFrom: number,
+  plainHideFrom: number,
+  levellingHideFrom: number,
+  qualityFlaskHideFrom: number
+}
+export const TUNE2_DEFAULT: Tune2 = {
+  floor: FLOOR,
+  gold: GOLD_FLOOR,
+  uncut: UNCUT_FLOOR,
+  waystoneGap: WAYSTONE_GAP,
+  jewellery82: JEWELLERY_RANK_82,
+  jewellery65: JEWELLERY_RANK_65,
+  bandUpTo: RARE_BANDS.map(b => b.upTo),
+  breachLowUpTo: BREACH_LOW_UPTO,
+  rareHideFrom: RARE_HIDE_FROM,
+  plainHideFrom: PLAIN_HIDE_FROM,
+  levellingHideFrom: LEVELLING_HIDE_FROM,
+  qualityFlaskHideFrom: QUALITY_FLASK_HIDE_FROM
+}
+let tune: Tune2 = TUNE2_DEFAULT
+// Tests only: try other numbers.
+export function setTune2 (t: Tune2 | null): void { tune = t ?? TUNE2_DEFAULT }
 
 // The look of each step: our own, loudest first.
 interface Look2 { font: number, text: string, border?: string, bg?: string, sound?: string, beam?: string, icon?: string }
@@ -172,7 +210,7 @@ export function stepOf2 (chaos: number, divine: number | null, floor: number): s
 
 // Strictness' price floor for a group (league start lifts it for currency).
 export function floorOf2 (type: string, level: number, start = false): number {
-  return start && startShowsType(type) ? 0 : FLOOR[level] ?? 0
+  return start && startShowsType(type) ? 0 : tune.floor[level] ?? 0
 }
 
 // Every priced group's type and items: the ones sticky steps hold.
@@ -227,7 +265,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   if (xr.x2.length) out.push({ vis: 'Show', type: 'exoticbases', tier: 'pseudocrafts2', conds: ['Rarity Normal Magic Rare', `BaseType == ${q(xr.x2)}`], look: LOOKS.exotic2 })
   if (xr.breach.length) {
     out.push({ vis: 'Show', type: 'exoticbases', tier: 'commonexoticbaseshigh', conds: ['ItemLevel >= 82', 'Rarity Normal Magic', `BaseType == ${q(xr.breach)}`], look: LOOKS.exotic })
-    if (level <= BREACH_LOW_UPTO) out.push({ vis: 'Show', type: 'exoticbases', tier: 'commonexoticbases', conds: ['Rarity Normal Magic', `BaseType == ${q(xr.breach)}`], look: LOOKS.breachLow })
+    if (level <= tune.breachLowUpTo) out.push({ vis: 'Show', type: 'exoticbases', tier: 'commonexoticbases', conds: ['Rarity Normal Magic', `BaseType == ${q(xr.breach)}`], look: LOOKS.breachLow })
   }
 
   // Uniques by their dearest unique on the base. Never hidden: an unpriced
@@ -261,14 +299,14 @@ export function ownRules2 (input: Own2Input): Rule[] {
     const uncut = `BaseType == ${q(lists.uncut)}`
     out.push({ vis: 'Show', type: 'gems->uncut', tier: 'level20', conds: ['GemLevel >= 20', uncut], look: LOOKS.a })
     out.push({ vis: 'Show', type: 'gems->uncut', tier: 'level19', conds: ['GemLevel >= 19', uncut], look: LOOKS.b })
-    const floor = UNCUT_FLOOR[level] ?? 0
+    const floor = tune.uncut[level] ?? 0
     if (floor > 0) out.push({ vis: 'Hide', type: 'gems->uncut', tier: 'exhide', conds: [`GemLevel < ${floor}`, inMaps, uncut], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'gems->uncut', tier: 'any', conds: [uncut], look: LOOKS.e })
   }
 
   // Waystones: 15 and up loud, 11 to 14 a step down; ones well below the map
-  // you're in hide from Very strict.
-  const gap = WAYSTONE_GAP[level] ?? 0
+  // you're in hide from Uber strict.
+  const gap = tune.waystoneGap[level] ?? 0
   if (gap > 0) {
     for (const t of lists.waystoneTiers) {
       // Tier t's map is area level 64 + t (tier 1 is 65); hide it from area
@@ -281,10 +319,10 @@ export function ownRules2 (input: Own2Input): Rule[] {
     out.push({ vis: 'Show', type: 'waystones', tier: `waystone_t${t}`, conds: ['Class == "Waystones"', `WaystoneTier == ${t}`], look })
   }
 
-  // Gold: big piles loud, small ones hide in maps from Strict.
+  // Gold: big piles loud, small ones hide in maps from Very strict.
   out.push({ vis: 'Show', type: 'gold', tier: 'stack3', conds: ['BaseType == "Gold"', 'StackSize >= 5000'], look: LOOKS.c })
   out.push({ vis: 'Show', type: 'gold', tier: 'stack2', conds: ['BaseType == "Gold"', 'StackSize >= 1000'], look: LOOKS.e })
-  const goldFloor = GOLD_FLOOR[level] ?? 0
+  const goldFloor = tune.gold[level] ?? 0
   if (goldFloor > 0) out.push({ vis: 'Hide', type: 'gold', tier: 'exhide', conds: ['BaseType == "Gold"', `StackSize < ${goldFloor}`, inMaps], look: LOOKS.hidden })
   out.push({ vis: 'Show', type: 'gold', tier: 'any', conds: ['BaseType == "Gold"'], look: LOOKS.low })
 
@@ -298,8 +336,8 @@ export function ownRules2 (input: Own2Input): Rule[] {
   // Flasks and charms of 18 quality and up show anywhere.
   out.push({ vis: 'Show', type: 'endgame->charms', tier: 'qualitycharms', conds: ['Class == "Charms"', 'Quality >= 18'], look: LOOKS.e })
   out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'qualityflasks', conds: ['Class == "Life Flasks" "Mana Flasks"', 'Quality >= 18'], look: LOOKS.e })
-  // Any quality shows too, until Very strict.
-  if (level < QUALITY_FLASK_HIDE_FROM) {
+  // Any quality shows too, through Very strict.
+  if (level < tune.qualityFlaskHideFrom) {
     out.push({ vis: 'Show', type: 'endgame->charms', tier: 'somequalitycharms', conds: ['Rarity Normal Magic', 'Class == "Charms"', 'Quality > 0'], look: LOOKS.plain })
     out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'somequalityflasks', conds: ['Rarity Normal Magic', 'Class == "Life Flasks" "Mana Flasks"', 'Quality > 0'], look: LOOKS.plain })
   }
@@ -311,16 +349,16 @@ export function ownRules2 (input: Own2Input): Rule[] {
   if (rareGear.length) {
     const cls = `Class == ${q(rareGear)}`
     out.push(...rareRules(level, rareGear))
-    if (level >= RARE_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'raresendgame', conds: ['Rarity Rare', cls, inMaps], look: LOOKS.hidden })
+    if (level >= tune.rareHideFrom) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'raresendgame', conds: ['Rarity Rare', cls, inMaps], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'rr', tier: 'any', conds: ['Rarity Rare', cls], look: LOOKS.rare })
   }
 
   // Normal and magic gear, flasks and charms: hidden in maps, shown while
-  // levelling until the strictest levels.
+  // levelling until Strict.
   if (gearClasses.length) {
     const cls = `Class == ${q(gearClasses)}`
-    if (level >= PLAIN_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicendgame', conds: ['Rarity Normal Magic', cls, inMaps], look: LOOKS.hidden })
-    if (level >= LEVELLING_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicleveling', conds: ['Rarity Normal Magic', cls], look: LOOKS.hidden })
+    if (level >= tune.plainHideFrom) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicendgame', conds: ['Rarity Normal Magic', cls, inMaps], look: LOOKS.hidden })
+    if (level >= tune.levellingHideFrom) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicleveling', conds: ['Rarity Normal Magic', cls], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'leveling->normalmagic', tier: 'any', conds: ['Rarity Normal Magic', cls], look: LOOKS.plain })
     // Flasks and charms are never rare in PoE 2: any left are shown plain.
     out.push({ vis: 'Show', type: 'leveling->normalmagic', tier: 'flasks', conds: ['Class == "Life Flasks" "Mana Flasks" "Charms"'], look: LOOKS.plain })
@@ -337,7 +375,7 @@ function rareRules (level: number, rareGear: string[]): Rule[] {
   const ranks = BASE_RANKS2
   const out: Rule[] = []
   const jewels = [ranks.j1, ranks.j2, ranks.j3, ranks.j4]
-  const jewelSteps = [['rr->jewelleryeg', 82, JEWELLERY_RANK_82[level] ?? 0], ['rr->jewellery', 65, JEWELLERY_RANK_65[level] ?? 0]] as const
+  const jewelSteps = [['rr->jewelleryeg', 82, tune.jewellery82[level] ?? 0], ['rr->jewellery', 65, tune.jewellery65[level] ?? 0]] as const
   for (const [type, min, upTo] of jewelSteps) {
     jewels.forEach((list, i) => {
       if (!list.length) return
@@ -346,13 +384,13 @@ function rareRules (level: number, rareGear: string[]): Rule[] {
   }
   const gearRanks = [ranks.r1, ranks.r2, ranks.r3, ranks.r4]
   const restClasses = rareGear.filter(c => !JEWELLERY.includes(c))
-  for (const b of RARE_BANDS) {
+  for (const [bi, b] of RARE_BANDS.entries()) {
     const list = b.rank <= 4 ? gearRanks[b.rank - 1] : null
     if (list && !list.length) continue
     if (!list && !restClasses.length) continue
     const conds = [`ItemLevel >= ${b.min}`, ...(b.max != null ? [`ItemLevel <= ${b.max}`] : []), 'Rarity Rare', list ? `BaseType == ${q(list)}` : `Class == ${q(restClasses)}`]
     const look = b.min >= 82 && b.rank <= 2 ? LOOKS.rareGood : b.rank <= 2 || b.min <= 69 ? LOOKS.rare : LOOKS.rareLow
-    out.push({ vis: 'Show', type: 'rr', tier: b.tier, conds, look, off: level > b.upTo })
+    out.push({ vis: 'Show', type: 'rr', tier: b.tier, conds, look, off: level > (tune.bandUpTo[bi] ?? b.upTo) })
   }
   return out
 }

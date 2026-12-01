@@ -1,6 +1,6 @@
 // Own PoE 2 filter: charms and flasks with any quality show in maps through
-// Strict and hide from Very strict, as NeverSink's Strict shows them
-// (endgame->charms|qualitycharms: Quality > 0). 18 quality and up shows at
+// Very strict and hide from Uber (tuned to NeverSink 2's levels on the PoE 2
+// strictness corpus, 2026-12-02; was through Strict). 18 quality and up shows at
 // every strictness, as before.
 import { beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
@@ -40,14 +40,14 @@ describe('quality charms and flasks', () => {
     expect(charm()).toMatchObject({ itemClass: 'Charms', rarity: 'Magic', quality: 14 })
   })
 
-  it('shows the 14 quality charm in maps through Strict, hides it from Very strict', () => {
+  it('shows the 14 quality charm in maps through Very strict, hides it from Uber', () => {
     const vis = LEVELS.map(l => matchItem2(own(l), charm()).visibility)
-    expect(vis).toEqual(['Show', 'Show', 'Show', 'Show', 'Hide', 'Hide', 'Hide'])
+    expect(vis).toEqual(['Show', 'Show', 'Show', 'Show', 'Show', 'Hide', 'Hide'])
   })
 
   it('does the same for a magic flask with some quality', () => {
     const vis = LEVELS.map(l => matchItem2(own(l), flask(5)).visibility)
-    expect(vis).toEqual(['Show', 'Show', 'Show', 'Show', 'Hide', 'Hide', 'Hide'])
+    expect(vis).toEqual(['Show', 'Show', 'Show', 'Show', 'Show', 'Hide', 'Hide'])
   })
 
   it('still hides a charm with no quality in maps from Regular', () => {
