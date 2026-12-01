@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-756
 title: 'Untangle Session story, Net worth and Session analytics'
-status: In Progress
+status: Done
 priority: Low
 effort: M
 assignee: unassigned
 tags:
   - refactor
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -45,11 +45,35 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-01T16:46:04.829Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T17:12:02.773Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t17-12-02-773z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1369 merged: one shared map tracker (shared/map-runs.ts, last-16
+      instances) used by Session story, Net worth, Drop counter and Death recap;
+      Session story <-> Net worth .ts cross imports moved to shared/. Same
+      counts on real PoE 1 (853) and PoE 2 (926) logs except one A->B->A in the
+      Drop counter. Remaining bullets split to WOKEPOET-873.
+    date: '2026-12-01T17:12:09.773Z'
+    completionComment: true
+    id: c-2026-12-01t17-12-09-773z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T17:12:09.773Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T17:12:16.989Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-01T16:46:04.829Z'
-  expiresAt: '2026-12-01T17:16:04.829Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1369'
+reviewState: null
 ---
 Later cleanup Guy asked for (2026-11-29). WOKEPOET-755 only fixed the Runs count (Client.txt via run-time.ts, max with map history).
 

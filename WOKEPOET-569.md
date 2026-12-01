@@ -9,7 +9,7 @@ tags:
   - test
   - flaky
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -94,6 +94,17 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-01T17:01:34.118Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T17:12:42.586Z'
+    comment: >-
+      dock-menu :136 ("undoing one dismissal") was rewritten in PR 1205 (Nov 30:
+      undoes the latest note; older-note case in dock-dismiss-undo.test.ts).
+      Fake-game reports of 17 master runs on Dec 1: dock-menu never failed or
+      flaked. Also fixed master-red run-timeline-poe2.spec.ts:33 (Act 2 split
+      rounded to 0 s with all lines in one 450 ms log read) in PR 1368:
+      https://github.com/guybnd/woke-poe-trade/pull/1368
+    id: a-2026-12-01t17-12-42-586z
 needsAction: null
 ---
 Failed once in shard 2/4 on PR 864's CI run, passed on re-run. Investigate the timing/flake.
