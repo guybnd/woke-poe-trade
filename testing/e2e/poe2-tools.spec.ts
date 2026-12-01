@@ -143,6 +143,9 @@ test('Death recap: a death in a PoE 2 map shows the checked waystone\'s mods', a
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetDeathRecap'))), SLOW).toBe(true)
   await overlay.page.waitForTimeout(300)
 
+  // PoE 2's area rules (tiers, which areas are maps) load from the area table.
+  await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('poe2/areas.json'))), SLOW).toBe(true)
+  await overlay.page.waitForTimeout(300)
   // The waystone checked with Alt+M: tier 15, so a level 79 map.
   await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
   await expect(overlay.page.locator('body')).toContainText('more Monster Life', SLOW)
@@ -289,9 +292,13 @@ test('New item search: a PoE 2 unique the data doesn\'t know is searched by name
   expect(new URL((await opened())[0]).pathname).toBe(`/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
 })
 
-test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last PoE 2 item', async ({ overlay, fakeApp }) => {
+test('Claude link: in PoE 2 it offers PoE 2's tools, its league and the last PoE 2 item', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  // An item copied in game first: the last item Claude reads.
+  await overlay.copyItem(poe2Item('UniqueMageblood'))
+  await expect(overlay.page.locator('#price-window')).toBeVisible(SLOW)
+  await overlay.pressHotkey(overlay.config.overlayKey)
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
@@ -302,32 +309,26 @@ test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last Po
   await expect(link).toBeVisible(SLOW)
   await link.click()
   await expect(settings.locator('[data-claude-link] code')).toHaveText('http://127.0.0.1:8586/mcp', SLOW)
-  {
-    const token = JSON.parse(fs.readFileSync(path.join(fakeApp.opts.userData, 'apt-data', 'woke-claude-link.json'), 'utf8')).token as string
-    const rpc = async (method: string, params: object = {}) => {
-      const res = await fetch('http://127.0.0.1:8586/mcp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-      })
-      return (await res.json()).result
-    }
-    const call = async (name: string) => JSON.parse((await rpc('tools/call', { name, arguments: {} })).content[0].text)
-    const names = (await rpc('tools/list')).tools.map((t: { name: string }) => t.name)
-    expect(names).toContain('prices')
-    expect(names).toContain('last_item')
-    // PoE 1 only: no PoE 2 stash, PoB or atlas behind these.
-    for (const poe1 of ['stash', 'net_worth', 'pob_builds', 'atlas_strategies', 'suggest_filter_change']) expect(names).not.toContain(poe1)
-    expect(await call('status')).toMatchObject({ game: 'Path of Exile 2', league: POE2_LEAGUE })
-    // An item copied in game: the last item Claude reads.
-    overlay.app.focusGame(true)
-    await overlay.copyItem(poe2Item('UniqueMageblood'))
-    await expect.poll(async () => JSON.stringify(await call('last_item')), SLOW).toContain('Mageblood')
+
+  const token = JSON.parse(fs.readFileSync(path.join(fakeApp.opts.userData, 'apt-data', 'woke-claude-link.json'), 'utf8')).token as string
+  const rpc = async (method: string, params: object = {}) => {
+    const res = await fetch('http://127.0.0.1:8586/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+    })
+    return (await res.json()).result
   }
+  const call = async (name: string) => JSON.parse((await rpc('tools/call', { name, arguments: {} })).content[0].text)
+  const names = (await rpc('tools/list')).tools.map((t: { name: string }) => t.name)
+  expect(names).toContain('prices')
+  expect(names).toContain('last_item')
+  // PoE 1 only: no PoE 2 stash, PoB or atlas behind these.
+  for (const poe1 of ['stash', 'net_worth', 'pob_builds', 'atlas_strategies', 'suggest_filter_change']) expect(names).not.toContain(poe1)
+  expect(await call('status')).toMatchObject({ game: 'Path of Exile 2', league: POE2_LEAGUE })
+  expect(JSON.stringify(await call('last_item'))).toContain('Mageblood')
+
   // Hide experimental again (it turns the link off too): the prefs last the worker.
-  await overlay.pressHotkey(overlay.config.overlayKey)
-  if (!(await settings.isVisible())) await overlay.widget('menu').locator('.fa-cog').click()
-  await settings.getByText('All modules', { exact: true }).first().click()
   await settings.getByRole('button', { name: 'Hide experimental' }).click()
   await expect(link).toHaveCount(0)
 })
