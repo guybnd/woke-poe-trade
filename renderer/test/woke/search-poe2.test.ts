@@ -141,6 +141,29 @@ describe('PoE 2 item search', () => {
     expect(search('waystone (tier 15').find(c => c.name === 'Waystone (Tier 15)')!.sub).toBe('Waystone, tier 15')
     expect(search('accelerated growth').find(c => c.name === 'Accelerated Growth')!.sub).toBe('Support gem')
   })
+  it('shows a gem\'s numbers by level and its recommended supports, once they\'re in', () => {
+    const file = read<{ levels: number[], gems: Record<string, import('@/web/woke/search/poe2/cards').Poe2GemLevels> }>('gem-levels.json')
+    expect(file.levels).toEqual([1, 5, 10, 15, 20])
+    // Every gem and support it names is one the item data has.
+    const gems = new Set(index.entries.filter(e => e.kind === 'gem').map(e => e.name))
+    expect(Object.keys(file.gems).filter(n => !gems.has(n))).toEqual([])
+    expect(Object.values(file.gems).flatMap(g => g.supports ?? []).filter(n => !gems.has(n))).toEqual([])
+    // No game markup or unread numbers left.
+    expect(JSON.stringify(file.gems)).not.toMatch(/\[\w|\{\w/)
+    const fireball = file.gems.Fireball
+    expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 224 to 336 Fire Damage'] })
+    expect(fireball.quality).toBe('+10% chance to fire 2 additional Projectiles')
+    const card = search('fireball', { gemLevels: n => file.gems[n] }).find(c => c.name === 'Fireball')!
+    const table = card.sections.find(s => s.label === 'By level')!.table!
+    expect(table.rows.map(r => r.cells[0])).toEqual(['1', '5', '10', '15', '20'])
+    expect(table.rows[0].cells).toEqual(['1', '10 Mana', 'Deals 8 to 12 Fire Damage'])
+    const supports = card.sections.find(s => s.label === 'Recommended supports')!.rows!
+    expect(supports.map(r => r.label)).toContain('Controlled Destruction')
+    expect(supports.every(r => r.item?.name === r.label)).toBe(true)
+    expect(card.sections.find(s => s.label === 'At 20% quality')?.text).toEqual(['+10% chance to fire 2 additional Projectiles'])
+    // Without the file: the card as before.
+    expect(search('fireball').find(c => c.name === 'Fireball')!.sections.some(s => s.label === 'By level')).toBe(false)
+  })
   it('finds runes and cores by their mods', () => {
     const hits = search('dexterity').filter(c => c.group === POE2_MOD_GROUP)
     expect(hits.map(c => c.name)).toContain('Adept Rune')

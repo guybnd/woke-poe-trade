@@ -91,3 +91,13 @@ test('every PoE 2 example gives an answer', async ({ overlay }) => {
   }
   expect(answered).toEqual(EXAMPLE_QUERIES)
 })
+
+test('a gem\'s card: numbers by level and recommended supports', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay)
+  await ask(panel, box, 'fireball', 'Fireball')
+  await panel.getByText('Fireball', { exact: true }).first().click()
+  await expect(panel.getByText('By level').first()).toBeVisible({ timeout: 10_000 })
+  await expect(panel.getByText('Deals 224 to 336 Fire Damage').first()).toBeVisible()
+  await expect(panel.getByText('Recommended supports').first()).toBeVisible()
+  await overlay.snap('poe2 gem levels fireball')
+})

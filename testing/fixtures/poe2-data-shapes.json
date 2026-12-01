@@ -558,5 +558,28 @@
     "drops.*: number",
     "drops: object",
     "source: string"
+  ],
+  "renderer/public/data/poe2/gem-levels.json": [
+    ".: object",
+    "built: string",
+    "gems.*.cast: number",
+    "gems.*.crit: number",
+    "gems.*.levels.*.cooldown: number",
+    "gems.*.levels.*.cost: string",
+    "gems.*.levels.*.lines: array",
+    "gems.*.levels.*.lines[]: string",
+    "gems.*.levels.*.reserve: string",
+    "gems.*.levels.*: object",
+    "gems.*.levels: object",
+    "gems.*.quality: string",
+    "gems.*.static: array",
+    "gems.*.static[]: string",
+    "gems.*.supports: array",
+    "gems.*.supports[]: string",
+    "gems.*: object",
+    "gems: object",
+    "levels: array",
+    "levels[]: number",
+    "source: string"
   ]
 }
