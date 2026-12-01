@@ -166,7 +166,6 @@ export interface LogEvents {
   onDeath: (death: Omit<DeathRecord, 'nth'>) => void
 }
 
-
 // What counts as a map, and what stays part of one. PoE 1's go by area id;
 // PoE 2 brings its own from its area table (poe2/rules.ts).
 export interface AreaRules {
