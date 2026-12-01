@@ -194,6 +194,10 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "loot-filter-noapp.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "loot-filter-own.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",

@@ -74,7 +74,7 @@
       </template>
       <template v-else>
         <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
-        <WButton size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value" data-loot2-noapp
+        <WButton size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value || store.loading.value" data-loot2-noapp
           title="A copy one Strictness looser, in a file of its own, to play on without woke running. Your woke filter stays as it is." @click="exportNoApp">No-app copy</WButton>
       </template>
       <WButton v-if="store.pendingReload.value && !store.newFile.value" size="sm" variant="ghost" icon="fas fa-sync" @click="store.reloadInGame()">Reload in game</WButton>

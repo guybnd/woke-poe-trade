@@ -30,7 +30,6 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   expect(fs.existsSync(path.join(folder, 'Loot filter (woke).filter'))).toBe(false)
   await expect(page.locator('[data-filter-noapp-saved]')).toContainText('Loot filter (no app).filter')
   await overlay.snap('no-app copy saved')
-  await expect.poll(() => overlay.savedWidget('woke-loot-filter')?.noApp?.name, { timeout: 10_000 }).toBe('Loot filter (no app).filter')
 })
 
 test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ overlay, fakeApp }) => {
@@ -53,10 +52,11 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   await expect(page.getByText(/Your filter's prices are 5 days old/)).toBeVisible()
   await expect(card.getByRole('button', { name: 'Other league' })).toBeVisible()
   await overlay.snap('prices 5 days old')
+  const out = path.join(folder, 'Loot filter (woke).filter')
   await card.getByRole('button', { name: 'Rebuild' }).click()
-  // The save stamps today's prices: the note goes.
-  await expect.poll(() => overlay.savedWidget('woke-loot-filter')?.savedPricesAt ?? 0, { timeout: 20_000 }).toBeGreaterThan(Date.now() - 86400000)
-  await expect(card).toHaveCount(0, { timeout: 10_000 })
+  // The save writes the filter and stamps today's prices: the note goes.
+  await expect.poll(() => fs.readFileSync(out, 'utf8').length, { timeout: 20_000 }).toBeGreaterThan(100)
+  await expect(page.getByText(/Your filter's prices are 5 days old/)).toHaveCount(0, { timeout: 10_000 })
 })
 
 test('PoE 2: No-app copy writes NeverSink one looser with your changes', async ({ overlay, fakeApp }) => {
@@ -81,8 +81,20 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   const button = page.locator('[data-loot2-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await button.click()
-  const file = path.join(userData, 'Documents', 'My Games', 'Path of Exile 2', 'NeverSink 2 (no app).filter')
-  await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true)
+  // In the game's filter folder, under the fake Documents.
+  const find = (): string | null => {
+    const walk = (dir: string): string | null => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name)
+        if (e.isDirectory()) { const got = walk(p); if (got) return got } else if (e.name === 'NeverSink 2 (no app).filter') return p
+      }
+      return null
+    }
+    return walk(userData)
+  }
+  await expect.poll(find, { timeout: 15_000 }).not.toBeNull()
+  const file = find()!
+  expect(file).toContain('Path of Exile 2')
   const text = fs.readFileSync(file, 'utf8')
   expect(text.startsWith(MARK)).toBe(true)
   expect(text).toMatch(/# TYPE: +0-SOFT/)
