@@ -4,7 +4,7 @@
 import { computed, effectScope, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import { hostRequest } from '../shared/host'
-import { DOCS } from '../net-worth/glance'
+import { netWorthDocs } from '../net-worth/docs'
 import { isRunBoard, runBoardKey } from '../net-worth/runs'
 import type { RunBoard } from '../net-worth/runs'
 import { savedRunBoard } from '../net-worth/board-signal'
@@ -17,7 +17,7 @@ let asked = ''
 function load (league: string | undefined) {
   asked = league ?? ''
   if (!league) { board.value = null; return }
-  hostRequest('doc-get', { collection: DOCS, key: runBoardKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: runBoardKey(league) })
     .then((b) => { if (asked === league) board.value = isRunBoard(b) && b.league === league ? b : null })
     .catch(() => {})
 }

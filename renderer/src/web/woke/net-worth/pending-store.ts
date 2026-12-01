@@ -8,8 +8,7 @@ import { glanceOfPending, isPendingDoc, mergeRead, pendingKey } from './pending'
 import { AUTO_REFRESH_MS, listedGlance, pendingGlanceKey } from './pending-glance'
 import type { PendingDoc } from './pending'
 import type { FaustusRead } from './faustus'
-
-const COLLECTION = 'net-worth'
+import { netWorthDocs } from './docs'
 
 export const pendingDoc = shallowRef<PendingDoc | null>(null)
 export const pendingReading = shallowRef(false)
@@ -23,7 +22,7 @@ export function loadPending (league: string): Promise<void> {
   readOk = false
   pendingDoc.value = null
   // Strict: null only when there's no file yet; a locked one throws.
-  loading = (hostRequest('doc-get-strict', { collection: COLLECTION, key: pendingKey(league) }) as Promise<unknown>)
+  loading = (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: pendingKey(league) }) as Promise<unknown>)
     .then((d) => {
       if (loadedFor !== league) return
       pendingDoc.value = isPendingDoc(d) && d.league === league ? d : null
@@ -45,15 +44,15 @@ export async function notePendingRead (league: string, read: FaustusRead): Promi
     if (next === pendingDoc.value) return
     pendingDoc.value = next
   } else {
-    const was = await (hostRequest('doc-get-strict', { collection: COLLECTION, key: pendingKey(league) }) as Promise<unknown>).catch(() => undefined)
+    const was = await (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: pendingKey(league) }) as Promise<unknown>).catch(() => undefined)
     if (was === undefined) return
     next = mergeRead(isPendingDoc(was) && was.league === league ? was : null, league, read)
   }
   const glance = glanceOfPending(next)
   if (listedGlance.value == null || listedGlance.value.league === league) listedGlance.value = glance
   await Promise.all([
-    hostRequest('doc-put', { collection: COLLECTION, key: pendingKey(league), value: next }),
-    hostRequest('doc-put', { collection: COLLECTION, key: pendingGlanceKey(league), value: glance })
+    hostRequest('doc-put', { collection: netWorthDocs(), key: pendingKey(league), value: next }),
+    hostRequest('doc-put', { collection: netWorthDocs(), key: pendingGlanceKey(league), value: glance })
   ]).catch(() => {})
 }
 

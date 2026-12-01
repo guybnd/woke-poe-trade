@@ -53,6 +53,8 @@ const shown = computed(() => pins.value.flatMap((pin, index): Shown[] => {
   }
   // A build's pins show in its own game only (pob-builds/build-pins.ts).
   if (isPobPin(pin) && pinGame(pin) !== activeGame.value) return []
+  // The atlas tree is PoE 1's (Atlas strategies is a PoE 1 tool): never drawn over PoE 2.
+  if (pin.kind === 'atlas-tree' && activeGame.value !== 'poe1') return []
   return [{ pin, index, dock: null }]
 }))
 // Pins move without changing size: tell main where their mouse zones went.
