@@ -70,7 +70,6 @@ jobs:
         OWN: ${{ github.actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       run: |
         echo "pc=false" >> "$GITHUB_OUTPUT"
-        exit 0 # TEMP: baseline build on GitHub's runners
         [ "$OWN" = true ] && [ -n "$SEEN" ] || exit 0
         age=$(( $(date +%s) - SEEN ))
         if [ "$age" -ge 150 ]; then echo "PC runners last seen ${age}s ago: GitHub's runners."; exit 0; fi
