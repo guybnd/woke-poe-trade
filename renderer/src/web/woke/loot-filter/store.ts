@@ -351,8 +351,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   function compose (text: string, save = false) {
     // The snapshot's own league: after a league switch the old one's prices
     // linger until the new ones are read, and must not seed the new league.
-    const league = prices.league.value
-    const holdOn = stepHoldRead && league != null && league === prices.currentLeague.value && prices.lootLookup.value != null
+    const league = prices.league?.value ?? null
+    const holdOn = stepHoldRead && league != null && league === prices.currentLeague.value && prices.lootLookup?.value != null
     const c = composeFilter(text, {
       presets: cfg().presets,
       rules: cfg().rules,
