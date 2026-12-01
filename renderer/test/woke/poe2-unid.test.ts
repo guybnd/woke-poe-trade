@@ -10,10 +10,10 @@ const wiki = {
   get: (n: string) => ({
     'Blessed Bonds': { removed: true as const, noDrop: true as const },
     'Guiding Palm': { noDrop: true as const },
-    Killjoy: {}
+    'Killjoy': {}
   } as Record<string, { removed?: true, noDrop?: true }>)[n]
 }
-const prices: Record<string, number> = { Killjoy: 3, Andvarius: 40, 'Perandus Seal': 2, "Ventor's Gamble": 10 }
+const prices: Record<string, number> = { 'Killjoy': 3, 'Andvarius': 40, 'Perandus Seal': 2, "Ventor's Gamble": 10 }
 const ctx: LookupContext = { price: n => prices[n] ?? null, items: [], tools: new Set(), divine: 100, now: 0, league: null }
 
 describe('PoE 2 unid rules', () => {

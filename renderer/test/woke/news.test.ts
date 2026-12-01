@@ -151,8 +151,9 @@ describe("What's new lines", () => {
   it('players who update see every line until dismissed; a fresh install sees none', () => {
     const updated: WokeModulesConfig = { setupDone: true, off: [] }
     expect(unseenNews(updated, '0.0.0-test')).toHaveLength(NEWS.filter(n => newsInGame(n)).length)
-    markNewsSeen(updated, [NEWS[0].id])
-    expect(unseenNews(updated, '0.0.0-test').map(n => n.id)).not.toContain(NEWS[0].id)
+    const top = NEWS.find(n => newsInGame(n))!
+    markNewsSeen(updated, [top.id])
+    expect(unseenNews(updated, '0.0.0-test').map(n => n.id)).not.toContain(top.id)
     const fresh: WokeModulesConfig = { setupDone: false, off: [] }
     // Before setup's first Finish: nothing is new yet.
     expect(unseenNews(fresh, '0.0.0-test')).toEqual([])

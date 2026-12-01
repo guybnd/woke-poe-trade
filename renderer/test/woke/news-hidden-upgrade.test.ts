@@ -3,8 +3,11 @@
 // Hiding the icon now counts as What's new off, and an update keeps it so.
 import { describe, expect, it } from 'vitest'
 import type { WokeModulesConfig } from '@/web/woke/modules'
-import { NEWS, newsFor, newsIsOff, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
+import { NEWS, newsFor, newsInGame, newsIsOff, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
 import { setNewsOff } from '@/web/woke/tab-bar/news-off'
+
+// The tests run as PoE 1: the newest line PoE 1 shows (a PoE 2 line may top NEWS).
+const TOP = NEWS.find(n => newsInGame(n))!
 
 // The settings file as an older release saved it: the icon hidden, the lines
 // of that release seen, and the newest line not out yet.
@@ -13,7 +16,7 @@ function oldSettings (hidden: string[]): string {
     setupDone: true,
     off: [],
     version: 1,
-    seenNews: NEWS.slice(1).map(n => n.id),
+    seenNews: NEWS.filter(n => n !== TOP).map(n => n.id),
     dock: { x: 35, y: 1.2, vertical: false, peeks: true, noPeek: [], hidden, dismissed: {} }
   }
   return JSON.stringify({ configVersion: 18, widgets: [], woke })
@@ -32,13 +35,13 @@ describe("What's new hidden for good, across an update", () => {
     expect(newsIsOff(woke)).toBe(true)
     // The update brought NEWS[0]: still nothing new.
     expect(unseenNews(woke, '0.0.0-test')).toEqual([])
-    expect(newsFor(NEWS[0].wmType, seenNewsIds(woke), '0.0.0-test')).toBeNull()
+    expect(newsFor(TOP.wmType, seenNewsIds(woke), '0.0.0-test')).toBeNull()
   })
 
   it('with the icon showing, the update still brings its new line', () => {
     const woke = afterUpdate(oldSettings(['drop-counter']))
     expect(newsIsOff(woke)).toBe(false)
-    expect(unseenNews(woke, '0.0.0-test').map(n => n.id)).toEqual([NEWS[0].id])
+    expect(unseenNews(woke, '0.0.0-test').map(n => n.id)).toEqual([TOP.id])
   })
 
   it("switching What's new back on brings the icon back", () => {

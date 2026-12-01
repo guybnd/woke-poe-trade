@@ -15,11 +15,11 @@ export interface UnidBase { base: string, uniques: Array<{ name: string, icon: s
 const UNID = /^(unid(entified)?)\b\s*/i
 
 const HOW: Record<UnidLast['how'], string> = {
-  art: 'Guessed from the art',
+  'art': 'Guessed from the art',
   'only-one': 'The only one on this base that can drop',
-  you: 'Your pick',
-  unsure: 'Not clear from the art',
-  list: 'Art not read: picked from the list'
+  'you': 'Your pick',
+  'unsure': 'Not clear from the art',
+  'list': 'Art not read: picked from the list'
 }
 
 function row (name: string, ctx: LookupContext, rules: Poe2UnidRules | null, note?: string): LookupRow {
