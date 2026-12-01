@@ -15,7 +15,7 @@
         <div class="flex flex-wrap items-center gap-1">
           <WSegmented v-model="config.range" :options="rangeOptions" />
           <span class="text-xs w-dim ml-2">Show in</span>
-          <WOrbToggle v-model="config.unit" :options="['chaos', 'div']" />
+          <WOrbToggle v-model="config.unit" :options="['chaos', 'div']" :small="exaltChaos ? 'ex' : 'chaos'" />
           <span class="text-xs w-dim ml-2">Per hour of</span>
           <RateTimePick />
           <span v-if="config.unit === 'div' && !divineNow" class="text-xs" style="color: var(--w-warn);" title="Sessions saved without a divine rate need today's poe.ninja prices">Waiting for poe.ninja prices.</span>
@@ -229,6 +229,7 @@ import { defineAsyncComponent, inject, computed, nextTick, shallowRef, watch } f
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { formatDuration, NO_PRICE } from '../ui/format'
+import { exaltChaos, smallLabel } from '../ui/small-unit'
 import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { WInfo, WPanel, WTabs, WSegmented, WOrbToggle, WButton, WEmpty, WChip, WSpark, WIcon, WBanner, WSkeleton, WLineActs, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
@@ -363,7 +364,7 @@ const trading = computed(() => {
   let sold = 0
   let spent = 0
   for (const t of list) {
-    const rate = props.config.unit === 'div' ? (t.divine ?? divineNow.value) : 1
+    const rate = props.config.unit === 'div' ? (t.divine ?? divineNow.value) : (exaltChaos.value ?? 1)
     if (!rate || t.chaos == null) continue
     if (t.dir === 'sell') sold += t.chaos / rate
     else spent += t.chaos / rate
@@ -373,7 +374,8 @@ const trading = computed(() => {
 })
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value ?? '')
-const unitLabel = computed(() => props.config.unit === 'div' ? 'div' : 'c')
+// The 'chaos' unit is the small one: exalts in PoE 2 (exaltChaos is set only there).
+const unitLabel = computed(() => props.config.unit === 'div' ? 'div' : smallLabel())
 
 // "Last 7 days" and "Today" are counted from now: read the clock when the
 // panel comes on screen (the overlay runs for days) and when data changes.
@@ -388,7 +390,7 @@ const bossRows = computed<StrategyRow[]>(() => {
   if (!props.config.bosses) return []
   const w = AppConfig().widgets.find(x => x.wmType === BOSS_RUNS_TYPE) as BossRunsWidget | undefined
   if (!w?.kills) return []
-  const rate = props.config.unit === 'div' ? divineNow.value : 1
+  const rate = props.config.unit === 'div' ? divineNow.value : (exaltChaos.value ?? 1)
   if (!rate) return []
   const px = priceResolver(prices.snapshot.value?.items ?? [])
   const out: StrategyRow[] = []
