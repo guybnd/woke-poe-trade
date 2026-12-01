@@ -1,1 +1,2 @@
 - Loot filter: exotic bases (Runic, Sacrificial Garb, Eventuality Rod and the rest) now show up to Very strict, even as a plain white. Before, rare weights hid them under item level 86.
+- Loot filter: Rain of Chaos, The Catalyst, Loyalty, The Flora's Gift, The Saint's Treasure, Glimmer of Hope and Jack in the Box show at least Small up to Very strict, even one card.

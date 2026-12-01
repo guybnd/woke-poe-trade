@@ -86,7 +86,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   }
   const floors: AlwaysRow[] = [...floorBy].map(([cat, f]) => {
     const one = f.rows.length === 1 ? f.rows[0] : null
-    return { key: `floor:${cat}`, name: one ? one.name : catName(cat), item: one ? one.name : null, cat, kind: kindOf(cat), why: `Shows at least ${CSTEP_NAMES[f.step]}, even with that step turned off${one ? '' : ` · ${items$(f.rows.length, 'row')}`}`, step: f.step, mine: false, reset: null, open: kindOf(cat) !== 'special', reason: 'floor', art: one ? artOf(one, one.name) : catOf(cat)?.art ?? null, count: one ? null : f.rows.length }
+    return { key: `floor:${cat}`, name: one ? one.name : catName(cat), item: one ? one.name : null, cat, kind: kindOf(cat), why: `Shows at least ${CSTEP_NAMES[f.step]}${f.rows.every(r => r.floorTo === 4) ? ' up to Very strict' : ''}, even with that step turned off${one ? '' : ` · ${items$(f.rows.length, 'row')}`}`, step: f.step, mine: false, reset: null, open: kindOf(cat) !== 'special', reason: 'floor', art: one ? artOf(one, one.name) : catOf(cat)?.art ?? null, count: one ? null : f.rows.length }
   })
   // Pages and sections that set their own steps or ruler, over All loot's.
   const ownSteps: AlwaysRow[] = []
