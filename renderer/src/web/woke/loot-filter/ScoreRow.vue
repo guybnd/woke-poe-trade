@@ -52,8 +52,9 @@ const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [] }>()
 .row:hover { background: var(--w-panel); }
 /* Icon and tick box share one cell and swap by visibility: a display (or
    opacity 0/1) swap made the page re-pack its card columns on every hover,
-   ~16 ms each way (Gear page lag, 2026-12-01). */
-.toggle { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; color: var(--w-faint); }
+   ~16 ms each way (Gear page lag, 2026-12-01). The filter is always on for
+   the same reason: adding one on hover did it too. */
+.toggle { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; color: var(--w-faint); filter: brightness(1); }
 .toggle:hover, .toggle:focus-visible { filter: brightness(1.4); outline: none; }
 .face, .box { grid-area: 1 / 1; }
 .box { visibility: hidden; color: var(--w-accent, #c8a565); }
