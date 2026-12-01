@@ -16,6 +16,8 @@ import type { MapModsWidget } from '../widget'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import { REWARD_WORD, familyKey, rollText } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneData, WaystoneFamily } from './waystone-rules'
+import { POE2_PLAN_GOALS, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2RatedAvoid } from './planner'
+import type { Poe2PlanGoal } from './planner'
 
 const MAP_MODS_TYPE = 'woke-map-mods'
 const WAYSTONE_SOURCE = 'https://poe2db.tw/us/Waystones#WaystonesMods'
@@ -38,6 +40,43 @@ function actions (ctx: LookupContext, source: string): LookupAction[] {
   if (ctx.tools.has(MAP_MODS_TYPE)) out.push({ label: 'Open Map mods', tool: MAP_MODS_TYPE })
   out.push({ label: 'Source: poe2db', url: source })
   return out
+}
+
+function savedPlan () {
+  try {
+    const w = AppConfig().widgets.find(w => w.wmType === MAP_MODS_TYPE) as MapModsWidget | undefined
+    return plannerState(w?.poe2?.planner)
+  } catch { return plannerState(undefined) }
+}
+
+// "waystone planner", "waystone plan rarity": the Planner's mods for a reward,
+// ticked as your Planner has them, with its stash search to copy.
+function planCard (data: WaystoneData, goal: Poe2PlanGoal | null, ctx: LookupContext): LookupCard | null {
+  const saved = savedPlan()
+  const plan = goal ? { ...saved, goal } : saved
+  const rated = ratings('waystone')
+  const rows = poe2PlanRows(data.waystone, plan.goal)
+  if (!rows.length) return null
+  const ticked = new Set(rows.filter(r => isTicked(r, plan, rated)).map(r => r.key))
+  const problem = poe2PlanProblem(rows, ticked, plan)
+  const search = poe2PlanStashSearch(rows, ticked, plan, data.waystone.map(f => f.lines.join('\n')), poe2RatedAvoid(data.waystone, rows, rated))
+  const out: LookupAction[] = []
+  if (search.text && !search.tooLong) out.push({ label: 'Copy stash search', copy: search.text })
+  out.push(...actions(ctx, WAYSTONE_SOURCE))
+  return {
+    id: `poe2-waystone-plan:${plan.goal}`,
+    group: 'Atlas',
+    name: `Waystone planner: ${REWARD_WORD[plan.goal]}`,
+    sub: `At least ${plan.need} of ${ticked.size} ticked mods${problem ? ` · ${problem}` : ''}`,
+    icon: 'fas fa-map',
+    sections: [{
+      table: {
+        head: ['Mod', `More ${REWARD_WORD[plan.goal]}`, 'Ticked'],
+        rows: rows.slice(0, MAX_ROWS).map(r => ({ cells: [{ text: r.mod.lines.join(', '), sub: r.prefix ? 'Prefix' : 'Suffix' }, `+${r.value}%`, ticked.has(r.key) ? 'yes' : 'no'] }))
+      }
+    }, { text: [search.text ? `Stash search: ${search.text}` : search.problem ?? 'Too long for the stash box: use the trade search in Map mods, Planner tab.'] }],
+    actions: out
+  }
 }
 
 function ratings (tab: 'waystone' | 'tablet'): Record<string, ModRating> {
@@ -145,6 +184,13 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
     }
     const waystone = WAYSTONE_WORDS.test(q)
     const asked = MOD_WORDS.test(q)
+    // "waystone planner", "waystone plan pack".
+    if (waystone && /\bplan(?:ner)?\b/.test(q)) {
+      const hit = REWARD_QUERY.find(([re, k]) => k !== 'effect' && re.test(q.replace(WAYSTONE_WORDS, ' ')))
+      const goal = hit && (POE2_PLAN_GOALS as RewardKey[]).includes(hit[1]) ? hit[1] as Poe2PlanGoal : null
+      const card = planCard(data, goal, ctx)
+      return card ? [card] : []
+    }
     // "waystone mods more rarity", "more pack size waystone mods".
     if (waystone && asked && /\bmore\b|\bbest\b|\bfor\b/.test(q)) {
       const hit = REWARD_QUERY.find(([re]) => re.test(q.replace(WAYSTONE_WORDS, ' ')))

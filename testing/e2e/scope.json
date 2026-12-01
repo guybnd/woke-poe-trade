@@ -250,6 +250,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
   ],
+  "map-mods-poe2-planner.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/public/data/poe2/waystone-mods.json"
+  ],
   "map-mods-tabs.spec.ts": [
    "main/src/woke/map-scan-vision.ts",
    "main/src/woke/map-scan.ts",
