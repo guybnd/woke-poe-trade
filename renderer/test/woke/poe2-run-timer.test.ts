@@ -154,6 +154,18 @@ describe('PoE 2 run timer', () => {
     expect(w.run!.zone).toBe('Sel Khari Sanctuary')
   })
 
+  it('keeps the zone clock when the world map closes and logs the zone again', () => {
+    // Real PoE 2 log: area G2_3, its scene, the "[Act 2]" world map, the scene again.
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    enter(w, 'G2_3', 10 * MIN)
+    applyRunEvent(w, { kind: 'zone', name: 'The Halani Gates' }, 10 * MIN)
+    applyRunEvent(w, { kind: 'zone', name: 'Act 2' }, 10 * MIN + 4000)
+    applyRunEvent(w, { kind: 'zone', name: 'The Halani Gates' }, 10 * MIN + 9000)
+    expect(w.run!.zone).toBe('The Halani Gates')
+    expect(w.run!.zoneSinceMs).toBe(10 * MIN)
+  })
+
   it('ending by hand in the last chapter left finishes the campaign', () => {
     const w = widget()
     enter(w, 'G1_1', 0)

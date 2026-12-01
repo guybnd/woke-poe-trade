@@ -127,6 +127,9 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     // A run started by hand on a character already past act 1 begins where it is.
     if (run.areaId === undefined && run.splits.length === 0 && ch != null && ch !== 1) run.act = ch
     run.areaId = ev.areaId
+    // The zone clock starts on entering the area: PoE 2 logs the scene name
+    // again each time the world map closes, which isn't a new zone.
+    run.zoneSinceMs = runElapsed(run, now)
     if (ev.areaId === END_AREA_ID && (run.act === LAST_ACT || isInterlude(run.act))) {
       // The endgame town: the campaign is over.
       if (!splitAt(run, run.act)) run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
@@ -151,7 +154,6 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
   if (ev.kind === 'zone') {
     // PoE 2 can log a scene name with a trailing space.
     run.zone = ev.name.trim()
-    run.zoneSinceMs = runElapsed(run, now)
     return true
   }
   if (ev.kind === 'level') {
