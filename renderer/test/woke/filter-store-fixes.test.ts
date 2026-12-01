@@ -8,7 +8,7 @@ import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { loadGameData } from '../helpers/game-data'
-import { LEVELS, neverSink } from '../helpers/neversink'
+import { neverSink } from '../helpers/neversink'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 
@@ -43,8 +43,19 @@ function widget (over: Partial<LootFilterWidget> = {}): LootFilterWidget {
 }
 
 async function fromGitHub (level = 1) {
-  for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-  const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level, latest: null, latestChanges: '', checkedAt: Date.now() } })
+  // NeverSink is retired: strictness switches run on our own filter.
+  const config = widget({ ownBase: true })
+  config.neversink.on = true
+  config.neversink.level = level
+  const store = useLootFilter(() => config)
+  await store.load()
+  return { store, config }
+}
+
+// NeverSink's text as a filter file: what the safety net and profiles work on.
+async function fromFile () {
+  host.files.set('NeverSink.filter', neverSink('1-REGULAR'))
+  const config = widget({ sourceName: 'NeverSink.filter' })
   const store = useLootFilter(() => config)
   await store.load()
   return { store, config }
@@ -80,11 +91,11 @@ describe('strictness switches that can\'t save (L3)', () => {
 })
 
 describe('the safety net without prices', () => {
-  const netStacks = (store: Awaited<ReturnType<typeof fromGitHub>>['store']) =>
+  const netStacks = (store: Awaited<ReturnType<typeof fromFile>>['store']) =>
     store.doc.value!.blocks.filter(b => b.type === SAFETY_RULE_TYPE && b.tier?.startsWith('stacks'))
 
   async function withRemembered (line: number) {
-    const { store, config } = await fromGitHub()
+    const { store, config } = await fromFile()
     config.safetyNet = { on: true, minChaos: 20, last: { plain: [], unique: [], line, stacks: { 10: ['Orb of Alchemy', 'Chaos Orb'] } } }
     await store.load()
     return { store, config }
@@ -122,7 +133,7 @@ describe('filter profiles', () => {
   it('switching keeps your unsaved changes in the one you leave, then saves and loads the other in its own file', async () => {
     const { normalizeLootFilterWidget } = await import('@/web/woke/loot-filter/widget')
     const { addProfile } = await import('@/web/woke/loot-filter/profiles')
-    const { store, config } = await fromGitHub()
+    const { store, config } = await fromFile()
     normalizeLootFilterWidget(config)
     await store.save()
     const boss = addProfile(config, 'Bossing', 'copy')
