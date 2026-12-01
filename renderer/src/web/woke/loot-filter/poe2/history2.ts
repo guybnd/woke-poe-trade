@@ -8,6 +8,12 @@ import { clampPatch, isRule2, normalizeLooks } from './edits'
 import type { StylePatch } from '../edits'
 import { lookChanges, normalizeLook } from '../look'
 import type { Look } from '../look'
+import { normalizeCharms2 } from './charms2'
+import type { Charms2 } from './charms2'
+import { normalizeGearRanks2, rankName } from './gear2'
+import type { GearRanks2 } from './gear2'
+import { normalizeWeights2 } from './weights2'
+import type { Weights2 } from './weights2'
 import type { Move2, Vis2 } from './edits'
 
 export const HISTORY2_DOC = { collection: 'loot-filter', key: 'history-poe2' } as const
@@ -22,6 +28,9 @@ export interface Snap2 {
   // Step looks and the whole filter's look (absent in steps kept before them).
   looks?: Record<string, StylePatch>
   look?: Look
+  charms?: Charms2
+  gearRanks?: GearRanks2
+  weights?: Weights2
 }
 
 export interface HStep2 {
@@ -41,7 +50,7 @@ export interface History2 {
 export const emptyHistory2 = (): History2 => ({ steps: [], at: 0 })
 
 export function snap2 (s: Snap2): Snap2 {
-  return JSON.parse(JSON.stringify({ vis: s.vis, moves: s.moves, rules: s.rules, looks: Object.fromEntries(Object.entries(s.looks ?? {}).map(([k, p]) => [k, clampPatch(p)])), look: normalizeLook(s.look) }))
+  return JSON.parse(JSON.stringify({ vis: s.vis, moves: s.moves, rules: s.rules, looks: Object.fromEntries(Object.entries(s.looks ?? {}).map(([k, p]) => [k, clampPatch(p)])), look: normalizeLook(s.look), charms: normalizeCharms2(s.charms), gearRanks: normalizeGearRanks2(s.gearRanks), weights: normalizeWeights2(s.weights) }))
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -70,7 +79,10 @@ export function normalizeHistory2 (raw: unknown): History2 {
 // What makes a change merge with the one before: the same rule edited, or the
 // same step's look changed. Anything else is its own step.
 function mergeKey (before: Snap2, after: Snap2): string {
-  const sameEdits = same(before.vis, after.vis) && same(before.moves, after.moves) && same(before.rules, after.rules)
+  const sameEdits = same(before.vis, after.vis) && same(before.moves, after.moves) && same(before.rules, after.rules) &&
+    same(normalizeCharms2(before.charms), normalizeCharms2(after.charms)) &&
+    same(normalizeGearRanks2(before.gearRanks), normalizeGearRanks2(after.gearRanks)) &&
+    same(normalizeWeights2(before.weights), normalizeWeights2(after.weights))
   const sameLook = same(normalizeLook(before.look), normalizeLook(after.look))
   // A slider dragged, or one step's look changed bit by bit: one step.
   if (sameEdits && !sameLook && same(before.looks ?? {}, after.looks ?? {})) return 'look'
@@ -151,6 +163,22 @@ export function changes2 (before: Snap2, after: Snap2, stepName: (key: string) =
   const ob = normalizeLook(before.look)
   const oa = normalizeLook(after.look)
   if (!same(ob, oa)) out.push({ where: 'Style', what: lookChanges(oa) ? `text ${oa.size}%, background ${oa.background}%, colour ${oa.colour}%` : "back to NeverSink's look" })
+  const cb = normalizeCharms2(before.charms)
+  const ca = normalizeCharms2(after.charms)
+  for (const k of [...new Set([...Object.keys(cb.bases), ...Object.keys(ca.bases)])].sort()) {
+    if (cb.bases[k] === ca.bases[k]) continue
+    out.push({ where: k, item: k, what: ca.bases[k] === 'Show' ? 'always shown' : ca.bases[k] === 'Hide' ? 'always hidden' : 'back to NeverSink' })
+  }
+  const gb = normalizeGearRanks2(before.gearRanks)
+  const ga = normalizeGearRanks2(after.gearRanks)
+  for (const k of [...new Set([...Object.keys(gb), ...Object.keys(ga)])].sort()) {
+    if (gb[k] === ga[k]) continue
+    out.push({ where: k, item: k, what: ga[k] != null ? `ranked ${rankName(ga[k])}` : "back to NeverSink's rank" })
+  }
+  const wb = normalizeWeights2(before.weights)
+  const wa = normalizeWeights2(after.weights)
+  if (!same(wb, wa)) out.push({ where: 'Weights', what: wa.on !== wb.on ? (wa.on ? 'switched on' : 'switched off') : `line ${wa.line}, points changed` })
+  if (cb.quality !== ca.quality) out.push({ where: 'Flasks and charms', what: ca.quality != null ? `shown from ${ca.quality}% quality` : 'quality rule off' })
   if (!out.length && !same(before.rules.map(r => r.id), after.rules.map(r => r.id))) out.push({ where: 'Your rules', what: 'order changed' })
   return out
 }

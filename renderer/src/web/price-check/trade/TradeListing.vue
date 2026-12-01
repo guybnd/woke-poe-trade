@@ -816,7 +816,8 @@ export default defineComponent({
     // so exalt searches use the dearest exalt listing.
     const poe2Prices = isPoe2Data()
     const PRICIER_CURRENCIES = new Set(poe2Prices
-      ? ['', 'exalted', 'exalted_divine', 'divine', 'chaos']
+      // chaos_divine is what non-gear (waystones, tablets...) starts on: any currency in PoE 2.
+      ? ['', 'exalted', 'exalted_divine', 'divine', 'chaos', 'chaos_divine']
       : ['', 'chaos', 'chaos_divine', 'divine'])
     const pricierUnit = () => {
       const cur = props.filters.trade.currency

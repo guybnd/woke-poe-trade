@@ -247,6 +247,20 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-loot-filter-gear-weights.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
+  "poe2-loot-filter-charms-always.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "poe2-loot-filter-style-preview.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "renderer/src/parser/",

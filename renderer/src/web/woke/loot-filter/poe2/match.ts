@@ -39,6 +39,14 @@ export function itemFacts2 (clipboard: string, parsed: ParsedItem | null): ItemF
   if (tier != null) facts.waystoneTier = tier
   // "Waystone (Tier 15)" is the base NeverSink's lists name, as the game does.
   if (facts.itemClass === 'Waystones' && tier != null) facts.baseType = `Waystone (Tier ${tier})`
+  // "Uncut Skill Gem (Level 19)": filters name the base "Uncut Skill Gem" and
+  // read the level as GemLevel.
+  const uncut = facts.itemClass?.startsWith('Uncut') ? /^(Uncut .+ Gem) \(Level (\d+)\)$/.exec(facts.baseType ?? '') : null
+  if (uncut) {
+    if (facts.name === facts.baseType) facts.name = uncut[1]
+    facts.baseType = uncut[1]
+    facts.gemLevel = Number(uncut[2])
+  }
   const sockets = line('Sockets:')
   facts.socketCount = sockets ? sockets.replace(/[^A-Za-z]/g, '').length : 0
   // PoE 1's colour groups mean nothing here.

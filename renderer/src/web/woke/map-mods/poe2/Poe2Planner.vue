@@ -10,7 +10,7 @@
           </WChip>
         </div>
         <div class="flex items-center gap-2 w-full">
-          <span class="w-dim text-xs flex-1">Waystone mods that add it. Untick the ones your build can't run: they're avoided. Mods you rated Bad start unticked, and are avoided even when not listed.</span>
+          <span class="w-dim text-xs flex-1">Waystone mods that add it. The best start ticked, as many as the stash search fits (8 at most); the rest are left out until you tick them. Untick the ones your build can't run: they're avoided. Mods you rated Bad start unticked, and are avoided even when not listed.</span>
           <WButton v-if="handTicked" size="sm" variant="ghost" title="Tick and untick by your Waystones ratings again" @click="set({ on: [], off: [] })">Reset ticks</WButton>
         </div>
       </div>
@@ -27,7 +27,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in rows" :key="r.key" :class="{ [$style.off]: !ticked.has(r.key) }" data-poe2-plan-row @click="toggle(r)">
+            <tr v-for="r in rows" :key="r.key" :class="{ [$style.off]: !ticked.has(r.key) && !ticks.left.has(r.key), [$style.leftOut]: ticks.left.has(r.key) }" :title="ticks.left.has(r.key) ? 'Left out: not counted and not avoided. Tick it to count it.' : undefined" data-poe2-plan-row @click="toggle(r)">
               <td><input type="checkbox" :checked="ticked.has(r.key)" :aria-label="`Use ${r.key}`" @click.stop="toggle(r)"></td>
               <td v-mod-tip="tipOf(r)" :class="$style.modCol">
                 <span :class="[$style.ps, r.prefix ? $style.P : $style.S]">{{ r.prefix ? 'P' : 'S' }}</span>
@@ -115,8 +115,8 @@ import type { Poe2MapModsState } from './state'
 import { REWARD_WORD, rollText } from './waystone-rules'
 import type { RewardKey, WaystoneFamily } from './waystone-rules'
 import {
-  POE2_PLAN_GOALS, hasTotal, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch,
-  poe2PlanTradeQuery, poe2RatedAvoid, noTradeStat, statLookups, toggled
+  POE2_PLAN_GOALS, hasTotal, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch,
+  poe2PlanTradeQuery, poe2RatedAvoid, poe2Ticks, noTradeStat, statLookups, toggled
 } from './planner'
 import type { Poe2PlanRow, Poe2PlannerState } from './planner'
 
@@ -133,7 +133,9 @@ const clamp = (v: string | number, max: number) => Math.max(0, Math.min(max, Mat
 const countOptions = (max: number) => Array.from({ length: max + 1 }, (_, i) => ({ value: String(i), label: String(i) }))
 
 const rows = computed(() => poe2PlanRows(mods.value, plan.value.goal))
-const ticked = computed(() => new Set(rows.value.filter(r => isTicked(r, plan.value, ratings.value)).map(r => r.key)))
+const ticks = computed(() => poe2Ticks(rows.value, plan.value, ratings.value, universe.value, alsoAvoid.value))
+const ticked = computed(() => ticks.value.ticked)
+const searchRows = computed(() => ticks.value.searchRows)
 const handTicked = computed(() => !!(plan.value.on?.length || plan.value.off?.length))
 function toggle (r: Poe2PlanRow) {
   props.state.planner = toggled(plan.value, r.key, ticked.value.has(r.key))
@@ -147,10 +149,10 @@ function tipOf (r: Poe2PlanRow): ModLine {
   }
 }
 
-const problem = computed(() => poe2PlanProblem(rows.value, ticked.value, plan.value))
+const problem = computed(() => poe2PlanProblem(searchRows.value, ticked.value, plan.value))
 const alsoAvoid = computed(() => poe2RatedAvoid(mods.value, rows.value, ratings.value))
 const universe = computed(() => (mods.value ?? []).map(f => f.lines.join('\n')))
-const search = computed(() => poe2PlanStashSearch(rows.value, ticked.value, plan.value, universe.value, alsoAvoid.value))
+const search = computed(() => poe2PlanStashSearch(searchRows.value, ticked.value, plan.value, universe.value, alsoAvoid.value))
 const usable = computed(() => !!search.value.text && !search.value.tooLong)
 
 const { copied, copy: copyText } = useCopy(1200)
@@ -181,12 +183,12 @@ function statOf (mod: WaystoneFamily): string | null {
   }
   return null
 }
-const noStat = computed(() => noTradeStat(rows.value, ticked.value, statOf))
+const noStat = computed(() => noTradeStat(searchRows.value, ticked.value, statOf))
 const leagues = useLeagues()
 function openTrade () {
   const league = leagues.selectedId.value
   if (!league) { toast('Pick a league in the settings first'); return }
-  const q = poe2PlanTradeQuery(rows.value, ticked.value, plan.value, statOf, alsoAvoid.value)
+  const q = poe2PlanTradeQuery(searchRows.value, ticked.value, plan.value, statOf, alsoAvoid.value)
   if (!q) return
   const query = { query: { status: priceCheckTradeStatus(), ...q }, sort: { price: 'asc' } }
   window.open(`https://${getTradeEndpoint()}${tradeSitePath('search', encodeURIComponent(league), true)}?q=${encodeURIComponent(JSON.stringify(query))}`)
@@ -249,6 +251,7 @@ function openTrade () {
 .goal { color: var(--w-accent); font-weight: 600; }
 .off td { color: var(--w-faint); }
 .off .modCol { text-decoration: line-through; }
+.leftOut td { color: var(--w-dim); }
 .ps {
   display: inline-block;
   min-width: 1.3em;

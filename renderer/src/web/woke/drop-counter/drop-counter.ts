@@ -18,12 +18,18 @@ export interface DropLine {
 
 export type DropLayout = 'list' | 'strip'
 
-export interface DropCounterWidget extends Widget {
-  anchor: Anchor
+// One game's tally.
+export interface DropCounts {
   items: DropLine[]
   maps: number
   // Last map instance counted ("areaId:seed"), so a portal back in doesn't count.
   lastMapInstance?: string
+}
+
+export interface DropCounterWidget extends Widget, DropCounts {
+  anchor: Anchor
+  // PoE 2's tally. PoE 1's is on the widget itself, as it always was.
+  poe2?: DropCounts
   autoCountMaps: boolean
   layout: DropLayout
   hotkey: string | null
@@ -35,6 +41,22 @@ export function initDropCounter (w: DropCounterWidget) {
   w.autoCountMaps = true
   w.layout = 'list'
   w.hotkey = null
+}
+
+// One game's tally: PoE 1's on the widget itself, PoE 2's in `poe2`, so
+// playing one game never counts on the other's lines. Before this the two
+// games shared the widget's own fields, so PoE 2's first use starts from a
+// copy of them: a PoE 2 player keeps what they had.
+export function countsFor (w: DropCounterWidget, game: 'poe1' | 'poe2'): DropCounts {
+  if (game === 'poe1') return w
+  if (!w.poe2) {
+    w.poe2 = {
+      items: (w.items ?? []).map(l => ({ type: l.type, name: l.name, drops: [...l.drops] })),
+      maps: w.maps ?? 0,
+      ...(w.lastMapInstance ? { lastMapInstance: w.lastMapInstance } : {})
+    }
+  }
+  return w.poe2
 }
 
 // The line an item counts on. 3.30 maps copy as plain "Map" whatever their

@@ -215,3 +215,58 @@ describe('run timer and the game closing', () => {
     expect(w.run!.runningSince).toBeNull()
   })
 })
+
+// Pick new-char-run, the same rule as PoE 2: before the first split a new
+// Twilight Strand (another seed) or another character reaching level 2 is a
+// new character's run. The same seed again is the same Strand.
+describe('a new character before the first split', () => {
+  const strand = (seed: string) => `2026/11/05 10:00:00 1 abc [DEBUG Client 1] Generating level 1 area "1_1_1" with seed ${seed}`
+  const lvl = (name: string, n: number) => `2026/11/05 10:00:00 1 abc [INFO Client 1] : ${name} (Marauder) is now level ${n}`
+
+  it('a new Strand seed starts a new run; the same seed keeps it', () => {
+    const w = widget()
+    applyRunEvent(w, parseLogLine(strand('111'))!, 0)
+    const run = w.run
+    applyRunEvent(w, parseLogLine(strand('111'))!, 2 * MIN)
+    expect(w.run).toBe(run)
+    applyRunEvent(w, parseLogLine(lvl('Alpha', 3))!, 5 * MIN)
+    // A new Strand: Alpha's run waits for another character to reach level 2.
+    applyRunEvent(w, parseLogLine(strand('222'))!, 8 * MIN)
+    expect(w.run).toBe(run)
+    applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 9 * MIN)
+    expect(w.run).not.toBe(run)
+    expect(w.run!.charName).toBe('Beta')
+    expect(w.run!.startedAt).toBe(8 * MIN)
+    expect(w.run!.startSeed).toBe('222')
+  })
+
+  it('a run nobody has levelled in yet starts again on a new Strand', () => {
+    const w = widget()
+    applyRunEvent(w, parseLogLine(strand('111'))!, 0)
+    const run = w.run
+    applyRunEvent(w, parseLogLine(strand('222'))!, 3 * MIN)
+    expect(w.run).not.toBe(run)
+    expect(w.run!.startedAt).toBe(3 * MIN)
+  })
+
+  it('a party member reaching level 2 never takes the run', () => {
+    const w = widget()
+    applyRunEvent(w, parseLogLine(strand('111'))!, 0)
+    applyRunEvent(w, parseLogLine(lvl('Alpha', 3))!, 5 * MIN)
+    applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 9 * MIN)
+    expect(w.run!.charName).toBe('Alpha')
+    expect(w.run!.startedAt).toBe(0)
+  })
+
+  it('the same character in a fresh Strand keeps its run', () => {
+    const w = widget()
+    applyRunEvent(w, parseLogLine(strand('111'))!, 0)
+    applyRunEvent(w, parseLogLine(lvl('Alpha', 3))!, 5 * MIN)
+    const run = w.run
+    applyRunEvent(w, parseLogLine(strand('222'))!, 8 * MIN)
+    applyRunEvent(w, parseLogLine(lvl('Alpha', 4))!, 10 * MIN)
+    applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 11 * MIN)
+    expect(w.run).toBe(run)
+    expect(w.run!.level).toBe(4)
+  })
+})

@@ -14,6 +14,10 @@ import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from '../edits'
 import type { StylePatch } from '../edits'
 import { defaultLook } from '../look'
 import type { Look } from '../look'
+import { defaultCharms2 } from './charms2'
+import type { CharmPick } from './charms2'
+import { defaultWeights2 } from './weights2'
+import type { Weights2 } from './weights2'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
 import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
@@ -29,7 +33,8 @@ import { HISTORY2_DOC, HISTORY2_SIZE, emptyHistory2, normalizeHistory2, record2,
 import type { History2, Snap2 } from './history2'
 import { applyShared2 } from './share2'
 import type { SharePart2, Shared2 } from './share2'
-import { TIER_1_LEVEL } from './ladder2'
+import { TIER_1_LEVEL, tierOfLevel } from './ladder2'
+import { customSoundsIn, installPackSounds } from '../sounds'
 import { cappedLevel, startVis } from './league-start2'
 import type { LeagueStart } from './league-start2'
 
@@ -219,7 +224,13 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       // runs stays unsaved.
       const sig = editsSig(s)
       const bsig = buildSig.value
-      const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(doc.value, header2(s.ns)) })
+      const out = doc.value
+      // The Custom sounds style names NeverSink's sound files: the game looks
+      // for them beside the filter (dir '' is the game's own filter folder).
+      await installPackSounds(customSoundsIn(out), '').catch(() => {
+        toast('Couldn\'t copy NeverSink\'s sounds into your filter folder, so those rules will be silent.')
+      })
+      const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(out, header2(s.ns)) })
       s.savedSig = sig
       s.savedBuildSig = bsig
       nsUnsaved.value = false
@@ -252,6 +263,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const name = noAppName(s.output)
       const at = Date.now()
       const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
+      await installPackSounds(customSoundsIn(out), '').catch(() => {})
       const res = await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
       s.noApp = { name, at, level }
       // A new file: the game can't load it until its filter list is refreshed.
@@ -321,8 +333,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value) return null
     const s = state()
     const next = edit.kind === 'move'
-      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look }
-      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look }
+      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look, charms: s.charms, gearRanks: s.gearRanks, weights: s.weights }
+      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look, charms: s.charms, gearRanks: s.gearRanks, weights: s.weights }
     // Your rules and your build's go first here too: one of them may decide the item.
     const d = applyEdits2(source.value, { ...next, vis: withStart(next.vis) }, buildBlocks.value.map(b => ({ ...b })))
     return matchItem2(d, facts).visibility
@@ -355,6 +367,35 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().rules = []
     state().looks = {}
     state().look = defaultLook()
+    state().charms = defaultCharms2()
+    state().gearRanks = {}
+    state().weights = { ...defaultWeights2(), on: false }
+  }
+
+  // ---- gear ranks and weights ----
+
+  // A base's rare rank (0: not ranked), or null for NeverSink's own.
+  function setGearRank (base: string, rank: number | null): void {
+    const next = withoutKey(state().gearRanks, base)
+    if (rank != null) next[base] = rank
+    state().gearRanks = next
+  }
+
+  function setWeights (w: Weights2): void {
+    state().weights = JSON.parse(JSON.stringify(w))
+  }
+
+  // ---- flasks and charms ----
+
+  function setCharm (base: string, pick: CharmPick | null): void {
+    const c = state().charms
+    const bases = withoutKey(c.bases, base)
+    if (pick) bases[base] = pick
+    state().charms = { ...c, bases }
+  }
+
+  function setCharmQuality (quality: number | null): void {
+    state().charms = { ...state().charms, quality }
   }
 
   // ---- looks ----
@@ -421,7 +462,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     }
     heldFor = null
     const before = s.ns.level
-    const tier = Math.max(...recentMaps.value) - TIER_1_LEVEL + 1
+    const tier = tierOfLevel(Math.max(...recentMaps.value))
     setLevel(target, { save: true }).then(() => {
       if (s.ns.level !== target) return
       const capped = fileLevel() !== target ? ` (${LEVEL_NAMES[fileLevel()]} until league start ends)` : ''
@@ -504,6 +545,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     s.rules = snap.rules
     s.looks = snap.looks ?? {}
     s.look = snap.look ?? defaultLook()
+    s.charms = snap.charms ?? defaultCharms2()
+    s.gearRanks = snap.gearRanks ?? {}
+    s.weights = snap.weights ?? defaultWeights2()
     lastSnap = snap2(s)
     // The watcher runs before the next task: clear the flag after it.
     setTimeout(() => { replaying = false }, 0)
@@ -526,16 +570,45 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // edits. Returns an undo that also puts the tier ladder back.
   function importShared (c: Shared2, parts: ReadonlySet<SharePart2>): () => void {
     const s = state()
-    const sig = editsSig(s)
+    const before = snap2(s)
     const auto = JSON.parse(JSON.stringify(s.auto))
     applyShared2(s, c, parts)
-    const stepped = editsSig(s) !== sig
-    const at = history.value.at + (stepped ? 1 : 0)
+    const afterSig = editsSig(s)
+    const stepped = afterSig !== editsSig(before)
     return () => {
       s.auto = auto
-      // Only while that step is still the last one in effect.
-      if (stepped && history.value.at === at) undoStep()
+      // Only while the imported edits are still the ones in effect. By the
+      // edits kept before, not the History position: a full History (50
+      // steps) or a step merged with the one before moves that.
+      if (!stepped || editsSig(s) !== afterSig) return
+      const h = history.value
+      const top = h.steps[h.at - 1]
+      if (top && editsSig(top.before) === editsSig(before) && editsSig(top.after) === afterSig) undoStep()
+      // Not History's own step: back to the kept edits, as a step of its own.
+      else { s.vis = before.vis; s.moves = before.moves; s.rules = before.rules }
     }
+  }
+
+  // ---- other strictness levels (the Always on page) ----
+
+  // NeverSink's file at another strictness, read once per version and style.
+  const levelDocs = new Map<string, Promise<FilterDoc>>()
+  function levelSource (level: number): Promise<FilterDoc> | null {
+    const ns = state().ns
+    if (!ns.version) return null
+    const key = `${ns.version}|${ns.style}|${level}`
+    let p = levelDocs.get(key)
+    if (!p) {
+      p = hostRequest('ns2-read', { version: ns.version, style: ns.style, level }).then(r => parseFilter(r.text))
+      levelDocs.set(key, p)
+      p.catch(() => levelDocs.delete(key))
+    }
+    return p
+  }
+
+  // A NeverSink file with your changes and build rules, as it would be written.
+  function withMine (src: FilterDoc): FilterDoc {
+    return applyEdits2(src, state(), buildBlocks.value.map(b => ({ ...b })))
   }
 
   function match (facts: ItemFacts2) {
@@ -582,6 +655,12 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     setStepLook,
     resetStepLook,
     setLook,
+    setCharm,
+    setGearRank,
+    setWeights,
+    levelSource,
+    withMine,
+    setCharmQuality,
     match,
     ladderPick,
     recentMaps,

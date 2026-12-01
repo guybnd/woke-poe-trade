@@ -68,6 +68,9 @@ export interface WaystoneSearchInput {
   ratings: Record<string, ModRating>
   // Every mod line of the tab, so tokens stay unique.
   universe: string[]
+  // Affix names that show on the item ("of Madness", "Crystallised" on a
+  // magic tablet): tokens must not match them either.
+  names?: string[]
   highlight: 'good' | 'bad'
   mins?: Partial<Record<WaystoneMin, number>>
   autoTrim?: boolean
@@ -79,8 +82,7 @@ const MIN_TOKEN = 4
 
 // "at least n", with four-digit numbers too (Waystone Drop Chance can pass 999%).
 export function atLeastAny (n: number): string {
-  const three = atLeast(n)
-  return n >= 1000 ? '[1-9][0-9][0-9][0-9]' : `(${three.replace(/^\((.*)\)$/, '$1')}|[1-9][0-9][0-9][0-9])`
+  return atLeast(n, 4)
 }
 
 export function waystoneSearch (input: WaystoneSearchInput): MapRegexResult {
@@ -98,10 +100,11 @@ export function waystoneSearch (input: WaystoneSearchInput): MapRegexResult {
       if (v && v > 0) mins.push(`"${MIN_PREFIX[key]}${key === 'waystones' ? atLeastAny(v) : atLeast(v)}${key === 'revives' ? '' : '%'}"`)
     }
   }
+  const extra = [...POE2_TOOLTIP_LINES, ...(input.names ?? []).filter(Boolean).map(n => n.toLowerCase())]
   const minsLength = mins.reduce((n, m) => n + m.length + 1, 0)
   const budget = MAX_SEARCH_LENGTH - minsLength
   const build = (av: string[], wa: string[]) => {
-    const res = buildMapRegex({ avoid: av, want: wa, mins: {}, highlight: input.highlight }, input.universe, POE2_TOOLTIP_LINES, MIN_TOKEN)
+    const res = buildMapRegex({ avoid: av, want: wa, mins: {}, highlight: input.highlight }, input.universe, extra, MIN_TOKEN)
     const text = [res.text, ...mins].filter(Boolean).join(' ')
     return { ...res, text, length: text.length, tooLong: text.length > MAX_SEARCH_LENGTH }
   }

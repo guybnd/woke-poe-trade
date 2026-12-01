@@ -154,7 +154,9 @@ export const REWARD_WORD: Record<RewardKey, string> = {
   rarity: 'Item Rarity',
   pack: 'Pack Size',
   waystones: 'Waystones found',
-  magicRare: 'Magic and Rare Monsters',
+  // 0.5 waystones show one "Monster Rarity: +23%" line (older ones showed
+  // "Magic Monsters" and "Rare Monsters"); the key stays for saved picks.
+  magicRare: 'Monster Rarity',
   effect: 'Monster Effectiveness'
 }
 

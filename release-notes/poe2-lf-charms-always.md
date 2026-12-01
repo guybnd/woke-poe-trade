@@ -1,0 +1,1 @@
+- PoE 2 (early): the loot filter editor has a Charms page (every flask and charm base: what the filter does with a white, a magic and a 20% quality one, and NeverSink, Show or Hide for each; plus any flask or charm from a quality up) and an Always on page (what Strictness doesn't decide: shown at Uber plus strict, hidden at Soft, with your own changes marked and a reset on each).
