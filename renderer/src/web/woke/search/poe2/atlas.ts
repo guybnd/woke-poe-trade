@@ -44,7 +44,7 @@ export const provider: Poe2SearchProvider = {
     const inner = cached.lookup
     return (query, ctx) => {
       // Read when asked, and again once it's 5 minutes old.
-      if (asksForAtlas(query) && (!fresh || Date.now() - fresh.at > KEEP_MS)) setTimeout(() => { void load(league) }, 0)
+      if (asksForAtlas(query) && (!fresh || Date.now() - fresh.at > KEEP_MS)) setTimeout(() => { load(league).catch(() => {}) }, 0)
       return inner(query, ctx)
     }
   }
