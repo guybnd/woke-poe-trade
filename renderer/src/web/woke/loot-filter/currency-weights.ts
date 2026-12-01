@@ -279,10 +279,11 @@ function thinPrice (p: number, guess: number): number {
 // `lists`: the Loot tab's own item lists and guesses (own-lists.ts), once read:
 // currency, fragments and cards come from them, not NeverSink's lists.
 // `clusters`: poe.ninja's cluster jewel lines (cluster-ninja.ts), once read.
-// Cheap cards NeverSink keeps loud for their stack (Guy 2026-12-01, the
-// NeverSink diff's pick page): they show at least Small up to Very strict,
-// however low their price.
+// Cheap cards and stackables NeverSink keeps loud for their stack (Guy
+// 2026-12-01, the NeverSink diff's pick page): even one shows at least
+// Small up to Very strict, however low its price.
 export const STACK_CARDS = new Set(['Rain of Chaos', 'The Catalyst', 'Loyalty', "The Flora's Gift", "The Saint's Treasure", 'Glimmer of Hope', 'Jack in the Box'])
+export const STACK_SINGLES = new Set(['Primal Crystallised Lifeforce', 'Vivid Crystallised Lifeforce', 'Wild Crystallised Lifeforce', 'Timeless Karui Splinter', 'Timeless Vaal Splinter', 'Timeless Eternal Empire Splinter', 'Clear Oil', 'Instilling Orb', "Rogue's Marker"])
 export const STACK_CARDS_TO = 4
 
 export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits: Record<string, ItemEdit> = {}, cards: CardFacts | null = null, gems: readonly GemLine[] | null = null, lists: OwnTables | null = null, clusters: readonly ClusterPrice[] | null = null): CurrencyItem[] {
@@ -409,7 +410,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // Fragments don't stack: one is the whole pile. A card's pile is at
         // most a set (10 until the sizes are read).
         full: card ? cards?.get(name)?.stack ?? 10 : frags && !thread ? 1 : fullStack(name),
-        ...(card && STACK_CARDS.has(name) ? { floor: 1 as CStep, floorTo: STACK_CARDS_TO } : {})
+        ...((card ? STACK_CARDS : STACK_SINGLES).has(name) ? { floor: 1 as CStep, floorTo: STACK_CARDS_TO } : {})
       })
     }
   }
