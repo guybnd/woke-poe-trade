@@ -395,7 +395,7 @@ export const SOCKET6_PIN_UNTIL = 2
 // Every rare shows at least Small through Regular (Guy's comments on the
 // strictness test, 2026-12-02: rares in white and yellow maps).
 export const RARE_PIN_UNTIL = 1
-// A row set to count nothing (×1 or off) doesn't pin by level.
+// A row set to count nothing (Ã—1 or off) doesn't pin by level.
 export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
   const out = [...livePins(w)]
   const add = (k: WeightKey) => { if (!out.includes(k) && !w.off?.includes(k) && (w.mult?.[k] ?? 2) > 1) out.push(k) }
