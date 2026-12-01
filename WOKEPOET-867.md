@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-867
 title: 'PoE 2 loot filter: league start mode + sticky steps'
-status: In Progress
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
@@ -21,6 +21,33 @@ history:
     date: '2026-12-01T14:08:43.008Z'
     selfAttested: true
     id: c-2026-12-01t14-08-43-008z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T14:38:30.649Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t14-38-30-649z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1356 merged: PoE 2 league start mode (date table, Semi-strict cap,
+      currency/fragments/runes shown, chip) + sticky steps on our own PoE 2
+      filter. Pick page all-A built, picks pending.
+    date: '2026-12-01T14:38:34.858Z'
+    completionComment: true
+    id: c-2026-12-01t14-38-34-858z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T14:38:34.858Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T14:38:38.158Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1356'
+needsAction: null
+reviewState: null
 ---
 Port PoE 1's league start mode (PR 1344) and sticky steps (PR 1343) to the PoE 2 loot filter for 1.0 (Dec 11). Branch poe2-lf-start, worktree wt\poe2-lf-start.
 
