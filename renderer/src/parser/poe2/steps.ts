@@ -4,7 +4,7 @@
 // needs to work differently gets its own PoE 2 copy in this folder.
 // Loaded only when the overlay runs for PoE 2 (web/woke/game.ts).
 import { CLIENT_STRINGS as _$, ITEM_BY_REF, type BaseType } from '@/assets/data'
-import { ItemCategory } from '../meta'
+import { ItemCategory, JEWELLERY } from '../meta'
 import { propBase, QUALITY_STATS } from '../calc-q20'
 import { POE1_STEPS, STEP, type GameReader, type ParserFn, type ParserState, type ParserStep, type VirtualParserFn } from '../Parser'
 
@@ -155,6 +155,22 @@ export const parseRuneSockets: ParserFn = (section, item) => {
   return 'SECTION_PARSED'
 }
 
+// A catalyst on jewellery: "Quality (Mana Modifiers): +18% (augmented)". PoE 2's
+// stat data has no catalyst quality stats (PoE 1's jewelleryQuality), so the
+// line is read here: the item's quality, and which mods it raised.
+const CATALYST_LINE = /^Quality \((.+) Modifiers\): \+(\d+)%/
+export const parseCatalystQuality: ParserFn = (section, item) => {
+  if (!JEWELLERY.has(item.category!)) return 'PARSER_SKIPPED'
+  for (const line of section) {
+    const m = CATALYST_LINE.exec(line)
+    if (!m) continue
+    item.quality = Number(m[2])
+    item.catalystKind = m[1]
+    return 'SECTION_PARSED'
+  }
+  return 'SECTION_SKIPPED'
+}
+
 // "Sanctified" on a line of its own, like "Corrupted".
 export const parseSanctified: ParserFn = (section, item) => {
   if (section.length !== 1 || section[0] !== (_$.SANCTIFIED ?? 'Sanctified')) return 'SECTION_SKIPPED'
@@ -228,7 +244,7 @@ const SWAP = new Map<unknown, ParserStep[]>([
   [STEP.parseMap, [parseWaystone]],
   [STEP.parseFlask, [STEP.parseFlask, parseCharm]],
   [STEP.pickCorrectVariant, [{ virtual: STEP.pickCorrectVariant }, { virtual: pickBase }]],
-  [STEP.parseSockets, [parseRuneSockets, parseRuneMods, parseGrantedSkill, parseFracturedLine, parseSanctified, parseTrialItem]]
+  [STEP.parseSockets, [parseRuneSockets, parseCatalystQuality, parseRuneMods, parseGrantedSkill, parseFracturedLine, parseSanctified, parseTrialItem]]
 ])
 
 export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserStep[] {

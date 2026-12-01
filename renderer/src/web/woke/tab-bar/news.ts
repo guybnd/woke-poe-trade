@@ -36,6 +36,7 @@ export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
   { id: 'price-check-poe2-unid-art', since: '1.330.26', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', games: ['poe2'], note: 'New: PoE 2 names unidentified uniques from their art, armour and belts too; type unid in Ctrl+Space' },
+  { id: 'price-check-poe2-runes', since: '1.330.26', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
   { id: 'boss-runs-poe2', since: '1.330.25', wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
   { id: 'net-worth-inflation', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: per hour and today count loot only; a Loot / + Inflation switch adds price moves on what you hold' },
   { id: 'net-worth-map-specials', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: your map tab is read now: its Nightmare, Valdo, guardian and conqueror maps count in Net worth' },

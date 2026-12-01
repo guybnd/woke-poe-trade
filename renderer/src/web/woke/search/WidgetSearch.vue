@@ -294,7 +294,8 @@ import { useNights } from '../session-story/store'
 import { SESSION_STORY_TYPE } from '../session-story/widget'
 import { hostRequest } from '../shared/host'
 import { NET_WORTH_TYPE } from '../net-worth/widget'
-import { DOCS as NET_WORTH_DOCS, glanceKey, isGlance } from '../net-worth/glance'
+import { glanceKey, isGlance } from '../net-worth/glance'
+import { netWorthDocs } from '../net-worth/docs'
 import { lineOutKey } from '../net-worth/line-out-store'
 import type { LineOutDoc } from '../net-worth/line-out-store'
 import type { Glance } from '../net-worth/glance'
@@ -810,16 +811,16 @@ const lastRun = shallowRef<LastRun | null>(null)
 function loadNetWorthGlance () {
   const league = AppConfig().leagueId
   if (!league || !isWidgetTypeOn(AppConfig(), NET_WORTH_TYPE)) { netWorthGlance.value = null; runGlance.value = null; runBoard.value = null; lastRun.value = null; return }
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: lastRunKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: lastRunKey(league) })
     .then((l) => { lastRun.value = isLastRun(l) && l.league === league ? l : null })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: runBoardKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: runBoardKey(league) })
     .then((b) => { runBoard.value = isRunBoard(b) && b.league === league ? b : null })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: runGlanceKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: runGlanceKey(league) })
     .then((g) => { runGlance.value = isRunGlance(g) && g.league === league ? g : null })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: glanceKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: glanceKey(league) })
     .then((g) => { netWorthGlance.value = isGlance(g) && g.league === league ? g : null })
     .catch(() => {})
 }
@@ -836,16 +837,16 @@ function loadSales () {
   const league = AppConfig().leagueId
   lineOut.value = { sale: new Set(), listed: new Set() }
   if (!league || !isWidgetTypeOn(AppConfig(), NET_WORTH_TYPE)) { salesList.value = null; listedDoc.value = null; cheapestChecks.value = null; return }
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: lineOutKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: lineOutKey(league) })
     .then((d) => {
       const doc = d as Partial<LineOutDoc> | null
       if (doc?.league === league) lineOut.value = { sale: new Set(Array.isArray(doc.sale) ? doc.sale : []), listed: new Set(Array.isArray(doc.listed) ? doc.listed : []) }
     })
     .catch(() => {})
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: cheapestKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: cheapestKey(league) })
     .then((d) => { cheapestChecks.value = isCheapestDoc(d) && d.league === league ? d : null })
     .catch(() => { cheapestChecks.value = null })
-  hostRequest('doc-get', { collection: NET_WORTH_DOCS, key: pendingKey(league) })
+  hostRequest('doc-get', { collection: netWorthDocs(), key: pendingKey(league) })
     .then((d) => { listedDoc.value = isPendingDoc(d) && d.league === league ? d : null })
     .catch(() => { listedDoc.value = null })
   hostRequest('trade-history', { league, read: 'none' })
