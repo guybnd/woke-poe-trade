@@ -26,9 +26,16 @@
           <span :class="$style.name">{{ k.name }}</span>
           <span :class="$style.state">{{ hiddenIn(k.id) }}</span>
         </button>
+        <button v-if="shadow" type="button" :class="[$style.cls, $style.shadowCls]" :aria-pressed="sel === SHADOW" data-loot2-class="shadow"
+          title="Our own PoE 2 filter, judged beside NeverSink's: where they disagree" @click="sel = SHADOW">
+          <i :class="['fas fa-adjust', $style.fa]" aria-hidden="true" />
+          <span :class="$style.name">Shadow</span>
+          <span :class="$style.state">{{ shadowOpen || '' }}</span>
+        </button>
       </nav>
       <div :class="$style.main" class="w-scroll">
-        <WSkeleton v-if="store.loading.value && !store.source.value" :rows="5" />
+        <Loot2Shadow v-if="sel === SHADOW && shadow" :shadow="shadow" :state="shadow.state()" />
+        <WSkeleton v-else-if="store.loading.value && !store.source.value" :rows="5" />
         <template v-else>
           <Loot2Section v-for="s in shown" :key="`${s.type}:${state.ns.level}`" :section="s" :store="store" :state="state" :focus-tier="focus?.type === s.type ? focus.tier : null" />
           <WEmpty v-if="!shown.length && store.source.value" :art="{ item: 'Orb of Chance' }">NeverSink's filter has no rules here at this strictness.</WEmpty>
@@ -52,6 +59,8 @@
 import { computed, ref, watch } from 'vue'
 import { WBanner, WButton, WEmpty, WIcon, WPanel, WSegmented, WSelect, WSkeleton } from '../../ui'
 import Loot2Section from './Loot2Section.vue'
+import Loot2Shadow from './shadow/Loot2Shadow.vue'
+import { activeShadow2 } from './shadow/active'
 import { CLASSES2, sectionsOf } from './sections'
 import { LEVEL_NAMES, LEVEL_SHORT, STYLES2, styleName } from './levels'
 import type { Loot2Store } from './store'
@@ -80,8 +89,14 @@ watch(() => props.focus, (f) => {
   if (sec) sel.value = sec.cls
 }, { immediate: true })
 watch(classes, (list) => {
-  if (list.length && !list.some(k => k.id === sel.value)) sel.value = list[0].id
+  if (sel.value !== SHADOW && list.length && !list.some(k => k.id === sel.value)) sel.value = list[0].id
 })
+
+// Shadow mode's page: our own filter beside NeverSink's (WOKEPOET-853).
+const SHADOW = 'shadow'
+const shadow = activeShadow2
+// Items checked in game the two disagree on.
+const shadowOpen = computed(() => shadow.value?.state().live.filter(r => r.diff).length ?? 0)
 
 function hiddenIn (cls: string) {
   const n = sectionsOf(props.store.sections.value, cls).reduce((sum, s) => sum + s.steps.filter(st => st.visibility === 'Hide' && !st.disabled).length, 0)
@@ -106,5 +121,6 @@ async function saveAndReload () {
 .fa { width: 18px; text-align: center; color: var(--w-dim); flex: none; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .state { font-size: var(--w-fs-xs); color: var(--w-dim); }
+.shadowCls { margin-top: 6px; border-top: 1px solid var(--w-line); border-radius: 0; padding-top: 8px; }
 .main { flex: 1 1 auto; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 </style>

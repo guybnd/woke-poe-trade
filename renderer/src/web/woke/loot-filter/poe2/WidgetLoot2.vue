@@ -61,9 +61,14 @@ import { useLoot2 } from './store'
 import { activeLoot2, loot2FallbackArea } from './active'
 import { setRuleOpener } from '../open-rule'
 import { LEVEL_NAMES, LEVEL_SHORT } from './levels'
+import { useShadow2 } from './shadow/store'
+import { activeShadow2 } from './shadow/active'
+import { normalizeShadow } from './shadow/log'
+import type { ShadowState } from './shadow/log'
 
 // PoE 2's settings live on the same widget, beside PoE 1's (which stay as they are).
-type Widget2 = LootFilterWidget & { poe2Loot?: Poe2LootState }
+// Shadow mode's record (our own PoE 2 filter judged beside NeverSink's) too.
+type Widget2 = LootFilterWidget & { poe2Loot?: Poe2LootState, poe2Shadow?: ShadowState }
 
 const props = defineProps<{ config: Widget2 }>()
 const wm = inject<WidgetManager>('wm')!
@@ -75,17 +80,22 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 }
 normalizeLootFilterWidget(props.config)
 props.config.poe2Loot = normalizePoe2Loot(props.config.poe2Loot)
+props.config.poe2Shadow = normalizeShadow(props.config.poe2Shadow)
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
 watch(() => props.config, (c) => {
   normalizeLootFilterWidget(c)
   c.poe2Loot = normalizePoe2Loot(c.poe2Loot)
+  c.poe2Shadow = normalizeShadow(c.poe2Shadow)
 })
 
 const state = computed(() => props.config.poe2Loot!)
 const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }))
 activeLoot2.value = store
 onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
+const shadow = useShadow2(store, () => props.config.poe2Loot!, () => props.config.poe2Shadow!)
+activeShadow2.value = shadow
+onUnmounted(() => { if (activeShadow2.value === shadow) activeShadow2.value = null })
 watch(() => props.config.fallbackAreaLevel, (l) => { loot2FallbackArea.value = l }, { immediate: true })
 const mode = ref<'card' | 'editor'>('editor')
 const focus = shallowRef<{ type: string, tier: string } | null>(null)
@@ -104,6 +114,9 @@ const itemEvents = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   mode.value = 'card'
   wm.show(props.config.wmId)
   ensureLoaded()
+  // Shadow mode judges it with our own filter too, once NeverSink's is in.
+  const facts = sampleWithArea.value
+  Promise.resolve(store.source.value ? null : store.load()).then(() => { shadow.logLive(facts, null) }).catch(() => {})
 })
 const itemFailed = MainProcess.onEvent('MAIN->CLIENT::item-text-failed', (e) => {
   if (e.target === LOOT_FILTER_SAMPLE_TARGET) toast('The game gave no item text for what is under the mouse.')
