@@ -55,7 +55,6 @@ import { hostRequest } from '@/web/woke/shared/host'
 import { useUnidPrice } from '@/web/woke/shared/price'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
 import { narrowByInfluence } from '@/web/woke/shared/unique-influences'
-import { noteUnid, type UnidLast } from '@/web/woke/shared/unid-last'
 import type { Poe2UnidRules } from './poe2/rules'
 
 // poecdn icon links carry the item's size: /gen/image/<base64 of [.., .., { w, h }]>/...
@@ -136,27 +135,11 @@ export default defineComponent({
       return narrowByInfluence(canDrop.length ? canDrop : onBase.value, origin.value?.influences ?? [])
     })
 
-    // For Ctrl+Space's "unid" card (shared/unid-last.ts).
-    function record (how: UnidLast['how'], picked: string | null, order?: string[]) {
-      const fits = candidates.value.map(c => c.refName)
-      const rank = (n: string) => { const i = order?.indexOf(n) ?? -1; return i < 0 ? 999 : i }
-      noteUnid({
-        base: baseType.value,
-        candidates: order ? [...fits].sort((a, b) => rank(a) - rank(b)) : fits,
-        ruledOut: onBase.value.map(c => c.refName).filter(n => !fits.includes(n)),
-        picked,
-        how
-      })
-    }
-
     function select (info: BaseType, byYou: boolean) {
       if (!origin.value) return
       const item = makeIdentifiedUnique(info, origin.value)
       // A guess still on its way mustn't replace the user's own pick.
-      if (byYou) {
-        ask++
-        record('you', info.refName)
-      }
+      if (byYou) ask++
       made.value = { item, byYou }
       listOpen.value = false
       ctx.emit('identify', item)
@@ -167,7 +150,6 @@ export default defineComponent({
       const list = candidates.value
       if (list.length === 1) {
         guess.value = { state: 'none' }
-        record('only-one', list[0].refName)
         select(list[0], false)
         return
       }
@@ -175,7 +157,6 @@ export default defineComponent({
       const cells = artCells(list, poe2)
       if (!cells) {
         guess.value = { state: 'none' }
-        record('list', null)
         return
       }
       guess.value = { state: 'reading' }
@@ -184,7 +165,6 @@ export default defineComponent({
           if (id !== ask || origin.value !== item || props.item !== item) return
           if (!res.ranked) {
             guess.value = { state: 'none' }
-            record('list', null)
             return
           }
           // A weak guess is no guess: a wrong "best match" misleads more than none.
@@ -192,11 +172,9 @@ export default defineComponent({
           const best = list.find(c => c.refName === order[0])
           if (!res.sure || !best) {
             guess.value = { state: 'unsure' }
-            record('unsure', null)
             return
           }
           guess.value = { state: 'ranked', order }
-          record('art', best.refName, order)
           select(best, false)
         })
         .catch(() => {

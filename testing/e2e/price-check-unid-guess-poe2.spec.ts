@@ -1,6 +1,6 @@
 // PoE 2's unidentified uniques: the price check names one from its art, a
 // two-cell belt too (main/src/woke/unid-art.ts), leaves out uniques that can't
-// drop (a Linen Wraps is Killjoy), and Ctrl+Space's "unid" shows the last one.
+// drop (a Linen Wraps is Killjoy), and Ctrl+Space's "unid <base>" lists them.
 import fs from 'fs'
 import path from 'path'
 import { PNG } from 'pngjs'
@@ -93,7 +93,7 @@ async function openUnidSearch (overlay: Overlay, query: string) {
   return palette
 }
 
-test('a two-cell belt is named from its art, and Ctrl+Space shows the last one', async ({ overlay, fakeApp }) => {
+test('a two-cell belt is named from its art', async ({ overlay, fakeApp }) => {
   expect(BELTS.map(b => b.name).sort()).toEqual(['Headhunter', 'Waistgate', "Zerphi's Genesis"])
   fakeApp.site.reply = (url) => {
     const png = iconPng(url)
@@ -111,14 +111,6 @@ test('a two-cell belt is named from its art, and Ctrl+Space shows the last one',
     await expect(strip).toContainText('Waistgate', { timeout: 15_000 })
     await expect(strip.getByTestId('unid-guess-star')).toHaveAttribute('title', `Guessed from the art: 3 ${BELT} uniques compared`)
     await overlay.snap('poe2 unid belt guessed')
-    await overlay.pressHotkey('Escape').catch(() => {})
-
-    const palette = await openUnidSearch(overlay, 'unid')
-    await expect(palette.getByText(`Last unid ${BELT}: Waistgate`).first()).toBeVisible()
-    await palette.getByText(`Last unid ${BELT}: Waistgate`).first().click()
-    await expect(palette).toContainText('Guessed from the art')
-    await expect(palette).toContainText('Headhunter')
-    await overlay.snap('poe2 unid search last')
   } finally {
     fakeApp.game.screen = saved
     fakeApp.game.cursor = savedCursor

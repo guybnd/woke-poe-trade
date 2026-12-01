@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { rulesFrom } from '@/web/price-check/unidentified-resolver/poe2/rules'
 import { poe2UnidLookup, type UnidBase } from '@/web/woke/search/poe2/unid'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
-import type { UnidLast } from '@/web/woke/shared/unid-last'
 
 const wiki = {
   get: (n: string) => ({
@@ -35,30 +34,15 @@ describe('PoE 2 unid in Ctrl+Space', () => {
     { base: 'Gold Ring', uniques: [{ name: 'Perandus Seal', icon: 'a' }, { name: 'Andvarius', icon: 'b' }, { name: "Ventor's Gamble", icon: 'c' }] },
     { base: 'Linen Wraps', uniques: [{ name: 'Blessed Bonds', icon: 'd' }, { name: 'Killjoy', icon: 'e' }] }
   ]
-  const last: UnidLast = { base: 'Gold Ring', candidates: ['Andvarius', 'Perandus Seal', "Ventor's Gamble"], ruledOut: [], picked: 'Andvarius', how: 'art', at: 0 }
-
-  it('answers only "unid" queries', () => {
-    expect(poe2UnidLookup(bases, last, null)('gold ring', ctx)).toEqual([])
-  })
-
-  it('shows the last guess, how it was made and the others', () => {
-    const [card] = poe2UnidLookup(bases, last, null)('unid', ctx)
-    expect(card.name).toBe('Last unid Gold Ring: Andvarius')
-    expect(card.sub).toBe('Guessed from the art')
-    expect(card.sections[1].rows!.map(r => r.label)).toEqual(['Andvarius', 'Perandus Seal', "Ventor's Gamble"])
-    expect(card.sections[1].rows![0]).toMatchObject({ note: 'picked', chaos: 40, item: { name: 'Andvarius' } })
-    expect(card.actions[0]).toEqual({ label: 'Price check it', checkItem: { name: 'Andvarius', namespace: 'UNIQUE' } })
+  it('answers only "unid <base>" queries', () => {
+    expect(poe2UnidLookup(bases, null)('gold ring', ctx)).toEqual([])
+    expect(poe2UnidLookup(bases, null)('unid', ctx)).toEqual([])
   })
 
   it('lists a base\'s uniques, dearest first, the ruled out last and dim', () => {
-    const cards = poe2UnidLookup(bases, null, rulesFrom(wiki))('unid linen', ctx)
+    const cards = poe2UnidLookup(bases, rulesFrom(wiki))('unid linen', ctx)
     expect(cards.map(c => c.name)).toEqual(['Unidentified Linen Wraps'])
     const rows = cards[0].sections[1].rows!
     expect(rows.map(r => [r.label, !!r.dim, r.note])).toEqual([['Killjoy', false, undefined], ['Blessed Bonds', true, 'Not in the game any more']])
-  })
-
-  it('does not repeat the base card under the last guess', () => {
-    const cards = poe2UnidLookup(bases, last, null)('unidentified gold', ctx)
-    expect(cards.map(c => c.id)).toEqual(['unid-last'])
   })
 })
