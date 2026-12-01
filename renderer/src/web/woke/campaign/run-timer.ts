@@ -4,6 +4,7 @@
 
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import type { LogEvent } from './log-parse'
+import type { TimelineRules } from './run-timeline'
 import { shallowRef } from 'vue'
 import { actFromAreaId, actLabel, isTownLike, speakerOf } from './log-parse'
 import { formatClock } from '../ui/format'
@@ -636,8 +637,10 @@ export interface RunRules {
   startZone: string
   // The End run button's hover.
   endTitle: string
-  // The Timeline tab and past runs' timelines.
-  timeline: boolean
+  // The Timeline tab and past runs' timelines (null: none).
+  timeline: TimelineRules | null
+  // Time spent in one act or chapter.
+  segmentMs: (run: CampaignRun, ch: number) => number | null
   subSplits: readonly SubSplitDef[]
   applyRunEvent: (w: EventHolder, ev: LogEvent, now: number) => boolean
   applyBossSpeech: (w: Pick<RunTimerWidget, 'run'> & { subSplits?: boolean }, line: string, now: number) => boolean
@@ -651,12 +654,21 @@ export interface RunRules {
   splitRows: (run: CampaignRun | null, cmp: CampaignRun | null, history: CampaignRun[], now: number) => SplitRow[]
 }
 
+export const POE1_TIMELINE: TimelineRules = {
+  chapterOf: actFromAreaId,
+  isEnd: areaId => actFromAreaId(areaId) === 11,
+  startAreaId: START_AREA_ID,
+  short: ch => String(ch),
+  afterLastSplit: run => run.splits.length ? Math.min(run.splits[run.splits.length - 1].act + 1, LAST_ACT) : Math.min(run.act, LAST_ACT)
+}
+
 export const POE1_RUN_RULES: RunRules = {
   game: 'poe1',
   label: actLabel,
   startZone: 'the Twilight Strand',
   endTitle: 'End run (in act 10 this counts as finished)',
-  timeline: true,
+  timeline: POE1_TIMELINE,
+  segmentMs,
   subSplits: SUB_SPLITS,
   applyRunEvent,
   applyBossSpeech,
