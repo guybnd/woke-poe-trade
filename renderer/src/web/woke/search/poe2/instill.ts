@@ -25,8 +25,10 @@ export interface Anoint {
 export function readAnoints (passives: readonly Passive[]): Anoint[] {
   const out = new Map<string, Anoint>()
   for (const p of passives) {
-    if (p.kind !== 'Notable' || !p.oils || p.oils.length !== 3 || out.has(p.name)) continue
-    out.set(p.name, { name: p.name, stats: p.stats, emotions: [...p.oils], ...(p.anointOnly ? { anointOnly: true } : {}) })
+    // Two notables can share a name ("Puppet Master chance"): by name and recipe.
+    const key = `${p.name}|${p.oils?.join('|')}`
+    if (p.kind !== 'Notable' || !p.oils || p.oils.length !== 3 || out.has(key)) continue
+    out.set(key, { name: p.name, stats: p.stats, emotions: [...p.oils], ...(p.anointOnly ? { anointOnly: true } : {}) })
   }
   return [...out.values()]
 }
@@ -119,7 +121,8 @@ export function instillLookup (anoints: readonly Anoint[]): Lookup {
     if (!words.length || !ASK.test(words[0]) || words[0].length < 5) return []
     const rest = words.slice(1).filter(w => !ASK.test(w) && w !== 'amulet' && w !== 'amulets')
     if (!rest.length) return [overview(anoints, ctx)]
-    const parts = modQueryWords(rest.join(' '))
+    // "es" is how players write it.
+    const parts = modQueryWords(rest.map(w => w === 'es' ? 'energy shield' : w).join(' '))
     if (!parts.length) return []
     const card = matches(anoints, parts, ctx)
     return card ? [card] : []

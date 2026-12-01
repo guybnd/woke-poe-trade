@@ -72,8 +72,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
-  // PoE 2: the cheapest anoints and every emotion's price.
-  'search-instill-poe2': { search: 'instill' },
+  // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
+  'search-instill-poe2': { search: 'anoint life' },
   // A base with no saved price: its Price check button leads.
   'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.
