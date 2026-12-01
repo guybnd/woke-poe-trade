@@ -43,7 +43,7 @@ async function openBuild (overlay: Overlay) {
 
 test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay }) => {
   const detail = await openBuild(overlay)
-  // No loot filter or character to read in PoE 2; trade searches are PoE 2's own.
+  // No loot filter in PoE 2; trade searches are PoE 2's own.
   await expect(detail.getByRole('tab', { name: 'Leveling' })).toBeVisible()
   await expect(detail.getByRole('tab', { name: 'Filter' })).toHaveCount(0)
   await expect(detail.getByRole('tab', { name: 'Trades' })).toBeVisible()

@@ -13,7 +13,7 @@ import type { Lookup, LookupCard, LookupRow, LookupSection } from '../../search/
 import type { Poe2SearchProvider } from '../../search/poe2/registry'
 import { lookForCharacter, poe2CharName, poe2Character, poe2CharacterDiff, poe2CharacterState, poe2TreeNodes } from './character'
 
-const WORDS = /^(char|refund|respec|my char)/i
+const WORDS = /^(character|char\b|chars?$|refund|respec|my char)/i
 const LOOK_EVERY = 5 * 60_000
 let lookedAt = 0
 
@@ -29,7 +29,6 @@ function makeLookup (): Lookup {
   const relPath = build.relPath.value
   const pick = build.loadout.value
   const c = poe2Character.value
-  const nodes = poe2TreeNodes().value
   const name = poe2CharName()
   const state = poe2CharacterState.value
   return (query) => {
@@ -41,7 +40,8 @@ function makeLookup (): Lookup {
     if (!w) return []
     if (!state.pending && Date.now() - lookedAt > LOOK_EVERY) {
       lookedAt = Date.now()
-      lookForCharacter(w).catch(() => {})
+      // Not inside the palette's computed: it reads what this writes.
+      setTimeout(() => { lookForCharacter(w).catch(() => {}) }, 0)
     }
     return [card()]
   }
@@ -60,7 +60,7 @@ function makeLookup (): Lookup {
     if (!d || !relPath || c.entry.relPath === relPath) {
       return { ...base, name: who, sub: 'Pick the build you follow in PoB builds', sections: [{ text: ['The build in use is your character\'s import: pick the build you follow to compare with it.'] }] }
     }
-    const diff = poe2CharacterDiff(c, d, nodes, pick)
+    const diff = poe2CharacterDiff(c, d, poe2TreeNodes().value, pick)
     const buildName = relPath.split('/').pop()!.replace(/\.xml$/i, '')
     const sections: LookupSection[] = []
     if (diff.tree) {

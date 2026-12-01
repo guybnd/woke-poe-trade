@@ -39,6 +39,14 @@ describe('PoE 2 character import', () => {
     expect(findImport(builds, null)?.relPath).toBe('b.xml')
   })
 
+  it('prefers the build you picked, then one named after the character, over a newer plan saved from it', () => {
+    const e = (relPath: string, mtime: number) => ({ relPath, name: relPath.replace('.xml', ''), mtime, importHash: 'aa' } as PobBuildEntry)
+    const builds = [e('Gemlin import.xml', 5), e('my plan.xml', 9)]
+    expect(findImport(builds, 'aa', 'Gemlin')?.relPath).toBe('Gemlin import.xml')
+    expect(findImport(builds, 'aa', 'Other')?.relPath).toBe('my plan.xml')
+    expect(findImport(builds, 'aa', 'Gemlin', 'my plan.xml')?.relPath).toBe('my plan.xml')
+  })
+
   it('compares the build with the import: points, gear and skills', () => {
     const mine = parseBuild(xml({ hash: 'a'.repeat(40), nodes: '1,2,3,4', helmet: item('RARE', 'Doom Crown', 'Kamasan Tiara'), gems: ['Falling Thunder', 'Extra Spare'] }))
     const plan = parseBuild(xml({ nodes: '1,2,3,5,6', helmet: item('UNIQUE', 'Atziri\'s Disdain', 'Gold Circlet'), gems: ['Falling Thunder', 'Martial Tempo'] }))

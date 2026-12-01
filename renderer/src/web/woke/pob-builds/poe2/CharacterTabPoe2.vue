@@ -11,6 +11,10 @@
       <WButton size="sm" class="ml-auto" icon="fas fa-sync-alt" :disabled="state.pending" title="Look in the builds folder again, after importing or re-importing in Path of Building" @click="look">Look again</WButton>
       <WButton v-if="char" size="sm" icon="fas fa-external-link-alt" :title="`Open ${entryName} in Path of Building, to re-import it there (Import/Export Build)`" @click="openImport">Open in PoB</WButton>
     </div>
+    <div v-if="candidates.length > 1" class="flex items-center gap-2 pt-1 text-xs">
+      <span class="w-faint">Several builds came from this import:</span>
+      <WSelect :model-value="char?.entry.relPath ?? ''" :options="candidateOptions" aria-label="Which build is your character" @update:model-value="pickBuild" />
+    </div>
     <div v-if="state.error" class="w-down text-xs pt-1">{{ state.error }}</div>
     <div v-if="openError" class="w-down text-xs pt-1">{{ openError }}</div>
     <div v-if="!char && state.looked && !state.pending" class="w-faint text-xs pt-1">
@@ -77,9 +81,9 @@
 <script setup lang="ts">
 // PoE 2's Character tab (poe2/character.ts): the build against your character
 // as Path of Building (PoE 2) imported it.
-import { computed, onBeforeUnmount, onMounted, shallowRef, toRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, toRef, watch } from 'vue'
 import { useFold } from '../../ui/fold'
-import { WButton } from '../../ui'
+import { WButton, WSelect } from '../../ui'
 import { hideTip, showTip } from '../../ui/tooltip/tooltip'
 import { pobApi } from '../widget'
 import { slotLabel } from '../build-model'
@@ -88,7 +92,7 @@ import type { GearState } from '../character'
 import type { TreeNode } from '../passive-tree'
 import type { LoadoutPick, PobBuildsWidget, PobDetails, PobItem } from '../widget'
 import GemName from '../GemName.vue'
-import { lookForCharacter, poe2CharName, poe2Character, poe2CharacterState, usePoe2CharacterDiff } from './character'
+import { lookForCharacter, poe2CharName, poe2Character, poe2CharacterCandidates, poe2CharacterState, usePoe2CharacterDiff } from './character'
 
 const props = defineProps<{ config: PobBuildsWidget, details: PobDetails | null, pick: LoadoutPick | undefined, relPath: string }>()
 const emit = defineEmits<{ (e: 'tree', title: string): void }>()
@@ -102,6 +106,16 @@ const diff = usePoe2CharacterDiff(toRef(props, 'details'), toRef(props, 'pick'),
 
 function look () { lookForCharacter(props.config).catch(() => {}) }
 onMounted(look)
+// Playing another character: its own import.
+watch(name, look)
+
+// PoB keeps the import's tag on builds saved from it: pick which is you.
+const candidates = poe2CharacterCandidates
+const candidateOptions = computed(() => candidates.value.map(b => ({ value: b.relPath, label: b.name })))
+function pickBuild (relPath: string) {
+  props.config.poe2CharacterBuild = relPath
+  look()
+}
 
 const namesOpen = useFold('pob.tree-notables')
 

@@ -39,15 +39,22 @@ export async function sha1Hex (text: string): Promise<string> {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-// The newest build PoB imported from that character (hash null: from any).
-export function findImport (builds: PobBuildEntry[], hash: string | null): PobBuildEntry | null {
-  let best: PobBuildEntry | null = null
-  for (const b of builds) {
-    if (!b.importHash || (hash && b.importHash !== hash)) continue
-    if (!best || b.mtime > best.mtime) best = b
-  }
-  return best
+// Every build PoB imported from that character (hash null: from any), best
+// first. PoB keeps the tag on every later save, so a plan saved from the
+// import carries it too: the one you picked first, then a file named after
+// the character, then the newest.
+export function importCandidates (builds: PobBuildEntry[], hash: string | null, name: string, picked?: string): PobBuildEntry[] {
+  const n = name.toLowerCase()
+  const rank = (b: PobBuildEntry) => (b.relPath === picked ? 0 : 2) + (n && b.name.toLowerCase().includes(n) ? 0 : 1)
+  return builds.filter(b => b.importHash && (!hash || b.importHash === hash))
+    .sort((a, b) => rank(a) - rank(b) || b.mtime - a.mtime)
 }
+export function findImport (builds: PobBuildEntry[], hash: string | null, name = '', picked?: string): PobBuildEntry | null {
+  return importCandidates(builds, hash, name, picked)[0] ?? null
+}
+
+// The other builds that could be your character, for the tab's picker.
+export const poe2CharacterCandidates = shallowRef<PobBuildEntry[]>([])
 
 // Looks the builds folder over again (it's PoB that saves a new import).
 let latest = 0
@@ -58,7 +65,8 @@ export async function lookForCharacter (cfg: PobBuildsWidget): Promise<void> {
     const name = poe2CharName()
     const [list, hash] = await Promise.all([pobApi.list(cfg), name ? sha1Hex(name) : Promise.resolve(null)])
     lastBuildList.value = { at: Date.now(), builds: list.builds }
-    const entry = findImport(list.builds, hash)
+    const all = importCandidates(list.builds, hash, name, cfg.poe2CharacterBuild)
+    const entry = all[0] ?? null
     const prev = poe2Character.value
     let next: Poe2Character | null = null
     if (entry) {
@@ -69,6 +77,7 @@ export async function lookForCharacter (cfg: PobBuildsWidget): Promise<void> {
     }
     if (ask !== latest) return
     poe2Character.value = next
+    poe2CharacterCandidates.value = all
     poe2CharacterTree.value = next ? poe2CharacterTreeSpec(next) : null
     poe2CharacterState.value = { pending: false, error: '', looked: true }
   } catch (e) {
@@ -105,6 +114,10 @@ export function poe2CharacterDiff (c: Poe2Character, d: PobDetails, nodes: Map<n
   const treeSpec = l.tree ?? d.trees.find(t => t.isActive) ?? null
   // Jewels by socket node: the import's sockets stand in for the read's slots.
   const sockets = mine.tree?.sockets ?? []
+  // Every socket either side uses, so the build's jewels show as missing
+  // on a character without any.
+  const slots = [...new Set([...sockets.map(s => s.node), ...(treeSpec?.sockets ?? []).map(s => s.node)])]
+  const at = new Map(slots.map((node, x) => [node, x]))
   return {
     gear,
     gearOff: gear.filter(r => r.state === 'differs' || r.state === 'missing').length,
@@ -112,7 +125,7 @@ export function poe2CharacterDiff (c: Poe2Character, d: PobDetails, nodes: Map<n
     gemsMissing: gems.reduce((n, g) => n + g.gems.filter(x => !x.have).length, 0),
     tree: treeSpec?.nodes && mine.tree?.nodes ? treeDiff(nodes, mine.tree.nodes, treeSpec.nodes) : null,
     treeTitle: treeSpec?.title ?? null,
-    jewels: jewelDiff(treeSpec?.sockets ?? [], sockets.map((s, x) => ({ x, item: s.item })), sockets.map(s => s.node), nodes, treeSpec?.nodes)
+    jewels: jewelDiff(treeSpec?.sockets ?? [], sockets.map(s => ({ x: at.get(s.node)!, item: s.item })), slots, nodes, treeSpec?.nodes)
   }
 }
 
