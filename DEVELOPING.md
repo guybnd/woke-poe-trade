@@ -88,6 +88,10 @@ Path of Exile is open. Run it from anywhere inside a clone or worktree.
   `testing/e2e/scope.json` lists for the changed folders, plus a smoke set.
   Shared code (the UI kit, main, the overlay core, CI) runs everything, as
   does `-Full`. Pushes to master always run everything.
+- PoE 2-only files the spec map doesn't list (a `poe2` folder anywhere in the
+  path, or a `poe2-*`, `build-poe2-*` or `refresh-poe2-*` file) run the specs
+  with `poe2` in their name instead of everything. A change to
+  `testing/e2e/scope.json` runs the specs whose lines it changed.
 
 A new fake-game spec needs a line in `testing/e2e/scope.json` naming the
 folders it covers (a test fails until it has one). Without folders, it runs
