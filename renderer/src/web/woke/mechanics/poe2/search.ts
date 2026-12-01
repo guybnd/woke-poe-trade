@@ -6,8 +6,11 @@ import type { Lookup, LookupCard, LookupContext, LookupSection } from '../../sea
 import type { Poe2SearchProvider } from '../../search/poe2/registry'
 import { priceGroup } from '../data'
 import type { Mechanic } from '../data'
+import type { PriceItem } from '../../market/types'
 import { MECHANICS_TYPE } from '../widget'
 import { POE2_MECHANICS } from './mechanics'
+import { poe2PriceItems } from '../poe2-set'
+import { usePoeninja } from '@/web/background/Prices'
 
 const ROWS = 6
 const EXTRA = /\s+(prices?|mechanics?|league|loot|drops)$/
@@ -18,10 +21,10 @@ function mechanicFor (query: string): Mechanic | undefined {
   return POE2_MECHANICS.find(m => matchRank(m.label, q) === 0 && q.length >= Math.min(m.label.length, 5))
 }
 
-export function mechanicCard (m: Mechanic, ctx: LookupContext): LookupCard {
+export function mechanicCard (m: Mechanic, ctx: LookupContext, items: readonly PriceItem[] = ctx.items): LookupCard {
   const sections: LookupSection[] = []
   for (const g of m.groups) {
-    const rows = priceGroup(g, [...ctx.items]).slice(0, ROWS)
+    const rows = priceGroup(g, [...items]).slice(0, ROWS)
     if (!rows.length) continue
     sections.push({ label: g.label, rows: rows.map(r => ({ label: r.rowName ?? r.item.name, chaos: r.chaos, item: { name: r.item.name }, bulk: true })) })
   }
@@ -38,9 +41,15 @@ export function mechanicCard (m: Mechanic, ctx: LookupContext): LookupCard {
   }
 }
 
-const lookup: Lookup = (query, ctx) => {
-  const m = mechanicFor(query)
-  return m ? [mechanicCard(m, ctx)] : []
+// The palette's own price list is PoE 1's: read the loaded PoE 2 prices,
+// here so the card follows each load.
+function makeLookup (): Lookup {
+  void usePoeninja().updatedAt.value
+  const items = poe2PriceItems()
+  return (query, ctx) => {
+    const m = mechanicFor(query)
+    return m ? [mechanicCard(m, ctx, items)] : []
+  }
 }
 
-export const provider: Poe2SearchProvider = { id: 'mechanics', order: 65, lookup: () => lookup }
+export const provider: Poe2SearchProvider = { id: 'mechanics', order: 65, lookup: makeLookup }

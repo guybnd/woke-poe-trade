@@ -94,7 +94,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     tips: [
       'Fates open the Trial of Chaos, Crisis fragments the Trial of the Sekhemas: price them before running or selling.'
     ],
-    zone: /^Sanctum_|Ultimatum|TrialOfChaos/i
+    zone: /^Sanctum_|Ultimatum|Trial ?of ?Chaos/i
   }
 ]
 

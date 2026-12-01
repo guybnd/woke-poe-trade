@@ -29,7 +29,11 @@ const SPEAKER_VENDOR: Record<string, string> = {
   'Dannig, Warrior Skald': 'Dannig',
   'Tujen, the Haggler': 'Tujen',
   'Rog': 'Rog',
-  'Gwennen, the Gambler': 'Gwennen'
+  'Gwennen, the Gambler': 'Gwennen',
+  // PoE 2 logs them without a title.
+  'Dannig': 'Dannig',
+  'Tujen': 'Tujen',
+  'Gwennen': 'Gwennen'
 }
 
 const SPEAKER_RE = /\] ([^:#$&%@\]][^:\]]*): /

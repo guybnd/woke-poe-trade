@@ -93,7 +93,7 @@ import { WIcon, WInfo, WToggle } from '../ui'
 import { usePriceIndex } from '../market/price-index'
 import MechanicGlance from './MechanicGlance.vue'
 import { gameMechanics, mechanicById } from './data'
-import { gameGuide, useGameMechanics } from './poe2-set'
+import { gameGuide, hiddenOf, isPoe2Mechanics, setHidden, usePoe2PriceItems, useGameMechanics } from './poe2-set'
 import { DIVISIONS, MEMBERS, REWARDS, slotKey } from './betrayal'
 import { GUIDE_GROUPS, KIND_LABEL } from './guide'
 import { npcMechanics } from './zone'
@@ -118,7 +118,8 @@ const speaks = computed(() => !!mech.value && Object.values(npcMechanics()).incl
 const rewardsOpen = useFold('betrayal-rewards')
 
 const prices = usePriceIndex()
-const items = computed(() => prices.snapshot.value?.items ?? [])
+const poe2Items = isPoe2Mechanics() ? usePoe2PriceItems() : null
+const items = computed(() => poe2Items ? poe2Items.value : prices.snapshot.value?.items ?? [])
 // One divine rate in every window: live poe.ninja's, else the saved prices' (shared/price-row.ts).
 const liveRate = usePoeninja().xchgRate
 const divine = computed(() => divineRate(liveRate.value, prices.snapshot.value?.divine))
@@ -128,10 +129,10 @@ const autoSwitch = computed({
   set: (on: boolean) => { props.configWidget.autoSwitch = on }
 })
 
-function isHidden (id: string) { return props.configWidget.hidden.includes(id) }
+function isHidden (id: string) { return hiddenOf(props.configWidget).includes(id) }
 function setShown (id: string, shown: boolean) {
-  const hidden = props.configWidget.hidden.filter(h => h !== id)
-  props.configWidget.hidden = shown ? hidden : [...hidden, id]
+  const hidden = hiddenOf(props.configWidget).filter(h => h !== id)
+  setHidden(props.configWidget, shown ? hidden : [...hidden, id])
 }
 function setOverride (member: string, di: number, e: Event) {
   // Kept as typed: trimming here would eat the space between two words.
