@@ -16,7 +16,7 @@ export const provider: Poe2SearchProvider = {
     const inner = cached.lookup
     // Asked as you type: a failed read is tried again (state.ts keeps one at a time).
     return (query, ctx) => {
-      if (!d && /^(?:juic|tablet)/i.test(query.trim())) void loadWaystoneData()
+      if (!d && /^(?:juic|tablet)/i.test(query.trim())) loadWaystoneData().catch(() => {})
       return inner(query, ctx)
     }
   }
