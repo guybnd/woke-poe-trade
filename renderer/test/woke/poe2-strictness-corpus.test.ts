@@ -35,7 +35,7 @@ const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRI
 // Campaign (Acts 2 and 4), then waystones T3, T11 and T16.
 export const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from NeverSink's (only ever goes down).
-const GAP_BUDGET = 9_999_999
+const GAP_BUDGET = 9284
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
@@ -83,7 +83,13 @@ export function corpus2 (): Array<{ k: string, a: number, facts: ItemFacts2 }> {
   const real = realItems2()
   const out: Array<{ k: string, a: number, facts: ItemFacts2 }> = []
   for (const a of POE2_AREAS) {
-    for (const [k, s] of sm) out.push({ k, a, facts: { ...s.facts, areaLevel: a } })
+    for (const [k, s] of sm) {
+      // An item drops at most at the area's item level: the 72 sample is the
+      // 82 one below area 72 (the PoE 2 gaps thread: those can't drop).
+      if (k.endsWith('|Rare|72') && a < 72) continue
+      const il = s.facts.itemLevel
+      out.push({ k, a, facts: { ...s.facts, areaLevel: a, ...(il != null && il > a && !k.startsWith('uncut|') && !k.startsWith('item|Waystone') ? { itemLevel: a } : {}) } })
+    }
     for (const [k, f] of real) out.push({ k, a, facts: { ...f, areaLevel: a } })
   }
   return out

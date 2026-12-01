@@ -41,14 +41,16 @@ export const STEPS = [
 
 // Below this share of a divine a priced item hides, by strictness. Soft and
 // Regular hide nothing priced.
-export const FLOOR = [0, 0, 0.0005, 0.001, 0.002, 0.004, 0.008]
+// Strict and Very strict tuned to NeverSink's PoE 2 levels (2026-12-02,
+// poe2-strictness-corpus.test.ts).
+export const FLOOR = [0, 0, 0.0005, 0.0005, 0.0005, 0.004, 0.008]
 
 // Gold piles shown in maps, by strictness (smaller ones hide there).
-export const GOLD_FLOOR = [0, 0, 0, 150, 300, 600, 1200]
+export const GOLD_FLOOR = [0, 0, 0, 0, 600, 600, 1200]
 // Uncut gems below this level hide in maps.
-export const UNCUT_FLOOR = [0, 0, 0, 0, 8, 12, 16]
-// Waystones this many tiers below the map you're in hide (0: none hide), from Very strict.
-export const WAYSTONE_GAP = [0, 0, 0, 0, 6, 5, 4]
+export const UNCUT_FLOOR = [0, 0, 0, 0, 0, 20, 20]
+// Waystones this many tiers below the map you're in hide (0: none hide), from Uber strict.
+export const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
 // Our own rare base ranks (base-ranks2.json), seeded from NeverSink 2 0.10.4a:
 // exotic bases (x1 louder than x2, breach the Breach Ring), rare gear bases
 // r1..r4 best first (every other base is rank 5), jewellery j1..j4.
@@ -87,25 +89,42 @@ export const RARE_HIDE_FROM = 1
 // Normal and magic gear in maps hides from this strictness up.
 export const PLAIN_HIDE_FROM = 1
 // While levelling, plain normal and magic gear hides from this strictness up.
-export const LEVELLING_HIDE_FROM = 4
+export const LEVELLING_HIDE_FROM = 3
 // Flasks and charms with any quality show (maps too) below this strictness:
-// through Strict, as NeverSink's endgame->charms|qualitycharms does.
-export const QUALITY_FLASK_HIDE_FROM = 4
+// through Very strict (tuned to NeverSink 2, 2026-12-02).
+export const QUALITY_FLASK_HIDE_FROM = 5
 
 // The numbers above as one set, which the filter reads: the PoE 2 strictness
 // test (poe2-strictness-corpus.test.ts) tunes them against NeverSink's PoE 2
 // filter, level by level (Guy 2026-12-02).
 export interface Tune2 {
-  floor: readonly number[], gold: readonly number[], uncut: readonly number[], waystoneGap: readonly number[]
-  jewellery82: readonly number[], jewellery65: readonly number[]
+  floor: readonly number[],
+  gold: readonly number[],
+  uncut: readonly number[],
+  waystoneGap: readonly number[]
+  jewellery82: readonly number[],
+  jewellery65: readonly number[]
   // Each RARE_BANDS row's upTo, in order.
   bandUpTo: readonly number[]
-  breachLowUpTo: number, rareHideFrom: number, plainHideFrom: number, levellingHideFrom: number, qualityFlaskHideFrom: number
+  breachLowUpTo: number,
+  rareHideFrom: number,
+  plainHideFrom: number,
+  levellingHideFrom: number,
+  qualityFlaskHideFrom: number
 }
 export const TUNE2_DEFAULT: Tune2 = {
-  floor: FLOOR, gold: GOLD_FLOOR, uncut: UNCUT_FLOOR, waystoneGap: WAYSTONE_GAP,
-  jewellery82: JEWELLERY_RANK_82, jewellery65: JEWELLERY_RANK_65, bandUpTo: RARE_BANDS.map(b => b.upTo),
-  breachLowUpTo: BREACH_LOW_UPTO, rareHideFrom: RARE_HIDE_FROM, plainHideFrom: PLAIN_HIDE_FROM, levellingHideFrom: LEVELLING_HIDE_FROM, qualityFlaskHideFrom: QUALITY_FLASK_HIDE_FROM
+  floor: FLOOR,
+  gold: GOLD_FLOOR,
+  uncut: UNCUT_FLOOR,
+  waystoneGap: WAYSTONE_GAP,
+  jewellery82: JEWELLERY_RANK_82,
+  jewellery65: JEWELLERY_RANK_65,
+  bandUpTo: RARE_BANDS.map(b => b.upTo),
+  breachLowUpTo: BREACH_LOW_UPTO,
+  rareHideFrom: RARE_HIDE_FROM,
+  plainHideFrom: PLAIN_HIDE_FROM,
+  levellingHideFrom: LEVELLING_HIDE_FROM,
+  qualityFlaskHideFrom: QUALITY_FLASK_HIDE_FROM
 }
 let tune: Tune2 = TUNE2_DEFAULT
 // Tests only: try other numbers.
@@ -286,7 +305,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   }
 
   // Waystones: 15 and up loud, 11 to 14 a step down; ones well below the map
-  // you're in hide from Very strict.
+  // you're in hide from Uber strict.
   const gap = tune.waystoneGap[level] ?? 0
   if (gap > 0) {
     for (const t of lists.waystoneTiers) {
