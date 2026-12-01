@@ -52,9 +52,15 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
     if (k) return k === 'map' || k === 'unique-map'
     return /^Map/i.test(id) && !/hideout|uberboss/i.test(id) && !isSide(id)
   }
+  const isBoss = (id: string) => {
+    const k = kind(id)
+    if (k) return k === 'boss' || k === 'pinnacle'
+    return /uberboss/i.test(id)
+  }
   return {
     isMap,
     isSide,
+    isBoss,
     isTownLike,
     isEndgame (id, level) {
       if (isTownLike(id)) return false

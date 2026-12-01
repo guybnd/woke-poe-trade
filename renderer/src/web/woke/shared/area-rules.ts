@@ -9,6 +9,9 @@ export interface AreaRules {
   isMap: (areaId: string) => boolean
   // An area reached from inside a map: its time is the map's.
   isSide: (areaId: string) => boolean
+  // A boss arena (PoE 2's pinnacles and citadels): a fight, not a map. PoE 1
+  // reads its arenas from boss-areas.ts.
+  isBoss?: (areaId: string) => boolean
   // A town, hideout or hub: time there is hideout time.
   isTownLike: (areaId: string) => boolean
   // Endgame play out of maps (boss arenas, league areas).
