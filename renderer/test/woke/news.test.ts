@@ -18,6 +18,7 @@ const PAGE_NAMES = new Set([
 ])
 // The lines a PoE 1 start shows (the tests run as PoE 1).
 const POE1_NEWS = NEWS.filter(n => newsInGame(n, 'poe1')).length
+const POE1_FIRST = NEWS.find(n => newsInGame(n, 'poe1'))!
 const pageByName = (name: string) => PAGE_NAMES.has(name) ? name : undefined
 
 describe("What's new lines", () => {
@@ -152,8 +153,8 @@ describe("What's new lines", () => {
   it('players who update see every line until dismissed; a fresh install sees none', () => {
     const updated: WokeModulesConfig = { setupDone: true, off: [] }
     expect(unseenNews(updated, '0.0.0-test')).toHaveLength(POE1_NEWS)
-    markNewsSeen(updated, [NEWS[0].id])
-    expect(unseenNews(updated, '0.0.0-test').map(n => n.id)).not.toContain(NEWS[0].id)
+    markNewsSeen(updated, [POE1_FIRST.id])
+    expect(unseenNews(updated, '0.0.0-test').map(n => n.id)).not.toContain(POE1_FIRST.id)
     const fresh: WokeModulesConfig = { setupDone: false, off: [] }
     // Before setup's first Finish: nothing is new yet.
     expect(unseenNews(fresh, '0.0.0-test')).toEqual([])

@@ -17,7 +17,8 @@ export const POE2_ALTF_TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'steps',
     title: 'Steps',
-    target: '[data-loot2-section] [data-ruler-step]',
+    // The whole group: a ruler step can be zero wide, and a target needs a size.
+    target: '[data-loot2-section]',
     text: ['Its group\'s steps, worst on the left. Click a step\'s eye to show or hide it, or its name to see what it takes.']
   },
   {
