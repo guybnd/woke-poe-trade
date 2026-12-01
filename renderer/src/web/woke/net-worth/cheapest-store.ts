@@ -9,8 +9,8 @@ import type { Listing } from './faustus'
 import { ITEM_BY_REF } from '@/assets/data'
 import { saleChaos } from './sales'
 import type { Rates } from './sales'
+import { netWorthDocs } from './docs'
 
-const COLLECTION = 'net-worth'
 const FETCH = 10
 
 export const cheapestDoc = shallowRef<CheapestDoc | null>(null)
@@ -27,7 +27,7 @@ export function loadCheapest (league: string): Promise<void> {
   loadedFor = league
   cheapestDoc.value = null
   // Strict: null only when there's no file yet; a locked one throws.
-  loading = (hostRequest('doc-get-strict', { collection: COLLECTION, key: cheapestKey(league) }) as Promise<unknown>)
+  loading = (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: cheapestKey(league) }) as Promise<unknown>)
     .then((d) => {
       if (loadedFor !== league) return
       // A check made while this loaded wins over the saved doc.
@@ -90,7 +90,7 @@ export async function checkCheapest (league: string, l: Listing, rates: Rates): 
     if (loadedFor !== league) return
     const next = withCheck(cheapestDoc.value, league, l.id, check)
     cheapestDoc.value = next
-    await hostRequest('doc-put', { collection: COLLECTION, key: cheapestKey(league), value: next }).catch(() => {})
+    await hostRequest('doc-put', { collection: netWorthDocs(), key: cheapestKey(league), value: next }).catch(() => {})
   } catch (e) {
     setError(l.id, e instanceof Error ? e.message : String(e))
   } finally {
@@ -110,7 +110,7 @@ export async function saveCheck (league: string, id: string, check: CheapestChec
   if (loadedFor !== league) return
   const next = withCheck(cheapestDoc.value, league, id, check)
   cheapestDoc.value = next
-  await hostRequest('doc-put', { collection: COLLECTION, key: cheapestKey(league), value: next }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: cheapestKey(league), value: next }).catch(() => {})
 }
 
 // A new price for a listing, from the price check's bar (null: clear it).
@@ -120,5 +120,5 @@ export async function setTarget (league: string, id: string, target: TargetPrice
   if (loadedFor !== league) return
   const next = withTarget(cheapestDoc.value?.league === league ? cheapestDoc.value : null, league, id, target)
   cheapestDoc.value = next
-  await hostRequest('doc-put', { collection: COLLECTION, key: cheapestKey(league), value: next }).catch(() => {})
+  await hostRequest('doc-put', { collection: netWorthDocs(), key: cheapestKey(league), value: next }).catch(() => {})
 }

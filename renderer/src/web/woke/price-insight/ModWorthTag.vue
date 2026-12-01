@@ -5,6 +5,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { smallSuffix, toSmall } from '../ui/small-unit'
 import { ItemRarity, ParsedItem } from '@/parser'
 import { modWorth } from './check-state'
 import { priceView } from './view'
@@ -22,7 +23,11 @@ const band = computed(() => w.value ? worthBand(w.value) : 'adds')
 const text = computed(() => {
   const v = w.value!
   if (band.value === 'nothing') return '~0'
-  if (v.chaos != null) return `~${v.chaos >= 10 ? Math.round(v.chaos) : v.chaos.toFixed(1)}c`
+  // In the small unit: chaos, or exalts in PoE 2.
+  if (v.chaos != null) {
+    const n = toSmall(v.chaos)
+    return `~${n >= 10 ? Math.round(n) : n.toFixed(1)}${smallSuffix()}`
+  }
   return `${Math.round(v.share * 100)}%`
 })
 

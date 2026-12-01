@@ -3,6 +3,7 @@ import type { AnalyticsRange, AnalyticsUnit, MapRun, SavedLoot, SessionRecord } 
 import type { RateTime } from '../shared/rate-time'
 import { medianOrNull, seededRandom as mulberry32 } from '../shared/numbers'
 import { formatTimeOfDay } from '../ui/format'
+import { exaltChaos } from '../ui/small-unit'
 
 export const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -65,9 +66,10 @@ export function runProfit (run: MapRun, s: SessionRecord): number {
   return lootValue(run.loot) - s.costPerMapChaos
 }
 
-// Chaos per unit shown: 1 for chaos, the session's own divine rate for div.
-export function rateFor (s: { divine: number | null }, unit: AnalyticsUnit, fallbackDivine: number | null): number | null {
-  if (unit === 'chaos') return 1
+// Chaos per unit shown: the session's own divine rate for div; for the small
+// unit ('chaos') 1, or an exalt's chaos price in PoE 2, where it reads in exalts.
+export function rateFor (s: { divine: number | null }, unit: AnalyticsUnit, fallbackDivine: number | null, exalt = exaltChaos.value): number | null {
+  if (unit === 'chaos') return exalt ?? 1
   return s.divine ?? fallbackDivine
 }
 
