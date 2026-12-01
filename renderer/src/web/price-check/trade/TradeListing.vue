@@ -666,10 +666,10 @@ export default defineComponent({
     watch(searchResult, () => { searchedItem = props.item }, { flush: 'sync' })
     // Ungrouped: a seller's grouped rows add up their stacks under one price.
     const askRows = computed(() => fetchResults.value.filter((r): r is PricingResult => r != null && fits(r)))
-    watch([askRows, divine, searchResult, loadedCount], ([list, d, found, loaded]) => {
+    watch([askRows, divine, searchResult, loadedCount, insight], ([list, d, found, loaded, ins]) => {
       // Narrowed: only the loaded listings that fit count, all of them seen.
       const total = filtering.value ? null : found?.total ?? null
-      lastAsks.value = asksOf(list, d ?? null, searchedItem, total, found != null && (filtering.value || loaded >= found.total), loaded)
+      lastAsks.value = asksOf(list, d ?? null, searchedItem, total, found != null && (filtering.value || loaded >= found.total), loaded, ins.dropped)
     }, { immediate: true })
     onUnmounted(() => { lastAsks.value = null })
 
