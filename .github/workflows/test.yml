@@ -47,7 +47,42 @@ jobs:
       # "all", nothing (""), or a space-separated list. Pushes run everything.
       e2e: ${{ steps.scope.outputs.e2e }}
       unitFiles: ${{ steps.scope.outputs.unit }}
+      # "true": the unit and e2e jobs run on the runners on Guy's PC (see the
+      # pc step), the e2e tests as one part there.
+      pc: ${{ steps.pc.outputs.pc }}
+      shards: ${{ steps.pc.outputs.pc == 'true' && '[1]' || '[1,2,3,4]' }}
+      shardCount: ${{ steps.pc.outputs.pc == 'true' && '1' || '4' }}
     steps:
+    # The self-hosted runners on Guy's PC (scripts/pc-runner.ps1) take a run
+    # when they are up and free. Up: their heartbeat (the repo variable
+    # WOKE_PC_SEEN, Unix seconds, every 2 minutes) is under 150 s old. Free: fewer of
+    # their jobs are queued or running than WOKE_PC_SLOTS (runners) minus the
+    # two this run needs. Only runs from this repo by its owner: a fork's
+    # code never reaches the PC. Anything else, or an error here, stays on
+    # GitHub's runners.
+    - id: pc
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        SEEN: ${{ vars.WOKE_PC_SEEN }}
+        SLOTS: ${{ vars.WOKE_PC_SLOTS || '2' }}
+        OWN: ${{ github.actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      run: |
+        echo "pc=false" >> "$GITHUB_OUTPUT"
+        [ "$OWN" = true ] && [ -n "$SEEN" ] || exit 0
+        age=$(( $(date +%s) - SEEN ))
+        if [ "$age" -ge 150 ]; then echo "PC runners last seen ${age}s ago: GitHub's runners."; exit 0; fi
+        busy=0
+        for status in queued in_progress; do
+          for id in $(gh api --paginate "repos/$REPO/actions/workflows/test.yml/runs?status=$status&per_page=100" --jq '.workflow_runs[].id'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            n=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.status != "completed") | select(.labels | index("woke-pc"))] | length')
+            busy=$((busy + n))
+          done
+        done
+        echo "PC jobs queued or running: $busy of $SLOTS"
+        if [ $((busy + 2)) -le "$SLOTS" ]; then echo "pc=true" >> "$GITHUB_OUTPUT"; fi
     - id: files
       env:
         GH_TOKEN: ${{ github.token }}
@@ -225,14 +260,25 @@ jobs:
     name: Unit tests, lint, types
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.pc == 'true' && fromJSON('["self-hosted", "woke-pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
+    # Git's bash on the Windows PC runner too.
+    defaults:
+      run:
+        shell: bash
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        # The PC runner keeps its installs and builds between runs.
+        clean: ${{ needs.changes.outputs.pc != 'true' }}
+    - name: Tidy the PC workspace
+      if: runner.environment == 'self-hosted'
+      run: git clean -ffdx -e node_modules -e /renderer/dist -e /testing/.cache
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
-        cache: npm
+        # The PC keeps its installs; its npm cache would only push the hosted ones out.
+        cache: ${{ needs.changes.outputs.pc != 'true' && 'npm' || '' }}
         cache-dependency-path: |
           renderer/package-lock.json
           main/package-lock.json
@@ -249,9 +295,11 @@ jobs:
         set +e
         mkdir -p "$RUNNER_TEMP/checks"
         done_code () { echo "$2" > "$RUNNER_TEMP/checks/$1.tmp" && mv "$RUNNER_TEMP/checks/$1.tmp" "$RUNNER_TEMP/checks/$1.code"; }
-        ( cd renderer; npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; done_code lint $? ) &
+        # Their own pipes, not the step's: on Windows the runner ends a step's
+        # process tree once its output closes.
+        ( cd renderer; npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; done_code lint $? ) </dev/null >/dev/null 2>&1 &
         ( cd renderer; npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; done_code types $?
-          cd ../main; npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; done_code main $? ) &
+          cd ../main; npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; done_code main $? ) </dev/null >/dev/null 2>&1 &
     # A pull request runs the tests that import what it changed (vitest
     # related); "all" (or no answer) runs every test, as pushes always do.
     - name: Unit tests
@@ -295,21 +343,32 @@ jobs:
   # (game-checks). "Fake-game tests" waits for them all and fails if any did.
   # A master ruleset requires that name, so keep it on the last job.
   game-e2e:
-    name: Fake-game e2e (${{ matrix.shard }}/4)
+    name: Fake-game e2e (${{ matrix.shard }}/${{ needs.changes.outputs.shardCount || 4 }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.changes.outputs.pc == 'true' && fromJSON('["self-hosted", "woke-pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # One part on the PC runner (more cores), four on GitHub's.
+        shard: ${{ fromJSON(needs.changes.outputs.shards || '[1,2,3,4]') }}
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        # The PC runner keeps its installs and builds between runs.
+        clean: ${{ needs.changes.outputs.pc != 'true' }}
+    - name: Tidy the PC workspace
+      if: runner.environment == 'self-hosted'
+      run: git clean -ffdx -e node_modules -e /renderer/dist -e /testing/.cache
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
-        cache: npm
+        # The PC keeps its installs; its npm cache would only push the hosted ones out.
+        cache: ${{ needs.changes.outputs.pc != 'true' && 'npm' || '' }}
         cache-dependency-path: |
           renderer/package-lock.json
           main/package-lock.json
@@ -321,10 +380,16 @@ jobs:
       if: needs.changes.outputs.e2e != 'none'
       run: |
         case "$SCOPE" in ''|all) SCOPE= ;; *) echo "This pull request's specs: $SCOPE" ;; esac
-        npx playwright test --shard=${{ matrix.shard }}/4 --pass-with-no-tests --reporter=blob,github,list $SCOPE
+        npx playwright test --shard=${{ matrix.shard }}/${{ needs.changes.outputs.shardCount || 4 }} --pass-with-no-tests --reporter=blob,github,list $SCOPE
       working-directory: ./testing
       env:
         SCOPE: ${{ needs.changes.outputs.e2e }}
+        # The PC runner runs every spec in one part, with more workers.
+        WOKE_CI_WORKERS: ${{ needs.changes.outputs.pc == 'true' && (vars.WOKE_PC_WORKERS || '6') || '' }}
+        # On the PC each worker's temp folder lands in the job's own temp,
+        # which the runner empties after the job.
+        TEMP: ${{ runner.environment == 'self-hosted' && runner.temp || '' }}
+        TMP: ${{ runner.environment == 'self-hosted' && runner.temp || '' }}
         # Layout gate (testing/e2e/layout-audit.ts) stays off until its
         # baseline is generated on CI's fonts; CI finds faults local runs don't.
     - name: Upload this part's report
