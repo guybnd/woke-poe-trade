@@ -6,8 +6,8 @@
           <button v-if="poe && canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': poeTierTop }"
             :title="isSplit ? 'Fold its mods back into the total' : `Show the mods behind this line${fracInside ? FRAC_INSIDE : ''}`"
             @click="actions!.toggleSplit(filter)">{{ poeTierText || `×${filter.sources.length}` }} {{ isSplit ? '▴' : '▾' }}</button>
-          <span v-else-if="poe && poeEldritch" class="w-poe-tier"><component :is="poeEldritchMark" v-bind="poeEldritch" /></span>
-          <span v-else-if="poe" class="w-poe-tier" :class="{ 'w-poe-t1': poeTierTop }">{{ poeTierText }}</span>
+          <span v-else-if="poe && poeEldritch" class="w-poe-tier" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave"><component :is="poeEldritchMark" v-bind="poeEldritch" /></span>
+          <span v-else-if="poe" class="w-poe-tier" :class="{ 'w-poe-t1': poeTierTop }" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave">{{ poeTierText }}</span>
           <button :class="[$style.checkbox, { [$style.checked]: !isDisabled, [$style.uncheckedHint]: isDisabled && groupExpanded }, 'w-pc-check']"
             @click="toggleFilter" type="submit">
             <i :class="isDisabled ? 'far fa-square' : 'fas fa-check-square'" />
@@ -39,7 +39,7 @@
           </button>
         </div>
         <filter-modifier-tiers v-if="miniFilter && !showInputs && !poe"
-          :filter="filter" :item="item"
+          :filter="filter" :item="item" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave"
           :class="{ 'mr-4': Boolean(rollOptions) }" />
         <slot name="inputs">
           <div v-if="showInputs"
@@ -106,7 +106,7 @@
           <span v-else-if="showTag"
             :class="[$style['tag'], $style[`tag-${tag}`]]">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ (filter.sources.length > 1) ? ` x ${filter.sources.length}` : null }}</span>
           <filter-modifier-tiers v-if="!showBounds() && !poe"
-            :filter="filter" :item="item" />
+            :filter="filter" :item="item" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave" />
           <filter-modifier-options v-if="rollOptions"
             show-checked="always"
             :options="rollOptions"
@@ -377,11 +377,12 @@ export default defineComponent({
     }
 
     // woke: the mod's tier tooltip (price-insight/mod-tip-hover.ts).
-    const { enter: modTipEnter, leave: modTipLeave } = useModTipHover(() => props)
+    const { enter: modTipEnter, enterNow: modTipEnterNow, leave: modTipLeave } = useModTipHover(() => props)
     const tierSpot = computed(() => props.filter.tradeId[0] === 'item.base_percentile' ? 'base-percentile' : mayHaveTiers(props.filter) ? 'mod-tiers' : undefined)
 
     return {
       modTipEnter,
+      modTipEnterNow,
       modTipLeave,
       tierSpot,
       catalyst,
