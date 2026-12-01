@@ -2,6 +2,7 @@
 // whole ruler. Each level has its own Small/Normal/Big/Beam points, Small is
 // gone from Very strict on, and a player's drag is an offset that rides along.
 import { describe, it, expect } from 'vitest'
+import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { GEAR_LADDER, GEAR_LOUD_DEFAULT, GEAR_NEED_DEFAULT, lineOf, setLine, setLoud, withLine, lineFollows, loudOf, loudSaved, defaultWeights, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { loudAt, stepOf } from '@/web/woke/loot-filter/weights'
 import { shownLevel, strictMult } from '@/web/woke/loot-filter/currency-weights'
@@ -13,6 +14,9 @@ function steps (w: ReturnType<typeof defaultWeights>, level: number) {
   const l = loudAt(at.need, at.loud).map(pts)
   return [at.need >= loudAt(at.need, at.loud)[0] ? null : pts(at.need), ...l]
 }
+
+// Guy's ladder is Woke tuned's (tuning.ts); Standard has its own numbers.
+setTuning('woke')
 
 describe('Gear step ladder', () => {
   it('fresh settings sit on Guy\'s ladder at every level', () => {

@@ -1,4 +1,5 @@
 // Loads the source filter, applies the widget's edits, and saves the result.
+import { setTuning } from './tuning'
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
@@ -77,6 +78,8 @@ function stem (name: string): string {
 // Takes a getter: Settings replaces the whole config object while the widget
 // stays mounted, so a captured object would go stale (edits lost on save).
 export function useLootFilter (cfg: () => LootFilterWidget) {
+  // The tabs read the tuning's numbers too (tuning.ts), not only the compose.
+  watch(() => cfg().presets.currency.tuning, t => setTuning(t), { immediate: true })
   const files = shallowRef<FilterFile[]>([])
   const folder = ref('')
   // The untouched NeverSink text the edits apply to.
@@ -198,13 +201,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
     if (presetsOn(cfg().presets)) parts.push(presetsSig(), presetList.value)
+    // The tuning changes the skeleton too, presets or not.
+    if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     const src = sourceSig()
     if (src.length) parts.push(src)
     return hash(JSON.stringify(parts))
   }
   const signature = () => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig()])
   // Everything you changed, leaving out what follows prices by itself.
-  const userSig = () => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig() : null, sourceSig()]))
+  const userSig = () => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig() : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
   // what the last save used.
   const startSig = () => JSON.stringify([cfg().edits, cfg().savedBuildSig ?? hash(buildSig.value), cfg().savedExtraSig ?? extraSig()])

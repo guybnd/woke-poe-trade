@@ -3,6 +3,7 @@
 // plain and rare jewels from Uber strict, and the Drops preview's drops have
 // the quality the game gives them.
 import { describe, it, expect } from 'vitest'
+import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { EST_MIN, scaled, stacksFor, stepDown, stepStarts, stepsOffIn } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
@@ -18,6 +19,9 @@ const at = (n: number) => scaled(defaultCurrency(), LEVELS[n])
 const card = (o: Partial<CurrencyItem>): CurrencyItem => ({ name: 'Boundless Realms', cls: 'Divination Cards', type: 'cards', tier: null, cat: 'cardmap', chaos: 0.3, est: true, full: 4, ...o })
 const shows = (it: CurrencyItem, n: number) => stacksFor(it, at(n)).some(s => s != null)
 const flask = (f: Partial<ItemFacts>): ItemFacts => ({ name: 'Divine Life Flask', baseType: 'Divine Life Flask', itemClass: 'Life Flasks', rarity: 'Normal', quality: 0, identified: false, areaLevel: 83, influences: [], explicitModNames: [], corrupted: false, ...f } as ItemFacts)
+
+// These are Woke tuned's numbers (tuning.ts); Standard has its own.
+setTuning('woke')
 
 describe('high strictness hides', () => {
   it('counts a guessed price as 1c: shows while 1c clears the line, hides past it', () => {

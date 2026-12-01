@@ -13,6 +13,7 @@
 // Off (the default), nothing is written and NeverSink decides as before.
 // Identified rares and magic gear score by their mods (id-mods.ts) when the
 // mod table is loaded; without it identified rares are left to NeverSink.
+import { tuning } from './tuning'
 import { baseRankTable } from './base-ranks'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { allGearBases, baseInfo } from './gear-bases'
@@ -22,7 +23,7 @@ import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from '.
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
 import type { IdGroup, IdRarity } from './id-mods'
 
-export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, GEAR_LADDER, GEAR_NEED_DEFAULT, GEAR_LOUD_DEFAULT, loudOf, loudSaved, setLoud, defaultWeights, normalizeWeights, lineAt, lineOf, needAt, setLine, withLine } from './weight-settings'
+export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, GEAR_LADDER, gearRung, GEAR_NEED_DEFAULT, GEAR_LOUD_DEFAULT, loudOf, loudSaved, setLoud, defaultWeights, normalizeWeights, lineAt, lineOf, needAt, setLine, withLine } from './weight-settings'
 
 // Kept out of weight-settings (startup JS): only the Rare weights tab uses them.
 // The steps a multiplier moves through.
@@ -400,13 +401,13 @@ export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly We
   const out = [...livePins(w)]
   const add = (k: WeightKey) => { if (!out.includes(k) && !w.off?.includes(k) && (w.mult?.[k] ?? 2) > 1) out.push(k) }
   add('l6')
-  if (w.level != null && w.level <= LINK5_PIN_UNTIL) add('l5')
+  if (w.level != null && w.level <= tuning().link5Until) add('l5')
   return out
 }
 export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }): Step {
   const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
-  if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= RARE_PIN_UNTIL) return 1
-  if (step === 0 && it.rarity !== 'Rare' && w.level === 0) return 1
+  if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= tuning().rareUntil) return 1
+  if (step === 0 && it.rarity !== 'Rare' && w.level === 0 && tuning().softShowsAll) return 1
   const pins = pinnedKeys(w)
   if (step > 0 || !pins.length) return step
   const has = new Set(termsOf(it))
@@ -815,10 +816,10 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
   // Every 6-socket item through Semi-strict, whatever its base (Guy's pick).
-  if (w.level != null && w.level <= SOCKET6_PIN_UNTIL) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
-  if (w.level != null && w.level <= RARE_PIN_UNTIL) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
+  if (w.level != null && w.level <= tuning().socket6Until) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
+  if (w.level != null && w.level <= tuning().rareUntil) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
   // Soft hides almost nothing (Guy 2026-12-02): white and magic gear too.
-  if (w.level === 0) pins.push({ k: null, conds: [c('Rarity', '', ['Normal', 'Magic'])], label: 'white and magic at Soft' })
+  if (w.level === 0 && tuning().softShowsAll) pins.push({ k: null, conds: [c('Rarity', '', ['Normal', 'Magic'])], label: 'white and magic at Soft' })
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
     const plain = pre.some(x => x.key === 'Corrupted' && x.values[0] === 'False') && pre.some(x => x.key === 'Mirrored' && x.values[0] === 'False') && !pre.some(x => x.key === 'Identified' && x.values[0] === 'True')

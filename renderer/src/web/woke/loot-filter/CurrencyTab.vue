@@ -21,7 +21,7 @@
     <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
       <button type="button" :class="$style.allFold" :aria-expanded="allOpen" :title="`All loot: every page and section, unless it has custom steps${ownCount ? ` (${ownCount} on this page do)` : ''}. Steps start at ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to ${allOpen ? 'fold' : 'open'} the step prices`" data-loot-all-open @click="allOpen = !allOpen"><i class="fas text-xs" :class="allOpen ? 'fa-chevron-down' : 'fa-chevron-right'" /> <b>All loot</b></button>
-      <StrictnessSlider :store="store" :config="config" />
+      <StrictnessSlider :store="store" :config="config" tune />
       <!-- Palette as an icon (Guy 2026-11-30); the native select sits over it, see-through. -->
       <label :class="$style.palBtn" data-goto-spot="palette" :title="`Palette: ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.name}. ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc}`">
         <i class="fas fa-palette" aria-hidden="true" />
@@ -265,7 +265,8 @@ import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
 import { alwaysLists } from './always-on'
-import { GOLD_SMALL_OFF_FROM, stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel, startCapped } from './currency-weights'
+import { tuning } from './tuning'
+import { stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel, startCapped } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -323,7 +324,7 @@ const STEP_CSS = LOOT_STEP_CSS
 // The Gold ruler shows sizes after Strictness: take it off again.
 function setGold (i: number, shown: number) {
   // From Very strict Small gold is squeezed onto Normal: the first handle is Normal's.
-  if (i === 0 && (eff.value.level ?? 0) >= GOLD_SMALL_OFF_FROM) i = 1
+  if (i === 0 && (eff.value.level ?? 0) >= tuning().goldSmallOffFrom) i = 1
   const gold = [...c.value.gold]
   gold[i] = Math.max(1, Math.round(shown / mult.value))
   for (let j = i + 1; j < 5; j++) gold[j] = Math.max(gold[j], gold[i])

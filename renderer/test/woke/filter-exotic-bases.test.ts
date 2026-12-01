@@ -19,7 +19,8 @@ const exotics = (areaLevel: number, rarity: string) => {
   return everyItem(areaLevel).items.filter(g => x2.has(g.facts.baseType ?? '') && g.facts.rarity === rarity)
 }
 const shown = (level: string, areaLevel: number, rarity: string, big = false) => {
-  const doc = ownFilter(level)
+  // Guy's exotic picks are Woke tuned's numbers.
+  const doc = ownFilter(level, undefined, {}, 'woke')
   const items = exotics(areaLevel, rarity).filter(g => !big || (g.facts.height ?? 1) > 1)
   expect(items.length).toBeGreaterThan(60)
   return items.filter(g => matchItem(doc, g.facts, { brief: true }).visibility === 'Show').length / items.length

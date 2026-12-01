@@ -13,7 +13,9 @@ import type { SourceItem } from './drop-corpus'
 import { baseClasses } from './proof-items'
 
 // Act 1, Act 3, Act 5, Act 8, Act 10, white maps (T3), yellow maps (T8).
-export const CAMPAIGN_AREAS = [5, 23, 41, 57, 66, 70, 75] as const
+// Acts 1, 2, 3, 4, 5, 6, 8, 9, 10; maps T1, T3, T6, T8, T11, T14 (Guy 2026-12-02:
+// more configurations and item levels).
+export const CAMPAIGN_AREAS = [5, 14, 23, 32, 41, 50, 57, 62, 66, 68, 70, 73, 75, 78, 81] as const
 
 export interface CampaignDrop { group: string, area: number, item: SourceItem, stack?: number }
 
@@ -163,6 +165,25 @@ export function campaignDrops (): CampaignDrop[] {
     }
     add('jewels-marked', item(src, { baseType: 'Cobalt Jewel', frame: 2, ilvl: area, size: [1, 1], unidTier: 1, fractured: true }))
     add('jewels-marked', item(src, { baseType: 'Viridian Jewel', frame: 1, ilvl: area, size: [1, 1], unidTier: 1, fractured: true }))
+    // Stacks, maps, fragments and gems as mappers find them (Guy 2026-12-02).
+    for (const [n, k] of [['Chaos Orb', 3], ['Chaos Orb', 10], ['Scroll of Wisdom', 10], ['Orb of Transmutation', 5], ['Orb of Alteration', 6], ['Transmutation Shard', 10], ['Alchemy Shard', 20], ['Orb of Augmentation', 4]] as Array<[string, number]>) add('currency-stacks', item(src, { baseType: n, frame: 5, stack: k }), k)
+    for (const c of ['Rain of Chaos', 'Her Mask', 'The Lover']) add('cards-stacks', item(src, { baseType: c, frame: 6, stack: 3 }), 3)
+    const top = Math.min(16, Math.max(1, area - 67))
+    for (const t of [...new Set([Math.max(1, top - 5), top, Math.min(16, top + 1)])]) {
+      for (const frame of [0, 1, 2]) add('maps-tiers', item(src, { baseType: `Map (Tier ${t})`, frame }))
+    }
+    for (const f of ['Sacrifice at Dusk', 'Ambush Scarab']) add('fragments-early', item(src, { baseType: f, frame: 0, stack: 1 }))
+    for (const [g, lvl, q] of [['Fireball', 20, 20], ['Vaal Grace', 1, 0], ['Empower Support', 1, 0], ['Enlighten Support', 1, 0], ['Awakened Added Fire Damage Support', 1, 0], ['Melee Physical Damage Support', 20, 0]] as Array<[string, number, number]>) add('gems-maps', item(src, { baseType: g, frame: 4, gemLevel: lvl, quality: q }))
+    // Rares above the area's item level (T16: item level 84 and 86).
+    if (area >= 83) {
+      for (const cls of ['Body Armours', 'Boots', 'Rings']) {
+        for (const rank of ['r1', 'r2', 'r3'] as const) {
+          const b = ofRank(cls, rank, area)
+          if (!b) continue
+          for (const ilvl of [84, 86]) add(`rare-ilvl${ilvl}`, item(src, { baseType: b, frame: 2, ilvl, size: size(b), sockets: [], unidTier: 3 }))
+        }
+      }
+    }
     for (const [base, n] of [['Small Cluster Jewel', 2], ['Medium Cluster Jewel', 4], ['Large Cluster Jewel', 8]] as Array<[string, number]>) {
       add('jewels-cluster', item(src, { baseType: base, frame: 2, ilvl: area, size: [1, 1], unidTier: 1, enchants: [`Adds ${n} Passive Skills`, 'Added Small Passive Skills grant: 12% increased Fire Damage'] }))
     }
