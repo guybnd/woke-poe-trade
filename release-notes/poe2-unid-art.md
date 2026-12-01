@@ -1,0 +1,1 @@
+- PoE 2: the price check names an unidentified unique from its art, now belts, armour and weapons too, and leaves out uniques that can't drop; type unid and a base in Ctrl+Space to see what an unidentified one can be.

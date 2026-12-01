@@ -4,17 +4,18 @@
 // price check then asks which of its candidates that square shows.
 import { net, nativeImage, screen } from 'electron'
 import type { GameWindow } from '../windowing/GameWindow'
-import { CELL, finishGuess, makeTemplate, prepareShot, scoreCandidate, type ArtGuess, type Candidate, type Template } from './unid-art-match'
+import { CELL, MARGIN_CELLS, cellPxFor, cropSquare, finishGuess, makeTemplate, prepareShot, scoreCandidate, type ArtGuess, type Candidate, type Template } from './unid-art-match'
 import { perfRecord } from './perf'
 
-// Room for the mouse to sit anywhere in a cell of any size it is compared at.
-const SQUARE_CELLS = 3.4
+// The kept square fits the biggest item PoE 2 compares (2x4) wherever the
+// mouse sits on it; each guess crops it to its item's size (cropSquare).
+const MAX_CELLS = { w: 2, h: 4 }
 // A guess is asked for right after the text arrives; an older square is another item's.
 const KEEP_MS = 20_000
 const ICON_TIMEOUT_MS = 8_000
 
 // The item text it was kept for: a check from a menu or a paste is another item.
-interface Square { at: number, text: string, width: number, height: number, data: Uint8Array, cellPx: number }
+interface Square { at: number, text: string, width: number, height: number, data: Uint8Array, cellPx: number, mx: number, my: number }
 let last: Square | null = null
 
 const UNID_UNIQUE = /^Rarity: Unique\r?$/m
@@ -38,11 +39,12 @@ export function keepUnidArt (poeWindow: GameWindow, itemText: string, cursor: { 
     const cy = cursor.y - bounds.y
     if (cx < 0 || cy < 0 || cx >= bounds.width || cy >= bounds.height) return
     const cellPx = bounds.height * CELL
-    const half = Math.round(cellPx * SQUARE_CELLS / 2)
-    const x0 = Math.max(0, Math.round(cx) - half)
-    const y0 = Math.max(0, Math.round(cy) - half)
-    const width = Math.min(bounds.width, Math.round(cx) + half) - x0
-    const height = Math.min(bounds.height, Math.round(cy) + half) - y0
+    const halfX = Math.round(cellPx * (MAX_CELLS.w + MARGIN_CELLS))
+    const halfY = Math.round(cellPx * (MAX_CELLS.h + MARGIN_CELLS))
+    const x0 = Math.max(0, Math.round(cx) - halfX)
+    const y0 = Math.max(0, Math.round(cy) - halfY)
+    const width = Math.min(bounds.width, Math.round(cx) + halfX) - x0
+    const height = Math.min(bounds.height, Math.round(cy) + halfY) - y0
     const shot = poeWindow.screenshot()
     if (!shot || shot.length < bounds.width * bounds.height * 4) return
     const data = new Uint8Array(width * height * 4)
@@ -50,7 +52,7 @@ export function keepUnidArt (poeWindow: GameWindow, itemText: string, cursor: { 
       const from = ((y0 + y) * bounds.width + x0) * 4
       data.set(shot.subarray(from, from + width * 4), y * width * 4)
     }
-    last = { at: Date.now(), text: itemText, width, height, data, cellPx }
+    last = { at: Date.now(), text: itemText, width, height, data, cellPx, mx: Math.round(cx) - x0, my: Math.round(cy) - y0 }
     perfRecord('Unid unique: art square', performance.now() - t0)
   } catch {
     last = null
@@ -70,8 +72,9 @@ export function forgetUnidArt (): void {
 
 const templates = new Map<string, Promise<Template | null>>()
 
-async function iconTemplate (url: string): Promise<Template | null> {
-  let p = templates.get(url)
+async function iconTemplate (url: string, cells: { w: number, h: number }): Promise<Template | null> {
+  const key = `${cells.w}x${cells.h} ${url}`
+  let p = templates.get(key)
   if (!p) {
     p = (async () => {
       if (!/^https:\/\/web\.poecdn\.com\//.test(url)) return null
@@ -85,32 +88,40 @@ async function iconTemplate (url: string): Promise<Template | null> {
       for (let i = 0; i < data.length; i += 4) {
         const b = data[i]; data[i] = data[i + 2]; data[i + 2] = b
       }
-      return makeTemplate({ width, height, data })
+      return makeTemplate({ width, height, data }, cells)
     })()
-    templates.set(url, p)
+    templates.set(key, p)
     // A failed download is tried again next time.
-    p.catch(() => { templates.delete(url) })
+    p.catch(() => { templates.delete(key) })
   }
   return await p
 }
 
 export type UnidArtResult = ArtGuess | { ranked: null, reason: 'no-art' | 'icons' }
 
+// One size for every candidate (they share a base), in cells; PoE 1 asks one-slot only.
+function cellsOf (size: unknown): { w: number, h: number } {
+  const s = size as { w?: unknown, h?: unknown } | undefined
+  const w = Number(s?.w); const h = Number(s?.h)
+  return Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1 && w <= MAX_CELLS.w && h <= MAX_CELLS.h ? { w, h } : { w: 1, h: 1 }
+}
+
 /** Ranks the candidates against the kept square. */
-export async function guessUnidArt (args: { itemText?: string, candidates?: Array<{ name: string, icon: string }> }): Promise<UnidArtResult> {
+export async function guessUnidArt (args: { itemText?: string, candidates?: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }): Promise<UnidArtResult> {
+  const cells = cellsOf(args?.size)
   const square = last
   const list = (args?.candidates ?? []).slice(0, 60)
   if (!square || Date.now() - square.at > KEEP_MS || list.length < 2 || !sameItem(square.text, args?.itemText)) return { ranked: null, reason: 'no-art' }
   let cands: Candidate[]
   try {
-    cands = await Promise.all(list.map(async c => ({ name: String(c.name), art: String(c.icon), template: await iconTemplate(String(c.icon)) })))
+    cands = await Promise.all(list.map(async c => ({ name: String(c.name), art: String(c.icon), template: await iconTemplate(String(c.icon), cells) })))
   } catch {
     return { ranked: null, reason: 'icons' }
   }
   // One candidate at a time (a few ms each), so main's other work isn't held up.
   let busy = 0
   let t0 = performance.now()
-  const prepared = prepareShot({ width: square.width, height: square.height, data: square.data }, square.cellPx)
+  const prepared = prepareShot(cropSquare(square, cells), square.cellPx, cellPxFor(cells.w, cells.h))
   const scores: number[] = []
   for (const c of cands) {
     busy += performance.now() - t0
@@ -120,5 +131,5 @@ export async function guessUnidArt (args: { itemText?: string, candidates?: Arra
   }
   busy += performance.now() - t0
   perfRecord('Unid unique: art match', busy)
-  return finishGuess(cands, scores)
+  return finishGuess(cands, scores, cells)
 }
