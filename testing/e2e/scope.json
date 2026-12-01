@@ -816,7 +816,8 @@
   ],
   "whats-new.spec.ts": [
    "renderer/src/web/woke/dock/",
-   "renderer/src/web/woke/tab-bar/news.ts", "renderer/src/web/woke/tab-bar/news/"
+   "renderer/src/web/woke/tab-bar/news.ts",
+   "renderer/src/web/woke/tab-bar/news/"
   ],
   "wickerman-dock.spec.ts": [
    "renderer/src/web/woke/wickerman/"
@@ -836,6 +837,17 @@
   "worth-selling.spec.ts": [
    "renderer/src/web/woke/net-worth/",
    "renderer/src/web/woke/search/lookups/net-worth.ts"
+  ],
+  "poe2-search-parity.spec.ts": [
+   "renderer/src/web/woke/search/",
+   "renderer/public/data/poe2/maps.json",
+   "renderer/public/data/poe2/corruption.json",
+   "renderer/public/data/poe2/base-drops.json",
+   "renderer/src/web/woke/map-mods/poe2/"
+  ],
+  "poe2-map-mods-presets.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/tab-bar/"
   ]
  }
 }
