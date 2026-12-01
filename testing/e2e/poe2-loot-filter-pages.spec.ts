@@ -15,6 +15,8 @@ function seedNeverSink2 (userData: string) {
   const text = fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8')
   const dir = path.join(userData, 'woke', 'neversink-poe2', VERSION, 'DEFAULT')
   fs.mkdirSync(dir, { recursive: true })
+  // The game's own folder, where the filter goes (the game makes it).
+  fs.mkdirSync(path.join(userData, 'Documents', 'My Games', 'Path of Exile 2'), { recursive: true })
   for (const l of LEVELS) fs.writeFileSync(path.join(dir, `${l}.filter`), text.replace('# TYPE:     1-REGULAR', `# TYPE:     ${l}`))
 }
 

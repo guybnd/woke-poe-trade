@@ -29,7 +29,7 @@
         <WInfo :text="`Paste a PoE 2 code from another Woke player, or open their file.\n- Nothing changes until you press Use.\n- Each ticked part replaces yours; History's Undo takes it back.`" />
       </div>
       <div class="flex items-center gap-2">
-        <WField v-model="input" placeholder="Paste a code (WOKE2F1.…)" aria-label="Share code" style="flex: 1; min-width: 0;" data-loot2-code-input @keydown.enter.prevent="read" />
+        <WField v-model="input" placeholder="Paste a code (WOKE2F1.…)" label="Share code" style="flex: 1; min-width: 0;" data-loot2-code-input @keydown.enter.prevent="read" />
         <WButton size="sm" :disabled="!input.trim()" data-loot2-read @click="read">Read</WButton>
         <WButton size="sm" variant="ghost" icon="far fa-folder-open" @click="openFile">Open file…</WButton>
       </div>
