@@ -16,6 +16,7 @@
 // Everywhere by default, the hideout too (levelling.ts: the gate, and the
 // levelling floors below maps). The rules sit above everything NeverSink
 // has and end with their own Hide, so NeverSink never sees these items. Off (the default), nothing is written.
+import { tuning } from './tuning'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { GEAR_CLASSES } from './weights'
 import { WEIGHT_TYPE } from './weight-settings'
@@ -922,7 +923,7 @@ export const KIND_MIN: Partial<Record<LootKind, number>> = { cards: 2, uniques: 
 // isn't what the item is worth.
 const KIND_MIN_SKIP = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
 export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
-  c.level != null && c.level >= KIND_MIN_FROM && !KIND_MIN_SKIP.has(it.cat) ? KIND_MIN[kindOf(it.cat)] ?? 0 : 0
+  c.level != null && c.level >= tuning().kindMinFrom && !KIND_MIN_SKIP.has(it.cat) ? (tuning().kindMin as Partial<Record<LootKind, number>>)[kindOf(it.cat)] ?? 0 : 0
 // What shows whatever its price (Guy 2026-12-02: Soft hides almost nothing,
 // it's for learning the looks; currency and fragments are picked up until
 // Strict, and only from Very strict does currency go, bar single shards):
@@ -936,8 +937,8 @@ const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
 const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
   if (c.level == null || it.type === 'gold' || c.keep === -1) return false
   const kind = kindOf(it.cat)
-  if (c.level === 0) return SOFT_KINDS.has(kind)
-  return c.level <= CURRENCY_KEPT_UNTIL && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
+  if (c.level === 0 && tuning().softCards && SOFT_KINDS.has(kind)) return true
+  return c.level <= tuning().currencyKeptUntil && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
 }
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
@@ -949,9 +950,9 @@ export const EST_MIN = 1
 // The level small gold piles hide from: Very strict.
 export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
-const SLOT_REF = SLOT_FLOOR[2]
+const SLOT_REF = SLOT_FLOOR[2]  // fixed: saved lines are relative to it
 // What the saved Small price (the line) is multiplied by at this level.
-export const slotMult = (level: number): number => SLOT_FLOOR[Math.max(0, Math.min(6, level))] / SLOT_REF
+export const slotMult = (level: number): number => tuning().slotFloor[Math.max(0, Math.min(6, level))] / SLOT_REF
 // The slots an item takes: a unique or special base's size, else one.
 export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
   const m = /^(\d)x(\d)$/.exec(it.size ?? '')
@@ -986,7 +987,7 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
     const gold = g === 1 ? [...c.gold] : c.gold.map(v => Math.max(1, Math.round(v * g)))
     // Small gold piles hide from Very strict up (Guy 2026-11-30): Small is
     // squeezed out, so a pile under Normal's size hides.
-    if (shownLevel(c, strictness) >= GOLD_SMALL_OFF_FROM) gold[0] = gold[1]
+    if (shownLevel(c, strictness) >= tuning().goldSmallOffFrom) gold[0] = gold[1]
     return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
   }
   const m = c.mult ?? strictMult(levelOf(strictness))

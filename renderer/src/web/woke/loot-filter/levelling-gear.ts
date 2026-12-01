@@ -7,6 +7,7 @@
 // goes quiet at area 68 by itself. The filter can't read DPS or an item's
 // age, only its base's drop level, so "recent" means a base that starts
 // dropping within a few levels of the area, written per band of area levels.
+import { tuning } from './tuning'
 import type { FilterAction, FilterBlock, FilterCondition } from './parse'
 import type { CStep, CurrencySettings } from './currency-settings'
 import { CSTEP_NAMES } from './currency-settings'
@@ -226,7 +227,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const out: FilterBlock[] = []
   const put = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
     // Soft hides almost nothing (Guy 2026-12-02): what levelling hides shows Small.
-    if (conds && step === 0 && level === 0) out.push(gearBlock(1, conds, `${note} (shown at Soft)`, rgb))
+    if (conds && step === 0 && level === 0 && tuning().softShowsAll) out.push(gearBlock(1, conds, `${note} (shown at Soft)`, rgb))
     else if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
   }
   // Gear past its step's level hides (flasks keep their steps), but not
@@ -257,7 +258,8 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
     return [...(names.length ? [cond('BaseType', '!=', names)] : []), cond('HasInfluence', '', ['None']), cond('FracturedItem', '', ['False']), cond('SynthesisedItem', '', ['False']), cond('Mirrored', '', ['False'])]
   }
   const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
-    if (step > 0 && level != null && level > (LV_STEP_UNTIL[step] ?? 6)) put(conds && [...conds, ...spareConds(conds)], 0, `${note} (hidden past ${LEVEL_NAMES[LV_STEP_UNTIL[step] ?? 6]})`, rgb)
+    const until = tuning().lvStepUntil[step] ?? 6
+    if (step > 0 && level != null && level > until) put(conds && [...conds, ...spareConds(conds)], 0, `${note} (hidden past ${LEVEL_NAMES[Math.min(6, until)]})`, rgb)
     else put(conds, step, note, rgb, actions)
   }
   const byRarity = (conds: FilterCondition[] | null, rarities: string[], step: CStep, note: string, extra: FilterCondition[]) => {

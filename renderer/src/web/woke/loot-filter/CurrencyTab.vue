@@ -265,7 +265,8 @@ import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
 import { alwaysLists } from './always-on'
-import { GOLD_SMALL_OFF_FROM, stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel, startCapped } from './currency-weights'
+import { tuning } from './tuning'
+import { stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, shownLevel, startCapped } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -323,7 +324,7 @@ const STEP_CSS = LOOT_STEP_CSS
 // The Gold ruler shows sizes after Strictness: take it off again.
 function setGold (i: number, shown: number) {
   // From Very strict Small gold is squeezed onto Normal: the first handle is Normal's.
-  if (i === 0 && (eff.value.level ?? 0) >= GOLD_SMALL_OFF_FROM) i = 1
+  if (i === 0 && (eff.value.level ?? 0) >= tuning().goldSmallOffFrom) i = 1
   const gold = [...c.value.gold]
   gold[i] = Math.max(1, Math.round(shown / mult.value))
   for (let j = i + 1; j < 5; j++) gold[j] = Math.max(gold[j], gold[i])
