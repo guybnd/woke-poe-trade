@@ -20,7 +20,7 @@
             <WSegmented v-model="filter" :options="filterOptions" title="Which mods to list" />
           </div>
           <!-- Build weaknesses rated together, as PoE 1's presets (WOKEPOET-865). -->
-          <div v-if="tab === 'waystone'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-waystone-presets">
+          <div v-if="tab === 'waystone'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-waystone-presets" data-goto-spot="poe2-presets">
             <button type="button" :class="$style.fold" :aria-expanded="presetsOpen" title="Groups of mods rated together"
               @click="presetsOpen = !presetsOpen">
               Presets <i class="fas" :class="presetsOpen ? 'fa-chevron-up' : 'fa-chevron-down'" />
@@ -161,6 +161,9 @@ const TAB_LIST = [
   { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
 ]
 
+// Folded, the presets row shows only the ones in use.
+const presetsOpen = useFold('poe2-map-mods.presets')
+
 // What's new's Show me: PoE 1's tab names land on Waystones; PoE 2's own tabs open.
 const toWaystones = () => { state.value.tab = 'waystone' }
 useGoto(props.config, 'woke-map-mods', {
@@ -171,7 +174,8 @@ useGoto(props.config, 'woke-map-mods', {
   scan: toWaystones,
   juice: () => { state.value.tab = 'juice' },
   trials: () => { state.value.tab = 'trials' },
-  expedition: () => { state.value.tab = 'expedition' }
+  expedition: () => { state.value.tab = 'expedition' },
+  spots: { 'poe2-presets': () => { state.value.tab = 'waystone'; presetsOpen.value = true } }
 })
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 
@@ -235,8 +239,6 @@ function tipOf (key: string): ModLine {
   return tab.value === 'waystone' ? waystoneTip(m as WaystoneFamily) : tabletTip(m as TabletMod)
 }
 
-// Folded, the presets row shows only the ones in use.
-const presetsOpen = useFold('poe2-map-mods.presets')
 const presets = computed(() => WAYSTONE_PRESETS.map(preset => ({ preset, rating: waystonePresetRating(state.value.waystone.ratings, preset) })))
 const shownPresets = computed(() => presetsOpen.value ? presets.value : presets.value.filter(p => p.rating !== 'ok'))
 function cyclePreset (preset: WaystonePreset, current: ModRating) {

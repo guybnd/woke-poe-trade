@@ -57,6 +57,19 @@ function askForTiers () {
     .catch(e => { console.warn('[search] PoE 2 mod tiers', e) })
 }
 
+// Gear bases' drop levels (scripts/build-poe2-base-drops.mjs). Tried again a
+// minute after a failed load.
+const dropLevel = shallowRef<Poe2Deps['dropLevel'] | null>(null)
+let dropsAskedAt = 0
+function askForDrops () {
+  if (dropLevel.value || Date.now() - dropsAskedAt < 60_000) return
+  dropsAskedAt = Date.now()
+  fetch(`${import.meta.env.BASE_URL}data/poe2/base-drops.json`)
+    .then(r => { if (!r.ok) throw new Error(`base-drops.json: HTTP ${r.status}`); return r.json() as Promise<{ drops: Record<string, number> }> })
+    .then(f => { dropLevel.value = (name) => Object.prototype.hasOwnProperty.call(f.drops, name) ? f.drops[name] : undefined })
+    .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
+}
+
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
 let askedAt = 0
 function askForPrices (ask: () => void) {
@@ -72,6 +85,7 @@ function makeLookup (): Lookup {
   askForPrices(ninja.queuePricesFetch)
   askForWiki()
   askForTiers()
+  askForDrops()
   // Read here, so the results follow new prices and a league switch.
   const prices = ninja.updatedAt.value != null ? 'loaded' : ninja.isLoading.value ? 'loading' : 'none'
   const divine = ninja.xchgRate.value ?? null
@@ -103,6 +117,7 @@ function makeLookup (): Lookup {
     canPrice: (name, ns) => canPriceCheck(refForNamespace(name, ns), ITEM_BY_REF(ns as BaseType['namespace'], name)?.[0]),
     wiki: wiki.value ?? undefined,
     baseMods: baseMods.value ?? undefined,
+    dropLevel: dropLevel.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }

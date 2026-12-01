@@ -116,6 +116,15 @@ describe('PoE 2 item search', () => {
     expect(card.sections.find(s => s.label === 'Uniques on this base')!.rows!.map(r => r.label)).toContain('Ab Aeterno')
     expect(tradeQuery({ name: 'Grand Cuisses', kind: 'base' })).toEqual({ type: 'Grand Cuisses' })
   })
+  it('shows the item level a base drops from, once the drop levels are in', () => {
+    const drops = read<{ drops: Record<string, number> }>('base-drops.json').drops
+    expect(drops['Gold Ring']).toBe(40)
+    // Every drop level names a base the item data has.
+    expect(Object.keys(drops).filter(n => !index.byName.has(n))).toEqual([])
+    const row = (over?: Partial<Poe2Deps>) => search('gold ring', over).find(c => c.name === 'Gold Ring')!.sections[0].rows!.find(r => r.label === 'Drops from item level')
+    expect(row({ dropLevel: n => drops[n] })?.value).toBe('40')
+    expect(row()).toBeUndefined()
+  })
   it('prices from poe.ninja, in the row and the result line', () => {
     const card = search('omen of light').find(c => c.name === 'Omen of Light')!
     expect(card.sub).toBe('Omen · 2.3 div')

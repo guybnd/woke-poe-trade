@@ -6,14 +6,14 @@
 //
 //   node scripts/build-poe2-corruption.mjs
 //
-// The export is cached in .poe2-corruption-cache/; delete it to read it again.
+// The export is cached in .poe2-repoe-cache/; delete it to read it again.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/corruption.json')
-const CACHE = join(RENDERER, '.poe2-corruption-cache')
+const CACHE = join(RENDERER, '.poe2-repoe-cache')
 const URL = 'https://repoe-fork.github.io/poe2/mods.min.json'
 
 async function mods () {
