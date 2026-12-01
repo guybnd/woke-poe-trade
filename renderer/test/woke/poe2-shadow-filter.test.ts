@@ -13,7 +13,7 @@ import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import { FLOOR, ownFilter2Text, priceSteps } from '@/web/woke/loot-filter/poe2/shadow/own2'
 import { bandOf, judge2 } from '@/web/woke/loot-filter/poe2/shadow/judge'
-import { foldSweep, sweepSamples } from '@/web/woke/loot-filter/poe2/shadow/sweep'
+import { facts2, foldSweep, sweepSamples } from '@/web/woke/loot-filter/poe2/shadow/sweep'
 import { liveKey } from '@/web/woke/loot-filter/poe2/shadow/keys'
 import { checklist, defaultShadow, normalizeShadow, recordLive, setMark } from '@/web/woke/loot-filter/poe2/shadow/log'
 import { fixture } from '../helpers/game-data'
@@ -148,10 +148,10 @@ describe('PoE 2 shadow filter: live keys match the sweep', () => {
     const check = (f: Parameters<typeof liveKey>[0]) => expect(keys.has(liveKey(f).key)).toBe(true)
     check(currency('Divine Orb'))
     check({ ...itemFacts2(['Item Class: Waystones', 'Rarity: Normal', 'Waystone (Tier 15)', '--------', 'Waystone Tier: 15'].join('\n'), null) })
-    check({ name: 'Gold', baseType: 'Gold', rarity: 'Normal', stackSize: 1200 })
-    check({ name: 'Garment', baseType: 'Garment', rarity: 'Unique', itemClass: 'Body Armours' })
-    check({ name: 'Uncut Skill Gem', baseType: 'Uncut Skill Gem', rarity: 'Normal', gemLevel: 19 })
-    expect(liveKey({ name: 'x', baseType: 'Expert Plate', itemClass: 'Body Armours', rarity: 'Rare', itemLevel: 82 }).key).toBe('gear|Expert Plate|Rare|82')
+    check(facts2({ name: 'Gold', baseType: 'Gold', rarity: 'Normal', stackSize: 1200 }))
+    check(facts2({ name: 'Garment', baseType: 'Garment', rarity: 'Unique', itemClass: 'Body Armours' }))
+    check(facts2({ name: 'Uncut Skill Gem', baseType: 'Uncut Skill Gem', rarity: 'Normal', gemLevel: 19 }))
+    expect(liveKey(facts2({ name: 'x', baseType: 'Expert Plate', itemClass: 'Body Armours', rarity: 'Rare', itemLevel: 82 })).key).toBe('gear|Expert Plate|Rare|82')
   })
 })
 

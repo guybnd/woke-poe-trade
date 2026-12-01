@@ -19,13 +19,16 @@ export interface Sample2 {
   facts: ItemFacts2
 }
 
+// The facts a copy always has, for items the sweep makes up.
+export const facts2 = (f: Omit<ItemFacts2, 'influences' | 'explicitModNames'>): ItemFacts2 => ({ influences: [], explicitModNames: [], ...f })
+
 const stack = (name: string, itemClass: string | undefined, group: string): Sample2 => ({
   key: `item|${name}`,
   label: name,
   item: { name },
   group,
   priceName: name,
-  facts: { name, baseType: name, itemClass, rarity: 'Normal', stackSize: 1, identified: true, corrupted: false }
+  facts: facts2({ name, baseType: name, itemClass, rarity: 'Normal', stackSize: 1, identified: true, corrupted: false })
 })
 
 export const GOLD_PILES = [50, 200, 500, 1000, 3000, 6000]
@@ -49,9 +52,9 @@ export function sweepSamples (lists: Lists2): Sample2[] {
   for (const n of lists.fragments) out.push(stack(n, undefined, 'Fragments'))
   for (const n of lists.vaultKeys) out.push(stack(n, 'Vault Keys', 'Vault keys'))
   for (const n of lists.lineage) {
-    out.push({ key: `item|${n}`, label: n, item: { name: n }, group: 'Lineage gems', priceName: n, facts: { name: n, baseType: n, itemClass: 'Support Gems', rarity: 'Normal', gemLevel: 1, identified: true, corrupted: false } })
+    out.push({ key: `item|${n}`, label: n, item: { name: n }, group: 'Lineage gems', priceName: n, facts: facts2({ name: n, baseType: n, itemClass: 'Support Gems', rarity: 'Normal', gemLevel: 1, identified: true, corrupted: false }) })
   }
-  for (const n of lists.relics) out.push({ ...stack(n, 'Relics', 'Relics'), facts: { name: n, baseType: n, itemClass: 'Relics', rarity: 'Magic', identified: true, corrupted: false } })
+  for (const n of lists.relics) out.push({ ...stack(n, 'Relics', 'Relics'), facts: facts2({ name: n, baseType: n, itemClass: 'Relics', rarity: 'Magic', identified: true, corrupted: false }) })
   for (const base of [...lists.uniquesOn.keys()].sort()) {
     out.push({
       key: `unique|${base}`,
@@ -59,20 +62,20 @@ export function sweepSamples (lists: Lists2): Sample2[] {
       // The row names the base (an unidentified unique shows only that).
       item: { name: base },
       group: 'Uniques',
-      facts: { name: base, baseType: base, rarity: 'Unique', identified: false, corrupted: false, itemLevel: 82 }
+      facts: facts2({ name: base, baseType: base, rarity: 'Unique', identified: false, corrupted: false, itemLevel: 82 })
     })
   }
   for (const t of lists.waystoneTiers) {
     const n = `Waystone (Tier ${t})`
-    out.push({ key: `item|${n}`, label: n, item: { name: n }, group: 'Waystones', priceName: n, facts: { name: n, baseType: n, itemClass: 'Waystones', rarity: 'Normal', waystoneTier: t, itemLevel: 65 + t, identified: true, corrupted: false } })
+    out.push({ key: `item|${n}`, label: n, item: { name: n }, group: 'Waystones', priceName: n, facts: facts2({ name: n, baseType: n, itemClass: 'Waystones', rarity: 'Normal', waystoneTier: t, itemLevel: 65 + t, identified: true, corrupted: false }) })
   }
   for (const n of lists.uncut) {
     for (let lv = 1; lv <= 20; lv++) {
-      out.push({ key: `uncut|${n}|${lv}`, label: `${n}, level ${lv}`, item: { name: n }, group: 'Uncut gems', facts: { name: n, baseType: n, rarity: 'Normal', gemLevel: lv, itemLevel: lv, identified: true, corrupted: false } })
+      out.push({ key: `uncut|${n}|${lv}`, label: `${n}, level ${lv}`, item: { name: n }, group: 'Uncut gems', facts: facts2({ name: n, baseType: n, rarity: 'Normal', gemLevel: lv, itemLevel: lv, identified: true, corrupted: false }) })
     }
   }
   for (const g of GOLD_PILES) {
-    out.push({ key: `gold|${g}`, label: `Gold, ${g}`, item: { name: 'Gold' }, group: 'Gold', facts: { name: 'Gold', baseType: 'Gold', rarity: 'Normal', stackSize: g } })
+    out.push({ key: `gold|${g}`, label: `Gold, ${g}`, item: { name: 'Gold' }, group: 'Gold', facts: facts2({ name: 'Gold', baseType: 'Gold', rarity: 'Normal', stackSize: g }) })
   }
   for (const [cls, bases] of [...lists.gear.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     for (const base of bases) {
@@ -82,13 +85,13 @@ export function sweepSamples (lists: Lists2): Sample2[] {
           label: base,
           item: { name: base },
           group: cls,
-          facts: { name: base, baseType: base, itemClass: cls, rarity: s.rarity, itemLevel: s.ilvl, identified: false, corrupted: false, quality: 0, socketCount: 0 }
+          facts: facts2({ name: base, baseType: base, itemClass: cls, rarity: s.rarity, itemLevel: s.ilvl, identified: false, corrupted: false, quality: 0, socketCount: 0 })
         })
       }
     }
   }
   for (const n of lists.jewels) {
-    out.push({ key: `gear|${n}|Rare|82`, label: n, item: { name: n }, group: 'Jewels', facts: { name: n, baseType: n, itemClass: 'Jewels', rarity: 'Rare', itemLevel: 82, identified: false, corrupted: false } })
+    out.push({ key: `gear|${n}|Rare|82`, label: n, item: { name: n }, group: 'Jewels', facts: facts2({ name: n, baseType: n, itemClass: 'Jewels', rarity: 'Rare', itemLevel: 82, identified: false, corrupted: false }) })
   }
   return out
 }
