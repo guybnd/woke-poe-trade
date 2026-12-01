@@ -220,7 +220,7 @@ describe('rare weights', () => {
     expect(w.mult.q24).toBe(16)
     expect(w.mult.q30).toBe(24)
     expect(w.mult.q23).toBe(defaultWeights().mult.q23)
-    expect(w.always).toEqual(['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'])
+    expect(w.always).toEqual(['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'x2'])
     const doc = parseFilter(SEMI)
     const bases = filterBases(doc).filter(b => BASE_FACTS[b.name])
     const it = { ...randomRare(rng(5), bases).it, quality: 26, corruption: 'no' as const, mirrored: false, fractured: false, synthesised: false, fated: false, influenced: false, eldritch: false, links: 0, rgb: false, abyssal: false, strands: 0, enchanted: false, crucible: false }

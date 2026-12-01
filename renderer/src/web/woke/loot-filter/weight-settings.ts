@@ -342,11 +342,16 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
+// Rows pinned to Always show on a fresh profile (Guy 2026-12-01, WOKEPOET-857
+// follow-up): an "other" exotic base scores ×8, 30 points, under Regular's
+// Small step below item level 86, where NeverSink shows every one loud.
+export const ALWAYS_DEFAULT: readonly WeightKey[] = ['x2']
+
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 7
+export const WEIGHTS_V = 8
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -522,7 +527,12 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
-    always: Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [],
+    always: (() => {
+      const kept = Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [...d.always]
+      // v8: exotic "other" bases pinned once, unless you turned the row off.
+      if (w?.always && !((w.v ?? 0) >= 8) && !w.off?.includes('x2') && !kept.includes('x2')) kept.push('x2')
+      return kept
+    })(),
     look: lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
