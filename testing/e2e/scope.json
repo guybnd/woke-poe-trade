@@ -378,6 +378,10 @@
    "main/src/woke/tree-overlay.ts",
    "renderer/src/web/woke/pob-builds/"
   ],
+  "poe2-search-answers.spec.ts": [
+   "renderer/src/web/woke/search/",
+   "renderer/src/assets/data/poe2/"
+  ],
   "pob-poe2.spec.ts": [
    "main/src/woke/pob-builds.ts",
    "main/src/woke/pob-game.ts",
@@ -580,6 +584,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/shared/trade-status.ts",
    "renderer/src/web/woke/ui/tooltip/item-menu-logic.ts"
+  ],
+  "poe2-search-atlas.spec.ts": [
+   "renderer/src/web/woke/search/poe2/atlas.ts",
+   "renderer/src/web/woke/search/poe2/atlas-progress.ts"
   ],
   "settlers-tattoos.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
