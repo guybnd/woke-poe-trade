@@ -43,6 +43,7 @@ describe('PoE 2 uncut gems', () => {
     const [card] = uncutLookup('uncut spirit', ctx)
     expect(card.name).toBe('Uncut Spirit Gem')
     expect(card.sections[0].rows![0]).toMatchObject({ label: 'Uncut Spirit Gem (Level 4)', note: 'tier 4', chaos: 2 })
+    expect(uncutLookup('uncut spirit gems', ctx)[0].name).toBe('Uncut Spirit Gem')
     expect(uncutLookup('uncut skill gem 20', ctx)).toEqual([])
     expect(uncutLookup('fireball', ctx)).toEqual([])
   })

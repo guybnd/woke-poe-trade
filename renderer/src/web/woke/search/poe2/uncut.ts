@@ -89,7 +89,9 @@ export const uncutLookup: Lookup = (query, ctx) => {
   const q = query.trim().toLowerCase()
   if (q.length < 4) return []
   if ('uncut gems'.startsWith(q) || q === 'uncut gem') return [card(ORDER, ctx)]
-  const kind = ORDER.find(k => matchRank(UNCUT[k].name, q) === 0)
+  // "uncut spirit gems": the name says gem.
+  const one = q.replace(/gems$/, 'gem')
+  const kind = ORDER.find(k => matchRank(UNCUT[k].name, one) === 0)
   // "uncut skill gem 20": the item answers have that row; this is the ladder.
   if (kind && !/\d/.test(q)) return [card([kind], ctx)]
   return []
