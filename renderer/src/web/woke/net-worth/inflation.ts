@@ -8,18 +8,34 @@ import type { LedgerPoint } from './ledger'
 export interface InflationHolder { woke?: { inflation?: boolean } }
 export const countsInflation = (config: InflationHolder) => config.woke?.inflation === true
 
-// Each read's price moves in chaos: the value change from the read before
-// minus what came or went. Reads after a tab change (no netChaos) have none,
-// and a price glitch the chart leaves out is left out here too.
+// Each read's price moves, against divines (Guy, 2026-12-01): the value change
+// from the read before minus what came or went, with what you held before
+// counted at the new divine price. A divine going up in chaos isn't a gain on
+// the divines you hold. Each move is in divines, given in chaos at the newest
+// read's divine price, so a sum of moves is a sum in divines (a divine that
+// goes up and back adds to 0). Reads after a tab change (no netChaos) have
+// none, and a price glitch the chart leaves out is left out here too.
 export function inflationByRead (points: readonly LedgerPoint[]): Map<number, number> {
   const clean = unglitched([...points])
   const out = new Map<number, number>()
+  const ref = [...clean].reverse().find(p => p.divine != null && p.divine > 0)?.divine ?? null
   for (let i = 1; i < clean.length; i++) {
     const p = clean[i]
     if (p.netChaos == null) continue
-    out.set(p.at, p.chaos - clean[i - 1].chaos - p.netChaos)
+    const r = divineRatio(clean[i - 1].divine, p.divine)
+    const move = p.chaos - clean[i - 1].chaos * r - p.netChaos
+    // Without a usable ratio the move stays plain chaos.
+    out.set(p.at, r !== 1 && ref != null ? move * ref / p.divine! : move)
   }
   return out
+}
+
+// The divine's price now over before; 1 without both or for a jump past 2x
+// (a bad price read, not a market move).
+function divineRatio (before: number | null | undefined, now: number | null | undefined): number {
+  if (!before || !now || before <= 0 || now <= 0) return 1
+  const r = now / before
+  return r > 0.5 && r < 2 ? r : 1
 }
 
 // What a read adds to per hour: its loot (a purchase counts at most 0, so
@@ -45,7 +61,7 @@ export function splitSince (points: readonly LedgerPoint[], from: number, to: nu
   return { loot, inflation }
 }
 
-export const INFLATION_TIP = 'Inflation: price moves on what you held'
+export const INFLATION_TIP = 'Inflation: price moves on what you held, against divines'
 
 // "Today" in divines: loot only, or loot plus price moves when inflation
 // counts. Both from the ledger's reads after `fromAt` (purchases count at
