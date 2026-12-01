@@ -1,0 +1,1 @@
+- Loot filter editor: hovering rows on the Gear page no longer lags.
