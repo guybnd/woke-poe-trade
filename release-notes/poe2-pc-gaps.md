@@ -1,0 +1,1 @@
+- PoE 2 price check: listings show a Runes column with the rune or soul core in each socket, and catalysed rings and amulets read their quality (an off Quality chip, no more "without catalyst quality" on them).

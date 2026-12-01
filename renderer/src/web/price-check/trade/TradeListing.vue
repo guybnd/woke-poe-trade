@@ -96,6 +96,9 @@
             <th v-if="showSockets" :class="$style.tableHeading" title="Sockets. Gold: all six linked. Blue: six sockets, not all linked.">
               <div class="px-2">Sockets</div>
             </th>
+            <th v-if="showRunes" :class="$style.tableHeading" title="Augment sockets, with the rune or soul core in each. A hollow ring is an empty socket.">
+              <div class="px-2">Runes</div>
+            </th>
             <th v-for="col in shownColumns" :key="col.key" :class="[$style.tableHeading, 'w-pc-stat-head']" :title="col.title">
               <div>{{ col.label }}<span v-if="localRange(col)" class="w-pc-local-chip" :title="`Filtered here: ${localRange(col)}`">{{ localRange(col) }}</span></div>
             </th>
@@ -120,6 +123,7 @@
             <td v-if="showQuality" />
             <td v-if="showSockets && showColours" class="px-2 w-pc-sockets" :title="`Your sockets: ${item.sockets?.linked ? item.sockets.linked + 'L' : ''}`"><span class="w-pc-sdots"><i v-for="(d, i) of ownSocketDots(item.sockets?.layout)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
             <td v-else-if="showSockets" class="px-2 w-pc-sockets" :class="item.sockets?.linked === 6 ? 'l6' : ''">{{ item.sockets?.linked ? `${item.sockets.linked}L` : '' }}</td>
+            <td v-if="showRunes" class="px-2 w-pc-sockets" :title="`Your item: ${item.runeSockets ?? 0} augment sockets`"><span class="w-pc-runes"><i v-for="i in (item.runeSockets ?? 0)" :key="i" class="w-pc-rune-empty" /></span></td>
             <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat">{{ col.yours }}</td>
             <td v-if="hiddenColumns.length" />
             <td v-if="showSeller" />
@@ -186,6 +190,7 @@
               <td v-if="showQuality" class="px-2 whitespace-nowrap text-blue-400 text-right">{{ row.lead.quality }}</td>
               <td v-if="showSockets && showColours" class="px-2 whitespace-nowrap w-pc-sockets" :title="socketSummary(row.lead.listedItem?.sockets).text"><span class="w-pc-sdots"><i v-for="(d, i) of socketDots(row.lead.listedItem?.sockets)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
               <td v-else-if="showSockets" class="px-2 whitespace-nowrap w-pc-sockets" :class="socketSummary(row.lead.listedItem?.sockets).tone">{{ socketSummary(row.lead.listedItem?.sockets).text }}</td>
+              <td v-if="showRunes" class="px-2 whitespace-nowrap w-pc-sockets"><span class="w-pc-runes"><template v-for="(r, i) of runeSlots(row.lead.listedItem)" :key="i"><img v-if="r.name && r.icon" v-item-tip="{ name: r.name }" :src="r.icon" :alt="r.name" class="w-pc-rune"><i v-else-if="r.name" v-item-tip="{ name: r.name }" class="w-pc-rune-full" /><i v-else class="w-pc-rune-empty" title="Empty socket" /></template></span></td>
               <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat" :class="toneClass(row.lead, col)" :style="toneStyle(row.lead, col)">{{ formatStatValue(statValue(row.lead, col), col) }}<span v-if="statLabel(row.lead, col)" class="w-pc-stat-key">{{ statLabel(row.lead, col) }}</span></td>
               <td v-if="hiddenColumns.length" />
               <td v-if="showSeller" class="px-2 whitespace-nowrap">
@@ -263,7 +268,8 @@ import { ItemFilters, FilterOrGroup } from '../filters/interfaces'
 import { ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { ItemCategory } from '@/parser/meta'
-import { socketSummary, socketDots, ownSocketDots } from '@/web/woke/price-insight/listing-tip'
+import { socketSummary, socketDots, ownSocketDots, runeSlots } from '@/web/woke/price-insight/listing-tip'
+import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
@@ -552,6 +558,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
 export default defineComponent({
   components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, PriceDrivers: defineAsyncComponent(loadDrivers) },
+  directives: { ItemTip: vItemTip },
   emits: ['reset', 'glow'],
   props: {
     filters: {
@@ -693,6 +700,10 @@ export default defineComponent({
     // woke: items that can have six sockets list them in their own column (Guy's pick "6L / 6S column").
     // PoE 2 has no links or six-socket gear, so no column there.
     const showSockets = computed(() => !isPoe2Data() && props.item.category != null && SIX_SOCKETS.has(props.item.category))
+    // woke: PoE 2 gear with augment sockets (yours or a listing's): a Runes
+    // column with the rune or soul core in each socket.
+    const showRunes = computed(() => isPoe2Data() && (Boolean(props.item.runeSockets) ||
+      groupedResults.value.some(r => runeSlots(r.listedItem).length > 0)))
     // woke: where colours are searchable, the column shows each listing's colours instead.
     const showColours = computed(() => props.filters.socketColours != null)
     const scrollEl = shallowRef<HTMLElement | null>(null)
@@ -714,6 +725,7 @@ export default defineComponent({
       if (showQuality.value) width += WIDTH_NUMBER_COLUMN
       if (showSockets.value) width += WIDTH_NUMBER_COLUMN
       if (showSockets.value && showColours.value) width += WIDTH_SOCKET_DOTS
+      if (showRunes.value) width += WIDTH_SOCKET_DOTS
       if (widget.value.showSeller) width += WIDTH_SELLER
       if (listings.some(r => r.corrupted || insight.value.dropped.has(r.id))) width += WIDTH_TAG
       if (listings.some(r => r.corrupted && r.twiceCorrupted)) width += WIDTH_TAG_TWICE
@@ -954,6 +966,8 @@ export default defineComponent({
       strikesAsk,
       showColours,
       socketSummary,
+      runeSlots,
+      showRunes,
       socketDots,
       ownSocketDots,
       list: searchResult,
