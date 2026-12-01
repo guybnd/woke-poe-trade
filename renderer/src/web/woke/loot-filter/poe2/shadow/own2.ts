@@ -12,6 +12,7 @@
 import type { Lists2 } from './lists2'
 import { JEWELLERY } from './lists2'
 import { startShowsType } from '../league-start2'
+import RANKS2 from './base-ranks2.json'
 
 // poe.ninja's price of an item (chaos), or null when it has none.
 export type PriceOf2 = (name: string) => number | null
@@ -48,9 +49,41 @@ export const GOLD_FLOOR = [0, 0, 0, 150, 300, 600, 1200]
 export const UNCUT_FLOOR = [0, 0, 0, 0, 8, 12, 16]
 // Waystones this many tiers below the map you're in hide (0: none hide), from Very strict.
 export const WAYSTONE_GAP = [0, 0, 0, 0, 6, 5, 4]
-// Rares in maps: from Strict, only these item levels and up show (jewellery
-// and jewels always show).
-export const RARE_ILVL = [0, 0, 0, 82, 82, 83, 84]
+// Our own rare base ranks (base-ranks2.json), seeded from NeverSink 2 0.10.4a:
+// exotic bases (x1 louder than x2, breach the Breach Ring), rare gear bases
+// r1..r4 best first (every other base is rank 5), jewellery j1..j4.
+export interface BaseRanks2 { x1: string[], x2: string[], breach: string[], r1: string[], r2: string[], r3: string[], r4: string[], j1: string[], j2: string[], j3: string[], j4: string[] }
+export const BASE_RANKS2 = RANKS2 as unknown as BaseRanks2
+
+// Rare gear by base rank, NeverSink's shape: each rank shows in item-level
+// bands (82 and up, 75-81, 70-74, 65 to the band's top) up to the strictest
+// level listed (upTo), so better bases keep showing longer. Rank 5 (the rest)
+// goes by class. Below item level 65 these don't apply.
+export const RARE_BANDS: Array<{ rank: number, tier: string, min: number, max?: number, upTo: number }> = [
+  { rank: 1, tier: 't1_top', min: 82, upTo: 5 },
+  { rank: 1, tier: 't1_other', min: 65, max: 81, upTo: 4 },
+  { rank: 2, tier: 't2_top', min: 82, upTo: 4 },
+  { rank: 2, tier: 't2_a1', min: 75, max: 81, upTo: 3 },
+  { rank: 2, tier: 't2_other', min: 65, max: 74, upTo: 4 },
+  { rank: 3, tier: 't3_top', min: 82, upTo: 3 },
+  { rank: 3, tier: 't3_a1', min: 75, max: 81, upTo: 2 },
+  { rank: 3, tier: 't3_a2', min: 70, max: 74, upTo: 3 },
+  { rank: 3, tier: 't3_other', min: 65, max: 69, upTo: 4 },
+  { rank: 4, tier: 't4_a1', min: 75, upTo: 1 },
+  { rank: 4, tier: 't4_a2', min: 70, max: 74, upTo: 2 },
+  { rank: 4, tier: 't4_other', min: 65, max: 69, upTo: 3 },
+  { rank: 5, tier: 't5_a1', min: 75, upTo: 1 },
+  { rank: 5, tier: 't5_a2', min: 70, max: 74, upTo: 2 },
+  { rank: 5, tier: 't5_other', min: 65, max: 69, upTo: 3 }
+]
+// Rare jewellery: ranks up to this one show at item level 82 and up, and at
+// 65 and up, by strictness.
+export const JEWELLERY_RANK_82 = [4, 4, 4, 4, 4, 3, 2]
+export const JEWELLERY_RANK_65 = [4, 4, 4, 4, 3, 2, 1]
+// Plain Breach Rings (normal or magic, under item level 82) show up to this strictness.
+const BREACH_LOW_UPTO = 4
+// Rares in maps that no rank shows hide from this strictness (Soft shows them small).
+const RARE_HIDE_FROM = 1
 // Normal and magic gear in maps hides from this strictness up.
 const PLAIN_HIDE_FROM = 1
 // While levelling, plain normal and magic gear hides from this strictness up.
@@ -70,16 +103,29 @@ const LOOKS: Record<string, Look2> = {
   e: { font: 36, text: '190 175 140 255', border: '90 80 60 255', bg: '20 18 12 200', beam: 'Grey Temp', icon: '2 Grey Triangle' },
   // A shown item with nothing loud about it.
   low: { font: 32, text: '170 158 130 255', bg: '20 18 12 200' },
+  // No price at all: a price we don't have might be a good one, so it beams.
+  unpriced: { font: 40, text: '240 207 132 255', border: '240 207 132 255', bg: '30 24 10 240', beam: 'Grey', icon: '2 Grey Diamond' },
   unique: { font: 40, text: '175 96 37 255', border: '175 96 37 255', bg: '20 10 0 240', beam: 'Brown', icon: '2 Brown Star' },
   unique1: { font: 45, text: '255 255 255 255', border: '255 255 255 255', bg: '175 96 37 255', sound: '1 300', beam: 'Brown', icon: '0 Brown Star' },
   rare: { font: 38, text: '255 255 119 255', border: '120 110 50 255' },
   rareTop: { font: 42, text: '255 255 119 255', border: '255 255 119 255', bg: '40 30 0 230', icon: '2 Yellow Diamond' },
+  // Ranked rare gear: plain labels, no beam or sound (as NeverSink's); the
+  // best bases at 82 and up get the bright edge.
+  rareGood: { font: 40, text: '255 255 119 255', border: '255 255 119 255', bg: '40 30 0 230' },
+  rareLow: { font: 35, text: '255 255 119 255', bg: '35 35 35 240' },
+  // Ranked rare jewellery beams, as NeverSink's does.
+  rareJewel: { font: 42, text: '255 255 119 255', border: '255 255 119 255', bg: '75 75 0 255', beam: 'Yellow', icon: '1 Yellow Diamond' },
+  exotic: { font: 42, text: '0 240 190 255', border: '0 240 190 255', bg: '0 75 30 255', sound: '3 300', beam: 'Blue', icon: '0 Blue Diamond' },
+  exotic2: { font: 40, text: '0 240 190 255', border: '0 240 190 255', sound: '3 300', beam: 'Blue', icon: '1 Blue Diamond' },
+  breachLow: { font: 38, text: '0 70 255 255', border: '0 70 255 255', beam: 'Blue Temp', icon: '2 Blue Diamond' },
   plain: { font: 32, text: '200 200 200 255' },
   hidden: { font: 18, text: '170 158 130 200', bg: '20 20 0 0' },
   odd: { font: 45, text: '0 255 255 255', border: '0 255 255 255', bg: '255 0 255 255', sound: '3 300', beam: 'Pink' }
 }
 
-interface Rule { vis: 'Show' | 'Hide', type: string, tier: string, conds: string[], look: Look2 }
+// `off`: written commented out, as NeverSink writes the steps a strictness
+// turns off (the Gear and Weights pages still read a base's rank from them).
+interface Rule { vis: 'Show' | 'Hide', type: string, tier: string, conds: string[], look: Look2, off?: boolean }
 
 const q = (names: string[]) => names.map(n => `"${n.replace(/"/g, '')}"`).join(' ')
 
@@ -93,23 +139,26 @@ function blockText (r: Rule): string {
     if (l.beam) lines.push(`\tPlayEffect ${l.beam}`)
     if (l.icon) lines.push(`\tMinimapIcon ${l.icon}`)
   }
-  return lines.join('\n')
+  return (r.off ? lines.map(x => `#${x}`) : lines).join('\n')
 }
 
 // A list of items split into price steps: each step's names, unpriced items
 // at the lowest shown step, priced ones under the floor in `hide`.
-export function priceSteps (names: string[], price: PriceOf2, divine: number | null, floor: number): { steps: Map<string, string[]>, rest: string[], hide: string[] } {
+export function priceSteps (names: string[], price: PriceOf2, divine: number | null, floor: number): { steps: Map<string, string[]>, rest: string[], hide: string[], unpriced: string[] } {
   const steps = new Map<string, string[]>(STEPS.map(s => [s.tier, []]))
   const rest: string[] = []
   const hide: string[] = []
+  // No price at all (poe.ninja doesn't list it): shown loud, never hidden.
+  const unpriced: string[] = []
   for (const n of names) {
     const p = price(n)
-    const step = p == null || !(p > 0) ? 'e' : stepOf2(p, divine, floor)
+    if (p == null || !(p > 0)) { unpriced.push(n); continue }
+    const step = stepOf2(p, divine, floor)
     if (step === 'e') rest.push(n)
     else if (step === 'exhide') hide.push(n)
     else steps.get(step)!.push(n)
   }
-  return { steps, rest, hide }
+  return { steps, rest, hide, unpriced }
 }
 
 // The step a priced item gets: s..d by its share of a divine, 'exhide' under
@@ -141,11 +190,12 @@ export function pricedGroups2 (lists: Lists2): Array<{ type: string, names: stri
   ]
 }
 
-// One priced group: steps s..d, then e (rest, shown), then exhide (hidden).
+// One priced group: steps s..d, then e (cheap, shown), then the unpriced
+// (restex, shown with a beam), then exhide (hidden).
 function pricedGroup (type: string, cls: string | null, names: string[], input: Own2Input, opts: { tiers?: Record<string, string> } = {}): Rule[] {
   if (!names.length) return []
   const floor = floorOf2(type, input.level, input.start)
-  const { steps, rest, hide } = priceSteps(names, input.price, input.divine, floor)
+  const { steps, rest, hide, unpriced } = priceSteps(names, input.price, input.divine, floor)
   const tierName = (t: string) => opts.tiers?.[t] ?? t
   const base = (list: string[]) => [...(cls ? [`Class == "${cls}"`] : []), `BaseType == ${q(list)}`]
   const out: Rule[] = []
@@ -154,6 +204,7 @@ function pricedGroup (type: string, cls: string | null, names: string[], input: 
     if (list.length) out.push({ vis: 'Show', type, tier: tierName(s.tier), conds: base(list), look: LOOKS[s.tier] })
   }
   if (rest.length) out.push({ vis: 'Show', type, tier: tierName('e'), conds: base(rest), look: LOOKS.e })
+  if (unpriced.length) out.push({ vis: 'Show', type, tier: tierName('restex'), conds: base(unpriced), look: LOOKS.unpriced })
   if (hide.length) out.push({ vis: 'Hide', type, tier: 'exhide', conds: base(hide), look: LOOKS.hidden })
   return out
 }
@@ -170,6 +221,15 @@ export function ownRules2 (input: Own2Input): Rule[] {
   out.push({ vis: 'Show', type: 'exotic->exceptional', tier: 'oversocket', conds: ['Rarity Normal Magic Rare', 'Sockets >= 3'], look: LOOKS.c })
   out.push({ vis: 'Show', type: 'exotic->exceptional', tier: 'overquality', conds: ['Rarity Normal Magic Rare', 'Quality >= 21'], look: LOOKS.c })
 
+  // Exotic bases: odd or special bases worth a look at any rarity (ours, base-ranks2.json).
+  const xr = BASE_RANKS2
+  if (xr.x1.length) out.push({ vis: 'Show', type: 'exoticbases', tier: 'superexoticbases', conds: ['Rarity Normal Magic Rare', `BaseType == ${q(xr.x1)}`], look: LOOKS.exotic })
+  if (xr.x2.length) out.push({ vis: 'Show', type: 'exoticbases', tier: 'pseudocrafts2', conds: ['Rarity Normal Magic Rare', `BaseType == ${q(xr.x2)}`], look: LOOKS.exotic2 })
+  if (xr.breach.length) {
+    out.push({ vis: 'Show', type: 'exoticbases', tier: 'commonexoticbaseshigh', conds: ['ItemLevel >= 82', 'Rarity Normal Magic', `BaseType == ${q(xr.breach)}`], look: LOOKS.exotic })
+    if (level <= BREACH_LOW_UPTO) out.push({ vis: 'Show', type: 'exoticbases', tier: 'commonexoticbases', conds: ['Rarity Normal Magic', `BaseType == ${q(xr.breach)}`], look: LOOKS.breachLow })
+  }
+
   // Uniques by their dearest unique on the base. Never hidden: an unpriced
   // unique might be the one you want.
   const bases = [...lists.uniquesOn.keys()].sort()
@@ -185,7 +245,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   if (good.length) out.push({ vis: 'Show', type: 'uniques', tier: 't2', conds: ['Rarity Unique', `BaseType == ${q(good)}`], look: LOOKS.b })
   out.push({ vis: 'Show', type: 'uniques', tier: 'any', conds: ['Rarity Unique'], look: LOOKS.unique })
 
-  out.push(...pricedGroup('currency->splinter', 'Stackable Currency', lists.splinters, input, { tiers: { s: 't1', a: 't2', b: 't3', c: 't4', d: 't5', e: 't5' } }))
+  out.push(...pricedGroup('currency->splinter', 'Stackable Currency', lists.splinters, input, { tiers: { s: 't1', a: 't2', b: 't3', c: 't4', d: 't5', e: 't5', restex: 't5' } }))
   out.push(...pricedGroup('currency->essence', 'Stackable Currency', lists.essences, input))
   out.push(...pricedGroup('currency->catalysts', 'Stackable Currency', lists.catalysts, input))
   out.push(...pricedGroup('currency->emotions', 'Stackable Currency', lists.emotions, input))
@@ -244,16 +304,14 @@ export function ownRules2 (input: Own2Input): Rule[] {
     out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'somequalityflasks', conds: ['Rarity Normal Magic', 'Class == "Life Flasks" "Mana Flasks"', 'Quality > 0'], look: LOOKS.plain })
   }
 
-  // Rares: high item levels and jewellery stand out; from Strict, low rares
-  // in maps hide.
+  // Rares by base rank (item level 65 and up): better bases keep showing
+  // as strictness rises; in maps, a rare no rank shows hides from Regular.
   const gearClasses = [...lists.gear.keys()].sort()
   const rareGear = gearClasses.filter(c => !['Life Flasks', 'Mana Flasks', 'Charms'].includes(c))
   if (rareGear.length) {
     const cls = `Class == ${q(rareGear)}`
-    out.push({ vis: 'Show', type: 'decorators->rareeg', tier: 'ilvl82', conds: ['Rarity Rare', cls, 'ItemLevel >= 82'], look: LOOKS.rareTop })
-    out.push({ vis: 'Show', type: 'rr->jewellery', tier: 'any', conds: ['Rarity Rare', `Class == ${q(JEWELLERY)}`], look: LOOKS.rareTop })
-    const ilvl = RARE_ILVL[level] ?? 0
-    if (ilvl > 0) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'raresendgame', conds: ['Rarity Rare', cls, `ItemLevel < ${ilvl}`, inMaps], look: LOOKS.hidden })
+    out.push(...rareRules(level, rareGear))
+    if (level >= RARE_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'raresendgame', conds: ['Rarity Rare', cls, inMaps], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'rr', tier: 'any', conds: ['Rarity Rare', cls], look: LOOKS.rare })
   }
 
@@ -270,6 +328,32 @@ export function ownRules2 (input: Own2Input): Rule[] {
 
   // Anything no rule of ours knows shows pink, so it stands out.
   out.push({ vis: 'Show', type: 'anyremaining', tier: 'restex', conds: [], look: LOOKS.odd })
+  return out
+}
+
+// The rare rules by base rank at a strictness. Same tags as NeverSink's
+// (rr t1_top, rr->jewellery t2, ...), so your Gear page ranks land on ours.
+function rareRules (level: number, rareGear: string[]): Rule[] {
+  const ranks = BASE_RANKS2
+  const out: Rule[] = []
+  const jewels = [ranks.j1, ranks.j2, ranks.j3, ranks.j4]
+  const jewelSteps = [['rr->jewelleryeg', 82, JEWELLERY_RANK_82[level] ?? 0], ['rr->jewellery', 65, JEWELLERY_RANK_65[level] ?? 0]] as const
+  for (const [type, min, upTo] of jewelSteps) {
+    jewels.forEach((list, i) => {
+      if (!list.length) return
+      out.push({ vis: 'Show', type, tier: `t${i + 1}`, conds: [`ItemLevel >= ${min}`, 'Rarity Rare', `BaseType == ${q(list)}`], look: LOOKS.rareJewel, off: i + 1 > upTo })
+    })
+  }
+  const gearRanks = [ranks.r1, ranks.r2, ranks.r3, ranks.r4]
+  const restClasses = rareGear.filter(c => !JEWELLERY.includes(c))
+  for (const b of RARE_BANDS) {
+    const list = b.rank <= 4 ? gearRanks[b.rank - 1] : null
+    if (list && !list.length) continue
+    if (!list && !restClasses.length) continue
+    const conds = [`ItemLevel >= ${b.min}`, ...(b.max != null ? [`ItemLevel <= ${b.max}`] : []), 'Rarity Rare', list ? `BaseType == ${q(list)}` : `Class == ${q(restClasses)}`]
+    const look = b.min >= 82 && b.rank <= 2 ? LOOKS.rareGood : b.rank <= 2 || b.min <= 69 ? LOOKS.rare : LOOKS.rareLow
+    out.push({ vis: 'Show', type: 'rr', tier: b.tier, conds, look, off: level > b.upTo })
+  }
   return out
 }
 

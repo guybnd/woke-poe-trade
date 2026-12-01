@@ -8,10 +8,11 @@ import zlib from 'zlib'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
 import { readSections } from '@/web/woke/loot-filter/poe2/sections'
+import { nsRanks } from '@/web/woke/loot-filter/poe2/gear2'
 import { applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import { FLOOR, ownFilter2Text, priceSteps } from '@/web/woke/loot-filter/poe2/shadow/own2'
+import { BASE_RANKS2, FLOOR, ownFilter2Text, priceSteps } from '@/web/woke/loot-filter/poe2/shadow/own2'
 import { bandOf, judge2 } from '@/web/woke/loot-filter/poe2/shadow/judge'
 import { facts2, foldSweep, sweepSamples } from '@/web/woke/loot-filter/poe2/shadow/sweep'
 import { liveKey } from '@/web/woke/loot-filter/poe2/shadow/keys'
@@ -74,10 +75,68 @@ describe('PoE 2 shadow filter: our own filter', () => {
   })
 
   it('never hides an unpriced item, hides cheap priced ones from Semi-strict', () => {
-    const { rest, hide } = priceSteps(['Nothing Known', 'Cheap'], n => n === 'Cheap' ? 0.0001 : null, 1, FLOOR[3])
-    expect(rest).toEqual(['Nothing Known'])
+    const { unpriced, hide } = priceSteps(['Nothing Known', 'Cheap'], n => n === 'Cheap' ? 0.0001 : null, 1, FLOOR[3])
+    expect(unpriced).toEqual(['Nothing Known'])
     expect(hide).toEqual(['Cheap'])
     expect(priceSteps(['Cheap'], () => 0.0001, 1, FLOOR[1]).hide).toEqual([])
+  })
+
+  it('beams an unpriced item (a price we lack might be a good one)', () => {
+    // No price in the fixture for this omen: NeverSink beams it too.
+    const omen = { ...itemFacts2(['Item Class: Omen', 'Rarity: Currency', 'Omen of Dextral Coronation', '--------', 'Stack Size: 1/10'].join('\n'), null), areaLevel: 80 }
+    expect(price('Omen of Dextral Coronation')).toBeNull()
+    for (const l of [0, 3, 6]) {
+      const m = matchItem2(own(l), omen)
+      expect(m.final?.block.tier).toBe('restex')
+      expect(bandOf(m)).toBe('big')
+    }
+  })
+
+  it('keeps the rank steps a strictness turns off in the file, so pages still read each base rank', () => {
+    const ranks = nsRanks(own(6))
+    expect(ranks.get(BASE_RANKS2.r4[0])).toBe(4)
+    expect(ranks.get(BASE_RANKS2.r2[0])).toBe(2)
+    expect(ranks.get(BASE_RANKS2.j3[0])).toBe(3)
+  })
+
+  it('shows exotic bases at any rarity in maps, as NeverSink does', () => {
+    const base = (rarity: string, name: string, ilvl = 80) => ({ ...facts2({ name, baseType: name, itemClass: 'Amulets', rarity: rarity as 'Normal', itemLevel: ilvl, identified: true, corrupted: false }), areaLevel: 80 })
+    for (const l of [0, 3, 6]) {
+      for (const r of ['Normal', 'Magic', 'Rare']) {
+        const facts = base(r, 'Dusk Amulet')
+        expect(bandOf(matchItem2(own(l), facts)), `${l} ${r}`).toBe('big')
+        expect(bandOf(matchItem2(ns(l), facts)), `${l} ${r} ns`).toBe('big')
+      }
+    }
+    // A plain amulet base still hides in maps.
+    expect(matchItem2(own(3), base('Magic', 'Amber Amulet')).visibility).toBe('Hide')
+  })
+
+  it('shows rares by base rank: better bases keep showing as strictness rises (real PoE 2 rares)', () => {
+    const rare = (file: string) => ({ ...itemFacts2(fixture(`poe2/${file}`), null), areaLevel: 80 })
+    // Spiked Spear, rank 2, item level 81: up to Strict.
+    const spear = rare('RareSpear.txt')
+    expect(matchItem2(own(3), spear).visibility).toBe('Show')
+    expect(matchItem2(own(4), spear).visibility).toBe('Hide')
+    // Ornate Buckler, rank 3, item level 82: up to Strict.
+    const buckler = rare('RareBuckler.txt')
+    expect(matchItem2(own(3), buckler).visibility).toBe('Show')
+    expect(matchItem2(own(4), buckler).visibility).toBe('Hide')
+    // Gold Ring, jewellery rank 2, item level 81: beams up to Uber strict.
+    const ring = rare('RareRingResLife.txt')
+    expect(bandOf(matchItem2(own(5), ring))).toBe('big')
+    expect(matchItem2(own(6), ring).visibility).toBe('Hide')
+    for (const [l, f] of [[3, spear], [4, spear], [3, buckler], [4, buckler], [5, ring], [6, ring]] as const) {
+      expect(bandOf(matchItem2(own(l), f)), `level ${l} ${f.baseType}`).toBe(bandOf(matchItem2(ns(l), f)))
+    }
+  })
+
+  it('ranks only bases the PoE 2 data knows', () => {
+    const known = new Set(items.map(i => i.name))
+    for (const [k, list] of Object.entries(BASE_RANKS2)) {
+      if (!Array.isArray(list)) continue
+      for (const n of list) expect(known.has(n), `${k}: ${n}`).toBe(true)
+    }
   })
 
   it('takes your PoE 2 changes as NeverSink does (same tags)', () => {

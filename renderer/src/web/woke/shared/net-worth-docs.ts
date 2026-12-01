@@ -5,3 +5,7 @@
 import { gameCollection } from '../game'
 
 export const netWorthDocs = (): string => gameCollection('net-worth')
+
+// The Net worth window's own record (net-worth/store.ts): its chart points and
+// stash diffs. Session story reads the diffs for a night's best drop.
+export const ledgerKey = (league: string) => `${league}-ledger`

@@ -118,7 +118,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf } from './weights'
+import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fitPoints, fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -232,7 +232,7 @@ const view = computed<View | null>(() => {
   if (got.value) {
     const { it } = got.value
     const need = dragLine.value != null ? fromPoints(dragLine.value) : lineNow.value
-    const ws = { mult: liveMult(w.value), need, always: w.value.always, loud: loudOf(w.value.loud, props.store.lineLevel.value), off: w.value.off }
+    const ws = { mult: liveMult(w.value), need, always: w.value.always, loud: loudOf(w.value.loud, props.store.lineLevel.value), off: w.value.off, level: props.store.lineLevel.value }
     const counted = new Set(countedTerms(it, ws.mult))
     const rows: Row[] = termsOf(it).filter(k => !RANK_SET.has(k)).map(key => {
       const counts = counted.has(key)
@@ -320,7 +320,8 @@ const pinnedBy = computed(() => {
   const v = view.value
   if (!got.value || !v || v.step !== 1 || v.pts >= v.line) return null
   const has = new Set(termsOf(got.value.it))
-  return w.value.always.find(k => has.has(k)) ?? null
+  // The pins the filter writes at this level (6-links always, 5-links through Strict).
+  return pinnedKeys({ ...w.value, level: props.store.lineLevel.value }).find(k => has.has(k)) ?? null
 })
 // What a change covers (Guy's R1 on the M4 rule path): Rare gear (every
 // rare: the line and every weight) or the base (every rare of it: its rank

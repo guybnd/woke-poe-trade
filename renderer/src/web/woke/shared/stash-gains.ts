@@ -1,10 +1,11 @@
 // Stash gains for other modules (farming, session analytics, boss runs):
 // session profit from what actually landed in the stash, not typed-in loot.
 // Empty unless the personal stash reader is on and has read twice.
-import { hostRequest } from '../shared/host'
-import { gainsBetween } from './valuation'
-import type { StashGain } from './valuation'
-import { netWorthDocs } from './docs'
+// Shared, not Net worth's own: Session story reads them for a night's profit.
+import { hostRequest } from './host'
+import { netWorthDocs } from './net-worth-docs'
+import { gainsBetween } from './stash-gain'
+import type { StashGain } from './stash-gain'
 
 export const gainsKey = (league: string) => `${league}-gains`
 

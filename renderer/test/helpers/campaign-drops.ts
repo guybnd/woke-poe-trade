@@ -46,6 +46,14 @@ function newest (cls: string, area: number): string | null {
   return all[0] ?? null
 }
 
+// The newest base of a class with this base rank (x2: exotic) at this area.
+function ofRank (cls: string, rank: 'x2' | 'r1' | 'r2' | 'r3', area: number): string | null {
+  const names = new Set(rank === 'x2' ? [...BASE_RANKS.x1, ...BASE_RANKS.x2] : BASE_RANKS[rank])
+  const all = [...baseClasses()].filter(([b, c]) => c === cls && names.has(b) && BASE_FACTS[b] && dl(b) <= area && !/Talisman/.test(b)).map(([b]) => b)
+  all.sort((a, b) => dl(b) - dl(a) || a.localeCompare(b))
+  return all[0] ?? null
+}
+
 const item = (src: string, o: Partial<SourceItem> & { baseType: string, frame: number }): SourceItem => ({ src, name: '', typeLine: o.baseType, ...o })
 const sockets = (groups: string[]) => groups.flatMap((g, i) => [...g].map(c => ({ group: i, sColour: c })))
 
@@ -122,7 +130,16 @@ export function campaignDrops (): CampaignDrop[] {
         add('flask-quality', item(src, { baseType: f, frame: 1, ilvl: area, quality: q, size: [1, 2] }))
       }
     }
-    if (area < 68) continue
+    if (area < 68) {
+      // Marked rares while levelling (review find: Strict hid them).
+      for (const cls of ['Helmets', 'Rings']) {
+        const b = newest(cls, area)
+        if (!b) continue
+        add('gear-marked', item(src, { baseType: b, frame: 2, ilvl: area, size: size(b), sockets: [], unidTier: 1, fractured: true }))
+        add('gear-marked', item(src, { baseType: b, frame: 2, ilvl: area, size: size(b), sockets: [], unidTier: 1, synthesised: true }))
+      }
+      continue
+    }
     for (const cls of ['Body Armours', 'Boots', 'Rings', 'Two Hand Axes']) {
       const b = newest(cls, area)
       if (!b) continue
@@ -132,6 +149,20 @@ export function campaignDrops (): CampaignDrop[] {
       add('gear-marked', rare({ fractured: true }))
       add('gear-marked', rare({ synthesised: true }))
     }
+    // Every base rank (exotic, 1, 2, 3) at drop tiers 1, 3 and 5, and magic
+    // and rare gear with a mark (Guy: "chart different ranks and tiers").
+    for (const cls of ['Body Armours', 'Boots', 'Rings', 'Two Hand Axes']) {
+      for (const rank of ['x2', 'r1', 'r2', 'r3'] as const) {
+        const b = ofRank(cls, rank, area)
+        if (!b) continue
+        const it = (frame: number, extra: Partial<SourceItem>) => item(src, { baseType: b, frame, ilvl: area, size: size(b), sockets: [], unidTier: 1, ...extra })
+        for (const t of [1, 3, 5]) add(`rare-${rank}-t${t}`, it(2, { unidTier: t }))
+        add('magic-marked', it(1, { fractured: true }))
+        add('magic-marked', it(1, { influences: ['hunter'] }))
+      }
+    }
+    add('jewels-marked', item(src, { baseType: 'Cobalt Jewel', frame: 2, ilvl: area, size: [1, 1], unidTier: 1, fractured: true }))
+    add('jewels-marked', item(src, { baseType: 'Viridian Jewel', frame: 1, ilvl: area, size: [1, 1], unidTier: 1, fractured: true }))
     for (const [base, n] of [['Small Cluster Jewel', 2], ['Medium Cluster Jewel', 4], ['Large Cluster Jewel', 8]] as Array<[string, number]>) {
       add('jewels-cluster', item(src, { baseType: base, frame: 2, ilvl: area, size: [1, 1], unidTier: 1, enchants: [`Adds ${n} Passive Skills`, 'Added Small Passive Skills grant: 12% increased Fire Damage'] }))
     }
@@ -147,16 +178,19 @@ export function campaignDrops (): CampaignDrop[] {
 // maps, Uber and Uber plus the high end (Guy 2026-12-01).
 export function recommend (group: string, area: number, now: number): { show: number, why?: string } {
   const keep = { show: now }
+  const atLeast = (lvl: number, why: string) => now >= lvl ? keep : { show: lvl, why }
+  // Soft hides almost nothing; currency and fragments stay until Strict, bar
+  // single shards (Guy 2026-12-02).
+  if (group === 'currency' || group === 'essences') return area < 68 && now < 3 ? { show: 6, why: 'levelling supply' } : atLeast(3, 'currency shows through Strict')
   if (area < 68) {
-    if (['gear-white', 'gear-magic', 'flask-old'].includes(group)) return keep
-    if (group === 'cards') return now >= 0 ? keep : { show: 0, why: 'Soft shows every currency item and card' }
-    if (now >= 3) return keep
-    if (group === 'currency') return { show: 6, why: 'levelling supply: shows whatever the strictness, like an Orb of Alchemy' }
-    return { show: 3, why: 'campaign: shows through Strict' }
+    if (/^gear-(white|magic|rare|rgb|4link|6socket)$/.test(group) || ['flask-old', 'shards', 'gold', 'gold-big', 'jewels'].includes(group)) return atLeast(0, 'Soft hides almost nothing')
+    if (group === 'cards') return atLeast(0, 'Soft shows every currency item and card')
+    return atLeast(3, 'campaign: shows through Strict')
   }
-  if (['currency', 'shards', 'essences', 'cards'].includes(group)) return now >= 0 ? keep : { show: 0, why: 'Soft shows every currency item and card' }
   if (group === 'gear-6link') return now === 6 ? keep : { show: 6, why: 'a 6-link shows at every strictness' }
-  if (group === 'gear-5link') return now >= 3 ? keep : { show: 3, why: 'a 5-link shows through Strict (yellow maps)' }
-  if (group === 'gear-6socket') return now >= 1 ? keep : { show: 1, why: 'a 6-socket item shows through Regular' }
-  return keep
+  if (group === 'gear-5link') return atLeast(3, 'a 5-link shows through Strict')
+  if (group === 'gear-6socket') return atLeast(2, 'a 6-socket item shows through Semi-strict')
+  if (group === 'flask-newest') return atLeast(3, 'the newest life and mana flasks show in maps through Strict')
+  if (/^(gear-rare|gear-rare-tier|gear-marked|rare-)/.test(group)) return atLeast(1, 'every rare shows through Regular')
+  return atLeast(0, 'Soft hides almost nothing')
 }

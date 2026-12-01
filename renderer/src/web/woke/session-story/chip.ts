@@ -1,7 +1,7 @@
 // The map line: what a finished map is compared with, and its text. Kept out
 // of map-log.ts so it loads with the Session story window, not at startup.
 import { tierText, usualMapMs } from './map-log'
-import { isSkippedArea } from './skip-areas'
+import { isSkippedArea } from '../shared/skip-areas'
 import type { MapRecord } from './map-log'
 
 export interface MapCompare {

@@ -165,6 +165,29 @@ describe('PoE 2 price check rows', () => {
     expect(req(map).query.filters!.map_filters.filters.map_revives).toEqual({ min: expect.any(Number) })
   })
 
+  // Bug hunt follow-up (WOKEPOET-869): the in-game copy reads "+26% to Monster
+  // Critical Damage Bonus", trade2 lists the stat as "Monsters have #% Critical
+  // Damage Bonus". The line was unread, so it could not be searched.
+  it("reads a waystone's Monster Critical Damage Bonus line and searches it", () => {
+    const { item, stats } = rowsOf('RareMap.txt')
+    expect(item.unknownModifiers).toEqual([])
+    const crit = row(stats, 'explicit.stat_57326096')
+    expect(crit?.roll?.value).toBe(26)
+    const req = toPoe2Request(createTradeRequest(rowsOf('RareMap.txt').preset.filters, stats.map(s => s === crit ? { ...s, disabled: false } : s))) as unknown as Req
+    expect(req.query.stats.flatMap(g => g.filters.map(f => f.id))).toContain('explicit.stat_57326096')
+  })
+
+  // A copy never has both the older (Magic/Rare Monsters) and newer (Monster
+  // Effectiveness/Rarity) lines, which share trade2 filters. Should one ever:
+  // one row per filter, the newer line's number.
+  it('a waystone with old and new monster lines gets one row per filter', () => {
+    const { stats } = rowsOf('RareMapFakeAllProps.txt')
+    const ids = stats.map(s => s.tradeId[0]).filter(id => id.startsWith('item.map_'))
+    expect(ids.length).toBe(new Set(ids).size)
+    expect(row(stats, 'item.map_rare_monsters')?.roll?.value).toBe(32)
+    expect(row(stats, 'item.map_magic_monsters')?.roll?.value).toBe(45)
+  })
+
   // A7
   it('relic mods search by their sanctum ids', () => {
     for (const file of ['MagicRelic.txt', 'UniqueRelic.txt']) {

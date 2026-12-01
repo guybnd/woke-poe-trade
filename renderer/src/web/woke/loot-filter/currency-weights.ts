@@ -237,9 +237,12 @@ const SHARD_OF: Record<string, string> = {
   'Horizon Shard': 'Orb of Horizons',
   "Engineer's Shard": "Engineer's Orb",
   "Harbinger's Shard": "Harbinger's Orb",
-  'Ancient Shard': 'Ancient Orb'
+  'Ancient Shard': 'Ancient Orb',
+  'Scroll Fragment': 'Scroll of Wisdom'
   // Not Mirror Shard: it often sells above a twentieth of a mirror (Guy).
 }
+// How many make the whole: 20 shards, 5 scroll fragments.
+const SHARDS_IN: Record<string, number> = { 'Scroll Fragment': 5 }
 const ANY_PAGE: EconomyGroup = { type: 'any', label: 'Any', ninja: ['*'] }
 const UNIQUE_PAGE = NET_GROUPS.find(g => g.unique)!
 const FOULBORN_PAGE: EconomyGroup = { ...UNIQUE_PAGE, foulborn: true }
@@ -387,7 +390,8 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       // Shard at 1.12c, Guy 2026-11-27): the orb's price caps them.
       const orb = SHARD_OF[name]
       const whole = orb ? (orb === 'Chaos Orb' ? 1 : find(b.type, orb)?.chaos) : undefined
-      const p = whole != null && whole > 0 && !(listed != null && listed.chaos > 0 && listed.chaos <= whole / 20) ? { chaos: whole / 20, thin: false } : listed
+      const part = whole != null && whole > 0 ? whole / (SHARDS_IN[name] ?? 20) : null
+      const p = part != null && !(listed != null && listed.chaos > 0 && listed.chaos <= part) ? { chaos: part, thin: false } : listed
       const priced = p != null && !p.thin && p.chaos > 0
       // Last league's typical price, else (NeverSink's lists) its tier's.
       const guess = lists?.guesses.get(name) ?? tierGuess(b.tier)
@@ -406,7 +410,9 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // Odd items with no solid price (none, or a thin one) always show, and
         // so does one with no price now or last league (Guy 2026-11-28: it
         // used to fall to our fallback rule, which showed it).
-        ...(own == null && (!priced || (orb != null && !(listed != null && listed.chaos > 0))) && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
+        // A shard priced from its orb has a price (it showed to Very strict
+        // as an unpriced 1c, Guy 2026-12-02).
+        ...(own == null && !priced && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
         // Fragments don't stack: one is the whole pile. A card's pile is at
         // most a set (10 until the sizes are read).
         full: card ? cards?.get(name)?.stack ?? 10 : frags && !thread ? 1 : fullStack(name),
@@ -907,6 +913,32 @@ export function withStart<T extends Pick<CurrencySettings, 'start'>> (c: T, cap:
 // What league start mode shows whatever its price: the Currency and
 // Fragments pages, never gold.
 const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
+// The least a card or a unique is worth to show, in chaos, from Strict up
+// (Guy's comment on the strictness test, 2026-12-02: "less junk" by Strict
+// on T16; Guy's yes to 2c and 5c). One place to change them.
+export const KIND_MIN_FROM = 3
+export const KIND_MIN: Partial<Record<LootKind, number>> = { cards: 2, uniques: 5 }
+// Not the Foulborn, special-roll, replica and 6-link rows: their row price
+// isn't what the item is worth.
+const KIND_MIN_SKIP = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
+export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
+  c.level != null && c.level >= KIND_MIN_FROM && !KIND_MIN_SKIP.has(it.cat) ? KIND_MIN[kindOf(it.cat)] ?? 0 : 0
+// What shows whatever its price (Guy 2026-12-02: Soft hides almost nothing,
+// it's for learning the looks; currency and fragments are picked up until
+// Strict, and only from Very strict does currency go, bar single shards):
+// at Soft every currency item, fragment and card; through Strict every
+// currency item and fragment but shards.
+const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
+const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
+export const CURRENCY_KEPT_UNTIL = 3
+// Like shards, these drop in heaps of tiny stacks: price decides (review find).
+const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
+const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
+  if (c.level == null || it.type === 'gold' || c.keep === -1) return false
+  const kind = kindOf(it.cat)
+  if (c.level === 0) return SOFT_KINDS.has(kind)
+  return c.level <= CURRENCY_KEPT_UNTIL && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
+}
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
 // The min price a slot of the inventory has to be worth to show, by level
@@ -1078,10 +1110,21 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
     const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
+  // From Strict, cards and uniques need a price of their own as well
+  // (KIND_MIN): a unique base by its dearest unique, as above.
+  const kmin = kindMin(it, c)
+  if (kmin > 0 && it.type !== 'gold' && !it.est) {
+    const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
+    const floor = minStack({ ...worth, chaos: top }, kmin, c.from[1])
+    // A unique's louder steps come from rules its row price doesn't show
+    // (a base's dearest drop, a chase floor): only its Small pile is cut.
+    const upTo = kindOf(it.cat) === 'uniques' ? 1 : out.length
+    for (let i = 0; i < upTo; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
+  }
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
   // League start mode: every currency and fragment shows, at least Small.
-  const supply = e?.supply ?? (mode === 'always' || startShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
+  const supply = e?.supply ?? (mode === 'always' || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)
@@ -2320,6 +2363,9 @@ function applyUniques (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyIte
   if (at < 0) return null
   const lv = lvConds(cfg)
   const compiled = compileCurrency(cfg, items, { faint, lvl: lv ? [{ step: LV_UNIQUE_STEP, conds: lv, names: null }] : [] })
+  // A plain base's hide never catches its Foulborn uniques: they have their
+  // own rows (a cheap plain Agate Amulet hid a 12c Foulborn one).
+  for (const b of compiled.blocks) if (b.visibility === 'Hide' && !b.conditions.some(x => x.key === 'Foulborn')) b.conditions.push(c('Foulborn', '', ['False']))
   const loud = compiled.blocks.filter(b => b.visibility === 'Show' && Number(b.tier?.slice(1)) >= 3)
   const quiet = compiled.blocks.filter(b => !loud.includes(b))
   const area = gateConds(cfg)

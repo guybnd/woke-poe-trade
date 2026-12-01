@@ -127,6 +127,7 @@ import { RATE_HEAD, modListRows, nextPresetRating } from '../rules'
 import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
+import { mapModsPasteText } from '../widget'
 import Poe2Juice from './Poe2Juice.vue'
 import Poe2Trials from './Poe2Trials.vue'
 import Poe2ExpeditionTab from './Poe2ExpeditionTab.vue'
@@ -138,7 +139,7 @@ import type { Poe2ModKind, Poe2Tab } from './state'
 import { WAYSTONE_PRESETS, familyKey, waystonePresetRating, withPreset, withRating } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneFamily, WaystonePreset } from './waystone-rules'
 import { useFold } from '../../ui/fold'
-import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, waystoneSearch } from './waystone-regex'
+import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, TABLET_MIN_TOKEN, waystoneSearch } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
 
 const props = defineProps<{ config: MapModsWidget }>()
@@ -282,7 +283,8 @@ const regex = computed(() => {
     names: tab.value === 'waystone' ? undefined : (data.value?.tablet ?? []).map(m => m.name),
     highlight: s.highlight,
     autoTrim: s.autoTrim,
-    mins: tab.value === 'waystone' ? state.value.waystone.mins : undefined
+    mins: tab.value === 'waystone' ? state.value.waystone.mins : undefined,
+    minToken: tab.value === 'waystone' ? undefined : TABLET_MIN_TOKEN
   })
   // Back to first-line keys for the rows.
   const back = (m: string) => m.split('\n')[0]
@@ -301,9 +303,12 @@ let pushTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => regex.value.text, (text) => {
   // Before the mod list is in, the search has no tokens to be unique against.
   if (!data.value) return
+  // PoE 2's own text (mapModsPasteText): PoE 1's map regex is left alone.
   state.value.regexText[tab.value] = text
-  if (props.config.regexText === text) return
-  props.config.regexText = text
+}, { immediate: true })
+// The hotkey's text changes with the search and with a Waystones/Tablets switch.
+// Immediate: a search rebuilt on open (data already loaded) reaches the key too.
+watch(() => mapModsPasteText(props.config, true), () => {
   if (!props.config.regexHotkey) return
   clearTimeout(pushTimer)
   pushTimer = setTimeout(() => { pushHostConfig() }, 600)

@@ -85,6 +85,8 @@ export function startShowsType (type: string): boolean {
   return /^(currency|fragments|sockets->general)(->|$)/.test(type)
 }
 
+const MINIMISE_TIERS = /^exhide$/
+
 // Your visibility changes plus the steps league start shows: every hidden
 // step of those groups at this strictness, unless you set it yourself.
 export function startVis (source: FilterDoc, vis: Record<string, Vis2>, start: LeagueStart | null): Record<string, Vis2> {
@@ -92,6 +94,10 @@ export function startVis (source: FilterDoc, vis: Record<string, Vis2>, start: L
   const out = { ...vis }
   for (const b of source.blocks) {
     if (!b.type || !b.tier || b.disabled || b.visibility !== 'Hide' || !startShowsType(b.type)) continue
+    // NeverSink's catch-all under each group ("exhide", font 18 on no
+    // background) is its minimise look, not a step: shown, it only put tiny
+    // labels on screen. Every item it lists has a step of its own above.
+    if (MINIMISE_TIERS.test(b.tier)) continue
     const key = `${b.type}|${b.tier}`
     if (!(key in vis)) out[key] = 'Show'
   }

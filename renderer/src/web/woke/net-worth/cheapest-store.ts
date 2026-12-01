@@ -9,7 +9,7 @@ import type { Listing } from './faustus'
 import { ITEM_BY_REF } from '@/assets/data'
 import { saleChaos } from './sales'
 import type { Rates } from './sales'
-import { netWorthDocs } from './docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 
 const FETCH = 10
 

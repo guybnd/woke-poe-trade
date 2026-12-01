@@ -21,7 +21,7 @@ const PRICES: Record<string, { chaos: number, note?: string }> = {
 }
 const lookup: PriceLookup = (g, base) => g.unique && PRICES[base] ? { ...PRICES[base], thin: false } : !g.unique && PRICES[base] ? { ...PRICES[base], thin: false } : null
 const unique = (baseType: string, more: Partial<ItemFacts> = {}): ItemFacts => ({
-  name: baseType, baseType, itemClass: 'Belts', rarity: 'Unique', areaLevel: 83, influences: [], explicitModNames: [], ...more
+  name: baseType, baseType, itemClass: 'Belts', rarity: 'Unique', areaLevel: 83, influences: [], explicitModNames: [], foulborn: false, ...more
 } as ItemFacts)
 
 describe('uniques on the Loot tab', () => {
