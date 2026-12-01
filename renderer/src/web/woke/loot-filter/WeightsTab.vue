@@ -228,7 +228,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_LADDER, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -277,7 +277,7 @@ const view = computed(() => {
   const d = drag.value
   if (!d) return { need, loud }
   // Where Small is hidden the line never goes under Normal.
-  if (d.key === 0) return { need: GEAR_LADDER[Math.max(0, Math.min(6, Math.round(lineLevel.value)))][0] == null ? Math.max(clampNeed(d.p), loud[0]) : clampNeed(d.p), loud }
+  if (d.key === 0) return { need: gearRung(lineLevel.value)[0] == null ? Math.max(clampNeed(d.p), loud[0]) : clampNeed(d.p), loud }
   loud[d.key - 1] = clampLoud(d.key - 1, d.p)
   return { need, loud }
 })

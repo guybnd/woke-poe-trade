@@ -8,6 +8,8 @@
 // The compose and the Loot/Gear tabs read the active set through tuning();
 // setTuning() picks it before they run (compose.ts, the store).
 
+import { shallowRef } from 'vue'
+
 export type TuningId = 'std' | 'woke'
 export const TUNING_IDS: readonly TuningId[] = ['std', 'woke']
 export const TUNING_NAMES: Record<TuningId, string> = { std: 'Standard', woke: 'Woke tuned' }
@@ -94,9 +96,10 @@ export function overrideTuning (id: TuningId, t: Tuning): void {
   TUNINGS[id] = t
 }
 
-let active: TuningId = DEFAULT_TUNING
+// A ref, so the tabs' computeds follow a switch (review find).
+const active = shallowRef<TuningId>(DEFAULT_TUNING)
 export function setTuning (id: TuningId | null | undefined): void {
-  active = id && TUNINGS[id] ? id : DEFAULT_TUNING
+  active.value = id && TUNINGS[id] ? id : DEFAULT_TUNING
 }
-export const tuningId = (): TuningId => active
-export const tuning = (): Tuning => TUNINGS[active]
+export const tuningId = (): TuningId => active.value
+export const tuning = (): Tuning => TUNINGS[active.value]
