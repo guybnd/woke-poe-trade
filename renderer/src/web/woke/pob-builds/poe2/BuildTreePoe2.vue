@@ -63,13 +63,13 @@
 // (WOKEPOET-801) the way PoE 1's build tree reads: the build's points lit,
 // what it adds over the tree before it, Totals, pan and zoom, a tooltip per
 // passive. The build's ascendancy sits in the middle, as in game.
-import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
-import type { WidgetManager } from '@/web/overlay/interfaces'
+import { computed, nextTick, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WPanel } from '../../ui'
 import { hideTip, showTipAt, tip } from '../../ui/tooltip/tooltip'
 import { realSets } from '../build-model'
-import { fitBox, nodeAt, nodeNote, nodeState, treeDiff } from '../passive-tree'
-import type { TreeNode, View } from '../passive-tree'
+import { nodeNote, nodeState, treeDiff } from '../passive-tree'
+import type { TreeNode } from '../passive-tree'
+import { useTreeCanvas } from '../tree-canvas'
 import { filterTotals, groupTotals, matchingNodes, treeTotals } from '../tree-totals'
 import type { PobTreeSpec } from '../widget'
 import PinButton from '../../pins/PinButton.vue'
@@ -126,11 +126,19 @@ const lit = computed(() => new Set(rowIds.value ?? (searching.value && tree.valu
 // ---- drawing ----
 const box = shallowRef<HTMLElement | null>(null)
 const canvas = shallowRef<HTMLCanvasElement | null>(null)
-const view = shallowRef<View>({ zoom: 0.02, ox: 0, oy: 0 })
-const hovered = shallowRef<TreeNode | null>(null)
-const panning = shallowRef(false)
-const MIN_ZOOM = 0.005
-const MAX_ZOOM = 0.5
+const { view, hovered, panning, pxRatio, schedule, fit, zoom, startPan, hover, setHovered } = useTreeCanvas({
+  box,
+  layers: () => [canvas.value],
+  zoom: { start: 0.02, min: 0.005, max: 0.5 },
+  ready: () => tree.value != null,
+  hoverNodes: () => tree.value ? [...tree.value.values()].filter(n => nodeRadius(n) > 0) : null,
+  fitNodes: () => {
+    const t = tree.value
+    return t ? [...toIds.value, ...fromIds.value].map(id => t.get(id)).filter((n): n is TreeNode => n != null && nodeRadius(n) > 0) : []
+  },
+  draw: () => draw(),
+  hovered: n => showNodeTip(n)
+})
 
 const COLOUR = {
   link: 'rgba(120, 110, 95, 0.35)',
@@ -140,12 +148,6 @@ const COLOUR = {
   node: 'rgba(90, 84, 74, 0.9)',
   nodeOn: '#d9b25f',
   lit: '#7fd4ff'
-}
-
-let frame = 0
-function schedule () {
-  if (frame) return
-  frame = requestAnimationFrame(() => { frame = 0; draw() })
 }
 
 function stateColour (id: number): string | null {
@@ -223,107 +225,14 @@ function draw () {
   }
 }
 
-function pxRatio () {
-  const el = canvas.value
-  if (!el || !el.clientWidth) return window.devicePixelRatio || 1
-  return el.getBoundingClientRect().width / el.clientWidth * (window.devicePixelRatio || 1)
-}
-
-function resize () {
-  const el = box.value
-  const c = canvas.value
-  if (!el || !c) return
-  const ratio = pxRatio()
-  const w = Math.max(1, Math.round(el.clientWidth * ratio))
-  const h = Math.max(1, Math.round(el.clientHeight * ratio))
-  if (c.width === w && c.height === h) return
-  c.width = w
-  c.height = h
-  if (!fitted) fit()
-  schedule()
-}
-
-let fitted = false
-// Frames this tree and the one before it.
-function fit () {
-  const t = tree.value
-  const c = canvas.value
-  if (!t || !c?.width) return
-  fitted = true
-  const nodes = [...toIds.value, ...fromIds.value].map(id => t.get(id)).filter((n): n is TreeNode => n != null && nodeRadius(n) > 0)
-  const b = fitBox(nodes) ?? { x: -12000, y: -12000, w: 24000, h: 24000 }
-  const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.min(c.width / b.w, c.height / b.h)))
-  view.value = { zoom: z, ox: c.width / 2 - (b.x + b.w / 2) * z, oy: c.height / 2 - (b.y + b.h / 2) * z }
-  schedule()
-}
-
-let observer: ResizeObserver | null = null
-watch(box, (el) => {
-  observer?.disconnect()
-  if (!el) return
-  observer = new ResizeObserver(resize)
-  observer.observe(el)
-  nextTick(resize)
-})
 watch([() => shown.value?.title, tree], () => { nextTick(fit) })
 watch([fromSet, toSet, lit, hovered], schedule)
 
-const wm = inject<WidgetManager>('wm', undefined as unknown as WidgetManager)
-watch(() => wm?.active.value, (active) => { if (!active) endPan() })
 watch(tip, (t) => { if (!t && hovered.value) hovered.value = null })
 
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  if (frame) cancelAnimationFrame(frame)
-  endPan()
-  hideTip()
-})
+// ---- tooltip ----
 
-// ---- pan, zoom, hover ----
-
-function canvasPoint (e: MouseEvent) {
-  const c = canvas.value!
-  const rect = c.getBoundingClientRect()
-  return { x: (e.clientX - rect.left) / rect.width * c.width, y: (e.clientY - rect.top) / rect.height * c.height }
-}
-
-function zoom (e: WheelEvent) {
-  const p = canvasPoint(e)
-  const v = view.value
-  const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, v.zoom * (e.deltaY > 0 ? 1 / 1.2 : 1.2)))
-  const k = next / v.zoom
-  view.value = { zoom: next, ox: p.x - (p.x - v.ox) * k, oy: p.y - (p.y - v.oy) * k }
-  schedule()
-  hover(e)
-}
-
-let panFrom: { x: number, y: number, ox: number, oy: number } | null = null
-function startPan (e: MouseEvent) {
-  e.preventDefault()
-  const p = canvasPoint(e)
-  panFrom = { x: p.x, y: p.y, ox: view.value.ox, oy: view.value.oy }
-  panning.value = true
-  setHovered(null)
-  window.addEventListener('mousemove', movePan)
-  window.addEventListener('mouseup', endPan)
-}
-function movePan (e: MouseEvent) {
-  if (!panFrom) return
-  if (!e.buttons) { endPan(); return }
-  const p = canvasPoint(e)
-  view.value = { ...view.value, ox: panFrom.ox + p.x - panFrom.x, oy: panFrom.oy + p.y - panFrom.y }
-  schedule()
-}
-function endPan () {
-  panFrom = null
-  panning.value = false
-  window.removeEventListener('mousemove', movePan)
-  window.removeEventListener('mouseup', endPan)
-}
-
-function setHovered (n: TreeNode | null) {
-  if (n === hovered.value) return
-  hovered.value = n
+function showNodeTip (n: TreeNode | null) {
   if (!n || !canvas.value) { hideTip(); return }
   const shownNode = nodeOf.value(n.id) ?? n
   const raw = data.value?.node(n.id)
@@ -334,13 +243,6 @@ function setHovered (n: TreeNode | null) {
     frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' || (n.kind === 'asc' && n.name) ? 'rare' : 'normal',
     note: nodeNote(nodeState(n.id, fromSet.value, toSet.value))
   })
-}
-
-function hover (e: MouseEvent) {
-  const t = tree.value
-  if (!t || panFrom) return
-  const p = canvasPoint(e)
-  setHovered(nodeAt([...t.values()].filter(n => nodeRadius(n) > 0), p.x, p.y, view.value, 14 * pxRatio()))
 }
 
 const webUrl = computed(() => {

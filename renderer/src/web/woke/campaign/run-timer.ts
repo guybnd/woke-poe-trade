@@ -127,9 +127,10 @@ export interface RunTimerStore {
   timelineTrash?: number[]
 }
 
-type HistoryHolder = Pick<RunTimerWidget, 'run' | 'history'> & { timelineTrash?: number[] }
+export type HistoryHolder = Pick<RunTimerWidget, 'run' | 'history'> & { timelineTrash?: number[] }
+export type EventHolder = HistoryHolder & Pick<RunTimerWidget, 'autoStart' | 'charName'> & { subSplits?: boolean }
 
-function trashTimelines (w: { timelineTrash?: number[] }, ids: number[]) {
+export function trashTimelines (w: { timelineTrash?: number[] }, ids: number[]) {
   if (ids.length) w.timelineTrash = [...(w.timelineTrash ?? []), ...ids]
 }
 
@@ -202,56 +203,6 @@ export function finishRun (run: CampaignRun, now: number) {
   run.endedAt = now
 }
 
-// Total run time of a finished run (the time of its last split).
-export function runTotal (run: CampaignRun): number | null {
-  if (!run.finished) return null
-  const last = run.splits[run.splits.length - 1]
-  return last?.act === LAST_ACT ? last.totalMs : null
-}
-
-export function isComplete (run: CampaignRun): boolean {
-  return runTotal(run) != null
-}
-
-// The oldest runs drop off, but never the personal best.
-function saveToHistory (w: Pick<RunTimerWidget, 'history'> & { timelineTrash?: number[] }, run: CampaignRun) {
-  const all = [run, ...w.history.filter(r => r.id !== run.id)]
-  const kept = all.slice(0, HISTORY_LIMIT)
-  const pb = personalBest(all)
-  if (pb && !kept.includes(pb)) kept[kept.length - 1] = pb
-  trashTimelines(w, all.filter(r => !kept.includes(r)).map(r => r.id))
-  w.history = kept
-}
-
-// Ends the current run by hand. In act 10 this counts as finishing the
-// campaign (for when the Epilogue isn't seen in the log).
-export function endRun (w: HistoryHolder, now: number) {
-  const run = w.run
-  if (!run || run.finished) return
-  if (run.act === LAST_ACT && !splitAt(run, LAST_ACT)) {
-    run.splits.push({ act: LAST_ACT, totalMs: runElapsed(run, now), level: run.level })
-  }
-  finishRun(run, now)
-  if (run.splits.length === 0 && run.elapsedMs < 60_000) {
-    // A run that never left act 1 in its first minute is noise.
-    trashTimelines(w, [run.id])
-    w.run = null
-    return
-  }
-  saveToHistory(w, run)
-}
-
-// Ends the current run (if any) and clears it.
-export function archiveRun (w: HistoryHolder, now: number) {
-  endRun(w, now)
-  w.run = null
-}
-
-export function startRun (w: HistoryHolder, now: number) {
-  archiveRun(w, now)
-  w.run = newRun(now)
-}
-
 // The game started again (its log's "LOG FILE OPENING" line): a running run
 // stops at `lastAt`, the last line before the game closed, so an evening
 // between sessions isn't run time. The next area entered resumes it.
@@ -265,33 +216,55 @@ export function gameRestarted (w: Pick<RunTimerWidget, 'run'>, lastAt: number | 
   return true
 }
 
+// The start of every area event, both games: a new character on the start
+// area starts a run (true), a run paused by the game closing resumes, and town
+// time closes or opens. Returns the run to carry on with, or null for none.
+export function enterArea (
+  w: EventHolder, areaId: string, startAreaId: string,
+  start: (w: HistoryHolder, now: number) => void, now: number
+): CampaignRun | null | true {
+  // Coming back to the start area in the same run (before the first split)
+  // keeps the run going.
+  if (areaId === startAreaId && w.autoStart &&
+    (!w.run || w.run.finished || w.run.splits.length > 0)) {
+    start(w, now)
+    w.run!.areaId = areaId
+    return true
+  }
+  const run = w.run
+  if (!run || run.finished) return null
+  if (run.pausedByClose) {
+    run.pausedByClose = false
+    resumeRun(run, now)
+  }
+  // Town and hideout time: close the segment you're leaving, open the next.
+  if (run.townSinceMs != null) {
+    run.townMs = (run.townMs ?? 0) + Math.max(0, runElapsed(run, now) - run.townSinceMs)
+    run.townSinceMs = null
+  }
+  if (isTownLike(areaId)) run.townSinceMs = runElapsed(run, now)
+  return run
+}
+
+// A level-up of the run's character: false when it's someone else's.
+export function followLevel (w: Pick<RunTimerWidget, 'charName'>, run: CampaignRun, ev: { charName: string, className: string, level: number }): boolean {
+  const wanted = w.charName.trim()
+  if (wanted && wanted !== ev.charName) return false
+  // Follow the first character that levels during this run.
+  if (!wanted && run.charName && run.charName !== ev.charName) return false
+  run.charName = ev.charName
+  run.className = ev.className
+  run.level = ev.level
+  return true
+}
+
 // Applies one Client.txt event. Returns true when anything changed.
-export function applyRunEvent (
-  w: HistoryHolder & Pick<RunTimerWidget, 'autoStart' | 'charName'> & { subSplits?: boolean },
-  ev: LogEvent,
-  now: number
-): boolean {
+export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boolean {
   if (ev.kind === 'area') {
-    // A new character starts on the Twilight Strand. Coming back to it in the
-    // same run (before reaching act 2) keeps the run going.
-    if (ev.areaId === START_AREA_ID && w.autoStart &&
-      (!w.run || w.run.finished || w.run.splits.length > 0)) {
-      startRun(w, now)
-      w.run!.areaId = ev.areaId
-      return true
-    }
-    const run = w.run
-    if (!run || run.finished) return false
-    if (run.pausedByClose) {
-      run.pausedByClose = false
-      resumeRun(run, now)
-    }
-    // Town and hideout time: close the segment you're leaving, open the next.
-    if (run.townSinceMs != null) {
-      run.townMs = (run.townMs ?? 0) + Math.max(0, runElapsed(run, now) - run.townSinceMs)
-      run.townSinceMs = null
-    }
-    if (isTownLike(ev.areaId)) run.townSinceMs = runElapsed(run, now)
+    // A new character starts on the Twilight Strand.
+    const run = enterArea(w, ev.areaId, START_AREA_ID, startRun, now)
+    if (run === true) return true
+    if (!run) return false
     const act = actFromAreaId(ev.areaId)
     // A run started by hand on a character already past act 1 begins where it is.
     if (run.areaId === undefined && run.splits.length === 0 && act != null && act > 1 && act <= LAST_ACT) run.act = act
@@ -323,13 +296,7 @@ export function applyRunEvent (
     return true
   }
   if (ev.kind === 'level') {
-    const wanted = w.charName.trim()
-    if (wanted && wanted !== ev.charName) return false
-    // Follow the first character that levels during this run.
-    if (!wanted && run.charName && run.charName !== ev.charName) return false
-    run.charName = ev.charName
-    run.className = ev.className
-    run.level = ev.level
+    if (!followLevel(w, run, ev)) return false
     // Its own character levelling in a later act means the run really is
     // there: lines were missed while the app was closed. The skipped acts get
     // no time of their own, which keeps this run out of PB and sum of best.
@@ -344,7 +311,7 @@ export function applyRunEvent (
   return false
 }
 
-function addMark (run: CampaignRun, def: SubSplitDef, now: number) {
+export function addMark (run: CampaignRun, def: SubSplitDef, now: number) {
   if (markAt(run, def.id)) return
   run.marks = [...(run.marks ?? []), { id: def.id, totalMs: runElapsed(run, now) }]
 }
@@ -372,67 +339,6 @@ export function markAt (run: CampaignRun, id: string): RunMark | undefined {
   return run.marks?.find(m => m.id === id)
 }
 
-// Time spent in one act (segment), or null if the run has no split for it.
-export function segmentMs (run: CampaignRun, act: number): number | null {
-  const s = splitAt(run, act)
-  if (!s) return null
-  if (act === 1) return s.totalMs
-  const prev = splitAt(run, act - 1)
-  return prev ? s.totalMs - prev.totalMs : null
-}
-
-// False for a run saved with an impossibly short act.
-export function isCleanRun (run: CampaignRun): boolean {
-  return run.splits.every(s => (segmentMs(run, s.act) ?? MIN_ACT_MS) >= MIN_ACT_MS)
-}
-
-export function personalBest (history: CampaignRun[]): CampaignRun | null {
-  let best: CampaignRun | null = null
-  for (const run of history) {
-    if (!isCleanRun(run)) continue
-    const total = runTotal(run)
-    if (total != null && (best == null || total < runTotal(best)!)) best = run
-  }
-  return best
-}
-
-// The run to race: the picked one, else the PB. Never the current run itself.
-export function comparisonRun (w: Pick<RunTimerWidget, 'compareTo' | 'history' | 'run'>): CampaignRun | null {
-  const others = w.run ? w.history.filter(r => r.id !== w.run!.id) : w.history
-  if (w.compareTo != null) {
-    const picked = others.find(r => r.id === w.compareTo)
-    if (picked) return picked
-  }
-  return personalBest(others)
-}
-
-// Fastest time for each act across the given runs.
-export function bestSegments (runs: CampaignRun[]): Map<number, number> {
-  const best = new Map<number, number>()
-  for (const run of runs) {
-    if (!isCleanRun(run)) continue
-    for (const s of run.splits) {
-      const seg = segmentMs(run, s.act)
-      if (seg == null) continue
-      const cur = best.get(s.act)
-      if (cur == null || seg < cur) best.set(s.act, seg)
-    }
-  }
-  return best
-}
-
-// Sum of the best act times; null until every act has been finished at least once.
-export function sumOfBest (runs: CampaignRun[]): number | null {
-  const best = bestSegments(runs)
-  let total = 0
-  for (let act = 1; act <= LAST_ACT; act++) {
-    const seg = best.get(act)
-    if (seg == null) return null
-    total += seg
-  }
-  return total
-}
-
 export interface MarkRow {
   id: string
   label: string
@@ -457,80 +363,241 @@ export interface SplitRow {
   marks: MarkRow[]
 }
 
-function markRows (run: CampaignRun | null, cmp: CampaignRun | null, act: number): MarkRow[] {
-  const rows: MarkRow[] = []
-  for (const def of SUB_SPLITS) {
-    if (def.act !== act) continue
-    const mine = run ? markAt(run, def.id) : undefined
-    const theirs = cmp ? markAt(cmp, def.id) : undefined
-    if (!mine && !theirs) continue
-    rows.push({
-      id: def.id,
-      label: def.label,
-      totalMs: mine?.totalMs ?? null,
-      cmpTotalMs: theirs?.totalMs ?? null,
-      deltaMs: mine && theirs ? mine.totalMs - theirs.totalMs : null
-    })
-  }
-  return rows
+// ---- the parts both games share ----
+
+// What a game's campaign looks like to the timer.
+export interface RunShape {
+  // Every chapter with a split, in the usual order.
+  chapters: readonly number[]
+  subSplits: readonly SubSplitDef[]
+  // Total time of a finished run that completed the campaign, else null.
+  runTotal: (run: CampaignRun) => number | null
+  // Time spent in one chapter, or null when it can't be told.
+  segmentMs: (run: CampaignRun, ch: number) => number | null
+  // Whether ending the run by hand finishes its current chapter.
+  endFinishesChapter: (run: CampaignRun) => boolean
+  // Run time the current chapter started at.
+  currentStartMs: (run: CampaignRun) => number
+  // Split rows in order (default: `chapters`).
+  rowOrder?: (run: CampaignRun | null, cmp: CampaignRun | null) => number[]
 }
 
-export function splitRows (run: CampaignRun | null, cmp: CampaignRun | null, history: CampaignRun[], now: number): SplitRow[] {
-  const others = run ? history.filter(r => r.id !== run.id) : history
-  const best = bestSegments(others)
-  const rows: SplitRow[] = []
-  for (let act = 1; act <= LAST_ACT; act++) {
-    const s = run ? splitAt(run, act) : undefined
-    const cmpSplit = cmp ? splitAt(cmp, act) : undefined
-    const cmpSeg = cmp ? segmentMs(cmp, act) : null
-    if (run && s) {
-      const seg = segmentMs(run, act)
-      const prevBest = best.get(act)
+// PB, sum of best, history and split rows from a game's shape. PoE 1's are
+// below; PoE 2's in poe2/run-timer.ts.
+export function runStats (shape: RunShape) {
+  const { chapters, subSplits, runTotal, segmentMs } = shape
+
+  const isComplete = (run: CampaignRun): boolean => runTotal(run) != null
+
+  // False for a run saved with an impossibly short chapter (another character
+  // walked into a later one).
+  const isCleanRun = (run: CampaignRun): boolean =>
+    run.splits.every(s => (segmentMs(run, s.act) ?? MIN_ACT_MS) >= MIN_ACT_MS)
+
+  function personalBest (history: CampaignRun[]): CampaignRun | null {
+    let best: CampaignRun | null = null
+    for (const run of history) {
+      if (!isCleanRun(run)) continue
+      const total = runTotal(run)
+      if (total != null && (best == null || total < runTotal(best)!)) best = run
+    }
+    return best
+  }
+
+  // The run to race: the picked one, else the PB. Never the current run itself.
+  function comparisonRun (w: Pick<RunTimerWidget, 'compareTo' | 'history' | 'run'>): CampaignRun | null {
+    const others = w.run ? w.history.filter(r => r.id !== w.run!.id) : w.history
+    if (w.compareTo != null) {
+      const picked = others.find(r => r.id === w.compareTo)
+      if (picked) return picked
+    }
+    return personalBest(others)
+  }
+
+  // Fastest time for each chapter across the given runs.
+  function bestSegments (runs: CampaignRun[]): Map<number, number> {
+    const best = new Map<number, number>()
+    for (const run of runs) {
+      if (!isCleanRun(run)) continue
+      for (const s of run.splits) {
+        const seg = segmentMs(run, s.act)
+        if (seg == null) continue
+        const cur = best.get(s.act)
+        if (cur == null || seg < cur) best.set(s.act, seg)
+      }
+    }
+    return best
+  }
+
+  // Sum of the best chapter times; null until every chapter has been finished once.
+  function sumOfBest (runs: CampaignRun[]): number | null {
+    const best = bestSegments(runs)
+    let total = 0
+    for (const ch of chapters) {
+      const seg = best.get(ch)
+      if (seg == null) return null
+      total += seg
+    }
+    return total
+  }
+
+  // The oldest runs drop off, but never the personal best.
+  function saveToHistory (w: Pick<RunTimerWidget, 'history'> & { timelineTrash?: number[] }, run: CampaignRun) {
+    const all = [run, ...w.history.filter(r => r.id !== run.id)]
+    const kept = all.slice(0, HISTORY_LIMIT)
+    const pb = personalBest(all)
+    if (pb && !kept.includes(pb)) kept[kept.length - 1] = pb
+    trashTimelines(w, all.filter(r => !kept.includes(r)).map(r => r.id))
+    w.history = kept
+  }
+
+  // Ends the current run by hand. In the last chapter this counts as
+  // finishing the campaign (for when its end isn't seen in the log).
+  function endRun (w: HistoryHolder, now: number) {
+    const run = w.run
+    if (!run || run.finished) return
+    if (shape.endFinishesChapter(run)) {
+      run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
+    }
+    finishRun(run, now)
+    if (run.splits.length === 0 && run.elapsedMs < 60_000) {
+      // A run that never left its first chapter in its first minute is noise.
+      trashTimelines(w, [run.id])
+      w.run = null
+      return
+    }
+    saveToHistory(w, run)
+  }
+
+  // Ends the current run (if any) and clears it.
+  function archiveRun (w: HistoryHolder, now: number) {
+    endRun(w, now)
+    w.run = null
+  }
+
+  function startRun (w: HistoryHolder, now: number) {
+    archiveRun(w, now)
+    w.run = newRun(now)
+  }
+
+  function markRows (run: CampaignRun | null, cmp: CampaignRun | null, ch: number): MarkRow[] {
+    const rows: MarkRow[] = []
+    for (const def of subSplits) {
+      if (def.act !== ch) continue
+      const mine = run ? markAt(run, def.id) : undefined
+      const theirs = cmp ? markAt(cmp, def.id) : undefined
+      if (!mine && !theirs) continue
       rows.push({
-        act,
-        state: 'done',
-        segmentMs: seg,
-        totalMs: s.totalMs,
-        level: s.level,
-        cmpTotalMs: cmpSplit?.totalMs ?? null,
-        cmpSegmentMs: cmpSeg,
-        deltaMs: cmpSplit ? s.totalMs - cmpSplit.totalMs : null,
-        gold: seg != null && prevBest != null && seg < prevBest,
-        marks: markRows(run, cmp, act)
-      })
-    } else if (run && !run.finished && act === run.act) {
-      const total = runElapsed(run, now)
-      const prev = act > 1 ? splitAt(run, act - 1) : undefined
-      rows.push({
-        act,
-        state: 'current',
-        segmentMs: total - (prev?.totalMs ?? 0),
-        totalMs: null,
-        level: run.level,
-        cmpTotalMs: cmpSplit?.totalMs ?? null,
-        cmpSegmentMs: cmpSeg,
-        // Only show a live delta once you're already behind the comparison.
-        deltaMs: cmpSplit && total > cmpSplit.totalMs ? total - cmpSplit.totalMs : null,
-        gold: false,
-        marks: markRows(run, cmp, act)
-      })
-    } else {
-      rows.push({
-        act,
-        state: 'todo',
-        segmentMs: null,
-        totalMs: null,
-        level: null,
-        cmpTotalMs: cmpSplit?.totalMs ?? null,
-        cmpSegmentMs: cmpSeg,
-        deltaMs: null,
-        gold: false,
-        marks: markRows(null, cmp, act)
+        id: def.id,
+        label: def.label,
+        totalMs: mine?.totalMs ?? null,
+        cmpTotalMs: theirs?.totalMs ?? null,
+        deltaMs: mine && theirs ? mine.totalMs - theirs.totalMs : null
       })
     }
+    return rows
   }
-  return rows
+
+  function splitRows (run: CampaignRun | null, cmp: CampaignRun | null, history: CampaignRun[], now: number): SplitRow[] {
+    const others = run ? history.filter(r => r.id !== run.id) : history
+    const best = bestSegments(others)
+    const rows: SplitRow[] = []
+    for (const act of shape.rowOrder ? shape.rowOrder(run, cmp) : chapters) {
+      const s = run ? splitAt(run, act) : undefined
+      const cmpSplit = cmp ? splitAt(cmp, act) : undefined
+      const cmpSeg = cmp ? segmentMs(cmp, act) : null
+      if (run && s) {
+        const seg = segmentMs(run, act)
+        const prevBest = best.get(act)
+        rows.push({
+          act,
+          state: 'done',
+          segmentMs: seg,
+          totalMs: s.totalMs,
+          level: s.level,
+          cmpTotalMs: cmpSplit?.totalMs ?? null,
+          cmpSegmentMs: cmpSeg,
+          deltaMs: cmpSplit ? s.totalMs - cmpSplit.totalMs : null,
+          gold: seg != null && prevBest != null && seg < prevBest,
+          marks: markRows(run, cmp, act)
+        })
+      } else if (run && !run.finished && act === run.act) {
+        const total = runElapsed(run, now)
+        rows.push({
+          act,
+          state: 'current',
+          segmentMs: total - shape.currentStartMs(run),
+          totalMs: null,
+          level: run.level,
+          cmpTotalMs: cmpSplit?.totalMs ?? null,
+          cmpSegmentMs: cmpSeg,
+          // Only show a live delta once you're already behind the comparison.
+          deltaMs: cmpSplit && total > cmpSplit.totalMs ? total - cmpSplit.totalMs : null,
+          gold: false,
+          marks: markRows(run, cmp, act)
+        })
+      } else {
+        rows.push({
+          act,
+          state: 'todo',
+          segmentMs: null,
+          totalMs: null,
+          level: null,
+          cmpTotalMs: cmpSplit?.totalMs ?? null,
+          cmpSegmentMs: cmpSeg,
+          deltaMs: null,
+          gold: false,
+          marks: markRows(null, cmp, act)
+        })
+      }
+    }
+    return rows
+  }
+
+  return {
+    runTotal,
+    segmentMs,
+    isComplete,
+    isCleanRun,
+    personalBest,
+    comparisonRun,
+    bestSegments,
+    sumOfBest,
+    saveToHistory,
+    endRun,
+    archiveRun,
+    startRun,
+    splitRows
+  }
 }
+
+// PoE 1: acts 1 to 10 in order; entering act 11 (the Epilogue) ends the run.
+const POE1_STATS = runStats({
+  chapters: Array.from({ length: LAST_ACT }, (_, i) => i + 1),
+  subSplits: SUB_SPLITS,
+  // Total run time of a finished run (the time of its last split).
+  runTotal: run => {
+    if (!run.finished) return null
+    const last = run.splits[run.splits.length - 1]
+    return last?.act === LAST_ACT ? last.totalMs : null
+  },
+  // Time spent in one act, or null if the run has no split for it or the act before.
+  segmentMs: (run, act) => {
+    const s = splitAt(run, act)
+    if (!s) return null
+    if (act === 1) return s.totalMs
+    const prev = splitAt(run, act - 1)
+    return prev ? s.totalMs - prev.totalMs : null
+  },
+  endFinishesChapter: run => run.act === LAST_ACT && !splitAt(run, LAST_ACT),
+  currentStartMs: run => (run.act > 1 ? splitAt(run, run.act - 1)?.totalMs : undefined) ?? 0
+})
+
+export const {
+  runTotal, segmentMs, isComplete, isCleanRun, personalBest, comparisonRun, bestSegments, sumOfBest,
+  endRun, archiveRun, startRun, splitRows
+} = POE1_STATS
+const saveToHistory = POE1_STATS.saveToHistory
 
 // Delta shown on the strip: live when you're behind on the current act,
 // then the last sub-split reached in this act, otherwise the delta at the
@@ -556,8 +623,6 @@ export function formatDelta (ms: number): string {
 }
 
 // ---- per game ----
-
-type EventHolder = HistoryHolder & Pick<RunTimerWidget, 'autoStart' | 'charName'> & { subSplits?: boolean }
 
 // What differs between the games' run timers. PoE 1's is this file as it
 // always was; PoE 2's (poe2/run-timer.ts) is swapped in at start (game.ts).

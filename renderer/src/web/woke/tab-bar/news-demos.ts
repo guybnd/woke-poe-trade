@@ -66,14 +66,22 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
   'div-card-map-chance': { search: 'Strand Map' },
+  // PoE 2: the Currency Exchange flips worth a look.
+  'search-exchange-flips-poe2': { search: 'flip' },
   // A rolled jewel, unidentified: the unid price card (nothing searched until a click).
   'search-keys-list': { search: 'keys' },
+  // PoE 2: this league's atlas progress from the map log.
+  'search-atlas-progress-poe2': { search: 'atlas progress' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
   'search-unique-mods': { search: 'item rarity' },
+  // PoE 2: every Trial of Chaos modifier with its danger.
+  'search-trials-poe2': { search: 'trial of chaos' },
   // A kind word filters: the heading says Vestigial.
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
+  // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
+  'search-instill-poe2': { search: 'anoint life' },
   // PoE 2: what each socketable gives in boots, priced.
   'search-socketables-poe2': { search: 'boots runes' },
   // PoE 2: every omen by the craft it changes (no item answers for this one).
@@ -84,6 +92,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-base-step': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'base-preset' },
   // Worth knowing lines (worth-knowing.ts).
   'wk-mod-ctrl-click': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'mod-tiers' },
+  // PoE 2: tablet and waystone mods for more rarity.
+  'search-juice-poe2': { search: 'juice rarity' },
   'wk-search-sums': { search: '2 div + 30c' },
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },
