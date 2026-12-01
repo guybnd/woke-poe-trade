@@ -61,7 +61,7 @@ export const provider: Poe2SearchProvider = {
       const out = inner(query, ctx)
       // Only fetched when its card is asked for, and not while the palette
       // works out its results.
-      if (stale && league && out.some(c => c.group === EXCHANGE_GROUP)) setTimeout(() => { void load(league) }, 0)
+      if (stale && league && out.some(c => c.group === EXCHANGE_GROUP)) setTimeout(() => { load(league).catch(() => {}) }, 0)
       return out
     }
   }

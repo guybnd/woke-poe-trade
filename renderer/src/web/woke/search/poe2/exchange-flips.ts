@@ -125,9 +125,11 @@ export function pairsCard (item: ExchangeItem, values: PairValues | null, ctx: L
     sections: [
       { label: 'Its price in each pair', rows },
       { rows: [{ label: 'poe.ninja', item: { name: item.name }, chaos: ctx.price(item.name), bulk: true }] },
-      { text: [flip && flip.gain >= MIN_GAIN
-        ? `Buy at ${ratioText(flip.buy.rate, flip.buy.id)}, sell at ${ratioText(flip.sell.rate, flip.sell.id)}: ${pct(flip.gain)} before the gold fee.`
-        : 'Its pairs agree: no flip worth the gold fee.'] }
+      {
+        text: [flip && flip.gain >= MIN_GAIN
+          ? `Buy at ${ratioText(flip.buy.rate, flip.buy.id)}, sell at ${ratioText(flip.sell.rate, flip.sell.id)}: ${pct(flip.gain)} before the gold fee.`
+          : 'Its pairs agree: no flip worth the gold fee.']
+      }
     ],
     actions: []
   }
@@ -191,4 +193,3 @@ export function readPairs (d: Details): Pair[] {
     .filter(p => p.id && typeof p.rate === 'number' && p.rate > 0)
     .map(p => ({ id: p.id!, rate: p.rate!, volume: p.volumePrimaryValue ?? 0 }))
 }
-
