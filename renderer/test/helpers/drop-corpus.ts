@@ -104,7 +104,7 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
   const tier = /\(Tier (\d+)\)/.exec(base)
   const isMap = !!tier || /Map$/.test(base)
   const rarity = i.frame === 1 ? 'Magic' : i.frame === 2 ? 'Rare' : i.frame === 3 || i.frame === 10 ? 'Unique' : 'Normal'
-  const itemClass = i.frame === 4 ? GEM_CLASS(base) : i.frame === 6 ? 'Divination Cards' : i.frame === 15 ? 'Viscera' : isMap ? 'Maps' : baseClasses().get(base)
+  const itemClass = i.frame === 4 ? GEM_CLASS(base) : i.frame === 6 ? 'Divination Cards' : i.frame === 15 ? 'Viscera' : isMap ? 'Maps' : base === 'Gold' ? 'Gold' : baseClasses().get(base)
   const known = BASE_FACTS[base]
   const mods = i.mods ?? []
   const enchants = i.enchants ?? []
@@ -131,6 +131,8 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
     identified: !(i.unidentified || ((rarity === 'Rare' || rarity === 'Magic' || rarity === 'Unique') && !isMap && i.frame !== 4)),
     corrupted: !!i.corrupted,
     foulborn: !!i.foulborn,
+    // No corpus item is a Fated unique (the stash API would name it).
+    fated: false,
     influences: i.influences?.map(x => x[0].toUpperCase() + x.slice(1)) ?? [],
     zanaMemory: isMap && mods.some(m => /Originator's Memories/.test(m)),
     enchantmentPassiveNum: passives,

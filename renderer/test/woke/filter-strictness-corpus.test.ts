@@ -20,9 +20,9 @@
 // items labelled for it, every item must show at every level below its
 // strictest, and each level must show fewer than the one before.
 //
-// WOKE_LEVELS_ACCEPT=1 writes what the filter does now into `show` (and
-// drops `now`): for a change that moves items on purpose, so the diff shows
-// which moved. WOKE_LEVELS_GEN=1 rebuilds the file from the drop corpus and
+// WOKE_LEVELS_ACCEPT=1 writes what the filter does now: into `show` for
+// settled items, into `now` for open ones (dropped once it meets `show`).
+// For a change that moves items on purpose, so the diff shows which moved. WOKE_LEVELS_GEN=1 rebuilds the file from the drop corpus and
 // campaign-drops.ts with the recommended labels.
 import fs from 'fs'
 import path from 'path'
@@ -115,13 +115,19 @@ function corpusGroup (f: ItemFacts): string {
 const shownAt = (row: boolean[]) => row.lastIndexOf(true)
 
 // Shown or not at each level. Faint shows a hidden pile faintly: the Loot
-// tab counts it as off, so does this.
+// tab counts it as off, so does this. `unsure`: items whose verdict hangs on
+// a rule the facts can't settle (it would flip had that rule taken them).
+const unsure: string[] = []
 function run (items: Array<{ drop: Drop, area: number }>): boolean[][] {
   return items.map(({ drop, area }) => {
     const facts = dropFacts(drop, area)
-    return docs.map(doc => {
+    // The stash doesn't say an unidentified item's drop tier: the lowest.
+    if (facts.identified === false && (facts.rarity === 'Rare' || facts.rarity === 'Magic') && facts.unidentifiedItemTier == null) facts.unidentifiedItemTier = 1
+    return docs.map((doc, lvl) => {
       const m = matchItem(doc, facts, { brief: true })
-      return m.visibility !== 'Hide' && m.final?.block.tier !== 'faint'
+      const shown = m.visibility !== 'Hide' && m.final?.block.tier !== 'faint'
+      if (m.uncertain.some(u => (u.block.visibility !== 'Hide' && u.block.tier !== 'faint') !== shown)) unsure.push(`${dropLabel(drop)} at area ${area}, ${LEVEL_NAMES[lvl]}`)
+      return shown
     })
   })
 }
@@ -152,14 +158,18 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
     const rows = run(items.map(it => asDrop(it, corpus)))
     const label = (it: LevelItem) => `${dropLabel(asDrop(it, corpus).drop)}${it.area != null ? ` at area ${it.area}` : ''}`
     if (process.env.WOKE_LEVELS_ACCEPT === '1') {
+      // `show` stays what's wanted: only `now` follows the filter.
       write(items.map((it, i) => {
-        const rest = { ...it, show: shownAt(rows[i]) }
-        delete rest.now
-        delete rest.why
+        const got = shownAt(rows[i])
+        if (it.now == null) return { ...it, show: got }
+        const rest = { ...it, now: got }
+        if (got === it.show) { delete rest.now; delete rest.why }
         return rest
       }))
       return
     }
+    // Every verdict is the filter's own, not a guess over facts it lacks.
+    expect(unsure).toEqual([])
     // An item shows at every level below the strictest it shows at.
     expect(items.flatMap((it, i) => rows[i].slice(0, shownAt(rows[i]) + 1).includes(false) ? [`${label(it)}: ${rows[i].map(s => s ? 'shown' : 'hidden').join(', ')}`] : [])).toEqual([])
     // Each level shows exactly what's labelled for it.

@@ -8,6 +8,7 @@
 // WOKE_LEVELS_GEN=1 on filter-strictness-corpus.test.ts writes them into the
 // fixture; the fixture, not this file, is what the test reads.
 import { BASE_FACTS } from '@/web/woke/loot-filter/base-facts'
+import BASE_RANKS from '@/web/woke/loot-filter/base-ranks.json'
 import type { SourceItem } from './drop-corpus'
 import { baseClasses } from './proof-items'
 
@@ -35,9 +36,12 @@ const SLOTS = ['Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'One Han
 const dl = (b: string) => BASE_FACTS[b]?.[0] ?? 99
 const size = (b: string): [number, number] => [BASE_FACTS[b]?.[1] ?? 1, BASE_FACTS[b]?.[2] ?? 1]
 
-// The newest base of a class at this area level (the one a player wants).
+// Bases that don't drop as plain loot in the campaign or low maps: talismans,
+// Heist, Breach, Atlas and league bases (our exotic ranks).
+const EXOTIC = new Set([...BASE_RANKS.x1, ...BASE_RANKS.x2])
+// The newest plain base of a class at this area level (the one a player wants).
 function newest (cls: string, area: number): string | null {
-  const all = [...baseClasses()].filter(([b, c]) => c === cls && BASE_FACTS[b] && dl(b) <= area && !/Talisman/.test(b)).map(([b]) => b)
+  const all = [...baseClasses()].filter(([b, c]) => c === cls && BASE_FACTS[b] && dl(b) <= area && !EXOTIC.has(b)).map(([b]) => b)
   all.sort((a, b) => dl(b) - dl(a) || a.localeCompare(b))
   return all[0] ?? null
 }
@@ -83,12 +87,15 @@ export function campaignDrops (): CampaignDrop[] {
       add('gear-white', it(0))
       add('gear-magic', it(1))
       add('gear-rare', it(2))
-      if (w * h >= 3 && !/Rings|Amulets|Belts/.test(cls)) add('gear-rgb', it(0, { sockets: sockets(['RGB']) }))
-      if (w * h >= 6) {
+      // Sockets the class can roll: 6 on body armours, two-handers and bows,
+      // 4 on helmets, gloves and boots, 3 on one-handers and shields.
+      const most = /Body|Two Hand|Bows/.test(cls) ? 6 : /Helmets|Gloves|Boots/.test(cls) ? 4 : /Rings|Amulets|Belts/.test(cls) ? 0 : 3
+      if (most >= 3) add('gear-rgb', it(0, { sockets: sockets(['RGB']) }))
+      if (most >= 4) {
         add('gear-4link', it(0, { sockets: sockets(['RRGB']) }))
         add('gear-4link', it(1, { sockets: sockets(['GGBR']) }))
       }
-      if (w * h >= 6 && /Body|Two Hand|Bows/.test(cls)) {
+      if (most >= 6) {
         add('gear-6socket', it(0, { sockets: sockets(['RG', 'B', 'R', 'G', 'B']) }))
         add('gear-5link', it(0, { sockets: sockets(['RRGGB', 'B']), links: 5 }))
         add('gear-6link', it(0, { sockets: sockets(['RRGGBB']), links: 6 }))
