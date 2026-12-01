@@ -35,6 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'mechanics-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-mechanics', goto: 'breach', name: 'League mechanics', note: 'New: in PoE 2, Breach, Delirium, Ritual, Expedition, Abyss and Trials, priced' },
   { id: 'map-mods-planner-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', name: 'Map mods', goto: 'planner', note: 'New: in PoE 2, a Planner tab finds waystones with enough of the mods that add your reward' },
   { id: 'search-socketables-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "boots runes" or "helmet mana" lists the socketables for a slot, priced, with what each gives' },
   { id: 'pob-character-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-pob-builds', name: 'PoB builds', goto: 'builds', note: "New: in PoE 2, a build's Character tab compares it with your character's PoB import" },

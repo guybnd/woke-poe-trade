@@ -12,6 +12,8 @@ export interface MechanicsWidget extends Widget {
   autoSwitch: boolean
   // Mechanic ids hidden from the tab list.
   hidden: string[]
+  // PoE 2's, kept apart: its mechanics share PoE 1's ids (poe2-set.ts).
+  poe2Hidden?: string[]
   // Starred Betrayal slots ("Member|divisionIndex").
   betrayalStars: string[]
   // User overrides of Betrayal reward text, by slot key.
