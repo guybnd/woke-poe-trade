@@ -3,14 +3,14 @@ id: WOKEPOET-864
 title: >-
   PoE 2 loot filter: Gear, Weights, Charms, Preview, Style editor, Always on
   pages
-status: In Progress
+status: Todo
 priority: Medium
 effort: XL
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -55,11 +55,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-01T14:37:39.612Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-01T15:08:50.071Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-01t15-08-50-071z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-01T15:08:50.138Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-01T14:37:39.612Z'
-  expiresAt: '2026-12-01T15:07:39.612Z'
 ---
 Overnight project (pick page VKhLvZkvJZ9LaFaumQh6Y6, choice/lf-editor, recommended A built while Guy sleeps).
 
