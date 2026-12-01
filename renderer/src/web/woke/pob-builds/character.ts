@@ -174,7 +174,8 @@ export function gearDiff (build: Array<{ slot: string, item: PobItem }>, worn: A
     else {
       const wb = itemBase(want).toLowerCase()
       const hb = itemBase(have).toLowerCase()
-      state = wb && wb === hb ? (sameName(want, have) ? 'match' : 'base') : 'differs'
+      // A magic item has no base of its own: the same name is the same item.
+      state = wb && wb === hb ? (sameName(want, have) ? 'match' : 'base') : !wb && !hb && want.rarity === have.rarity && sameName(want, have) ? 'match' : 'differs'
     }
     // Rings and flasks in another order are still the same gear.
     if (want && state !== 'match') {

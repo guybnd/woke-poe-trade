@@ -61,3 +61,11 @@ describe('PoE 2 character import', () => {
     expect(diff.gems[0].extra).toEqual(['Extra Spare'])
   })
 })
+
+describe('gear compare', () => {
+  it('counts the same magic item as a match', async () => {
+    const { gearDiff } = await import('@/web/woke/pob-builds/character')
+    const flask = { name: 'Seething Ultimate Life Flask of the Brewer', base: '', rarity: 'MAGIC' } as never
+    expect(gearDiff([{ slot: 'Flask 1', item: flask }], [{ slot: 'Flask 1', item: { ...(flask as object) } as never }])[0].state).toBe('match')
+  })
+})
