@@ -2,7 +2,8 @@
 // the welcome card on the first open after setup, then the rail's buttons
 // named beside them for a few opens.
 import { test, expect } from './harness'
-import { NEWS as ALL_NEWS, newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
+import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
+import { ALL_NEWS } from './news-all'
 
 // The fake game boots PoE 1: PoE 2's lines show in PoE 2 only.
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))

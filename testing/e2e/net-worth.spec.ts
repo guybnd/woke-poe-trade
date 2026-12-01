@@ -3,7 +3,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
-import { NEWS } from '../../renderer/src/web/woke/tab-bar/news'
+import { ALL_NEWS as NEWS } from './news-all'
 
 const area = (id: string, seed = '666232010') => `2026/11/05 20:49:09 18884906 1186a8a3 [DEBUG Client 34092] Generating level 83 area "${id}" with seed ${seed}`
 
