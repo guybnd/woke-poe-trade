@@ -13,7 +13,7 @@
         <span :class="$style.ic"><i class="fas fa-cog" /></span><span>Settings: hotkeys, league, and which tools are on</span>
         <template v-if="!netWorthOn">
           <span :class="$style.ic"><i class="fas fa-wallet" /></span>
-          <span>Net worth tracks what your stash is worth. It's off until you turn it on in Settings.
+          <span>{{ poe1 ? 'Net worth tracks what your stash is worth.' : 'Net worth lists your sales on the trade site.' }} It's off until you turn it on in Settings.
             <w-button variant="ghost" size="sm" data-welcome-net-worth @click="emit('net-worth')">Open in Settings</w-button></span>
         </template>
       </div>
@@ -53,8 +53,9 @@ const searchKey = computed(() => {
   const w = AppConfig().widgets.find(w => w.wmType === SEARCH_TYPE) as { hotkey?: string | null } | undefined
   return w?.hotkey ?? null
 })
-// Net worth is a PoE 1 tool: PoE 2's card leaves its line out.
-const netWorthOn = computed(() => personalOn.value || gameProfile().id !== 'poe1')
+// PoE 2's Net worth is your trade site sales (it has no stash reader).
+const poe1 = gameProfile().id === 'poe1'
+const netWorthOn = computed(() => personalOn.value)
 
 function openHelp () { window.open(HELP_URL) }
 </script>

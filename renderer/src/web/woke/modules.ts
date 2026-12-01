@@ -130,16 +130,17 @@ export interface Preset {
   label: string
   // Woke modules switched on; APT features are left as they are.
   on: string[] | 'all'
-  // The games it's offered in (none = PoE 1 only, as ModuleDef.games). Give
-  // PoE 2 its own Mapper, Leveling or Trader list as its tools are ported.
+  // The games it's offered in (none = PoE 1 only, as ModuleDef.games). In
+  // PoE 2 a list keeps only the tools PoE 2 has (MODULES is that game's), so
+  // a tool joins PoE 2's Mapper, Leveling or Trader once it's ported.
   games?: Game[]
 }
 
 export const PRESETS: Preset[] = [
   { id: 'everything', label: 'Everything', on: 'all', games: ['poe1', 'poe2'] },
-  { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye', 'scrying'] },
-  { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo', 'forbidden'] },
-  { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye'] },
+  { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye', 'scrying'], games: ['poe1', 'poe2'] },
+  { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo', 'forbidden'], games: ['poe1', 'poe2'] },
+  { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye'], games: ['poe1', 'poe2'] },
   { id: 'price-check-only', label: 'Price check only', on: [], games: ['poe1', 'poe2'] }
 ]
 

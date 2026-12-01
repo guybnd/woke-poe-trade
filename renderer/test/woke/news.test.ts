@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NEWS, liveNews, newsExpired, markAllNewsSeen, markNewsSeen, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
+import { NEWS, newsInGame, liveNews, newsExpired, markAllNewsSeen, markNewsSeen, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
 import { setNewsOff } from '@/web/woke/tab-bar/news-off'
 import { GOTO_SPOTS, GOTO_TARGETS, NEWS_SPOTS, NO_TABS, gotoSpots, gotoTargets } from '@/web/woke/tab-bar/goto-targets'
 import { NEWS_DEMOS, WHOLE_TOOL, hasShowMe } from '@/web/woke/tab-bar/news-demos'
@@ -16,6 +16,8 @@ const PAGE_NAMES = new Set([
   ...[...pagesSrc.matchAll(/^\s*(?:id|name): '([^']+)'/gm)].map(m => m[1]),
   ...[...pagesSrc.matchAll(/^\s*aliases: \[([^\]]*)\]/gm)].flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(a => a[1]))
 ])
+// The lines a PoE 1 start shows (the tests run as PoE 1).
+const POE1_NEWS = NEWS.filter(n => newsInGame(n, 'poe1')).length
 const pageByName = (name: string) => PAGE_NAMES.has(name) ? name : undefined
 
 describe("What's new lines", () => {
@@ -65,7 +67,7 @@ describe("What's new lines", () => {
     // Not a release: the fake app, or before the app says its version.
     expect(newsExpired('1.330.21', '0.0.0-test')).toBe(false)
     expect(newsExpired('1.330.21', '0.0.00000')).toBe(false)
-    expect(liveNews('0.0.0-test')).toHaveLength(NEWS.length)
+    expect(liveNews('0.0.0-test')).toHaveLength(POE1_NEWS)
     expect(liveNews('9.0.1')).toEqual([])
   })
 
@@ -149,7 +151,7 @@ describe("What's new lines", () => {
 
   it('players who update see every line until dismissed; a fresh install sees none', () => {
     const updated: WokeModulesConfig = { setupDone: true, off: [] }
-    expect(unseenNews(updated, '0.0.0-test')).toHaveLength(NEWS.length)
+    expect(unseenNews(updated, '0.0.0-test')).toHaveLength(POE1_NEWS)
     markNewsSeen(updated, [NEWS[0].id])
     expect(unseenNews(updated, '0.0.0-test').map(n => n.id)).not.toContain(NEWS[0].id)
     const fresh: WokeModulesConfig = { setupDone: false, off: [] }

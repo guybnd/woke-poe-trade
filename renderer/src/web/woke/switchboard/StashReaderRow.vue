@@ -4,7 +4,7 @@
       <w-toggle :model-value="personalOn || asking" :disabled="busy || personalForced" aria-label="Net worth" @update:model-value="onToggle" />
       <div class="min-w-0">
         <div :class="$style.name">Net worth</div>
-        <div :class="$style.desc">{{ personalForced ? 'Reads your stash tabs. Kept on by personal.flag.' : personalOn ? COPY.descOn : COPY.descOff }}</div>
+        <div :class="$style.desc">{{ personalForced ? `${COPY.descOn.replace(/ Unofficial\.$/, '')} Kept on by personal.flag.` : personalOn ? COPY.descOn : COPY.descOff }}</div>
       </div>
     </div>
     <div v-if="asking" :class="$style.confirm" role="alertdialog" aria-labelledby="w-stash-confirm-title">
@@ -27,7 +27,10 @@ import { defineAsyncComponent } from 'vue'
 import { WBanner, WButton, WToggle } from '../ui'
 import { personalForced, personalOn } from '../personal'
 import { setStashReaderOn } from '../personal-switch'
-import { COPY, stashSwitch } from './stash-switch'
+import { stashCopy, stashSwitch } from './stash-switch'
+import { activeGame } from '../game'
+
+const COPY = stashCopy(activeGame.value)
 
 // Loads with the reader's other code, never before it's on.
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
