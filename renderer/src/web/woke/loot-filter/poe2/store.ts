@@ -6,6 +6,9 @@ import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
 import { parseFilter, serializeFilter } from '../parse'
+import { insertBuildBlocks } from '../build-rules'
+import { buildRuleBlocks2 } from './build-rules2'
+import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
 import { applyEdits2, editCount, editsSig, header2 } from './edits'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
@@ -24,15 +27,24 @@ const stem = (name: string) => name.replace(/\.filter$/i, '')
 // held outside town and hideout.
 export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
 
-export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false })) {
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
   // NeverSink's file at this strictness, parsed; and with your changes.
   const source = shallowRef<FilterDoc | null>(null)
-  const doc = computed<FilterDoc | null>(() => source.value ? applyEdits2(source.value, state()) : null)
+  // Rules from the active PoB build go first, as in PoE 1 (the editor's
+  // sections leave them out: they're set in PoB builds › Filter).
+  const buildBlocks = computed(() => buildRuleBlocks2(build(), state().buildRules))
+  const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([build(), state().buildRules]) : '')
+  const doc = computed<FilterDoc | null>(() => {
+    if (!source.value) return null
+    const d = applyEdits2(source.value, state())
+    insertBuildBlocks(d, buildBlocks.value.map(b => ({ ...b })))
+    return d
+  })
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
-  const dirty = computed(() => editsSig(state()) !== state().savedSig)
+  const dirty = computed(() => editsSig(state()) !== state().savedSig || buildSig.value !== state().savedBuildSig)
   const changes = computed(() => editCount(state()))
   // Saved, but the game still has the old file loaded.
   const pendingReload = ref(false)
@@ -144,7 +156,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().ns.level = to
     await load()
     // Only the level asked for, and only if a later press hasn't moved on.
-    if (opts.save && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
+    // Not while the active build is still being read: the file would go out
+    // without its build rules.
+    if (opts.save && !buildPending() && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
   }
 
   async function save (): Promise<{ created: boolean } | null> {
@@ -153,8 +167,13 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     error.value = null
     try {
       const s = state()
+      // What this file holds, taken before the write: a change made while it
+      // runs stays unsaved.
+      const sig = editsSig(s)
+      const bsig = buildSig.value
       const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(doc.value, header2(s.ns)) })
-      s.savedSig = editsSig(s)
+      s.savedSig = sig
+      s.savedBuildSig = bsig
       if (res.created) newFile.value = true
       pendingReload.value = true
       return { created: res.created }
@@ -225,6 +244,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     sections,
     dirty,
     changes,
+    buildBlocks,
     pendingReload,
     newFile,
     areaLevel,

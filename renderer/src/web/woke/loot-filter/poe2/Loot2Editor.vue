@@ -38,6 +38,10 @@
     <template #footer>
       <span class="text-xs w-dim" data-loot2-changes>{{ store.changes.value ? `${store.changes.value} change${store.changes.value === 1 ? '' : 's'} of yours` : 'NeverSink as is' }}</span>
       <WButton v-if="store.changes.value" size="sm" variant="ghost" icon="fas fa-undo" title="Back to NeverSink's filter as it is" @click="store.resetAll()">Undo all</WButton>
+      <span v-if="store.buildBlocks.value.length" class="text-xs w-faint" data-loot2-build
+        title="Rules from your active PoB build, at the top of the filter. Turn them on or off in PoB builds › Filter.">
+        <i class="fas fa-diagram-project" /> {{ store.buildBlocks.value.length }} build rule{{ store.buildBlocks.value.length === 1 ? '' : 's' }}
+      </span>
       <span class="grow" />
       <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
       <WButton v-if="store.pendingReload.value && !store.newFile.value" size="sm" variant="ghost" icon="fas fa-sync" @click="store.reloadInGame()">Reload in game</WButton>
