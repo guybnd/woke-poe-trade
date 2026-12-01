@@ -19,7 +19,37 @@ const BREACH = new Set(['Breach Splinter', 'Breachstone', 'Breachlord Sac'])
 
 const TIER_LABEL: Record<string, string> = { Lesser: 'Lesser', Greater: 'Greater', Perfect: 'Perfect' }
 
+// An omen's siblings: the omens that change the same craft (Guy's pick B,
+// 2026-12-01), by the word its name carries. Ctrl+Space's omen guide
+// (search/poe2/omens.ts) groups them the same way, by their effect text.
+const OMEN_CRAFTS: Array<[RegExp, string, string]> = [
+  [/Exaltation$/, 'exalt', 'Exalted Orb'],
+  [/Coronation$/, 'regal', 'Regal Orb'],
+  [/Alchemy$/, 'alch', 'Orb of Alchemy'],
+  [/Annulment$|^Omen of Light$/, 'annul', 'Orb of Annulment'],
+  [/Erasure$|^Omen of Whittling$|^Omen of Chaotic /, 'chaos', 'Chaos Orb'],
+  [/^Omen of (?:Sanctification|the Blessed)$/, 'divine', 'Divine Orb'],
+  [/^Omen of (?:Chance|the Ancients)$/, 'chance', 'Orb of Chance'],
+  [/^Omen of Corruption$/, 'vaal', 'Vaal Orb'],
+  [/Crystallisation$/, 'essence', 'Essences'],
+  [/Necromancy$|^Omen of (?:Putrefaction|Abyssal Echoes|the Liege|the Sovereign|the Blackblooded)$/, 'desecrate', 'Desecration']
+]
+export function omenCraft (ref: string): [string, string] | null {
+  if (!ref.startsWith('Omen of ')) return null
+  const hit = OMEN_CRAFTS.find(([re]) => re.test(ref))
+  return hit ? [hit[1], hit[2]] : null
+}
+const OMEN_LABEL = new Map(OMEN_CRAFTS.map(([, id, label]) => [id, label]))
+
 export const POE2_FAMILY_RULES: Rule[] = [
+  {
+    // On top of PoE 1's all-omens list, which stays the omen's own: a craft
+    // with one tradeable omen (Corruption) has no list of its own to show.
+    also: true,
+    needle: () => '"refName":"Omen of ',
+    key: ref => omenCraft(ref)?.[0] ?? null,
+    label: id => `Omens for ${OMEN_LABEL.get(id) ?? id}`
+  },
   {
     needle: ending(' Rune'),
     key: ref => { const m = RUNE_TIER.exec(ref); return m ? (m[1] ?? 'plain') : null },
