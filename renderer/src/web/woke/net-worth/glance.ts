@@ -46,7 +46,6 @@ export interface Glance {
 // item tooltip.
 export interface GlanceSell { name: string, count: number, chaos: number, d1: number, d7: number, lostChaos: number, tip?: string }
 
-export const DOCS = 'net-worth'
 export const glanceKey = (league: string) => `${league}-glance`
 // The window's own record (store.ts), whose last chart point stands in for a glance.
 export const ledgerKey = (league: string) => `${league}-ledger`

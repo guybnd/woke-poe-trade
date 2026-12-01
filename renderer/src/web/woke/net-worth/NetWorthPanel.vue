@@ -306,6 +306,7 @@ import { WBanner, WButton, WChip, WEmpty, WKbd, WLineActs, WPanel, WSpark, WTabs
 import { lineTip, tipFor, tipIndex } from './tips'
 import { agoPhrase, formatAmount, nowMinute, formatSigned, formatTimeOfDay, formatDuration } from '../ui/format'
 import { hostRequest } from '../shared/host'
+import { netWorthDocs } from './docs'
 import { isWidgetTypeOn } from '../modules'
 import { useNights } from '../session-story/store'
 import { sinceLabel } from './glance'
@@ -945,7 +946,7 @@ watch(listedRows, (rows) => {
   savedWorth = sig
   const w = { league, at: Date.now(), items }
   listedWorthDoc.value = w
-  hostRequest('doc-put', { collection: 'net-worth', key: listedWorthKey(league), value: w }).catch(() => {})
+  hostRequest('doc-put', { collection: netWorthDocs(), key: listedWorthKey(league), value: w }).catch(() => {})
 })
 const countListed = computed(() => props.config.countListed !== false)
 const listedWorth = computed(() => countListed.value ? listed.value.worthChaos : 0)

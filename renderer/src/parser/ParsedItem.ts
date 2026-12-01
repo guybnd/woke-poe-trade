@@ -111,6 +111,8 @@ export interface ParsedItem {
   // PoE 2 (parser/poe2/steps.ts): rune and soul core sockets, what the
   // socketed ones give, the skill the base grants, Spirit, and a waystone's numbers.
   runeSockets?: number
+  // woke: PoE 2 catalysed jewellery: which mods the catalyst raised ("Mana").
+  catalystKind?: string
   runeMods?: string[]
   grantedSkills?: string[]
   isDesecrated?: boolean
