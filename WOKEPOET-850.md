@@ -41,6 +41,13 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T09:39:08.299Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T09:57:22.811Z'
+    comment: >-
+      Follow-up PR 1340 merged: flails added to the weapon hiding list, and
+      flail/dagger/axe/sword builds now get the rule.
+    id: a-2026-12-01t09-57-22-811z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1336'
 needsAction: null
 reviewState: null
