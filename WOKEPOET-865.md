@@ -56,6 +56,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T15:43:30.214Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T16:01:44.341Z'
+    comment: >-
+      Follow-up merged: PR https://github.com/guybnd/woke-poe-trade/pull/1365
+      adds gem numbers by level and recommended supports to PoE 2 gem cards
+      (gem-levels.json is now a poe2-refresh step).
+    id: a-2026-12-01t16-01-44-341z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1361'
 needsAction: null
 reviewState: null
