@@ -127,7 +127,7 @@
                       <WChip v-if="d.priceMode && pricing !== d.name" clickable :active="d.priceMode === 'custom'" :title="spreadTitle(d)" @click="editing = editing === d.name ? null : d.name">{{ modeLabel(d) }}</WChip>
                       <WChip v-else-if="d.priceSource === 'trade' && pricing !== d.name" :title="`poe.ninja doesn't list this. Price from ${d.listings} instant buyouts on trade.`">trade</WChip>
                       <input v-if="pricing === d.name" :ref="focusBox" v-model="priceDraft" type="number" min="0" step="any" class="w-input px-1 rounded text-right" style="width: 4.6rem;"
-                        :aria-label="`Your price for one ${d.name}, in chaos`" title="Your price for one, in chaos. Enter keeps it, Esc cancels"
+                        :aria-label="`Your price for one ${d.name}, in ${smallWord}`" :title="`Your price for one, in ${smallWord}. Enter keeps it, Esc cancels`"
                         @keydown.enter.prevent="savePrice(d)" @keydown.esc.prevent.stop="pricing = null" @blur="savePrice(d)">
                       <WLineNum v-else :mine="d.priceSource === 'custom'" :out="!d.included" :label="`${d.priceSource === 'custom' ? 'Change my' : 'Set my'} price for ${d.name}`" data-boss-price @edit="startPrice(d)"><WPrice :chaos="d.price" :divine="divine" :thin="dropThin(d) && (d.priceSource === 'thin' ? `${thinTitle(dropThin(d)!)} Counted as 0 (Skip low confidence).` : thinTitle(dropThin(d)!))" /></WLineNum>
                     </span>
@@ -141,8 +141,8 @@
                     <span class="flex items-center gap-1 w-dim">poe.ninja <WPrice :chaos="editingRow.spread?.median" :divine="divine" /></span>
                     <WSegmented :model-value="editingRow.priceMode === 'min' ? 'median' : editingRow.priceMode ?? 'median'" :options="modeOptions" @update:model-value="setMode(editingRow.name, $event)" />
                     <label v-if="editingRow.priceMode === 'custom'" class="flex items-center gap-1 w-dim">Price
-                      <input class="w-input" type="number" min="0" :class="$style.input" style="width: 5rem;" :value="cfg.customPrices[editingRow.name] ?? ''" placeholder="chaos"
-                        @change="setCustomPrice(editingRow.name, ($event.target as HTMLInputElement).value)">c
+                      <input class="w-input" type="number" min="0" :class="$style.input" style="width: 5rem;" :value="customShown(editingRow.name)" :placeholder="smallWord"
+                        @change="setCustomPrice(editingRow.name, ($event.target as HTMLInputElement).value)">{{ smallLabel() }}
                     </label>
                     <WButton size="sm" icon="fas fa-external-link-alt" @click="openUnidSearch(editingRow.name)">Unidentified on trade</WButton>
                   </div>
@@ -294,6 +294,7 @@ import Widget from '@/web/overlay/Widget.vue'
 import { thinTitle } from '../market/types'
 import { WInfo, WPanel, WTabs, WSegmented, WButton, WEmpty, WPrice, WChip, WListItem, WIcon, WBanner, WSkeleton, WLineActs, WLineNum, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
+import { exaltChaos, fromSmall, smallLabel, smallSuffix, toSmall } from '../ui/small-unit'
 import WItemPicker from '../ui/WItemPicker.vue'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { ninjaIcon } from '../ui/game-icons'
@@ -565,7 +566,7 @@ function spreadTitle (d: DropRow) {
   if (d.priceMode === 'unid' && d.listings != null) return `Middle of the cheapest 10 of ${d.listings} unidentified instant buyouts on trade. ${ask}`
   if (d.priceMode === 'unid') return tradePrices.pending(d.name) ? `Looking up unidentified listings on trade. ${ask}` : `Depends on the hidden roll: no price until Search trade checks unidentified listings. poe.ninja's one price for it is a guess. ${ask}`
   if (!d.spread) return `No poe.ninja price. ${ask}`
-  return `${d.spread.count} poe.ninja ${d.spread.count === 1 ? 'row' : 'rows'}, ${Math.round(d.spread.min)}c to ${Math.round(d.spread.max)}c. ${ask}`
+  return `${d.spread.count} poe.ninja ${d.spread.count === 1 ? 'row' : 'rows'}, ${Math.round(toSmall(d.spread.min))}${smallSuffix()} to ${Math.round(toSmall(d.spread.max))}${smallSuffix()}. ${ask}`
 }
 function toggleDrop (id: string, name: string, on: boolean, tooRare: boolean) {
   const rest = Object.fromEntries(Object.entries(cfg.value.dropToggles[id] ?? {}).filter(([n]) => n !== name))
@@ -593,8 +594,14 @@ function setMyDropPrice (d: DropRow, chaos: number | null) {
 const pricing = shallowRef<string | null>(null)
 const priceDraft = shallowRef<string | number>('')
 let priceOpened = ''
+// Your price is typed in the small unit: exalts in PoE 2 once the exalt rate
+// is known, chaos otherwise; it's saved in chaos either way. The rate is held
+// while a box is open, so the saved chaos matches what was shown.
+const smallWord = computed(() => exaltChaos.value ? 'exalts' : 'chaos')
+let priceExalt: number | undefined
 function startPrice (d: DropRow) {
-  priceDraft.value = priceOpened = d.price != null && d.price > 0 ? String(Number(d.price.toPrecision(6))) : ''
+  priceExalt = exaltChaos.value
+  priceDraft.value = priceOpened = d.price != null && d.price > 0 ? String(Number(toSmall(d.price, priceExalt).toPrecision(6))) : ''
   pricing.value = d.name
 }
 const focusBox = (el: unknown) => { if (el instanceof HTMLInputElement && document.activeElement !== el) { el.focus(); el.select() } }
@@ -604,7 +611,7 @@ function savePrice (d: DropRow) {
   const text = String(priceDraft.value).trim()
   const n = Number(text)
   if (text === priceOpened || text === '' || !Number.isFinite(n) || n < 0) return
-  setMyDropPrice(d, n)
+  setMyDropPrice(d, fromSmall(n, priceExalt))
 }
 const dropState = (d: DropRow) => ({ out: !d.included, edited: d.priceSource === 'custom' })
 const dropHandlers = (d: DropRow) => ({
@@ -620,10 +627,15 @@ function dropMenu (e: MouseEvent, d: DropRow) {
 function setMode (name: string, mode: string) {
   cfg.value.priceModes[name] = mode as PriceMode
 }
+// The editor's price box, in the small unit like the drop row's.
+function customShown (name: string): string | number {
+  const chaos = cfg.value.customPrices[name]
+  return chaos == null ? '' : Number(toSmall(chaos).toPrecision(6))
+}
 function setCustomPrice (name: string, text: string) {
   const n = Number(text)
   const rest = Object.fromEntries(Object.entries(cfg.value.customPrices).filter(([k]) => k !== name))
-  if (text.trim() !== '' && Number.isFinite(n) && n >= 0) rest[name] = n
+  if (text.trim() !== '' && Number.isFinite(n) && n >= 0) rest[name] = fromSmall(n)
   cfg.value.customPrices = rest
 }
 function openUnidSearch (name: string) {

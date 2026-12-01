@@ -3,7 +3,7 @@
     <DockItem id="net-worth" title="Net worth" :show="config.dockIcon !== false" :wm-id="config.wmId" card-width="20rem">
       <template #card>
         <div class="text-xs" :class="$style.card" data-poe2-sales-card>
-          <template v-if="today.count">Sold today: <b class="w-num">{{ amount(today.chaos) }}</b><Coin :chaos="!divine" /> from {{ today.count }} {{ today.count === 1 ? 'sale' : 'sales' }}</template>
+          <template v-if="today.count">Sold today: <b class="w-num">{{ amount(today.chaos) }}</b><Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> from {{ today.count }} {{ today.count === 1 ? 'sale' : 'sales' }}</template>
           <template v-else-if="sales.length">No sales today.</template>
           <template v-else>{{ salesReading ? 'Reading your sales…' : 'No sales read yet.' }}</template>
         </div>
@@ -23,7 +23,7 @@
         <WEmpty v-else-if="signedIn === false && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
         <SalesView v-else :divine="divine" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event">
           <template #head>
-            <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or chaos" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
+            <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or exalts" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </SalesView>
         <div class="w-dim text-xs" :class="$style.foot">
@@ -65,6 +65,7 @@ import { WBanner, WButton, WEmpty, WPanel } from '../ui'
 import WSegmented from '../ui/WSegmented.vue'
 import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
+import { exaltChaos, toSmall } from '../ui/small-unit'
 import Coin from './Coin.vue'
 import SalesView from './SalesView.vue'
 import { inRange, totals } from './sales'
@@ -86,7 +87,8 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 }
 hideWhilePlaying(props.config)
 
-const UNITS = [{ value: 'd', label: 'div' }, { value: 'c', label: 'chaos' }]
+// 'c' is the small unit, as saved before exalts: in PoE 2 it reads in exalts.
+const UNITS = [{ value: 'd', label: 'div' }, { value: 'c', label: 'ex' }]
 const unit = computed(() => props.config.salesUnit ?? 'd')
 
 const onScreen = computed(() => props.config.wmWants === 'show' && wm.active.value)
@@ -110,10 +112,10 @@ watch(started, (yes) => {
 }, { immediate: true })
 
 const ninja = usePoeninja()
-// The divine rate from poe.ninja's PoE 2 prices; the chaos switch shows chaos.
+// The divine rate from poe.ninja's PoE 2 prices; the ex switch shows exalts.
 const divine = computed(() => unit.value === 'd' ? (ninja.xchgRate.value || null) : null)
 const amount = (chaos: number) => {
-  const d = divine.value ? chaos / divine.value : chaos
+  const d = divine.value ? chaos / divine.value : toSmall(chaos)
   return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
 }
 // Sales you left out stay out of the card, as in the window's totals.

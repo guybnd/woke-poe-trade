@@ -4,7 +4,12 @@
 import { matchRank } from '../../search/search'
 import type { Lookup, LookupCard, LookupRow } from '../../search/lookups/types'
 import { BOSS_RUNS_TYPE } from '../widget'
+import { smallLabel, toSmall } from '../../ui/small-unit'
 import type { Boss } from '../bosses'
+
+// An entry cost in chaos as the card writes it: "40 ex" once the exalt rate is
+// known (PoE 2's small unit), "40 c" before prices load.
+const entryText = (chaos: number) => `${Math.round(toSmall(chaos))} ${smallLabel()}`
 
 const DROP_ROWS = 12
 const MIN_QUERY = 4
@@ -66,7 +71,7 @@ function bossCard (boss: Boss, price: PriceOf, tools: ReadonlySet<string>): Look
     id: `poe2-boss:${boss.id}`,
     group: 'Bosses',
     name: boss.name,
-    sub: cost != null ? `Boss · entry ${Math.round(cost)} c` : 'Boss',
+    sub: cost != null ? `Boss · entry ${entryText(cost)}` : 'Boss',
     icon: 'fas fa-dragon',
     sections: [
       { label: 'Entry', rows: entry },
@@ -113,7 +118,7 @@ export function poe2BossLookup (bosses: Boss[], price: PriceOf): Lookup {
             rows: from.map(b => {
               const pct = b.estimates?.[name]
               const cost = poe2EntryCost(b, price)
-              return { label: pct != null ? `${b.name} · ~${percent(pct / 100)} of kills` : b.name, value: cost != null ? `entry ${Math.round(cost)} c` : undefined }
+              return { label: pct != null ? `${b.name} · ~${percent(pct / 100)} of kills` : b.name, value: cost != null ? `entry ${entryText(cost)}` : undefined }
             })
           }
         ],
