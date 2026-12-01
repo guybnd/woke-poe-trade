@@ -15,10 +15,9 @@
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { computed, reactive, shallowRef } from 'vue'
+import { reactive, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
-import type { UniqueRule } from '@/web/woke/loot-filter/economy'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
@@ -44,39 +43,8 @@ vi.mock('@/web/woke/loot-filter/build-input', () => ({ useBuildRuleInput: () => 
 vi.mock('@/web/woke/loot-filter/active-filter', () => ({ publishActiveFilter () {} }))
 vi.mock('@/web/woke/loot-filter/sounds', () => ({ customSoundsIn: () => [], installPackSounds: async () => 0 }))
 vi.mock('@/web/woke/ui', () => ({ toast: () => {} }))
-// The app's prices, from the frozen snapshot instead of poe.ninja: the same
-// lookups useFilterPrices makes, without day-1 fill-ins (the snapshot has
-// every line) so the expected steps never move with a new day-1 table.
-vi.mock('@/web/woke/loot-filter/prices', async () => {
-  const economy = await import('@/web/woke/loot-filter/economy')
-  const random = await import('@/web/woke/loot-filter/random-drops')
-  const { uniquesOnBase } = await import('@/web/woke/shared/uniques-on-base')
-  const { fixedPrices: fixed } = await import('../helpers/drop-corpus')
-  const fs = await import('fs')
-  const path = await import('path')
-  const tips = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, `../../public/data/tips/${f}.json`), 'utf8'))
-  const p = fixed()
-  const drops = tips('drops')
-  const tiers = tips('unique-drop-tiers')
-  const onBase = random.randomDropsOnBase(drops)
-  const boss = random.bossDrop(drops)
-  return {
-    useFilterPrices: (rule: () => UniqueRule, notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) => ({
-      lookup: computed(() => economy.priceLookup(p.items, onBase, rule())),
-      lootLookup: computed(() => economy.dropLookup(p.items, onBase, tiers, new Set(notAvg()), uniquesOnBase, boss, new Set(bossIn()))),
-      safety: computed(() => economy.safetyLookup(p.items, onBase)),
-      pricedTypes: computed(() => new Set(p.items.map(i => i.type))),
-      breakdown: computed(() => economy.priceBreakdown(p.items, uniquesOnBase)),
-      items: computed(() => p.items),
-      currentLeague: shallowRef(p.league),
-      // Fresh, as a new install's are: the store's "prices too old" never kicks in.
-      updatedAt: shallowRef(Date.now()),
-      league: shallowRef(p.league),
-      divine: shallowRef(p.divine),
-      wantPrices () {}
-    })
-  }
-})
+// The app's prices from the frozen snapshot instead of poe.ninja.
+vi.mock('@/web/woke/loot-filter/prices', () => import('../helpers/fixed-prices-mock'))
 
 const OUT = process.env.WOKE_DROPS_OUT
 

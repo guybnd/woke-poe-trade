@@ -1,0 +1,179 @@
+// Strictness corpus (Guy 2026-12-01): real PoE 1 items, each labelled with
+// the strictest level our own filter should still show it at, checked at
+// every level a fresh profile can pick (Soft .. Uber plus). Who each level is
+// for (Guy): Soft through Strict the campaign into yellow maps, Very strict
+// red maps, Uber and Uber plus the high end.
+//
+// testing/fixtures/drops/poe1-levels.json, one item a line:
+//   - {"corpus": i}: drop i of poe1-drops.json (Guy's stash and sales, the
+//     item fixtures), on the ground of a T16 map;
+//   - {"item", "area"}: what a new player sees on the way from Act 1 into
+//     yellow maps (helpers/campaign-drops.ts), at that area level.
+// `show`: the strictest level it should show at (0 Soft .. 6 Uber plus, -1
+// never). `now`: where the filter shows it today when that isn't `show` yet,
+// an open question for Guy (`why` says what's wanted); the test holds the
+// filter to `now` so a change either way is seen.
+//
+// The real filter store builds a fresh profile's filter (our own filter,
+// Loot and Equipment on) over the drop corpus's frozen prices, then each
+// level as the Strictness slider saves it. Each level must show exactly the
+// items labelled for it, every item must show at every level below its
+// strictest, and each level must show fewer than the one before.
+//
+// WOKE_LEVELS_ACCEPT=1 writes what the filter does now into `show` (and
+// drops `now`): for a change that moves items on purpose, so the diff shows
+// which moved. WOKE_LEVELS_GEN=1 rebuilds the file from the drop corpus and
+// campaign-drops.ts with the recommended labels.
+import fs from 'fs'
+import path from 'path'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { reactive, shallowRef } from 'vue'
+import { parseFilter } from '@/web/woke/loot-filter/parse'
+import type { FilterDoc } from '@/web/woke/loot-filter/parse'
+import { useLootFilter } from '@/web/woke/loot-filter/store'
+import { seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
+import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
+import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
+import { loadCardFacts } from '@/web/woke/loot-filter/card-facts'
+import { loadAffixTable } from '@/web/woke/loot-filter/id-mods'
+import { clusterPrices } from '@/web/woke/loot-filter/cluster-ninja'
+import { readClusterLines } from '@/web/woke/loot-filter/cluster-prices'
+import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
+import { loadGameData } from '../helpers/game-data'
+import { fakeHost } from '../helpers/filter-host'
+import type { FakeHost } from '../helpers/filter-host'
+import { DROPS_DIR, dropFacts, dropLabel, fixedPrices, loadDrops } from '../helpers/drop-corpus'
+import type { Drop, SourceItem } from '../helpers/drop-corpus'
+import { campaignDrops, recommend } from '../helpers/campaign-drops'
+
+const sent = vi.hoisted(() => ({ host: null as FakeHost | null }))
+vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (name: string, args: Record<string, unknown>) => sent.host!.request(name, args) }))
+vi.mock('@/web/background/IPC', () => ({ MainProcess: { sendEvent () {}, onEvent: () => ({ abort () {} }) }, Host: {} }))
+vi.mock('@/web/woke/shared/game-log', () => ({ onGameLog: () => () => {} }))
+vi.mock('@/web/woke/loot-filter/build-input', () => ({ useBuildRuleInput: () => shallowRef(null) }))
+vi.mock('@/web/woke/loot-filter/active-filter', () => ({ publishActiveFilter () {} }))
+vi.mock('@/web/woke/loot-filter/sounds', () => ({ customSoundsIn: () => [], installPackSounds: async () => 0 }))
+vi.mock('@/web/woke/ui', () => ({ toast: () => {} }))
+vi.mock('@/web/woke/loot-filter/prices', () => import('../helpers/fixed-prices-mock'))
+
+interface LevelItem {
+  corpus?: number
+  item?: SourceItem
+  area?: number
+  stack?: number
+  group: string
+  show: number
+  now?: number
+  why?: string
+}
+
+const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
+const LEVELS = LEVEL_IDS.length
+
+const docs: FilterDoc[] = []
+beforeAll(async () => {
+  await loadGameData()
+  await Promise.all([loadOwnTables(), loadCardFacts(), loadAffixTable()])
+  const p = fixedPrices()
+  clusterPrices.value = { league: p.league, ts: Date.now() + 365 * 24 * 3600e3, prices: readClusterLines(p.clusters) }
+  const host = fakeHost()
+  sent.host = host
+  // A fresh profile: what a new install seeds, on our own filter.
+  const config = reactive(seedLootFilterWidget(1)) as LootFilterWidget
+  config.ownBase = true
+  config.folder = 'C:/filters'
+  const store = useLootFilter(() => config)
+  await store.load()
+  expect(store.error.value).toBeNull()
+  expect(await store.save()).toBe(true)
+  // Each level as the Strictness slider saves it.
+  for (let lvl = 0; lvl < LEVELS; lvl++) {
+    if (config.neversink.level !== lvl) expect(await store.setLevel(lvl)).not.toBeNull()
+    docs[lvl] = settleDoc(parseFilter(host.writes.at(-1)!.text))
+    expect(docs[lvl].strictness).toBe(LEVEL_IDS[lvl])
+  }
+}, 300_000)
+
+// A corpus drop's group, for the report: what kind of item it is.
+function corpusGroup (f: ItemFacts): string {
+  const cls = f.itemClass ?? ''
+  if (f.rarity === 'Unique') return 'uniques'
+  if (cls === 'Divination Cards') return 'cards'
+  if (/Gems$/.test(cls)) return 'gems'
+  if (cls === 'Maps') return 'maps'
+  if (cls === 'Map Fragments' || cls === 'Misc Map Items' || cls === 'Vault Keys') return 'fragments'
+  if (/Currency/.test(cls)) return 'currency'
+  if (/Flasks|Tinctures/.test(cls)) return 'flasks'
+  if (/Jewels/.test(cls)) return 'jewels'
+  if (f.rarity === 'Rare') return 'gear-rare'
+  return 'other'
+}
+
+// The strictest level an item shows at, -1 when hidden at Soft too.
+const shownAt = (row: boolean[]) => row.lastIndexOf(true)
+
+// Shown or not at each level. Faint shows a hidden pile faintly: the Loot
+// tab counts it as off, so does this.
+function run (items: Array<{ drop: Drop, area: number }>): boolean[][] {
+  return items.map(({ drop, area }) => {
+    const facts = dropFacts(drop, area)
+    return docs.map(doc => {
+      const m = matchItem(doc, facts, { brief: true })
+      return m.visibility !== 'Hide' && m.final?.block.tier !== 'faint'
+    })
+  })
+}
+
+const asDrop = (it: LevelItem, corpus: Drop[]): { drop: Drop, area: number } =>
+  it.corpus != null ? { drop: corpus[it.corpus], area: 83 } : { drop: { item: it.item, stack: it.stack, expect: 'Hidden' }, area: it.area! }
+
+const write = (items: LevelItem[]) => fs.writeFileSync(FILE, '[\n' + items.map(i => JSON.stringify(i)).join(',\n') + '\n]\n')
+
+describe('strictness corpus: each level shows what it should (fresh profile, fixed prices)', () => {
+  it('every item at every level', () => {
+    const corpus = loadDrops()
+    if (process.env.WOKE_LEVELS_GEN === '1') {
+      const camp = campaignDrops()
+      const rows = run([...corpus.map(drop => ({ drop, area: 83 })), ...camp.map(c => ({ drop: { item: c.item, stack: c.stack, expect: 'Hidden' as const }, area: c.area }))])
+      write([
+        ...corpus.map((d, i) => ({ corpus: i, group: corpusGroup(dropFacts(d)), show: shownAt(rows[i]) })),
+        ...camp.map((c, i) => {
+          const now = shownAt(rows[corpus.length + i])
+          const r = recommend(c.group, c.area, now)
+          return { item: c.item, area: c.area, ...(c.stack ? { stack: c.stack } : {}), group: c.group, show: r.show, ...(r.show !== now ? { now, why: r.why } : {}) }
+        })
+      ])
+      return
+    }
+    const items = JSON.parse(fs.readFileSync(FILE, 'utf8')) as LevelItem[]
+    expect(items.length).toBeGreaterThan(1000)
+    const rows = run(items.map(it => asDrop(it, corpus)))
+    const label = (it: LevelItem) => `${dropLabel(asDrop(it, corpus).drop)}${it.area != null ? ` at area ${it.area}` : ''}`
+    if (process.env.WOKE_LEVELS_ACCEPT === '1') {
+      write(items.map((it, i) => {
+        const rest = { ...it, show: shownAt(rows[i]) }
+        delete rest.now
+        delete rest.why
+        return rest
+      }))
+      return
+    }
+    // An item shows at every level below the strictest it shows at.
+    expect(items.flatMap((it, i) => rows[i].slice(0, shownAt(rows[i]) + 1).includes(false) ? [`${label(it)}: ${rows[i].map(s => s ? 'shown' : 'hidden').join(', ')}`] : [])).toEqual([])
+    // Each level shows exactly what's labelled for it.
+    for (let lvl = 0; lvl < LEVELS; lvl++) {
+      const wrong = items.flatMap((it, i) => {
+        const want = it.now ?? it.show
+        return rows[i][lvl] === (want >= lvl) ? [] : [`${label(it)}: ${rows[i][lvl] ? 'shown' : 'hidden'}, labelled ${want < 0 ? 'never shown' : `up to ${LEVEL_NAMES[want]}`}`]
+      })
+      expect(wrong, `at ${LEVEL_NAMES[lvl]}`).toEqual([])
+    }
+    // Stricter shows less, in maps and in the campaign alike.
+    for (const part of [(it: LevelItem) => it.corpus != null, (it: LevelItem) => it.corpus == null]) {
+      const counts = Array.from({ length: LEVELS }, (_, lvl) => items.filter((it, i) => part(it) && rows[i][lvl]).length)
+      for (let lvl = 1; lvl < LEVELS; lvl++) expect(counts[lvl], `${LEVEL_NAMES[lvl]} shows fewer than ${LEVEL_NAMES[lvl - 1]}`).toBeLessThan(counts[lvl - 1])
+    }
+  }, 120_000)
+})

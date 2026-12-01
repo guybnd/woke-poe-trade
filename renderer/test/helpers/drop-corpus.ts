@@ -40,6 +40,8 @@ export interface SourceItem {
   enchants?: string[]
   mods?: string[]
   size?: [number, number]
+  // The drop tier of unidentified gear (the strictness corpus's campaign gear).
+  unidTier?: number
   // What it sold for on trade, for the reader (prices come from the snapshot).
   sold?: { amount: number, currency: string }
 }
@@ -123,7 +125,8 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
     mapTier: tier ? Number(tier[1]) : undefined,
     gemLevel: i.gemLevel,
     ...(i.frame === 4 ? { transfigured: gemInfo(base)?.transfigured === true, filterBase: gemInfo(base)?.transfigured ? gemInfo(base)?.normalVariant : undefined, width: 1, height: 1 } : {}),
-    socketGroups: groups.size ? [...groups.values()] : i.links && i.links >= 5 ? ['RGBRGB'.slice(0, i.links)] : undefined,
+    socketGroups: groups.size || i.sockets ? [...groups.values()] : i.links && i.links >= 5 ? ['RGBRGB'.slice(0, i.links)] : undefined,
+    ...(i.unidTier != null ? { unidentifiedItemTier: i.unidTier } : {}),
     // Gear and jewels drop unidentified; maps, gems and stackables have nothing to hide.
     identified: !(i.unidentified || ((rarity === 'Rare' || rarity === 'Magic' || rarity === 'Unique') && !isMap && i.frame !== 4)),
     corrupted: !!i.corrupted,
