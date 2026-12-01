@@ -186,7 +186,7 @@
             <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(ptsOf(t.key)) }}</b>
           </span>
           <span :class="$style.total" :style="{ color: STEP_CSS[Math.max(1, shown.step)] }">= {{ pointsText(shown.pts) }} · {{ STEP_NAMES[shown.step] }}</span>
-          <span v-if="shown.other" class="text-xs w-faint">{{ shown.other }}</span>
+          <span v-if="shownOther" class="text-xs w-faint">{{ shownOther }}</span>
         </div>
         <div v-if="!samples.length" class="w-faint text-sm">Load a NeverSink filter to see the test drops.</div>
         <div :class="$style.list">
@@ -338,11 +338,11 @@ async function pasteFromClipboard () {
   try { addPasted(await navigator.clipboard.readText()) } catch { pasteNote.value = 'Could not read the clipboard: press Ctrl+V here instead' }
 }
 
+// The drops' scores. Matching them against the filter (the NeverSink side,
+// "decided by") is left to nsLooks and shownOther, only while shown: it ran
+// on every edit for every drop, twice (Gear page perf, 2026-12-01).
 const samples = computed(() => {
-  const doc = props.store.doc.value
-  if (!doc) return []
-  // NeverSink as it is now: the same filter without the weights' rules.
-  const ns = settleDoc({ ...doc, blocks: doc.blocks.filter(b => b.type !== WEIGHT_TYPE) })
+  if (!props.store.doc.value) return []
   const m = live.value
   return drops.value.flatMap(d => {
     const { row, it, label } = d
@@ -351,12 +351,6 @@ const samples = computed(() => {
     const terms = termsOf(it).map(key => ({ key, counts: counted.has(key) }))
     const weight = weightOf(it, m)
     const facts = d.facts ?? factsOf(row, it)
-    const nsHit = matchItem(ns, facts)
-    let other = ''
-    if (w.value.on) {
-      const hit = matchItem(doc, facts).final?.block
-      if (hit && hit.type !== WEIGHT_TYPE) other = `decided by ${ruleLabel(hit.type, hit.tier)}`
-    }
     const tags = terms.filter(t => TAG_TEXT[t.key] != null).map(t => ({ ...t, text: TAG_TEXT[t.key] === '' ? String(it.itemLevel) : TAG_TEXT[t.key] as string }))
     return [{
       tip: sampleTip(row, it),
@@ -367,12 +361,30 @@ const samples = computed(() => {
       spec,
       row,
       terms,
+      facts,
       pts: points(weight),
-      step: stepFor(it, wl.value),
-      other,
-      ns: nsHit.final ? { actions: nsHit.final.block.actions, visibility: nsHit.visibility } : null
+      step: stepFor(it, wl.value)
     }]
   })
+})
+// NeverSink as it is now (the same filter without the weights' rules): each
+// drop's look there, read only while the preview shows that side.
+const nsLooks = computed(() => {
+  const doc = props.store.doc.value
+  if (!doc) return []
+  const ns = settleDoc({ ...doc, blocks: doc.blocks.filter(b => b.type !== WEIGHT_TYPE) })
+  return samples.value.map(x => {
+    const hit = matchItem(ns, x.facts)
+    return hit.final ? { actions: hit.final.block.actions, visibility: hit.visibility } : null
+  })
+})
+// Which other rule decides the drop in focus, when the weights' rule doesn't.
+const shownOther = computed(() => {
+  const doc = props.store.doc.value
+  const x = shown.value
+  if (!doc || !x || !w.value.on) return ''
+  const hit = matchItem(doc, x.facts).final?.block
+  return hit && hit.type !== WEIGHT_TYPE ? `decided by ${ruleLabel(hit.type, hit.tier)}` : ''
 })
 
 // ---- The drops preview: the test rares, best first (Guy's S5) ------------------
@@ -431,8 +443,9 @@ const RANK_TEXT: Partial<Record<WeightKey, string>> = { x1: 'X1', x2: 'X2', r1: 
 // its marks as icons in front, best first.
 const previewRows = computed(() => samples.value.map((x, i) => {
   const weights = side.value === 'weights'
-  const actions = weights ? weightLook(x.it, w.value.look, x.step) : x.ns?.actions ?? []
-  const hidden = weights ? x.step === 0 : x.ns?.visibility === 'Hide'
+  const ns = weights ? null : nsLooks.value[i]
+  const actions = weights ? weightLook(x.it, w.value.look, x.step) : ns?.actions ?? []
+  const hidden = weights ? x.step === 0 : ns?.visibility === 'Hide'
   const marks = x.terms.flatMap(t => { const ic = MARK_KEYS.has(t.key) ? KEY_ICON[t.key] : undefined; return ic ? [{ key: t.key, icon: ic[0], color: ic[1] }] : [] })
   return { i, actions, hidden, marks, text: x.it.tier && x.it.tier > 1 ? `${x.row.name} (Tier ${x.it.tier})` : x.row.name }
 }).sort((a, b) => samples.value[b.i].pts - samples.value[a.i].pts))
