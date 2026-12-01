@@ -52,12 +52,21 @@ export const WAYSTONE_GAP = [0, 0, 0, 0, 6, 5, 4]
 // and jewels always show).
 export const RARE_ILVL = [0, 0, 0, 82, 82, 83, 84]
 // Normal and magic gear in maps hides from this strictness up.
-const PLAIN_HIDE_FROM = 1
+export const PLAIN_HIDE_FROM = 1
 // While levelling, plain normal and magic gear hides from this strictness up.
-const LEVELLING_HIDE_FROM = 4
+export const LEVELLING_HIDE_FROM = 4
 // Flasks and charms with any quality show (maps too) below this strictness:
 // through Strict, as NeverSink's endgame->charms|qualitycharms does.
 export const QUALITY_FLASK_HIDE_FROM = 4
+
+// The numbers above as one set, the filter reads them from here: the
+// strictness test (poe2-strictness-corpus.test.ts) tunes them against
+// NeverSink's PoE 2 filter, level by level (Guy 2026-12-02).
+export interface Tune2 { floor: readonly number[], gold: readonly number[], uncut: readonly number[], waystoneGap: readonly number[], rareIlvl: readonly number[], plainHideFrom: number, levellingHideFrom: number, qualityFlaskHideFrom: number }
+export const TUNE2_DEFAULT: Tune2 = { floor: FLOOR, gold: GOLD_FLOOR, uncut: UNCUT_FLOOR, waystoneGap: WAYSTONE_GAP, rareIlvl: RARE_ILVL, plainHideFrom: PLAIN_HIDE_FROM, levellingHideFrom: LEVELLING_HIDE_FROM, qualityFlaskHideFrom: QUALITY_FLASK_HIDE_FROM }
+let tune: Tune2 = TUNE2_DEFAULT
+// Tests only: try other numbers.
+export function setTune2 (t: Tune2 | null): void { tune = t ?? TUNE2_DEFAULT }
 
 // The look of each step: our own, loudest first.
 interface Look2 { font: number, text: string, border?: string, bg?: string, sound?: string, beam?: string, icon?: string }
@@ -123,7 +132,7 @@ export function stepOf2 (chaos: number, divine: number | null, floor: number): s
 
 // Strictness' price floor for a group (league start lifts it for currency).
 export function floorOf2 (type: string, level: number, start = false): number {
-  return start && startShowsType(type) ? 0 : FLOOR[level] ?? 0
+  return start && startShowsType(type) ? 0 : tune.floor[level] ?? 0
 }
 
 // Every priced group's type and items: the ones sticky steps hold.
@@ -201,14 +210,14 @@ export function ownRules2 (input: Own2Input): Rule[] {
     const uncut = `BaseType == ${q(lists.uncut)}`
     out.push({ vis: 'Show', type: 'gems->uncut', tier: 'level20', conds: ['GemLevel >= 20', uncut], look: LOOKS.a })
     out.push({ vis: 'Show', type: 'gems->uncut', tier: 'level19', conds: ['GemLevel >= 19', uncut], look: LOOKS.b })
-    const floor = UNCUT_FLOOR[level] ?? 0
+    const floor = tune.uncut[level] ?? 0
     if (floor > 0) out.push({ vis: 'Hide', type: 'gems->uncut', tier: 'exhide', conds: [`GemLevel < ${floor}`, inMaps, uncut], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'gems->uncut', tier: 'any', conds: [uncut], look: LOOKS.e })
   }
 
   // Waystones: 15 and up loud, 11 to 14 a step down; ones well below the map
   // you're in hide from Very strict.
-  const gap = WAYSTONE_GAP[level] ?? 0
+  const gap = tune.waystoneGap[level] ?? 0
   if (gap > 0) {
     for (const t of lists.waystoneTiers) {
       // Tier t's map is area level 64 + t (tier 1 is 65); hide it from area
@@ -224,7 +233,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   // Gold: big piles loud, small ones hide in maps from Strict.
   out.push({ vis: 'Show', type: 'gold', tier: 'stack3', conds: ['BaseType == "Gold"', 'StackSize >= 5000'], look: LOOKS.c })
   out.push({ vis: 'Show', type: 'gold', tier: 'stack2', conds: ['BaseType == "Gold"', 'StackSize >= 1000'], look: LOOKS.e })
-  const goldFloor = GOLD_FLOOR[level] ?? 0
+  const goldFloor = tune.gold[level] ?? 0
   if (goldFloor > 0) out.push({ vis: 'Hide', type: 'gold', tier: 'exhide', conds: ['BaseType == "Gold"', `StackSize < ${goldFloor}`, inMaps], look: LOOKS.hidden })
   out.push({ vis: 'Show', type: 'gold', tier: 'any', conds: ['BaseType == "Gold"'], look: LOOKS.low })
 
@@ -239,7 +248,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   out.push({ vis: 'Show', type: 'endgame->charms', tier: 'qualitycharms', conds: ['Class == "Charms"', 'Quality >= 18'], look: LOOKS.e })
   out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'qualityflasks', conds: ['Class == "Life Flasks" "Mana Flasks"', 'Quality >= 18'], look: LOOKS.e })
   // Any quality shows too, until Very strict.
-  if (level < QUALITY_FLASK_HIDE_FROM) {
+  if (level < tune.qualityFlaskHideFrom) {
     out.push({ vis: 'Show', type: 'endgame->charms', tier: 'somequalitycharms', conds: ['Rarity Normal Magic', 'Class == "Charms"', 'Quality > 0'], look: LOOKS.plain })
     out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'somequalityflasks', conds: ['Rarity Normal Magic', 'Class == "Life Flasks" "Mana Flasks"', 'Quality > 0'], look: LOOKS.plain })
   }
@@ -252,7 +261,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
     const cls = `Class == ${q(rareGear)}`
     out.push({ vis: 'Show', type: 'decorators->rareeg', tier: 'ilvl82', conds: ['Rarity Rare', cls, 'ItemLevel >= 82'], look: LOOKS.rareTop })
     out.push({ vis: 'Show', type: 'rr->jewellery', tier: 'any', conds: ['Rarity Rare', `Class == ${q(JEWELLERY)}`], look: LOOKS.rareTop })
-    const ilvl = RARE_ILVL[level] ?? 0
+    const ilvl = tune.rareIlvl[level] ?? 0
     if (ilvl > 0) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'raresendgame', conds: ['Rarity Rare', cls, `ItemLevel < ${ilvl}`, inMaps], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'rr', tier: 'any', conds: ['Rarity Rare', cls], look: LOOKS.rare })
   }
@@ -261,8 +270,8 @@ export function ownRules2 (input: Own2Input): Rule[] {
   // levelling until the strictest levels.
   if (gearClasses.length) {
     const cls = `Class == ${q(gearClasses)}`
-    if (level >= PLAIN_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicendgame', conds: ['Rarity Normal Magic', cls, inMaps], look: LOOKS.hidden })
-    if (level >= LEVELLING_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicleveling', conds: ['Rarity Normal Magic', cls], look: LOOKS.hidden })
+    if (level >= tune.plainHideFrom) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicendgame', conds: ['Rarity Normal Magic', cls, inMaps], look: LOOKS.hidden })
+    if (level >= tune.levellingHideFrom) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicleveling', conds: ['Rarity Normal Magic', cls], look: LOOKS.hidden })
     out.push({ vis: 'Show', type: 'leveling->normalmagic', tier: 'any', conds: ['Rarity Normal Magic', cls], look: LOOKS.plain })
     // Flasks and charms are never rare in PoE 2: any left are shown plain.
     out.push({ vis: 'Show', type: 'leveling->normalmagic', tier: 'flasks', conds: ['Class == "Life Flasks" "Mana Flasks" "Charms"'], look: LOOKS.plain })
