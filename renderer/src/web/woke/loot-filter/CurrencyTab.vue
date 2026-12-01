@@ -21,7 +21,7 @@
     <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
       <button type="button" :class="$style.allFold" :aria-expanded="allOpen" :title="`All loot: every page and section, unless it has custom steps${ownCount ? ` (${ownCount} on this page do)` : ''}. Steps start at ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to ${allOpen ? 'fold' : 'open'} the step prices`" data-loot-all-open @click="allOpen = !allOpen"><i class="fas text-xs" :class="allOpen ? 'fa-chevron-down' : 'fa-chevron-right'" /> <b>All loot</b></button>
-      <StrictnessSlider :store="store" :config="config" />
+      <StrictnessSlider :store="store" :config="config" tune />
       <!-- Palette as an icon (Guy 2026-11-30); the native select sits over it, see-through. -->
       <label :class="$style.palBtn" data-goto-spot="palette" :title="`Palette: ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.name}. ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc}`">
         <i class="fas fa-palette" aria-hidden="true" />

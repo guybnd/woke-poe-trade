@@ -5,7 +5,7 @@
     @change="setLevel(Number(($event.target as HTMLInputElement).value))">
   <b :class="$style.val" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
   <!-- The tuning (Guy's picks, 2026-12-02): Standard (about NeverSink's levels, the default) or Woke tuned (Guy's). -->
-  <span :class="$style.tune" role="group" aria-label="Tuning" data-filter-tuning>
+  <span v-if="tune" :class="$style.tune" role="group" aria-label="Tuning" data-filter-tuning>
     <button v-for="t in TUNING_IDS" :key="t" type="button" :class="[$style.tuneBtn, (c.tuning ?? DEFAULT_TUNING) === t && $style.tuneOn]" :aria-pressed="(c.tuning ?? DEFAULT_TUNING) === t" :title="TUNING_TIPS[t]" @click="setTuningPick(t)">{{ TUNING_NAMES[t] }}</button>
   </span>
   <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
@@ -41,6 +41,9 @@ import type { TuningId } from './tuning'
 const props = defineProps<{
   store: LootFilterStore
   config: LootFilterWidget
+  // The tuning switch: on the Loot tab's All loot card; the Gear and Flasks
+  // tabs' rows are too narrow for it (layout audit).
+  tune?: boolean
 }>()
 
 const c = computed(() => props.config.presets.currency)
