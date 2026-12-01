@@ -146,7 +146,8 @@ async function readMarks (now: number) {
   if (!res.path) { if (fresh) marksFromLog.value = false; return }
   const base = fresh ? emptyMarks(from) : marks.value
   marks.value = trimMarks(feedMarks(base, res.lines), from)
-  if (fresh) readFrom = from
+  // Trimmed to `from`: a later, earlier `from` (another league) reads again.
+  readFrom = fresh ? from : Math.max(readFrom ?? from, from)
   marksPath = res.path
   marksFromLog.value = true
 }

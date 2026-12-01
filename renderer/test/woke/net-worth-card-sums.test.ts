@@ -77,7 +77,7 @@ describe('Net adds up', () => {
     const r = playRate(points, marks, T0, T0 + 50 * MIN, true)
     expect(r.chaos).toBe(r.rateChaos + r.hubChaos)
     expect(netTip(r, 30, 12, amount)).toBe([
-      'Net +280c = maps and play +300c + Stash in hideout -20c',
+      'Net +280c = in the per hour +300c + Stash in hideout -20c',
       'Of it, inflation (price moves on what you held) +30c, loot +250c',
       'Sold +12c isn\'t added: a sale counts when its currency reaches your stash'
     ].join('\n'))

@@ -41,7 +41,7 @@ export function playedTip (r: PlayRate, fromLog: boolean, withHub: boolean, with
   const out = [
     r.hubOnlyMs >= 60_000 && withHub ? `${span(r.hubOnlyMs)} in hideout with no map between two stash reads (its stash change is Stash in hideout)` : '',
     !withHub && r.hubMs >= 60_000 ? `${span(r.hubMs)} in hideout and town` : '',
-    !withOff && r.offMs >= 60_000 ? `${span(r.offMs)} closed or AFK` : ''
+    r.offMs - offIn >= 60_000 ? `${span(r.offMs - offIn)} closed or AFK${withOff ? ' with no map between two stash reads' : ''}` : ''
   ].filter(Boolean)
   return out.length ? `${head}\nNot in it: ${out.join(', ')}` : head
 }
@@ -51,7 +51,7 @@ export function playedTip (r: PlayRate, fromLog: boolean, withHub: boolean, with
 // in it until their currency reaches the stash.
 export function netTip (r: PlayRate, inflationChaos: number | null, soldChaos: number, amount: (chaos: number) => string): string {
   const lines = [r.hubChaos !== 0
-    ? `Net ${amount(r.chaos)} = maps and play ${amount(r.rateChaos)} + Stash in hideout ${amount(r.hubChaos)}`
+    ? `Net ${amount(r.chaos)} = in the per hour ${amount(r.rateChaos)} + Stash in hideout ${amount(r.hubChaos)}`
     : `Net ${amount(r.chaos)}: the stash's whole change in the window, maps and hideout`]
   if (inflationChaos != null) lines.push(`Of it, inflation (price moves on what you held) ${amount(inflationChaos)}, loot ${amount(r.chaos - inflationChaos)}`)
   if (soldChaos) lines.push(`Sold ${amount(soldChaos)} isn't added: a sale counts when its currency reaches your stash`)
