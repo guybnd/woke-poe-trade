@@ -37,6 +37,28 @@ why. `WOKE_DROPS_OUT=<file>.json` writes every drop's step and rule for
 review, the saved filter beside it, and the Loot tab's rows with the pile
 size each step starts at.
 
+## Strictness levels
+
+`poe1-levels.json` labels every corpus drop (at area level 83) and a
+campaign set (`renderer/test/helpers/campaign-drops.ts`: what a new player
+sees from Act 1 into yellow maps, at seven area levels) with the strictest
+level it should show at: 0 Soft .. 6 Uber plus, -1 never. Soft through
+Strict are for the campaign into yellow maps, Very strict for red maps,
+Uber and Uber plus for the high end. `now` marks an open question: where the
+filter shows it today, when that isn't `show` yet (`why` says what's
+wanted). `renderer/test/woke/filter-strictness-corpus.test.ts` builds a fresh
+profile at each level and checks each shows exactly what's labelled for it,
+and fewer than the level before.
+
+```
+cd renderer
+WOKE_LEVELS_ACCEPT=1 npx vitest run test/woke/filter-strictness-corpus.test.ts
+```
+
+writes what the filter does now into `show`, for a change that moves items
+on purpose. `WOKE_LEVELS_GEN=1` rebuilds the file from the corpus and the
+campaign set with the recommended labels (`recommend` in campaign-drops.ts).
+
 ## A new league
 
 `node scripts/gen-drop-corpus.mjs [league]` reads the app's own stash and
