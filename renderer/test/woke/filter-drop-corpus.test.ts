@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { computed, reactive, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
+import type { UniqueRule } from '@/web/woke/loot-filter/economy'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
@@ -60,7 +61,7 @@ vi.mock('@/web/woke/loot-filter/prices', async () => {
   const onBase = random.randomDropsOnBase(drops)
   const boss = random.bossDrop(drops)
   return {
-    useFilterPrices: (rule: () => 'max' | 'min' | 'avg', notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) => ({
+    useFilterPrices: (rule: () => UniqueRule, notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) => ({
       lookup: computed(() => economy.priceLookup(p.items, onBase, rule())),
       lootLookup: computed(() => economy.dropLookup(p.items, onBase, tiers, new Set(notAvg()), uniquesOnBase, boss, new Set(bossIn()))),
       safety: computed(() => economy.safetyLookup(p.items, onBase)),
