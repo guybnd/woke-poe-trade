@@ -109,8 +109,13 @@ export function useLeagueStart2 (league: () => string | null, offIn: () => strin
   watch(() => [league(), pricesAt()] as const, ([l]) => {
     if (l && settledIn.value !== l && daysSettled(days(l))) settledIn.value = l
   }, { immediate: true })
+  // The same object while nothing changes, so a clock tick rebuilds nothing.
+  let last: LeagueStart | null = null
   return computed(() => {
     const l = league()
-    return leagueStartMode2({ league: l, startedAt: poe2LeagueStart(l), settled: !!l && settledIn.value === l, offIn: offIn(), now: clock.value })
+    const next = leagueStartMode2({ league: l, startedAt: poe2LeagueStart(l), settled: !!l && settledIn.value === l, offIn: offIn(), now: clock.value })
+    if (next && last && next.cap === last.cap && next.until === last.until) return last
+    last = next
+    return next
   })
 }

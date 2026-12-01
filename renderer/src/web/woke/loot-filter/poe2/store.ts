@@ -286,7 +286,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
 
   function visWith (step: Step2, vis: Vis2 | null): Poe2LootState['vis'] {
     const key = stepKey(step.type, step.tier)
-    const nsVis = source.value?.blocks.find(b => b.type === step.type && b.tier === step.tier && !b.disabled)?.visibility
+    // NeverSink's answer as the file has it now: league start mode's shown
+    // steps count as shown, so hiding one keeps your Hide.
+    const nsVis = withStart({})[key] ?? source.value?.blocks.find(b => b.type === step.type && b.tier === step.tier && !b.disabled)?.visibility
     // Back to NeverSink's own answer: no change kept.
     const next = Object.fromEntries(Object.entries(state().vis).filter(([k]) => k !== key))
     if (vis != null && vis !== nsVis) next[key] = vis
@@ -354,10 +356,12 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // waits for a press, as the tier ladder's).
   watch(() => leagueStart.value?.cap ?? -1, (now, was) => {
     if (now === was) return
+    // A Strictness, style or change of yours not saved yet stays unsaved.
+    const mine = nsUnsaved.value || dirty.value
     nsUnsaved.value = true
     if (!source.value) return
     load().then(() => {
-      if (state().savedSig != null && !dirty.value && !buildPending() && !error.value) return save()
+      if (!mine && state().savedSig != null && !buildPending() && !error.value) return save()
     }).catch(() => {})
   })
 
@@ -383,7 +387,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     const tier = Math.max(...recentMaps.value) - TIER_1_LEVEL + 1
     setLevel(target, { save: true }).then(() => {
       if (s.ns.level !== target) return
-      toast(`Loot filter: ${LEVEL_NAMES[target]}, for tier ${tier} waystones.${pendingReload.value && !newFile.value ? ' Reload now to use it.' : ''}`, {
+      const capped = fileLevel() !== target ? ` (${LEVEL_NAMES[fileLevel()]} until league start ends)` : ''
+      toast(`Loot filter: ${LEVEL_NAMES[target]}${capped}, for tier ${tier} waystones.${pendingReload.value && !newFile.value ? ' Reload now to use it.' : ''}`, {
         undo: () => { s.auto.paused = true; setLevel(before, { save: true }).catch(() => {}) }
       })
     }).catch(() => {})

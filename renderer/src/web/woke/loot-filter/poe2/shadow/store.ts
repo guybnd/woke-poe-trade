@@ -68,6 +68,8 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
   const leagues = useLeagues()
   const savedHold = shallowRef<StepHold2 | null>(null)
   const holdRead = ref(false)
+  // Holds are kept only once our filter has been used (a judge or sweep).
+  const holdUsed = ref(false)
   hostRequest('doc-get-strict', { ...STEP_HOLD2_DOC }).then((f) => { savedHold.value = normalizeHold2(f); holdRead.value = true }).catch(() => {})
   // A day passing releases holds even with no new prices.
   const clock = ref(Date.now())
@@ -93,15 +95,24 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
   })
   // Saved when the holds change (once a minute at most).
   let holdTimer: ReturnType<typeof setTimeout> | undefined
-  watch(() => held.value?.next, (next) => {
-    if (!next || sameHold2(next, savedHold.value)) return
+  let pending: StepHold2 | null = null
+  function writeHold () {
     clearTimeout(holdTimer)
-    holdTimer = setTimeout(() => {
-      savedHold.value = next
-      hostRequest('doc-put', { ...STEP_HOLD2_DOC, value: toRaw(next) }).catch(() => {})
-    }, 60_000)
+    holdTimer = undefined
+    const next = pending
+    pending = null
+    if (!next) return
+    savedHold.value = next
+    hostRequest('doc-put', { ...STEP_HOLD2_DOC, value: toRaw(next) }).catch(() => {})
+  }
+  watch(() => holdUsed.value ? held.value?.next : null, (next) => {
+    if (!next || sameHold2(next, savedHold.value)) return
+    pending = next
+    clearTimeout(holdTimer)
+    holdTimer = setTimeout(writeHold, 60_000)
   })
-  onUnmounted(() => { clearTimeout(holdTimer) })
+  // Quitting inside the minute still keeps them.
+  onUnmounted(writeHold)
   const heldPrice = (name: string) => held.value?.price.get(name) ?? priceOf(name)
 
   // Ours at your strictness: rebuilt when the level or prices change.
@@ -114,6 +125,7 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
   const doc = computed<FilterDoc | null>(() => source.value ? applyEdits2(source.value, state()) : null)
 
   function judge (facts: ItemFacts2): Verdict2 | null {
+    holdUsed.value = true
     const a = main.doc.value
     const b = doc.value
     if (!a || !b) return null
@@ -145,6 +157,7 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
 
   function runSweep (): void {
     wanted = true
+    holdUsed.value = true
     const a = main.doc.value
     const b = doc.value
     const l = readLists()
