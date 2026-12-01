@@ -32,6 +32,10 @@ describe('net worth inflation', () => {
     // Chaos held: worth fewer divines now. 1000c before is 1100c in today's divines.
     const chaos = [pt(1, 1000, null), pt(2, 1000, 0, { divine: 110 })]
     expect(inflationByRead(chaos).get(2)).toBeCloseTo(-100)
+    // A divine that goes up and back: the moves add to 0.
+    const trip = [pt(1, 1000, null), pt(2, 1000, 0, { divine: 150 }), pt(3, 1000, 0, { divine: 100 })]
+    const t = inflationByRead(trip)
+    expect(t.get(2)! + t.get(3)!).toBeCloseTo(0)
     // No divine price on a read, or a bad jump past 2x: plain chaos.
     expect(inflationByRead([pt(1, 1000, null, { divine: null }), pt(2, 1100, 0, { divine: 110 })]).get(2)).toBe(100)
     expect(inflationByRead([pt(1, 1000, null), pt(2, 1100, 0, { divine: 300 })]).get(2)).toBe(100)
