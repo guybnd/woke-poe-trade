@@ -46,7 +46,7 @@ describe('PoE 2 build rules', () => {
     expect(WEAPON_CLASSES2).not.toContain('Claws')
   })
 
-  it('flails, daggers, axes and swords count as the build's weapon', () => {
+  it("flails, daggers, axes and swords count as the build's weapon", () => {
     expect(weaponClassesOf2(['Great Flail', 'Arcane Dirk', 'Broadsword', 'Arched Greataxe'])).toEqual(['Flails', 'Daggers', 'One Hand Swords', 'Two Hand Axes'])
   })
 
@@ -58,6 +58,12 @@ describe('PoE 2 build rules', () => {
     expect(bow.visibility).toBe('Hide')
     const flail = matchItem2(doc, { ...item('poe2/RareFlail.txt', 30), rarity: 'Magic' as const })
     expect(flail.final?.block.tier).not.toBe('otherweapons')
+  })
+
+  it('a wand build hides a real PoE 2 magic flail while levelling', () => {
+    const flail = matchItem2(withBuild({ uniques: false, bases: false, hideWeapons: true }), { ...item('poe2/RareFlail.txt', 30), rarity: 'Magic' as const })
+    expect(flail.final?.block.tier).toBe('otherweapons')
+    expect(flail.visibility).toBe('Hide')
   })
 
   it('a dagger build gets the rule, and never writes a class the game may not have', () => {
