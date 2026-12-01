@@ -2055,23 +2055,43 @@ export const PLAIN_MAP_STEPS: ReadonlyArray<{ from: number, to?: number, step: C
 export function withPlainMapFloor (x: CurrencyCompiled, it: CurrencyItem, cfg: CurrencySettings): CurrencyCompiled {
   const e = cfg.items[it.name]
   if (e?.step != null || e?.look || forcedHidden(it, cfg)) return x
-  const out: FilterBlock[] = []
+  const stepOf = (b: FilterBlock) => b.visibility === 'Show' && b.tier !== 'faint' ? Number(/^s([1-5])$/.exec(b.tier ?? '')?.[1] ?? 0) : 0
+  // Shown rules with the same conditions: the loudest is the one that
+  // matches (they go loudest first), so a quieter twin (a guess's "under
+  // the line" rule) is dead weight and goes.
+  const top = new Map<string, FilterBlock>()
   for (const b of x.blocks) {
-    const s = Number(/^s([1-3])$/.exec(b.tier ?? '')?.[1] ?? 0)
-    if (b.visibility === 'Show' && s > 0) {
+    if (!stepOf(b)) continue
+    const k = JSON.stringify(b.conditions)
+    const was = top.get(k)
+    if (!was || stepOf(b) > stepOf(was)) top.set(k, b)
+  }
+  const keep = new Set(top.values())
+  const out: FilterBlock[] = []
+  const added: FilterBlock[] = []
+  for (const b of x.blocks) {
+    const s = stepOf(b)
+    if (s && !keep.has(b)) continue
+    if (s > 0 && s < 4) {
+      // The tiers the rule names, when it names them: no copy for a band it can't reach.
+      const named = (b.conditions.find(x => x.key === 'BaseType')?.values ?? []).map(v => Number(/^Map \(Tier (\d+)\)$/.exec(v)?.[1])).filter(t => t > 0)
       for (const f of PLAIN_MAP_STEPS) {
         const from = Math.max(f.from, cfg.mapFrom > 1 ? cfg.mapFrom : 1)
         if (s >= f.step || (f.to != null && from >= f.to)) continue
+        if (named.length && !named.some(t => t >= from && (f.to == null || t < f.to))) continue
         const tiers = [c('MapTier', '>=', [from]), ...(f.to != null ? [c('MapTier', '<', [f.to])] : [])]
-        out.push(block(f.step, [...b.conditions, ...tiers], `${it.cat}, as a plain tier ${f.from}+ map`, currencyLook(f.step, it.cat, cfg), it.cat))
+        const copy = block(f.step, [...b.conditions, ...tiers], `${it.cat}, as a plain tier ${f.from}+ map`, currencyLook(f.step, it.cat, cfg), it.cat)
+        out.push(copy)
+        added.push(copy)
       }
     }
     out.push(b)
   }
-  if (out.length === x.blocks.length) return x
-  const added = out.filter(b => !x.blocks.includes(b))
-  return { ...x, blocks: out, chars: x.chars + added.reduce((n, b) => n + 160 + b.conditions.reduce((m, k) => m + k.key.length + 12 + k.values.reduce((j, v) => j + v.length + 3, 0), 0), 0) }
+  if (!added.length && out.length === x.blocks.length) return x
+  const dropped = x.blocks.filter(b => !out.includes(b))
+  return { ...x, blocks: out, chars: x.chars + charsOf(added) - charsOf(dropped) }
 }
+const charsOf = (blocks: FilterBlock[]) => blocks.reduce((n, b) => n + 160 + b.conditions.reduce((m, k) => m + k.key.length + 12 + k.values.reduce((j, v) => j + v.length + 3, 0), 0), 0)
 
 function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null

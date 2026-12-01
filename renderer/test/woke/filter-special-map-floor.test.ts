@@ -42,6 +42,11 @@ describe('special maps under their tier\'s plain look', () => {
     expect(withPlainMapFloor(own, item, c)).toBe(own)
   })
 
+  it('drops a quieter twin with the same conditions (it never matched), so the filter stays as small', () => {
+    const out = withPlainMapFloor(compiled(rule('s2'), rule('s1')), item, defaultCurrency())
+    expect(out.blocks.map(b => b.tier)).toEqual(['s4', 's3', 's2'])
+  })
+
   it('never shows tiers the map slider hides', () => {
     const c = defaultCurrency()
     c.mapFrom = 14
