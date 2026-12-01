@@ -9,7 +9,7 @@
 // `fakeApp` is the app's main process running on the fake game
 // (fake-host/app.ts): hotkeys, Client.txt, screenshots, saved settings.
 // `overlay` is the overlay page in Chromium, booted with a given config.
-import { NEWS } from '../../renderer/src/web/woke/tab-bar/news'
+import { ALL_NEWS as NEWS } from './news-all'
 import { test as base, expect } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import fs from 'fs'

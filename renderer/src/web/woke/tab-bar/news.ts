@@ -127,6 +127,21 @@ export const NEWS: NewsItem[] = [
   { id: 'net-worth-listed', since: '1.330.18', wmType: 'woke-net-worth', name: 'Net worth', goto: 'listed', note: 'New: a Listed tab: what you have up at Faustus, unsold, and for how long' }
 ]
 
+// New lines go in their own file, news/<branch>.ts (export default [ ...lines ]),
+// so two pull requests never edit the same lines of this file and merging one
+// doesn't put the other in conflict. They come first, newest release first.
+// news-files.ts gathers them (import.meta.glob, so the app's main.ts and the
+// unit tests' setup import it; it stays out of this file, which node-side e2e
+// code imports too, and testing/e2e/news-all.ts reads the folder there).
+export function newsFromFiles (mods: Record<string, { default: NewsItem[] }>): NewsItem[] {
+  const ver = (s: string) => s.split('.').map(n => n.padStart(6, '0')).join('.')
+  return Object.keys(mods).sort()
+    .flatMap(k => mods[k].default)
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => ver(b.n.since).localeCompare(ver(a.n.since)) || a.i - b.i)
+    .map(x => x.n)
+}
+
 // A line shows for the release it ships in and the next one, then expires.
 // A new league (major.LEAGUE.patch) restarts the count, so the league's first
 // release still shows the old league's last lines and its .1 drops them. A
