@@ -1188,10 +1188,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         stepTs: stepTsNow(),
         level: baseLevel ?? cfg().neversink.level,
         // The prices it's built from: none in the snapshot keeps the last stamp.
-        pricesAt: prices.lookup.value ? prices.updatedAt.value : null,
+        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null,
         // The league it's for, prices or not: a save after switching league is
         // that league's file now.
-        pricesLeague: (prices.lookup.value ? prices.league.value : null) ?? prices.currentLeague.value ?? null
+        pricesLeague: (prices.lookup.value ? prices.league?.value : null) ?? prices.currentLeague.value ?? null
       }
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
@@ -1282,13 +1282,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       await installPackSounds(customSoundsIn(out), cfg().folder).catch(() => {})
       const name = noAppName(outputName(cfg()))
       const at = Date.now()
-      const league = prices.league.value ?? prices.currentLeague.value ?? null
+      const league = prices.league?.value ?? prices.currentLeague.value ?? null
       const head = noAppHeader({
         at,
         league,
         level: level != null ? LEVEL_NAMES[level] : 'Your filter as it is',
         from: level != null && level !== from ? LEVEL_NAMES[from] : null,
-        pricesAt: prices.lookup.value ? prices.updatedAt.value : null
+        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null
       })
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
       cfg().noApp = { name, at, level: level ?? from, league }
