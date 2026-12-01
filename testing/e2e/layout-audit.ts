@@ -119,7 +119,9 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
     const frame = frameOf(el)
     const issue: LayoutIssue = {
       rule,
-      widget: el.closest('[id^="widget-"]')?.id ?? null,
+      // The widget's type when the page names it (a widget opened mid-test
+      // isn't in the booted config), else its id for the harness to map.
+      widget: ((w: Element | null) => w?.getAttribute('data-wm-type') || w?.id || null)(el.closest('[id^="widget-"]')),
       where,
       text,
       detail,
