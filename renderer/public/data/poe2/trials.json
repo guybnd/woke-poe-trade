@@ -1,0 +1,995 @@
+{
+ "source": "poe2db.tw/us/The_Trial_of_Chaos (Modifiers) and /Trial_of_the_Sekhemas (Affliction), read by scripts/build-poe2-trials.mjs",
+ "fetched": "2026-12-01",
+ "chaos": [
+  {
+   "name": "Reduced Recovery",
+   "family": "Reduced Recovery",
+   "tier": 1,
+   "text": "20% reduced Life, Mana, and Energy Shield Recovery Rate"
+  },
+  {
+   "name": "Reduced Recovery II",
+   "family": "Reduced Recovery",
+   "tier": 2,
+   "text": "35% reduced Life, Mana, and Energy Shield Recovery Rate"
+  },
+  {
+   "name": "Reduced Recovery III",
+   "family": "Reduced Recovery",
+   "tier": 3,
+   "text": "50% reduced Life, Mana, and Energy Shield Recovery Rate"
+  },
+  {
+   "name": "Reduced Recovery IV",
+   "family": "Reduced Recovery",
+   "tier": 4,
+   "text": "65% reduced Life, Mana, and Energy Shield Recovery Rate"
+  },
+  {
+   "name": "Reduced Recovery V",
+   "family": "Reduced Recovery",
+   "tier": 5,
+   "text": "80% reduced Life, Mana, and Energy Shield Recovery Rate"
+  },
+  {
+   "name": "Lessened Reach",
+   "family": "Lessened Reach",
+   "tier": 1,
+   "text": "20% less Area of Effect and Projectile Speed"
+  },
+  {
+   "name": "Lessened Reach II",
+   "family": "Lessened Reach",
+   "tier": 2,
+   "text": "35% less Area of Effect and Projectile Speed"
+  },
+  {
+   "name": "Lessened Reach III",
+   "family": "Lessened Reach",
+   "tier": 3,
+   "text": "50% less Area of Effect and Projectile Speed"
+  },
+  {
+   "name": "Lessened Reach IV",
+   "family": "Lessened Reach",
+   "tier": 4,
+   "text": "65% less Area of Effect and Projectile Speed"
+  },
+  {
+   "name": "Lessened Reach V",
+   "family": "Lessened Reach",
+   "tier": 5,
+   "text": "80% less Area of Effect and Projectile Speed"
+  },
+  {
+   "name": "Time Paradox",
+   "family": "Time Paradox",
+   "tier": 1,
+   "text": "Buffs on you expire 50% faster and Debuffs on you expire 25% slower"
+  },
+  {
+   "name": "Time Paradox II",
+   "family": "Time Paradox",
+   "tier": 3,
+   "text": "Buffs on you expire 100% faster and Debuffs on you expire 50% slower"
+  },
+  {
+   "name": "Time Paradox III",
+   "family": "Time Paradox",
+   "tier": 5,
+   "text": "Buffs on you expire 200% faster and Debuffs on you expire 100% slower"
+  },
+  {
+   "name": "Damaged Defences",
+   "family": "Damaged Defences",
+   "tier": 1,
+   "text": "20% less Armour, Evasion and Energy Shield"
+  },
+  {
+   "name": "Damaged Defences II",
+   "family": "Damaged Defences",
+   "tier": 2,
+   "text": "35% less Armour, Evasion and Energy Shield"
+  },
+  {
+   "name": "Damaged Defences III",
+   "family": "Damaged Defences",
+   "tier": 3,
+   "text": "50% less Armour, Evasion and Energy Shield"
+  },
+  {
+   "name": "Damaged Defences IV",
+   "family": "Damaged Defences",
+   "tier": 4,
+   "text": "65% less Armour, Evasion and Energy Shield"
+  },
+  {
+   "name": "Damaged Defences V",
+   "family": "Damaged Defences",
+   "tier": 5,
+   "text": "80% less Armour, Evasion and Energy Shield"
+  },
+  {
+   "name": "Reduced Resistances",
+   "family": "Reduced Resistances",
+   "tier": 1,
+   "text": "-15% to Elemental Resistances"
+  },
+  {
+   "name": "Reduced Resistances II",
+   "family": "Reduced Resistances",
+   "tier": 2,
+   "text": "-25% to Elemental Resistances"
+  },
+  {
+   "name": "Reduced Resistances III",
+   "family": "Reduced Resistances",
+   "tier": 3,
+   "text": "-35% to Elemental Resistances and -5% to Maximum Elemental Resistances"
+  },
+  {
+   "name": "Reduced Resistances IV",
+   "family": "Reduced Resistances",
+   "tier": 4,
+   "text": "-45% to Elemental Resistances and -10% to Maximum Elemental Resistances"
+  },
+  {
+   "name": "Reduced Resistances V",
+   "family": "Reduced Resistances",
+   "tier": 5,
+   "text": "-55% to Elemental Resistances and -15% to Maximum Elemental Resistances"
+  },
+  {
+   "name": "Drought",
+   "family": "Drought",
+   "tier": 1,
+   "text": "Monsters grant 20% reduced Flask and Charm Charges on death"
+  },
+  {
+   "name": "Drought II",
+   "family": "Drought",
+   "tier": 2,
+   "text": "Monsters grant 40% reduced Flask and Charm Charges on death"
+  },
+  {
+   "name": "Drought III",
+   "family": "Drought",
+   "tier": 3,
+   "text": "Monsters grant 60% reduced Flask and Charm Charges on death"
+  },
+  {
+   "name": "Drought IV",
+   "family": "Drought",
+   "tier": 4,
+   "text": "Monsters grant 80% reduced Flask and Charm Charges on death"
+  },
+  {
+   "name": "Drought V",
+   "family": "Drought",
+   "tier": 5,
+   "text": "Monsters grant no Flask and Charm Charges on death"
+  },
+  {
+   "name": "Escalating Damage Taken",
+   "family": "Escalating Damage Taken",
+   "tier": 1,
+   "text": "In each encounter room, damage taken will increase by 1% every 2.5 seconds, up to 50%"
+  },
+  {
+   "name": "Escalating Damage Taken II",
+   "family": "Escalating Damage Taken",
+   "tier": 3,
+   "text": "In each encounter room, damage taken will increase by 1% every 1.75 seconds, up to 50%"
+  },
+  {
+   "name": "Escalating Damage Taken III",
+   "family": "Escalating Damage Taken",
+   "tier": 5,
+   "text": "In each encounter room, damage taken will increase by 1% every second, up to 50%"
+  },
+  {
+   "name": "Monster Speed",
+   "family": "Monster Speed",
+   "tier": 1,
+   "text": "Monsters gain 10% increased Skill Speed and Movement Speed"
+  },
+  {
+   "name": "Monster Speed II",
+   "family": "Monster Speed",
+   "tier": 3,
+   "text": "Monsters gain 15% increased Skill Speed and Movement Speed"
+  },
+  {
+   "name": "Monster Speed III",
+   "family": "Monster Speed",
+   "tier": 5,
+   "text": "Monsters gain 20% increased Skill Speed and Movement Speed"
+  },
+  {
+   "name": "Prismatic Monsters",
+   "family": "Prismatic Monsters",
+   "tier": 1,
+   "text": "Monsters gain 10% of Damage as Extra Damage of a random Element"
+  },
+  {
+   "name": "Prismatic Monsters II",
+   "family": "Prismatic Monsters",
+   "tier": 2,
+   "text": "Monsters gain 15% of Damage as Extra Damage of a random Element"
+  },
+  {
+   "name": "Prismatic Monsters III",
+   "family": "Prismatic Monsters",
+   "tier": 3,
+   "text": "Monsters gain 20% of Damage as Extra Damage of a random Element"
+  },
+  {
+   "name": "Prismatic Monsters IV",
+   "family": "Prismatic Monsters",
+   "tier": 4,
+   "text": "Monsters gain 25% of Damage as Extra Damage of a random Element"
+  },
+  {
+   "name": "Prismatic Monsters V",
+   "family": "Prismatic Monsters",
+   "tier": 5,
+   "text": "Monsters gain 30% of Damage as Extra Damage of a random Element"
+  },
+  {
+   "name": "Chaotic Monsters",
+   "family": "Chaotic Monsters",
+   "tier": 1,
+   "text": "Monsters gain 5% of Damage as Extra Chaos Damage"
+  },
+  {
+   "name": "Chaotic Monsters II",
+   "family": "Chaotic Monsters",
+   "tier": 2,
+   "text": "Monsters gain 11% of Damage as Extra Chaos Damage"
+  },
+  {
+   "name": "Chaotic Monsters III",
+   "family": "Chaotic Monsters",
+   "tier": 3,
+   "text": "Monsters gain 17% of Damage as Extra Chaos Damage"
+  },
+  {
+   "name": "Chaotic Monsters IV",
+   "family": "Chaotic Monsters",
+   "tier": 4,
+   "text": "Monsters gain 23% of Damage as Extra Chaos Damage"
+  },
+  {
+   "name": "Chaotic Monsters V",
+   "family": "Chaotic Monsters",
+   "tier": 5,
+   "text": "Monsters gain 29% of Damage as Extra Chaos Damage"
+  },
+  {
+   "name": "Deadly Monsters",
+   "family": "Deadly Monsters",
+   "tier": 1,
+   "text": "Monsters have 100% increased Critical Hit Chance"
+  },
+  {
+   "name": "Deadly Monsters II",
+   "family": "Deadly Monsters",
+   "tier": 2,
+   "text": "Monsters have 200% increased Critical Hit Chance"
+  },
+  {
+   "name": "Deadly Monsters III",
+   "family": "Deadly Monsters",
+   "tier": 3,
+   "text": "Monsters have 300% increased Critical Hit Chance"
+  },
+  {
+   "name": "Deadly Monsters IV",
+   "family": "Deadly Monsters",
+   "tier": 4,
+   "text": "Monsters have 400% increased Critical Hit Chance"
+  },
+  {
+   "name": "Deadly Monsters V",
+   "family": "Deadly Monsters",
+   "tier": 5,
+   "text": "Monsters have 500% increased Critical Hit Chance"
+  },
+  {
+   "name": "Toxic Monsters",
+   "family": "Toxic Monsters",
+   "tier": 1,
+   "text": "Monsters have 10% chance to inflict Bleed or Poison"
+  },
+  {
+   "name": "Toxic Monsters II",
+   "family": "Toxic Monsters",
+   "tier": 2,
+   "text": "Monsters have 20% chance to inflict Bleed or Poison"
+  },
+  {
+   "name": "Toxic Monsters III",
+   "family": "Toxic Monsters",
+   "tier": 3,
+   "text": "Monsters have 30% chance to inflict Bleed or Poison"
+  },
+  {
+   "name": "Toxic Monsters IV",
+   "family": "Toxic Monsters",
+   "tier": 4,
+   "text": "Monsters have 40% chance to inflict Bleed or Poison"
+  },
+  {
+   "name": "Toxic Monsters V",
+   "family": "Toxic Monsters",
+   "tier": 5,
+   "text": "Monsters have 50% chance to inflict Bleed or Poison"
+  },
+  {
+   "name": "Resistant Monsters",
+   "family": "Resistant Monsters",
+   "tier": 1,
+   "text": "Monsters have +10% to all Resistances"
+  },
+  {
+   "name": "Resistant Monsters II",
+   "family": "Resistant Monsters",
+   "tier": 2,
+   "text": "Monsters have +20% to all Resistances"
+  },
+  {
+   "name": "Resistant Monsters III",
+   "family": "Resistant Monsters",
+   "tier": 3,
+   "text": "Monsters have +30% to all Resistances"
+  },
+  {
+   "name": "Resistant Monsters IV",
+   "family": "Resistant Monsters",
+   "tier": 4,
+   "text": "Monsters have +40% to all Resistances"
+  },
+  {
+   "name": "Resistant Monsters V",
+   "family": "Resistant Monsters",
+   "tier": 5,
+   "text": "Monsters have +50% to all Resistances"
+  },
+  {
+   "name": "Unstoppable Monsters",
+   "family": "Unstoppable Monsters",
+   "tier": 1,
+   "text": "Monsters have 30% reduced Slowing Potency of Debuffs on them and 30% increased Stun Threshold"
+  },
+  {
+   "name": "Unstoppable Monsters II",
+   "family": "Unstoppable Monsters",
+   "tier": 3,
+   "text": "Monsters have 50% reduced Slowing Potency of Debuffs on them and 50% increased Stun Threshold"
+  },
+  {
+   "name": "Unstoppable Monsters III",
+   "family": "Unstoppable Monsters",
+   "tier": 5,
+   "text": "Monsters have 75% reduced Slowing Potency of Debuffs on them and 75% increased Stun Threshold"
+  },
+  {
+   "name": "Shielding Monsters",
+   "family": "Shielding Monsters",
+   "tier": 1,
+   "text": "Monsters gain 10% of maximum Life as Extra maximum Energy Shield"
+  },
+  {
+   "name": "Shielding Monsters II",
+   "family": "Shielding Monsters",
+   "tier": 2,
+   "text": "Monsters gain 20% of maximum Life as Extra maximum Energy Shield"
+  },
+  {
+   "name": "Shielding Monsters III",
+   "family": "Shielding Monsters",
+   "tier": 3,
+   "text": "Monsters gain 30% of maximum Life as Extra maximum Energy Shield"
+  },
+  {
+   "name": "Shielding Monsters IV",
+   "family": "Shielding Monsters",
+   "tier": 4,
+   "text": "Monsters gain 40% of maximum Life as Extra maximum Energy Shield"
+  },
+  {
+   "name": "Shielding Monsters V",
+   "family": "Shielding Monsters",
+   "tier": 5,
+   "text": "Monsters gain 50% of maximum Life as Extra maximum Energy Shield"
+  },
+  {
+   "name": "Volatile Fiends",
+   "family": "Volatile Fiends",
+   "tier": 1,
+   "text": "Monsters have a 10% chance to release deadly Volatiles on death. Rare monsters leave larger ones"
+  },
+  {
+   "name": "Volatile Fiends II",
+   "family": "Volatile Fiends",
+   "tier": 2,
+   "text": "Monsters have a 20% chance to release deadly Volatiles on death. Rare monsters leave larger ones"
+  },
+  {
+   "name": "Volatile Fiends III",
+   "family": "Volatile Fiends",
+   "tier": 3,
+   "text": "Monsters have a 30% chance to release deadly Volatiles on death. Rare monsters leave larger ones"
+  },
+  {
+   "name": "Volatile Fiends IV",
+   "family": "Volatile Fiends",
+   "tier": 4,
+   "text": "Monsters have a 40% chance to release deadly Volatiles on death. Rare monsters leave larger ones"
+  },
+  {
+   "name": "Volatile Fiends V",
+   "family": "Volatile Fiends",
+   "tier": 5,
+   "text": "Monsters have a 50% chance to release deadly Volatiles on death. Rare monsters leave larger ones"
+  },
+  {
+   "name": "Enraged Bosses",
+   "family": "Enraged Bosses",
+   "tier": 1,
+   "text": "Bosses have 30% increased Toughness and 10% increased Damage"
+  },
+  {
+   "name": "Enraged Bosses II",
+   "family": "Enraged Bosses",
+   "tier": 3,
+   "text": "Bosses have 60% increased Toughness and 20% increased Damage"
+  },
+  {
+   "name": "Enraged Bosses III",
+   "family": "Enraged Bosses",
+   "tier": 5,
+   "text": "Bosses have 100% increased Toughness and 30% increased Damage"
+  },
+  {
+   "name": "Lethal Rare Monsters",
+   "family": "Lethal Rare Monsters",
+   "tier": 1,
+   "text": "30% increased Rare Monsters"
+  },
+  {
+   "name": "Lethal Rare Monsters",
+   "family": "Lethal Rare Monsters",
+   "tier": 3,
+   "text": "60% increased Rare Monsters"
+  },
+  {
+   "name": "Lethal Rare Monsters",
+   "family": "Lethal Rare Monsters",
+   "tier": 5,
+   "text": "Rare Monsters have an additional Modifier\n100% increased Rare Monsters"
+  },
+  {
+   "name": "Stormcaller Runes",
+   "family": "Stormcaller Runes",
+   "tier": 1,
+   "text": "Runes will appear that will call deadly Lightning storms if you remain in them"
+  },
+  {
+   "name": "Stormcaller Runes II",
+   "family": "Stormcaller Runes",
+   "tier": 3,
+   "text": "Large runes will appear that will call deadly Lightning storms if you remain in them"
+  },
+  {
+   "name": "Stormcaller Runes III",
+   "family": "Stormcaller Runes",
+   "tier": 5,
+   "text": "Many large runes will appear that will call deadly Lightning storms if you remain in them"
+  },
+  {
+   "name": "Impending Doom",
+   "family": "Impending Doom",
+   "tier": 1,
+   "text": "Rings of Doom appear on the ground which grow over time, exploding for Physical damage once they reach a maximum area"
+  },
+  {
+   "name": "Impending Doom II",
+   "family": "Impending Doom",
+   "tier": 2,
+   "text": "Rings and circles of Doom appear on the ground which grow over time, exploding for Physical damage once they reach a maximum area"
+  },
+  {
+   "name": "Blood Globules",
+   "family": "Blood Globules",
+   "tier": 1,
+   "text": "Globules of blood manifest nearby, tracking you. When above you they will fall, dealing Physical damage"
+  },
+  {
+   "name": "Blood Globules II",
+   "family": "Blood Globules",
+   "tier": 2,
+   "text": "Globules of blood manifest nearby, tracking you. When above you they will fall, dealing Physical damage and creating damaging blood ground"
+  },
+  {
+   "name": "Vaal Omnitect",
+   "family": "Vaal Omnitect",
+   "tier": 1,
+   "text": "An ancient Vaal machination will deploy attacks against nearby intruders"
+  },
+  {
+   "name": "Vaal Omnitect II",
+   "family": "Vaal Omnitect",
+   "tier": 3,
+   "text": "An ancient Vaal machination will deploy an array of attacks against nearby intruders"
+  },
+  {
+   "name": "Vaal Omnitect III",
+   "family": "Vaal Omnitect",
+   "tier": 5,
+   "text": "An ancient Vaal machination will deploy a powerful array of attacks against nearby intruders"
+  },
+  {
+   "name": "Pyramid Beams",
+   "family": "Pyramid Beams",
+   "tier": 1,
+   "text": "Pyramid objects appear, projecting four rotating lasers that inflict Corrupted Blood on Hit"
+  },
+  {
+   "name": "Pyramid Beams II",
+   "family": "Pyramid Beams",
+   "tier": 2,
+   "text": "Pyramid objects appear, projecting four fast rotating lasers that inflict Corrupted Blood on Hit"
+  },
+  {
+   "name": "Petrification Statues",
+   "family": "Petrification Statues",
+   "tier": 1,
+   "text": "Challenge area contains several statues that Petrify you if you stand within their gaze for a duration"
+  },
+  {
+   "name": "Petrification Statues II",
+   "family": "Petrification Statues",
+   "tier": 3,
+   "text": "Challenge area contains several statues that Petrify you if you stand within their gaze for a duration"
+  },
+  {
+   "name": "Petrification Statues III",
+   "family": "Petrification Statues",
+   "tier": 5,
+   "text": "Challenge area contains several statues that Petrify you if you stand within their gaze for a duration"
+  },
+  {
+   "name": "Stalking Shade",
+   "family": "Stalking Shade",
+   "tier": 1,
+   "text": "An invulnerable shade stalks you, inflicting Ruin with its hits, it gains additional skills at higher tiers"
+  },
+  {
+   "name": "Stalking Shade II",
+   "family": "Stalking Shade",
+   "tier": 2,
+   "text": "An invulnerable shade stalks you, inflicting Ruin with its hits, it gains additional skills at higher tiers"
+  },
+  {
+   "name": "Stalking Shade III",
+   "family": "Stalking Shade",
+   "tier": 3,
+   "text": "An invulnerable shade stalks you, inflicting Ruin with its hits, it gains additional skills at higher tiers"
+  },
+  {
+   "name": "Burning Turrets",
+   "family": "Burning Turrets",
+   "tier": 1,
+   "text": "Challenge area contains Fire turrets that will periodically fire Projectiles ahead"
+  },
+  {
+   "name": "Burning Turrets II",
+   "family": "Burning Turrets",
+   "tier": 3,
+   "text": "Challenge area contains more Fire turrets that will periodically fire Projectiles ahead"
+  },
+  {
+   "name": "Burning Turrets III",
+   "family": "Burning Turrets",
+   "tier": 5,
+   "text": "Challenge area contains even more Fire turrets that will periodically fire Projectiles ahead"
+  },
+  {
+   "name": "Shocking Turrets",
+   "family": "Shocking Turrets",
+   "tier": 1,
+   "text": "Challenge area contains Lightning turrets that will periodically fire Projectiles ahead"
+  },
+  {
+   "name": "Shocking Turrets II",
+   "family": "Shocking Turrets",
+   "tier": 3,
+   "text": "Challenge area contains more Lightning turrets that will periodically fire Projectiles ahead"
+  },
+  {
+   "name": "Shocking Turrets III",
+   "family": "Shocking Turrets",
+   "tier": 5,
+   "text": "Challenge area contains even more Lightning turrets that will periodically fire Projectiles ahead"
+  },
+  {
+   "name": "Temple Traps",
+   "family": "Temple Traps",
+   "tier": 1,
+   "text": "Challenge area contains spikes that deal Physical damage to those who step on them"
+  },
+  {
+   "name": "Temple Traps II",
+   "family": "Temple Traps",
+   "tier": 2,
+   "text": "Challenge area contains many spikes that deal Physical damage to those who step on them"
+  },
+  {
+   "name": "Entangling Monsters",
+   "family": "Entangling Monsters",
+   "tier": 1,
+   "text": "Monsters inflict Grasping Vines on Hit"
+  },
+  {
+   "name": "Random Projectiles",
+   "family": "Random Projectiles",
+   "tier": 1,
+   "text": "Your Projectiles fly in random directions"
+  },
+  {
+   "name": "Occasional Impotence",
+   "family": "Occasional Impotence",
+   "tier": 2,
+   "text": "You and your Minions deal no damage for 2 seconds every 8 seconds"
+  },
+  {
+   "name": "Heart Tethers",
+   "family": "Heart Tethers",
+   "tier": 1,
+   "text": "Bloody hearts appear that apply tethers, Slowing you for 3 seconds. Breaking the tether will Stun you and cause you to take 5% increased damage for 3 seconds"
+  },
+  {
+   "name": "Heart Tethers II",
+   "family": "Heart Tethers",
+   "tier": 3,
+   "text": "Bloody hearts appear that apply tethers, Slowing you for 4 seconds. Breaking the tether will Stun you and cause you to take 10% increased damage for 4 seconds"
+  },
+  {
+   "name": "Heart Tethers III",
+   "family": "Heart Tethers",
+   "tier": 5,
+   "text": "Bloody hearts appear that apply tethers, Slowing you for 5 seconds. Breaking the tether will Stun you and cause you to take 15% increased damage for 5 seconds"
+  },
+  {
+   "name": "Blood Mist",
+   "family": "Blood Mist",
+   "tier": 1,
+   "text": "Challenge area is enshrouded by a blood mist which makes monsters within it immune to damage"
+  },
+  {
+   "name": "Wager of the Present",
+   "family": "Wager of the Present",
+   "tier": 1,
+   "text": "All previously chosen Modifiers gain +1 Tier\nAll pending Currency Item Rewards are Doubled"
+  },
+  {
+   "name": "Wager of Rarity",
+   "family": "Wager of Rarity",
+   "tier": 1,
+   "text": "All pending Rewards are Destroyed\n100% more Item Rarity"
+  },
+  {
+   "name": "Wager of Rerolling",
+   "family": "Wager of Rerolling",
+   "tier": 1,
+   "text": "Upgrade 2 previously chosen Modifiers\nAll pending Currency Item Rewards are Rerolled"
+  },
+  {
+   "name": "Wager of Rerolling",
+   "family": "Wager of Rerolling",
+   "tier": 1,
+   "text": "Upgrade 2 previously chosen Modifiers\nAll pending Soul Core Rewards are Rerolled"
+  },
+  {
+   "name": "Wager of Ruin",
+   "family": "Wager of Ruin",
+   "tier": 1,
+   "text": "An invulnerable Shade stalks you, inflicting Ruin with its Hits\nYour current Ruin is set to 5\nUnique Trial Bosses drop a Rare Unique Item"
+  },
+  {
+   "name": "Wager of Mystery",
+   "family": "Wager of Mystery",
+   "tier": 1,
+   "text": "All offered Modifiers are Hidden\nAll offered Rewards are Lucky"
+  },
+  {
+   "name": "Wager of Upgrades",
+   "family": "Wager of Upgrades",
+   "tier": 1,
+   "text": "When any offered Modifier is chosen, a previously chosen Modifier also gains +1 Tier\nWhen a Room is Completed, a pending Currency Item or Soul Core Reward gains +1 to its Stack Size"
+  },
+  {
+   "name": "Wager of Danger",
+   "family": "Wager of Danger",
+   "tier": 1,
+   "text": "Modifiers offered at Boss Rooms are offered at their Maximum Tier\nBoss Rooms offer an additional Reward"
+  },
+  {
+   "name": "Wager of the Future",
+   "family": "Wager of the Future",
+   "tier": 1,
+   "text": "All offered Modifiers gain +1 Tier\nAll offered Currency Item Rewards have their Stack Size Doubled"
+  },
+  {
+   "name": "Wager of Chaos",
+   "family": "Wager of Chaos",
+   "tier": 1,
+   "text": "Upgrade 2 previously chosen Modifiers\nAll Rooms offer an additional Reward"
+  },
+  {
+   "name": "Wager of Chaos",
+   "family": "Wager of Chaos",
+   "tier": 1,
+   "text": "Upgrade all previously chosen Modifiers\nAll Rooms offer 2 additional Rewards"
+  }
+ ],
+ "afflictions": [
+  {
+   "name": "Corrosive Concoction",
+   "major": true,
+   "text": "You have no Armour, Evasion and Energy Shield"
+  },
+  {
+   "name": "Shattered Shield",
+   "major": false,
+   "text": "You have 50% less Energy Shield"
+  },
+  {
+   "name": "Sharpened Arrowhead",
+   "major": false,
+   "text": "You have no Armour"
+  },
+  {
+   "name": "Iron Manacles",
+   "major": false,
+   "text": "You have no Evasion"
+  },
+  {
+   "name": "Glass Shard",
+   "major": true,
+   "text": "The next Boon you gain is converted into a random Minor Affliction"
+  },
+  {
+   "name": "Chiselled Stone",
+   "major": true,
+   "text": "Monsters Petrify on Hit"
+  },
+  {
+   "name": "Tradition's Demand",
+   "major": false,
+   "text": "The Merchant only offers one choice"
+  },
+  {
+   "name": "Orb of Negation",
+   "major": true,
+   "text": "Non-Unique Relics have no Effect"
+  },
+  {
+   "name": "Worn Sandals",
+   "major": false,
+   "text": "30% reduced Movement Speed if you've been Hit by an Enemy Recently"
+  },
+  {
+   "name": "Fiendish Wings",
+   "major": false,
+   "text": "Monsters' Action Speed cannot be slowed below base\nMonsters have 25% increased Attack, Cast and Movement Speed"
+  },
+  {
+   "name": "Weakened Flesh",
+   "major": false,
+   "text": "25% less Maximum Honour"
+  },
+  {
+   "name": "Rusted Mallet",
+   "major": false,
+   "text": "Monsters always Knockback\nMonsters have increased Knockback Distance"
+  },
+  {
+   "name": "Untouchable",
+   "major": false,
+   "text": "You are Cursed with Enfeeble"
+  },
+  {
+   "name": "Chains of Binding",
+   "major": false,
+   "text": "Monsters inflict Binding Chains on Hit"
+  },
+  {
+   "name": "Costly Aid",
+   "major": false,
+   "text": "Gain a random Minor Affliction when you venerate a Maraketh Shrine"
+  },
+  {
+   "name": "Myriad Aspersions",
+   "major": false,
+   "text": "When you gain an Affliction, gain an additional random Minor Affliction"
+  },
+  {
+   "name": "Season of Famine",
+   "major": false,
+   "text": "The Merchant offers 50% fewer choices"
+  },
+  {
+   "name": "Forgotten Traditions",
+   "major": false,
+   "text": "50% reduced Effect of your Non-Unique Relics"
+  },
+  {
+   "name": "Haemorrhage",
+   "major": false,
+   "text": "You cannot restore Honour (removed after killing the next Boss)"
+  },
+  {
+   "name": "Deceptive Mirror",
+   "major": false,
+   "text": "You are not always taken to the room you select"
+  },
+  {
+   "name": "Dishonoured Tattoo",
+   "major": false,
+   "text": "100% increased Damage Taken while on Low Life"
+  },
+  {
+   "name": "Unquenched Thirst",
+   "major": true,
+   "text": "You cannot gain Sacred Water"
+  },
+  {
+   "name": "Tattered Blindfold",
+   "major": false,
+   "text": "90% reduced Light Radius\nMinimap is hidden"
+  },
+  {
+   "name": "Spiked Exit",
+   "major": false,
+   "text": "Take # Physical Damage on Room Completion"
+  },
+  {
+   "name": "Unassuming Brick",
+   "major": true,
+   "text": "You cannot gain any more Boons"
+  },
+  {
+   "name": "Ghastly Scythe",
+   "major": true,
+   "text": "Losing Honour ends the Trial\n(removed after 1 room)"
+  },
+  {
+   "name": "Ghastly Scythe",
+   "major": true,
+   "text": "Losing Honour ends the Trial\n(removed after 2 rooms)"
+  },
+  {
+   "name": "Ghastly Scythe",
+   "major": true,
+   "text": "Losing Honour ends the Trial\n(removed after 3 rooms)"
+  },
+  {
+   "name": "Purple Smoke",
+   "major": false,
+   "text": "Afflictions are unknown on the Trial Map"
+  },
+  {
+   "name": "Golden Smoke",
+   "major": false,
+   "text": "Rewards are unknown on the Trial Map"
+  },
+  {
+   "name": "Red Smoke",
+   "major": false,
+   "text": "Room types are unknown on the Trial Map"
+  },
+  {
+   "name": "Veiled Sight",
+   "major": true,
+   "text": "Rooms are unknown on the Trial Map"
+  },
+  {
+   "name": "Winter Drought",
+   "major": false,
+   "text": "Lose all Sacred Water on floor completion"
+  },
+  {
+   "name": "Trade Tariff",
+   "major": false,
+   "text": "50% increased Merchant prices"
+  },
+  {
+   "name": "Black Smoke",
+   "major": false,
+   "text": "You can see one fewer room ahead on the Trial Map"
+  },
+  {
+   "name": "Suspected Sympathiser",
+   "major": false,
+   "text": "50% reduced Honour restored"
+  },
+  {
+   "name": "Branded Balbalakh",
+   "major": true,
+   "text": "Cannot restore Honour"
+  },
+  {
+   "name": "Hungry Fangs",
+   "major": false,
+   "text": "Monsters remove 5% of your Life, Mana and Energy Shield on Hit"
+  },
+  {
+   "name": "Spiked Shell",
+   "major": false,
+   "text": "Monsters have 50% increased Maximum Life"
+  },
+  {
+   "name": "Exhausted Wells",
+   "major": false,
+   "text": "Chests no longer grant Sacred Water"
+  },
+  {
+   "name": "Death Toll",
+   "major": true,
+   "text": "Take # Physical Damage after completing the next Room"
+  },
+  {
+   "name": "Death Toll",
+   "major": true,
+   "text": "Take # Physical Damage after completing # Rooms"
+  },
+  {
+   "name": "Death Toll",
+   "major": true,
+   "text": "Monsters no longer drop Sacred Water"
+  },
+  {
+   "name": "Gate Toll",
+   "major": false,
+   "text": "Lose 30 Sacred Water on room completion"
+  },
+  {
+   "name": "Leaking Waterskin",
+   "major": false,
+   "text": "Lose 20 Sacred Water when you take Damage from an Enemy Hit"
+  },
+  {
+   "name": "Rapid Quicksand",
+   "major": false,
+   "text": "Traps are faster"
+  },
+  {
+   "name": "Blunt Sword",
+   "major": false,
+   "text": "You and your Minions deal 40% less Damage"
+  },
+  {
+   "name": "Low Rivers",
+   "major": false,
+   "text": "50% less Sacred Water found"
+  },
+  {
+   "name": "Dark Pit",
+   "major": false,
+   "text": "Traps deal 100% increased Damage"
+  },
+  {
+   "name": "Deadly Snare",
+   "major": true,
+   "text": "Traps deal Triple Damage"
+  },
+  {
+   "name": "Honed Claws",
+   "major": false,
+   "text": "Monsters deal 30% more Damage"
+  }
+ ]
+}

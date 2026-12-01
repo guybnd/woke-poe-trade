@@ -37,6 +37,7 @@ export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 export const NEWS: NewsItem[] = [
   { id: 'map-mods-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'juice', name: 'Map mods', note: 'New: in PoE 2, a Juice tab: pick a goal (rarity, Breach) for the tablet and waystone mods that give it' },
   { id: 'search-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "juice rarity" or "juice breach" lists the tablet and waystone mods that give it' },
+  { id: 'search-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a Trial of Chaos modifier or a Sekhemas affliction for every tier and its danger' },
   { id: 'search-omen-guide-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a craft (exalted, annul, desecrate) for its omens, priced, with what each does' },
   { id: 'price-check-poe2-runes', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
   { id: 'boss-runs-poe2', since: '1.330.25', games: ['poe2'], wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },

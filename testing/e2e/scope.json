@@ -517,6 +517,11 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "poe2-search-trials.spec.ts": [
+   "renderer/src/web/woke/search/poe2/trials.ts",
+   "renderer/src/web/woke/search/poe2/trials-guide.ts",
+   "renderer/public/data/poe2/trials.json"
+  ],
   "related-recipe.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",

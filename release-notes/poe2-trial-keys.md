@@ -1,0 +1,1 @@
+- Search (PoE 2): trial guide. "trial of chaos" lists every modifier a Trial of Chaos round can offer with its danger at the top tier, a modifier's name ("drought") shows every tier rated, and "afflictions" or "barya" lists the Trial of the Sekhemas afflictions, major and minor.
