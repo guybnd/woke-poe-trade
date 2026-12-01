@@ -24,3 +24,9 @@ export function useBuildRuleInput2 (): ComputedRef<BuildRuleInput | null> {
     }
   })
 }
+
+// A build is picked but not read yet (startup, or a switch in PoB builds).
+export function useBuildPending2 (): ComputedRef<boolean> {
+  const build = useActiveBuild()
+  return computed(() => !!build.relPath.value && !build.details.value && !build.error.value)
+}

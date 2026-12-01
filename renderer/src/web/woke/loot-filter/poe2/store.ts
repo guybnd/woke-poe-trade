@@ -27,7 +27,7 @@ const stem = (name: string) => name.replace(/\.filter$/i, '')
 // held outside town and hideout.
 export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
 
-export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null) {
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -156,7 +156,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().ns.level = to
     await load()
     // Only the level asked for, and only if a later press hasn't moved on.
-    if (opts.save && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
+    // Not while the active build is still being read: the file would go out
+    // without its build rules.
+    if (opts.save && !buildPending() && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
   }
 
   async function save (): Promise<{ created: boolean } | null> {
@@ -165,9 +167,13 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     error.value = null
     try {
       const s = state()
+      // What this file holds, taken before the write: a change made while it
+      // runs stays unsaved.
+      const sig = editsSig(s)
+      const bsig = buildSig.value
       const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(doc.value, header2(s.ns)) })
-      s.savedSig = editsSig(s)
-      s.savedBuildSig = buildSig.value
+      s.savedSig = sig
+      s.savedBuildSig = bsig
       if (res.created) newFile.value = true
       pendingReload.value = true
       return { created: res.created }
