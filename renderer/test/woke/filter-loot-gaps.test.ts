@@ -55,7 +55,8 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
     const doc = parseFilter(SEMI)
     applyCurrency(doc, on(), lookup)
     const hit = matchItem(doc, { ...facts('Map (Tier 16)', 'Maps', 'Unique', 83), mapTier: 16 })
-    expect(hit.final?.block).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Show', tier: 's3' })
+    // 4c is Decent, but never under a plain T16's Big (Guy's pick A, 2026-12-01).
+    expect(hit.final?.block).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Show', tier: 's4' })
   })
 
   it('cluster jewel bands priced by the cheapest of their kind, money enchants get rows above the NeverSink price rules', () => {
