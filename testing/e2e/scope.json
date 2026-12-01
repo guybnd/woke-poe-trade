@@ -522,6 +522,14 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "poe2-price-check-chips.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/pob-builds/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/background/poe2/"
+  ],
   "rarity-chip.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

@@ -1,11 +1,11 @@
 <template>
   <button v-if="verdict?.tone === 'quiet'" type="button" :class="$style.quiet" aria-haspopup="menu" data-loot2-verdict
-    :title="verdict.title" aria-label="Loot filter: go to its step" @click="openFixMenu"><i :class="verdict.icon" /></button>
+    :title="verdict.title" aria-label="Loot filter: go to its step or hide it" @click="openFixMenu"><i :class="verdict.icon" /></button>
   <span v-else-if="verdict" :class="[$style.chip, $style[verdict.tone]]" :title="verdict.title" data-loot2-verdict>
     <i :class="[verdict.icon, $style.icon]" />
     {{ verdict.label }}
     <button v-if="verdict.step" type="button" :class="$style.fix" aria-haspopup="menu"
-      title="Go to its step in the loot filter editor" @click="openFixMenu">Fix <i class="fas fa-caret-down" /></button>
+      title="Go to its step, or change it here" @click="openFixMenu">Fix <i class="fas fa-caret-down" /></button>
   </span>
 </template>
 
@@ -23,6 +23,7 @@ import { openRuleInEditor } from '../open-rule'
 import { activeLoot2, loot2FallbackArea } from './active'
 import { itemFacts2 } from './match'
 import { loot2Verdict } from './verdict'
+import type { Loot2Fix } from './verdict'
 
 // Hidden and worth this many exalts or more: the chip turns red.
 const VALUABLE_EX = 5
@@ -43,7 +44,9 @@ const verdict = computed(() => {
   const facts = { ...itemFacts2(props.item.rawText, props.item), areaLevel: store.areaLevel.value ?? loot2FallbackArea.value }
   const ex = ninja.exaltRateRaw.value
   const valuable = chaos.value != null && ex != null && ex > 0 && chaos.value >= ex * VALUABLE_EX
-  return loot2Verdict(store.match(facts), store.sections.value, valuable)
+  // Fix never offers to hide one worth keeping, or one with no price to tell.
+  const keep = valuable || chaos.value == null
+  return loot2Verdict(store.match(facts), store.sections.value, valuable, facts.filterBase ?? facts.baseType ?? null, keep)
 })
 
 function openFixMenu (e: MouseEvent) {
@@ -55,11 +58,45 @@ function openFixMenu (e: MouseEvent) {
     icon: 'fas fa-arrow-right',
     action: () => { if (!openRuleInEditor({ type: step.type, tier: step.tier })) toast('The loot filter editor is not loaded.') }
   }]
-  // Changes stay in the editor: a PoE 2 change is kept per step, which can
-  // be a whole class, and saving there is your own opt-in.
+  const fix = v.fix
+  if (fix) items.push({ label: fix.label, icon: v.tone === 'quiet' ? 'fas fa-eye-slash' : 'fas fa-eye', action: () => { runFix(fix).catch(() => {}) } })
   const el = e.currentTarget as HTMLElement
   const r = el.getBoundingClientRect()
   openMenu({ x: r.left, y: r.bottom + 2, from: el }, items)
+}
+
+// Makes the change in your PoE 2 filter and writes it, like PoE 1's chip,
+// with an Undo. It only writes when the editor has no other unsaved changes
+// and a file was saved before: a first file is new to the game (it needs a
+// filter list refresh), and unsaved changes are yours to save. Then the change
+// waits in the editor.
+async function runFix (fix: Loot2Fix) {
+  const store = activeLoot2.value
+  if (!store) { toast('The loot filter editor is not loaded.'); return }
+  const before = store.snapshot()
+  const waits = store.dirty.value || !store.everSaved.value
+  if (fix.kind === 'move') store.moveItem(fix.type, fix.base, fix.to)
+  else store.setVis(fix.step, fix.vis)
+  const text = fix.kind === 'move'
+    ? `${fix.base} now ${fix.label === 'Hide it' ? 'hidden' : 'shows'} (moved to ${fix.toName})`
+    : `Everything in ${fix.step.name} now shows`
+  if (waits) {
+    toast(`${text} in the loot filter editor. Save there to write the file.`, { undo: () => store.restore(before) })
+    return
+  }
+  const res = await store.save()
+  if (!res) {
+    store.restore(before)
+    toast(`Couldn't save the filter: ${store.error.value ?? 'unknown error'}`)
+    return
+  }
+  if (!res.created) store.reloadIfAllowed()
+  toast(text, {
+    undo: () => {
+      store.restore(before)
+      store.save().then(r => { if (r && !r.created) store.reloadIfAllowed() }).catch(() => {})
+    }
+  })
 }
 </script>
 

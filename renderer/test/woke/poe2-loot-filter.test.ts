@@ -7,6 +7,7 @@ import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
 import { applyEdits2, defaultPoe2Loot, editsSig, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { homeStep, stepItems } from '@/web/woke/loot-filter/poe2/store'
 import { priceLayout, priceText } from '@/web/woke/loot-filter/poe2/price-ruler'
+import { loot2Verdict } from '@/web/woke/loot-filter/poe2/verdict'
 
 const TEXT = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8')
 const doc = parseFilter(TEXT)
@@ -94,6 +95,44 @@ describe('PoE 2 loot filter', () => {
     expect(s.moves).toEqual([])
     expect(s.output).toBe('NeverSink 2 (woke).filter')
     expect(editsSig(s)).toBe(editsSig(normalizePoe2Loot(JSON.parse(JSON.stringify(s)))))
+  })
+})
+
+describe('PoE 2 filter chip Fix (pick A)', () => {
+  const run = (state: ReturnType<typeof defaultPoe2Loot>, name: string, valuable = false) => {
+    const out = applyEdits2(doc, state)
+    return loot2Verdict(matchItem2(out, currency(name)), readSections(out), valuable, name)
+  }
+  const apply = (state: ReturnType<typeof defaultPoe2Loot>, fix: NonNullable<ReturnType<typeof loot2Verdict>>['fix']) => {
+    if (fix?.kind === 'move') state.moves.push({ type: fix.type, base: fix.base, to: fix.to })
+    else if (fix) state.vis[fix.step.key] = fix.vis
+    return state
+  }
+
+  it('Show it moves only the hidden item to the nearest shown step above', () => {
+    const state = defaultPoe2Loot()
+    state.vis['currency|c'] = 'Hide'
+    const v = run(state, 'Exalted Orb')!
+    expect(v.label).toBe('Your filter hides this')
+    expect(v.fix).toMatchObject({ kind: 'move', label: 'Show it', type: 'currency', base: 'Exalted Orb', to: 'b' })
+    apply(state, v.fix)
+    expect(matchItem2(applyEdits2(doc, state), currency('Exalted Orb')).visibility).toBe('Show')
+    // The rest of the hidden step stays hidden.
+    expect(matchItem2(applyEdits2(doc, state), currency('Orb of Alchemy')).visibility).toBe('Hide')
+  })
+
+  it('Hide it moves a shown item to a hidden step', () => {
+    const state = defaultPoe2Loot()
+    const v = run(state, 'Exalted Orb')!
+    expect(v.tone).toBe('quiet')
+    expect(v.fix).toMatchObject({ kind: 'move', label: 'Hide it', base: 'Exalted Orb' })
+    apply(state, v.fix)
+    expect(matchItem2(applyEdits2(doc, state), currency('Exalted Orb')).visibility).toBe('Hide')
+    expect(matchItem2(applyEdits2(doc, state), currency('Divine Orb')).visibility).toBe('Show')
+  })
+
+  it('never offers to hide a valuable item', () => {
+    expect(run(defaultPoe2Loot(), 'Divine Orb', true)?.fix).toBeUndefined()
   })
 })
 

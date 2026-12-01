@@ -207,6 +207,18 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().moves = state().moves.filter(x => x !== m)
   }
 
+  // Your changes as they stand, and back to them (the price check chip's undo).
+  function snapshot (): { vis: Poe2LootState['vis'], moves: Move2[] } {
+    const s = state()
+    return { vis: { ...s.vis }, moves: [...s.moves] }
+  }
+  function restore (snap: { vis: Poe2LootState['vis'], moves: Move2[] }): void {
+    state().vis = { ...snap.vis }
+    state().moves = [...snap.moves]
+  }
+  // A file was written before: a save now replaces one the game already lists.
+  const everSaved = computed(() => state().savedSig != null)
+
   function resetAll (): void {
     state().vis = {}
     state().moves = []
@@ -240,6 +252,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     setVis,
     moveItem,
     undoMove,
+    snapshot,
+    restore,
+    everSaved,
     resetAll,
     match
   }

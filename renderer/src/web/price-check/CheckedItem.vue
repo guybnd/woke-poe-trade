@@ -22,12 +22,13 @@
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
       <woke-vaal-chip v-if="isGem && tradeAPI === 'trade'" :item="item" :league="itemFilters.trade.league" />
-      <woke-high-roll-chip v-if="item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
+      <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
+      <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
       <!-- woke: the poe.ninja price folded onto the name row; its chevron opens the card below. -->
       <price-trend v-if="showTrendCard && !ninjaCardOpen" inline
         :item="item"
         :filters="itemFilters" />
-      <woke-base-ninja-chip v-if="item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
+      <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <woke-map-strip v-if="!isPoe2" :item="item" :stats="itemStats" :filters="itemFilters" :worth="isNightmareMap" :add-mods="!presets.some(p => p.active && p.id === 'filters.preset_bulk')" class="mb-2">
       <!-- woke: a Nightmare Map's worth sits under the map section (Guy's pick A, 2026-11-21). -->
@@ -66,7 +67,7 @@
       @preset="selectPreset"
       @submit="doSearch = true">
       <template #rolls>
-        <woke-roll-presets ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" :league="itemFilters.trade.league" @apply="searchAfterPreset" />
+        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" :league="itemFilters.trade.league" @apply="searchAfterPreset" />
       </template>
     </filters-block>
     <!-- woke: over the old results' toolbar, so the listings stay where they are. -->
@@ -185,7 +186,7 @@ import { FilterOrGroup, FilterPreset, ItemFilters } from './filters/interfaces'
 import { PriceCheckWidget } from '../overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { priceView, ninjaCardOpen } from '@/web/woke/price-insight/view'
-import { holdBulkSearch, fixedPriceItem, isUnidUniqueJewel, isUnidVariableUnique, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
+import { holdBulkSearch, fixedPriceItem, isUnidUniqueJewel, isUnidVariableUnique, isPoe2UnidUnique, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from './trends/getDetailsId'
 import { usePoeninja } from '@/web/background/Prices'
 import { poeMode, poeOn, loadPoeKit } from '@/web/woke/price-insight/window-style'
@@ -441,7 +442,7 @@ export default defineComponent({
       ninjaChaos.value = readNinjaChaos(item)
       waitingForPrices = false
       if (!doSearch.value) return
-      const hold = { api: tradeAPI.value, enabled: widget.value.wokeNinjaFirst, live: props.live, fixed: fixedPriceItem(item) || isUnidUniqueJewel(item) || isUnidVariableUnique(item) }
+      const hold = { api: tradeAPI.value, enabled: widget.value.wokeNinjaFirst, live: props.live, fixed: fixedPriceItem(item) || isUnidUniqueJewel(item) || isUnidVariableUnique(item) || isPoe2UnidUnique(item) }
       if (holdBulkSearch({ ...hold, chaos: ninjaChaos.value })) {
         doSearch.value = false
       } else if (ninjaChaos.value == null && pricesPending() && holdBulkSearch({ ...hold, chaos: 1 })) {
@@ -639,7 +640,7 @@ export default defineComponent({
     // In Classic view too: it holds the search the same way.
     // An unidentified unique jewel too (WOKEPOET-481), and any unidentified
     // variable unique: their price is unidentified listings, on a click.
-    const isFixed = computed(() => fixedPriceItem(props.item) || isUnidUniqueJewel(props.item) || isUnidVariableUnique(props.item))
+    const isFixed = computed(() => fixedPriceItem(props.item) || isUnidUniqueJewel(props.item) || isUnidVariableUnique(props.item) || isPoe2UnidUnique(props.item))
     // An item poe.ninja prices whose search waits for a click: exchange items, and fixed ones (cards, beasts, keys).
     const ninjaHolds = computed(() => ninjaChaos.value != null && widget.value.wokeNinjaFirst !== false &&
       (tradeAPI.value === 'bulk' || isFixed.value))
