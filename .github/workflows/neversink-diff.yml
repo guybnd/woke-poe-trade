@@ -1,0 +1,90 @@
+name: NeverSink vs ours
+
+# NeverSink's latest PoE 1 filter against our own, item by item (Guy
+# 2026-12-01, WOKEPOET-857): every item the game data has, as it drops in a
+# level 83 map, through his Regular filter and ours at Regular with this
+# league's poe.ninja prices. Lists what he makes loud (a sound or a beam) that
+# we hide, and the reverse, in the job summary and in one issue whose text
+# each run replaces. A comparison for us to read: nothing here changes our
+# filter (renderer/test/woke/neversink-diff.test.ts writes the report).
+# Every Tuesday after the NeverSink watch, or by hand. A pull request that
+# changes the report runs it too, into the job summary only.
+on:
+  schedule:
+    - cron: '53 6 * * 2'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/neversink-diff.yml
+      - renderer/test/woke/neversink-diff.test.ts
+      - renderer/test/helpers/neversink-diff.ts
+      - renderer/test/helpers/ninja-lookup.ts
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: neversink-diff-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: renderer/package-lock.json
+    - run: npm ci
+      working-directory: ./renderer
+    - name: Fetch his latest filter and this league's prices
+      id: fetch
+      env:
+        GH_TOKEN: ${{ github.token }}
+        DIR: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+        tag=$(gh api 'repos/NeverSinkDev/NeverSink-Filter/releases?per_page=10' --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name')
+        curl -fsSL --max-time 60 -o "$DIR/neversink.filter" \
+          "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter/$tag/NeverSink's%20filter%20-%201-REGULAR.filter"
+        # poe.ninja's current league: its first economy league that isn't
+        # Standard, Hardcore or private.
+        league=$(curl -fsS --max-time 30 -A 'woke-poe-trade neversink-diff (GitHub Actions)' https://poe.ninja/poe1/api/data/index-state \
+          | jq -r '[.economyLeagues[] | select(.isPrivate == false and (.name | test("Standard|Hardcore") | not))][0].name // empty')
+        if [ -n "$league" ] && curl -fsS --max-time 60 -A 'woke-poe-trade neversink-diff (GitHub Actions)' -o "$DIR/ninja.json" \
+             "https://poe.ninja/poe1/api/economy/current/dense/overviews?league=$(jq -rn --arg l "$league" '$l|@uri')&language=en"; then
+          echo "ninja=$DIR/ninja.json" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning::No poe.ninja prices: the report uses last league's guesses."
+          league=''
+        fi
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        echo "league=$league" >> "$GITHUB_OUTPUT"
+    - name: Compare
+      working-directory: ./renderer
+      env:
+        NS_DIFF_FILTER: ${{ runner.temp }}/neversink.filter
+        NS_DIFF_LEVEL: 1-REGULAR
+        NS_DIFF_NINJA: ${{ steps.fetch.outputs.ninja }}
+        NS_DIFF_LEAGUE: ${{ steps.fetch.outputs.league }}
+        NS_DIFF_OUT: ${{ runner.temp }}/neversink-diff.md
+      run: npx vitest run test/woke/neversink-diff.test.ts
+    - name: Job summary and the review issue
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPORT: ${{ runner.temp }}/neversink-diff.md
+      run: |
+        set -euo pipefail
+        cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then exit 0; fi
+        # An issue body holds 65536 characters: the report keeps under it.
+        head -c 60000 "$REPORT" > "$REPORT.issue"
+        printf '\n\n[This run](%s/%s/actions/runs/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$REPORT.issue"
+        title='NeverSink vs our filter: review list'
+        num=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+        if [ -n "$num" ]; then gh issue edit "$num" --body-file "$REPORT.issue"
+        else gh issue create --title "$title" --body-file "$REPORT.issue"; fi

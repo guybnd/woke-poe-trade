@@ -2,7 +2,7 @@
   <!-- PoE 2's loot filter editor: NeverSink's PoE 2 filter at your strictness,
        the Loot tab's rail of loot classes on the left (PoE 1's layout A), the
        picked class's sections, each on its ruler, on the right. -->
-  <WPanel title="Loot filter" icon="wisdom" width="52rem" height="36rem" :scroll="false" fill data-loot2-editor>
+  <WPanel title="Loot filter" icon="wisdom" width="52rem" height="36rem" :scroll="false" fill data-loot2-editor @keydown="onKey">
     <template v-if="store.error.value" #banner>
       <WBanner>{{ store.error.value }}<template #actions><WButton size="sm" @click="store.load()">Retry</WButton></template></WBanner>
     </template>
@@ -11,7 +11,8 @@
     </template>
     <div :class="$style.top">
       <span class="text-xs w-dim">Strictness</span>
-      <WSegmented :model-value="String(state.ns.level)" :options="levelOptions" data-loot2-level @update:model-value="v => store.setLevel(Number(v))" />
+      <WSegmented :model-value="String(state.ns.level)" :options="levelOptions" data-loot2-level @update:model-value="v => pickLevel(Number(v))" />
+      <Loot2StrictMaps :store="store" :state="state" />
       <span class="grow" />
       <span class="text-xs w-dim">Style</span>
       <WSelect :model-value="state.ns.style" :options="styleOptions" data-loot2-style @update:model-value="store.setStyle" />
@@ -20,14 +21,38 @@
     </div>
     <div :class="$style.wrap">
       <nav :class="$style.rail" class="w-scroll" aria-label="Loot classes" data-no-item-tip="loot class names, not items">
+        <!-- Your rules first: they win over everything below (PoE 1's R1). -->
+        <button type="button" :class="$style.cls" :aria-pressed="sel === 'own'" data-loot2-class="own" data-goto-spot="poe2-pages" @click="sel = 'own'">
+          <i :class="['fas fa-sliders-h', $style.fa]" aria-hidden="true" />
+          <span :class="$style.name">Your rules</span>
+          <span :class="$style.state">{{ state.rules.length || '' }}</span>
+        </button>
         <button v-for="k in classes" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-loot2-class="k.id" @click="sel = k.id">
           <WIcon v-if="k.art" :item="k.art" :title="k.name" :fallback="k.fa" />
           <i v-else :class="[k.fa, $style.fa]" aria-hidden="true" />
           <span :class="$style.name">{{ k.name }}</span>
           <span :class="$style.state">{{ hiddenIn(k.id) }}</span>
         </button>
+        <span :class="$style.gap" />
+        <button v-for="p in PAGES" :key="p.id" type="button" :class="$style.cls" :aria-pressed="sel === p.id" :data-loot2-class="p.id" @click="sel = p.id">
+          <i :class="[p.fa, $style.fa]" aria-hidden="true" />
+          <span :class="$style.name">{{ p.name }}</span>
+          <span :class="$style.state">{{ p.id === 'history' && store.history.value.at ? store.history.value.at : '' }}</span>
+        </button>
+        <button v-if="shadow" type="button" :class="$style.cls" :aria-pressed="sel === SHADOW" data-loot2-class="shadow"
+          title="Our own PoE 2 filter, judged beside NeverSink's: where they disagree" @click="sel = SHADOW">
+          <i :class="['fas fa-adjust', $style.fa]" aria-hidden="true" />
+          <span :class="$style.name">Shadow</span>
+          <span :class="$style.state">{{ shadowOpen || '' }}</span>
+        </button>
       </nav>
-      <div :class="$style.main" class="w-scroll">
+      <Loot2OwnRules v-if="sel === 'own'" :store="store" :state="state" :focus-id="focusRule" />
+      <Loot2History v-else-if="sel === 'history'" :store="store" />
+      <Loot2Share v-else-if="sel === 'share'" :store="store" :state="state" />
+      <div v-else-if="sel === SHADOW && shadow" :class="$style.main" class="w-scroll">
+        <Loot2Shadow :shadow="shadow" :state="shadow.state()" />
+      </div>
+      <div v-else :class="$style.main" class="w-scroll">
         <WSkeleton v-if="store.loading.value && !store.source.value" :rows="5" />
         <template v-else>
           <Loot2Section v-for="s in shown" :key="`${s.type}:${state.ns.level}`" :section="s" :store="store" :state="state" :focus-tier="focus?.type === s.type ? focus.tier : null" />
@@ -64,6 +89,13 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { WBanner, WButton, WEmpty, WIcon, WPanel, WSegmented, WSelect, WSkeleton } from '../../ui'
 import Loot2Section from './Loot2Section.vue'
+import Loot2StrictMaps from './Loot2StrictMaps.vue'
+import Loot2OwnRules from './Loot2OwnRules.vue'
+import Loot2History from './Loot2History.vue'
+import Loot2Share from './Loot2Share.vue'
+import { RULE_TYPE } from '../rules'
+import Loot2Shadow from './shadow/Loot2Shadow.vue'
+import { activeShadow2 } from './shadow/active'
 import { CLASSES2, sectionsOf } from './sections'
 import { LEVEL_NAMES, LEVEL_SHORT, STYLES2, styleName } from './levels'
 import type { Loot2Store } from './store'
@@ -74,6 +106,8 @@ const props = defineProps<{
   state: Poe2LootState
   // Alt+F's "Open in editor": the group and step to show.
   focus: { type: string, tier: string } | null
+  // What's new's Show me: a rail page to open.
+  page?: { id: string } | null
 }>()
 
 const stem = (n: string) => n.replace(/\.filter$/i, '')
@@ -101,17 +135,52 @@ const styleOptions = STYLES2.map(s => ({ value: s, label: styleName(s) }))
 
 // Only classes NeverSink's file has rules for.
 const classes = computed(() => CLASSES2.filter(k => sectionsOf(props.store.sections.value, k.id).length))
+// The pages below the loot classes (Guy's lf-pages pick A, 2026-12-01).
+const PAGES = [
+  { id: 'history', name: 'History', fa: 'fas fa-history' },
+  { id: 'share', name: 'Share', fa: 'fas fa-share-alt' }
+]
+const OWN_PAGES = new Set(['own', 'history', 'share'])
 const sel = ref('currency')
+const focusRule = ref<number | null>(null)
 const shown = computed(() => sectionsOf(props.store.sections.value, sel.value))
 
 watch(() => props.focus, (f) => {
   if (!f) return
+  if (f.type === RULE_TYPE) {
+    sel.value = 'own'
+    focusRule.value = Number(f.tier.replace(/^r/, ''))
+    return
+  }
   const sec = props.store.sections.value.find(s => s.type === f.type)
   if (sec) sel.value = sec.cls
 }, { immediate: true })
 watch(classes, (list) => {
-  if (list.length && !list.some(k => k.id === sel.value)) sel.value = list[0].id
+  if (list.length && !OWN_PAGES.has(sel.value) && sel.value !== SHADOW && !list.some(k => k.id === sel.value)) sel.value = list[0].id
 })
+
+// Shadow mode's page: our own filter beside NeverSink's (WOKEPOET-853).
+const SHADOW = 'shadow'
+const shadow = activeShadow2
+// Items checked in game the two disagree on.
+const shadowOpen = computed(() => shadow.value?.state().live.filter(r => r.diff).length ?? 0)
+
+watch(() => props.page, (p) => { if (p) sel.value = p.id })
+
+// A strictness press of yours pauses the tier ladder.
+function pickLevel (level: number) {
+  props.store.pickByHand(level)
+  props.store.setLevel(level)
+}
+
+// Ctrl+Z / Ctrl+Y, outside text boxes (they keep their own undo).
+function onKey (e: KeyboardEvent) {
+  if (!e.ctrlKey || e.altKey || e.shiftKey) return
+  const t = e.target as HTMLElement | null
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+  const k = e.key.toLowerCase()
+  if (k === 'z') { e.preventDefault(); props.store.undoStep() } else if (k === 'y') { e.preventDefault(); props.store.redoStep() }
+}
 
 function hiddenIn (cls: string) {
   const n = sectionsOf(props.store.sections.value, cls).reduce((sum, s) => sum + s.steps.filter(st => st.visibility === 'Hide' && !st.disabled).length, 0)
@@ -126,7 +195,8 @@ async function saveAndReload () {
 </script>
 
 <style module>
-.top { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--w-line); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--w-line); }
+.gap { flex: 1 1 auto; min-height: 8px; }
 .wrap { display: flex; flex: 1 1 auto; min-height: 0; }
 .rail { flex: 0 0 11rem; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-right: 1px solid var(--w-line); }
 .cls { display: flex; align-items: center; gap: 7px; padding: 4px 7px; border: 1px solid transparent; border-radius: var(--w-r-sm); background: none; color: var(--w-text); font-size: var(--w-fs-sm); text-align: left; cursor: pointer; }

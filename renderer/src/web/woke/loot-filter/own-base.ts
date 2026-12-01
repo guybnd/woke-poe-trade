@@ -133,8 +133,10 @@ export const FLASKS_OFF_FROM = 4
 // From Uber strict, rare jewels no Loot row took hide (Guy 2026-11-30).
 export const RARE_JEWELS_OFF_FROM = 5
 
-export function ownBaseText (strictness: string | null): string {
-  const level = levelIn(strictness)
+// `cap`: league start mode's strictest level (league-start.ts); the header
+// keeps the filter's own level, the rules read the capped one.
+export function ownBaseText (strictness: string | null, cap: number | null = null): string {
+  const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
   const flasksOff = level >= FLASKS_OFF_FROM
   const jewelsOff = level >= RARE_JEWELS_OFF_FROM
   return [

@@ -80,5 +80,5 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }
-  return { lookup, lootLookup, safety, pricedTypes, currentLeague, breakdown, items, updatedAt, league, divine, wantPrices }
+  return { lookup, lootLookup, safety, pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, wantPrices }
 }

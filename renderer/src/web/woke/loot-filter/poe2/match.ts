@@ -33,7 +33,9 @@ export function itemFacts2 (clipboard: string, parsed: ParsedItem | null): ItemF
   const facts: ItemFacts2 = itemFacts(clipboard, parsed)
   const lines = sections(clipboard)
   const line = (prefix: string) => lines.find(l => l.startsWith(prefix))?.slice(prefix.length).trim()
-  const tier = num(line('Waystone Tier:'))
+  // The copy names the tier in its base line, "Waystone (Tier 14)"; some
+  // copies add a "Waystone Tier:" line too.
+  const tier = num(line('Waystone Tier:')) ?? num(/^Waystone \(Tier (\d+)\)$/.exec(lines.find(l => /^Waystone \(Tier \d+\)$/.test(l)) ?? '')?.[1])
   if (tier != null) facts.waystoneTier = tier
   // "Waystone (Tier 15)" is the base NeverSink's lists name, as the game does.
   if (facts.itemClass === 'Waystones' && tier != null) facts.baseType = `Waystone (Tier ${tier})`
@@ -47,9 +49,6 @@ export function itemFacts2 (clipboard: string, parsed: ParsedItem | null): ItemF
   return facts
 }
 
-// Keys with no say over which rule takes the item.
-const NO_SAY = new Set(['AlwaysShow'])
-
 export function evalCondition2 (c: FilterCondition, item: ItemFacts2): Tri {
   switch (c.key) {
     case 'WaystoneTier': return item.itemClass != null && item.itemClass !== 'Waystones' ? false : numeric(c, item.waystoneTier)
@@ -59,7 +58,11 @@ export function evalCondition2 (c: FilterCondition, item: ItemFacts2): Tri {
     case 'BaseEvasion': return numeric(c, item.baseEvasion)
     case 'BaseEnergyShield': return numeric(c, item.baseEnergyShield)
     case 'LinkedSockets': case 'SocketGroup': return null
-    default: return NO_SAY.has(c.key) ? true : evalCondition(c, item)
+    // Only items the game itself flags to always show, which the copy doesn't
+    // say: unknown, so NeverSink's rule for it no longer takes every piece of
+    // gear (Alt+F named it for plain bases in maps).
+    case 'AlwaysShow': return null
+    default: return evalCondition(c, item)
   }
 }
 
