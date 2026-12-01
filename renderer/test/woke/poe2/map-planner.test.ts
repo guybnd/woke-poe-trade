@@ -4,9 +4,10 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_POE2_PLANNER, isTicked, statLookups, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2PlanTradeQuery, poe2RatedAvoid
+  DEFAULT_POE2_PLANNER, POE2_DEFAULT_TICKS, POE2_PLAN_GOALS, isTicked, statLookups, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2PlanTradeQuery, poe2RatedAvoid, poe2Ticks
 } from '@/web/woke/map-mods/poe2/planner'
 import type { Poe2PlannerState } from '@/web/woke/map-mods/poe2/planner'
+import { matchMods, modLines } from '@/web/woke/map-mods/poe2/waystone-rules'
 import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/waystone-mods.json'), 'utf8')) as WaystoneData
@@ -32,6 +33,75 @@ describe('PoE 2 waystone planner', () => {
     expect(isTicked(rows[0], state({ on: [bad] }), ratings)).toBe(true)
     const other = mods.find(m => !m.rewards.pack)!
     expect(poe2RatedAvoid(mods, rows, { [other.lines[0]]: 'deadly' }).map(r => r.key)).toEqual([other.lines[0]])
+  })
+
+  it('ticks only the best mods by default, so need 2 and 3 give a usable stash search', () => {
+    for (const goal of POE2_PLAN_GOALS) {
+      const rows = poe2PlanRows(mods, goal)
+      for (const need of [1, 2, 3]) {
+        const st = state({ goal, need })
+        const t = poe2Ticks(rows, st, {}, universe)
+        expect(t.ticked.size).toBeLessThanOrEqual(POE2_DEFAULT_TICKS)
+        expect(t.ticked.size).toBeGreaterThanOrEqual(need)
+        // The best ones, in list order; the rest left out, neither counted nor avoided.
+        expect([...t.ticked]).toEqual(rows.slice(0, t.ticked.size).map(r => r.key))
+        expect(t.left.size + t.ticked.size).toBe(rows.length)
+        expect(t.searchRows.every(r => t.ticked.has(r.key))).toBe(true)
+        const s = poe2PlanStashSearch(t.searchRows, t.ticked, st, universe)
+        expect(s.problem, `${goal} need ${need}`).toBeUndefined()
+        expect(s.tooLong, `${goal} need ${need}`).toBe(false)
+      }
+    }
+    // Waystone Drop Chance has 20+ mods: all ticked, 2 of them is too much for the stash box.
+    const ws = poe2PlanRows(mods, 'waystones')
+    expect(ws.length).toBeGreaterThan(POE2_DEFAULT_TICKS)
+    const all = poe2PlanStashSearch(ws, new Set(ws.map(r => r.key)), state({ goal: 'waystones', need: 2 }), universe)
+    expect(all.tooLong).toBe(true)
+  })
+
+  it('keeps hand ticks and avoids hand unticks and Bad mods on top of the default ticks', () => {
+    const rows = poe2PlanRows(mods, 'waystones')
+    const last = rows[rows.length - 1].key
+    const t = poe2Ticks(rows, state({ goal: 'waystones', need: 2, on: [last], off: [rows[0].key] }), { [rows[1].key]: 'deadly' }, universe)
+    expect(t.ticked.has(last)).toBe(true)
+    expect(t.ticked.has(rows[0].key) || t.ticked.has(rows[1].key)).toBe(false)
+    expect(t.searchRows.map(r => r.key)).toEqual(expect.arrayContaining([rows[0].key, rows[1].key]))
+  })
+
+  it('finds real waystones with the default ticks', () => {
+    const fixtures = path.join(__dirname, '../../../../testing/fixtures/poe2')
+    // The stash box's terms all hold (a "!" term must not).
+    const stashMatch = (search: string, text: string) => [...search.matchAll(/"([^"]*)"|(\S+)/g)].map(m => m[1] ?? m[2]).every(t => {
+      const not = t.startsWith('!')
+      return new RegExp(not ? t.slice(1) : t, 'im').test(text) !== not
+    })
+    // The item as the game shows it: no {mod} headers or roll ranges.
+    const shown = (raw: string) => raw.replace(/\r/g, '').split('\n').filter(l => !l.startsWith('{'))
+      .map(l => l.replace(/(\d)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, '$1').replace(/\s+—\s+Unscalable Value$/, '')).join('\n')
+    const rolled = (m: { tiers?: number[][][] }) => (l: string) => { let i = 0; return l.replace(/#/g, () => String(m.tiers?.[0]?.[i++]?.[0] ?? 10)) }
+    let checked = 0
+    for (const f of ['RareWaystoneT15Corrupted', 'RareMap', 'WaystoneMagic']) {
+      const raw = fs.readFileSync(path.join(fixtures, `${f}.txt`), 'utf8')
+      const has = new Set(matchMods(modLines(raw), mods).map(m => m.mod?.lines[0]))
+      for (const goal of POE2_PLAN_GOALS) {
+        const rows = poe2PlanRows(mods, goal)
+        for (const need of [2, 3]) {
+          const st = state({ goal, need })
+          const t = poe2Ticks(rows, st, {}, universe)
+          const s = poe2PlanStashSearch(t.searchRows, t.ticked, st, universe)
+          const own = [...t.ticked].filter(k => has.has(k)).length
+          const want = own >= need
+          expect(stashMatch(s.text, shown(raw)), `${f} ${goal} need ${need}`).toBe(want)
+          // The same waystone with `need` of the ticked mods rolled on it is found; one fewer is not.
+          const ticked = rows.filter(r => t.ticked.has(r.key) && !has.has(r.key))
+          const withMods = (n: number) => [shown(raw), ...ticked.slice(ticked.length - n).flatMap(r => r.mod.lines.map(rolled(r.mod)))].join('\n')
+          expect(stashMatch(s.text, withMods(need)), `${f} ${goal} + ${need}`).toBe(true)
+          expect(stashMatch(s.text, withMods(need - 1)), `${f} ${goal} + ${need - 1}`).toBe(own + need - 1 >= need)
+          checked++
+        }
+      }
+    }
+    expect(checked).toBe(24)
   })
 
   it('says why the counts cannot be met', () => {

@@ -67,10 +67,48 @@ export function poe2RatedAvoid (mods: WaystoneFamily[] | undefined, listed: Poe2
     .map(mod => ({ mod, key: familyKey(mod), value: 0, prefix: mod.kind === 'P', desecrated: mod.source === 'desecrated' }))
 }
 
+// Ticked by hand, or not rated Bad. The default ticks (poe2Ticks) are fewer.
 export function isTicked (row: Poe2PlanRow, state: Poe2PlannerState, ratings: Record<string, ModRating>): boolean {
   if (state.on?.includes(row.key)) return true
   if (state.off?.includes(row.key)) return false
   return ratings[row.key] !== 'deadly'
+}
+
+// A goal can have 20+ mods: all ticked, "2 of 26" is too many groups for a
+// stash search. So only the best start ticked, at most this many and no more
+// than the stash search fits; the rest are listed unticked and left out
+// (neither counted nor avoided) until you tick or untick them.
+export const POE2_DEFAULT_TICKS = 8
+
+export interface Poe2Ticks {
+  ticked: Set<string>
+  // The rows the searches see: ticked ones, and unticked ones they avoid
+  // (unticked by hand or rated Bad). Left-out rows aren't in it.
+  searchRows: Poe2PlanRow[]
+  // Listed but left out: unticked by default, not avoided.
+  left: Set<string>
+}
+
+export function poe2Ticks (rows: Poe2PlanRow[], state: Poe2PlannerState, ratings: Record<string, ModRating>, universe: string[], alsoAvoid: Poe2PlanRow[] = []): Poe2Ticks {
+  const hand = (r: Poe2PlanRow) => !!(state.on?.includes(r.key) || state.off?.includes(r.key))
+  const avoided = rows.filter(r => !isTicked(r, state, ratings))
+  const byHand = rows.filter(r => hand(r) && isTicked(r, state, ratings))
+  const free = rows.filter(r => !hand(r) && isTicked(r, state, ratings))
+  const at = (n: number): Poe2Ticks => {
+    const on = new Set([...byHand, ...free.slice(0, n)].map(r => r.key))
+    return {
+      ticked: on,
+      searchRows: rows.filter(r => on.has(r.key) || avoided.includes(r)),
+      left: new Set(free.slice(n).map(r => r.key))
+    }
+  }
+  const most = Math.min(POE2_DEFAULT_TICKS, free.length)
+  for (let n = most; n >= 0; n--) {
+    const t = at(n)
+    const s = poe2PlanStashSearch(t.searchRows, t.ticked, state, universe, alsoAvoid)
+    if (!s.problem && !s.tooLong) return t
+  }
+  return at(most)
 }
 
 export function toggled (state: Poe2PlannerState, key: string, ticked: boolean): Poe2PlannerState {
