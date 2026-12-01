@@ -41,7 +41,11 @@ test("PoE 2: the run you're on has a live Timeline tab", async ({ overlay, fakeA
     ...enter(t0 + 5 * MIN, 'G1_town', 'Clearfell Encampment'),
     ...enter(t0 + 10 * MIN, 'G2_1', 'Vastiri Outskirts')
   ]
+  // The timer runs on the clock, not the log's stamps, and a zone falls in the
+  // act whose split (whole seconds) comes after it. Act 2 must start at least
+  // a second in, or Act 1's zones round into Act 2 (it flaked on fast runners).
   for (const l of lines) {
+    if (l.includes('"G2_1"')) await overlay.page.waitForTimeout(1500)
     fakeApp.appendClientLog([l])
     await overlay.page.waitForTimeout(40)
   }
