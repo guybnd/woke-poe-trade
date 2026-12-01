@@ -556,6 +556,10 @@
    "renderer/src/web/woke/scrying/",
    "renderer/src/web/woke/card-drops/"
   ],
+  "poe2-search-socketables.spec.ts": [
+   "renderer/src/web/woke/search/poe2/socketables.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts"
+  ],
   "search-groups.spec.ts": [
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"

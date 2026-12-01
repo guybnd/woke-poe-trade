@@ -55,6 +55,8 @@ export interface PobBuildsWidget extends Widget {
   // Each read of your character is saved as a PoB build, Live/<name>.xml in
   // the builds folder. Missing = on.
   characterLiveBuild?: boolean
+  // PoE 2: the build picked as your character's PoB import, when several are.
+  poe2CharacterBuild?: string
 }
 
 export const TREE_HOTKEY_DEFAULT = 'Alt + T'
@@ -116,6 +118,8 @@ export interface PobBuildEntry {
   mainSkill: string
   // Older app versions don't send it.
   stats?: PobStats
+  // sha1 of the character PoB last imported into it (PoB's Import tab).
+  importHash?: string
 }
 
 export interface PobGem {
