@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-858
 title: 'Sticky steps: items change step only after a lasting price move'
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -48,6 +48,34 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-01T10:28:17.619Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T10:57:41.174Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t10-57-41-174z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped PR 1343: sticky steps for our own PoE 1 filter. Priced items keep
+      their step until the price clears the line by 20% up / 50% down for 24h;
+      held prices saved per league in woke-docs/loot-filter/step-hold.json; Loot
+      tab marks held prices (pick page DmkzPPeYdMqTYMV62uLpUs, A built, pick
+      pending). PoE 2 filter untouched.
+    date: '2026-12-01T10:57:48.991Z'
+    completionComment: true
+    id: c-2026-12-01t10-57-48-991z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-01T10:57:48.991Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T10:57:51.518Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1343'
+reviewState: null
 ---
 > **TL;DR** Guy picked A: a price-driven item moves step only after its price clears the step boundary by 20% up or 50% down and holds about a day. Check first what economy.ts / thin-hold already do; reuse, don't duplicate.
