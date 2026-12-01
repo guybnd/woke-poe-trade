@@ -1,0 +1,118 @@
+# PoE 2 launch day: refreshing the data (1.0, Dec 11)
+
+One command rebuilds every PoE 2 data file from its source, says what changed,
+and stops on anything a reader might not survive. This page is what to run,
+what to look at by eye, and which tests guard each file. It names no 1.0
+content on purpose: everything new comes from the sources on the day.
+
+## 1. Run it
+
+From `renderer/` in a fresh worktree off master (PoE closed: the last step runs
+the PoE 2 unit tests locally):
+
+```
+npm run poe2-refresh
+```
+
+About 15 to 25 minutes, most of it poe2db (one page every 2.5 s) and the wiki.
+The report prints at the end and is saved to `renderer/.poe2-refresh-report.md`
+(`--report <file>` puts it elsewhere). Useful options:
+
+- `--dry-run`: rebuild and report, then put every file back.
+- `--only areas,tree` / `--skip modtiers`: some steps. Rerun a failed step on its own.
+- `--report-only`: no builds; compare the files as they are with HEAD.
+- `--cached`: reuse the poe2db and wiki page caches (a rerun the same hour).
+- `--route-sha pinned`: keep the campaign route at the commit in `build-poe2-route.mjs`.
+- `--league "<name>"`: the poe.ninja league for the price check (default: the first
+  indexed softcore league that isn't Standard).
+- `--accept-shapes`: after you have read the report and fixed the readers, take
+  the new shapes as expected (`testing/fixtures/poe2-data-shapes.json`).
+
+Steps (ids for `--only`): `ee2`, `trade`, `areas`, `route`, `tree`, `wiki`,
+`modtiers`, `waystone`, `trials`, `expedition`, `ninja`, `tests`.
+
+## 2. When each source is ready
+
+The sources update at different times. Rerun a step when its source has moved;
+the report's Sources part shows each one's version.
+
+| Step | Source | Ready when | The report shows |
+|---|---|---|---|
+| `ee2` | Exiled Exchange 2 (`dev` branch) | EE2 lands its 1.0 data, often a few days after launch | the EE2 commit and date |
+| `trade` | pathofexile.com trade2 lists | at launch | ids, stats and items new since the last snapshot |
+| `areas` | RePoE `poe2/world_areas.json` | RePoE's index page shows a 1.0 version (`0.5.5.10` today) | the game version |
+| `route` | Exile-UI act guide | Exile-UI's guide commit moves past "post-0.5.5 tweaks" (2026-10-27) | the guide's last change; "file kept" when the steps are the same |
+| `tree` | GGG `poe2-skilltree-export` | GGG pushes the 1.0 export (today: `0.5.5`, 2026-09-05) | the export's commit and version |
+| `wiki` | poe2wiki.net Cargo tables | the wiki fills in over the first days | |
+| `modtiers`, `waystone`, `trials`, `expedition` | poe2db.tw | poe2db updates from the patch files, usually on launch day | |
+| `ninja` | poe.ninja | the new league shows indexed (today it lists "Forbidden Rites" as not indexed yet) | rows per category, new or gone reply fields |
+
+Until a source has its 1.0 data, leave its step for later
+(`--skip ee2`), or run it and expect "no change".
+
+## 3. Read the report
+
+- **FAILED / problems**: fix before shipping. Each kind:
+  - *shape changed*: a field is gone, new, or has another type in a file. A
+    "gone" line can mean a reader reads nothing now: find the reader (the
+    file's loader under `src/assets/data/poe2/` or the tool's), fix it or the
+    build script, then `npm run poe2-refresh -- --report-only --accept-shapes`.
+  - *lost more than half*: a list shrank by over half. Usually a source changed
+    its format and the build script read little of it. Check the source by eye.
+  - *step failed*: the script's own error is above it in the log. A source can be
+    down for a while; rerun that step alone later.
+  - *poe.ninja: the reader's fields are missing*: every PoE 2 price would break.
+    `background/poe2/ninja.ts` needs to read the new reply.
+- **Files**: for each list, how many ids are new, removed and changed, with up
+  to 40 of each. Read the removed ones: a removed unique or base that still
+  drops is a source problem, not a game change.
+
+## 4. Look by eye
+
+These the command can't judge:
+
+1. **New poe.ninja categories.** The check reads the lists in `background/poe2/ninja.ts`
+   (`POE2_EXCHANGE_TYPES`, `POE2_ITEM_TYPES`). A new category on poe.ninja's PoE 2
+   pages isn't in them: compare the site's menu with the lists.
+2. **Areas left out.** `build-poe2-areas.mjs` prints "left out (N)": a new kind of
+   area a tool needs (a new act's towns, a new league hub) needs a rule there.
+3. **Acts.** The run timer, Timeline and Campaign know acts 1-4 and interludes
+   21-23 (`campaign/run-timeline.ts`, `poe2/campaign/index.ts`). If 1.0 adds an
+   act, `areas.json` gets its zones but those rules need it added.
+4. **Waystone tiers.** Tiers 1-16 are area levels 65-80 in `poe2/area-rules.ts`,
+   `death-recap/poe2/rules.ts`, `loot-filter/poe2/ladder2.ts` and
+   `search/poe2/atlas-progress.ts`. A changed map level range needs all four.
+5. **Logbooks.** In 0.5 a Logbook is plain currency (`create-item-filters.ts`,
+   `create-presets.ts`). If 1.0 gives them area levels again, those notes go.
+6. **New item texts.** Copy a few new items in game (Ctrl+Alt+C) into
+   `testing/fixtures/poe2/` and add them to the reader tests: a new mod type or
+   line the reader doesn't know shows up there first.
+7. **The league.** The app reads PoE 2's leagues from `api/trade2/data/leagues`
+   (`background/Leagues.ts`), so the new league appears on its own; check the
+   picker in Settings once it's live.
+8. **Trade option ids.** `poe2-trade-sync.mjs probe` checks the option stats
+   (`POE2_OPTION_BY_ID`) by searching each both ways. Run it once after `trade`.
+
+## 5. Tests that guard each file
+
+| File | Tests |
+|---|---|
+| every file below | `poe2-data-shapes.test.ts` (shapes as expected; every file in `public/data/poe2` is covered by the refresh) |
+| `en/items.ndjson`, `en/stats.ndjson`, `en/client_strings.js` | `poe2-refresh.test.ts`, `poe2-data.test.ts`, `poe2-reader.test.ts`, the price check tests (`poe2-price-*.test.ts`) |
+| `testing/fixtures/poe2-trade2/*` | `poe2-trade-sync.test.ts` (every id we search by is listed; every listed mod is read) |
+| `areas.json` | `poe2-areas.test.ts`, `poe2-run-timer.test.ts`, `poe2-session-story.test.ts`, `poe2-death-recap.test.ts` |
+| `campaign-route.json` | `poe2-campaign.test.ts` |
+| `passive-tree.json` | `poe2-passive-tree.test.ts` |
+| `uniques.json`, `item-text.json`, `bosses.json` | `poe2-wiki.test.ts`, `poe2-boss-runs.test.ts` |
+| `mod-tiers.json` | `poe2-mod-tiers.test.ts`, `poe2-tier-table.test.ts`, `poe2-tier-rows.test.ts` |
+| `waystone-mods.json` | `poe2-waystone-mods.test.ts` |
+| `trials.json` | `poe2-trials.test.ts` |
+| `expedition-mods.json` | `poe2-expedition.test.ts` |
+| poe.ninja replies | `poe2-ninja.test.ts`, `poe2-data-shapes.test.ts` (fixtures and the last live replies have every field the reader uses) |
+
+The `tests` step runs all of `test/woke/poe2*`. Tests that pin a 0.5 count or name
+("424 areas", a removed unique) fail when the data moves: update the number only
+when the report shows the change is the game's.
+
+Then the usual PR flow, with the report in the PR body. Both games: the PoE 1
+data isn't touched, but run the whole suite in CI as always.

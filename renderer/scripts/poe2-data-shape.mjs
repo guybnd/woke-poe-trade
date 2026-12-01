@@ -1,0 +1,189 @@
+// What every PoE 2 data file looks like (its shape) and which ids it holds, so a
+// data refresh (scripts/refresh-poe2-all.mjs, WOKEPOET-736: PoE 2 1.0 on Dec 11)
+// can say what a new game version added and removed, and stop when a file's
+// shape changes: a reader built for the old shape could quietly read nothing.
+//
+// A shape is a sorted list of "path: type" lines, one per field and type seen
+// anywhere in the file: "areas.*.level: number", "nodes[].stats[]: string".
+// `*` is a keyed list (one entry per area, unique, class...), `[]` an array.
+// Keyed lists must be named in FILES below (`maps`), or each new id would read
+// as a new field. testing/fixtures/poe2-data-shapes.json holds the shapes the
+// readers expect; poe2-data-shapes.test.ts holds the shipped data to them.
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+export const RENDERER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+export const ROOT = path.join(RENDERER, '..')
+export const SHAPES_FILE = path.join(ROOT, 'testing/fixtures/poe2-data-shapes.json')
+
+const typeOf = (v) => v === null ? 'null' : Array.isArray(v) ? 'array' : v instanceof RegExp ? 'regexp' : typeof v
+
+/** Every "path: type" in `value`. `maps`: paths whose object is a keyed list. */
+export function shapeOf (value, maps = [], at = '', out = new Set()) {
+  const t = typeOf(value)
+  out.add(`${at || '.'}: ${t}`)
+  if (t === 'array') {
+    for (const v of value) shapeOf(v, maps, `${at}[]`, out)
+  } else if (t === 'object') {
+    // A keyed list: named in `maps`, or every key a number (node ids).
+    const ks = Object.keys(value)
+    const keyed = maps.includes(at) || (ks.length > 0 && ks.every(k => /^\d+$/.test(k)))
+    for (const [k, v] of Object.entries(value)) shapeOf(v, maps, keyed ? `${at}.*` : at ? `${at}.${k}` : k, out)
+  }
+  return out
+}
+
+const sorted = (set) => [...set].sort()
+
+/** Lines only in `before` (removed) and only in `after` (added). */
+export function compareShapes (before, after) {
+  const a = new Set(before)
+  const b = new Set(after)
+  return { removed: before.filter(l => !b.has(l)), added: after.filter(l => !a.has(l)) }
+}
+
+const keys = (o) => Object.keys(o ?? {})
+const ndjson = (text) => text.split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l))
+
+/** A JSON array or ndjson file read as rows. */
+const rows = (text) => text.trimStart().startsWith('[') ? JSON.parse(text) : ndjson(text)
+
+// client_strings.js is a plain `export default { ... }` with no imports of its
+// own: run it as a function body (a dynamic import of a copy trips vitest).
+function readModule (file) {
+  const text = fs.readFileSync(file, 'utf8')
+  if (!/^export default /m.test(text)) throw new Error(`${file}: no "export default"`)
+  // eslint-disable-next-line no-new-func
+  return new Function(text.replace(/^export default /m, 'return '))()
+}
+
+// Each file the refresh writes: how to read it, its keyed lists, and the id
+// lists the report compares (name -> ids, with each id's value to spot changes).
+const P2 = 'renderer/public/data/poe2'
+const byKey = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, JSON.stringify(v)]))
+const byField = (list, idOf) => Object.fromEntries((list ?? []).map(o => [idOf(o), JSON.stringify(o)]))
+const joinLines = (o) => (o.lines ?? []).join(' / ')
+
+export const FILES = {
+  [`${P2}/areas.json`]: { maps: ['areas'], ids: j => ({ areas: byKey(j.areas) }), version: j => j.version },
+  [`${P2}/bosses.json`]: { maps: ['bosses', 'areas'], ids: j => ({ bosses: byKey(j.bosses), 'boss areas': byKey(j.areas) }) },
+  [`${P2}/uniques.json`]: { maps: ['uniques'], ids: j => ({ uniques: byKey(j.uniques) }) },
+  [`${P2}/item-text.json`]: { maps: ['gems', 'stackables'], ids: j => ({ gems: byKey(j.gems), stackables: byKey(j.stackables) }) },
+  [`${P2}/campaign-route.json`]: {
+    maps: ['areas', 'recommend'],
+    ids: j => ({
+      'route areas': byKey(j.areas),
+      'route steps': Object.fromEntries(j.route.split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => [l.trim(), '']))
+    }),
+    version: j => j.commit?.slice(0, 7)
+  },
+  [`${P2}/passive-tree.json`]: {
+    maps: ['groups', 'overrides'],
+    ids: j => ({
+      'tree nodes': byField(j.nodes, n => `${n.id} ${n.name ?? ''}`.trim()),
+      classes: byField(j.classes, c => c.name),
+      ascendancies: byField(j.classes.flatMap(c => c.ascendancies), a => `${a.id} ${a.name ?? ''}`.trim())
+    }),
+    version: j => j.version
+  },
+  [`${P2}/mod-tiers.json`]: {
+    maps: ['classes'],
+    ids: j => {
+      const mods = {}
+      for (const [page, c] of Object.entries(j.classes)) {
+        for (const m of c.mods) mods[`${page}: ${j.texts[m[3]]?.replace(/\n/g, ' / ')}`] = JSON.stringify(m.map((v, i) => i === 3 ? j.texts[v] : i === 4 ? j.words[v] : v))
+      }
+      return { 'gear pages': byKey(j.classes), 'gear mods': mods }
+    }
+  },
+  [`${P2}/waystone-mods.json`]: { maps: [], ids: j => ({ 'waystone mods': byField(j.waystone, joinLines), 'tablet mods': byField(j.tablet, o => `${o.name ?? ''}: ${joinLines(o)}`) }) },
+  [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => o.name), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
+  [`${P2}/expedition-mods.json`]: { maps: [], ids: j => ({ 'remnant mods': byField(j.remnant, o => o.id), 'logbook island mods': byField(j.island, joinLines) }) },
+  [`${P2}/en/items.ndjson`]: { read: ndjson, maps: [], ids: r => ({ items: byField(r, o => `${o.namespace}:${o.name}`) }) },
+  [`${P2}/en/stats.ndjson`]: {
+    read: ndjson,
+    maps: [],
+    ids: r => ({ stats: Object.fromEntries(r.flatMap(o => ('stats' in o ? o.stats : [o]).map(s => [s.ref, JSON.stringify(s)]))) })
+  },
+  [`${P2}/en/client_strings.js`]: { module: true, maps: ['.'], ids: j => ({ 'client strings': Object.fromEntries(keys(j).map(k => [k, String(j[k])])) }) },
+  'testing/fixtures/poe2-trade2/stats.json': { read: rows, maps: [], ids: r => ({ 'trade stats': Object.fromEntries(r.map(([id, text]) => [id, text])) }) },
+  'testing/fixtures/poe2-trade2/items.json': { read: rows, maps: [], ids: r => ({ 'trade items': Object.fromEntries(r.map(row => [row.slice(0, 3).filter(Boolean).join(' | '), JSON.stringify(row)])) }) },
+  'testing/fixtures/poe2-trade2/static.json': { read: rows, maps: [], ids: r => ({ 'trade exchange': Object.fromEntries(r.map(row => [`${row[0]} | ${row[1]}`, row[2]])) }) }
+}
+
+// client_strings.js is one flat object: its keys are the wording ids, so the
+// whole file is one keyed list ('.' above); a string turning into a RegExp
+// still shows as a changed shape through the type.
+function moduleShape (value) {
+  const out = new Set(['.: object'])
+  for (const v of Object.values(value)) out.add(`.*: ${typeOf(v)}`)
+  return out
+}
+
+/** Reads one file of FILES (`rel` from the repo root): its parsed value, shape and ids. */
+export async function readDataFile (rel, root = ROOT) {
+  const spec = FILES[rel]
+  if (!spec) throw new Error(`${rel} is not a PoE 2 data file the refresh knows`)
+  const file = path.join(root, rel)
+  if (!fs.existsSync(file)) return null
+  const value = spec.module ? readModule(file) : (spec.read ?? JSON.parse)(fs.readFileSync(file, 'utf8'))
+  return {
+    shape: sorted(spec.module ? moduleShape(value) : shapeOf(value, spec.maps)),
+    ids: spec.ids(value),
+    version: spec.version?.(value) ?? null
+  }
+}
+
+/** Ids added, removed and changed between two id lists ({ id: value }). */
+export function compareIds (before = {}, after = {}) {
+  return {
+    added: Object.keys(after).filter(k => !(k in before)),
+    removed: Object.keys(before).filter(k => !(k in after)),
+    changed: Object.keys(after).filter(k => k in before && before[k] !== after[k])
+  }
+}
+
+/** The shapes of every file, as the baseline file stores them. */
+export async function currentShapes (root = ROOT) {
+  const out = {}
+  for (const rel of Object.keys(FILES)) {
+    const d = await readDataFile(rel, root)
+    if (d) out[rel] = d.shape
+  }
+  return out
+}
+
+export function readShapes () {
+  return JSON.parse(fs.readFileSync(SHAPES_FILE, 'utf8'))
+}
+
+export function writeShapes (shapes) {
+  const lines = Object.entries(shapes).map(([file, shape]) => `  ${JSON.stringify(file)}: [\n${shape.map(l => `    ${JSON.stringify(l)}`).join(',\n')}\n  ]`)
+  fs.writeFileSync(SHAPES_FILE, `{\n${lines.join(',\n')}\n}\n`)
+}
+
+// ---- poe.ninja ----
+// The fields ninja.ts reads from poe.ninja's PoE 2 replies. A live reply
+// missing one of these (or giving it another type) breaks every PoE 2 price.
+export const NINJA_READ = {
+  exchange: ['core: object', 'core.primary: string', 'core.rates: object', 'core.rates.chaos: number', 'items: array', 'items[].id: string', 'items[].name: string', 'lines: array', 'lines[].id: string', 'lines[].primaryValue: number'],
+  item: ['core: object', 'core.primary: string', 'core.rates: object', 'core.rates.chaos: number', 'lines: array', 'lines[].name: string', 'lines[].primaryValue: number']
+}
+
+/** A poe.ninja reply's shape, for the fields the readers care about and anything new. */
+export function ninjaShape (reply) {
+  return sorted(shapeOf(reply, ['core.rates']).add('core.rates.chaos: ' + typeOf(reply?.core?.rates?.chaos)))
+}
+
+/** The type lists in background/poe2/ninja.ts, read from its source (a TS file). */
+export function ninjaTypes (root = ROOT) {
+  const ts = fs.readFileSync(path.join(root, 'renderer/src/web/background/poe2/ninja.ts'), 'utf8')
+  const exchange = ts.match(/POE2_EXCHANGE_TYPES = \[([^\]]*)\]/)?.[1]
+  const item = ts.match(/POE2_ITEM_TYPES: Record<string, string> = \{([^}]*)\}/)?.[1]
+  if (!exchange || !item) throw new Error('could not find POE2_EXCHANGE_TYPES / POE2_ITEM_TYPES in ninja.ts')
+  return {
+    exchange: [...exchange.matchAll(/'(\w+)'/g)].map(m => m[1]),
+    item: [...item.matchAll(/^\s*(\w+):/gm)].map(m => m[1])
+  }
+}
