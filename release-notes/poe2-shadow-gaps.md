@@ -1,0 +1,1 @@
+- PoE 2 Loot filter (shadow): our own filter now ranks rare bases, shows exotic bases at any rarity and beams currency poe.ninja has no price for, so it agrees with NeverSink 2 far more often (rares in maps: 1,470 disagreements down to 43 at Strict).
