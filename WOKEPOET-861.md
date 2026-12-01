@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-861
 title: Standalone filter export + stale-price warning with rebuild
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -39,5 +39,37 @@ history:
       recommended picks (pick page still unanswered; re-read before merge).
       Review findings fixed; local checks green; CI running.
     id: a-2026-12-01t11-08-14-175z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T11:28:28.401Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t11-28-28-401z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1347. The No-app copy (editor footer and dock menu) writes
+      the filter one Strictness looser to "<name> (no app).filter" in PoE 1 and
+      PoE 2. It keeps your changes, build rules and the safety net, plus only
+      the price moves that show more. In PoE 1, the dock card offers Rebuild /
+      Other league when the saved file's prices are over 3 days old or from
+      another league, and Switch back when the game is on the no-app copy. Built
+      with the recommended picks; the pick page had no picks at merge time
+      (https://claude.ai/artifact/94o5Tg9cdnLRPTKQnf4zBb).
+    date: '2026-12-01T11:28:31.184Z'
+    completionComment: true
+    id: c-2026-12-01t11-28-31-184z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-01T11:28:31.185Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T11:28:33.598Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1347'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR** Guy picked C: (A) one-click export of a filter one Strictness looser, safe for weeks without the app; (B) on startup, when the saved filter's prices are over 3 days old, suggest a rebuild and confirm the league is the right one (Guy's note).
