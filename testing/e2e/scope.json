@@ -241,9 +241,10 @@
   ],
   "poe2-loot-filter-pages.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/poe2/neversink.ts",
-   "renderer/src/web/woke/loot-filter/",
-   "renderer/src/web/woke/poe2/area-rules.ts"
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
   ],
   "poe2-map-mods-juice.spec.ts": [
    "renderer/src/web/woke/map-mods/",

@@ -26,6 +26,19 @@ const widget = () => ({
   poe2Loot: { ns: { version: VERSION, style: '', level: 1, latest: VERSION, checkedAt: Date.now() } }
 })
 
+// Where the app wrote a file (PoE 2's own game folder under Documents).
+function findFile (dir: string, name: string): string {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name)
+    if (e.isFile() && e.name === name) return p
+    if (e.isDirectory()) {
+      const got = findFile(p, name)
+      if (got) return got
+    }
+  }
+  return ''
+}
+
 const area = (id: string, level: number) => `2026/12/01 10:00:00 1 abc [DEBUG Client 1] Generating level ${level} area "${id}" with seed 1`
 const code = (o: object) => 'WOKE2F0.' + Buffer.from(JSON.stringify({ v: 1, ...o })).toString('base64url')
 
@@ -47,7 +60,8 @@ test('PoE 2 editor: your rules, History with undo, and a share code', async ({ o
   await expect(add.locator('option', { hasText: 'Waystone tier' })).toHaveCount(1)
   await expect(add.locator('option', { hasText: 'Influence' })).toHaveCount(0)
   await expect(add.locator('option', { hasText: 'Linked sockets' })).toHaveCount(0)
-  const cls = own.getByRole('textbox', { name: 'Add Item class' })
+  // A box with suggestions: a combobox to the browser.
+  const cls = own.locator('input[aria-label="Add Item class"]')
   await cls.fill('Waystones')
   await cls.press('Enter')
   await add.selectOption({ label: 'Waystone tier' })
@@ -101,8 +115,9 @@ test('PoE 2 strictness follows your waystone tier, switching in the hideout', as
   await overlay.snap('poe2 loot filter, tier ladder')
   // A saved filter first: the ladder's switch writes it.
   await editor.locator('[data-loot2-save]').click()
-  const out = path.join(fakeApp.opts.userData, 'Documents', 'My Games', 'Path of Exile 2', 'NeverSink 2 (woke).filter')
-  await expect.poll(() => fs.existsSync(out)).toBe(true)
+  await expect(editor.getByText('Saved to NeverSink 2 (woke).filter')).toBeVisible()
+  const out = findFile(fakeApp.opts.userData, 'NeverSink 2 (woke).filter')
+  expect(out).toContain('Path of Exile 2')
 
   // A tier 16 waystone, then the hideout: Very strict.
   await overlay.log([area('MapAlpineRidge', 80)])
