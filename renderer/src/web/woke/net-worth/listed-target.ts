@@ -82,3 +82,41 @@ export function targetOpen (t: TargetPrice | undefined, l: Listing): t is Target
 export function priceLabel (p: { amount: number, currency: string }): string {
   return p.currency === 'divine' ? `${p.amount} div` : p.currency === 'chaos' ? `${p.amount}c` : `${p.amount} ${p.currency}`
 }
+
+// A listing's explicit mods (its tooltip data) all on the checked copy: the
+// same rolls, so this is the very item, not another copy of the name
+// (Guy, 2026-12-02: a Watcher's Eye showed every Watcher's Eye listed).
+// null: the listing has no mods to tell by.
+export function sameMods (rawText: string, tip: Record<string, unknown> | undefined): boolean | null {
+  const mods = tip?.explicitMods
+  if (!Array.isArray(mods) || !mods.length) return null
+  const lines = new Set(rawText.split(/\r?\n/).map(modLine))
+  return mods.every(m => {
+    const d = typeof m === 'string' ? m : (m as { description?: unknown })?.description
+    return typeof d === 'string' && d.split('\n').every(l => lines.has(modLine(l)))
+  })
+}
+
+// A mod line as the trade site words it: no roll range (Ctrl+Alt+C's
+// "6(4-6)%") and no "(implicit)"-style tag.
+function modLine (l: string): string {
+  return l.trim()
+    .replace(/ — Unscalable Value$/, '')
+    .replace(/(\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g, '$1')
+    .replace(/ \((?:implicit|fractured|crafted|enchant|scourge|crucible|desecrated|rune)\)$/, '')
+}
+
+// Your listings that are this very copy, when its mods tell; else all of them.
+export function sameCopies (rawText: string, matches: Listing[]): Listing[] {
+  if (matches.length < 2) return matches
+  const same = matches.filter(l => sameMods(rawText, l.tip) === true)
+  return same.length ? same : matches
+}
+
+// A suggestion your listing already asks (or already beats) isn't worth a button.
+export function asksAtMost (l: { price: { amount: number, currency: string } }, p: { amount: number, currency: 'chaos' | 'divine' }, divine: number | null): boolean {
+  if (l.price.currency === p.currency) return l.price.amount <= p.amount
+  const c = (x: { amount: number, currency: string }) => x.currency === 'chaos' ? x.amount : x.currency === 'divine' && divine ? x.amount * divine : null
+  const a = c(l.price); const b = c(p)
+  return a != null && b != null && a <= b
+}
