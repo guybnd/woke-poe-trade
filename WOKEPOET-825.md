@@ -43,6 +43,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T04:20:24.581Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T08:33:45.638Z'
+    comment: >-
+      Guy's picks (GaVGyJ4w3YGhPdFD45VoCZ): strip A, tab A, Alt+M A (shipped in
+      PR 1290), fresh-profile ratings B shipped in
+      https://github.com/guybnd/woke-poe-trade/pull/1334 (merged).
+    id: a-2026-12-01t08-33-45-638z
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1290'
