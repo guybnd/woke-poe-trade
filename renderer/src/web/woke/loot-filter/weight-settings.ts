@@ -234,6 +234,9 @@ export interface WeightSettings {
   lineV: number
   // Settings version: 1 moved No rank and Large to their penalties once.
   v: number
+  // Plain magic gear shows one drop tier behind rares of its rank (NeverSink
+  // 8.21.2's idea, WOKEPOET-823). Absent: on.
+  magicBehind?: boolean
 }
 
 export type BaseMode = 'always' | 'off'
@@ -535,6 +538,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
       return { flasks: normalizeFlaskSet(w?.flasks?.flasks, fresh), tinctures: normalizeFlaskSet(w?.flasks?.tinctures, fresh) }
     })(),
     v: WEIGHTS_V,
+    ...(w?.magicBehind === false ? { magicBehind: false } : {}),
     ranks: w?.ranks && typeof w.ranks === 'object'
       ? Object.fromEntries(Object.entries(w.ranks).filter(([n, r]) => typeof n === 'string' && n.length < 80 && RANK_KEYS.includes(r)))
       : {},
