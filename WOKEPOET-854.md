@@ -14,6 +14,12 @@ history:
     user: Agent
     date: '2026-12-01T09:33:53.130Z'
     comment: Created ticket.
+    id: a-2026-12-01t09-33-53-130z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T09:42:58.372Z'
+    comment: 'PR https://github.com/guybnd/woke-poe-trade/pull/1338 open, CI running.'
+    id: a-2026-12-01t09-42-58-372z
 ---
 > **TL;DR** Equipment scores show as points, but a few labels still use × and the rounded rows can miss the total by 1. Show points everywhere and round the rows so they add up exactly.
 
