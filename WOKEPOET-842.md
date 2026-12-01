@@ -14,6 +14,12 @@ history:
     user: Agent
     date: '2026-12-01T03:41:16.245Z'
     comment: Created ticket.
+    id: a-2026-12-01t03-41-16-245z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T03:41:32.222Z'
+    comment: 'Pick page posted: https://claude.ai/artifact/RxK1XegAHeNfXiLw3ViY1H'
+    id: a-2026-12-01t03-41-32-222z
 ---
 > **TL;DR** Guy finds Gear › Base ranks (8 drag columns) outdated. Four concepts on a pick page; build the pick.
 
