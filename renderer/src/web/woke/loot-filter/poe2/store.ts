@@ -10,6 +10,10 @@ import { buildRuleBlocks2 } from './build-rules2'
 import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
 import { applyEdits2, editCount, editsSig, header2 } from './edits'
+import { readStyle } from '../edits'
+import type { StylePatch } from '../edits'
+import { defaultLook } from '../look'
+import type { Look } from '../look'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
 import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
@@ -307,8 +311,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value) return null
     const s = state()
     const next = edit.kind === 'move'
-      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules }
-      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules }
+      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look }
+      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look }
     // Your rules and your build's go first here too: one of them may decide the item.
     const d = applyEdits2(source.value, next, buildBlocks.value.map(b => ({ ...b })))
     return matchItem2(d, facts).visibility
@@ -339,6 +343,36 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().vis = {}
     state().moves = []
     state().rules = []
+    state().looks = {}
+    state().look = defaultLook()
+  }
+
+  // ---- looks ----
+
+  // A step's look in NeverSink's file as it came (the Style editor's reset dots).
+  function sourceLook (step: Step2): StylePatch | null {
+    const blocks = source.value?.blocks.filter(b => b.type === step.type && b.tier === step.tier) ?? []
+    const lead = blocks.find(b => !b.disabled) ?? blocks[0]
+    return lead ? readStyle(lead.actions) : null
+  }
+
+  // A change from a step's Style editor, on top of what you set before.
+  // Settings the same as NeverSink's aren't kept.
+  function setStepLook (step: Step2, patch: StylePatch): void {
+    const src = sourceLook(step) ?? {}
+    const merged: StylePatch = { ...(state().looks[step.key] ?? {}), ...patch }
+    const kept = Object.fromEntries(Object.entries(merged).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((src as Record<string, unknown>)[k] ?? (v === null ? null : undefined)))) as StylePatch
+    const next = withoutKey(state().looks, step.key)
+    if (Object.keys(kept).length) next[step.key] = kept
+    state().looks = next
+  }
+
+  function resetStepLook (key: string): void {
+    state().looks = withoutKey(state().looks, key)
+  }
+
+  function setLook (look: Look): void {
+    state().look = { ...look }
   }
 
   // ---- strictness by waystone tier ----
@@ -440,6 +474,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     s.vis = snap.vis
     s.moves = snap.moves
     s.rules = snap.rules
+    s.looks = snap.looks ?? {}
+    s.look = snap.look ?? defaultLook()
     lastSnap = snap2(s)
     // The watcher runs before the next task: clear the flag after it.
     setTimeout(() => { replaying = false }, 0)
@@ -512,6 +548,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     nsUnsaved,
     editsKey,
     resetAll,
+    sourceLook,
+    setStepLook,
+    resetStepLook,
+    setLook,
     match,
     ladderPick,
     recentMaps,
@@ -529,6 +569,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
 }
 
 export type Loot2Store = ReturnType<typeof useLoot2>
+
+function withoutKey<T> (rec: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(rec).filter(([k]) => k !== key))
+}
 
 // The step that takes an item in its group: the first one listing it.
 export function homeStep (sections: Section2[], type: string, base: string): Step2 | null {

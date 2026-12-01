@@ -34,7 +34,7 @@
           <span :class="$style.state">{{ hiddenIn(k.id) }}</span>
         </button>
         <span :class="$style.gap" />
-        <button v-for="p in PAGES" :key="p.id" type="button" :class="$style.cls" :aria-pressed="sel === p.id" :data-loot2-class="p.id" @click="sel = p.id">
+        <button v-for="p in PAGES" :key="p.id" type="button" :class="$style.cls" :aria-pressed="sel === p.id" :data-loot2-class="p.id" :data-goto-spot="p.id === 'preview' ? 'poe2-preview' : undefined" @click="sel = p.id">
           <i :class="[p.fa, $style.fa]" aria-hidden="true" />
           <span :class="$style.name">{{ p.name }}</span>
           <span :class="$style.state">{{ p.id === 'history' && store.history.value.at ? store.history.value.at : '' }}</span>
@@ -49,13 +49,15 @@
       <Loot2OwnRules v-if="sel === 'own'" :store="store" :state="state" :focus-id="focusRule" />
       <Loot2History v-else-if="sel === 'history'" :store="store" />
       <Loot2Share v-else-if="sel === 'share'" :store="store" :state="state" />
+      <Loot2Preview v-else-if="sel === 'preview'" :store="store" @open="openAt" />
+      <Loot2Style v-else-if="sel === 'style'" :store="store" :state="state" @open="openAt" />
       <div v-else-if="sel === SHADOW && shadow" :class="$style.main" class="w-scroll">
         <Loot2Shadow :shadow="shadow" :state="shadow.state()" />
       </div>
       <div v-else :class="$style.main" class="w-scroll">
         <WSkeleton v-if="store.loading.value && !store.source.value" :rows="5" />
         <template v-else>
-          <Loot2Section v-for="s in shown" :key="`${s.type}:${state.ns.level}`" :section="s" :store="store" :state="state" :focus-tier="focus?.type === s.type ? focus.tier : null" />
+          <Loot2Section v-for="s in shown" :key="`${s.type}:${state.ns.level}`" :section="s" :store="store" :state="state" :focus-tier="at?.type === s.type ? at.tier : null" />
           <WEmpty v-if="!shown.length && store.source.value" :art="{ item: 'Orb of Chance' }">NeverSink's filter has no rules here at this strictness.</WEmpty>
         </template>
       </div>
@@ -95,6 +97,8 @@ import Loot2StrictMaps from './Loot2StrictMaps.vue'
 import Loot2OwnRules from './Loot2OwnRules.vue'
 import Loot2History from './Loot2History.vue'
 import Loot2Share from './Loot2Share.vue'
+import Loot2Preview from './Loot2Preview.vue'
+import Loot2Style from './Loot2Style.vue'
 import { RULE_TYPE } from '../rules'
 import Loot2Shadow from './shadow/Loot2Shadow.vue'
 import { activeShadow2 } from './shadow/active'
@@ -148,15 +152,29 @@ const styleOptions = STYLES2.map(s => ({ value: s, label: styleName(s) }))
 const classes = computed(() => CLASSES2.filter(k => sectionsOf(props.store.sections.value, k.id).length))
 // The pages below the loot classes (Guy's lf-pages pick A, 2026-12-01).
 const PAGES = [
+  { id: 'preview', name: 'Preview', fa: 'fas fa-eye' },
+  { id: 'style', name: 'Style', fa: 'fas fa-palette' },
   { id: 'history', name: 'History', fa: 'fas fa-history' },
   { id: 'share', name: 'Share', fa: 'fas fa-share-alt' }
 ]
-const OWN_PAGES = new Set(['own', 'history', 'share'])
+const OWN_PAGES = new Set(['own', 'history', 'share', 'preview', 'style'])
 const sel = ref('currency')
 const focusRule = ref<number | null>(null)
 const shown = computed(() => sectionsOf(props.store.sections.value, sel.value))
 
+// A step to open from the Preview or Style page (Alt+F's comes in `focus`).
+const localFocus = shallowRef<{ type: string, tier: string } | null>(null)
+const at = computed(() => localFocus.value ?? props.focus)
+function openAt (f: { type: string, tier: string }) {
+  localFocus.value = { ...f }
+  goTo(f)
+}
+
 watch(() => props.focus, (f) => {
+  localFocus.value = null
+  goTo(f)
+}, { immediate: true })
+function goTo (f: { type: string, tier: string } | null) {
   if (!f) return
   if (f.type === RULE_TYPE) {
     sel.value = 'own'
@@ -165,7 +183,7 @@ watch(() => props.focus, (f) => {
   }
   const sec = props.store.sections.value.find(s => s.type === f.type)
   if (sec) sel.value = sec.cls
-}, { immediate: true })
+}
 watch(classes, (list) => {
   if (list.length && !OWN_PAGES.has(sel.value) && sel.value !== SHADOW && !list.some(k => k.id === sel.value)) sel.value = list[0].id
 })
