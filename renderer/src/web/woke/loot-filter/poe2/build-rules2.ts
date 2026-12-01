@@ -14,16 +14,22 @@ export const DEFAULT_BUILD2: Build2Switches = { uniques: true, bases: false, hid
 // Waystones start at area level 65: below it you are in the campaign.
 export const LEVELLING_BELOW2 = 65
 
-// The weapon classes NeverSink's PoE 2 filter names (the game rejects a class
-// it doesn't have, so only these, never PoE 1's list).
+// The weapon classes the hide rule may name: the ones NeverSink's PoE 2
+// filter names, and Flails (the game's own item copy says "Item Class:
+// Flails"). The game rejects a class it doesn't have, so a name nothing
+// proves stays out: PoE 1's list never goes in.
 export const WEAPON_CLASSES2 = [
-  'Bows', 'Crossbows', 'One Hand Maces', 'Quarterstaves', 'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Maces', 'Wands'
+  'Bows', 'Crossbows', 'Flails', 'One Hand Maces', 'Quarterstaves', 'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Maces', 'Wands'
 ]
 
-// PoE 2 item data category -> filter class.
+// PoE 2 item data category -> filter class. Daggers, axes and swords are in
+// the data but don't drop yet: a build wielding one still counts as having a
+// weapon (so the rule hides the others), and its class is never written,
+// since the rule lists only the other classes above.
 const CATEGORY_CLASS2: Record<string, string> = {
   'Bow': 'Bows',
   'Crossbow': 'Crossbows',
+  'Flail': 'Flails',
   'One Hand Mace': 'One Hand Maces',
   'Warstaff': 'Quarterstaves',
   'Sceptre': 'Sceptres',
@@ -31,7 +37,12 @@ const CATEGORY_CLASS2: Record<string, string> = {
   'Staff': 'Staves',
   'Talisman': 'Talismans',
   'Two Hand Mace': 'Two Hand Maces',
-  'Wand': 'Wands'
+  'Wand': 'Wands',
+  'Dagger': 'Daggers',
+  'One Hand Axe': 'One Hand Axes',
+  'Two Hand Axe': 'Two Hand Axes',
+  'One Hand Sword': 'One Hand Swords',
+  'Two Hand Sword': 'Two Hand Swords'
 }
 
 export const POE2_BUILD_RULES: BuildRuleGame = { levellingBelow: LEVELLING_BELOW2, weaponClasses: WEAPON_CLASSES2 }

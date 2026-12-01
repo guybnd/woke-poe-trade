@@ -2,7 +2,9 @@
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
-import { shownLevel, slotFollows } from './currency-weights'
+import { shownLevel, slotFollows, startCapped, withStart } from './currency-weights'
+import { leagueStartMode, pricesSettled } from './league-start'
+import { activeGame } from '../game'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
@@ -92,12 +94,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const weightBases = shallowRef<BaseRow[]>([])
   // The strictness level the Gear line follows: the one the Strictness
   // slider shows (Guy's A, 2026-11-29).
-  const lineLevel = computed(() => shownLevel(cfg().presets.currency, doc.value?.strictness ?? null))
+  const levelNow = computed(() => shownLevel(cfg().presets.currency, doc.value?.strictness ?? null))
   // A Gear line saved before it followed Strictness (or brought back by an
   // old share code, undo step or profile) stays where it is at the level the
   // filter has, once that's known.
   watch([doc, () => cfg().presets.weights.lineV], () => {
-    if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, lineLevel.value)
+    if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, levelNow.value)
   }, { immediate: true })
   // Loot settings saved while every step price moved with Strictness: once
   // the filter's level is known, the steps stay where they are at it and
@@ -126,6 +128,41 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const gearReplaced = ref(0)
   const clusterSig = ref('')
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
+  // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
+  // league's first days every currency shows and Strictness is capped.
+  const startClock = ref(Date.now())
+  const settledIn = ref<string | null>(null)
+  const startTimer = setInterval(() => { startClock.value = Date.now() }, 10 * 60 * 1000)
+  onUnmounted(() => { clearInterval(startTimer) })
+  const leagueStart = computed(() => {
+    const league = prices.currentLeague.value ?? null
+    return leagueStartMode({
+      game: activeGame.value,
+      league,
+      startedAt: prices.startedAt?.value ?? null,
+      // This league's poe.ninja lines only (none yet: not settled).
+      items: prices.league?.value === league ? prices.items?.value ?? [] : [],
+      offIn: cfg().presets.currency.startOff ?? null,
+      settledIn: settledIn.value,
+      now: startClock.value
+    })
+  })
+  const startCap = computed(() => leagueStart.value?.cap ?? null)
+  // Settled once, settled for the league (this run): a median move crossing
+  // 15% back and forth mustn't flip the filter on and off.
+  watch(() => [prices.currentLeague.value, prices.league?.value, prices.items?.value] as const, ([league, snap, items]) => {
+    if (league && snap === league && settledIn.value !== league && pricesSettled(items ?? [])) settledIn.value = league
+  }, { immediate: true })
+  // The Loot settings as they apply now: league start mode's cap on.
+  const liveCurrency = computed(() => withStart(cfg().presets.currency, startCap.value))
+  // The level the Gear line follows: the one the Strictness slider shows
+  // (Guy's A, 2026-11-29), no stricter than league start mode's cap.
+  const lineLevel = computed(() => shownLevel(startCapped(liveCurrency.value, doc.value?.strictness ?? null), doc.value?.strictness ?? null))
+  // Turned off for this league from the chip.
+  function leagueStartOff () {
+    const league = prices.currentLeague.value
+    if (league) cfg().presets.currency.startOff = league
+  }
   // Bases for the dust preset's price rule, only while it's on.
   const dustList = computed(() => {
     const d = cfg().presets.dust
@@ -348,7 +385,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // `save`: this is the filter that gets written, so what sticky steps held
   // is kept; a comparison at another strictness only reads it.
-  function compose (text: string, save = false) {
+  function compose (text: string, opts: { noStart?: boolean, save?: boolean } = {}) {
     // The snapshot's own league: after a league switch the old one's prices
     // linger until the new ones are read, and must not seed the new league.
     const league = prices.league?.value ?? null
@@ -380,9 +417,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       own: cfg().presets.currency.on ? ownNow() : null,
       ids: cfg().presets.weights.on ? idsNow() : null,
       ownBase: cfg().ownBase === true,
+      // Another level to compare with: as it is, without league start's cap.
+      startCap: opts.noStart ? null : startCap.value,
       stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now() } : null
     })
-    if (save) saveStepHold(c.stepHold)
+    if (opts.save) saveStepHold(c.stepHold)
     return c
   }
 
@@ -393,7 +432,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   function rebuild () {
     if (baseText.value == null) { doc.value = null; return }
     builtRulesSig = rulesSig()
-    const c = compose(baseText.value, true)
+    const c = compose(baseText.value, { save: true })
     buildBlockCount.value = c.buildCount
     weightRules.value = c.weightRules
     weightChars.value = c.weightChars
@@ -430,7 +469,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // strictness level with all your changes on it.
   async function compareDoc (against: 'untouched' | number): Promise<FilterDoc | null> {
     if (against === 'untouched') return baseText.value != null ? settleDoc(parseFilterCopy(baseText.value)) : null
-    if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)])).doc)
+    if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)]), { noStart: true }).doc)
     return null
   }
 
@@ -686,6 +725,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // Cluster jewel prices come in their own request.
   watch(clusterPrices, () => { if (baseText.value != null) rebuild() })
+  watch(startCap, () => { if (baseText.value != null) rebuild() })
   watch(() => cfg().ownBase, () => { if (!switching.value) load().catch(() => {}) })
   watch(ownTables, () => { if (baseText.value != null && cfg().presets.currency.on) rebuild() })
   watch([affixTable, driverSeed], () => { if (baseText.value != null && cfg().presets.weights.on) rebuild() })
@@ -1459,6 +1499,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     weightChars,
     weightBases,
     lineLevel,
+    leagueStart,
+    liveCurrency,
+    leagueStartOff,
     currencyRules,
     currencyChars,
     currencyItems,

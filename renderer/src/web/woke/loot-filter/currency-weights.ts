@@ -882,6 +882,22 @@ export function shownLevel (c: Pick<CurrencySettings, 'mult'>, strictness: strin
   if (m == null) return levelOf(strictness)
   return [0, 1, 2, 3, 4, 5, 6].reduce((a, n) => Math.abs(Math.log(strictMult(n) / m)) < Math.abs(Math.log(strictMult(a) / m)) ? n : a, 0)
 }
+// League start mode (league-start.ts): no stricter than its cap. A level
+// over it is held at the cap as a multiplier, so the slot floor, gold, Faint
+// and the Gear line all read the capped level.
+export function startCapped<T extends Pick<CurrencySettings, 'mult' | 'start'>> (c: T, strictness: string | null): T {
+  if (c.start == null || shownLevel(c, strictness) <= c.start) return c
+  return { ...c, mult: strictMult(c.start) }
+}
+// The settings with league start mode on (its cap), or as they are.
+export function withStart<T extends Pick<CurrencySettings, 'start'>> (c: T, cap: number | null | undefined): T {
+  return cap == null ? c : { ...c, start: cap }
+}
+// What league start mode shows whatever its price: the Currency and
+// Fragments pages, never gold.
+const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
+export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
+  c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
 // The min price a slot of the inventory has to be worth to show, by level
 // (Guy's pick F1, 2026-11-29): 0.2c at Semi-strict, about ×2.1 a level, so
 // at Uber plus a 1x1 shows from 4c and a 2x4 unique from 32c.
@@ -920,6 +936,7 @@ export function slotFollows (c: CurrencySettings, strictness: string | null) {
 // stay at their prices. Before (slotV 0): every step's price × the
 // multiplier, with the size cut.
 export function scaled (c: CurrencySettings, strictness: string | null): CurrencySettings {
+  c = startCapped(c, strictness)
   if (c.slotV === 1) {
     const k = slotMult(shownLevel(c, strictness))
     const g = c.mult ?? strictMult(levelOf(strictness))
@@ -1052,7 +1069,8 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   }
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
-  const supply = e?.supply ?? (mode === 'always' || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
+  // League start mode: every currency and fragment shows, at least Small.
+  const supply = e?.supply ?? (mode === 'always' || startShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)
@@ -1100,9 +1118,11 @@ export function faintLook (rgb: readonly number[]): StylePatch {
 
 // Steps turned off (Guy 2026-11-28: they hide, they don't fall to the
 // quieter step) for this item: never its own step or its Collecting floor.
-export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<CurrencyItem, 'fixed' | 'est' | 'own' | 'floor'>>, c: Pick<CurrencySettings, 'items' | 'offBy'> & Partial<Pick<CurrencySettings, 'catMode'>>): number[] {
+export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<CurrencyItem, 'fixed' | 'est' | 'own' | 'floor' | 'type'>>, c: Pick<CurrencySettings, 'items' | 'offBy'> & Partial<Pick<CurrencySettings, 'catMode' | 'start'>>): number[] {
   const e = c.items[it.name]
   if (e?.step != null || fixedOf(it, e, sectionMode({ catMode: c.catMode ?? {} }, it.cat))) return []
+  // League start mode shows them on any step.
+  if (it.type != null && startShows({ cat: it.cat, type: it.type }, c)) return []
   // A guessed special map never hides on a step turned off (Guy 2026-11-28:
   // Originator T16 at a 4c guess hid with Normal off, real price 30c).
   if (it.est && !it.own && SPECIAL_MAP_CATS.has(it.cat)) return []
@@ -1820,6 +1840,7 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
   // our own skeleton there's no NeverSink to leave it to, so the guesses
   // (item-guesses.json, day-1 prices) decide until prices come.
   if (!cfg.on) return null
+  cfg = startCapped(cfg, doc.strictness)
   if (!lookup) {
     if (ownBottom(doc) < 0) return null
     lookup = () => null

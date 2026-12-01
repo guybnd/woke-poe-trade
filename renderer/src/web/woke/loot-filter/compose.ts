@@ -30,7 +30,7 @@ import type { ClusterPrice } from './cluster-prices'
 import type { BaseRename } from './gem-bases'
 import { applyWeights, filterBases, loudAt, stepOf, withLine } from './weights'
 import type { IdGroup } from './id-mods'
-import { applyCurrency, recipeStep, scaled, shownLevel, stacksFor } from './currency-weights'
+import { applyCurrency, recipeStep, scaled, shownLevel, stacksFor, startCapped, withStart } from './currency-weights'
 import { levellingGearBlocks, questlikeBlocks, retireNeverSinkLevelling } from './levelling-gear'
 import { lvConds } from './levelling'
 import { applyMapFloor, applyMapLooks } from './map-floor'
@@ -88,6 +88,8 @@ export interface ComposeInput {
   // Sticky steps (step-hold.ts): the prices items counted at last time, for
   // this league. Absent: prices step as they are (tests, before it's read).
   stepHold?: { hold: StepHold | null, league: string, now: number } | null
+  // League start mode's cap (league-start.ts), or null when it's off.
+  startCap?: number | null
 }
 
 export interface Composed {
@@ -146,9 +148,11 @@ export function dropUnknownBases (doc: FilterDoc, own?: OwnTables | null): numbe
 }
 
 export function composeFilter (text: string, cfg: ComposeInput): Composed {
-  const next = parseFilterCopy(cfg.ownBase ? ownBaseText(/^#\s*TYPE:\s*(\S+)/m.exec(text.slice(0, 4000))?.[1] ?? null) : text)
+  const next = parseFilterCopy(cfg.ownBase ? ownBaseText(/^#\s*TYPE:\s*(\S+)/m.exec(text.slice(0, 4000))?.[1] ?? null, cfg.startCap ?? null) : text)
   // The Loot tab's first-time carry-over, even before the tab is opened.
-  const migrated = migratedPresets(cfg.presets)
+  const presets0 = migratedPresets(cfg.presets)
+  // League start mode: Strictness no stricter than its cap, everywhere it's read.
+  const migrated = cfg.startCap == null ? presets0 : { ...presets0, currency: startCapped(withStart(presets0.currency, cfg.startCap), next.strictness) }
   // Rare weights (beta) first, so everything below goes on top of them.
   const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
   // The line where Strictness puts it (Guy's A, 2026-11-29).

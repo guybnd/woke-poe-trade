@@ -58,7 +58,7 @@ function stepOptions (r: { step: CStep, picked: CStep | null | undefined, worth:
   ]
 }
 const lookup = computed(() => props.store.prices.lootLookup.value)
-const eff = computed(() => scaled(c.value, props.store.doc.value?.strictness ?? null))
+const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 const rows = computed(() => RECIPES.map(r => ({ ...r, picked: recipePicked(c.value, r.id), worth: recipeWorth(lookup.value, r.id, c.value.items), step: recipeStep(eff.value, r.id, lookup.value) })))
 function chaosText (v: number): string {
   if (v >= 10) return `${Math.round(v)}c`

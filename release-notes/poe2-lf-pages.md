@@ -1,0 +1,1 @@
+- PoE 2 loot filter: the editor gets Your rules (any conditions, above NeverSink's), History with Undo and Redo, and Share codes; and strictness now follows your waystone tier (T1-T10 Semi-strict, T11-T15 Strict, T16+ Very strict, switching in your hideout, paused when you pick a level yourself).

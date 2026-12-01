@@ -78,6 +78,15 @@ export function isUnidVariableUnique (item: { rarity?: string, isUnidentified: b
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null && VARIABLE.has(item.info.refName)
 }
 
+/**
+ * PoE 2: an unidentified unique the price check has a unique for (guessed from
+ * its art or picked): poe.ninja's price for that unique is the verdict, and
+ * live offers wait for a click (PoE 2 gaps pick A, 2026-12-01).
+ */
+export function isPoe2UnidUnique (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown }): boolean {
+  return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null && isPoe2Data()
+}
+
 // ---- How a poe.ninja price reads on the instant card and the verdict ----
 
 function num (v: number): string {
