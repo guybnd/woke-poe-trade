@@ -4,7 +4,7 @@
 import { test, expect } from './harness'
 import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 import { ALL_NEWS } from './news-all'
-import { MODULES } from '../../renderer/src/web/woke/modules'
+import { MODULES } from './woke-modules'
 
 // The fake game boots PoE 1: PoE 2's lines show in PoE 2 only.
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))

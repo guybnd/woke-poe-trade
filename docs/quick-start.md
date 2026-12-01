@@ -28,10 +28,10 @@ Every hotkey can be changed under Settings, **Hotkeys**. See [Tools](/tools) for
 
 ### Path of Exile 2
 
-The same app works in PoE 2, with the same keys. It follows the game you have running, or the one you pick in
-the setup window. Tools that only work in PoE 1 (Lab layouts, Atlas strategies and a few others) are hidden while
-you play PoE 2, so All tools lists only what runs there. Price check searches the PoE 2 trade site, which has no
-"pseudo" stats.
+The same app works in PoE 2, with the same keys. It follows the game running when the app starts (or the last one
+you played), and the setup window lets you pick one. Tools that only work in PoE 1 (Lab layouts, Atlas strategies,
+Flips, Essence scan and others) are hidden while you play PoE 2, so All tools lists only what runs there. Price check
+searches the PoE 2 trade site, which has fewer "pseudo" totals (life, mana and resistances).
 
 ### How price check works
 
