@@ -27,6 +27,12 @@ export function loadLineOut (league: string): Promise<boolean> {
   if (was) return was
   // Strict: null only when there's no file yet; a locked one throws (false).
   const p = (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: lineOutKey(league) }) as Promise<unknown>)
+    // PoE 2's picks were kept in PoE 1's folder until 1.330.26: brought over
+    // once, on the next save. Sale ids are per game, so PoE 1 ids left in a
+    // shared Standard doc never match a PoE 2 sale.
+    .then(async (d) => d == null && netWorthDocs() !== 'net-worth'
+      ? await (hostRequest('doc-get', { collection: 'net-worth', key: lineOutKey(league) }) as Promise<unknown>).catch(() => null)
+      : d)
     .then((d) => {
       if (!docs.value.has(league)) put(isDoc(d) && d.league === league ? d : { league, sale: [], listed: [] })
       return true

@@ -31,3 +31,23 @@ describe('net worth docs per game', () => {
     expect(calls[1]).toMatchObject({ collection: 'net-worth', key: 'Standard-gains' })
   })
 })
+
+describe('PoE 2 left-out sales carry over', () => {
+  it('reads the old PoE 1-folder doc when PoE 2 has none yet', async () => {
+    vi.resetModules()
+    const seen: string[] = []
+    vi.doMock('@/web/woke/shared/host', () => ({
+      hostRequest: async (_op: string, a: { collection: string }) => {
+        seen.push(a.collection)
+        return a.collection === 'net-worth' ? { league: 'Standard', sale: ['s1'], listed: [] } : null
+      }
+    }))
+    const game = await import('@/web/woke/game')
+    game.activeGame.value = 'poe2'
+    const store = await import('@/web/woke/net-worth/line-out-store')
+    expect(await store.loadLineOut('Standard')).toBe(true)
+    expect([...store.outIdsOf(store.lineOutDoc.value, 'Standard', 'sale')]).toEqual(['s1'])
+    expect(seen).toEqual(['net-worth-poe2', 'net-worth'])
+    game.activeGame.value = 'poe1'
+  })
+})
