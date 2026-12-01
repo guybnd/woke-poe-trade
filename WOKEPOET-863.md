@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-863
 title: PoE 2 bug hunt across every PoE 2 tool
-status: Todo
+status: Done
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -52,6 +52,34 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-01T14:16:18.491Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T15:36:14.609Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t15-36-14-609z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1360 merged: 27 PoE 2 sure bugs fixed (price check, loot filter, map
+      mods, Client.txt tools, PoB, Settings, Claude link) plus 8 recommended
+      picks built. Picks page https://claude.ai/artifact/CF1Uiw6MjRQvg8R43JYhWM
+      pending Guy; unverified list in
+      E:\Git\woke\scratch\poe2-bug-hunt\bug-list.md.
+    date: '2026-12-01T15:36:16.714Z'
+    completionComment: true
+    id: c-2026-12-01t15-36-16-714z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-01T15:36:16.714Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T15:36:17.192Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1360'
+reviewState: null
 ---
 Overnight bug hunt (woke-bug-hunt, PoE 2 mode): price check, loot filter, run timer/Timeline, Map mods + Planner, PoB/Character, Trades, Session story/analytics, Death recap, Boss runs, Drop counter, Logbooks, Settings/setup, Claude link. Skip Ctrl+Space. Real PoE 2 Client.txt + fixtures. Sure bugs in one batch PR with PoE 1 regression checks; design calls on a pick page.
