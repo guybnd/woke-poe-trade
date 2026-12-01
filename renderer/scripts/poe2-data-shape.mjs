@@ -62,7 +62,22 @@ function readModule (file) {
 // lists the report compares (name -> ids, with each id's value to spot changes).
 const P2 = 'renderer/public/data/poe2'
 const byKey = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, JSON.stringify(v)]))
-const byField = (list, idOf) => Object.fromEntries((list ?? []).map(o => [idOf(o), JSON.stringify(o)]))
+/**
+ * [id, value] pairs as an id list. An id that repeats (one unique on several
+ * bases, a trade id listed twice) gets " #2", " #3"... in the order of its
+ * values, so every row counts and a reordered source changes nothing.
+ */
+export function idList (pairs) {
+  const groups = new Map()
+  for (const [id, value] of pairs) groups.set(id, [...(groups.get(id) ?? []), value])
+  const out = {}
+  for (const [id, values] of groups) {
+    if (values.length === 1) { out[id] = values[0]; continue }
+    values.sort().forEach((v, i) => { out[i ? `${id} #${i + 1}` : id] = v })
+  }
+  return out
+}
+const byField = (list, idOf) => idList(list.map(o => [idOf(o), JSON.stringify(o)]))
 const joinLines = (o) => (o.lines ?? []).join(' / ')
 
 export const FILES = {
@@ -74,7 +89,7 @@ export const FILES = {
     maps: ['areas', 'recommend'],
     ids: j => ({
       'route areas': byKey(j.areas),
-      'route steps': Object.fromEntries(j.route.split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => [l.trim(), '']))
+      'route steps': idList(j.route.split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => [l.trim(), '']))
     }),
     version: j => j.commit?.slice(0, 7)
   },
@@ -90,26 +105,26 @@ export const FILES = {
   [`${P2}/mod-tiers.json`]: {
     maps: ['classes'],
     ids: j => {
-      const mods = {}
+      const mods = []
       for (const [page, c] of Object.entries(j.classes)) {
-        for (const m of c.mods) mods[`${page}: ${j.texts[m[3]]?.replace(/\n/g, ' / ')}`] = JSON.stringify(m.map((v, i) => i === 3 ? j.texts[v] : i === 4 ? j.words[v] : v))
+        for (const m of c.mods) mods.push([`${page}: ${j.texts[m[3]]?.replace(/\n/g, ' / ')}`, JSON.stringify(m.map((v, i) => i === 3 ? j.texts[v] : i === 4 ? j.words[v] : v))])
       }
-      return { 'gear pages': byKey(j.classes), 'gear mods': mods }
+      return { 'gear pages': byKey(j.classes), 'gear mods': idList(mods) }
     }
   },
   [`${P2}/waystone-mods.json`]: { maps: [], ids: j => ({ 'waystone mods': byField(j.waystone, joinLines), 'tablet mods': byField(j.tablet, o => `${o.name ?? ''}: ${joinLines(o)}`) }) },
-  [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => o.name), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
+  [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => `${o.name} (tier ${o.tier})`), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
   [`${P2}/expedition-mods.json`]: { maps: [], ids: j => ({ 'remnant mods': byField(j.remnant, o => o.id), 'logbook island mods': byField(j.island, joinLines) }) },
-  [`${P2}/en/items.ndjson`]: { read: ndjson, maps: [], ids: r => ({ items: byField(r, o => `${o.namespace}:${o.name}`) }) },
+  [`${P2}/en/items.ndjson`]: { read: ndjson, maps: [], ids: r => ({ items: byField(r, o => `${o.namespace}:${o.name}${o.unique?.base ? ` (${o.unique.base})` : ''}`) }) },
   [`${P2}/en/stats.ndjson`]: {
     read: ndjson,
     maps: [],
-    ids: r => ({ stats: Object.fromEntries(r.flatMap(o => ('stats' in o ? o.stats : [o]).map(s => [s.ref, JSON.stringify(s)]))) })
+    ids: r => ({ stats: idList(r.flatMap(o => ('stats' in o ? o.stats : [o]).map(s => [s.ref, JSON.stringify(s)]))) })
   },
   [`${P2}/en/client_strings.js`]: { module: true, maps: ['.'], ids: j => ({ 'client strings': Object.fromEntries(keys(j).map(k => [k, String(j[k])])) }) },
-  'testing/fixtures/poe2-trade2/stats.json': { read: rows, maps: [], ids: r => ({ 'trade stats': Object.fromEntries(r.map(([id, text]) => [id, text])) }) },
-  'testing/fixtures/poe2-trade2/items.json': { read: rows, maps: [], ids: r => ({ 'trade items': Object.fromEntries(r.map(row => [row.slice(0, 3).filter(Boolean).join(' | '), JSON.stringify(row)])) }) },
-  'testing/fixtures/poe2-trade2/static.json': { read: rows, maps: [], ids: r => ({ 'trade exchange': Object.fromEntries(r.map(row => [`${row[0]} | ${row[1]}`, row[2]])) }) }
+  'testing/fixtures/poe2-trade2/stats.json': { read: rows, maps: [], ids: r => ({ 'trade stats': idList(r.map(([id, text]) => [id, text])) }) },
+  'testing/fixtures/poe2-trade2/items.json': { read: rows, maps: [], ids: r => ({ 'trade items': idList(r.map(row => [row.slice(0, 3).filter(Boolean).join(' | '), JSON.stringify(row)])) }) },
+  'testing/fixtures/poe2-trade2/static.json': { read: rows, maps: [], ids: r => ({ 'trade exchange': idList(r.map(row => [`${row[0]} | ${row[1]}`, row[2]])) }) }
 }
 
 // client_strings.js is one flat object: its keys are the wording ids, so the
@@ -171,9 +186,20 @@ export const NINJA_READ = {
   item: ['core: object', 'core.primary: string', 'core.rates: object', 'core.rates.chaos: number', 'lines: array', 'lines[].name: string', 'lines[].primaryValue: number']
 }
 
+// Fields ninja.ts reads but does without: the Exalted Orb's row from the rate
+// (Currency only),
+// traded volume (thin prices), unique bases, listing counts.
+export const NINJA_SOFT = {
+  exchange: ['core.rates.exalted: number', 'lines[].volumePrimaryValue: number'],
+  item: ['lines[].baseType: string', 'lines[].listingCount: number']
+}
+
 /** A poe.ninja reply's shape, for the fields the readers care about and anything new. */
 export function ninjaShape (reply) {
-  return sorted(shapeOf(reply, ['core.rates']).add('core.rates.chaos: ' + typeOf(reply?.core?.rates?.chaos)))
+  // core.rates is keyed by currency: name the two rates the reader uses.
+  const out = shapeOf(reply, ['core.rates']).add('core.rates.chaos: ' + typeOf(reply?.core?.rates?.chaos))
+  if (reply?.core?.rates?.exalted !== undefined) out.add('core.rates.exalted: ' + typeOf(reply.core.rates.exalted))
+  return sorted(out)
 }
 
 /** The type lists in background/poe2/ninja.ts, read from its source (a TS file). */

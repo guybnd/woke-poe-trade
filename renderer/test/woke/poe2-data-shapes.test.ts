@@ -6,7 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
 import {
-  FILES, NINJA_READ, compareIds, compareShapes, currentShapes, ninjaShape, ninjaTypes, readShapes, shapeOf
+  FILES, NINJA_READ, compareIds, idList, compareShapes, currentShapes, ninjaShape, ninjaTypes, readShapes, shapeOf
 } from '../../scripts/poe2-data-shape.mjs'
 import { POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES } from '@/web/background/poe2/ninja'
 
@@ -42,6 +42,11 @@ describe('PoE 2 data shapes', () => {
   it('reports ids added, removed and changed', () => {
     expect(compareIds({ a: '1', b: '2' }, { a: '9', c: '3' })).toEqual({ added: ['c'], removed: ['b'], changed: ['a'] })
     expect(compareShapes(['x: string'], ['x: number'])).toEqual({ removed: ['x: string'], added: ['x: number'] })
+  })
+
+  it('counts every row of an id that repeats, whatever their order', () => {
+    expect(idList([['Ring', 'b'], ['Amulet', 'x'], ['Ring', 'a']])).toEqual({ Ring: 'a', 'Ring #2': 'b', Amulet: 'x' })
+    expect(idList([['Ring', 'a'], ['Ring', 'b']])).toEqual(idList([['Ring', 'b'], ['Ring', 'a']]))
   })
 })
 

@@ -18,8 +18,10 @@
 //                         first indexed non-Standard softcore league)
 //   --version <x.y.z.w>   game version for areas.json (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
-//   --accept-shapes       after reading the report: take the new shapes as the
-//                         expected ones (testing/fixtures/poe2-data-shapes.json)
+//   --accept-shapes       after reading the report and fixing the readers: take
+//                         the new shapes as the expected ones
+//                         (testing/fixtures/poe2-data-shapes.json); only when
+//                         shapes are the run's only problem; not with --dry-run
 //   --report <file>       where the Markdown report goes (default .poe2-refresh-report.md)
 //
 // Steps, in order (ids for --only/--skip):
@@ -44,7 +46,7 @@ import os from 'os'
 import path from 'path'
 import { execFileSync, spawnSync } from 'child_process'
 import {
-  FILES, ROOT, RENDERER, NINJA_READ, compareIds, compareShapes, ninjaShape, ninjaTypes, readDataFile, readShapes, writeShapes, currentShapes
+  FILES, ROOT, RENDERER, NINJA_READ, NINJA_SOFT, compareIds, compareShapes, ninjaShape, ninjaTypes, readDataFile, readShapes, writeShapes, currentShapes
 } from './poe2-data-shape.mjs'
 
 const UA = { 'User-Agent': 'woke-poe-trade poe2-refresh (data build)' }
@@ -52,6 +54,19 @@ const P2 = 'renderer/public/data/poe2'
 const TRADE2 = 'testing/fixtures/poe2-trade2'
 const STEP_TIMEOUT = 45 * 60_000
 
+// Options: a typo or `--only=areas` must not run a full refresh instead.
+const VALUE_OPTS = ['--only', '--skip', '--route-sha', '--ee2-ref', '--league', '--version', '--report']
+const FLAG_OPTS = ['--dry-run', '--report-only', '--cached', '--no-tests', '--accept-shapes']
+function checkArgs (argv) {
+  for (let i = 0; i < argv.length; i++) {
+    if (VALUE_OPTS.includes(argv[i])) {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new Error(`${argv[i]} needs a value`)
+      i++
+    } else if (!FLAG_OPTS.includes(argv[i])) {
+      throw new Error(`unknown option ${argv[i]} (options: ${[...VALUE_OPTS, ...FLAG_OPTS].join(' ')})`)
+    }
+  }
+}
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(name)
   return i === -1 ? fallback : process.argv[i + 1]
@@ -125,9 +140,15 @@ const STEPS = [
       let sha = arg('--route-sha', 'latest')
       // The guide's last commit, not the repo's: Exile-UI commits often.
       const guide = 'data/english/[leveltracker] default guide 2.json'
-      const commits = await getJson(`https://api.github.com/repos/Lailloken/Exile-UI/commits?per_page=1&path=${encodeURIComponent(guide)}`)
-      const last = commits[0]
-      notes.push(`Exile-UI guide's last change: ${last?.sha?.slice(0, 7)} (${last?.commit?.committer?.date?.slice(0, 10)}) "${last?.commit?.message?.split('\n')[0]}"`)
+      // Needed for `latest`; otherwise only a note (GitHub allows 60 an hour).
+      let last
+      try {
+        last = (await getJson(`https://api.github.com/repos/Lailloken/Exile-UI/commits?per_page=1&path=${encodeURIComponent(guide)}`))[0]
+        notes.push(`Exile-UI guide's last change: ${last?.sha?.slice(0, 7)} (${last?.commit?.committer?.date?.slice(0, 10)}) "${last?.commit?.message?.split('\n')[0]}"`)
+      } catch (e) {
+        if (sha === 'latest') throw e
+        notes.push(`Exile-UI guide's last change: unknown (${e.message})`)
+      }
       if (sha === 'latest') sha = last.sha
       const file = path.join(ROOT, P2, 'campaign-route.json')
       const old = fs.readFileSync(file, 'utf8')
@@ -208,6 +229,11 @@ async function ninjaCheck (notes, problems) {
       // An empty category has no row fields to check, only its frame.
       const missingNow = rows ? missing : missing.filter(l => !l.startsWith('lines[]') && !l.startsWith('items[]'))
       if (missingNow.length) problems.push(`poe.ninja ${type}: the reader's fields are missing: ${missingNow.join(', ')}`)
+      // ninja.ts prices nothing unless poe.ninja prices in divines with a chaos rate.
+      if (reply.core?.primary !== 'divine') problems.push(`poe.ninja ${type}: prices are in "${reply.core?.primary}", not divine: ninja.ts reads no price from it`)
+      else if (!(reply.core?.rates?.chaos > 0)) problems.push(`poe.ninja ${type}: no chaos rate (core.rates.chaos): ninja.ts reads no price from it`)
+      const soft = rows ? NINJA_SOFT[kind].filter(l => !shape.includes(l) && (type === 'Currency' || !l.startsWith('core.rates.exalted'))) : []
+      if (soft.length) notes.push(`poe.ninja ${type}: lacks ${soft.join(', ')} (the reader does without, with less)`)
       for (const l of shape) live[kind].set(l, [...(live[kind].get(l) ?? []), type])
       notes.push(`poe.ninja ${type}: ${rows} rows${rows ? '' : ' (empty: check again once the league is indexed)'}`)
       await new Promise(resolve => setTimeout(resolve, 400))
@@ -244,13 +270,20 @@ async function readFromText (rel, text) {
 }
 
 async function main () {
+  checkArgs(process.argv.slice(2))
   const only = arg('--only')?.split(',')
   const skip = arg('--skip')?.split(',') ?? []
+  if (flag('--no-tests')) skip.push('tests')
   const reportOnly = flag('--report-only')
   const dryRun = flag('--dry-run')
+  const accept = flag('--accept-shapes')
+  if (dryRun && accept) throw new Error('--accept-shapes keeps the new data\'s shapes and --dry-run puts that data back: use one or the other')
   const unknown = [...(only ?? []), ...skip].filter(id => !STEPS.some(s => s.id === id))
   if (unknown.length) throw new Error(`unknown step: ${unknown.join(', ')} (steps: ${STEPS.map(s => s.id).join(', ')})`)
   const steps = reportOnly ? [] : STEPS.filter(s => (!only || only.includes(s.id)) && !skip.includes(s.id))
+  // The tests read the shapes fixture: they run after the compare (and --accept-shapes).
+  const builds = steps.filter(s => s.id !== 'tests')
+  const tests = steps.find(s => s.id === 'tests')
 
   // Every file a step writes (plus every data file, for the report), as it is now.
   const tracked = [...new Set([...Object.keys(FILES), ...STEPS.flatMap(s => s.files)])]
@@ -258,11 +291,27 @@ async function main () {
     const file = path.join(ROOT, rel)
     return [rel, fs.existsSync(file) ? fs.readFileSync(file) : null]
   }))
+  let restored = false
+  const restore = () => {
+    if (!dryRun || restored) return
+    restored = true
+    for (const [rel, bytes] of before) {
+      const file = path.join(ROOT, rel)
+      if (bytes) fs.writeFileSync(file, bytes)
+      else fs.rmSync(file, { force: true })
+    }
+  }
+  // Ctrl+C in a 25-minute dry run still puts the files back.
+  process.on('SIGINT', () => {
+    restore()
+    console.error(dryRun ? '\nstopped: files put back' : '\nstopped: files are as far as the run got')
+    process.exit(130)
+  })
 
   const results = []
   const notes = []
   const problems = []
-  for (const step of steps) {
+  const runStep = async (step) => {
     console.log(`\n=== ${step.id} ===`)
     const t0 = Date.now()
     try {
@@ -275,57 +324,47 @@ async function main () {
     }
   }
 
-  // EE2 lacks what the trade sync adds (uniques, stats, exchange tags): items
-  // and stats rebuilt without it lose them.
-  const ok = (id) => results.some(r => r.id === id && r.ok)
-  if (ok('ee2') && !ok('trade')) problems.push('items and stats were rebuilt from Exiled Exchange 2 without the trade sync: run `--only trade` before shipping')
-
-  // What changed, file by file: against the files before the run, or HEAD.
-  const expected = readShapes()
   const sections = []
-  let shapeChanged = false
-  for (const rel of Object.keys(FILES)) {
-    const old = reportOnly ? await readFromText(rel, headText(rel)) : await readFromText(rel, before.get(rel)?.toString('utf8'))
-    const now = await readDataFile(rel)
-    if (!now) { problems.push(`${rel} is missing`); continue }
-    const lines = []
-    if (old?.version !== now.version && now.version) lines.push(`  - version: ${old?.version ?? '?'} → ${now.version}`)
-    for (const [name, ids] of Object.entries(now.ids)) {
-      const d = compareIds(old?.ids[name] ?? {}, ids)
-      const total = Object.keys(ids).length
-      const was = Object.keys(old?.ids[name] ?? {}).length
-      if (d.added.length || d.removed.length || d.changed.length) {
-        lines.push(`  - **${name}**: ${was} → ${total} (+${d.added.length} −${d.removed.length}, ${d.changed.length} changed)`)
-        for (const l of [listLine('new', d.added), listLine('removed', d.removed), listLine('changed', d.changed)]) if (l) lines.push('  ' + l)
+  try {
+    for (const step of builds) await runStep(step)
+
+    // EE2 lacks what the trade sync adds (uniques, stats, exchange tags): items
+    // and stats rebuilt without it lose them.
+    const ok = (id) => results.some(r => r.id === id && r.ok)
+    if (ok('ee2') && !ok('trade')) problems.push('items and stats were rebuilt from Exiled Exchange 2 without the trade sync: run `--only trade` before shipping')
+
+    // What changed, file by file: against the files before the run, or HEAD.
+    const expected = readShapes()
+    for (const rel of Object.keys(FILES)) {
+      try {
+        sections.push(...await compareFile(rel, reportOnly, before, expected, problems))
+      } catch (e) {
+        // A file whose ids can't be read changed its format too.
+        problems.push(`${rel}: could not be read (${e.message}): its format changed or a step left it half written`)
+        sections.push(`- \`${rel}\`: ⛔ could not be read: ${e.message}`)
       }
-      if (was > 0 && (total === 0 || d.removed.length > was / 2)) problems.push(`${rel}: ${name} lost ${d.removed.length} of ${was} (more than half): a source probably changed its format`)
     }
-    const s = compareShapes(expected[rel] ?? [], now.shape)
-    if (s.added.length || s.removed.length) {
-      shapeChanged = true
-      lines.push('  - ⛔ **shape changed** (readers expect testing/fixtures/poe2-data-shapes.json):')
-      for (const l of s.removed) lines.push(`    - gone: \`${l}\``)
-      for (const l of s.added) lines.push(`    - new: \`${l}\``)
-      problems.push(`${rel}: shape changed (${s.removed.length} gone, ${s.added.length} new)`)
+
+    if (accept) {
+      // Only when shapes are all that's wrong: after a failed step or fetch,
+      // part of the data would be accepted as the whole.
+      const others = problems.filter(p => !p.includes('shape changed'))
+      if (others.length) {
+        notes.push('--accept-shapes: not taken, the run has other problems')
+      } else {
+        writeShapes({ ...readShapes(), ...await currentShapes(), ...ninjaLive })
+        notes.push('--accept-shapes: testing/fixtures/poe2-data-shapes.json now holds the new shapes')
+        problems.length = 0
+      }
     }
-    sections.push(`- \`${rel}\`${lines.length ? '' : ': no change'}`, ...lines)
-  }
 
-  if (flag('--accept-shapes')) {
-    writeShapes({ ...readShapes(), ...await currentShapes(), ...ninjaLive })
-    notes.push('--accept-shapes: testing/fixtures/poe2-data-shapes.json now holds the new shapes')
+    if (tests) await runStep(tests)
+  } finally {
+    restore()
   }
+  if (dryRun) notes.push('--dry-run: every file was put back as it was (not the gitignored page caches and .index.bin files)')
 
-  if (dryRun) {
-    for (const [rel, bytes] of before) {
-      const file = path.join(ROOT, rel)
-      if (bytes) fs.writeFileSync(file, bytes)
-      else fs.rmSync(file, { force: true })
-    }
-    notes.push('--dry-run: every file was put back as it was')
-  }
-
-  const failed = problems.length > 0 && !(flag('--accept-shapes') && problems.every(p => p.includes('shape changed')))
+  const failed = problems.length > 0
   const report = [
     `# PoE 2 data refresh, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${dryRun ? ' (dry run)' : ''}${reportOnly ? ' (compared with HEAD)' : ''}`,
     '',
@@ -352,4 +391,39 @@ async function main () {
   }
 }
 
-await main()
+// One file's part of the report.
+async function compareFile (rel, reportOnly, before, expected, problems) {
+  const old = reportOnly ? await readFromText(rel, headText(rel)) : await readFromText(rel, before.get(rel)?.toString('utf8'))
+  const now = await readDataFile(rel)
+  if (!now) {
+    problems.push(`${rel} is missing`)
+    return [`- \`${rel}\`: ⛔ missing`]
+  }
+  const lines = []
+  if (old?.version !== now.version && now.version) lines.push(`  - version: ${old?.version ?? '?'} → ${now.version}`)
+  for (const [name, ids] of Object.entries(now.ids)) {
+    const d = compareIds(old?.ids[name] ?? {}, ids)
+    const total = Object.keys(ids).length
+    const was = Object.keys(old?.ids[name] ?? {}).length
+    if (d.added.length || d.removed.length || d.changed.length) {
+      lines.push(`  - **${name}**: ${was} → ${total} (+${d.added.length} −${d.removed.length}, ${d.changed.length} changed)`)
+      for (const l of [listLine('new', d.added), listLine('removed', d.removed), listLine('changed', d.changed)]) if (l) lines.push('  ' + l)
+    }
+    if (was > 0 && (total === 0 || d.removed.length > was / 2)) problems.push(`${rel}: ${name} lost ${d.removed.length} of ${was} (more than half): a source probably changed its format`)
+  }
+  const s = compareShapes(expected[rel] ?? [], now.shape)
+  if (s.added.length || s.removed.length) {
+    lines.push('  - ⛔ **shape changed** (readers expect testing/fixtures/poe2-data-shapes.json):')
+    for (const l of s.removed) lines.push(`    - gone: \`${l}\``)
+    for (const l of s.added) lines.push(`    - new: \`${l}\``)
+    problems.push(`${rel}: shape changed (${s.removed.length} gone, ${s.added.length} new)`)
+  }
+  return [`- \`${rel}\`${lines.length ? '' : ': no change'}`, ...lines]
+}
+
+try {
+  await main()
+} catch (e) {
+  console.error(`poe2-refresh: ${e.message}`)
+  process.exit(1)
+}

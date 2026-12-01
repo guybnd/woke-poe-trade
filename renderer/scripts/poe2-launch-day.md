@@ -18,7 +18,9 @@ About 15 to 25 minutes, most of it poe2db (one page every 2.5 s) and the wiki.
 The report prints at the end and is saved to `renderer/.poe2-refresh-report.md`
 (`--report <file>` puts it elsewhere). Useful options:
 
-- `--dry-run`: rebuild and report, then put every file back.
+- `--dry-run`: rebuild and report, then put every file back (also on Ctrl+C or a
+  crash). Not put back: the gitignored page caches and `.index.bin` files, which
+  rebuild themselves; restart a running dev server after one.
 - `--only areas,tree` / `--skip modtiers`: some steps. Rerun a failed step on its own.
 - `--report-only`: no builds; compare the files as they are with HEAD.
 - `--cached`: reuse the poe2db and wiki page caches (a rerun the same hour).
@@ -26,7 +28,10 @@ The report prints at the end and is saved to `renderer/.poe2-refresh-report.md`
 - `--league "<name>"`: the poe.ninja league for the price check (default: the first
   indexed softcore league that isn't Standard).
 - `--accept-shapes`: after you have read the report and fixed the readers, take
-  the new shapes as expected (`testing/fixtures/poe2-data-shapes.json`).
+  the new shapes as expected (`testing/fixtures/poe2-data-shapes.json`). Taken
+  only when shape changes are the run's only problem, never with `--dry-run`.
+  Usually `--report-only --accept-shapes` once the data is in place.
+- Options are exact: `--only=areas` or a misspelt option stops before anything runs.
 
 Steps (ids for `--only`): `ee2`, `trade`, `areas`, `route`, `tree`, `wiki`,
 `modtiers`, `waystone`, `trials`, `expedition`, `ninja`, `tests`.
@@ -61,8 +66,12 @@ Until a source has its 1.0 data, leave its step for later
     its format and the build script read little of it. Check the source by eye.
   - *step failed*: the script's own error is above it in the log. A source can be
     down for a while; rerun that step alone later.
-  - *poe.ninja: the reader's fields are missing*: every PoE 2 price would break.
-    `background/poe2/ninja.ts` needs to read the new reply.
+  - *poe.ninja: the reader's fields are missing*, or *prices are in "…", not
+    divine*: every PoE 2 price would break. `background/poe2/ninja.ts` needs to
+    read the new reply. Softer gaps (no volume, no Exalted rate) are notes.
+  - *could not be read*: a file's format changed so much its ids can't be listed.
+  - *rebuilt without the trade sync*: run `--only trade`; Exiled Exchange 2 alone
+    lacks uniques, stats and exchange tags the trade sync adds.
 - **Files**: for each list, how many ids are new, removed and changed, with up
   to 40 of each. Read the removed ones: a removed unique or base that still
   drops is a source problem, not a game change.
