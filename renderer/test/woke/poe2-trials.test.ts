@@ -18,11 +18,15 @@ describe('PoE 2 trial guide', () => {
     expect(file.chaos.every(m => !/[{}\r]/.test(m.text))).toBe(true)
   })
   it('rates by tier, wagers as rewards, majors as deadly', () => {
-    expect(chaosDanger({ family: 'Drought', tier: 1 })).toBe('Mild')
-    expect(chaosDanger({ family: 'Drought', tier: 3 })).toBe('Care')
-    expect(chaosDanger({ family: 'Drought', tier: 5 })).toBe('Deadly')
-    expect(chaosDanger({ family: 'Wager of Rarity', tier: 1 })).toBe('Reward')
-    expect(afflictionDanger({ major: true })).toBe('Deadly')
+    expect(chaosDanger({ family: 'Monster Speed', tier: 1 })).toBe('Mild')
+    expect(chaosDanger({ family: 'Monster Speed', tier: 3 })).toBe('Care')
+    expect(chaosDanger({ family: 'Monster Speed', tier: 5 })).toBe('Deadly')
+    // A family that stops at tier 2 is deadly at its top.
+    expect(chaosDanger({ family: 'Occasional Impotence', tier: 2 }, 2)).toBe('Deadly')
+    expect(chaosDanger({ family: 'Resistant Monsters', tier: 5 })).toBe('Care')
+    expect(chaosDanger({ family: 'Wager of Rarity', tier: 1 })).toBe('Trade-off')
+    expect(afflictionDanger({ name: 'Honed Claws', major: false })).toBe('Deadly')
+    expect(afflictionDanger({ name: 'Veiled Sight', major: true })).toBe('Mild')
   })
   it('keeps same-name afflictions that do different things, drops exact repeats', () => {
     const scythes = uniqueAfflictions(file.afflictions).filter(a => a.name === 'Ghastly Scythe')
@@ -35,6 +39,9 @@ describe('PoE 2 trial guide', () => {
     const [card] = look('reduced resist', ctx)
     expect(card.name).toBe('Reduced Resistances')
     expect(card.sections[0].table!.rows).toHaveLength(5)
+    expect(look('drought iii', ctx)[0].name).toBe('Drought')
+    expect(look('time paradox', ctx)[0].sections[0].table!.rows.map(r => r.cells[0])).toEqual(['I', 'II', 'III'])
+    expect(look('trials', ctx).map(c => c.name)).toContain('Trial of Chaos modifiers')
   })
   it('"afflictions" and "barya" list the Sekhemas afflictions; a name gives one', () => {
     expect(look('afflictions', ctx)[0].name).toBe('Trial of the Sekhemas afflictions')
@@ -42,6 +49,6 @@ describe('PoE 2 trial guide', () => {
     expect(look('corrosive', ctx)[0].sub).toBe('Major affliction · Deadly')
   })
   it('stays quiet on common words', () => {
-    for (const q of ['chaos orb', 'chaos', 'fire', 'ice nova']) expect(look(q, ctx), q).toEqual([])
+    for (const q of ['chaos orb', 'chaos', 'fire', 'ice nova', 'blood', 'deadly', 'temple', 'monsters', 'glass', 'vaal', 'storm']) expect(look(q, ctx), q).toEqual([])
   })
 })
