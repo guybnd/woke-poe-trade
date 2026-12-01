@@ -2,7 +2,9 @@
 // detail page id, and the divine's rates) and one currency's detail page (its
 // pairs). Each reply is kept 15 minutes by league, so Ctrl+Space's Currency
 // Exchange helper (exchange.ts) and the instant price card (pairsFor) share
-// them. A failed read isn't kept: the next ask tries again.
+// them. A failed read isn't kept, nor a reply with nothing in it (an
+// overview with no rates or no currencies, a page with no pairs): the next ask
+// tries again, so exchange.ts's retry a minute on isn't answered from here.
 import { Host } from '@/web/background/IPC'
 import { POE2_EXCHANGE_TYPES } from '@/web/background/poe2/ninja'
 import { slugForType } from '../../market/types'
@@ -14,7 +16,7 @@ const BASE = 'poe.ninja/poe2/api/economy/exchange/current'
 
 const kept = new Map<string, { at: number, reply: Promise<unknown> }>()
 
-function read<T> (key: string, url: string): Promise<T> {
+function read<T> (key: string, url: string, usable: (reply: T | null) => boolean): Promise<T> {
   const hit = kept.get(key)
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.reply as Promise<T>
   const reply = (async () => {
@@ -23,17 +25,21 @@ function read<T> (key: string, url: string): Promise<T> {
     return await res.json() as T
   })()
   kept.set(key, { at: Date.now(), reply })
-  reply.catch(() => { if (kept.get(key)?.reply === reply) kept.delete(key) })
+  const drop = () => { if (kept.get(key)?.reply === reply) kept.delete(key) }
+  reply.then(r => { if (!usable(r)) drop() }, drop)
   return reply
 }
 
+const usableOverview = (o: Overview | null) => !!o?.items?.length && pairValues(o.core?.rates, o.core?.primary) !== null
+const usableDetails = (d: Details | null) => !!d && readPairs(d).length > 0
+
 export function overviewFor (league: string, type = 'Currency'): Promise<Overview> {
-  return read(`o|${league}|${type}`, `${BASE}/overview?league=${encodeURIComponent(league)}&type=${type}`)
+  return read(`o|${league}|${type}`, `${BASE}/overview?league=${encodeURIComponent(league)}&type=${type}`, usableOverview)
 }
 
 // poe.ninja answers a detail page only under the currency's own category.
 export function detailsFor (league: string, detailsId: string, type = 'Currency'): Promise<Details> {
-  return read(`d|${league}|${type}|${detailsId}`, `${BASE}/details?league=${encodeURIComponent(league)}&type=${type}&id=${encodeURIComponent(detailsId)}`)
+  return read(`d|${league}|${type}|${detailsId}`, `${BASE}/details?league=${encodeURIComponent(league)}&type=${type}&id=${encodeURIComponent(detailsId)}`, usableDetails)
 }
 
 // The exchange category of a poe.ninja price row's page (its slug), or none

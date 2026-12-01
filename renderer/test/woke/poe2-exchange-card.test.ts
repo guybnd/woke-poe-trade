@@ -78,4 +78,28 @@ describe('PoE 2 price card: Currency Exchange pairs', () => {
     expect(await pairsFor('Std2', 'currency', 'Orb of Annulment')).toBeNull()
     expect(calls).toHaveLength(2)
   })
+
+  it('keeps no empty reply: no rates, no currencies or no pairs is read again next time', async () => {
+    const rates = { rates: { exalted: 400, chaos: 50 }, primary: 'divine' }
+    const items = [{ id: 'r', name: 'Desert Rune', detailsId: 'desert-rune' }]
+    replies = {
+      'overview?league=Std3&type=Runes': { items },
+      'details?league=Std3&type=Runes&id=desert-rune': { pairs: [] }
+    }
+    // No rates and no pairs: nothing to show, and neither reply is kept.
+    expect(await pairsFor('Std3', 'runes', 'Desert Rune')).toBeNull()
+    expect(calls).toHaveLength(2)
+    replies['overview?league=Std3&type=Runes'] = { core: rates, items: [] }
+    expect(await pairsFor('Std3', 'runes', 'Desert Rune')).toBeNull()
+    expect(calls).toHaveLength(3)
+    // Once both are whole, they're kept.
+    replies = {
+      'overview?league=Std3&type=Runes': { core: rates, items },
+      'details?league=Std3&type=Runes&id=desert-rune': { pairs: [{ id: 'exalted', rate: 2, volumePrimaryValue: 12 }] }
+    }
+    expect((await pairsFor('Std3', 'runes', 'Desert Rune'))?.item.pairs).toHaveLength(1)
+    expect(calls).toHaveLength(5)
+    await pairsFor('Std3', 'runes', 'Desert Rune')
+    expect(calls).toHaveLength(5)
+  })
 })

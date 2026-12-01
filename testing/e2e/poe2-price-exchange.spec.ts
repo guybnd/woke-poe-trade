@@ -69,9 +69,13 @@ test('PoE 2 price card: an exchange currency shows its pairs and the flip', asyn
 
 test('PoE 2 price card: no pairs from poe.ninja, no Exchange block', async ({ overlay }) => {
   await routeNinja(overlay, null)
+  // The annul's detail page, answered (with no pairs) before the block is looked for.
+  const answered = overlay.page.waitForResponse(r => r.url().includes('/exchange/current/details') && r.url().includes('id=orb-of-annulment'))
   await overlay.boot({ game: 'poe2' })
   const card = await checkAnnul(overlay)
   await expect(card.getByTestId('instant-ninja-price')).toBeVisible()
-  await overlay.page.waitForTimeout(1000)
+  await answered
+  // Two frames for the reply to be read and the card drawn.
+  await overlay.page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   await expect(card.getByTestId('instant-ninja-exchange')).toHaveCount(0)
 })

@@ -507,7 +507,9 @@
   "poe2-price-exchange.spec.ts": [
    "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
    "renderer/src/web/woke/search/poe2/exchange-read.ts",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts"
+   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
+   "renderer/src/web/background/poe2/ninja.ts",
+   "renderer/src/web/woke/market/types.ts"
   ],
   "poe2-search-exchange.spec.ts": [
    "renderer/src/web/woke/search/poe2/exchange.ts",
