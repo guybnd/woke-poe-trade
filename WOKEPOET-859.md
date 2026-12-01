@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -41,6 +41,15 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-01T10:25:37.523Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T10:38:35.987Z'
+    comment: >-
+      Corpus PR https://github.com/guybnd/woke-poe-trade/pull/1346 (1,252 drops,
+      CI running). Open looks pick page:
+      https://claude.ai/artifact/UpVkVm85kKn8nvyzMcBnmy (choice/maps,
+      choice/viscera).
+    id: a-2026-12-01t10-38-35-987z
 needsAction: null
 ---
 > **TL;DR** Guy picked A: a few hundred real PoE 1 drops (fixtures/logs) with the step each should get at default settings and fixed prices, run through the compiled filter in unit tests on every PR.
