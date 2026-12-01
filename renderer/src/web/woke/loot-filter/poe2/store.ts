@@ -16,6 +16,8 @@ import { defaultLook } from '../look'
 import type { Look } from '../look'
 import { defaultCharms2 } from './charms2'
 import type { CharmPick } from './charms2'
+import { defaultWeights2 } from './weights2'
+import type { Weights2 } from './weights2'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
 import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
@@ -331,8 +333,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value) return null
     const s = state()
     const next = edit.kind === 'move'
-      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look, charms: s.charms }
-      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look, charms: s.charms }
+      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look, charms: s.charms, gearRanks: s.gearRanks, weights: s.weights }
+      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look, charms: s.charms, gearRanks: s.gearRanks, weights: s.weights }
     // Your rules and your build's go first here too: one of them may decide the item.
     const d = applyEdits2(source.value, { ...next, vis: withStart(next.vis) }, buildBlocks.value.map(b => ({ ...b })))
     return matchItem2(d, facts).visibility
@@ -366,6 +368,21 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().looks = {}
     state().look = defaultLook()
     state().charms = defaultCharms2()
+    state().gearRanks = {}
+    state().weights = { ...defaultWeights2(), on: false }
+  }
+
+  // ---- gear ranks and weights ----
+
+  // A base's rare rank (0: not ranked), or null for NeverSink's own.
+  function setGearRank (base: string, rank: number | null): void {
+    const next = withoutKey(state().gearRanks, base)
+    if (rank != null) next[base] = rank
+    state().gearRanks = next
+  }
+
+  function setWeights (w: Weights2): void {
+    state().weights = JSON.parse(JSON.stringify(w))
   }
 
   // ---- flasks and charms ----
@@ -529,6 +546,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     s.looks = snap.looks ?? {}
     s.look = snap.look ?? defaultLook()
     s.charms = snap.charms ?? defaultCharms2()
+    s.gearRanks = snap.gearRanks ?? {}
+    s.weights = snap.weights ?? defaultWeights2()
     lastSnap = snap2(s)
     // The watcher runs before the next task: clear the flag after it.
     setTimeout(() => { replaying = false }, 0)
@@ -637,6 +656,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     resetStepLook,
     setLook,
     setCharm,
+    setGearRank,
+    setWeights,
     levelSource,
     withMine,
     setCharmQuality,
