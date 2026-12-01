@@ -278,6 +278,9 @@ export function searchFacts (item: SearchItem, opts: { areaLevel: number, rarity
 
 function guessClass (item: SearchItem): string | undefined {
   if (/Scarab\b/.test(item.name)) return 'Map Fragments'
+  // Breach's Wombgifts and the Sanctum's tome: the data gives them no class.
+  if (/ Wombgift$/.test(item.name)) return 'Wombgifts'
+  if (item.name === 'Forbidden Tome') return 'Sanctum Research'
   if (item.kind === 'Currency') return 'Stackable Currency'
   return undefined
 }

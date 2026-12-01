@@ -1,0 +1,1 @@
+- Loot filter: an item search for a Wombgift or the Forbidden Tome now shows the rule that really takes it, not the pink catch-all.
