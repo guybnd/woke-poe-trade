@@ -99,6 +99,8 @@ export interface RunTimerWidget extends Widget {
   autoStart: boolean
   // Only follow this character's level-ups ('' = any).
   charName: string
+  // PoE 2's (follow-char.ts).
+  charNamePoe2?: string
   // Show the splits panel under the strip.
   expanded: boolean
   // Run to race against; null = personal best.

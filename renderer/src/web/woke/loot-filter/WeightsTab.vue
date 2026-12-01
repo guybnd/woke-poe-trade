@@ -132,13 +132,17 @@
           </div>
           <div :class="$style.col">
             <!-- Special gear's rows, as points on this line (Guy's S5): off has no rule, the pin always shows. -->
+            <!-- League mods as three cards (Guy 2026-12-01: pack tighter). -->
             <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
-              <h4 :class="$style.head" title="Veiled, temple, Delve, beast and mercenary mods"><WIcon item="Veiled Chaos Orb" size="sm" /> League mods</h4>
-              <div :class="$style.sub" style="color: #00f0be"><WIcon item="Veiled Chaos Orb" size="sm" /> Veiled</div>
+              <h4 :class="$style.head" title="Veiled mods" style="color: #00f0be"><WIcon :src="LEAGUE_ART.veiled" size="sm" title="Veiled" /> Veiled</h4>
               <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
-              <div :class="$style.sub"><i class="fas fa-sitemap" /> Temple</div>
+            </div>
+            <div :class="$style.card" data-gear-cases="temple">
+              <h4 :class="$style.head" title="Temple mods"><WIcon :src="LEAGUE_ART.temple" size="sm" title="Temple" /> Temple</h4>
               <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
-              <div :class="$style.sub"><WIcon item="Pristine Fossil" size="sm" /> Delve, beasts, mercenaries</div>
+            </div>
+            <div :class="$style.card" data-gear-cases="delve">
+              <h4 :class="$style.head" title="Delve, beast and mercenary mods"><WIcon :src="LEAGUE_ART.delve" size="sm" title="Delve" /> Delve, beasts, mercenaries</h4>
               <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
@@ -538,9 +542,11 @@ const SPECIAL_ROWS = pick(['fract', 'abyss', 'strand', 'ench', 'infl', 'eld'])
 // Special gear's rows as special cases (Guy's S5), by card. Names stay the
 // rows' own (your edits are kept by name); a subhead shortens them.
 const CASE_ICON: Record<string, [string, string]> = { sgveil: ['fas fa-wand-sparkles', '#00f0be'], sgmods: ['fas fa-crown', '#82e696'], sgvar: ['fas fa-bolt', '#96beff'], sginfl: ['fas fa-crown', '#c8a0ff'], sgclass: ['fas fa-star', '#ffaa5a'], sgshroud: ['fas fa-circle-dot', '#e6b478'], sgidol: ['fas fa-circle-dot', '#e6b478'] }
-const CASE_ART: Record<string, string> = { sgveil: 'Veiled Chaos Orb', sginfl: "Awakener's Orb", sgidol: 'Minor Idol', sgshroud: 'Enshrouded Quiver' }
-const caseArt = (r: SpecialRow): string | undefined => /Trinket/.test(r.name) ? "Thief's Trinket" : /Fishing/.test(r.name) ? 'Fishing Rod' : /Relic/.test(r.name) ? 'Urn Relic' : /Delve/.test(r.name) ? 'Pristine Fossil' : /Haunted/.test(r.name) ? 'Stygian Vise' : /corrupt/i.test(r.name) ? 'Vaal Orb' : /Enchanted|Anointed/.test(r.name) ? 'Golden Oil' : /Fractured/.test(r.name) ? 'Fracturing Orb' : /Abyss/.test(r.name) ? 'Murderous Eye Jewel' : /Synthesised/.test(r.name) ? 'Simulacrum Splinter' : /Beast/.test(r.name) ? 'Bestiary Orb' : CASE_ART[r.cat]
-const shortOf = (n: string) => n.replace(/^Temple /, '').replace(/ with a (veiled|temple) mod$/, '').replace(/^Veiled /, '').replace(/^(Beast|Mercenary) mods(: | on )/, '$1: ')
+// Guy's icon picks (2026-12-01): league icons for league mods, the game's own synthesised symbol.
+const LEAGUE_ART = { veiled: '/images/veiled.png', temple: '/images/incursion.png', delve: '/images/delve.png', mercenary: '/images/mercenary.png', beast: '/images/league/bestiary.png', synth: '/images/league/synthesised.png' }
+const CASE_ART: Record<string, string> = { sgveil: LEAGUE_ART.veiled, sginfl: "Awakener's Orb", sgidol: 'Minor Idol', sgshroud: 'Enshrouded Quiver' }
+const caseArt = (r: SpecialRow): string | undefined => /[Tt]emple/.test(r.name) ? LEAGUE_ART.temple : /Imbued/.test(r.name) ? "Gemcutter's Prism" : /Mercenary/.test(r.name) ? LEAGUE_ART.mercenary : /^Unique/.test(r.name) ? 'Tabula Rasa' : /Trinket/.test(r.name) ? "Thief's Trinket" : /Fishing/.test(r.name) ? 'Fishing Rod' : /Relic/.test(r.name) ? 'Urn Relic' : /Delve/.test(r.name) ? LEAGUE_ART.delve : /Haunted/.test(r.name) ? 'Allflame Ember of the Gilded' : /Double corrupted/.test(r.name) ? 'Tainted Chaos Orb' : /corrupt/i.test(r.name) ? 'Vaal Orb' : /Enchanted|Anointed/.test(r.name) ? 'Golden Oil' : /Fractured/.test(r.name) ? 'Fracturing Orb' : /Abyss/.test(r.name) ? 'Searching Eye Jewel' : /Synthesised/.test(r.name) ? LEAGUE_ART.synth : /Beast/.test(r.name) ? LEAGUE_ART.beast : CASE_ART[r.cat]
+const shortOf = (n: string) => n.replace(/^Imbued$/, 'Imbued gem').replace(/^Temple /, '').replace(/ with a (veiled|temple) mod$/, '').replace(/^Veiled /, '').replace(/^(Beast|Mercenary) mods(: | on )/, '$1: ')
 const caseList = (f: (r: SpecialRow) => boolean) => SPECIAL_ROWS_ALL.filter(f).map(r => ({ ...r, short: shortOf(r.name) }))
 const HAUNTED = (r: SpecialRow) => /Haunted/.test(r.name)
 const CASES = {
@@ -582,7 +588,7 @@ function setPts (k: WeightKey, p: number) {
   w.value.mult[k] = Math.min(hi, Math.max(lo, m))
 }
 // Game art per row (Guy 2026-11-30: thematic PoE art, not font icons).
-const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Murderous Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: 'Simulacrum Splinter', links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
+const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Searching Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: LEAGUE_ART.synth, links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
   return { art: ROW_ART[r.key], k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key), pinned: w.value.always.includes(r.key), title: moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
@@ -718,7 +724,10 @@ function reset () {
 .stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
 .cards { display: flex; flex-direction: column; gap: 6px; }
-.top4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-items: start; }
+/* Guy 2026-12-01: cards pack into balanced columns, no dead space under short ones. */
+.top4 { columns: 4 200px; column-gap: 6px; }
+.top4 .col, .marks .col { display: contents; }
+.top4 .card, .marks .card { break-inside: avoid; margin-bottom: 6px; }
 .sub { display: flex; align-items: center; gap: 5px; padding: 2px 8px 0; font-size: var(--w-fs-xs); font-variant: small-caps; color: #82e696; }
 .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: rgba(0, 0, 0, 0.22); padding-bottom: 2px; }
@@ -732,7 +741,7 @@ function reset () {
 .count { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; padding: 0 5px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-dim); font-size: calc(11px * var(--w-text-scale, 1)); line-height: 1.4; font-variant: normal; }
 button.count { cursor: pointer; margin-left: auto; }
 button.count:hover { color: var(--w-fg); }
-.marks { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-items: start; padding: 18px 5px 5px; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
+.marks { position: relative; columns: 4 200px; column-gap: 6px; padding: 18px 5px 0; border: 1px dashed rgba(200, 165, 101, 0.55); border-radius: var(--w-r-sm); background: rgba(200, 165, 101, 0.035); }
 .marksHead { position: absolute; top: 2px; left: 8px; display: flex; align-items: center; gap: 5px; font-size: calc(11px * var(--w-text-scale, 1)); font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); cursor: default; }
 .marksHead > i { font-size: calc(11px * var(--w-text-scale, 1)); }
 .legacy { opacity: 0.8; }
@@ -816,6 +825,6 @@ button.count:hover { color: var(--w-fg); }
 .seg > button.segOn { background: var(--w-panel-2); color: var(--w-gold-hi, #e6c98a); box-shadow: inset 0 -2px 0 var(--w-accent); }
 
 @container (max-width: 760px) {
-  .top4, .marks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .top4, .marks { columns: 2; }
 }
 </style>

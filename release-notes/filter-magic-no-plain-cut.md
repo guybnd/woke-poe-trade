@@ -1,0 +1,1 @@
+- Loot filter: plain magic gear no longer takes the plain crafting base cut, so it shows by its own drop tier again. The magic floor from the last update is gone.

@@ -1,0 +1,1 @@
+- PoE 2 price check: a currency's price card shows what it trades at in each Currency Exchange pair (divine, exalted, chaos) from poe.ninja, marks thin pairs, and names a flip when the pairs disagree by 5% or more.

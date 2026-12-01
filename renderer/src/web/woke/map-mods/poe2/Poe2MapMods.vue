@@ -1,13 +1,16 @@
 <template>
   <!-- PoE 2's Map mods window (Guy's picks A, 2026-11-30): PoE 1's layout, with
        a Waystones and a Tablets tab. Left: rate mods, each row showing what the
-       mod adds. Right: the stash search and, on waystones, its minimums. -->
+       mod adds. Right: the stash search and, on waystones, its minimums. Juice
+       (pick B, 2026-12-01): tablet and waystone mods by what you want more of. Trials: your own trial modifier ratings. -->
   <WPanel :title="config.wmTitle || 'Map mods'" icon="map" width="60rem" max-height="85vh" :scroll="false" fill>
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
     <!-- The Planner tab (Guy picked Build on the feature map, 2026-12-01). -->
     <Poe2Planner v-if="state.tab === 'planner'" :state="state" />
+    <Poe2Juice v-else-if="state.tab === 'juice'" :state="state" />
+    <Poe2Trials v-else-if="state.tab === 'trials'" :state="state" />
     <Poe2ExpeditionTab v-else-if="state.tab === 'expedition'" :config="config" />
     <div v-else :class="$style.split" data-testid="poe2-map-mods">
       <div :class="$style.left">
@@ -102,18 +105,21 @@ import WRateChip from '../../ui/WRateChip.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { useCopy } from '../../ui/copy'
-import { useGoto } from '../../tab-bar/goto'
 import { GOTO_TARGETS } from '../../tab-bar/goto-targets'
+import { useGoto } from '../../tab-bar/goto'
 import { RATE_HEAD, modListRows } from '../rules'
 import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
-import RewardIcons from './RewardIcons.vue'
+import Poe2Juice from './Poe2Juice.vue'
+import Poe2Trials from './Poe2Trials.vue'
 import Poe2ExpeditionTab from './Poe2ExpeditionTab.vue'
+import RewardIcons from './RewardIcons.vue'
+import { tabletTip, waystoneTip } from './mod-tips'
 import Poe2Planner from './Poe2Planner.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
-import type { Poe2Tab } from './state'
-import { REWARD_WORD, familyKey, rollText, withRating } from './waystone-rules'
+import type { Poe2ModKind, Poe2Tab } from './state'
+import { familyKey, withRating } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneFamily } from './waystone-rules'
 import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, waystoneSearch } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
@@ -121,30 +127,39 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-// The list tabs; on the Planner and Expedition tabs the waystone list's search stays as it is.
-const tab = computed<'waystone' | 'tablet'>(() => state.value.tab === 'tablet' ? 'tablet' : 'waystone')
+// The mod tab in use: the Planner keeps the waystone list's search; Juice and
+// Trials keep the last mod tab's for the paste hotkey, saved so a restart on
+// either doesn't swap it for the waystone search.
+const isKind = (t: Poe2Tab): t is Poe2ModKind => t === 'waystone' || t === 'tablet'
+watch(() => state.value.tab, t => { if (isKind(t) && state.value.kind !== t) state.value.kind = t }, { immediate: true })
+const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : state.value.tab === 'planner' ? 'waystone' : state.value.kind)
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
 
 loadWaystoneData()
 const data = waystoneData
 
-// What's new's Show me: PoE 1's tab names, onto PoE 2's tabs.
-useGoto(props.config, 'woke-map-mods', {
-  maps: () => { state.value.tab = 'waystone' },
-  heist: () => { state.value.tab = 'waystone' },
-  charts: () => { state.value.tab = 'waystone' },
-  planner: () => { state.value.tab = 'planner' },
-  scan: () => { state.value.tab = 'waystone' },
-  expedition: () => { state.value.tab = 'expedition' }
-})
-
 const TAB_LIST = [
   { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
   { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
   { value: 'planner', label: 'Planner', title: 'Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them' },
+  { value: 'juice', label: GOTO_TARGETS['woke-map-mods'].juice, title: 'Tablet and waystone mods by what you want more of' },
+  { value: 'trials', label: GOTO_TARGETS['woke-map-mods'].trials, title: 'Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build' },
   { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
 ]
+
+// What's new's Show me: PoE 1's tab names land on Waystones; PoE 2's own tabs open.
+const toWaystones = () => { state.value.tab = 'waystone' }
+useGoto(props.config, 'woke-map-mods', {
+  maps: toWaystones,
+  heist: toWaystones,
+  charts: toWaystones,
+  planner: () => { state.value.tab = 'planner' },
+  scan: toWaystones,
+  juice: () => { state.value.tab = 'juice' },
+  trials: () => { state.value.tab = 'trials' },
+  expedition: () => { state.value.tab = 'expedition' }
+})
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 
 const search = shallowRef('')
@@ -204,21 +219,7 @@ function onlyOn (key: string): string {
 function tipOf (key: string): ModLine {
   const m = modOf(key)
   if (!m) return { text: key }
-  if (tab.value === 'waystone') {
-    const f = m as WaystoneFamily
-    const adds = (Object.entries(f.rewards) as Array<[RewardKey, number]>).map(([k, v]) => `${v}% more ${REWARD_WORD[k]}`)
-    return {
-      head: f.source === 'desecrated' ? 'Desecrated waystone mod' : f.kind === 'P' ? 'Waystone prefix' : 'Waystone suffix',
-      text: f.lines,
-      notes: [f.tiers?.length ? `Rolls ${f.tiers.map(rollText).join(', ')}` : null, adds.length ? `Adds ${adds.join(', ')}` : null]
-    }
-  }
-  const t = m as TabletMod
-  return {
-    head: `Tablet ${t.kind === 'P' ? 'prefix' : 'suffix'} "${t.name}"`,
-    text: t.lines,
-    notes: [t.rolls.length ? `Rolls ${rollText(t.rolls)}` : null, t.tablets ? `${t.tablets.join(', ')} Tablet only` : 'Every tablet type']
-  }
+  return tab.value === 'waystone' ? waystoneTip(m as WaystoneFamily) : tabletTip(m as TabletMod)
 }
 
 function setRating (key: string, rating: ModRating) {
@@ -266,11 +267,9 @@ const meterWidth = computed(() => `${Math.min(100, regex.value.length / MAX_SEAR
 
 // The paste hotkey uses the open tab's search.
 let pushTimer: ReturnType<typeof setTimeout> | undefined
-// The tab is watched too: back from Expedition (no stash search, the hotkey
-// keeps what it had) the text may be unchanged while the tab's search differs.
-watch(() => [regex.value.text, state.value.tab] as const, ([text]) => {
+watch(() => regex.value.text, (text) => {
   // Before the mod list is in, the search has no tokens to be unique against.
-  if (!data.value || state.value.tab === 'expedition') return
+  if (!data.value) return
   state.value.regexText[tab.value] = text
   if (props.config.regexText === text) return
   props.config.regexText = text

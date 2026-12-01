@@ -290,7 +290,9 @@ useGoto(props.config, 'woke-map-mods', {
   charts: () => { tab.value = 'charts' },
   planner: () => { tab.value = 'planner' },
   scan: () => { if (scanOwner.value) tab.value = 'scan' },
-  // PoE 2's tab (poe2/Poe2MapMods.vue): nothing to open in PoE 1.
+  // PoE 2's tabs (poe2/Poe2MapMods.vue): nothing here.
+  juice: () => {},
+  trials: () => {},
   expedition: () => {}
 })
 

@@ -33,7 +33,11 @@ const lines = computed(() => {
 // The icon's right-click menu.
 const dockMenu = computed<DockMenuAction[]>(() => [
   { label: 'Copy the problems', icon: 'far fa-copy', action: () => { copyText(lines.value.join('\n')).catch(() => {}) } },
-  { label: 'Open Hotkey list', icon: 'far fa-keyboard', action: () => { openSettingsPage(wm, 'Hotkey list') } }
+  { label: 'Open Hotkey list', icon: 'far fa-keyboard', action: () => { openSettingsPage(wm, 'Hotkey list') } },
+  // A game file not found (Client.txt, the settings file): where to set it.
+  ...(healthProblems.has('client-log') || healthProblems.has('game-settings')
+    ? [{ label: 'Open Game & league', icon: 'fas fa-gamepad', action: () => { openSettingsPage(wm, 'Game & league') } }]
+    : [])
 ])
 </script>
 

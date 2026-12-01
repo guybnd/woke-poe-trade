@@ -5,8 +5,12 @@
   <div :class="[$style.row, { [$style.moved]: moved, [$style.isOff]: off }]" :title="title" :data-weight-row="k" :data-weight-off="off ? '' : undefined">
     <button type="button" :class="$style.toggle" role="switch" :aria-checked="!off" :aria-label="`${label}: ${off ? 'off' : 'on'}`"
       :title="off ? `${label}: off. It counts as nothing${mark ? ' and has no rules' : ''}. Click to turn it on.` : `${label}: click to turn it off`" @click="emit('toggle')">
-      <WIcon v-if="art && !off" :item="art" :fallback="icon" size="sm" :title="label" />
-      <i v-else :class="off ? 'fas fa-eye-slash' : icon" :style="{ color: off ? undefined : color }" aria-hidden="true" />
+      <!-- On hover the icon turns into a tick box (Guy 2026-12-01), so turning a row off is plain to see. -->
+      <span :class="$style.face">
+        <WIcon v-if="art && !off" :item="art.startsWith('/') ? undefined : art" :src="art.startsWith('/') ? art : undefined" :fallback="icon" size="sm" :title="label" />
+        <i v-else :class="off ? 'fas fa-eye-slash' : icon" :style="{ color: off ? undefined : color }" aria-hidden="true" />
+      </span>
+      <i :class="[$style.box, off ? 'far fa-square' : 'fas fa-square-check']" aria-hidden="true" />
     </button>
     <span :class="$style.name"><slot>{{ label }}</slot></span>
     <span :class="$style.bar" aria-hidden="true"><i v-if="!off" :class="pts < 0 ? $style.down : $style.up" :style="{ width: `${Math.min(50, Math.abs(pts) / 60 * 50)}%` }" /></span>
@@ -27,7 +31,7 @@ defineProps<{
   label: string
   pts: number
   icon: string
-  // Game art for the row (an item or currency name); the icon stands in when there is none.
+  // Game art for the row: an item or currency name, or a bundled image path (/images/...); the icon stands in when there is none.
   art?: string
   color: string
   moved?: boolean
@@ -48,6 +52,10 @@ const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [] }>()
 .row:hover { background: var(--w-panel); }
 .toggle { padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; color: var(--w-faint); }
 .toggle:hover, .toggle:focus-visible { filter: brightness(1.4); outline: none; }
+.box { display: none; color: var(--w-accent, #c8a565); }
+.row:hover .box, .toggle:focus-visible .box { display: inline; }
+.row:hover .face, .toggle:focus-visible .face { display: none; }
+.face { display: inline-flex; justify-content: center; }
 .isOff { opacity: 0.5; }
 .isOff .name { text-decoration: line-through; }
 .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--w-fg); }

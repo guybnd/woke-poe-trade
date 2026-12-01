@@ -81,6 +81,7 @@ app.on('ready', async () => {
   initWoke(eventPipe, logger, poeWindow, gameLogWatcher)
   registerWokeHandler('game-binds', async () => gameConfig.binds)
   registerWokeHandler('game', async () => ({ game: activeGame(), choice: appPrefs().game }))
+  registerWokeHandler('game-files', async () => ({ log: gameLogWatcher.actualPath, config: gameConfig.actualPath }))
   // woke: what the tray says, and the one thing a player has to change themselves.
   let warnedFullscreen = false
   poeWindow.onAttach((hasAccess) => {

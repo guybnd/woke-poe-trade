@@ -54,8 +54,9 @@
         <div v-for="r in rows" :key="r.name" :class="$style.row" :data-equip-flask="r.name">
           <span v-item-tip="{ name: r.name }" :class="$style.name"><WIcon :item="r.name" size="sm" />{{ r.name }}</span>
           <span :class="$style.rank"><StateChip :model-value="r.rank" :options="RANKS" :title="`${r.name} rank`" @update:model-value="v => setBaseRank(r.name, v)" /></span>
-          <span v-for="(s, i) in r.steps" :key="i" :class="$style.cell" :data-flask-cell="r.name" :data-step="s" :title="`${BANDS[i].title}: ${pointsText(r.pts[i])} points, ${STEP_NAMES[s]}`">
-            <LabelPreview :text="r.short" :actions="flaskActions(s as Step, classic)" :visibility="s ? 'Show' : 'Hide'" :default-text="MAGIC" :extras="false" :scale="0.8" />
+          <span v-for="(s, i) in r.steps" :key="i" v-item-tip="{ name: r.name }" :class="$style.cell" :data-flask-cell="r.name" :data-step="s" :title="`${BANDS[i].title}: ${pointsText(r.pts[i])} points, ${STEP_NAMES[s]}`">
+            <!-- The game's label: the full base name (Guy 2026-12-01). -->
+            <LabelPreview :text="r.name" :actions="flaskActions(s as Step, classic)" :visibility="s ? 'Show' : 'Hide'" :default-text="MAGIC" :extras="false" :scale="0.7" />
             <span :class="[$style.pts, { [$style.ptsOff]: !s }]" data-flask-pts>{{ pointsText(r.pts[i]) }}</span>
           </span>
         </div>
@@ -154,7 +155,6 @@ const BANDS = [
 const MAGIC: Colour = [136, 136, 255, 255]
 const rows = computed(() => bases.value.map(name => ({
   name,
-  short: name.replace(/ (Flask|Tincture)$/, ''),
   rank: flaskRank(w.value, name),
   steps: BANDS.map(b => flaskStep(w.value, name, b.q, b.i, level.value)),
   // Its score in each band, as Rare gear shows a drop's points.

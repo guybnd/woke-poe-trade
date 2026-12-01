@@ -23,13 +23,14 @@ const row = (items: PriceItem[], name: string, withTables = false) => rows(items
 beforeAll(async () => { await loadGameData(); await loadOwnTables() })
 
 describe('Loot price audit', () => {
-  it('prices each white top flask by its cheapest solid item level line', () => {
-    const items = [line('Flask', 'Divine Life Flask', 10, '82'), line('Flask', 'Divine Life Flask', 9, '84+'), line('Flask', 'Divine Life Flask', 2, '83', 6),
+  it('prices white top flasks at a trade guess, never poe.ninja\'s Flask page', () => {
+    const items = [line('Flask', 'Divine Life Flask', 10, '82'), line('Flask', 'Divine Life Flask', 7, '83'), line('Flask', 'Divine Life Flask', 10, '84+'),
       line('Flask', 'Divine Mana Flask', 2, '84+'), line('Flask', 'Eternal Mana Flask', 1, '82')]
-    expect(row(items, 'White Divine Life Flask, item level 82+')).toMatchObject({ chaos: 9, est: false })
-    expect(row(items, 'White Divine or Eternal Mana Flask, item level 82+')).toMatchObject({ chaos: 1, est: false })
-    // No line: the guess, est.
-    expect(row(items, 'White Hallowed Hybrid Flask, item level 82+')).toMatchObject({ chaos: 0.1, est: true })
+    // 2026-12-01: poe.ninja said 7c, a white one sells for 1c on trade.
+    expect(row(items, 'White Divine Life Flask, item level 82+')).toMatchObject({ chaos: 1, est: true, why: expect.stringMatching(/guess from trade/) })
+    expect(row(items, 'White Eternal Life Flask, item level 82+')).toMatchObject({ chaos: 2, est: true })
+    expect(row(items, 'White Divine or Eternal Mana Flask, item level 82+')).toMatchObject({ chaos: 1, est: true })
+    expect(row(items, 'White Hallowed Hybrid Flask, item level 82+')).toMatchObject({ chaos: 1, est: true })
     // Quality rows: the cheapest base as a floor, est. with where it comes from.
     expect(row(items, 'Top life or mana flask, quality 21-29%')).toMatchObject({ chaos: 1, est: true, why: expect.stringMatching(/quality not counted/) })
     expect(row(items, 'Top life or mana flask, quality 30%').chaos).toBe(5)

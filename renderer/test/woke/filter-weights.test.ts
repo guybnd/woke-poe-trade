@@ -6,7 +6,7 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightLook, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
+import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightOf, countedTerms, weightLook, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
 import type { WeightItem, WeightSettings, BaseRow, LookChannel, LookKey, RankKey } from '@/web/woke/loot-filter/weights'
 import { WEIGHTS_V } from '@/web/woke/loot-filter/weight-settings'
 import { BASE_FACTS } from '@/web/woke/loot-filter/base-facts'
@@ -339,7 +339,8 @@ describe('rare weights', () => {
       const compiled = applyWeights(doc, on(x => { x.need = need }))!
       expect(compiled.blocks.length).toBeLessThan(6000)
       const text = serializeFilter(doc)
-      expect(text.length - SEMI.length).toBeLessThan(6_000_000)
+      // 6.5 MB since plain magic got its own rules (Guy 2026-12-01).
+      expect(text.length - SEMI.length).toBeLessThan(6_500_000)
       const problems = validateFilter(parseFilter(text)).map(p => p.message)
       expect(problems).toEqual([])
     }
@@ -384,22 +385,17 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
     expect(normalizeWeights({ ...moved, mult: { ...moved.mult, wn: 0.1 } }).mult.wn).toBe(0.1)
   })
 
-  it('plain magic shows one drop tier behind rares of its rank (NeverSink 8.21.2 idea), and not when off', () => {
+  it('plain magic is weighted by its drop tier, with no plain crafting base cut (Guy 2026-12-01)', () => {
+    const w = on()
     const rows = filterBases(parseFilter(SEMI))
-    const base = rows.find(b => b.rank === 'r1' && !b.old)!
-    const item = (rarity: 'Rare' | 'Magic', tier: number): ItemFacts => ({ name: base.name, baseType: base.name, itemClass: base.cls, rarity, unidentifiedItemTier: tier, itemLevel: 84, areaLevel: 83, identified: false, corrupted: false, mirrored: false, fractured: false, synthesised: false, replica: false, foulborn: false, vestigial: false, influences: [], explicitModNames: [] } as unknown as ItemFacts)
-    // A line plain magic of rank 1 never reaches on its own weight.
-    const w = on(x => { x.need = 12 })
-    const doc = parseFilter(SEMI)
-    applyWeights(doc, w)
-    const shows = (rarity: 'Rare' | 'Magic', tier: number) => matchItem(doc, item(rarity, tier)).visibility === 'Show'
-    const rareFrom = [2, 3, 4, 5].find(t => shows('Rare', t))!
-    expect(rareFrom).toBeLessThan(5)
-    expect(shows('Magic', rareFrom + 1)).toBe(true)
-    expect(shows('Magic', rareFrom)).toBe(false)
-    const off = parseFilter(SEMI)
-    applyWeights(off, { ...w, magicBehind: false })
-    expect(matchItem(off, item('Magic', rareFrom + 1)).visibility).not.toBe('Show')
+    const r1 = rows.find(b => b.rank === 'r1' && b.width * b.height <= 4 && !b.old)!
+    const item = (rarity: 'Normal' | 'Magic', tier: number): WeightItem => ({ rank: r1.rank, cls: r1.cls, width: r1.width, height: r1.height, old: r1.old, rarity, tier, itemLevel: 84, corruption: 'no', mirrored: false, links: 0, rgb: false, influenced: false, eldritch: false, quality: 0, fractured: false, synthesised: false, fated: false, abyssal: false, strands: 0, enchanted: false, crucible: false } as WeightItem)
+    // A tier 5 magic rank 1 base counts its tier in full; a white one takes the cut.
+    expect(countedTerms(item('Magic', 5), w.mult)).not.toContain('wc')
+    expect(countedTerms(item('Normal', 1), w.mult)).toContain('wc')
+    expect(weightOf(item('Magic', 5), w.mult) / weightOf(item('Magic', 2), w.mult)).toBeCloseTo(w.mult.mt5 / w.mult.mt2)
+    expect(stepFor(item('Magic', 5), w)).toBeGreaterThan(0)
+    expect(stepFor(item('Normal', 1), w)).toBe(0)
   })
 
   it('white and magic are worth their base and marks; plain crafting bases take a cut', () => {

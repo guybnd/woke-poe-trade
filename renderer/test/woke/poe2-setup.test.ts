@@ -9,7 +9,27 @@ describe('PoE 2 setup lists', () => {
     const { toolGames } = await import('@/web/woke/game-profile')
     const ids = (game: 'poe1' | 'poe2') => PRESETS.filter(p => toolGames(p).includes(game)).map(p => p.id)
     expect(ids('poe1')).toEqual(PRESETS.map(p => p.id))
-    expect(ids('poe2')).toEqual(['everything', 'price-check-only'])
+    expect(ids('poe2')).toEqual(['everything', 'mapper', 'leveling', 'trader', 'price-check-only'])
+  })
+
+  it("keeps a PoE 2 preset to PoE 2's tools", async () => {
+    vi.resetModules()
+    const { MODULES, PRESETS, applyPreset, ensureWokeConfig } = await import('@/web/woke/modules')
+    const { hideForGame } = await import('@/web/woke/game')
+    hideForGame('poe2')
+    const config = ensureWokeConfig({ widgets: [] as Array<{ wmType: string }> })
+    applyPreset(config, PRESETS.find(p => p.id === 'leveling')!)
+    const on = MODULES.filter(m => m.group !== 'apt' && !m.optIn && !config.woke.off.includes(m.id)).map(m => m.id)
+    expect(on.sort()).toEqual(['campaign', 'megalo', 'pob-builds', 'regex-library', 'run-timer'])
+  })
+
+  it('follows a character per game', async () => {
+    const { followChar, setFollowChar } = await import('@/web/woke/campaign/follow-char')
+    const w = { charName: 'PoeOneGuy' }
+    expect(followChar(w, 'poe1')).toBe('PoeOneGuy')
+    expect(followChar(w, 'poe2')).toBe('')
+    setFollowChar(w, 'PoeTwoGal', 'poe2')
+    expect(w).toEqual({ charName: 'PoeOneGuy', charNamePoe2: 'PoeTwoGal' })
   })
 
   it("tells PoE 2 only the What's new lines made for it", async () => {
@@ -25,6 +45,17 @@ describe('PoE 2 setup lists', () => {
     expect(news.liveNews('0.0.0-test').length).toBe(news.NEWS.filter(n => n.games?.includes('poe2')).length)
     news.setNewsGame('poe1')
     expect(news.liveNews('0.0.0-test').length).toBe(before)
+  })
+
+  it("tells toolkit health when PoE 2's files aren't found", async () => {
+    const { gameFileProblems } = await import('@/web/woke/poe2/game-files')
+    const all = { log: 'C:/PoE2/logs/Client.txt', config: 'C:/Docs/poe2_production_Config.ini' }
+    expect(gameFileProblems(all, true)).toEqual({ log: null, config: null })
+    const none = gameFileProblems({ log: null, config: null }, true)
+    expect(none.log).toMatch(/^Path of Exile 2's Client\.txt isn't found yet.*Game & league\.$/)
+    expect(none.config).toContain('poe2_production_Config.ini')
+    // No tool reads the log: its absence is no problem.
+    expect(gameFileProblems({ log: null, config: all.config }, false).log).toBeNull()
   })
 
   it('names the PoE 2 settings file and folder', async () => {

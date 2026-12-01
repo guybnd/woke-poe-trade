@@ -12,3 +12,11 @@ export function reportProblem (key: string, text: string | null) {
     healthProblems.delete(key)
   }
 }
+
+// Client.txt couldn't be found: one line, whoever noticed (the campaign guide,
+// PoE 2's file check in poe2/game-health.ts), so they share the 'client-log' key.
+export function clientLogMissing (game: { id: string, name: string }): string {
+  return game.id === 'poe1'
+    ? 'Client.txt not found, so the campaign tracker can\'t follow you. Set its path in Settings › Game & league.'
+    : `${game.name}'s Client.txt isn't found yet, so the tools that follow your zones and level-ups can't. Start the game, or set it in Settings › Game & league.`
+}

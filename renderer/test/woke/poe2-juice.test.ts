@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { JUICE_GOALS, juiceLookup, tabletLine, tabletModsFor, waystoneModsFor } from '@/web/woke/search/poe2/juice-plan'
+import { JUICE_GOALS, juiceGoal, juiceLookup, juiceMods, tabletLine, tabletModsFor, waystoneModsFor } from '@/web/woke/search/poe2/juice-plan'
 import type { WaystoneData } from '@/web/woke/map-mods/poe2/waystone-rules'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -41,6 +41,46 @@ describe('PoE 2 juice advisor', () => {
     const best = look('juice', ctx)[0].sections[1].table!.rows[0].cells[1]
     expect(typeof best === 'object' && best.text).toBe("Collector's")
     expect(look('juice temple', ctx)[0].sections[0].table!.rows.every(r => typeof r.cells[0] === 'object' && !/TowerIncursion/.test(r.cells[0].text))).toBe(true)
+  })
+  it('gives the Juice tab a goal\'s mods, any tablet first, and falls back to rarity', () => {
+    expect(juiceGoal('breach').id).toBe('breach')
+    expect(juiceGoal('nope').id).toBe('rarity')
+    expect(juiceGoal(undefined).id).toBe('rarity')
+    const { tablet, waystone } = juiceMods(goal('rarity'), data)
+    expect(tablet[0].name).toBe("Collector's")
+    const firstOnly = tablet.findIndex(m => m.tablets)
+    if (firstOnly >= 0) expect(tablet.slice(firstOnly).every(m => m.tablets)).toBe(true)
+    expect(waystone.map(f => f.rewards.rarity)).toEqual([...waystone.map(f => f.rewards.rarity)].sort((a, b) => b! - a!))
+    expect(juiceMods(goal('breach'), data).waystone).toEqual([])
+  })
+  it('keeps the Juice tab and its goal in the saved state, and mends a bad one', async () => {
+    const { defaultPoe2State, poe2State } = await import('@/web/woke/map-mods/poe2/state')
+    expect(defaultPoe2State().juice.goal).toBe('rarity')
+    const kept = { poe2: { ...defaultPoe2State(), tab: 'juice' as const, juice: { goal: 'breach' } } }
+    expect(poe2State(kept).tab).toBe('juice')
+    expect(poe2State(kept).juice.goal).toBe('breach')
+    const old = { poe2: { ...defaultPoe2State(), tab: 'tablet' as const } } as { poe2: ReturnType<typeof defaultPoe2State> }
+    delete (old.poe2 as Partial<typeof old.poe2>).juice
+    expect(poe2State(old).juice.goal).toBe('rarity')
+    expect(poe2State(old).tab).toBe('tablet')
+    const bad = { poe2: { ...defaultPoe2State(), tab: 'zzz' as never } }
+    expect(poe2State(bad).tab).toBe('waystone')
+  })
+  it('saves the last mod tab, so Juice keeps its search after a restart', async () => {
+    const { defaultPoe2State, poe2State } = await import('@/web/woke/map-mods/poe2/state')
+    expect(defaultPoe2State().kind).toBe('waystone')
+    const kept = { poe2: { ...defaultPoe2State(), tab: 'juice' as const, kind: 'tablet' as const } }
+    expect(poe2State(kept).kind).toBe('tablet')
+    // Older configs have no kind: the saved tab when it's a mod tab, else waystones.
+    const old = (tab: string) => {
+      const o = { poe2: { ...defaultPoe2State(), tab: tab as never } }
+      delete (o.poe2 as Partial<typeof o.poe2>).kind
+      return poe2State(o).kind
+    }
+    expect(old('tablet')).toBe('tablet')
+    expect(old('waystone')).toBe('waystone')
+    expect(old('juice')).toBe('waystone')
+    expect(poe2State({ poe2: { ...defaultPoe2State(), kind: 'zzz' as never } }).kind).toBe('waystone')
   })
   it('stays quiet otherwise', () => {
     for (const q of ['rarity', 'juice zzz', 'breach', 'jui']) expect(look(q, ctx), q).toEqual([])

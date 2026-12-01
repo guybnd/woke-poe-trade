@@ -7,10 +7,16 @@ import { defaultRemnantRatings } from './expedition'
 import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
+import type { TrialRating } from '../../search/poe2/trials-guide'
 import type { Poe2PlannerState } from './planner'
 
-// The rateable tabs; 'expedition' rates remnant mods and has no stash search.
-export type Poe2Tab = 'waystone' | 'tablet' | 'planner' | 'expedition'
+// The two kinds of map item, each with its own mods, ratings and search.
+export type Poe2ModKind = 'waystone' | 'tablet'
+// The window's tabs: one per kind, the Planner, Juice (tablet and waystone
+// mods by goal), Trials (your own danger ratings for trial modifiers) and
+// Expedition (remnant mod ratings, no stash search).
+export type Poe2Tab = Poe2ModKind | 'planner' | 'juice' | 'trials' | 'expedition'
+const TABS: readonly Poe2Tab[] = ['waystone', 'tablet', 'planner', 'juice', 'trials', 'expedition']
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -21,9 +27,15 @@ export interface Poe2TabState {
 export interface Poe2MapModsState {
   waystone: Poe2TabState & { mins: Partial<Record<WaystoneMin, number>> }
   tablet: Poe2TabState & { type: string | null }
+  juice: { goal: string }
+  // The player's trial ratings over the computed ones, by chaosKey /
+  // sekhemasKey (search/poe2/trials-guide.ts); Ctrl+Space's trial cards read them.
+  trials: { ratings: Record<string, TrialRating> }
   // Remnant mod ratings (expedition.ts). Older configs lack it.
   expedition: { ratings: Record<string, ModRating> }
   tab: Poe2Tab
+  // The last Waystones/Tablets tab: Juice and Trials keep its search for the paste hotkey.
+  kind: Poe2ModKind
   // The Planner tab's goal, ticks and counts (planner.ts).
   planner?: Partial<Poe2PlannerState>
   regexText: { waystone: string, tablet: string }
@@ -33,8 +45,11 @@ export function defaultPoe2State (): Poe2MapModsState {
   return {
     waystone: { ratings: defaultWaystoneRatings(), highlight: 'good', autoTrim: true, mins: {} },
     tablet: { ratings: {}, highlight: 'good', autoTrim: true, type: null },
+    juice: { goal: 'rarity' },
+    trials: { ratings: {} },
     expedition: { ratings: defaultRemnantRatings() },
     tab: 'waystone',
+    kind: 'waystone',
     regexText: { waystone: '', tablet: '' }
   }
 }
@@ -47,8 +62,12 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.waystone || typeof s.waystone.ratings !== 'object') s.waystone = d.waystone
   if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
-  if (!s.expedition || typeof s.expedition.ratings !== 'object') s.expedition = d.expedition
-  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'planner' && s.tab !== 'expedition') s.tab = 'waystone'
+  if (!s.juice || typeof s.juice.goal !== 'string') s.juice = d.juice
+  if (!s.trials || !s.trials.ratings || typeof s.trials.ratings !== 'object') s.trials = d.trials
+  if (!s.expedition || !s.expedition.ratings || typeof s.expedition.ratings !== 'object') s.expedition = d.expedition
+  if (!TABS.includes(s.tab)) s.tab = 'waystone'
+  // Older configs: the saved tab when it's a mod tab, else waystones.
+  if (s.kind !== 'waystone' && s.kind !== 'tablet') s.kind = s.tab === 'tablet' ? 'tablet' : 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }

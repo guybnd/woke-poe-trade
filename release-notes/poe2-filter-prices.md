@@ -1,0 +1,1 @@
+- PoE 2, Loot filter: each group's ruler now stretches its steps by their items' poe.ninja prices, as PoE 1's does, with the price (in exalts, or divines from a divine up) on each join, and Alt+F puts the item on it. Groups with no item prices (waystones by tier, uniques) keep one even stretch per step.
