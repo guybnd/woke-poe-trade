@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-845
 title: 'Gear page slow: every click freezes the editor'
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -20,7 +20,27 @@ history:
     date: '2026-12-01T04:49:40.245Z'
     comment: Updated implementation link.
     id: a-2026-12-01t04-49-40-245z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1327 (3d33c009): Loot tab compiles reused on Gear edits,
+      idGroups kept, preview matching only what's shown. Checks green.
+    date: '2026-12-01T04:55:15.453Z'
+    completionComment: true
+    id: c-2026-12-01t04-55-15-453z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T04:55:15.453Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T04:55:21.732Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1327'
+needsAction: null
+reviewState: null
 ---
 Guy 2026-12-01: the filter editor's Gear page is really slow.
 
