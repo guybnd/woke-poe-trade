@@ -5,6 +5,7 @@
 //   "breach tablet mods"          every mod a Breach Tablet can roll
 //   "collector's"                 a tablet mod by its name
 //   "desecrated waystone mods"    the Abyss mods
+//   "remnant mods", "sagas"       Expedition (expedition-search.ts)
 // Fed through search/poe2/registry.ts (its own chunk, PoE 2 only).
 import { AppConfig } from '@/web/Config'
 import { matchRank } from '../../search/search'
@@ -14,6 +15,9 @@ import { RATE_TITLE } from '../rules'
 import type { ModRating } from '../rules'
 import type { MapModsWidget } from '../widget'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
+import { expeditionData, loadExpeditionData } from './expedition'
+import type { ExpeditionData } from './expedition'
+import { expeditionLookup } from './expedition-search'
 import { REWARD_WORD, familyKey, rollText } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneData, WaystoneFamily } from './waystone-rules'
 import { POE2_PLAN_GOALS, isTicked, plannerState, poe2PlanProblem, poe2PlanRows, poe2PlanStashSearch, poe2RatedAvoid } from './planner'
@@ -222,14 +226,20 @@ export function waystoneLookup (data: WaystoneData | null): Lookup {
 
 // Ctrl+Space's PoE 2 registry (search/poe2/registry.ts). The lookup is rebuilt
 // only when the mod list comes in, not per key.
-let cached: { data: WaystoneData | null, look: Lookup } | null = null
+let cached: { data: WaystoneData | null, exp: ExpeditionData | null, look: Lookup } | null = null
 export const provider: Poe2SearchProvider = {
   id: 'waystone-mods',
   order: 60,
   lookup: (): Lookup => {
     loadWaystoneData()
+    loadExpeditionData()
     const data = waystoneData.value
-    if (!cached || cached.data !== data) cached = { data, look: waystoneLookup(data) }
+    const exp = expeditionData.value
+    if (!cached || cached.data !== data || cached.exp !== exp) {
+      const way = waystoneLookup(data)
+      const expedition = expeditionLookup(exp)
+      cached = { data, exp, look: (q, ctx) => [...way(q, ctx), ...expedition(q, ctx)] }
+    }
     return cached.look
   }
 }

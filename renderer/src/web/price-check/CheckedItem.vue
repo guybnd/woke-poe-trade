@@ -35,6 +35,8 @@
     </woke-map-strip>
     <!-- woke: PoE 2 waystones and precursor tablets (map-mods/poe2, its own chunk). -->
     <woke-poe2-map-strip v-if="poe2MapItem" :item="item" class="mb-2" />
+    <!-- woke: a PoE 2 Logbook or Saga: what it does and the remnant mods you marked. -->
+    <woke-poe2-expedition-strip v-if="poe2ExpeditionItem" :item="item" class="mb-2" />
     <!-- woke: a Valdo map: Void and Reward for the trade search, and its mods. -->
     <woke-valdo-strip v-if="item.mapCompletionReward" :item="item" :stats="itemStats" :filters="itemFilters" class="mb-2" />
     <!-- woke: the gem's other versions with poe.ninja prices; a row searches trade only when clicked. -->
@@ -196,6 +198,7 @@ export default defineComponent({
     // woke: lazy, so the map strip and its checks stay out of the startup bundle.
     WokeMapStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/MapModStrip.vue')),
     WokePoe2MapStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/poe2/Poe2Strip.vue')),
+    WokePoe2ExpeditionStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/poe2/Poe2ExpeditionStrip.vue')),
     WokeListedPriceBar: defineAsyncComponent(() => import('@/web/woke/net-worth/ListedPriceBar.vue')),
     WokeValdoStrip: defineAsyncComponent(() => import('@/web/woke/valdo/ValdoStrip.vue')),
     // Loads when the Flip tab is first opened.
@@ -649,10 +652,12 @@ export default defineComponent({
     const isPoe2 = isPoe2Data()
     // A PoE 2 waystone or tablet: Map mods' PoE 2 strip, never PoE 1's.
     const poe2MapItem = computed(() => isPoe2 && /^Item Class: (Waystones|Tablets?|Precursor Tablets?|Tower Augmentations?)\s*$/m.test(props.item.rawText))
+    const poe2ExpeditionItem = computed(() => isPoe2 && /^(?:Expedition Logbook|(?:Medved|Vorana|Uhtred|Olroth|Aldur)'s Saga)$/.test(props.item.info.refName))
     return {
       noLiveSearch,
       isPoe2,
       poe2MapItem,
+      poe2ExpeditionItem,
       proposeSearchName,
       poeMode,
       poeOn,
