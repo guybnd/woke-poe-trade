@@ -2,14 +2,12 @@
 // exchange pairs on the first ask and keeps them 15 minutes. The answers are
 // exchange-flips.ts.
 import { shallowRef } from 'vue'
-import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { EXCHANGE_GROUP, busiest, exchangeLookup, pairValues, readPairs } from './exchange-flips'
-import type { Details, ExchangeItem, Overview, PairValues } from './exchange-flips'
+import type { ExchangeItem, PairValues } from './exchange-flips'
+import { KEEP_MS, detailsFor, overviewFor } from './exchange-read'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
-
-const KEEP_MS = 15 * 60_000
 
 const state = shallowRef<{ league: string, at: number, items: ExchangeItem[], values: PairValues | null } | null>(null)
 let loadingFor: string | null = null
@@ -17,17 +15,14 @@ let loadingFor: string | null = null
 async function load (league: string) {
   if (loadingFor === league) return
   loadingFor = league
-  const base = 'poe.ninja/poe2/api/economy/exchange/current'
   try {
-    const res = await Host.proxy(`${base}/overview?league=${encodeURIComponent(league)}&type=Currency`)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const o = await res.json() as Overview
+    // Read through exchange-read.ts, which the price card's pairs share.
+    const o = await overviewFor(league)
     const items: ExchangeItem[] = []
     // One at a time, so poe.ninja isn't asked 25 times at once.
     for (const c of busiest(o)) {
       try {
-        const r = await Host.proxy(`${base}/details?league=${encodeURIComponent(league)}&type=Currency&id=${encodeURIComponent(c.detailsId)}`)
-        if (r.ok) items.push({ name: c.name, pairs: readPairs(await r.json() as Details) })
+        items.push({ name: c.name, pairs: readPairs(await detailsFor(league, c.detailsId)) })
       } catch {}
     }
     const values = pairValues(o.core?.rates, o.core?.primary)
