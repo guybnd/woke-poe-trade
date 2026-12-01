@@ -43,6 +43,10 @@ const PAGES = {
   Bows: 'Bows'
 }
 
+// poedb's sections of an item class's mods, each with tiers the game shows on
+// a copy: plain mods, unveiled (Jun's), the six influences, Delve and Temple.
+const GROUPS = ['normal', 'veiled', 'shaper', 'elder', 'crusader', 'redeemer', 'hunter', 'warlord', 'delve', 'incursion']
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 async function page (slug) {
@@ -99,25 +103,36 @@ const textId = (t) => {
 }
 
 const classes = {}
+// Other sources' mods (Jun's, influences, Delve, Temple), apart from classes so an
+// older app that reads only classes never mixes them into the plain tiers.
+const more = {}
 for (const [key, slug] of Object.entries(PAGES)) {
   const view = modsView(await page(slug))
   if (!view || !Array.isArray(view.normal)) { console.warn(`no mods on ${slug}`); continue }
   const rows = []
-  for (const m of view.normal) {
-    // 1 prefix, 2 suffix: the only ones with tiers.
-    const gen = Number(m.ModGenerationTypeID)
-    if (gen !== 1 && gen !== 2) continue
-    // Mods that never roll on their own (essence-only and the like) aren't tiers.
-    if (!(Number(m.DropChance) > 0)) continue
-    const text = plain(m.str ?? '')
-    if (!text) continue
-    const family = (m.ModFamilyList ?? []).join('+')
-    rows.push([textId(text), family, gen, Number(m.Level) || 1])
+  const extra = []
+  for (const group of GROUPS) {
+    for (const m of view[group] ?? []) {
+      // 1 prefix, 2 suffix: the only ones with tiers.
+      const gen = Number(m.ModGenerationTypeID)
+      if (gen !== 1 && gen !== 2) continue
+      // Mods that never roll on their own (essence-only and the like) aren't
+      // tiers. Temple and Delve mods have no drop chance listed, yet roll.
+      if (group === 'normal' && !(Number(m.DropChance) > 0)) continue
+      const text = plain(m.str ?? '')
+      if (!text) continue
+      // Another source's tiers are a ladder of their own: "veiled:IncreasedMana"
+      // never joins the plain mana tiers.
+      const family = (group === 'normal' ? '' : `${group}:`) + (m.ModFamilyList ?? []).join('+')
+      const into = group === 'normal' ? rows : extra
+      into.push([textId(text), family, gen, Number(m.Level) || 1])
+    }
   }
   classes[key] = rows
-  console.log(`${key}: ${rows.length}`)
+  if (extra.length) more[key] = extra
+  console.log(`${key}: ${rows.length} + ${extra.length} more`)
 }
 
-const out = JSON.stringify({ v: 1, source: 'poedb.tw', built: new Date().toISOString().slice(0, 10), texts, classes })
+const out = JSON.stringify({ v: 1, source: 'poedb.tw', built: new Date().toISOString().slice(0, 10), texts, classes, more })
 writeFileSync(OUT, out)
 console.log(`${texts.length} mod texts, ${out.length} bytes -> ${OUT}`)

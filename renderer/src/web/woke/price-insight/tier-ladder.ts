@@ -8,7 +8,7 @@ import { isPoe2Data } from '@/assets/data'
 import { ModifierType } from '@/parser/modifiers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
-import { loadModTiers, tierClassKey, tierLadder } from '@/web/woke/ui/tooltip/mod-tiers'
+import { lineLadder, loadModTiers, tierClassKey } from '@/web/woke/ui/tooltip/mod-tiers'
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { boundAt, isHybrid, shareScale } from './pseudo-split'
 import { MAX_SEARCH_LENGTH } from '../shared/library'
@@ -20,6 +20,8 @@ export interface RowLadder {
   steps: LadderStep[]
   /** The row's own tier. */
   mine: number
+  /** Not a plain mod's: "veiled", "elder", "desecrated"... */
+  source?: string
 }
 
 let data: TierData | null = null
@@ -58,15 +60,17 @@ export function rowLadder (d: TierData, item: ParsedItem, f: StatFilter): RowLad
   const { modifier, stat } = f.sources[0]
   const type = modifier.info.type
   if (type !== ModifierType.Explicit && type !== ModifierType.Fractured) return null
-  // One half of a hybrid has its own tiers, which the data lists only as whole hybrids.
-  if (modifier.info.tier == null || !stat.roll || isHybrid(modifier)) return null
-  // One number per line: an "Adds # to #" roll is an average, not a tier's range.
+  if (modifier.info.tier == null || !stat.roll) return null
+  // An "Adds # to #" line reads both numbers; a hybrid's line reads among
+  // whole hybrids with the same other lines (the data lists only those).
   const text = template(stat.translation.string)
-  if ((text.match(/#/g) ?? []).length !== 1) return null
+  const values = stat.roll.pair ?? [stat.roll.value]
+  if ((text.match(/#/g) ?? []).length !== values.length) return null
+  const others = isHybrid(modifier) ? modifier.stats.filter(s => s !== stat).map(s => template(s.translation.string)) : []
   const base: TipBase = { ar: item.armourAR ? [1, 1] : undefined, ev: item.armourEV ? [1, 1] : undefined, es: item.armourES ? [1, 1] : undefined, wd: item.armourWARD ? [1, 1] : undefined }
   const key = d.keyOf ? d.keyOf(item) : tierClassKey(item.category, base)
   if (!key) return null
-  const ladder = tierLadder(d, key, text, stat.roll.value, modifier.info.generation)
+  const ladder = lineLadder(d, key, text, values, modifier.info.generation, others, modifier.info.tier)
   if (!ladder || ladder.mine !== modifier.info.tier) return null
   return ladder
 }
@@ -74,14 +78,15 @@ export function rowLadder (d: TierData, item: ParsedItem, f: StatFilter): RowLad
 // Every tier of the row's mod; a click sets the min (or max) to that tier's
 // worst roll. Here rather than in stat-actions.ts so it loads with the first
 // right-click, not at startup.
-export function tiersMenu (at: { x: number, y: number, from?: Element | null }, f: StatFilter, steps: Array<{ tier: number, min: number, max: number }>, mine: number, setBound: (v: number) => void, openMenu: (at: { x: number, y: number }, items: MenuEntry[]) => void) {
+export function tiersMenu (at: { x: number, y: number, from?: Element | null }, f: StatFilter, steps: Array<{ tier: number, min: number, max: number, text?: string }>, mine: number, setBound: (v: number) => void, openMenu: (at: { x: number, y: number }, items: MenuEntry[]) => void) {
   const lowerBetter = f.roll?.better === -1
   const items: MenuEntry[] = [{ separator: true, heading: lowerBetter ? 'Max from tier' : 'Min from tier' }]
   // In the row's units: a total counts its mod more than once (all resistances x3).
   const k = shareScale(f)
   const shown = (v: number) => Math.round(v * k * 100) / 100
   for (const s of steps) {
-    const range = s.min === s.max ? `${shown(s.min)}` : `${shown(s.min)}–${shown(s.max)}`
+    // A pair's own ranges, where the row counts it once.
+    const range = (k === 1 && s.text) ? s.text : s.min === s.max ? `${shown(s.min)}` : `${shown(s.min)}–${shown(s.max)}`
     items.push({ label: `T${s.tier}  ${range}`, checked: s.tier === mine, action: () => setBound(boundAt(f, s.min, s.max)) })
   }
   openMenu(at, items)

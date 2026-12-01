@@ -104,9 +104,14 @@ export interface ModTip {
   // "Prefix · Body Armour"
   sub: string
   // An eldritch implicit's tiers have a name (label) and no item level.
-  steps: Array<{ tier: number, min: number, max: number, level?: number, label?: string }>
+  // text: a line of two numbers ("1–4 to 40–43"); min/max are then averages.
+  steps: Array<{ tier: number, min: number, max: number, level?: number, label?: string, text?: string }>
   mine: number
   itemLevel?: number
+  // "Raised 70% on this item: 170–193": a catalyst or magnitude implicit.
+  raised?: string
+  // Why the table is short: the copy's own tier only.
+  note?: string
   bench?: { text: string, cost: string, where: string }
 }
 

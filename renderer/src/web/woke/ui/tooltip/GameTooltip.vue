@@ -15,13 +15,15 @@
           <div :class="$style.ladder">
             <template v-for="s in modTip.steps" :key="s.tier">
               <span :class="ladderClass(s)">{{ s.label ?? `T${s.tier}` }}</span>
-              <span :class="ladderClass(s)">{{ s.min === s.max ? s.min : `${s.min}–${s.max}` }}</span>
+              <span :class="ladderClass(s)">{{ s.text ?? (s.min === s.max ? s.min : `${s.min}–${s.max}`) }}</span>
               <span :class="ladderClass(s)">{{ s.level != null ? `ilvl ${s.level}` : '' }}</span>
             </template>
           </div>
         </section>
-        <section v-if="modReach" :class="$style.block">
-          <div :class="$style.note">{{ modReach }}</div>
+        <section v-if="modReach || modTip.raised || modTip.note" :class="$style.block">
+          <div v-if="modTip.raised" :class="$style.note">{{ modTip.raised }}</div>
+          <div v-if="modTip.note" :class="$style.note">{{ modTip.note }}</div>
+          <div v-if="modReach" :class="$style.note">{{ modReach }}</div>
         </section>
         <section v-if="modTip.bench" :class="$style.block">
           <div :class="$style.crafted">Bench: {{ modTip.bench.text }}</div>

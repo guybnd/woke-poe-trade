@@ -90,6 +90,14 @@ describe('PoE 2 price check tiers', () => {
     expect(rowLadder(data, spirit.item, row(spirit.stats, '#% increased Spirit'))?.mine).toBe(3)
   })
 
+  it('an Adds # to # pair reads both numbers', () => {
+    const { item, stats } = rows('HighDamageRareItem.txt')
+    const ladder = rowLadder(data, item, row(stats, 'Adds # to # Physical Damage'))!
+    expect(ladder.mine).toBe(1)
+    expect(ladder.steps[0]).toMatchObject({ text: '37–55 to 63–94', min: 50, max: 74.5, level: 75 })
+    expect(ladder.steps[1].text).toBe('29–44 to 50–75')
+  })
+
   it('a waystone shows its mod tiers and rolls from the copy, with no gear table', () => {
     const { item, stats } = rows('RareWaystoneT15Corrupted.txt')
     const life = row(stats, '#% more Monster Life')
