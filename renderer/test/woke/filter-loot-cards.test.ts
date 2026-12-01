@@ -53,8 +53,10 @@ describe('divination cards on the Loot tab', () => {
     const hit = (name: string, n = 1) => matchItem(doc, card(name, n)).final?.block
     expect(hit('The Doctor')?.type).toBe(CURRENCY_TYPE)
     expect(hit('The Doctor')?.tier).toBe('s5')
-    // 0.3c a card: one is under Small's line (0.5c), a pile of 4 isn't.
-    expect(hit('Rain of Chaos', 1)?.visibility).toBe('Hide')
+    // 0.3c a card: one is under Small's line (0.5c), a pile of 4 isn't; a
+    // stack card (STACK_CARDS) still shows one, Small up to Very strict.
+    expect(hit('Rain of Chaos', 1)?.visibility).toBe('Show')
+    expect(hit('Rain of Chaos', 1)?.tier).toBe('s1')
     expect(hit('Rain of Chaos', 4)?.visibility).toBe('Show')
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
     cfg.catMode = { carduniq: 'off' }

@@ -2,8 +2,10 @@ name: NeverSink vs ours
 
 # NeverSink's latest PoE 1 filter against our own, item by item (Guy
 # 2026-12-01, WOKEPOET-857): every item the game data has, as it drops in a
-# level 83 map, through his Regular filter and ours at Regular with this
-# league's poe.ninja prices. Lists what he makes loud (a sound or a beam) that
+# level 83 map, through his Regular filter and ours at Regular with our
+# default prices (last league's guesses, what a player has before prices load:
+# Guy 2026-12-01, check the defaults, not this league's prices; "live" on a
+# hand run uses poe.ninja's instead). Lists what he makes loud (a sound or a beam) that
 # we hide, and the reverse, in the job summary and in one issue whose text
 # each run replaces. A comparison for us to read: nothing here changes our
 # filter (renderer/test/woke/neversink-diff.test.ts writes the report).
@@ -13,6 +15,11 @@ on:
   schedule:
     - cron: '53 6 * * 2'
   workflow_dispatch:
+    inputs:
+      live:
+        description: Use this league's poe.ninja prices instead of our defaults
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/neversink-diff.yml
@@ -41,16 +48,19 @@ jobs:
         cache-dependency-path: renderer/package-lock.json
     - run: npm ci
       working-directory: ./renderer
-    - name: Fetch his latest filter and this league's prices
+    - name: Fetch his latest filter (and this league's prices on a live run)
       id: fetch
       env:
         GH_TOKEN: ${{ github.token }}
         DIR: ${{ runner.temp }}
+        LIVE: ${{ inputs.live && 'true' || 'false' }}
       run: |
         set -euo pipefail
         tag=$(gh api 'repos/NeverSinkDev/NeverSink-Filter/releases?per_page=10' --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name')
         curl -fsSL --max-time 60 -o "$DIR/neversink.filter" \
           "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter/$tag/NeverSink's%20filter%20-%201-REGULAR.filter"
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        if [ "$LIVE" != true ]; then echo "league=" >> "$GITHUB_OUTPUT"; exit 0; fi
         # poe.ninja's current league: its first economy league that isn't
         # Standard, Hardcore or private.
         league=$(curl -fsS --max-time 30 -A 'woke-poe-trade neversink-diff (GitHub Actions)' https://poe.ninja/poe1/api/data/index-state \
@@ -62,7 +72,6 @@ jobs:
           echo "::warning::No poe.ninja prices: the report uses last league's guesses."
           league=''
         fi
-        echo "tag=$tag" >> "$GITHUB_OUTPUT"
         echo "league=$league" >> "$GITHUB_OUTPUT"
     - name: Compare
       working-directory: ./renderer

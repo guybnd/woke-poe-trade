@@ -33,7 +33,9 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     base: true,
     rows: [
       { key: 'x1', label: 'Exotic base, top', dflt: 64 },
-      { key: 'x2', label: 'Exotic base, other', dflt: 8 },
+      // Guy 2026-12-01: an exotic base shows to Very strict even as a plain
+      // white at item level 75+ (×56 = 58 points), hides from Uber strict.
+      { key: 'x2', label: 'Exotic base, other', dflt: 56 },
       { key: 'r1', label: 'Rank 1', dflt: 8 },
       { key: 'r2', label: 'Rank 2', dflt: 4 },
       { key: 'r3', label: 'Rank 3', dflt: 2 },
@@ -346,7 +348,7 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 7
+export const WEIGHTS_V = 8
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -515,6 +517,9 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
   if (ok(oldQual, 1, 1000) && oldQual !== 8 && !((w?.v ?? 0) >= 6) && w?.mult?.q24 == null) {
     for (const k of ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'] as WeightKey[]) mult[k] = k === 'q24' ? oldQual : Math.max(oldQual, mult[k])
   }
+  // v8 (Guy 2026-12-01): "Exotic base, other" left at the old ×8 goes to
+  // ×56, once, so exotic bases show to Very strict.
+  if (w?.mult && !((w.v ?? 0) >= 8) && mult.x2 === 8) mult.x2 = d.mult.x2
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {

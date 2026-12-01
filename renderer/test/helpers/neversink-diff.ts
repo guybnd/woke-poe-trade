@@ -73,7 +73,7 @@ function table (title: string, why: string, rows: DiffRow[], max: number): strin
 export interface ReportInfo { version: string, level: string, league: string | null, areaLevel: number }
 
 export function diffReport (d: FilterDiff, info: ReportInfo, max = 200): string {
-  const prices = info.league ? `poe.ninja prices for ${info.league}` : 'no live prices (last league\'s guesses)'
+  const prices = info.league ? `poe.ninja prices for ${info.league}` : 'our default prices (last league\'s guesses, before live prices load)'
   let md = `NeverSink ${info.version} (${info.level}) against our own filter at the same strictness, with ${prices}: ` +
     `${d.checked} items as they drop in an area of level ${info.areaLevel}. ` +
     'For us to read: nothing here changes our filter. A row is worth a look, not a bug: his tiers and ours price things differently.\n\n'

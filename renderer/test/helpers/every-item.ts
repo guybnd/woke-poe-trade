@@ -30,6 +30,10 @@ export function everyItem (areaLevel: number): { items: GroundItem[], noClass: s
     const rarities: Array<FilterRarity | undefined> = it.gear ? ['Normal', 'Magic', 'Rare'] : [undefined]
     for (const rarity of rarities) {
       const facts = searchFacts(it, { areaLevel, rarity, classes })
+      // Gear as it lies on the ground: no sockets linked (a filter's socket
+      // rules don't take it), its drop tier the lowest. Left unknown, every
+      // rule on them would be skipped and the item land on a catch-all.
+      if (it.gear && !/Maps?$/.test(facts.itemClass ?? '')) Object.assign(facts, { socketGroups: [], unidentifiedItemTier: rarity === 'Normal' ? 0 : 1 })
       if (!facts.itemClass) { noClass.push(`${it.kind} ${it.name}`); break }
       const key = [facts.itemClass, facts.baseType, facts.rarity, facts.replica, facts.transfigured, facts.filterBase].join('|')
       if (seen.has(key)) continue
