@@ -50,10 +50,12 @@ export async function loadGame (): Promise<void> {
     }
     // The small unit the player picked for PoE 2's prices (exalts unless chaos).
     try {
-      const [{ poe2SmallUnit }, { setSmallUnitPick }, { AppConfig }] = await Promise.all([
+      const [{ poe2SmallUnit }, { setSmallUnitPick }, { onConfigTaken }] = await Promise.all([
         import('@/web/price-check/trade/poe2-currency'), import('./ui/small-unit'), import('@/web/Config')
       ])
-      setSmallUnitPick(poe2SmallUnit(AppConfig()))
+      // Now if the config is in, and on every config after (it may load later,
+      // Settings' Undo puts an old one back).
+      onConfigTaken(c => setSmallUnitPick(poe2SmallUnit(c)))
     } catch (e) {
       console.warn('[game] could not read the PoE 2 price unit', e)
     }
