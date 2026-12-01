@@ -19,6 +19,18 @@
             <WField v-model="search" type="search" icon="fas fa-search" :placeholder="tab === 'waystone' ? 'Find a waystone mod' : 'Find a tablet mod'" class="flex-1" />
             <WSegmented v-model="filter" :options="filterOptions" title="Which mods to list" />
           </div>
+          <!-- Build weaknesses rated together, as PoE 1's presets (WOKEPOET-865). -->
+          <div v-if="tab === 'waystone'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-waystone-presets" data-goto-spot="poe2-presets">
+            <button type="button" :class="$style.fold" :aria-expanded="presetsOpen" title="Groups of mods rated together"
+              @click="presetsOpen = !presetsOpen">
+              Presets <i class="fas" :class="presetsOpen ? 'fa-chevron-up' : 'fa-chevron-down'" />
+            </button>
+            <button v-for="p in shownPresets" :key="p.preset.id" type="button"
+              :class="[$style.preset, $style[p.rating]]" :title="`${p.preset.why}. Click: Care → Bad → off`"
+              @click="cyclePreset(p.preset, p.rating)">{{ p.preset.label }}</button>
+            <button v-if="!presetsOpen && presets.length > shownPresets.length" type="button" :class="$style.preset"
+              @click="presetsOpen = true">+{{ presets.length - shownPresets.length }}</button>
+          </div>
           <div v-if="tab === 'tablet'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-tablet-types">
             <WChip v-for="t in tabletTypes" :key="t.value" clickable :active="(state.tablet.type ?? '') === t.value"
               :title="t.value ? `Mods that roll on a ${t.value} Tablet` : 'Mods on every tablet type'"
@@ -111,7 +123,7 @@ import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { useCopy } from '../../ui/copy'
 import { GOTO_TARGETS } from '../../tab-bar/goto-targets'
 import { useGoto } from '../../tab-bar/goto'
-import { RATE_HEAD, modListRows } from '../rules'
+import { RATE_HEAD, modListRows, nextPresetRating } from '../rules'
 import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
@@ -123,8 +135,9 @@ import { tabletTip, waystoneTip } from './mod-tips'
 import Poe2Planner from './Poe2Planner.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2ModKind, Poe2Tab } from './state'
-import { familyKey, withRating } from './waystone-rules'
-import type { RewardKey, TabletMod, WaystoneFamily } from './waystone-rules'
+import { WAYSTONE_PRESETS, familyKey, waystonePresetRating, withPreset, withRating } from './waystone-rules'
+import type { RewardKey, TabletMod, WaystoneFamily, WaystonePreset } from './waystone-rules'
+import { useFold } from '../../ui/fold'
 import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, waystoneSearch } from './waystone-regex'
 import type { WaystoneMin } from './waystone-regex'
 
@@ -154,6 +167,9 @@ const TAB_LIST = [
   { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
 ]
 
+// Folded, the presets row shows only the ones in use.
+const presetsOpen = useFold('poe2-map-mods.presets')
+
 // What's new's Show me: PoE 1's tab names land on Waystones; PoE 2's own tabs open.
 const toWaystones = () => { state.value.tab = 'waystone' }
 useGoto(props.config, 'woke-map-mods', {
@@ -164,7 +180,8 @@ useGoto(props.config, 'woke-map-mods', {
   scan: toWaystones,
   juice: () => { state.value.tab = 'juice' },
   trials: () => { state.value.tab = 'trials' },
-  expedition: () => { state.value.tab = 'expedition' }
+  expedition: () => { state.value.tab = 'expedition' },
+  spots: { 'poe2-presets': () => { state.value.tab = 'waystone'; presetsOpen.value = true } }
 })
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 
@@ -226,6 +243,12 @@ function tipOf (key: string): ModLine {
   const m = modOf(key)
   if (!m) return { text: key }
   return tab.value === 'waystone' ? waystoneTip(m as WaystoneFamily) : tabletTip(m as TabletMod)
+}
+
+const presets = computed(() => WAYSTONE_PRESETS.map(preset => ({ preset, rating: waystonePresetRating(state.value.waystone.ratings, preset) })))
+const shownPresets = computed(() => presetsOpen.value ? presets.value : presets.value.filter(p => p.rating !== 'ok'))
+function cyclePreset (preset: WaystonePreset, current: ModRating) {
+  state.value.waystone.ratings = withPreset(state.value.waystone.ratings, preset, nextPresetRating(current))
 }
 
 function setRating (key: string, rating: ModRating) {
@@ -301,6 +324,13 @@ function paste () {
 .right { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--w-panel-2); }
 .pane { display: flex; flex-direction: column; gap: 7px; padding: 10px var(--w-pad); }
 .pane + .pane { border-top: 1px solid var(--w-line); }
+.fold { display: inline-flex; align-items: center; gap: 5px; font-size: var(--w-fs-xs); color: var(--w-dim); margin-right: 2px; }
+.fold:hover { color: var(--w-fg); }
+.fold i { font-size: 0.8em; }
+.preset { font-size: var(--w-fs-sm); padding: 1px 8px; border-radius: var(--w-r-pill); border: 1px solid var(--w-line); background: var(--w-panel-2); color: var(--w-dim); }
+.preset:hover { color: var(--w-fg); }
+.preset.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); background: color-mix(in srgb, var(--w-warn) 12%, transparent); }
+.preset.deadly { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 50%, transparent); background: color-mix(in srgb, var(--w-down) 14%, transparent); }
 .groupHead { padding: 6px var(--w-pad) 3px; font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-dim); }
 .groupHead.deadly { color: var(--w-down); }
 .groupHead.warn { color: var(--w-warn); }

@@ -244,6 +244,9 @@ export interface Poe2Deps {
   // The prefixes and suffixes a base rolls (assets/data/poe2/mod-tiers.ts),
   // once that's loaded.
   baseMods?: (base: Poe2Item) => Poe2Mod[]
+  // The item level a gear base starts dropping at (data/poe2/base-drops.json),
+  // once that's loaded.
+  dropLevel?: (base: string) => number | undefined
   // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
   wiki?: {
     unique: (name: string) => Poe2UniqueInfo | undefined
@@ -320,6 +323,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     facts.push(...defenceRows(index.byName.get(entry.bases[0])?.item).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
     facts.push(...defenceRows(entry.item))
+    const drop = deps.dropLevel?.(entry.name)
+    if (drop != null) facts.push({ label: 'Drops from item level', value: String(drop) })
   } else if (entry.kind === 'waystone' && entry.item.map?.tier != null) {
     facts.push({ label: 'Tier', value: String(entry.item.map.tier) })
   }

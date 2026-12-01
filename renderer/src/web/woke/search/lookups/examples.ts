@@ -50,8 +50,9 @@ export function placeholderFor (opens: number): string {
 
 // `answer`: the live answer for a query, when the example asks for one.
 // `tools`: the tools switched on; an example for a tool that's off is left out.
-export function exampleCards (answer: (query: string) => string | null = () => null, tools?: ReadonlySet<string>): LookupCard[] {
-  return EXAMPLES.filter(e => !e.tool || !tools || tools.has(e.tool)).map(e => ({
+// `list`: PoE 2's examples come in from search/poe2/examples.ts.
+export function exampleCards (answer: (query: string) => string | null = () => null, tools?: ReadonlySet<string>, list: readonly Example[] = EXAMPLES): LookupCard[] {
+  return list.filter(e => !e.tool || !tools || tools.has(e.tool)).map(e => ({
     id: `example:${e.query}`,
     group: 'Things to try',
     name: e.query,

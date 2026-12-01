@@ -17,6 +17,7 @@
 // store) there, and the results follow them. Keep it fast: it runs per key.
 import { shallowRef } from 'vue'
 import type { Lookup } from '../lookups/types'
+export { POE2_EXAMPLES, poe2Placeholder } from './examples'
 
 export interface Poe2SearchProvider {
   // Short and unique, for logs.

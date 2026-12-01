@@ -27,6 +27,7 @@ export const NO_TABS: readonly string[] = ['woke-atlas-strategies', 'woke-pob-bu
 // element carries data-goto-spot="<id>", and its useGoto opens whatever
 // hides it (a folded section, Details).
 export const GOTO_SPOTS = {
+  'woke-map-mods': { 'poe2-presets': 'maps' },
   'woke-net-worth': { 'per-hour': 'holdings', 'inflation': 'holdings', 'faustus-box': 'holdings', 'worth-selling': 'holdings', 'still-cheapest': 'listed', 'stale': 'listed', 'past-runs': 'runs' },
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
   'woke-pob-builds': { import: 'builds' },
@@ -36,6 +37,7 @@ export const GOTO_SPOTS = {
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
 // not on the line: NEWS loads at startup, this only with the dock's card.
 export const NEWS_SPOTS: Record<string, string> = {
+  'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',
   'net-worth-inflation': 'inflation',
   'loot-filter-section-looks': 'section-look',

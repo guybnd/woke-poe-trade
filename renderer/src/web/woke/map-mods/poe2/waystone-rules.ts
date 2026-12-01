@@ -164,3 +164,42 @@ export const REWARD_WORD: Record<RewardKey, string> = {
 export function rollText (rolls: Array<[number, number]>): string {
   return rolls.map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(' / ')
 }
+
+// Build weaknesses, as PoE 1's Map mods presets (rules.ts PRESETS): waystone
+// mods a kind of build can't or shouldn't run, rated together from one chip.
+// Keys are the mods' first lines (familyKey); poe2-waystone-presets.test.ts
+// checks each is in waystone-mods.json.
+export interface WaystonePreset {
+  id: string
+  label: string
+  // Who it hurts, for the chip's hover and Ctrl+Space.
+  why: string
+  keys: string[]
+}
+export const WAYSTONE_PRESETS: WaystonePreset[] = [
+  { id: 'recovery', label: 'Less recovery', why: 'Life and Energy Shield recovery is cut: leech, regen and recoup builds', keys: ['Players have #% less Recovery Rate of Life and Energy Shield'] },
+  { id: 'max-res', label: 'Max res down', why: 'Lower maximum resistances: every build takes more elemental damage', keys: ['#% maximum Player Resistances'] },
+  { id: 'no-damage', label: 'No damage windows', why: 'You deal no damage for part of every few seconds: slow or channelled builds', keys: ['Players and their Minions deal no damage for # out of every # seconds'] },
+  { id: 'skill-speed', label: 'Skill spam', why: 'Each skill used recently slows you: builds that cast or attack a lot', keys: ['Players have #% less Movement and Skill Speed for each time they\'ve used a Skill Recently'] },
+  { id: 'curses', label: 'Cursed', why: 'Enfeeble, Temporal Chains or Elemental Weakness on you', keys: ['Players are periodically Cursed with Enfeeble', 'Players are periodically Cursed with Temporal Chains', 'Players are periodically Cursed with Elemental Weakness'] },
+  { id: 'cooldown', label: 'Less cooldown', why: 'Slower cooldowns: builds on cooldown skills', keys: ['Players have #% less Cooldown Recovery Rate'] },
+  { id: 'flasks', label: 'Fewer flask charges', why: 'Flask-reliant builds', keys: ['Players gain #% reduced Flask Charges'] },
+  { id: 'crit', label: 'Crit builds', why: 'Monsters take less extra damage from critical hits', keys: ['Monsters take #% reduced Extra Damage from Critical Hits'] },
+  { id: 'curse-builds', label: 'Curse builds', why: 'Your curses are weaker on monsters', keys: ['#% less effect of Curses on Monsters'] },
+  { id: 'ele-pen', label: 'Elemental penetration', why: 'Monster hits ignore part of your elemental resistances', keys: ['Monster Damage Penetrates #% Elemental Resistances'] },
+  { id: 'chaos', label: 'Extra chaos', why: 'Monsters add chaos damage: low chaos resistance or Chaos Inoculation', keys: ['Monsters deal #% of Damage as Extra Chaos'] },
+  { id: 'armour-break', label: 'Armour break', why: 'Monsters break your armour: armour builds', keys: ['Monsters Break Armour equal to #% of Physical Damage dealt'] },
+  { id: 'accuracy', label: 'Monster accuracy', why: 'Monsters hit more often: evasion builds', keys: ['Monsters have #% increased Accuracy Rating'] },
+  { id: 'ground', label: 'Bad ground', why: 'Ignited, chilled, shocked or mana siphoning ground', keys: ['Area has patches of Ignited Ground', 'Area has patches of Chilled Ground', 'Area has patches of Shocked Ground', 'Area has patches of Mana Siphoning Ground'] },
+  { id: 'marked', label: 'Marked for Death', why: 'Killing a rare or unique marks you for death', keys: ['Players are Marked for Death for # seconds'] }
+]
+
+// The rating a preset chip shows: shared by all its mods, else 'ok'.
+export function waystonePresetRating (ratings: Record<string, ModRating>, preset: WaystonePreset): ModRating {
+  const first = ratings[preset.keys[0]] ?? 'ok'
+  return preset.keys.every(k => (ratings[k] ?? 'ok') === first) ? first : 'ok'
+}
+
+export function withPreset (ratings: Record<string, ModRating>, preset: WaystonePreset, rating: ModRating): Record<string, ModRating> {
+  return preset.keys.reduce((r, k) => withRating(r, k, rating), ratings)
+}
