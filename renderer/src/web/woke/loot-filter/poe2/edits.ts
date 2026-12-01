@@ -5,6 +5,8 @@
 import { cloneDoc } from '../parse'
 import type { FilterBlock, FilterDoc } from '../parse'
 import { LEVELS_COUNT } from './levels'
+import { normalizeBuild2 } from './build-rules2'
+import type { Build2Switches } from './build-rules2'
 
 export type Vis2 = 'Show' | 'Hide'
 
@@ -30,12 +32,16 @@ export interface Poe2LootState {
   output: string
   // Your changes as last saved to that file (a signature, for "unsaved").
   savedSig: string | null
+  // Rules from the active PoB build (PoB builds › Filter), and what they were
+  // when last saved ('' when none were written).
+  buildRules: Build2Switches
+  savedBuildSig: string
 }
 
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], output: OUTPUT2, savedSig: null }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -60,7 +66,9 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     vis,
     moves: Array.isArray(r.moves) ? r.moves.filter((m): m is Move2 => !!m && typeof m.type === 'string' && typeof m.base === 'string' && typeof m.to === 'string') : [],
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
-    savedSig: typeof r.savedSig === 'string' ? r.savedSig : null
+    savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
+    buildRules: normalizeBuild2(r.buildRules),
+    savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : ''
   }
 }
 

@@ -6,10 +6,13 @@ import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
 import { parseFilter, serializeFilter } from '../parse'
+import { insertBuildBlocks } from '../build-rules'
+import { buildRuleBlocks2 } from './build-rules2'
+import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
 import { applyEdits2, editCount, editsSig, header2 } from './edits'
 import type { Move2, Poe2LootState, Vis2 } from './edits'
-import { readSections, stepKey } from './sections'
+import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
@@ -18,26 +21,44 @@ import { isClaimable } from '../../poe2/area-rules'
 
 const DAY = 24 * 60 * 60 * 1000
 
+// One change the price check chip makes (verdict.ts Loot2Fix).
+export type Edit2 =
+  | { kind: 'move', type: string, base: string, to: string }
+  | { kind: 'vis', step: Step2, vis: Vis2 }
+
 const stem = (name: string) => name.replace(/\.filter$/i, '')
 
 // PoE 1's reload settings, shared on the widget: chat reload on at all, and
 // held outside town and hideout.
 export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
 
-export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false })) {
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
   // NeverSink's file at this strictness, parsed; and with your changes.
   const source = shallowRef<FilterDoc | null>(null)
-  const doc = computed<FilterDoc | null>(() => source.value ? applyEdits2(source.value, state()) : null)
+  // Rules from the active PoB build go first, as in PoE 1 (the editor's
+  // sections leave them out: they're set in PoB builds › Filter).
+  const buildBlocks = computed(() => buildRuleBlocks2(build(), state().buildRules))
+  const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([build(), state().buildRules]) : '')
+  const doc = computed<FilterDoc | null>(() => {
+    if (!source.value) return null
+    const d = applyEdits2(source.value, state())
+    insertBuildBlocks(d, buildBlocks.value.map(b => ({ ...b })))
+    return d
+  })
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
-  const dirty = computed(() => editsSig(state()) !== state().savedSig)
+  const editsKey = computed(() => editsSig(state()))
+  const dirty = computed(() => editsKey.value !== state().savedSig || buildSig.value !== state().savedBuildSig)
   const changes = computed(() => editCount(state()))
   // Saved, but the game still has the old file loaded.
   const pendingReload = ref(false)
   // A new file the game doesn't list yet.
   const newFile = ref(false)
+  // Strictness, style or version changed since the last save (not in `dirty`,
+  // which is your own changes only).
+  const nsUnsaved = ref(false)
   // The last zone's level (most NeverSink rules ask for one), from Client.txt.
   const areaLevel = ref<number | null>(null)
   // In town or a hideout, where a reload can't catch you mid-fight.
@@ -121,6 +142,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       ns.version = got.version
       ns.latest = got.version
       ns.checkedAt = Date.now()
+      nsUnsaved.value = true
     } catch (e) {
       error.value = `Couldn't download NeverSink's PoE 2 filter: ${e instanceof Error ? e.message : String(e)}`
       return
@@ -132,6 +154,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   async function setStyle (style: string): Promise<void> {
     if (state().ns.style === style) return
     state().ns.style = style
+    nsUnsaved.value = true
     // Each style is its own download.
     state().ns.version = null
     await load()
@@ -142,9 +165,12 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     const to = Math.max(0, Math.min(LEVELS_COUNT - 1, level))
     if (to === state().ns.level && source.value && loadedKey === wantKey()) return
     state().ns.level = to
+    nsUnsaved.value = true
     await load()
     // Only the level asked for, and only if a later press hasn't moved on.
-    if (opts.save && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
+    // Not while the active build is still being read: the file would go out
+    // without its build rules.
+    if (opts.save && !buildPending() && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
   }
 
   async function save (): Promise<{ created: boolean } | null> {
@@ -153,8 +179,14 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     error.value = null
     try {
       const s = state()
+      // What this file holds, taken before the write: a change made while it
+      // runs stays unsaved.
+      const sig = editsSig(s)
+      const bsig = buildSig.value
       const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(doc.value, header2(s.ns)) })
-      s.savedSig = editsSig(s)
+      s.savedSig = sig
+      s.savedBuildSig = bsig
+      nsUnsaved.value = false
       if (res.created) newFile.value = true
       pendingReload.value = true
       return { created: res.created }
@@ -185,27 +217,65 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     })
   }
 
-  function setVis (step: Step2, vis: Vis2 | null): void {
-    const s = state()
+  function visWith (step: Step2, vis: Vis2 | null): Poe2LootState['vis'] {
     const key = stepKey(step.type, step.tier)
     const nsVis = source.value?.blocks.find(b => b.type === step.type && b.tier === step.tier && !b.disabled)?.visibility
     // Back to NeverSink's own answer: no change kept.
-    const next = Object.fromEntries(Object.entries(s.vis).filter(([k]) => k !== key))
+    const next = Object.fromEntries(Object.entries(state().vis).filter(([k]) => k !== key))
     if (vis != null && vis !== nsVis) next[key] = vis
-    s.vis = next
+    return next
+  }
+
+  function movesWith (type: string, base: string, to: string): Move2[] {
+    const next = state().moves.filter(m => !(m.type === type && m.base === base))
+    // Back where NeverSink had it: nothing to keep.
+    const home = source.value ? homeStep(readSections(source.value), type, base) : null
+    if (home?.tier !== to) next.push({ type, base, to })
+    return next
+  }
+
+  function setVis (step: Step2, vis: Vis2 | null): void {
+    state().vis = visWith(step, vis)
   }
 
   function moveItem (type: string, base: string, to: string): void {
+    state().moves = movesWith(type, base, to)
+  }
+
+  // One change from the price check chip: what the item's visibility would be
+  // with it, and making it with an undo that takes back only that change.
+  function previewEdit (edit: Edit2, facts: ItemFacts2): string | null {
+    if (!source.value) return null
     const s = state()
-    s.moves = s.moves.filter(m => !(m.type === type && m.base === base))
-    // Back where NeverSink had it: nothing to keep.
-    const home = source.value ? homeStep(readSections(source.value), type, base) : null
-    if (home?.tier !== to) s.moves.push({ type, base, to })
+    const next = edit.kind === 'move'
+      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to) }
+      : { vis: visWith(edit.step, edit.vis), moves: s.moves }
+    const d = applyEdits2(source.value, next)
+    // Your build's rules go first here too: one of them may decide the item.
+    insertBuildBlocks(d, buildBlocks.value.map(b => ({ ...b })))
+    return matchItem2(d, facts).visibility
+  }
+
+  function applyEdit (edit: Edit2): () => void {
+    if (edit.kind === 'move') {
+      const was = state().moves.find(m => m.type === edit.type && m.base === edit.base)
+      moveItem(edit.type, edit.base, edit.to)
+      return () => {
+        const rest = state().moves.filter(m => !(m.type === edit.type && m.base === edit.base))
+        state().moves = was ? [...rest, was] : rest
+      }
+    }
+    const was = state().vis[edit.step.key] ?? null
+    setVis(edit.step, edit.vis)
+    return () => setVis(edit.step, was)
   }
 
   function undoMove (m: Move2): void {
     state().moves = state().moves.filter(x => x !== m)
   }
+
+  // A file was written before: a save now replaces one the game already lists.
+  const everSaved = computed(() => state().savedSig != null)
 
   function resetAll (): void {
     state().vis = {}
@@ -225,6 +295,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     sections,
     dirty,
     changes,
+    buildBlocks,
     pendingReload,
     newFile,
     areaLevel,
@@ -240,6 +311,11 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     setVis,
     moveItem,
     undoMove,
+    previewEdit,
+    applyEdit,
+    everSaved,
+    nsUnsaved,
+    editsKey,
     resetAll,
     match
   }
@@ -263,38 +339,4 @@ export function stepItems (sec: Section2, step: Step2): string[] {
   return out
 }
 
-// Each base's home step in a section, built once per section (sections are
-// rebuilt whenever the doc changes, so the cache never goes stale).
-const homes = new WeakMap<Section2, Map<string, Step2>>()
-function homeMap (sec: Section2): Map<string, Step2> {
-  let map = homes.get(sec)
-  if (map) return map
-  map = new Map()
-  const at = new Map<string, number>()
-  for (const st of sec.steps) {
-    for (const b of st.blocks) {
-      if (b.disabled) continue
-      for (const c of b.conditions) {
-        if (c.key !== 'BaseType' || c.op !== '==') continue
-        for (const v of c.values) {
-          const was = at.get(v)
-          if (was == null || b.index < was) {
-            at.set(v, b.index)
-            map.set(v, st)
-          }
-        }
-      }
-    }
-  }
-  homes.set(sec, map)
-  return map
-}
-
-export function homeStepIn (sec: Section2, base: string): Step2 | null {
-  return homeMap(sec).get(base) ?? null
-}
-
-// Steps that can take a moved item: a live rule with a list of bases.
-export function canTakeItems (step: Step2): boolean {
-  return step.blocks.some(b => !b.disabled && b.conditions.some(c => c.key === 'BaseType' && c.op === '=='))
-}
+export { canTakeItems, homeStepIn }

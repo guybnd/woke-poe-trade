@@ -22,6 +22,10 @@
           <WButton size="sm" variant="ghost" icon="fas fa-arrows-alt-h" data-loot2-move data-no-item-tip="a button; the label above carries the item" @click="moveMenu">Move {{ base }} to…</WButton>
         </div>
       </template>
+      <div v-else-if="block?.type === BUILD_RULE_TYPE" class="text-sm" data-loot2-build-rule>
+        <b>{{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }}</b> by your PoB build's rule: {{ block.comment?.replace(/^.*woke: /, '').replace(/ \(build:.*$/, '') }}.
+        <span class="w-faint text-xs">Turn it off in PoB builds › Filter.</span>
+      </div>
       <div v-else-if="block" class="text-sm">
         {{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }} by a rule with no NeverSink tag (line {{ block.line }}).
       </div>
@@ -49,6 +53,7 @@ import Loot2Section from './Loot2Section.vue'
 import { canTakeItems, homeStepIn } from './store'
 import type { Loot2Store } from './store'
 import type { Poe2LootState } from './edits'
+import { BUILD_RULE_TYPE } from '../build-rules'
 import type { ItemFacts2 } from './match'
 
 const props = defineProps<{

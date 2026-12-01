@@ -155,7 +155,7 @@
 
       <!-- Filter -->
       <template v-else-if="details && tab === 'filter'">
-        <WEmpty v-if="!filterWidget" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your NeverSink filter.</WEmpty>
+        <WEmpty v-if="!filterWidget || (poe2 && !poe2Rules)" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your NeverSink filter.</WEmpty>
         <template v-else>
           <div class="w-dim pb-1">
             Rules from the <span class="w-accent">active</span> build go at the top of your saved filter copy.
@@ -163,7 +163,15 @@
           </div>
           <div v-if="!isActive" class="pb-1" style="color: var(--w-warn);">This isn't the active build; press Use build to use it for the filter.</div>
           <div v-else-if="skillSets.length > 1" class="w-dim pb-1">Uses {{ shownSet?.title }}<template v-if="shownItemSet && shownItemSet.title !== shownSet?.title"> and {{ shownItemSet.title }}</template>.</div>
-          <div v-for="r in FILTER_ROWS" :key="r.key" class="flex items-center gap-2 py-1">
+          <template v-if="poe2Rules">
+            <div v-for="r in BUILD2_ROWS" :key="r.key" class="flex items-center gap-2 py-1" :data-build2-rule="r.key">
+              <WChip clickable :active="poe2Rules[r.key]" @click="poe2Rules[r.key] = !poe2Rules[r.key]">
+                {{ poe2Rules[r.key] ? 'On' : 'Off' }}
+              </WChip>
+              <span>{{ r.label }}</span>
+            </div>
+          </template>
+          <div v-for="r in FILTER_ROWS" v-else :key="r.key" class="flex items-center gap-2 py-1">
             <WChip clickable :active="filterWidget.buildRules[r.key]" @click="filterWidget.buildRules[r.key] = !filterWidget.buildRules[r.key]">
               {{ filterWidget.buildRules[r.key] ? 'On' : 'Off' }}
             </WChip>
@@ -211,6 +219,8 @@ import { activeGame } from '../game'
 import { isHiddenByGame } from '../modules'
 import type { LootFilterWidget } from '../loot-filter/widget'
 import type { BuildRuleSwitches } from '../loot-filter/build-rules'
+import type { Poe2LootState } from '../loot-filter/poe2/edits'
+import type { Build2Key } from '../loot-filter/poe2/build-rules2'
 import BuildCosts from './BuildCosts.vue'
 import BuildTrades from './BuildTrades.vue'
 import CharacterTab from './CharacterTab.vue'
@@ -251,7 +261,7 @@ const act = build.act
 const charName = build.charName
 const error = shallowRef('')
 
-// In PoE 2: no loot filter tool, and your character is its PoB import.
+// In PoE 2: the loot filter takes fewer build rules, and your character is its PoB import.
 const poe2 = activeGame.value === 'poe2'
 const tab = shallowRef<'leveling' | 'gear' | 'filter' | 'notes' | 'trades' | 'character'>('leveling')
 // Signed out of the stash reader: the tab goes with it.
@@ -262,7 +272,7 @@ onBeforeUnmount(hideTip)
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },
   { value: 'gear', label: 'Gear' },
-  ...(poe2 || isHiddenByGame(LOOT_FILTER_TYPE) ? [] : [{ value: 'filter', label: 'Filter' }]),
+  ...(isHiddenByGame(LOOT_FILTER_TYPE) ? [] : [{ value: 'filter', label: 'Filter' }]),
   { value: 'notes', label: 'Notes' },
   ...(isHiddenByGame('woke-trade-searches') ? [] : [{ value: 'trades', label: 'Trades' }]),
   // PoE 1: only with the stash reader on, which reads your character.
@@ -583,6 +593,14 @@ const filterWidget = computed(() => {
   const w = AppConfig().widgets.find(w => w.wmType === LOOT_FILTER_TYPE) as LootFilterWidget | undefined
   return w?.buildRules ? w : undefined
 })
+// PoE 2's switches, kept with its own filter settings (no gem or link rules).
+const poe2Rules = computed(() => poe2 ? (filterWidget.value as (LootFilterWidget & { poe2Loot?: Poe2LootState }) | undefined)?.poe2Loot?.buildRules : undefined)
+// PoE 2 has no gem or link rules: gems drop uncut, sockets have no colours.
+const BUILD2_ROWS: Array<{ key: Build2Key, label: string }> = [
+  { key: 'uniques', label: 'My uniques' },
+  { key: 'bases', label: 'My rare bases' },
+  { key: 'hideWeapons', label: 'Hide other weapon types while levelling' }
+]
 const FILTER_ROWS: Array<{ key: keyof BuildRuleSwitches, label: string }> = [
   { key: 'gems', label: 'Show my gems while levelling' },
   { key: 'links', label: 'Linked items in my colours while levelling' },

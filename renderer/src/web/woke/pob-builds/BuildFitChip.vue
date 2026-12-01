@@ -18,7 +18,7 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { ItemCategory, ItemRarity, parseClipboard } from '@/parser'
 import { useActiveBuild } from './active'
-import { buildFacts, loadoutOf, realSets, slotLabel } from './build-model'
+import { buildFacts, gemsOf, loadoutOf, realSets, skillSetsOf, slotLabel } from './build-model'
 import { pobItemText } from './item-text'
 import { slotsFor, swapCheck } from './swap-check'
 import type { SwapResult } from './swap-check'
@@ -27,9 +27,14 @@ import type { PobItem, PobStats } from './widget'
 import { askWornGear, worn, WORN_STALE_MS } from './worn-gear'
 import { personalOn } from '../personal'
 import { formatTimeOfDay } from '../ui/format'
+import { activeGame } from '../game'
 
 const props = defineProps<{ item: ParsedItem }>()
 const build = useActiveBuild()
+// PoE 2: the build is PoB (PoE 2)'s, and what you wear can't be read (the
+// character window is PoE 1 only), so the swap compares with PoB's set.
+const poe2 = computed(() => activeGame.value === 'poe2')
+const readsWorn = computed(() => personalOn.value && !poe2.value)
 
 interface Fit { label: string, title: string }
 
@@ -44,7 +49,9 @@ const fits = computed<Fit[]>(() => {
   const name = item.info.refName
   const out: Fit[] = []
   if (item.category === ItemCategory.Gem) {
-    if (facts.gems.includes(name)) out.push({ label: 'In your build', title: `${name} is in your build's gem setups` })
+    // PoE 2's gems by PoB's own names: the campaign gem table is PoE 1's.
+    const gems = poe2.value ? gemsOf(skillSetsOf(d)) : facts.gems
+    if (gems.includes(name)) out.push({ label: 'In your build', title: `${name} is in your build's gem setups` })
     return out
   }
   if (item.rarity === ItemRarity.Unique) {
@@ -98,7 +105,7 @@ const hint = computed(() => build.charName.value)
 const slots = computed(() => props.item.isUnidentified ? [] : slotsFor(props.item.category))
 
 // The game's own answer when the stash reader is on; PoB's set otherwise.
-watch([() => props.item, personalOn], ([, on]) => { if (slots.value.length && on) askWornGear(hint.value) }, { immediate: true })
+watch([() => props.item, readsWorn], ([, on]) => { if (slots.value.length && on) askWornGear(hint.value) }, { immediate: true })
 
 function readTime (at: number) {
   return formatTimeOfDay(at)
@@ -108,7 +115,7 @@ const swap = computed<Swap | null>(() => {
   const s = slots.value
   if (!s.length) return null
   let why = ''
-  if (personalOn.value) {
+  if (readsWorn.value) {
     const { gear, error, pending } = worn.value
     const fresh = gear && !error && Date.now() - gear.readAt < WORN_STALE_MS
     if (gear && (fresh || pending)) {

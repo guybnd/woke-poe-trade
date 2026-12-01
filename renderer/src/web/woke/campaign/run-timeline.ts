@@ -5,7 +5,8 @@
 // Pure functions here; WidgetRunTimer records and RunReview shows.
 
 import type { CampaignRun } from './run-timer'
-import { actFromAreaId, isTownLike, parseLogLine, slainName } from './log-parse'
+import { POE1_TIMELINE } from './run-timer'
+import { isTownLike, parseLogLine, slainName } from './log-parse'
 
 export const TIMELINE_COLLECTION = 'run-timeline'
 // A campaign is about 400 steps (10-12 KB). A run left open into maps keeps
@@ -35,6 +36,22 @@ export interface RunTimeline {
   // Rebuilt from Client.txt after the run: run times are estimated between
   // the act splits, and there are no step times.
   rebuilt?: boolean
+}
+
+// What differs between the games' timelines: PoE 1's in run-timer.ts, PoE 2's
+// in poe2/run-timer.ts (RunRules.timeline).
+export interface TimelineRules {
+  // The act (PoE 1) or chapter (PoE 2: 1-4, interludes 21-23) an area is in.
+  chapterOf: (areaId: string) => number | null
+  // The area whose entry ends the campaign (PoE 1's Epilogue, PoE 2's
+  // Ziggurat Refuge): never counted toward a chapter.
+  isEnd: (areaId: string) => boolean
+  // Where a new character starts.
+  startAreaId: string
+  // A chapter's name in the narrow strip column: "3", "I2".
+  short: (ch: number) => string
+  // The chapter a moment after the run's last split counts toward.
+  afterLastSplit: (run: CampaignRun) => number
 }
 
 export function newTimeline (runId: number): RunTimeline {
@@ -83,8 +100,9 @@ export function recordStep (tl: RunTimeline, input: TimelineInput, runMs: number
     const last = [...tl.ev].reverse().find(x => x[1] === 'z') as [number, 'z', number] | undefined
     if (!last) return false
     const z = tl.zones[last[2]]
-    if (z[1] === input.name) return false
-    z[1] = input.name
+    const name = input.name.trim() // PoE 2 can log a trailing space
+    if (z[1] === name) return false
+    z[1] = name
     tl.lastAt = at
     return true
   }
@@ -122,17 +140,20 @@ export function dropRouteStepsFrom (tl: RunTimeline, index: number): boolean {
 // ---- rebuilding a past run from Client.txt ----
 
 // Run time (ms) of each log time: exact at the run's start and at each act
-// split (the first entry into the next act), straight lines in between, so
-// pauses and breaks spread over the act they were in.
-function wallToRun (run: CampaignRun, lines: Array<{ at: number, actEntered: number | null }>): (at: number) => number {
+// split (the first entry into the chapter played next), straight lines in
+// between, so pauses and breaks spread over the act they were in.
+function wallToRun (run: CampaignRun, lines: Array<{ at: number, entered: number | null, end: boolean }>): (at: number) => number {
   const anchors: Array<[number, number]> = [[run.startedAt, 0]]
   // Acts missed while the app was closed get splits that all share the
   // time of the level-up that filled them in: they mark no act's entry.
   const shared = new Set(run.splits.filter(s => run.splits.filter(o => o.totalMs === s.totalMs).length > 1).map(s => s.act))
   let i = 0
-  for (const s of run.splits) {
+  for (const [k, s] of run.splits.entries()) {
     if (shared.has(s.act)) continue
-    while (i < lines.length && lines[i].actEntered !== s.act + 1) i++
+    // The chapter played after this one (PoE 2's interludes come in any
+    // order), or the end area when this split finished the campaign.
+    const next = run.splits[k + 1]?.act ?? (run.act !== s.act ? run.act : null)
+    while (i < lines.length && !(next == null ? lines[i].end : lines[i].entered === next)) i++
     if (i >= lines.length) break
     const wall = lines[i].at
     if (wall > anchors[anchors.length - 1][0] && s.totalMs >= anchors[anchors.length - 1][1]) anchors.push([wall, s.totalMs])
@@ -152,7 +173,7 @@ function wallToRun (run: CampaignRun, lines: Array<{ at: number, actEntered: num
 }
 
 // A past run's timeline from the Client.txt lines written during it.
-export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at: number }>): RunTimeline {
+export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at: number }>, rules: TimelineRules = POE1_TIMELINE): RunTimeline {
   const tl = newTimeline(run.id)
   tl.rebuilt = true
   const until = run.endedAt ?? Infinity
@@ -162,19 +183,19 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
     .filter(l => l.at >= run.startedAt - 1000 && l.at <= until)
     .map(l => {
       const ev = parseLogLine(l.line)
-      return { ...l, ev, actEntered: ev?.kind === 'area' ? actFromAreaId(ev.areaId) : null }
+      return { ...l, ev, entered: ev?.kind === 'area' ? rules.chapterOf(ev.areaId) : null, end: ev?.kind === 'area' && rules.isEnd(ev.areaId) }
     })
   const runMs = wallToRun(run, lines)
   let level: number | null = null
   let pastAct1 = false
-  for (const { line, at, ev } of lines) {
+  for (const { line, at, ev, entered, end } of lines) {
     if (ev?.kind === 'area') {
-      // The Twilight Strand after act 1 is a new character (walking back to
-      // it in act 1 isn't), the same rule as the live timer.
-      if (ev.areaId === '1_1_1' && pastAct1) break
-      if ((actFromAreaId(ev.areaId) ?? 0) >= 2) pastAct1 = true
+      // The start area after act 1 is a new character (walking back to it
+      // in act 1 isn't), the same rule as the live timer.
+      if (ev.areaId === rules.startAreaId && pastAct1) break
+      if (entered != null && entered !== 1) pastAct1 = true
       recordStep(tl, { kind: 'area', areaId: ev.areaId }, runMs(at), at)
-      if (actFromAreaId(ev.areaId) === 11) break // the Epilogue ends the run
+      if (end) break // the Epilogue (PoE 2: the endgame town) ends the run
     } else if (ev?.kind === 'zone') recordStep(tl, { kind: 'zone', name: ev.name }, runMs(at), at)
     else if (ev?.kind === 'level') {
       if (run.charName && ev.charName === run.charName && ev.level !== level) {
@@ -192,6 +213,8 @@ export interface ZoneVisit {
   areaId: string
   name: string
   act: number | null
+  // The area that ends the campaign (left out of every chapter).
+  end: boolean
   town: boolean
   // Run time on entering, and time spent until the next zone (null for the
   // last zone of an unfinished run).
@@ -204,7 +227,7 @@ export interface ZoneVisit {
 }
 
 // Zone visits in order. `endSec`: run time the last visit ends at.
-export function zoneVisits (tl: RunTimeline, endSec: number | null): ZoneVisit[] {
+export function zoneVisits (tl: RunTimeline, endSec: number | null, rules: TimelineRules = POE1_TIMELINE): ZoneVisit[] {
   const out: ZoneVisit[] = []
   let level: number | null = null
   for (const e of tl.ev) {
@@ -212,7 +235,7 @@ export function zoneVisits (tl: RunTimeline, endSec: number | null): ZoneVisit[]
       const [areaId, name] = tl.zones[e[2]] ?? ['', '']
       const prev = out[out.length - 1]
       if (prev) prev.dur = Math.max(0, e[0] - prev.t)
-      out.push({ areaId, name: name || areaId, act: actFromAreaId(areaId), town: isTownLike(areaId), t: e[0], dur: null, level, levelsUp: 0, deaths: 0 })
+      out.push({ areaId, name: name || areaId, act: rules.chapterOf(areaId), end: rules.isEnd(areaId), town: isTownLike(areaId), t: e[0], dur: null, level, levelsUp: 0, deaths: 0 })
     } else if (e[1] === 'l') {
       level = e[2]
       const cur = out[out.length - 1]
@@ -254,19 +277,19 @@ export interface ActSum {
 
 // The act a visit counts toward: the act you were in by the run's splits, so
 // a trip back to an earlier town counts toward the act you were doing.
-function actAt (run: CampaignRun, t: number): number {
+function actAt (run: CampaignRun, t: number, rules: TimelineRules): number {
   // Whole seconds on both sides: the area line that starts an act is stored
   // rounded, and must not fall back into the act before.
   for (const s of run.splits) if (t < Math.round(s.totalMs / 1000)) return s.act
-  return run.splits.length ? Math.min(run.splits[run.splits.length - 1].act + 1, 10) : Math.min(run.act, 10)
+  return rules.afterLastSplit(run)
 }
 
 // Zone visits of each act, in order (the Epilogue left out).
-export function visitsByAct (run: CampaignRun, visits: ZoneVisit[]): Map<number, ZoneVisit[]> {
+export function visitsByAct (run: CampaignRun, visits: ZoneVisit[], rules: TimelineRules = POE1_TIMELINE): Map<number, ZoneVisit[]> {
   const out = new Map<number, ZoneVisit[]>()
   for (const v of visits) {
-    if (v.act === 11) continue
-    const act = actAt(run, v.t)
+    if (v.end) continue
+    const act = actAt(run, v.t, rules)
     const list = out.get(act)
     if (list) list.push(v)
     else out.set(act, [v])
@@ -285,22 +308,22 @@ export interface StepRow {
   cmpTook: number | null
 }
 
-function stepTimes (run: CampaignRun, tl: RunTimeline): StepRow[] {
+function stepTimes (run: CampaignRun, tl: RunTimeline, rules: TimelineRules): StepRow[] {
   const out: StepRow[] = []
   let prev: [number, number, string] | null = null
   for (const s of tl.steps ?? []) {
     // Only right after the step before it: a skipped step has no time, and
     // nor do steps passed together in one jump (the same moment).
     const took: number | null = prev && prev[1] === s[1] - 1 && s[0] > prev[0] ? s[0] - prev[0] : null
-    out.push({ index: s[1], text: s[2], act: actAt(run, s[0]), t: s[0], took, cmpTook: null })
+    out.push({ index: s[1], text: s[2], act: actAt(run, s[0], rules), t: s[0], took, cmpTook: null })
     prev = s
   }
   return out
 }
 
 // Campaign card steps finished, with how long each took against the other run.
-export function stepRows (run: CampaignRun, tl: RunTimeline, cmp: CampaignRun | null, cmpTl: RunTimeline | null): StepRow[] {
-  const mine = stepTimes(run, tl)
+export function stepRows (run: CampaignRun, tl: RunTimeline, cmp: CampaignRun | null, cmpTl: RunTimeline | null, rules: TimelineRules = POE1_TIMELINE): StepRow[] {
+  const mine = stepTimes(run, tl, rules)
   if (!cmp || !cmpTl?.steps?.length) return mine
   // Many steps share a text ("Logout", "Get waypoint"): match the nth one
   // with the nth one.
@@ -312,7 +335,7 @@ export function stepRows (run: CampaignRun, tl: RunTimeline, cmp: CampaignRun | 
       return `${n}|${r.text}`
     })
   }
-  const theirRows = stepTimes(cmp, cmpTl)
+  const theirRows = stepTimes(cmp, cmpTl, rules)
   const theirKeys = key(theirRows)
   const theirs = new Map<string, number | null>()
   theirRows.forEach((r, i) => theirs.set(theirKeys[i], r.took))
@@ -320,11 +343,11 @@ export function stepRows (run: CampaignRun, tl: RunTimeline, cmp: CampaignRun | 
   return mine.map((r, i) => ({ ...r, cmpTook: theirs.get(myKeys[i]) ?? null }))
 }
 
-function sumByAct (run: CampaignRun, visits: ZoneVisit[]): Map<number, Map<string, ZoneSum>> {
+function sumByAct (run: CampaignRun, visits: ZoneVisit[], rules: TimelineRules): Map<number, Map<string, ZoneSum>> {
   const acts = new Map<number, Map<string, ZoneSum>>()
   for (const v of visits) {
-    if (v.act === 11) continue // the Epilogue ends the run
-    const act = actAt(run, v.t)
+    if (v.end) continue // the Epilogue ends the run
+    const act = actAt(run, v.t, rules)
     let zones = acts.get(act)
     if (!zones) acts.set(act, zones = new Map())
     const z = zones.get(v.areaId) ?? { areaId: v.areaId, name: v.name, town: v.town, visits: 0, sec: 0, deaths: 0, cmpSec: null }
@@ -338,11 +361,12 @@ function sumByAct (run: CampaignRun, visits: ZoneVisit[]): Map<number, Map<strin
 
 // Time per zone, grouped by act, in the order first entered, with the other
 // run's time in the same zone and act.
-export function zonesByAct (run: CampaignRun, tl: RunTimeline, cmp: CampaignRun | null, cmpTl: RunTimeline | null, endSec = runEndSec(run)): ActSum[] {
-  const mine = sumByAct(run, zoneVisits(tl, endSec))
-  const theirs = cmp && cmpTl ? sumByAct(cmp, zoneVisits(cmpTl, runEndSec(cmp))) : null
+export function zonesByAct (run: CampaignRun, tl: RunTimeline, cmp: CampaignRun | null, cmpTl: RunTimeline | null, endSec = runEndSec(run), rules: TimelineRules = POE1_TIMELINE): ActSum[] {
+  const mine = sumByAct(run, zoneVisits(tl, endSec, rules), rules)
+  const theirs = cmp && cmpTl ? sumByAct(cmp, zoneVisits(cmpTl, runEndSec(cmp), rules), rules) : null
   const out: ActSum[] = []
-  for (const [act, zones] of [...mine.entries()].sort((a, b) => a[0] - b[0])) {
+  // In the order played (PoE 2's interludes come in any order).
+  for (const [act, zones] of mine) {
     const other = theirs?.get(act)
     out.push({
       act,
