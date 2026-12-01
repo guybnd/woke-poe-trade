@@ -70,6 +70,7 @@ jobs:
         OWN: ${{ github.actor == github.repository_owner && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       run: |
         echo "pc=false" >> "$GITHUB_OUTPUT"
+        exit 0 # TEMP: baseline build on GitHub's runners
         [ "$OWN" = true ] && [ -n "$SEEN" ] || exit 0
         age=$(( $(date +%s) - SEEN ))
         if [ "$age" -ge 150 ]; then echo "PC runners last seen ${age}s ago: GitHub's runners."; exit 0; fi
@@ -390,8 +391,15 @@ jobs:
         # which the runner empties after the job.
         TEMP: ${{ runner.environment == 'self-hosted' && runner.temp || '' }}
         TMP: ${{ runner.environment == 'self-hosted' && runner.temp || '' }}
-        # Layout gate (testing/e2e/layout-audit.ts) stays off until its
-        # baseline is generated on CI's fonts; CI finds faults local runs don't.
+        WOKE_LAYOUT_GATE: write
+    - name: Upload new layout faults (temporary, baseline build)
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: layout-new-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}
+        path: testing/e2e/layout-baseline.new
+        if-no-files-found: warn
+        retention-days: 2
     - name: Upload this part's report
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
