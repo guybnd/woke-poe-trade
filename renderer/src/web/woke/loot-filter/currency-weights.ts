@@ -931,11 +931,13 @@ export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings,
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
 export const CURRENCY_KEPT_UNTIL = 3
+// Like shards, these drop in heaps of tiny stacks: price decides (review find).
+const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
 const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
   if (c.level == null || it.type === 'gold' || c.keep === -1) return false
   const kind = kindOf(it.cat)
   if (c.level === 0) return SOFT_KINDS.has(kind)
-  return c.level <= CURRENCY_KEPT_UNTIL && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF)
+  return c.level <= CURRENCY_KEPT_UNTIL && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
 }
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
