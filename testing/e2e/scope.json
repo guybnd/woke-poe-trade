@@ -239,6 +239,11 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-map-mods-juice.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/search/poe2/juice-plan.ts",
+   "renderer/src/web/woke/tab-bar/"
+  ],
   "map-mods-save.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"

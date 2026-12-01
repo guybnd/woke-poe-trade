@@ -36,6 +36,8 @@ export interface CampaignWidget extends Widget {
   timerPlaced?: boolean
   // Only track level-ups for this character ('' = any character seen).
   charName: string
+  // PoE 2's (follow-char.ts).
+  charNamePoe2?: string
   // Optional personal notes per act ("1".."10", "11" = epilogue).
   actNotes: Record<string, string>
   // Optional notes shown when entering a zone with this exact name.

@@ -91,7 +91,8 @@ test('a fresh install gets no What\'s new icon, even before setup is finished', 
 // Every line's Show me lands on the tab it names (tab-bar/goto.ts). Net worth's
 // lines have none here, since the stash reader is off (tested below with it on).
 // A tool with no tabs flashes its spot instead (atlas-strategies.spec.ts).
-for (const n of NEWS.filter(n => n.goto && n.wmType !== 'woke-net-worth' && !NEWS_DEMOS[n.id] && !NO_TABS.includes(n.wmType))) {
+// PoE 2-only lines boot PoE 2 in their own specs (poe2-map-mods-juice.spec.ts).
+for (const n of NEWS.filter(n => n.goto && n.wmType !== 'woke-net-worth' && !NEWS_DEMOS[n.id] && !NO_TABS.includes(n.wmType) && (!n.games || n.games.includes('poe1')))) {
   test(`Show me on "${n.id}" opens ${n.name} on its tab`, async ({ overlay }) => {
     await overlay.boot({ overlayActive: true, whatsNew: true })
     const icon = overlay.dockIcon('whats-new')

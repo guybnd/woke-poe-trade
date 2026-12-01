@@ -111,6 +111,7 @@ import type { RouteOptions } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
 import type { CampaignGame } from './campaign-game'
 import { activeGame } from '../game'
+import { followChar, setFollowChar } from './follow-char'
 
 export default defineComponent({
   name: 'Campaign',
@@ -148,7 +149,8 @@ export default defineComponent({
       acts: gameId === 'poe2' ? [1, 2, 3, 4, 21, 22, 23] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       total: computed(() => game.value?.route(progress().route).steps.length ?? 0),
       title: configModelValue(() => props.configWidget, 'wmTitle'),
-      charName: configModelValue(() => props.configWidget, 'charName'),
+      // This game's (follow-char.ts): PoE 2 keeps its own.
+      charName: computed({ get: () => followChar(props.configWidget), set: (v: string) => { setFollowChar(props.configWidget, v) } }),
       showBuild: configModelValue(() => props.configWidget, 'showBuild'),
       cardSteps: configModelValue(() => props.configWidget, 'cardSteps'),
       cardBehind: configModelValue(() => props.configWidget, 'cardBehind'),

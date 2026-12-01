@@ -207,6 +207,7 @@ import {
 import { CAMPAIGN_TYPE } from './widget'
 import type { CampaignWidget } from './widget'
 import { isWidgetTypeOn } from '../modules'
+import { followChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import type { CampaignRun, RunTimerStore } from './run-timer'
@@ -408,7 +409,7 @@ function eventHolder (st: RunTimerStore) {
     get timelineTrash () { return st.timelineTrash },
     set timelineTrash (v) { st.timelineTrash = v },
     autoStart: props.config.autoStart,
-    charName: props.config.charName,
+    charName: followChar(props.config),
     subSplits: props.config.subSplits
   }
 }

@@ -99,6 +99,8 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 trade reader', e)
     }
+    // Toolkit health: PoE 2's Client.txt and settings file found or not.
+    import('./poe2/game-health').then(m => { m.watchPoe2Files() }).catch(e => { console.warn('[game] could not load the PoE 2 file check', e) })
     // Item info's wiki, poedb and Craft of Exile links go to PoE 2's sites.
     try {
       const [{ poe2LookupUrl }, { useGameLookupUrl }] = await Promise.all([import('./item-lookup/poe2/links'), import('./item-lookup/lookup')])

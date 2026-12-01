@@ -48,7 +48,7 @@ function compareNum (op: string, actual: number, expected: number): boolean {
 // Parsed once per value list (lists are replaced, never changed in place).
 const numberLists = new WeakMap<string[], number[]>()
 
-function numeric (c: FilterCondition, actual: number | undefined): Tri {
+export function numeric (c: FilterCondition, actual: number | undefined): Tri {
   if (actual == null) return null
   let values = numberLists.get(c.values)
   if (!values) numberLists.set(c.values, values = c.values.map(Number).filter(v => !Number.isNaN(v)))
@@ -57,7 +57,7 @@ function numeric (c: FilterCondition, actual: number | undefined): Tri {
   return values.some(v => compareNum(c.op, actual, v))
 }
 
-function bool (c: FilterCondition, actual: boolean | undefined): Tri {
+export function bool (c: FilterCondition, actual: boolean | undefined): Tri {
   if (actual == null) return null
   const want = (c.values[0] ?? 'True').toLowerCase() === 'true'
   const negate = c.op === '!=' || c.op === '!'
@@ -201,7 +201,13 @@ function evalMet (c: FilterCondition, item: ItemFacts): Tri {
 }
 
 export function evalBlock (block: FilterBlock, item: ItemFacts): BlockMatch {
-  const conditions = block.conditions.map(condition => ({ condition, result: evalMet(condition, item) }))
+  return evalBlockWith(block, c => evalMet(c, item))
+}
+
+// Every condition's result and the block's: false if any fails, else unknown
+// if any is unknown. Shared with PoE 2's matcher (poe2/match.ts).
+export function evalBlockWith (block: FilterBlock, evalOne: (c: FilterCondition) => Tri): BlockMatch {
+  const conditions = block.conditions.map(condition => ({ condition, result: evalOne(condition) }))
   let result: Tri = true
   for (const c of conditions) {
     if (c.result === false) { result = false; break }
@@ -430,17 +436,26 @@ function walkFor (doc: FilterDoc, item: ItemFacts): FilterBlock[] {
 }
 
 export function matchItem (doc: FilterDoc, item: ItemFacts, opts: { brief?: boolean } = {}): MatchResult {
+  // Most blocks fail: the brief check stops at their first false condition,
+  // and only a block that may take the item gets every condition's result.
+  return walkBlocks(walkFor(doc, item), block => {
+    const m = evalBlockBrief(block, item)
+    return m.result === false || opts.brief ? m : evalBlock(block, item)
+  })
+}
+
+// Walks blocks as the game does: the first block that takes the item wins,
+// Continue blocks on the way add their look. `check` gives each block's match.
+// Shared with PoE 2's matcher (poe2/match.ts).
+export function walkBlocks (blocks: Iterable<FilterBlock>, check: (block: FilterBlock) => BlockMatch): MatchResult {
   const layers: BlockMatch[] = []
   const uncertain: BlockMatch[] = []
   let actions: FilterAction[] = []
   let visibility: MatchResult['visibility'] = 'Show'
-  for (const block of walkFor(doc, item)) {
+  for (const block of blocks) {
     if (block.disabled) continue
-    // Most blocks fail: the brief check stops at their first false condition,
-    // and only a block that may take the item gets every condition's result.
-    let m = evalBlockBrief(block, item)
+    const m = check(block)
     if (m.result === false) continue
-    if (!opts.brief) m = evalBlock(block, item)
     if (m.result === null) {
       // Continue blocks only layer style, so they can't steal the item.
       if (!block.continue) uncertain.push(m)
