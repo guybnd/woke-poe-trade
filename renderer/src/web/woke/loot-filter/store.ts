@@ -1189,7 +1189,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         level: baseLevel ?? cfg().neversink.level,
         // The prices it's built from: none in the snapshot keeps the last stamp.
         pricesAt: prices.lookup.value ? prices.updatedAt.value : null,
-        pricesLeague: prices.lookup.value ? prices.league.value : null
+        // The league it's for, prices or not: a save after switching league is
+        // that league's file now.
+        pricesLeague: (prices.lookup.value ? prices.league.value : null) ?? prices.currentLeague.value ?? null
       }
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
@@ -1215,10 +1217,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedSettings = written.settings
       cfg().savedStepTs = written.stepTs
       cfg().savedLevel = written.level
-      if (written.pricesAt) {
-        cfg().savedPricesAt = written.pricesAt
-        if (written.pricesLeague) cfg().savedPricesLeague = written.pricesLeague
-      }
+      if (written.pricesAt) cfg().savedPricesAt = written.pricesAt
+      if (written.pricesLeague) cfg().savedPricesLeague = written.pricesLeague
       pushHistory(written.edits, written.moves)
       cfg().lastVersion = written.version
       lastSaved.value = Date.now()
@@ -1268,7 +1268,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // only the price moves that still hold in a few weeks. Never touches your
   // woke filter or what the game uses (unless use is set).
   const exportingNoApp = ref(false)
-  async function exportNoApp (): Promise<{ name: string, level: number | null } | null> {
+  async function exportNoApp (): Promise<{ name: string, level: number | null, created: boolean } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
@@ -1290,9 +1290,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         from: level != null && level !== from ? LEVEL_NAMES[from] : null,
         pricesAt: prices.lookup.value ? prices.updatedAt.value : null
       })
-      await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
+      const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
       cfg().noApp = { name, at, level: level ?? from, league }
-      return { name, level }
+      // A new file: the game can't load it until its filter list is refreshed.
+      return { name, level, created: res?.created === true }
     } catch (e) {
       toast(`Couldn't make the no-app copy: ${(e as Error).message}`)
       return null

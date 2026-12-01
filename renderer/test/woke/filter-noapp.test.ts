@@ -43,7 +43,9 @@ describe('no-app copy', () => {
       { type: 'currency', base: 'Orb of Fusing', from: 't5', to: 't3', chaos: 2 },
       { type: 'currency', base: 'Orb of Binding', from: 't3', to: 't6', chaos: 0.1 },
       { type: 'currency', base: 'Portal Scroll', from: 't5', to: 't7', chaos: 0, hides: true },
-      { type: 'uniques', base: 'Leather Belt', from: 'restex', to: 't1', chaos: 300 }
+      { type: 'uniques', base: 'Leather Belt', from: 'restex', to: 't1', chaos: 300 },
+      // Down to a tier outside the ranks (hideable uniques): not kept.
+      { type: 'uniques', base: 'Iron Ring', from: 't2', to: 'hideable', chaos: 1 }
     ]
     expect(movesForNoApp(moves).map(m => m.base)).toEqual(['Orb of Fusing', 'Leather Belt'])
   })

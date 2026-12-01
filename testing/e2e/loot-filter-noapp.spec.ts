@@ -29,7 +29,6 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   // Our own woke filter is untouched by it.
   expect(fs.existsSync(path.join(folder, 'Loot filter (woke).filter'))).toBe(false)
   await expect(page.locator('[data-filter-noapp-saved]')).toContainText('Loot filter (no app).filter')
-  await expect(page.locator('[data-filter-noapp-use]')).toBeVisible()
   await overlay.snap('no-app copy saved')
   await expect.poll(() => overlay.savedWidget('woke-loot-filter')?.noApp?.name, { timeout: 10_000 }).toBe('Loot filter (no app).filter')
 })
@@ -40,7 +39,7 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   // An earlier save: the file is there, and the config says when its prices were from.
   fs.writeFileSync(path.join(folder, 'Loot filter (woke).filter'), '# WOKE-LOOT-FILTER-EDITOR\nShow\n')
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], sourceName: '', ownBase: true, reloadWhenSafe: false, savedExtraSig: 'x', savedPricesAt: Date.now() - 5 * 86400000, presets: { currency: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], sourceName: '', ownBase: true, reloadWhenSafe: false, savedExtraSig: 'x', savedPricesAt: Date.now() - 5 * 86400000, safetyNet: { on: false, minChaos: 20 }, presets: { currency: { on: true } } }] })
   fakeApp.focusGame(true)
   await overlay.pressHotkey(overlay.config.overlayKey)
   await expect(overlay.dockIcon('loot-filter')).toBeVisible({ timeout: 20_000 })

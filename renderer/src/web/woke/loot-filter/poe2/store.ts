@@ -203,8 +203,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // changes and build rules, in its own file. PoE 2's filter holds no prices,
   // so nothing in it goes stale but NeverSink's own tiers.
   const exportingNoApp = ref(false)
-  async function exportNoApp (): Promise<{ name: string, level: number } | null> {
-    if (!source.value || exportingNoApp.value) return null
+  async function exportNoApp (): Promise<{ name: string, level: number, created: boolean } | null> {
+    // Mid-load, source may still be the level you left.
+    if (!source.value || exportingNoApp.value || loading.value) return null
     exportingNoApp.value = true
     try {
       const s = state()
@@ -216,9 +217,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const name = noAppName(s.output)
       const at = Date.now()
       const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
-      await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
+      const res = await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
       s.noApp = { name, at, level }
-      return { name, level }
+      // A new file: the game can't load it until its filter list is refreshed.
+      return { name, level, created: res?.created === true }
     } catch (e) {
       error.value = `Couldn't make the no-app copy: ${e instanceof Error ? e.message : String(e)}`
       return null

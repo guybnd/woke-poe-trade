@@ -185,7 +185,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
         icon: 'fas fa-file-export',
         action: () => {
           store.exportNoApp().then(got => {
-            if (got) toast(`Saved ${got.name}, ${LEVEL_NAMES[got.level]}. Pick it in game when you play without woke.`, { ms: 8000 })
+            if (got) toast(`Saved ${got.name}, ${LEVEL_NAMES[got.level]}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first)' : ''}.`, { ms: 10000 })
             else if (store.error.value) toast(store.error.value)
           }).catch(() => {})
         }

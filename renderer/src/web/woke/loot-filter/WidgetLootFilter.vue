@@ -442,7 +442,8 @@ async function rebuild () {
     showWithOverlay(wm, props.config.wmId)
     return
   }
-  if (await store.save()) toast('Loot filter rebuilt with today\'s prices.')
+  const priced = store.prices.lookup.value != null
+  if (await store.save()) toast(priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.')
 }
 
 function otherLeague () {
@@ -456,7 +457,7 @@ function switchBack () {
 // One Strictness looser, in a file of its own (noapp.ts).
 async function exportNoApp () {
   const got = await store.exportNoApp()
-  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke.`, { ms: 8000 })
+  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first: the game only sees new filters after that)' : ''}.`, { ms: 10000 })
 }
 
 function gotIt () {

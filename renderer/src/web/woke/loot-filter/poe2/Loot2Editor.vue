@@ -44,8 +44,8 @@
       </span>
       <span class="grow" />
       <template v-if="noAppDone">
-        <span class="text-xs w-dim" data-loot2-noapp-saved>Saved {{ noAppDone.name }}, {{ LEVEL_NAMES[noAppDone.level] }}</span>
-        <WButton size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
+        <span class="text-xs w-dim" data-loot2-noapp-saved>Saved {{ noAppDone.name }}, {{ LEVEL_NAMES[noAppDone.level] }}<template v-if="noAppDone.created">. Refresh the item filter list in game to pick it</template></span>
+        <WButton v-if="!noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
       </template>
       <template v-else>
         <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
@@ -80,7 +80,7 @@ const stem = (n: string) => n.replace(/\.filter$/i, '')
 
 // The no-app copy (../noapp.ts): the footer says what it wrote, with Use it
 // now, for a little while.
-const noAppDone = shallowRef<{ name: string, level: number } | null>(null)
+const noAppDone = shallowRef<{ name: string, level: number, created: boolean } | null>(null)
 let noAppTimer: ReturnType<typeof setTimeout> | undefined
 async function exportNoApp () {
   const got = await props.store.exportNoApp()
