@@ -7,7 +7,8 @@ import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
 import { applyEdits2, defaultPoe2Loot, editsSig, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { homeStep, stepItems } from '@/web/woke/loot-filter/poe2/store'
 import { priceLayout, priceText } from '@/web/woke/loot-filter/poe2/price-ruler'
-import { loot2Verdict } from '@/web/woke/loot-filter/poe2/verdict'
+import { loot2Fix, loot2Verdict } from '@/web/woke/loot-filter/poe2/verdict'
+import type { Loot2Fix } from '@/web/woke/loot-filter/poe2/verdict'
 
 const TEXT = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8')
 const doc = parseFilter(TEXT)
@@ -99,40 +100,80 @@ describe('PoE 2 loot filter', () => {
 })
 
 describe('PoE 2 filter chip Fix (pick A)', () => {
-  const run = (state: ReturnType<typeof defaultPoe2Loot>, name: string, valuable = false) => {
-    const out = applyEdits2(doc, state)
-    return loot2Verdict(matchItem2(out, currency(name)), readSections(out), valuable, name)
+  type State = ReturnType<typeof defaultPoe2Loot>
+  const withFix = (state: State, fix: Loot2Fix): State => {
+    const next = { ...state, vis: { ...state.vis }, moves: [...state.moves] }
+    if (fix.kind === 'move') next.moves = [...next.moves.filter(m => !(m.type === fix.type && m.base === fix.base)), { type: fix.type, base: fix.base, to: fix.to }]
+    else next.vis[fix.step.key] = fix.vis
+    return next
   }
-  const apply = (state: ReturnType<typeof defaultPoe2Loot>, fix: NonNullable<ReturnType<typeof loot2Verdict>>['fix']) => {
-    if (fix?.kind === 'move') state.moves.push({ type: fix.type, base: fix.base, to: fix.to })
-    else if (fix) state.vis[fix.step.key] = fix.vis
-    return state
+  const run = (state: State, name: string, keep = false, every?: string) => {
+    const out = applyEdits2(doc, state)
+    const m = matchItem2(out, currency(name))
+    const fix = loot2Fix(m, readSections(out), {
+      base: name,
+      keep,
+      every,
+      visibilityWith: f => matchItem2(applyEdits2(doc, withFix(state, f)), currency(name)).visibility
+    })
+    return { v: loot2Verdict(m, readSections(out), false), fix }
   }
 
   it('Show it moves only the hidden item to the nearest shown step above', () => {
     const state = defaultPoe2Loot()
     state.vis['currency|c'] = 'Hide'
-    const v = run(state, 'Exalted Orb')!
-    expect(v.label).toBe('Your filter hides this')
-    expect(v.fix).toMatchObject({ kind: 'move', label: 'Show it', type: 'currency', base: 'Exalted Orb', to: 'b' })
-    apply(state, v.fix)
-    expect(matchItem2(applyEdits2(doc, state), currency('Exalted Orb')).visibility).toBe('Show')
+    const { v, fix } = run(state, 'Exalted Orb')
+    expect(v?.label).toBe('Your filter hides this')
+    expect(fix).toMatchObject({ kind: 'move', label: 'Show it', type: 'currency', base: 'Exalted Orb', to: 'b' })
+    const after = applyEdits2(doc, withFix(state, fix!))
+    expect(matchItem2(after, currency('Exalted Orb')).visibility).toBe('Show')
     // The rest of the hidden step stays hidden.
-    expect(matchItem2(applyEdits2(doc, state), currency('Orb of Alchemy')).visibility).toBe('Hide')
+    expect(matchItem2(after, currency('Orb of Alchemy')).visibility).toBe('Hide')
   })
 
-  it('Hide it moves a shown item to a hidden step', () => {
+  it('Hide it moves a shown item to a hidden step; gear names the whole base', () => {
     const state = defaultPoe2Loot()
-    const v = run(state, 'Exalted Orb')!
-    expect(v.tone).toBe('quiet')
-    expect(v.fix).toMatchObject({ kind: 'move', label: 'Hide it', base: 'Exalted Orb' })
-    apply(state, v.fix)
-    expect(matchItem2(applyEdits2(doc, state), currency('Exalted Orb')).visibility).toBe('Hide')
-    expect(matchItem2(applyEdits2(doc, state), currency('Divine Orb')).visibility).toBe('Show')
+    const { v, fix } = run(state, 'Exalted Orb')
+    expect(v?.tone).toBe('quiet')
+    expect(fix).toMatchObject({ kind: 'move', label: 'Hide it', base: 'Exalted Orb' })
+    const after = applyEdits2(doc, withFix(state, fix!))
+    expect(matchItem2(after, currency('Exalted Orb')).visibility).toBe('Hide')
+    expect(matchItem2(after, currency('Divine Orb')).visibility).toBe('Show')
+    expect(run(state, 'Exalted Orb', false, 'unique').fix?.label).toBe('Hide every unique Exalted Orb')
   })
 
-  it('never offers to hide a valuable item', () => {
-    expect(run(defaultPoe2Loot(), 'Divine Orb', true)?.fix).toBeUndefined()
+  it('never offers to hide an item worth keeping', () => {
+    expect(run(defaultPoe2Loot(), 'Divine Orb', true).fix).toBeNull()
+  })
+
+  it('offers only a change that really turns the item', () => {
+    const state = defaultPoe2Loot()
+    state.vis['currency|c'] = 'Hide'
+    const m = matchItem2(applyEdits2(doc, state), currency('Exalted Orb'))
+    const secs = readSections(applyEdits2(doc, state))
+    // Nothing would flip it: no fix at all.
+    expect(loot2Fix(m, secs, { base: 'Exalted Orb', keep: false, visibilityWith: () => 'Hide' })).toBeNull()
+    // The nearest step doesn't take it (its other conditions): the next one is tried.
+    const tried: string[] = []
+    const fix = loot2Fix(m, secs, {
+      base: 'Exalted Orb',
+      keep: false,
+      visibilityWith: f => { tried.push(f.kind === 'move' ? f.to : 'vis'); return tried.length > 1 ? 'Show' : 'Hide' }
+    })
+    expect(tried.slice(0, 2)).toEqual(['b', 'a'])
+    expect(fix).toMatchObject({ kind: 'move', to: 'a' })
+  })
+
+  it('an item its own step did not decide is never moved', () => {
+    const state = defaultPoe2Loot()
+    // Exalted Orb moved to "a": the "c" step no longer decides it.
+    state.moves.push({ type: 'currency', base: 'Exalted Orb', to: 'a' })
+    state.vis['currency|a'] = 'Hide'
+    const out = applyEdits2(doc, state)
+    const m = matchItem2(out, currency('Exalted Orb'))
+    expect(m.final?.block.tier).toBe('a')
+    const fix = loot2Fix(m, readSections(out), { base: 'Orb of Alchemy', keep: false, visibilityWith: () => 'Show' })
+    expect(fix?.kind).toBe('vis')
   })
 })
 

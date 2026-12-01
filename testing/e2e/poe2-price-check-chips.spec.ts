@@ -11,18 +11,25 @@ test.describe.configure({ mode: 'parallel' })
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
-async function fakeTrade2 (page: Page) {
+// trade2 answered here, in the page: its searches are recorded off the page,
+// not by the fake host. Also PoE 2's league list, or the price check has none.
+async function fakeTrade2 (page: Page): Promise<() => any[]> {
+  const searches: any[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/trade2/search/')) searches.push(req.postDataJSON())
+  })
+  await page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
   await page.route('**/api/trade2/search/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: LIMITS,
     body: JSON.stringify({ id: 'q', total: 0, result: [] })
   }))
+  return () => searches
 }
 
 // 1 div = 400 ex = 50 c. Killjoy (Linen Wraps) at 2 div.
 const CORE = { items: [], rates: { exalted: 400, chaos: 50 }, primary: 'divine', secondary: 'chaos' }
 async function routeNinja (overlay: Overlay) {
-  await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
   await overlay.page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', route => route.fulfill({ json: { core: CORE, items: [], lines: [] } }))
   await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => {
     const type = new URL(route.request().url()).searchParams.get('type')
@@ -51,8 +58,8 @@ const RARE_GLOVES = [
   '+25% to Fire Resistance'
 ].join('\n')
 
-test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or Base price', async ({ overlay, fakeApp }) => {
-  await fakeTrade2(overlay.page)
+test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or Base price', async ({ overlay }) => {
+  const searches = await fakeTrade2(overlay.page)
   await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/RareRingResLife.txt')
   const panel = overlay.widget('price-check')
@@ -66,12 +73,11 @@ test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or B
   await expect(panel.locator('[data-base-ninja]')).toHaveCount(0)
   await overlay.snap('poe2 rarity chip magic')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  const search = () => fakeApp.requests.find(r => r.url.includes('/api/trade2/search/'))
-  await expect.poll(() => search()?.body ?? '').toContain('"rarity"')
-  expect(JSON.parse(search()!.body).query.filters.type_filters.filters.rarity).toEqual({ option: 'magic' })
+  await expect.poll(() => searches().at(-1)?.query.filters.type_filters?.filters.rarity?.option).toBe('magic')
 })
 
 test('unique: no High roll chip in PoE 2', async ({ overlay }) => {
+  await fakeTrade2(overlay.page)
   await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/UniqueItem.txt')
   const panel = overlay.widget('price-check')
@@ -81,9 +87,9 @@ test('unique: no High roll chip in PoE 2', async ({ overlay }) => {
   await expect(panel.locator('[data-roll-presets]')).toHaveCount(0)
 })
 
-test('unidentified Linen Wraps: Killjoy at poe.ninja\'s price, live offers on a click', async ({ overlay, fakeApp }) => {
+test('unidentified Linen Wraps: Killjoy at poe.ninja\'s price, live offers on a click', async ({ overlay }) => {
   await routeNinja(overlay)
-  await fakeTrade2(overlay.page)
+  const searches = await fakeTrade2(overlay.page)
   await overlay.boot({ game: 'poe2' })
   await overlay.copyItem(['Item Class: Gloves', 'Rarity: Unique', 'Linen Wraps', '--------', 'Item Level: 80', '--------', 'Unidentified'].join('\n'))
   const panel = overlay.widget('price-check')
@@ -91,10 +97,10 @@ test('unidentified Linen Wraps: Killjoy at poe.ninja\'s price, live offers on a 
   const verdict = panel.getByTestId('ninja-verdict')
   await expect(verdict.getByTestId('ninja-verdict-price')).toContainText('2 div')
   await expect(verdict.getByTestId('ninja-verdict-live')).toBeVisible()
-  expect(fakeApp.requests.some(r => r.url.includes('/api/trade2/search/'))).toBe(false)
+  expect(searches()).toEqual([])
   await overlay.snap('poe2 unid guess ninja verdict')
   await verdict.getByTestId('ninja-verdict-live').click()
-  await expect.poll(() => fakeApp.requests.find(r => r.url.includes('/api/trade2/search/'))?.body ?? '').toContain('Killjoy')
+  await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('Killjoy')
 })
 
 test("Build fit: PoB (PoE 2)'s build names your base and compares with its gear", async ({ overlay }) => {
