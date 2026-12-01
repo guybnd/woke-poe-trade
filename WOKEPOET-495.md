@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-495
 title: Overflow gate in CI
-status: In Progress
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 parentId: WOKEPOET-491
 history:
   - type: activity
@@ -38,10 +38,16 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-01T16:31:19.520Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-01T17:01:21.938Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-01t17-01-21-938z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-01T17:01:22.045Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-01T16:31:19.520Z'
-  expiresAt: '2026-12-01T17:01:19.520Z'
 ---
 Fail CI when the layout audit finds overflow or clipped text.
