@@ -49,5 +49,6 @@ export function poe2PriceItems (): PriceItem[] {
 }
 export function usePoe2PriceItems () {
   const ninja = usePoeninja()
-  return computed(() => { void ninja.updatedAt.value; return poe2PriceItems() })
+  // Reads updatedAt so it recomputes on each price load.
+  return computed(() => ninja.updatedAt.value === undefined ? [] : poe2PriceItems())
 }

@@ -44,8 +44,9 @@ export function mechanicCard (m: Mechanic, ctx: LookupContext, items: readonly P
 // The palette's own price list is PoE 1's: read the loaded PoE 2 prices,
 // here so the card follows each load.
 function makeLookup (): Lookup {
-  void usePoeninja().updatedAt.value
-  const items = poe2PriceItems()
+  // Reads updatedAt so the card follows each price load.
+  const loaded = usePoeninja().updatedAt.value
+  const items = loaded === undefined ? [] : poe2PriceItems()
   return (query, ctx) => {
     const m = mechanicFor(query)
     return m ? [mechanicCard(m, ctx, items)] : []

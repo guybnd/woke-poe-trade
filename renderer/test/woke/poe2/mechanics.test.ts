@@ -1,12 +1,16 @@
 // League mechanics in PoE 2 (mechanics/poe2/mechanics.ts): its zones and NPCs
 // from a real PoE 2 Client.txt, its price groups on poe.ninja's PoE 2 names.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { POE2_GUIDE, POE2_MECHANICS, POE2_NPC_MECHANIC } from '@/web/woke/mechanics/poe2/mechanics'
 import { mechanicCard } from '@/web/woke/mechanics/poe2/search'
 import { MECHANICS, gameMechanics, mechanicForZone, priceGroup } from '@/web/woke/mechanics/data'
 import { NPC_MECHANIC, mechanicForSpeaker, setNpcMechanics, zoneTracker } from '@/web/woke/mechanics/zone'
 import type { PriceItem } from '@/web/woke/market/types'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
+
+vi.mock('@/web/Config', () => ({ AppConfig: () => undefined }))
+vi.mock('@/web/background/IPC', () => ({ Host: { onEvent: () => {} }, MainProcess: { onEvent: () => {} } }))
+vi.mock('@/web/background/Prices', () => ({ usePoeninja: () => ({ updatedAt: { value: null } }) }))
 
 const item = (type: string, name: string, chaos: number): PriceItem => ({ type, name, variant: '', chaos })
 // Names as poe.ninja's PoE 2 lists had them (2026-12-01).
@@ -24,8 +28,14 @@ describe('PoE 2 league mechanics', () => {
     try {
       gameMechanics.value = POE2_MECHANICS
       const byArea: Record<string, string> = {
-        BreachDomain_01: 'breach', Delirium_Act1Town: 'delirium', MapUberBoss_Delirium: 'delirium', RitualLeagueBoss: 'ritual',
-        ExpeditionLogBook_Tundra: 'expedition', Abyss_Hub: 'abyss', MapAbyss_NoBoss: 'abyss', Sanctum_1_Foyer_1: 'ultimatum'
+        BreachDomain_01: 'breach',
+        Delirium_Act1Town: 'delirium',
+        MapUberBoss_Delirium: 'delirium',
+        RitualLeagueBoss: 'ritual',
+        ExpeditionLogBook_Tundra: 'expedition',
+        Abyss_Hub: 'abyss',
+        MapAbyss_NoBoss: 'abyss',
+        Sanctum_1_Foyer_1: 'ultimatum'
       }
       for (const [area, id] of Object.entries(byArea)) expect(mechanicForZone(area)?.id, area).toBe(id)
       expect(mechanicForZone('MapHideoutFelled_Claimable')).toBeUndefined()
