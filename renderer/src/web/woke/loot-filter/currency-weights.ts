@@ -283,7 +283,7 @@ function thinPrice (p: number, guess: number): number {
 // 2026-12-01, the NeverSink diff's pick page): even one shows at least
 // Small up to Very strict, however low its price.
 export const STACK_CARDS = new Set(['Rain of Chaos', 'The Catalyst', 'Loyalty', "The Flora's Gift", "The Saint's Treasure", 'Glimmer of Hope', 'Jack in the Box'])
-export const STACK_SINGLES = new Set(['Primal Crystallised Lifeforce', 'Vivid Crystallised Lifeforce', 'Wild Crystallised Lifeforce', 'Timeless Karui Splinter', 'Timeless Vaal Splinter', 'Timeless Eternal Empire Splinter', 'Clear Oil', 'Instilling Orb', "Rogue's Marker"])
+export const STACK_SINGLES = new Set(['Primal Crystallised Lifeforce', 'Vivid Crystallised Lifeforce', 'Wild Crystallised Lifeforce', 'Timeless Karui Splinter', 'Timeless Vaal Splinter', 'Timeless Eternal Empire Splinter', 'Clear Oil', 'Sepia Oil', 'Instilling Orb', "Rogue's Marker"])
 export const STACK_CARDS_TO = 4
 
 export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits: Record<string, ItemEdit> = {}, cards: CardFacts | null = null, gems: readonly GemLine[] | null = null, lists: OwnTables | null = null, clusters: readonly ClusterPrice[] | null = null): CurrencyItem[] {
