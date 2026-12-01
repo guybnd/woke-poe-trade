@@ -555,8 +555,19 @@ export function runStats (shape: RunShape) {
   }
 
   return {
-    runTotal, segmentMs, isComplete, isCleanRun, personalBest, comparisonRun, bestSegments, sumOfBest,
-    saveToHistory, endRun, archiveRun, startRun, splitRows
+    runTotal,
+    segmentMs,
+    isComplete,
+    isCleanRun,
+    personalBest,
+    comparisonRun,
+    bestSegments,
+    sumOfBest,
+    saveToHistory,
+    endRun,
+    archiveRun,
+    startRun,
+    splitRows
   }
 }
 
@@ -612,7 +623,6 @@ export function formatDelta (ms: number): string {
 }
 
 // ---- per game ----
-
 
 // What differs between the games' run timers. PoE 1's is this file as it
 // always was; PoE 2's (poe2/run-timer.ts) is swapped in at start (game.ts).
