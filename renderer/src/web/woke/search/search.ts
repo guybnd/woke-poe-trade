@@ -4,6 +4,9 @@ import { itemKey, isCorrupted } from '../market/types'
 import type { PriceItem, CorruptedFilter } from '../market/types'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { dataUniqueName } from '../shared/item-identity'
+import { isPoe2Data } from '@/assets/data'
+import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 
 export const MIN_QUERY = 2
 // More than this and the list is too long to read: keep typing.
@@ -187,12 +190,15 @@ export function tradeStatusFor (merchantOnly: boolean | undefined, info?: { exch
   return info?.exchangeable && !info.tradeTag ? 'available' : 'securable'
 }
 
-export function tradeUrl (league: string, item: { name?: string | { option: string, discriminator: string }, type?: string | { option: string, discriminator: string }, filters?: object, status?: { option: TradeStatus } }, host = 'www.pathofexile.com'): string {
-  const query = {
+// In PoE 2 the page is PoE 2's trade site (/trade2/search/poe2/<league>), with
+// PoE 1's filter groups moved to where PoE 2's site has them. Pass a PoE
+// 1-shaped query only: a PoE 2-shaped one loses groups in the move.
+export function tradeUrl (league: string, item: { name?: string | { option: string, discriminator: string }, type?: string | { option: string, discriminator: string }, filters?: object, status?: { option: TradeStatus } }, host = 'www.pathofexile.com', poe2 = isPoe2Data()): string {
+  const query = forActiveGame({
     query: { status: { option: 'online' }, ...item },
     sort: { price: 'asc' }
-  }
-  return `https://${host}/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(query))}`
+  } as unknown as TradeRequest, poe2)
+  return `https://${host}${tradeSitePath('search', encodeURIComponent(league), poe2)}?q=${encodeURIComponent(JSON.stringify(query))}`
 }
 
 // The palette's result groups in order. A tool whose name starts with the

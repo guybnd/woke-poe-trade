@@ -214,4 +214,16 @@ describe('helpers', () => {
     const q = JSON.parse(decodeURIComponent(url.split('?q=')[1]))
     expect(q.query).toEqual({ status: { option: 'online' }, name: "Kaom's Heart", type: 'Glorious Plate' })
   })
+  it('tradeUrl opens PoE 2\'s trade site in PoE 2, with its filter groups', () => {
+    const url = tradeUrl('Dawn of the Hunt', {
+      name: 'Mageblood',
+      type: 'Utility Belt',
+      filters: { type_filters: { filters: { rarity: { option: 'unique' } } }, misc_filters: { filters: { ilvl: { min: 80 } } } }
+    }, 'www.pathofexile.com', true)
+    expect(url).toContain('https://www.pathofexile.com/trade2/search/poe2/Dawn%20of%20the%20Hunt?q=')
+    const q = JSON.parse(decodeURIComponent(url.split('?q=')[1]))
+    expect(q.query).toMatchObject({ status: { option: 'online' }, name: 'Mageblood', type: 'Utility Belt' })
+    // Item level sits under type filters on PoE 2's site.
+    expect(q.query.filters).toEqual({ type_filters: { filters: { rarity: { option: 'unique' }, ilvl: { min: 80 } } } })
+  })
 })
