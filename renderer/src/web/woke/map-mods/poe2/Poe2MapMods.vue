@@ -7,7 +7,9 @@
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
-    <Poe2Juice v-if="state.tab === 'juice'" :state="state" />
+    <!-- The Planner tab (Guy picked Build on the feature map, 2026-12-01). -->
+    <Poe2Planner v-if="state.tab === 'planner'" :state="state" />
+    <Poe2Juice v-else-if="state.tab === 'juice'" :state="state" />
     <Poe2Trials v-else-if="state.tab === 'trials'" :state="state" />
     <div v-else :class="$style.split" data-testid="poe2-map-mods">
       <div :class="$style.left">
@@ -112,6 +114,7 @@ import Poe2Juice from './Poe2Juice.vue'
 import Poe2Trials from './Poe2Trials.vue'
 import RewardIcons from './RewardIcons.vue'
 import { tabletTip, waystoneTip } from './mod-tips'
+import Poe2Planner from './Poe2Planner.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2ModKind, Poe2Tab } from './state'
 import { familyKey, withRating } from './waystone-rules'
@@ -122,11 +125,12 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-// The mod tab in use: Juice and Trials keep the last one's search for the paste
-// hotkey, saved so a restart on either doesn't swap it for the waystone search.
+// The mod tab in use: the Planner keeps the waystone list's search; Juice and
+// Trials keep the last mod tab's for the paste hotkey, saved so a restart on
+// either doesn't swap it for the waystone search.
 const isKind = (t: Poe2Tab): t is Poe2ModKind => t === 'waystone' || t === 'tablet'
 watch(() => state.value.tab, t => { if (isKind(t) && state.value.kind !== t) state.value.kind = t }, { immediate: true })
-const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : state.value.kind)
+const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : state.value.tab === 'planner' ? 'waystone' : state.value.kind)
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
 
@@ -136,17 +140,18 @@ const data = waystoneData
 const TAB_LIST = [
   { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
   { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
+  { value: 'planner', label: 'Planner', title: 'Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them' },
   { value: 'juice', label: GOTO_TARGETS['woke-map-mods'].juice, title: 'Tablet and waystone mods by what you want more of' },
   { value: 'trials', label: GOTO_TARGETS['woke-map-mods'].trials, title: 'Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build' }
 ]
 
-// What's new's Show me: PoE 1's tabs land on Waystones.
+// What's new's Show me: PoE 1's tab names land on Waystones; PoE 2's own tabs open.
 const toWaystones = () => { state.value.tab = 'waystone' }
 useGoto(props.config, 'woke-map-mods', {
   maps: toWaystones,
   heist: toWaystones,
   charts: toWaystones,
-  planner: toWaystones,
+  planner: () => { state.value.tab = 'planner' },
   scan: toWaystones,
   juice: () => { state.value.tab = 'juice' },
   trials: () => { state.value.tab = 'trials' }

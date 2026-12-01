@@ -6,7 +6,7 @@
   <span v-if="editing" :class="[$style.loot, 'w-line']" :style="{ color }">
     <WIcon :src="art" fallback="fas fa-coins" class="mr-1" /><span v-item-tip="line">{{ line.name }}</span>
     <input ref="box" v-model="draft" type="number" min="0" step="any" class="w-input px-1 rounded" :class="$style.box"
-      :aria-label="`Your price for one ${line.name}, in chaos`" title="Your price for one, in chaos. Enter keeps it, Esc cancels"
+      :aria-label="`Your price for one ${line.name}, in ${unitWord}`" :title="`Your price for one, in ${unitWord}. Enter keeps it, Esc cancels`"
       @keydown.enter.prevent="save" @keydown.esc.prevent.stop="editing = false" @blur="save">
   </span>
   <button v-else type="button" :style="{ color }" :class="[$style.loot, 'w-line', { 'w-line-out': line.out, [$style.out]: line.out, [$style.moving]: moving }]"
@@ -19,6 +19,7 @@ import { computed, nextTick, shallowRef } from 'vue'
 import { WIcon, lineKeys, lineMenu, openMenu, vItemTip } from '../ui'
 import { ninjaIcon } from '../ui/game-icons'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
+import { exaltChaos, fromSmall, toSmall } from '../ui/small-unit'
 import type { SavedLoot } from './types'
 
 const props = defineProps<{
@@ -46,10 +47,15 @@ const title = computed(() => {
 const editing = shallowRef(false)
 const draft = shallowRef<string | number>('')
 const box = shallowRef<HTMLInputElement | null>(null)
+// Typed in the small unit: exalts in PoE 2 once the exalt rate is known,
+// chaos otherwise; saved in chaos either way. The rate is held while typing.
+let exalt: number | undefined
+const unitWord = computed(() => (editing.value ? exalt : exaltChaos.value) ? 'exalts' : 'chaos')
 let opened = ''
 function startEdit () {
+  exalt = exaltChaos.value
   const each = props.line.chaos
-  draft.value = opened = each != null && each > 0 ? String(Number(each.toPrecision(6))) : ''
+  draft.value = opened = each != null && each > 0 ? String(Number(toSmall(each, exalt).toPrecision(6))) : ''
   editing.value = true
   nextTick(() => { box.value?.focus(); box.value?.select() }).catch(() => {})
 }
@@ -59,7 +65,7 @@ function save () {
   const text = String(draft.value).trim()
   const n = Number(text)
   if (text === opened || text === '' || !Number.isFinite(n) || n < 0) return
-  emit('price', n)
+  emit('price', fromSmall(n, exalt))
 }
 
 const state = computed(() => ({ out: props.line.out, edited: mine.value, editable: true, canLeaveOut: true }))

@@ -1,0 +1,1 @@
+- Search (PoE 2): socketables by slot. Type "boots runes" for what each rune gives in boots, or a slot and a stat ("helmet mana"); "runes", "soul cores" and "idols" list them dearest first.

@@ -8,7 +8,7 @@ export const GOTO_TARGETS = {
   'woke-map-mods': { maps: 'Maps', heist: 'Heist', charts: 'Charts', planner: 'Planner', scan: 'Scan', juice: 'Juice', trials: 'Trials' },
   // Only the tabs a What's new line opens.
   'woke-scarab-flip': { tattoos: 'Tattoos' },
-  'woke-mechanics': { settlers: 'Settlers' },
+  'woke-mechanics': { settlers: 'Settlers', breach: 'Breach' },
   // No tabs (NO_TABS): its one place is the list, with the picked strategy.
   'woke-atlas-strategies': { strategies: 'Strategies' },
   'woke-pob-builds': { builds: 'Builds' },

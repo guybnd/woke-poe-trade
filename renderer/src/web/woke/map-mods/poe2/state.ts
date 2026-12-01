@@ -7,13 +7,14 @@ import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
 import type { TrialRating } from '../../search/poe2/trials-guide'
+import type { Poe2PlannerState } from './planner'
 
 // The two kinds of map item, each with its own mods, ratings and search.
 export type Poe2ModKind = 'waystone' | 'tablet'
-// The window's tabs: one per kind, Juice (tablet and waystone mods by goal)
-// and Trials (your own danger ratings for trial modifiers).
-export type Poe2Tab = Poe2ModKind | 'juice' | 'trials'
-const TABS: readonly Poe2Tab[] = ['waystone', 'tablet', 'juice', 'trials']
+// The window's tabs: one per kind, the Planner, Juice (tablet and waystone
+// mods by goal) and Trials (your own danger ratings for trial modifiers).
+export type Poe2Tab = Poe2ModKind | 'planner' | 'juice' | 'trials'
+const TABS: readonly Poe2Tab[] = ['waystone', 'tablet', 'planner', 'juice', 'trials']
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -31,6 +32,8 @@ export interface Poe2MapModsState {
   tab: Poe2Tab
   // The last Waystones/Tablets tab: Juice and Trials keep its search for the paste hotkey.
   kind: Poe2ModKind
+  // The Planner tab's goal, ticks and counts (planner.ts).
+  planner?: Partial<Poe2PlannerState>
   regexText: { waystone: string, tablet: string }
 }
 
