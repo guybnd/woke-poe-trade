@@ -245,7 +245,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       // A new file: the game can't load it until its filter list is refreshed.
       return { name, level, created: res?.created === true }
     } catch (e) {
-      error.value = `Couldn't make the no-app copy: ${e instanceof Error ? e.message : String(e)}`
+      error.value = `Couldn't export the filter: ${e instanceof Error ? e.message : String(e)}`
       return null
     } finally {
       exportingNoApp.value = false

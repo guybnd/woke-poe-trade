@@ -23,7 +23,7 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   await page.locator('[data-filter-noapp-looser]').click()
   await overlay.snap('no-app copy button')
   await button.click()
-  const file = path.join(folder, 'Loot filter (no app).filter')
+  const file = path.join(folder, 'Loot filter (export).filter')
   await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true)
   const text = fs.readFileSync(file, 'utf8')
   expect(text.startsWith(MARK)).toBe(true)
@@ -31,7 +31,7 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   expect(text).toContain('#TYPE: 2-SEMI-STRICT')
   // Our own woke filter is untouched by it.
   expect(fs.existsSync(path.join(folder, 'Loot filter (woke).filter'))).toBe(false)
-  await expect(page.locator('[data-filter-noapp-saved]')).toContainText('Loot filter (no app).filter')
+  await expect(page.locator('[data-filter-noapp-saved]')).toContainText('Loot filter (export).filter')
   await overlay.snap('no-app copy saved')
 })
 
@@ -93,7 +93,7 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
     const walk = (dir: string): string | null => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name)
-        if (e.isDirectory()) { const got = walk(p); if (got) return got } else if (e.name === 'NeverSink 2 (no app).filter') return p
+        if (e.isDirectory()) { const got = walk(p); if (got) return got } else if (e.name === 'NeverSink 2 (export).filter') return p
       }
       return null
     }
@@ -106,6 +106,6 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   expect(text.startsWith(MARK)).toBe(true)
   expect(text).toMatch(/# TYPE: +0-SOFT/)
   expect(text).toContain('Soft: one looser than your Regular')
-  await expect(page.locator('[data-loot2-noapp-saved]')).toContainText('NeverSink 2 (no app).filter')
+  await expect(page.locator('[data-loot2-noapp-saved]')).toContainText('NeverSink 2 (export).filter')
   await overlay.snap('poe2 no-app copy saved')
 })

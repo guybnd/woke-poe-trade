@@ -1362,7 +1362,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       // A new file: the game can't load it until its filter list is refreshed.
       return { name, level, created: res?.created === true }
     } catch (e) {
-      toast(`Couldn't make the no-app copy: ${(e as Error).message}`)
+      toast(`Couldn't export the filter: ${(e as Error).message}`)
       return null
     } finally {
       exportingNoApp.value = false

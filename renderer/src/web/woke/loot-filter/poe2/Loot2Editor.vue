@@ -70,12 +70,12 @@
       <span class="grow" />
       <template v-if="noAppDone">
         <span class="text-xs w-dim" data-loot2-noapp-saved>Saved {{ noAppDone.name }}, {{ LEVEL_NAMES[noAppDone.level] }}<template v-if="noAppDone.created">. Refresh the item filter list in game to pick it</template></span>
-        <WButton v-if="!noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
+        <WButton v-if="!noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the exported filter" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
       </template>
       <template v-else>
         <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
         <WButton size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value || store.loading.value" data-loot2-noapp
-          :title="state.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">No-app copy</WButton>
+          :title="state.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Export filter</WButton>
         <WToggle :model-value="state.noAppLooser === true" class="text-xs" data-loot2-noapp-looser @update:model-value="state.noAppLooser = $event">Looser</WToggle>
         <WInfo :text="NO_APP_HELP" data-loot2-noapp-info />
       </template>
