@@ -34,9 +34,10 @@ describe('first-run help', () => {
 
 describe("what's new", () => {
   it('a fresh setup sees nothing new; seen lines drop out once their line is gone', async () => {
-    const { NEWS, markNewsSeen, newsFor } = await import('@/web/woke/tab-bar/news')
+    const { NEWS, markNewsSeen, newsFor, newsInGame } = await import('@/web/woke/tab-bar/news')
     const woke = fresh()
-    const first = NEWS[0]
+    // The newest line for the game being played (PoE 1 here).
+    const first = NEWS.find(n => newsInGame(n))!
     expect(newsFor(first.wmType, woke.seenNews, '0.0.0-test')?.id).toBe(first.id)
     startWelcome(woke)
     expect(NEWS.every(n => newsFor(n.wmType, woke.seenNews, '0.0.0-test') == null)).toBe(true)

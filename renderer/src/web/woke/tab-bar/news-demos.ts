@@ -68,12 +68,14 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-keys-list': { search: 'keys' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
   'search-unique-mods': { search: 'item rarity' },
+  // PoE 2: every Trial of Chaos modifier with its danger.
+  'search-trials-poe2': { search: 'trial of chaos' },
   // A kind word filters: the heading says Vestigial.
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
-  // PoE 2: every Trial of Chaos modifier with its danger.
-  'search-trials-poe2': { search: 'trial of chaos' },
+  // PoE 2: every omen by the craft it changes (no item answers for this one).
+  'search-omen-guide-poe2': { search: 'omen guide' },
   // A base with no saved price: its Price check button leads.
   'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.
