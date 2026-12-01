@@ -35,7 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
-  { id: 'search-atlas-progress-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "atlas" counts this league's maps, top waystone tier and the Precursor Towers you've run' },
+  { id: 'search-atlas-progress-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "atlas" counts this league's maps, top waystone tier and the Precursor Towers run' },
   { id: 'pob-character-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-pob-builds', name: 'PoB builds', goto: 'builds', note: "New: in PoE 2, a build's Character tab compares it with your character's PoB import" },
   { id: 'search-omen-guide-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a craft (exalted, annul, desecrate) for its omens, priced, with what each does' },
   { id: 'price-check-poe2-runes', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
