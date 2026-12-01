@@ -80,6 +80,16 @@ history:
     date: '2026-12-01T12:31:33.877Z'
     selfAttested: true
     id: c-2026-12-01t12-31-33-877z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1352 merged. The feature
+      is renamed Offline copy and writes "<name> (offline).filter". It follows
+      Guy's pick C: the copy's Strictness is chosen as you save it (yours, one
+      looser or two looser).
+    date: '2026-12-01T13:04:55.919Z'
+    selfAttested: true
+    id: c-2026-12-01t13-04-55-919z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1347'
 needsAction: null
 reviewState: null
