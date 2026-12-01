@@ -68,6 +68,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T11:28:33.598Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up PR https://github.com/guybnd/woke-poe-trade/pull/1349 merged,
+      from Guy's comments on the pick page. It renames the feature to Export
+      filter, writing "<name> (export).filter". The export now uses your
+      Strictness by default, with a Looser switch and an info icon beside the
+      button. Guy's 5 original picks are all A, as built. The new Strictness and
+      Name questions are unpicked, so the recommended A is built for both.
+    date: '2026-12-01T12:31:33.877Z'
+    selfAttested: true
+    id: c-2026-12-01t12-31-33-877z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1347'
 needsAction: null
 reviewState: null
