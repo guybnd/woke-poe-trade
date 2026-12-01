@@ -86,7 +86,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'essence-scan', name: 'Essence scan', description: 'Reads essence monoliths and flags MEDS', group: 'mapping', widgetTypes: ['woke-essence-scan'], icon: { fa: 'fas fa-flask', mechanic: 'essence' }, needs: ['ocr', 'hotkeys', 'prices', 'log'] },
   { id: 'loot-filter', name: 'Loot filter editor', description: 'Edit the NeverSink rule for a sampled item', group: 'mapping', widgetTypes: ['woke-loot-filter'], icon: { fa: 'fas fa-filter', item: 'Orb of Scouring' }, needs: ['log', 'hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'atlas', name: 'Atlas strategies', description: 'Atlas tree, Threads and regex per strategy', group: 'mapping', widgetTypes: ['woke-atlas-strategies'], icon: { fa: 'fas fa-globe', src: '/images/art/atlas-maps-wheel.png' }, needs: ['network', 'prices'] },
-  { id: 'mechanics', name: 'League mechanics', description: 'Prices and picks for each league mechanic', group: 'mapping', widgetTypes: ['woke-mechanics'], icon: { fa: 'fas fa-puzzle-piece', mechanic: 'incursion' }, needs: ['log', 'prices'] },
+  { id: 'mechanics', name: 'League mechanics', description: 'Prices and picks for each league mechanic', group: 'mapping', widgetTypes: ['woke-mechanics'], icon: { fa: 'fas fa-puzzle-piece', mechanic: 'incursion' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
 
   { id: 'campaign', name: 'Campaign', description: 'Next steps for the act you are in', group: 'campaign', widgetTypes: ['woke-campaign'], icon: { fa: 'fas fa-route', src: '/images/art/admiral-darnaws-papers.png' }, needs: ['log'], games: ['poe1', 'poe2'] },
   { id: 'run-timer', name: 'Run timer', description: 'Act splits and personal bests', group: 'campaign', widgetTypes: ['woke-run-timer'], icon: { fa: 'fas fa-stopwatch' }, needs: ['log'], games: ['poe1', 'poe2'] },
@@ -178,7 +178,7 @@ export interface WokeModulesConfig {
   // PoE 2's own league pick and lists (background/Leagues.ts), apart from PoE 1's.
   // clientLog/gameConfig: PoE 2's hand-picked paths (game-paths.ts).
   // defaultCurrency: PoE 2's default listing currency (price-check/trade/poe2-currency.ts).
-  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null, defaultCurrency?: string | null }
+  poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null, defaultCurrency?: string | null, smallUnit?: 'ex' | 'chaos' }
   // First-run help in the overlay (tab-bar/welcome.ts). Set when the setup
   // window finishes for the first time; older configs never get it.
   welcome?: WelcomeState

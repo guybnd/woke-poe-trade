@@ -250,6 +250,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
   ],
+  "map-mods-poe2-planner.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/public/data/poe2/waystone-mods.json"
+  ],
   "map-mods-tabs.spec.ts": [
    "main/src/woke/map-scan-vision.ts",
    "main/src/woke/map-scan.ts",
@@ -273,6 +277,10 @@
   "market-browser.spec.ts": [
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
+  ],
+  "mechanics-poe2.spec.ts": [
+   "renderer/src/web/woke/mechanics/",
+   "renderer/src/web/woke/search/"
   ],
   "mechanics-rail-names.spec.ts": [
    "renderer/src/web/woke/mechanics/"
@@ -510,6 +518,10 @@
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-search-exchange.spec.ts": [
+   "renderer/src/web/woke/search/poe2/exchange.ts",
+   "renderer/src/web/woke/search/poe2/exchange-flips.ts"
+  ],
   "regex-tree.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
@@ -517,6 +529,11 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
+  ],
+  "poe2-search-trials.spec.ts": [
+   "renderer/src/web/woke/search/poe2/trials.ts",
+   "renderer/src/web/woke/search/poe2/trials-guide.ts",
+   "renderer/public/data/poe2/trials.json"
   ],
   "related-recipe.spec.ts": [
    "renderer/src/parser/",
@@ -530,6 +547,11 @@
    "renderer/src/web/woke/app/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
+  ],
+  "poe2-search-juice.spec.ts": [
+   "renderer/src/web/woke/search/poe2/juice.ts",
+   "renderer/src/web/woke/search/poe2/juice-plan.ts",
+   "renderer/src/web/woke/map-mods/poe2/"
   ],
   "run-timeline.spec.ts": [
    "renderer/src/web/woke/campaign/"
@@ -553,6 +575,10 @@
   "saved-lists.spec.ts": [
    "renderer/src/web/woke/regex-library/",
    "renderer/src/web/woke/trade-searches/"
+  ],
+  "poe2-search-instill.spec.ts": [
+   "renderer/src/web/woke/search/poe2/instill.ts",
+   "renderer/src/assets/data/poe2/passive-tree.ts"
   ],
   "scarab-flip.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
@@ -583,6 +609,10 @@
    "renderer/src/web/woke/ui/tooltip/item-menu-logic.ts",
    "renderer/src/web/woke/wickerman/"
   ],
+  "poe2-search-uncut.spec.ts": [
+   "renderer/src/web/woke/search/poe2/uncut.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts"
+  ],
   "search-settings.spec.ts": [
    "main/src/woke/update-check.ts",
    "renderer/src/web/woke/search/",
@@ -594,6 +624,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/shared/trade-status.ts",
    "renderer/src/web/woke/ui/tooltip/item-menu-logic.ts"
+  ],
+  "poe2-search-atlas.spec.ts": [
+   "renderer/src/web/woke/search/poe2/atlas.ts",
+   "renderer/src/web/woke/search/poe2/atlas-progress.ts"
   ],
   "settlers-tattoos.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",

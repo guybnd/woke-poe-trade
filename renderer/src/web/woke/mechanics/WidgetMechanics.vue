@@ -36,7 +36,7 @@
           <div class="w-scroll w-rule-r" :class="$style.col">
             <WBanner v-if="!hasPrices" tone="info">Waiting for poe.ninja prices.</WBanner>
             <!-- Remove when WOKEPOET-156 rewrites the guide for 3.30. -->
-            <WBanner tone="warn">Written for 3.29. Many mechanics change in 3.30; this guide is being updated.</WBanner>
+            <WBanner v-if="!poe2" tone="warn">Written for 3.29. Many mechanics change in 3.30; this guide is being updated.</WBanner>
             <template v-if="mech.id === 'betrayal'">
               <div :class="$style.toolbar">
                 <WSegmented v-model="division" :options="DIVISIONS.map((d, i) => ({ value: String(i), label: d.slice(0, 5) }))" />
@@ -135,6 +135,7 @@
 <script lang="ts">
 import { widgetMechanicsSpec } from '../widget-specs'
 import type { MechanicsWidget } from './widget'
+import type { Mechanic } from './data'
 
 export default { widget: widgetMechanicsSpec }
 </script>
@@ -154,7 +155,8 @@ import { useGoto } from '../tab-bar/goto'
 import { dockIconEl, hideWhilePlaying, saveDock } from '../dock/dock'
 import MechanicPrices from './MechanicPrices.vue'
 import MechanicGlance from './MechanicGlance.vue'
-import { MECHANICS, mechanicById, priceScarabs } from './data'
+import { gameMechanics, mechanicById, priceScarabs } from './data'
+import { hiddenOf, isPoe2Mechanics, setHidden, usePoe2PriceItems, useGameMechanics } from './poe2-set'
 import { DIVISIONS, MEMBERS, adviceFor, slotKey } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { AdviceKind } from './betrayal'
@@ -186,8 +188,14 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 // below, so a window Show me just made isn't hidden as a collapsed icon.
 useGoto(props.config, 'woke-mechanics', {
   settlers: () => {
-    if (props.config.hidden.includes('settlers')) props.config.hidden = props.config.hidden.filter(id => id !== 'settlers')
+    if (hiddenOf(props.config).includes('settlers')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'settlers'))
     props.config.tab = 'settlers'
+    props.config.expanded = true
+  },
+  // PoE 2's What's new line opens on its first mechanic.
+  breach: () => {
+    if (hiddenOf(props.config).includes('breach')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'breach'))
+    props.config.tab = 'breach'
     props.config.expanded = true
   }
 })
@@ -213,26 +221,32 @@ if (!props.config.posChecked) {
 }
 
 const prices = usePriceIndex()
-const items = computed(() => prices.snapshot.value?.items ?? [])
+// PoE 2: the loaded poe.ninja prices (its market index is PoE 1's only).
+const poe2Items = isPoe2Mechanics() ? usePoe2PriceItems() : null
+const items = computed(() => poe2Items ? poe2Items.value : prices.snapshot.value?.items ?? [])
 // One divine rate in every window: live poe.ninja's, else the saved prices' (shared/price-row.ts).
 const liveRate = usePoeninja().xchgRate
 const divine = computed(() => divineRate(liveRate.value, prices.snapshot.value?.divine))
 const hasPrices = computed(() => items.value.length > 0)
 
-const visible = computed(() => MECHANICS.filter(m => !props.config.hidden.includes(m.id)))
+// PoE 2: its own mechanics (poe2/mechanics.ts), loaded before any shows.
+useGameMechanics()
+const poe2 = isPoe2Mechanics()
+const PLACEHOLDER: Mechanic = { id: 'loading', label: 'League mechanics', short: '…', icon: 'fas fa-puzzle-piece', groups: [], tips: [''] }
+const visible = computed(() => gameMechanics.value.filter(m => !hiddenOf(props.config).includes(m.id)))
 const mech = computed(() => {
   const m = mechanicById(props.config.tab)
-  return (m && !props.config.hidden.includes(m.id)) ? m : (visible.value[0] ?? MECHANICS[0])
+  return (m && !hiddenOf(props.config).includes(m.id)) ? m : (visible.value[0] ?? gameMechanics.value[0] ?? PLACEHOLDER)
 })
 
 const zoneMech = shallowRef<string | null>(null)
 const zoneVendor = shallowRef<string | null>(null)
 useMechanicZone((id) => {
   zoneMech.value = id
-  if (id && props.config.autoSwitch && !props.config.hidden.includes(id)) props.config.tab = id
+  if (id && props.config.autoSwitch && !hiddenOf(props.config).includes(id)) props.config.tab = id
 }, (vendor) => { zoneVendor.value = vendor })
 // The icon is contextual: it shows only in a zone with a mechanic.
-const dockShow = computed(() => zoneMech.value != null && !props.config.hidden.includes(zoneMech.value))
+const dockShow = computed(() => zoneMech.value != null && !hiddenOf(props.config).includes(zoneMech.value))
 // So it always stands for the zone, whatever the full window was last left on.
 const WickermanLine = defineAsyncComponent(() => import('../wickerman/MechanicsLine.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
@@ -314,12 +328,12 @@ const dockMenu = computed<DockMenuAction[]>(() => [
           const id = zoneMech.value
           if (!id) return
           const el = dockIconEl('mechanics')
-          props.config.hidden = [...props.config.hidden, id]
+          setHidden(props.config, [...hiddenOf(props.config), id])
           saveDock()
           toast(`${mechanicById(id)?.label ?? 'Mechanic'} won't show`, {
             anchor: el,
             dock: true,
-            undo: () => { props.config.hidden = props.config.hidden.filter(x => x !== id); saveDock() }
+            undo: () => { setHidden(props.config, hiddenOf(props.config).filter(x => x !== id)); saveDock() }
           })
         }
       }]

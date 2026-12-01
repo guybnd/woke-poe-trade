@@ -73,6 +73,12 @@
       v-model="requestPricePrediction">{{ t(':show_prediction') }} <span class="bg-gray-700 px-1 rounded">www.poeprices.info</span></ui-checkbox>
     <ui-checkbox class="mb-4"
       v-model="showCursor">{{ t(':cursor_pos') }}</ui-checkbox>
+    <!-- woke: PoE 2's prices under a divine, everywhere (small-unit.ts, Guy's pick B). -->
+    <div v-if="poe2" class="mb-4 flex gap-x-4 items-center" data-setting="Prices under a divine">
+      <span>Prices under a divine in</span>
+      <ui-radio v-model="smallUnit" value="ex">Exalted Orbs</ui-radio>
+      <ui-radio v-model="smallUnit" value="chaos">Chaos Orbs</ui-radio>
+    </div>
     <div class="border-2 rounded border-gray-700 mb-4">
       <div class="bg-gray-700 p-2">{{ t(':default_settings') }}</div>
       <online-filter-core class="p-2"
@@ -133,7 +139,8 @@ import { configModelValue, configProp, findWidget } from '../settings/utils.js'
 import type { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { useLeagues } from '../background/Leagues'
 import { isPoe2Data } from '@/assets/data'
-import { poe2DefaultCurrency, setPoe2DefaultCurrency } from './trade/poe2-currency'
+import { poe2DefaultCurrency, poe2SmallUnit, setPoe2DefaultCurrency, setPoe2SmallUnit } from './trade/poe2-currency'
+import { setSmallUnitPick } from '@/web/woke/ui/small-unit'
 import { priceView } from '@/web/woke/price-insight/view'
 
 export default defineComponent({
@@ -213,6 +220,13 @@ export default defineComponent({
         }
       }),
       leagues,
+      smallUnit: computed<'ex' | 'chaos'>({
+        get: () => poe2SmallUnit(props.config),
+        set (unit) {
+          setPoe2SmallUnit(props.config, unit)
+          setSmallUnitPick(unit)
+        }
+      }),
       onlineFilter: {
         get league () { return currentLeague()! },
         get offline () { return false },

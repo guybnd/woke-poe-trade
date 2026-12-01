@@ -29,14 +29,23 @@ const SPEAKER_VENDOR: Record<string, string> = {
   'Dannig, Warrior Skald': 'Dannig',
   'Tujen, the Haggler': 'Tujen',
   'Rog': 'Rog',
-  'Gwennen, the Gambler': 'Gwennen'
+  'Gwennen, the Gambler': 'Gwennen',
+  // PoE 2 logs them without a title.
+  'Dannig': 'Dannig',
+  'Tujen': 'Tujen',
+  'Gwennen': 'Gwennen'
 }
 
 const SPEAKER_RE = /\] ([^:#$&%@\]][^:\]]*): /
 
+// PoE 2's speakers instead, once its mechanics have loaded (poe2-set.ts).
+let speakers: Record<string, string> = NPC_MECHANIC
+export function setNpcMechanics (map: Record<string, string>) { speakers = map }
+export function npcMechanics (): Record<string, string> { return speakers }
+
 export function mechanicForSpeaker (line: string): string | undefined {
   const m = SPEAKER_RE.exec(line)
-  return m ? NPC_MECHANIC[m[1]] : undefined
+  return m ? speakers[m[1]] : undefined
 }
 
 export function expeditionVendorForSpeaker (line: string): string | undefined {
