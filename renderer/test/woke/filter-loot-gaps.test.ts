@@ -128,7 +128,10 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
     expect(step(facts('Divine Life Flask', 'Life Flasks', 'Magic', 84, { quality: 30 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, tier: 's3' })
     // Any flask over 20% shows at least Decent (Guy 2026-11-28).
     expect(step(facts('Divine Life Flask', 'Life Flasks', 'Magic', 84, { quality: 23 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, tier: 's3' })
-    expect(step(facts('Eternal Mana Flask', 'Mana Flasks', 'Normal', 84, { quality: 5 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Hide' })
+    // A white top base at its 1c trade guess shows (poe.ninja said the same).
+    const white = step(facts('Eternal Mana Flask', 'Mana Flasks', 'Normal', 84, { quality: 5 })).final?.block
+    expect(white).toMatchObject({ type: CURRENCY_TYPE })
+    expect(white?.visibility).not.toBe('Hide')
     // Tinctures score on Equipment, not here.
     expect(matchItem(doc, facts('Oakbranch Tincture', 'Tinctures', 'Normal', 84, { quality: 27 })).final?.block.comment ?? '').not.toMatch(/flasktinc/)
     // A corrupted one is NeverSink's (or Equipment's) to decide.

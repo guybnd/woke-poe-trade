@@ -1,7 +1,7 @@
 // A copied waystone or precursor tablet -> its verdict, rated mods and numbers,
 // for the Alt+M card and the Ctrl+D strip. Reads the copied text only.
 import type { ModRating, Verdict } from '../rules'
-import type { Poe2MapModsState, Poe2Tab } from './state'
+import type { Poe2MapModsState, Poe2ModKind } from './state'
 import { familyKey, matchMods, modLines, rateLines, verdictOf } from './waystone-rules'
 import type { RatedLine, TabletMod, WaystoneData, WaystoneFamily } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
@@ -10,7 +10,7 @@ import { WAYSTONE_MINS } from './waystone-regex'
 export interface Poe2CheckMin { key: WaystoneMin, need: number, value: number, met: boolean }
 
 export interface Poe2CheckResult {
-  tab: Poe2Tab
+  tab: Poe2ModKind
   name: string
   // "Waystone (Tier 15)", "Breach Tablet".
   base: string
@@ -25,7 +25,7 @@ export interface Poe2CheckResult {
   uses: number | null
 }
 
-export function poe2ItemKind (text: string): Poe2Tab | null {
+export function poe2ItemKind (text: string): Poe2ModKind | null {
   const m = /^Item Class: (.+)$/m.exec(text)
   if (!m) return null
   const cls = m[1].trim()

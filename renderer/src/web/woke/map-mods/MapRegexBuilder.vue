@@ -289,7 +289,10 @@ useGoto(props.config, 'woke-map-mods', {
   heist: () => { tab.value = 'heist' },
   charts: () => { tab.value = 'charts' },
   planner: () => { tab.value = 'planner' },
-  scan: () => { if (scanOwner.value) tab.value = 'scan' }
+  scan: () => { if (scanOwner.value) tab.value = 'scan' },
+  // PoE 2's tabs (poe2/Poe2MapMods.vue): nothing here.
+  juice: () => {},
+  trials: () => {}
 })
 
 // Mods the player hurts themselves with vs. mods that add monsters/rewards.

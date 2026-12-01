@@ -1,0 +1,1 @@
+- Net worth: Per hour "Today" no longer counts last night's price moves as if they happened in your first minutes of play, and hideout time before 2 AM no longer shows as closed. Hover Played and Net to see what they add up from; with + Inflation on, Net shows how much of it is inflation.

@@ -4,7 +4,8 @@
 // fake-game specs read it too.
 export const GOTO_TARGETS = {
   'woke-net-worth': { holdings: 'Holdings', sales: 'Sales', listed: 'Listed', runs: 'Runs' },
-  'woke-map-mods': { maps: 'Maps', heist: 'Heist', charts: 'Charts', planner: 'Planner', scan: 'Scan' },
+  // Juice and Trials are PoE 2's (map-mods/poe2); the others are PoE 1's.
+  'woke-map-mods': { maps: 'Maps', heist: 'Heist', charts: 'Charts', planner: 'Planner', scan: 'Scan', juice: 'Juice', trials: 'Trials' },
   // Only the tabs a What's new line opens.
   'woke-scarab-flip': { tattoos: 'Tattoos' },
   'woke-mechanics': { settlers: 'Settlers', breach: 'Breach' },

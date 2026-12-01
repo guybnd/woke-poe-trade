@@ -335,6 +335,21 @@ export function startOfDay (at: number): number {
   return d.getTime()
 }
 
+// Where Client.txt is read from for the rates. The windows reach back to
+// today's start (or 3 hours), but the first read in them began at the read
+// before, often last night: its time must be known too, or its gain and
+// price moves would land on the minutes after the log's start. Two hours more
+// for the zone you were in then; at most a day before the windows.
+const MARKS_LOOKBACK_MS = 2 * 3_600_000
+const MARKS_REACH_MS = 24 * 3_600_000
+export function marksFrom (now: number, readTimes: readonly number[]): number {
+  const start = Math.min(startOfDay(now), now - RATE_WINDOWS[RATE_WINDOWS.length - 1].ms)
+  // The newest read at or before the windows' start: the next one's stretch begins there.
+  const last = readTimes.reduce((x, at) => at <= start && at > x ? at : x, -Infinity)
+  const from = Number.isFinite(last) ? last : start
+  return Math.max(from, start - MARKS_REACH_MS) - MARKS_LOOKBACK_MS
+}
+
 export function playRates (
   points: readonly ReadPoint[], marks: PlayMarks['marks'], now: number, fromLog: boolean,
   withHub = false, mapTimes: readonly number[] = [], withOff = false
