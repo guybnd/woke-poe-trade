@@ -20,6 +20,9 @@ export interface PobSummary {
   mainSkill: string
   // What PoB worked out when the file was saved, for the sets active then.
   stats: PobStats
+  // PoB's Import tab: the sha1 of the character's name it last imported
+  // (lowercase hex), so a build can be known as your character's import.
+  importHash?: string
 }
 
 export interface PobGem {
@@ -317,6 +320,12 @@ function mainSkillName (skills: PobSkillGroup[]): string {
   return gem?.name || main.label
 }
 
+function importHash (xml: string): { importHash?: string } {
+  const tag = /<Import\b([^>]*)>/.exec(xml)
+  const hash = tag ? attrs(tag[1]).lastCharacterHash : undefined
+  return hash && /^[0-9a-f]{40}$/i.test(hash) ? { importHash: hash.toLowerCase() } : {}
+}
+
 export function parseBuild (xml: string): PobDetails {
   const buildTag = /<Build\b([^>]*)>/.exec(xml)
   const b = buildTag ? attrs(buildTag[1]) : {}
@@ -330,6 +339,7 @@ export function parseBuild (xml: string): PobDetails {
     level: num(b.level),
     mainSkill: mainSkillName(skills),
     stats: parseStats(xml),
+    ...importHash(xml),
     pantheonMajor: configChoice(xml, 'pantheonMajorGod', b.pantheonMajorGod),
     pantheonMinor: configChoice(xml, 'pantheonMinorGod', b.pantheonMinorGod),
     statsSet: (skillSets.find(s => s.isActive) ?? skillSets[0])?.title ?? '',
@@ -344,6 +354,6 @@ export function parseBuild (xml: string): PobDetails {
 }
 
 export function summarize (details: PobDetails): PobSummary {
-  const { className, ascendClassName, level, mainSkill, stats } = details
-  return { className, ascendClassName, level, mainSkill, stats }
+  const { className, ascendClassName, level, mainSkill, stats, importHash } = details
+  return { className, ascendClassName, level, mainSkill, stats, ...(importHash ? { importHash } : {}) }
 }

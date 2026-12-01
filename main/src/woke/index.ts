@@ -8,7 +8,6 @@ import type { GameWindow } from '../windowing/GameWindow'
 import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBuildFolder, openBuild, readBuild, renameBuild, restoreBuild, saveLiveBuild, showBuild } from './pob-builds'
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
-import { cachedNeverSink, downloadNeverSink, latestNeverSink, pruneNeverSink, readNeverSink } from './neversink'
 import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
 import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods } from './map-scan'
 import { WokeHoverTracker } from './hover'
@@ -60,10 +59,6 @@ const handlers: Partial<WokeHandlers> = {
   'filter-sounds': listSounds,
   'filter-sound-read': readSound,
   'filter-sound-install': installSound,
-  'ns-latest': async () => await latestNeverSink(),
-  'ns-download': downloadNeverSink,
-  'ns-read': readNeverSink,
-  'ns-prune': pruneNeverSink,
   'ns2-latest': async () => await latestNeverSink2(),
   'ns2-download': downloadNeverSink2,
   'ns2-read': readNeverSink2,

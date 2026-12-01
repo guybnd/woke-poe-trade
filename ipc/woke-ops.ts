@@ -142,10 +142,6 @@ export interface WokeOps {
   'game-filter': Op<NoArgs, { name: string | null, loaded: boolean | null }>
 
   // NeverSink filter downloads
-  'ns-latest': Op<NoArgs, { version: string, changes: string }>
-  'ns-download': Op<{ style?: string }, { version: string }>
-  'ns-read': Op<{ version: string, style?: string, level: number }, { text: string }>
-  'ns-prune': Op<{ keep?: number }, void>
   // NeverSink's PoE 2 filter (its own repo and cache)
   'ns2-latest': Op<NoArgs, { version: string, changes: string }>
   'ns2-download': Op<{ style?: string }, { version: string }>

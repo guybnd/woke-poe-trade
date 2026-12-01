@@ -560,6 +560,10 @@
    "renderer/src/web/woke/scrying/",
    "renderer/src/web/woke/card-drops/"
   ],
+  "poe2-search-socketables.spec.ts": [
+   "renderer/src/web/woke/search/poe2/socketables.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts"
+  ],
   "search-groups.spec.ts": [
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
@@ -576,6 +580,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/ui/tooltip/item-menu-logic.ts",
    "renderer/src/web/woke/wickerman/"
+  ],
+  "poe2-search-uncut.spec.ts": [
+   "renderer/src/web/woke/search/poe2/uncut.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts"
   ],
   "search-settings.spec.ts": [
    "main/src/woke/update-check.ts",
