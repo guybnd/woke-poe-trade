@@ -45,7 +45,7 @@ export function poe2UnidLookup (bases: readonly UnidBase[], last: UnidLast | nul
         icon: 'fas fa-eye',
         tip: picked ? { name: picked } : undefined,
         sections: [
-          { text: [`${HOW[last.how]}, ${last.candidates.length} of ${last.candidates.length + last.ruledOut.length} uniques on the base compared.`] },
+          { text: [last.how === 'art' || last.how === 'unsure' ? `${HOW[last.how]}: ${last.candidates.length} of ${last.candidates.length + last.ruledOut.length} uniques on the base compared.` : `${HOW[last.how]}.`] },
           { label: 'Could be', rows }
         ],
         actions: picked ? [{ label: 'Price check it', checkItem: { name: picked, namespace: 'UNIQUE' } }] : []

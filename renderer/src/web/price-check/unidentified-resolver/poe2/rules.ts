@@ -31,8 +31,8 @@ export function rulesFrom (wiki: { get: (name: string) => { removed?: true, noDr
 
 let loading: Promise<Poe2UnidRules> | null = null
 
-/** The rules; without the wiki pack (offline), only the placeholders go. */
+/** The rules. Rejects when the wiki pack does not load (offline): the next call tries again. */
 export function loadPoe2UnidRules (): Promise<Poe2UnidRules> {
-  loading ??= loadPoe2Uniques().then(w => rulesFrom(w), () => { loading = null; return rulesFrom(null) })
+  loading ??= loadPoe2Uniques().then(w => rulesFrom(w), e => { loading = null; throw e })
   return loading
 }
