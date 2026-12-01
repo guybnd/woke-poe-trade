@@ -35,6 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'price-check-exchange-pairs-poe2', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, a currency\'s price card shows its Currency Exchange pairs, and a flip when they disagree' },
   { id: 'search-omen-guide-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a craft (exalted, annul, desecrate) for its omens, priced, with what each does' },
   { id: 'price-check-poe2-runes', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
   { id: 'search-exchange-flips-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "flip" lists Currency Exchange pairs that disagree, with the route and the gain' },

@@ -29,6 +29,13 @@
         <!-- How sure poe.ninja's price is: Net worth's fake-price checks (ninja-trust.ts, WOKEPOET-534). -->
         <div v-if="doubtLine" :class="$style.doubt" data-testid="instant-ninja-doubt" :data-doubt="doubt?.kind"><w-price-text :text="doubtLine" /></div>
       </section>
+      <!-- PoE 2: what it trades at in each pair of the in-game Currency Exchange, and a
+           flip when the pairs disagree enough (poe.ninja's detail page, exchange-read.ts). -->
+      <section v-if="exchange" :class="$style.block" data-testid="instant-ninja-exchange">
+        <div :class="$style.label">Exchange</div>
+        <div v-for="p in exchange.pairs" :key="p.id" :class="$style.pair" data-testid="instant-ninja-pair"><TierArt :src="pairIcon(p.id)" :name="PAIR_ITEM[p.id]" :alt="PAIR_ITEM[p.id]" :img-class="$style.coin" /><span>{{ p.text }}</span><span v-if="p.thin" :class="$style.thin">thin</span></div>
+        <div v-if="exchange.flip" :class="$style.flip" data-testid="instant-ninja-flip">{{ exchange.flip }}</div>
+      </section>
       <!-- The item's own verdict, where it has one (Stacked Deck: open or sell). -->
       <section v-if="$slots.verdict" :class="$style.block"><slot name="verdict" /></section>
       <!-- A divination card: what its full set gives and is worth, then where it drops. -->
@@ -93,6 +100,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { savedPriceSeries } from '../market/db'
 import { typeForSlug } from '../market/types'
 import { ninjaRange, savedRange } from '../market/ranges'
+import type { CardPair } from '../search/poe2/exchange-flips'
 
 const DAY_MS = 24 * 3600 * 1000
 // One point every 4 hours.
@@ -195,6 +203,29 @@ const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninja
 // The last day (Guy, 2026-11-23): the prices this app saved about every 30
 // minutes when it was running a day ago, else poe.ninja's last two daily prices.
 const leagues = useLeagues()
+// PoE 2: the currency's pairs on the in-game exchange, read from poe.ninja when
+// the card opens (exchange-read.ts, loaded on demand so PoE 1 never has it).
+// Nothing shows until they're in, nor when poe.ninja doesn't answer.
+const PAIR_ITEM: Record<string, string> = { divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb' }
+const pairIcon = (id: string) => coinSrc(id === 'divine' ? 'div' : id === 'exalted' ? 'ex' : 'chaos')
+const exchange = shallowRef<{ pairs: CardPair[], flip: string | null } | null>(null)
+const exchangeKey = computed(() => {
+  const row = info.value
+  const league = leagues.selectedId.value
+  if (!isPoe2Data() || !row || !league) return null
+  // A Chaos Orb's row is the divine's turned over, with no page of its own.
+  return { league, slug: row.slug || (isChaos.value ? 'currency' : undefined), name: row.name, id: `${league}|${row.slug}|${row.name}` }
+})
+watch(() => exchangeKey.value?.id, async () => {
+  exchange.value = null
+  const key = exchangeKey.value
+  if (!key) return
+  try {
+    const { cardExchange } = await import('../search/poe2/exchange-read')
+    const got = await cardExchange(key.league, key.slug, key.name)
+    if (exchangeKey.value?.id === key.id) exchange.value = got
+  } catch { /* the card keeps poe.ninja's price */ }
+}, { immediate: true })
 const saved = shallowRef<Array<number | null> | null>(null)
 // Waiting for the saved prices: the change shows once they're in, or after a
 // short wait with poe.ninja's, so it never flips while the card is up.
@@ -505,6 +536,11 @@ onUnmounted(() => {
 .arr { color: var(--w-dim); font-size: var(--w-fs-sm); }
 .coin { width: 1.3em; height: 1.3em; object-fit: contain; }
 .none { display: block; text-align: center; color: var(--w-dim); font-family: inherit; font-size: calc(15px * var(--w-text-scale, 1)); }
+/* The pairs: labels only, as the game's own tooltip lines. */
+.label { color: var(--w-dim); font-size: calc(13px * var(--w-text-scale, 1)); }
+.pair { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-family: var(--w-num); font-size: calc(15px * var(--w-text-scale, 1)); }
+.thin { color: var(--w-dim); font-family: var(--w-head); font-size: var(--w-fs-xs); }
+.flip { color: var(--w-r-magic, #8888ff); font-size: calc(15px * var(--w-text-scale, 1)); margin-top: 2px; }
 .doubt { color: var(--w-warn, #e0a03c); max-width: 18rem; }
 .fg { color: var(--w-r-magic, #8888ff); }
 /* The graph box and, for a divine, its parts in chaos: side by side under the card. */
