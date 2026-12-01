@@ -11,6 +11,8 @@ import { insertBuildBlocks } from '../build-rules'
 import { applyStyle, isPatch } from '../edits'
 import type { Colour, StylePatch } from '../edits'
 import { applyLook, lookChanges, normalizeLook } from '../look'
+import { charmBlocks, charmsCount, defaultCharms2, normalizeCharms2 } from './charms2'
+import type { Charms2 } from './charms2'
 import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
@@ -44,6 +46,8 @@ export interface Poe2LootState {
   looks: Record<string, StylePatch>
   // The whole filter's text size, background and colour strength (Style page).
   look: Look
+  // The Flasks and charms page: per base Show or Hide, and a quality from.
+  charms: Charms2
   // Strictness by waystone tier: the ladder and whether a manual press paused it.
   auto: StrictnessAuto
   // The file the game reads, in Documents\My Games\Path of Exile 2.
@@ -61,7 +65,7 @@ export interface Poe2LootState {
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), charms: defaultCharms2(), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -88,6 +92,7 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     rules: Array.isArray(r.rules) ? r.rules.filter(isRule2) : [],
     looks: normalizeLooks(r.looks),
     look: normalizeLook(r.look),
+    charms: normalizeCharms2(r.charms),
     auto: normalizeAuto2(r.auto),
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
@@ -145,7 +150,7 @@ export function isRule2 (r: unknown): r is OwnRule {
     ['Show', 'Hide', 'Minimal'].includes(x.visibility as string) && isPatch(x.patch) && safeStrings(x))
 }
 
-type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[], looks?: Record<string, StylePatch>, look?: Look }
+type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[], looks?: Record<string, StylePatch>, look?: Look, charms?: Charms2 }
 
 // Looks join the signature only when there are some, so a file saved before
 // step looks existed doesn't read as unsaved.
@@ -154,11 +159,13 @@ export function editsSig (s: Edits): string {
   const looks = Object.entries(s.looks ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, p]) => [k, clampPatch(p)])
   const look = s.look && lookChanges(s.look) ? s.look : null
   if (looks.length || look) parts.push(looks, look)
+  // Flasks and charms only when you set some, for the same reason.
+  if (charmsCount(s.charms)) parts.push({ charms: s.charms })
   return JSON.stringify(parts)
 }
 
 export const editCount = (s: Edits) => Object.keys(s.vis).length + s.moves.length + (s.rules?.length ?? 0) +
-  Object.keys(s.looks ?? {}).length + (s.look && lookChanges(s.look) ? 1 : 0)
+  Object.keys(s.looks ?? {}).length + (s.look && lookChanges(s.look) ? 1 : 0) + charmsCount(s.charms)
 
 function baseList (b: FilterBlock) {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
@@ -213,10 +220,23 @@ export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] =
   // Your rules on top: the first rule that takes an item wins. One the game
   // couldn't read (an unknown base name fails the whole file) is left out.
   insertBuildBlocks(doc, under)
+  // The Flasks and charms page: over NeverSink and your build, under your rules.
+  if (charmsCount(s.charms)) {
+    const check = poe2NameCheck(doc)
+    insertBuildBlocks(doc, charmBlocks(s.charms, charmLook(doc), (n: string) => check('BaseType', n)))
+  }
   if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
   // The whole filter's look last, so your rules follow it too (as in PoE 1).
   if (s.look) applyLook(doc, s.look)
   return doc
+}
+
+// NeverSink's look for its best flasks and charms: the Flasks and charms
+// page shows yours the same way.
+function charmLook (doc: FilterDoc): FilterBlock['actions'] | null {
+  const b = doc.blocks.find(x => !x.disabled && x.visibility === 'Show' && x.type === 'endgame->charms' && !x.added) ??
+    doc.blocks.find(x => !x.disabled && x.visibility === 'Show' && x.type === 'endgame->flasks' && !x.added)
+  return b ? b.actions : null
 }
 
 // The file's first lines: says what wrote it, above NeverSink's own header.
