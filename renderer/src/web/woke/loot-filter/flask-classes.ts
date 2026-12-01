@@ -2,11 +2,11 @@
 // 2026-11-28). Utility flasks and tinctures score on Equipment; these are
 // the ones worth picking up in maps for crafting: the top bases with
 // quality over 20% (only a corrupted or Harvest flask gets there) or a high
-// item level, where the top mods roll. poe.ninja's Flask page prices the
-// white bases by item level (82, 83, 84+), so a white row is worth its base
-// there (Guy's price audit, 2026-11-28: a 9c Divine Life Flask was hidden at
-// a 0.1c guess). It doesn't split by quality: a quality row counts its
-// cheapest base as a floor, marked est. A row with no line keeps its guess.
+// item level, where the top mods roll. poe.ninja's Flask page lists the
+// bases by item level (82, 83, 84+), but its prices aren't what a white base
+// sells for (2026-12-01: 7-10c for a Divine Life Flask that sells for 1c on
+// trade, 160 listings), so the white rows keep a guess from trade instead.
+// The quality rows count their cheapest base there as a floor, marked est.
 // Rows never overlap. Below area level 68 the levelling rules decide.
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
@@ -59,9 +59,11 @@ const ilvl = (op: string, n: number) => cnd('ItemLevel', op, [String(n)])
 const LIFE_CLS = 'Life Flasks|Mana Flasks|Hybrid Flasks'
 
 // Guesses at the default steps: 20 Big, 5 Decent, 1.5 Normal, 0.4 Small;
-// 0.1 hides. Used when poe.ninja has no line.
+// 0.1 hides. A quality row uses its guess when poe.ninja has no line.
+// White rows: the cheap end of trade's asks for item level 83-84
+// (2026-12-01), never poe.ninja (see the top).
 const white = (name: string, bases: string[], guess: number): FlaskRow =>
-  ({ cat: 'flasklife', name, cls: LIFE_CLS, bts: bases, tip: bases[0], guess, ninja: { bases }, conds: [...WHITE, q('<=', 20), ilvl('>=', 82)] })
+  ({ cat: 'flasklife', name, cls: LIFE_CLS, bts: bases, tip: bases[0], guess, conds: [...WHITE, q('<=', 20), ilvl('>=', 82)] })
 export const FLASK_ROWS: FlaskRow[] = [
   { cat: 'flasklife', name: 'Top life or mana flask, quality 30%', cls: LIFE_CLS, bts: TOP_LIFE_MANA, tip: 'Divine Life Flask', guess: 5, ninja: { bases: TOP_LIFE_MANA, max: true }, conds: [...PLAIN, q('>=', 30), ilvl('>=', 82)] },
   { cat: 'flasklife', name: 'Top life or mana flask, quality 21-29%', cls: LIFE_CLS, bts: TOP_LIFE_MANA, tip: 'Divine Life Flask', guess: 1.5, ninja: { bases: TOP_LIFE_MANA }, conds: [...PLAIN, q('>=', 21), q('<=', 29), ilvl('>=', 82)] },
@@ -69,10 +71,10 @@ export const FLASK_ROWS: FlaskRow[] = [
   // flasks, Guy 2026-11-28): always shows.
   { cat: 'flasklife', name: 'Life or mana flask, quality 21%+', cls: LIFE_CLS, bts: LIFE_MANA, tip: 'Divine Life Flask', guess: 1.5, floor: 3, conds: [...PLAIN, q('>=', 21)] },
   // White top bases, a row each (the mana ones sell alike).
-  white('White Divine Life Flask, item level 82+', ['Divine Life Flask'], 0.1),
-  white('White Eternal Life Flask, item level 82+', ['Eternal Life Flask'], 0.1),
-  white('White Hallowed Hybrid Flask, item level 82+', ['Hallowed Hybrid Flask'], 0.1),
-  white('White Divine or Eternal Mana Flask, item level 82+', ['Divine Mana Flask', 'Eternal Mana Flask'], 0.1)
+  white('White Divine Life Flask, item level 82+', ['Divine Life Flask'], 1),
+  white('White Eternal Life Flask, item level 82+', ['Eternal Life Flask'], 2),
+  white('White Hallowed Hybrid Flask, item level 82+', ['Hallowed Hybrid Flask'], 1),
+  white('White Divine or Eternal Mana Flask, item level 82+', ['Divine Mana Flask', 'Eternal Mana Flask'], 1)
 ]
 
 // poe.ninja's Flask page: one line per base and item level ("82", "83",
