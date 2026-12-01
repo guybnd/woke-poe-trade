@@ -55,5 +55,7 @@ history:
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1341'
 needsAction: null
 reviewState: null
+subtasks:
+  - WOKEPOET-872
 ---
 Our own PoE 2 filter built from the PoE 1 engine, run in shadow beside NeverSink 2. Every item the app sees is judged by both; disagreements logged for Guy to review. In-game filter unchanged until Guy says switch. PoE 1 filter untouched.
