@@ -917,6 +917,16 @@ const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
 // (Guy's pick A on the strictness test page, 2026-12-02: Soft hid Wisdom,
 // Jeweller's Orbs and cheap cards in maps).
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
+// The least a card or a unique is worth to show, in chaos, from Strict up
+// (Guy's comment on the strictness test, 2026-12-02: "less junk" by Strict
+// on T16; Guy's yes to 2c and 5c). One place to change them.
+export const KIND_MIN_FROM = 3
+export const KIND_MIN: Partial<Record<LootKind, number>> = { cards: 2, uniques: 5 }
+// Not the Foulborn, special-roll, replica and 6-link rows: their row price
+// isn't what the item is worth.
+const KIND_MIN_SKIP = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
+export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
+  c.level != null && c.level >= KIND_MIN_FROM && !KIND_MIN_SKIP.has(it.cat) ? KIND_MIN[kindOf(it.cat)] ?? 0 : 0
 const softShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'level'>): boolean => c.level === 0 && it.type !== 'gold' && SOFT_KINDS.has(kindOf(it.cat))
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
@@ -1088,6 +1098,17 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
     const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
     const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
+  }
+  // From Strict, cards and uniques need a price of their own as well
+  // (KIND_MIN): a unique base by its dearest unique, as above.
+  const kmin = kindMin(it, c)
+  if (kmin > 0 && it.type !== 'gold' && !it.est) {
+    const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
+    const floor = minStack({ ...worth, chaos: top }, kmin, c.from[1])
+    // A unique's louder steps come from rules its row price doesn't show
+    // (a base's dearest drop, a chase floor): only its Small pile is cut.
+    const upTo = kindOf(it.cat) === 'uniques' ? 1 : out.length
+    for (let i = 0; i < upTo; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
@@ -2331,6 +2352,9 @@ function applyUniques (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyIte
   if (at < 0) return null
   const lv = lvConds(cfg)
   const compiled = compileCurrency(cfg, items, { faint, lvl: lv ? [{ step: LV_UNIQUE_STEP, conds: lv, names: null }] : [] })
+  // A plain base's hide never catches its Foulborn uniques: they have their
+  // own rows (a cheap plain Agate Amulet hid a 12c Foulborn one).
+  for (const b of compiled.blocks) if (b.visibility === 'Hide' && !b.conditions.some(x => x.key === 'Foulborn')) b.conditions.push(c('Foulborn', '', ['False']))
   const loud = compiled.blocks.filter(b => b.visibility === 'Show' && Number(b.tier?.slice(1)) >= 3)
   const quiet = compiled.blocks.filter(b => !loud.includes(b))
   const area = gateConds(cfg)

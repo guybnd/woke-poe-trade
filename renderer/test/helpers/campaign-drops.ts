@@ -130,7 +130,16 @@ export function campaignDrops (): CampaignDrop[] {
         add('flask-quality', item(src, { baseType: f, frame: 1, ilvl: area, quality: q, size: [1, 2] }))
       }
     }
-    if (area < 68) continue
+    if (area < 68) {
+      // Marked rares while levelling (review find: Strict hid them).
+      for (const cls of ['Helmets', 'Rings']) {
+        const b = newest(cls, area)
+        if (!b) continue
+        add('gear-marked', item(src, { baseType: b, frame: 2, ilvl: area, size: size(b), sockets: [], unidTier: 1, fractured: true }))
+        add('gear-marked', item(src, { baseType: b, frame: 2, ilvl: area, size: size(b), sockets: [], unidTier: 1, synthesised: true }))
+      }
+      continue
+    }
     for (const cls of ['Body Armours', 'Boots', 'Rings', 'Two Hand Axes']) {
       const b = newest(cls, area)
       if (!b) continue

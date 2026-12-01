@@ -206,8 +206,8 @@ describe('our own filter against NeverSink Very strict', () => {
     // ones too) and small gold piles hide (Guy 2026-11-30). On purpose.
     const guyHides = (r: Row) => r.ours.rule === 'woke->rest/plainflasks' || (/Gold/.test(r.label) && r.ours.rule === 'woke->currency/s0')
     // While levelling, gear past its step's level hides (Guy 2026-12-02:
-    // Very strict isn't for the campaign; links and movement speed boots
-    // with the mod still show). On purpose.
+    // Very strict isn't for the campaign; only 5- and 6-links still show
+    // there, movement speed boots and 4-links through Strict). On purpose.
     const lvPast = (r: Row) => r.ours.rule === 'woke->levelling/s0' && r.area < 68
     const lost = [...rows[kind], ...ruleRows[kind]].filter(r => valuable(r) && r.today.shown && !r.ours.shown && !perSlot(r) && !clusterLine(r) && !guyHides(r) && !lvPast(r)).map(show)
     expect(lost).toEqual([])

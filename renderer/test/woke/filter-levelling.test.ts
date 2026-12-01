@@ -41,7 +41,7 @@ const pile = (name: string, stackSize: number, areaLevel: number): ItemFacts => 
   name, baseType: name, itemClass: 'Stackable Currency', stackSize, areaLevel, influences: [], explicitModNames: []
 })
 const unique = (baseType: string, areaLevel: number): ItemFacts => ({
-  name: baseType, baseType, itemClass: 'Body Armours', rarity: 'Unique', areaLevel, influences: [], explicitModNames: []
+  name: baseType, baseType, itemClass: 'Body Armours', rarity: 'Unique', areaLevel, influences: [], explicitModNames: [], foulborn: false
 } as ItemFacts)
 const step = (doc: ReturnType<typeof parseFilter>, f: ItemFacts) => {
   const m = matchItem(doc, f)

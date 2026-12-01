@@ -17,7 +17,7 @@ import { loadGameData } from '../helpers/game-data'
 beforeAll(async () => { await loadGameData(); await loadOwnTables() }, 60000)
 
 const lookup: PriceLookup = (_g, base) => ({ 'Divine Orb': 160, 'Chaos Orb': 1 } as Record<string, number>)[base] != null ? { chaos: ({ 'Divine Orb': 160, 'Chaos Orb': 1 } as Record<string, number>)[base], thin: false } : null
-const item = (f: Partial<ItemFacts>): ItemFacts => ({ name: f.baseType ?? '', areaLevel: 83, influences: [], explicitModNames: [], corrupted: false, ...f } as ItemFacts)
+const item = (f: Partial<ItemFacts>): ItemFacts => ({ name: f.baseType ?? '', areaLevel: 83, influences: [], explicitModNames: [], corrupted: false, foulborn: false, fractured: false, synthesised: false, mirrored: false, ...f } as ItemFacts)
 
 function compose (ownBase: boolean, catMode: Record<string, number> = {}) {
   const p = defaultPresets()
