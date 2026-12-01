@@ -40,8 +40,8 @@ export function waystoneModsFor (goal: JuiceGoal, fams: readonly WaystoneFamily[
   return fams.filter(f => (f.rewards[r] ?? 0) > 0).sort((a, b) => (b.rewards[r] ?? 0) - (a.rewards[r] ?? 0))
 }
 
-// The Temple tablet's mods have only their ids for a name in the data.
-export const modName = (m: TabletMod) => /^TowerIncursion/.test(m.name) ? `${m.tablets?.[0] ?? 'Tablet'} mod` : m.name
+// The Temple tablet's mods have no name in the data (only ids, blanked).
+export const modName = (m: TabletMod) => !m.name || /^TowerIncursion/.test(m.name) ?`${m.tablets?.[0] ?? 'Tablet'} mod` : m.name
 // Any tablet's mods first, then the bigger roll.
 const byUse = (a: TabletMod, b: TabletMod) => Number(!!a.tablets) - Number(!!b.tablets) || top(b) - top(a)
 // "Map has #% increased Magic Monsters" [30, 40] -> "Map has 30-40% increased Magic Monsters".
