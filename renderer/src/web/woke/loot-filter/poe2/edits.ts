@@ -8,7 +8,10 @@ import { LEVELS_COUNT } from './levels'
 import { POE2_CONDITION_KINDS, ruleBlocks } from '../rules'
 import type { OwnRule } from '../rules'
 import { insertBuildBlocks } from '../build-rules'
-import { isPatch } from '../edits'
+import { applyStyle, isPatch } from '../edits'
+import type { Colour, StylePatch } from '../edits'
+import { applyLook, lookChanges, normalizeLook } from '../look'
+import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
 import { poe2NameCheck } from './names2'
@@ -37,6 +40,10 @@ export interface Poe2LootState {
   moves: Move2[]
   // Your own rules, above NeverSink's (PoE 1's rule builder, PoE 2's conditions).
   rules: OwnRule[]
+  // Step key → the look you gave that step (the step's Style editor).
+  looks: Record<string, StylePatch>
+  // The whole filter's text size, background and colour strength (Style page).
+  look: Look
   // Strictness by waystone tier: the ladder and whether a manual press paused it.
   auto: StrictnessAuto
   // The file the game reads, in Documents\My Games\Path of Exile 2.
@@ -54,7 +61,7 @@ export interface Poe2LootState {
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -79,6 +86,8 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     vis,
     moves: Array.isArray(r.moves) ? r.moves.filter((m): m is Move2 => !!m && typeof m.type === 'string' && typeof m.base === 'string' && typeof m.to === 'string') : [],
     rules: Array.isArray(r.rules) ? r.rules.filter(isRule2) : [],
+    looks: normalizeLooks(r.looks),
+    look: normalizeLook(r.look),
     auto: normalizeAuto2(r.auto),
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
@@ -88,6 +97,33 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
       ? { noApp: { name: r.noApp.name, at: r.noApp.at, level: r.noApp.level } }
       : {})
   }
+}
+
+// Step looks as kept: a patch the game can read, under a step key.
+export function normalizeLooks (raw: unknown): Record<string, StylePatch> {
+  const out: Record<string, StylePatch> = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const [k, v] of Object.entries(raw)) {
+    if (/^[^|"\r\n]+\|[^|"\r\n]+$/.test(k) && isPatch(v) && safeStrings(v)) out[k] = clampPatch(v as StylePatch)
+  }
+  return out
+}
+
+const clampTo = (n: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo)))
+const clampColour = (c: Colour): Colour => c.map(n => clampTo(n, 0, 255)) as Colour
+
+// Numbers the game takes (a share code or hand edit can hold any), keys in
+// one order, so the same look always reads the same.
+export function clampPatch (p: StylePatch): StylePatch {
+  const out: StylePatch = {}
+  if (p.fontSize !== undefined) out.fontSize = clampTo(p.fontSize, 1, 45)
+  if (p.text !== undefined) out.text = clampColour(p.text)
+  if (p.border !== undefined) out.border = p.border ? clampColour(p.border) : null
+  if (p.background !== undefined) out.background = clampColour(p.background)
+  if (p.sound !== undefined) out.sound = p.sound ? { id: p.sound.id, volume: clampTo(p.sound.volume, 0, 300) } : null
+  if (p.effect !== undefined) out.effect = p.effect ? { color: p.effect.color, temp: Boolean(p.effect.temp) } : null
+  if (p.icon !== undefined) out.icon = p.icon ? { size: clampTo(p.icon.size, 0, 2), color: p.icon.color, shape: p.icon.shape } : null
+  return out
 }
 
 // Every string ends up in the filter file: no quotes or line breaks.
@@ -109,11 +145,20 @@ export function isRule2 (r: unknown): r is OwnRule {
     ['Show', 'Hide', 'Minimal'].includes(x.visibility as string) && isPatch(x.patch) && safeStrings(x))
 }
 
-type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[] }
+type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[], looks?: Record<string, StylePatch>, look?: Look }
 
-export const editsSig = (s: Edits) => JSON.stringify([Object.entries(s.vis).sort(), s.moves, s.rules ?? []])
+// Looks join the signature only when there are some, so a file saved before
+// step looks existed doesn't read as unsaved.
+export function editsSig (s: Edits): string {
+  const parts: unknown[] = [Object.entries(s.vis).sort(), s.moves, s.rules ?? []]
+  const looks = Object.entries(s.looks ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, p]) => [k, clampPatch(p)])
+  const look = s.look && lookChanges(s.look) ? s.look : null
+  if (looks.length || look) parts.push(looks, look)
+  return JSON.stringify(parts)
+}
 
-export const editCount = (s: Edits) => Object.keys(s.vis).length + s.moves.length + (s.rules?.length ?? 0)
+export const editCount = (s: Edits) => Object.keys(s.vis).length + s.moves.length + (s.rules?.length ?? 0) +
+  Object.keys(s.looks ?? {}).length + (s.look && lookChanges(s.look) ? 1 : 0)
 
 function baseList (b: FilterBlock) {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
@@ -157,10 +202,20 @@ export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] =
     b.visibility = want
     b.dirty = true
   }
+  // Your looks for NeverSink's steps.
+  if (s.looks && Object.keys(s.looks).length) {
+    for (const b of doc.blocks) {
+      if (!b.type || !b.tier) continue
+      const patch = s.looks[`${b.type}|${b.tier}`]
+      if (patch) applyStyle(b, patch)
+    }
+  }
   // Your rules on top: the first rule that takes an item wins. One the game
   // couldn't read (an unknown base name fails the whole file) is left out.
   insertBuildBlocks(doc, under)
   if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
+  // The whole filter's look last, so your rules follow it too (as in PoE 1).
+  if (s.look) applyLook(doc, s.look)
   return doc
 }
 
