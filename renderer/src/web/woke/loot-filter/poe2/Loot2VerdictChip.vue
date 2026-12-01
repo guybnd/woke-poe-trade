@@ -1,4 +1,8 @@
 <template>
+  <span v-if="shadowDiff" :class="[$style.chip, $style.shadow]" data-loot2-shadow-chip
+    :title="`Shadow mode: our own PoE 2 filter makes this ${BAND_NAMES[shadowDiff.own]}, NeverSink ${BAND_NAMES[shadowDiff.ns]}. Review it on the loot filter's Shadow page.`">
+    <i class="fas fa-adjust" :class="$style.icon" /> {{ DIFF_NAMES[shadowDiff.diff!] }}
+  </span>
   <button v-if="verdict?.tone === 'quiet'" type="button" :class="$style.quiet" aria-haspopup="menu" data-loot2-verdict
     :title="verdict.title" aria-label="Loot filter: go to its step or hide it" @click="openFixMenu"><i :class="verdict.icon" /></button>
   <span v-else-if="verdict" :class="[$style.chip, $style[verdict.tone]]" :title="verdict.title" data-loot2-verdict>
@@ -14,7 +18,7 @@
 // your changes) does with the checked item, and a Fix menu that goes to its
 // step or makes the change here, as PoE 1's chip does. Answers once the Loot
 // filter tool has loaded the filter.
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
@@ -27,6 +31,8 @@ import { itemFacts2 } from './match'
 import { loot2Fix, loot2Verdict } from './verdict'
 import type { Loot2Fix } from './verdict'
 import type { Edit2, Loot2Store } from './store'
+import { activeShadow2 } from './shadow/active'
+import { BAND_NAMES, DIFF_NAMES } from './shadow/judge'
 
 // Hidden and worth this many exalts or more: the chip turns red.
 const VALUABLE_EX = 5
@@ -51,6 +57,19 @@ const matched = computed(() => {
   const facts = { ...itemFacts2(props.item.rawText, props.item), areaLevel: store.areaLevel.value ?? loot2FallbackArea.value }
   return { store, facts, m: store.match(facts) }
 })
+
+// Shadow mode (WOKEPOET-853): our own filter judges it too, the check is
+// recorded for the Shadow page, and a chip says when the two disagree.
+const shadowDiff = computed(() => {
+  const x = matched.value
+  const v = x && activeShadow2.value?.judge(x.facts)
+  return v?.diff ? v : null
+})
+watch(() => matched.value?.facts, (f) => {
+  if (!f) return
+  const named = props.item.info?.refName ? { name: props.item.info.refName } : undefined
+  activeShadow2.value?.logLive(f, chaos.value, named)
+}, { immediate: true })
 
 const verdict = computed(() => {
   const x = matched.value
@@ -150,6 +169,7 @@ async function runFix (store: Loot2Store, fix: Loot2Fix) {
 .bad { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 12%, transparent); }
 .dim { color: var(--w-dim); }
 .icon { font-size: var(--w-fs-xs); }
+.shadow { color: var(--w-dim); padding-right: 8px; }
 .fix {
   margin-left: 2px;
   padding: 0 6px;

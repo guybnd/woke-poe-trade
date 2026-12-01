@@ -47,32 +47,59 @@ async function pipe (bytes: Uint8Array, stream: CompressionStream | Decompressio
   return new Uint8Array(await res.arrayBuffer())
 }
 
-export async function encodeChanges (c: SharedChanges): Promise<string> {
-  const json = new TextEncoder().encode(JSON.stringify({ v: 2, ...c }))
+// JSON as a short code: deflated and base64url'd, behind a prefix that says
+// what it is. PoE 2's codes (poe2/share2.ts) use their own prefixes.
+export async function packCode (value: object, prefixes: { deflate: string, plain: string }): Promise<string> {
+  const json = new TextEncoder().encode(JSON.stringify(value))
   if (typeof CompressionStream === 'function') {
-    return PREFIX_DEFLATE + toB64(await pipe(json, new CompressionStream('deflate-raw')))
+    return prefixes.deflate + toB64(await pipe(json, new CompressionStream('deflate-raw')))
   }
-  return PREFIX_PLAIN + toB64(json)
+  return prefixes.plain + toB64(json)
 }
+
+// The JSON a code holds, or null when it doesn't start with these prefixes.
+// Throws when it does but is damaged.
+export async function unpackCode (code: string, prefixes: { deflate: string, plain: string }): Promise<Record<string, unknown> | null> {
+  const text = code.trim().replace(/\s+/g, '')
+  if (text.length > MAX_CODE) throw new Error('That code is too long')
+  if (!text.startsWith(prefixes.deflate) && !text.startsWith(prefixes.plain)) return null
+  let bytes: Uint8Array
+  try {
+    bytes = text.startsWith(prefixes.deflate)
+      ? await pipe(fromB64(text.slice(prefixes.deflate.length)), new DecompressionStream('deflate-raw'))
+      : fromB64(text.slice(prefixes.plain.length))
+  } catch {
+    // Not base64 or not deflated: not one of our codes at all.
+    throw Object.assign(new Error('That code is damaged; copy it again'), { notCode: true })
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    throw new Error('That code is damaged; copy it again')
+  }
+}
+
+const PREFIXES = { deflate: PREFIX_DEFLATE, plain: PREFIX_PLAIN }
+// PoE 2's codes, told apart so a PoE 1 editor can say so.
+export const POE2_PREFIXES = { deflate: 'WOKE2F1.', plain: 'WOKE2F0.' }
+
+export async function encodeChanges (c: SharedChanges): Promise<string> {
+  return packCode({ v: 2, ...c }, PREFIXES)
+}
+
+const NOT_CODE = 'That isn\'t a loot filter changes code (it starts with WOKEF1.)'
 
 // Throws with a message a player can act on.
 export async function decodeChanges (code: string): Promise<SharedChanges> {
   const text = code.trim().replace(/\s+/g, '')
-  if (text.length > MAX_CODE) throw new Error('That code is too long')
-  let bytes: Uint8Array
+  if (text.startsWith(POE2_PREFIXES.deflate) || text.startsWith(POE2_PREFIXES.plain)) throw new Error('That is a PoE 2 loot filter code: import it in PoE 2')
+  let raw: Record<string, unknown> | null
   try {
-    if (text.startsWith(PREFIX_DEFLATE)) bytes = await pipe(fromB64(text.slice(PREFIX_DEFLATE.length)), new DecompressionStream('deflate-raw'))
-    else if (text.startsWith(PREFIX_PLAIN)) bytes = fromB64(text.slice(PREFIX_PLAIN.length))
-    else throw new Error('x')
-  } catch {
-    throw new Error('That isn\'t a loot filter changes code (it starts with WOKEF1.)')
+    raw = await unpackCode(text, PREFIXES)
+  } catch (e) {
+    throw (e as { notCode?: boolean }).notCode ? new Error(NOT_CODE) : e
   }
-  let raw: Record<string, unknown>
-  try {
-    raw = JSON.parse(new TextDecoder().decode(bytes))
-  } catch {
-    throw new Error('That code is damaged; copy it again')
-  }
+  if (!raw) throw new Error(NOT_CODE)
   if (raw?.v !== 1 && raw?.v !== 2) throw new Error('That code is from a newer version of the toolkit')
   const edits = Array.isArray(raw.edits) ? raw.edits.filter(isEdit) : []
   const rules = Array.isArray(raw.rules) ? raw.rules.filter(isRule) : []

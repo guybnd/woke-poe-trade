@@ -9,13 +9,13 @@
 
     <div class="w-group-label" :class="$style.label">When the item is</div>
     <div v-for="(c, i) in rule.conditions" :key="i" :class="$style.cond">
-      <span class="w-dim text-xs" :class="$style.condName">{{ conditionKind(c.key)?.label ?? c.key }}</span>
+      <span class="w-dim text-xs" :class="$style.condName">{{ kindAt(c.key)?.label ?? c.key }}</span>
       <span :class="$style.condValue">
         <template v-if="kindOf(c) === 'list'">
           <span class="flex flex-wrap gap-1">
             <WChip v-for="v in c.values" :key="v" clickable :title="`Remove ${v}`" @click="c.values = c.values.filter(x => x !== v)">{{ v }} <i class="fas fa-times w-faint" /></WChip>
           </span>
-          <input class="w-input" :class="$style.input" :list="`${uid}-${c.key}`" :placeholder="c.key === 'Class' ? 'Add a class…' : 'Add a base type…'" :aria-label="`Add ${conditionKind(c.key)?.label}`"
+          <input class="w-input" :class="$style.input" :list="`${uid}-${c.key}`" :placeholder="c.key === 'Class' ? 'Add a class…' : 'Add a base type…'" :aria-label="`Add ${kindAt(c.key)?.label}`"
             @change="addValue(c, $event)" @keydown.enter="addValue(c, $event)">
           <datalist :id="`${uid}-${c.key}`">
             <option v-for="v in suggestions(c.key)" :key="v" :value="v" />
@@ -29,8 +29,8 @@
             <select class="w-select" :value="c.op || '=='" :class="$style.select" style="width: 3.4rem;" aria-label="Compare" @change="c.op = ($event.target as HTMLSelectElement).value">
               <option v-for="op in NUMBER_OPS" :key="op" :value="op">{{ op }}</option>
             </select>
-            <input class="w-input" type="number" :min="conditionKind(c.key)?.min" :max="conditionKind(c.key)?.max" :value="c.values[0]" :class="$style.input" style="width: 5rem;"
-              :aria-label="conditionKind(c.key)?.label" @change="c.values = [String(Math.round(Number(($event.target as HTMLInputElement).value)))]">
+            <input class="w-input" type="number" :min="kindAt(c.key)?.min" :max="kindAt(c.key)?.max" :value="c.values[0]" :class="$style.input" style="width: 5rem;"
+              :aria-label="kindAt(c.key)?.label" @change="c.values = [String(Math.round(Number(($event.target as HTMLInputElement).value)))]">
           </span>
         </template>
         <template v-else-if="kindOf(c) === 'rarity'">
@@ -62,7 +62,7 @@
           </select>
         </template>
       </span>
-      <button class="w-icon-btn" :title="`Remove ${conditionKind(c.key)?.label ?? c.key}`" :aria-label="`Remove ${conditionKind(c.key)?.label ?? c.key}`" @click="rule.conditions.splice(i, 1)"><i class="fas fa-times" /></button>
+      <button class="w-icon-btn" :title="`Remove ${kindAt(c.key)?.label ?? c.key}`" :aria-label="`Remove ${kindAt(c.key)?.label ?? c.key}`" @click="rule.conditions.splice(i, 1)"><i class="fas fa-times" /></button>
     </div>
     <select class="w-select" :class="$style.select" value="" aria-label="Add a condition" style="align-self: flex-start;" @change="addCondition($event)">
       <option value="" disabled>+ condition…</option>
@@ -70,7 +70,7 @@
     </select>
 
     <div v-if="problem" class="text-xs" style="color: var(--w-warn);"><i class="fas fa-exclamation-triangle" /> {{ problem }}. The rule is left out until then.</div>
-    <div v-else class="text-xs w-dim">
+    <div v-else-if="!poe2" class="text-xs w-dim">
       Catches {{ catches.count }} of {{ TEST_SET.length }} test items at T16<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
     </div>
 
@@ -84,12 +84,12 @@
 import { computed } from 'vue'
 import { WChip, WField, WInfo, WSegmented, WToggle } from '../ui'
 import StyleEditor from './StyleEditor.vue'
-import type { LootFilterStore } from './store'
-import type { FilterCondition } from './parse'
+import type { FilterCondition, FilterDoc } from './parse'
 import { readStyle } from './edits'
 import { ownActions } from './look'
 import type { StylePatch } from './edits'
-import { CONDITION_KINDS, INFLUENCES, ITEM_TIERS, NUMBER_OPS, RARITIES, RULE_TYPE, cleanValue, conditionKind, knownValues, nameCheck, newCondition, ruleProblem, ruleTier, tierLit } from './rules'
+import { CONDITION_KINDS, INFLUENCES, ITEM_TIERS, NUMBER_OPS, POE2_CONDITION_KINDS, RARITIES, RULE_TYPE, cleanValue, conditionKind, knownValues, nameCheck, newCondition, ruleProblem, ruleTier, tierLit } from './rules'
+import type { NameCheck } from './rules'
 import type { OwnRule } from './rules'
 import { everyDrop } from './drops'
 import { matchItem } from './match'
@@ -97,25 +97,35 @@ import { groupName } from './groups'
 import { ruleLabel } from './parse'
 
 const props = defineProps<{
-  store: LootFilterStore
+  // PoE 1's or PoE 2's store: only its filter as it is now is read.
+  store: { doc: { readonly value: FilterDoc | null } }
   rule: OwnRule
+  // PoE 2's editor: PoE 2's conditions and names, no PoE 1 test drops.
+  poe2?: boolean
+  checkNames?: (doc: FilterDoc | null) => NameCheck
 }>()
 
 const emit = defineEmits<{ (e: 'delete'): void }>()
 
 const uid = `rb${Math.random().toString(36).slice(2, 8)}`
-const TEST_SET = everyDrop(83)
+const kinds = props.poe2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
+// PoE 1's pretend map drops: not built in PoE 2.
+const TEST_SET = props.poe2 ? [] : everyDrop(83)
+
+function kindAt (key: string) {
+  return conditionKind(key, kinds)
+}
 
 function kindOf (c: FilterCondition) {
-  return conditionKind(c.key)?.input ?? 'list'
+  return kindAt(c.key)?.input ?? 'list'
 }
 
 // Lists and yes/no conditions once each; numbers can repeat (a range).
-const addable = computed(() => CONDITION_KINDS.filter(k => k.input === 'number' || !props.rule.conditions.some(c => c.key === k.key)))
+const addable = computed(() => kinds.filter(k => k.input === 'number' || !props.rule.conditions.some(c => c.key === k.key)))
 
 function addCondition (e: Event) {
   const el = e.target as HTMLSelectElement
-  if (el.value) props.rule.conditions.push(newCondition(el.value))
+  if (el.value) props.rule.conditions.push(newCondition(el.value, kinds))
   el.value = ''
 }
 
@@ -131,7 +141,7 @@ const known = computed(() => ({
   BaseType: knownValues(props.store.doc.value, 'BaseType')
 }))
 
-const names = computed(() => nameCheck(props.store.doc.value))
+const names = computed(() => (props.checkNames ?? nameCheck)(props.store.doc.value))
 function unknownNames (key: 'BaseType' | 'Class', values: string[]): string[] {
   return values.filter(v => !names.value(key, v))
 }
@@ -140,12 +150,12 @@ function suggestions (key: string): string[] {
   return key === 'Class' ? known.value.Class : key === 'BaseType' ? known.value.BaseType : []
 }
 
-const problem = computed(() => ruleProblem(props.rule, names.value))
+const problem = computed(() => ruleProblem(props.rule, names.value, kinds))
 
 // How much of a pretend map's loot the rule catches, in the filter as it is.
 const catches = computed(() => {
   const doc = props.store.doc.value
-  if (!doc || problem.value || !props.rule.on) return { count: 0, examples: [] as string[] }
+  if (!doc || problem.value || !props.rule.on || props.poe2) return { count: 0, examples: [] as string[] }
   const tier = ruleTier(props.rule)
   const hit = TEST_SET.filter(d => {
     const b = matchItem(doc, d.facts).final?.block

@@ -26,6 +26,7 @@
 import { computed, useCssModule } from 'vue'
 import { WButton } from '../ui'
 import { useLeagues } from '@/web/background/Leagues'
+import { tradeUrl } from '../search/search'
 import SocketDots from './SocketDots.vue'
 import { slotLabel, socketGroups } from './build-model'
 import type { GearRow } from './build-model'
@@ -93,11 +94,8 @@ const trade = computed(() => {
   const it = item.value
   const league = leagues.selectedId.value
   if (!it || !league || (it.rarity !== 'UNIQUE' && it.rarity !== 'RELIC')) return null
-  const query = {
-    query: { status: { option: 'online' }, name: it.name, ...(it.base ? { type: it.base } : {}) },
-    sort: { price: 'asc' }
-  }
-  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(query))}`
+  // PoE 2's builds open PoE 2's trade site (tradeUrl follows the game).
+  return tradeUrl(league, { name: it.name, ...(it.base ? { type: it.base } : {}) })
 })
 
 // The right-click item menu: price check with its stats, trade, wiki, copy.

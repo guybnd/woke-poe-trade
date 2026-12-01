@@ -1,0 +1,240 @@
+// Our own PoE 2 filter (WOKEPOET-853), run in shadow beside NeverSink's: the
+// app judges every item with both and logs where they disagree, and nothing
+// in game changes until Guy switches. Built the way PoE 1's own filter was
+// (own-base.ts, M8): lists from the game data, steps from poe.ninja prices,
+// and "a price we don't have never hides an item".
+//
+// Rules carry NeverSink's FilterBlade tags ($type / $tier) where a group has
+// the same meaning, so the PoE 2 Loot tab reads its sections and your changes
+// (kept per step, edits.ts) land on ours as they do on NeverSink's.
+//
+// Pure: the input names the strictness, the lists and a price per item.
+import type { Lists2 } from './lists2'
+import { JEWELLERY } from './lists2'
+
+// poe.ninja's price of an item (chaos), or null when it has none.
+export type PriceOf2 = (name: string) => number | null
+
+export interface Own2Input {
+  // Strictness, 0 (Soft) to 6 (Uber plus), as NeverSink's.
+  level: number
+  lists: Lists2
+  price: PriceOf2
+  // poe.ninja's divine price (chaos): steps are shares of a divine, so they
+  // follow the economy instead of a fixed number.
+  divine: number | null
+}
+
+// Price steps, best first: from this share of a divine up.
+export const STEPS = [
+  { tier: 's', from: 1 },
+  { tier: 'a', from: 0.2 },
+  { tier: 'b', from: 0.05 },
+  { tier: 'c', from: 0.01 },
+  { tier: 'd', from: 0.003 }
+] as const
+
+// Below this share of a divine a priced item hides, by strictness. Soft and
+// Regular hide nothing priced.
+export const FLOOR = [0, 0, 0.0005, 0.001, 0.002, 0.004, 0.008]
+
+// Gold piles shown in maps, by strictness (smaller ones hide there).
+export const GOLD_FLOOR = [0, 0, 0, 150, 300, 600, 1200]
+// Uncut gems below this level hide in maps.
+export const UNCUT_FLOOR = [0, 0, 0, 0, 8, 12, 16]
+// Waystones this many tiers below the map you're in hide (0: none hide), from Very strict.
+export const WAYSTONE_GAP = [0, 0, 0, 0, 6, 5, 4]
+// Rares in maps: from Strict, only these item levels and up show (jewellery
+// and jewels always show).
+export const RARE_ILVL = [0, 0, 0, 82, 82, 83, 84]
+// Normal and magic gear in maps hides from this strictness up.
+const PLAIN_HIDE_FROM = 1
+// While levelling, plain normal and magic gear hides from this strictness up.
+const LEVELLING_HIDE_FROM = 4
+
+// The look of each step: our own, loudest first.
+interface Look2 { font: number, text: string, border?: string, bg?: string, sound?: string, beam?: string, icon?: string }
+const LOOKS: Record<string, Look2> = {
+  s: { font: 45, text: '255 0 0 255', border: '255 0 0 255', bg: '255 255 255 255', sound: '6 300', beam: 'Red', icon: '0 Red Star' },
+  a: { font: 45, text: '255 255 255 255', border: '255 255 255 255', bg: '196 94 20 255', sound: '1 300', beam: 'Orange', icon: '0 Orange Star' },
+  b: { font: 42, text: '0 0 0 255', border: '0 0 0 255', bg: '240 200 90 255', sound: '2 300', beam: 'Yellow', icon: '1 Yellow Circle' },
+  c: { font: 40, text: '240 207 132 255', border: '240 207 132 255', bg: '30 24 10 240', beam: 'White', icon: '2 Grey Circle' },
+  d: { font: 38, text: '210 190 150 255', border: '120 100 70 255', bg: '20 18 12 220', beam: 'Grey', icon: '2 Grey Circle' },
+  e: { font: 36, text: '190 175 140 255', border: '90 80 60 255', bg: '20 18 12 200', beam: 'Grey Temp', icon: '2 Grey Triangle' },
+  // A shown item with nothing loud about it.
+  low: { font: 32, text: '170 158 130 255', bg: '20 18 12 200' },
+  unique: { font: 40, text: '175 96 37 255', border: '175 96 37 255', bg: '20 10 0 240', beam: 'Brown', icon: '2 Brown Star' },
+  unique1: { font: 45, text: '255 255 255 255', border: '255 255 255 255', bg: '175 96 37 255', sound: '1 300', beam: 'Brown', icon: '0 Brown Star' },
+  rare: { font: 38, text: '255 255 119 255', border: '120 110 50 255' },
+  rareTop: { font: 42, text: '255 255 119 255', border: '255 255 119 255', bg: '40 30 0 230', icon: '2 Yellow Diamond' },
+  plain: { font: 32, text: '200 200 200 255' },
+  hidden: { font: 18, text: '170 158 130 200', bg: '20 20 0 0' },
+  odd: { font: 45, text: '0 255 255 255', border: '0 255 255 255', bg: '255 0 255 255', sound: '3 300', beam: 'Pink' }
+}
+
+interface Rule { vis: 'Show' | 'Hide', type: string, tier: string, conds: string[], look: Look2 }
+
+const q = (names: string[]) => names.map(n => `"${n.replace(/"/g, '')}"`).join(' ')
+
+function blockText (r: Rule): string {
+  const l = r.look
+  const lines = [`${r.vis} # $type->${r.type} $tier->${r.tier}`, ...r.conds.map(c => `\t${c}`), `\tSetFontSize ${l.font}`, `\tSetTextColor ${l.text}`]
+  if (l.border) lines.push(`\tSetBorderColor ${l.border}`)
+  if (l.bg) lines.push(`\tSetBackgroundColor ${l.bg}`)
+  if (r.vis === 'Show') {
+    if (l.sound) lines.push(`\tPlayAlertSound ${l.sound}`)
+    if (l.beam) lines.push(`\tPlayEffect ${l.beam}`)
+    if (l.icon) lines.push(`\tMinimapIcon ${l.icon}`)
+  }
+  return lines.join('\n')
+}
+
+// A list of items split into price steps: each step's names, unpriced items
+// at the lowest shown step, priced ones under the floor in `hide`.
+export function priceSteps (names: string[], price: PriceOf2, divine: number | null, floor: number): { steps: Map<string, string[]>, rest: string[], hide: string[] } {
+  const steps = new Map<string, string[]>(STEPS.map(s => [s.tier, []]))
+  const rest: string[] = []
+  const hide: string[] = []
+  for (const n of names) {
+    const p = price(n)
+    if (p == null || !(p > 0) || !divine) { rest.push(n); continue }
+    const share = p / divine
+    const step = STEPS.find(s => share >= s.from)
+    if (step) steps.get(step.tier)!.push(n)
+    else if (share < floor) hide.push(n)
+    else rest.push(n)
+  }
+  return { steps, rest, hide }
+}
+
+// One priced group: steps s..d, then e (rest, shown), then exhide (hidden).
+function pricedGroup (type: string, cls: string | null, names: string[], input: Own2Input, opts: { tiers?: Record<string, string> } = {}): Rule[] {
+  if (!names.length) return []
+  const floor = FLOOR[input.level] ?? 0
+  const { steps, rest, hide } = priceSteps(names, input.price, input.divine, floor)
+  const tierName = (t: string) => opts.tiers?.[t] ?? t
+  const base = (list: string[]) => [...(cls ? [`Class == "${cls}"`] : []), `BaseType == ${q(list)}`]
+  const out: Rule[] = []
+  for (const s of STEPS) {
+    const list = steps.get(s.tier)!
+    if (list.length) out.push({ vis: 'Show', type, tier: tierName(s.tier), conds: base(list), look: LOOKS[s.tier] })
+  }
+  if (rest.length) out.push({ vis: 'Show', type, tier: tierName('e'), conds: base(rest), look: LOOKS.e })
+  if (hide.length) out.push({ vis: 'Hide', type, tier: 'exhide', conds: base(hide), look: LOOKS.hidden })
+  return out
+}
+
+export function ownRules2 (input: Own2Input): Rule[] {
+  const { level, lists, price, divine } = input
+  const out: Rule[] = []
+  const inMaps = 'AreaLevel >= 65'
+
+  out.push({ vis: 'Show', type: 'questlikeexception', tier: 'questitems', conds: ['Class == "Quest Items"'], look: LOOKS.c })
+
+  // Twice corrupted and over-quality or over-socketed items: always worth a look.
+  out.push({ vis: 'Show', type: 'exotic->state', tier: 'twicecorrupted', conds: ['TwiceCorrupted True'], look: LOOKS.b })
+  out.push({ vis: 'Show', type: 'exotic->exceptional', tier: 'oversocket', conds: ['Rarity Normal Magic Rare', 'Sockets >= 3'], look: LOOKS.c })
+  out.push({ vis: 'Show', type: 'exotic->exceptional', tier: 'overquality', conds: ['Rarity Normal Magic Rare', 'Quality >= 21'], look: LOOKS.c })
+
+  // Uniques by their dearest unique on the base. Never hidden: an unpriced
+  // unique might be the one you want.
+  const bases = [...lists.uniquesOn.keys()].sort()
+  const top: string[] = []
+  const good: string[] = []
+  for (const b of bases) {
+    const best = Math.max(0, ...lists.uniquesOn.get(b)!.map(n => price(n) ?? 0))
+    if (!divine || !best) continue
+    if (best >= divine * 0.5) top.push(b)
+    else if (best >= divine * 0.05) good.push(b)
+  }
+  if (top.length) out.push({ vis: 'Show', type: 'uniques', tier: 't1', conds: ['Rarity Unique', `BaseType == ${q(top)}`], look: LOOKS.unique1 })
+  if (good.length) out.push({ vis: 'Show', type: 'uniques', tier: 't2', conds: ['Rarity Unique', `BaseType == ${q(good)}`], look: LOOKS.b })
+  out.push({ vis: 'Show', type: 'uniques', tier: 'any', conds: ['Rarity Unique'], look: LOOKS.unique })
+
+  out.push(...pricedGroup('currency->splinter', 'Stackable Currency', lists.splinters, input, { tiers: { s: 't1', a: 't2', b: 't3', c: 't4', d: 't5', e: 't5' } }))
+  out.push(...pricedGroup('currency->essence', 'Stackable Currency', lists.essences, input))
+  out.push(...pricedGroup('currency->catalysts', 'Stackable Currency', lists.catalysts, input))
+  out.push(...pricedGroup('currency->emotions', 'Stackable Currency', lists.emotions, input))
+  out.push(...pricedGroup('currency->omen', 'Omen', lists.omens, input))
+  out.push(...pricedGroup('currency', 'Stackable Currency', lists.currency, input))
+  out.push(...pricedGroup('sockets->general', 'Augment', lists.augments, input))
+  out.push(...pricedGroup('fragments->generic', null, lists.fragments, input))
+  if (lists.vaultKeys.length) out.push({ vis: 'Show', type: 'maplike->special', tier: 'vaultkeys', conds: [`BaseType == ${q(lists.vaultKeys)}`], look: LOOKS.b })
+  out.push(...pricedGroup('gems->lineage', 'Support Gems', lists.lineage, input))
+
+  // Uncut gems by level: 20 loud, 19 a step down, low ones hide in maps.
+  if (lists.uncut.length) {
+    const uncut = `BaseType == ${q(lists.uncut)}`
+    out.push({ vis: 'Show', type: 'gems->uncut', tier: 'level20', conds: ['GemLevel >= 20', uncut], look: LOOKS.a })
+    out.push({ vis: 'Show', type: 'gems->uncut', tier: 'level19', conds: ['GemLevel >= 19', uncut], look: LOOKS.b })
+    const floor = UNCUT_FLOOR[level] ?? 0
+    if (floor > 0) out.push({ vis: 'Hide', type: 'gems->uncut', tier: 'exhide', conds: [`GemLevel < ${floor}`, inMaps, uncut], look: LOOKS.hidden })
+    out.push({ vis: 'Show', type: 'gems->uncut', tier: 'any', conds: [uncut], look: LOOKS.e })
+  }
+
+  // Waystones: 15 and up loud, 11 to 14 a step down; ones well below the map
+  // you're in hide from Strict.
+  const gap = WAYSTONE_GAP[level] ?? 0
+  if (gap > 0) {
+    for (const t of lists.waystoneTiers) {
+      // Tier t drops from area level 65 + t; hide it from area level 65 + t + gap.
+      out.push({ vis: 'Hide', type: 'waystone->hiders', tier: `below_t${t}`, conds: ['Class == "Waystones"', `WaystoneTier == ${t}`, `AreaLevel >= ${65 + t + gap}`], look: LOOKS.hidden })
+    }
+  }
+  for (const t of [...lists.waystoneTiers].reverse()) {
+    const look = t >= 15 ? LOOKS.a : LOOKS.e
+    out.push({ vis: 'Show', type: 'waystones', tier: `waystone_t${t}`, conds: ['Class == "Waystones"', `WaystoneTier == ${t}`], look })
+  }
+
+  // Gold: big piles loud, small ones hide in maps from Strict.
+  out.push({ vis: 'Show', type: 'gold', tier: 'stack3', conds: ['BaseType == "Gold"', 'StackSize >= 5000'], look: LOOKS.c })
+  out.push({ vis: 'Show', type: 'gold', tier: 'stack2', conds: ['BaseType == "Gold"', 'StackSize >= 1000'], look: LOOKS.e })
+  const goldFloor = GOLD_FLOOR[level] ?? 0
+  if (goldFloor > 0) out.push({ vis: 'Hide', type: 'gold', tier: 'exhide', conds: ['BaseType == "Gold"', `StackSize < ${goldFloor}`, inMaps], look: LOOKS.hidden })
+  out.push({ vis: 'Show', type: 'gold', tier: 'any', conds: ['BaseType == "Gold"'], look: LOOKS.low })
+
+  // Jewels and relics always show.
+  if (lists.jewels.length) {
+    out.push({ vis: 'Show', type: 'jewels->generic', tier: 'anyrare', conds: ['Rarity Rare', 'Class == "Jewels"'], look: LOOKS.rareTop })
+    out.push({ vis: 'Show', type: 'jewels->generic', tier: 'anymagic', conds: ['Class == "Jewels"'], look: LOOKS.e })
+  }
+  if (lists.relics.length) out.push({ vis: 'Show', type: 'relics->generic', tier: 'any', conds: [`BaseType == ${q(lists.relics)}`], look: LOOKS.e })
+
+  // Quality flasks and charms show anywhere.
+  out.push({ vis: 'Show', type: 'endgame->charms', tier: 'qualitycharms', conds: ['Class == "Charms"', 'Quality >= 18'], look: LOOKS.e })
+  out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'qualityflasks', conds: ['Class == "Life Flasks" "Mana Flasks"', 'Quality >= 18'], look: LOOKS.e })
+
+  // Rares: high item levels and jewellery stand out; from Strict, low rares
+  // in maps hide.
+  const gearClasses = [...lists.gear.keys()].sort()
+  const rareGear = gearClasses.filter(c => !['Life Flasks', 'Mana Flasks', 'Charms'].includes(c))
+  if (rareGear.length) {
+    const cls = `Class == ${q(rareGear)}`
+    out.push({ vis: 'Show', type: 'decorators->rareeg', tier: 'ilvl82', conds: ['Rarity Rare', cls, 'ItemLevel >= 82'], look: LOOKS.rareTop })
+    out.push({ vis: 'Show', type: 'rr->jewellery', tier: 'any', conds: ['Rarity Rare', `Class == ${q(JEWELLERY)}`], look: LOOKS.rareTop })
+    const ilvl = RARE_ILVL[level] ?? 0
+    if (ilvl > 0) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'raresendgame', conds: ['Rarity Rare', cls, `ItemLevel < ${ilvl}`, inMaps], look: LOOKS.hidden })
+    out.push({ vis: 'Show', type: 'rr', tier: 'any', conds: ['Rarity Rare', cls], look: LOOKS.rare })
+  }
+
+  // Normal and magic gear, flasks and charms: hidden in maps, shown while
+  // levelling until the strictest levels.
+  if (gearClasses.length) {
+    const cls = `Class == ${q(gearClasses)}`
+    if (level >= PLAIN_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicendgame', conds: ['Rarity Normal Magic', cls, inMaps], look: LOOKS.hidden })
+    if (level >= LEVELLING_HIDE_FROM) out.push({ vis: 'Hide', type: 'hidelayer', tier: 'normalmagicleveling', conds: ['Rarity Normal Magic', cls], look: LOOKS.hidden })
+    out.push({ vis: 'Show', type: 'leveling->normalmagic', tier: 'any', conds: ['Rarity Normal Magic', cls], look: LOOKS.plain })
+    // Flasks and charms are never rare in PoE 2: any left are shown plain.
+    out.push({ vis: 'Show', type: 'leveling->normalmagic', tier: 'flasks', conds: ['Class == "Life Flasks" "Mana Flasks" "Charms"'], look: LOOKS.plain })
+  }
+
+  // Anything no rule of ours knows shows pink, so it stands out.
+  out.push({ vis: 'Show', type: 'anyremaining', tier: 'restex', conds: [], look: LOOKS.odd })
+  return out
+}
+
+export const OWN2_HEADER = '# woke\'s own PoE 2 loot filter (shadow: judged beside NeverSink, not written to the game)'
+
+export function ownFilter2Text (input: Own2Input): string {
+  return [OWN2_HEADER, '', ...ownRules2(input).map(blockText)].join('\n\n') + '\n'
+}

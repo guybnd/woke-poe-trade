@@ -5,6 +5,13 @@
 import { cloneDoc } from '../parse'
 import type { FilterBlock, FilterDoc } from '../parse'
 import { LEVELS_COUNT } from './levels'
+import { POE2_CONDITION_KINDS, ruleBlocks } from '../rules'
+import type { OwnRule } from '../rules'
+import { insertBuildBlocks } from '../build-rules'
+import { isPatch } from '../edits'
+import type { StrictnessAuto } from '../strictness'
+import { defaultLadder2, normalizeAuto2 } from './ladder2'
+import { poe2NameCheck } from './names2'
 import { normalizeBuild2 } from './build-rules2'
 import type { Build2Switches } from './build-rules2'
 
@@ -28,6 +35,10 @@ export interface Poe2LootState {
   // Step key (`type|tier`) → the visibility you set.
   vis: Record<string, Vis2>
   moves: Move2[]
+  // Your own rules, above NeverSink's (PoE 1's rule builder, PoE 2's conditions).
+  rules: OwnRule[]
+  // Strictness by waystone tier: the ladder and whether a manual press paused it.
+  auto: StrictnessAuto
   // The file the game reads, in Documents\My Games\Path of Exile 2.
   output: string
   // Your changes as last saved to that file (a signature, for "unsaved").
@@ -41,7 +52,7 @@ export interface Poe2LootState {
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -65,6 +76,8 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     },
     vis,
     moves: Array.isArray(r.moves) ? r.moves.filter((m): m is Move2 => !!m && typeof m.type === 'string' && typeof m.base === 'string' && typeof m.to === 'string') : [],
+    rules: Array.isArray(r.rules) ? r.rules.filter(isRule2) : [],
+    auto: normalizeAuto2(r.auto),
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
     buildRules: normalizeBuild2(r.buildRules),
@@ -72,16 +85,39 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
   }
 }
 
-export const editsSig = (s: Pick<Poe2LootState, 'vis' | 'moves'>) => JSON.stringify([Object.entries(s.vis).sort(), s.moves])
+// Every string ends up in the filter file: no quotes or line breaks.
+function safeStrings (v: unknown, depth = 0): boolean {
+  if (depth > 6) return false
+  if (typeof v === 'string') return !/["\r\n]/.test(v) && v.length < 200
+  if (Array.isArray(v)) return v.length < 500 && v.every(x => safeStrings(x, depth + 1))
+  if (v && typeof v === 'object') return Object.entries(v).every(([k, x]) => safeStrings(k, depth + 1) && safeStrings(x, depth + 1))
+  return v == null || typeof v === 'number' || typeof v === 'boolean'
+}
 
-export const editCount = (s: Pick<Poe2LootState, 'vis' | 'moves'>) => Object.keys(s.vis).length + s.moves.length
+const OPS = ['', '=', '==', '!=', '!', '>=', '<=', '>', '<']
+
+// An own rule as kept (in the config or a share code): PoE 2's conditions only.
+export function isRule2 (r: unknown): r is OwnRule {
+  const x = r as Partial<OwnRule> | null
+  return Boolean(x && typeof x === 'object' && typeof x.id === 'number' && Number.isFinite(x.id) && typeof x.name === 'string' && typeof x.on === 'boolean' &&
+    Array.isArray(x.conditions) && x.conditions.every(c => c && POE2_CONDITION_KINDS.some(k => k.key === c.key) && OPS.includes(c.op) && c.count == null && Array.isArray(c.values) && c.values.every(v => typeof v === 'string')) &&
+    ['Show', 'Hide', 'Minimal'].includes(x.visibility as string) && isPatch(x.patch) && safeStrings(x))
+}
+
+type Edits = Pick<Poe2LootState, 'vis' | 'moves'> & { rules?: OwnRule[] }
+
+export const editsSig = (s: Edits) => JSON.stringify([Object.entries(s.vis).sort(), s.moves, s.rules ?? []])
+
+export const editCount = (s: Edits) => Object.keys(s.vis).length + s.moves.length + (s.rules?.length ?? 0)
 
 function baseList (b: FilterBlock) {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
 }
 
 // NeverSink's file with your changes on top. The source doc isn't touched.
-export function applyEdits2 (source: FilterDoc, s: Pick<Poe2LootState, 'vis' | 'moves'>): FilterDoc {
+// `under`: blocks that go on top of NeverSink's but under your own rules
+// (the PoB build's rules), as in PoE 1, where your rules win over everything.
+export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
   const doc = cloneDoc(source)
   for (const m of s.moves) {
     const group = doc.blocks.filter(b => b.type === m.type && b.tier != null)
@@ -116,6 +152,10 @@ export function applyEdits2 (source: FilterDoc, s: Pick<Poe2LootState, 'vis' | '
     b.visibility = want
     b.dirty = true
   }
+  // Your rules on top: the first rule that takes an item wins. One the game
+  // couldn't read (an unknown base name fails the whole file) is left out.
+  insertBuildBlocks(doc, under)
+  if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
   return doc
 }
 
