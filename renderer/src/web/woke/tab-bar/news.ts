@@ -35,6 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'search-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "juice rarity" or "juice breach" lists the tablet and waystone mods that give it' },
   { id: 'price-check-poe2-runes', since: '1.330.26', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, listings show a Runes column with the rune or soul core in each socket' },
   { id: 'boss-runs-poe2', since: '1.330.25', wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
   { id: 'net-worth-inflation', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: per hour and today count loot only; a Loot / + Inflation switch adds price moves on what you hold' },
