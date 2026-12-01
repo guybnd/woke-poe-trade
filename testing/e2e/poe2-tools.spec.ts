@@ -298,8 +298,13 @@ test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last Po
   // An item copied in game first: the last item Claude reads.
   await overlay.copyItem(poe2Item('UniqueMageblood'))
   await expect(overlay.page.locator('#price-window')).toBeVisible(SLOW)
-  await overlay.pressHotkey(overlay.config.overlayKey)
-  await overlay.widget('menu').locator('.fa-cog').click()
+  // The overlay's menu: the price check may already have brought the overlay up.
+  const cog = overlay.widget('menu').locator('.fa-cog')
+  await expect(async () => {
+    if (!(await cog.isVisible())) await overlay.pressHotkey(overlay.config.overlayKey)
+    await expect(cog).toBeVisible({ timeout: 2000 })
+  }).toPass(SLOW)
+  await cog.click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
   // The hidden unlock: the Economy heading 5 times.
