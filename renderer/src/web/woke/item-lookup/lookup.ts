@@ -67,10 +67,16 @@ export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): str
   }
 }
 
-type CraftFacts = { info: { craftable?: unknown }, isCorrupted: boolean, isMirrored?: boolean }
+type CraftFacts = { info: { craftable?: { category: string } }, isCorrupted: boolean, isMirrored?: boolean }
+
+// The other game's Craft of Exile classes (PoE 2: item-lookup/poe2/links.ts,
+// set by game.ts): its data marks gems and currency craftable too.
+let gameCraftable: ((category: string) => boolean) | null = null
+export function useGameCraftable (fn: ((category: string) => boolean) | null) { gameCraftable = fn }
 
 export function canCraft (item: CraftFacts): boolean {
-  return Boolean(item.info.craftable) && !item.isCorrupted && !item.isMirrored
+  const c = item.info.craftable
+  return Boolean(c) && (gameCraftable?.(c!.category) ?? true) && !item.isCorrupted && !item.isMirrored
 }
 
 // Craft of Exile can't do anything with a corrupted or mirrored item, so it only
