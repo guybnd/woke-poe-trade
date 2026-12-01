@@ -7,9 +7,10 @@ import { defaultRemnantRatings } from './expedition'
 import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
+import type { Poe2PlannerState } from './planner'
 
 // The rateable tabs; 'expedition' rates remnant mods and has no stash search.
-export type Poe2Tab = 'waystone' | 'tablet' | 'expedition'
+export type Poe2Tab = 'waystone' | 'tablet' | 'planner' | 'expedition'
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -23,6 +24,8 @@ export interface Poe2MapModsState {
   // Remnant mod ratings (expedition.ts). Older configs lack it.
   expedition: { ratings: Record<string, ModRating> }
   tab: Poe2Tab
+  // The Planner tab's goal, ticks and counts (planner.ts).
+  planner?: Partial<Poe2PlannerState>
   regexText: { waystone: string, tablet: string }
 }
 
@@ -45,7 +48,7 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
   if (!s.expedition || typeof s.expedition.ratings !== 'object') s.expedition = d.expedition
-  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'expedition') s.tab = 'waystone'
+  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'planner' && s.tab !== 'expedition') s.tab = 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }

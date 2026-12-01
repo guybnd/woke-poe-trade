@@ -250,6 +250,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
   ],
+  "map-mods-poe2-planner.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/public/data/poe2/waystone-mods.json"
+  ],
   "map-mods-tabs.spec.ts": [
    "main/src/woke/map-scan-vision.ts",
    "main/src/woke/map-scan.ts",
@@ -273,6 +277,10 @@
   "market-browser.spec.ts": [
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
+  ],
+  "mechanics-poe2.spec.ts": [
+   "renderer/src/web/woke/mechanics/",
+   "renderer/src/web/woke/search/"
   ],
   "mechanics-rail-names.spec.ts": [
    "renderer/src/web/woke/mechanics/"
@@ -576,6 +584,10 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/ui/tooltip/item-menu-logic.ts",
    "renderer/src/web/woke/wickerman/"
+  ],
+  "poe2-search-uncut.spec.ts": [
+   "renderer/src/web/woke/search/poe2/uncut.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts"
   ],
   "search-settings.spec.ts": [
    "main/src/woke/update-check.ts",

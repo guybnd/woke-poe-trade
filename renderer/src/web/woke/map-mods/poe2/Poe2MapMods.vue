@@ -6,7 +6,9 @@
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
-    <Poe2ExpeditionTab v-if="state.tab === 'expedition'" :config="config" />
+    <!-- The Planner tab (Guy picked Build on the feature map, 2026-12-01). -->
+    <Poe2Planner v-if="state.tab === 'planner'" :state="state" />
+    <Poe2ExpeditionTab v-else-if="state.tab === 'expedition'" :config="config" />
     <div v-else :class="$style.split" data-testid="poe2-map-mods">
       <div :class="$style.left">
         <div :class="$style.tools">
@@ -108,6 +110,7 @@ import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
 import RewardIcons from './RewardIcons.vue'
 import Poe2ExpeditionTab from './Poe2ExpeditionTab.vue'
+import Poe2Planner from './Poe2Planner.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2Tab } from './state'
 import { REWARD_WORD, familyKey, rollText, withRating } from './waystone-rules'
@@ -118,8 +121,7 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-// The tab the stash search and list below work on; Expedition has its own
-// component, so here it reads as Waystones.
+// The list tabs; on the Planner and Expedition tabs the waystone list's search stays as it is.
 const tab = computed<'waystone' | 'tablet'>(() => state.value.tab === 'tablet' ? 'tablet' : 'waystone')
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
@@ -127,9 +129,20 @@ const ratings = computed(() => tabState.value.ratings)
 loadWaystoneData()
 const data = waystoneData
 
+// What's new's Show me: PoE 1's tab names, onto PoE 2's tabs.
+useGoto(props.config, 'woke-map-mods', {
+  maps: () => { state.value.tab = 'waystone' },
+  heist: () => { state.value.tab = 'waystone' },
+  charts: () => { state.value.tab = 'waystone' },
+  planner: () => { state.value.tab = 'planner' },
+  scan: () => { state.value.tab = 'waystone' },
+  expedition: () => { state.value.tab = 'expedition' }
+})
+
 const TAB_LIST = [
   { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
   { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
+  { value: 'planner', label: 'Planner', title: 'Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them' },
   { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
 ]
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
@@ -265,17 +278,6 @@ watch(() => [regex.value.text, state.value.tab] as const, ([text]) => {
   clearTimeout(pushTimer)
   pushTimer = setTimeout(() => { pushHostConfig() }, 600)
 }, { immediate: true })
-
-// What's new's Show me: PoE 2 has only the Expedition line; PoE 1's tabs open Waystones.
-const toWaystones = () => { state.value.tab = 'waystone' }
-useGoto(props.config, 'woke-map-mods', {
-  maps: toWaystones,
-  heist: toWaystones,
-  charts: toWaystones,
-  planner: toWaystones,
-  scan: toWaystones,
-  expedition: () => { state.value.tab = 'expedition' }
-})
 
 const { copied, copy: copyText } = useCopy(1200)
 async function copy () { await copyText(regex.value.text) }

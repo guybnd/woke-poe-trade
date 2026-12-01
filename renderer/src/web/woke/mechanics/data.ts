@@ -2,6 +2,7 @@
 // mechanic, a few rules of thumb, and the zones that switch to it.
 // Kept data-only so the widget layout can change without touching it.
 
+import { shallowRef } from 'vue'
 import type { PriceItem } from '../market/types'
 import { TROPHY_SLOTS, slotMatcher } from './covens'
 import { BEAST_FAMILIES, beastKind } from './beast-kinds'
@@ -364,14 +365,18 @@ export const MECHANICS: Mechanic[] = [
   }
 ]
 
+// The game's mechanics: PoE 1's, or PoE 2's once poe2/mechanics.ts has loaded
+// (useGameMechanics in poe2-set.ts). Everything that lists or finds a mechanic reads this.
+export const gameMechanics = shallowRef<Mechanic[]>(MECHANICS)
+
 export function mechanicById (id: string): Mechanic | undefined {
-  return MECHANICS.find(m => m.id === id)
+  return gameMechanics.value.find(m => m.id === id)
 }
 
 // Mechanic for a Client.txt area id or zone name, if any.
 export function mechanicForZone (areaIdOrName: string): Mechanic | undefined {
   if (!areaIdOrName) return undefined
-  return MECHANICS.find(m => m.zone?.test(areaIdOrName))
+  return gameMechanics.value.find(m => m.zone?.test(areaIdOrName))
 }
 
 export interface PricedRow {

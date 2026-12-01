@@ -12,14 +12,14 @@
       <div :class="$style.list" role="tablist" aria-label="League mechanics" aria-orientation="vertical">
         <template v-for="g in groups" :key="g.label">
           <div :class="$style.listHead">{{ g.label }}</div>
-          <button v-for="m in g.mechs" :key="m.id" type="button" role="tab" :aria-selected="m.id === mech.id"
-            :class="[$style.item, { [$style.itemOn]: m.id === mech.id, [$style.itemOff]: isHidden(m.id) }]" @click="selected = m.id">
+          <button v-for="m in g.mechs" :key="m.id" type="button" role="tab" :aria-selected="m.id === mech?.id"
+            :class="[$style.item, { [$style.itemOn]: m.id === mech?.id, [$style.itemOff]: isHidden(m.id) }]" @click="selected = m.id">
             <w-icon :mechanic="m.id" :fallback="m.icon" size="md" /><span>{{ m.label }}</span>
           </button>
         </template>
       </div>
 
-      <div :class="$style.detail" role="tabpanel">
+      <div v-if="mech && guide" :class="$style.detail" role="tabpanel">
         <div :class="$style.detailHead">
           <w-icon :mechanic="mech.id" :fallback="mech.icon" size="lg" />
           <h2 :class="$style.name">{{ mech.label }}</h2>
@@ -92,10 +92,11 @@ import type { Config } from '@/web/Config'
 import { WIcon, WInfo, WToggle } from '../ui'
 import { usePriceIndex } from '../market/price-index'
 import MechanicGlance from './MechanicGlance.vue'
-import { MECHANICS, mechanicById } from './data'
+import { gameMechanics, mechanicById } from './data'
+import { gameGuide, hiddenOf, isPoe2Mechanics, setHidden, usePoe2PriceItems, useGameMechanics } from './poe2-set'
 import { DIVISIONS, MEMBERS, REWARDS, slotKey } from './betrayal'
-import { GUIDE, GUIDE_GROUPS, KIND_LABEL } from './guide'
-import { NPC_MECHANIC } from './zone'
+import { GUIDE_GROUPS, KIND_LABEL } from './guide'
+import { npcMechanics } from './zone'
 import type { MechanicsWidget } from './widget'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
@@ -106,16 +107,19 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ (e: 'open', page: string): void }>()
 
-const groups = GUIDE_GROUPS.map(g => ({ label: g.label, mechs: MECHANICS.filter(m => g.kinds.includes(GUIDE[m.id].kind)) }))
+// PoE 2: its own mechanics and guide (poe2-set.ts).
+useGameMechanics()
+const groups = computed(() => GUIDE_GROUPS.map(g => ({ label: g.label, mechs: gameMechanics.value.filter(m => g.kinds.includes(gameGuide.value[m.id]?.kind ?? 'none')) })))
 
 const selected = shallowRef(props.configWidget.tab)
-const mech = computed(() => mechanicById(selected.value) ?? MECHANICS[0])
-const guide = computed(() => GUIDE[mech.value.id])
-const speaks = computed(() => Object.values(NPC_MECHANIC).includes(mech.value.id))
+const mech = computed(() => mechanicById(selected.value) ?? gameMechanics.value[0])
+const guide = computed(() => mech.value ? gameGuide.value[mech.value.id] : undefined)
+const speaks = computed(() => !!mech.value && Object.values(npcMechanics()).includes(mech.value.id))
 const rewardsOpen = useFold('betrayal-rewards')
 
 const prices = usePriceIndex()
-const items = computed(() => prices.snapshot.value?.items ?? [])
+const poe2Items = isPoe2Mechanics() ? usePoe2PriceItems() : null
+const items = computed(() => poe2Items ? poe2Items.value : prices.snapshot.value?.items ?? [])
 // One divine rate in every window: live poe.ninja's, else the saved prices' (shared/price-row.ts).
 const liveRate = usePoeninja().xchgRate
 const divine = computed(() => divineRate(liveRate.value, prices.snapshot.value?.divine))
@@ -125,10 +129,10 @@ const autoSwitch = computed({
   set: (on: boolean) => { props.configWidget.autoSwitch = on }
 })
 
-function isHidden (id: string) { return props.configWidget.hidden.includes(id) }
+function isHidden (id: string) { return hiddenOf(props.configWidget).includes(id) }
 function setShown (id: string, shown: boolean) {
-  const hidden = props.configWidget.hidden.filter(h => h !== id)
-  props.configWidget.hidden = shown ? hidden : [...hidden, id]
+  const hidden = hiddenOf(props.configWidget).filter(h => h !== id)
+  setHidden(props.configWidget, shown ? hidden : [...hidden, id])
 }
 function setOverride (member: string, di: number, e: Event) {
   // Kept as typed: trimming here would eat the space between two words.

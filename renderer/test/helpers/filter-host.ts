@@ -1,12 +1,10 @@
 // A stand-in for the app around the loot filter store: an in-memory filter
-// folder and GitHub cache, the game's config, and the chat commands it was sent.
+// folder, the game's config, and the chat commands it was sent.
 import type { FilterFile } from '@/web/woke/loot-filter/store'
 
 export interface FakeHost {
   files: Map<string, string>
   online: Map<string, { title: string, text: string }>
-  neversink: Map<string, string>
-  latestVersion: string
   gameFilter: { name: string | null, loaded: boolean | null }
   writes: Array<{ name: string, text: string }>
   // Holds the next write until released, to line up two saves.
@@ -23,8 +21,6 @@ export function fakeHost (): FakeHost {
   const host: FakeHost = {
     files: new Map(),
     online: new Map(),
-    neversink: new Map(),
-    latestVersion: '8.20.2',
     gameFilter: { name: null, loaded: null },
     writes: [],
     writeGate: null,
@@ -56,14 +52,6 @@ export function fakeHost (): FakeHost {
           host.writes.push({ name: String(args.name), text: String(args.text) })
           return host.reportCreated ? { path: String(args.name), created } : { path: String(args.name) }
         }
-        case 'ns-read': {
-          const text = host.neversink.get(`${String(args.version)}/${String(args.style ?? '')}/${String(args.level)}`)
-          if (text == null) throw new Error('not cached')
-          return { text }
-        }
-        case 'ns-download': return { version: host.latestVersion }
-        case 'ns-latest': return { version: host.latestVersion, changes: 'Fixes' }
-        case 'ns-prune': return {}
         case 'game-filter': return host.gameFilter
         case 'doc-get': case 'doc-get-strict': return host.docs.get(`${String(args.collection)}/${String(args.key)}`) ?? null
         case 'doc-exists': return host.docs.has(`${String(args.collection)}/${String(args.key)}`)

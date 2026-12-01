@@ -148,3 +148,37 @@ export function usePoe2CharacterDiff (details: Ref<PobDetails | null>, pick: Ref
     return poe2CharacterDiff(c, details.value, n.value, pick.value)
   })
 }
+
+// Resists and attributes, from what PoB worked out for the import (you) and
+// for the build (with its gear), and the attributes the build asks for that
+// you don't have yet. null when either file has no saved stats.
+export const POE2_RESISTS = ['Fire', 'Cold', 'Lightning', 'Chaos'] as const
+export const POE2_ATTRIBUTES = [['Str', 'Strength'], ['Dex', 'Dexterity'], ['Int', 'Intelligence']] as const
+export type Poe2Resist = typeof POE2_RESISTS[number]
+export interface Poe2Side { res: Record<Poe2Resist, number>, over: Record<Poe2Resist, number>, attr: Record<'Str' | 'Dex' | 'Int', number> }
+export interface Poe2Defences { now: Poe2Side, withBuild: Poe2Side | null, needs: Array<{ attr: string, need: number, have: number }> }
+
+function sideOf (s: PobDetails['stats']): Poe2Side | null {
+  if (!s || s.FireResist == null) return null
+  const res = {} as Record<Poe2Resist, number>
+  const over = {} as Record<Poe2Resist, number>
+  for (const r of POE2_RESISTS) {
+    res[r] = s[`${r}Resist`] ?? 0
+    over[r] = s[`${r}ResistOverCap`] ?? 0
+  }
+  return { res, over, attr: { Str: s.Str ?? 0, Dex: s.Dex ?? 0, Int: s.Int ?? 0 } }
+}
+
+export function poe2Defences (c: Poe2Character, d: PobDetails): Poe2Defences | null {
+  const now = sideOf(c.details.stats)
+  if (!now) return null
+  const needs: Poe2Defences['needs'] = []
+  // An import PoB saved no attributes for has nothing to compare.
+  if (c.details.stats?.Str != null) {
+    for (const [k, name] of POE2_ATTRIBUTES) {
+      const need = d.stats?.[`Req${k}`] ?? 0
+      if (need > now.attr[k]) needs.push({ attr: name, need, have: now.attr[k] })
+    }
+  }
+  return { now, withBuild: sideOf(d.stats), needs }
+}

@@ -15,6 +15,7 @@ import type { Poe2Mod } from '@/assets/data/poe2/mod-tiers'
 import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
+import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -454,7 +455,7 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
     const shown = new Set(cards.map(c => c.id))
     // The closest gems: where to get them, as PoE 1's "Where to get gems".
     const gemCards = hits.filter(h => h.entry.kind === 'gem' && h.rank < 2).slice(0, 3)
-      .map(h => gemSource(h.entry.name, deps.wiki?.gem(h.entry.name)))
+      .map(h => gemSource(h.entry.name, deps.wiki?.gem(h.entry.name), n => deps.price(n, 'ITEM')))
       .filter((c): c is LookupCard => c != null)
     cards.push(...gemCards)
     if (q.length < 3) return cards
@@ -483,9 +484,20 @@ export function poe2Lookup (index: Poe2Index, deps: Poe2Deps): Lookup {
 // tiers 1-13, Spirit gems 4, 8 and 14 (Uncut Spirit Gems start at level 4),
 // supports 1-5. A gem with no tier (lineage supports, skills an item grants)
 // can't be engraved: no card.
-export function gemSource (name: string, gem: Poe2Gem | undefined): LookupCard | null {
+export function gemSource (name: string, gem: Poe2Gem | undefined, price?: (name: string) => number | null): LookupCard | null {
   if (!gem?.tier) return null
-  const uncut = gem.class === 'support' ? 'Uncut Support Gem' : gem.tier % 2 === 0 ? 'Uncut Spirit Gem' : 'Uncut Skill Gem'
+  const kind = uncutKindFor(gem.class, gem.tier)
+  const uncut = UNCUT[kind].name
+  // The uncut gem of its tier, and a dearer level's only when it's cheaper
+  // (poe.ninja's prices can run that way).
+  const lowest = uncutName(kind, gem.tier)
+  const cheapest = price ? cheapestUncut(kind, gem.tier, price) : null
+  const uncutRows: LookupRow[] = price
+    ? [{ label: lowest, item: { name: lowest }, note: 'lowest', chaos: price(lowest), bulk: true }]
+    : [{ label: uncut, item: { name: uncut } }]
+  if (price && cheapest && cheapest.level !== gem.tier && cheapest.chaos < (price(lowest) ?? Infinity)) {
+    uncutRows.push({ label: uncutName(kind, cheapest.level), item: { name: uncutName(kind, cheapest.level) }, note: 'cheapest', chaos: cheapest.chaos, bulk: true })
+  }
   const text = `Engrave it with an ${uncut} of level ${gem.tier} or higher.`
   return {
     id: `poe2:gem-source:${name}`,
@@ -497,7 +509,7 @@ export function gemSource (name: string, gem: Poe2Gem | undefined): LookupCard |
     tip: { name },
     sections: [
       { text: [text, gem.class === 'support' ? 'Uncut gems drop anywhere.' : 'Uncut gems drop anywhere, at a level that follows the area level; the gem starts at that level.'] },
-      { rows: [{ label: uncut, item: { name: uncut } }] }
+      { rows: uncutRows }
     ],
     actions: [{ label: 'poe2wiki', url: poe2WikiUrl(name) }]
   }
