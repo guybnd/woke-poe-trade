@@ -8,7 +8,8 @@ export { decodeEntities, parseItemText, type PobItem, type PobModKind, type PobR
 const STAT_KEYS = [
   'FullDPS', 'CombinedDPS', 'TotalDPS', 'TotalDotDPS', 'MinionTotalDPS', 'Life', 'EnergyShield', 'Mana', 'TotalEHP',
   'FireResist', 'ColdResist', 'LightningResist', 'ChaosResist',
-  'FireResistOverCap', 'ColdResistOverCap', 'LightningResistOverCap', 'ChaosResistOverCap'
+  'FireResistOverCap', 'ColdResistOverCap', 'LightningResistOverCap', 'ChaosResistOverCap',
+  'Str', 'Dex', 'Int', 'ReqStr', 'ReqDex', 'ReqInt'
 ] as const
 
 export type PobStats = Partial<Record<typeof STAT_KEYS[number], number>>
