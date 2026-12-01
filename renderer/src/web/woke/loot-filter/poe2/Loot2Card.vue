@@ -17,7 +17,7 @@
           <b>{{ match?.visibility === 'Hide' ? 'Hidden' : 'Shown' }}</b> by {{ section.name }} › {{ step?.name ?? block.tier }}
           <span v-if="state.vis[`${block.type}|${block.tier}`]" class="w-faint text-xs">(your change)</span>
         </div>
-        <Loot2Section :key="`${section.type}:${block.tier}`" :section="section" :store="store" :state="state" :focus-tier="block.tier" />
+        <Loot2Section :key="`${section.type}:${block.tier}`" :section="section" :store="store" :state="state" :focus-tier="block.tier" :needle-item="base" />
         <div v-if="canMove" class="flex items-center gap-2">
           <WButton size="sm" variant="ghost" icon="fas fa-arrows-alt-h" data-loot2-move data-no-item-tip="a button; the label above carries the item" @click="moveMenu">Move {{ base }} to…</WButton>
         </div>

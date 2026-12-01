@@ -36,6 +36,7 @@ export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
   { id: 'map-mods-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'trials', name: 'Map mods', note: 'New: in PoE 2, a Trials tab: rate each trial modifier and affliction; Ctrl+Space shows your ratings' },
+  { id: 'price-check-exchange-pairs-poe2', since: '1.330.26', games: ['poe2'], wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: in PoE 2, a currency\'s price card shows its Currency Exchange pairs, and a flip when they disagree' },
   { id: 'map-mods-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'juice', name: 'Map mods', note: 'New: in PoE 2, a Juice tab: pick a goal (rarity, Breach) for the tablet and waystone mods that give it' },
   { id: 'search-atlas-progress-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "atlas" counts this league\'s maps, top waystone tier and the Precursor Towers run' },
   { id: 'search-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "juice rarity" or "juice breach" lists the tablet and waystone mods that give it' },
