@@ -25,7 +25,8 @@ import { HISTORY2_DOC, HISTORY2_SIZE, emptyHistory2, normalizeHistory2, record2,
 import type { History2, Snap2 } from './history2'
 import { applyShared2 } from './share2'
 import type { SharePart2, Shared2 } from './share2'
-import { TIER_1_LEVEL } from './ladder2'
+import { TIER_1_LEVEL, tierOfLevel } from './ladder2'
+import { customSoundsIn, installPackSounds } from '../sounds'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -208,7 +209,13 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       // runs stays unsaved.
       const sig = editsSig(s)
       const bsig = buildSig.value
-      const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(doc.value, header2(s.ns)) })
+      const out = doc.value
+      // The Custom sounds style names NeverSink's sound files: the game looks
+      // for them beside the filter (dir '' is the game's own filter folder).
+      await installPackSounds(customSoundsIn(out), '').catch(() => {
+        toast('Couldn\'t copy NeverSink\'s sounds into your filter folder, so those rules will be silent.')
+      })
+      const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(out, header2(s.ns)) })
       s.savedSig = sig
       s.savedBuildSig = bsig
       nsUnsaved.value = false
@@ -240,6 +247,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const name = noAppName(s.output)
       const at = Date.now()
       const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
+      await installPackSounds(customSoundsIn(out), '').catch(() => {})
       const res = await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
       s.noApp = { name, at, level }
       // A new file: the game can't load it until its filter list is refreshed.
@@ -360,7 +368,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     }
     heldFor = null
     const before = s.ns.level
-    const tier = Math.max(...recentMaps.value) - TIER_1_LEVEL + 1
+    const tier = tierOfLevel(Math.max(...recentMaps.value))
     setLevel(target, { save: true }).then(() => {
       if (s.ns.level !== target) return
       toast(`Loot filter: ${LEVEL_NAMES[target]}, for tier ${tier} waystones.${pendingReload.value && !newFile.value ? ' Reload now to use it.' : ''}`, {
@@ -462,15 +470,22 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // edits. Returns an undo that also puts the tier ladder back.
   function importShared (c: Shared2, parts: ReadonlySet<SharePart2>): () => void {
     const s = state()
-    const sig = editsSig(s)
+    const before = snap2(s)
     const auto = JSON.parse(JSON.stringify(s.auto))
     applyShared2(s, c, parts)
-    const stepped = editsSig(s) !== sig
-    const at = history.value.at + (stepped ? 1 : 0)
+    const afterSig = editsSig(s)
+    const stepped = afterSig !== editsSig(before)
     return () => {
       s.auto = auto
-      // Only while that step is still the last one in effect.
-      if (stepped && history.value.at === at) undoStep()
+      // Only while the imported edits are still the ones in effect. By the
+      // edits kept before, not the History position: a full History (50
+      // steps) or a step merged with the one before moves that.
+      if (!stepped || editsSig(s) !== afterSig) return
+      const h = history.value
+      const top = h.steps[h.at - 1]
+      if (top && editsSig(top.before) === editsSig(before) && editsSig(top.after) === afterSig) undoStep()
+      // Not History's own step: back to the kept edits, as a step of its own.
+      else { s.vis = before.vis; s.moves = before.moves; s.rules = before.rules }
     }
   }
 

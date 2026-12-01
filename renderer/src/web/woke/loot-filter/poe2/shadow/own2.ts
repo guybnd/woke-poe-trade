@@ -173,12 +173,13 @@ export function ownRules2 (input: Own2Input): Rule[] {
   }
 
   // Waystones: 15 and up loud, 11 to 14 a step down; ones well below the map
-  // you're in hide from Strict.
+  // you're in hide from Very strict.
   const gap = WAYSTONE_GAP[level] ?? 0
   if (gap > 0) {
     for (const t of lists.waystoneTiers) {
-      // Tier t drops from area level 65 + t; hide it from area level 65 + t + gap.
-      out.push({ vis: 'Hide', type: 'waystone->hiders', tier: `below_t${t}`, conds: ['Class == "Waystones"', `WaystoneTier == ${t}`, `AreaLevel >= ${65 + t + gap}`], look: LOOKS.hidden })
+      // Tier t's map is area level 64 + t (tier 1 is 65); hide it from area
+      // level 64 + t + gap, a map `gap` tiers higher.
+      out.push({ vis: 'Hide', type: 'waystone->hiders', tier: `below_t${t}`, conds: ['Class == "Waystones"', `WaystoneTier == ${t}`, `AreaLevel >= ${64 + t + gap}`], look: LOOKS.hidden })
     }
   }
   for (const t of [...lists.waystoneTiers].reverse()) {
