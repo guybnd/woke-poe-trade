@@ -7,7 +7,7 @@
       :title="off ? `${label}: off. It counts as nothing${mark ? ' and has no rules' : ''}. Click to turn it on.` : `${label}: click to turn it off`" @click="emit('toggle')">
       <!-- On hover the icon turns into a tick box (Guy 2026-12-01), so turning a row off is plain to see. -->
       <span :class="$style.face">
-        <WIcon v-if="art && !off" :item="art" :fallback="icon" size="sm" :title="label" />
+        <WIcon v-if="art && !off" :item="art.startsWith('/') ? undefined : art" :src="art.startsWith('/') ? art : undefined" :fallback="icon" size="sm" :title="label" />
         <i v-else :class="off ? 'fas fa-eye-slash' : icon" :style="{ color: off ? undefined : color }" aria-hidden="true" />
       </span>
       <i :class="[$style.box, off ? 'far fa-square' : 'fas fa-square-check']" aria-hidden="true" />
@@ -31,7 +31,7 @@ defineProps<{
   label: string
   pts: number
   icon: string
-  // Game art for the row (an item or currency name); the icon stands in when there is none.
+  // Game art for the row: an item or currency name, or a bundled image path (/images/...); the icon stands in when there is none.
   art?: string
   color: string
   moved?: boolean
