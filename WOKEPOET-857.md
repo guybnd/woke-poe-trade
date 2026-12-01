@@ -60,6 +60,16 @@ history:
     date: '2026-12-01T12:10:13.249Z'
     selfAttested: true
     id: c-2026-12-01t12-10-13-249z
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up PR 1350 merged: exotic x2 ×56 (show to Very strict), Artillery
+      Quiver exotic, 7 stack cards + 10 singles Small floor to Very strict,
+      weekly diff on default prices. Only white Vermillion 83-85 left (pick
+      pending on 4xi1L6CWW14AdtBw4giuvJ).
+    date: '2026-12-01T12:39:40.655Z'
+    selfAttested: true
+    id: c-2026-12-01t12-39-40-655z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1345'
 needsAction: null
 reviewState: null
