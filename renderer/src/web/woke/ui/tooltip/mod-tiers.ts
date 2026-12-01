@@ -133,6 +133,8 @@ function rowsFor (data: TierData, key: string): Row[] | null {
 const plainFirst = (a: { family: string }, b: { family: string }) =>
   Number(a.family.includes(':')) - Number(b.family.includes(':'))
 
+const sourceOf = (r: { family: string }) => r.family.includes(':') ? r.family.slice(0, r.family.indexOf(':')) : undefined
+
 const fitsLine = (l: Row['lines'][number], v: { template: string, values: number[] }) =>
   l.template === v.template && l.ranges.length === v.values.length && l.ranges.every(([a, b], i) => v.values[i] >= a && v.values[i] <= b)
 
@@ -153,7 +155,8 @@ function tierFrom (rows: Row[], row: Row, lineIndex: number, values: number[]): 
 // item takes them first (its two halves are one prefix, not two mods); the
 // rest go one line at a time. Null where no mod of the class rolls the line.
 export function tiersOfMods (data: TierData, key: string, mods: string[]): Array<ModTier | null> {
-  const rows = rowsFor(data, key)
+  // Plain mods only: two ordinary lines must never read as one of Jun's hybrids.
+  const rows = rowsFor(data, key)?.filter(r => !r.family.includes(':'))
   const out: Array<ModTier | null> = mods.map(() => null)
   if (!rows) return out
   const items = mods.map(m => valuesOf(m))
@@ -189,7 +192,8 @@ function linesFor (data: TierData, key: string): Map<string, Entry[]> | null {
   if (!byClass) { byClass = new Map(); prepared.set(data, byClass) }
   const hit = byClass.get(key)
   if (hit) return hit
-  const rows = classRows(data, key)
+  // Plain mods only, as tiersOfMods reads them.
+  const rows = data.classes[key]
   if (!rows) return null
   const out = new Map<string, Entry[]>()
   for (const [t, family, gen, level] of rows) {
@@ -248,8 +252,9 @@ const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length
  *  them the values sit in: a one-number line, an "Adds # to #" pair, or one
  *  line of a hybrid (others: the hybrid's other lines, as templates). Only
  *  mods of the given prefix/suffix kind; tier, the copy's, picks between two
- *  sources that roll the value. Null when the data has no such mod. */
-export function lineLadder (data: TierData, key: string, template: string, values: number[], gen: 'prefix' | 'suffix' | undefined, others: string[] = [], tier?: number): { steps: LadderStep[], mine: number, source?: string } | null {
+ *  sources that roll the value, and source ("elder", "veiled") is the one
+ *  the copy names. Null when the data has no such mod. */
+export function lineLadder (data: TierData, key: string, template: string, values: number[], gen: 'prefix' | 'suffix' | undefined, others: string[] = [], tier?: number, source?: string): { steps: LadderStep[], mine: number, source?: string } | null {
   const rows = rowsFor(data, key)
   if (!rows || !values.length) return null
   const g = gen === 'prefix' ? 1 : gen === 'suffix' ? 2 : 0
@@ -260,7 +265,8 @@ export function lineLadder (data: TierData, key: string, template: string, value
   const v = values.map(Math.abs)
   const hits = shaped
     .filter(r => lineOf(r)?.ranges.every(([a, b], i) => v[i] >= a && v[i] <= b))
-    .sort((a, b) => plainFirst(a, b) || b.level - a.level)
+    // The copy's own source first (an Elder mod reads Elder's tiers), else plain mods.
+    .sort((a, b) => Number(sourceOf(b) === source) - Number(sourceOf(a) === source) || plainFirst(a, b) || b.level - a.level)
   const ladderOf = (hit: Row) => {
     const family = shaped.filter(r => r.family === hit.family && r.gen === hit.gen && lineOf(r)).sort((a, b) => b.level - a.level)
     const steps: LadderStep[] = []

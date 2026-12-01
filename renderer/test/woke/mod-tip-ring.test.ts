@@ -121,3 +121,13 @@ describe('Manifold Ring tier tables', () => {
     expect(tip.note).toMatch(/tier list doesn't have this mod/)
   })
 })
+
+describe('plain mods keep their own tiers', () => {
+  it("two ordinary lines don't read as one of Jun's hybrids", async () => {
+    const data = JSON.parse(file('mod-tiers.json'))
+    const { tiersOfMods } = await import('@/web/woke/ui/tooltip/mod-tiers')
+    const [armour, life] = tiersOfMods(data, 'Helmets_str', ['25% increased Armour', '+20 to maximum Life'])
+    expect(armour?.ranges).toEqual([[15, 26]])
+    expect(life?.ranges).toEqual([[10, 24]])
+  })
+})

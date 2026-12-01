@@ -10,7 +10,7 @@ import { ModifierType } from '@/parser/modifiers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import type { ModTip } from '@/web/woke/ui/tooltip/tooltip'
-import { rowLadder, tierDataSoon } from './tier-ladder'
+import { ladderKey, rowLadder, tierDataSoon } from './tier-ladder'
 import { loadImplicitTable } from './eldritch-listing'
 import { ELDRITCH_TIERS, eldritchSteps } from './eldritch-roll'
 
@@ -150,7 +150,8 @@ export async function modTipFor (item: ParsedItem, f: StatFilter): Promise<ModTi
   if (modifier.info.type === ModifierType.Crafted) return await craftedTip(item, f)
   const [tiers, benchData] = await Promise.all([tierDataSoon(1500), isPoe2Data() ? null : loadBench()])
   if (!tiers) return null
-  const ladder = rowLadder(tiers, item, f) ?? copyLadder(f)
+  // The copy's own range only where a table could be, for a mod the data lacks.
+  const ladder = rowLadder(tiers, item, f) ?? (ladderKey(tiers, item, f) ? copyLadder(f) : null)
   if (!ladder) return null
   const text = stat.translation.string
   // The row's line with its roll: "+120 to maximum Life". A total's one
@@ -202,7 +203,7 @@ async function craftedTip (item: ParsedItem, f: StatFilter): Promise<ModTip | nu
   if (isPoe2Data()) return null
   const data = await loadBench()
   const { modifier, stat } = f.sources[0]
-  if (!data || !stat.roll) return null
+  if (!data || !stat.roll || f.not || !f.roll || f.roll.isNegated) return null
   const others = modifier.stats.filter(s => s.stat.ref !== stat.stat.ref).map(s => s.translation.string)
   const ladder = benchLadder(data, item.category, stat.translation.string, stat.roll.pair ?? [stat.roll.value], others)
   if (!ladder || !ladder.mine) return null

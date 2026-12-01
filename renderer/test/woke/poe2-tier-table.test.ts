@@ -164,7 +164,7 @@ describe('PoE 2 tier label hover', () => {
 
   it('opens the PoE 2 tier table at once over the tier label', async () => {
     const shown: Array<{ mine?: number, steps?: Array<{ min: number, max: number }> }> = []
-    vi.doMock('@/web/woke/ui/tooltip/tooltip', () => ({ showTipAt: (_el: unknown, c: typeof shown[number]) => { shown.push(c) }, hideTip: () => {} }))
+    vi.doMock('@/web/woke/ui/tooltip/tooltip', () => ({ tip: { value: null }, showTipAt: (_el: unknown, c: typeof shown[number]) => { shown.push(c) }, hideTip: () => {} }))
     const real = globalThis.fetch
     vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(join(__dirname, '../../public/data', String(url).replace(/^.*data\//, '')), 'utf8')))
     try {
