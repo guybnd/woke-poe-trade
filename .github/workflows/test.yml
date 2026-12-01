@@ -390,15 +390,10 @@ jobs:
         # which the runner empties after the job.
         TEMP: ${{ runner.environment == 'self-hosted' && runner.temp || '' }}
         TMP: ${{ runner.environment == 'self-hosted' && runner.temp || '' }}
-        WOKE_LAYOUT_GATE: write
-    - name: Upload new layout faults (temporary, baseline build)
-      if: ${{ !cancelled() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: layout-new-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_attempt }}
-        path: testing/e2e/layout-baseline.new
-        if-no-files-found: warn
-        retention-days: 2
+        # Layout gate (testing/e2e/layout-audit.ts): a new layout fault fails
+        # the test. Its baseline was built on GitHub's Linux runners (fonts
+        # differ elsewhere), so it runs there only, not on the PC runner.
+        WOKE_LAYOUT_GATE: ${{ runner.environment == 'github-hosted' && '1' || '' }}
     - name: Upload this part's report
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

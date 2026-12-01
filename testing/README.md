@@ -69,14 +69,17 @@ and `WOKE_TEXT_SCALE=125` run the tests on a bigger screen or with bigger
 text. A deliberate exception takes `data-layout-ok="<why>"`
 (`e2e/layout-audit.ts`).
 
-Layout gate (off in CI for now, until its baseline is made on CI): with `WOKE_LAYOUT_GATE=1` a test fails on a new layout fault
+Layout gate (on in the fake-game jobs on GitHub's Linux runners, where its
+baseline was built; off on the PC runner and locally, whose fonts differ): with `WOKE_LAYOUT_GATE=1` a test fails on a new layout fault
 of the worst kinds: text cut off with nothing to show the rest, a box out of
 its window, a sideways scrollbar, a button row on two lines, text under 11px.
 A fault only counts if it's still there 0.7s later, so animations don't trip
 it. The faults the app already had are in `e2e/layout-baseline.json`; that
 list only shrinks, so take a line out when you fix it. Fix a new fault, or
 mark a deliberate one with `data-layout-ok`. `WOKE_LAYOUT_GATE=write` writes
-what a run finds to `e2e/layout-baseline.new` instead of failing.
+what a run finds to `e2e/layout-baseline.new` instead of failing. A fault in
+a widget is keyed by the widget's type (`data-wm-type` on its root), so a
+widget opened mid-test keys the same each run.
 
 ## Fixtures
 
