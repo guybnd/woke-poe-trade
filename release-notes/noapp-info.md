@@ -1,0 +1,1 @@
+- Loot filter: an info icon beside No-app copy (PoE 1 and PoE 2) says what the copy is and what it keeps.

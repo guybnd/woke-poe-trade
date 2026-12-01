@@ -18,6 +18,7 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   const page = overlay.page
   const button = page.locator('[data-filter-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
+  await expect(page.locator('[data-filter-noapp-info]')).toBeVisible()
   await overlay.snap('no-app copy button')
   await button.click()
   const file = path.join(folder, 'Loot filter (no app).filter')
@@ -82,6 +83,7 @@ test('PoE 2: No-app copy writes NeverSink one looser with your changes', async (
   const page = overlay.page
   const button = page.locator('[data-loot2-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
+  await expect(page.locator('[data-loot2-noapp-info]')).toBeVisible()
   await button.click()
   // In the game's filter folder, under the fake Documents.
   const find = (): string | null => {

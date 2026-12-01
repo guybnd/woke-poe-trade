@@ -75,7 +75,8 @@
       <template v-else>
         <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
         <WButton size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value || store.loading.value" data-loot2-noapp
-          title="A copy one Strictness looser, in a file of its own, to play on without woke running. Your woke filter stays as it is." @click="exportNoApp">No-app copy</WButton>
+          title="Save a copy one Strictness looser" @click="exportNoApp">No-app copy</WButton>
+        <WInfo :text="NO_APP_HELP" data-loot2-noapp-info />
       </template>
       <WButton v-if="store.pendingReload.value && !store.newFile.value" size="sm" variant="ghost" icon="fas fa-sync" @click="store.reloadInGame()">Reload in game</WButton>
       <WButton size="sm" variant="primary" :disabled="!store.doc.value || store.saving.value || (!store.dirty.value && state.savedSig != null)" data-loot2-save @click="saveAndReload">
@@ -87,7 +88,7 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { WBanner, WButton, WEmpty, WIcon, WPanel, WSegmented, WSelect, WSkeleton } from '../../ui'
+import { WBanner, WButton, WEmpty, WIcon, WInfo, WPanel, WSegmented, WSelect, WSkeleton } from '../../ui'
 import Loot2Section from './Loot2Section.vue'
 import Loot2StrictMaps from './Loot2StrictMaps.vue'
 import Loot2OwnRules from './Loot2OwnRules.vue'
@@ -114,6 +115,10 @@ const stem = (n: string) => n.replace(/\.filter$/i, '')
 
 // The no-app copy (../noapp.ts): the footer says what it wrote, with Use it
 // now, for a little while.
+// The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
+const NO_APP_HELP = `A backup filter for when woke isn't running, saved beside your woke filter, which stays as it is.
+- NeverSink one Strictness looser, with your changes and build rules.
+- Pick it in the game's item filter list.`
 const noAppDone = shallowRef<{ name: string, level: number, created: boolean } | null>(null)
 let noAppTimer: ReturnType<typeof setTimeout> | undefined
 async function exportNoApp () {
