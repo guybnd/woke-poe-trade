@@ -48,7 +48,9 @@ Uber and Uber plus for the high end. `now` marks an open question: where the
 filter shows it today, when that isn't `show` yet (`why` says what's
 wanted). `renderer/test/woke/filter-strictness-corpus.test.ts` builds a fresh
 profile at each level and checks each shows exactly what's labelled for it,
-and fewer than the level before.
+and fewer than the level before. `ns` is NeverSink's own filter's strictest
+level for the item (the gzipped NeverSink files in `testing/fixtures/filters/neversink`,
+its prices baked in): a yardstick written by GEN and ACCEPT, never checked.
 
 ```
 cd renderer

@@ -47,6 +47,7 @@ import type { FakeHost } from '../helpers/filter-host'
 import { DROPS_DIR, dropFacts, dropLabel, fixedPrices, loadDrops } from '../helpers/drop-corpus'
 import type { Drop, SourceItem } from '../helpers/drop-corpus'
 import { campaignDrops, recommend } from '../helpers/campaign-drops'
+import { neverSink, LEVELS as NS_LEVELS } from '../helpers/neversink'
 
 const sent = vi.hoisted(() => ({ host: null as FakeHost | null }))
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (name: string, args: Record<string, unknown>) => sent.host!.request(name, args) }))
@@ -67,6 +68,10 @@ interface LevelItem {
   show: number
   now?: number
   why?: string
+  // NeverSink's own filter (testing/fixtures/filters/neversink, its prices
+  // baked in): the strictest of its levels the item shows at, for comparing
+  // (Guy 2026-12-02). Written by GEN and ACCEPT, not checked.
+  ns?: number
 }
 
 const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
@@ -132,6 +137,16 @@ function run (items: Array<{ drop: Drop, area: number }>): boolean[][] {
   })
 }
 
+// NeverSink's level per item (no assertions: it's the yardstick).
+function nsLevels (items: Array<{ drop: Drop, area: number }>): number[] {
+  const docs = NS_LEVELS.map(l => settleDoc(parseFilter(neverSink(l))))
+  return items.map(({ drop, area }) => {
+    const facts = dropFacts(drop, area)
+    if (facts.identified === false && (facts.rarity === 'Rare' || facts.rarity === 'Magic') && facts.unidentifiedItemTier == null) facts.unidentifiedItemTier = 1
+    return shownAt(docs.map(doc => matchItem(doc, facts, { brief: true }).visibility !== 'Hide'))
+  })
+}
+
 const asDrop = (it: LevelItem, corpus: Drop[]): { drop: Drop, area: number } =>
   it.corpus != null ? { drop: corpus[it.corpus], area: 83 } : { drop: { item: it.item, stack: it.stack, expect: 'Hidden' }, area: it.area! }
 
@@ -142,13 +157,15 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
     const corpus = loadDrops()
     if (process.env.WOKE_LEVELS_GEN === '1') {
       const camp = campaignDrops()
-      const rows = run([...corpus.map(drop => ({ drop, area: 83 })), ...camp.map(c => ({ drop: { item: c.item, stack: c.stack, expect: 'Hidden' as const }, area: c.area }))])
+      const all = [...corpus.map(drop => ({ drop, area: 83 })), ...camp.map(c => ({ drop: { item: c.item, stack: c.stack, expect: 'Hidden' as const }, area: c.area }))]
+      const rows = run(all)
+      const ns = nsLevels(all)
       write([
-        ...corpus.map((d, i) => ({ corpus: i, group: corpusGroup(dropFacts(d)), show: shownAt(rows[i]) })),
+        ...corpus.map((d, i) => ({ corpus: i, group: corpusGroup(dropFacts(d)), show: shownAt(rows[i]), ns: ns[i] })),
         ...camp.map((c, i) => {
           const now = shownAt(rows[corpus.length + i])
           const r = recommend(c.group, c.area, now)
-          return { item: c.item, area: c.area, ...(c.stack ? { stack: c.stack } : {}), group: c.group, show: r.show, ...(r.show !== now ? { now, why: r.why } : {}) }
+          return { item: c.item, area: c.area, ...(c.stack ? { stack: c.stack } : {}), group: c.group, show: r.show, ...(r.show !== now ? { now, why: r.why } : {}), ns: ns[corpus.length + i] }
         })
       ])
       return
@@ -159,7 +176,8 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
     const label = (it: LevelItem) => `${dropLabel(asDrop(it, corpus).drop)}${it.area != null ? ` at area ${it.area}` : ''}`
     if (process.env.WOKE_LEVELS_ACCEPT === '1') {
       // `show` stays what's wanted: only `now` follows the filter.
-      write(items.map((it, i) => {
+      const ns = nsLevels(items.map(it => asDrop(it, corpus)))
+      write(items.map((it, i) => ({ ...it, ns: ns[i] })).map((it, i) => {
         const got = shownAt(rows[i])
         if (it.now == null) return { ...it, show: got }
         const rest: LevelItem = { ...it, now: got }
