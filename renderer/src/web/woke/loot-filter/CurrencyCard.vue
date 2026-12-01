@@ -128,7 +128,7 @@ import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
 import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
+import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
@@ -219,7 +219,7 @@ const ALL_HELP = computed(() => pileStep.value !== 0
 const cfg = computed(() => props.config.presets.currency)
 // Kinds the levelling floor covers (levelling.ts): the main currency compile.
 const LV_KINDS = new Set(['currency', 'fragments', 'cards'])
-const eff = computed(() => scaled(cfg.value, props.store.doc.value?.strictness ?? null))
+const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 // The item as the filter lists it, with poe.ninja's price (none of yours).
 const raw = computed<CurrencyItem | null>(() => {
   if (props.row) return props.row
@@ -316,7 +316,7 @@ function setAt (v: string) {
   else put({ step: undefined, supply: 1, priced: undefined })
 }
 const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null, null, null, null, null])
-const off = computed(() => it.value ? offSteps(it.value, cfg.value) : [])
+const off = computed(() => it.value ? offSteps(it.value, eff.value) : [])
 // The pile the card follows (Guy's U1, 2026-11-30): the filter judges the
 // pile, so the one you hovered; 12 | 1 swaps to one of it. The other is a
 // faint needle.
@@ -543,7 +543,7 @@ const secCustom = computed(() => {
 const itemCustom = computed(() => Object.keys(edit.value).length > 0)
 const biasTip = computed(() => `Price bias: ${level.value === 'item' ? it.value?.name : `every item in ${catName.value}`} counts at ${livePct.value}% of its price${livePct.value === 100 ? '' : ' (Custom)'}. Drag the needle to change it`)
 // The answer: where it lands. Why is the line under the ruler.
-const isFaint = computed(() => !!it.value && faintOn(cfg.value, props.store.doc.value?.strictness ?? null) && !forcedHidden(it.value, cfg.value))
+const isFaint = computed(() => !!it.value && faintOn(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null) && !forcedHidden(it.value, cfg.value))
 const secHides = computed(() => secMode.value === 'off' && stacks.value.every(k => k == null))
 // A normal map row (Guy's P1): it follows the Maps slider.
 const normalMap = computed(() => it.value?.cat === NORMAL_MAP_CAT)
@@ -577,6 +577,7 @@ const whyLine = computed(() => {
   if (fixed.value != null) return s ? `Set step: ${CSTEP_NAMES[s]} (no price can judge it)` : ''
   if (edit.value.step != null) return s ? `Set to ${CSTEP_NAMES[s]}` : ''
   const w = `Counts ${chaosText(liveWorth.value)}${[biased.value ? 'bias' : '', cut.value < 1 ? `${it.value?.size} size cut` : ''].filter(Boolean).map((x, n) => n ? ` and ${x}` : ` with ${x}`).join('')}`
+  if (s !== 0 && (rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value))) && startShows(i, eff.value)) return `League start: at least ${CSTEP_NAMES[s]}`
   if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}` : `${w} → ${CSTEP_NAMES[s]}`
   const p = pileStep.value
   if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${offWho.value} turns off`

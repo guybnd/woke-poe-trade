@@ -116,6 +116,11 @@ export interface CurrencySettings {
   estLine?: number
   // Worked out by scaled(); never saved: the strictness level in force.
   level?: number
+  // League start mode in force (league-start.ts); never saved: the
+  // strictest level allowed, and every currency and fragment shows.
+  start?: number
+  // The league you turned league start mode off in.
+  startOff?: string
   // 1: Strictness sets a min price per inventory slot and the step prices
   // stay where you put them (Guy's pick F1, 2026-11-29). 0: saved before,
   // when every step price moved ×1.25 a level; the store moves it once
@@ -240,6 +245,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
     ...(c?.goldSound === false ? { goldSound: false as const } : {}),
+    ...(typeof c?.startOff === 'string' && c.startOff.length <= 100 ? { startOff: c.startOff } : {}),
     // Saved before per slot: only a line, steps or rulers of your own need
     // moving (at the filter's level, by the store); the defaults just follow.
     slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,
