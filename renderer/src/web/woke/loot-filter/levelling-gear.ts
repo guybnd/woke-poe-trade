@@ -16,6 +16,7 @@ import { WEAPON_CLASSES } from './build-rules'
 import { allGearBases, baseInfo } from './gear-bases'
 import { lvConds, lvGate } from './levelling'
 import { baseRankTable } from './base-ranks'
+import { LEVEL_NAMES } from './strictness'
 
 export const LV_GEAR_TYPE = 'woke->levelling'
 
@@ -199,7 +200,15 @@ function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | n
 }
 
 // Rules for gear below maps, highest first; empty when the layer is off.
-export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null): FilterBlock[] {
+// The strictest level each levelling gear step still shows at (Guy's chart
+// comments on the strictness test, 2026-12-02: "what does a player who wants
+// to see less junk do during the campaign"): Small (old and big rares,
+// off-build pieces, small R-G-B) through Regular, Normal (recent rares,
+// weapons and armour on a new base, jewellery, 3-links) through Semi-strict,
+// Decent (4-links, movement speed boots) through Strict, 5- and 6-links always.
+export const LV_STEP_UNTIL: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 }
+
+export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, level: number | null = null): FilterBlock[] {
   const lv = lvConds(cfg)
   if (!lv) return []
   const until = (to: number) => lvConds(cfg, to)
@@ -215,8 +224,41 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   }
   const t = lvTemplate(cfg, weapons, build)
   const out: FilterBlock[] = []
+  const put = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
+    // Soft hides almost nothing (Guy 2026-12-02): what levelling hides shows Small.
+    if (conds && step === 0 && level === 0) out.push(gearBlock(1, conds, `${note} (shown at Soft)`, rgb))
+    else if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
+  }
+  // Gear past its step's level hides (flasks keep their steps), but not
+  // exotic or enshrouded bases or influenced items: the rules below judge those.
+  // Worked out only when something hides: before the item data loads,
+  // reading every base would leave baseInfo remembering them as unknown.
+  let spared: string[] | null = null
+  const spareConds = (conds: FilterCondition[]): FilterCondition[] => {
+    if (!spared) {
+      const special = baseRankTable()
+      // Enshrouded bases (special-gear.ts's list).
+      const all = [...special.x1, ...special.x2, 'Enshrouded Body Armour', 'Enshrouded Boots', 'Enshrouded Gloves', 'Enshrouded Helmet', 'Enshrouded Quiver', 'Enshrouded Shield']
+      // `BaseType !=` is a substring test: a name inside other bases' names
+      // ("Ring") would spare every ring, so it's left out.
+      const plainBases = allGearBases()
+      spared = all.filter(n => !plainBases.some(b => b !== n && b.includes(n)))
+    }
+    // Only the names this block could take (its classes, bases that drop by
+    // its last area level): the list goes on every hidden block.
+    const classes = conds.find(x => x.key === 'Class')?.values
+    const upTo = Number(conds.find(x => x.key === 'AreaLevel' && x.op === '<=')?.values[0] ?? 67)
+    const names = spared.filter(n => {
+      const i = baseInfo(n)
+      return (!classes || (i.cls != null && classes.includes(i.cls))) && (i.dropLevel ?? 0) <= upTo
+    })
+    // Fractured, synthesised and mirrored items and influenced ones: the
+    // rules below judge them.
+    return [...(names.length ? [cond('BaseType', '!=', names)] : []), cond('HasInfluence', '', ['None']), cond('FracturedItem', '', ['False']), cond('SynthesisedItem', '', ['False']), cond('Mirrored', '', ['False'])]
+  }
   const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
-    if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
+    if (step > 0 && level != null && level > (LV_STEP_UNTIL[step] ?? 6)) put(conds && [...conds, ...spareConds(conds)], 0, `${note} (hidden past ${LEVEL_NAMES[LV_STEP_UNTIL[step] ?? 6]})`, rgb)
+    else put(conds, step, note, rgb, actions)
   }
   const byRarity = (conds: FilterCondition[] | null, rarities: string[], step: CStep, note: string, extra: FilterCondition[]) => {
     for (const r of rarities) push(conds && [...conds, cond('Rarity', '', [r]), ...extra], step, note, RARITY_RGB[r])
@@ -224,7 +266,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const gear = ['Normal', 'Magic', 'Rare']
   const plain = ['Normal', 'Magic']
 
-  flaskBlocks(cfg, push, from)
+  flaskBlocks(cfg, put, from)
 
   // Links: 5- and 6-links always, 4-links until maps, 3-links until Act 3.
   // Your build's colours are louder on the Build tab.

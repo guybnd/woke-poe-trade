@@ -33,6 +33,8 @@ const lookup: PriceLookup = (_g, base) => PRICES[base] != null ? { chaos: PRICES
 const on = (f?: (c: CurrencySettings) => void): CurrencySettings => {
   const c = defaultCurrency()
   c.on = true
+  // Price rules alone: no keep-every-currency floor (strictness test picks).
+  c.keep = -1
   c.line = 1
   f?.(c)
   return c
@@ -41,7 +43,7 @@ const pile = (name: string, stackSize: number, areaLevel: number): ItemFacts => 
   name, baseType: name, itemClass: 'Stackable Currency', stackSize, areaLevel, influences: [], explicitModNames: []
 })
 const unique = (baseType: string, areaLevel: number): ItemFacts => ({
-  name: baseType, baseType, itemClass: 'Body Armours', rarity: 'Unique', areaLevel, influences: [], explicitModNames: []
+  name: baseType, baseType, itemClass: 'Body Armours', rarity: 'Unique', areaLevel, influences: [], explicitModNames: [], foulborn: false
 } as ItemFacts)
 const step = (doc: ReturnType<typeof parseFilter>, f: ItemFacts) => {
   const m = matchItem(doc, f)

@@ -44,3 +44,17 @@ export function extraFilters (): Array<{ name: string, text: string }> {
   walk(root)
   return out
 }
+
+// The newest NeverSink release (8.21.2, testing/fixtures/filters/neversink-latest):
+// the yardstick the strictness corpus compares with (Guy 2026-12-02: "use
+// NeverSink's up to date models"). Refresh the files when NeverSink releases.
+const LATEST = path.join(FIXTURES, 'filters/neversink-latest')
+export function neverSinkLatest (level: Level): string {
+  const key = `latest:${level}`
+  let text = cache.get(key)
+  if (text == null) {
+    text = zlib.gunzipSync(fs.readFileSync(path.join(LATEST, `${level}.filter.gz`))).toString('utf8')
+    cache.set(key, text)
+  }
+  return text
+}

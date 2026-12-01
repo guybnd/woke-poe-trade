@@ -17,7 +17,7 @@ import { loadGameData } from '../helpers/game-data'
 beforeAll(async () => { await loadGameData(); await loadOwnTables() }, 60000)
 
 const lookup: PriceLookup = (_g, base) => ({ 'Divine Orb': 160, 'Chaos Orb': 1 } as Record<string, number>)[base] != null ? { chaos: ({ 'Divine Orb': 160, 'Chaos Orb': 1 } as Record<string, number>)[base], thin: false } : null
-const item = (f: Partial<ItemFacts>): ItemFacts => ({ name: f.baseType ?? '', areaLevel: 83, influences: [], explicitModNames: [], corrupted: false, ...f } as ItemFacts)
+const item = (f: Partial<ItemFacts>): ItemFacts => ({ name: f.baseType ?? '', areaLevel: 83, influences: [], explicitModNames: [], corrupted: false, foulborn: false, fractured: false, synthesised: false, mirrored: false, ...f } as ItemFacts)
 
 function compose (ownBase: boolean, catMode: Record<string, number> = {}) {
   const p = defaultPresets()
@@ -81,9 +81,13 @@ describe('our own filter skeleton', () => {
     const oldSword = at({ baseType: 'Rusted Sword', dropLevel: 1, itemClass: 'One Hand Swords', rarity: 'Normal' })
     expect(oldSword.visibility).toBe('Hide')
     const newSword = at({ baseType: 'Footman Sword', dropLevel: 40, itemClass: 'One Hand Swords', rarity: 'Normal' })
-    expect([newSword.final?.block.type, newSword.visibility]).toEqual(['woke->levelling', 'Show'])
+    // At Strict a white weapon on a new base hides too: levelling gear's
+    // Normal step shows through Semi-strict (Guy 2026-12-02).
+    expect([newSword.final?.block.type, newSword.visibility]).toEqual(['woke->levelling', 'Hide'])
+    // A rare on an old base is levelling's Small step: shown through Regular,
+    // hidden at Strict (Guy 2026-12-02).
     const rare = at({ baseType: 'Iron Hat', dropLevel: 1, itemClass: 'Helmets', rarity: 'Rare', identified: false })
-    expect(rare.visibility).toBe('Show')
+    expect(rare.visibility).toBe('Hide')
     expect(rare.final?.block.tier).not.toBe('unknown')
     const oldFlask = at({ baseType: 'Small Life Flask', dropLevel: 1, itemClass: 'Life Flasks', rarity: 'Magic', quality: 0 })
     expect(oldFlask.visibility).toBe('Hide')

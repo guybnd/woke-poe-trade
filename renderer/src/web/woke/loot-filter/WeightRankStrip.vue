@@ -36,7 +36,7 @@ const props = defineProps<{
 
 const w = computed(() => props.config.presets.weights)
 // The line where Strictness puts it (Guy's A, 2026-11-29).
-const wl = computed(() => withLine(w.value, props.store.lineLevel.value))
+const wl = computed(() => ({ ...withLine(w.value, props.store.lineLevel.value), level: props.store.lineLevel.value }))
 const got = computed(() => weightRow(props.store, props.config, props.facts))
 const up = computed(() => got.value ? rankStep(got.value.row.rank, -1) : null)
 const down = computed(() => got.value ? rankStep(got.value.row.rank, 1) : null)
