@@ -33,6 +33,9 @@
 //   wiki        uniques.json, item-text.json, bosses.json from poe2wiki.net
 //   modtiers    mod-tiers.json from poe2db
 //   waystone    waystone-mods.json from poe2db
+//   maps        maps.json (endgame maps and their bosses) from poe2db
+//   corruption  corruption.json and base-drops.json from RePoE's mods and base items
+//   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from RePoE
 //   trials      trials.json from poe2db
 //   expedition  expedition-mods.json from poe2db
 //   ninja       poe.ninja's live PoE 2 replies against the fixtures' shapes (writes nothing)
@@ -185,7 +188,7 @@ const STEPS = [
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs') } },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
   { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-corruption.mjs'); node('scripts/build-poe2-base-drops.mjs') } },
-  { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { node('scripts/build-poe2-gem-levels.mjs') } },
+  { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs') } },
   { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs') } },
   { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs') } },
   { id: 'ninja', files: [], run: (notes, problems) => ninjaCheck(notes, problems) },
