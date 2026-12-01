@@ -50,6 +50,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T01:34:14.607Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy's picks read: all A, extras B → built in PR
+      https://github.com/guybnd/woke-poe-trade/pull/1310
+    date: '2026-12-01T02:03:13.136Z'
+    selfAttested: true
+    id: c-2026-12-01t02-03-13-136z
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1296'
