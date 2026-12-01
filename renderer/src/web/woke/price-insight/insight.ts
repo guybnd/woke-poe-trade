@@ -2,6 +2,7 @@
 // price range, and a suggested list price. Pure functions, no Vue or IO, so the
 // rules can be checked in isolation.
 import { median } from '../shared/numbers'
+import { exaltChaos } from '../ui/small-unit'
 
 export interface InsightListing {
   id: string
@@ -269,8 +270,11 @@ export function buildInsight (listings: InsightListing[], opts: InsightOptions):
     // Saving a fraction of a chaos on a junk item isn't worth a line.
     // Measured from the floor: a fresh bargain can pull the fair price down to itself.
     if (floor - cheapest.chaos >= SNIPE_MIN_SAVING) {
-      const shown = cheapest.chaos < 0.1 ? 'under 0.1' : cheapest.chaos < 10 ? Math.round(cheapest.chaos * 10) / 10 : Math.round(cheapest.chaos)
-      signals.push({ kind: 'snipe', text: `An instant buyout at ${shown}c sits far under the rest, so it may be worth buying` })
+      // In the small unit: chaos, or exalts in PoE 2 (exaltChaos is set only there).
+      const ex = exaltChaos.value
+      const each = ex ? cheapest.chaos / ex : cheapest.chaos
+      const shown = each < 0.1 ? 'under 0.1' : each < 10 ? Math.round(each * 10) / 10 : Math.round(each)
+      signals.push({ kind: 'snipe', text: `An instant buyout at ${shown}${ex ? ' ex' : 'c'} sits far under the rest, so it may be worth buying` })
     }
   }
 
@@ -385,20 +389,23 @@ function fixRisk (kept: KeptRow[], dropped: Map<string, DropReason>, listings: I
   return { risk, signals }
 }
 
-export interface NotePrice { amount: number, currency: 'chaos' | 'divine' }
+export interface NotePrice { amount: number, currency: 'chaos' | 'divine' | 'exalted' }
 
-/** Rounds a chaos value to a price a player would type, in chaos or divines. */
-export function notePrice (chaos: number, divine: number | undefined): NotePrice {
+/** Rounds a chaos value to a price a player would type, in chaos or divines.
+ *  PoE 2 (`exalt` set) writes the small price in exalts: the game's note word
+ *  for an Exalted Orb is "exalted" (~b/o 120 exalted). */
+export function notePrice (chaos: number, divine: number | undefined, exalt = exaltChaos.value): NotePrice {
   if (divine && chaos >= divine) {
     const div = chaos / divine
     const amount = div >= 20 ? Math.floor(div) : Math.floor(div * 10) / 10
     return { amount: Math.max(amount, 1), currency: 'divine' }
   }
+  const n = exalt ? chaos / exalt : chaos
   let amount: number
-  if (chaos >= 100) amount = Math.floor(chaos / 5) * 5
-  else if (chaos >= 2) amount = Math.floor(chaos)
+  if (n >= 100) amount = Math.floor(n / 5) * 5
+  else if (n >= 2) amount = Math.floor(n)
   else amount = 1
-  return { amount, currency: 'chaos' }
+  return { amount, currency: exalt ? 'exalted' : 'chaos' }
 }
 
 export function noteText (p: NotePrice): string {
