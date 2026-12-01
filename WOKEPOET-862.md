@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-862
 title: PoE 2 tests for untested tools + shared price check
-status: In Progress
+status: Done
 priority: Medium
 effort: None
 assignee: unassigned
@@ -25,5 +25,37 @@ history:
       2, PoE 2 listing currencies valued). Review done, fixes applied; CI
       running.
     id: a-2026-12-01t14-27-21-906z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T14:34:34.125Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t14-34-34-125z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1358: PoE 2 tests on real data (two of Guy's Client.txt
+      nights, every PoE 2 fixture item vs trade2 stat/item lists, a live trade2
+      fetch, Megalomaniac vs trade2 options, Claude link trade search on trade2)
+      and fixes: PoE 2 boss arenas are fights in the zone kind, Item info's
+      waystone/uncut gem links + Craft of Exile only for craftable classes, PoE
+      2 listings in transmute/aug/chance/greater/perfect orbs valued. Open for
+      Guy: logbook time reads as a break in Session story; PoE 2 online bulk
+      exchange nearly empty.
+    date: '2026-12-01T14:34:34.549Z'
+    completionComment: true
+    id: c-2026-12-01t14-34-34-549z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-01T14:34:34.549Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T14:34:37.177Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1358'
+needsAction: null
+reviewState: null
 ---
 Overnight project (pick page VKhLvZkvJZ9LaFaumQh6Y6, choice/tests). Add PoE 2 tests (unit + fake-game game:'poe2') for drop counter, boss runs, session story, death recap, Megalomaniac, item lookup, Claude link, and PoE 2 coverage of TradeListing, TradeBulk, FilterModifier, InstantNinjaCard, PriceCheckWindow. Real PoE 2 items/Client.txt lines. Fix bugs found. Never raise CI budgets.
