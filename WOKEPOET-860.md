@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -31,6 +31,14 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-01T09:59:59.860Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T10:02:27.493Z'
+    comment: >-
+      Pick page (show/cap/scope/end):
+      https://claude.ai/artifact/V2GnPnCF9T9whBz8hBneZW — building the A picks
+      meanwhile on branch league-start-mode.
+    id: a-2026-12-01t10-02-27-493z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
