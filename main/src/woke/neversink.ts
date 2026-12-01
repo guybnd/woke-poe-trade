@@ -1,29 +1,18 @@
-// NeverSink's PoE 1 filter straight from GitHub (download and cache code in
-// neversink-source.ts, shared with PoE 2), plus the game's own filter setting.
+// What's left of NeverSink's PoE 1 filter in the app (retired for good,
+// WOKEPOET-764): the strictness level names and version helpers the PoE 2
+// filter shares, and what the game says about the filter it loaded.
 import { promises as fs } from 'fs'
 import ini from 'ini'
-import { neverSinkSource } from './neversink-source'
 
-export { LEVELS, versionOf, compareVersions } from './neversink-source'
+export const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
 
-// Styles as NeverSink names their folders; '' is the default look.
-export const STYLES = ['', 'ABYSS', 'ALLOY', 'AZURITE', 'COBALT', 'CRIMSON', 'ELDER', 'GAIA', 'LUNARIS', 'NECROS', 'PURPLE', 'TABULA RASA', 'VAAL', 'VELVET', 'WOW']
+export function versionOf (text: string): string | null {
+  return /^#\s*VERSION:\s*(\S+)/m.exec(text.slice(0, 4096))?.[1] ?? null
+}
 
-const source = neverSinkSource({
-  repo: 'NeverSinkDev/NeverSink-Filter',
-  fallbackRef: 'master',
-  fileStem: "NeverSink's filter",
-  styles: STYLES,
-  cacheDir: 'neversink',
-  changelogMark: v => `VERSION ${v}`,
-  label: "NeverSink's filter"
-})
-
-export const latestNeverSink = source.latest
-export const downloadNeverSink = source.download
-export const readNeverSink = source.read
-export const cachedNeverSink = source.cached
-export const pruneNeverSink = source.prune
+export function compareVersions (a: string, b: string): number {
+  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
+}
 
 // item_filter_loaded_successfully holds the name of the filter that loaded,
 // not true or false (older games wrote true/false).

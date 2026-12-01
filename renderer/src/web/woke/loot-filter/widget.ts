@@ -235,10 +235,9 @@ export function seedLootFilterWidget (wmId: number, taken: string[] = []): LootF
   return w
 }
 
-// Strictness levels, their hotkeys and the ladder work on our own filter and
-// on NeverSink from GitHub; only the latter downloads anything.
+// Strictness levels, their hotkeys and the ladder work on our own filter (a
+// filter still on NeverSink from GitHub moves onto it when it loads).
 export const levelsOn = (w: { neversink?: { on?: boolean }, ownBase?: boolean }): boolean => w.ownBase === true || w.neversink?.on === true
-export const nsDownload = (w: { neversink?: { on?: boolean }, ownBase?: boolean }): boolean => w.ownBase !== true && w.neversink?.on === true
 
 // Once per config (Config.ts, woke.lootOnByDefault): the Loot and Equipment tabs go on for
 // the profile in use and every stored one, as NeverSink's tab is retired.

@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { parseBuild, summarize } from '../../../../main/src/woke/pob-parse'
-import { findImport, poe2CharacterDiff, sha1Hex } from '@/web/woke/pob-builds/poe2/character'
+import { findImport, poe2CharacterDiff, poe2Defences, sha1Hex } from '@/web/woke/pob-builds/poe2/character'
 import { gearDiff } from '@/web/woke/pob-builds/character'
 import type { PobBuildEntry } from '@/web/woke/pob-builds/widget'
 
@@ -68,5 +68,19 @@ describe('gear compare', () => {
   it('counts the same magic item as a match', () => {
     const flask = { name: 'Seething Ultimate Life Flask of the Brewer', base: '', rarity: 'MAGIC' } as never
     expect(gearDiff([{ slot: 'Flask 1', item: flask }], [{ slot: 'Flask 1', item: { ...(flask as object) } as never }])[0].state).toBe('match')
+  })
+})
+
+describe('PoE 2 resists and attributes', () => {
+  const stats = (o: Record<string, number>) => `<PathOfBuilding2><Build level="90">${Object.entries(o).map(([k, v]) => `<PlayerStat stat="${k}" value="${v}"/>`).join('')}</Build></PathOfBuilding2>`
+  it("reads PoB's numbers for you and the build, and what the build needs that you lack", () => {
+    const mine = parseBuild(stats({ FireResist: 75, FireResistOverCap: 12, ColdResist: 60, LightningResist: 75, ChaosResist: 10, Str: 50, Dex: 80, Int: 140 }))
+    const plan = parseBuild(stats({ FireResist: 75, ColdResist: 75, LightningResist: 75, ChaosResist: 20, Str: 60, Dex: 80, Int: 160, ReqStr: 55, ReqDex: 40, ReqInt: 150 }))
+    const d = poe2Defences({ name: '', entry: { relPath: 'a.xml', mtime: 1 } as PobBuildEntry, details: mine }, plan)!
+    expect(d.now.res).toEqual({ Fire: 75, Cold: 60, Lightning: 75, Chaos: 10 })
+    expect(d.now.over.Fire).toBe(12)
+    expect(d.withBuild?.attr).toEqual({ Str: 60, Dex: 80, Int: 160 })
+    expect(d.needs).toEqual([{ attr: 'Strength', need: 55, have: 50 }, { attr: 'Intelligence', need: 150, have: 140 }])
+    expect(poe2Defences({ name: '', entry: { relPath: 'a.xml', mtime: 1 } as PobBuildEntry, details: parseBuild(stats({})) }, plan)).toBeNull()
   })
 })
