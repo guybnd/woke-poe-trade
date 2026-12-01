@@ -75,12 +75,11 @@ describe('remnant mods', () => {
     // Each mod has its own key (two share the first line).
     expect(new Set(data.remnant.map(remnantKey)).size).toBe(data.remnant.length)
     expect(new Set(data.island.map(m => m.lines[0])).size).toBe(data.island.length)
-    // Every default rating names a real mod.
-    const keys = new Set(data.remnant.map(remnantKey))
-    for (const k of Object.keys(defaultRemnantRatings())) expect(keys.has(k), k).toBe(true)
+    // A fresh profile rates none (Guy's pick B): the player marks them.
+    expect(defaultRemnantRatings()).toEqual({})
   })
 
-  it('an older config gets the Expedition ratings', () => {
+  it('an older config gets an empty set of Expedition ratings', () => {
     const owner = { poe2: { waystone: { ratings: {}, highlight: 'good', autoTrim: true, mins: {} }, tablet: { ratings: {}, highlight: 'good', autoTrim: true, type: null }, tab: 'expedition', regexText: { waystone: '', tablet: '' } } } as never
     const s = poe2State(owner)
     expect(s.expedition.ratings).toEqual(defaultRemnantRatings())

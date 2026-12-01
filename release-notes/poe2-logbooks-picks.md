@@ -1,0 +1,1 @@
+- PoE 2: on a fresh profile, Map mods' Expedition tab starts with no remnant mods rated; mark the ones your build can't take. Ratings you already have stay.
