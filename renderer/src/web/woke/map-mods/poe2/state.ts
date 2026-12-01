@@ -23,6 +23,8 @@ export interface Poe2MapModsState {
   tablet: Poe2TabState & { type: string | null }
   juice: { goal: string }
   tab: Poe2Tab
+  // The last Waystones/Tablets tab: Juice keeps its search for the paste hotkey.
+  kind: Poe2ModKind
   regexText: { waystone: string, tablet: string }
 }
 
@@ -32,6 +34,7 @@ export function defaultPoe2State (): Poe2MapModsState {
     tablet: { ratings: {}, highlight: 'good', autoTrim: true, type: null },
     juice: { goal: 'rarity' },
     tab: 'waystone',
+    kind: 'waystone',
     regexText: { waystone: '', tablet: '' }
   }
 }
@@ -46,6 +49,8 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
   if (!s.juice || typeof s.juice.goal !== 'string') s.juice = d.juice
   if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'juice') s.tab = 'waystone'
+  // Older configs: the saved tab when it's a mod tab, else waystones.
+  if (s.kind !== 'waystone' && s.kind !== 'tablet') s.kind = s.tab === 'tablet' ? 'tablet' : 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }
