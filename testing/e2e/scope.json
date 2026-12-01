@@ -512,7 +512,6 @@
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
-<<<<<<< HEAD
   "poe2-price-exchange.spec.ts": [
    "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
    "renderer/src/web/woke/search/poe2/exchange-read.ts",
@@ -523,10 +522,6 @@
   "poe2-search-exchange.spec.ts": [
    "renderer/src/web/woke/search/poe2/exchange.ts",
    "renderer/src/web/woke/search/poe2/exchange-read.ts",
-=======
-  "poe2-search-exchange.spec.ts": [
-   "renderer/src/web/woke/search/poe2/exchange.ts",
->>>>>>> origin/master
    "renderer/src/web/woke/search/poe2/exchange-flips.ts"
   ],
   "regex-tree.spec.ts": [
