@@ -33,6 +33,15 @@ history:
       price check, loot filter, Client.txt tools, map mods/logbooks,
       PoB/trades/settings/Claude link.
     id: a-2026-12-01t13-45-46-090z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T14:10:47.656Z'
+    comment: >-
+      Hunt done (5 areas). Pick page for 9 design calls:
+      https://claude.ai/artifact/CF1Uiw6MjRQvg8R43JYhWM . Bug list:
+      E:\Git\woke\scratch\poe2-bug-hunt\bug-list.md. Fixers on price check, loot
+      filter, map mods running.
+    id: a-2026-12-01t14-10-47-656z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
