@@ -23,5 +23,12 @@ history:
       (6 picks). Building recommended: map cards, essences by mod, corruption
       enchants, waystone presets, PoE 2 examples.
     id: a-2026-12-01t13-49-22-045z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T14:51:50.002Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1361 open; review fixes
+      in; waiting on CI.
+    id: a-2026-12-01t14-51-50-002z
 ---
 Inventory every info source PoE 1 Ctrl+Space uses, mark PoE 2 relevance/have/missing, import missing data (poe2db, RePoE poe2, poe.ninja), wire into PoE 2 providers. Thread: Ctrl+Space parity overnight. Worktree wt\poe2-cs-parity.
