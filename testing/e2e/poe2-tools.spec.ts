@@ -292,7 +292,7 @@ test('New item search: a PoE 2 unique the data doesn\'t know is searched by name
   expect(new URL((await opened())[0]).pathname).toBe(`/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
 })
 
-test('Claude link: in PoE 2 it offers PoE 2's tools, its league and the last PoE 2 item', async ({ overlay, fakeApp }) => {
+test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last PoE 2 item', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   // An item copied in game first: the last item Claude reads.
