@@ -105,7 +105,8 @@ export function migratePobWidget (w: PobBuildsWidget) {
 export type PobStats = Partial<Record<
   'FullDPS' | 'CombinedDPS' | 'TotalDPS' | 'TotalDotDPS' | 'MinionTotalDPS' | 'Life' | 'EnergyShield' | 'Mana' | 'TotalEHP' |
   'FireResist' | 'ColdResist' | 'LightningResist' | 'ChaosResist' |
-  'FireResistOverCap' | 'ColdResistOverCap' | 'LightningResistOverCap' | 'ChaosResistOverCap', number>>
+  'FireResistOverCap' | 'ColdResistOverCap' | 'LightningResistOverCap' | 'ChaosResistOverCap' |
+  'Str' | 'Dex' | 'Int' | 'ReqStr' | 'ReqDex' | 'ReqInt', number>>
 
 export interface PobBuildEntry {
   relPath: string
