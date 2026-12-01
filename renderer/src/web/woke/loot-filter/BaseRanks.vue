@@ -541,7 +541,7 @@ function dropOwnRank (name: string) {
 .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 28px 30px 22px auto; gap: 6px; align-items: center; min-height: 30px; padding: 1px 8px 1px 5px; border-left: 3px solid var(--c, transparent); border-bottom: 1px solid #17130e; cursor: pointer; user-select: none; }
 .row:hover { background: rgb(255 255 255 / 4%); }
 .picked { background: rgb(230 200 138 / 12%) !important; box-shadow: inset 0 0 0 1px var(--w-gold-hi, #e6c98a); }
-.kid > .art { margin-left: 12px; }
+.kid { padding-left: 19px; }
 .kid { background: rgb(200 164 92 / 4%); }
 .fam, .group { grid-template-columns: 30px minmax(0, 1fr) auto; }
 .group { border-left-color: #5a4630; background: linear-gradient(90deg, rgb(200 164 92 / 8%), transparent 60%); }
