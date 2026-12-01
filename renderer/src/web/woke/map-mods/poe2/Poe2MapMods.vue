@@ -78,18 +78,22 @@
 
         <section v-if="tab === 'waystone'" :class="$style.pane" data-testid="poe2-waystone-mins">
           <span class="w-group-label" style="padding: 0;">Rewards</span>
-          <div class="w-dim text-xs">What a waystone must have. The stash search lights up only waystones that meet every minimum<template v-if="config.hotkey">, and the <WKbd :keys="config.hotkey" /> card shows them</template>.</div>
-          <table :class="$style.rw">
-            <tbody>
-              <tr v-for="key in WAYSTONE_MINS" :key="key">
-                <td><RewardIcons :rewards="{ [MIN_REWARD[key]]: null }" />{{ MIN_WORD[key] }}</td>
-                <td>
-                  <WField type="number" :model-value="state.waystone.mins[key] ?? ''" placeholder="–" :suffix="key === 'revives' ? '' : '%'"
-                    :label="MIN_TITLE[key]" :class="$style.min" @update:model-value="setMin(key, $event)" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-if="skipMins" class="w-dim text-xs" data-testid="poe2-mins-skip-note">Minimums apply to Waystones to run, so they are off while the search lights up Waystones to skip.</div>
+          <div v-else class="w-dim text-xs">What a waystone must have. Minimums apply to Waystones to run: the stash search lights up only waystones that meet every one<template v-if="config.hotkey">, and the <WKbd :keys="config.hotkey" /> card shows them</template>.</div>
+          <!-- A disabled fieldset turns every field in it off. -->
+          <fieldset :disabled="skipMins" :class="[$style.minsSet, { [$style.minsOff]: skipMins }]">
+            <table :class="$style.rw">
+              <tbody>
+                <tr v-for="key in WAYSTONE_MINS" :key="key">
+                  <td><RewardIcons :rewards="{ [MIN_REWARD[key]]: null }" />{{ MIN_WORD[key] }}</td>
+                  <td>
+                    <WField type="number" :model-value="state.waystone.mins[key] ?? ''" placeholder="–" :suffix="key === 'revives' ? '' : '%'"
+                      :label="MIN_TITLE[key]" :class="$style.min" @update:model-value="setMin(key, $event)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </fieldset>
         </section>
       </div>
     </div>
@@ -134,6 +138,8 @@ const isKind = (t: Poe2Tab): t is Poe2ModKind => t === 'waystone' || t === 'tabl
 watch(() => state.value.tab, t => { if (isKind(t) && state.value.kind !== t) state.value.kind = t }, { immediate: true })
 const tab = computed<Poe2ModKind>(() => isKind(state.value.tab) ? state.value.tab : state.value.tab === 'planner' ? 'waystone' : state.value.kind)
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
+// The search applies minimums only to Waystones to run (waystoneSearch).
+const skipMins = computed(() => state.value.waystone.highlight === 'bad')
 const ratings = computed(() => tabState.value.ratings)
 
 loadWaystoneData()
@@ -316,4 +322,6 @@ function paste () {
 .rw { width: 100%; border-collapse: collapse; font-size: var(--w-fs-sm); }
 .rw td { padding: 3px 4px; border-top: 1px solid var(--w-line-soft); white-space: nowrap; }
 .min { width: 5rem; }
+.minsSet { border: 0; margin: 0; padding: 0; min-width: 0; }
+.minsOff { opacity: .45; }
 </style>

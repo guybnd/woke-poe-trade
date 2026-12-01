@@ -78,6 +78,12 @@ describe('waystone check', () => {
     expect(r.numbers).toEqual({ rarity: 56, pack: 15, waystones: 125, revives: 0 })
     expect(r.mins.map(m => [m.key, m.met])).toEqual([['rarity', true], ['pack', false]])
     expect(r.verdict).toBe('careful')
+    // Waystones to skip: the search leaves the minimums out, and so does the card.
+    s.waystone.highlight = 'bad'
+    const skip = checkPoe2Item(fixture('RareWaystoneT15Corrupted.txt'), data, s)!
+    expect(skip.mins).toEqual([])
+    expect(skip.numbers).toEqual(r.numbers)
+    expect(skip.verdict).toBe(r.verdict)
   })
 
   it('is not for other items', async () => {
