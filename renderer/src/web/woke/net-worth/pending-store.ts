@@ -10,7 +10,6 @@ import type { PendingDoc } from './pending'
 import type { FaustusRead } from './faustus'
 import { netWorthDocs } from './docs'
 
-
 export const pendingDoc = shallowRef<PendingDoc | null>(null)
 export const pendingReading = shallowRef(false)
 let loadedFor: string | null = null

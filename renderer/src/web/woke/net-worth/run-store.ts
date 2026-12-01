@@ -15,7 +15,6 @@ import { savedRunBoard } from './board-signal'
 import type { StashDiff } from './valuation'
 import { netWorthDocs } from './docs'
 
-
 export const runsDoc = shallowRef<RunsDoc>({ live: null, done: [] })
 // Map instances (enteredAt, leftAt) across the shown run's days.
 // The maps of the run the Runs view shows, with that run's id (a read for
