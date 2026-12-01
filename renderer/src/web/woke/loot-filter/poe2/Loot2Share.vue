@@ -6,9 +6,7 @@
       <div class="flex items-center gap-2">
         <i class="fas fa-share-alt w-dim" aria-hidden="true" />
         <span :class="$style.title">Share your changes</span>
-        <WInfo :text="'A code or file other Woke players can import in PoE 2.
-- NeverSink's version, style and strictness stay out.
-- So do your filter's name and reload settings.'" />
+        <WInfo :text="`A code or file other Woke players can import in PoE 2.\n- NeverSink's version, style and strictness stay out.\n- So do your filter's name and reload settings.`" />
       </div>
       <div :class="$style.parts" role="group" aria-label="Parts to share">
         <label v-for="p in SHARE_PARTS2" :key="p.key" :class="$style.part">
@@ -28,9 +26,7 @@
       <div class="flex items-center gap-2">
         <i class="fas fa-file-import w-dim" aria-hidden="true" />
         <span :class="$style.title">Import a shared filter</span>
-        <WInfo :text="'Paste a PoE 2 code from another Woke player, or open their file.
-- Nothing changes until you press Use.
-- Each ticked part replaces yours; History's Undo takes it back.'" />
+        <WInfo :text="`Paste a PoE 2 code from another Woke player, or open their file.\n- Nothing changes until you press Use.\n- Each ticked part replaces yours; History's Undo takes it back.`" />
       </div>
       <div class="flex items-center gap-2">
         <WField v-model="input" placeholder="Paste a code (WOKE2F1.…)" aria-label="Share code" style="flex: 1; min-width: 0;" data-loot2-code-input @keydown.enter.prevent="read" />
