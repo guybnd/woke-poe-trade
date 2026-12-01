@@ -1,6 +1,6 @@
 // What the right-click item menu does with an item, apart from the overlay:
 // what the price check reads and what the trade site searches.
-import { ITEM_BY_REF } from '@/assets/data'
+import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { StatBetter } from '@/assets/data/interfaces'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
@@ -278,7 +278,8 @@ const AREA_LEVEL: Record<string, number> = { 'Chronicle of Atzoatl': 83, 'Mirror
 
 export function basePriceItem (info: BaseType): ParsedItem | null {
   if (info.namespace !== 'ITEM') return null
-  const areaLevel = AREA_LEVEL[info.refName]
+  // PoE 2 0.5's Logbook is stackable currency with no area: priced in bulk.
+  const areaLevel = info.tradeTag && isPoe2Data() ? undefined : AREA_LEVEL[info.refName]
   if (areaLevel) {
     const category = info.refName === 'Expedition Logbook' ? ItemCategory.ExpeditionLogbook : ItemCategory.Currency
     // A logbook is priced by area: one with no area mods.

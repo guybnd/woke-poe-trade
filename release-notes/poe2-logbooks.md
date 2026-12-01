@@ -1,0 +1,1 @@
+- PoE 2: Expedition Logbooks and Sagas (0.5's stackable kind) price check again instead of keeping the last item, with their poe.ninja price. Map mods has an Expedition tab to rate remnant mods, and a Logbook or Saga price check (and Alt+M) lists the ones you marked. Ctrl+Space answers "remnant mods", "sagas" and "logbook mods".

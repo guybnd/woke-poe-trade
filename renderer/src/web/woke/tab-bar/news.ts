@@ -35,6 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'map-mods-poe2-expedition', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', name: 'Map mods', goto: 'expedition', note: 'New: rate remnant mods in an Expedition tab; a Logbook or Saga price check lists the ones you marked' },
   { id: 'boss-runs-poe2', since: '1.330.25', wmType: 'woke-boss-runs', name: 'Boss runs', note: 'New: in PoE 2, the pinnacle bosses with their entry, drops and profit a kill, and your own kill log' },
   { id: 'net-worth-inflation', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: per hour and today count loot only; a Loot / + Inflation switch adds price moves on what you hold' },
   { id: 'net-worth-map-specials', since: '1.330.25', wmType: 'woke-net-worth', name: 'Net worth', goto: 'holdings', note: 'New: your map tab is read now: its Nightmare, Valdo, guardian and conqueror maps count in Net worth' },

@@ -3,11 +3,13 @@
 import { shallowRef } from 'vue'
 import { dataFileUrl } from '../../app/live-data'
 import type { ModRating } from '../rules'
+import { defaultRemnantRatings } from './expedition'
 import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
 
-export type Poe2Tab = 'waystone' | 'tablet'
+// The rateable tabs; 'expedition' rates remnant mods and has no stash search.
+export type Poe2Tab = 'waystone' | 'tablet' | 'expedition'
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -18,6 +20,8 @@ export interface Poe2TabState {
 export interface Poe2MapModsState {
   waystone: Poe2TabState & { mins: Partial<Record<WaystoneMin, number>> }
   tablet: Poe2TabState & { type: string | null }
+  // Remnant mod ratings (expedition.ts). Older configs lack it.
+  expedition: { ratings: Record<string, ModRating> }
   tab: Poe2Tab
   regexText: { waystone: string, tablet: string }
 }
@@ -26,6 +30,7 @@ export function defaultPoe2State (): Poe2MapModsState {
   return {
     waystone: { ratings: defaultWaystoneRatings(), highlight: 'good', autoTrim: true, mins: {} },
     tablet: { ratings: {}, highlight: 'good', autoTrim: true, type: null },
+    expedition: { ratings: defaultRemnantRatings() },
     tab: 'waystone',
     regexText: { waystone: '', tablet: '' }
   }
@@ -39,7 +44,8 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.waystone || typeof s.waystone.ratings !== 'object') s.waystone = d.waystone
   if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
-  if (s.tab !== 'waystone' && s.tab !== 'tablet') s.tab = 'waystone'
+  if (!s.expedition || typeof s.expedition.ratings !== 'object') s.expedition = d.expedition
+  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'expedition') s.tab = 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
   return s
 }

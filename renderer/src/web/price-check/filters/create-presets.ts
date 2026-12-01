@@ -26,7 +26,9 @@ function gamePresets (
   item: ParsedItem,
   opts: CreatePresetsOptions
 ): { presets: FilterPreset[], active: string } {
-  if (item.info.refName === 'Expedition Logbook') {
+  // woke: a PoE 2 0.5 Logbook is plain stackable currency with no areas:
+  // it goes to the exchange like any currency (it used to throw here).
+  if (item.info.refName === 'Expedition Logbook' && item.logbookAreaMods?.length) {
     return {
       active: ROMAN_NUMERALS[0],
       presets: item.logbookAreaMods!.map<FilterPreset>((area, idx) => ({

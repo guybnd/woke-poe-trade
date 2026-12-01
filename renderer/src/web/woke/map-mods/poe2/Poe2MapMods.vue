@@ -6,7 +6,8 @@
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
-    <div :class="$style.split" data-testid="poe2-map-mods">
+    <Poe2ExpeditionTab v-if="state.tab === 'expedition'" :config="config" />
+    <div v-else :class="$style.split" data-testid="poe2-map-mods">
       <div :class="$style.left">
         <div :class="$style.tools">
           <div class="flex items-center gap-2 w-full">
@@ -99,11 +100,14 @@ import WRateChip from '../../ui/WRateChip.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { useCopy } from '../../ui/copy'
+import { useGoto } from '../../tab-bar/goto'
+import { GOTO_TARGETS } from '../../tab-bar/goto-targets'
 import { RATE_HEAD, modListRows } from '../rules'
 import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
 import RewardIcons from './RewardIcons.vue'
+import Poe2ExpeditionTab from './Poe2ExpeditionTab.vue'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2Tab } from './state'
 import { REWARD_WORD, familyKey, rollText, withRating } from './waystone-rules'
@@ -114,7 +118,9 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-const tab = computed(() => state.value.tab)
+// The tab the stash search and list below work on; Expedition has its own
+// component, so here it reads as Waystones.
+const tab = computed<'waystone' | 'tablet'>(() => state.value.tab === 'tablet' ? 'tablet' : 'waystone')
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
 
@@ -123,7 +129,8 @@ const data = waystoneData
 
 const TAB_LIST = [
   { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
-  { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' }
+  { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
+  { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
 ]
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 
@@ -248,7 +255,8 @@ const meterWidth = computed(() => `${Math.min(100, regex.value.length / MAX_SEAR
 let pushTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => regex.value.text, (text) => {
   // Before the mod list is in, the search has no tokens to be unique against.
-  if (!data.value) return
+  // Remnants have no stash search: the waystone one stays on the hotkey.
+  if (!data.value || state.value.tab === 'expedition') return
   state.value.regexText[tab.value] = text
   if (props.config.regexText === text) return
   props.config.regexText = text
@@ -256,6 +264,17 @@ watch(() => regex.value.text, (text) => {
   clearTimeout(pushTimer)
   pushTimer = setTimeout(() => { pushHostConfig() }, 600)
 }, { immediate: true })
+
+// What's new's Show me: PoE 2 has only the Expedition line; PoE 1's tabs open Waystones.
+const toWaystones = () => { state.value.tab = 'waystone' }
+useGoto(props.config, 'woke-map-mods', {
+  maps: toWaystones,
+  heist: toWaystones,
+  charts: toWaystones,
+  planner: toWaystones,
+  scan: toWaystones,
+  expedition: () => { state.value.tab = 'expedition' }
+})
 
 const { copied, copy: copyText } = useCopy(1200)
 async function copy () { await copyText(regex.value.text) }
