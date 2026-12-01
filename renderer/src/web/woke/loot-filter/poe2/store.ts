@@ -15,7 +15,7 @@ import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
-import { LEVELS_COUNT, LEVEL_NAMES } from './levels'
+import { LEVELS_COUNT } from './levels'
 import { looserLevel, noAppHeader, noAppName } from '../noapp'
 import { isClaimable } from '../../poe2/area-rules'
 import { isMapArea } from '../../shared/map-areas'
@@ -236,8 +236,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const from = s.ns.level
       const level = looserLevel(from)
       const base = level === from ? source.value : parseFilter(await readLevel(level))
-      const out = applyEdits2(base, s)
-      insertBuildBlocks(out, buildBlocks.value.map(b => ({ ...b })))
+      const out = applyEdits2(base, s, buildBlocks.value.map(b => ({ ...b })))
       const name = noAppName(s.output)
       const at = Date.now()
       const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
