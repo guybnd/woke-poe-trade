@@ -30,6 +30,16 @@ history:
     comment: >-
       Picks for Guy (5 questions) on
       https://claude.ai/artifact/1HDBMpQsnqkfjkshSHdtJu
+  - type: activity
+    user: Agent
+    date: '2026-12-01T01:18:23.472Z'
+    comment: >-
+      Guy (via coordinator): retire NeverSink now and adopt 8.21.2's ideas in
+      our own filter. Pick page reframed (magic, rares, ranks, exotic). PR 1295
+      builds option A of each:
+      https://github.com/guybnd/woke-poe-trade/pull/1295. Retirement PR on
+      branch filter/retire-neversink (part of WOKEPOET-764).
+    id: a-2026-12-01t01-18-23-472z
 swimlane: require-input
 needsAction: null
 ---
