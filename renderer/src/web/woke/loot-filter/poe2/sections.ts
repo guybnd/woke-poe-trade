@@ -201,3 +201,39 @@ export function readSections (doc: FilterDoc): Section2[] {
 export function sectionsOf (sections: Section2[], cls: string): Section2[] {
   return sections.filter(s => s.cls === cls)
 }
+
+// Each base's home step in a section, built once per section (sections are
+// rebuilt whenever the doc changes, so the cache never goes stale).
+const homes = new WeakMap<Section2, Map<string, Step2>>()
+function homeMap (sec: Section2): Map<string, Step2> {
+  let map = homes.get(sec)
+  if (map) return map
+  map = new Map()
+  const at = new Map<string, number>()
+  for (const st of sec.steps) {
+    for (const b of st.blocks) {
+      if (b.disabled) continue
+      for (const c of b.conditions) {
+        if (c.key !== 'BaseType' || c.op !== '==') continue
+        for (const v of c.values) {
+          const was = at.get(v)
+          if (was == null || b.index < was) {
+            at.set(v, b.index)
+            map.set(v, st)
+          }
+        }
+      }
+    }
+  }
+  homes.set(sec, map)
+  return map
+}
+
+export function homeStepIn (sec: Section2, base: string): Step2 | null {
+  return homeMap(sec).get(base) ?? null
+}
+
+// Steps that can take a moved item: a live rule with a list of bases.
+export function canTakeItems (step: Step2): boolean {
+  return step.blocks.some(b => !b.disabled && b.conditions.some(c => c.key === 'BaseType' && c.op === '=='))
+}

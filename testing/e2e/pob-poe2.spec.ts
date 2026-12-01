@@ -9,7 +9,7 @@ test.describe.configure({ mode: 'parallel' })
 const BUILDS = path.join(FIXTURES, 'pob-poe2')
 const BUILD = 'Flameblast Gemling'
 
-async function boot (overlay: Overlay, activeBuild: string | null = null, overlayActive = true) {
+async function boot (overlay: Overlay, activeBuild: string | null = null, overlayActive = true, extra: Array<Record<string, unknown>> = []) {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({
     game: 'poe2',
@@ -25,14 +25,14 @@ async function boot (overlay: Overlay, activeBuild: string | null = null, overla
       followChars: {},
       // Already PoE 2's settings (pob-builds/game-fields.ts).
       fieldsGame: 'poe2'
-    }],
+    }, ...extra],
     overlayActive
   })
   return overlay.widget('woke-pob-builds')
 }
 
-async function openBuild (overlay: Overlay) {
-  const list = await boot(overlay)
+async function openBuild (overlay: Overlay, extra: Array<Record<string, unknown>> = []) {
+  const list = await boot(overlay, null, true, extra)
   await expect(list).toContainText(BUILD)
   await expect(list).toContainText('Hollow Form Monk')
   await list.getByText(BUILD).first().click()
@@ -43,9 +43,9 @@ async function openBuild (overlay: Overlay) {
 
 test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay }) => {
   const detail = await openBuild(overlay)
-  // No loot filter in PoE 2; trade searches are PoE 2's own.
+  // PoE 2's loot filter takes build rules; trade searches are PoE 2's own.
   await expect(detail.getByRole('tab', { name: 'Leveling' })).toBeVisible()
-  await expect(detail.getByRole('tab', { name: 'Filter' })).toHaveCount(0)
+  await expect(detail.getByRole('tab', { name: 'Filter' })).toBeVisible()
   await expect(detail.getByRole('tab', { name: 'Trades' })).toBeVisible()
   await expect(detail).toContainText('Skills')
   await expect(detail).not.toContainText('Gems by campaign order')
@@ -55,6 +55,26 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(detail).toContainText('Mageblood')
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 build gear')
+})
+
+test("the Filter tab sets PoE 2's build rules: no gem or link rows", async ({ overlay }) => {
+  const detail = await openBuild(overlay, [{
+    wmType: 'woke-loot-filter',
+    wmFlags: ['invisible-on-blur'],
+    poe2Loot: { buildRules: { uniques: true, bases: false, hideWeapons: false } }
+  }])
+  await detail.getByRole('tab', { name: 'Filter' }).click()
+  const rows = detail.locator('[data-build2-rule]')
+  await expect(rows).toHaveCount(3)
+  await expect(detail).toContainText('My uniques')
+  await expect(detail).not.toContainText('Show my gems while levelling')
+  await expect(detail).not.toContainText('Linked items in my colours')
+  const bases = detail.locator('[data-build2-rule="bases"]')
+  await expect(bases).toContainText('Off')
+  await bases.getByText('Off').click()
+  await expect(bases).toContainText('On')
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 build filter tab')
 })
 
 test("the tree button draws PoE 2's tree with the build's points", async ({ overlay }) => {

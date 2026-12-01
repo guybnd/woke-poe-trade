@@ -183,7 +183,7 @@
         <div v-if="pasteNote" class="text-xs w-faint">{{ pasteNote }}</div>
         <div v-if="shown" :class="$style.why" data-no-item-tip="the item's name is in the list below, with its tooltip">
           <span v-for="t in shown.terms" :key="t.key" :class="[$style.chip, { [$style.off]: !t.counts }]" :title="t.counts ? WEIGHT_LABEL[t.key] : `${WEIGHT_LABEL[t.key]}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`">
-            <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(ptsOf(t.key)) }}</b>
+            <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(shownFit[t.key] ?? ptsOf(t.key)) }}</b>
           </span>
           <span :class="$style.total" :style="{ color: STEP_CSS[Math.max(1, shown.step)] }">= {{ pointsText(shown.pts) }} · {{ STEP_NAMES[shown.step] }}</span>
           <span v-if="shownOther" class="text-xs w-faint">{{ shownOther }}</span>
@@ -232,7 +232,7 @@ import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
-import { CHIP_LABEL, SAMPLES, pastedRare, sampleTip, factsOf, fromPoints, itemOf, points, pointsText, sampleBase, samplePile } from './weight-samples'
+import { CHIP_LABEL, SAMPLES, pastedRare, sampleTip, factsOf, fitPoints, fromPoints, itemOf, points, pointsText, sampleBase, samplePile } from './weight-samples'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -392,6 +392,15 @@ const shownOther = computed(() => {
 const focus = ref(0)
 const pinned = ref<number | null>(null)
 const shown = computed(() => samples.value[pinned.value ?? focus.value] ?? null)
+// The shown drop's counted chips as whole points that add up to its total
+// (Guy 2026-12-01).
+const shownFit = computed<Partial<Record<WeightKey, number>>>(() => {
+  const d = shown.value
+  if (!d) return {}
+  const keys = d.terms.filter(t => t.counts).map(t => t.key)
+  const out = fitPoints(keys.map(k => points(live.value[k])), d.pts)
+  return Object.fromEntries(keys.map((k, i) => [k, out[i]]))
+})
 const previewOpen = ref(false)
 const GROUND_SIDES = [
   { key: 'weights', icon: 'fas fa-star', tip: 'Weights: how this page shows them' },
@@ -409,7 +418,7 @@ const TAG_TEXT: Partial<Record<WeightKey, string>> = {
   i86: '',
   cp: 'Corr',
   ci: 'Corr imp',
-  dc: 'Corr ×2',
+  dc: 'Corr 2',
   l4: '4L',
   l5: '5L',
   l6: '6L',
