@@ -26,6 +26,8 @@ import type { History2, Snap2 } from './history2'
 import { applyShared2 } from './share2'
 import type { SharePart2, Shared2 } from './share2'
 import { TIER_1_LEVEL } from './ladder2'
+import { cappedLevel, startVis } from './league-start2'
+import type { LeagueStart } from './league-start2'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -40,7 +42,7 @@ const stem = (name: string) => name.replace(/\.filter$/i, '')
 // held outside town and hideout.
 export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
 
-export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false) {
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false, start: () => LeagueStart | null = () => null, startOff: () => void = () => {}) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -50,9 +52,14 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // sections leave them out: they're set in PoB builds › Filter).
   const buildBlocks = computed(() => buildRuleBlocks2(build(), state().buildRules))
   const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([build(), state().buildRules]) : '')
+  // League start mode (league-start2.ts): NeverSink's file no stricter than
+  // its cap, and its hidden currency steps shown. Never saved as your edits.
+  const leagueStart = computed(() => start())
+  const fileLevel = () => cappedLevel(state().ns.level, leagueStart.value)
+  const withStart = (vis: Poe2LootState['vis']) => source.value ? startVis(source.value, vis, leagueStart.value) : vis
   const doc = computed<FilterDoc | null>(() => {
     if (!source.value) return null
-    return applyEdits2(source.value, state(), buildBlocks.value.map(b => ({ ...b })))
+    return applyEdits2(source.value, { ...state(), vis: withStart(state().vis) }, buildBlocks.value.map(b => ({ ...b })))
   })
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
   const editsKey = computed(() => editsSig(state()))
@@ -114,7 +121,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   // What `source` was read for, so a press made during a load is never lost.
-  const wantKey = () => `${state().ns.version ?? ''}|${state().ns.style}|${state().ns.level}`
+  const wantKey = () => `${state().ns.version ?? ''}|${state().ns.style}|${fileLevel()}`
   let loadedKey: string | null = null
   let running: Promise<void> | null = null
 
@@ -127,11 +134,11 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       error.value = null
       try {
         for (let i = 0; i < 5 && loadedKey !== wantKey(); i++) {
-          const level = state().ns.level
+          const level = fileLevel()
           const text = await readLevel(level)
           // ns.version may have just been set by a download: key after the read.
           const key = wantKey()
-          if (state().ns.level !== level) continue
+          if (fileLevel() !== level) continue
           source.value = parseFilter(text)
           loadedKey = key
         }
@@ -233,9 +240,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     exportingNoApp.value = true
     try {
       const s = state()
+      // Your own Strictness, without league start mode: the copy outlives it.
       const from = s.ns.level
       const level = Math.max(0, Math.min(pick ?? from, from))
-      const base = level === from ? source.value : parseFilter(await readLevel(level))
+      const base = level === fileLevel() ? source.value : parseFilter(await readLevel(level))
       const out = applyEdits2(base, s, buildBlocks.value.map(b => ({ ...b })))
       const name = noAppName(s.output)
       const at = Date.now()
@@ -310,7 +318,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules }
       : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules }
     // Your rules and your build's go first here too: one of them may decide the item.
-    const d = applyEdits2(source.value, next, buildBlocks.value.map(b => ({ ...b })))
+    const d = applyEdits2(source.value, { ...next, vis: withStart(next.vis) }, buildBlocks.value.map(b => ({ ...b })))
     return matchItem2(d, facts).visibility
   }
 
@@ -340,6 +348,18 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     state().moves = []
     state().rules = []
   }
+
+  // League start mode turning on or off changes the file: read it again and,
+  // when the game has one with nothing of yours unsaved, write it (the reload
+  // waits for a press, as the tier ladder's).
+  watch(() => leagueStart.value?.cap ?? -1, (now, was) => {
+    if (now === was) return
+    nsUnsaved.value = true
+    if (!source.value) return
+    load().then(() => {
+      if (state().savedSig != null && !dirty.value && !buildPending() && !error.value) return save()
+    }).catch(() => {})
+  })
 
   // ---- strictness by waystone tier ----
 
@@ -479,6 +499,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   return {
+    leagueStart,
+    leagueStartOff: startOff,
     exportNoApp,
     exportingNoApp,
     useFilter,

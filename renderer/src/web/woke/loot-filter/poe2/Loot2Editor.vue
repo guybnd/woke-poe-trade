@@ -13,6 +13,7 @@
       <span class="text-xs w-dim">Strictness</span>
       <WSegmented :model-value="String(state.ns.level)" :options="levelOptions" data-loot2-level @update:model-value="v => pickLevel(Number(v))" />
       <Loot2StrictMaps :store="store" :state="state" />
+      <Loot2StartChip :start="store.leagueStart.value" @off="startOff" />
       <span class="grow" />
       <span class="text-xs w-dim">Style</span>
       <WSelect :model-value="state.ns.style" :options="styleOptions" data-loot2-style @update:model-value="store.setStyle" />
@@ -88,10 +89,11 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { WBanner, WButton, WEmpty, WIcon, WInfo, WPanel, WSegmented, WSelect, WSkeleton, openMenu } from '../../ui'
+import { WBanner, WButton, WEmpty, WIcon, WInfo, WPanel, WSegmented, WSelect, WSkeleton, openMenu, toast } from '../../ui'
 import { choiceLabel, copyChoices } from '../noapp'
 import Loot2Section from './Loot2Section.vue'
 import Loot2StrictMaps from './Loot2StrictMaps.vue'
+import Loot2StartChip from './Loot2StartChip.vue'
 import Loot2OwnRules from './Loot2OwnRules.vue'
 import Loot2History from './Loot2History.vue'
 import Loot2Share from './Loot2Share.vue'
@@ -113,6 +115,11 @@ const props = defineProps<{
 }>()
 
 const stem = (n: string) => n.replace(/\.filter$/i, '')
+
+function startOff () {
+  props.store.leagueStartOff()
+  toast('League start mode off for this league: Strictness and currency are back to your settings.')
+}
 
 // The no-app copy (../noapp.ts): the footer says what it wrote, with Use it
 // now, for a little while.
