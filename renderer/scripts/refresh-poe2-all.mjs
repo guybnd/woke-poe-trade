@@ -183,6 +183,8 @@ const STEPS = [
     run: () => node('scripts/build-poe2-mod-tiers.mjs', flag('--cached') ? [] : ['--fresh'])
   },
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs') } },
+  { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
+  { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-corruption.mjs'); node('scripts/build-poe2-base-drops.mjs') } },
   { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs') } },
   { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs') } },
   { id: 'ninja', files: [], run: (notes, problems) => ninjaCheck(notes, problems) },
