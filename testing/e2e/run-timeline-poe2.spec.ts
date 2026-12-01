@@ -41,15 +41,19 @@ test("PoE 2: the run you're on has a live Timeline tab", async ({ overlay, fakeA
     ...enter(t0 + 5 * MIN, 'G1_town', 'Clearfell Encampment'),
     ...enter(t0 + 10 * MIN, 'G2_1', 'Vastiri Outskirts')
   ]
+  const timer = () => overlay.savedWidget('woke-run-timer')
   // The timer runs on the clock, not the log's stamps, and a zone falls in the
-  // act whose split (whole seconds) comes after it. Act 2 must start at least
-  // a second in, or Act 1's zones round into Act 2 (it flaked on fast runners).
+  // act whose split (whole seconds) comes after it. Act 2 must start over a
+  // second after Act 1's zones arrived, or they round into Act 2 (it flaked:
+  // the log is read every 450 ms, so all lines came in one or two reads).
   for (const l of lines) {
-    if (l.includes('"G2_1"')) await overlay.page.waitForTimeout(1500)
+    if (l.includes('"G2_1"')) {
+      await expect.poll(() => timer()?.poe2?.run?.areaId, { timeout: 15_000 }).toBe('G1_town')
+      await overlay.page.waitForTimeout(1500)
+    }
     fakeApp.appendClientLog([l])
     await overlay.page.waitForTimeout(40)
   }
-  const timer = () => overlay.savedWidget('woke-run-timer')
   await expect.poll(() => timer()?.poe2?.run?.splits?.length, { timeout: 15_000 }).toBe(1)
   // PoE 1's runs stay as they were.
   expect(timer()?.run ?? null).toBeNull()
