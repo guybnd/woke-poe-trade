@@ -34,3 +34,6 @@ if (!('localStorage' in globalThis)) {
 // The loot filter's own base ranks load with the filter in the app; tests
 // read them straight away.
 await import('@/web/woke/loot-filter/base-ranks').then(m => m.loadBaseRanks())
+
+// What's new lines from tab-bar/news/<branch>.ts, as main.ts adds them in the app.
+await import('@/web/woke/tab-bar/news-files')

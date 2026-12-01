@@ -2,7 +2,8 @@
 // who update see what's new while they play, can open each feature, and
 // dismiss each line.
 import { test, expect } from './harness'
-import { NEWS as ALL_NEWS, newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
+import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
+import { ALL_NEWS } from './news-all'
 import { NO_TABS, gotoTargets } from '../../renderer/src/web/woke/tab-bar/goto-targets'
 import { NEWS_DEMOS } from '../../renderer/src/web/woke/tab-bar/news-demos'
 
