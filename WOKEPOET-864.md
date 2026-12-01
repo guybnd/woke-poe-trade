@@ -3,14 +3,14 @@ id: WOKEPOET-864
 title: >-
   PoE 2 loot filter: Gear, Weights, Charms, Preview, Style editor, Always on
   pages
-status: Todo
+status: Done
 priority: Medium
 effort: XL
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -65,7 +65,35 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-01T15:08:50.138Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T15:20:57.582Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t15-20-57-582z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in three merged PRs: #1357 (Preview page, Style page, step Style
+      editor), #1362 (Charms page, Always on page), #1364 (Gear ranks page,
+      Weights page, off by default). Plus #1359 (master fix: What's new spot for
+      the league start line). PoE 2 only; NeverSink 2 stays the base. Weights
+      default points/line are a guess for Guy to confirm.
+    date: '2026-12-01T15:20:59.160Z'
+    completionComment: true
+    id: c-2026-12-01t15-20-59-160z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-01T15:20:59.160Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T15:20:59.788Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1364'
+reviewState: null
 ---
 Overnight project (pick page VKhLvZkvJZ9LaFaumQh6Y6, choice/lf-editor, recommended A built while Guy sleeps).
 
