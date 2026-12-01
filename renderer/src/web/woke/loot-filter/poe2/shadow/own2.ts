@@ -51,6 +51,9 @@ export const RARE_ILVL = [0, 0, 0, 82, 82, 83, 84]
 const PLAIN_HIDE_FROM = 1
 // While levelling, plain normal and magic gear hides from this strictness up.
 const LEVELLING_HIDE_FROM = 4
+// Flasks and charms with any quality show (maps too) below this strictness:
+// through Strict, as NeverSink's endgame->charms|qualitycharms does.
+export const QUALITY_FLASK_HIDE_FROM = 4
 
 // The look of each step: our own, loudest first.
 interface Look2 { font: number, text: string, border?: string, bg?: string, sound?: string, beam?: string, icon?: string }
@@ -201,9 +204,14 @@ export function ownRules2 (input: Own2Input): Rule[] {
   }
   if (lists.relics.length) out.push({ vis: 'Show', type: 'relics->generic', tier: 'any', conds: [`BaseType == ${q(lists.relics)}`], look: LOOKS.e })
 
-  // Quality flasks and charms show anywhere.
+  // Flasks and charms of 18 quality and up show anywhere.
   out.push({ vis: 'Show', type: 'endgame->charms', tier: 'qualitycharms', conds: ['Class == "Charms"', 'Quality >= 18'], look: LOOKS.e })
   out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'qualityflasks', conds: ['Class == "Life Flasks" "Mana Flasks"', 'Quality >= 18'], look: LOOKS.e })
+  // Any quality shows too, until Very strict.
+  if (level < QUALITY_FLASK_HIDE_FROM) {
+    out.push({ vis: 'Show', type: 'endgame->charms', tier: 'somequalitycharms', conds: ['Rarity Normal Magic', 'Class == "Charms"', 'Quality > 0'], look: LOOKS.plain })
+    out.push({ vis: 'Show', type: 'endgame->flasks', tier: 'somequalityflasks', conds: ['Rarity Normal Magic', 'Class == "Life Flasks" "Mana Flasks"', 'Quality > 0'], look: LOOKS.plain })
+  }
 
   // Rares: high item levels and jewellery stand out; from Strict, low rares
   // in maps hide.
