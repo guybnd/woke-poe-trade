@@ -4,7 +4,7 @@
 import { computed, effectScope, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import { hostRequest } from '../shared/host'
-import { netWorthDocs } from '../net-worth/docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 import { isRunBoard, runBoardKey } from '../net-worth/runs'
 import type { RunBoard } from '../net-worth/runs'
 import { savedRunBoard } from '../net-worth/board-signal'

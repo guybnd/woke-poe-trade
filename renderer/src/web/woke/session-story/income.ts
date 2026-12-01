@@ -1,8 +1,8 @@
 // Map history's income rows: each Net worth stash read is its own row between
 // the maps. Reads come about every 10 minutes, too slow to pin on one map, so a
 // row says what came in since the read before and which maps that covers.
-import { isPurchase, resolveSpends } from '../net-worth/spend'
-import type { StashGain } from '../net-worth/valuation'
+import { isPurchase, resolveSpends } from '../shared/spend'
+import type { StashGain } from '../shared/stash-gain'
 import type { MapRecord } from './map-log'
 
 export interface IncomeRow {

@@ -47,8 +47,8 @@ export interface Glance {
 export interface GlanceSell { name: string, count: number, chaos: number, d1: number, d7: number, lostChaos: number, tip?: string }
 
 export const glanceKey = (league: string) => `${league}-glance`
-// The window's own record (store.ts), whose last chart point stands in for a glance.
-export const ledgerKey = (league: string) => `${league}-ledger`
+// The window's own record: ledgerKey (shared/net-worth-docs.ts).
+export { ledgerKey } from '../shared/net-worth-docs'
 
 // From the window's chart points, for a league read before glances were saved.
 export function glanceFromPoints (league: string, points: LedgerPoint[] | null | undefined): Glance | null {

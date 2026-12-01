@@ -5,6 +5,7 @@ import { isTownLike, parseLogLine } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
 import { isFarmedMap, isMapSideArea } from '../shared/map-areas'
 import { isBossArea } from '../shared/boss-areas'
+import { MapRuns, isNewRun, mapKey, rememberRun } from '../shared/map-runs'
 import { RATE_TIME_WHERE } from '../shared/rate-time'
 import { formatDuration } from '../ui/format'
 
@@ -25,12 +26,14 @@ export interface PlayMarks {
   // Where you are apart from AFK, to go back to when it ends.
   here: PlayState
   // When each new map was opened (a portal back in is the same map), and the
-  // last few maps' area and seed, to tell them apart.
+  // last few maps' area and seed, to tell them apart (shared/map-runs.ts).
   maps: number[]
   recent: string[]
   // When each boss arena was opened (Maven, Uber Elder...): a fight, which
   // isn't a map. A portal back into the same arena is the same fight.
   fights: number[]
+  // The last few arenas, the same way.
+  recentFights?: string[]
 }
 
 // `offFrom`: a fresh read of Client.txt from that time. Until its first zone
@@ -39,7 +42,6 @@ export const emptyMarks = (offFrom?: number): PlayMarks => offFrom == null
   ? { marks: [], lastAt: null, lastLines: [], here: 'play', maps: [], recent: [], fights: [] }
   : { marks: [{ at: offFrom, s: 'off' }], lastAt: null, lastLines: [], here: 'off', maps: [], recent: [], fights: [] }
 
-const RECENT_MAPS = 16
 // No Client.txt line for this long counts as away from that point on (the PC
 // slept, or you walked off without the game's AFK): Session story's quiet gap.
 export const IDLE_GAP_MS = 15 * 60_000
@@ -64,7 +66,8 @@ export function feedMarks (m: PlayMarks, lines: readonly string[]): PlayMarks {
   const marks = [...m.marks]
   const maps = [...m.maps]
   const fights = [...m.fights]
-  let recent = m.recent
+  const runs = new MapRuns(m.recent)
+  let recentFights = m.recentFights ?? []
   let lastAt = m.lastAt
   let lastLines = m.lastLines
   let here = m.here
@@ -96,21 +99,22 @@ export function feedMarks (m: PlayMarks, lines: readonly string[]): PlayMarks {
         const from = here
         here = stateOfArea(ev.areaId)
         push(marks, at, here)
+        const step = runs.enter(ev.areaId, ev.seed)
         const boss = isBossArea(ev.areaId)
-        // A boss in a map's side area (Starfall Crater) is part of that map,
-        // not a fight of its own: the run's per-fight costs would count again.
-        const inMap = boss && from === 'map' && isMapSideArea(ev.areaId)
-        if (boss || isFarmedMap(ev.areaId)) {
-          const key = `${ev.areaId}:${ev.seed ?? ''}`
-          // Without a seed a map can't be told apart: every entry counts.
-          if (!inMap && (!ev.seed || !recent.includes(key))) (boss ? fights : maps).push(at)
-          recent = [...recent.filter(k => k !== key), key].slice(-RECENT_MAPS)
+        if (!boss && step.kind === 'map' && step.farmed && step.isNew) maps.push(at)
+        if (boss) {
+          // A boss in a map's side area (Starfall Crater) is part of that map,
+          // not a fight of its own: the run's per-fight costs would count again.
+          const inMap = from === 'map' && isMapSideArea(ev.areaId)
+          const key = mapKey(ev.areaId, ev.seed)
+          if (!inMap && isNewRun(recentFights, key, ev.seed)) fights.push(at)
+          recentFights = rememberRun(recentFights, key)
         }
       }
     }
     if (at !== lastAt) { lastAt = at; lastLines = [line] } else lastLines = [...lastLines, line]
   }
-  return { marks, lastAt, lastLines, here, maps, recent, fights }
+  return { marks, lastAt, lastLines, here, maps, recent: runs.recent, fights, recentFights }
 }
 
 // The marks up to `now`, with the quiet stretch since the last line counted

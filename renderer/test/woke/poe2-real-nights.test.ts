@@ -19,7 +19,7 @@ import type { Poe2AreaFile } from '@/assets/data/poe2/areas'
 import { poe2AreaRules } from '@/web/woke/poe2/area-rules'
 import { poe2LogEvent, parsePoe2Line } from '@/web/woke/poe2/client-log'
 import { useAreaRules } from '@/web/woke/shared/area-rules'
-import { countNewMap } from '@/web/woke/shared/map-areas'
+import { countNewMap } from '@/web/woke/shared/map-runs'
 import { zoneKind } from '@/web/woke/shared/zone'
 import { parseLogLine, useLogReader } from '@/web/woke/campaign/log-parse'
 import { MapLog, tierText } from '@/web/woke/session-story/map-log'
@@ -52,7 +52,7 @@ function areaIds (lines: string[]): string[] {
 
 // As WidgetDropCounter.vue counts maps run.
 function dropCounterMaps (lines: string[]) {
-  const s: { lastMapInstance?: string } = {}
+  const s: { recentMaps?: string[] } = {}
   const out: string[] = []
   for (const line of lines) {
     const ev = parseLogLine(line)

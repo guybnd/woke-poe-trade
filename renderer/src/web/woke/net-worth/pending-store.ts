@@ -8,7 +8,7 @@ import { glanceOfPending, isPendingDoc, mergeRead, pendingKey } from './pending'
 import { AUTO_REFRESH_MS, listedGlance, pendingGlanceKey } from './pending-glance'
 import type { PendingDoc } from './pending'
 import type { FaustusRead } from './faustus'
-import { netWorthDocs } from './docs'
+import { netWorthDocs } from '../shared/net-worth-docs'
 
 export const pendingDoc = shallowRef<PendingDoc | null>(null)
 export const pendingReading = shallowRef(false)

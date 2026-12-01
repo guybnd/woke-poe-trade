@@ -9,8 +9,8 @@ vi.mock('@/web/woke/shared/host', () => ({
 }))
 
 const { activeGame } = await import('@/web/woke/game')
-const { netWorthDocs } = await import('@/web/woke/net-worth/docs')
-const { stashGains } = await import('@/web/woke/net-worth/gains')
+const { netWorthDocs } = await import('@/web/woke/shared/net-worth-docs')
+const { stashGains } = await import('@/web/woke/shared/stash-gains')
 
 afterEach(() => { activeGame.value = 'poe1'; calls.length = 0 })
 

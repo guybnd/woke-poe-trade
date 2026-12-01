@@ -17,7 +17,7 @@ vi.mock('@/web/woke/shared/host', () => ({
   }
 }))
 vi.mock('@/web/woke/ui/layer', () => ({ toast: () => {} }))
-vi.mock('@/web/woke/session-story/store', () => ({ readMapDay: async () => [], RECENT_MAPS_KEY: 'recent-maps', nightsCollection: () => 'session-story', dayKey: (at: number) => String(Math.floor(at / 86_400_000)) }))
+vi.mock('@/web/woke/shared/map-history', async (orig) => ({ ...(await orig<object>()), readMapDay: async () => [], RECENT_MAPS_KEY: 'recent-maps', nightsCollection: () => 'session-story', dayKey: (at: number) => String(Math.floor(at / 86_400_000)) }))
 vi.mock('@/web/woke/net-worth/run-time', () => ({ fightsIn: () => 0, runTimeIn: async () => null }))
 
 const past = { ...emptyRun('old', 'L', 'Strand', 1000), stoppedAt: 2000 }
@@ -61,7 +61,7 @@ describe('a locked gains file', () => {
   it('the strict read throws instead of answering empty', async () => {
     docs.set('L-gains', [{ at: 1 }])
     locked = true
-    const { stashGains, stashGainsStrict } = await import('@/web/woke/net-worth/gains')
+    const { stashGains, stashGainsStrict } = await import('@/web/woke/shared/stash-gains')
     expect(await stashGains('L')).toEqual([])
     await expect(stashGainsStrict('L')).rejects.toThrow()
     locked = false

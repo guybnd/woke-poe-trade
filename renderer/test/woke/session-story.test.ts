@@ -1,7 +1,7 @@
 // Log lines are in the real Client.txt's shape (see death-recap.test.ts).
 import { afterEach, describe, expect, it } from 'vitest'
 import { NightTracker, NIGHT_GAP_MS, bestDrop, bestItem, farmingProfit, hasPlay, isEndgameArea, keepNight, outOfMapsRows, summarize } from '@/web/woke/session-story/story'
-import { isSkippedArea, parseSkipAreas, setSkipAreas } from '@/web/woke/session-story/skip-areas'
+import { isSkippedArea, parseSkipAreas, setSkipAreas } from '@/web/woke/shared/skip-areas'
 import type { NightDraft, NightStory } from '@/web/woke/session-story/story'
 
 const stamp = (time: string) => `2026/11/05 ${time} 18884906 1186a8a3`

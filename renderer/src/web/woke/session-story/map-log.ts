@@ -6,46 +6,29 @@
 // loot aren't logged.
 import { lineTime } from '../campaign/log-tail'
 import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
-import { isMapArea, mapNameFromArea } from '../shared/map-areas'
+import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
-import { staysInRun } from '../death-recap/death-log'
-import { isSkippedArea, knownAreaName } from './skip-areas'
+import { MapRuns } from '../shared/map-runs'
+import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { NIGHT_GAP_MS } from './story'
 import { MyChar, isGameStart } from './my-char'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data/interfaces'
 import { dataUniqueName } from '../shared/item-identity'
+import type { MapRecord } from '../shared/map-history'
+
+// Map records and their saved days live in shared/map-history.ts (Net worth
+// reads them too).
+export { MAX_MAPS, isMapRecord, keepMap } from '../shared/map-history'
+export type { MapRecord }
 
 const OPENING = '***** LOG FILE OPENING *****'
 
-// Maps kept in one day's file (a lot more than a day of play).
-export const MAX_MAPS = 1000
 // Maps the "faster than usual" figure averages over.
 export const USUAL_OF = 10
 
 // Class and level come with a level-up, not with a death.
 export interface CharInfo { name: string, className: string | null, level: number | null }
-
-export interface MapRecord {
-  // `${areaId}:${seed}`: one map instance.
-  key: string
-  name: string
-  areaLevel: number
-  enteredAt: number
-  // When you last came out of it.
-  leftAt: number
-  mapMs: number
-  deaths: number
-  // Mechanics seen in the map: an NPC spoke ("Einhar", "Delirium"…), or you
-  // stepped into a Mirage or a Starfall Crater.
-  npcs: string[]
-  char: string | null
-  className: string | null
-  // Character level when entering, and levels gained inside.
-  charLevel: number | null
-  levelsGained: number
-  league?: string
-}
 
 // Who speaks, and the mechanic it means. Checked against a real Client.txt.
 const NPCS: Array<[RegExp, string]> = [
@@ -115,9 +98,9 @@ export class MapLog {
   private since = 0
   // The next "You have entered" names the map just generated.
   private naming = false
-  // Side areas ("areaId:seed") of the current map: a portal back into one
-  // from the hideout is back in the map.
-  private sides = new Set<string>()
+  // Which map run each area line is (shared/map-runs.ts): side areas of the
+  // current map, a portal back into one from the hideout.
+  private runs = new MapRuns()
   // Whether `char` is decided since the game started.
   private who = new MyChar()
 
@@ -146,19 +129,17 @@ export class MapLog {
     const ev = parseLogLine(line)
     if (ev?.kind === 'area') {
       this.naming = false
-      const sideKey = `${ev.areaId}:${ev.seed ?? ''}`
-      const side = staysInRun(ev.areaId) && (this.inMap || (!!this.current && this.sides.has(sideKey)))
-      if (side) {
-        this.sides.add(sideKey)
+      const step = this.runs.enter(ev.areaId, ev.seed)
+      if (step.kind === 'side' && step.runKey != null && step.runKey === this.current?.key) {
         if (isStarfallArea(ev.areaId)) this.mark(STARFALL)
         if (!this.inMap) this.enter(at)
         return
       }
-      if (isMapArea(ev.areaId)) {
+      if (step.kind === 'map') {
         // A vault on the skip list is still saved (Map history can show it),
         // but gets no toast and fires no map entry: see `skipped`.
         const known = knownAreaName(ev.areaId)
-        const key = `${ev.areaId}:${ev.seed ?? ''}`
+        const key = step.key
         if (this.current?.key !== key) {
           this.finish(at)
           this.current = {
@@ -175,7 +156,6 @@ export class MapLog {
             charLevel: this.char?.level ?? null,
             levelsGained: 0
           }
-          this.sides.clear()
           this.naming = true
         }
         // Back from a side area: still the same stretch inside.
@@ -290,30 +270,6 @@ export function usualMapMs (history: readonly MapRecord[], n = USUAL_OF): number
   const recent = history.filter(m => m.mapMs > 30_000 && !isSkippedArea(m.name)).slice(0, n)
   if (recent.length < 3) return null
   return recent.reduce((s, m) => s + m.mapMs, 0) / recent.length
-}
-
-// Newest first, one copy per map instance: going back into a map saved
-// already (after a long break) adds to it.
-export function keepMap (history: MapRecord[], rec: MapRecord): MapRecord[] {
-  const old = history.find(m => m.key === rec.key)
-  const merged = !old || old.enteredAt === rec.enteredAt
-    ? rec
-    : {
-        ...old,
-        leftAt: Math.max(old.leftAt, rec.leftAt),
-        mapMs: old.mapMs + rec.mapMs,
-        deaths: old.deaths + rec.deaths,
-        npcs: [...new Set([...old.npcs, ...rec.npcs])],
-        levelsGained: old.levelsGained + rec.levelsGained
-      }
-  return [merged, ...history.filter(m => m.key !== rec.key)]
-    .sort((a, b) => b.enteredAt - a.enteredAt)
-    .slice(0, MAX_MAPS)
-}
-
-export function isMapRecord (v: unknown): v is MapRecord {
-  const m = v as MapRecord
-  return !!m && typeof m.key === 'string' && typeof m.enteredAt === 'number' && typeof m.mapMs === 'number' && Array.isArray(m.npcs)
 }
 
 // The item a map run's name is: "Strand" is the "Strand Map" base, but a

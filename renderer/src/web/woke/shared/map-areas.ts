@@ -40,14 +40,3 @@ export function mapNameFromArea (areaId: string): string {
   const rest = areaId.replace(/^Map(Worlds|Atlas)?/i, '').replace(/_/g, ' ')
   return rest.replace(/([a-z])([A-Z])/g, '$1 $2').trim() || areaId
 }
-
-// Whether entering this map is a new map (not the same instance again).
-// Records it as counted when it is.
-export function countNewMap (s: { lastMapInstance?: string }, areaId: string, seed: string | undefined): boolean {
-  // Without a seed (older clients) every entry counts, as before.
-  if (!seed) return true
-  const key = `${areaId}:${seed}`
-  if (s.lastMapInstance === key) return false
-  s.lastMapInstance = key
-  return true
-}
