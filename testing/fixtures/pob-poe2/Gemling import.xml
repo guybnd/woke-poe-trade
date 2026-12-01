@@ -92,7 +92,7 @@
 		<PlayerStat stat="FireResist" value="75"/>
 		<PlayerStat stat="FireResistOverCap" value="17"/>
 		<PlayerStat stat="ColdResist" value="68"/>
-		<PlayerStat stat="ColdResistOverCap" value="9"/>
+		<PlayerStat stat="ColdResistOverCap" value="0"/>
 		<PlayerStat stat="LightningResist" value="75"/>
 		<PlayerStat stat="LightningResistOverCap" value="33"/>
 		<PlayerStat stat="ChaosResist" value="74"/>

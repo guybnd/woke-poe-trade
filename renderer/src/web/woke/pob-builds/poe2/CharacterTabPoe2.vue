@@ -67,7 +67,7 @@
         <template v-if="defences.needs.length">
           <div :class="$style.heading">Can't use yet</div>
           <div v-for="n in defences.needs" :key="n.attr" :class="$style.need">
-            <span>The build's gear and skills</span>
+            <span>The build's gear and skills, with your gear now</span>
             <span class="w-down text-xs">need {{ n.need }} {{ n.attr }}, you have {{ n.have }}</span>
           </div>
         </template>

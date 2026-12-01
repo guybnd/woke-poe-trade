@@ -173,9 +173,12 @@ export function poe2Defences (c: Poe2Character, d: PobDetails): Poe2Defences | n
   const now = sideOf(c.details.stats)
   if (!now) return null
   const needs: Poe2Defences['needs'] = []
-  for (const [k, name] of POE2_ATTRIBUTES) {
-    const need = d.stats?.[`Req${k}`] ?? 0
-    if (need > now.attr[k]) needs.push({ attr: name, need, have: now.attr[k] })
+  // An import PoB saved no attributes for has nothing to compare.
+  if (c.details.stats?.Str != null) {
+    for (const [k, name] of POE2_ATTRIBUTES) {
+      const need = d.stats?.[`Req${k}`] ?? 0
+      if (need > now.attr[k]) needs.push({ attr: name, need, have: now.attr[k] })
+    }
   }
   return { now, withBuild: sideOf(d.stats), needs }
 }
