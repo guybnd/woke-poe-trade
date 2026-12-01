@@ -99,6 +99,12 @@ test("the Character tab compares the build with your character's PoB import", as
   await expect(detail).toContainText('Gale Stride')
   await expect(detail.getByText('Decree of Flight').first()).toBeVisible()
   await expect(detail.locator('[title="Missing on your character"]').filter({ hasText: 'Controlled Destruction' })).toBeVisible()
+  // Resists and attributes from PoB's numbers (Guy's pick B): the import is
+  // short on Cold and Intelligence; Next to buy lists the other legs.
+  const def = detail.getByTestId('poe2-char-defences')
+  await expect(def).toContainText('68%')
+  await expect(detail.getByText('need 150 Intelligence, you have 140')).toBeVisible()
+  await expect(detail.getByTestId('poe2-char-buy').filter({ hasText: 'Decree of Flight' })).toBeVisible()
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 character tab')
 })
