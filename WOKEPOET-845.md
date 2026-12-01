@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-01T04:44:16.342Z'
     comment: Created ticket.
+    id: a-2026-12-01t04-44-16-342z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T04:49:40.245Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t04-49-40-245z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1327'
 ---
 Guy 2026-12-01: the filter editor's Gear page is really slow.
 
