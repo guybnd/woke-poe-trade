@@ -156,7 +156,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // Rare weights (beta) first, so everything below goes on top of them.
   const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
   // The line where Strictness puts it (Guy's A, 2026-11-29).
-  const weights = applyWeights(next, withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), weightBases, cfg.ids ?? [])
+  const weights = applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
   applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
   // Currency weights (beta) the same way: above everything NeverSink has.

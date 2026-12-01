@@ -237,9 +237,12 @@ const SHARD_OF: Record<string, string> = {
   'Horizon Shard': 'Orb of Horizons',
   "Engineer's Shard": "Engineer's Orb",
   "Harbinger's Shard": "Harbinger's Orb",
-  'Ancient Shard': 'Ancient Orb'
+  'Ancient Shard': 'Ancient Orb',
+  'Scroll Fragment': 'Scroll of Wisdom'
   // Not Mirror Shard: it often sells above a twentieth of a mirror (Guy).
 }
+// How many make the whole: 20 shards, 5 scroll fragments.
+const SHARDS_IN: Record<string, number> = { 'Scroll Fragment': 5 }
 const ANY_PAGE: EconomyGroup = { type: 'any', label: 'Any', ninja: ['*'] }
 const UNIQUE_PAGE = NET_GROUPS.find(g => g.unique)!
 const FOULBORN_PAGE: EconomyGroup = { ...UNIQUE_PAGE, foulborn: true }
@@ -387,7 +390,8 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       // Shard at 1.12c, Guy 2026-11-27): the orb's price caps them.
       const orb = SHARD_OF[name]
       const whole = orb ? (orb === 'Chaos Orb' ? 1 : find(b.type, orb)?.chaos) : undefined
-      const p = whole != null && whole > 0 && !(listed != null && listed.chaos > 0 && listed.chaos <= whole / 20) ? { chaos: whole / 20, thin: false } : listed
+      const part = whole != null && whole > 0 ? whole / (SHARDS_IN[name] ?? 20) : null
+      const p = part != null && !(listed != null && listed.chaos > 0 && listed.chaos <= part) ? { chaos: part, thin: false } : listed
       const priced = p != null && !p.thin && p.chaos > 0
       // Last league's typical price, else (NeverSink's lists) its tier's.
       const guess = lists?.guesses.get(name) ?? tierGuess(b.tier)
@@ -406,7 +410,9 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // Odd items with no solid price (none, or a thin one) always show, and
         // so does one with no price now or last league (Guy 2026-11-28: it
         // used to fall to our fallback rule, which showed it).
-        ...(own == null && (!priced || (orb != null && !(listed != null && listed.chaos > 0))) && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
+        // A shard priced from its orb has a price (it showed to Very strict
+        // as an unpriced 1c, Guy 2026-12-02).
+        ...(own == null && !priced && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
         // Fragments don't stack: one is the whole pile. A card's pile is at
         // most a set (10 until the sizes are read).
         full: card ? cards?.get(name)?.stack ?? 10 : frags && !thread ? 1 : fullStack(name),
@@ -916,7 +922,9 @@ export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<Curre
 export const EST_MIN = 1
 // The level small gold piles hide from: Very strict.
 export const GOLD_SMALL_OFF_FROM = 4
-export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
+// Soft: anything with a price at all (Guy's pick A on the strictness test
+// page, 2026-12-02: Soft hid Wisdom, Jeweller's and cheap cards).
+export const SLOT_FLOOR = [0.001, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
 export const slotMult = (level: number): number => SLOT_FLOOR[Math.max(0, Math.min(6, level))] / SLOT_REF

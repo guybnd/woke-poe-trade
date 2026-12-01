@@ -84,7 +84,10 @@ export const LV_CURRENCY: readonly LvCurrency[] = [
   { name: "Armourer's Scrap", step: 2, stack: 5 },
   { name: "Blacksmith's Whetstone", step: 2, stack: 5 },
   { name: "Glassblower's Bauble", step: 2 },
-  { name: "Gemcutter's Prism", step: 2 }
+  { name: "Gemcutter's Prism", step: 2 },
+  // Guy's pick A on the strictness test page (2026-12-02): they hid at Soft and Semi-strict while levelling.
+  { name: 'Regal Orb', step: 2 },
+  { name: 'Blessed Orb', step: 2 }
 ]
 // The four lowest essence tiers, by name.
 export const LV_ESSENCE = /^(Whispering|Muttering|Weeping|Wailing) Essence of /

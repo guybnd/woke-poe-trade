@@ -386,9 +386,22 @@ export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly Wei
 }
 // Pins on rows that are off don't pin.
 const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => w.off?.length ? w.always.filter(k => !w.off!.includes(k)) : w.always
-export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud'> & { off?: readonly WeightKey[] }): Step {
+// Pins by level (Guy's picks on the strictness test page, 2026-12-02): a
+// 6-link always shows, a 5-link through Strict, whatever its base (plain
+// bases' hid in white and yellow maps). 6-socket items: SOCKET6_PIN_UNTIL.
+export const LINK5_PIN_UNTIL = 3
+export const SOCKET6_PIN_UNTIL = 1
+// A row set to count nothing (×1 or off) doesn't pin by level.
+export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
+  const out = [...livePins(w)]
+  const add = (k: WeightKey) => { if (!out.includes(k) && !w.off?.includes(k) && (w.mult?.[k] ?? 2) > 1) out.push(k) }
+  add('l6')
+  if (w.level != null && w.level <= LINK5_PIN_UNTIL) add('l5')
+  return out
+}
+export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }): Step {
   const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
-  const pins = livePins(w)
+  const pins = pinnedKeys(w)
   if (step > 0 || !pins.length) return step
   const has = new Set(termsOf(it))
   return pins.some(k => has.has(k)) ? 1 : 0
@@ -791,10 +804,12 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   const ss = splits(bases, m)
   // Pinned rows ("always show"): what reaches a Hide with one of them shows
   // Small instead (louder ones were shown above already).
-  const pins: Array<{ k: WeightKey | null, conds: FilterCondition[], label: string }> = w.always.flatMap(k => pinConds(k, bases).map(conds => ({ k, conds, label: WEIGHT_LABEL[k].toLowerCase() })))
+  const pins: Array<{ k: WeightKey | null, conds: FilterCondition[], label: string }> = pinnedKeys(w).flatMap(k => pinConds(k, bases).map(conds => ({ k, conds, label: WEIGHT_LABEL[k].toLowerCase() })))
   // A base set to Always show (Guy's R1 card): its rares pin like a row.
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
+  // Every 6-socket item through Regular, whatever its base (Guy's pick).
+  if (w.level != null && w.level <= SOCKET6_PIN_UNTIL) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
     const plain = pre.some(x => x.key === 'Corrupted' && x.values[0] === 'False') && pre.some(x => x.key === 'Mirrored' && x.values[0] === 'False') && !pre.some(x => x.key === 'Identified' && x.values[0] === 'True')
@@ -937,12 +952,13 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   }
   // Rares with a mark over Ã—1 (not corrupted or mirrored), biggest mark
   // first. One that doesn't show here is never heavier further down.
+  const pinned = pinnedKeys(w)
   ups.forEach((x, i) => {
     walkSplits([ss[0], ...ss.slice(3)], 0, [...x.yes, F('Corrupted'), F('Mirrored')], m[x.key], [WEIGHT_LABEL[x.key].toLowerCase()])
     // A pinned mark, after its last rules: whatever has it and wasn't shown
     // scores less everywhere below (marks go biggest first, the rest has
     // none), so it shows Small here instead of at every Hide below.
-    if (w.always.includes(x.key) && ups[i + 1]?.key !== x.key) {
+    if (pinned.includes(x.key) && ups[i + 1]?.key !== x.key) {
       for (const y of MARKS.filter(z => z.key === x.key)) {
         for (const p of ss[0].parts) emit([...y.yes, F('Corrupted'), F('Mirrored'), ...p.conds], 1, `${p.note ? `${p.note}, ` : ''}always: ${WEIGHT_LABEL[x.key].toLowerCase()}`)
       }

@@ -1,0 +1,1 @@
+- Loot filter: every Strictness level checked on 2,700 real items. Soft now shows every priced currency item and card, 6-links always show, 5-links show through Strict and 6-socket items through Regular on any base, Regal and Blessed Orbs show while levelling, and single shards no longer count as an unpriced 1c (they showed up to Very strict).
