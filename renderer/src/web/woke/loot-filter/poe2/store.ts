@@ -16,6 +16,7 @@ import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
 import { LEVELS_COUNT } from './levels'
+import { looserLevel, noAppHeader, noAppName } from '../noapp'
 import { isClaimable } from '../../poe2/area-rules'
 import { isMapArea } from '../../shared/map-areas'
 import { LEVEL_NAMES, ladderTarget, levelForArea, pushArea } from '../strictness'
@@ -220,6 +221,40 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     } finally {
       saving.value = false
     }
+  }
+
+  // The no-app copy (../noapp.ts): NeverSink one Strictness looser with your
+  // changes and build rules, in its own file. PoE 2's filter holds no prices,
+  // so nothing in it goes stale but NeverSink's own tiers.
+  const exportingNoApp = ref(false)
+  async function exportNoApp (): Promise<{ name: string, level: number, created: boolean } | null> {
+    // Mid-load, source may still be the level you left.
+    if (!source.value || exportingNoApp.value || loading.value) return null
+    exportingNoApp.value = true
+    try {
+      const s = state()
+      const from = s.ns.level
+      const level = looserLevel(from)
+      const base = level === from ? source.value : parseFilter(await readLevel(level))
+      const out = applyEdits2(base, s, buildBlocks.value.map(b => ({ ...b })))
+      const name = noAppName(s.output)
+      const at = Date.now()
+      const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
+      const res = await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
+      s.noApp = { name, at, level }
+      // A new file: the game can't load it until its filter list is refreshed.
+      return { name, level, created: res?.created === true }
+    } catch (e) {
+      error.value = `Couldn't make the no-app copy: ${e instanceof Error ? e.message : String(e)}`
+      return null
+    } finally {
+      exportingNoApp.value = false
+    }
+  }
+
+  // Another filter file in the game, from a click (the no-app copy's Use it now).
+  function useFilter (name: string): void {
+    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
   }
 
   // After a save you asked for: reload now when your settings allow it, else
@@ -444,6 +479,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   return {
+    exportNoApp,
+    exportingNoApp,
+    useFilter,
     loading,
     saving,
     error,

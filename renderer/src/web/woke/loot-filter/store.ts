@@ -52,6 +52,8 @@ import type { StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
+import { isNoAppName, looserLevel, noAppHeader, noAppName } from './noapp'
+import { movesForNoApp } from './noapp-moves'
 
 // "1 change", "3 changes".
 export const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -385,7 +387,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // `save`: this is the filter that gets written, so what sticky steps held
   // is kept; a comparison at another strictness only reads it.
-  function compose (text: string, opts: { noStart?: boolean, save?: boolean } = {}) {
+  function compose (text: string, opts: { noStart?: boolean, save?: boolean, moves?: PriceMove[] } = {}) {
     // The snapshot's own league: after a league switch the old one's prices
     // linger until the new ones are read, and must not seed the new league.
     const league = prices.league?.value ?? null
@@ -396,7 +398,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       edits: cfg().edits,
       buildRules: cfg().buildRules,
       build: buildInput.value,
-      moves: activeMoves(),
+      moves: opts.moves ?? activeMoves(),
       safetyNet: cfg().safetyNet,
       // Read only when used: each is a computed over the whole price snapshot,
       // and reading one makes the rebuild follow it.
@@ -1251,7 +1253,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         version: doc.value.version,
         settings: copySettings(),
         stepTs: stepTsNow(),
-        level: baseLevel ?? cfg().neversink.level
+        level: baseLevel ?? cfg().neversink.level,
+        // The prices it's built from: none in the snapshot keeps the last stamp.
+        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null,
+        // The league it's for, prices or not: a save after switching league is
+        // that league's file now.
+        pricesLeague: (prices.lookup.value ? prices.league?.value : null) ?? prices.currentLeague.value ?? null
       }
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
@@ -1277,6 +1284,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedSettings = written.settings
       cfg().savedStepTs = written.stepTs
       cfg().savedLevel = written.level
+      if (written.pricesAt) cfg().savedPricesAt = written.pricesAt
+      if (written.pricesLeague) cfg().savedPricesLeague = written.pricesLeague
       pushHistory(written.edits, written.moves)
       cfg().lastVersion = written.version
       lastSaved.value = Date.now()
@@ -1321,6 +1330,52 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     pendingReload.value = false
     sendReload()
   }
+
+  // The no-app copy (noapp.ts): one Strictness looser, in its own file, with
+  // only the price moves that still hold in a few weeks. Never touches your
+  // woke filter or what the game uses (unless use is set).
+  const exportingNoApp = ref(false)
+  async function exportNoApp (): Promise<{ name: string, level: number | null, created: boolean } | null> {
+    if (!doc.value || baseText.value == null || exportingNoApp.value) return null
+    exportingNoApp.value = true
+    try {
+      const own = cfg().ownBase === true
+      const from = clampLevel(cfg().neversink.level)
+      const level = own ? looserLevel(from) : null
+      const text = own ? ownBaseText(LEVEL_IDS[level!]) : baseText.value
+      const out = settleDoc(compose(text, { moves: movesForNoApp(activeMoves()) }).doc)
+      const problems = validateFilter(out)
+      if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}`)
+      await installPackSounds(customSoundsIn(out), cfg().folder).catch(() => {})
+      const name = noAppName(outputName(cfg()))
+      const at = Date.now()
+      const league = prices.league?.value ?? prices.currentLeague.value ?? null
+      const head = noAppHeader({
+        at,
+        league,
+        level: level != null ? LEVEL_NAMES[level] : 'Your filter as it is',
+        from: level != null && level !== from ? LEVEL_NAMES[from] : null,
+        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null
+      })
+      const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
+      cfg().noApp = { name, at, level: level ?? from, league }
+      // A new file: the game can't load it until its filter list is refreshed.
+      return { name, level, created: res?.created === true }
+    } catch (e) {
+      toast(`Couldn't make the no-app copy: ${(e as Error).message}`)
+      return null
+    } finally {
+      exportingNoApp.value = false
+    }
+  }
+
+  // Another filter file in the game, from a click (the no-app copy's Use it now).
+  function useFilter (name: string) {
+    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
+  }
+
+  // The game is on the no-app copy, not your woke filter.
+  const gameOnNoApp = computed(() => wrongFilterInGame.value && isNoAppName(gameFilter.value.name))
 
   const reloadCommand = () => `/itemfilter ${stem(outputName(cfg()))}`
 
@@ -1488,6 +1543,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     restore,
     gameFilter,
     wrongFilterInGame,
+    gameOnNoApp,
+    exportNoApp,
+    exportingNoApp,
+    useFilter,
     setLevel,
     stepLevel,
     pickLevel,

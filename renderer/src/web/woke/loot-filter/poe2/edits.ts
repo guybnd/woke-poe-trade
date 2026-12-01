@@ -47,6 +47,8 @@ export interface Poe2LootState {
   // when last saved ('' when none were written).
   buildRules: Build2Switches
   savedBuildSig: string
+  // The last no-app copy written (../noapp.ts), to know it when the game uses it.
+  noApp?: { name: string, at: number, level: number }
 }
 
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
@@ -81,7 +83,10 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
     buildRules: normalizeBuild2(r.buildRules),
-    savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : ''
+    savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : '',
+    ...(r.noApp && typeof r.noApp.name === 'string' && typeof r.noApp.at === 'number' && typeof r.noApp.level === 'number'
+      ? { noApp: { name: r.noApp.name, at: r.noApp.at, level: r.noApp.level } }
+      : {})
   }
 }
 

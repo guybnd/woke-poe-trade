@@ -370,6 +370,7 @@
         </Teleport>
         <span class="text-xs grow w-trunc" :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
           <template v-if="store.error.value">{{ store.error.value }}</template>
+          <template v-else-if="noAppDone"><span data-filter-noapp-saved>Saved <span class="w-num">{{ noAppDone.name }}</span>{{ noAppDone.level != null ? `, ${LEVEL_NAMES[noAppDone.level]}` : '' }}</span></template>
           <template v-else>
             <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
@@ -380,6 +381,9 @@
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
         <WButton v-if="unsaved && config.savedSettings" size="sm" variant="ghost" icon="fas fa-trash-alt" :class="$style.discard" title="Back to what your last save wrote; Undo brings it all back" data-filter-discard @click="discard">Discard</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-folder-open" title="Open the filter folder" aria-label="Open the filter folder" @click="openFolder" />
+        <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
+        <WButton v-else-if="!noAppDone" size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value" data-goto-spot="noapp-copy" data-filter-noapp
+          :title="config.ownBase ? 'A copy one Strictness looser, in a file of its own, to play on without woke running. Your woke filter stays as it is.' : 'A copy of your filter in a file of its own, to play on without woke running. Your woke filter stays as it is.'" @click="exportNoApp">No-app copy</WButton>
         <WButton v-if="config.reloadViaChat && store.outputSaved.value && !unsaved" size="sm" variant="ghost" title="Type /itemfilter in chat now to reload the saved filter" @click="store.reloadInGame(true)">Reload now</WButton>
         <WButton size="sm" variant="primary" :disabled="store.saving.value || !store.doc.value" title="Ctrl + S" @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}<span v-if="unsaved" :class="$style.keys">Ctrl S</span></WButton>
       </div>
@@ -1640,6 +1644,26 @@ async function refresh () {
 function openFolder () {
   hostRequest('filter-folder', { dir: props.config.folder }).catch(() => {})
 }
+
+// The no-app copy (noapp.ts): the footer says what it wrote, with Use it now,
+// for a little while.
+const noAppDone = shallowRef<{ name: string, level: number | null, created: boolean } | null>(null)
+let noAppTimer: ReturnType<typeof setTimeout> | undefined
+async function exportNoApp () {
+  const got = await props.store.exportNoApp()
+  if (!got) return
+  noAppDone.value = got
+  // The game lists a new filter file only after a refresh: Use it now would fail.
+  if (got.created) toast('Saved as a new filter file. To use it in game, press the refresh button by the item filter list in Options › Game, then pick it there.', { ms: 12000 })
+  clearTimeout(noAppTimer)
+  noAppTimer = setTimeout(() => { noAppDone.value = null }, 20000)
+}
+function useNoApp () {
+  const name = noAppDone.value?.name
+  noAppDone.value = null
+  if (name) props.store.useFilter(name)
+}
+onUnmounted(() => { clearTimeout(noAppTimer) })
 </script>
 
 <style module>

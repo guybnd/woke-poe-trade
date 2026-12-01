@@ -32,8 +32,16 @@
             </div>
           </div>
           <div v-for="n in dockNotes" :key="n.id" class="text-xs" :style="n.warn ? 'color: var(--w-warn)' : ''">{{ n.text }}</div>
+          <!-- The saved file's prices, days old or another league's (WOKEPOET-861). -->
+          <div v-if="fileNoteShown" class="w-actions" data-filter-prices-old>
+            <WButton size="sm" variant="primary" :disabled="store.saving.value" @click="rebuild">{{ fileNote?.league ? `Rebuild for ${fileNote.league}` : 'Rebuild' }}</WButton>
+            <WButton size="sm" variant="ghost" @click="otherLeague">Other league</WButton>
+          </div>
+          <div v-if="noAppNote" class="w-actions" data-filter-noapp-back>
+            <WButton size="sm" variant="primary" @click="switchBack">Switch back</WButton>
+          </div>
           <div v-if="dismissable.length" class="w-actions">
-            <WButton size="sm" variant="primary" @click="seeNotice">{{ noticeAction(dismissable[0]) }}</WButton>
+            <WButton v-if="seeable.length" size="sm" variant="primary" @click="seeNotice">{{ noticeAction(seeable[0]) }}</WButton>
             <WButton size="sm" variant="ghost" @click="gotIt">Got it</WButton>
             <span class="grow" />
             <WButton v-if="dismissable.some(canTurnOff)" size="sm" variant="ghost" icon="fas fa-bell-slash" aria-label="Don't tell me about this"
@@ -80,11 +88,12 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WEmpty, WButton, WBanner, WSkeleton, WKbd, WInfo, gameIcon, toast } from '../ui'
 import DockItem from '../dock/DockItem.vue'
-import { dockPinId, showWithOverlay } from '../dock/dock'
+import { dockPinId, openSettingsPage, showWithOverlay } from '../dock/dock'
 import { isPinned } from '../pins/pins'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
 import { canTurnOff, markSeen, noticeAction, visibleNotices } from './notices'
+import { dayLabel, oldPricesDays } from './noapp'
 import type { Notice } from './notices'
 import SampleCard from './SampleCard.vue'
 import { WEIGHT_TYPE as WEIGHT_TYPE_ID } from './weight-settings'
@@ -193,7 +202,7 @@ const lootSpot = (tier: string) => () => { openEditor(); focus.value = { type: '
 // (cat:sg...) opens on the Equipment tab.
 useGoto(props.config, 'woke-loot-filter', {
   editor: openEditor,
-  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'poe2-pages': () => { openEditor() }, 'poe2-tiers': () => { openEditor() } }
+  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'poe2-pages': () => { openEditor() }, 'poe2-tiers': () => { openEditor() }, 'noapp-copy': () => { openEditor() } }
 })
 
 // A change Claude suggested, applied from the Suggestions card: added like an
@@ -383,7 +392,10 @@ const allNotes = computed<Notice[]>(() => {
     const hours = Math.round(store.priceAgeHours.value ?? 0)
     out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: 'prices', text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
   }
+  const file = fileNote.value
+  if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
   if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. Open the editor and save again.' })
+  else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your no-app copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
   if (store.sourceChanged.value) out.push({ id: 'source-changed', value: 1, passing: true, tab: 'changes', text: 'The filter you started from has changed. Save to bring your copy up to date.' })
@@ -396,6 +408,57 @@ const dockNotes = computed(() => visibleNotices(allNotes.value, {
   seen: { ...props.config.noticesSeen, ...sessionSeen.value }
 }))
 const dismissable = computed(() => dockNotes.value.filter(n => !n.passing))
+// Notices with their own buttons above: the editor button is for the rest.
+const OWN_BUTTONS = ['prices-file', 'noapp']
+const seeable = computed(() => dismissable.value.filter(n => !OWN_BUTTONS.includes(n.id)))
+const noAppNote = computed(() => dockNotes.value.some(n => n.id === 'noapp'))
+const fileNoteShown = computed(() => dockNotes.value.some(n => n.id === 'prices-file'))
+
+// ---- the saved file's prices (WOKEPOET-861) ----
+// Guy: on startup, when the saved filter's prices are over 3 days old, suggest
+// a rebuild, and confirm the league is the right one. Every save stamps the
+// prices it used (store.saveNow), so a rebuild clears it.
+const fileNow = ref(Date.now())
+const fileTimer = setInterval(() => { fileNow.value = Date.now() }, 30 * 60 * 1000)
+onUnmounted(() => { clearInterval(fileTimer) })
+const fileNote = computed<{ value: string | number, text: string, league: string | null } | null>(() => {
+  const c = props.config
+  if (!pricesSettled.value || !store.doc.value || !store.outputSaved.value || !c.savedPricesAt) return null
+  const league = store.prices.currentLeague.value ?? null
+  if (league && c.savedPricesLeague && c.savedPricesLeague !== league) {
+    return { value: `league:${league}`, league, text: `Your filter's prices are for ${c.savedPricesLeague}, and the app is on ${league} now.` }
+  }
+  const age = store.priceAgeHours.value
+  const days = oldPricesDays(c.savedPricesAt, age != null ? fileNow.value - age * 3600000 : null, fileNow.value)
+  if (days == null) return null
+  return { value: days, league: null, text: `Your filter's prices are ${days} days old. Rebuild it with today's prices${league ? ` for ${league}` : ''}?` }
+})
+
+async function rebuild () {
+  // A save writes every change: yours still unsaved go through the editor.
+  if (store.userDirty()) {
+    toast('Your filter has unsaved changes: save them in the editor, and today\'s prices go with them.')
+    openEditor()
+    showWithOverlay(wm, props.config.wmId)
+    return
+  }
+  const priced = store.prices.lookup.value != null
+  if (await store.save()) toast(priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.')
+}
+
+function otherLeague () {
+  openSettingsPage(wm, 'Game & league')
+}
+
+function switchBack () {
+  store.reloadInGame(true)
+}
+
+// One Strictness looser, in a file of its own (noapp.ts).
+async function exportNoApp () {
+  const got = await store.exportNoApp()
+  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first: the game only sees new filters after that)' : ''}.`, { ms: 10000 })
+}
 
 function gotIt () {
   const next = markSeen(dismissable.value, props.config.noticesSeen, sessionSeen.value)
@@ -409,7 +472,7 @@ function turnOff () {
 }
 
 function seeNotice () {
-  const n = dismissable.value[0]
+  const n = seeable.value[0]
   if (!n) return
   openTab.value = n.tab ? { tab: n.tab } : null
   mode.value = 'editor'
@@ -420,7 +483,7 @@ function seeNotice () {
 // The icon or the card's Open row: straight to what the card is telling you. An
 // editor you can see stays on its tab; one left open stays 'show' behind the game.
 function openFromDock () {
-  const tab = dismissable.value[0]?.tab
+  const tab = seeable.value[0]?.tab
   if (tab && (!wm.active.value || props.config.wmWants !== 'show' || mode.value === 'card')) openTab.value = { tab }
   mode.value = 'editor'
   ensureLoaded()
@@ -475,9 +538,10 @@ const dockMenu = computed<DockMenuAction[]>(() => [
         { label: 'Looser', icon: 'fas fa-border-none', action: () => { store.stepLevel(-1).catch(() => {}) } }
       ]
     : []),
+  ...(store.doc.value ? [{ label: 'No-app copy', icon: 'fas fa-file-export', action: () => { exportNoApp().catch(() => {}) } }] : []),
   ...(dismissable.value.length
     ? [
-        { label: 'See the notice', icon: 'fas fa-eye', action: seeNotice },
+        ...(seeable.value.length ? [{ label: 'See the notice', icon: 'fas fa-eye', action: seeNotice }] : []),
         { label: 'Got it', icon: 'fas fa-check', action: gotIt },
         ...(dismissable.value.some(canTurnOff) ? [{ label: "Don't tell me about this", icon: 'fas fa-bell-slash', action: turnOff }] : [])
       ]

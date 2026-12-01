@@ -68,7 +68,15 @@
         <i class="fas fa-diagram-project" /> {{ store.buildBlocks.value.length }} build rule{{ store.buildBlocks.value.length === 1 ? '' : 's' }}
       </span>
       <span class="grow" />
-      <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
+      <template v-if="noAppDone">
+        <span class="text-xs w-dim" data-loot2-noapp-saved>Saved {{ noAppDone.name }}, {{ LEVEL_NAMES[noAppDone.level] }}<template v-if="noAppDone.created">. Refresh the item filter list in game to pick it</template></span>
+        <WButton v-if="!noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-loot2-noapp-use @click="useNoApp">Use it now</WButton>
+      </template>
+      <template v-else>
+        <span v-if="!store.dirty.value && state.savedSig != null" class="text-xs w-faint">Saved to {{ state.output }}</span>
+        <WButton size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value || store.loading.value" data-loot2-noapp
+          title="A copy one Strictness looser, in a file of its own, to play on without woke running. Your woke filter stays as it is." @click="exportNoApp">No-app copy</WButton>
+      </template>
       <WButton v-if="store.pendingReload.value && !store.newFile.value" size="sm" variant="ghost" icon="fas fa-sync" @click="store.reloadInGame()">Reload in game</WButton>
       <WButton size="sm" variant="primary" :disabled="!store.doc.value || store.saving.value || (!store.dirty.value && state.savedSig != null)" data-loot2-save @click="saveAndReload">
         {{ state.savedSig == null ? 'Save filter' : 'Save' }}
@@ -78,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { WBanner, WButton, WEmpty, WIcon, WPanel, WSegmented, WSelect, WSkeleton } from '../../ui'
 import Loot2Section from './Loot2Section.vue'
 import Loot2StrictMaps from './Loot2StrictMaps.vue'
@@ -103,6 +111,24 @@ const props = defineProps<{
 }>()
 
 const stem = (n: string) => n.replace(/\.filter$/i, '')
+
+// The no-app copy (../noapp.ts): the footer says what it wrote, with Use it
+// now, for a little while.
+const noAppDone = shallowRef<{ name: string, level: number, created: boolean } | null>(null)
+let noAppTimer: ReturnType<typeof setTimeout> | undefined
+async function exportNoApp () {
+  const got = await props.store.exportNoApp()
+  if (!got) return
+  noAppDone.value = got
+  clearTimeout(noAppTimer)
+  noAppTimer = setTimeout(() => { noAppDone.value = null }, 20000)
+}
+function useNoApp () {
+  const name = noAppDone.value?.name
+  noAppDone.value = null
+  if (name) props.store.useFilter(name)
+}
+onUnmounted(() => { clearTimeout(noAppTimer) })
 
 const levelOptions = LEVEL_SHORT.map((s, i) => ({ value: String(i), label: s, title: LEVEL_NAMES[i] }))
 const styleOptions = STYLES2.map(s => ({ value: s, label: styleName(s) }))

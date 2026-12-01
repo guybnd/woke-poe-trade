@@ -12,7 +12,7 @@ export type { FilterProfile }
 // behaviour, notices, the rule list's view) is shared.
 export const PROFILE_KEYS = [
   'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'lastVersion',
-  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel',
+  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp',
   'priceTiers', 'safetyNet', 'neversink', 'ownBase', 'strictAuto', 'rules', 'presets',
   'healthDismissed', 'netDismissed'
 ] as const satisfies ReadonlyArray<keyof LootFilterWidget>
@@ -105,6 +105,9 @@ export function blankProfileData (w: LootFilterWidget): ProfileData {
   delete data.savedSettings
   delete data.savedStepTs
   delete data.savedLevel
+  delete data.savedPricesAt
+  delete data.savedPricesLeague
+  delete data.noApp
   return data
 }
 
@@ -121,6 +124,9 @@ export function addProfile (w: LootFilterWidget, name: string, from: 'copy' | 'b
   delete data.savedSettings
   delete data.savedStepTs
   delete data.savedLevel
+  delete data.savedPricesAt
+  delete data.savedPricesLeague
+  delete data.noApp
   if (from === 'copy') {
     // Saved copies don't overwrite the source: the copy writes its own file.
     data.saveMode = 'copy'
