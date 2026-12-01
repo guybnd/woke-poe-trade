@@ -13,6 +13,7 @@ import { ownTables } from '@/web/woke/loot-filter/own-lists'
 import { settleDoc } from '@/web/woke/loot-filter/match'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import type { ComposeInput } from '@/web/woke/loot-filter/compose'
+import type { TuningId } from '@/web/woke/loot-filter/tuning'
 
 const BASIC: Record<string, number> = { 'Divine Orb': 160, 'Chaos Orb': 1 }
 // Two prices only: the rows fall back to last league's guesses.
@@ -20,8 +21,10 @@ export const basicLookup: PriceLookup = (_g, base) => BASIC[base] != null ? { ch
 
 // `extra`: what the store adds once it has prices and the tooltip data
 // (divination card sets, poe.ninja's gem lines).
-export function ownFilter (level: string, lookup: PriceLookup = basicLookup, extra: Pick<ComposeInput, 'cards' | 'gems'> = {}): FilterDoc {
+// `tuning`: Woke tuned for tests of Guy's own numbers; unset is the default (Standard).
+export function ownFilter (level: string, lookup: PriceLookup = basicLookup, extra: Pick<ComposeInput, 'cards' | 'gems'> = {}, tuning?: TuningId): FilterDoc {
   const p = defaultPresets()
+  if (tuning) p.currency.tuning = tuning
   p.currency.on = true
   p.weights.on = true
   return settleDoc(composeFilter(ownBaseText(level), {

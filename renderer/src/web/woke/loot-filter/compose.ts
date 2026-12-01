@@ -2,6 +2,7 @@
 // order: build rules, the presets' own rules, your rules, price moves, your
 // edits, the presets' changes to NeverSink's rules, then the safety net.
 // Pure, so the tests run the same path the save does (store.ts compose).
+import { setTuning } from './tuning'
 import { applyFlasks } from './flask-weights'
 import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts } from './special-gear'
 import type { WeightSettings } from './weight-settings'
@@ -148,6 +149,8 @@ export function dropUnknownBases (doc: FilterDoc, own?: OwnTables | null): numbe
 }
 
 export function composeFilter (text: string, cfg: ComposeInput): Composed {
+  // The tuning's numbers for every level (tuning.ts).
+  setTuning(cfg.presets.currency.tuning)
   const next = parseFilterCopy(cfg.ownBase ? ownBaseText(/^#\s*TYPE:\s*(\S+)/m.exec(text.slice(0, 4000))?.[1] ?? null, cfg.startCap ?? null) : text)
   // The Loot tab's first-time carry-over, even before the tab is opened.
   const presets0 = migratedPresets(cfg.presets)

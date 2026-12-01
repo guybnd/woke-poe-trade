@@ -1,6 +1,7 @@
 // Currency weights' settings (beta): the line, where each louder step starts,
 // per-section price bias and per-item edits. Kept apart from the compiler
 // (currency-weights.ts) so the saved config doesn't pull it in at startup.
+import type { TuningId } from './tuning'
 import { isPatch } from './edits'
 import type { StylePatch } from './edits'
 
@@ -130,6 +131,8 @@ export interface CurrencySettings {
   // when every step price moved ×1.25 a level; the store moves it once
   // (slotFollows) so nothing you see changes.
   slotV: number
+  // The tuning (tuning.ts): Standard (the default, unset) or Woke tuned.
+  tuning?: TuningId
 }
 
 export type SectionMode = 'off' | 'auto' | 'always'
@@ -250,6 +253,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
     ...(c?.goldSound === false ? { goldSound: false as const } : {}),
     ...(typeof c?.startOff === 'string' && c.startOff.length <= 100 ? { startOff: c.startOff } : {}),
+    ...(c?.tuning === 'woke' ? { tuning: 'woke' as const } : {}),
     // Saved before per slot: only a line, steps or rulers of your own need
     // moving (at the filter's level, by the store); the defaults just follow.
     slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,

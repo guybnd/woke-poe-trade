@@ -1,4 +1,5 @@
 // Loads the source filter, applies the widget's edits, and saves the result.
+import { setTuning } from './tuning'
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
@@ -77,6 +78,8 @@ function stem (name: string): string {
 // Takes a getter: Settings replaces the whole config object while the widget
 // stays mounted, so a captured object would go stale (edits lost on save).
 export function useLootFilter (cfg: () => LootFilterWidget) {
+  // The tabs read the tuning's numbers too (tuning.ts), not only the compose.
+  watch(() => cfg().presets.currency.tuning, t => setTuning(t), { immediate: true })
   const files = shallowRef<FilterFile[]>([])
   const folder = ref('')
   // The untouched NeverSink text the edits apply to.

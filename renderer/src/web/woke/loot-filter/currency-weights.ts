@@ -914,16 +914,13 @@ export function withStart<T extends Pick<CurrencySettings, 'start'>> (c: T, cap:
 // What league start mode shows whatever its price: the Currency and
 // Fragments pages, never gold.
 const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
-// The least a card or a unique is worth to show, in chaos, from Strict up
-// (Guy's comment on the strictness test, 2026-12-02: "less junk" by Strict
-// on T16; Guy's yes to 2c and 5c). One place to change them.
-export const KIND_MIN_FROM = 3
-export const KIND_MIN: Partial<Record<LootKind, number>> = { cards: 2, uniques: 5 }
+// The least a card or a unique is worth to show, by level: the tuning's
+// kindMin (tuning.ts; Woke tuned: Guy's 2c and 5c from Strict).
 // Not the Foulborn, special-roll, replica and 6-link rows: their row price
 // isn't what the item is worth.
 const KIND_MIN_SKIP = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
 export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
-  c.level != null && c.level >= tuning().kindMinFrom && !KIND_MIN_SKIP.has(it.cat) ? (tuning().kindMin as Partial<Record<LootKind, number>>)[kindOf(it.cat)] ?? 0 : 0
+  c.level != null && !KIND_MIN_SKIP.has(it.cat) ? (tuning().kindMin as Partial<Record<LootKind, readonly number[]>>)[kindOf(it.cat)]?.[Math.max(0, Math.min(6, c.level))] ?? 0 : 0
 // What shows whatever its price (Guy 2026-12-02: Soft hides almost nothing,
 // it's for learning the looks; currency and fragments are picked up until
 // Strict, and only from Very strict does currency go, bar single shards):
@@ -938,6 +935,7 @@ const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<Curr
   if (c.level == null || it.type === 'gold' || c.keep === -1) return false
   const kind = kindOf(it.cat)
   if (c.level === 0 && tuning().softCards && SOFT_KINDS.has(kind)) return true
+  if (kind === 'fragments' && tuning().fragmentsAlways) return true
   return c.level <= tuning().currencyKeptUntil && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
 }
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
@@ -950,7 +948,8 @@ export const EST_MIN = 1
 // The level small gold piles hide from: Very strict.
 export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
-const SLOT_REF = SLOT_FLOOR[2]  // fixed: saved lines are relative to it
+// Fixed: saved lines are relative to it, whatever the tuning.
+const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
 export const slotMult = (level: number): number => tuning().slotFloor[Math.max(0, Math.min(6, level))] / SLOT_REF
 // The slots an item takes: a unique or special base's size, else one.
@@ -1578,7 +1577,8 @@ const copyBlock = (b: FilterBlock): FilterBlock => ({
   ...(b.unlooked ? { unlooked: b.unlooked.map(a => ({ ...a, args: [...a.args] })) } : {})
 })
 export function compileCurrencyKept (cfg: CurrencySettings, items: CurrencyItem[], opts: Parameters<typeof compileCurrency>[2] = {}): CurrencyCompiled {
-  const json = JSON.stringify([cfg, items, opts], (_k, v: unknown) => v instanceof Set ? [...v] : v instanceof Map ? [...v] : v)
+  // The tuning's numbers change the compile too (tuning.ts).
+  const json = JSON.stringify([tuning(), cfg, items, opts], (_k, v: unknown) => v instanceof Set ? [...v] : v instanceof Map ? [...v] : v)
   const key = `${json.length}:${hash53(json)}`
   const kept = compiledKept.get(key)
   if (kept) {

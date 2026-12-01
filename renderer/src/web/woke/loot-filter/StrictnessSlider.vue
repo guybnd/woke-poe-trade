@@ -4,6 +4,10 @@
     @input="dragLvl = Number(($event.target as HTMLInputElement).value)"
     @change="setLevel(Number(($event.target as HTMLInputElement).value))">
   <b :class="$style.val" data-currency-strict-level :title="strictLine">{{ LEVEL_NAMES[dragLvl ?? lvlNow] }}</b>
+  <!-- The tuning (Guy's picks, 2026-12-02): Standard (about NeverSink's levels, the default) or Woke tuned (Guy's). -->
+  <span :class="$style.tune" role="group" aria-label="Tuning" data-filter-tuning>
+    <button v-for="t in TUNING_IDS" :key="t" type="button" :class="[$style.tuneBtn, (c.tuning ?? DEFAULT_TUNING) === t && $style.tuneOn]" :aria-pressed="(c.tuning ?? DEFAULT_TUNING) === t" :title="TUNING_TIPS[t]" @click="setTuningPick(t)">{{ TUNING_NAMES[t] }}</button>
+  </span>
   <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
   <!-- League start mode (Guy's pick A, 2026-12-01): days left; hover says what it does, click turns it off for this league. -->
   <button v-if="start" type="button" :class="$style.start" data-league-start :aria-label="`League start mode, ${startLeft} ${startLeft === 1 ? 'day' : 'days'} left. Turn off for this league`" :title="startTip" @click="startOff"><i class="fas fa-flag" aria-hidden="true" /> League start · {{ startLeft }}d</button>
@@ -31,6 +35,8 @@ import { levelOf, shownLevel, slotMult, strictMult } from './currency-weights'
 import { LEVEL_NAMES } from './strictness'
 import { startDaysLeft } from './league-start'
 import { lineOf } from './weight-settings'
+import { DEFAULT_TUNING, TUNING_IDS, TUNING_NAMES } from './tuning'
+import type { TuningId } from './tuning'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -82,6 +88,15 @@ async function setLevel (n: number) {
     toast(`Loot filter: ${LEVEL_NAMES[n]}. What you set by hand (${mine.value}) stays as it is.`)
   }
 }
+const TUNING_TIPS: Record<TuningId, string> = {
+  std: 'Standard: each Strictness level shows about what NeverSink\'s filter does',
+  woke: 'Woke tuned: Soft hides almost nothing, currency stays until Strict, rares and junk go sooner'
+}
+// Unset is the default (Standard), so a saved profile stays small.
+function setTuningPick (t: TuningId) {
+  if (t === DEFAULT_TUNING) delete c.value.tuning
+  else c.value.tuning = t
+}
 // The Gear line at that level, in points (×2 = +10).
 function gearLine (n: number) {
   const p = Math.round(10 * Math.log2(lineOf(props.config.presets.weights, n)))
@@ -107,5 +122,10 @@ const strictLine = computed(() => {
 .ov:focus-visible { outline: 2px solid var(--w-accent, #c8a565); outline-offset: 1px; }
 .start { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid #6fbf7a; color: #8fd49a; background: none; cursor: pointer; white-space: nowrap; }
 .start:focus-visible { outline: 2px solid #6fbf7a; outline-offset: 1px; }
+.tune { display: inline-flex; border: 1px solid var(--w-border, #4a3c26); border-radius: 10px; overflow: hidden; }
+.tuneBtn { font-size: var(--w-fs-xs); padding: 1px 8px; border: 0; background: none; color: #a8987a; cursor: pointer; white-space: nowrap; }
+.tuneBtn + .tuneBtn { border-left: 1px solid var(--w-border, #4a3c26); }
+.tuneOn { background: rgba(200, 165, 101, 0.18); color: var(--w-accent, #c8a565); }
+.tuneBtn:focus-visible { outline: 2px solid var(--w-accent, #c8a565); outline-offset: -2px; }
 .val { font-size: var(--w-fs-sm); color: var(--w-accent, #c8a565); min-width: 6.5em; font-variant-numeric: tabular-nums; }
 </style>

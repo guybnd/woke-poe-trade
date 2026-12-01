@@ -24,6 +24,8 @@ function compose (ownBase: boolean, catMode: Record<string, number> = {}) {
   p.currency.on = true
   Object.assign(p.currency.catMode, catMode)
   p.weights.on = true
+  // Woke tuned's levelling steps (tuning.ts).
+  p.currency.tuning = 'woke'
   return composeFilter(neverSink('3-STRICT'), {
     presets: p,
     rules: [],

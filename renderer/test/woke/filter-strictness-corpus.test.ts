@@ -47,6 +47,7 @@ import type { FakeHost } from '../helpers/filter-host'
 import { DROPS_DIR, dropFacts, dropLabel, fixedPrices, loadDrops } from '../helpers/drop-corpus'
 import type { Drop, SourceItem } from '../helpers/drop-corpus'
 import { campaignDrops, recommend } from '../helpers/campaign-drops'
+import type { TuningId } from '@/web/woke/loot-filter/tuning'
 import { neverSinkLatest, LEVELS as NS_LEVELS } from '../helpers/neversink'
 
 const sent = vi.hoisted(() => ({ host: null as FakeHost | null }))
@@ -72,12 +73,19 @@ interface LevelItem {
   // baked in): the strictest of its levels the item shows at, for comparing
   // (Guy 2026-12-02). Written by GEN and ACCEPT, not checked.
   ns?: number
+  // Where the default tuning (Standard, tuning.ts) shows it: held
+  // like `show`, written by GEN and ACCEPT. `show`/`now` are Woke tuned's.
+  std?: number
 }
 
 const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
+// The most item-levels the default tuning may be from NeverSink (see above).
+const STD_GAP_BUDGET = 6687
 const LEVELS = LEVEL_IDS.length
 
-const docs: FilterDoc[] = []
+// Each level's filter, per tuning (Guy 2026-12-02: the default as close to
+// NeverSink as we can get, his own tuning as Woke tuned).
+const docsBy: Record<TuningId, FilterDoc[]> = { woke: [], std: [] }
 beforeAll(async () => {
   await loadGameData()
   await Promise.all([loadOwnTables(), loadCardFacts(), loadAffixTable()])
@@ -93,11 +101,16 @@ beforeAll(async () => {
   await store.load()
   expect(store.error.value).toBeNull()
   expect(await store.save()).toBe(true)
-  // Each level as the Strictness slider saves it.
-  for (let lvl = 0; lvl < LEVELS; lvl++) {
-    if (config.neversink.level !== lvl) expect(await store.setLevel(lvl)).not.toBeNull()
-    docs[lvl] = settleDoc(parseFilter(host.writes.at(-1)!.text))
-    expect(docs[lvl].strictness).toBe(LEVEL_IDS[lvl])
+  // Each level as the Strictness slider saves it, in each tuning.
+  for (const t of ['woke', 'std'] as TuningId[]) {
+    config.presets.currency.tuning = t === 'std' ? undefined : t
+    await store.load()
+    expect(await store.save()).toBe(true)
+    for (let lvl = 0; lvl < LEVELS; lvl++) {
+      if (config.neversink.level !== lvl) expect(await store.setLevel(lvl)).not.toBeNull()
+      docsBy[t][lvl] = settleDoc(parseFilter(host.writes.at(-1)!.text))
+      expect(docsBy[t][lvl].strictness).toBe(LEVEL_IDS[lvl])
+    }
   }
 }, 300_000)
 
@@ -123,7 +136,7 @@ const shownAt = (row: boolean[]) => row.lastIndexOf(true)
 // tab counts it as off, so does this. `unsure`: items whose verdict hangs on
 // a rule the facts can't settle (it would flip had that rule taken them).
 const unsure: string[] = []
-function run (items: Array<{ drop: Drop, area: number }>): boolean[][] {
+function run (items: Array<{ drop: Drop, area: number }>, docs: FilterDoc[] = docsBy.woke): boolean[][] {
   return items.map(({ drop, area }) => {
     const facts = dropFacts(drop, area)
     // The stash doesn't say an unidentified item's drop tier: the lowest.
@@ -159,13 +172,14 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
       const camp = campaignDrops()
       const all = [...corpus.map(drop => ({ drop, area: 83 })), ...camp.map(c => ({ drop: { item: c.item, stack: c.stack, expect: 'Hidden' as const }, area: c.area }))]
       const rows = run(all)
+      const std = run(all, docsBy.std).map(shownAt)
       const ns = nsLevels(all)
       write([
-        ...corpus.map((d, i) => ({ corpus: i, group: corpusGroup(dropFacts(d)), show: shownAt(rows[i]), ns: ns[i] })),
+        ...corpus.map((d, i) => ({ corpus: i, group: corpusGroup(dropFacts(d)), show: shownAt(rows[i]), ns: ns[i], std: std[i] })),
         ...camp.map((c, i) => {
           const now = shownAt(rows[corpus.length + i])
           const r = recommend(c.group, c.area, now)
-          return { item: c.item, area: c.area, ...(c.stack ? { stack: c.stack } : {}), group: c.group, show: r.show, ...(r.show !== now ? { now, why: r.why } : {}), ns: ns[corpus.length + i] }
+          return { item: c.item, area: c.area, ...(c.stack ? { stack: c.stack } : {}), group: c.group, show: r.show, ...(r.show !== now ? { now, why: r.why } : {}), ns: ns[corpus.length + i], std: std[corpus.length + i] }
         })
       ])
       return
@@ -173,11 +187,12 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
     const items = JSON.parse(fs.readFileSync(FILE, 'utf8')) as LevelItem[]
     expect(items.length).toBeGreaterThan(1000)
     const rows = run(items.map(it => asDrop(it, corpus)))
+    const stdRows = run(items.map(it => asDrop(it, corpus)), docsBy.std)
     const label = (it: LevelItem) => `${dropLabel(asDrop(it, corpus).drop)}${it.area != null ? ` at area ${it.area}` : ''}`
     if (process.env.WOKE_LEVELS_ACCEPT === '1') {
       // `show` stays what's wanted: only `now` follows the filter.
       const ns = nsLevels(items.map(it => asDrop(it, corpus)))
-      write(items.map((it, i) => ({ ...it, ns: ns[i] })).map((it, i) => {
+      write(items.map((it, i) => ({ ...it, ns: ns[i], std: shownAt(stdRows[i]) })).map((it, i) => {
         const got = shownAt(rows[i])
         if (it.now == null) return { ...it, show: got }
         const rest: LevelItem = { ...it, now: got }
@@ -198,6 +213,13 @@ describe('strictness corpus: each level shows what it should (fresh profile, fix
       })
       expect(wrong, `at ${LEVEL_NAMES[lvl]}`).toEqual([])
     }
+    // The default tuning: each item where it was held (moves on purpose: ACCEPT).
+    expect(items.flatMap((it, i) => shownAt(stdRows[i]) === it.std ? [] : [`${label(it)}: Standard shows it up to ${shownAt(stdRows[i])}, held at ${it.std}`])).toEqual([])
+    // How far the default is from NeverSink: over every group and level, the
+    // items one shows and the other doesn't. Only ever goes down.
+    const gap = items.reduce((n, it) => n + Math.abs((it.std ?? -1) - (it.ns ?? -1)), 0)
+    console.log(`Standard vs NeverSink 8.21.2: ${gap} item-levels apart`)
+    expect(gap).toBeLessThanOrEqual(STD_GAP_BUDGET)
     // Stricter shows less, in maps and in the campaign alike.
     for (const part of [(it: LevelItem) => it.corpus != null, (it: LevelItem) => it.corpus == null]) {
       const counts = Array.from({ length: LEVELS }, (_, lvl) => items.filter((it, i) => part(it) && rows[i][lvl]).length)

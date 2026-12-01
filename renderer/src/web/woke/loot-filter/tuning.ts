@@ -1,6 +1,6 @@
 // The filter's tuning (Guy 2026-12-02, picks on "Default filter and Woke
 // tuned"): the numbers each Strictness level uses, in two sets on the same
-// rules. "FilterBlade-like" (the default) is as close to NeverSink's newest
+// rules. "Standard" (the default) is as close to NeverSink's newest
 // filter as we can get, square by square on the strictness test's chart;
 // "Woke tuned" is Guy's own tuning. One switch beside Strictness picks it
 // (presets.currency.tuning).
@@ -8,10 +8,10 @@
 // The compose and the Loot/Gear tabs read the active set through tuning();
 // setTuning() picks it before they run (compose.ts, the store).
 
-export type TuningId = 'fb' | 'woke'
-export const TUNING_IDS: readonly TuningId[] = ['fb', 'woke']
-export const TUNING_NAMES: Record<TuningId, string> = { fb: 'FilterBlade-like', woke: 'Woke tuned' }
-export const DEFAULT_TUNING: TuningId = 'fb'
+export type TuningId = 'std' | 'woke'
+export const TUNING_IDS: readonly TuningId[] = ['std', 'woke']
+export const TUNING_NAMES: Record<TuningId, string> = { std: 'Standard', woke: 'Woke tuned' }
+export const DEFAULT_TUNING: TuningId = 'std'
 
 // Levels are 0 Soft .. 6 Uber plus; -1 never, 7 always.
 export interface Tuning {
@@ -20,9 +20,10 @@ export interface Tuning {
   // Rare gear: points where Small, Normal, Big and Beam start, by level
   // (null: Small hidden).
   gearLadder: ReadonlyArray<readonly [number | null, number, number, number]>
-  // From this level, cards and uniques need a price of their own.
-  kindMinFrom: number
-  kindMin: { cards: number, uniques: number }
+  // The least a card or a unique is worth to show, by level (0: no minimum).
+  kindMin: { cards: readonly number[], uniques: readonly number[] }
+  // Fragments show at every level, whatever their price.
+  fragmentsAlways: boolean
   // Through this level every currency item and fragment shows (bar shards,
   // splinters, lifeforce, Expedition currency); at Soft every card too.
   currencyKeptUntil: number
@@ -48,8 +49,8 @@ export interface Tuning {
 const WOKE: Tuning = {
   slotFloor: [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4],
   gearLadder: [[22, 38, 54, 80], [30, 44, 58, 80], [34, 47, 60, 80], [38, 50, 62, 80], [null, 55, 64, 80], [null, 60, 68, 80], [null, 65, 72, 80]],
-  kindMinFrom: 3,
-  kindMin: { cards: 2, uniques: 5 },
+  kindMin: { cards: [0, 0, 0, 2, 2, 2, 2], uniques: [0, 0, 0, 5, 5, 5, 5] },
+  fragmentsAlways: false,
   currencyKeptUntil: 3,
   softCards: true,
   softShowsAll: true,
@@ -64,10 +65,34 @@ const WOKE: Tuning = {
 }
 
 // Calibrated against NeverSink 8.21.2 on the strictness corpus
-// (testing/fixtures/drops/poe1-levels.json, `ns`).
-const FB: Tuning = { ...WOKE }
+// (testing/fixtures/drops/poe1-levels.json, `ns`): a search over these
+// numbers for the fewest item-levels apart, stricter never showing more.
+const STD: Tuning = {
+  // Price floors as Woke tuned's: the search's stricter ones hid cards and
+  // cluster jewels NeverSink calls valuable (filter-own-proof.test.ts).
+  slotFloor: [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4],
+  gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [44, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
+  kindMin: { cards: [0, 0, 0, 0, 0, 0, 0], uniques: [0, 0, 0, 0, 0, 0, 0] },
+  fragmentsAlways: true,
+  currencyKeptUntil: 4,
+  softCards: true,
+  softShowsAll: false,
+  lvStepUntil: { 1: 3, 2: 4, 3: 4, 4: 4, 5: 6 },
+  link5Until: 4,
+  socket6Until: 3,
+  rareUntil: 3,
+  flasksOffFrom: 4,
+  rareJewelsOffFrom: 5,
+  newestFlasksUntil: -1,
+  goldSmallOffFrom: 7
+}
 
-export const TUNINGS: Record<TuningId, Tuning> = { fb: FB, woke: WOKE }
+export const TUNINGS: Record<TuningId, Tuning> = { std: STD, woke: WOKE }
+
+// Tests only: try other numbers for a tuning (the calibration against NeverSink).
+export function overrideTuning (id: TuningId, t: Tuning): void {
+  TUNINGS[id] = t
+}
 
 let active: TuningId = DEFAULT_TUNING
 export function setTuning (id: TuningId | null | undefined): void {

@@ -19,6 +19,7 @@
 // (ownBottom).
 // Its strictness header is the one NeverSink's file would have, so the
 // Loot tab's ruler scales the same.
+import { tuning } from './tuning'
 import { WEAPON_CLASSES } from './build-rules'
 import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { parseFilter } from './parse'
@@ -141,12 +142,13 @@ export const RARE_JEWELS_OFF_FROM = 5
 // keeps the filter's own level, the rules read the capped one.
 export function ownBaseText (strictness: string | null, cap: number | null = null): string {
   const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
-  const flasksOff = level >= FLASKS_OFF_FROM
-  const jewelsOff = level >= RARE_JEWELS_OFF_FROM
-  const newestFlasks = level <= NEWEST_FLASKS_UNTIL
+  const t = tuning()
+  const flasksOff = level >= t.flasksOffFrom
+  const jewelsOff = level >= t.rareJewelsOffFrom
+  const newestFlasks = level <= t.newestFlasksUntil
   // Soft hides almost nothing (Guy 2026-12-02): the skeleton's hides show
   // small and plain instead.
-  const soft = level === 0
+  const soft = level === 0 && t.softShowsAll
   const hideOr = (tier: string) => soft ? `Show # $type->${OWN_REST_TYPE} $tier->${tier}` : `Hide # $type->${OWN_REST_TYPE} $tier->${tier}`
   return [
     '#===============================================================================================================',
