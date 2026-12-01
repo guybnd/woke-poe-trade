@@ -104,17 +104,24 @@ default, in `E:\Git\woke\pc-runner`, labels `self-hosted` and `woke-pc`). The
 Tests workflow sends a run's unit job and its fake-game e2e tests (one part,
 6 workers, `WOKE_PC_WORKERS` to change) there when:
 
-- the run is the owner's, from this repo (never a fork's PR),
+- the run is the owner's, from this repo. A fork's PR runs its own copy of
+  the workflow, so the repo must require approval for every outside
+  contributor's run (Settings > Actions > General); never approve a fork run
+  that changes a workflow,
 - the runners' heartbeat (repo variable `WOKE_PC_SEEN`, set every 2 minutes
-  while they're up) is under 5 minutes old,
+  while they're up) is under 150 s old,
 - and they are free: their queued and running jobs leave room for this run's
   two (`WOKE_PC_SLOTS` runners).
 
 Anything else runs on GitHub's runners as before. The runners and their jobs
 run at below-normal priority, and keep their installs, overlay build and
-Chromium between runs. `pc-runner stop` sends everything back to GitHub,
-`pc-runner start` brings the runners back (`-AtLogon` also starts them at
-logon), `pc-runner status` shows them.
+Chromium between runs. `pc-runner stop` clears the heartbeat, so new runs go
+to GitHub, and waits up to 15 minutes for jobs already sent to the PC
+(`-Now` doesn't wait). `pc-runner start` brings the runners back (`-AtLogon`
+also starts them at logon, `-PauseWhilePlaying on` sends nothing new while
+Path of Exile is open), `pc-runner status` shows them. A PC that shuts down
+or sleeps with jobs queued for it leaves them waiting: cancel the run and
+start it again (`woke-check -Rerun`), and the next run picks GitHub's runners.
 
 # How to build
 

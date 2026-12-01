@@ -31,7 +31,8 @@ runs:
         fi
         flags=
         [ "$d" = main ] && flags=--ignore-scripts
-        (cd "$d" && npm ci $flags) && echo "$hash" > "$d/node_modules/.woke-hash"
+        (cd "$d" && npm ci $flags) || exit 1
+        echo "$hash" > "$d/node_modules/.woke-hash"
       done
   - id: renderer
     if: runner.environment == 'github-hosted' && contains(inputs.dirs, 'renderer')

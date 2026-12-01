@@ -12,15 +12,22 @@
 #   pc-runner uninstall  stop, unregister and delete the runners
 #   pc-runner -AtLogon   with install or start: also start them at logon
 #                        (a scheduled task for this user, no admin)
+#   pc-runner -PauseWhilePlaying on|off   with install or start: no new runs
+#                        while Path of Exile is open (default off: runs keep
+#                        coming, at below-normal priority)
 #
 # The heartbeat sets the repo variable WOKE_PC_SEEN every 2 minutes while a
-# runner is up; test.yml sends a run here only when it is under 5 minutes
-# old. WOKE_PC_SLOTS tells test.yml how many runners there are.
+# runner is up; test.yml sends a run here only when it is under 150 s old.
+# WOKE_PC_SLOTS tells test.yml how many runners there are. install copies
+# this script into the runners' folder, and the logon task and heartbeat run
+# that copy, so a deleted worktree never breaks them.
 param(
   [Parameter(Position = 0)][string]$Command = 'status',
   [int]$Count = 2,
   [string]$Dir = 'E:\Git\woke\pc-runner',
-  [switch]$AtLogon
+  [switch]$AtLogon,
+  [switch]$Now,
+  [ValidateSet('', 'on', 'off')][string]$PauseWhilePlaying = ''
 )
 
 $ErrorActionPreference = 'Continue'
@@ -28,6 +35,8 @@ $Slug = 'guybnd/woke-poe-trade'
 $Label = 'woke-pc'
 $TaskName = 'woke-pc-runner'
 $Self = $MyInvocation.MyCommand.Path
+$Kept = Join-Path $Dir 'pc-runner.ps1'
+$PauseFlag = Join-Path $Dir 'pause-while-playing'
 
 function Say ($msg) { Write-Host "pc-runner: $msg" }
 function Fail ($msg) { Say $msg; exit 1 }
@@ -36,7 +45,7 @@ function Get-RunnerDirs { if (Test-Path $Dir) { Get-ChildItem $Dir -Directory | 
 
 function Get-Listeners {
   Get-CimInstance Win32_Process -Filter "Name = 'Runner.Listener.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase) }
+    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($Dir.TrimEnd('\') + '\',[StringComparison]::OrdinalIgnoreCase) }
 }
 
 function Get-Heartbeats {
@@ -84,6 +93,9 @@ function Install-Runners {
     Pop-Location
     if (-not $ok) { Fail "runner $i did not register" }
     Set-Content -Path (Join-Path $rd '.path') -Value "$gitBin;$env:PATH" -Encoding ascii
+    # The workspace path is long (<runner>\_work\woke-poe-trade\woke-poe-trade)
+    # and the repo has 214-character paths: Git needs long paths on.
+    Set-Content -Path (Join-Path $rd '.env') -Value "GIT_CONFIG_COUNT=1`nGIT_CONFIG_KEY_0=core.longpaths`nGIT_CONFIG_VALUE_0=true" -Encoding ascii
   }
   Remove-Item $zip
   & gh variable set WOKE_PC_SLOTS -R $Slug --body "$Count" 2>&1 | Out-Null
@@ -92,6 +104,9 @@ function Install-Runners {
 }
 
 function Start-Runners {
+  # The copy the heartbeat and the logon task run.
+  if ($Self -ne $Kept) { Copy-Item $Self $Kept -Force }
+  if ($PauseWhilePlaying -eq 'on') { Set-Content $PauseFlag '' } elseif ($PauseWhilePlaying -eq 'off') { Remove-Item $PauseFlag -ErrorAction SilentlyContinue }
   $dirs = @(Get-RunnerDirs)
   if (-not $dirs.Count) { Fail "no runners in $Dir (run install)" }
   $up = @(Get-Listeners | ForEach-Object { Split-Path (Split-Path $_.ExecutablePath) })
@@ -106,16 +121,35 @@ function Start-Runners {
   Start-Sleep -Seconds 3
   foreach ($l in Get-Listeners) { try { (Get-Process -Id $l.ProcessId).PriorityClass = 'BelowNormal' } catch {} }
   if (-not (Get-Heartbeats)) {
-    Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$Self`"", 'heartbeat', '-Dir', "`"$Dir`"" -WindowStyle Hidden
+    Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$Kept`"", 'heartbeat', '-Dir', "`"$Dir`"" -WindowStyle Hidden
   }
   if ($AtLogon) { Register-Logon }
   Say "started $($dirs.Count) runners"
 }
 
-function Stop-Runners {
+function Stop-Runners ([switch]$Now) {
   foreach ($h in Get-Heartbeats) { Stop-Process -Id $h.ProcessId -Force -ErrorAction SilentlyContinue }
-  # An old heartbeat sends nothing to the PC from now on.
+  # A cleared heartbeat sends nothing new to the PC.
   if (Set-Seen '0') { Say 'heartbeat cleared: new runs use GitHub''s runners' }
+  # Jobs already sent here would wait for these runners for hours: let them
+  # finish first (up to 15 minutes).
+  if (-not $Now) {
+    $names = @(Get-RunnerDirs | ForEach-Object { "$Label-$env:COMPUTERNAME-$($_.Name)" })
+    $until = (Get-Date).AddMinutes(15)
+    while ((Get-Date) -lt $until) {
+      $busy = @(& gh api "repos/$Slug/actions/runners" --jq '.runners[] | select(.busy) | .name' 2>$null | Where-Object { $names -contains $_ })
+      # Plus jobs queued for the label that no runner has picked up yet.
+      $queued = 0
+      foreach ($id in @(& gh api "repos/$Slug/actions/workflows/test.yml/runs?status=queued&per_page=100" --jq '.workflow_runs[].id' 2>$null) + @(& gh api "repos/$Slug/actions/workflows/test.yml/runs?status=in_progress&per_page=100" --jq '.workflow_runs[].id' 2>$null)) {
+        # Filtered here: PowerShell 5.1 drops the quotes a jq filter would need.
+        $jobs = (& gh api "repos/$Slug/actions/runs/$id/jobs?per_page=100" 2>$null | Out-String | ConvertFrom-Json).jobs
+        $queued += @($jobs | Where-Object { $_.status -eq 'queued' -and $_.labels -contains $Label }).Count
+      }
+      if (-not $busy.Count -and -not $queued) { break }
+      Say "waiting for $($busy.Count) running and $queued queued jobs (-Now to skip)"
+      Start-Sleep -Seconds 20
+    }
+  }
   foreach ($l in Get-Listeners) {
     # The listener's whole tree: run.cmd, the worker and its job.
     & taskkill /PID $l.ProcessId /T /F 2>&1 | Out-Null
@@ -127,22 +161,25 @@ function Stop-Runners {
 }
 
 function Invoke-Heartbeat {
+  # Never exits on its own: a listener restarting (self-update) is briefly
+  # gone, and the heartbeat picks up again once it's back.
   while ($true) {
-    if (Get-Listeners) { [void](Set-Seen ([string][DateTimeOffset]::UtcNow.ToUnixTimeSeconds())) }
-    else { [void](Set-Seen '0'); exit 0 }
+    $playing = (Test-Path $PauseFlag) -and (Get-Process -Name 'PathOfExile*' -ErrorAction SilentlyContinue)
+    if ((Get-Listeners) -and -not $playing) { [void](Set-Seen ([string][DateTimeOffset]::UtcNow.ToUnixTimeSeconds())) }
+    else { [void](Set-Seen '0') }
     Start-Sleep -Seconds 120
   }
 }
 
 function Register-Logon {
-  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Self`" start -Dir `"$Dir`""
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Kept`" start -Dir `"$Dir`""
   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
   Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Force | Out-Null
   Say "starts at logon (scheduled task $TaskName)"
 }
 
 function Uninstall-Runners {
-  Stop-Runners
+  Stop-Runners -Now:$false
   foreach ($d in Get-RunnerDirs) {
     $token = (& gh api -X POST "repos/$Slug/actions/runners/remove-token" --jq .token)
     Push-Location $d.FullName
@@ -159,16 +196,18 @@ function Uninstall-Runners {
 function Show-Status {
   $dirs = @(Get-RunnerDirs)
   $up = @(Get-Listeners)
-  Say "$($dirs.Count) runners installed in $Dir, $($up.Count) running, heartbeat $(if (Get-Heartbeats) { 'on' } else { 'off' })"
+  Say "$($dirs.Count) runners installed in $Dir, $($up.Count) running, heartbeat $(if (Get-Heartbeats) { 'on' } else { 'off' }), pause while playing $(if (Test-Path $PauseFlag) { 'on' } else { 'off' })"
   $seen = (& gh variable get WOKE_PC_SEEN -R $Slug 2>$null)
   if ($seen -and $seen -ne '0') { Say "last heartbeat $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$seen) s ago" }
-  & gh api "repos/$Slug/actions/runners" --jq '.runners[] | "  \(.name): \(.status)\(if .busy then ", busy" else "" end)"' 2>$null
+  foreach ($r in (& gh api "repos/$Slug/actions/runners" 2>$null | Out-String | ConvertFrom-Json).runners) {
+    Write-Host "  $($r.name): $($r.status)$(if ($r.busy) { ', busy' })"
+  }
 }
 
 switch ($Command) {
   'install' { Install-Runners }
   'start' { Start-Runners }
-  'stop' { Stop-Runners }
+  'stop' { Stop-Runners -Now:$Now }
   'status' { Show-Status }
   'uninstall' { Uninstall-Runners }
   'heartbeat' { Invoke-Heartbeat }
