@@ -31,7 +31,7 @@ import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
 import { describeStep, measureSteps, observe, settingsAt } from './timeline'
 import type { Settings } from './timeline'
-import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, nsDownload, outputName } from './widget'
+import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
 import { historyDocFor, useFilterHistory } from './history-file'
 import { deleteProfile as dropProfile, switchProfileData } from './profiles'
@@ -130,13 +130,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!d.on || !d.fromPrices || !prices.items.value.length) return null
     return dustBases(dustUniques(), prices.items.value, d.line, DUST_ILVL, basesWithoutDust())
   })
-  // woke: with NeverSink from GitHub, the version, style and level are part
-  // of the file as well (a new style used to read "saved" until you saved).
-  const sourceSig = () => {
-    const ns = cfg().neversink
-    if (cfg().ownBase) return ['own', ns.level]
-    return ns.on ? [ns.version, ns.style, ns.level] : []
-  }
+  // woke: on our own filter the level is part of the file as well.
+  const sourceSig = () => cfg().ownBase ? ['own', cfg().neversink.level] : []
   // With no league known yet (leagues still loading, or the fetch failed) a move
   // isn't called foreign.
   const inLeague = (m: PriceMove) => !m.league || !prices.currentLeague.value || m.league === prices.currentLeague.value
@@ -397,15 +392,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     publishActiveFilter(api)
   }
 
-  // The filter to compare the preview with: NeverSink as it came, or another
+  // The filter to compare the preview with: the base as it came, or another
   // strictness level with all your changes on it.
   async function compareDoc (against: 'untouched' | number): Promise<FilterDoc | null> {
     if (against === 'untouched') return baseText.value != null ? settleDoc(parseFilterCopy(baseText.value)) : null
-    const ns = cfg().neversink
     if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)])).doc)
-    if (!ns.on) return null
-    const { text } = await readNeverSink(ns.version, against)
-    return settleDoc(compose(text).doc)
+    return null
   }
 
   // ---- prices ----
@@ -680,110 +672,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     }
   }
 
-  // ---- NeverSink from GitHub ----
-
-  // Download result for a newer version, checked against your changes before
-  // you're asked to update (E1).
-  const updateReady = shallowRef<{ version: string, ok: number, total: number, movesFit: number, movesTotal: number } | null>(null)
-  const checking = ref(false)
   // What the game has selected (production_Config.ini).
   const gameFilter = shallowRef<{ name: string | null, loaded: boolean | null }>({ name: null, loaded: null })
-
-  async function readNeverSink (version: string | null, level: number): Promise<{ text: string, version: string }> {
-    const ns = cfg().neversink
-    if (version) {
-      try {
-        return { text: (await hostRequest('ns-read', { version, style: ns.style, level })).text, version }
-      } catch {}
-    }
-    // Not cached (first use, a new style, or a cleared cache): download.
-    const got = await hostRequest('ns-download', { style: ns.style })
-    return { text: (await hostRequest('ns-read', { version: got.version, style: ns.style, level })).text, version: got.version }
-  }
-
-  // Parses a text with everything applied, the way rebuild() does, to see how
-  // many of your changes would fit.
-  function fitOf (text: string): { ok: number, total: number, movesFit: number, movesTotal: number } {
-    const c = compose(text)
-    const res = [...c.results.values()]
-    return { ok: res.filter(r => r.ok).length, total: res.length, movesFit: c.movesFit, movesTotal: activeMoves().length }
-  }
-
-  // Once a day: is there a newer NeverSink? If so, download it and check it
-  // against your changes; the editor then offers the update.
-  const isNewer = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) > 0
-
-  async function checkForUpdate (force = false) {
-    const ns = cfg().neversink
-    if (!nsDownload(cfg()) || checking.value) return
-    const fresh = !force && ns.checkedAt != null && Date.now() - ns.checkedAt < 20 * 3600 * 1000
-    if (fresh && !(ns.latest && ns.latest !== ns.version)) return
-    checking.value = true
-    try {
-      // woke: within the day, reuse what GitHub said and the copy already
-      // downloaded. Every load (each strictness switch) used to download all
-      // seven files again while an update was waiting.
-      let latest = ns.latest
-      if (!fresh || !latest) {
-        const got = await hostRequest('ns-latest', {})
-        latest = got.version
-        ns.latest = got.version
-        ns.latestChanges = got.changes
-        ns.checkedAt = Date.now()
-      }
-      // Only ever forward: a copy from master can be ahead of the latest release.
-      if (!ns.version || !isNewer(latest, ns.version)) { updateReady.value = null; return }
-      let version = latest
-      let text: string
-      try {
-        text = (await hostRequest('ns-read', { version, style: ns.style, level: ns.level })).text
-      } catch {
-        version = (await hostRequest('ns-download', { style: ns.style })).version
-        if (!isNewer(version, ns.version)) { updateReady.value = null; return }
-        text = (await hostRequest('ns-read', { version, style: ns.style, level: ns.level })).text
-      }
-      updateReady.value = { version, ...fitOf(text) }
-    } catch (e) {
-      // Offline or GitHub down: try again next time, quietly (P13).
-      console.warn('[loot filter] NeverSink update check failed', e)
-    } finally {
-      checking.value = false
-    }
-  }
-
-  async function switchVersion (version: string | null) {
-    const ns = cfg().neversink
-    ns.version = version
-    await load()
-    if (doc.value) await save()
-  }
-
-  // Moves to the downloaded version. Returns Undo (back to the old version).
-  async function updateNeverSink (): Promise<() => void> {
-    const ready = updateReady.value
-    const ns = cfg().neversink
-    if (!ready) return () => {}
-    const before = ns.version
-    ns.prevVersion = before
-    updateReady.value = null
-    await switchVersion(ready.version)
-    hostRequest('ns-prune', { keep: 3 }).catch(() => {})
-    return () => { switchVersion(before).catch(() => {}) }
-  }
-
-  async function useGitHub (on: boolean) {
-    cfg().neversink.on = on
-    await load()
-    if (on) checkForUpdate(true).catch(() => {})
-  }
-
-  async function setStyle (style: string) {
-    const ns = cfg().neversink
-    if (ns.style === style) return
-    ns.style = style
-    // The pinned version may not exist in this style yet; read() downloads.
-    await load()
-  }
 
   // A profile switch is under way (switchProfile): strictness waits.
   const switching = ref(false)
@@ -1021,6 +911,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Our own base ranks, read by the gear rules: there before the first build.
     await loadBaseRanks()
     if (seq !== loadSeq) return
+    // NeverSink is retired for good (Guy 2026-12-01, WOKEPOET-764): a filter
+    // still on NeverSink from GitHub moves onto our own, once (it keeps
+    // its file name: neversink.on now only names the file).
+    if (!cfg().ownBase && cfg().neversink.on) {
+      cfg().ownBase = true
+      cfg().ownBaseSavePending = true
+    }
     if (cfg().ownBase) {
       // Our own filter: nothing to read or download, the skeleton at the
       // level you picked, with every woke rule on top.
@@ -1028,7 +925,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       prices.wantPrices()
       loadClusterPrices(prices.currentLeague.value)
       baseNeedsBackup.value = false
-      updateReady.value = null
       sourceChanged.value = false
       loading.value = false
       baseLevel = cfg().neversink.level
@@ -1042,34 +938,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         delete cfg().ownBaseSavePending
         if (cfg().savedExtraSig != null) save({ auto: true }).catch(() => {})
       }
-      return
-    }
-    if (cfg().neversink.on) {
-      loading.value = true
-      error.value = null
-      prices.wantPrices()
-      loadClusterPrices(prices.currentLeague.value)
-      try {
-        const ns = cfg().neversink
-        const lvl = ns.level
-        const got = await readNeverSink(ns.version, lvl)
-        if (seq !== loadSeq) return
-        ns.version = got.version
-        baseNeedsBackup.value = false
-        baseLevel = lvl
-        baseText.value = got.text
-        rebuild()
-        baseVersion.value = doc.value?.version ?? null
-        checkForUpdate().catch(() => {})
-      } catch (e) {
-        if (seq !== loadSeq) return
-        error.value = `Can't get NeverSink's filter from GitHub: ${(e as Error).message}`
-        baseText.value = null
-        doc.value = null
-      } finally {
-        if (seq === loadSeq) loading.value = false
-      }
-      readGameFilter().catch(() => {})
       return
     }
     if (!cfg().sourceName) {
@@ -1090,10 +958,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       if (cfg().sourceOnline) {
         // Read only; saves go to a local copy.
       } else if (text.startsWith(WOKE_MARK) && /^# Made from NeverSink \S+ .*downloaded from GitHub/m.test(text.slice(0, 2048))) {
-        // woke: our copy of NeverSink from GitHub, picked from the file list.
-        // Its source is GitHub, not a .bak beside it: an old one from a past
-        // overwrite-mode save held 8.20.2 and passed for an older update.
-        cfg().neversink.on = true
+        // woke: our old copy of NeverSink from GitHub, picked from the file
+        // list. NeverSink is retired (WOKEPOET-764): it opens as our own filter.
+        cfg().ownBase = true
+        cfg().ownBaseSavePending = true
         await load()
         return
       } else if (text.startsWith(WOKE_MARK)) {
@@ -1233,9 +1101,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       WOKE_MARK,
       cfg().ownBase
         ? `# woke-poe-trade's own loot filter, ${LEVEL_NAMES[cfg().neversink.level]}, with ${countOf(cfg().edits.length, 'change')}.`
-        : cfg().neversink.on
-          ? `# Made from NeverSink ${d.version ?? ''} ${LEVEL_NAMES[cfg().neversink.level]}${cfg().neversink.style ? ` (${cfg().neversink.style.toLowerCase()} style)` : ''}, downloaded from GitHub, with ${countOf(cfg().edits.length, 'change')}.`
-          : `# Made from "${cfg().sourceOnline ? `${cfg().sourceTitle} (online filter, this copy doesn't auto-update)` : cfg().sourceName}"${d.version ? ` (NeverSink ${d.version})` : ''} with ${countOf(cfg().edits.length, 'change')}${buildBlockCount.value ? ` and ${countOf(buildBlockCount.value, 'build rule')} for ${buildInput.value?.buildName ?? 'your build'}` : ''}.`,
+        : `# Made from "${cfg().sourceOnline ? `${cfg().sourceTitle} (online filter, this copy doesn't auto-update)` : cfg().sourceName}"${d.version ? ` (NeverSink ${d.version})` : ''} with ${countOf(cfg().edits.length, 'change')}${buildBlockCount.value ? ` and ${countOf(buildBlockCount.value, 'build rule')} for ${buildInput.value?.buildName ?? 'your build'}` : ''}.`,
       '# This file is rewritten on every save from the loot filter editor; change it there.',
       ''
     ]
@@ -1545,15 +1411,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     gearReplaced,
     compareDoc,
     restore,
-    updateReady,
-    checking,
     gameFilter,
     wrongFilterInGame,
-    checkForUpdate,
-    updateNeverSink,
-    switchVersion,
-    useGitHub,
-    setStyle,
     setLevel,
     stepLevel,
     pickLevel,

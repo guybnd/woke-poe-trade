@@ -6,7 +6,9 @@
     <template #tabs>
       <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
-    <div :class="$style.split" data-testid="poe2-map-mods">
+    <!-- The Planner tab (Guy picked Build on the feature map, 2026-12-01). -->
+    <Poe2Planner v-if="state.tab === 'planner'" :state="state" />
+    <div v-else :class="$style.split" data-testid="poe2-map-mods">
       <div :class="$style.left">
         <div :class="$style.tools">
           <div class="flex items-center gap-2 w-full">
@@ -104,6 +106,8 @@ import type { ModRating } from '../rules'
 import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
 import RewardIcons from './RewardIcons.vue'
+import Poe2Planner from './Poe2Planner.vue'
+import { useGoto } from '../../tab-bar/goto'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
 import type { Poe2Tab } from './state'
 import { REWARD_WORD, familyKey, rollText, withRating } from './waystone-rules'
@@ -114,16 +118,27 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ config: MapModsWidget }>()
 
 const state = computed(() => poe2State(props.config))
-const tab = computed(() => state.value.tab)
+// The list tabs; on the Planner the waystone list's search stays as it is.
+const tab = computed(() => state.value.tab === 'tablet' ? 'tablet' : 'waystone')
 const tabState = computed(() => tab.value === 'waystone' ? state.value.waystone : state.value.tablet)
 const ratings = computed(() => tabState.value.ratings)
 
 loadWaystoneData()
 const data = waystoneData
 
+// What's new's Show me: PoE 1's tab names, onto PoE 2's tabs.
+useGoto(props.config, 'woke-map-mods', {
+  maps: () => { state.value.tab = 'waystone' },
+  heist: () => { state.value.tab = 'waystone' },
+  charts: () => { state.value.tab = 'waystone' },
+  planner: () => { state.value.tab = 'planner' },
+  scan: () => { state.value.tab = 'waystone' }
+})
+
 const TAB_LIST = [
   { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
-  { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' }
+  { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
+  { value: 'planner', label: 'Planner', title: 'Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them' }
 ]
 const MIN_REWARD: Record<WaystoneMin, RewardKey | 'revives'> = { rarity: 'rarity', pack: 'pack', waystones: 'waystones', revives: 'revives' }
 

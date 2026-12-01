@@ -56,6 +56,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
+  // PoE 2: every uncut gem by level, priced.
+  'search-uncut-gems-poe2': { search: 'uncut gems' },
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
@@ -74,6 +76,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
+  // PoE 2: what each socketable gives in boots, priced.
+  'search-socketables-poe2': { search: 'boots runes' },
   // PoE 2: every omen by the craft it changes (no item answers for this one).
   'search-omen-guide-poe2': { search: 'omen guide' },
   // A base with no saved price: its Price check button leads.

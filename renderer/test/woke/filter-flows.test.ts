@@ -418,16 +418,16 @@ describe('sources', () => {
 
   // Picking our copy of GitHub's NeverSink from the file list: an old .bak
   // beside it (8.20.2, from a past overwrite save) once passed for the source.
-  it('a copy of NeverSink from GitHub goes back to GitHub, never to a .bak beside it', async () => {
+  // NeverSink is retired: it opens as our own filter.
+  it('a copy of NeverSink from GitHub opens as our own filter, never from a .bak beside it', async () => {
     host.files.set('NeverSink (woke).filter', `${WOKE_MARK}\n# Made from NeverSink 8.21.0a Very strict, downloaded from GitHub, with 15 changes.\nShow\n`)
     host.files.set('NeverSink (woke).filter.bak', neverSink('1-REGULAR'))
     const config = widget({ sourceName: 'NeverSink (woke).filter' })
     const store = useLootFilter(() => config)
     await store.load()
-    expect(config.neversink.on).toBe(true)
-    // The test host has no GitHub: nothing loads, and the .bak isn't used.
-    expect(store.doc.value).toBeNull()
-    expect(store.error.value).toMatch(/GitHub/)
+    expect(config.ownBase).toBe(true)
+    expect(store.doc.value?.blocks.some(b => b.type === 'woke->rest')).toBe(true)
+    expect(store.error.value).toBeNull()
   })
 
   it('a copy whose original is gone (the game empties OnlineFilters) recovers from itself', async () => {
@@ -466,6 +466,17 @@ describe('sources', () => {
     expect(store.doc.value?.strictness).toBe(LEVEL_IDS[config.neversink.level])
   })
 
+  it('a filter still on NeverSink from GitHub moves onto our own, keeping its file name (NeverSink retired)', async () => {
+    const config = widget({ neversink: { ...widget().neversink, on: true, level: 3 } })
+    const store = useLootFilter(() => config)
+    await store.load()
+    expect(config.ownBase).toBe(true)
+    expect(store.doc.value?.blocks.some(b => b.type === 'woke->rest')).toBe(true)
+    expect(store.doc.value?.strictness).toBe(LEVEL_IDS[3])
+    await store.save()
+    expect(inGame().strictness).toBe(LEVEL_IDS[3])
+  })
+
   it('on our own filter, changes saved against NeverSink tiers go; ones that fit stay (clean slate)', async () => {
     const stale: FilterEdit[] = [
       { id: 1, kind: 'visibility', type: 'currency', tier: 't7chance', visibility: 'Hide' },
@@ -481,18 +492,17 @@ describe('sources', () => {
   })
 
   it('a level picked on the dock card saves, keeps your changes, pauses auto and waits for your reload', async () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: Date.now() } })
+    const config = widget({ ownBase: true, neversink: { ...widget().neversink, on: true, level: 1 } })
     const store = useLootFilter(() => config)
     await store.load()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'group', type: 'woke->rest', hidden: true })
     await store.save({ noReload: true })
     sent.chat.length = 0
 
     await store.pickLevel(4)
     expect(config.neversink.level).toBe(4)
     expect(inGame().strictness).toBe('4-VERY-STRICT')
-    expect(inGame().blocks.find(b => b.tier === 't1exalted')?.visibility).toBe('Hide')
+    expect(config.edits).toHaveLength(1)
     expect(config.strictAuto.paused).toBe(true)
     expect(store.pendingReload.value).toBe(true)
     expect(sent.chat).toEqual([])
@@ -508,8 +518,7 @@ describe('sources', () => {
   })
 
   it('a dock card pick that can\'t save goes back, and can be tried again', async () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: Date.now() } })
+    const config = widget({ ownBase: true, neversink: { ...widget().neversink, on: true, level: 1 } })
     const store = useLootFilter(() => config)
     await store.load()
     host.writeFails = 1
@@ -520,18 +529,6 @@ describe('sources', () => {
     await store.pickLevel(4)
     expect(config.neversink.level).toBe(4)
     expect(inGame().strictness).toBe('4-VERY-STRICT')
-  })
-
-  it('a dock card pick of a level that can\'t load goes back to one that can', async () => {
-    host.neversink.set('8.20.1//1', neverSink(LEVELS[1]))
-    host.latestVersion = '8.20.1'
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: Date.now() } })
-    const store = useLootFilter(() => config)
-    await store.load()
-    await store.pickLevel(4)
-    expect(config.neversink.level).toBe(1)
-    expect(config.strictAuto.paused).toBe(false)
-    expect(store.doc.value).toBeTruthy()
   })
 
   it('a stack size set back to NeverSink\'s drops the edit, and undoes', async () => {
@@ -550,8 +547,7 @@ describe('sources', () => {
   })
 
   it('a dock card pick past either end stays on the last level', async () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 6, latest: null, latestChanges: '', checkedAt: Date.now() } })
+    const config = widget({ ownBase: true, neversink: { ...widget().neversink, on: true, level: 6 } })
     const store = useLootFilter(() => config)
     await store.load()
     await store.pickLevel(9)
@@ -561,8 +557,7 @@ describe('sources', () => {
   })
 
   it('the editor slider holds a strictness until Save, and Discard takes it back', async () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
+    const config = widget({ ownBase: true, neversink: { ...widget().neversink, on: true, level: 1 } })
     const store = useLootFilter(() => config)
     await store.load()
     await store.save()
@@ -586,8 +581,7 @@ describe('sources', () => {
   })
 
   it('Discard of a held strictness keeps a saved Loot multiplier, so nothing reads unsaved', async () => {
-    for (let i = 0; i < 7; i++) host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
+    const config = widget({ ownBase: true, neversink: { ...widget().neversink, on: true, level: 1 } })
     const store = useLootFilter(() => config)
     await store.load()
     // Loot stays off here (this file's price mock has no item list), so the
@@ -604,28 +598,6 @@ describe('sources', () => {
     await vi.waitFor(() => expect(store.dirty.value).toBe(false))
   })
 
-  it('changes follow NeverSink from GitHub across strictness levels and versions', async () => {
-    for (let i = 0; i < 7; i++) {
-      host.neversink.set(`8.20.1//${i}`, neverSink(LEVELS[i]))
-      host.neversink.set(`8.20.2//${i}`, neverSink(LEVELS[i]))
-    }
-    const config = widget({ neversink: { on: true, version: '8.20.1', prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null } })
-    const store = useLootFilter(() => config)
-    await store.load()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
-    await store.save()
-    expect(inGame().blocks.find(b => b.tier === 't1exalted')?.visibility).toBe('Hide')
-    await store.setLevel(4)
-    expect(store.failed.value).toEqual([])
-    expect(inGame().strictness).toBe('4-VERY-STRICT')
-    expect(inGame().blocks.find(b => b.tier === 't1exalted')?.visibility).toBe('Hide')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    await store.checkForUpdate(true)
-    expect(store.updateReady.value).toMatchObject({ version: '8.20.2', ok: 1, total: 1 })
-    await store.updateNeverSink()
-    expect(config.neversink.version).toBe('8.20.2')
-    expect(inGame().blocks.find(b => b.tier === 't1exalted')?.visibility).toBe('Hide')
-  })
 })
 
 describe('the edit you made is the edit the game sees', () => {
