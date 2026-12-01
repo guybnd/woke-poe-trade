@@ -130,6 +130,8 @@ function endCard () {
 }
 // "Try it": search opens on a real query, so the first look is an answer
 // (a price with its 24h and 7d change), not an empty box (audit, C3).
+// Mageblood is in both games and priced on poe.ninja in both (PoE 2: a
+// belt under UniqueAccessories, checked 2026-12-02), so one query fits both.
 const TRY_QUERY = 'mageblood'
 function tryIt () {
   endCard()

@@ -4,6 +4,7 @@
 import { test, expect } from './harness'
 import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 import { ALL_NEWS } from './news-all'
+import { MODULES } from '../../renderer/src/web/woke/modules'
 
 // The fake game boots PoE 1: PoE 2's lines show in PoE 2 only.
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
@@ -66,6 +67,50 @@ test('the welcome card\'s Try it opens search on a real query', async ({ overlay
   await card.locator('[data-welcome-try]').click()
   await expect(card).toHaveCount(0)
   await expect(overlay.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('mageblood')
+  await expect.poll(() => fakeApp.readConfig()?.woke?.welcome?.due).toBe(false)
+})
+
+// PoE 2: the first thing every new player sees on Dec 11. Same card and
+// rail names; only lines and tools that work in PoE 2.
+const inPoe2 = (type: string) => MODULES.find(m => m.widgetTypes.includes(type))?.games?.includes('poe2') ?? false
+
+test('PoE 2: the welcome card names only what runs in PoE 2, then the rail names its buttons', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ game: 'poe2', patch: c => { c.woke.welcome = { due: true, labelOpens: 1 } } })
+  const page = overlay.page
+  await overlay.pressHotkey(overlay.config.overlayKey)
+  const card = page.locator('[data-welcome-card]')
+  await expect(card).toBeVisible()
+  await expect(card.getByText('Price the item under your cursor')).toBeVisible()
+  await expect(card.getByText(/Search any price, tool or setting/)).toBeVisible()
+  await expect(card.locator('kbd', { hasText: 'Space' }).first()).toBeVisible()
+  await expect(card.getByText(/All tools\. Pin the ones you use/)).toBeVisible()
+  await expect(card.getByText(/Settings: hotkeys, league/)).toBeVisible()
+  // Net worth reads the PoE 1 stash: no line for it in PoE 2.
+  await expect(card.getByText(/Net worth/)).toHaveCount(0)
+  await expect(card.locator('[data-welcome-net-worth]')).toHaveCount(0)
+  // The fresh rail's starter tools all run in PoE 2.
+  const starters = await page.locator('[data-starter-pin]').evaluateAll(es => es.map(e => e.getAttribute('data-starter-pin')!))
+  expect(starters.length).toBe(5)
+  expect(starters.filter(t => !inPoe2(t))).toEqual([])
+  await overlay.snap('PoE 2 welcome card beside the rail')
+
+  await card.getByRole('button', { name: 'Got it' }).click()
+  await expect(card).toHaveCount(0)
+  fakeApp.focusGame(true)
+  await overlay.pressHotkey(overlay.config.overlayKey)
+  await expect(page.locator('[data-rail-label]')).toHaveText(['All tools', 'Settings', /Search/])
+  await overlay.snap('PoE 2 rail buttons named')
+})
+
+test('PoE 2: Try it opens search on Mageblood, from PoE 2\'s own data', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ game: 'poe2', overlayActive: true, patch: c => { c.woke.welcome = { due: true, labelOpens: 0 } } })
+  const page = overlay.page
+  await page.locator('[data-welcome-card] [data-welcome-try]').click()
+  const search = overlay.widget('woke-search')
+  await expect(search.getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('mageblood')
+  // PoE 2's Mageblood is a "Unique belt" (PoE 1's row says "Unique Accessory").
+  await expect(search.getByText('Unique belt').first()).toBeVisible()
+  await expect(search.getByText('Unique Accessory')).toHaveCount(0)
   await expect.poll(() => fakeApp.readConfig()?.woke?.welcome?.due).toBe(false)
 })
 

@@ -1,0 +1,1 @@
+- Quick start help: a short Path of Exile 2 section (same keys, PoE 1-only tools hidden, no pseudo stats on the PoE 2 trade site). The first-run welcome card is now tested in PoE 2 too.

@@ -26,6 +26,13 @@ You can open it again from the tray icon (right-click > Run setup again) or unde
 
 Every hotkey can be changed under Settings, **Hotkeys**. See [Tools](/tools) for what each tool does.
 
+### Path of Exile 2
+
+The same app works in PoE 2, with the same keys. It follows the game you have running, or the one you pick in
+the setup window. Tools that only work in PoE 1 (Lab layouts, Atlas strategies and a few others) are hidden while
+you play PoE 2, so All tools lists only what runs there. Price check searches the PoE 2 trade site, which has no
+"pseudo" stats.
+
 ### How price check works
 
 When you press the price check key, the app makes Path of Exile copy the item's text, reads it, and searches
