@@ -65,13 +65,10 @@ export function sagaLine (refName: string): string | null {
 // two mods can share a first line ("50% increased number of Rare Monsters").
 export const remnantKey = (m: { lines: string[] }) => m.lines.join('\n')
 
-// A fresh set of ratings, like the waystones' two: the remnant mods almost
-// every build has to watch. Everything else is the player's call.
+// A fresh profile rates no remnant mods (Guy's pick B, 2026-12-01): which
+// ones hurt depends on the build, so the player marks them.
 export function defaultRemnantRatings (): Record<string, ModRating> {
-  return {
-    "Monsters' Hits are always Critical Hits": 'warn',
-    'Monsters have 30% chance to Avoid All Damage from Hits': 'warn'
-  }
+  return {}
 }
 
 export interface RatedRemnant { mod: RemnantMod, rating: ModRating }
