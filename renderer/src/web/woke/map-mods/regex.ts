@@ -180,8 +180,9 @@ export function uniqueToken (target: string, others: string[], minLen = 3): stri
 }
 
 // Regex for whole numbers >= n (n in 1..999), e.g. 80 -> ([89][0-9]|[1-9][0-9][0-9]).
-export function atLeast (n: number): string {
-  n = Math.max(1, Math.min(999, Math.floor(n)))
+// maxDigits allows longer numbers (PoE 2's Waystone Drop Chance passes 999%).
+export function atLeast (n: number, maxDigits = 3): string {
+  n = Math.max(1, Math.min(10 ** maxDigits - 1, Math.floor(n)))
   const range = (from: number) => from === 9 ? '9' : `[${from}-9]`
   const digits = String(n).split('').map(Number)
   const alts: string[] = []
@@ -198,8 +199,8 @@ export function atLeast (n: number): string {
       alts.push(prefix + range(digits[i] + 1) + rest)
     }
   }
-  // More digits, up to three.
-  for (let len = digits.length + 1; len <= 3; len++) {
+  // More digits, up to maxDigits.
+  for (let len = digits.length + 1; len <= maxDigits; len++) {
     alts.push('[1-9]' + '[0-9]'.repeat(len - 1))
   }
   return alts.length === 1 ? alts[0] : `(${alts.join('|')})`

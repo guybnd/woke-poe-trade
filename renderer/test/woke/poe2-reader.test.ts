@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, fixtureFiles, parseItem } from '../helpers/game-data'
 import { ItemCategory, ItemRarity } from '@/parser'
+import { ModifierType } from '@/parser/modifiers'
 import { POE1_STEPS, useGameReader } from '@/parser/Parser'
 import { buildSteps, POE2_READER } from '@/parser/poe2/steps'
 
@@ -74,6 +75,20 @@ describe('PoE 2 copies', () => {
     expect(read('FracturedItem').isFractured).toBe(true)
     expect(read('FracturedItemNoModMarked').isFractured).toBe(true)
     expect(read('RareItem').isFractured).toBeFalsy()
+  })
+
+  it('reads a mod marked " (fractured)" as the fractured mod, and only that one', () => {
+    const types = (name: string) => read(name).newMods.map(m => m.info.type)
+    const marked = read('FracturedItem')
+    const frac = marked.newMods.filter(m => m.info.type === ModifierType.Fractured)
+    expect(frac.map(m => m.stats[0].stat.ref)).toEqual(['Adds # to # Physical Damage'])
+    expect(frac[0].info.generation).toBe('prefix')
+    expect(frac[0].info.tier).toBe(1)
+    expect(marked.unknownModifiers).toEqual([])
+    // No mod marked: no fractured mod, the item still fractured.
+    expect(types('FracturedItemNoModMarked')).not.toContain(ModifierType.Fractured)
+    // The header form already worked and still does.
+    expect(types('NewExplicitTypeDefinitions')).toContain(ModifierType.Fractured)
   })
 
   it('reads desecrated mods as the prefixes and suffixes they are, and flags the item', () => {

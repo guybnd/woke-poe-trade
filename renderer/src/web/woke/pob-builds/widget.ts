@@ -2,11 +2,16 @@ import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
 import { activeGame } from '../game'
+import type { Game } from '../game-profile'
+import type { GameFieldsWidget } from './game-fields'
 
 export const POB_BUILDS_TYPE = 'woke-pob-builds'
 
 export interface PobBuildsWidget extends Widget {
   anchor: Anchor
+  // Whose fields these are, and the other game's kept aside (game-fields.ts).
+  fieldsGame?: Game
+  byGame?: GameFieldsWidget['byGame']
   // '' = PoB's default folder (Documents/Path of Building/Builds)
   buildsDir: string
   // Path to Path of Building.exe; '' = open the file with the system default app

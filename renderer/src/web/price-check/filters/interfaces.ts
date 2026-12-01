@@ -46,7 +46,8 @@ export interface ItemFilters {
     twice?: true
   }
   fractured?: {
-    value: false
+    // woke: true for a fractured item whose fractured mod isn't marked.
+    value: boolean
   }
   imbuedGem?: {
     disabled: true

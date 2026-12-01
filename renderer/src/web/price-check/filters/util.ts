@@ -10,7 +10,11 @@ function decimalPlaces (value: number, dp: number | boolean): number {
 
 export function roundRoll (value: number, dp: boolean) {
   const rounding = Math.pow(10, decimalPlaces(value, dp))
-  return Math.trunc(value * rounding) / rounding
+  // woke: 1.15 * 100 is 114.999..., which truncates to 1.14 and puts the
+  // default min above the item's own value. A small nudge away from zero
+  // keeps the float error out (as percentRoll's epsilon does).
+  const scaled = value * rounding
+  return Math.trunc(scaled + Math.sign(scaled) * 1e-9) / rounding
 }
 
 export function percentRoll (

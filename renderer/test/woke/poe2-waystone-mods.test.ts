@@ -78,6 +78,12 @@ describe('waystone check', () => {
     expect(r.numbers).toEqual({ rarity: 56, pack: 15, waystones: 125, revives: 0 })
     expect(r.mins.map(m => [m.key, m.met])).toEqual([['rarity', true], ['pack', false]])
     expect(r.verdict).toBe('careful')
+    // Waystones to skip: the search leaves the minimums out, and so does the card.
+    s.waystone.highlight = 'bad'
+    const skip = checkPoe2Item(fixture('RareWaystoneT15Corrupted.txt'), data, s)!
+    expect(skip.mins).toEqual([])
+    expect(skip.numbers).toEqual(r.numbers)
+    expect(skip.verdict).toBe(r.verdict)
   })
 
   it('is not for other items', async () => {
@@ -132,6 +138,9 @@ describe('Ctrl+Space', () => {
     expect(plan[0].sub).toMatch(/^At least 2 of \d+ ticked mods$/)
     expect(plan[0].actions[0]).toMatchObject({ label: 'Copy stash search' })
     expect(look('waystone planner', ctx)[0].name).toBe('Waystone planner: Item Rarity')
+    expect(look('waystone planner monster rarity', ctx)[0].name).toBe('Waystone planner: Monster Rarity')
+    // Waystone Drop Chance has 20+ mods: the default ticks still give a stash search.
+    expect(look('waystone planner waystones', ctx)[0].actions[0]).toMatchObject({ label: 'Copy stash search' })
     // Plain searches stay clean.
     expect(look('chaos orb', ctx)).toEqual([])
     expect(look('fire', ctx)).toEqual([])
@@ -170,5 +179,71 @@ describe('review fixes', () => {
       'Unidentified', '--------', 'Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.'
     ].join('\n')
     expect(checkPoe2Item(text, data, defaultPoe2State())!.verdict).toBe('careful')
+  })
+})
+
+describe('bug hunt fixes', () => {
+  // A stash search term, as the stash box reads it: every quoted term must
+  // match (or, with !, not match) the item's text.
+  const stashMatch = (search: string, text: string) => [...search.matchAll(/"([^"]*)"|(\S+)/g)].map(m => m[1] ?? m[2]).every(t => {
+    const not = t.startsWith('!')
+    const hit = new RegExp(not ? t.slice(1) : t, 'i').test(text)
+    return not ? !hit : hit
+  })
+
+  it('never picks a tablet token that matches a magic tablet\'s affix names', async () => {
+    const { waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    const universe = data.tablet.map(m => m.lines.join('\n'))
+    const names = data.tablet.map(m => m.name)
+    for (const m of data.tablet) {
+      const key = m.lines.join('\n')
+      const res = waystoneSearch({ ratings: { [key]: 'deadly' }, universe, names, highlight: 'bad' })
+      for (const o of data.tablet) if (o !== m && o.name) expect(stashMatch(res.text, o.name), `${key} -> ${o.name}`).toBe(false)
+    }
+    // The real magic tablet ("Elevated Expedition Tablet of Treasure"), as the
+    // stash sees it: a skip search for any mod it doesn't have leaves it dark.
+    const shown = fixture('TabletMagic.txt').replace(/\r/g, '').split('\n').filter(l => !l.startsWith('{'))
+      .map(l => l.replace(/(\d)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, '$1')).join('\n')
+    const own = new Set(matchMods(modLines(fixture('TabletMagic.txt')), data.tablet).map(x => x.mod && familyKey(x.mod)))
+    expect(own.size).toBe(2)
+    for (const m of data.tablet) {
+      if (own.has(familyKey(m))) continue
+      const res = waystoneSearch({ ratings: { [m.lines.join('\n')]: 'deadly' }, universe, names, highlight: 'bad' })
+      expect(stashMatch(res.text, shown), `${m.lines.join(' / ')}: ${res.text}`).toBe(false)
+    }
+  })
+
+  it('gives Temple tablet mods no name rather than poe2db\'s internal id', async () => {
+    const { tabletTip } = await import('@/web/woke/map-mods/poe2/mod-tips')
+    const { waystoneLookup } = await import('@/web/woke/map-mods/poe2/search')
+    expect(data.tablet.filter(m => /[a-z][A-Z]/.test(m.name) && !/\s/.test(m.name)).map(m => m.name)).toEqual([])
+    const beacon = data.tablet.find(m => m.lines[0] === '#% increased Pack Size for Monsters around Vaal Beacons in Map')!
+    expect(beacon.name).toBe('')
+    expect(tabletTip(beacon).head).toBe('Tablet suffix')
+    expect(tabletTip(data.tablet.find(m => m.name === 'Collector\'s')!).head).toBe('Tablet prefix "Collector\'s"')
+    // Ctrl+Space: the mod's own section, with no empty name before its kind.
+    const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as unknown as LookupContext
+    const temple = waystoneLookup(data)('temple tablet mods', ctx)
+    const labels = temple[0].sections.map(s => s.label)
+    expect(labels).toContain('Suffix')
+    expect(labels.every(l => l && !l.startsWith(' '))).toBe(true)
+  })
+
+  it('holds Waystone Drop Chance to a four-digit minimum exactly', async () => {
+    const { atLeastAny, waystoneSearch } = await import('@/web/woke/map-mods/poe2/waystone-regex')
+    for (const n of [1, 50, 100, 125, 999, 1000, 1001, 1500, 1990, 2000, 9999]) {
+      const re = new RegExp(`^${atLeastAny(n)}$`)
+      for (let k = 1; k <= 9999; k++) if (re.test(String(k)) !== k >= n) throw new Error(`atLeastAny(${n}) on ${k}`)
+    }
+    // The real T15 waystone has +125% Waystone Drop Chance; a 1500% minimum
+    // stays within the stash search's 250 characters.
+    const t15 = fixture('RareWaystoneT15Corrupted.txt').replace(/\r/g, '')
+    expect(t15).toContain('Waystone Drop Chance: +125%')
+    const universe = data.waystone.map(f => f.lines.join('\n'))
+    const term = (v: number) => new RegExp(waystoneSearch({ ratings: {}, universe, highlight: 'good', mins: { waystones: v } }).text.replace(/^"|"$/g, ''), 'i')
+    expect(term(125).test(t15)).toBe(true)
+    expect(term(126).test(t15)).toBe(false)
+    expect(term(1500).test(t15.replace('+125%', '+1250%'))).toBe(false)
+    expect(term(1500).test(t15.replace('+125%', '+1500%'))).toBe(true)
   })
 })

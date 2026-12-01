@@ -11,18 +11,14 @@
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
 import type { AreaRules, CheckMatch, MapCheck } from '../death-log'
+import { POE2_SIDE_AREA, isClaimable } from '../../poe2/area-rules'
 
 // A check older than this is too likely to be another waystone of that tier.
 const CHECK_MAX_AGE_MS = 30 * 60 * 1000
 const BASE_LEVEL = 64
 
-// Reached from inside a map, they stay that map's run. From a real PoE 2
-// Client.txt: the Abyssal Depths and their bosses go back to the same map
-// (48 of 51), and so does the Delirium boss. Expedition's sub-areas too, but
-// not its logbook bosses (ExpeditionSubArea_*Boss), which are run from the
-// hideout, nor the Vaal Ruins (IncursionHub), a hub of its own (2 of 37 back
-// to the map). The act ones are campaign side zones.
-const SIDE_AREA = /^(?:Abyss_Depths|Abyss_Boss|Delirium_HungerBoss$|ExpeditionSubArea_(?!Kalguur_Act|\w*Boss$))/
+// Reached from inside a map, they stay that map's run (poe2/area-rules.ts).
+const SIDE_AREA = POE2_SIDE_AREA
 
 export function waystoneFits (tier: number, level: number): boolean {
   return tier >= 16 ? level >= BASE_LEVEL + 16 : level === BASE_LEVEL + tier
@@ -42,7 +38,8 @@ export function matchWaystone (checks: MapCheck[], map: { level: number, at: num
 
 export function poe2AreaRules (areas: Poe2Areas): AreaRules {
   return {
-    isMap: (id) => areas.isMap(id),
+    // A claimable hideout is run with a waystone, as Session story counts it.
+    isMap: (id) => isClaimable(id) || areas.isMap(id),
     staysInRun: (id) => SIDE_AREA.test(id),
     name: (id) => areas.name(id)
   }

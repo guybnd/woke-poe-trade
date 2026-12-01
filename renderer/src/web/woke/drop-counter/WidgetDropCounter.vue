@@ -2,18 +2,18 @@
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <!-- Only the icon while playing. The card takes clicks with the game focused, but not typing, so adding an item opens the overlay. -->
     <DockItem ref="dockRef" :menu="dockMenu" id="drop-counter" title="Drop counter" :show="dockShow"
-      :badge="config.maps || null" :wm-id="config.wmId" :card-width="cardWidth" @open-change="cardChanged">
+      :badge="counts.maps || null" :wm-id="config.wmId" :card-width="cardWidth" @open-change="cardChanged">
       <template #card>
         <template v-if="config.layout === 'strip'">
           <div :class="$style.strip">
-            <button type="button" :class="$style.tile" @click="changeMaps(config, 1); saveConfig()"
-              @contextmenu.prevent="changeMaps(config, -1); saveConfig()"
+            <button type="button" :class="$style.tile" @click="changeMaps(counts, 1); saveConfig()"
+              @contextmenu.prevent="changeMaps(counts, -1); saveConfig()"
               @mouseenter="stripHover = 'maps'" @mouseleave="stripHover = null">
               <span :class="$style.tileLabel" class="w-head-font w-accent">Maps</span>
-              <span :class="$style.tileCount" class="w-num">{{ config.maps }}</span>
+              <span :class="$style.tileCount" class="w-num">{{ counts.maps }}</span>
             </button>
             <span :class="$style.stripRule" />
-            <button v-for="line in config.items" :key="line.name" type="button" :class="$style.tile" :aria-label="line.name"
+            <button v-for="line in counts.items" :key="line.name" type="button" :class="$style.tile" :aria-label="line.name"
               @click="bump(line)" @contextmenu.prevent="unbump(line)"
               @mouseenter="stripHover = line.name" @mouseleave="stripHover = null">
               <WIcon :src="art(line)" fallback="fas fa-hashtag" :style="{ width: '34px', height: '34px' }" />
@@ -29,15 +29,15 @@
         <template v-else>
           <div :class="$style.mapsRow">
             <span class="w-dim grow">Maps run</span>
-            <button type="button" class="w-icon-btn" aria-label="One map less" @click="changeMaps(config, -1); saveConfig()"><i class="fas fa-minus text-xs" /></button>
-            <span :class="$style.mapsCount" class="w-num">{{ config.maps }}</span>
-            <button type="button" class="w-icon-btn" aria-label="One map more" @click="changeMaps(config, 1); saveConfig()"><i class="fas fa-plus text-xs" /></button>
+            <button type="button" class="w-icon-btn" aria-label="One map less" @click="changeMaps(counts, -1); saveConfig()"><i class="fas fa-minus text-xs" /></button>
+            <span :class="$style.mapsCount" class="w-num">{{ counts.maps }}</span>
+            <button type="button" class="w-icon-btn" aria-label="One map more" @click="changeMaps(counts, 1); saveConfig()"><i class="fas fa-plus text-xs" /></button>
           </div>
-          <div v-for="line in config.items" :key="line.name" v-item-tip="{ name: line.name, type: line.type, noMenu: true }" :class="$style.cardRow" @contextmenu.prevent="unbump(line)">
+          <div v-for="line in counts.items" :key="line.name" v-item-tip="{ name: line.name, type: line.type, noMenu: true }" :class="$style.cardRow" @contextmenu.prevent="unbump(line)">
             <WIcon :src="art(line)" fallback="fas fa-hashtag" size="lg" />
             <div class="min-w-0">
               <div class="w-trunc">{{ line.name }}</div>
-              <div :class="$style.detail" class="w-dim w-trunc">{{ lineDetail(line, config.maps) }}</div>
+              <div :class="$style.detail" class="w-dim w-trunc">{{ lineDetail(line, counts.maps) }}</div>
             </div>
             <span :class="$style.mapsCount" class="w-num">{{ line.drops.length }}</span>
             <button type="button" :class="$style.plus" :aria-label="`Add one ${line.name}`" @click="bump(line)">+1</button>
@@ -61,24 +61,24 @@
         </div>
         <div :class="$style.panelRow">
           <span class="w-dim grow">Maps run</span>
-          <button type="button" class="w-icon-btn" aria-label="One map less" @click="changeMaps(config, -1)"><i class="fas fa-minus text-xs" /></button>
-          <span :class="$style.mapsCount" class="w-num">{{ config.maps }}</span>
-          <button type="button" class="w-icon-btn" aria-label="One map more" @click="changeMaps(config, 1)"><i class="fas fa-plus text-xs" /></button>
+          <button type="button" class="w-icon-btn" aria-label="One map less" @click="changeMaps(counts, -1)"><i class="fas fa-minus text-xs" /></button>
+          <span :class="$style.mapsCount" class="w-num">{{ counts.maps }}</span>
+          <button type="button" class="w-icon-btn" aria-label="One map more" @click="changeMaps(counts, 1)"><i class="fas fa-plus text-xs" /></button>
           <span :class="$style.rowEnd" />
         </div>
-        <WEmpty v-if="!config.items.length" icon="fas fa-hashtag">Add the drops you want to count.</WEmpty>
-        <div v-for="line in config.items" :key="line.name" :class="$style.panelRow">
+        <WEmpty v-if="!counts.items.length" icon="fas fa-hashtag">Add the drops you want to count.</WEmpty>
+        <div v-for="line in counts.items" :key="line.name" :class="$style.panelRow">
           <WIcon :src="art(line)" fallback="fas fa-hashtag" size="lg" />
           <div v-item-tip="{ name: line.name, type: line.type }" class="min-w-0 grow">
             <div class="w-trunc">{{ line.name }}</div>
-            <div :class="$style.detail" class="w-dim w-trunc">{{ lineDetail(line, config.maps) }}</div>
+            <div :class="$style.detail" class="w-dim w-trunc">{{ lineDetail(line, counts.maps) }}</div>
           </div>
           <button type="button" class="w-icon-btn" :aria-label="`Take one ${line.name} off`" @click="unbump(line)"><i class="fas fa-minus text-xs" /></button>
           <span :class="$style.mapsCount" class="w-num">{{ line.drops.length }}</span>
           <button type="button" class="w-icon-btn" :aria-label="`Add one ${line.name}`" @click="bump(line)"><i class="fas fa-plus text-xs" /></button>
           <button type="button" class="w-icon-btn" :class="$style.rowEnd" :aria-label="`Remove ${line.name}`" title="Remove. You can undo." @click="remove(line)"><i class="fas fa-times" /></button>
         </div>
-        <WButton v-if="config.maps || config.items.length" variant="ghost" size="sm" icon="fas fa-undo" class="self-start" title="You can undo" @click="reset()">Reset counts</WButton>
+        <WButton v-if="counts.maps || counts.items.length" variant="ghost" size="sm" icon="fas fa-undo" class="self-start" title="You can undo" @click="reset()">Reset counts</WButton>
       </div>
     </WPanel>
   </Widget>
@@ -110,7 +110,7 @@ import type { Poe2Drops } from './poe2/drops'
 import { searchPrices, typeLabel } from '../search/search'
 import { onGameLog } from '../shared/game-log'
 import { useZone } from '../shared/zone'
-import { DROP_COUNTER_TARGET, addLine, changeMaps, dropName, findLine, initDropCounter, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, restoreCounts, restoreLine } from './drop-counter'
+import { DROP_COUNTER_TARGET, addLine, changeMaps, countsFor, dropName, findLine, initDropCounter, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, restoreCounts, restoreLine } from './drop-counter'
 import type { DropCounterWidget, DropLine } from './drop-counter'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('drop-counter').art ?? 'divine'
@@ -128,6 +128,12 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   initDropCounter(props.config)
   wm.show(props.config.wmId)
 }
+
+// This game's tally: PoE 1's on the widget, PoE 2's in its own `poe2`.
+// Read through props.config each time: saving swaps the config for a new copy.
+const game = isPoe2Data() ? 'poe2' : 'poe1'
+countsFor(props.config, game)
+const counts = computed(() => countsFor(props.config, game))
 
 const zone = useZone()
 const prices = usePriceIndex()
@@ -147,8 +153,8 @@ const stripHint = computed(() => {
   const hover = stripHover.value
   if (hover === 'maps') return 'Maps run'
   if (hover === 'add') return 'Add an item'
-  const line = hover ? findLine(props.config.items, hover) : null
-  return line ? `${line.name}: ${lineDetail(line, props.config.maps)}` : 'Click adds one. Right-click takes one off.'
+  const line = hover ? findLine(counts.value.items, hover) : null
+  return line ? `${line.name}: ${lineDetail(line, counts.value.maps)}` : 'Click adds one. Right-click takes one off.'
 })
 
 // Not while levelling: nothing here is about the campaign.
@@ -158,7 +164,7 @@ const dockShow = computed(() => isPoe2Data() ? !(poe2.value?.isCampaign(zone.are
 // Tiles wrap after eight; never narrower than the hint under them.
 const cardWidth = computed(() => {
   if (props.config.layout !== 'strip') return '21rem'
-  const tiles = Math.min(8, props.config.items.length + 2)
+  const tiles = Math.min(8, counts.value.items.length + 2)
   return `max(18rem, calc(${tiles} * 58px + 20px))`
 })
 
@@ -167,10 +173,10 @@ function art (x: { type: string, name: string }) {
 }
 
 function bump (line: DropLine) {
-  plusOne(props.config, line)
+  plusOne(counts.value, line)
   // Not with the card open: it shows the count, and a growing icon can shift it
   // from under the mouse.
-  if (!cardOpen.value) dockRef.value?.peek(peekText(line, props.config.maps))
+  if (!cardOpen.value) dockRef.value?.peek(peekText(line, counts.value.maps))
   saveConfig()
 }
 
@@ -204,7 +210,7 @@ const results = computed<Result[]>(() => {
 })
 
 function addResult (r: Result) {
-  addLine(props.config, r)
+  addLine(counts.value, r)
   query.value = ''
   focusSearch()
   saveConfig()
@@ -236,24 +242,24 @@ function openToAdd () {
 }
 
 // --- Removing ---
-// Undo reads props.config when it runs: saving swaps the config for a new copy.
+// Undo reads counts when it runs: saving swaps the config for a new copy.
 function remove (line: DropLine) {
-  const removed = removeLine(props.config, line.name)
+  const removed = removeLine(counts.value, line.name)
   if (!removed) return
   saveConfig()
   toast(`Removed ${line.name}`, {
     anchor: panel.value?.el,
-    undo: () => { restoreLine(props.config, removed); saveConfig() }
+    undo: () => { restoreLine(counts.value, removed); saveConfig() }
   })
 }
 
 function reset (dock = false) {
-  const backup = resetCounts(props.config)
+  const backup = resetCounts(counts.value)
   saveConfig()
   toast('Counts reset', {
     anchor: dock ? dockIconEl('drop-counter') : panel.value?.el,
     dock,
-    undo: () => { restoreCounts(props.config, backup); saveConfig() }
+    undo: () => { restoreCounts(counts.value, backup); saveConfig() }
   })
 }
 
@@ -268,8 +274,8 @@ onGameLog((lines) => {
   let changed = false
   for (const { ev } of lines) {
     if (ev?.kind !== 'area' || !(isPoe2Data() ? poe2.value?.isMap(ev.areaId) ?? false : isFarmedMap(ev.areaId))) continue
-    if (countNewMap(props.config, ev.areaId, ev.seed)) {
-      changeMaps(props.config, 1)
+    if (countNewMap(counts.value, ev.areaId, ev.seed)) {
+      changeMaps(counts.value, 1)
       changed = true
     }
   }
@@ -282,8 +288,8 @@ const itemListener = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   const parsed = parseClipboard(e.clipboard).unwrapOr(null)
   if (!parsed) return
   const name = dropName(parsed)
-  const line = findLine(props.config.items, name) ??
-    addLine(props.config, { type: isPoe2Data() ? poe2.value?.typeOf(name) ?? '' : prices.raw.value?.items.find(i => i.name === name)?.type ?? '', name })
+  const line = findLine(counts.value.items, name) ??
+    addLine(counts.value, { type: isPoe2Data() ? poe2.value?.typeOf(name) ?? '' : prices.raw.value?.items.find(i => i.name === name)?.type ?? '', name })
   // PoE 2: a line added before its item data was in gets its type now (a unique's art and tooltip).
   if (line && isPoe2Data() && !line.type) line.type = poe2.value?.typeOf(name) ?? ''
   if (line) bump(line)

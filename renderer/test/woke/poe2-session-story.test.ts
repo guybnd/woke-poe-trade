@@ -15,6 +15,7 @@ import type { NightDraft } from '@/web/woke/session-story/story'
 import { MapLog, mapItemName, tierText } from '@/web/woke/session-story/map-log'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
 import { activeGame, gameCollection } from '@/web/woke/game'
+import { isGameStart } from '@/web/woke/session-story/my-char'
 
 const stamp = (time: string) => `2026/12/01 ${time} 1786599000 2caa1afc`
 const area = (time: string, id: string, seed: string, level = 79) =>
@@ -143,6 +144,36 @@ describe('Session story in PoE 2', () => {
     ]) log.feed(line, 0)
     log.finish(at('22:07:00'))
     expect(finished.map(m => [m.name, tierText(m.areaLevel), m.mapMs / 60_000])).toEqual([['Shrine Hideout', 'T8', 6]])
+  })
+
+  it('an Abyss boss arena or the Delirium boss is the map\'s time, not a new map', () => {
+    usePoe2()
+    for (const side of ['Abyss_Boss2', 'Delirium_HungerBoss']) {
+      const left: MapRecord[] = []
+      const finished: MapRecord[] = []
+      const log = new MapLog({ onLeave: r => left.push({ ...r }), onDone: r => finished.push({ ...r }) })
+      // Real PoE 2 log, 2025/09/20: MapCenotes, Abyss_Boss2, the same map, the hideout.
+      for (const line of [
+        area('13:13:03', 'MapCenotes', '485314174', 79),
+        area('13:15:06', side, '9', 79),
+        area('13:17:15', 'MapCenotes', '485314174', 79),
+        area('13:17:25', 'HideoutShoreline', '1', 65)
+      ]) log.feed(line, 0)
+      log.finish(at('13:17:25'))
+      expect(left).toHaveLength(1)
+      expect(finished.map(m => m.mapMs / 1000)).toEqual([262])
+    }
+  })
+
+  it('the Well of Souls counts as hideout time', () => {
+    expect(poe2AreaRules(areas).isTownLike('Abyss_Hub')).toBe(true)
+    expect(poe2AreaRules(areas).isTownLike('Abyss_Depths1')).toBe(false)
+  })
+
+  it('a PoE 2 login line is a game start, so a new character is noticed', () => {
+    expect(isGameStart('2025/12/12 22:30:53 1 abc [INFO Client 1] Connected to fra.login.pathofexile2.com in 16ms.')).toBe(true)
+    expect(isGameStart('2025/12/12 22:30:53 1 abc [INFO Client 1] Connected to fra.login.pathofexile.com in 16ms.')).toBe(true)
+    expect(isGameStart('2025/12/12 22:30:53 1 abc [INFO Client 1] Connected to fra.login.pathofexile3.com in 16ms.')).toBe(false)
   })
 
   it('gives the map toast its records, the world map adding nothing', () => {
