@@ -383,7 +383,8 @@
         <WButton size="sm" variant="ghost" icon="fas fa-folder-open" title="Open the filter folder" aria-label="Open the filter folder" @click="openFolder" />
         <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
         <WButton v-else-if="!noAppDone" size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value" data-goto-spot="noapp-copy" data-filter-noapp
-          :title="config.ownBase ? 'Save a copy one Strictness looser' : 'Save a copy'" @click="exportNoApp">No-app copy</WButton>
+          :title="config.ownBase && config.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">No-app copy</WButton>
+        <WToggle v-if="!noAppDone && config.ownBase" :model-value="config.noAppLooser === true" class="text-xs" data-filter-noapp-looser @update:model-value="config.noAppLooser = $event">Looser</WToggle>
         <WInfo v-if="!noAppDone" :text="NO_APP_HELP" data-filter-noapp-info />
         <WButton v-if="config.reloadViaChat && store.outputSaved.value && !unsaved" size="sm" variant="ghost" title="Type /itemfilter in chat now to reload the saved filter" @click="store.reloadInGame(true)">Reload now</WButton>
         <WButton size="sm" variant="primary" :disabled="store.saving.value || !store.doc.value" title="Ctrl + S" @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}<span v-if="unsaved" :class="$style.keys">Ctrl S</span></WButton>
@@ -1651,7 +1652,7 @@ function openFolder () {
 // The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
 const NO_APP_HELP = `A backup filter for when woke isn't running, saved beside your woke filter, which stays as it is.
 - Keeps your changes, build rules and the safety net at today's prices.
-- One Strictness looser (our own filter), so it shows a bit more as prices drift.
+- At your Strictness. Turn on Looser for weeks off: it shows a bit more as prices drift.
 - Leaves out price moves that hid or lowered an item: those go stale first.
 - Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.`
 const noAppDone = shallowRef<{ name: string, level: number | null, created: boolean } | null>(null)

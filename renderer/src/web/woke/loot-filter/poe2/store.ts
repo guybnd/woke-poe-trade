@@ -234,7 +234,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     try {
       const s = state()
       const from = s.ns.level
-      const level = looserLevel(from)
+      const level = s.noAppLooser === true ? looserLevel(from) : from
       const base = level === from ? source.value : parseFilter(await readLevel(level))
       const out = applyEdits2(base, s, buildBlocks.value.map(b => ({ ...b })))
       const name = noAppName(s.output)

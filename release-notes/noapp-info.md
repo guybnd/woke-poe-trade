@@ -1,1 +1,1 @@
-- Loot filter: an info icon beside No-app copy (PoE 1 and PoE 2) says what the copy is and what it keeps.
+- Loot filter: No-app copy now saves at your own Strictness, so it's your filter as it is, ready to share with a friend who doesn't use woke. A Looser switch beside the button makes it one Strictness looser for weeks of play without the app. An info icon beside the button explains what the copy keeps. Both games.

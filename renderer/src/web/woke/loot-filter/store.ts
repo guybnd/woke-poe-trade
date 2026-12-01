@@ -1341,7 +1341,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     try {
       const own = cfg().ownBase === true
       const from = clampLevel(cfg().neversink.level)
-      const level = own ? looserLevel(from) : null
+      const level = own ? (cfg().noAppLooser === true ? looserLevel(from) : from) : null
       const text = own ? ownBaseText(LEVEL_IDS[level!]) : baseText.value
       const out = settleDoc(compose(text, { moves: movesForNoApp(activeMoves()) }).doc)
       const problems = validateFilter(out)
