@@ -117,9 +117,17 @@ describe('sticky steps', () => {
     presets.currency.on = true
     const prices = (chaos: number) => (_g: unknown, base: string) => base === 'The Apothecary' ? { chaos, thin: false } : base === 'Divine Orb' ? { chaos: 160, thin: false } : null
     const build = (chaos: number, hold: StepHold | null, now: number) => composeFilter(neverSink('2-SEMI-STRICT'), {
-      presets, rules: [], edits: [], buildRules: {} as never, build: null, moves: [], safetyNet: { on: false } as never,
+      presets,
+      rules: [],
+      edits: [],
+      buildRules: {} as never,
+      build: null,
+      moves: [],
+      safetyNet: { on: false } as never,
       prices: { lookup: prices(chaos), loot: prices(chaos), safety: null, breakdown: null },
-      dustList: null, heldBack: () => false, stackHeld: () => false,
+      dustList: null,
+      heldBack: () => false,
+      stackHeld: () => false,
       stepHold: { hold, league: 'Keepers', now }
     })
     const a = build(8, null, T0)
@@ -169,7 +177,8 @@ describe('sticky steps', () => {
   // ruler: sticky steps are PoE 1's filter only and must not reach it.
   it('PoE 2 filter stays on its own price ruler', () => {
     const dir = join(__dirname, '../../src/web/woke/loot-filter/poe2')
-    for (const f of readdirSync(dir)) {
+    for (const f of readdirSync(dir, { recursive: true }) as string[]) {
+      if (!/\.(ts|vue)$/.test(f)) continue
       const text = readFileSync(join(dir, f), 'utf8')
       expect(text, f).not.toMatch(/step-hold|from '\.\.\/compose'|from '\.\.\/currency-weights'/)
     }

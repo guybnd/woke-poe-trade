@@ -68,14 +68,15 @@ const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.m
 // loaded yet) are carried over untouched, so they keep their hold.
 export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number): { items: CurrencyItem[], next: StepHold } {
   const prev = hold && hold.league === league ? hold : null
-  const next: StepHold = { league, p: { ...prev?.p }, s: { ...prev?.s }, h: {} }
+  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {} }
+  const seen = new Set<string>()
   const out = items.map(it => {
     if (!holdable(it)) return it
     const mult = multOf(cfg.items, it.name)
     const key = holdKey(it)
     const live = it.chaos / mult
     const was = prev?.p[key]
-    delete next.s[key]
+    seen.add(key)
     // Counts at today's price; `ref` stays what steps are judged from.
     const take = (ref: number) => { next.p[key] = ref; return it }
     if (was == null || !(was > 0) || was === live) return take(live)
@@ -99,6 +100,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     const since = mark != null && (mark > 0) === up ? Math.abs(mark) : now
     return now - since >= HOLD_MS ? take(live) : held(since)
   })
+  for (const [key, since] of Object.entries(prev?.s ?? {})) if (!seen.has(key)) next.s[key] = since
   return { items: out, next }
 }
 
