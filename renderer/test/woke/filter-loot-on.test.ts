@@ -3,7 +3,7 @@
 // config gets it switched on once (Config.ts, woke.lootOnByDefault), for the
 // profile in use and every stored one.
 import { describe, expect, it } from 'vitest'
-import { levelsOn, lootOnForAll, normalizeLootFilterWidget, nsDownload, seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { levelsOn, lootOnForAll, normalizeLootFilterWidget, seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
 import { levelOf } from '@/web/woke/loot-filter/currency-weights'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
@@ -57,13 +57,10 @@ describe('own filter by default', () => {
     const w = seedLootFilterWidget(1)
     expect(w.ownBase).toBeUndefined()
     expect(levelsOn(w)).toBe(false)
-    expect(nsDownload({ ...w, ownBase: true })).toBe(false)
     expect(levelsOn({ ...w, ownBase: true })).toBe(true)
   })
 
-  it('NeverSink from GitHub downloads only while our base is off', () => {
-    expect(nsDownload({ neversink: { on: true } })).toBe(true)
-    expect(nsDownload({ neversink: { on: true }, ownBase: true })).toBe(false)
+  it('strictness levels need our own filter (or the old GitHub flag, until it loads)', () => {
     expect(levelsOn({ neversink: { on: false } })).toBe(false)
   })
 

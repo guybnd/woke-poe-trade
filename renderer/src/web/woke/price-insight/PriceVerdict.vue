@@ -92,6 +92,7 @@ import { AppConfig } from '@/web/Config'
 import { WInfo, WPrice, WSpark } from '../ui'
 import { useCopy } from '../ui/copy'
 import { nowMinute } from '../ui/format'
+import { smallSuffix, toSmall } from '../ui/small-unit'
 import { usePoeninja } from '@/web/background/Prices'
 import { dataAge } from './data-age'
 import PriceHistoryChart from './PriceHistoryChart.vue'
@@ -231,7 +232,7 @@ const droppedTitle = computed(() => {
 
 const blendTitle = computed(() => {
   const lines = blend.value.points.map(p =>
-    `${p.label}: ${Math.round(p.low)}${p.high > p.low ? '–' + Math.round(p.high) : ''}c${p.weight === 0 ? ' (not counted)' : ''}. ${p.note}`)
+    `${p.label}: ${Math.round(toSmall(p.low))}${p.high > p.low ? '–' + Math.round(toSmall(p.high)) : ''}${smallSuffix()}${p.weight === 0 ? ' (not counted)' : ''}. ${p.note}`)
   if (headline.value?.from === 'buyout') lines.unshift('The cheapest trusted instant buyout, in line with other trusted asks. Listings are few, so it leads over a blend.')
   else if (headline.value?.from === 'blend') lines.unshift('Blend of every source, listings count most:')
   else if (headline.value?.chaos === props.insight.range?.low) lines.unshift('What sellers ask (no sales shown): the cheapest trusted listing.')

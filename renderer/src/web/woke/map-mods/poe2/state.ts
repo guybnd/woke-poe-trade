@@ -6,11 +6,12 @@ import type { ModRating } from '../rules'
 import { defaultWaystoneRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
+import type { Poe2PlannerState } from './planner'
 
 // The two kinds of map item, each with its own mods, ratings and search.
 export type Poe2ModKind = 'waystone' | 'tablet'
-// The window's tabs: one per kind, and Juice (tablet and waystone mods by goal).
-export type Poe2Tab = Poe2ModKind | 'juice'
+// The window's tabs: one per kind, the Planner, and Juice (tablet and waystone mods by goal).
+export type Poe2Tab = Poe2ModKind | 'planner' | 'juice'
 
 export interface Poe2TabState {
   ratings: Record<string, ModRating>
@@ -25,6 +26,8 @@ export interface Poe2MapModsState {
   tab: Poe2Tab
   // The last Waystones/Tablets tab: Juice keeps its search for the paste hotkey.
   kind: Poe2ModKind
+  // The Planner tab's goal, ticks and counts (planner.ts).
+  planner?: Partial<Poe2PlannerState>
   regexText: { waystone: string, tablet: string }
 }
 
@@ -48,7 +51,7 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   if (!s.waystone.mins || typeof s.waystone.mins !== 'object') s.waystone.mins = {}
   if (!s.tablet || typeof s.tablet.ratings !== 'object') s.tablet = d.tablet
   if (!s.juice || typeof s.juice.goal !== 'string') s.juice = d.juice
-  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'juice') s.tab = 'waystone'
+  if (s.tab !== 'waystone' && s.tab !== 'tablet' && s.tab !== 'planner' && s.tab !== 'juice') s.tab = 'waystone'
   // Older configs: the saved tab when it's a mod tab, else waystones.
   if (s.kind !== 'waystone' && s.kind !== 'tablet') s.kind = s.tab === 'tablet' ? 'tablet' : 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
