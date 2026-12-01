@@ -138,7 +138,7 @@ export function exchangeLookup (state: { items: readonly ExchangeItem[], values:
     if (q.length < 4 && q !== 'cx') return []
     if (ASK.test(q)) {
       if (!state) return [loadingCard()]
-      return state.values ? [flipsCard(state.items, state.values, ctx)] : []
+      return state.values ? [flipsCard(state.items, state.values, ctx)] : [loadingCard(true)]
     }
     const m = /^(?:exchange|flip|cx) (.{3,})$/.exec(q) ?? /^(.{3,}) (?:exchange|flip)$/.exec(q)
     if (!m || !state) return []
@@ -147,12 +147,12 @@ export function exchangeLookup (state: { items: readonly ExchangeItem[], values:
   }
 }
 
-function loadingCard (): LookupCard {
+function loadingCard (failed = false): LookupCard {
   return {
     id: 'poe2:exchange:loading',
     group: EXCHANGE_GROUP,
     name: 'Currency Exchange flips',
-    sub: 'Reading the exchange from poe.ninja…',
+    sub: failed ? "poe.ninja didn't answer" : 'Reading the exchange from poe.ninja…',
     icon: 'fas fa-right-left',
     sections: [{ text: ['Reading each currency\'s pairs from poe.ninja. This takes a few seconds the first time.'] }],
     actions: []
