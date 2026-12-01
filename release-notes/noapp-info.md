@@ -1,0 +1,1 @@
+- Loot filter: No-app copy is now Export filter. It saves at your own Strictness to "<name> (export).filter", so it's your filter as it is, ready to share with a friend who doesn't use woke. A Looser switch beside the button makes it one Strictness looser for weeks of play without the app. An info icon explains what the export keeps. Both games.

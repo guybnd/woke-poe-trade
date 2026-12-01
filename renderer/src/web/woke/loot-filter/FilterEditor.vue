@@ -381,9 +381,11 @@
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
         <WButton v-if="unsaved && config.savedSettings" size="sm" variant="ghost" icon="fas fa-trash-alt" :class="$style.discard" title="Back to what your last save wrote; Undo brings it all back" data-filter-discard @click="discard">Discard</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-folder-open" title="Open the filter folder" aria-label="Open the filter folder" @click="openFolder" />
-        <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the no-app copy" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
+        <WButton v-if="noAppDone && !noAppDone.created" size="sm" variant="ghost" title="Type /itemfilter in chat now to play on the exported filter" data-filter-noapp-use @click="useNoApp">Use it now</WButton>
         <WButton v-else-if="!noAppDone" size="sm" variant="ghost" icon="fas fa-file-export" :disabled="!store.doc.value || store.exportingNoApp.value" data-goto-spot="noapp-copy" data-filter-noapp
-          :title="config.ownBase ? 'A copy one Strictness looser, in a file of its own, to play on without woke running. Your woke filter stays as it is.' : 'A copy of your filter in a file of its own, to play on without woke running. Your woke filter stays as it is.'" @click="exportNoApp">No-app copy</WButton>
+          :title="config.ownBase && config.noAppLooser ? 'Save a copy one Strictness looser' : 'Save a copy at your Strictness'" @click="exportNoApp">Export filter</WButton>
+        <WToggle v-if="!noAppDone && config.ownBase" :model-value="config.noAppLooser === true" class="text-xs" data-filter-noapp-looser @update:model-value="config.noAppLooser = $event">Looser</WToggle>
+        <WInfo v-if="!noAppDone" :text="NO_APP_HELP" data-filter-noapp-info />
         <WButton v-if="config.reloadViaChat && store.outputSaved.value && !unsaved" size="sm" variant="ghost" title="Type /itemfilter in chat now to reload the saved filter" @click="store.reloadInGame(true)">Reload now</WButton>
         <WButton size="sm" variant="primary" :disabled="store.saving.value || !store.doc.value" title="Ctrl + S" @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}<span v-if="unsaved" :class="$style.keys">Ctrl S</span></WButton>
       </div>
@@ -394,7 +396,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { closeOnHide } from './close-on-hide'
-import { WPanel, WButton, WSelect, WTabs, WToggle, WListItem, WChip, WEmpty, WKbd, WBanner, WSkeleton, agoPhrase, openMenu, toast, vItemTip, itemRefFromName } from '../ui'
+import { WPanel, WButton, WSelect, WTabs, WToggle, WListItem, WChip, WEmpty, WKbd, WBanner, WSkeleton, WInfo, agoPhrase, openMenu, toast, vItemTip, itemRefFromName } from '../ui'
 import WBackLink from '../ui/WBackLink.vue'
 import ProfileSwitcher from './ProfileSwitcher.vue'
 import { useWindowKeys } from '../ui/window-keys'
@@ -1647,6 +1649,12 @@ function openFolder () {
 
 // The no-app copy (noapp.ts): the footer says what it wrote, with Use it now,
 // for a little while.
+// The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
+const NO_APP_HELP = `A backup filter for when woke isn't running, saved beside your woke filter, which stays as it is.
+- Keeps your changes, build rules and the safety net at today's prices.
+- At your Strictness. Turn on Looser for weeks off: it shows a bit more as prices drift.
+- Leaves out price moves that hid or lowered an item: those go stale first.
+- Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.`
 const noAppDone = shallowRef<{ name: string, level: number | null, created: boolean } | null>(null)
 let noAppTimer: ReturnType<typeof setTimeout> | undefined
 async function exportNoApp () {

@@ -12,7 +12,7 @@ export type { FilterProfile }
 // behaviour, notices, the rule list's view) is shared.
 export const PROFILE_KEYS = [
   'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'lastVersion',
-  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp',
+  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp', 'noAppLooser',
   'priceTiers', 'safetyNet', 'neversink', 'ownBase', 'strictAuto', 'rules', 'presets',
   'healthDismissed', 'netDismissed'
 ] as const satisfies ReadonlyArray<keyof LootFilterWidget>

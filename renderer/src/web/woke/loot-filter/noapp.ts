@@ -14,14 +14,15 @@ export function looserLevel (level: number): number {
 
 const stemOf = (name: string) => name.replace(/\.filter$/i, '')
 
-// "NeverSink (woke).filter" -> "NeverSink (no app).filter".
+// "NeverSink (woke).filter" -> "NeverSink (export).filter" (Guy picked the
+// name over "No-app copy"; a "(no app)" file from before still counts).
 export function noAppName (output: string): string {
   const stem = stemOf(output).replace(/\s*\(woke\)\s*$/i, '').trim() || 'Loot filter'
-  return `${stem} (no app).filter`
+  return `${stem} (export).filter`
 }
 
 export function isNoAppName (name: string | null | undefined): boolean {
-  return !!name && /\(no app\)(\.filter)?$/i.test(name.trim())
+  return !!name && /\((no app|export)\)(\.filter)?$/i.test(name.trim())
 }
 
 export function dayLabel (ts: number): string {
@@ -31,7 +32,7 @@ export function dayLabel (ts: number): string {
 export function noAppHeader (o: { at: number, league: string | null, level: string, from: string | null, pricesAt: number | null }): string[] {
   return [
     NO_APP_MARK,
-    `# No-app copy, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
+    `# Exported filter, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
     o.from ? `# ${o.level}: one looser than your ${o.from}.` : `# ${o.level}.`,
     o.pricesAt ? `# Prices from ${dayLabel(o.pricesAt)}. Make a new one in woke when you can.` : '# Made without prices. Make a new one in woke when you can.',
     '# woke never writes to this file again; your woke filter is a separate file.',

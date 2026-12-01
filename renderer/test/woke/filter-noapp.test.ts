@@ -28,12 +28,13 @@ describe('no-app copy', () => {
   })
 
   it('writes a file of its own next to the woke filter, in both games', () => {
-    expect(noAppName(NEVERSINK_OUTPUT)).toBe('NeverSink (no app).filter')
-    expect(noAppName(OWN_OUTPUT)).toBe('Loot filter (no app).filter')
-    expect(noAppName('Mapping (woke).filter')).toBe('Mapping (no app).filter')
-    expect(noAppName(OUTPUT2)).toBe('NeverSink 2 (no app).filter')
+    expect(noAppName(NEVERSINK_OUTPUT)).toBe('NeverSink (export).filter')
+    expect(noAppName(OWN_OUTPUT)).toBe('Loot filter (export).filter')
+    expect(noAppName('Mapping (woke).filter')).toBe('Mapping (export).filter')
+    expect(noAppName(OUTPUT2)).toBe('NeverSink 2 (export).filter')
+    expect(isNoAppName('NeverSink (export)')).toBe(true)
     expect(isNoAppName('NeverSink (no app)')).toBe(true)
-    expect(isNoAppName('NeverSink (no app).filter')).toBe(true)
+    expect(isNoAppName('NeverSink (export).filter')).toBe(true)
     expect(isNoAppName('NeverSink (woke)')).toBe(false)
     expect(isNoAppName(null)).toBe(false)
   })
