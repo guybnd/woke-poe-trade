@@ -40,6 +40,7 @@ import WInfo from '../ui/WInfo.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
 import { migrateRunTimer, runRules, timerStore } from './run-timer'
 import type { RunTimerWidget } from './run-timer'
+import { followChar, setFollowChar } from './follow-char'
 
 const HELP_POE1 = 'Times your campaign from Client.txt (set its path in Settings).\n- A run splits when you first enter each act and ends at the Epilogue after Kitava.\n- The strip\'s buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
 const HELP_POE2 = 'Times your PoE 2 campaign from Client.txt (set its path in Settings).\n- A run splits when you first enter each act and interlude, and ends at The Ziggurat Refuge.\n- PoE 2 runs and PB are kept apart from PoE 1\'s.\n- The strip\'s buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
@@ -65,7 +66,8 @@ export default defineComponent({
       subSplits: configModelValue(() => props.configWidget, 'subSplits'),
       hotkeyPause: configModelValue(() => props.configWidget, 'hotkeyPause'),
       hotkeySplits: configModelValue(() => props.configWidget, 'hotkeySplits'),
-      charName: configModelValue(() => props.configWidget, 'charName'),
+      // This game's (follow-char.ts): PoE 2 keeps its own.
+      charName: computed({ get: () => followChar(props.configWidget), set: (v: string) => { setFollowChar(props.configWidget, v) } }),
       clearHistory () {
         const st = timerStore(props.configWidget)
         if (st) {

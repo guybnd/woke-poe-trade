@@ -76,7 +76,7 @@ import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, showWithOverlay, tickWhile } from '../dock/dock'
 import { wheelStep } from '../dock/wheel'
-import { reportProblem } from '../dock/health'
+import { clientLogMissing, reportProblem } from '../dock/health'
 import { pinnedReadouts, pinsTick } from './pins'
 import { isTrialFinished } from './log-parse'
 import { bossKilled } from './boss-lines'
@@ -92,7 +92,8 @@ import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
 import type { CampaignGame } from './campaign-game'
-import { activeGame } from '../game'
+import { activeGame, gameProfile } from '../game'
+import { followChar, setFollowChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
@@ -439,7 +440,7 @@ function apply (ev: LogEvent, at: number): boolean {
   } else if (ev.kind === 'level') {
     // Party members' level-ups are logged too. Follow the character named
     // in the settings, or else the first one seen, the way the run timer does.
-    const pinned = props.config.charName.trim()
+    const pinned = followChar(props.config).trim()
     const wanted = pinned || state.charName
     if (wanted && wanted !== ev.charName) {
       others.set(ev.charName, { charName: ev.charName, className: ev.className, level: ev.level })
@@ -538,7 +539,7 @@ function follow (c: SeenChar) {
     others.set(state.charName, { charName: state.charName, className: state.className, level: state.level ?? 0 })
   }
   // A name set in the settings is a pin; move the pin to the new character.
-  if (props.config.charName.trim()) props.config.charName = c.charName
+  if (followChar(props.config).trim()) setFollowChar(props.config, c.charName)
   takeOver(c, Date.now())
   lastOther.value = others.size ? [...others.keys()].pop()! : ''
   saveConfig()
@@ -567,7 +568,7 @@ function startLog () {
     since: () => P().state.updatedAt,
     onLines: (lines, live) => { caughtUp = live; applyLines(lines) },
     onTail: (tail) => {
-      reportProblem('client-log', tail.path == null ? 'Client.txt not found, so the campaign tracker can\'t follow you. Set its path in Settings → General.' : null)
+      reportProblem('client-log', tail.path == null ? clientLogMissing(gameProfile()) : null)
     }
   })
 }
