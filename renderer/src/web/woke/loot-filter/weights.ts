@@ -823,7 +823,8 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   const from = magicFrom(w)
   for (const r of ['r1', 'r2', 'r3'] as const) {
     const t = from[r]
-    if (t != null && exotic[r].length) pins.push({ k: null, conds: [c('Rarity', '', ['Magic']), F('Identified'), c('ItemLevel', '<', [86]), c('BaseType', '==', exotic[r]), c('UnidentifiedItemTier', '>=', [t])], label: `magic ${WEIGHT_LABEL[r].toLowerCase()}, one drop tier behind rares` })
+    const names = exotic[r] ?? []
+    if (t != null && names.length) pins.push({ k: null, conds: [c('Rarity', '', ['Magic']), F('Identified'), c('ItemLevel', '<', [86]), c('BaseType', '==', names), c('UnidentifiedItemTier', '>=', [t])], label: `magic ${WEIGHT_LABEL[r].toLowerCase()}, one drop tier behind rares` })
   }
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
