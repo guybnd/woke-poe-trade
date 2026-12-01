@@ -230,17 +230,43 @@ describe('a new character before the first split', () => {
     applyRunEvent(w, parseLogLine(strand('111'))!, 2 * MIN)
     expect(w.run).toBe(run)
     applyRunEvent(w, parseLogLine(lvl('Alpha', 3))!, 5 * MIN)
+    // A new Strand: Alpha's run waits for another character to reach level 2.
     applyRunEvent(w, parseLogLine(strand('222'))!, 8 * MIN)
+    expect(w.run).toBe(run)
+    applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 9 * MIN)
     expect(w.run).not.toBe(run)
+    expect(w.run!.charName).toBe('Beta')
     expect(w.run!.startedAt).toBe(8 * MIN)
+    expect(w.run!.startSeed).toBe('222')
   })
 
-  it('another character reaching level 2 takes the run over', () => {
+  it('a run nobody has levelled in yet starts again on a new Strand', () => {
+    const w = widget()
+    applyRunEvent(w, parseLogLine(strand('111'))!, 0)
+    const run = w.run
+    applyRunEvent(w, parseLogLine(strand('222'))!, 3 * MIN)
+    expect(w.run).not.toBe(run)
+    expect(w.run!.startedAt).toBe(3 * MIN)
+  })
+
+  it('a party member reaching level 2 never takes the run', () => {
     const w = widget()
     applyRunEvent(w, parseLogLine(strand('111'))!, 0)
     applyRunEvent(w, parseLogLine(lvl('Alpha', 3))!, 5 * MIN)
     applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 9 * MIN)
-    expect(w.run!.charName).toBe('Beta')
-    expect(w.run!.startedAt).toBe(9 * MIN)
+    expect(w.run!.charName).toBe('Alpha')
+    expect(w.run!.startedAt).toBe(0)
+  })
+
+  it('the same character in a fresh Strand keeps its run', () => {
+    const w = widget()
+    applyRunEvent(w, parseLogLine(strand('111'))!, 0)
+    applyRunEvent(w, parseLogLine(lvl('Alpha', 3))!, 5 * MIN)
+    const run = w.run
+    applyRunEvent(w, parseLogLine(strand('222'))!, 8 * MIN)
+    applyRunEvent(w, parseLogLine(lvl('Alpha', 4))!, 10 * MIN)
+    applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 11 * MIN)
+    expect(w.run).toBe(run)
+    expect(w.run!.level).toBe(4)
   })
 })

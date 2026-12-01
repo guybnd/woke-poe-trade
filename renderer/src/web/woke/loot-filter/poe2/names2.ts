@@ -12,7 +12,8 @@ import type { NameCheck } from '../rules'
 // NeverSink's PoE 2 filters name (all strictness levels), and the "Item
 // Class:" line of real PoE 2 item copies (testing/fixtures/poe2). The item
 // data has no filter class names, so nothing else proves one. Daggers, axes,
-// swords and claws stay out (in the data, but they don't drop yet).
+// swords, claws and traps are in the data though they don't drop yet: listed,
+// so a rule for them isn't held back the day they do.
 export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   // NeverSink 2
   'Amulets', 'Augment', 'Belts', 'Body Armours', 'Boots', 'Bows', 'Bucklers', 'Charms', 'Crossbows',
@@ -23,7 +24,9 @@ export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   'Wands', 'Waystones',
   // Real item copies
   'Expedition Logbooks', 'Flails', 'Inscribed Ultimatums', 'Relics', 'Trial Coins',
-  'Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems'
+  'Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems',
+  // In the item data, not dropping yet
+  'Claws', 'Daggers', 'One Hand Axes', 'One Hand Swords', 'Two Hand Axes', 'Two Hand Swords', 'Traps'
 ])
 
 export function poe2NameCheck (doc: FilterDoc | null): NameCheck {

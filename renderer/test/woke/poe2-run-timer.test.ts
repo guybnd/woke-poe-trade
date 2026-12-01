@@ -237,30 +237,34 @@ describe('PoE 2: a new character before the first split', () => {
     expect(old.charName).toBe('TwoWolvesContainer')
     expect(old.startSeed).toBe('3894562043')
     applyRunEvent(w, ev(RIVERBANK_B), at('22:31:32'))
-    expect(w.run).not.toBe(old)
-    expect(w.run!.startedAt).toBe(at('22:31:32'))
-    expect(w.run!.startSeed).toBe('4976749')
+    // Could be TwoWolvesContainer in a fresh instance: wait for whekk.
+    expect(w.run).toBe(old)
     applyRunEvent(w, ev(WHEKK_2), at('22:35:11'))
+    expect(w.run).not.toBe(old)
+    expect(w.run!.startSeed).toBe('4976749')
     expect(w.run!.charName).toBe('whekk')
     expect(w.run!.level).toBe(2)
     expect(w.run!.startedAt).toBe(at('22:31:32'))
   })
 
-  it('without the new Riverbank, the new character reaching level 2 takes over', () => {
+  it('without a new Riverbank, another character reaching level 2 is a party member', () => {
     const w = widget()
     applyRunEvent(w, ev(RIVERBANK_A), at('22:07:49'))
     applyRunEvent(w, ev(TWO_WOLVES_3), at('22:28:33'))
     const old = w.run
     applyRunEvent(w, ev(WHEKK_2), at('22:35:11'))
-    expect(w.run).not.toBe(old)
-    expect(w.run!.startedAt).toBe(at('22:35:11'))
-    expect(w.run!.charName).toBe('whekk')
-    expect(w.run!.areaId).toBe('G1_1')
-    // Its own later levels carry on in the same run.
-    const run = w.run
-    applyRunEvent(w, ev(WHEKK_3), at('22:45:04'))
-    expect(w.run).toBe(run)
-    expect(w.run!.level).toBe(3)
+    expect(w.run).toBe(old)
+    expect(w.run!.charName).toBe('TwoWolvesContainer')
+    // The new character's own later levels carry on in its run.
+    const w2 = widget()
+    applyRunEvent(w2, ev(RIVERBANK_A), at('22:07:49'))
+    applyRunEvent(w2, ev(TWO_WOLVES_3), at('22:28:33'))
+    applyRunEvent(w2, ev(RIVERBANK_B), at('22:31:32'))
+    applyRunEvent(w2, ev(WHEKK_2), at('22:35:11'))
+    const run = w2.run
+    applyRunEvent(w2, ev(WHEKK_3), at('22:45:04'))
+    expect(w2.run).toBe(run)
+    expect(w2.run!.level).toBe(3)
   })
 
   it('another character past level 2, or a run following one by name, keeps the run', () => {

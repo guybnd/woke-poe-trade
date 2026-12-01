@@ -67,6 +67,13 @@ describe('PoE 2 item classes', () => {
     expect(ruleBlocks([rule('Flail')], check, POE2_CONDITION_KINDS)).toEqual([])
   })
 
+  it('keeps a substring class and the weapon classes not dropping yet', () => {
+    const check = poe2NameCheck(NS2)
+    const loose: OwnRule = { ...rule('Flasks'), conditions: [{ key: 'Class', op: '', count: null, values: ['Flasks'] }] }
+    expect(ruleProblem(loose, check, POE2_CONDITION_KINDS)).toBeNull()
+    for (const cls of ['Daggers', 'Claws', 'One Hand Swords', 'Two Hand Axes']) expect(ruleProblem(rule(cls), check, POE2_CONDITION_KINDS)).toBeNull()
+  })
+
   it('leaves the rule out of the written filter, keeps a real one', () => {
     const s = defaultPoe2Loot()
     s.rules = [{ ...rule('Flail'), id: 1, name: 'bad' }, { ...rule('Uncut Skill Gems'), id: 2, name: 'good' }]

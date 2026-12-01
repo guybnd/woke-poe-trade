@@ -187,7 +187,8 @@ export function ruleProblem (r: OwnRule, knownNames?: NameCheck, kinds: Conditio
   if (knownNames) {
     // Classes are only warned about unless the check knows them all (PoE 2).
     for (const key of knownNames.classes ? ['BaseType', 'Class'] as const : ['BaseType'] as const) {
-      const unknown = r.conditions.filter(c => c.key === key).flatMap(c => c.values).filter(v => !knownNames(key, v))
+      // A class is a whole name only with ==: without it, it's a substring.
+      const unknown = r.conditions.filter(c => c.key === key && (key === 'BaseType' || c.op === '==')).flatMap(c => c.values).filter(v => !knownNames(key, v))
       if (unknown.length) return `The game doesn't know ${unknown.slice(0, 3).join(', ')}: check the ${key === 'Class' ? 'item class' : 'base type'}`
     }
   }
