@@ -1474,7 +1474,8 @@ export interface CurrencyCompiled {
 
 // Every edit rebuilds the whole filter, and the Loot tab's big compiles come
 // out the same after an edit anywhere else (a Gear page click): they took
-// over half of each rebuild. The last few are kept by a hash of what went in
+// over half of each rebuild. Not the uniques' compile: its key (every base's
+// uniques) costs about what compiling it does. The last few are kept by a hash of what went in
 // (settings, items, options), and each call hands out its own copy, since
 // later steps change blocks in place.
 const COMPILE_KEEP = 8
@@ -2231,7 +2232,7 @@ function applyUniques (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyIte
   const at = anchor ? doc.chunks.indexOf(anchor) : ownBottom(doc)
   if (at < 0) return null
   const lv = lvConds(cfg)
-  const compiled = compileCurrencyKept(cfg, items, { faint, lvl: lv ? [{ step: LV_UNIQUE_STEP, conds: lv, names: null }] : [] })
+  const compiled = compileCurrency(cfg, items, { faint, lvl: lv ? [{ step: LV_UNIQUE_STEP, conds: lv, names: null }] : [] })
   const loud = compiled.blocks.filter(b => b.visibility === 'Show' && Number(b.tier?.slice(1)) >= 3)
   const quiet = compiled.blocks.filter(b => !loud.includes(b))
   const area = gateConds(cfg)

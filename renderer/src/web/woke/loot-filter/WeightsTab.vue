@@ -339,7 +339,7 @@ async function pasteFromClipboard () {
 }
 
 // The drops' scores. Matching them against the filter (the NeverSink side,
-// "decided by") is left to nsLooks and shownOther, only while shown: it ran
+// "decided by") is left to nsLooks and shownOther, only when needed: it ran
 // on every edit for every drop, twice (Gear page perf, 2026-12-01).
 const samples = computed(() => {
   if (!props.store.doc.value) return []
@@ -368,7 +368,7 @@ const samples = computed(() => {
   })
 })
 // NeverSink as it is now (the same filter without the weights' rules): each
-// drop's look there, read only while the preview shows that side.
+// drop's look there, read only while that side is picked.
 const nsLooks = computed(() => {
   const doc = props.store.doc.value
   if (!doc) return []
