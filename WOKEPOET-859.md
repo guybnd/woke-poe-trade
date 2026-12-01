@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-859
 title: 'Drop corpus: real PoE 1 drops with expected steps, checked on every PR'
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -50,6 +50,33 @@ history:
       https://claude.ai/artifact/UpVkVm85kKn8nvyzMcBnmy (choice/maps,
       choice/viscera).
     id: a-2026-12-01t10-38-35-987z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T10:50:45.856Z'
+    comment: Updated implementation link.
+    id: a-2026-12-01t10-50-45-856z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped PR 1346: 1,252 real PoE 1 drops with expected steps, run through a
+      fresh profile's saved filter at frozen Covens prices in the unit job. No
+      clearly wrong step found. Open picks (maps look, Greater Viscera) on
+      https://claude.ai/artifact/UpVkVm85kKn8nvyzMcBnmy, owned by this thread.
+    date: '2026-12-01T10:50:49.207Z'
+    completionComment: true
+    id: c-2026-12-01t10-50-49-207z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-01T10:50:49.207Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-01T10:50:50.177Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1346'
+reviewState: null
 ---
 > **TL;DR** Guy picked A: a few hundred real PoE 1 drops (fixtures/logs) with the step each should get at default settings and fixed prices, run through the compiled filter in unit tests on every PR.
