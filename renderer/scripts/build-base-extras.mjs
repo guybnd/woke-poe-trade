@@ -10,7 +10,9 @@
 // with regular expressions and never runs them.
 //
 // Writes public/data/tips/base-extras.json:
-//   { "<base>": { im?: string[], fl?: { l?, m?, d, u, x, b? }, tc?: { mb, cd } } }
+//   { "<base>": { im?: string[], iv?: string[][], en?: string[], fl?: { l?, m?, d, u, x, b? }, tc?: { mb, cd } } }
+// iv: the implicits of a name several bases share (Two-Stone Ring), one list each.
+// en: a base's own enchant (3.30 talismans).
 // Then run src/assets/bump-data-version.mjs.
 // @ts-check
 import fs from 'node:fs'
@@ -39,27 +41,39 @@ function num (body, key) {
   return m ? Number(m[1]) : undefined
 }
 
+/** @typedef {{ im?: string[], iv?: string[][], en?: string[], fl?: Record<string, unknown>, tc?: Record<string, number> }} Extra */
+/** @param {string} text */
+const linesOf = (text) => unquote(text).split('\n').map(l => l.trim()).filter(Boolean)
+
 /**
  * @param {string} lua
- * @returns {Record<string, { im?: string[], fl?: Record<string, unknown>, tc?: Record<string, number> }>}
+ * @returns {Record<string, Extra>}
  */
 export function baseExtras (lua) {
-  /** @type {Record<string, { im?: string[], fl?: Record<string, unknown>, tc?: Record<string, number> }>} */
+  /** @type {Record<string, Extra>} */
   const out = {}
-  const multi = new Set()
+  /** @type {Map<string, string[][]>} */
+  const variants = new Map()
   // itemBases["Name"] = { ... \n}
   for (const m of lua.matchAll(/^itemBases\["((?:[^"\\]|\\.)+)"\] = \{\n([\s\S]*?)\n\}/gm)) {
-    const name = unquote(m[1])
+    // "Two-Toned Boots (Armour/Evasion)": one of a name's bases, told apart by Path of Building only.
+    const name = unquote(m[1]).replace(/ \([^)]*\)$/, '')
     const body = m[2]
     // Hidden copies are legacy bases (old quivers) that share a current one's name.
     if (/^\thidden = true,$/m.test(body)) continue
-    /** @type {{ im?: string[], fl?: Record<string, unknown>, tc?: Record<string, number> }} */
+    /** @type {Extra} */
     const entry = {}
     const implicit = /^\timplicit = "((?:[^"\\]|\\.)*)",$/m.exec(body)
     if (implicit) {
-      const lines = unquote(implicit[1]).split('\n').map(l => l.trim()).filter(Boolean)
+      const lines = linesOf(implicit[1])
       // "{variant:1}" style markup belongs to uniques; a base with it is skipped.
       if (lines.length && !lines.some(l => l.includes('{'))) entry.im = lines
+    }
+    // 3.30 talismans carry their old implicit as a fixed enchant.
+    const enchant = /^\tenchant = "((?:[^"\\]|\\.)*)",$/m.exec(body)
+    if (enchant) {
+      const lines = linesOf(enchant[1])
+      if (lines.length && !lines.some(l => l.includes('{'))) entry.en = lines
     }
     const flask = /^\tflask = \{(.*)\},$/m.exec(body)
     if (flask) {
@@ -83,14 +97,18 @@ export function baseExtras (lua) {
       if (mb != null && cd != null) entry.tc = { mb, cd }
     }
     if (!Object.keys(entry).length) continue
-    const seen = out[name]
-    if (!seen) { out[name] = entry; continue }
-    // One name, several bases (Two-Stone Ring, Shadowed Ring, the talismans):
-    // their implicits differ, so the name alone can't say which it is.
-    if (String(seen.im) !== String(entry.im)) multi.add(name)
+    const list = variants.get(name) ?? []
+    if (entry.im && !list.some(v => String(v) === String(entry.im))) list.push(entry.im)
+    variants.set(name, list)
+    out[name] ??= entry
   }
+  // One name, several bases (Two-Stone Ring, Shadowed Ring): their implicits
+  // differ, so the name alone can't say which; the tooltip lists each.
   return Object.fromEntries(Object.entries(out)
-    .map(([name, { im, ...rest }]) => /** @type {const} */ ([name, multi.has(name) ? rest : { ...(im ? { im } : {}), ...rest }]))
+    .map(([name, { im, ...rest }]) => {
+      const vs = variants.get(name) ?? []
+      return /** @type {const} */ ([name, vs.length > 1 ? { iv: vs, ...rest } : { ...(im ? { im } : {}), ...rest }])
+    })
     .filter(([, entry]) => Object.keys(entry).length))
 }
 

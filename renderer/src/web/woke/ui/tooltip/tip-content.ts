@@ -58,6 +58,10 @@ export interface TipBase {
 // flask's effect lines; tc, a tincture's mana burn interval and cooldown.
 export interface TipBaseExtra {
   im?: string[]
+  // A name several bases share (Two-Stone Ring): each one's implicits.
+  iv?: string[][]
+  // The base's own enchant (3.30 talismans).
+  en?: string[]
   fl?: { l?: number, m?: number, d?: number, u?: number, x?: number, b?: string[] }
   tc?: { mb: number, cd: number }
 }
@@ -482,7 +486,9 @@ export function baseTip (name: string, base: TipBase, extra?: TipBaseExtra): Tip
       // A flask's effect sits under its charges, as in game.
       [...gearStats(base, []), ...usableLines(extra), ...(extra?.fl?.b ?? []).map(m => plain(m, 'mod'))],
       need ? [need] : [],
-      (extra?.im ?? []).map(m => plain(m, 'mod'))
+      (extra?.en ?? []).map(m => plain(m, 'mod')),
+      (extra?.im ?? []).map(m => plain(m, 'mod')),
+      extra?.iv ? [plain('One of these:', 'dim'), ...extra.iv.map(v => plain(v.join(', '), 'mod'))] : []
     ])
   }
 }
