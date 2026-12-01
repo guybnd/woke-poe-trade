@@ -101,7 +101,7 @@ import DockItem from '../dock/DockItem.vue'
 import BuildCompare from './BuildCompare.vue'
 import BuildDetail from './BuildDetail.vue'
 import BuildHoverCard from './BuildHoverCard.vue'
-import { CHARACTER_TREE, characterStatus, characterTreeNodes, characterTreeSpec, startCharacterSync } from './character'
+import { CHARACTER_TREE, characterStatus, characterTreeNodes, characterTreeSpec, poe2CharacterTree, startCharacterSync } from './character'
 import { liveBuildXml } from './live-pob'
 import { useGoto } from '../tab-bar/goto'
 import { passiveTreeJewelSlots } from './passive-tree'
@@ -227,8 +227,10 @@ watch(() => {
 // The tree window: the build's trees, plus your character's when comparing with it.
 const treeSpecs = computed(() => {
   const trees = details.value?.trees ?? []
+  if (treeAt.value?.from !== CHARACTER_TREE) return trees
   const s = characterStatus.value.snapshot
-  return treeAt.value?.from === CHARACTER_TREE && s ? [...trees, characterTreeSpec(s)] : trees
+  const mine = poe2 ? poe2CharacterTree.value : s ? characterTreeSpec(s) : null
+  return mine ? [...trees, mine] : trees
 })
 const activeName = computed(() => (active.relPath.value ?? '').split('/').pop()?.replace(/\.xml$/i, '') || 'PoB builds')
 

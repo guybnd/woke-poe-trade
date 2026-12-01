@@ -116,6 +116,8 @@ export interface PobBuildEntry {
   mainSkill: string
   // Older app versions don't send it.
   stats?: PobStats
+  // sha1 of the character PoB last imported into it (PoB's Import tab).
+  importHash?: string
 }
 
 export interface PobGem {

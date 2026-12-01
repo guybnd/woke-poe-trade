@@ -129,6 +129,9 @@ export function livePointsFor (name: string, level: number | null): LivePoints |
 }
 
 export const CHARACTER_TREE = 'Your character'
+// PoE 2: your character's tree from its PoB import (poe2/character.ts sets it),
+// for the tree window's compare, as characterTreeSpec is in PoE 1.
+export const poe2CharacterTree = shallowRef<PobTreeSpec | null>(null)
 const CLUSTER_IDS = 0x10000
 
 // The character's tree as a PoB tree, for the tree window's compare.

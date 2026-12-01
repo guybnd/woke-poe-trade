@@ -88,3 +88,31 @@ test('Ctrl+Space finds a skill of the build in use', async ({ overlay }) => {
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 search build')
 })
+
+test("the Character tab compares the build with your character's PoB import", async ({ overlay }) => {
+  const detail = await openBuild(overlay)
+  await detail.getByRole('tab', { name: 'Character' }).click()
+  // Gemling import.xml: PoB's import of the character, six points short,
+  // other legs and one support missing.
+  await expect(detail).toContainText('PoB import')
+  await expect(detail.getByText(/[1-6] to take/).first()).toBeVisible()
+  await expect(detail).toContainText('Gale Stride')
+  await expect(detail.getByText('Decree of Flight').first()).toBeVisible()
+  await expect(detail.locator('[title="Missing on your character"]').filter({ hasText: 'Controlled Destruction' })).toBeVisible()
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 character tab')
+})
+
+test("Ctrl+Space shows the build against your character's import", async ({ overlay }) => {
+  await boot(overlay, `${BUILD}.xml`, false)
+  await overlay.pressHotkey('Ctrl + Space')
+  const palette = overlay.widget('woke-search')
+  const box = palette.getByRole('textbox', { name: 'Search', exact: true })
+  await expect(box).toBeVisible()
+  await expect(async () => {
+    await box.fill('character')
+    await expect(palette.getByText(/[1-6] to take, 0 to refund/).first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 search character')
+})
