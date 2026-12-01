@@ -51,6 +51,14 @@ history:
       message cmsg_01TFAVQEVFL8KKQ8fhVfpfJo8zZtRr3FkmyCch5YGgiWvq). Master runs:
       kept every merge (pick A).
     id: a-2026-12-01t05-16-01-160z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T05:22:55.558Z'
+    comment: >-
+      PR 1330 merged (PC runner workflow + scripts/pc-runner.ps1, inactive until
+      installed). Remaining: Guy's OK on fork approval setting + runner install,
+      then one PC run check.
+    id: a-2026-12-01t05-22-55-558z
 swimlane: require-input
 needsAction: null
 ---
