@@ -123,7 +123,9 @@ const LOOKS: Record<string, Look2> = {
   odd: { font: 45, text: '0 255 255 255', border: '0 255 255 255', bg: '255 0 255 255', sound: '3 300', beam: 'Pink' }
 }
 
-interface Rule { vis: 'Show' | 'Hide', type: string, tier: string, conds: string[], look: Look2 }
+// `off`: written commented out, as NeverSink writes the steps a strictness
+// turns off (the Gear and Weights pages still read a base's rank from them).
+interface Rule { vis: 'Show' | 'Hide', type: string, tier: string, conds: string[], look: Look2, off?: boolean }
 
 const q = (names: string[]) => names.map(n => `"${n.replace(/"/g, '')}"`).join(' ')
 
@@ -137,7 +139,7 @@ function blockText (r: Rule): string {
     if (l.beam) lines.push(`\tPlayEffect ${l.beam}`)
     if (l.icon) lines.push(`\tMinimapIcon ${l.icon}`)
   }
-  return lines.join('\n')
+  return (r.off ? lines.map(x => `#${x}`) : lines).join('\n')
 }
 
 // A list of items split into price steps: each step's names, unpriced items
@@ -202,7 +204,7 @@ function pricedGroup (type: string, cls: string | null, names: string[], input: 
     if (list.length) out.push({ vis: 'Show', type, tier: tierName(s.tier), conds: base(list), look: LOOKS[s.tier] })
   }
   if (rest.length) out.push({ vis: 'Show', type, tier: tierName('e'), conds: base(rest), look: LOOKS.e })
-  if (unpriced.length) out.push({ vis: 'Show', type, tier: 'restex', conds: base(unpriced), look: LOOKS.unpriced })
+  if (unpriced.length) out.push({ vis: 'Show', type, tier: tierName('restex'), conds: base(unpriced), look: LOOKS.unpriced })
   if (hide.length) out.push({ vis: 'Hide', type, tier: 'exhide', conds: base(hide), look: LOOKS.hidden })
   return out
 }
@@ -243,7 +245,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   if (good.length) out.push({ vis: 'Show', type: 'uniques', tier: 't2', conds: ['Rarity Unique', `BaseType == ${q(good)}`], look: LOOKS.b })
   out.push({ vis: 'Show', type: 'uniques', tier: 'any', conds: ['Rarity Unique'], look: LOOKS.unique })
 
-  out.push(...pricedGroup('currency->splinter', 'Stackable Currency', lists.splinters, input, { tiers: { s: 't1', a: 't2', b: 't3', c: 't4', d: 't5', e: 't5' } }))
+  out.push(...pricedGroup('currency->splinter', 'Stackable Currency', lists.splinters, input, { tiers: { s: 't1', a: 't2', b: 't3', c: 't4', d: 't5', e: 't5', restex: 't5' } }))
   out.push(...pricedGroup('currency->essence', 'Stackable Currency', lists.essences, input))
   out.push(...pricedGroup('currency->catalysts', 'Stackable Currency', lists.catalysts, input))
   out.push(...pricedGroup('currency->emotions', 'Stackable Currency', lists.emotions, input))
@@ -338,20 +340,19 @@ function rareRules (level: number, rareGear: string[]): Rule[] {
   const jewelSteps = [['rr->jewelleryeg', 82, JEWELLERY_RANK_82[level] ?? 0], ['rr->jewellery', 65, JEWELLERY_RANK_65[level] ?? 0]] as const
   for (const [type, min, upTo] of jewelSteps) {
     jewels.forEach((list, i) => {
-      if (i + 1 > upTo || !list.length) return
-      out.push({ vis: 'Show', type, tier: `t${i + 1}`, conds: [`ItemLevel >= ${min}`, 'Rarity Rare', `BaseType == ${q(list)}`], look: LOOKS.rareJewel })
+      if (!list.length) return
+      out.push({ vis: 'Show', type, tier: `t${i + 1}`, conds: [`ItemLevel >= ${min}`, 'Rarity Rare', `BaseType == ${q(list)}`], look: LOOKS.rareJewel, off: i + 1 > upTo })
     })
   }
   const gearRanks = [ranks.r1, ranks.r2, ranks.r3, ranks.r4]
   const restClasses = rareGear.filter(c => !JEWELLERY.includes(c))
   for (const b of RARE_BANDS) {
-    if (level > b.upTo) continue
     const list = b.rank <= 4 ? gearRanks[b.rank - 1] : null
     if (list && !list.length) continue
     if (!list && !restClasses.length) continue
     const conds = [`ItemLevel >= ${b.min}`, ...(b.max != null ? [`ItemLevel <= ${b.max}`] : []), 'Rarity Rare', list ? `BaseType == ${q(list)}` : `Class == ${q(restClasses)}`]
     const look = b.min >= 82 && b.rank <= 2 ? LOOKS.rareGood : b.rank <= 2 || b.min <= 69 ? LOOKS.rare : LOOKS.rareLow
-    out.push({ vis: 'Show', type: 'rr', tier: b.tier, conds, look })
+    out.push({ vis: 'Show', type: 'rr', tier: b.tier, conds, look, off: level > b.upTo })
   }
   return out
 }

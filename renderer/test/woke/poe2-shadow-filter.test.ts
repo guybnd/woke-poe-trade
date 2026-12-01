@@ -8,6 +8,7 @@ import zlib from 'zlib'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
 import { readSections } from '@/web/woke/loot-filter/poe2/sections'
+import { nsRanks } from '@/web/woke/loot-filter/poe2/gear2'
 import { applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
@@ -89,6 +90,13 @@ describe('PoE 2 shadow filter: our own filter', () => {
       expect(m.final?.block.tier).toBe('restex')
       expect(bandOf(m)).toBe('big')
     }
+  })
+
+  it('keeps the rank steps a strictness turns off in the file, so pages still read each base rank', () => {
+    const ranks = nsRanks(own(6))
+    expect(ranks.get(BASE_RANKS2.r4[0])).toBe(4)
+    expect(ranks.get(BASE_RANKS2.r2[0])).toBe(2)
+    expect(ranks.get(BASE_RANKS2.j3[0])).toBe(3)
   })
 
   it('shows exotic bases at any rarity in maps, as NeverSink does', () => {
