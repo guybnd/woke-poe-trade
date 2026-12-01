@@ -1,7 +1,7 @@
 <template>
   <div v-if="!error" class="layout-column min-h-0" style="height: auto;">
     <teleport v-if="improved && verdictSlot" :to="verdictSlot">
-      <bulk-verdict :insight="bulkInsight" :unit="CURR_UNIT[selectedCurr]" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" :exalt-in-chaos="exaltInChaos" />
+      <bulk-verdict :insight="bulkInsight" :unit="CURR_UNIT[selectedCurr]" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" :exalt-in-chaos="exaltInChaos" :small-is-exalt="smallIsExalt" />
     </teleport>
     <!-- woke: only for what Faustus's Currency Exchange trades, as in TradeListing (maps aren't). -->
     <div v-if="item.info.exchangeable" :class="$style.legacyMessage">
@@ -275,7 +275,7 @@ function useMarketRatioFinder () {
   type MarketRatioMap = Partial<Record<BulkCurr, MarketRatio>>
 
   const { selected: defaultLeague } = useLeagues()
-  const { findPriceByQuery, xchgRate, exaltRate } = usePoeninja()
+  const { findPriceByQuery, xchgRate, exaltRateRaw: exaltRate } = usePoeninja()
   const marketRatio = shallowRef<MarketRatioMap>({})
 
   function find (item: ParsedItem, filters: ItemFilters): void {
@@ -332,7 +332,7 @@ export default defineComponent({
     const { selected: selectedLeague } = useLeagues()
     // One of a side's currency in chaos (unknown: undefined).
     function currInChaos (curr: BulkCurr): number | undefined {
-      return curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? poeninja.xchgRate.value : poeninja.exaltRate.value
+      return curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? poeninja.xchgRate.value : poeninja.exaltRateRaw.value
     }
     function ninjaIn (curr: BulkCurr): number | null {
       if (props.filters.trade.league !== selectedLeague.value?.id) return null
@@ -585,7 +585,9 @@ export default defineComponent({
       unitIcon: computed(() => coinSrc(CURR_COIN[selectedCurr.value])),
       unitName: computed(() => CURR_TAG[selectedCurr.value]),
       divineInChaos: computed(() => poeninja.xchgRate.value ?? null),
-      exaltInChaos: computed(() => poe2 ? poeninja.exaltRate.value ?? null : null),
+      exaltInChaos: computed(() => poe2 ? poeninja.exaltRateRaw.value ?? null : null),
+      // The unit the player shows prices in (exalts unless they picked chaos).
+      smallIsExalt: computed(() => poe2 && poeninja.exaltRate.value != null),
       sides,
       CURR_UNIT,
       CURR_LABEL,

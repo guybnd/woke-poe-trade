@@ -70,6 +70,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-exchange-flips-poe2': { search: 'flip' },
   // A rolled jewel, unidentified: the unid price card (nothing searched until a click).
   'search-keys-list': { search: 'keys' },
+  // PoE 2: this league's atlas progress from the map log.
+  'search-atlas-progress-poe2': { search: 'atlas progress' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
   'search-unique-mods': { search: 'item rarity' },
   // PoE 2: every Trial of Chaos modifier with its danger.

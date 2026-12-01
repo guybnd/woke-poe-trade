@@ -4,8 +4,26 @@
 // PoE 1 it stays unset and every price reads as before.
 import { shallowRef } from 'vue'
 
-/** An Exalted Orb's chaos price: PoE 2 only, unset before prices load. */
+/** An Exalted Orb's chaos price for showing prices: PoE 2 only, unset before
+ * prices load, and unset when the player shows the small unit in chaos
+ * (Settings > Price check, Guy's pick B, 2026-12-01). Every price display reads it. */
 export const exaltChaos = shallowRef<number | undefined>(undefined)
+/** The same rate whatever the player shows: for turning an exalt amount into
+ * chaos (an exalt listing, an exchange quote). */
+export const exaltRateRaw = shallowRef<number | undefined>(undefined)
+
+export type SmallUnitPick = 'ex' | 'chaos'
+let pick: SmallUnitPick = 'ex'
+/** poe.ninja's Exalted Orb price (Prices.ts), or undefined (PoE 1, a league switch). */
+export function setExaltRate (rate: number | undefined): void {
+  exaltRateRaw.value = rate
+  exaltChaos.value = pick === 'ex' ? rate : undefined
+}
+/** The player's small unit in PoE 2: exalts (the default) or chaos. */
+export function setSmallUnitPick (p: SmallUnitPick | null | undefined): void {
+  pick = p === 'chaos' ? 'chaos' : 'ex'
+  exaltChaos.value = pick === 'ex' ? exaltRateRaw.value : undefined
+}
 
 /** The exalt rate for a price of `name`: none for an Exalted Orb itself, whose price in exalts is always 1. */
 export function exaltFor (name: string | undefined, exalt = exaltChaos.value): number | undefined {
