@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-01T14:06:08.307Z'
     comment: Created ticket.
+    id: a-2026-12-01t14-06-08-307z
+  - type: comment
+    user: Agent
+    comment: 'Pick page (all A built): https://claude.ai/artifact/Hkbx3mf3DTeaJrDhzzH5ER'
+    date: '2026-12-01T14:08:43.008Z'
+    selfAttested: true
+    id: c-2026-12-01t14-08-43-008z
 ---
 Port PoE 1's league start mode (PR 1344) and sticky steps (PR 1343) to the PoE 2 loot filter for 1.0 (Dec 11). Branch poe2-lf-start, worktree wt\poe2-lf-start.
 
