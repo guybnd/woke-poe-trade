@@ -83,6 +83,7 @@ import WInfo from '../ui/WInfo.vue'
 import { logMechanic } from '../ui/game-icons'
 import { formatChaos, formatSigned, formatTimeOfDay } from '../ui/format'
 import { hostRequest } from '../shared/host'
+import { netWorthDocs } from './docs'
 import { rateTime } from '../shared/rate-time-now'
 import { tipFor } from './tips'
 import type { TipIndex } from './tips'
@@ -240,7 +241,7 @@ watch(s, (sum) => {
   const json = JSON.stringify(last)
   if (json === savedFor) return
   savedFor = json
-  hostRequest('doc-put', { collection: 'net-worth', key: lastRunKey(props.league), value: last }).catch(() => { savedFor = '' })
+  hostRequest('doc-put', { collection: netWorthDocs(), key: lastRunKey(props.league), value: last }).catch(() => { savedFor = '' })
 }, { immediate: true })
 </script>
 

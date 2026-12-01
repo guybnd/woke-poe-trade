@@ -2,8 +2,8 @@
 // line item, ui/line-item.ts), one small doc per league: the ids of each.
 import { computed, shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
+import { netWorthDocs } from './docs'
 
-const COLLECTION = 'net-worth'
 export type OutKind = 'sale' | 'listed'
 export interface LineOutDoc { league: string, sale: string[], listed: string[] }
 
@@ -26,7 +26,7 @@ export function loadLineOut (league: string): Promise<boolean> {
   const was = loading.get(league)
   if (was) return was
   // Strict: null only when there's no file yet; a locked one throws (false).
-  const p = (hostRequest('doc-get-strict', { collection: COLLECTION, key: lineOutKey(league) }) as Promise<unknown>)
+  const p = (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: lineOutKey(league) }) as Promise<unknown>)
     .then((d) => {
       if (!docs.value.has(league)) put(isDoc(d) && d.league === league ? d : { league, sale: [], listed: [] })
       return true
@@ -53,7 +53,7 @@ export function setLineOut (league: string, kind: OutKind, id: string, out: bool
     if (out) list.push(id)
     const next: LineOutDoc = { ...cur, [kind]: list }
     put(next)
-    await hostRequest('doc-put', { collection: COLLECTION, key: lineOutKey(league), value: next })
+    await hostRequest('doc-put', { collection: netWorthDocs(), key: lineOutKey(league), value: next })
   }
   const p = (writing.get(league) ?? Promise.resolve()).then(run, run)
   writing.set(league, p.catch(() => {}))
