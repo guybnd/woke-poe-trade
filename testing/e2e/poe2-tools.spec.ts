@@ -294,17 +294,8 @@ test('New item search: a PoE 2 unique the data doesn\'t know is searched by name
 
 test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last PoE 2 item', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League })
-  // An item copied in game first: the last item Claude reads.
-  await overlay.copyItem(poe2Item('UniqueMageblood'))
-  await expect(overlay.page.locator('#price-window')).toBeVisible(SLOW)
-  // The overlay's menu: the price check may already have brought the overlay up.
-  const cog = overlay.widget('menu').locator('.fa-cog')
-  await expect(async () => {
-    if (!(await cog.isVisible())) await overlay.pressHotkey(overlay.config.overlayKey)
-    await expect(cog).toBeVisible({ timeout: 2000 })
-  }).toPass(SLOW)
-  await cog.click()
+  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true })
+  await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
   // The hidden unlock: the Economy heading 5 times.
@@ -314,26 +305,39 @@ test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last Po
   await expect(link).toBeVisible(SLOW)
   await link.click()
   await expect(settings.locator('[data-claude-link] code')).toHaveText('http://127.0.0.1:8586/mcp', SLOW)
-
-  const token = JSON.parse(fs.readFileSync(path.join(fakeApp.opts.userData, 'apt-data', 'woke-claude-link.json'), 'utf8')).token as string
-  const rpc = async (method: string, params: object = {}) => {
-    const res = await fetch('http://127.0.0.1:8586/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-    })
-    return (await res.json()).result
+  try {
+    const token = JSON.parse(fs.readFileSync(path.join(fakeApp.opts.userData, 'apt-data', 'woke-claude-link.json'), 'utf8')).token as string
+    const rpc = async (method: string, params: object = {}) => {
+      const res = await fetch('http://127.0.0.1:8586/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+      })
+      return (await res.json()).result
+    }
+    const call = async (name: string) => JSON.parse((await rpc('tools/call', { name, arguments: {} })).content[0].text)
+    const names = (await rpc('tools/list')).tools.map((t: { name: string }) => t.name)
+    expect(names).toContain('prices')
+    expect(names).toContain('last_item')
+    // PoE 1 only: no PoE 2 stash, PoB or atlas behind these.
+    for (const poe1 of ['stash', 'net_worth', 'pob_builds', 'atlas_strategies', 'suggest_filter_change']) expect(names).not.toContain(poe1)
+    expect(await call('status')).toMatchObject({ game: 'Path of Exile 2', league: POE2_LEAGUE })
+    // An item copied in game: the last item Claude reads.
+    overlay.app.focusGame(true)
+    await overlay.copyItem(poe2Item('UniqueMageblood'))
+    await expect.poll(async () => JSON.stringify(await call('last_item')), SLOW).toContain('Mageblood')
+  } finally {
+    // Hide experimental again, which turns the link off: the prefs last the
+    // worker. Asked over the overlay's own socket, as its Hide button does
+    // (the price check now holds the overlay).
+    await overlay.page.evaluate(() => new Promise<void>((resolve) => {
+      const ws = new WebSocket(`ws://${location.host}/events`)
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ name: 'CLIENT->MAIN::woke-request', payload: { id: 'e2e-hide-experimental', op: 'experimental-set', args: { unlocked: false } } }))
+        setTimeout(() => { ws.close(); resolve() }, 500)
+      }
+      ws.onerror = () => resolve()
+    }))
   }
-  const call = async (name: string) => JSON.parse((await rpc('tools/call', { name, arguments: {} })).content[0].text)
-  const names = (await rpc('tools/list')).tools.map((t: { name: string }) => t.name)
-  expect(names).toContain('prices')
-  expect(names).toContain('last_item')
-  // PoE 1 only: no PoE 2 stash, PoB or atlas behind these.
-  for (const poe1 of ['stash', 'net_worth', 'pob_builds', 'atlas_strategies', 'suggest_filter_change']) expect(names).not.toContain(poe1)
-  expect(await call('status')).toMatchObject({ game: 'Path of Exile 2', league: POE2_LEAGUE })
-  expect(JSON.stringify(await call('last_item'))).toContain('Mageblood')
-
-  // Hide experimental again (it turns the link off too): the prefs last the worker.
-  await settings.getByRole('button', { name: 'Hide experimental' }).click()
-  await expect(link).toHaveCount(0)
+  await expect.poll(() => fetch('http://127.0.0.1:8586/mcp', { method: 'POST' }).then(() => 'open', () => 'closed'), SLOW).toBe('closed')
 })
