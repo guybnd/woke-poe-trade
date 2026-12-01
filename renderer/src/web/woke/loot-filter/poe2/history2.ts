@@ -4,7 +4,10 @@
 // never mixed with it. A step keeps whole snapshots: PoE 2's edits are small.
 import type { OwnRule } from '../rules'
 import { describeCondition, POE2_CONDITION_KINDS } from '../rules'
-import { isRule2 } from './edits'
+import { clampPatch, isRule2, normalizeLooks } from './edits'
+import type { StylePatch } from '../edits'
+import { lookChanges, normalizeLook } from '../look'
+import type { Look } from '../look'
 import type { Move2, Vis2 } from './edits'
 
 export const HISTORY2_DOC = { collection: 'loot-filter', key: 'history-poe2' } as const
@@ -16,6 +19,9 @@ export interface Snap2 {
   vis: Record<string, Vis2>
   moves: Move2[]
   rules: OwnRule[]
+  // Step looks and the whole filter's look (absent in steps kept before them).
+  looks?: Record<string, StylePatch>
+  look?: Look
 }
 
 export interface HStep2 {
@@ -35,7 +41,7 @@ export interface History2 {
 export const emptyHistory2 = (): History2 => ({ steps: [], at: 0 })
 
 export function snap2 (s: Snap2): Snap2 {
-  return JSON.parse(JSON.stringify({ vis: s.vis, moves: s.moves, rules: s.rules }))
+  return JSON.parse(JSON.stringify({ vis: s.vis, moves: s.moves, rules: s.rules, looks: Object.fromEntries(Object.entries(s.looks ?? {}).map(([k, p]) => [k, clampPatch(p)])), look: normalizeLook(s.look) }))
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -45,7 +51,9 @@ function goodSnap (x: unknown): x is Snap2 {
   return Boolean(s && typeof s === 'object' && s.vis && typeof s.vis === 'object' &&
     Object.values(s.vis).every(v => v === 'Show' || v === 'Hide') &&
     Array.isArray(s.moves) && s.moves.every(m => m && typeof m.type === 'string' && typeof m.base === 'string' && typeof m.to === 'string') &&
-    Array.isArray(s.rules) && s.rules.every(isRule2))
+    Array.isArray(s.rules) && s.rules.every(isRule2) &&
+    (s.looks === undefined || Object.keys(normalizeLooks(s.looks)).length === Object.keys(s.looks).length) &&
+    (s.look === undefined || (typeof s.look === 'object' && s.look !== null)))
 }
 
 // A saved history, or a new one if it's damaged (steps apply as they are, so
@@ -62,6 +70,14 @@ export function normalizeHistory2 (raw: unknown): History2 {
 // What makes a change merge with the one before: the same rule edited, or the
 // same step's look changed. Anything else is its own step.
 function mergeKey (before: Snap2, after: Snap2): string {
+  const sameEdits = same(before.vis, after.vis) && same(before.moves, after.moves) && same(before.rules, after.rules)
+  const sameLook = same(normalizeLook(before.look), normalizeLook(after.look))
+  // A slider dragged, or one step's look changed bit by bit: one step.
+  if (sameEdits && !sameLook && same(before.looks ?? {}, after.looks ?? {})) return 'look'
+  if (sameEdits && sameLook) {
+    const keys = [...new Set([...Object.keys(before.looks ?? {}), ...Object.keys(after.looks ?? {})])].filter(k => !same(before.looks?.[k], after.looks?.[k]))
+    if (keys.length === 1) return `look:${keys[0]}`
+  }
   if (same(before.vis, after.vis) && same(before.moves, after.moves) && before.rules.length === after.rules.length) {
     const changed = after.rules.filter((r, i) => !same(r, before.rules[i]))
     if (changed.length === 1 && before.rules[after.rules.indexOf(changed[0])]?.id === changed[0].id) return `rule:${changed[0].id}`
@@ -126,6 +142,15 @@ export function changes2 (before: Snap2, after: Snap2, stepName: (key: string) =
   for (const r of before.rules) {
     if (!newRules.has(r.id)) out.push({ where: `Rule “${r.name}”`, what: 'removed' })
   }
+  const lb = before.looks ?? {}
+  const la = after.looks ?? {}
+  for (const k of [...new Set([...Object.keys(lb), ...Object.keys(la)])].sort()) {
+    if (same(lb[k], la[k])) continue
+    out.push({ where: stepName(k), what: la[k] ? 'look changed' : 'look back to NeverSink' })
+  }
+  const ob = normalizeLook(before.look)
+  const oa = normalizeLook(after.look)
+  if (!same(ob, oa)) out.push({ where: 'Style', what: lookChanges(oa) ? `text ${oa.size}%, background ${oa.background}%, colour ${oa.colour}%` : "back to NeverSink's look" })
   if (!out.length && !same(before.rules.map(r => r.id), after.rules.map(r => r.id))) out.push({ where: 'Your rules', what: 'order changed' })
   return out
 }

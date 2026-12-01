@@ -204,7 +204,8 @@ useGoto(props.config, 'woke-loot-filter', {
   spots: {
     ...Object.fromEntries(Object.keys(GOTO_SPOTS['woke-loot-filter']).map(k => [k, () => { openEditorAt(); ensureLoaded() }])) as Record<keyof typeof GOTO_SPOTS['woke-loot-filter'], () => void>,
     'poe2-pages': showPage('own'),
-    'poe2-tiers': showPage('currency')
+    'poe2-tiers': showPage('currency'),
+    'poe2-preview': showPage('preview')
   }
 })
 
