@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 }))
 
 const { latestNeverSink } = await import('../../main/src/woke/neversink')
+const { latestNeverSink2 } = await import('../../main/src/woke/poe2/neversink')
 
 describe('where NeverSink comes from', () => {
   beforeEach(() => { fetched.urls = []; fetched.tag = '8.20.2' })
@@ -32,5 +33,14 @@ describe('where NeverSink comes from', () => {
     fetched.tag = null
     await latestNeverSink()
     expect(fetched.urls.some(u => u.includes('/NeverSink-Filter/master/'))).toBe(true)
+  })
+
+  it('PoE 2 reads its own repo and falls back to main', async () => {
+    expect((await latestNeverSink2()).version).toBe('8.20.2')
+    expect(fetched.urls.some(u => u.includes('/NeverSink-Filter-for-PoE2/8.20.2/') && u.includes("NeverSink's%20filter%202"))).toBe(true)
+    fetched.urls = []
+    fetched.tag = null
+    await latestNeverSink2()
+    expect(fetched.urls.some(u => u.includes('/NeverSink-Filter-for-PoE2/main/'))).toBe(true)
   })
 })
