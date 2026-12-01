@@ -47,7 +47,7 @@ import type { FakeHost } from '../helpers/filter-host'
 import { DROPS_DIR, dropFacts, dropLabel, fixedPrices, loadDrops } from '../helpers/drop-corpus'
 import type { Drop, SourceItem } from '../helpers/drop-corpus'
 import { campaignDrops, recommend } from '../helpers/campaign-drops'
-import { neverSink, LEVELS as NS_LEVELS } from '../helpers/neversink'
+import { neverSinkLatest, LEVELS as NS_LEVELS } from '../helpers/neversink'
 
 const sent = vi.hoisted(() => ({ host: null as FakeHost | null }))
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (name: string, args: Record<string, unknown>) => sent.host!.request(name, args) }))
@@ -68,7 +68,7 @@ interface LevelItem {
   show: number
   now?: number
   why?: string
-  // NeverSink's own filter (testing/fixtures/filters/neversink, its prices
+  // NeverSink's newest filter (testing/fixtures/filters/neversink-latest, its prices
   // baked in): the strictest of its levels the item shows at, for comparing
   // (Guy 2026-12-02). Written by GEN and ACCEPT, not checked.
   ns?: number
@@ -139,7 +139,7 @@ function run (items: Array<{ drop: Drop, area: number }>): boolean[][] {
 
 // NeverSink's level per item (no assertions: it's the yardstick).
 function nsLevels (items: Array<{ drop: Drop, area: number }>): number[] {
-  const docs = NS_LEVELS.map(l => settleDoc(parseFilter(neverSink(l))))
+  const docs = NS_LEVELS.map(l => settleDoc(parseFilter(neverSinkLatest(l))))
   return items.map(({ drop, area }) => {
     const facts = dropFacts(drop, area)
     if (facts.identified === false && (facts.rarity === 'Rare' || facts.rarity === 'Magic') && facts.unidentifiedItemTier == null) facts.unidentifiedItemTier = 1

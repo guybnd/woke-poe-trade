@@ -49,7 +49,7 @@ filter shows it today, when that isn't `show` yet (`why` says what's
 wanted). `renderer/test/woke/filter-strictness-corpus.test.ts` builds a fresh
 profile at each level and checks each shows exactly what's labelled for it,
 and fewer than the level before. `ns` is NeverSink's own filter's strictest
-level for the item (the gzipped NeverSink files in `testing/fixtures/filters/neversink`,
+level for the item (NeverSink's newest release, gzipped in `testing/fixtures/filters/neversink-latest`,
 its prices baked in): a yardstick written by GEN and ACCEPT, never checked.
 
 ```
