@@ -8,7 +8,11 @@
       <WField v-model="search" type="search" icon="fas fa-search" placeholder="Find a trial modifier or affliction" class="flex-1" />
     </div>
     <div :class="$style.list" class="w-scroll" data-no-item-tip="Trial modifier and affliction names, not items">
-      <WEmpty v-if="!file" icon="fas fa-spinner">Loading the trial modifiers…</WEmpty>
+      <WEmpty v-if="!file && failed" icon="fas fa-exclamation-triangle" data-testid="poe2-trials-failed">
+        Couldn't load the trial modifiers.
+        <template #actions><WButton size="sm" icon="fas fa-redo" @click="load">Try again</WButton></template>
+      </WEmpty>
+      <WEmpty v-else-if="!file" icon="fas fa-spinner">Loading the trial modifiers…</WEmpty>
       <template v-else>
         <div :class="$style.groupHead">Trial of Chaos · {{ chaosRows.length }}</div>
         <div v-for="r in chaosRows" :key="r.key" :class="$style.row" data-poe2-trial-chaos :data-trial-key="r.key">
@@ -46,24 +50,28 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { WEmpty, WField } from '../../ui'
+import { WButton, WEmpty, WField } from '../../ui'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import {
   TRIAL_RATINGS, afflictionDanger, chaosDanger, chaosFamilies, chaosKey, isWager, sekhemasKey,
   topTier, trialRatingOf, uniqueAfflictions, withTrialRating
 } from '../../search/poe2/trials-guide'
-import type { Danger, TrialRating, TrialsFile } from '../../search/poe2/trials-guide'
+import type { Danger, TrialRating } from '../../search/poe2/trials-guide'
+import { loadTrialsFile, trialsFile as file } from '../../search/poe2/trials-data'
 import type { Poe2MapModsState } from './state'
 
 const props = defineProps<{ state: Poe2MapModsState }>()
 
-// The same file Ctrl+Space's trial guide reads.
-const file = shallowRef<TrialsFile | null>(null)
-fetch(`${import.meta.env.BASE_URL}data/poe2/trials.json`)
-  .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<TrialsFile> })
-  .then(f => { file.value = f })
-  .catch(e => { console.warn('[map-mods] PoE 2 trials.json', e) })
+// The same file, and the same one read, as Ctrl+Space's trial guide. A failed
+// read says so, and is tried again on Try again or the next time the tab opens.
+const failed = shallowRef(false)
+function load () {
+  if (file.value) return
+  failed.value = false
+  loadTrialsFile().catch(e => { console.warn('[map-mods] PoE 2 trials.json', e); failed.value = true })
+}
+load()
 
 const CHIP_CLASS: Record<TrialRating, string> = { Mild: 'w-rate--good', Care: 'w-rate--warn', Deadly: 'w-rate--deadly' }
 
@@ -134,13 +142,16 @@ const sekhemasRows = computed<Row[]>(() => {
 })
 
 function chipTitle (r: Row, x: TrialRating): string {
-  if (r.rating === x) return r.own ? `${x}: your rating. Click ${r.computed} to go back to the default` : `${x}: the default rating`
-  return x === r.computed ? `${x}: back to the default` : `Rate it ${x}`
+  if (r.rating === x && r.own) return `${x}: your rating, on every tier. Click again to go back to the default (${r.computed})`
+  if (r.rating === x) return `${x}: the default rating. Click to keep it ${x} on every tier`
+  return `Rate it ${x} on every tier`
 }
 
+// Saved even when it's the default (that's the top tier's rating; a saved one
+// covers every tier). Clicking your own rating again clears it.
 function rate (r: Row, x: TrialRating) {
   const s = props.state.trials
-  s.ratings = withTrialRating(s.ratings, r.key, x, r.computed)
+  s.ratings = withTrialRating(s.ratings, r.key, x)
 }
 </script>
 

@@ -29,11 +29,13 @@ export function trialRatingOf (ratings: Readonly<Record<string, unknown>> | null
     return (TRIAL_RATINGS as readonly unknown[]).includes(r) ? r as TrialRating : undefined
   }
 }
-// The ratings after a pick: picking the computed rating takes the player's
-// own away again, so a later change to the defaults still reaches them.
-export function withTrialRating (ratings: Readonly<Record<string, TrialRating>>, key: string, rating: TrialRating, computed: Danger): Record<string, TrialRating> {
+// The ratings after a pick. A pick is kept even when it equals the computed
+// rating (that's the top tier's, and a saved one covers every tier, so Deadly
+// on every tier needs saving too); picking the saved one again clears it, back
+// to the computed rating.
+export function withTrialRating (ratings: Readonly<Record<string, TrialRating>>, key: string, rating: TrialRating): Record<string, TrialRating> {
   const next = Object.fromEntries(Object.entries(ratings).filter(([k]) => k !== key))
-  if (rating !== computed) next[key] = rating
+  if (ratings[key] !== rating) next[key] = rating
   return next
 }
 

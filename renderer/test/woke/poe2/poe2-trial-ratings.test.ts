@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -31,11 +31,17 @@ describe('PoE 2 trial ratings', () => {
     expect(of(chaosKey('Monster Speed'))).toBeUndefined()
     expect(trialRatingOf(null)('x')).toBeUndefined()
   })
-  it('picking the default takes the override away', () => {
+  it('keeps a pick even when it is the default; picking it again clears it', () => {
     const k = chaosKey('Monster Speed')
-    const one = withTrialRating({}, k, 'Care', 'Deadly')
+    const one = withTrialRating({}, k, 'Care')
     expect(one).toEqual({ [k]: 'Care' })
-    expect(withTrialRating(one, k, 'Deadly', 'Deadly')).toEqual({})
+    // The default is the top tier's Deadly: saving it makes every tier Deadly.
+    const deadly = withTrialRating(one, k, 'Deadly')
+    expect(deadly).toEqual({ [k]: 'Deadly' })
+    expect(chaosRating({ family: 'Monster Speed', tier: 1 }, 5, trialRatingOf(deadly))).toBe('Deadly')
+    expect(withTrialRating(deadly, k, 'Deadly')).toEqual({})
+    const other = sekhemasKey('Veiled Sight')
+    expect(withTrialRating({ [other]: 'Mild', [k]: 'Care' }, k, 'Care')).toEqual({ [other]: 'Mild' })
   })
   it('fills a missing trials block so old configs stay valid', () => {
     const old = defaultPoe2State() as Partial<Poe2MapModsState>
@@ -61,5 +67,25 @@ describe('PoE 2 trial ratings', () => {
 
     ratings[sekhemasKey('Veiled Sight')] = 'Deadly'
     expect(look('veiled sight', ctx)[0].sub).toContain('Deadly')
+  })
+  it('reads trials.json once for both readers, and again after a failed read', async () => {
+    const { loadTrialsFile, trialsFile } = await import('@/web/woke/search/poe2/trials-data')
+    let calls = 0
+    let fail = true
+    vi.stubGlobal('fetch', () => {
+      calls++
+      return Promise.resolve(fail ? { ok: false, status: 500 } : { ok: true, json: () => Promise.resolve(file) })
+    })
+    try {
+      await expect(loadTrialsFile()).rejects.toThrow('500')
+      expect(trialsFile.value).toBeNull()
+      fail = false
+      const a = loadTrialsFile()
+      expect(loadTrialsFile()).toBe(a)
+      expect(await a).toBe(file)
+      expect(trialsFile.value).toBe(file)
+      await loadTrialsFile()
+      expect(calls).toBe(2)
+    } finally { vi.unstubAllGlobals() }
   })
 })

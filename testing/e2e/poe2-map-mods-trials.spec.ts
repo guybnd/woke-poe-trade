@@ -36,7 +36,18 @@ test('Trials tab: rate a modifier and the rating sticks', async ({ overlay }) =>
   await expect(panel.getByTestId('poe2-map-mods')).toBeVisible()
   await panel.getByRole('tab', { name: /^Trials/ }).click()
   await trials.getByRole('searchbox').fill('reduced resist')
-  await expect(trials.locator('[data-trial-key="chaos:Reduced Resistances"] [data-trial-rate="Mild"]')).toHaveAttribute('aria-pressed', 'true')
+  const kept = trials.locator('[data-trial-key="chaos:Reduced Resistances"]')
+  await expect(kept.locator('[data-trial-rate="Mild"]')).toHaveAttribute('aria-pressed', 'true')
+
+  // Clicking your own rating again goes back to the default.
+  await kept.locator('[data-trial-rate="Mild"]').click()
+  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('title', /the default rating/)
+  // Picking the default saves it too (for every tier); clicking it again clears it.
+  await kept.locator('[data-trial-rate="Deadly"]').click()
+  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('title', /your rating/)
+  await kept.locator('[data-trial-rate="Deadly"]').click()
+  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('title', /the default rating/)
 })
 
 test('What\'s new Show me opens Map mods on the Trials tab', async ({ overlay }) => {
