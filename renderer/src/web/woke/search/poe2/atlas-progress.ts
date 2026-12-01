@@ -21,6 +21,8 @@ export interface AtlasProgress {
   uniques: string[]
   topTier: number | null
   byTier: Array<{ tier: number, maps: number }>
+  // Maps above tier 16 (corrupted or Delirium waystones: level 81 and up).
+  above: number
   first: number | null
   last: number | null
 }
@@ -32,6 +34,7 @@ export function atlasProgress (maps: readonly AtlasMap[], league: string | null,
   const uniques = new Set<string>()
   const tiers = new Map<number, number>()
   let towerRuns = 0
+  let above = 0
   let first: number | null = null
   let last: number | null = null
   for (const m of mine) {
@@ -41,6 +44,7 @@ export function atlasProgress (maps: readonly AtlasMap[], league: string | null,
     if (a?.kind === 'unique-map') uniques.add(a.name)
     const t = tierOf(m.areaLevel)
     if (t != null) tiers.set(t, (tiers.get(t) ?? 0) + 1)
+    else if (m.areaLevel > 80) above++
     first = first == null ? m.enteredAt : Math.min(first, m.enteredAt)
     last = last == null ? m.enteredAt : Math.max(last, m.enteredAt)
   }
@@ -54,35 +58,38 @@ export function atlasProgress (maps: readonly AtlasMap[], league: string | null,
     uniques: [...uniques].sort(),
     topTier: byTier[0]?.tier ?? null,
     byTier,
+    above,
     first,
     last
   }
 }
 
-const WORDS = ['atlas', 'atlas progress', 'towers', 'precursor towers']
+// "atla…" up to "atlas progress", or towers asked for in full ("tower" alone is
+// a Tower Shield search, "prec" a Precursor Tablet one).
+const WHOLE = new Set(['towers', 'precursor towers', 'my towers', 'tower progress'])
 export function asksForAtlas (query: string): boolean {
-  const q = query.trim().toLowerCase()
-  return q.length >= 4 && WORDS.some(w => w.startsWith(q))
+  const q = query.trim().toLowerCase().replace(/\s+/g, ' ')
+  return (q.length >= 4 && 'atlas progress'.startsWith(q)) || WHOLE.has(q)
 }
 
 export const ATLAS_GROUP = 'Atlas'
 
-export function atlasCard (p: AtlasProgress, league: string | null): LookupCard {
+export function atlasCard (p: AtlasProgress, league: string | null, storyOn = true): LookupCard {
   const sections: LookupSection[] = []
   if (!p.maps) {
-    sections.push({ text: [`No maps logged${league ? ` in ${league}` : ''} yet. Session story logs each map you run from Client.txt; this fills in as you play.`] })
+    sections.push({ text: [`No maps logged${league ? ` in ${league}` : ''} yet. Session story logs each map you run from Client.txt${storyOn ? '' : ': switch it on in All tools'}; this fills in as you play.`] })
   } else {
     sections.push({
       rows: [
         { label: 'Maps run', value: String(p.maps) },
         { label: 'Different maps', value: String(p.distinct) },
-        { label: 'Highest waystone', value: p.topTier != null ? `Tier ${p.topTier}` : '—' },
+        { label: 'Highest waystone', value: p.above ? 'Above tier 16' : p.topTier != null ? `Tier ${p.topTier}` : '—' },
         { label: 'Precursor Towers run', value: `${p.towerRuns} (${p.towers.length} kinds)` }
       ]
     })
-    if (p.byTier.length) sections.push({ label: 'Maps by tier', table: { head: ['Tier', 'Maps'], rows: p.byTier.map(t => ({ cells: [String(t.tier), String(t.maps)] })) } })
+    const tierRows = [...p.above ? [{ cells: ['Level 81+', String(p.above)] }] : [], ...p.byTier.map(t => ({ cells: [String(t.tier), String(t.maps)] }))]
+    if (tierRows.length) sections.push({ label: 'Maps by tier', table: { head: ['Tier', 'Maps'], rows: tierRows } })
     if (p.towers.length) sections.push({ label: 'Towers run', text: [p.towers.join(', ')] })
-    if (p.towersLeft.length) sections.push({ label: 'Towers not run yet', text: [p.towersLeft.join(', ')] })
     if (p.uniques.length) sections.push({ label: 'Unique maps run', text: [p.uniques.join(', ')] })
   }
   sections.push({ text: ['From the maps Session story logs. Citadels and the atlas layout aren\'t in the game log, so they aren\'t shown.'] })
@@ -90,13 +97,20 @@ export function atlasCard (p: AtlasProgress, league: string | null): LookupCard 
     id: 'poe2:atlas',
     group: ATLAS_GROUP,
     name: 'Atlas progress',
-    sub: p.maps ? `${p.maps} maps · top tier ${p.topTier ?? '—'} · ${p.towers.length} towers${league ? ` · ${league}` : ''}` : 'Nothing logged yet',
+    sub: p.maps ? `${p.maps} maps · top tier ${p.above ? '16+' : p.topTier ?? '—'} · ${p.towers.length} towers${league ? ` · ${league}` : ''}` : 'Nothing logged yet',
     icon: 'fas fa-map',
     sections,
-    actions: [{ label: 'Open Session story', tool: 'woke-session-story' }]
+    actions: storyOn ? [{ label: 'Open Session story', tool: 'woke-session-story' }] : []
   }
 }
 
-export function atlasLookup (p: AtlasProgress | null, league: string | null): Lookup {
-  return (query) => !p || !asksForAtlas(query) ? [] : [atlasCard(p, league)]
+function readingCard (failed: boolean): LookupCard {
+  return { id: 'poe2:atlas', group: ATLAS_GROUP, name: 'Atlas progress', sub: failed ? "The map log didn't read" : 'Reading your map log…', icon: 'fas fa-map', sections: [{ text: [failed ? "Session story's map log didn't read. Ask again in a minute." : 'Reading every map Session story has logged.'] }], actions: [] }
+}
+
+export function atlasLookup (p: AtlasProgress | null, league: string | null, failed = false): Lookup {
+  return (query, ctx) => {
+    if (!asksForAtlas(query)) return []
+    return [p ? atlasCard(p, league, ctx.tools.has('woke-session-story')) : readingCard(failed)]
+  }
 }
