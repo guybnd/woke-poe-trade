@@ -73,8 +73,8 @@ const GEN: Record<string, string> = { prefix: 'Prefix', suffix: 'Suffix' }
 
 /** Start reading the tier data (and the bench's) so the first hover has it. */
 export function warmModTip (): void {
-  void tierDataSoon(0)
-  if (!isPoe2Data()) void loadBench()
+  tierDataSoon(0).catch(() => {})
+  if (!isPoe2Data()) loadBench().catch(() => {})
 }
 
 /** The row's tooltip, or null when the data doesn't know its tiers. */
