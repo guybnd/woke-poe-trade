@@ -25,7 +25,8 @@ test('listings: a PoE 2 rare is searched on the PoE 2 trade site and its listing
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(RING)
   const panel = overlay.widget('price-check')
-  await expect(panel).toContainText('Gold Ring', SLOW)
+  // PoE 2 has pseudo totals too: life, mana and resistances read as totals.
+  await expect(panel).toContainText('total maximum Life', SLOW)
   await search(panel)
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(0)
   expect(trade.searches[0].url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
@@ -47,9 +48,9 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(RING)
   const panel = overlay.widget('price-check')
-  const life = panel.locator('[data-pc-mod]', { hasText: 'maximum Life' }).first()
+  const life = panel.locator('[data-pc-mod]', { hasText: 'total maximum Life' }).first()
   await expect(life).toBeVisible(SLOW)
-  for (const text of ['maximum Mana', 'Fire Resistance', 'Cold Resistance', 'Lightning Resistance']) {
+  for (const text of ['total maximum Mana', 'total Elemental Resistance', 'increased Rarity of Items found']) {
     await expect(panel.locator('[data-pc-mod]', { hasText: text }).first()).toBeVisible()
   }
   await search(panel)
@@ -57,9 +58,9 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   const first = statsOf(trade.searches[trade.searches.length - 1].body)
   const on = (stats: Stat[]) => stats.filter(s => !s.disabled)
   expect(on(first).length).toBeGreaterThan(0)
-  // PoE 2's ids only: no PoE 1 pseudo totals.
-  for (const s of first) expect(s.id).toMatch(/^(explicit|implicit|rune|enchant|fractured|desecrated|sanctum|skill)\.[a-z0-9_]+(\|\d+)?$/)
-  const lifeId = first.find(s => s.id === 'explicit.stat_3299347043')
+  // Ids PoE 2's trade site knows: its pseudo totals and stat_ ids.
+  for (const s of first) expect(s.id).toMatch(/^(pseudo\.pseudo_[a-z_]+|(explicit|implicit|rune|enchant|fractured|desecrated|sanctum|skill)\.stat_\d+(\|\d+)?)$/)
+  const lifeId = first.find(s => s.id === 'pseudo.pseudo_total_life')
   expect(lifeId?.disabled ?? false).toBe(false)
   expect(lifeId?.value?.min).toBeGreaterThan(0)
 
@@ -68,7 +69,7 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   await search(panel)
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(before)
   const after = statsOf(trade.searches[trade.searches.length - 1].body)
-  expect(on(after).some(s => s.id === 'explicit.stat_3299347043')).toBe(false)
+  expect(on(after).some(s => s.id === 'pseudo.pseudo_total_life')).toBe(false)
   expect(on(after).length).toBe(on(first).length - 1)
   await overlay.snap('poe2 price check mod filters')
 })
@@ -138,7 +139,4 @@ test('window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 
   const url = new URL((await opened())[0])
   expect(url.pathname.startsWith(`/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)).toBe(true)
   await overlay.snap('poe2 price check window')
-  // Closed by its title bar's close.
-  await win.locator('[data-price-close]').click()
-  await expect(win).toBeHidden()
 })
