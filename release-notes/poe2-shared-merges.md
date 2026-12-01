@@ -1,0 +1,1 @@
+- Under the hood: the run timer, NeverSink download, loot filter rule matching and passive tree view now share one copy of their code between PoE 1 and PoE 2, so a fix to one reaches both games.
