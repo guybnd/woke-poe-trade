@@ -13,6 +13,8 @@ export interface TreeCanvasOptions {
   // Every canvas layer, sized together. The last takes the mouse.
   layers: () => Array<HTMLCanvasElement | null>
   zoom: { start: number, min: number, max: number }
+  // Whether the tree has loaded.
+  ready: () => boolean
   // Nodes the mouse can land on.
   hoverNodes: () => Iterable<TreeNode> | null
   // Nodes Fit frames.
@@ -47,7 +49,7 @@ export function useTreeCanvas (o: TreeCanvasOptions) {
   // Frames the given nodes.
   function fit () {
     const c = top()
-    if (!c?.width || !o.hoverNodes()) return
+    if (!c?.width || !o.ready()) return
     const nodes = o.fitNodes()
     fitted = true
     const b = fitBox(nodes) ?? { x: -12000, y: -12000, w: 24000, h: 24000 }

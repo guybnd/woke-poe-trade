@@ -130,6 +130,7 @@ const { view, hovered, panning, pxRatio, schedule, fit, zoom, startPan, hover, s
   box,
   layers: () => [canvas.value],
   zoom: { start: 0.02, min: 0.005, max: 0.5 },
+  ready: () => tree.value != null,
   hoverNodes: () => tree.value ? [...tree.value.values()].filter(n => nodeRadius(n) > 0) : null,
   fitNodes: () => {
     const t = tree.value

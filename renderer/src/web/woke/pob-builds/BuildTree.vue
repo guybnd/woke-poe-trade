@@ -274,6 +274,7 @@ const { view, hovered, panning, pxRatio, schedule, fit, zoom, startPan, hover, s
   box,
   layers: () => [base.value, ring.value],
   zoom: { start: 0.1, min: 0.03, max: 0.7 },
+  ready: () => tree.value != null,
   hoverNodes: () => tree.value?.values() ?? null,
   // Frames this tree and the one before it.
   fitNodes: () => {
