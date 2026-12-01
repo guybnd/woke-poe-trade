@@ -90,6 +90,7 @@ describe('a pull request', () => {
     base.specs['trade.spec.ts'] = ['renderer/src/web/woke/trade/old.ts']
     expect(scope(['testing/e2e/scope.json'], DOC, base).e2e).toEqual(['in-game.spec.ts', 'poe2-search-trials.spec.ts', 'toolkit.spec.ts', 'trade.spec.ts'])
     expect(scope(['testing/e2e/scope.json'], DOC, DOC).e2e).toEqual([])
+    expect(scope(['testing/e2e/scope.json'], DOC, { ...DOC, smoke: ['toolkit.spec.ts'] }).e2e).toEqual(['in-game.spec.ts', 'toolkit.spec.ts'])
     expect(scope(['testing/e2e/scope.json']).e2e).toBe('all')
   })
 

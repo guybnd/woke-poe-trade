@@ -52,6 +52,8 @@ function e2eScope (files, doc, baseDoc) {
       for (const [s, paths] of Object.entries(doc.specs)) {
         if (JSON.stringify(paths) !== JSON.stringify(baseDoc.specs[s])) picked.add(s)
       }
+      // A changed smoke set: its specs run (they're added below once anything is picked).
+      if (JSON.stringify(doc.smoke) !== JSON.stringify(baseDoc.smoke)) for (const s of doc.smoke) picked.add(s)
       continue
     }
     const specs = Object.entries(doc.specs).filter(([, paths]) => paths.some(p => p.endsWith('/') ? f.startsWith(p) : f === p))
