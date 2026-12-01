@@ -913,6 +913,11 @@ export function withStart<T extends Pick<CurrencySettings, 'start'>> (c: T, cap:
 // What league start mode shows whatever its price: the Currency and
 // Fragments pages, never gold.
 const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
+// Soft shows every currency item, fragment and card, whatever its price
+// (Guy's pick A on the strictness test page, 2026-12-02: Soft hid Wisdom,
+// Jeweller's Orbs and cheap cards in maps).
+const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
+const softShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'level'>): boolean => c.level === 0 && it.type !== 'gold' && SOFT_KINDS.has(kindOf(it.cat))
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
 // The min price a slot of the inventory has to be worth to show, by level
@@ -922,9 +927,7 @@ export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<Curre
 export const EST_MIN = 1
 // The level small gold piles hide from: Very strict.
 export const GOLD_SMALL_OFF_FROM = 4
-// Soft: anything with a price at all (Guy's pick A on the strictness test
-// page, 2026-12-02: Soft hid Wisdom, Jeweller's and cheap cards).
-export const SLOT_FLOOR = [0.001, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
+export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
 export const slotMult = (level: number): number => SLOT_FLOOR[Math.max(0, Math.min(6, level))] / SLOT_REF
@@ -1089,7 +1092,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
   // League start mode: every currency and fragment shows, at least Small.
-  const supply = e?.supply ?? (mode === 'always' || startShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
+  const supply = e?.supply ?? (mode === 'always' || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)

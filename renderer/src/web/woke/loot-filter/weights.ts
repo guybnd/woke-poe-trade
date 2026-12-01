@@ -388,9 +388,13 @@ export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly Wei
 const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => w.off?.length ? w.always.filter(k => !w.off!.includes(k)) : w.always
 // Pins by level (Guy's picks on the strictness test page, 2026-12-02): a
 // 6-link always shows, a 5-link through Strict, whatever its base (plain
-// bases' hid in white and yellow maps). 6-socket items: SOCKET6_PIN_UNTIL.
+// bases' hid in white and yellow maps). 6-socket items: SOCKET6_PIN_UNTIL;
+// every rare: RARE_PIN_UNTIL.
 export const LINK5_PIN_UNTIL = 3
-export const SOCKET6_PIN_UNTIL = 1
+export const SOCKET6_PIN_UNTIL = 2
+// Every rare shows at least Small through Regular (Guy's comments on the
+// strictness test, 2026-12-02: rares in white and yellow maps).
+export const RARE_PIN_UNTIL = 1
 // A row set to count nothing (×1 or off) doesn't pin by level.
 export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
   const out = [...livePins(w)]
@@ -401,6 +405,7 @@ export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly We
 }
 export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }): Step {
   const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
+  if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= RARE_PIN_UNTIL) return 1
   const pins = pinnedKeys(w)
   if (step > 0 || !pins.length) return step
   const has = new Set(termsOf(it))
@@ -808,8 +813,9 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   // A base set to Always show (Guy's R1 card): its rares pin like a row.
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
-  // Every 6-socket item through Regular, whatever its base (Guy's pick).
+  // Every 6-socket item through Semi-strict, whatever its base (Guy's pick).
   if (w.level != null && w.level <= SOCKET6_PIN_UNTIL) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
+  if (w.level != null && w.level <= RARE_PIN_UNTIL) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
     const plain = pre.some(x => x.key === 'Corrupted' && x.values[0] === 'False') && pre.some(x => x.key === 'Mirrored' && x.values[0] === 'False') && !pre.some(x => x.key === 'Identified' && x.values[0] === 'True')

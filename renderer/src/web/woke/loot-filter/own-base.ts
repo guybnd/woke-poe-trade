@@ -130,6 +130,10 @@ function levelIn (strictness: string | null): number {
 // From Very strict, every life, mana and hybrid flask under 20% quality hides
 // in maps, identified magic ones too (Guy 2026-11-30).
 export const FLASKS_OFF_FROM = 4
+// Through Strict, the newest life and mana flask sizes show in maps even
+// without quality (Guy's comment on the strictness test, 2026-12-02).
+export const NEWEST_FLASKS_UNTIL = 3
+const NEWEST_FLASKS = ['Divine Life Flask', 'Eternal Life Flask', 'Divine Mana Flask', 'Eternal Mana Flask']
 // From Uber strict, rare jewels no Loot row took hide (Guy 2026-11-30).
 export const RARE_JEWELS_OFF_FROM = 5
 
@@ -139,6 +143,7 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
   const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
   const flasksOff = level >= FLASKS_OFF_FROM
   const jewelsOff = level >= RARE_JEWELS_OFF_FROM
+  const newestFlasks = level <= NEWEST_FLASKS_UNTIL
   return [
     '#===============================================================================================================',
     '# woke-poe-trade: own loot filter (no NeverSink rules)',
@@ -157,6 +162,16 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
     '\tClass == "Life Flasks" "Mana Flasks" "Hybrid Flasks"',
     '\tSetFontSize 30',
     '',
+    ...(newestFlasks
+      ? [
+          `Show # $type->${OWN_REST_TYPE} $tier->newestflasks`,
+          '\tAreaLevel >= 68',
+          '\tRarity <= Magic',
+          `\tBaseType == ${quoted(NEWEST_FLASKS)}`,
+          '\tSetFontSize 30',
+          ''
+        ]
+      : []),
     `Hide # $type->${OWN_REST_TYPE} $tier->plainflasks`,
     '\tAreaLevel >= 68',
     flasksOff ? '\tRarity <= Magic' : '\tRarity Normal',

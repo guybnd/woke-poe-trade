@@ -180,7 +180,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // gear, under the build rules, presets and your own rules.
   if (currency) {
     retireNeverSinkLevelling(next, migrated.currency)
-    insertBuildBlocks(next, [...questlikeBlocks(), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null)])
+    insertBuildBlocks(next, [...questlikeBlocks(), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
   }
   if (cfg.ownBase) ownGearHideFrom(next, currency ? lvConds(migrated.currency) : null)
   // Build rules go in first, so edits to them (restyles) apply on top.

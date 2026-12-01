@@ -228,7 +228,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_LADDER, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, GEAR_LADDER, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -250,7 +250,10 @@ const clampNeed = (p: number) => Math.min(NEED_MAX, Math.max(NEED_MIN, Number(fr
 // The line where Strictness puts it (store.lineLevel); drags set the saved
 // line at Strict, so they stay a bias over Strictness.
 const lineLevel = computed(() => props.store.lineLevel.value)
-const wl = computed(() => withLine(w.value, lineLevel.value))
+// Pins the filter writes at this level: yours, plus 6-links always and
+// 5-links through Strict.
+const autoPins = computed(() => pinnedKeys({ ...w.value, level: lineLevel.value }))
+const wl = computed(() => ({ ...withLine(w.value, lineLevel.value), level: lineLevel.value }))
 const lineBias = computed(() => Math.round(points(w.value.need) - points(GEAR_NEED_DEFAULT)))
 const needPoints = computed({
   get: () => points(wl.value.need),
@@ -613,7 +616,7 @@ function setPts (k: WeightKey, p: number) {
 const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Searching Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: LEAGUE_ART.synth, links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
-  return { art: ROW_ART[r.key], k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key), pinned: w.value.always.includes(r.key), title: moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
+  return { art: ROW_ART[r.key], k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key), pinned: autoPins.value.includes(r.key), title: !w.value.always.includes(r.key) && autoPins.value.includes(r.key) ? `${r.label}: always shows at ${LEVEL_NAMES[lineLevel.value]}` : moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
 }
 const isOff = (k: WeightKey) => !!w.value.off?.includes(k)
 // A row's icon turns it off (it counts as nothing; a mark has no rules) and on.

@@ -16,6 +16,7 @@ import { WEAPON_CLASSES } from './build-rules'
 import { allGearBases, baseInfo } from './gear-bases'
 import { lvConds, lvGate } from './levelling'
 import { baseRankTable } from './base-ranks'
+import { LEVEL_NAMES } from './strictness'
 
 export const LV_GEAR_TYPE = 'woke->levelling'
 
@@ -199,7 +200,15 @@ function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | n
 }
 
 // Rules for gear below maps, highest first; empty when the layer is off.
-export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null): FilterBlock[] {
+// The strictest level each levelling gear step still shows at (Guy's chart
+// comments on the strictness test, 2026-12-02: "what does a player who wants
+// to see less junk do during the campaign"): Small (old and big rares,
+// off-build pieces, small R-G-B) through Regular, Normal (recent rares,
+// weapons and armour on a new base, jewellery, 3-links) through Semi-strict,
+// Decent (4-links, movement speed boots) through Strict, 5- and 6-links always.
+export const LV_STEP_UNTIL: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 }
+
+export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, level: number | null = null): FilterBlock[] {
   const lv = lvConds(cfg)
   if (!lv) return []
   const until = (to: number) => lvConds(cfg, to)
@@ -215,8 +224,29 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   }
   const t = lvTemplate(cfg, weapons, build)
   const out: FilterBlock[] = []
-  const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
+  const put = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
     if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
+  }
+  // Gear past its step's level hides (flasks keep their steps), but not
+  // exotic or enshrouded bases or influenced items: the rules below judge those.
+  // Worked out only when something hides: before the item data loads,
+  // reading every base would leave baseInfo remembering them as unknown.
+  let keepOut: FilterCondition[] | null = null
+  const spareConds = (): FilterCondition[] => {
+    if (keepOut) return keepOut
+    const special = baseRankTable()
+    // Enshrouded bases (special-gear.ts's list).
+    const spared = [...special.x1, ...special.x2, 'Enshrouded Body Armour', 'Enshrouded Boots', 'Enshrouded Gloves', 'Enshrouded Helmet', 'Enshrouded Quiver', 'Enshrouded Shield']
+    // `BaseType !=` is a substring test: a name inside other bases' names
+    // ("Ring") would spare every ring, so it's left out.
+    const plainBases = allGearBases()
+    const notIn = spared.filter(n => !plainBases.some(b => b !== n && b.includes(n)))
+    keepOut = [...(notIn.length ? [cond('BaseType', '!=', notIn)] : []), cond('HasInfluence', '', ['None'])]
+    return keepOut
+  }
+  const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
+    if (step > 0 && level != null && level > (LV_STEP_UNTIL[step] ?? 6)) put(conds && [...conds, ...spareConds()], 0, `${note} (hidden past ${LEVEL_NAMES[LV_STEP_UNTIL[step] ?? 6]})`, rgb)
+    else put(conds, step, note, rgb, actions)
   }
   const byRarity = (conds: FilterCondition[] | null, rarities: string[], step: CStep, note: string, extra: FilterCondition[]) => {
     for (const r of rarities) push(conds && [...conds, cond('Rarity', '', [r]), ...extra], step, note, RARITY_RGB[r])
@@ -224,7 +254,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const gear = ['Normal', 'Magic', 'Rare']
   const plain = ['Normal', 'Magic']
 
-  flaskBlocks(cfg, push, from)
+  flaskBlocks(cfg, put, from)
 
   // Links: 5- and 6-links always, 4-links until maps, 3-links until Act 3.
   // Your build's colours are louder on the Build tab.
