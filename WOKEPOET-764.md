@@ -14,6 +14,16 @@ history:
     user: Agent
     date: '2026-11-29T14:44:32.451Z'
     comment: Created ticket.
+    id: a-2026-11-29t14-44-32-451z
+  - type: activity
+    user: Agent
+    date: '2026-12-01T01:56:01.783Z'
+    comment: >-
+      PR 1297 merged (1f52a64): NeverSink PoE 1 update check/offer, GitHub
+      download and ns-* IPC removed; filters still on NeverSink from GitHub move
+      onto our own (file name kept). Left here: the NeverSink-era screens for
+      filter-file users and NeverSink wording in tab help.
+    id: a-2026-12-01t01-56-01-783z
 ---
 Guy (2026-11-29): once the new own-filter system is finished, retire the old NeverSink screens completely to clean up the app.
 
