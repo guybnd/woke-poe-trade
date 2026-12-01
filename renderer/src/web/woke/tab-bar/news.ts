@@ -35,6 +35,7 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'search-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "juice rarity" or "juice breach" lists the tablet and waystone mods that give it' },
   { id: 'search-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a Trial of Chaos modifier or a Sekhemas affliction for every tier and its danger' },
   { id: 'search-instill-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "anoint life" lists the amulet notables that do it, cheapest Distilled Emotions first' },
   { id: 'mechanics-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-mechanics', goto: 'breach', name: 'League mechanics', note: 'New: in PoE 2, Breach, Delirium, Ritual, Expedition, Abyss and Trials, priced' },

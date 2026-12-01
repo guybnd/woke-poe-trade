@@ -542,6 +542,11 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
   ],
+  "poe2-search-juice.spec.ts": [
+   "renderer/src/web/woke/search/poe2/juice.ts",
+   "renderer/src/web/woke/search/poe2/juice-plan.ts",
+   "renderer/src/web/woke/map-mods/poe2/"
+  ],
   "run-timeline.spec.ts": [
    "renderer/src/web/woke/campaign/"
   ],
