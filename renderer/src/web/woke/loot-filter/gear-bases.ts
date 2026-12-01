@@ -74,6 +74,11 @@ export interface BaseInfo {
 
 const cache = new Map<string, BaseInfo>()
 
+// Bases that only exist as one unique (poewiki: can't drop as a base, the
+// unique can't be bricked into one). They have no art of their own, so
+// they show the unique's (Guy, 2026-12-01).
+export const UNIQUE_ONLY: Readonly<Record<string, string>> = { 'Ring': 'Kalandra\'s Touch', 'Ruby Amulet': 'Star of Wraeclast' }
+
 export function baseInfo (name: string): BaseInfo {
   let info = cache.get(name)
   if (info) return info
@@ -95,7 +100,8 @@ export function baseInfo (name: string): BaseInfo {
     slot: (category && CATEGORY_SLOT[category]) ?? null,
     defence,
     dropLevel: BASE_FACTS[name]?.[0] ?? null,
-    icon: item?.icon ?? null
+    // The data marks missing art '%NOT_FOUND%' (plain Ring).
+    icon: (item?.icon && item.icon !== '%NOT_FOUND%' ? item.icon : null) ?? (UNIQUE_ONLY[name] ? ITEM_BY_REF('UNIQUE', UNIQUE_ONLY[name])?.[0]?.icon : null) ?? null
   }
   cache.set(name, info)
   return info

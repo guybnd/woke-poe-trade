@@ -139,7 +139,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { RANKS, buildBases, exoticBases, laneOf, rankLists, rankSource, takeOver } from './gear'
 import type { GearSettings, Lane } from './gear'
-import { DEFENCES, DEFENCE_ATTR, DEFENCE_COLOURS, allGearBases, baseInfo, kindIcon } from './gear-bases'
+import { DEFENCES, DEFENCE_ATTR, DEFENCE_COLOURS, UNIQUE_ONLY, allGearBases, baseInfo, kindIcon } from './gear-bases'
 import type { BaseInfo, Defence } from './gear-bases'
 import { familyOf, foldFamilies } from './base-families'
 import type { Family } from './base-families'
@@ -326,6 +326,8 @@ const onScreen = computed(() => shownRows.value.flatMap(r => r.kind === 'base' ?
 function baseNote (b: string): string {
   const lane = LANE_BY_KEY[laneOfB(b)]
   const parts = [lane.label]
+  // Ring, Ruby Amulet: only ever their unique (poewiki), so a rank changes nothing.
+  if (UNIQUE_ONLY[b]) parts.push(`only exists as ${UNIQUE_ONLY[b]}, never drops as a base`)
   if (inBuild.value.has(b)) parts.push('in Build')
   if (g.value.moves[b] && source.value) {
     const orig = RANKS.find(r => source.value!.ranks[r].includes(b))
