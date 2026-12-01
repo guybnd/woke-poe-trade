@@ -75,6 +75,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T10:50:50.177Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-01T12:19:57.231Z'
+    comment: >-
+      Picks read: maps A built and merged in PR 1348
+      (https://github.com/guybnd/woke-poe-trade/pull/1348); viscera A = no
+      change.
+    id: a-2026-12-01t12-19-57-231z
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1346'
 reviewState: null
