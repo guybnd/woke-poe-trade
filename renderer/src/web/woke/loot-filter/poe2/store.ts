@@ -272,11 +272,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value) return null
     const s = state()
     const next = edit.kind === 'move'
-      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to) }
-      : { vis: visWith(edit.step, edit.vis), moves: s.moves }
-    const d = applyEdits2(source.value, next)
-    // Your build's rules go first here too: one of them may decide the item.
-    insertBuildBlocks(d, buildBlocks.value.map(b => ({ ...b })))
+      ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules }
+      : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules }
+    // Your rules and your build's go first here too: one of them may decide the item.
+    const d = applyEdits2(source.value, next, buildBlocks.value.map(b => ({ ...b })))
     return matchItem2(d, facts).visibility
   }
 
