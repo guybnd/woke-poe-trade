@@ -15,7 +15,7 @@
       <!-- One bar per act: each block a zone, its width the time spent. -->
       <div :class="$style.strips" @mouseleave="hover = null">
         <div v-for="s in strips" :key="s.act" :class="$style.stripRow">
-          <span class="w-num w-faint">{{ s.act }}</span>
+          <span class="w-num w-faint" :title="R.label(s.act)">{{ TL.short(s.act) }}</span>
           <span :class="$style.bar">
             <span v-for="(v, i) in s.visits" :key="i"
               :class="[$style.block, v.town && $style.townBlock, v.deaths && $style.deathBlock, hover === v && $style.on]"
@@ -39,7 +39,7 @@
           <line x1="22" x2="298" :y1="g.y" :y2="g.y" :class="$style.gridLine" />
           <text x="18" :y="g.y + 3" text-anchor="end" :class="$style.axis">{{ g.lv }}</text>
         </g>
-        <line v-for="a in chart.acts" :key="'a' + a.act" :x1="a.x" :x2="a.x" y1="4" y2="80" :class="$style.actLine" />
+        <line v-for="(a, i) in chart.acts" :key="'a' + i" :x1="a.x" :x2="a.x" y1="4" y2="80" :class="$style.actLine" />
         <path v-if="chart.cmp" :d="chart.cmp" :class="$style.cmpPath" />
         <path :d="chart.mine" :class="$style.minePath" />
         <text x="22" y="90" :class="$style.axis">0:00</text>
@@ -65,7 +65,7 @@
       <template v-if="acts && view === 'steps'">
         <template v-for="a in stepActs" :key="a.act">
           <div class="w-row" :class="[$style.grid, $style.act]">
-            <span class="w-head-font">{{ actLabel(a.act) }}</span><span />
+            <span class="w-head-font">{{ R.label(a.act) }}</span><span />
             <span class="text-right w-num">{{ fmt(actSec(run, a.act)) }}</span>
             <span class="text-right w-num" :class="toneOf(actDelta(a.act))">{{ fmtDelta(actDelta(a.act)) }}</span>
           </div>
@@ -79,7 +79,7 @@
       <template v-else-if="acts">
         <template v-for="a in acts" :key="a.act">
           <div class="w-row" :class="[$style.grid, $style.act]">
-            <span class="w-head-font">{{ actLabel(a.act) }}</span><span />
+            <span class="w-head-font">{{ R.label(a.act) }}</span><span />
             <span class="text-right w-num">{{ fmt(actSec(run, a.act)) }}</span>
             <span class="text-right w-num" :class="toneOf(actDelta(a.act))">{{ fmtDelta(actDelta(a.act)) }}</span>
           </div>
@@ -93,7 +93,7 @@
       </template>
       <template v-else>
         <div v-for="s in run.splits" :key="s.act" class="w-row" :class="$style.grid">
-          <span>{{ actLabel(s.act) }}<span v-if="s.level != null" class="w-faint"> lv {{ s.level }}</span></span><span />
+          <span>{{ R.label(s.act) }}<span v-if="s.level != null" class="w-faint"> lv {{ s.level }}</span></span><span />
           <span class="text-right w-num">{{ fmt(actSec(run, s.act)) }}</span>
           <span class="text-right w-num" :class="toneOf(actDelta(s.act))">{{ fmtDelta(actDelta(s.act)) }}</span>
         </div>
@@ -107,8 +107,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { formatClock } from '../ui/format'
 import WEmpty from '../ui/WEmpty.vue'
 import WSegmented from '../ui/WSegmented.vue'
-import { actLabel } from './log-parse'
-import { formatDelta, runTotal, segmentMs } from './run-timer'
+import { POE1_TIMELINE, formatDelta, runRules as R } from './run-timer'
 import type { CampaignRun } from './run-timer'
 import { deathCount, levelSteps, runEndSec, stepRows, townSec, visitsByAct, zoneVisits, zonesByAct } from './run-timeline'
 import type { RunTimeline, StepRow, ZoneSum, ZoneVisit } from './run-timeline'
@@ -128,6 +127,9 @@ const props = defineProps<{
   nowAreaId?: string | null
 }>()
 
+// This game's acts (PoE 1) or chapters (PoE 2).
+const TL = computed(() => R.value.timeline ?? POE1_TIMELINE)
+
 // Read in every view of the timeline, so a live run's view redraws.
 function liveTick (): number { return props.liveRev ?? 0 }
 const runEnd = computed(() => props.nowMs != null ? Math.floor(props.nowMs / 1000) : runEndSec(props.run))
@@ -146,7 +148,7 @@ async function timelineOf (run: CampaignRun, onRebuild?: () => void): Promise<Ru
   const saved = await loadTimeline(run.id)
   if (saved || !run.finished || !await timelineMissing(run.id)) return saved
   onRebuild?.()
-  return await rebuildFromLog(run)
+  return await rebuildFromLog(run, TL.value)
 }
 
 let request = 0
@@ -179,15 +181,16 @@ watch(() => props.liveRev, () => {
 
 const who = computed(() => [props.run.className || 'Unknown', props.run.level].filter(x => x != null).join(' '))
 const date = computed(() => new Date(props.run.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
-const total = computed(() => props.nowMs ?? runTotal(props.run) ?? (props.run.splits.length ? props.run.splits[props.run.splits.length - 1].totalMs : props.run.elapsedMs))
-const visits = computed(() => liveTick() >= 0 && tl.value ? zoneVisits(tl.value, runEnd.value) : null)
+const total = computed(() => props.nowMs ?? R.value.runTotal(props.run) ?? (props.run.splits.length ? props.run.splits[props.run.splits.length - 1].totalMs : props.run.elapsedMs))
+const visits = computed(() => liveTick() >= 0 && tl.value ? zoneVisits(tl.value, runEnd.value, TL.value) : null)
 const town = computed(() => visits.value ? townSec(visits.value) : null)
 const deaths = computed(() => liveTick() >= 0 && tl.value ? deathCount(tl.value) : null)
-const acts = computed(() => liveTick() >= 0 && state.value === 'ready' && tl.value ? zonesByAct(props.run, tl.value, props.cmp, cmpTl.value, runEnd.value) : null)
+const acts = computed(() => liveTick() >= 0 && state.value === 'ready' && tl.value ? zonesByAct(props.run, tl.value, props.cmp, cmpTl.value, runEnd.value, TL.value) : null)
 const strips = computed(() => visits.value
-  ? [...visitsByAct(props.run, visits.value).entries()].sort((a, b) => a[0] - b[0]).map(([act, list]) => ({ act, visits: list }))
+  // In the order played (PoE 2's interludes come in any order).
+  ? [...visitsByAct(props.run, visits.value, TL.value).entries()].map(([act, list]) => ({ act, visits: list }))
   : [])
-const steps = computed(() => liveTick() >= 0 && tl.value ? stepRows(props.run, tl.value, props.cmp, cmpTl.value) : [])
+const steps = computed(() => liveTick() >= 0 && tl.value ? stepRows(props.run, tl.value, props.cmp, cmpTl.value, TL.value) : [])
 const stepActs = computed(() => {
   const out: Array<{ act: number, rows: StepRow[] }> = []
   for (const r of steps.value) {
@@ -199,7 +202,7 @@ const stepActs = computed(() => {
 })
 
 function actSec (run: CampaignRun, act: number): number | null {
-  return segmentMs(run, act)
+  return R.value.segmentMs(run, act)
 }
 function actDelta (act: number): number | null {
   const mine = actSec(props.run, act)
@@ -238,7 +241,9 @@ const chart = computed(() => {
   return {
     endSec,
     grid,
-    acts: props.run.splits.filter(s => s.act < 10).map(s => ({ act: s.act + 1, x: X(s.totalMs / 1000) })),
+    // A line where each act or chapter after the first began (not the
+    // split that finished the run).
+    acts: props.run.splits.filter(s => !(props.run.finished && s.act === props.run.act)).map(s => ({ x: X(s.totalMs / 1000) })),
     mine: path(mine, ends[0]),
     cmp: theirs?.length ? path(theirs, ends[1]) : null
   }
@@ -259,7 +264,7 @@ const chart = computed(() => {
 .sum > span:first-child { min-width: 0; }
 .pad { padding: 8px var(--w-pad); }
 .strips { padding: 6px var(--w-pad) 2px; border-bottom: 1px solid var(--w-line); display: flex; flex-direction: column; gap: 3px; }
-.stripRow { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) 3.4rem; align-items: center; gap: 6px; font-size: var(--w-fs-xs); }
+.stripRow { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) 3.4rem; align-items: center; gap: 6px; font-size: var(--w-fs-xs); }
 .bar { display: flex; gap: 1px; height: 9px; min-width: 0; }
 .block { flex-basis: 0; min-width: 1px; background: var(--w-line-strong); position: relative; }
 .townBlock { background: var(--w-line); }

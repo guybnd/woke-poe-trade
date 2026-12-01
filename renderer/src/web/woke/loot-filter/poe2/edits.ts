@@ -12,6 +12,8 @@ import { isPatch } from '../edits'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
 import { poe2NameCheck } from './names2'
+import { normalizeBuild2 } from './build-rules2'
+import type { Build2Switches } from './build-rules2'
 
 export type Vis2 = 'Show' | 'Hide'
 
@@ -41,12 +43,16 @@ export interface Poe2LootState {
   output: string
   // Your changes as last saved to that file (a signature, for "unsaved").
   savedSig: string | null
+  // Rules from the active PoB build (PoB builds › Filter), and what they were
+  // when last saved ('' when none were written).
+  buildRules: Build2Switches
+  savedBuildSig: string
 }
 
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -73,7 +79,9 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     rules: Array.isArray(r.rules) ? r.rules.filter(isRule2) : [],
     auto: normalizeAuto2(r.auto),
     output: typeof r.output === 'string' && /\.filter$/i.test(r.output) ? r.output : OUTPUT2,
-    savedSig: typeof r.savedSig === 'string' ? r.savedSig : null
+    savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
+    buildRules: normalizeBuild2(r.buildRules),
+    savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : ''
   }
 }
 
@@ -107,7 +115,9 @@ function baseList (b: FilterBlock) {
 }
 
 // NeverSink's file with your changes on top. The source doc isn't touched.
-export function applyEdits2 (source: FilterDoc, s: Edits): FilterDoc {
+// `under`: blocks that go on top of NeverSink's but under your own rules
+// (the PoB build's rules), as in PoE 1, where your rules win over everything.
+export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
   const doc = cloneDoc(source)
   for (const m of s.moves) {
     const group = doc.blocks.filter(b => b.type === m.type && b.tier != null)
@@ -144,6 +154,7 @@ export function applyEdits2 (source: FilterDoc, s: Edits): FilterDoc {
   }
   // Your rules on top: the first rule that takes an item wins. One the game
   // couldn't read (an unknown base name fails the whole file) is left out.
+  insertBuildBlocks(doc, under)
   if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
   return doc
 }

@@ -197,6 +197,8 @@ import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
 import { slainName } from './log-parse'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
+import { GOTO_TARGETS } from '../tab-bar/goto-targets'
+import { useGoto } from '../tab-bar/goto'
 import { onStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { deleteTimelines, timelineRecorder } from './run-timeline-store'
@@ -255,7 +257,7 @@ const tab = shallowRef<'splits' | 'timeline' | 'history'>('splits')
 // Timeline: the run you're on, zone by zone, as it goes.
 const tabOptions = computed(() => [
   { value: 'splits', label: 'Splits' },
-  ...(S.value.run && R.value.timeline ? [{ value: 'timeline', label: 'Timeline' }] : []),
+  ...(S.value.run && R.value.timeline ? [{ value: 'timeline', label: GOTO_TARGETS['woke-run-timer'].timeline }] : []),
   { value: 'history', label: 'Past runs', count: S.value.history.length }
 ])
 // A run cleared while its Timeline was open (ended in its first minute).
@@ -267,6 +269,14 @@ const reviewId = shallowRef<number | null>(null)
 const reviewRun = computed(() => tab.value === 'history' && reviewId.value != null && R.value.timeline
   ? S.value.history.find(r => r.id === reviewId.value) ?? null
   : null)
+// What's new's Show me: the Timeline of the run you're on, else Past runs.
+useGoto(props.config, 'woke-run-timer', {
+  timeline: () => {
+    props.config.expanded = true
+    reviewId.value = null
+    tab.value = S.value.run && R.value.timeline ? 'timeline' : 'history'
+  }
+})
 // The run it's compared with: the one you race, else the best other run.
 const reviewCmp = computed(() => {
   const r = reviewRun.value
@@ -368,7 +378,7 @@ function pickCompare (r: CampaignRun) {
   if (!R.value.isComplete(r)) return
   S.value.compareTo = r.id === pb.value?.id ? null : r.id
 }
-// Past runs: open its timeline, or in PoE 2 (no timelines yet) race it.
+// Past runs: open its timeline (or, for a game without timelines, race it).
 function openRun (r: CampaignRun) {
   if (R.value.timeline) reviewId.value = r.id
   else pickCompare(r)
