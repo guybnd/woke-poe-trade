@@ -1,1 +1,1 @@
-- PoE 2: trade links from a new item's price check, the item menu's Trade button, Map mods' Planner and PoB 2 gear rows now open PoE 2's trade site instead of PoE 1's.
+- PoE 2: trade links from a new item's price check, the item menu's Trade button and PoB 2 gear rows now open PoE 2's trade site instead of PoE 1's.

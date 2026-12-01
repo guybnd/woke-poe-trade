@@ -31,7 +31,7 @@ test('listings: a PoE 2 rare is searched on the PoE 2 trade site and its listing
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(0)
   expect(trade.searches[0].url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
   // PoE 2's filter groups: item level sits under type filters there.
-  expect(JSON.stringify(trade.searches[0].body.query.filters ?? {})).not.toContain('misc_filters":{"filters":{"ilvl')
+  expect(trade.searches[0].body.query.filters?.misc_filters?.filters?.ilvl).toBeUndefined()
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await expect(rows).toHaveCount(5, SLOW)
@@ -83,6 +83,7 @@ test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price and a divine in 
     await overlay.copyItem(DIVINE)
     await expect(card).toBeVisible({ timeout: 1500 })
   }).toPass({ timeout: 30_000 })
+  const asked = trade.searches.length + trade.exchanges.length
   await expect(card).toContainText('Divine Orb')
   await expect(card.getByTestId('instant-ninja-price')).toContainText('404')
   // PoE 2 pays small sums in exalts: 0.1 to 1 div in ex.
@@ -90,8 +91,8 @@ test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price and a divine in 
   const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
   await expect(tenths).toHaveCount(10)
   await expect(tenths.last()).toContainText('404')
-  expect(trade.searches).toHaveLength(0)
-  expect(trade.exchanges).toHaveLength(0)
+  // A retry above can land as "the key again" (a live check) under load: count from the card on.
+  expect(trade.searches.length + trade.exchanges.length).toBe(asked)
   await overlay.snap('poe2 instant card divine')
 })
 

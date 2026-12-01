@@ -324,4 +324,10 @@ test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last Po
     await overlay.copyItem(poe2Item('UniqueMageblood'))
     await expect.poll(async () => JSON.stringify(await call('last_item')), SLOW).toContain('Mageblood')
   }
+  // Hide experimental again (it turns the link off too): the prefs last the worker.
+  await overlay.pressHotkey(overlay.config.overlayKey)
+  if (!(await settings.isVisible())) await overlay.widget('menu').locator('.fa-cog').click()
+  await settings.getByText('All modules', { exact: true }).first().click()
+  await settings.getByRole('button', { name: 'Hide experimental' }).click()
+  await expect(link).toHaveCount(0)
 })

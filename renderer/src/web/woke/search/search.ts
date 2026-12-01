@@ -191,7 +191,8 @@ export function tradeStatusFor (merchantOnly: boolean | undefined, info?: { exch
 }
 
 // In PoE 2 the page is PoE 2's trade site (/trade2/search/poe2/<league>), with
-// PoE 1's filter groups moved to where PoE 2's site has them.
+// PoE 1's filter groups moved to where PoE 2's site has them. Pass a PoE
+// 1-shaped query only: a PoE 2-shaped one loses groups in the move.
 export function tradeUrl (league: string, item: { name?: string | { option: string, discriminator: string }, type?: string | { option: string, discriminator: string }, filters?: object, status?: { option: TradeStatus } }, host = 'www.pathofexile.com', poe2 = isPoe2Data()): string {
   const query = forActiveGame({
     query: { status: { option: 'online' }, ...item },
