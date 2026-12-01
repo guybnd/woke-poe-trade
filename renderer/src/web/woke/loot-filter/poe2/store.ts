@@ -203,7 +203,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // changes and build rules, in its own file. PoE 2's filter holds no prices,
   // so nothing in it goes stale but NeverSink's own tiers.
   const exportingNoApp = ref(false)
-  async function exportNoApp (opts: { use?: boolean } = {}): Promise<{ name: string, level: number } | null> {
+  async function exportNoApp (): Promise<{ name: string, level: number } | null> {
     if (!source.value || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
@@ -218,9 +218,6 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
       await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
       s.noApp = { name, at, level }
-      if (opts.use) {
-        MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
-      }
       return { name, level }
     } catch (e) {
       error.value = `Couldn't make the no-app copy: ${e instanceof Error ? e.message : String(e)}`
@@ -228,6 +225,11 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     } finally {
       exportingNoApp.value = false
     }
+  }
+
+  // Another filter file in the game, from a click (the no-app copy's Use it now).
+  function useFilter (name: string): void {
+    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
   }
 
   // After a save you asked for: reload now when your settings allow it, else
@@ -321,6 +323,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   return {
     exportNoApp,
     exportingNoApp,
+    useFilter,
     loading,
     saving,
     error,

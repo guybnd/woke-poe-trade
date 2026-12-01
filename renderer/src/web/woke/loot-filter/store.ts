@@ -1268,7 +1268,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // only the price moves that still hold in a few weeks. Never touches your
   // woke filter or what the game uses (unless use is set).
   const exportingNoApp = ref(false)
-  async function exportNoApp (opts: { use?: boolean } = {}): Promise<{ name: string, level: number | null } | null> {
+  async function exportNoApp (): Promise<{ name: string, level: number | null } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
@@ -1292,9 +1292,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       })
       await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
       cfg().noApp = { name, at, level: level ?? from, league }
-      if (opts.use) {
-        MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
-      }
       return { name, level }
     } catch (e) {
       toast(`Couldn't make the no-app copy: ${(e as Error).message}`)
@@ -1302,6 +1299,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     } finally {
       exportingNoApp.value = false
     }
+  }
+
+  // Another filter file in the game, from a click (the no-app copy's Use it now).
+  function useFilter (name: string) {
+    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
   }
 
   // The game is on the no-app copy, not your woke filter.
@@ -1475,6 +1477,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     gameOnNoApp,
     exportNoApp,
     exportingNoApp,
+    useFilter,
     setLevel,
     stepLevel,
     pickLevel,

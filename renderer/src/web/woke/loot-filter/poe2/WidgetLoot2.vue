@@ -178,7 +178,19 @@ const dockShow = computed(() => reloadWaiting.value || (Boolean(store.doc.value)
   (wm.active.value || isPinned(dockPinId('loot-filter')) || Boolean(dockRef.value?.pinned))))
 const dockMenu = computed<DockMenuAction[]>(() => [
   { label: 'Stricter', icon: 'fas fa-filter', action: () => { pickLevel(state.value.ns.level + 1) } },
-  { label: 'Looser', icon: 'fas fa-border-none', action: () => { pickLevel(state.value.ns.level - 1) } }
+  { label: 'Looser', icon: 'fas fa-border-none', action: () => { pickLevel(state.value.ns.level - 1) } },
+  ...(store.doc.value
+    ? [{
+        label: 'No-app copy',
+        icon: 'fas fa-file-export',
+        action: () => {
+          store.exportNoApp().then(got => {
+            if (got) toast(`Saved ${got.name}, ${LEVEL_NAMES[got.level]}. Pick it in game when you play without woke.`, { ms: 8000 })
+            else if (store.error.value) toast(store.error.value)
+          }).catch(() => {})
+        }
+      }]
+    : [])
 ])
 watch(() => state.value.ns.level, (l, old) => {
   if (old != null && l !== old) dockRef.value?.peek(LEVEL_NAMES[l])
