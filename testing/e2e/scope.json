@@ -248,6 +248,13 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-map-mods-trials.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/search/poe2/trials-guide.ts",
+   "renderer/src/web/woke/search/poe2/trials-data.ts",
+   "renderer/public/data/poe2/trials.json",
+   "renderer/src/web/woke/tab-bar/"
+  ],
   "map-mods-scan.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -539,8 +546,10 @@
   ],
   "poe2-search-trials.spec.ts": [
    "renderer/src/web/woke/search/poe2/trials.ts",
+   "renderer/src/web/woke/search/poe2/trials-data.ts",
    "renderer/src/web/woke/search/poe2/trials-guide.ts",
-   "renderer/public/data/poe2/trials.json"
+   "renderer/public/data/poe2/trials.json",
+   "renderer/src/web/woke/map-mods/poe2/state.ts"
   ],
   "related-recipe.spec.ts": [
    "renderer/src/parser/",

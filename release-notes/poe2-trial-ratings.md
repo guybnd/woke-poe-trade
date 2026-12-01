@@ -1,0 +1,1 @@
+- PoE 2 Map mods has a Trials tab: rate each Trial of Chaos modifier and Sekhemas affliction Mild, Care or Deadly for your build, and Ctrl+Space's trial cards show your ratings.
