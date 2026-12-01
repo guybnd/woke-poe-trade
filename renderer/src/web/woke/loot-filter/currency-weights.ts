@@ -722,7 +722,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       cat: r.cat,
       chaos: (own ?? price ?? r.guess) * (edits[r.name]?.mult ?? 1),
       est: own == null && (price == null || quality),
-      ...(own == null && !r.ninja ? { why: 'A guess from trade: poe.ninja's flask prices aren't what a white base sells for' } : {}),
+      ...(own == null && !r.ninja ? { why: 'A guess from trade: poe.ninja\'s flask prices aren\'t what a white base sells for' } : {}),
       ...(own == null && price != null && quality ? { why: r.ninja?.max && price === r.guess ? 'A guess: its base sells for less on poe.ninja, and poe.ninja doesn\'t count quality' : 'Its cheapest base on poe.ninja; quality not counted' } : {}),
       ...(own != null ? { own: true } : {}),
       ...(r.floor ? { floor: r.floor } : {}),

@@ -23,7 +23,7 @@ const row = (items: PriceItem[], name: string, withTables = false) => rows(items
 beforeAll(async () => { await loadGameData(); await loadOwnTables() })
 
 describe('Loot price audit', () => {
-  it('prices white top flasks at a trade guess, never poe.ninja's Flask page', () => {
+  it('prices white top flasks at a trade guess, never poe.ninja\'s Flask page', () => {
     const items = [line('Flask', 'Divine Life Flask', 10, '82'), line('Flask', 'Divine Life Flask', 7, '83'), line('Flask', 'Divine Life Flask', 10, '84+'),
       line('Flask', 'Divine Mana Flask', 2, '84+'), line('Flask', 'Eternal Mana Flask', 1, '82')]
     // 2026-12-01: poe.ninja said 7c, a white one sells for 1c on trade.
