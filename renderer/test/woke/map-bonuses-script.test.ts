@@ -31,7 +31,9 @@ const MODS = [
   mod('MapLifeUber', 'Fecund', [['uber_tier_map', 500], ['default', 0]],
     [['map_drop_scaling_+%', 13, 13], ['map_monsters_life_+%', 90, 100], ['map_scarab_drop_chance_+%_final_from_uber_mod', 35, 35], ['map_currency_drop_chance_+%_final_from_uber_mod', 0, 0]]),
   mod('MapLifeTop', 'Fecund', [['top_tier_map', 200], ['default', 0]], [['map_monsters_life_+%', 90, 100]], 1),
-  mod('SomeImplicit', 'Implicit', [['default', 1000]], [['map_packs_are_totems', 1, 1]], 3)
+  mod('SomeImplicit', 'Implicit', [['default', 1000]], [['map_packs_are_totems', 1, 1]], 3),
+  mod('NotOnTopMaps', 'Lowly', [['uber_tier_map', 0], ['top_tier_map', 0], ['default', 1000]], [['map_monsters_life_+%', 10, 10]]),
+  mod('CrucibleMod', 'Crucible', [['default', 1000]], [['map_packs_are_totems', 1, 1]], 1, 33)
 ]
 
 describe('map bonus reader', () => {
@@ -39,8 +41,15 @@ describe('map bonus reader', () => {
   it('reads the bonuses off the stats the map does not word, and the tiers off the spawn weights', () => {
     expect(mods[0]).toEqual({ n: 'Ceremonial', g: 1, t: ['low', 'mid', 'top'], lines: ['Area contains many Totems'], refs: ['Area contains many Totems'], d: 10, r: 6, p: 4 })
   })
-  it('skips mods no current map rolls, and implicits', () => {
-    expect(mods.map((m: any) => m.n)).toEqual(['Ceremonial', 'Fecund', 'Fecund'])
+  it('skips mods no current map rolls, implicits, and other domains', () => {
+    expect(mods.map((m: any) => m.n)).toEqual(['Ceremonial', 'Fecund', 'Fecund', 'Lowly'])
+  })
+  it("takes the first spawn tag a tier's map has", () => {
+    expect(mods[3].t).toEqual(['low', 'mid'])
+  })
+  it('stops on a ranged bonus rather than keep one end', () => {
+    const ranged = [mod('Ranged', 'Ranged', [['default', 1000]], [['map_pack_size_+%', 20, 50], ['map_packs_are_totems', 1, 1]])]
+    expect(() => mapBonuses({ mods: ranged, tags: TAGS, stats: STATS.map(Id => ({ Id })) }, TEXT, modValues, () => null)).toThrow(/20-50/)
   })
   it("names a T17 mod's more-loot bonus by its wording, skipping a 0", () => {
     expect(mods[1]).toMatchObject({ t: ['t17'], lines: ['(90-100)% more Monster Life'], d: 13, m: { threads: 35 } })

@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url'
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '../public/data/bestiary-data.json')
 const RUTHLESS = 2
 const UNIQUE_NAMES = 6
+// BestiaryFamilies row "AnyCreature": a recipe slot any red beast fills.
+const ANY_CREATURE = 4
 
 export const unlink = (/** @type {string} */ s) => s.replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2')
 
@@ -38,7 +40,15 @@ export function recipes (t, text, modValues) {
     const parts = (r.BestiaryRecipeComponentKeys ?? []).map((/** @type {number} */ k) => t.components[k])
     const b = parts.filter((/** @type {any} */ c) => c.BestiaryCapturableMonstersKey != null)
       .map((/** @type {any} */ c) => t.varieties[t.capturable[c.BestiaryCapturableMonstersKey].MonsterVarietiesKey].Name)
-    const red = parts.length - b.length
+    // The only unnamed slot left is "any red beast" (family Any Creature, on
+    // flask recipes); any other kind would need its own wording.
+    const unnamed = parts.filter((/** @type {any} */ c) => c.BestiaryCapturableMonstersKey == null)
+    for (const c of unnamed) {
+      if (c.BestiaryFamiliesKey !== ANY_CREATURE || c.BestiaryGenusKey != null || c.BestiaryGroupsKey != null || c.ModsKey != null) {
+        throw new Error(`bestiary recipe ${r.Id}: a slot that is neither a named beast nor any red beast (${JSON.stringify(c)})`)
+      }
+    }
+    const red = unnamed.length
     if (!parts.length) continue
     const mod = r.FlaskMod == null ? [] : text.lines(modValues(t.mods[r.FlaskMod], statId), { fileOrder: true }).flatMap(l => l.split('\n'))
     const n = [...String(r.Notes ?? '').split(/\r?\n/), ...mod].map(s => unlink(s).trim()).filter(Boolean)

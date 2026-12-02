@@ -125,7 +125,7 @@ const T17_OTHER_LINES = [
 ]
 
 // What a T17 map's search must not match by mistake. Only T17 mods roll on T17
-// maps (poedb: regular map mods have spawn weight 0 for uber_tier_map), so the
+// maps (the game files: regular map mods have spawn weight 0 for uber_tier_map), so the
 // tokens need only differ from those, which makes them much shorter than
 // tokens unique among every map mod.
 export function planUniverse (data: MapBonusData | null): string[] {

@@ -47,6 +47,10 @@ describe('bestiary reader', () => {
       red: 1
     })
   })
+  it('stops on a slot that is neither a named beast nor any red beast', () => {
+    const t = { ...TABLES, components: [...TABLES.components, { BestiaryCapturableMonstersKey: null, BestiaryGenusKey: 7 }], recipes: [{ ...TABLES.recipes[0], Id: 'Odd', BestiaryRecipeComponentKeys: [3] }] }
+    expect(() => recipes(t, TEXT, modValues)).toThrow(/Odd/)
+  })
   it("leaves out Ruthless's own recipes", () => {
     expect(list.map((r: any) => r.r)).not.toContain('Rhoa Talisman')
   })

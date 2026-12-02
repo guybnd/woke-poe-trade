@@ -1,7 +1,7 @@
 // What map mods give, in the search: "more currency" (or maps, threads) lists
 // the mods with that bonus, best first; a mod's name ("fecund", "of venom") or
 // part of its text ("monster life") shows each tier's lines and bonuses. Same
-// data as the numbers on Map mods' rows (map-mods/bonuses.ts, from poedb).
+// data as the numbers on Map mods' rows (map-mods/bonuses.ts, from the game files).
 import { MORE_LABEL, TIER_LABEL, bonusWords } from '../../map-mods/bonuses'
 import type { MapBonusData, MapBonusMod, MoreKind } from '../../map-mods/bonuses'
 import { matchRank } from '../search'
@@ -38,7 +38,7 @@ const tiers = (m: MapBonusMod) => m.t.map(t => TIER_LABEL[t]).join(', ')
 function actions (ctx: LookupContext): LookupAction[] {
   const out: LookupAction[] = []
   if (ctx.tools.has(MAP_MODS_TYPE)) out.push({ label: 'Open Map mods', tool: MAP_MODS_TYPE })
-  out.push({ label: 'Source: poedb', url: SOURCE })
+  out.push({ label: 'poedb: T17 map mods', url: SOURCE })
   return out
 }
 

@@ -93,6 +93,8 @@ export function mapBonuses (t, text, modValues, refOf) {
     const row = { n: mod.Name, g: mod.GenerationType, t: tiers, lines: [], refs: [], d: 0, r: 0, p: 0 }
     for (const [id, [lo, hi]] of Object.entries(modValues(mod, statId))) {
       const bonus = BONUS[/** @type {keyof typeof BONUS} */ (id)]
+      // Bonuses are fixed amounts; a ranged one would need the app to show a range.
+      if ((bonus || MORE.test(id)) && lo !== hi) throw new Error(`map bonus ${id} on ${mod.Id} rolls ${lo}-${hi}: bonuses are kept as one number`)
       if (bonus) { row[/** @type {'d' | 'r' | 'p'} */ (bonus)] = hi; continue }
       if (MORE.test(id)) {
         if (!hi) continue
