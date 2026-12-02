@@ -97,7 +97,7 @@ export function refreshItems (prev, src) {
     // A second line for a name goes right after its others: the app reads a
     // name's lines from the first one on.
     let at = -1
-    for (const [i, l] of lines.entries()) if (l.name === line.name) at = i
+    for (const [i, l] of lines.entries()) if (l.namespace === line.namespace && l.name === line.name) at = i
     if (at < 0) lines.push(line); else lines.splice(at + 1, 0, line)
     list.push(line.unique ? `${line.name} (${line.unique.base})` : line.name)
   }
@@ -142,9 +142,10 @@ export function refreshItems (prev, src) {
       category = [...cats][0] ?? undefined
     } else {
       // A class the file never had (Viscera in 3.30) takes the site's name for
-      // its group, when the price check knows that category.
-      if (!src.categories?.includes(group.label)) { skip(report.skipped.unknownClass, `${name} (${found[0].cls}, site: ${group.label})`, e); continue }
-      category = group.label
+      // its group, when the price check knows that category. Currency lines
+      // carry no category (one would make the app treat it as gear).
+      if (group.label !== 'Currency' && !src.categories?.includes(group.label)) { skip(report.skipped.unknownClass, `${name} (${found[0].cls}, site: ${group.label})`, e); continue }
+      category = group.label === 'Currency' ? undefined : group.label
       report.newClass.push(`${name} (${found[0].cls}) as ${category}`)
     }
     add(itemLine(name, found[0], category, exchange.get(name)), report.items)
@@ -171,12 +172,17 @@ export function refreshItems (prev, src) {
           ? { transfigured: true, normalVariant: e.type, maxLevel }
           : /^Vaal /.test(name) ? { vaal: true, maxLevel } : { maxLevel }
         add({ name, refName: name, namespace: 'GEM', ...(e.disc ? { tradeDisc: e.disc } : {}), icon: '', gem }, report.gems)
+        report.gems[report.gems.length - 1] += ` (max level ${maxLevel}?)`
       } else if (g.id === 'card') {
         if (has('DIVINATION_CARD', e.type)) continue
         add({ name: e.type, refName: e.type, namespace: 'DIVINATION_CARD', exchangeable: true, icon: CARD_ICON }, report.cards)
       } else if (g.id === 'monster') {
         if (has('CAPTURED_BEAST', e.type)) continue
         add({ name: e.type, refName: e.type, namespace: 'CAPTURED_BEAST', icon: beastIcon }, report.beasts)
+      } else if (e.disc || e.name) {
+        // A variant of a base (a new Chart place, a blighted map): no rule
+        // for it here, so it's reported until a hand-made line covers it.
+        skip(report.skipped.unhandled, e.text ?? e.type, e)
       }
     }
   }

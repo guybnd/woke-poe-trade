@@ -127,6 +127,31 @@ describe('refresh-poe1-items', () => {
     expect(refreshItems(prev, { bases, tradeItems: moved, tradeStatic, categories, seen }).report.items).not.toContain('Ambush Leaguestone')
   })
 
+  it('reports a new variant of a base it has no rule for (a Chart place), never marking it seen', () => {
+    const items = [...tradeItems, { id: 'map', label: 'Maps', entries: [{ type: 'Chart', disc: 'newplace', text: 'Chart (New Place)' }] }]
+    const r = refreshItems(prev, { bases, tradeItems: items, tradeStatic, categories, seen })
+    expect(r.report.skipped.unhandled).toContain('Chart (New Place)')
+    expect(r.seen).not.toContain('|Chart (New Place)')
+  })
+
+  it('gives a new class under the site\'s Currency group no category, as the file\'s currency', () => {
+    const b = gameBases({ classes: [{ Id: 'NewCurrencyClass' }], bases: [{ Id: 'Metadata/Items/Currency/Shiny', Name: 'Shiny Omen', ItemClassesKey: 0, Width: 1, Height: 1 }], armour: [] })
+    const r = refreshItems([], { bases: b, tradeItems: [{ id: 'currency', label: 'Currency', entries: [{ type: 'Shiny Omen' }] }], tradeStatic: [], categories: ['Currency'], seen: [] })
+    expect(r.lines).toEqual([{ name: 'Shiny Omen', refName: 'Shiny Omen', namespace: 'ITEM', icon: '' }])
+  })
+
+  it('puts a second line next to its own kind, past another kind with the name', () => {
+    const p = [
+      { name: 'Lioneye', refName: 'Lioneye', namespace: 'UNIQUE', unique: { base: 'Plate Vest' }, icon: 'x' },
+      { name: 'Lioneye', refName: 'Lioneye', namespace: 'DIVINATION_CARD', icon: 'x' },
+      ...prev,
+      { name: 'Chestplate', refName: 'Chestplate', namespace: 'ITEM', craftable: { category: 'Body Armour' }, icon: 'x', w: 2, h: 3 }
+    ]
+    const items = [{ id: 'armour', label: 'Armour', entries: [{ type: 'Chestplate', name: 'Lioneye', text: 'Lioneye Chestplate', flags: { unique: true } }] }]
+    const r = refreshItems(p, { bases, tradeItems: items, tradeStatic, categories, seen: [] })
+    expect(r.lines.slice(0, 3).map((l: any) => l.namespace)).toEqual(['UNIQUE', 'UNIQUE', 'DIVINATION_CARD'])
+  })
+
   it('leaves out dev and placeholder bases', () => {
     expect(bases.has('Dev Ring')).toBe(false)
   })
