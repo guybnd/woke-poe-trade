@@ -377,7 +377,9 @@ export function needAt (line: number, level: number): number {
 // ---- Rare gear's step ladder (Guy 2026-11-30) ------------------------------
 // Strictness no longer slides the whole ruler: each level has its own points
 // for Small (the line), Normal, Big and Beam, and from Very strict on Small
-// is gone (the line sits on Normal). Soft to Uber plus.
+// is gone (the line sits on Normal). Soft to Uber plus. Saved numbers stay
+// relative to this ladder; the filter uses the tuning's own (tuning.ts:
+// both tunings now keep a Small line to Uber, Guy's pick 2026-12-02).
 export const GEAR_LADDER: ReadonlyArray<readonly [number | null, number, number, number]> = [
   [22, 38, 54, 80],
   [30, 44, 58, 80],
