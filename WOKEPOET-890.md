@@ -14,7 +14,24 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-02T12:24:48.344Z'
+    comment: Created ticket.
+    id: a-2026-12-02t12-24-48-344z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T12:24:48.344Z'
     comment: Created as subtask of WOKEPOET-880.
+    id: a-2026-12-02t12-24-48-344z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T14:03:51.174Z'
+    comment: >-
+      Stats part merged: PR https://github.com/guybnd/woke-poe-trade/pull/1388
+      (b2b3b7f). stats.ndjson (en) refreshed from game .csd + trade list by
+      renderer/scripts/refresh-poe1-stats.mjs; +1,317 lines, no old read/search
+      changed (poe1-data-parity.test.ts vs stats-before.json baseline). Map mods
+      left to hand-kept lines. Left: items.ndjson, client_strings,
+      ru/ko/cmn-Hant stats.
+    id: a-2026-12-02t14-03-51-174z
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
