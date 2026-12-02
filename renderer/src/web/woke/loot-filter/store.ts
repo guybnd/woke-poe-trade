@@ -648,7 +648,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     settled = copySettings()
   }, { flush: 'sync' })
 
+  // Counts every change to the settings, before it settles into a step: an
+  // Alt+F card watches it to see a change put back straight away (card-undo.ts).
+  const settingsRev = shallowRef(0)
   watch(() => JSON.stringify(currentSettings()), (json) => {
+    settingsRev.value++
     if (JSON.stringify(settled) === json) return
     clearTimeout(settleTimer)
     settleTimer = setTimeout(settle, TIMELINE_WAIT_MS)
@@ -1517,6 +1521,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // The change being gathered becomes its step now (a key pressed before it settles).
     settleSteps: () => { if (settleTimer) settle() },
     settingsNow: copySettings,
+    settingsRev,
     restoreSettings,
     describeChange: (before: Settings, after: Settings) => describeStep(before, after, sourceLook),
     undoStep,

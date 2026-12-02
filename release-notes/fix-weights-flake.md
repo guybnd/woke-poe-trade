@@ -1,0 +1,1 @@
+- Loot filter: on an Alt + F card, a change you put back (a price bias reset to 100%, a stack floor turned off) and the next change made right after no longer count as extra changes, and the card's Undo takes back that next change instead of putting the old change back on.

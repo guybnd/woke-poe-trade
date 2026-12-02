@@ -352,6 +352,51 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
 })
 
 
+// CI on a slow runner (2026-12-02): a change put back and the next change
+// within the editor's half second of gathering made one step, so the two
+// never cancelled out. The card counted changes that weren't there, and its
+// Undo put the bias back on instead of taking back the price.
+test('Currency weights: Alt + F, a bias reset straight before a typed price still cancels out', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  const page = overlay.page
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-chaos.txt', 'Alt + F')
+  const card = page.locator('[data-currency-card]')
+  const status = page.locator('[data-filter-card-status]')
+  // A bias, settled into its own step.
+  const box = (await card.locator('[data-currency-card-bar]').boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.95, box.y + box.height / 2, { steps: 4 })
+  await page.mouse.up()
+  await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
+  await expect(status).toContainText('Unsaved · 1 change')
+  // Reset, then a typed price at once: both inside one half second.
+  await page.evaluate(async () => {
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    const q = (sel: string) => document.querySelector<HTMLElement>(`[data-currency-card] ${sel}`)!
+    q('[data-currency-card-bias-reset]').click()
+    await frame()
+    q('[data-currency-card-price-edit]').click()
+    await frame()
+    await frame()
+    const input = q('[data-currency-card-price-in]') as HTMLInputElement
+    input.value = '500'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  await expect(card.locator('[data-currency-card-price]')).toContainText('yours')
+  await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
+  // One change: the price. Undo takes back just that, the bias stays reset.
+  await expect(status).toContainText('Unsaved · 1 change')
+  await page.locator('[data-filter-card-undo]').click()
+  await expect(card.locator('[data-currency-card-price]')).not.toContainText('yours')
+  await expect(card.locator('[data-currency-card-pct]')).toHaveText('100%')
+  await expect(page.locator('[data-filter-card-undo]')).toHaveCount(0)
+})
+
 // Guy 2026-11-30: with its section on Always show, picking By price estimate
 // on the item did nothing (the item had no way to say "by price" over its
 // section). It now sets the item to go by its price.
