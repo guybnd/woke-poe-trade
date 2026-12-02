@@ -1,6 +1,6 @@
 // PoE 2's prefixes and suffixes per kind of gear, with tier, level and spawn
 // weight, plus the essence and desecrated mods each kind can take. Read from
-// data/poe2/mod-tiers.json (built from poe2db.tw by
+// data/poe2/mod-tiers.json (built from the game files, weights from poe2db.tw, by
 // scripts/build-poe2-mod-tiers.mjs). For the price check's tier labels
 // ("T2 of 9") and craft hints (how likely a mod is, which essence gives it).
 //

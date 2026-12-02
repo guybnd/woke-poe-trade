@@ -1,9 +1,9 @@
-// PoE 2 mod tiers and weights from poe2db (scripts/build-poe2-mod-tiers.mjs).
+// PoE 2 mod tiers from the game's own files, weights from poe2db (scripts/build-poe2-mod-tiers.mjs).
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Poe2ModTiers, template, itemLineWording, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
-import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate } from '../../scripts/build-poe2-mod-tiers.mjs'
+import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate, buildPoe2ModTiers, pageWeights, compare } from '../../scripts/build-poe2-mod-tiers.mjs'
 
 const file = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8')) as Poe2ModTierFile
 const data = new Poe2ModTiers(file)
@@ -131,5 +131,101 @@ describe('build-poe2-mod-tiers', () => {
     expect(template('(-10--5)% reduced Cost')).toBe('#% reduced Cost')
     expect(itemLineWording('+70(70-86) to Armour (desecrated)')).toBe(template('+(76-95) to Armour'))
     expect(itemLineWording('48(50-46)% reduced Duration of Bleeding on You')).toBe(template('(46-50)% reduced Duration of Bleeding on You'))
+  })
+})
+
+// Things the game's own files say that poe2db's pages had wrong or missing.
+describe('PoE 2 mod tiers from the game files', () => {
+  it('comes from the game files', () => {
+    expect(file.source).toMatch(/^game files \d+\.\d+/)
+  })
+
+  it('rolls minion life recovery on life flasks only', () => {
+    // Mods FlaskHealsMinions1-5 spawn on life_flask only; poe2db listed them on mana flasks too.
+    expect(data.mods('Life_Flasks').some(m => /Life Recovery to Minions/.test(m.text))).toBe(true)
+    expect(data.mods('Mana_Flasks').some(m => /Life Recovery to Minions/.test(m.text))).toBe(false)
+  })
+
+  it('gives the cannon and the str/dex buckler their own mods', () => {
+    expect(data.kindOf(base('Trarthan Cannon', 'Crossbow', ['cannon', 'crossbow', 'ranged', 'two_hand_weapon', 'twohand', 'weapon']))).toBe('Cannons')
+    expect(data.kindOf(base('Tense Crossbow', 'Crossbow', ['crossbow', 'ranged', 'two_hand_weapon', 'twohand', 'weapon']))).toBe('Crossbows')
+    expect(data.mods('Cannons').some(m => /^Grenade Skills/.test(m.text))).toBe(true)
+    expect(data.mods('Crossbows').some(m => /^Grenade Skills/.test(m.text))).toBe(false)
+    expect(data.kindOf(base('Runemastered Venerable Defender', 'Buckler', ['str_dex_armour', 'str_dex_shield', 'buckler']))).toBe('Bucklers_str_dex')
+    expect(data.kindOf(base('Leather Buckler', 'Buckler', ['dex_armour', 'dex_shield', 'buckler']))).toBe('Bucklers')
+    expect(data.mods('Bucklers').some(m => /to Strength$/.test(m.text))).toBe(false)
+    expect(data.mods('Bucklers_str_dex').some(m => /to Strength$/.test(m.text))).toBe(true)
+    // Weights borrowed from the kind poe2db has a page for.
+    expect(data.mods('Cannons').some(m => m.weight > 0)).toBe(true)
+  })
+
+  it('words Time-Lost jewel mods as the game does', () => {
+    expect(data.find('Time-Lost_Ruby', 'Armoured')?.text).toMatch(/^Small Passive Skills in Radius also grant \(\d+-\d+\)% increased Armour$/)
+    // All but the jewel's own mods (its radius, the effect of passives in it).
+    const own = data.mods('Time-Lost_Diamond').filter(m => !/^(Small|Notable) Passive Skills in Radius also grant /.test(m.text))
+    expect(own.map(m => m.text).every(t => /Radius/.test(t))).toBe(true)
+    expect(own.length).toBeLessThanOrEqual(4)
+  })
+})
+
+describe('buildPoe2ModTiers', () => {
+  // A tiny game: rings with two life tiers, a radius jewel mod and essences.
+  const wording = (string: string, extra = {}) => ({ condition: [{}], format: ['#'], index_handlers: [[]], string, ...extra })
+  const tr = (id: string, ...English: object[]) => ({ ids: [id], English })
+  const mod = (id: string, o: object) => ({ id, domain: 1, gen: 1, level: 1, name: id, families: ['F'], stats: [], spawn: [], essenceOnly: false, ...o })
+  const raw = {
+    stat_translations: [
+      // A gem's quality wording comes first in the file: mods never take it.
+      tr('life', wording('quality {0}', { gem_quality: true }), wording('+{0} to maximum Life')),
+      tr('armour_pct', wording('{0}% increased Armour')),
+      tr('display_attr', wording('+{0} to Strength, Dexterity or Intelligence'))
+    ],
+    radiusWording: { small: 'Small Passive Skills in Radius also grant {0}', notable: 'Notable Passive Skills in Radius also grant {0}' },
+    bases: [
+      { id: 'a', name: 'Iron Ring', cls: 'Ring', domain: 1, tags: ['ring'] },
+      { id: 'j', name: 'Time-Lost Ruby', cls: 'Jewel', domain: 11, tags: ['jewel', 'radius_jewel'] }
+    ],
+    mods: {
+      Life1: mod('Life1', { name: 'Hale', families: ['IncreasedLife'], stats: [{ id: 'life', min: 10, max: 19 }], spawn: [{ tag: 'ring', weight: 1 }] }),
+      Life2: mod('Life2', { level: 20, name: 'Healthy', families: ['IncreasedLife'], stats: [{ id: 'life', min: 20, max: 29 }], spawn: [{ tag: 'ring', weight: 1 }] }),
+      NoRing: mod('NoRing', { stats: [{ id: 'life', min: 1, max: 1 }], spawn: [{ tag: 'ring', weight: 0 }, { tag: 'default', weight: 1 }] }),
+      JewelArmour: mod('JewelArmour', { domain: 11, name: 'Armoured', radius: 'small', stats: [{ id: 'armour_pct', min: 2, max: 3 }], spawn: [{ tag: 'radius_jewel', weight: 1 }] }),
+      EssLife: mod('EssLife', { gen: 2, level: 33, families: ['Strength'], stats: [{ id: 'life', min: 5, max: 5 }] }),
+      EssDisplay: mod('EssDisplay', { stats: [{ id: 'display_attr', min: 17, max: 20 }] })
+    },
+    essences: [
+      { essence: 'Essence of the Infinite', classes: ['Ring'], mod: 'EssLife', display: 'EssDisplay' },
+      { essence: 'Essence of the Abyss', classes: ['Ring'], mod: 'EssLife', text: 'Mark of the Abyssal Lord' },
+      { essence: 'Runic Alloy', classes: ['Ring'], mod: 'EssLife' }
+    ]
+  }
+  const page = '<script>new ModsView({"normal":[{"hover":"?s=Data%5CMods%2FLife2","DropChance":"800","Name":"Healthy","Level":"20"}]})</script>'
+  const built = buildPoe2ModTiers(raw, (kind: string) => kind === 'Rings' ? pageWeights(page) : null)
+  const rows = (kind: string, part = 'mods') => (built.classes[kind]?.[part] ?? []).map((r: number[]) => [built.words[r[4]], built.texts[r[3]], ...r.slice(5)])
+
+  it('places mods by their spawn tags, tiers them and words them', () => {
+    // Life1 has no weight on poe2db: it borrows its ladder's, flagged.
+    expect(rows('Rings')).toEqual([['Hale', '+(10-19) to maximum Life', 800, 2, 2, 1], ['Healthy', '+(20-29) to maximum Life', 800, 1, 2]])
+  })
+
+  it('adds the radius wording to Time-Lost jewel mods', () => {
+    expect(rows('Time-Lost_Ruby')).toEqual([['Armoured', 'Small Passive Skills in Radius also grant (2-3)% increased Armour', 0, 1, 1]])
+    expect(built.classes.Ruby).toBeUndefined()
+  })
+
+  it('shows an essence by its display mod or its own line, and leaves alloys out', () => {
+    expect(rows('Rings', 'essence')).toEqual([['Essence of the Infinite', '+(17-20) to Strength, Dexterity or Intelligence'], ['Essence of the Abyss', 'Mark of the Abyssal Lord']])
+    expect(built.classes.Rings.essence[0].slice(0, 3)).toEqual([2, built.words.indexOf('Strength'), 33])
+  })
+
+  it('lists kinds the game has no bases for', () => {
+    expect(built.missing).toContain('Amulets')
+  })
+
+  it('compares two files by tier', () => {
+    const before = { texts: built.texts, words: built.words, classes: built.classes }
+    expect(compare(before, before).gone).toEqual([])
+    const after = { ...before, classes: { ...built.classes, Rings: { ...built.classes.Rings, mods: built.classes.Rings.mods.slice(1) } } }
+    expect(compare(before, after).gone).toEqual(['Rings P|IncreasedLife|1|Hale "+(10-19) to maximum Life"'])
   })
 })

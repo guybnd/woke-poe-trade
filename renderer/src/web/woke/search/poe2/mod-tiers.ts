@@ -1,6 +1,6 @@
 // PoE 2 mod tiers in Ctrl+Space: type part of a mod ("maximum life", "ring
 // cold res") and get its tier table, as the price check's tier hover shows it
-// (data/poe2/mod-tiers.json, from poe2db). A Ctrl+Space provider (registry.ts);
+// (data/poe2/mod-tiers.json, from the game files). A Ctrl+Space provider (registry.ts);
 // the data loads the first time the palette searches in PoE 2.
 import { shallowRef } from 'vue'
 import { loadPoe2ModTiers, template as modTemplate, type Poe2Gen, type Poe2Mod, type Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
@@ -95,6 +95,9 @@ const rollOf = (text: string) => text.split('\n').map(l => (l.match(/[+-]?\(-?[\
 // "+(30-39) to maximum Life" -> "+# to maximum Life": the wording, signs kept.
 const shownLine = (text: string) => text.replace(/\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#').replace(/\n/g, ' / ')
 
+// Kinds the game files split off that poe2db shows on another kind's page.
+const POE2DB_PAGE: Record<string, string> = { Cannons: 'Crossbows', Bucklers_str_dex: 'Bucklers' }
+
 const pct = (p: number) => p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
 
 function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
@@ -123,7 +126,7 @@ function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
       { label: `${gen} tiers on ${where}`, table: { head, rows } },
       ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it borrows the next one's).`] }] : [])
     ],
-    actions: [{ label: 'Open on poe2db', url: `https://poe2db.tw/us/${encodeURIComponent(g.kind)}#ModifiersCalc` }]
+    actions: [{ label: 'Open on poe2db', url: `https://poe2db.tw/us/${encodeURIComponent(POE2DB_PAGE[g.kind] ?? g.kind)}#ModifiersCalc` }]
   }
 }
 
