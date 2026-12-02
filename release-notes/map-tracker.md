@@ -1,1 +1,0 @@
-- Maps run: Session story, Net worth, the Drop counter and Death recap now count maps with one shared rule. Going back into a map you ran a few maps ago (map A, map B, back to A) no longer counts A twice in the Drop counter.

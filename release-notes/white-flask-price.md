@@ -1,1 +1,0 @@
-- Loot filter: white item level 82+ life and mana flasks are priced from trade (a white Divine Life Flask is about 1c), not poe.ninja's flask page, which put it at 7-10c.

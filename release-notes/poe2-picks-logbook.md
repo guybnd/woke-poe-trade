@@ -1,1 +1,0 @@
-- Session story counts Expedition logbook runs as maps (in the night card, Map history and the map toast), so a logbook evening no longer reads as one long break; in PoE 2 the price check's bulk list says when too few sellers are online on the trade site and that poe.ninja's price stands.

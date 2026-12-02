@@ -1,1 +1,0 @@
-- Search (PoE 2): a gem's Ctrl+Space card shows its cost and what it does at levels 1 to 20, cast time, critical hit chance, what 20% quality adds, and GGG's recommended supports, priced.

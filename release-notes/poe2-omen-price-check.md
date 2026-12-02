@@ -1,1 +1,0 @@
-- Price check (PoE 2): an omen's side list now shows the omens for the same craft (all the Exalted Orb omens beside an Omen of Sinistral Exaltation) beside the list of every omen.

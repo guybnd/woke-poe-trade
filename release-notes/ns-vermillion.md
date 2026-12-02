@@ -1,1 +1,0 @@
-- Loot filter: Vermillion Ring is an exotic base now, so a white one shows up to Very strict like the other exotic bases.

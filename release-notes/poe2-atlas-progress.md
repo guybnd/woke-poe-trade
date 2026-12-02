@@ -1,1 +1,0 @@
-- Search (PoE 2): atlas progress. "atlas" or "towers" counts this league's maps from the map log: maps run, highest waystone tier, maps by tier, the Precursor Towers run and unique maps.

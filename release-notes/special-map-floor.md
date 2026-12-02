@@ -1,1 +1,0 @@
-- Loot filter: corrupted, enchanted and unique maps (and other special maps at a guessed price) never look quieter than a plain map of the same tier: from tier 11 they show at least Big, tiers 6-10 at least Decent.

@@ -1,1 +1,0 @@
-- Loot filter Gear: the score boxes pack together with no gaps, real game art on the class list and special mod rows, a tick box on hover to turn a row off, and the flask chart shows each label's full name.

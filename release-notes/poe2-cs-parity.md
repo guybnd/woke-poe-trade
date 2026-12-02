@@ -1,1 +1,0 @@
-- Search (PoE 2): Ctrl+Space now answers maps (a map's or boss's name gives its boss, rules and your runs), essences by mod and slot ("life boots"), Vaal Orb outcomes ("vaal boots"), "dangerous waystone mods", and base drop levels; "?" and the empty box show PoE 2's own things to try. Map mods (PoE 2): build weakness presets on the Waystones tab.

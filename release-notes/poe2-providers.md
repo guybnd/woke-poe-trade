@@ -1,1 +1,0 @@
-- Behind the scenes: PoE 2's Ctrl+Space finds each tool's answers on its own, so new PoE 2 tools no longer collide over one shared list. Nothing in the app changes.

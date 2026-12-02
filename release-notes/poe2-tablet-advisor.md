@@ -1,1 +1,0 @@
-- Search (PoE 2): juice advisor. "juice" lists the best precursor tablet mod for each goal; "juice rarity", "juice pack" or "juice breach" lists every tablet mod that gives it, on which tablets, and the waystone mods that add the same reward on top.

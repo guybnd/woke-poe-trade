@@ -1,1 +1,0 @@
-- PoE 2: the Map mods paste key types the search for the game you're playing (switching games pasted the other game's search); waystones with "to Monster Critical Damage Bonus" are read and searchable; tablet and waystone stash searches use longer words so rare names stop matching rated mods; league start mode no longer shows NeverSink's tiny catch-all labels.

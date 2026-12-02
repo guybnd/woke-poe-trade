@@ -1,1 +1,0 @@
-- Search (PoE 2): instilling. "instill" lists the cheapest amulet anoints and every Distilled Emotion's price; "anoint life" or "instill fire" lists the notables that do it, cheapest first.

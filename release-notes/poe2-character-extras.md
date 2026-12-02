@@ -1,1 +1,0 @@
-- PoE 2: the PoB builds Character tab also shows resists and attributes, yours and with the build's gear (Path of Building's own numbers), the attributes the build needs that you don't have yet, and Next to buy: the gear that differs, uniques priced at poe.ninja's PoE 2 prices, with the total to finish.

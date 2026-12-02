@@ -1,1 +1,0 @@
-- PoE 2, price check: the instant poe.ninja card also prices items against an Exalted Orb, and your stack's worth shows in exalts too while it's under a divine ("Your 49 = 1.6c · 46 ex").
