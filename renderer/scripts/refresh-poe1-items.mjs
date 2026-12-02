@@ -18,7 +18,7 @@
 // longer drops (Orb of Horizons, nets, breach splinters) for old stashes, and
 // those stay out as they always were. Its "(Legacy)" uniques never count.
 //
-//   node scripts/refresh-poe1-items.mjs [--trade-items <items.json>] [--trade-static <static.json>] [--steam <PoE 1 install>]
+//   node scripts/refresh-poe1-items.mjs [--first-run] [--trade-items <items.json>] [--trade-static <static.json>] [--steam <PoE 1 install>]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -69,39 +69,50 @@ export function itemLine (name, base, category, exchange) {
   }
 }
 
-/**
- * @param prev the file's lines now
- * @param src { bases: gameBases(), tradeItems: api/trade/data/items result, tradeStatic: data/static result }
- * @returns {{ lines, report }}
- */
+/** One key per trade site entry, the same whichever group the site files it under. */
+export const tradeKey = (e) => `${e.name ?? ''}|${e.text ?? e.type}`
+
 /** The trade site's entries, one key each, to remember as seen. */
 export function tradeKeys (tradeItems) {
-  return [...new Set(tradeItems.flatMap(g => g.entries.map(e => `${g.id}|${e.name ?? ''}|${e.text ?? e.type}`)))].sort()
+  return [...new Set(tradeItems.flatMap(g => g.entries.map(tradeKey)))].sort()
 }
 
+/**
+ * @param prev the file's lines now
+ * @param src { bases: gameBases(), tradeItems: api/trade/data/items result,
+ *   tradeStatic: data/static result, seen: keys of the last refresh,
+ *   disenchant?: Map unique name -> value, categories?: the app's ItemCategory values }
+ * @returns {{ lines, report, seen }} seen: the keys to remember, which leaves out
+ *   every entry skipped here, so the next refresh reports it again
+ */
 export function refreshItems (prev, src) {
   const lines = prev.map(l => structuredClone(l))
   const seen = new Set(src.seen ?? [])
-  const isNew = (g, e) => !seen.has(`${g.id}|${e.name ?? ''}|${e.text ?? e.type}`)
-  const report = { items: [], uniques: [], gems: [], cards: [], beasts: [], skipped: { legacy: 0, unknownBase: [], unknownClass: [], twoBases: [] } }
-  const names = new Set(prev.map(l => l.name))
-  const add = (line, list) => { lines.push(line); names.add(line.name); list.push(line.name) }
+  const isNew = (e) => !seen.has(tradeKey(e))
+  const pending = new Set()
+  const report = { items: [], uniques: [], gems: [], cards: [], beasts: [], newClass: [], skipped: { legacy: 0, unknownBase: [], unknownClass: [], mixedClass: [], twoBases: [], unhandled: [] } }
+  const skip = (list, what, e) => { list.push(what); pending.add(tradeKey(e)) }
+  const has = (ns, name) => lines.some(l => l.namespace === ns && l.name === name)
+  const add = (line, list) => {
+    // A second line for a name goes right after its others: the app reads a
+    // name's lines from the first one on.
+    let at = -1
+    for (const [i, l] of lines.entries()) if (l.name === line.name) at = i
+    if (at < 0) lines.push(line); else lines.splice(at + 1, 0, line)
+    list.push(line.unique ? `${line.name} (${line.unique.base})` : line.name)
+  }
+  // Base icons: every captured beast shows the same orb.
+  const beastIcon = prev.find(l => l.namespace === 'CAPTURED_BEAST')?.icon ?? ''
 
   // What the file says an item class is: its price check category, learned
-  // from the bases it has (a class it never had, leaguestones, stays out).
+  // from the bases it has.
   const byClass = new Map()
   for (const l of prev) {
     if (l.namespace !== 'ITEM') continue
     const cls = src.bases.get(l.refName ?? l.name)?.[0]?.cls
     if (!cls) continue
-    const counts = byClass.get(cls) ?? byClass.set(cls, new Map()).get(cls)
-    const c = l.craftable?.category ?? null
-    counts.set(c, (counts.get(c) ?? 0) + 1)
-  }
-  const categoryOf = (cls) => {
-    const counts = byClass.get(cls)
-    if (!counts) return undefined
-    return [...counts].sort((a, b) => b[1] - a[1])[0][0]
+    const counts = byClass.get(cls) ?? byClass.set(cls, new Set()).get(cls)
+    counts.add(l.craftable?.category ?? null)
   }
 
   const legacyStatic = new Set((src.tradeStatic.find(g => g.id === 'Legacy')?.entries ?? []).map(e => e.text))
@@ -115,45 +126,61 @@ export function refreshItems (prev, src) {
   const bases = new Map()
   for (const g of groups) {
     if (g.id === 'card' || g.id === 'gem' || g.id === 'monster') continue
-    for (const e of g.entries) if (!e.name && !e.disc && isNew(g, e) && !bases.has(e.type)) bases.set(e.type, g)
+    for (const e of g.entries) if (!e.name && !e.disc && isNew(e) && !bases.has(e.type)) bases.set(e.type, { g, e })
   }
-  for (const [name, group] of bases) {
-    if (names.has(name) || legacyStatic.has(name)) continue
+  for (const [name, { g: group, e }] of bases) {
+    if (has('ITEM', name) || legacyStatic.has(name)) continue
     const found = src.bases.get(name)
-    if (!found) { report.skipped.unknownBase.push(name); continue }
+    if (!found) { skip(report.skipped.unknownBase, name, e); continue }
     // Two bases with one name (Two-Toned Boots) need a hand-made line.
-    if (new Set(found.map(b => JSON.stringify([b.cls, b.w, b.h, b.armour]))).size > 1) { report.skipped.twoBases.push(name); continue }
-    // A class the file never had (Viscera in 3.30) takes the site's name for its group.
-    let category = categoryOf(found[0].cls)
-    if (category === undefined) { category = group.label; report.skipped.unknownClass.push(`${name} (${found[0].cls}) as ${group.label}`) }
+    if (new Set(found.map(b => JSON.stringify([b.cls, b.w, b.h, b.armour]))).size > 1) { skip(report.skipped.twoBases, name, e); continue }
+    const cats = byClass.get(found[0].cls)
+    let category
+    if (cats) {
+      // A class the file splits (Jewel: Jewel and Cluster Jewel) needs a hand-made line.
+      if (cats.size > 1) { skip(report.skipped.mixedClass, `${name} (${found[0].cls})`, e); continue }
+      category = [...cats][0] ?? undefined
+    } else {
+      // A class the file never had (Viscera in 3.30) takes the site's name for
+      // its group, when the price check knows that category.
+      if (!src.categories?.includes(group.label)) { skip(report.skipped.unknownClass, `${name} (${found[0].cls}, site: ${group.label})`, e); continue }
+      category = group.label
+      report.newClass.push(`${name} (${found[0].cls}) as ${category}`)
+    }
     add(itemLine(name, found[0], category, exchange.get(name)), report.items)
   }
 
   for (const g of groups) {
     for (const e of g.entries) {
-      if (!isNew(g, e)) continue
+      if (!isNew(e)) continue
       if (e.flags?.unique) {
         if (e.disc === 'legacy') { report.skipped.legacy++; continue }
-        if (names.has(e.name)) continue
-        if (!names.has(e.type)) { report.skipped.unknownBase.push(`${e.name} (${e.type})`); continue }
+        if (lines.some(l => l.namespace === 'UNIQUE' && l.name === e.name && l.unique?.base === e.type)) continue
+        if (e.disc) { skip(report.skipped.unhandled, `${e.name} (${e.type}, ${e.disc})`, e); continue }
+        if (!has('ITEM', e.type)) { skip(report.skipped.unknownBase, `${e.name} (${e.type})`, e); continue }
         const value = src.disenchant?.get(e.name)
         add({ name: e.name, refName: e.name, namespace: 'UNIQUE', unique: { base: e.type, ...(value != null ? { disenchantValue: Math.round(value * 100) / 100 } : {}) }, icon: '' }, report.uniques)
       } else if (g.id === 'gem') {
         const name = e.disc ? e.text : e.type
-        if (names.has(name)) continue
+        if (has('GEM', name)) continue
+        // Max level: the game's tables don't say it plainly, so the usual
+        // ones (check the report: exceptional gems stop at 3).
+        const maxLevel = /^Awakened /.test(name) ? 5 : 20
         // A transfigured gem: the site lists it under its normal gem.
-        const gem = e.disc ? { transfigured: true, normalVariant: e.type, maxLevel: 20 } : { maxLevel: /^Awakened /.test(name) ? 5 : 20 }
+        const gem = e.disc
+          ? { transfigured: true, normalVariant: e.type, maxLevel }
+          : /^Vaal /.test(name) ? { vaal: true, maxLevel } : { maxLevel }
         add({ name, refName: name, namespace: 'GEM', ...(e.disc ? { tradeDisc: e.disc } : {}), icon: '', gem }, report.gems)
       } else if (g.id === 'card') {
-        if (names.has(e.type)) continue
+        if (has('DIVINATION_CARD', e.type)) continue
         add({ name: e.type, refName: e.type, namespace: 'DIVINATION_CARD', exchangeable: true, icon: CARD_ICON }, report.cards)
       } else if (g.id === 'monster') {
-        if (names.has(e.type)) continue
-        add({ name: e.type, refName: e.type, namespace: 'CAPTURED_BEAST', icon: '' }, report.beasts)
+        if (has('CAPTURED_BEAST', e.type)) continue
+        add({ name: e.type, refName: e.type, namespace: 'CAPTURED_BEAST', icon: beastIcon }, report.beasts)
       }
     }
   }
-  return { lines, report }
+  return { lines, report, seen: tradeKeys(groups).filter(k => !pending.has(k)) }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -170,23 +197,34 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     game.table('VillageUniqueDisenchantValues', ['UniqueName', 'Value']),
     game.table('Words', ['Text'])
   ])
-  const get = async (file, url) => file
-    ? JSON.parse(readFileSync(file, 'utf8'))
-    : await (await fetch(url, { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })).json()
+  const get = async (file, url) => {
+    if (file) return JSON.parse(readFileSync(file, 'utf8'))
+    const res = await fetch(url, { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+    return await res.json()
+  }
   const tradeItems = (await get(opt('--trade-items'), 'https://www.pathofexile.com/api/trade/data/items')).result
   const tradeStatic = (await get(opt('--trade-static'), 'https://www.pathofexile.com/api/trade/data/static')).result
   const prev = readFileSync(OUT, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
+  // Without the last refresh's list every retired item the site still lists
+  // would come back: only a deliberate first run may start from nothing.
+  if (!existsSync(SEEN) && !args.includes('--first-run')) throw new Error(`${SEEN} is missing (pass --first-run to start one)`)
   const seen = existsSync(SEEN) ? JSON.parse(readFileSync(SEEN, 'utf8')) : []
-  const { lines, report } = refreshItems(prev, {
+  // The price check's categories (ItemCategory in src/parser/meta.ts).
+  const meta = readFileSync(join(RENDERER, 'src/parser/meta.ts'), 'utf8')
+  const categories = [...meta.slice(meta.indexOf('export enum ItemCategory'), meta.indexOf('}', meta.indexOf('export enum ItemCategory'))).matchAll(/= '([^']+)'/g)].map(m => m[1])
+  const { lines, report, seen: nowSeen } = refreshItems(prev, {
     bases: gameBases({ bases, classes, armour }),
     disenchant: new Map(disenchant.map(r => [words[r.UniqueName]?.Text, r.Value])),
     tradeItems,
     tradeStatic,
-    seen
+    seen,
+    categories
   })
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
-  // What the site lists now, so the next refresh adds only what's new.
-  writeFileSync(SEEN, '[\n' + tradeKeys(tradeItems).map(k => JSON.stringify(k)).join(',\n') + '\n]\n')
+  // What the site lists now, less what was skipped, so the next refresh adds
+  // only what's new and reports the skipped again.
+  writeFileSync(SEEN, '[\n' + nowSeen.map(k => JSON.stringify(k)).join(',\n') + '\n]\n')
   console.log(`patch ${game.version}: ${prev.length} -> ${lines.length} lines`)
   console.log(JSON.stringify({ ...report, skipped: { ...report.skipped } }, null, 1))
 }
