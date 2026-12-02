@@ -44,8 +44,8 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Data we ship',
     credits: [
       { name: 'Path of Exile Wiki data', url: 'https://www.poewiki.net/', use: 'Where items drop and the vault rewards, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
-      { name: 'Path of Exile 2 Wiki data', url: 'https://www.poe2wiki.net/', use: 'PoE 2 uniques and bosses, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
-      { name: 'poedb and poe2db data', url: 'https://poedb.tw/', use: 'Mod tiers, map mod bonuses, the crafting bench, beast recipes and the pantheon, for both games.' },
+      { name: 'Path of Exile 2 Wiki data', url: 'https://www.poe2wiki.net/', use: 'PoE 2 uniques, bosses, and gem and stackable item text, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
+      { name: 'poedb and poe2db data', url: 'https://poedb.tw/', use: 'Mod tiers, map mod bonuses, the crafting bench, beast recipes and the pantheon, plus PoE 2 waystone, map, expedition and trial data.' },
       { name: 'divicards', url: 'https://github.com/shonya3/divicards-site', use: 'Where each divination card drops.' },
       { name: 'Prohibited Library', url: 'https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80', use: 'Stacked Deck card weights, from their community research.' }
     ]

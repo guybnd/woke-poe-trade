@@ -401,7 +401,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     icon: { fa: 'fas fa-heart' },
     description: 'The projects this toolkit is built on, uses data from or took ideas from.',
     parts: [defineAsyncComponent(() => import('./CreditsPage.vue'))],
-    find: ['Credits', 'License', ...CREDIT_NAMES]
+    find: ['Credits', 'License', 'Licence', 'Licence texts', ...CREDIT_NAMES]
   }
 ])
 

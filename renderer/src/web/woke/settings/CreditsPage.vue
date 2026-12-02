@@ -60,7 +60,7 @@ async function loadNotices () {
     if (!text.includes('third-party notices')) throw new Error('missing')
     notices.value = text
   } catch {
-    noticeError.value = 'Only the installed app has them. Run npm run notices in main/ for a dev build.'
+    noticeError.value = 'Only the installed app has them.'
   } finally {
     loading.value = false
   }
