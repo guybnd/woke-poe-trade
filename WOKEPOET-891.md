@@ -41,6 +41,16 @@ history:
       base_items, PoB tattoos and the poedb hand list. Left: essences, pantheon,
       vestigial, corpses, base-extras, bestiary, map bonuses.
     id: a-2026-12-02t16-28-50-662z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T16:54:03.648Z'
+    comment: >-
+      PR 1394 merged (https://github.com/guybnd/woke-poe-trade/pull/1394): item,
+      currency, card, tattoo and base tooltips from game files. Next batch on
+      branch own-essence (essences, base extras, pantheon, corpses, Blood Altar
+      recipes, map bonuses), under review. Vestigial blocked: unique mods are
+      not in the client files (892 spike result).
+    id: a-2026-12-02t16-54-03-648z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
