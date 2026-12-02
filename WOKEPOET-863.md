@@ -78,6 +78,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T15:36:17.192Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-02T01:29:39.011Z'
+    comment: >-
+      Picks read: all A except pob-level B. B built and merged in
+      https://github.com/guybnd/woke-poe-trade/pull/1378 (PoB builds follows
+      level in PoE 2 via logged quest points).
+    id: a-2026-12-02t01-29-39-011z
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1360'
 reviewState: null
