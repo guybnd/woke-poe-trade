@@ -1,7 +1,7 @@
 // Crafting bench and Harvest crafts with what they cost at today's prices:
 // "life", "fire res ring", "6 link", "cold to fire", "harvest speed".
 // The table (public/data/craft-data.json, built by scripts/build-craft-data.mjs
-// from poedb) is fetched when the palette opens.
+// from the game's own data files) is fetched when the palette opens.
 import type { Lookup, LookupCard, LookupContext, LookupRow, LookupTableRow } from './types'
 
 type Cost = Array<[number, number]>

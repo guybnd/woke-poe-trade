@@ -14,6 +14,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+// Installed with `npm ci` in scripts/game-data (not part of the app's own packages).
 import { FileLoader, toCdnUrl } from 'pathofexile-dat/bundles.js'
 import { readDatFile, readColumn, getHeaderLength } from 'pathofexile-dat/dat.js'
 import { SCHEMA_URL, SCHEMA_VERSION, ValidFor } from 'pathofexile-dat-schema'
@@ -43,7 +44,9 @@ function cdnLoader (dir, version) {
       const res = await fetch(toCdnUrl(version, name), { signal: AbortSignal.timeout(300_000) })
       if (!res.ok) throw new Error(`patch server: ${name}: HTTP ${res.status}`)
       const bin = new Uint8Array(await res.arrayBuffer())
-      await fs.writeFile(file, bin)
+      // Written aside, then renamed: a run stopped mid-write leaves no half bundle in the cache.
+      await fs.writeFile(`${file}.part`, bin)
+      await fs.rename(`${file}.part`, file)
       return bin
     }
   }
@@ -62,15 +65,24 @@ function memo (loader) {
 async function loadSchema () {
   const file = path.join(CACHE, 'schema.min.json')
   let text
+  let stale
   try {
     const stat = await fs.stat(file)
     // A day old at most: the schema follows each patch.
     if (Date.now() - stat.mtimeMs < 86_400_000) text = await fs.readFile(file, 'utf8')
+    else stale = await fs.readFile(file, 'utf8')
   } catch {}
   if (!text) {
-    text = await fetchText(SCHEMA_URL)
-    await fs.mkdir(CACHE, { recursive: true })
-    await fs.writeFile(file, text)
+    try {
+      text = await fetchText(SCHEMA_URL)
+      await fs.mkdir(CACHE, { recursive: true })
+      await fs.writeFile(file, text)
+    } catch (e) {
+      // Offline: an older copy still reads the tables (the row-width check below catches a mismatch).
+      if (!stale) throw e
+      console.warn(`dat-schema: ${e.message}; using the cached copy`)
+      text = stale
+    }
   }
   const schema = JSON.parse(text)
   if (schema.version !== SCHEMA_VERSION) throw new Error('dat-schema has a format this pathofexile-dat doesn\'t read: update it in scripts/game-data')
@@ -106,6 +118,9 @@ function headersOf (spec, datFile) {
     headers.push(header)
     offset += getHeaderLength(header, datFile)
   }
+  // The schema's columns must fill the row exactly: when a patch adds or
+  // widens a column before the schema knows, every later column would read garbage.
+  if (offset !== datFile.rowLength) throw new Error(`dat-schema doesn't match ${spec.name}: its columns take ${offset} bytes, the game's rows ${datFile.rowLength}. Wait for a schema update.`)
   return headers
 }
 
@@ -138,10 +153,11 @@ export async function openGame (game, opts = {}) {
     version,
     /** Raw bytes of a game file, such as "data/statdescriptions/stat_descriptions.csd". */
     file: (p) => loader.getFileContents(p),
-    /** A text file: UTF-16 with a byte order mark, or UTF-8. */
+    /** A text file (UTF-16 or UTF-8, with or without a byte order mark), with \n line ends. */
     async text (p) {
       const b = Buffer.from(await loader.getFileContents(p))
-      return b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le', 2) : b.toString('utf8')
+      const t = b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le', 2) : b.toString('utf8').replace(/^﻿/, '')
+      return t.replace(/\r\n/g, '\n')
     },
     /**
      * A table's rows, each with `_index` (what other tables' keys point at)

@@ -54,10 +54,18 @@ describe('buildCraftData', () => {
 })
 
 describe('helpers', () => {
-  it('turns every value of a mod into # for its family', () => {
-    expect(familyOf('+(15–25) to maximum Life')).toBe('# to maximum Life')
-    expect(familyOf('(8–10)% increased Movement Speed\n10% chance to gain Onslaught for 4 seconds on Kill'))
-      .toBe('#% increased Movement Speed / #% chance to gain Onslaught for # seconds on Kill')
+  it('turns a mod\'s values into # for its family, keeping the wording\'s own numbers', () => {
+    const s = sources({
+      stat_translations: [
+        { ids: ['base_movement_velocity_+%'], English: [en('{0}% increased Movement Speed', ['#'])] },
+        { ids: ['onslaught_on_kill_%'], English: [en('{0}% chance to gain Onslaught for 4 seconds on Kill', ['#'])] }
+      ],
+      gems: {}, mods: {}, base_items: {}, item_classes: {}
+    })
+    const mod = { stats: [{ id: 'base_movement_velocity_+%', min: 8, max: 10 }, { id: 'onslaught_on_kill_%', min: 10, max: 10 }] }
+    // The app's stat strings say "for 4 seconds": the mod tip matches on this.
+    expect(familyOf(s, mod)).toBe('#% increased Movement Speed / #% chance to gain Onslaught for 4 seconds on Kill')
+    expect(familyOf(src, src.mods.HelenaMasterIncreasedLife1)).toBe('# to maximum Life')
   })
 
   it('drops the game\'s markup from Harvest texts', () => {

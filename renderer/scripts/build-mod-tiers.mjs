@@ -127,6 +127,8 @@ function fmt (lo, hi, format, handlers) {
 // A mod's lines as the game writes them, with value ranges: "+(8-12) to Strength".
 // opts.lines: a translation of several lines stays several lines (the game's
 // layout); otherwise they're joined with a space, as the tier file has them.
+// opts.template: each value as a bare '#' ("# to maximum Life"), numbers the
+// wording itself has ("for 4 seconds") kept: the app's stat strings' form.
 export function modText (src, stats, grants = [], opts = {}) {
   // An aura on nearby enemies carries its effect as a second, undisplayed
   // stat ("-9% to Fire Resistance"): the game shows only the aura line.
@@ -160,6 +162,7 @@ export function modText (src, stats, grants = [], opts = {}) {
         const format = en.format?.[i] ?? '#'
         if (format === 'ignore') return ''
         const x = val(tr.ids[i])
+        if (opts.template) return '#'
         return fmt(x ? x.min : 0, x ? x.max : 0, format, en.index_handlers?.[i])
       }).replace(/\s+/g, ' ').trim())
     }
@@ -172,7 +175,8 @@ export function modText (src, stats, grants = [], opts = {}) {
   for (const g of grants ?? []) {
     const gem = src.gems[g.granted_effect_id]
     if (!gem?.display_name) continue
-    out.push(gem.is_support ? `Socketed Gems are Supported by Level ${g.level} ${gem.display_name}` : `Grants Level ${g.level} ${gem.display_name}`)
+    const level = opts.template ? '#' : g.level
+    out.push(gem.is_support ? `Socketed Gems are Supported by Level ${level} ${gem.display_name}` : `Grants Level ${level} ${gem.display_name}`)
   }
   return out.join('\n')
 }
