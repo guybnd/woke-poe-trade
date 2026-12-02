@@ -62,6 +62,30 @@ history:
       scripts/game-data/stat-text.mjs). Next: base/currency/tattoo text
       (own-bases branch).
     id: a-2026-12-02t16-10-41-653z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T19:55:38.191Z'
+    comment: >-
+      More merged on 2026-12-02:
+
+      - PR 1399: gem_quality guard on the PoE 1 builds (no data change).
+
+      - PR 1400: loot filter item lists now come from game tables (all 1,592
+      rows identical).
+
+      - PR 1401: trade-data-patch game wordings now come from stat_descriptions
+      with statHash trade ids, not RePoE (2,340 of 2,346 on a replay, none
+      wrong).
+
+
+      Can't come from the client files: the gear placement for the Delve/Temple
+      mod-tier carry-over. Temple *EnhancedMod* and Delve *Delve item mods carry
+      only default:0 weights, so they stay with poedb.
+
+
+      Left: upstream-data.yml still merges APT's items and stats for
+      en/ru/ko/cmn-Hant. Retiring it for English is a call for Guy.
+    id: a-2026-12-02t19-55-38-191z
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
