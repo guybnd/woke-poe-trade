@@ -762,7 +762,7 @@ function loadGems () {
     gemTable.value = table
   }).catch(() => {})
 }
-// Crafting bench and Harvest crafts, from poedb, fetched on first open: a
+// Crafting bench and Harvest crafts, from the game's data files, fetched on first open: a
 // data file, not a JS chunk.
 const craftData = shallowRef<CraftData | null>(null)
 let craftLoading = false

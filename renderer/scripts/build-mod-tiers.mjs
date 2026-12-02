@@ -125,7 +125,11 @@ function fmt (lo, hi, format, handlers) {
 }
 
 // A mod's lines as the game writes them, with value ranges: "+(8-12) to Strength".
-export function modText (src, stats, grants = []) {
+// opts.lines: a translation of several lines stays several lines (the game's
+// layout); otherwise they're joined with a space, as the tier file has them.
+// opts.template: each value as a bare '#' ("# to maximum Life"), numbers the
+// wording itself has ("for 4 seconds") kept: the app's stat strings' form.
+export function modText (src, stats, grants = [], opts = {}) {
   // An aura on nearby enemies carries its effect as a second, undisplayed
   // stat ("-9% to Fire Resistance"): the game shows only the aura line.
   if (stats.some(s => s.id.startsWith('local_display_nearby_enemy'))) stats = stats.filter(s => s.id.startsWith('local_display'))
@@ -158,11 +162,12 @@ export function modText (src, stats, grants = []) {
         const format = en.format?.[i] ?? '#'
         if (format === 'ignore') return ''
         const x = val(tr.ids[i])
+        if (opts.template) return '#'
         return fmt(x ? x.min : 0, x ? x.max : 0, format, en.index_handlers?.[i])
       }).replace(/\s+/g, ' ').trim())
     }
     // "[PlayerItemRarity|Item Rarity]" -> "Item Rarity", "[Life]" -> "Life".
-    const clean = kept.filter(Boolean).join(' ').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
+    const clean = kept.filter(Boolean).join(opts.lines ? '\n' : ' ').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
     if (clean) lines.push([src.order.get(tr), clean])
   }
   // Lines in the game's tooltip order.
@@ -170,7 +175,8 @@ export function modText (src, stats, grants = []) {
   for (const g of grants ?? []) {
     const gem = src.gems[g.granted_effect_id]
     if (!gem?.display_name) continue
-    out.push(gem.is_support ? `Socketed Gems are Supported by Level ${g.level} ${gem.display_name}` : `Grants Level ${g.level} ${gem.display_name}`)
+    const level = opts.template ? '#' : g.level
+    out.push(gem.is_support ? `Socketed Gems are Supported by Level ${level} ${gem.display_name}` : `Grants Level ${level} ${gem.display_name}`)
   }
   return out.join('\n')
 }
@@ -301,7 +307,7 @@ export function compare (previous, next) {
   return report
 }
 
-async function load (dir) {
+export async function load (dir) {
   const raw = {}
   for (const f of FILES) {
     if (dir) raw[f] = JSON.parse(readFileSync(join(dir, `${f}.json`), 'utf8'))

@@ -1,0 +1,177 @@
+// Reads Path of Exile's own data tables and files, for the data build scripts.
+// SnosMe's pathofexile-dat (MIT) unpacks the game's bundles; the community
+// dat-schema (poe-tool-dev) names the columns. No game install needed: the
+// bundles come from GGG's patch servers, only the ones a table lives in.
+//
+//   const game = await openGame('poe1')                      // latest patch
+//   const game = await openGame('poe2', { steam: 'F:/.../Path of Exile 2' })
+//   const mods = await game.table('Mods', ['Id', 'Level'])   // rows with _index
+//   const text = await game.text('data/statdescriptions/stat_descriptions.csd')
+//
+// Bundles are cached in <repo>/.game-data-cache/<game>/<version>, so a second
+// run downloads nothing. A table or column the schema doesn't know throws:
+// a patch moved the data and the build must not ship a guess.
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+// Installed with `npm ci` in scripts/game-data (not part of the app's own packages).
+import { FileLoader, toCdnUrl } from 'pathofexile-dat/bundles.js'
+import { readDatFile, readColumn, getHeaderLength } from 'pathofexile-dat/dat.js'
+import { SCHEMA_URL, SCHEMA_VERSION, ValidFor } from 'pathofexile-dat-schema'
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+export const CACHE = path.join(REPO, '.game-data-cache')
+
+// Where each game's current patch number is published.
+const VERSION_URL = {
+  poe1: 'https://raw.githubusercontent.com/poe-tool-dev/latest-patch-version/main/latest.txt',
+  poe2: 'https://repoe-fork.github.io/poe2/version.txt'
+}
+// English tables: PoE 2 keeps its data under Data/Balance.
+const DATA_DIR = { poe1: 'Data', poe2: 'Data/Balance' }
+
+async function fetchText (url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+  return (await res.text()).trim()
+}
+
+function cdnLoader (dir, version) {
+  return {
+    async fetchFile (name) {
+      const file = path.join(dir, name.replace(/\//g, '@'))
+      try { return new Uint8Array(await fs.readFile(file)) } catch {}
+      const res = await fetch(toCdnUrl(version, name), { signal: AbortSignal.timeout(300_000) })
+      if (!res.ok) throw new Error(`patch server: ${name}: HTTP ${res.status}`)
+      const bin = new Uint8Array(await res.arrayBuffer())
+      // Written aside, then renamed: a run stopped mid-write leaves no half bundle in the cache.
+      await fs.writeFile(`${file}.part`, bin)
+      await fs.rename(`${file}.part`, file)
+      return bin
+    }
+  }
+}
+
+function steamLoader (gameDir) {
+  return { fetchFile: async (name) => new Uint8Array(await fs.readFile(path.join(gameDir, 'Bundles2', name))) }
+}
+
+// A bundle is read once per run, whatever asks for it.
+function memo (loader) {
+  const seen = new Map()
+  return { fetchFile: (name) => { if (!seen.has(name)) seen.set(name, loader.fetchFile(name)); return seen.get(name) } }
+}
+
+async function loadSchema () {
+  const file = path.join(CACHE, 'schema.min.json')
+  let text
+  let stale
+  try {
+    const stat = await fs.stat(file)
+    // A day old at most: the schema follows each patch.
+    if (Date.now() - stat.mtimeMs < 86_400_000) text = await fs.readFile(file, 'utf8')
+    else stale = await fs.readFile(file, 'utf8')
+  } catch {}
+  if (!text) {
+    try {
+      text = await fetchText(SCHEMA_URL)
+      await fs.mkdir(CACHE, { recursive: true })
+      await fs.writeFile(file, text)
+    } catch (e) {
+      // Offline: an older copy still reads the tables (the row-width check below catches a mismatch).
+      if (!stale) throw e
+      console.warn(`dat-schema: ${e.message}; using the cached copy`)
+      text = stale
+    }
+  }
+  const schema = JSON.parse(text)
+  if (schema.version !== SCHEMA_VERSION) throw new Error('dat-schema has a format this pathofexile-dat doesn\'t read: update it in scripts/game-data')
+  return schema
+}
+
+function integer (type) {
+  return type === 'u16' ? { unsigned: true, size: 2 }
+    : type === 'u32' ? { unsigned: true, size: 4 }
+      : type === 'i16' ? { unsigned: false, size: 2 }
+        : type === 'i32' ? { unsigned: false, size: 4 }
+          : type === 'enumrow' ? { unsigned: false, size: 4 }
+            : undefined
+}
+
+function headersOf (spec, datFile) {
+  const headers = []
+  let offset = 0
+  for (const column of spec.columns) {
+    const header = {
+      name: column.name || '',
+      offset,
+      type: {
+        array: column.array,
+        interval: column.interval,
+        integer: integer(column.type),
+        decimal: column.type === 'f32' ? { size: 4 } : undefined,
+        string: column.type === 'string' ? {} : undefined,
+        boolean: column.type === 'bool' ? {} : undefined,
+        key: (column.type === 'row' || column.type === 'foreignrow') ? { foreign: column.type === 'foreignrow' } : undefined
+      }
+    }
+    headers.push(header)
+    offset += getHeaderLength(header, datFile)
+  }
+  // The schema's columns must fill the row exactly: when a patch adds or
+  // widens a column before the schema knows, every later column would read garbage.
+  if (offset !== datFile.rowLength) throw new Error(`dat-schema doesn't match ${spec.name}: its columns take ${offset} bytes, the game's rows ${datFile.rowLength}. Wait for a schema update.`)
+  return headers
+}
+
+/**
+ * @param {'poe1' | 'poe2'} game
+ * @param {{ steam?: string, version?: string }} [opts] steam: read a local
+ *   install instead of the patch servers. version: a patch number to pin.
+ */
+export async function openGame (game, opts = {}) {
+  if (!DATA_DIR[game]) throw new Error(`unknown game ${game}`)
+  let version = opts.version
+  let base
+  if (opts.steam) {
+    base = steamLoader(opts.steam)
+    version ??= 'steam'
+  } else {
+    version ??= await fetchText(VERSION_URL[game])
+    // PoE 1 patches start with 3; anything else is PoE 2's server.
+    if ((game === 'poe1') !== version.startsWith('3.')) throw new Error(`${game}: patch ${version} is the other game's`)
+    const dir = path.join(CACHE, game, version)
+    await fs.mkdir(dir, { recursive: true })
+    base = cdnLoader(dir, version)
+  }
+  const loader = await FileLoader.create(memo(base))
+  const schema = await loadSchema()
+  const validFor = game === 'poe2' ? ValidFor.PoE2 : ValidFor.PoE1
+
+  return {
+    game,
+    version,
+    /** Raw bytes of a game file, such as "data/statdescriptions/stat_descriptions.csd". */
+    file: (p) => loader.getFileContents(p),
+    /** A text file (UTF-16 or UTF-8, with or without a byte order mark), with \n line ends. */
+    async text (p) {
+      const b = Buffer.from(await loader.getFileContents(p))
+      const t = b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le', 2) : b.toString('utf8').replace(/^﻿/, '')
+      return t.replace(/\r\n/g, '\n')
+    },
+    /**
+     * A table's rows, each with `_index` (what other tables' keys point at)
+     * and the named columns: all of them, or only `columns`.
+     */
+    async table (name, columns) {
+      const specs = schema.tables.filter(t => t.name === name)
+      const spec = specs.find(t => t.validFor & validFor)
+      if (!spec) throw new Error(`${game}: no table ${name} in the dat-schema`)
+      const datFile = readDatFile('.datc64', await loader.getFileContents(`${DATA_DIR[game]}/${name}.datc64`))
+      const headers = headersOf(spec, datFile).filter(h => h.name && (!columns || columns.includes(h.name)))
+      for (const c of columns ?? []) if (!headers.some(h => h.name === c)) throw new Error(`${game}: ${name} has no column ${c}`)
+      const data = headers.map(h => [h.name, readColumn(h, datFile)])
+      return Array.from({ length: datFile.rowCount }, (_, i) => Object.fromEntries([['_index', i], ...data.map(([n, col]) => [n, col[i]])]))
+    }
+  }
+}
