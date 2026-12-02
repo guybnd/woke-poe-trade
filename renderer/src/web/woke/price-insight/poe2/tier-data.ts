@@ -1,4 +1,4 @@
-// PoE 2's mod tiers (data/poe2/mod-tiers.json, from poe2db) in the shape the
+// PoE 2's mod tiers (data/poe2/mod-tiers.json, from the game files) in the shape the
 // price check's tier table reads (ui/tooltip/mod-tiers.ts TierData), so the
 // row's hover ladder and right-click "Min from tier" work in PoE 2 the way
 // they do in PoE 1, without changing that code. PoE 2 only: loaded as its own

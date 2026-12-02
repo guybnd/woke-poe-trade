@@ -149,6 +149,15 @@ describe('Ctrl+Space mod tiers in PoE 2', () => {
     expect(lookup('flask charges', ctx).some(c => /Belts/.test(c.sub))).toBe(true)
   })
 
+  it('shows crossbows, not the one cannon base, when both have the mod', () => {
+    const speed = lookup('crossbow attack speed', ctx)
+    expect(speed.length).toBeGreaterThan(0)
+    expect(speed.every(c => !/tiers on Cannons/.test(c.sub))).toBe(true)
+    // The cannon's own grenade mods still show it, linked to poe2db's crossbow page.
+    const grenade = lookup('grenade cooldown use', ctx).find(c => /Cannons/.test(c.sub))!
+    expect(grenade.actions[0]).toMatchObject({ url: expect.stringMatching(/\/Crossbows#/) })
+  })
+
   it('stays quiet on short or slot-only queries', () => {
     expect(lookup('li', ctx)).toEqual([])
     expect(lookup('ring', ctx)).toEqual([])

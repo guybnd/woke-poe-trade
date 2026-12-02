@@ -1,26 +1,32 @@
 // Builds public/data/poe2/mod-tiers.json: every prefix and suffix that can
 // roll on each kind of PoE 2 gear, with its tier, level, spawn weight and
-// value ranges, plus the essence and desecrated mods that kind can take. Read
-// from poe2db.tw's item class pages (the same ModsView data poedb.tw has for
-// PoE 1, build-mod-tiers.mjs). PoE 2's price check uses it for tier labels
-// ("T2 of 9") and craft hints (how likely a mod is, which essence gives it).
+// value ranges, plus the essence and desecrated mods that kind can take.
+// PoE 2's price check uses it for tier labels ("T2 of 9") and craft hints
+// (how likely a mod is, which essence gives it).
 //
-//   npm run poe2-mod-tiers            (reads the cache, fetches what's missing)
-//   npm run poe2-mod-tiers -- --fresh (fetches every page again)
+// From the game's own files (scripts/game-data/poe2-mods.mjs): which mods
+// roll where (spawn tags), their levels, families, names and values (Mods),
+// their wording (stat_descriptions.csd) and the essences (EssenceMods). Only
+// the spawn weights come from poe2db.tw's item class pages: GGG ships PoE 2's
+// weights as placeholders (1 = can roll, 0 = can't).
+//
+//   npm run poe2-mod-tiers            (game files from GGG's patch servers;
+//                                      poe2db pages from the cache, fetching what's missing)
+//   npm run poe2-mod-tiers -- --fresh (fetches every poe2db page again)
 //
 // Polite to poe2db: one page at a time, 2.5 s apart, each page cached in
-// .poe2-mod-tiers-cache/ so a rerun reads nothing from the site. The list of
-// pages comes from poe2db's Modifiers page, so a new item class is picked up
-// on its own.
+// .poe2-mod-tiers-cache/ so a rerun reads nothing from the site. Each run
+// prints what changed against the previous file and stops if tiers went
+// missing (pass --accept to write anyway).
 //
 // Writes { v, source, built, texts, words, classes }:
 //   texts: mod lines with their ranges, "+(30-39) to maximum Life"; several
 //     lines joined by a newline. words: mod names, essence names and families.
 //     Rows point into both by index.
-//   classes[page]: one kind of gear (the poe2db page, "Helmets_str"):
+//   classes[kind]: one kind of gear ("Helmets_str", poe2db's page name):
 //     cls: the base's item class in PoE 2's data ("Helmet")
-//     tag: the base tag that picks this page among the class's ("str_armour");
-//       items.ndjson lists it in the base's tags. Empty for one-page classes.
+//     tag: the base tags that pick this kind among the class's ("str_armour");
+//       items.ndjson lists them in the base's tags. Empty for one-kind classes.
 //     mods: [gen, family, level, text, name, weight, tier, tiers, guessed?]
 //       gen 1 prefix, 2 suffix. family: the mod's families joined by "+";
 //       mods of one family and gen exclude each other. weight: spawn weight
@@ -34,6 +40,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { modText, sources } from './build-mod-tiers.mjs'
+
+// Mods.GenerationType: prefix and suffix.
+const PREFIX = 1
+const SUFFIX = 2
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/mod-tiers.json')
@@ -46,7 +57,7 @@ const FRESH = process.argv.includes('--fresh')
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 let fetched = 0
-async function page (slug) {
+export async function page (slug) {
   const file = join(CACHE, `${slug}.html`)
   if (!FRESH && existsSync(file)) return readFileSync(file, 'utf8')
   if (fetched++) await sleep(PAUSE_MS)
@@ -117,10 +128,6 @@ export function template (text) {
   return text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
 }
 
-// Lines poe2db shows for stats the game never prints
-// ("local jewel effect base radius [150]").
-const INTERNAL = /^[a-z][a-z0-9 %+_-]*\[[-\d, .]+\]$/
-
 // Tier 1 is the highest level of its ladder on this kind of gear. A ladder is
 // one gen and family, and within that the mods that share either their
 // wording or their mod id stem: one family can hold several stats (bleed and
@@ -153,93 +160,256 @@ export function addTiers (rows, ladder, wording) {
   return of
 }
 
-// poe2db gives a weight as a string ("1000"). The number 1 is its stand-in
-// for a weight it couldn't work out for this page.
+// poe2db gives a weight as a string ("1000"). A number (1, sometimes 0) is
+// its stand-in for a weight it couldn't work out for this page.
 export function weightOf (dropChance) {
   return typeof dropChance === 'string' ? Number(dropChance) || 0 : null
 }
 
-async function main () {
-  const index = await page('Modifiers')
-  const slugs = [...new Set([...index.matchAll(/href="\/us\/([^"#?]+)#ModifiersCalc"/g)].map(m => m[1]))].sort()
-  if (slugs.length < 30) throw new Error(`only ${slugs.length} item class pages on Modifiers: has the page changed?`)
+// The kinds of gear, by poe2db's page names (the app's keys): the item class
+// in PoE 2's data, and the base tags that pick this kind among the class's
+// (armour by attribute). A jewel kind is one base. without: bases with this
+// tag are another kind's. weightsFrom: a kind poe2db has no page for takes
+// the weights of this one's.
+//
+// The app (assets/data/poe2/mod-tiers.ts kindOf) tries a class's tagged kinds
+// first, then its kind without a tag.
+const ARMOUR = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int']
+export const KINDS = {
+  Amulets: { cls: 'Amulet' },
+  Belts: { cls: 'Belt' },
+  ...Object.fromEntries([...ARMOUR, 'str_dex_int'].map(a => [`Body_Armours_${a}`, { cls: 'Body Armour', tag: `${a}_armour` }])),
+  ...Object.fromEntries(ARMOUR.map(a => [`Boots_${a}`, { cls: 'Boots', tag: `${a}_armour` }])),
+  Bows: { cls: 'Bow' },
+  Bucklers: { cls: 'Buckler', without: 'str_dex_armour' },
+  // Runemastered Venerable Defender: a str/dex buckler, which rolls str/dex armour mods.
+  // Its mods are exactly the str/dex shields', so it takes their weights.
+  Bucklers_str_dex: { cls: 'Buckler', tag: 'str_dex_armour', weightsFrom: 'Shields_str_dex' },
+  // Trarthan Cannon: a crossbow that rolls grenade mods.
+  Cannons: { cls: 'Crossbow', tag: 'cannon', weightsFrom: 'Crossbows' },
+  Charms: { cls: 'UtilityFlask' },
+  Claws: { cls: 'Claw' },
+  Crossbows: { cls: 'Crossbow', without: 'cannon' },
+  Daggers: { cls: 'Dagger' },
+  Flails: { cls: 'Flail' },
+  Foci: { cls: 'Focus' },
+  ...Object.fromEntries(ARMOUR.map(a => [`Gloves_${a}`, { cls: 'Gloves', tag: `${a}_armour` }])),
+  ...Object.fromEntries(ARMOUR.map(a => [`Helmets_${a}`, { cls: 'Helmet', tag: `${a}_armour` }])),
+  Life_Flasks: { cls: 'LifeFlask' },
+  Mana_Flasks: { cls: 'ManaFlask' },
+  One_Hand_Axes: { cls: 'One Hand Axe' },
+  One_Hand_Maces: { cls: 'One Hand Mace' },
+  One_Hand_Swords: { cls: 'One Hand Sword' },
+  Quarterstaves: { cls: 'Warstaff' },
+  Quivers: { cls: 'Quiver' },
+  Rings: { cls: 'Ring' },
+  Sceptres: { cls: 'Sceptre' },
+  ...Object.fromEntries(['str', 'str_dex', 'str_int'].map(a => [`Shields_${a}`, { cls: 'Shield', tag: `${a}_armour,${a}_shield` }])),
+  Spears: { cls: 'Spear' },
+  Staves: { cls: 'Staff' },
+  Talismans: { cls: 'Talisman' },
+  Traps: { cls: 'TrapTool' },
+  Two_Hand_Axes: { cls: 'Two Hand Axe' },
+  Two_Hand_Maces: { cls: 'Two Hand Mace' },
+  Two_Hand_Swords: { cls: 'Two Hand Sword' },
+  Wands: { cls: 'Wand' },
+  ...Object.fromEntries(['Diamond', 'Emerald', 'Ruby', 'Sapphire', 'Time-Lost Diamond', 'Time-Lost Emerald', 'Time-Lost Ruby', 'Time-Lost Sapphire']
+    .map(name => [name.replace(/ /g, '_'), { cls: 'Jewel', base: name }]))
+}
 
-  const pool = () => {
-    const list = []
-    const index = new Map()
-    const id = (t) => {
-      let i = index.get(t)
-      if (i == null) { i = list.length; list.push(t); index.set(t, i) }
-      return i
-    }
-    return { list, id }
+// Mods.Domain of the desecrated (Abyss) mods an item can reveal.
+const DESECRATED_DOMAIN = 28
+
+// The weight a mod spawns with on a base with these tags: the first of its
+// spawn tags the base has decides. In PoE 2 that's 1 (rolls) or 0.
+const spawn = (m, tags) => { for (const w of m.spawn) if (tags.has(w.tag)) return w.weight; return 0 }
+
+const pool = () => {
+  const list = []
+  const index = new Map()
+  const id = (t) => {
+    let i = index.get(t)
+    if (i == null) { i = list.length; list.push(t); index.set(t, i) }
+    return i
+  }
+  return { list, id }
+}
+
+/**
+ * The tier file from the game's data (poe2Mods) and poe2db's weights.
+ * @param {any} raw poe2Mods(game), or the same shape
+ * @param {(kind: string) => Map<string, number | null> | null} [weights]
+ *   mod id (or "name|level") -> weight, or null when poe2db can't say; the
+ *   whole map null when there's no page. A mod not in the map has no weight.
+ * @returns {{ texts: string[], words: string[], classes: Record<string, any>, guessed: number, missing: string[] }}
+ */
+export function buildPoe2ModTiers (raw, weights = () => null) {
+  // A gem's quality wording ("...Efficiency", not "...Efficiency of Skills") is never a mod's.
+  const translations = raw.stat_translations.map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
+  const src = sources({ stat_translations: translations, gems: {} })
+  // A Time-Lost jewel's mod grants its lines to the passives in its radius:
+  // "Notable Passive Skills in Radius also grant (3-7)% increased ...".
+  const lines = (m, display = m) => {
+    const text = modText(src, display.stats, [], { lines: true })
+    const around = m.radius && raw.radiusWording[m.radius]
+    return around && text ? text.split('\n').map(l => around.replace('{0}', l)).join('\n') : text
   }
   const texts = pool()
   const words = pool()
-  const fam = m => words.id((m.ModFamilyList ?? []).join('+'))
   const ladders = new Map()
+  const ids = new Map()
+  const all = Object.values(raw.mods)
+  const affix = m => m.gen === PREFIX || m.gen === SUFFIX
   // [gen, family, level, text, name] for a prefix or suffix with wording.
-  const row = (m, name) => {
-    const gen = Number(m.ModGenerationTypeID)
-    const text = plain(m.str).split('\n').filter(l => !INTERNAL.test(l)).join('\n')
-    name = plain(name)
-    if ((gen !== 1 && gen !== 2) || !text || !name) return null
-    const r = [gen, fam(m), Number(m.Level) || 1, texts.id(text), words.id(name)]
-    ladders.set(r, ladderOf(modId(m.hover) || m.Code || text))
+  // text: a line the game shows instead of the mod's own (an essence's).
+  const row = (m, name = m.name, text = lines(m)) => {
+    if (!affix(m) || !name || !text) return null
+    const r = [m.gen, words.id(m.families.join('+')), m.level || 1, texts.id(text), words.id(name)]
+    ladders.set(r, ladderOf(m.id))
+    ids.set(r, m.id)
     return r
   }
   const wording = r => template(texts.list[r[3]])
-  const ladder = r => { const l = ladders.get(r); if (l == null) throw new Error("row without a ladder"); return l }
+  const ladder = r => ladders.get(r)
 
   const classes = {}
   let guessed = 0
-  for (const slug of slugs) {
-    const view = modsView(await page(slug))
-    if (!view || !Array.isArray(view.normal)) { console.warn(`no mods on ${slug}`); continue }
-    // Mods with weight "0" never roll on their own (essence-only and the
-    // like): no tier. Mods poe2db has no weight for are kept; on a page with
-    // weights they borrow the nearest known weight of their ladder (flagged),
-    // and on a page without any (flasks, charms, jewels, some weapons) their
-    // weight is 0, meaning unknown.
-    const mods = []
-    for (const m of view.normal) {
-      const weight = weightOf(m.DropChance)
-      if (weight === 0) continue
-      const r = row(m, m.Name)
-      if (r) { r.push(weight ?? -1); mods.push(r) }
+  const missing = []
+  for (const [kind, def] of Object.entries(KINDS)) {
+    const want = def.tag ? def.tag.split(',') : []
+    const kindBases = raw.bases.filter(b => b.cls === def.cls && (!def.base || b.name === def.base) && want.every(t => b.tags.includes(t)) && !(def.without && b.tags.includes(def.without)))
+    if (!kindBases.length) { missing.push(kind); continue }
+    const tagSets = []
+    for (const b of kindBases) {
+      const k = `${b.domain}|${[...b.tags].sort().join(',')}`
+      if (!tagSets.some(t => t.k === k)) tagSets.push({ k, domain: b.domain, tags: new Set([...b.tags, 'default']) })
     }
-    if (!mods.length) { console.warn(`no rollable mods on ${slug}`); continue }
+    const rolls = m => tagSets.some(t => spawn(m, t.tags) > 0)
+    const domains = new Set(tagSets.map(t => t.domain))
+    const mods = all.filter(m => domains.has(m.domain) && affix(m) && !m.essenceOnly && rolls(m)).map(m => row(m)).filter(Boolean)
     const ladderOfRow = addTiers(mods, ladder, wording)
+    // Weights: poe2db's, by mod id. A mod it can't weigh borrows the nearest
+    // known weight of its ladder (flagged) where the page has weights; on a
+    // page without any (flasks, charms, jewels, some weapons) it's 0, unknown.
+    const w = weights(kind) ?? (def.weightsFrom ? weights(def.weightsFrom) : null)
+    // The game files decide where a mod rolls: a weight poe2db gives as 0 (or
+    // can't give) counts as unknown, not as "doesn't roll".
+    for (const m of mods) {
+      const known = w?.get(ids.get(m)) ?? w?.get(`${words.list[m[4]]}|${m[2]}`)
+      m.splice(5, 0, known > 0 ? known : -1)
+    }
     const weighted = mods.some(m => m[5] > 0)
     for (const m of mods) {
-      if (m[5] >= 0) continue
-      const kin = ladderOfRow.get(m).filter(k => k[5] > 0)
+      if (m[5] > 0) continue
+      // Only poe2db's own weights: never one a row of the ladder borrowed itself.
+      const kin = ladderOfRow.get(m).filter(k => k[5] > 0 && !k[8])
         .sort((a, b) => Math.abs(a[2] - m[2]) - Math.abs(b[2] - m[2]))
       if (weighted && kin.length) { m[5] = kin[0][5]; m.push(1); guessed++ } else m[5] = 0
     }
-    // One row per essence and wording (poe2db repeats them per family), and
-    // only essences: the perfect bucket holds alloys too.
+    // One row per essence and wording. The alloys share the table: only essences.
     const seen = new Set()
-    const essence = [...(view.essence ?? []), ...(view.perfect_essence ?? [])]
-      .map(m => row(m, m.Name))
-      .filter(r => r && /\bEssence\b/.test(words.list[r[4]]) && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
-    const desecrated = (view.desecrated ?? []).map(m => row(m, m.Name)).filter(Boolean)
+    const essence = raw.essences
+      .filter(e => e.classes.includes(def.cls) && raw.mods[e.mod] && /\bEssence\b/.test(e.essence))
+      .map(e => row(raw.mods[e.mod], e.essence, e.text ?? lines(raw.mods[e.mod], raw.mods[e.display] ?? raw.mods[e.mod])))
+      .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
+    const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)
     addTiers(desecrated, ladder, wording)
-    classes[slug] = {
-      cls: String(view.opt?.ItemClassesCode ?? view.baseitem?.cn ?? ''),
-      tag: String(view.opt?.tags ?? ''),
-      mods,
-      essence,
-      desecrated
-    }
-    console.log(`${slug}: ${mods.length} mods${weighted ? '' : ' (no weights)'}, ${essence.length} essence, ${desecrated.length} desecrated`)
+    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated }
   }
-  console.log(`${guessed} weights borrowed from their ladder`)
+  return { texts: texts.list, words: words.list, classes, guessed, missing }
+}
 
-  const out = JSON.stringify({ v: 1, source: 'poe2db.tw', built: new Date().toISOString().slice(0, 10), texts: texts.list, words: words.list, classes })
+// poe2db's weights for one kind: its page's mods by id, and by "name|level"
+// for a mod poe2db files under another id. null: no page.
+export function pageWeights (html) {
+  const view = html && modsView(html)
+  if (!view || !Array.isArray(view.normal)) return null
+  const out = new Map()
+  for (const m of view.normal) {
+    const id = modId(m.hover)
+    if (!id) continue
+    const w = weightOf(m.DropChance)
+    // A mod listed twice keeps a real weight over an unknown one.
+    if (!(out.get(id) > 0)) out.set(id, w)
+    const alt = `${plain(m.Name)}|${Number(m.Level) || 1}`
+    if (!(out.get(alt) > 0)) out.set(alt, w)
+  }
+  return out
+}
+
+// What changed between two files, per kind, by tier (gen, family, level and
+// name): rows gone, rows new, and rows whose wording, tier or weight moved.
+export function compare (before, after) {
+  const report = { gone: [], added: [], text: [], tier: [], weight: [], essenceGone: [], essenceAdded: [], desecratedGone: [], desecratedAdded: [] }
+  const rowsOf = (file, kind, part) => (file.classes[kind]?.[part] ?? []).map(r => ({ r, key: `${r[0] === 1 ? 'P' : 'S'}|${file.words[r[1]]}|${r[2]}|${file.words[r[4]]}`, text: file.texts[r[3]] }))
+  for (const kind of new Set([...Object.keys(before.classes), ...Object.keys(after.classes)])) {
+    const group = list => { const m = new Map(); for (const x of list) { if (!m.has(x.key)) m.set(x.key, []); m.get(x.key).push(x) } return m }
+    const a = group(rowsOf(before, kind, 'mods'))
+    const b = group(rowsOf(after, kind, 'mods'))
+    for (const [k, xs] of a) {
+      const ys = b.get(k) ?? []
+      for (const x of xs) {
+        // Rows sharing a key (two mods of one name and level) pair by text.
+        const y = ys.find(y => y.text === x.text) ?? (xs.length === 1 && ys.length === 1 ? ys[0] : null)
+        if (!y) { report.gone.push(`${kind} ${k} ${JSON.stringify(x.text)}`); continue }
+        if (x.text !== y.text) report.text.push(`${kind} ${k}: ${JSON.stringify(x.text)} -> ${JSON.stringify(y.text)}`)
+        if (x.r[6] !== y.r[6] || x.r[7] !== y.r[7]) report.tier.push(`${kind} ${k}: T${x.r[6]}/${x.r[7]} -> T${y.r[6]}/${y.r[7]}`)
+        if (x.r[5] !== y.r[5] || Boolean(x.r[8]) !== Boolean(y.r[8])) report.weight.push(`${kind} ${k}: ${x.r[5]}${x.r[8] ? '~' : ''} -> ${y.r[5]}${y.r[8] ? '~' : ''}`)
+      }
+      for (const y of ys) if (!xs.some(x => x.text === y.text) && !(xs.length === 1 && ys.length === 1)) report.added.push(`${kind} ${k} ${JSON.stringify(y.text)}`)
+    }
+    for (const [k, ys] of b) if (!a.has(k)) for (const y of ys) report.added.push(`${kind} ${k} ${JSON.stringify(y.text)}`)
+    for (const part of ['essence', 'desecrated']) {
+      const ka = new Set(rowsOf(before, kind, part).map(x => `${x.key}|${x.text}`))
+      const kb = new Set(rowsOf(after, kind, part).map(x => `${x.key}|${x.text}`))
+      for (const k of ka) if (!kb.has(k)) report[`${part}Gone`].push(`${kind} ${k}`)
+      for (const k of kb) if (!ka.has(k)) report[`${part}Added`].push(`${kind} ${k}`)
+    }
+  }
+  return report
+}
+
+async function main () {
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { poe2Mods } = await import('../../scripts/game-data/poe2-mods.mjs')
+  const game = await openGame('poe2')
+  const raw = await poe2Mods(game)
+  const pages = new Map()
+  for (const [kind, def] of Object.entries(KINDS)) {
+    if (def.weightsFrom) continue
+    // A failed fetch stops the build: a kind without its page would ship with every weight unknown.
+    pages.set(kind, pageWeights(await page(kind)))
+  }
+  const built = buildPoe2ModTiers(raw, kind => pages.get(kind))
+  if (built.missing.length) throw new Error(`no bases for ${built.missing.join(', ')}: has an item class or tag changed?`)
+  const file = {
+    v: 1,
+    source: `game files ${game.version} (scripts/game-data); spawn weights from poe2db.tw`,
+    built: new Date().toISOString().slice(0, 10),
+    texts: built.texts,
+    words: built.words,
+    classes: built.classes
+  }
+
+  const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
+  if (previous) {
+    const report = compare(previous, file)
+    if (process.argv.includes('--report')) writeFileSync(process.argv[process.argv.indexOf('--report') + 1], JSON.stringify(report, null, 1))
+    for (const [k, list] of Object.entries(report)) {
+      console.log(`${k}: ${list.length}`)
+      for (const x of list.slice(0, 6)) console.log(`  ${x}`)
+    }
+    if (report.gone.length > 20 && !process.argv.includes('--accept')) {
+      console.error(`${report.gone.length} tiers would go missing: check the list above, or pass --accept`)
+      process.exit(1)
+    }
+  }
+  const rows = Object.values(file.classes).reduce((n, c) => n + c.mods.length, 0)
+  if (rows < 5000) throw new Error(`only ${rows} tiers: has the game data changed shape?`)
+  const out = JSON.stringify(file)
   mkdirSync(dirname(OUT), { recursive: true })
   writeFileSync(OUT, out + '\n')
-  console.log(`${Object.keys(classes).length} classes, ${texts.list.length} mod texts, ${out.length} bytes -> ${OUT} (${fetched} pages fetched)`)
+  console.log(`${Object.keys(file.classes).length} kinds, ${rows} tiers, ${built.guessed} weights borrowed, ${file.texts.length} texts, ${out.length} bytes -> ${OUT} (${fetched} poe2db pages fetched)`)
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main()
