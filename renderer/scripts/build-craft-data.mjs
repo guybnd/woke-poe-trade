@@ -2,17 +2,17 @@
 // shows (public/data/craft-data.json, fetched when the palette opens, so it
 // adds nothing to the JS bundle). Run it once a league:
 //   npm run craft-data
-// Sources: the game's own tables (scripts/game-data: CraftingBenchOptions,
-// RecipeUnlockDisplay, HarvestCraftOptions, ...), and RePoE's mods and stat
-// translations (MIT) for each crafted mod's wording and affix side. Until
-// 2026-12 this read poedb's Crafting Bench and Horticrafting pages.
+// Source: the game's own files (scripts/game-data): CraftingBenchOptions,
+// RecipeUnlockDisplay, HarvestCraftOptions, and the mods and stat wording for
+// each crafted mod. Until 2026-12 this read poedb's Crafting Bench and
+// Horticrafting pages.
 //
 // Each run prints what changed against the previous file and stops if more
 // than 20 crafts went missing (pass --accept to write anyway).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { load as loadRepoe, modText, sources } from './build-mod-tiers.mjs'
+import { modText, sources } from './build-mod-tiers.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const OUT = join(here, '../public/data/craft-data.json')
@@ -124,7 +124,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // Loaded here, not at the top: tests import this file without the extractor installed.
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')
   const game = await openGame('poe1', steam ? { steam } : {})
-  const built = await buildCraftData(game, sources(await loadRepoe()))
+  const { gameSources } = await import('../../scripts/game-data/game-sources.mjs')
+  const built = await buildCraftData(game, sources(await gameSources(game)))
   if (built.unknown.length) console.warn(`no wording yet for ${built.unknown.length} crafts, left out: ${built.unknown.join(', ')}`)
   if (built.bench.length < 400 || built.harvest.length < 40) throw new Error(`too few rows: ${built.bench.length} bench, ${built.harvest.length} harvest`)
   const data = pack(built)

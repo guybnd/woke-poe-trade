@@ -1,0 +1,1 @@
+- Mod tiers, the loot filter's affix tiers, eldritch implicit marks and Lab gem colours are now read straight from the game's own data files. The eldritch implicit ranges are refreshed for 3.30, and Blade Trap's transfigured gems are back in the Divine Font list.

@@ -134,8 +134,8 @@ describe('buildModTiers', () => {
 describe('the shipped mod-tiers.json', () => {
   const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/mod-tiers.json'), 'utf8')) as TierData & { source: string }
 
-  it('comes from RePoE, with Delve and Temple rows carried over', () => {
-    expect(data.source).toMatch(/RePoE/)
+  it('comes from the game files, with Delve and Temple rows carried over', () => {
+    expect(data.source).toMatch(/game files/)
     const sections = new Set(Object.values(data.more ?? {}).flat().map(r => r[1].split(':')[0]))
     for (const s of ['veiled', 'shaper', 'elder', 'crusader', 'redeemer', 'hunter', 'warlord', 'delve', 'incursion']) expect(sections).toContain(s)
   })
