@@ -1,5 +1,5 @@
 import type { Widget, Anchor } from '@/web/overlay/widgets'
-import { actFromAreaId, isTown } from './log-parse'
+import { actFromAreaId, isTown, questPointsIn } from './log-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { PinId } from './pins'
 import type { RouteOptions } from './route-parse'
@@ -19,6 +19,10 @@ export interface CampaignState {
   gemsGot?: string[]
   // Past the campaign: no icon, and the route stays where it is.
   asleep?: boolean
+  // Quest passive points the game said this character received (PoE 2 logs
+  // them; PoB builds picks a loadout by level + these). Counted from the lines
+  // read, so it can be low for a character met mid-campaign.
+  questPoints?: number
   // When each route step became the current one (ms, keyed by step index),
   // so the card can show how long the steps behind you took.
   stepStarts?: Record<string, number>
@@ -221,4 +225,13 @@ export function hotkeyTarget (wmId: number, action: CampaignHotkey): string {
 export function parseHotkeyTarget (target: string): { wmId: number, action: CampaignHotkey } | null {
   const m = /^woke-campaign:(\d+):(card|next|prev)$/.exec(target)
   return m ? { wmId: Number(m[1]), action: m[2] as CampaignHotkey } : null
+}
+
+// A quest passive points line: the followed character's (no one followed
+// yet: nobody's). True when it counted.
+export function addQuestPoints (state: CampaignState, line: string): boolean {
+  const n = questPointsIn(line)
+  if (n == null || !state.charName) return false
+  state.questPoints = (state.questPoints ?? 0) + n
+  return true
 }

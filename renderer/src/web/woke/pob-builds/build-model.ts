@@ -146,11 +146,17 @@ export function loadoutOf (d: PobDetails, level: number | null, act: number | nu
 // leaving out the Bandits' 2: a build may help one of them.
 const QUEST_POINTS = [0, 0, 2, 3, 5, 6, 8, 11, 14, 17, 19, 22]
 
+// Quest passive points counted from the game's own lines, when it writes
+// them (PoE 2: "You have received 2 Passive Skill Points."). Set by active.ts;
+// null means use PoE 1's table by act.
+let questPoints: () => number | null = () => null
+export function useQuestPoints (fn: () => number | null) { questPoints = fn }
+
 // Passive points you have by now, as a guess on the low side: null when the
 // level isn't known.
 export function pointsBy (level: number | null, act: number | null): number | null {
   if (level == null) return null
-  return Math.max(0, level - 1) + QUEST_POINTS[Math.min(act ?? 1, 11)]
+  return Math.max(0, level - 1) + (questPoints() ?? QUEST_POINTS[Math.min(act ?? 1, 11)])
 }
 
 // The passive points your character really spent, from its last read, and
