@@ -1,0 +1,1 @@
+- Price check: unique beasts such as Black Mórrigan now get the quick poe.ninja card like other priced beasts instead of always opening the trade window, and a beast's quick card always shows the Price check (Space / click) bar, so it's clear its trade listings are one key away.

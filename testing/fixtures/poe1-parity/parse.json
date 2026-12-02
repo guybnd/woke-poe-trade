@@ -1,4 +1,38 @@
 {
+ "items/beast-black-morrigan.txt": {
+  "item": {
+   "namespace": "CAPTURED_BEAST",
+   "name": "Black Mórrigan",
+   "refName": "Black Mórrigan",
+   "tradeTag": null
+  },
+  "category": "Captured Beast",
+  "rarity": "Unique",
+  "itemLevel": 83,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {},
+     "type": "Black Mórrigan"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/beast-craicic-vassal.txt": {
   "item": {
    "namespace": "CAPTURED_BEAST",
@@ -37,6 +71,51 @@
       }
      },
      "type": "Craicic Vassal"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/beast-fenumal-plagued-arachnid.txt": {
+  "item": {
+   "namespace": "CAPTURED_BEAST",
+   "name": "Fenumal Plagued Arachnid",
+   "refName": "Fenumal Plagued Arachnid",
+   "tradeTag": null
+  },
+  "category": "Captured Beast",
+  "rarity": "Rare",
+  "itemLevel": 83,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Fenumal Plagued Arachnid"
     },
     "sort": {
      "price": "asc"

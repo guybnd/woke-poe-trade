@@ -49,6 +49,12 @@ export function getDetailsId (item: ParsedItem) {
       ])
     }
   }
+  // woke: poe.ninja prices a captured beast by its name alone. A unique beast
+  // (Black Mórrigan, the Firsts) has no unique base, so the unique branch gave
+  // it no row: no instant card while other beasts got one (Discord, 2026-12-02).
+  if (item.info.namespace === 'CAPTURED_BEAST') {
+    return { ns: item.info.namespace, name: item.info.refName, variant: undefined }
+  }
   if (item.rarity === ItemRarity.Unique) {
     return forUniqueItem(item)
   }
