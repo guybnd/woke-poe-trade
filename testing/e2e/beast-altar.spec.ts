@@ -62,3 +62,15 @@ test('captured beast poe.ninja has no price for: the trade window opens at once'
   await expect(overlay.page.getByTestId('instant-ninja-card')).toHaveCount(0)
   await expect(overlay.page.getByTestId('beast-altar')).toContainText('Imprint of a Rare Talisman')
 })
+
+test('unique beast poe.ninja prices: the quick card, like any other priced beast', async ({ overlay }) => {
+  // Black Mórrigan opened the trade window while Wild Brambleback got the card (Discord, 2026-12-02).
+  await overlay.boot()
+  await overlay.copyItem('items/beast-black-morrigan.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('instant-ninja-price')).toHaveText('1⇄30')
+  await expect(card.getByTestId('instant-ninja-live')).toBeVisible()
+  await expect(card.getByTestId('beast-altar')).toBeVisible()
+  await expect(overlay.page.locator('#price-window')).toHaveCount(0)
+  await overlay.snap('black morrigan instant card')
+})

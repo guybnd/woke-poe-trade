@@ -1,0 +1,17 @@
+Item Class: Stackable Currency
+Rarity: Unique
+Black Mórrigan
+--------
+Genus: Gorillas
+Group: Primates
+Family: The Wilds
+--------
+Item Level: 83
+--------
+Cannot be fully Slowed
+Fertile Presence
+Farric Presence
+Tiger Prey
+Aspect of the Hellion
+--------
+Right-click to add this to your bestiary.
