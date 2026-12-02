@@ -1,1 +1,1 @@
-- Price check: a captured beast's quick card now always shows the Price check (Space / click) bar, so it's clear its trade listings are one key away instead of the Blood Altar list looking like the whole check.
+- Price check: unique beasts such as Black Mórrigan now get the quick poe.ninja card like other priced beasts instead of always opening the trade window, and beast and divination card quick cards always show the Price check (Space / click) bar, so it's clear their trade listings are one key away.
