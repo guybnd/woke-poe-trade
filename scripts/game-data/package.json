@@ -1,0 +1,9 @@
+{
+  "name": "woke-game-data",
+  "private": true,
+  "type": "module",
+  "description": "Reads tables and files straight from Path of Exile 1 and 2 (GGG's patch servers or a Steam install) for the data build scripts.",
+  "dependencies": {
+    "pathofexile-dat": "16.0.1"
+  }
+}

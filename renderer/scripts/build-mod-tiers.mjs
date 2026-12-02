@@ -125,7 +125,9 @@ function fmt (lo, hi, format, handlers) {
 }
 
 // A mod's lines as the game writes them, with value ranges: "+(8-12) to Strength".
-export function modText (src, stats, grants = []) {
+// opts.lines: a translation of several lines stays several lines (the game's
+// layout); otherwise they're joined with a space, as the tier file has them.
+export function modText (src, stats, grants = [], opts = {}) {
   // An aura on nearby enemies carries its effect as a second, undisplayed
   // stat ("-9% to Fire Resistance"): the game shows only the aura line.
   if (stats.some(s => s.id.startsWith('local_display_nearby_enemy'))) stats = stats.filter(s => s.id.startsWith('local_display'))
@@ -162,7 +164,7 @@ export function modText (src, stats, grants = []) {
       }).replace(/\s+/g, ' ').trim())
     }
     // "[PlayerItemRarity|Item Rarity]" -> "Item Rarity", "[Life]" -> "Life".
-    const clean = kept.filter(Boolean).join(' ').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
+    const clean = kept.filter(Boolean).join(opts.lines ? '\n' : ' ').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
     if (clean) lines.push([src.order.get(tr), clean])
   }
   // Lines in the game's tooltip order.
@@ -301,7 +303,7 @@ export function compare (previous, next) {
   return report
 }
 
-async function load (dir) {
+export async function load (dir) {
   const raw = {}
   for (const f of FILES) {
     if (dir) raw[f] = JSON.parse(readFileSync(join(dir, `${f}.json`), 'utf8'))

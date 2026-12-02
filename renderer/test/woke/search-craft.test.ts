@@ -23,7 +23,11 @@ const names = (q: string) => lookup(q, ctx).map(c => c.name)
 describe('craft data', () => {
   it('holds 3.30 bench and Harvest crafts', () => {
     const texts = data.bench.flatMap(f => f.r.map(r => r[0]))
-    expect(texts).toContain('1 Prefix Modifiers cannot be changed')
+    // The game's own wording, singular for one (poedb wrote "1 Prefix Modifiers").
+    expect(texts).toContain('1 Prefix Modifier cannot be changed')
+    expect(texts).toContain('2 Prefix Modifiers cannot be changed')
+    // The map device crafts are switched off in the game's data.
+    expect(texts.some(t => t.startsWith('Area contains'))).toBe(false)
     expect(data.harvest.some(h => h[1].some(([, c]) => data.cur[c] === 'Crystallised Rancour'))).toBe(true)
   })
 })

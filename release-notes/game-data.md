@@ -1,0 +1,1 @@
+- Ctrl+Space crafting bench and Harvest crafts now come straight from the game's own data files instead of poedb: the bench uses the game's wording, and the old map device crafts that the game has switched off are gone.
