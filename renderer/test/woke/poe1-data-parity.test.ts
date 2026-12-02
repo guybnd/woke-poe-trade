@@ -145,7 +145,9 @@ describe('PoE 1 data refresh: old wordings and searches stay', () => {
       for (const m of s.matchers) {
         if (oldStrings.has(m.string)) continue
         const was = old.get(key(m.string))
-        if (was && was.ref !== s.ref && holes(m.string) <= was.holes) problems.push(`"${m.string}" (${s.ref}) reads ${was.ref}'s copies`)
+        // On its own line too: "Gain Unholy Might on Block for 3 seconds" (value
+        // 100) would read a 3-second copy as 100.
+        if (was && (was.ref !== s.ref ? holes(m.string) <= was.holes : holes(m.string) < was.holes)) problems.push(`"${m.string}" (${s.ref}) reads ${was.ref}'s copies`)
       }
     }
     expect(problems).toEqual([])
