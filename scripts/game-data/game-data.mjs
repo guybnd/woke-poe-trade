@@ -2,8 +2,11 @@
 // SnosMe's pathofexile-dat (MIT) unpacks the game's bundles; the community
 // dat-schema (poe-tool-dev) names the columns. No game install needed: the
 // bundles come from GGG's patch servers, only the ones a table lives in.
+// Launch-day mode reads a local Steam install instead (see source.mjs), set
+// per call or for every build script at once with GAME_DATA_SOURCE=steam.
 //
 //   const game = await openGame('poe1')                      // latest patch
+//   const game = await openGame('poe2', { steam: true })     // the Steam install
 //   const game = await openGame('poe2', { steam: 'F:/.../Path of Exile 2' })
 //   const mods = await game.table('Mods', ['Id', 'Level'])   // rows with _index
 //   const text = await game.text('data/statdescriptions/stat_descriptions.csd')
@@ -18,15 +21,11 @@ import { fileURLToPath } from 'node:url'
 import { FileLoader, toCdnUrl } from 'pathofexile-dat/bundles.js'
 import { readDatFile, readColumn, getHeaderLength } from 'pathofexile-dat/dat.js'
 import { SCHEMA_URL, SCHEMA_VERSION, ValidFor } from 'pathofexile-dat-schema'
+import { livePatchVersion, steamSource, versionGame, wantsSteam } from './source.mjs'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const CACHE = path.join(REPO, '.game-data-cache')
 
-// Where each game's current patch number is published.
-const VERSION_URL = {
-  poe1: 'https://raw.githubusercontent.com/poe-tool-dev/latest-patch-version/main/latest.txt',
-  poe2: 'https://repoe-fork.github.io/poe2/version.txt'
-}
 // English tables: PoE 2 keeps its data under Data/Balance.
 const DATA_DIR = { poe1: 'Data', poe2: 'Data/Balance' }
 
@@ -126,21 +125,29 @@ function headersOf (spec, datFile) {
 
 /**
  * @param {'poe1' | 'poe2'} game
- * @param {{ steam?: string, version?: string }} [opts] steam: read a local
- *   install instead of the patch servers. version: a patch number to pin.
+ * @param {{ steam?: string | true, version?: string }} [opts] steam: read a
+ *   local install instead of the patch servers (true: find it); without it,
+ *   GAME_DATA_SOURCE=steam does the same. version: a patch number to pin.
  */
 export async function openGame (game, opts = {}) {
   if (!DATA_DIR[game]) throw new Error(`unknown game ${game}`)
   let version = opts.version
   let base
-  if (opts.steam) {
-    base = steamLoader(opts.steam)
-    version ??= 'steam'
+  let source = 'cdn'
+  let steamDir
+  const steam = wantsSteam(opts)
+  const cacheDir = (v) => path.join(CACHE, game, v)
+  if (steam) {
+    const s = await steamSource(game, { dir: steam.dir, cacheDir, cdnUrl: toCdnUrl, version })
+    base = steamLoader(s.dir)
+    version = s.version
+    source = 'steam'
+    steamDir = s.dir
+    console.warn(`${game}: reading the Steam install ${s.dir} (patch ${version})`)
   } else {
-    version ??= await fetchText(VERSION_URL[game])
-    // PoE 1 patches start with 3; anything else is PoE 2's server.
-    if ((game === 'poe1') !== version.startsWith('3.')) throw new Error(`${game}: patch ${version} is the other game's`)
-    const dir = path.join(CACHE, game, version)
+    version ??= await livePatchVersion(game)
+    if (versionGame(version) !== game) throw new Error(`${game}: patch ${version} is the other game's`)
+    const dir = cacheDir(version)
     await fs.mkdir(dir, { recursive: true })
     base = cdnLoader(dir, version)
   }
@@ -148,9 +155,18 @@ export async function openGame (game, opts = {}) {
   const schema = await loadSchema()
   const validFor = game === 'poe2' ? ValidFor.PoE2 : ValidFor.PoE1
 
+  // A PoE 1 install handed to a PoE 2 build (or back) has no tables where this game keeps them.
+  if (steam && !(await loader.tryGetFileContents(`${DATA_DIR[game]}/Stats.datc64`))) throw new Error(`${game}: ${steamDir} has no ${DATA_DIR[game]}/Stats.datc64: is it the other game's install?`)
+
   return {
     game,
     version,
+    /** 'cdn' or 'steam'. */
+    source,
+    /** The Steam install folder, when source is 'steam'. */
+    steamDir,
+    /** The underlying bundle reader (its index lists every bundle and file). */
+    loader,
     /** Raw bytes of a game file, such as "data/statdescriptions/stat_descriptions.csd". */
     file: (p) => loader.getFileContents(p),
     /** A text file (UTF-16 or UTF-8, with or without a byte order mark), with \n line ends. */
