@@ -93,7 +93,7 @@
           <div v-if="regex.missing.length" class="w-warn text-xs">No unique text found for: {{ regex.missing.join(', ') }}</div>
 
           <template v-if="naming">
-            <form :class="$style.savebox" @submit.prevent="confirmSave">
+            <form :class="$style.savebox" data-layout-ok="the name box wraps its buttons to a second line on a narrow pane (flex-wrap)" @submit.prevent="confirmSave">
               <span class="text-xs w-accent">{{ existingName ? 'Rename' : target ? 'Overwrite' : 'Save as' }}</span>
               <WField ref="nameField" v-model="saveName" :clear-on-esc="false" :class="$style.saveName" label="Name in the Regex library" />
               <button v-if="!existingName && saves.length" type="button" :class="$style.pickBtn" class="w-focusable"
