@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-02T15:30:50.889Z'
     comment: Created ticket.
+    id: a-2026-12-02t15-30-50-889z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T15:36:51.822Z'
+    comment: Updated implementation link.
+    id: a-2026-12-02t15-36-51-822z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1391'
 ---
 > **TL;DR** Beasts poe.ninja prices get the quick card (price + Blood Altar), others open the trade window; the card hid its Price check button unless the price looked doubtful, so players thought beasts only had a "recipe scorecard" (Discord, Jacket). Built option A: the Price check · Space bar always shows on a beast card.
 
