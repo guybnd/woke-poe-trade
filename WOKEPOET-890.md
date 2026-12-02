@@ -32,6 +32,17 @@ history:
       left to hand-kept lines. Left: items.ndjson, client_strings,
       ru/ko/cmn-Hant stats.
     id: a-2026-12-02t14-03-51-174z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T14:59:04.614Z'
+    comment: >-
+      Part 2 merged: PR 1389 (f9af304), renderer/scripts/refresh-poe1-items.mjs.
+      items.ndjson additions now come from game tables + trade lists. Gem max
+      level comes from the experience tables: 825 of 826 gems agree;
+      Convocation's table is wrong (game is lvl 1). Replay of 3.29 → 3.30: 220
+      of 225 found, 0 extras, 5 reported for hand lines. Left: client strings,
+      ru/ko/cmn-Hant stats.
+    id: a-2026-12-02t14-59-04-614z
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
