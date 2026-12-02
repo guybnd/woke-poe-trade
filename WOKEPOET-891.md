@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-891
 title: 'Tooltip, bestiary and map-bonus data from game tables'
-status: Todo
+status: Done
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - data
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -61,7 +61,34 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-02T16:58:54.161Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-02T19:26:31.981Z'
+    comment: Updated implementation link.
+    id: a-2026-12-02t19-26-31-981z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1397 (merged, 59c3f4c): essences, base extras, pantheon,
+      corpses, Blood Altar recipes and map bonuses now come from the game files.
+      With PRs 1392/1394, all of this ticket is done except Vestigial, which
+      can't be: unique mods aren't in the client files (892 spike).
+    date: '2026-12-02T19:26:36.140Z'
+    completionComment: true
+    id: c-2026-12-02t19-26-36-140z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-02T19:26:36.140Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-02T19:26:38.067Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1397'
+reviewState: null
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
