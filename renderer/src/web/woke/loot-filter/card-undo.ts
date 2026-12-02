@@ -56,6 +56,19 @@ export function useCardUndo (store: LootFilterStore, item: () => unknown) {
   }
   const stop = watch(() => store.timeline.value, check, { flush: 'sync' })
   onScopeDispose(stop)
+  // A change put back before the editor's step settled (a bias dragged, then
+  // reset): the next change, made within that half second, would be gathered
+  // into the same step, so the two never cancel out and the card counted
+  // changes that aren't there. Back where an earlier change started, that
+  // step is taken now.
+  const stopBack = watch(() => store.settingsRev.value, () => {
+    if (!seen || !done.value.length) return
+    const nowKey = key(store.settingsNow())
+    if (nowKey === seenKey || !done.value.some(m => m.beforeKey === nowKey)) return
+    store.settleSteps()
+    check()
+  })
+  onScopeDispose(stopBack)
 
   function move (from: typeof done, to: typeof done, back: boolean) {
     // A change still being gathered (a key pressed straight after it) is

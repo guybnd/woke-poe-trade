@@ -19,11 +19,14 @@ function fakeStore (items: Record<string, object> = {}) {
   let settled = copy(cur)
   const settle = () => { timeline.value = observe(timeline.value, settled, cur, 'step'); settled = copy(cur) }
   let pending = false
+  // Every change, settled or still gathered, as the real store counts them.
+  const settingsRev = ref(0)
   const store = {
     timeline,
+    settingsRev,
     settleSteps: () => { if (pending) { pending = false; settle() } },
     settingsNow: () => copy(cur),
-    restoreSettings: (s: Settings) => { cur = copy(s); settle() },
+    restoreSettings: (s: Settings) => { cur = copy(s); settingsRev.value++; settle() },
     describeChange: () => 'a change'
   } as unknown as LootFilterStore
   const set = (name: string, e?: object, wait = false) => {
@@ -32,6 +35,7 @@ function fakeStore (items: Record<string, object> = {}) {
     if (e) rest[name] = e as never
     next.presets.currency.items = rest
     cur = next
+    settingsRev.value++
     if (wait) pending = true
     else settle()
   }
@@ -91,6 +95,37 @@ describe('Alt+F card Undo', () => {
     u.undo()
     expect(f.now().presets.currency.items.X).toBeUndefined()
     expect(u.canUndo.value).toBe(false)
+    scope.stop()
+  })
+
+  // CI on a slow runner (2026-12-02): a bias reset and a typed price within
+  // the editor's half second of gathering made one step, so the reset never
+  // cancelled the bias and the card read "Unsaved · 3 changes" for one.
+  it('a change put back just before the next one still cancels out', async () => {
+    const f = fakeStore()
+    const scope = effectScope()
+    const u = scope.run(() => useCardUndo(f.store, () => 'chaos'))!
+    f.set('Chaos Orb', { mult: 3 })
+    await nextTick()
+    expect(u.steps.value).toHaveLength(1)
+    // The reset, still being gathered when the next change comes.
+    f.set('Chaos Orb', undefined, true)
+    await nextTick()
+    f.set('Chaos Orb', { price: 500 }, true)
+    f.store.settleSteps()
+    await nextTick()
+    expect(u.steps.value).toHaveLength(1)
+    f.set('Chaos Orb', undefined, true)
+    await nextTick()
+    f.set('Chaos Orb', { step: 0 }, true)
+    f.store.settleSteps()
+    await nextTick()
+    expect(u.steps.value).toHaveLength(1)
+    // Undo takes back just the Always hide, to how it was before the card.
+    u.undo()
+    expect(f.now().presets.currency.items['Chaos Orb']).toBeUndefined()
+    expect(u.canUndo.value).toBe(false)
+    expect(f.now().locks).toEqual(['x'])
     scope.stop()
   })
 
