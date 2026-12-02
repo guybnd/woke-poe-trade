@@ -64,6 +64,14 @@ history:
       adds gem numbers by level and recommended supports to PoE 2 gem cards
       (gem-levels.json is now a poe2-refresh step).
     id: a-2026-12-01t16-01-44-341z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T01:06:53.133Z'
+    comment: >-
+      Guy picked all A on https://claude.ai/artifact/QSLpv6FYiuE1xrJtJDNX6H.
+      That matches what is live, so nothing switches. For launch-day prices
+      (Later): after 1.0 on 11 Dec, check what poe.ninja PoE 2 is missing.
+    id: a-2026-12-02t01-06-53-133z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1361'
 needsAction: null
 reviewState: null
