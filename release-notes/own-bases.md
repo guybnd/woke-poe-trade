@@ -1,0 +1,1 @@
+- Currency, fragment, card, tattoo and base item tooltips are now read from Path of Exile's own game files (3.30). Reliquary keys, invitations, Echoes, the Forbidden Tome and more now have their text, and tattoos and cards show this league's wording.
