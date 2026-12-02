@@ -64,6 +64,8 @@ test('PoE 2 price card: an exchange currency shows its pairs and the flip', asyn
   const pairs = block.getByTestId('instant-ninja-pair')
   await expect(pairs).toHaveText(['10 ex each', '33 per div', '1.3 c eachthin'])
   await expect(block.getByTestId('instant-ninja-flip')).toHaveText('Flip +20%: buy with ex, sell for div')
+  // Not a beast and poe.ninja's price is sure: no Price check button (the beast-only button stays PoE 1).
+  await expect(card.getByTestId('instant-ninja-live')).toHaveCount(0)
   await overlay.snap('poe2 instant card exchange pairs')
 })
 

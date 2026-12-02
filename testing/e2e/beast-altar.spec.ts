@@ -17,6 +17,10 @@ test('captured beast: the instant card lists its Blood Altar recipes', async ({ 
   await expect(rows.nth(1)).toContainText('Fenumal Scorpion')
   await expect(rows.nth(1)).toContainText('22')
   await expect(altar).not.toContainText('any rare')
+  // The way to live trade offers shows on every beast card, not only when poe.ninja's
+  // price is in doubt: the recipe list read as the whole check (Discord, 2026-12-02).
+  await expect(card.getByTestId('instant-ninja-live')).toBeVisible()
+  await expect(card.getByTestId('instant-ninja-live')).toContainText('Price check')
   await overlay.snap('craicic vassal instant card with recipes')
   // Another beast's name price checks it.
   await rows.nth(1).getByRole('button', { name: 'Fenumal Scorpion' }).click()
@@ -35,4 +39,24 @@ test('captured beast: the full price check shows the recipes beside the window',
   const altar = overlay.page.getByTestId('beast-altar')
   await expect(altar).toContainText('Corrupt a map twice')
   await overlay.snap('craicic vassal window with recipes')
+})
+
+test('captured beast: Space on the card opens the trade window, the recipes still beside it', async ({ overlay, fakeApp }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/beast-craicic-vassal.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('instant-ninja-live')).toBeVisible()
+  expect(fakeApp.requests.some(r => r.url.includes('/api/trade/search/'))).toBe(false)
+  await overlay.page.keyboard.press('Space')
+  await expect(card).toHaveCount(0)
+  await expect(overlay.page.locator('#price-window')).toBeVisible()
+  await expect(overlay.page.getByTestId('beast-altar')).toContainText('Corrupt a map twice')
+})
+
+test('captured beast poe.ninja has no price for: the trade window opens at once', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/beast-fenumal-plagued-arachnid.txt')
+  await expect(overlay.page.locator('#price-window')).toBeVisible()
+  await expect(overlay.page.getByTestId('instant-ninja-card')).toHaveCount(0)
+  await expect(overlay.page.getByTestId('beast-altar')).toContainText('Imprint of a Rare Talisman')
 })

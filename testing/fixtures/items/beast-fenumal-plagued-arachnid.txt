@@ -1,0 +1,12 @@
+Item Class: Stackable Currency
+Rarity: Rare
+Venomweaver the Creeping
+Fenumal Plagued Arachnid
+--------
+Genus: Spiders
+Group: Arachnids
+Family: The Sands
+--------
+Item Level: 83
+--------
+Right-click to add this to your bestiary.
