@@ -43,9 +43,9 @@
       <section v-if="isCard" :class="$style.block"><CardDrops :name="item.info.refName" compact /></section>
       <!-- Live offers only add something when poe.ninja's price is in doubt (Guy, 2026-11-25:
            "not sure price check actually even matters"). Space and the hotkey again always work.
-           A beast or divination card always shows it (Guy's picks A and B, 2026-12-02): its own
-           panel (Blood Altar, set and drops) read as the whole check, so the way to trade is shown. -->
-      <button v-if="doubt || !info || isBeast || isCard" type="button" :class="$style.pc" data-testid="instant-ninja-live" :title="liveTitle" @click="$emit('live')">
+           A beast always shows it: its Blood Altar list beside the card read as the whole check,
+           and beasts poe.ninja doesn't price open the trade window, so the way there is shown. -->
+      <button v-if="doubt || !info || isBeast" type="button" :class="$style.pc" data-testid="instant-ninja-live" :title="liveTitle" @click="$emit('live')">
         Price check<w-kbd keys="Space" :class="$style.kbd" /><span :class="$style.slash">/</span><svg :class="$style.lmb" viewBox="0 0 12 16" width="11" height="15" aria-label="left click"><rect x="0.75" y="0.75" width="10.5" height="14.5" rx="5.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 0.75 V6.5 H0.75 V6 A5.25 5.25 0 0 1 6 0.75 Z" fill="currentColor" /></svg>
       </button>
     </div>
