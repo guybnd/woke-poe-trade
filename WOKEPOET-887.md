@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-887
 title: PoE 2 mod tiers from the game files
-status: In Progress
+status: Todo
 priority: None
 effort: L
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - data
   - poe2
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -32,11 +32,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-02T16:36:37.801Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-02T17:07:54.199Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-02t17-07-54-199z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-02T17:07:54.202Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-02T16:36:37.801Z'
-  expiresAt: '2026-12-02T17:06:37.801Z'
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
