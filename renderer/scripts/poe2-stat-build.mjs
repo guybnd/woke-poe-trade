@@ -1,0 +1,397 @@
+// Builds PoE 2's stats.ndjson (public/data/poe2/en) from two sources we can
+// read on any day, with no other tool's release in between:
+//
+// - the game's stat descriptions, as RePoE exports them
+//   (https://repoe-fork.github.io/poe2/stat_translations/<file>.json)
+// - the trade site's stat list (api/trade2/data/stats)
+//
+// A trade stat id's number is the game's hash of the stat ids it reads
+// (statHash), which is how the two are joined. One line per trade text: its
+// ids by kind, the game's wordings as matchers (with the negated and fixed
+// value ones), the game's stat id and whether higher is better.
+//
+// Pure functions only; build-poe2-item-data.mjs reads the sources and writes.
+
+// ---- the game's stat hash ---------------------------------------------------
+
+/** MurmurHash2, 32 bit. */
+export function murmur2 (bytes, seed) {
+  const m = 0x5bd1e995
+  let len = bytes.length
+  let h = (seed ^ len) >>> 0
+  let i = 0
+  while (len >= 4) {
+    let k = bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24)
+    k = Math.imul(k, m)
+    k ^= k >>> 24
+    k = Math.imul(k, m)
+    h = Math.imul(h, m) ^ k
+    i += 4
+    len -= 4
+  }
+  switch (len) {
+    case 3: h ^= bytes[i + 2] << 16 // falls through
+    case 2: h ^= bytes[i + 1] << 8 // falls through
+    case 1: h ^= bytes[i]; h = Math.imul(h, m)
+  }
+  h ^= h >>> 13
+  h = Math.imul(h, m)
+  h ^= h >>> 15
+  return h >>> 0
+}
+
+/** The number in a trade stat id ("explicit.stat_<n>") for a description's stat ids. */
+export function statHash (ids) {
+  const parts = ids.map(id => murmur2(Buffer.from(id, 'utf8'), 0xC58F1A7B))
+  const buf = Buffer.alloc(parts.length * 4)
+  parts.forEach((p, i) => buf.writeUInt32LE(p, i * 4))
+  return murmur2(buf, 0x02312233)
+}
+
+// ---- stats that need a rule of their own (by hash) --------------------------
+
+const H = {
+  REDUCED_ATTRIBUTE_REQUIREMENTS: 3639275092,
+  SANCTUM_REDUCED_GOLD_MERCHANT_COST: 3096446459,
+  REDUCED_CHARGES_PER_USE: 388617051,
+  FLASK_CHARGES_USED: 644456512,
+  CHARM_CHARGES_USED: 1570770415,
+  SLOWING_POTENCY_ON_YOU: 924253255,
+  BLEED_WHEN_YOU_ARE_HIT: 3423694372,
+  BLEED_WHEN_YOU_ARE_HIT_BY_ATTACK: 2155467472,
+  DAMAGE_TAKEN_WHEN_NOT_HIT_RECENTLY: 67637087,
+  IGNITE_EFFECT_ON_YOU: 1269971728,
+  RITUAL_TABLET_REROLL_COST: 2282052746,
+  RECOVERY_APPLIED_INSTANTLY: 2503377690,
+  FEWER_ENEMIES_SURROUNDED: 2267564181,
+  SKILL_COOLDOWN_SECONDS: 396200591,
+  MOVEMENT_SPEED_PENALTY: 2590797182,
+  TAKE_PERCENT_BLOCKED_DAMAGE: 2905515354,
+  INCREASED_DAMAGE_TAKEN: 3691641145,
+  BLEED_DURATION_ON_YOU: 1692879867,
+  CURSE_DURATION_ON_YOU: 2920970371,
+  MONSTER_EFFECTIVENESS: 2065500219,
+  LIFE_REGENERATION_PERCENT: 836936635,
+  DAMAGE_AS_LIFE_RECOUP_DURING_EFFECT: 3598623697,
+  DAMAGE_AS_MANA_RECOUP: 472520716,
+  DAMAGE_AS_LIFE_RECOUP: 1444556985,
+  ABYSSAL_WASTING_TO_COLD_RES: 3979226081,
+  ABYSSAL_WASTING_TO_FIRE_RES: 2991563371,
+  ABYSSAL_WASTING_TO_LIGHTNING_RES: 1726353460,
+  CHILL_ON_YOU: 1478653032,
+  SHOCK_ON_YOU: 3801067695,
+  RITUAL_TABLET_DEFER_COST: 1345835998,
+  FASTER_CURSE_ACTIVATION: 1104825894,
+  // Stats the trade site splits into one id per value ("explicit.stat_<n>|2").
+  JEWEL_RADIUS_CHANGE: 3891355829,
+  JEWEL_RING_RADIUS: 3642528642,
+  ALLOCATES_NOTABLE: 2954116742,
+  UNIQUE_JEWEL_PLUS_LEVEL: 448592698,
+  DISCONNECTED_PASSIVES_AROUND_KEYSTONE: 2422708892,
+  TIME_LOST_HISTORIC_JEWEL: 3418580811
+}
+export const HASH = H
+
+/** Lower is better (-1), or neither (0). Everything else: higher is better. */
+export const BETTER = new Map([
+  [H.REDUCED_ATTRIBUTE_REQUIREMENTS, -1], [H.SANCTUM_REDUCED_GOLD_MERCHANT_COST, -1],
+  [H.REDUCED_CHARGES_PER_USE, -1], [H.SLOWING_POTENCY_ON_YOU, -1], [H.BLEED_WHEN_YOU_ARE_HIT, -1],
+  [H.BLEED_WHEN_YOU_ARE_HIT_BY_ATTACK, -1], [H.DAMAGE_TAKEN_WHEN_NOT_HIT_RECENTLY, -1],
+  [H.FLASK_CHARGES_USED, -1], [H.CHARM_CHARGES_USED, -1], [H.IGNITE_EFFECT_ON_YOU, -1],
+  [H.JEWEL_RING_RADIUS, 0], [H.ALLOCATES_NOTABLE, 0], [H.TIME_LOST_HISTORIC_JEWEL, 0],
+  [H.RITUAL_TABLET_REROLL_COST, -1], [H.FEWER_ENEMIES_SURROUNDED, -1], [H.SKILL_COOLDOWN_SECONDS, -1],
+  [H.MOVEMENT_SPEED_PENALTY, -1], [H.TAKE_PERCENT_BLOCKED_DAMAGE, -1], [H.INCREASED_DAMAGE_TAKEN, -1],
+  [H.BLEED_DURATION_ON_YOU, -1], [H.CURSE_DURATION_ON_YOU, -1], [H.CHILL_ON_YOU, -1],
+  [H.SHOCK_ON_YOU, -1], [H.RITUAL_TABLET_DEFER_COST, -1]
+])
+// The trade site lists these by the wording where a positive number is better
+// ("#% reduced Charm Charges Used"), the opposite of the game's own.
+const TRADE_INVERTED = new Set([H.FLASK_CHARGES_USED, H.CHARM_CHARGES_USED, H.IGNITE_EFFECT_ON_YOU])
+const ALWAYS_POSITIVE = new Set([
+  H.MONSTER_EFFECTIVENESS, H.LIFE_REGENERATION_PERCENT, H.DAMAGE_AS_LIFE_RECOUP_DURING_EFFECT,
+  H.DAMAGE_AS_MANA_RECOUP, H.DAMAGE_AS_LIFE_RECOUP, H.ABYSSAL_WASTING_TO_COLD_RES,
+  H.ABYSSAL_WASTING_TO_FIRE_RES, H.ABYSSAL_WASTING_TO_LIGHTNING_RES
+])
+// The game marks the wrong wording of this one as the negated one.
+const NEGATE_FLIPPED = new Set([H.FASTER_CURSE_ACTIVATION])
+
+export const OPTION_STATS = {
+  [H.JEWEL_RADIUS_CHANGE]: { ref: 'Upgrades Radius to #', id: 'local_jewel_display_radius_change' },
+  [H.JEWEL_RING_RADIUS]: { ref: 'Only affects Passives in # Ring', id: 'local_jewel_variable_ring_radius_value' },
+  [H.ALLOCATES_NOTABLE]: { ref: 'Allocates #', id: 'mod_granted_passive_hash' },
+  [H.UNIQUE_JEWEL_PLUS_LEVEL]: { ref: '# to Level of all # Skills', id: 'unique_jewel_specific_skill_level_+_level' },
+  [H.DISCONNECTED_PASSIVES_AROUND_KEYSTONE]: { ref: 'Passives in Radius of # can be Allocated\nwithout being connected to your tree', id: 'local_unique_jewel_disconnected_passives_can_be_allocated_around_keystone_hash' },
+  [H.TIME_LOST_HISTORIC_JEWEL]: { ref: 'Remembrancing # songworthy deeds by the line of #\nPassives in radius are Conquered by the Kalguur', id: 'local_unique_jewel_alternate_tree_seed' }
+}
+
+// Kinds of trade id our data keys stats by; the site's "augment" is our "rune".
+export const MOD_TYPES = ['explicit', 'implicit', 'fractured', 'enchant', 'augment', 'desecrated', 'sanctum', 'skill', 'pseudo', 'crafted']
+export const kindOf = id => id.slice(0, id.indexOf('.'))
+const typeOf = id => kindOf(id) === 'rune' ? 'augment' : kindOf(id)
+
+// ---- the game's wordings ------------------------------------------------------
+
+/** "[Charges|Power Charge] Duration" -> "Power Charge Duration", "[Bleeding]" -> "Bleeding". */
+export function plainText (s) {
+  return s
+    .replace(/\[([^|\]]*)\|([^\]]*)\]/g, '$2')
+    .replace(/\[([^\]|]*)\]/g, '$1')
+}
+
+/** The game's value placeholder for one condition: "#", "1", "1|#", "#|-1", "!0", "10|19". */
+export function placeholderOf (c) {
+  if (!c) return '#'
+  const lo = c.min ?? null
+  const hi = c.max ?? null
+  if (c.negated) return `!${lo ?? hi ?? 0}`
+  if (lo === null && hi === null) return '#'
+  if (lo !== null && lo === hi) return String(lo)
+  return `${lo ?? '#'}|${hi ?? '#'}`
+}
+
+const VALUE_OF = { '!0': 0, '100|#': 100, '#|-100': -100, '2147483646|#': 2147483646, '101|#': 100, '#|1': 1, '99|100': 100, '10|19': 1, '10|#': 10, '15|24': 1, '99|#': 100, '5|#': 1 }
+
+function valueOf (placeholders, hash) {
+  if (!placeholders.length) return undefined
+  const p = placeholders[hash === H.TIME_LOST_HISTORIC_JEWEL ? 1 : 0]
+  if (p === undefined) return undefined
+  if (/^-?\d+$/.test(p)) return Number(p)
+  // current_energy_shield_%_as_elemental_damage_reduction, viper_strike_dual_wield_damage_+%_final
+  if (hash === 2342939473 || hash === 4267306471) return undefined
+  return VALUE_OF[p]
+}
+
+/**
+ * One RePoE translation entry ({ ids, English: [{ condition, format,
+ * index_handlers, string }] }) as our description: its hash, first stat id,
+ * whether higher is better, matchers and decimal places.
+ */
+export function describe (entry) {
+  const hash = statHash(entry.ids)
+  const out = { id: entry.ids[0], hash, better: BETTER.get(hash) ?? 1 }
+  let matchers = []
+  let dp
+  for (const v of entry.English ?? []) {
+    if (!v.string || /table_only/.test(v.string)) continue
+    const handlers = (v.index_handlers ?? []).flat().join(' ')
+    const placeholders = (v.condition ?? []).map(placeholderOf)
+    let string = plainText(v.string)
+      .replace(/\{(?:\d+)?(?::[^}]+)?\}/g, '#')
+      .replace(/%\d+%/g, '#')
+      .replace(/\\n/g, '\n')
+      .replace(/ \n/g, '\n')
+      .trim()
+    if (string.startsWith('+')) string = string.slice(1)
+    const m = { string }
+    const value = valueOf(placeholders, hash)
+    if (value !== undefined) {
+      // 100% "recovery applied instantly" is another trade stat (instant recovery).
+      if (hash === H.RECOVERY_APPLIED_INSTANTLY && value === 100) continue
+      m.value = value
+    }
+    let negate = /negate/.test(handlers) || undefined
+    if (NEGATE_FLIPPED.has(hash)) negate = negate ? undefined : true
+    const p = placeholders[hash === H.TIME_LOST_HISTORIC_JEWEL ? 1 : 0]
+    const override = placeholders.length && !ALWAYS_POSITIVE.has(hash) && p === '#|-1'
+    if (negate || override) m.negate = hash !== H.MONSTER_EFFECTIVENESS
+    if (dp === undefined && (/divide_by_one_hundred/.test(handlers) || (/per_minute_to_per_second/.test(handlers) && !string.includes('%')))) dp = true
+    matchers = matchers.filter(x => x.string !== string)
+    matchers.push(m)
+  }
+  out.matchers = matchers
+  if (dp) out.dp = true
+  return out
+}
+
+/**
+ * Every description, the way the join wants them: atlas and tablet first
+ * (their wordings win for map and tablet stats), then every file with one
+ * description per first stat id (the later file's).
+ * @param files [[name, entries]] in name order
+ */
+export function descriptions (files) {
+  const all = []
+  for (const [, entries] of files) for (const e of entries) all.push(describe(e))
+  const lastById = new Map()
+  all.forEach((d, i) => lastById.set(d.id, i))
+  const deduped = all.filter((d, i) => lastById.get(d.id) === i)
+  const first = files.filter(([n]) => /^(atlas|tablet)_stat_descriptions$/.test(n))
+    .flatMap(([, entries]) => entries.map(describe))
+  return [...first, ...deduped]
+}
+
+// ---- the join -----------------------------------------------------------------
+
+const refOf = text => text.replace(/ \(.*\)/s, '')
+const tradeText = text => text.replace(/\+#%/g, '#%')
+const matcherKey = m => JSON.stringify(Object.entries(m).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+function uniqMatchers (list) {
+  const out = new Map()
+  for (const m of list) out.set(matcherKey(m), m)
+  return [...out.values()]
+}
+
+function sortMatchers (list) {
+  const group = m => (!('negate' in m) && !('value' in m)) ? 0 : 'negate' in m ? 1 : 2
+  return list.map((m, i) => [m, i]).sort(([a, i], [b, j]) => (group(a) - group(b)) || (a.string.length - b.string.length) || (i - j)).map(([m]) => m)
+}
+
+/** Python's sort order for refs (by code point). */
+export const byRef = (a, b) => a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0
+
+/**
+ * The stats.ndjson lines.
+ * @param tradeStats [[id, text]] from the trade site, in its order
+ * @param descs descriptions(files)
+ * @param opts { areaStatIds: Set of game stat ids on map mods, factions: [name],
+ *   advanced: { [statId]: matchers } (advanced_mod_stat_descriptions) }
+ */
+export function buildStats (tradeStats, descs, opts = {}) {
+  // Last text per id wins, like a dict.
+  const byId = new Map()
+  for (const [id, text] of tradeStats) {
+    byId.delete(id)
+    byId.set(id, tradeText(text))
+  }
+  const rows = [...byId].map(([id, text]) => ({ id, text, ref: refOf(text), type: typeOf(id) }))
+  const localLookup = new Map(rows.map(r => [r.ref, r.text]))
+
+  // Stats without a value: grouped by ref.
+  const byDesc = new Map()
+  for (const d of descs) {
+    if (!byDesc.has(d.hash)) byDesc.set(d.hash, [])
+    byDesc.get(d.hash).push(d)
+  }
+  const groups = new Map()
+  for (const r of rows) {
+    if (r.id.includes('|')) continue
+    let g = groups.get(r.ref)
+    if (!g) groups.set(r.ref, g = { ref: r.ref, ids: {} })
+    ;(g.ids[r.type] ??= []).push(r.id)
+  }
+  let stats = []
+  for (const g of groups.values()) {
+    const hashes = [...new Set(Object.values(g.ids).flat().map(id => id.split('_').pop()).filter(n => /^\d+$/.test(n)).map(Number))].sort((a, b) => a - b)
+    const ids = {}
+    for (const t of MOD_TYPES) if (g.ids[t]) ids[t === 'augment' ? 'rune' : t] = [...g.ids[t]].sort()
+    const matched = hashes.flatMap(h => byDesc.get(h) ?? [])
+    const head = matched[0]
+    const row = { ref: g.ref, hash: matched.length ? hashes : [], trade: { ids }, matchers: uniqMatchers(matched.flatMap(d => d.matchers)) }
+    // A stat no description matched still reads as its trade text (below).
+    row.hash = hashes
+    if (head) {
+      row.id = head.id
+      row.better = head.better
+      if (head.dp) row.dp = true
+    }
+    stats.push(row)
+  }
+
+  stats = dedupeMatchers(stats)
+
+  // Timeless jewel lines ("Small Passive Skills in Radius also grant ...") read
+  // by their trade wording only.
+  for (const s of stats) {
+    if (/^(Small|Notable)/.test(s.ref) && localLookup.has(s.ref)) s.matchers = [{ string: localLookup.get(s.ref) }]
+  }
+
+  stats.push(...optionStats(rows, opts))
+
+  for (const s of stats) {
+    if (opts.areaStatIds?.has(s.id)) s.fromAreaMods = true
+    if (s.hash?.length && TRADE_INVERTED.has(s.hash[0])) s.trade.inverted = true
+  }
+
+  // No description: the trade text is the wording (a pseudo's with a trailing space).
+  const fill = new Map()
+  for (const r of rows) fill.set(r.ref, [{ string: r.type === 'pseudo' ? r.text + ' ' : r.text }])
+  for (const s of stats) if (!s.matchers.length && fill.has(s.ref)) s.matchers = fill.get(s.ref)
+
+  for (const name of opts.factions ?? []) {
+    stats.push({ ref: `Has Logbook Faction: ${name}`, better: 0, matchers: [{ string: name }], trade: { ids: {} }, id: name.toLowerCase().replace(/ /g, '_') })
+  }
+
+  return stats.sort(byRef).map(s => {
+    const out = { ref: s.ref }
+    if (s.dp) out.dp = s.dp
+    out.better = s.better ?? 1
+    out.matchers = sortMatchers(s.matchers)
+    out.trade = s.trade
+    if (s.fromAreaMods) out.fromAreaMods = true
+    if (s.id !== undefined) out.id = s.id
+    return out
+  })
+}
+
+/** Stats sharing a wording become one stat (every id on it). */
+function dedupeMatchers (stats) {
+  // Union-find over refs that share any matcher.
+  const parent = stats.map((_, i) => i)
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]))
+  const owner = new Map()
+  stats.forEach((s, i) => {
+    for (const m of s.matchers) {
+      const k = matcherKey(m)
+      if (owner.has(k)) parent[find(i)] = find(owner.get(k))
+      else owner.set(k, i)
+    }
+  })
+  const sets = new Map()
+  stats.forEach((s, i) => {
+    const r = find(i)
+    if (!sets.has(r)) sets.set(r, [])
+    sets.get(r).push(s)
+  })
+  const out = []
+  for (const set of sets.values()) {
+    if (set.length === 1) { out.push(set[0]); continue }
+    // The first by game stat id names the merged stat, like the old data did.
+    const sorted = [...set].sort((a, b) => (a.id ?? '￿') < (b.id ?? '￿') ? -1 : (a.id ?? '￿') > (b.id ?? '￿') ? 1 : 0)
+    const head = sorted[0]
+    const ids = {}
+    for (const s of sorted) for (const [k, v] of Object.entries(s.trade.ids)) (ids[k] ??= []).push(...v)
+    out.push({ ...head, hash: [...new Set(sorted.flatMap(s => s.hash))], matchers: uniqMatchers(sorted.flatMap(s => s.matchers)), trade: { ids } })
+  }
+  return out
+}
+
+/** Stats the trade site lists one id per value of. */
+function optionStats (rows, opts) {
+  const byHash = new Map()
+  for (const r of rows) {
+    if (!r.id.includes('|')) continue
+    const [base, value] = r.id.split('|')
+    const hash = Number(base.split('_').pop())
+    if (!OPTION_STATS[hash]) continue
+    if (!byHash.has(hash)) byHash.set(hash, [])
+    byHash.get(hash).push({ ...r, base, value: Number(value) })
+  }
+  const out = []
+  for (const [hash, list] of byHash) {
+    const def = OPTION_STATS[hash]
+    if (hash === H.TIME_LOST_HISTORIC_JEWEL) {
+      const adv = opts.advanced?.local_unique_jewel_alternate_tree_version
+      const max = Math.max(...list.map(r => r.value))
+      if (adv && adv.length === max) {
+        for (const r of list) {
+          out.push({ ref: r.ref.split('\n')[0], id: def.id, hash: [hash], better: BETTER.get(hash), matchers: [{ string: adv[r.value - 1].string.replace(/\([^)]*\)/g, ''), advanced: adv[r.value - 1].string }], trade: { ids: { explicit: [`explicit.stat_${hash}|${r.value}`] } } })
+        }
+        continue
+      }
+    }
+    const ids = {}
+    const matchers = []
+    const seen = new Set()
+    for (const r of list) {
+      ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
+      const m = { string: r.text, value: r.value }
+      if (hash === H.ALLOCATES_NOTABLE && opts.oils?.has(r.value)) m.oils = opts.oils.get(r.value)
+      if (hash === H.UNIQUE_JEWEL_PLUS_LEVEL) m.string = m.string.replace(/\+/g, '')
+      const k = JSON.stringify(m)
+      if (!seen.has(k)) { seen.add(k); matchers.push(m) }
+    }
+    matchers.sort((a, b) => a.value - b.value)
+    out.push({ ref: def.ref, id: def.id, hash: [hash], better: BETTER.get(hash) ?? 1, matchers, trade: { ids: Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, [...v]])), option: true } })
+  }
+  return out
+}
