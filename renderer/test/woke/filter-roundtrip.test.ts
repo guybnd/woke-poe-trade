@@ -85,7 +85,7 @@ describe('loot filter round trip, PoE 1', () => {
   it('keeps a byte order mark and Windows line ends', () => {
     const text = '﻿' + POE1[0].text.replace(/\r?\n/g, '\r\n')
     checkFilter(text)
-    expect(parseFilter(text).eol).toBe('\r\n')
+    expect([parseFilter(text).eol, parseFilter(text).bom]).toEqual(['\r\n', true])
   })
 
   it('real item copies land on the same rule after a rewrite', async () => {
@@ -96,12 +96,17 @@ describe('loot filter round trip, PoE 1', () => {
       const text = gz(`filters/neversink/${level}.filter.gz`)
       const before = parseFilter(text)
       const after = parseFilter(serializeFilter(rewrite(parseFilter(text))))
+      let ruled = 0
       for (const file of files) {
         const copy = fixture(`items/${file}`)
         const res = parseClipboard(copy)
         const facts = { ...itemFacts(copy, res.isOk() ? res.value : null), areaLevel: 83 }
-        expect(outcome(matchItem(after, facts)), `${level} ${file}`).toEqual(outcome(matchItem(before, facts)))
+        const a = matchItem(before, facts)
+        if (a.final) ruled++
+        expect(outcome(matchItem(after, facts)), `${level} ${file}`).toEqual(outcome(a))
       }
+      // The check means something only if real items reach real rules.
+      expect(ruled).toBeGreaterThan(files.length / 2)
     }
   })
 })
@@ -150,7 +155,6 @@ describe('single rule lines, seeded random', () => {
     for (const f of [POE1[1], POE2[1]]) {
       for (const b of parseFilter(f.text).blocks) {
         for (const c of b.conditions) {
-          if (c.bare === false || c.values.some(v => /\s/.test(v))) continue
           const set = conds.get(c.key) ?? new Set()
           c.values.forEach(v => set.add(v))
           conds.set(c.key, set)
