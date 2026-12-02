@@ -1,12 +1,17 @@
-Path of Exile 2 item and stat data, from Exiled Exchange 2
-(https://github.com/Kvan7/Exiled-Exchange-2, MIT, commit a45979b, 2026-11-29),
-re-saved as compact JSON lines. English only. Loaded only when the overlay
+Path of Exile 2 item and stat data (en/items.ndjson, en/stats.ndjson,
+en/client_strings.js), built by our own scripts from the game's exports and the
+trade site's lists (WOKEPOET-885). English only. Loaded only when the overlay
 runs for PoE 2 (web/woke/game.ts). The .index.bin files are built from these
 (src/assets/make-index-files.mjs).
+Built from: RePoE (https://repoe-fork.github.io/poe2) and the trade site's lists, 2026-12-02.
 
-Refresh en/ with `node scripts/refresh-poe2-data.mjs` in renderer/ (Exiled
-Exchange 2's latest data, the client strings, this source line, then the
-trade site sync). mod-tiers.json (mod tiers from poe2db) is its own file:
+Rebuild en/ with `node scripts/refresh-poe2-data.mjs` in renderer/ (`--check`
+to compare without writing): stats from the game's stat descriptions joined to
+the trade site's stat ids (scripts/poe2-stat-build.mjs), items from the trade
+site's item list and the game's base items (scripts/poe2-item-build.mjs), the
+client strings, this source line, then the trade site sync. Item art, a
+unique's fixed stats and a few other fields no export carries are kept from the
+files being replaced. mod-tiers.json (mod tiers from poe2db) is its own file:
 rebuild it with `npm run poe2-mod-tiers`.
 
 passive-tree.json is PoE 2's passive tree and ascendancies, built from GGG's

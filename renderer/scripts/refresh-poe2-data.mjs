@@ -1,38 +1,61 @@
-// Refreshes PoE 2's item and stat data (public/data/poe2/en) from Exiled
-// Exchange 2 (https://github.com/Kvan7/Exiled-Exchange-2, MIT) in one go, so a
-// game patch (like 1.0 on Dec 11, WOKEPOET-736) is just a rerun:
+// Builds PoE 2's item and stat data (public/data/poe2/en) ourselves, from the
+// game's own exports and the trade site, so a game patch (1.0 on Dec 11,
+// WOKEPOET-736) is just a rerun and waits on no other tool (WOKEPOET-885):
 //
-//   node scripts/refresh-poe2-data.mjs [--repo <EE2 clone>] [--ref <git ref>] [--no-fetch]
+//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--repoe <dir>] [--no-trade-sync]
 //
-// 1. Fetches the EE2 clone (--repo, else $EE2_REPO, else E:/Git/woke/scratch/ee2/repo,
-//    else a fresh clone in the temp folder) and reads its English data at --ref
-//    (default origin/dev: EE2 lands data updates on dev weeks before master).
-// 2. Re-saves items.ndjson and stats.ndjson as compact JSON lines.
-// 3. Rebuilds client_strings.js (build-poe2-client-strings.mjs).
-// 4. Writes the EE2 commit and date into public/data/poe2/README.md.
-// 5. Prints what changed (items and stats added, dropped and changed) to review.
-// 6. Runs scripts/poe2-trade-sync.mjs apply (when present; skip with
-//    --no-trade-sync): the trade site's ids, stats and items EE2 lacks.
+// 1. Reads the game's stat descriptions, base items, item classes and runes
+//    from RePoE (https://repoe-fork.github.io/poe2/, rebuilt from the game's
+//    files after each patch), or from --repoe <dir> (a folder of the same files).
+// 2. Reads the trade site's stat, item and exchange lists (api/trade2/data),
+//    or with --offline the saved ones (testing/fixtures/poe2-trade2).
+// 3. Builds stats.ndjson (poe2-stat-build.mjs) and items.ndjson
+//    (poe2-item-build.mjs). A few things no export carries are kept from the
+//    files being replaced: item art, a unique's fixed stats, a notable's
+//    anointing emotions, which stats are waystone mods, Logbook factions and
+//    the shield skills a base grants.
+// 4. Rebuilds client_strings.js (build-poe2-client-strings.mjs, PoE 1's sheet
+//    plus our PoE 2 lines).
+// 5. Prints what changed (items and stats added, dropped and changed) to review,
+//    and stops before writing if a list lost more than a tenth of its lines.
+// 6. Runs scripts/poe2-trade-sync.mjs apply (skip with --no-trade-sync): ids,
+//    stats and items only the trade site lists yet.
 //
-// Stat groups whose strategy our reader doesn't know stop the refresh; EE2's
-// "filter" groups are split into plain stats (flattenStats).
+// --check builds and compares without writing anything.
 //
-// The .index.bin files rebuild on their own (vite plugin, test setup). Then run
-// `npx vitest run test/woke/poe2-` and read every new copy in testing/fixtures/poe2.
-// If EE2 lags a patch, poe2db.tw has the new bases and mods: add fixtures for them
-// and wait for EE2, rather than hand-editing the data (the next rerun would undo it).
+// Then `npx vitest run test/woke/poe2-` and read every new copy in
+// testing/fixtures/poe2 (test/woke/poe2-fixture-parse.test.ts holds every
+// fixture's reading: a change there is a change to review).
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { buildSheet } from './build-poe2-client-strings.mjs'
+import { buildStats, descriptions, describe } from './poe2-stat-build.mjs'
+import { buildItems } from './poe2-item-build.mjs'
 
-const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data')
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const DATA = path.join(HERE, '../public/data')
 const OUT = path.join(DATA, 'poe2/en')
-const EE2_URL = 'https://github.com/Kvan7/Exiled-Exchange-2.git'
-const EE2_DATA = 'renderer/public/data/en'
-const SOURCE_LINE = /\(https:\/\/github\.com\/Kvan7\/Exiled-Exchange-2, MIT, [^)]*\)/
+const ROOT = path.join(HERE, '../..')
+const REPOE = 'https://repoe-fork.github.io/poe2'
+const UA = { 'User-Agent': 'woke-poe-trade poe2 data build' }
+
+// The stat description files the item copy's lines come from (RePoE's
+// stat_translations/<name>.json). Variant files are the same lines for
+// another display and add nothing.
+export const STAT_FILES = [
+  'active_skill_gem_stat_descriptions', 'advanced_mod_stat_descriptions', 'atlas_stat_descriptions',
+  'character_panel_gamepad_stat_descriptions', 'character_panel_stat_descriptions', 'chest_stat_descriptions',
+  'endgame_map_stat_descriptions', 'expedition_relic_stat_descriptions', 'gem_stat_descriptions',
+  'heist_equipment_stat_descriptions', 'leaguestone_stat_descriptions', 'map_stat_descriptions',
+  'meta_gem_stat_descriptions', 'monster_stat_descriptions', 'passive_skill_aura_stat_descriptions',
+  'passive_skill_stat_descriptions', 'primordial_altar_stat_descriptions', 'sanctum_relic_stat_descriptions',
+  'sentinel_stat_descriptions', 'skill_stat_descriptions', 'stat_descriptions', 'tablet_stat_descriptions',
+  'utility_flask_buff_stat_descriptions'
+]
+const OTHER_FILES = ['base_items', 'item_classes', 'augments', 'mods']
 
 /** Compact JSON lines, one object per line, LF, trailing newline. */
 export function compactNdjson (text) {
@@ -48,37 +71,11 @@ export function compactNdjson (text) {
 
 // Stat group strategies our reader resolves (StatGroupResolver in
 // src/assets/data/interfaces.ts, _resolveTranslation in parser/stat-translations.ts).
+// The build writes plain stats only; the test holds the shipped file to this.
 export const KNOWN_STRATS = ['select', 'trivial-merge', 'percent-merge', 'flag-merge']
 
-/**
- * EE2's "filter" groups (Nov 2026: the keystones plus the jewel's random
- * keystone line) put stats in one group our reader can't resolve, so every
- * keystone line came out unread. Each of their stats reads fine on its own (it
- * was its own line before), so split them back out. Any other strategy we
- * don't know stops the refresh instead of shipping unread lines.
- */
-export function flattenStats (ndjson) {
-  const out = []
-  for (let line of ndjson.split('\n')) {
-    if (!line) continue
-    // EE2 writes "ids": null for lines the trade site can't search (a
-    // Logbook's faction, "Grants Skill: Parry"); every reader expects an object.
-    line = line.replace(/"ids":null/g, '"ids":{}')
-    const o = JSON.parse(line)
-    if (!('stats' in o)) { out.push(line); continue }
-    if (o.resolve.strat === 'filter') {
-      for (const s of o.stats) out.push(JSON.stringify(s))
-    } else if (KNOWN_STRATS.includes(o.resolve.strat)) {
-      out.push(line)
-    } else {
-      throw new Error(`stat group "${o.stats[0]?.ref}" uses strategy "${o.resolve.strat}", which our reader doesn't know: add it to flattenStats or the reader`)
-    }
-  }
-  return out.join('\n') + '\n'
-}
-
-const itemKey = (o) => `${o.namespace}:${o.name}`
-const statKeys = (o) => ('stats' in o ? o.stats : [o]).map(s => s.ref)
+export const itemKey = (o) => `${o.namespace}:${o.name}`
+export const statKeys = (o) => ('stats' in o ? o.stats : [o]).map(s => s.ref)
 
 /** What changed between two ndjson texts, by item name or stat ref. */
 export function diffData (oldText, newText, keysOf) {
@@ -100,26 +97,106 @@ export function diffData (oldText, newText, keysOf) {
   }
 }
 
-export function setSource (readme, commit, date) {
-  if (!SOURCE_LINE.test(readme)) throw new Error('README has no Exiled Exchange 2 source line to update')
-  return readme.replace(SOURCE_LINE, `(https://github.com/Kvan7/Exiled-Exchange-2, MIT, commit ${commit}, ${date})`)
+const SOURCE_LINE = /^Built from: .*$/m
+export function setSource (readme, line) {
+  if (!SOURCE_LINE.test(readme)) throw new Error('README has no "Built from:" line to update')
+  return readme.replace(SOURCE_LINE, `Built from: ${line}`)
 }
 
-function git (repo, ...args) {
-  return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 300_000 })
+/**
+ * What the files being replaced know that no export carries, for the build
+ * to keep (see the header).
+ */
+export function carryOver (prevStats, prevItems) {
+  const oils = new Map()
+  for (const s of prevStats) {
+    for (const m of s.matchers ?? []) if (m.oils && m.value != null) oils.set(m.value, m.oils)
+  }
+  return {
+    oils,
+    areaStatIds: new Set(prevStats.filter(s => s.fromAreaMods && s.id).map(s => s.id)),
+    factions: prevStats.filter(s => s.ref.startsWith('Has Logbook Faction: ')).map(s => s.ref.slice('Has Logbook Faction: '.length)),
+    grantedSkills: prevStats.filter(s => s.ref.startsWith('Grants Skill: ') && !Object.keys(s.trade?.ids ?? {}).length)
+      .map(s => ({ name: s.ref.slice('Grants Skill: '.length), id: s.id })),
+    prevItems
+  }
 }
 
-function findRepo (given) {
-  if (given && !fs.existsSync(path.join(given, '.git'))) throw new Error(`--repo ${given} is not a git clone`)
-  for (const dir of [given, process.env.EE2_REPO, 'E:/Git/woke/scratch/ee2/repo']) {
-    if (dir && fs.existsSync(path.join(dir, '.git'))) return dir
+/** Waystone and tablet mods' stats: every "Map..." prefix and suffix the game rolls on an area. */
+export function areaStatIds (mods, known) {
+  const out = new Set(known)
+  for (const [id, m] of Object.entries(mods)) {
+    if (!id.startsWith('Map') || m.domain !== 'area' || !['prefix', 'suffix'].includes(m.generation_type)) continue
+    for (const s of m.stats) out.add(s.id)
   }
-  const dir = path.join(os.tmpdir(), 'woke-ee2-repo')
-  if (!fs.existsSync(path.join(dir, '.git'))) {
-    console.log(`cloning Exiled Exchange 2 into ${dir}`)
-    execFileSync('git', ['clone', '--filter=blob:none', '--no-checkout', EE2_URL, dir], { stdio: 'inherit', timeout: 600_000 })
+  return out
+}
+
+/** Everything the build reads, built into the two files' lines. */
+export function buildAll (src) {
+  const files = STAT_FILES.filter(n => src.statFiles[n]).map(n => [n, src.statFiles[n]])
+  const descs = descriptions(files)
+  const advanced = {}
+  for (const e of src.statFiles.advanced_mod_stat_descriptions ?? []) advanced[e.ids[0]] = describe(e).matchers
+  const keep = src.carry
+  const stats = buildStats(src.trade.stats, descs, {
+    advanced,
+    oils: keep.oils,
+    areaStatIds: areaStatIds(src.mods, keep.areaStatIds),
+    factions: keep.factions,
+    grantedSkills: keep.grantedSkills
+  })
+  const items = buildItems({
+    tradeItems: src.trade.items,
+    tradeStatic: src.trade.static,
+    baseItems: src.baseItems,
+    itemClasses: src.itemClasses,
+    augments: src.augments,
+    stats,
+    prev: keep.prevItems
+  })
+  return { stats, items }
+}
+
+const readLines = text => text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
+const toNdjson = lines => lines.map(l => JSON.stringify(l)).join('\n') + '\n'
+
+async function readRepoe (dir) {
+  const cache = dir ?? path.join(os.tmpdir(), 'woke-repoe-poe2')
+  fs.mkdirSync(path.join(cache, 'stat_translations'), { recursive: true })
+  const get = async (rel) => {
+    const file = path.join(cache, rel + '.json')
+    if (dir) return JSON.parse(fs.readFileSync(file, 'utf8'))
+    const res = await fetch(`${REPOE}/${rel}.min.json`, { headers: UA, signal: AbortSignal.timeout(180_000) })
+    if (!res.ok) throw new Error(`RePoE ${rel}: HTTP ${res.status}`)
+    const text = await res.text()
+    const json = JSON.parse(text)
+    fs.writeFileSync(file, text)
+    return json
   }
-  return dir
+  const statFiles = {}
+  for (const n of STAT_FILES) {
+    try {
+      statFiles[n] = await get(`stat_translations/${n}`)
+    } catch (e) {
+      // A file the game dropped: its lines are in another one.
+      console.warn(`RePoE stat_translations/${n}: ${e.message}, skipped`)
+    }
+  }
+  if (!statFiles.stat_descriptions?.length) throw new Error('RePoE has no stat_descriptions: not building without it')
+  const [baseItems, itemClasses, augments, mods] = await Promise.all(OTHER_FILES.map(get))
+  return { statFiles, baseItems, itemClasses, augments, mods }
+}
+
+async function readTrade () {
+  const sync = await import('../../scripts/poe2-trade-sync.mjs')
+  if (process.argv.includes('--offline')) return sync.readSnapshot()
+  try {
+    return await sync.readLive()
+  } catch (e) {
+    console.warn(`trade site: ${e.message}; using the saved lists (testing/fixtures/poe2-trade2)`)
+    return sync.readSnapshot()
+  }
 }
 
 function arg (name) {
@@ -132,73 +209,51 @@ function list (label, keys) {
   console.log(`  ${label} (${keys.length}): ${keys.slice(0, 25).join(' | ')}${keys.length > 25 ? ' | …' : ''}`)
 }
 
-function main () {
-  const repo = findRepo(arg('--repo'))
-  const ref = arg('--ref') ?? 'origin/dev'
-  if (!process.argv.includes('--no-fetch')) {
-    // One at a time: a branch EE2 removes (dev after 1.0, say) mustn't stop the other.
-    for (const branch of ['master', 'dev']) {
-      try {
-        git(repo, 'fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`)
-      } catch {
-        console.warn(`could not fetch EE2's ${branch} branch`)
-      }
-    }
+async function main () {
+  const check = process.argv.includes('--check')
+  const before = {
+    stats: fs.readFileSync(path.join(OUT, 'stats.ndjson'), 'utf8'),
+    items: fs.readFileSync(path.join(OUT, 'items.ndjson'), 'utf8')
   }
-  const commit = git(repo, 'rev-parse', '--short=7', `${ref}^{commit}`).trim()
-  if (ref !== 'origin/master') {
-    try {
-      // By date, not ancestry: the clone may be shallow, and EE2 merges dev into master.
-      const lastData = (r) => Number(git(repo, 'log', '-1', '--format=%ct', r, '--', EE2_DATA).trim() || 0)
-      if (lastData('origin/master') > lastData(commit)) {
-        console.warn(`WARNING: EE2 master changed its data after ${ref} last did; consider --ref origin/master`)
-      }
-    } catch {}
-  }
-  const date = git(repo, 'log', '-1', '--format=%cs', commit).trim()
-  const show = (file) => git(repo, 'show', `${commit}:${EE2_DATA}/${file}`)
-  console.log(`Exiled Exchange 2 ${ref} = ${commit} (${date}), from ${repo}`)
+  const repoe = await readRepoe(arg('--repoe'))
+  const trade = await readTrade()
+  const { stats, items } = buildAll({ ...repoe, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
 
   // Build everything before writing anything, so a failure leaves the files as they were.
-  const files = [
-    ['items.ndjson', o => [itemKey(o)], compactNdjson(show('items.ndjson'))],
-    ['stats.ndjson', statKeys, flattenStats(compactNdjson(show('stats.ndjson')))]
-  ]
-  const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), show('client_strings.js'))
-  const readme = path.join(DATA, 'poe2/README.md')
-  const readmeText = setSource(fs.readFileSync(readme, 'utf8'), commit, date)
-
-  for (const [file, keysOf, after] of files) {
-    const target = path.join(OUT, file)
-    const before = fs.readFileSync(target, 'utf8')
-    const d = diffData(before, after, keysOf)
-    fs.writeFileSync(target, after)
-    console.log(`${file}: ${after.split('\n').length - 1} lines`)
+  const after = { stats: toNdjson(stats), items: toNdjson(items) }
+  let shrunk = false
+  for (const [file, keysOf] of [['stats', statKeys], ['items', itemKey]]) {
+    const d = diffData(before[file], after[file], o => [].concat(keysOf(o)))
+    const n = (t) => t.split('\n').length - 1
+    console.log(`${file}.ndjson: ${n(before[file])} -> ${n(after[file])} lines`)
     list('added', d.added)
     list('dropped', d.dropped)
     list('changed', d.changed)
+    if (n(after[file]) < n(before[file]) * 0.9) shrunk = true
   }
+  const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(path.join(OUT, 'client_strings.js'), 'utf8'))
+  if (check) return
+  if (shrunk) throw new Error('a list lost more than a tenth of its lines: not writing (read the dropped lines above)')
 
+  fs.writeFileSync(path.join(OUT, 'stats.ndjson'), after.stats)
+  fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
   fs.writeFileSync(path.join(OUT, 'client_strings.js'), sheet)
-  console.log('client_strings.js: rebuilt')
+  const readme = path.join(DATA, 'poe2/README.md')
+  const today = new Date().toISOString().slice(0, 10)
+  fs.writeFileSync(readme, setSource(fs.readFileSync(readme, 'utf8'), `RePoE (${REPOE}) and the trade site's lists, ${today}.`))
+  console.log('written: stats.ndjson, items.ndjson, client_strings.js, README.md')
 
-  fs.writeFileSync(readme, readmeText)
-  console.log('README.md: source set')
-
-  // Last: the trade site's ids, stats and items EE2 lacks (scripts/poe2-trade-sync.mjs).
   if (process.argv.includes('--no-trade-sync')) return
-  const sync = path.join(DATA, '../../../scripts/poe2-trade-sync.mjs')
-  if (!fs.existsSync(sync)) {
-    console.log('trade sync: scripts/poe2-trade-sync.mjs not found, skipped')
-    return
-  }
-  const run = (...args) => execFileSync(process.execPath, [sync, 'apply', ...args], { stdio: 'inherit', cwd: path.dirname(path.dirname(sync)), timeout: 300_000 })
+  const sync = path.join(ROOT, 'scripts/poe2-trade-sync.mjs')
+  const run = (...args) => execFileSync(process.execPath, [sync, 'apply', ...args], { stdio: 'inherit', cwd: ROOT, timeout: 300_000 })
   try {
-    run()
+    run(...(process.argv.includes('--offline') ? ['--offline'] : []))
   } catch {
     console.warn('trade sync: the live trade lists failed, using the saved ones (--offline)')
     run('--offline')
   }
 }
 
-if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) main()
+if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
+  main().catch(e => { console.error(e); process.exit(1) })
+}
