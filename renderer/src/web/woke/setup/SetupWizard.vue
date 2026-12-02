@@ -550,7 +550,7 @@ async function finish () {
 :global([data-woke-art]) .name { font-family: var(--w-label); color: #e3c48d; }
 :global([data-woke-art]) .stepBtn {
   position: relative; padding: 6px 10px 6px 30px; border-radius: 0;
-  font-family: Fontin, FrizQuadrataC, Georgia, serif; font-size: var(--w-fs-lg); color: #ab774c;
+  font-family: Fontin, Georgia, serif; font-size: var(--w-fs-lg); color: #ab774c;
 }
 :global([data-woke-art]) .stepBtn:hover { color: #e7d3a8; }
 :global([data-woke-art]) .on { background: none; color: #fff3d6; }

@@ -88,7 +88,7 @@ const labelStyle = computed(() => {
   display: inline-block;
   padding: 1px 7px;
   border: 1px solid transparent;
-  font-family: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  font-family: FontinSmallCaps, Georgia, serif;
   white-space: nowrap;
   /* A long name in a narrow column ends in "…" instead of being cut mid-letter. */
   min-width: 0;

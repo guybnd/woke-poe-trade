@@ -81,7 +81,7 @@
    * stay Inter with even-width digits. --w-head is Fontin small caps for titles,
    * --w-label the face of buttons, tabs, chips and group labels. Nothing goes
    * below --w-fs-xs. */
-  --w-head: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  --w-head: FontinSmallCaps, Georgia, serif;
   --w-head-track: 0.03em;
   --w-body: Inter, system-ui, sans-serif;
   --w-num: Inter, system-ui, sans-serif;
@@ -213,8 +213,8 @@
   --w-accent-fg: #1a120a;
   --w-accent-soft: rgba(200, 163, 90, 0.14);
   --w-head-track: 0.06em;
-  --w-body: Fontin, FrizQuadrataC, Georgia, serif;
-  --w-num: Fontin, FrizQuadrataC, Georgia, serif;
+  --w-body: Fontin, Georgia, serif;
+  --w-num: Fontin, Georgia, serif;
   --w-r-sm: 1px;
   --w-r-md: 1px;
   --w-row-h: calc(30px * var(--w-text-scale, 1));

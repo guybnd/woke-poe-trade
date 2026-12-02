@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node build/script.mjs",
     "build": "tsc --noEmit && node build/script.mjs --prod",
-    "package": "node build/fetch-ocr.mjs && electron-builder build",
+    "package": "node build/fetch-ocr.mjs && node build/notices.mjs && electron-builder build",
+    "notices": "node build/notices.mjs",
     "fetch-ocr": "node build/fetch-ocr.mjs",
     "ocr-bench": "esbuild ocr-bench/bench.ts --bundle --platform=node --outfile=dist/ocr-bench.js --log-level=warning && node dist/ocr-bench.js",
     "ocr-train-lines": "esbuild ocr-bench/train-lines.ts --bundle --platform=node --outfile=dist/ocr-train-lines.js --log-level=warning && node dist/ocr-train-lines.js"

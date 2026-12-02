@@ -5,6 +5,7 @@
       <p class="text-base">Woke PoE Trade</p>
       <p class="">{{ t('app.version', [version]) }}</p>
       <p class="text-gray-500">Built on <a class="border-b" href="https://github.com/SnosMe/awakened-poe-trade" target="_blank">Awakened PoE Trade</a> by SnosMe</p>
+      <p class="text-gray-500">Unofficial fan project, not affiliated with or endorsed by Grinding Gear Games</p>
       <div class="flex gap-2">
         <a class="border-b" href="https://github.com/guybnd/woke-poe-trade/releases" target="_blank">{{ t('app.release_notes') }}</a>
         <a class="border-b" href="#" @click.prevent="openReportDialog()">{{ t('app.report_bug') }}</a>

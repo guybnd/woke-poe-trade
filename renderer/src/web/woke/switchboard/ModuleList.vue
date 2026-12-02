@@ -139,7 +139,7 @@ function statusLine (m: ModuleDef) {
 :global([data-woke-art]) .switch:hover { filter: brightness(1.15); }
 :global([data-woke-art]) .switch::after { display: none; }
 :global([data-woke-art]) .row { border-bottom-color: rgba(61, 49, 33, 0.6); }
-:global([data-woke-art]) .name { font-family: Fontin, FrizQuadrataC, Georgia, serif; color: #e7d3a8; }
+:global([data-woke-art]) .name { font-family: Fontin, Georgia, serif; color: #e7d3a8; }
 :global([data-woke-art]) .need { border-radius: 0; background: rgba(0, 0, 0, 0.5); }
 .need {
   font-size: var(--w-fs-xs);

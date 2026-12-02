@@ -162,7 +162,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 <style module>
 .drawn {
   padding: 0 6px;
-  font-family: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  font-family: FontinSmallCaps, Georgia, serif;
   /* A filter label's look: no shadow from the menu around it. */
   text-shadow: none;
 }
@@ -191,7 +191,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .withItem { min-width: 320px; max-width: 420px; }
 .head { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2) var(--w-s2); }
 .art { width: 22px; height: 22px; flex: none; object-fit: contain; }
-.name { flex: 1; font-family: FontinSmallCaps, FrizQuadrataC, Georgia, serif; font-size: var(--w-fs-lg); }
+.name { flex: 1; font-family: FontinSmallCaps, Georgia, serif; font-size: var(--w-fs-lg); }
 .price { color: var(--w-dim); flex: none; }
 .strip { display: flex; gap: 2px; }
 .act {

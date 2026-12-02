@@ -49,6 +49,10 @@ extraMetadata:
 extraResources:
   - from: "build/cv-ocr"
     to: "cv-ocr"
+# Licence texts of everything from outside (build/notices.mjs), next to the exe.
+extraFiles:
+  - from: "build/THIRD_PARTY_NOTICES.txt"
+    to: "THIRD_PARTY_NOTICES.txt"
 nsis:
   # One click, per user: no admin prompt, installs to %LOCALAPPDATA%.
   oneClick: true

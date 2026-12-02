@@ -314,7 +314,7 @@ function tone (diff: number): string {
   border: 10px solid transparent; border-image: url(/images/poe-ui/frame-thin.png) 11 / 10px round;
   background: url(/images/poe-ui/stone.png) center / cover, #221c15;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), inset 0 0 22px 6px rgba(0, 0, 0, 0.6);
-  color: #e8dcc4; font-family: Fontin, FrizQuadrataC, Georgia, serif; font-size: calc(14px * var(--w-text-scale, 1)); line-height: calc(20px * var(--w-text-scale, 1));
+  color: #e8dcc4; font-family: Fontin, Georgia, serif; font-size: calc(14px * var(--w-text-scale, 1)); line-height: calc(20px * var(--w-text-scale, 1));
   zoom: var(--w-ui-scale, 1);
 }
 .title {
@@ -330,7 +330,7 @@ function tone (diff: number): string {
 .title small { flex: none; font-size: calc(13px * var(--w-text-scale, 1)); color: #a89670; }
 .row { flex: 1; display: flex; align-items: center; gap: 14px; padding: 10px 6px 4px; }
 .lead { flex: none; }
-.time { font-family: Fontin, FrizQuadrataC, Georgia, serif; font-size: calc(44px * var(--w-text-scale, 1)); line-height: 1; color: #e3c27d; text-shadow: 0 2px 4px #000; }
+.time { font-family: Fontin, Georgia, serif; font-size: calc(44px * var(--w-text-scale, 1)); line-height: 1; color: #e3c27d; text-shadow: 0 2px 4px #000; }
 .delta { font-size: calc(13px * var(--w-text-scale, 1)); margin-top: 2px; white-space: nowrap; }
 .label { color: #a2927a; }
 .bars { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 40px; flex: 0 1 auto; min-width: 0; }

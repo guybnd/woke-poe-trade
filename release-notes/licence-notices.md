@@ -1,0 +1,1 @@
+- Settings › Credits shows the full licence text of every project and package in the app (also THIRD_PARTY_NOTICES.txt in the install folder), credits the wiki, poedb, divicards and Prohibited Library data we ship, and the game's art and sounds. Russian text in the game font now falls back to Georgia.
