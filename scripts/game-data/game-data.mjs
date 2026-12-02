@@ -161,13 +161,15 @@ export async function openGame (game, opts = {}) {
     },
     /**
      * A table's rows, each with `_index` (what other tables' keys point at)
-     * and the named columns: all of them, or only `columns`.
+     * and the named columns: all of them, or only `columns`. `lang`: a
+     * language folder (Russian, Korean, Traditional Chinese...), English if none.
      */
-    async table (name, columns) {
+    async table (name, columns, { lang } = {}) {
       const specs = schema.tables.filter(t => t.name === name)
       const spec = specs.find(t => t.validFor & validFor)
       if (!spec) throw new Error(`${game}: no table ${name} in the dat-schema`)
-      const datFile = readDatFile('.datc64', await loader.getFileContents(`${DATA_DIR[game]}/${name}.datc64`))
+      // Another language's copy of a table sits in its own folder (Data/Russian/...).
+      const datFile = readDatFile('.datc64', await loader.getFileContents(`${DATA_DIR[game]}/${lang ? lang + '/' : ''}${name}.datc64`))
       const headers = headersOf(spec, datFile).filter(h => h.name && (!columns || columns.includes(h.name)))
       for (const c of columns ?? []) if (!headers.some(h => h.name === c)) throw new Error(`${game}: ${name} has no column ${c}`)
       const data = headers.map(h => [h.name, readColumn(h, datFile)])

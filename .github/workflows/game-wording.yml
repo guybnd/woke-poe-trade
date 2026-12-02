@@ -1,0 +1,36 @@
+name: Game wording
+
+# Checks PoE 1's English game wording sheet (renderer/public/data/en/client_strings.js:
+# the labels and name patterns the item parser reads) against the game's own
+# English text, read from GGG's patch servers by scripts/game-data (renderer/scripts/check-client-strings.mjs).
+# A patch that changes a wording fails this run: fix the sheet by hand (it is
+# code as much as data). Runs every Monday, by hand, and on a pull request that
+# changes a sheet, the check or its sources.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - renderer/public/data/en/client_strings.js
+      - renderer/scripts/check-client-strings.mjs
+      - renderer/scripts/data/client-strings-sources.json
+      - scripts/game-data/**
+      - .github/workflows/game-wording.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - name: Install the game data reader
+      run: npm ci --prefix scripts/game-data
+    - name: Check the wording sheets
+      run: node renderer/scripts/check-client-strings.mjs

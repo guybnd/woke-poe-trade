@@ -1,0 +1,1 @@
+- Item text wording the app reads is now checked against the game's own files every week, so a patch that changes a wording is caught.
