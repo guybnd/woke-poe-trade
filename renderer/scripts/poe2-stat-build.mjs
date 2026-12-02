@@ -298,7 +298,7 @@ export function buildStats (tradeStats, descs, opts = {}) {
   for (const g of groups.values()) {
     const hashes = [...new Set(Object.values(g.ids).flat().map(id => id.split('_').pop()).filter(n => /^\d+$/.test(n)).map(Number))].sort((a, b) => a - b)
     const ids = {}
-    for (const t of MOD_TYPES) if (g.ids[t]) ids[t === 'augment' ? 'rune' : t] = [...g.ids[t]].sort()
+    for (const t of opts.modTypes ?? MOD_TYPES) if (g.ids[t]) ids[t === 'augment' ? 'rune' : t] = [...g.ids[t]].sort()
     const matched = hashes.flatMap(h => byDesc.get(h) ?? [])
     const local = d => d.id.startsWith('local_') ? 1 : 0
     const head = [...matched].sort((a, b) => (rank.get(a) - rank.get(b)) || (local(a) - local(b)))[0]

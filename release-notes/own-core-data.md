@@ -1,0 +1,1 @@
+- The price check's mod list now comes from the game's own stat files and the trade site's stat list instead of another tool's copy: it reads about 1,700 more mods (Valdo's map mods, newer block and enchant lines), and every mod it read before reads the same.
