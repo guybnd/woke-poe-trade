@@ -1,0 +1,1 @@
+- The Loot tab's list of currency, fragments and divination cards is now read from Path of Exile's own game files instead of a third-party export. The list is unchanged.
