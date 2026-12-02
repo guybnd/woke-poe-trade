@@ -147,7 +147,7 @@ describe('two real PoE 2 nights', () => {
     expect(s.levelUps).toEqual([{ char: 'Exile_one', from: 96, to: 97 }])
     // Not the 1h 18m of logbooks between Riverhold and Site of the Chosen any more.
     // Now 00:53 to 01:11, after the death.
-    expect(Math.round(s.longestBreakMs / 1000)).toBe(18 * 60 + 2)
+    expect(Math.round((s.longestBreakMs ?? 0) / 1000)).toBe(18 * 60 + 2)
     expect(Math.round(s.mapMs / 60_000)).toBe(314)
   })
 
