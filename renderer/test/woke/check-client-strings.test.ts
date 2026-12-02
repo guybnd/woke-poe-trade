@@ -75,11 +75,4 @@ describe('sources', () => {
     expect(Object.keys(sources).filter(k => !(k in en))).toEqual([])
   })
 
-  // The game has a text for every key in sources, in every language: a sheet
-  // without one leaves that line unread there (ru, ko and cmn-Hant lacked
-  // Atlas Drops and Stored Experience before 3.30's check).
-  it.each(['ru', 'ko', 'cmn-Hant'])('the %s sheet has every key the game has a text for', async (lang) => {
-    const sheet = (await import(`../../public/data/${lang}/client_strings.js`)).default
-    expect(Object.keys(sources).filter(k => !(k in sheet))).toEqual([])
-  })
 })

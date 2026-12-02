@@ -1,1 +1,1 @@
-- Russian, Korean and Chinese clients: maps' Atlas Drops line and Stored Experience are now read (their wording comes from the game's own text).
+- Item text wording the app reads is now checked against the game's own files every week, so a patch that changes a wording is caught.

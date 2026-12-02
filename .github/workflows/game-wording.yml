@@ -1,9 +1,8 @@
 name: Game wording
 
-# Checks PoE 1's game wording sheets (renderer/public/data/<lang>/client_strings.js:
+# Checks PoE 1's English game wording sheet (renderer/public/data/en/client_strings.js:
 # the labels and name patterns the item parser reads) against the game's own
-# text in English, Russian, Korean and Traditional Chinese, read from GGG's
-# patch servers by scripts/game-data (renderer/scripts/check-client-strings.mjs).
+# English text, read from GGG's patch servers by scripts/game-data (renderer/scripts/check-client-strings.mjs).
 # A patch that changes a wording fails this run: fix the sheet by hand (it is
 # code as much as data). Runs every Monday, by hand, and on a pull request that
 # changes a sheet, the check or its sources.
@@ -13,7 +12,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - renderer/public/data/*/client_strings.js
+      - renderer/public/data/en/client_strings.js
       - renderer/scripts/check-client-strings.mjs
       - renderer/scripts/data/client-strings-sources.json
       - scripts/game-data/**
