@@ -1,12 +1,12 @@
 // Blood Altar recipes: "farr", "aspect", "unique ring", "6 link", "fracture".
 // A recipe is a result of its own; a beast's price page lists the recipes it's
 // in (BeastRecipes.vue). The table (public/data/bestiary-data.json, built by
-// scripts/build-bestiary-data.mjs from poedb) is fetched when the palette opens.
+// scripts/build-bestiary-data.mjs from the game files) is fetched when the palette opens.
 import type { Lookup, LookupCard, LookupContext, LookupRow } from './types'
 import { foldAccents } from '../search'
 
 export interface BeastRecipe {
-  // poedb's heading and result: "Create a Unique" / "Ring".
+  // The game's heading and result: "Create a Unique" / "Ring".
   g: string
   r: string
   // Conditions and the mod it adds, one line each.
@@ -43,7 +43,7 @@ export function recipeTitle (rec: BeastRecipe): string {
     case 'Add a Mod to a Life or Mana Flask': return `Life or mana flask: ${lc(r)}`
     case 'Add a Mod to a Utility Flask': return `Utility flask: ${lc(r)}`
   }
-  // "Fracture a Modifer": poedb's spelling of the game's text.
+  // "Fracture a Modifer": the game's own spelling.
   if (/^Fracture /.test(g)) return `${g.replace(/Modifers?/, m => m.endsWith('s') ? 'mods' : 'mod')} ${lc(r)}`
   if (/^(Apply|Modify an Item|Sacrifice)/.test(g)) return `${g} ${lc(r)}`
   return r

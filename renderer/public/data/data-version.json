@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 46,
+  "version": 47,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -21,14 +21,14 @@
   },
   "shared": {
     "tips/bases.json": "cf6c46f0e60f3dca517c59ab13bbac2088b303f90e95dc4f9ff3e1c23ebd64b5",
-    "tips/base-extras.json": "6d74a6be1dcd7e8a1f7b4108dc81d8688ec52b4f2199843471bd00c0ef761db3",
+    "tips/base-extras.json": "73fc7248811b7f6a78d1db740b0637977a95ca67366e09cb5207828f14ae12d4",
     "tips/drops.json": "0f60c2975d96b24534e8df48b74be6441e1fa06bbf418de6570553ae2251da38",
     "tips/gems.json": "55f179fc8cb59e44620691fbe95735cb4e7c9b049b9330c724114bd4d2f7fac7",
     "tips/items.json": "d70a577ff9a962e5e363c1ecfc1f3f94e1089984982632a1337d643039c16438",
     "tips/uniques.json": "5c4d2848f4dcf7ff47704d2db0624f502d94563666a395936fe7bd526a588c0f",
     "tips/unique-extras.json": "b2748ed4c21161312db0eb78faa1ec7a60aad002a3562ade15ef03028bf897dd",
     "tips/vestigial.json": "e84241941322b28a20e56a44224b2a76e7e5aa0dbd244dbaa7d34a7309a1005c",
-    "tips/essences.json": "2d4d989a1548c861892540af19b7ba6c12d43518e2583795f52a1fa9484c7165",
+    "tips/essences.json": "d7d59fc5ed2b0d980bcc38f6588a49340fbb6dc0afb373405d6b1deb1d7c0895",
     "tips/corpses.json": "f617aec015b4dfbf70f85699f4c27b8a8a4e70a2d562cd851d3cf453e726ea70",
     "tips/unique-drop-tiers.json": "898cca35914bd04320d3c738d04b3ca8807894c9033e5ada10dec24b41b6eee3",
     "tree/passive-tree.json": "88f7115e41513016ab1a364f2b2aa0050debed6a2b72f59806fc0284181ad21e",
@@ -36,6 +36,6 @@
     "mod-tiers.json": "4ccca802925f0d5cbff81dbd5e9e7b369cc3524d9ef7abbbd648bdf1831cb5ba",
     "league/ninja-icons.json": "556bf6fb65d7a17b6f54af14cbd2adeb8b7c375440a1331c1669bd24917d7976",
     "league/vaults.json": "7caa59205b0d7eb0a4d5712acffb2879819679156376b4c28ffe4d2b6e17b665",
-    "map-bonuses.json": "9e98cff9464d479a8145390c939ea7bdda8fb5391b54853f1eebf0bc87a6d226"
+    "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa"
   }
 }

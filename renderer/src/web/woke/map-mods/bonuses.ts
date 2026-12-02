@@ -1,6 +1,6 @@
 // What each map mod adds to a map: Atlas Drops, rarity, pack size, and on T17
 // mods a "more Currency / Maps / Threads" bonus. From public/data/map-bonuses.json
-// (scripts/build-map-bonuses.mjs: poedb's map mod pages, 3.30), fetched when
+// (scripts/build-map-bonuses.mjs: the game's own files), fetched when
 // Map mods or the search palette first needs it. The same line can come from
 // several mods (a tier's Fecund, T17 Fecund), each with its own numbers.
 import { shallowRef } from 'vue'
@@ -11,12 +11,12 @@ export type MoreKind = 'currency' | 'maps' | 'threads' | 'divCards' | 'scarabs'
 export type MapTier = 'low' | 'mid' | 'top' | 't17'
 
 export interface MapBonusMod {
-  // poedb's affix name ("Fecund", "of Venom").
+  // The game's affix name ("Fecund", "of Venom").
   n: string
   // 1 prefix, 2 suffix.
   g: number
   t: MapTier[]
-  // The mod's own lines, as poedb writes them.
+  // The mod's own lines, in the game's wording.
   lines: string[]
   // The stat refs those lines are.
   refs: string[]
@@ -165,5 +165,5 @@ export function bonusWords (mod: MapBonusMod): string {
 // Tooltip text for a row: each mod the line comes from, its lines and bonuses.
 export function bonusTip (mods: MapBonusMod[], built?: string): string {
   const blocks = mods.map(m => `${m.n} (${m.t.map(t => TIER_LABEL[t]).join(', ')})\n${m.lines.join('\n')}\n${bonusWords(m)}`)
-  return [...blocks, `Bonuses from poedb${built ? `, ${built}` : ''}`].join('\n\n')
+  return [...blocks, `Bonuses from the game files${built ? `, ${built}` : ''}`].join('\n\n')
 }

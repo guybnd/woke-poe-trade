@@ -1,10 +1,18 @@
-// An essence tooltip's mod per slot (tooltip audit pick I6), and the Path of
-// Building reader behind tips/essences.json.
+// An essence tooltip's mod per slot (tooltip audit pick I6), and the game-file
+// reader behind tips/essences.json.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { essenceSections, slotLabel } from '@/web/woke/ui/tooltip/essence-tip'
-import { essencesIn, grouped, modLines } from '../../scripts/build-essence-data.mjs'
+import * as script from '../../scripts/build-essence-data.mjs'
+import * as parser from '../../../scripts/game-data/stat-descriptions.mjs'
+import * as statText from '../../../scripts/game-data/stat-text.mjs'
+import * as modText from '../../../scripts/game-data/mod-text.mjs'
+
+const { essenceTips, grouped } = script as any
+const { parseStatDescriptions } = parser as any
+const { wordings } = statText as any
+const { modValues } = modText as any
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/data/tips/essences.json'), 'utf8'))
 const text = (name: string) => essenceSections(data[name]).flat().map(l => l.map(p => p.text).join(''))
@@ -28,11 +36,31 @@ describe('essence tooltip', () => {
 })
 
 describe('essence data reader', () => {
-  it('reads an essence, its mods\' lines, and groups equal slots', () => {
-    const ess = essencesIn('\t["X"] = { name = "Whispering Essence of Hatred", type = 0, tier = 1, mods = { ["Belt"] = "ColdResist1", ["Boots"] = "ColdResist1", ["Ring"] = "ColdPct1", }, },')
-    expect(ess).toEqual([{ name: 'Whispering Essence of Hatred', mods: { Belt: 'ColdResist1', Boots: 'ColdResist1', Ring: 'ColdPct1' } }])
-    const lines = modLines('\t["ColdResist1"] = { type = "Suffix", affix = "of the Seal", "+(6-11)% to Cold Resistance", statOrder = { 1 }, level = 1 }\n\t["ColdPct1"] = { affix = "", "(3-7)% increased Cold Damage", statOrder = { 2 } }', new Set(['ColdResist1', 'ColdPct1']))
-    expect(lines).toEqual({ ColdResist1: ['+(6-11)% to Cold Resistance'], ColdPct1: ['(3-7)% increased Cold Damage'] })
-    expect(grouped(ess[0].mods, lines)).toEqual([[['Belt', 'Boots'], ['+(6-11)% to Cold Resistance']], [['Ring'], ['(3-7)% increased Cold Damage']]])
+  const words = wordings([parseStatDescriptions([
+    'description', '\t1 base_cold_damage_resistance_%', '\t1', '\t\t# "{0:+d}% to [Resistances|Cold Resistance]"', '',
+    'description', '\t1 cold_damage_+%', '\t2', '\t\t1|# "{0}% increased Cold Damage"', '\t\t#|-1 "{0}% reduced Cold Damage" negate 1', ''
+  ].join('\n'))])
+  const tables = {
+    essences: [{ BaseItemTypesKey: 0, Belt_ModsKey: 0, Boots_ModsKey: 0, Ring_ModsKey: 1, Amulet_ModsKey: null }],
+    bases: [{ Name: 'Whispering Essence of Hatred' }],
+    mods: [
+      { Id: 'ColdResist1', StatsKey1: 0, Stat1Min: 6, Stat1Max: 11 },
+      { Id: 'ColdPct1', StatsKey1: 1, Stat1Min: 3, Stat1Max: 7 }
+    ],
+    stats: [{ Id: 'base_cold_damage_resistance_%' }, { Id: 'cold_damage_+%' }]
+  }
+
+  it('words each slot\'s mod with its roll range, and groups equal slots', () => {
+    expect(essenceTips(tables, words, modValues)).toEqual({
+      'Whispering Essence of Hatred': [[['Belt', 'Boots'], ['+(6-11)% to Cold Resistance']], [['Ring'], ['(3-7)% increased Cold Damage']]]
+    })
+  })
+
+  it('groups slots in the order first seen', () => {
+    expect(grouped({ Belt: 'a', Ring: 'b', Boots: 'a' }, { a: ['A'], b: ['B'] })).toEqual([[['Belt', 'Boots'], ['A']], [['Ring'], ['B']]])
+  })
+
+  it('has the 3.30 essence from the game files', () => {
+    expect(text('Essence of Desolation').length).toBeGreaterThan(3)
   })
 })

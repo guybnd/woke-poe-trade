@@ -1,6 +1,6 @@
 // Pantheon cards: a god's powers, the souls that upgrade it and the map each
-// soul is in. From public/data/pantheon-data.json (PoB's Pantheons.lua and
-// poedb's maps, see scripts/build-pantheon-data.mjs), fetched on palette open.
+// soul is in. From public/data/pantheon-data.json (the game's own files, see
+// scripts/build-pantheon-data.mjs), fetched on palette open.
 // Where the god itself is killed comes from the levelling route's zones.
 import { matchRank } from '../search'
 import { actName } from './zones'
@@ -10,7 +10,7 @@ import type { Lookup, LookupCard, LookupSection } from './types'
 export interface PantheonSoul {
   name: string
   lines: string[]
-  // The atlas map whose boss holds it, when poedb lists one.
+  // The atlas map whose boss holds it, when the game names one.
   map?: string
 }
 
@@ -56,7 +56,7 @@ export function godCard (god: PantheonGod, zones: readonly Zone[] = []): LookupC
       text: soul.lines,
       rows: [soul.map
         ? { label: 'Soul from', value: `${soul.map} Map boss` }
-        : { label: 'Soul from', value: "Map not in poedb's data", dim: true }]
+        : { label: 'Soul from', value: "Map not in the game's data", dim: true }]
     })
   })
   if (upgrades.length) sections.push({ text: [HOW] })

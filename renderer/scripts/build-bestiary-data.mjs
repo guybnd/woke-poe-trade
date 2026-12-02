@@ -1,90 +1,94 @@
 // Builds the Blood Altar recipe table the Ctrl+Space search shows
 // (public/data/bestiary-data.json, fetched when the palette opens, so it adds
-// nothing to the JS bundle). Run it once a league, after poedb has the patch:
-//   npm run bestiary-data
-// Source: poedb's Bestiary Recipe page (the game's recipes, current patch) and
-// its Bestiary page's boss drops (what each spirit boss's den drops).
+// nothing to the JS bundle), from the game's own files. Run it once a league:
+//   npm run bestiary-data              (patch from GGG's CDN)
+//   npm run bestiary-data -- --steam <PoE folder>
+//
+// BestiaryRecipes has each recipe's group (BestiaryRecipeCategories), result,
+// notes and beasts (BestiaryRecipeComponent: a named beast, or a slot any red
+// beast fills); a flask recipe's mod is worded by stat_descriptions. 3.30 took
+// yellow beasts out of every recipe, and the files have no such slots left.
+// Ruthless's own recipes (GameMode 2) are left out.
+// The spirit bosses' den drops are the uniques named after them (Words).
+// @ts-check
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const OUT = join(here, '../public/data/bestiary-data.json')
-const UA = { 'User-Agent': 'Mozilla/5.0 (woke-poe-trade bestiary-data)' }
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '../public/data/bestiary-data.json')
+const RUTHLESS = 2
+const UNIQUE_NAMES = 6
+// BestiaryFamilies row "AnyCreature": a recipe slot any red beast fills.
+const ANY_CREATURE = 4
 
-async function get (url) {
-  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(120_000) })
-  if (!res.ok) throw new Error(`${url}: ${res.status}`)
-  return await res.text()
-}
+export const unlink = (/** @type {string} */ s) => s.replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2')
 
-function decode (s) {
-  return s
-    .replace(/<span class="ndash">[^<]*<\/span>/g, '–')
-    .replace(/&ndash;|&#8211;|—/g, '–')
-    .replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
-}
-const strip = (s) => decode(s.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim()
+/** @typedef {{ g: string, r: string, n?: string[], b: string[], red?: number }} Recipe */
 
-// Each recipe: { g: "Create a Unique", r: "Ring", n: [notes], b: [named beasts], red?: red beast slots }
-// poedb still draws the old "any rare creature" slots, but 3.30 took yellow
-// beasts out of every recipe ("they are no longer a requirement for any
-// Beastcrafting Recipes"), so only the named beasts and red slots are kept.
-async function recipes () {
-  const html = await get('https://poedb.tw/us/Bestiary_Recipe')
-  const at = html.search(/Bestiary Recipe \/\d+/)
-  if (at < 0) throw new Error('no recipe table on the page')
-  const table = html.slice(html.indexOf('<table', at), html.indexOf('</table>', at))
+/**
+ * @param {{ recipes: any[], components: any[], categories: any[], capturable: any[], varieties: any[], mods: any[], stats: any[] }} t game tables
+ * @param {{ lines: (values: Record<string, any>, opts?: { fileOrder?: boolean }) => string[] }} text stat_descriptions wordings
+ * @param {(mod: any, statId: (k: number) => string) => Record<string, [number, number]>} modValues
+ * @returns {Recipe[]}
+ */
+export function recipes (t, text, modValues) {
+  const statId = (/** @type {number} */ k) => t.stats[k].Id
+  /** @type {Recipe[]} */
   const out = []
-  for (const [, row] of table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
-    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => m[1])
-    if (cells.length < 2) continue
-    // "Group: Result<br>Note<div class="explicitMod">Mod line<br/>Mod line</div>"
-    const lines = cells[0].replace(/<\/?div[^>]*>/g, '<br>').split(/<br\s*\/?>/).map(strip).filter(Boolean)
-    const head = lines.shift() ?? ''
-    const colon = head.indexOf(': ')
-    if (colon < 0) continue
-    const g = head.slice(0, colon)
-    const r = head.slice(colon + 2)
-    // poedb repeats a skill's name as a link under "Aspect of the Cat skill".
-    const n = lines.filter(l => !r.includes(l))
-    const b = [...cells[1].matchAll(/<a [^>]*href="\/us\/([^"]+)"/g)].map(m => decodeURIComponent(m[1]).replace(/_/g, ' '))
-    // Flask recipes start with a slot for any red (unique) beast, drawn with the same art.
-    const red = (cells[1].match(/title="AnyRedBeast/g) ?? []).length
-    if (!b.length && !red) continue
-    out.push({ g, r, ...(n.length ? { n } : {}), b, ...(red ? { red } : {}) })
+  for (const r of t.recipes) {
+    if (r.GameMode === RUTHLESS) continue
+    const parts = (r.BestiaryRecipeComponentKeys ?? []).map((/** @type {number} */ k) => t.components[k])
+    const b = parts.filter((/** @type {any} */ c) => c.BestiaryCapturableMonstersKey != null)
+      .map((/** @type {any} */ c) => t.varieties[t.capturable[c.BestiaryCapturableMonstersKey].MonsterVarietiesKey].Name)
+    // The only unnamed slot left is "any red beast" (family Any Creature, on
+    // flask recipes); any other kind would need its own wording.
+    const unnamed = parts.filter((/** @type {any} */ c) => c.BestiaryCapturableMonstersKey == null)
+    for (const c of unnamed) {
+      if (c.BestiaryFamiliesKey !== ANY_CREATURE || c.BestiaryGenusKey != null || c.BestiaryGroupsKey != null || c.ModsKey != null) {
+        throw new Error(`bestiary recipe ${r.Id}: a slot that is neither a named beast nor any red beast (${JSON.stringify(c)})`)
+      }
+    }
+    const red = unnamed.length
+    if (!parts.length) continue
+    const mod = r.FlaskMod == null ? [] : text.lines(modValues(t.mods[r.FlaskMod], statId), { fileOrder: true }).flatMap(l => l.split('\n'))
+    const n = [...String(r.Notes ?? '').split(/\r?\n/), ...mod].map(s => unlink(s).trim()).filter(Boolean)
+    out.push({ g: unlink(t.categories[r.Category]?.Text ?? ''), r: unlink(r.Description), ...(n.length ? { n } : {}), b, ...(red ? { red } : {}) })
   }
   return out
 }
 
-// The spirit bosses' uniques, by the boss's name: "Farrul" -> Farrul's Bite...
-async function denDrops () {
-  const html = await get('https://poedb.tw/us/Bestiary')
-  const at = html.indexOf('>Boss Drops<')
-  if (at < 0) throw new Error('no boss drops on the Bestiary page')
-  const list = html.slice(at, html.indexOf('</ul>', at))
-  const drops = {}
-  for (const [, name] of list.matchAll(/class="UniqueItems[^"]*"[^>]*>([^<]+)<\/a>/g)) {
-    const item = decode(name).trim()
-    const boss = item.match(/^([A-Z][a-z]+)'/)?.[1]
-    if (boss) (drops[boss] ??= []).push(item)
+/**
+ * Each spirit boss's uniques ("Farrul" -> Farrul's Bite, ...), the bosses read
+ * off the den portal recipes ("to Farrul's Den").
+ * @param {Recipe[]} list
+ * @param {any[]} words the Words table
+ * @returns {Record<string, string[]>}
+ */
+export function denDrops (list, words) {
+  const bosses = list.map(r => /^to (\w+)'/.exec(r.r)?.[1]).filter(b => b != null)
+  /** @type {Record<string, string[]>} */
+  const out = {}
+  for (const boss of [...new Set(bosses)].sort()) {
+    out[boss] = words.filter(w => w.Wordlist === UNIQUE_NAMES && w.Text.startsWith(`${boss}'`)).map(w => w.Text).sort()
   }
-  return drops
+  return out
 }
 
-// Recipes poedb's table lacks. 3.29 added "a new Beast-crafting recipe to
-// create a new Talisman, which requires The Black Mórrigan" (patch notes; the
-// wiki's recipe table lists it as Create a Unique: Talisman).
-const EXTRA = [
-  { g: 'Create a Unique', r: 'Talisman', b: ['Black Mórrigan'] }
-]
-
-const list = await recipes()
-for (const rec of EXTRA) {
-  if (!list.some(r => r.g === rec.g && r.r === rec.r)) list.push(rec)
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { statText } = await import('../../scripts/game-data/stat-text.mjs')
+  const { modValues } = await import('../../scripts/game-data/mod-text.mjs')
+  const at = process.argv.indexOf('--steam')
+  const game = await openGame('poe1', at > 0 ? { steam: process.argv[at + 1] } : {})
+  const [rows, components, categories, capturable, varieties, mods, stats, words] = await Promise.all([
+    game.table('BestiaryRecipes'), game.table('BestiaryRecipeComponent'), game.table('BestiaryRecipeCategories'),
+    game.table('BestiaryCapturableMonsters'), game.table('MonsterVarieties', ['Id', 'Name']), game.table('Mods'),
+    game.table('Stats', ['Id']), game.table('Words')
+  ])
+  const list = recipes({ recipes: rows, components, categories, capturable, varieties, mods, stats }, await statText(game, 'stat_descriptions'), modValues)
+  const dens = denDrops(list, words)
+  if (list.length < 60) throw new Error(`too few recipes: ${list.length}`)
+  if (Object.keys(dens).length < 4 || Object.values(dens).some(d => !d.length)) throw new Error(`dens: ${JSON.stringify(dens)}`)
+  writeFileSync(OUT, JSON.stringify({ recipes: list, dens }) + '\n')
+  console.log(`${list.length} recipes, dens ${Object.keys(dens).join(', ')}, patch ${game.version} -> ${OUT}`)
 }
-const dens = await denDrops()
-if (list.length < 60) throw new Error(`too few recipes: ${list.length}`)
-if (Object.keys(dens).length < 4) throw new Error(`too few dens: ${Object.keys(dens).join(', ')}`)
-writeFileSync(OUT, JSON.stringify({ recipes: list, dens }) + '\n')
-console.log(`${list.length} recipes, dens ${Object.keys(dens).join(', ')} -> ${OUT}`)
