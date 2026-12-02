@@ -54,6 +54,13 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T14:34:37.177Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-02T01:02:44.751Z'
+    comment: >-
+      Open calls on pick page https://claude.ai/artifact/9eD94LwnWJBFeLySkPX7Kj
+      (logbook-break, poe2-bulk).
+    id: a-2026-12-02t01-02-44-751z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1358'
 needsAction: null
 reviewState: null
