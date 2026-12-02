@@ -1,7 +1,8 @@
 // League start mode in PoE 2 (PoE 1's ../league-start.ts, Guy's pick A,
 // 2026-12-01): in a new league's first 3 days every currency, fragment and
-// rune shows, and Strictness goes no stricter than Semi-strict. It turns
-// itself off at 3 days, or sooner once poe.ninja's currency prices have
+// rune shows. Strictness isn't capped in PoE 2 (Guy's pick 1C, 2026-12-02):
+// PoE 1 caps it because its steps follow poe.ninja's thin first-day prices,
+// and NeverSink 2's steps don't use poe.ninja at all. It turns itself off at 3 days, or sooner once poe.ninja's currency prices have
 // settled, or when you turn it off for the league.
 //
 // PoE 2 has no start date anywhere we read: its trade site's league list has
@@ -74,10 +75,6 @@ export function leagueStartMode2 (x: LeagueStart2Input): LeagueStart | null {
   return { cap: START_CAP, until }
 }
 
-// The strictness NeverSink's file is read at: yours, no stricter than the cap.
-export function cappedLevel (level: number, start: LeagueStart | null): number {
-  return start ? Math.min(level, start.cap) : level
-}
 
 // NeverSink's groups that league start shows in full: currency of every kind
 // (but gold), fragments, and runes and soul cores (PoE 2's Augments).

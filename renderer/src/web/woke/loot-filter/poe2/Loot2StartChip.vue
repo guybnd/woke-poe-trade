@@ -10,7 +10,6 @@
 import { computed } from 'vue'
 import { startDaysLeft } from '../league-start'
 import type { LeagueStart } from '../league-start'
-import { LEVEL_NAMES } from './levels'
 
 const props = defineProps<{ start: LeagueStart | null }>()
 defineEmits<{ off: [] }>()
@@ -19,7 +18,7 @@ const left = computed(() => props.start ? startDaysLeft(props.start) : 0)
 const tip = computed(() => {
   const s = props.start
   if (!s) return ''
-  return `League start: all currency, fragments and runes show; Strictness at most ${LEVEL_NAMES[s.cap]} until prices settle. Click to turn off for this league`
+  return 'League start: all currency, fragments and runes show at your Strictness until prices settle. Click to turn off for this league'
 })
 </script>
 

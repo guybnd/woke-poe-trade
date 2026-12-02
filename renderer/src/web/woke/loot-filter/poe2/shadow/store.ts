@@ -20,7 +20,6 @@ import type { Lists2, Poe2DataItem } from './lists2'
 import { floorOf2, ownFilter2Text, pricedGroups2, stepOf2 } from './own2'
 import { STEP_HOLD2_DOC, holdPrices2, normalizeHold2, sameHold2 } from './step-hold2'
 import type { Held2, StepHold2 } from './step-hold2'
-import { cappedLevel } from '../league-start2'
 import { judge2 } from './judge'
 import type { Verdict2 } from './judge'
 import { foldSweep, sweepSamples } from './sweep'
@@ -60,7 +59,7 @@ export function useShadow2 (main: Loot2Store, state: () => Poe2LootState, shadow
   }
 
   // League start mode, as NeverSink's file is read: capped, currency shows.
-  const level = () => cappedLevel(state().ns.level, main.leagueStart.value)
+  const level = () => state().ns.level
   const start = () => main.leagueStart.value != null
 
   // Sticky steps (step-hold2.ts): the price each priced item counts at, from
