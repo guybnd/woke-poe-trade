@@ -97,7 +97,7 @@ Text cut short with "…" (`.w-trunc`, Tailwind's `truncate`) shows its whole te
 
 ## Item tooltip
 
-Put `v-item-tip="{ name, type?, variant?, prices?, noPrice? }"` on a row or name to show the game-style tooltip at the cursor, with the item's text and a poe.ninja price strip. `type` is the poe.ninja row type; without it the kind comes from the name. Any market row works as is: `v-item-tip="m"`. The text lives in `public/data/tips` and loads on the first hover; rebuild it each league with `npm run tip-data -- <league>`.
+Put `v-item-tip="{ name, type?, variant?, prices?, noPrice? }"` on a row or name to show the game-style tooltip at the cursor, with the item's text and a poe.ninja price strip. `type` is the poe.ninja row type; without it the kind comes from the name. Any market row works as is: `v-item-tip="m"`. The text lives in `public/data/tips` and loads on the first hover; rebuild it each league with `npm run gem-tips` and `npm run base-tips` (from the game's own files) and `npm run tip-data -- <league>` (unique text from poe.ninja).
 
 Every row that names an item must have it (Guy's rule; see the repo's CLAUDE.md). Use `WItemRow` for list rows: it brings the tooltip, the item menu and the art. The directive marks its element with `data-item-tip`, and every fake-game test fails on an item name shown outside such an element (`testing/e2e/tip-audit.ts`). If you call `showTip` with an item yourself, put `data-item-tip` on the hovered element. A name that rightly has no tooltip takes `data-no-item-tip="<why>"`.
 

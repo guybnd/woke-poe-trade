@@ -26,6 +26,11 @@ export const unlink = (s) => s.replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2')
 // Item classes that are equipment: their item file's text ("Place into an
 // allocated Jewel Socket", "Right click to drink") is not a currency's use.
 const EQUIPMENT = /Jewel|Flask|HeistContract/
+// Not bases a tooltip shows stats for (Viscera parts have their own tooltip).
+const NOT_GEAR = new Set(['Viscera', 'CocoonedItem'])
+
+// Each line trimmed: the game's text has stray trailing spaces.
+const tidy = (s) => unlink(s).split(/\r?\n/).map(l => l.trimEnd()).join('\n')
 
 /**
  * @param t the game tables: bases (BaseItemTypes Id, Name, DropLevel,
@@ -51,29 +56,33 @@ export function baseTips (t, itText, passiveText, names) {
     if (lines.length) effects.set(tat.Tattoo, lines.join('\n'))
   }
 
-  // A name can have several rows (quest copies, old versions): the one with
-  // a currency row wins, then one whose item file has a use text.
+  // A name can have several rows (quest copies, old versions): the last one
+  // with a currency row wins (the stackable Resonators and Incubators, the
+  // Ancestral Silver Coin come after the old ones), then one whose item file
+  // has a use text.
   const rows = new Map()
   for (const [k, b] of t.bases.entries()) if (b.Name && names.has(b.Name)) (rows.get(b.Name) ?? rows.set(b.Name, []).get(b.Name)).push(k)
 
   const items = {}
   const bases = {}
   for (const [name, keys] of rows) {
-    const k = keys.find(k => currency.has(k)) ?? keys.find(k => itText(t.bases[k].Id)) ?? keys[0]
+    const k = keys.filter(k => currency.has(k)).pop() ?? keys.find(k => itText(t.bases[k].Id)) ?? keys[0]
     const b = t.bases[k]
     const c = currency.get(k)
     const cls = t.classes[b.ItemClassesKey]?.Id ?? ''
     const use = !c && !EQUIPMENT.test(cls) ? itText(b.Id) : undefined
     if (c || use) {
-      const d = c?.Description || effects.get(k)
+      // A retired card's reward reads "Disabled": show none.
+      const d = (c?.Description !== 'Disabled' && c?.Description) || effects.get(k)
       const u = c?.Directions || use
       items[name] = {
-        ...(d ? { d: unlink(d) } : {}),
-        ...(u ? { u: unlink(u) } : {}),
+        ...(d ? { d: tidy(d) } : {}),
+        ...(u ? { u: tidy(u) } : {}),
         ...(c?.StackSize ? { n: c.StackSize } : {})
       }
       continue
     }
+    if (NOT_GEAR.has(cls)) continue
     const a = armour.get(k)
     const w = weapons.get(k)
     const r = requirements.get(b.Id)
@@ -85,7 +94,8 @@ export function baseTips (t, itText, passiveText, names) {
       ...(w?.DamageMax ? { ph: [w.DamageMin, w.DamageMax] } : {}),
       ...(w?.Speed ? { at: w.Speed } : {}),
       ...(w?.Critical ? { cr: w.Critical } : {}),
-      // The game shows a level only with the attribute requirements.
+      // A level only with attribute requirements, as the old data had it
+      // (the game also shows one on amulets, rings and flasks: not yet here).
       ...(r ? { l: b.DropLevel } : {}),
       ...(r?.ReqStr ? { s: r.ReqStr } : {}),
       ...(r?.ReqDex ? { d: r.ReqDex } : {}),

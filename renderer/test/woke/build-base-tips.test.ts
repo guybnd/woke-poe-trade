@@ -105,4 +105,15 @@ describe('tips/items.json and bases.json from the game', () => {
     expect(items['Ancient Reliquary Key'].u).toMatch(/Ancient Reliquary/)
     expect(items['Expedition Logbook'].u).toMatch(/Dannig/)
   })
+
+  it('takes the current row of a name the game has twice', () => {
+    expect(items['Silver Coin'].d).toMatch(/Halls of the Dead/)
+    expect(items['Prime Chaotic Resonator'].n).toBe(10)
+  })
+
+  it('shows no "Disabled" reward on a retired card, and no stats card for Viscera parts', () => {
+    expect(Object.values(items).filter(i => i.d === 'Disabled')).toEqual([])
+    expect(items['Buried Treasure'].d).toBeUndefined()
+    expect(bases['Arachnid Egg Sac']).toBeUndefined()
+  })
 })
