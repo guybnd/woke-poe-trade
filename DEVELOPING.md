@@ -218,7 +218,7 @@ last copy: merge league parser fixes from there by hand.
 
 By hand, once the league is out (one Event Horizon ticket each):
 
-- [ ] Item tooltips: `npm run tip-data -- <League>` in `renderer/`, once poe.ninja lists the league's uniques.
+- [ ] Item tooltips: in `renderer/`, after the patch is out, `npm run gem-tips` and `npm run base-tips` (gems, currency, cards, tattoos and bases, read from the game's own files), then `npm run tip-data -- <League>` once poe.ninja lists the league's uniques.
 - [ ] Passive tree: `npm run tree-data -- "<PoB folder>/TreeData/<version>/tree.lua"` in `renderer/`, once Path of Building has the tree.
 - [ ] Templar Vault rewards: `npm run vault-data` in `renderer/` re-reads the four poewiki vault pages. It names any reward line it has no poe.ninja pricing for (add it to `PRICES` in `scripts/build-vault-data.mjs`). Also recheck the vault rate after Nightmare maps (`DEFAULT_NIGHTMARE_VAULT_CHANCE` in `woke/vaults/vaults.ts`, measured from Client.txt) and whether vaults still exist at all.
 - [ ] After any of these: `node src/assets/bump-data-version.mjs` in `renderer/`. They reach players without a release.

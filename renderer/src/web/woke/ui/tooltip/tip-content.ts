@@ -1,5 +1,6 @@
 // Turns the item tooltip data (public/data/tips, built by
-// scripts/build-tip-data.mjs) into lines to draw. Pure: GameTooltip.vue draws
+// scripts/build-gem-tips.mjs, build-base-tips.mjs and build-tip-data.mjs)
+// into lines to draw. Pure: GameTooltip.vue draws
 // the result, item-tip.ts loads the data and adds the price.
 import { dataUniqueName } from '../../shared/item-identity'
 

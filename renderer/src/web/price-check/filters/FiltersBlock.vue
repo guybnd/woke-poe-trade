@@ -185,8 +185,12 @@ export default defineComponent({
       statsVisibility.disabled = false
     })
 
+    // woke: a captured beast's mods (Farric Presence, Extra Life...) have no
+    // trade filter at all, so they're neither listed nor offered in Add a mod.
+    const isBeast = computed(() => props.item.category === ItemCategory.CapturedBeast)
     const showUnknownMods = computed(() =>
       props.item.unknownModifiers.length &&
+      !isBeast.value &&
       props.item.category !== ItemCategory.Sentinel &&
       props.item.category !== ItemCategory.Map
     )
@@ -196,6 +200,7 @@ export default defineComponent({
     // A map's Add a mod offers map mods only.
     const isMap = computed(() => props.item.category === ItemCategory.Map)
     const canAddMods = computed(() =>
+      !isBeast.value &&
       (Object.values(ItemRarity) as string[]).includes(props.item.rarity as string) &&
       !props.presets.some(p => p.active && p.id === 'filters.preset_bulk'))
 

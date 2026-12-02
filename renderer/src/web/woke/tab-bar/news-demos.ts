@@ -36,6 +36,25 @@ Perfect Hydra
 Item Level: 84
 `
 
+// A captured beast with the Blood Altar keep mod, as the game copies it.
+export const HELLION_BEAST = `Item Class: Stackable Currency
+Rarity: Rare
+Grimscalp
+Wild Hellion Alpha
+--------
+Genus: Hellions
+Group: Felines
+Family: The Wilds
+--------
+Item Level: 83
+--------
+Farric Presence
+Extra Life
+20% chance not to be consumed when sacrificed at the Blood Altar
+--------
+Right-click to add this to your bestiary.
+`
+
 // A divination card as the game copies it.
 export const DOCTOR_CARD = `Item Class: Divination Cards
 Rarity: Divination Card
@@ -56,6 +75,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
+  // A beast with the keep mod: its chance on the Blood Altar panel.
+  'price-check-beast-keep': { check: { name: 'Wild Hellion Alpha', text: HELLION_BEAST }, spot: 'beast-keep' },
   // PoE 2: every uncut gem by level, priced.
   'search-uncut-gems-poe2': { search: 'uncut gems' },
   // A Breach unique and its blessed upgrade.

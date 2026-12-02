@@ -28,12 +28,10 @@ const NO_SAMPLE: Record<string, string> = {
 // Rows that show only the price strip, by name, and why. Each is missing text
 // in the tooltip data itself (public/data/tips), not a row the mapping misreads.
 const NO_TEXT: Array<{ type: string, names: string[], why: string }> = [
-  {
-    type: 'Fragment',
-    names: ['Ancient Reliquary Key', 'Archive Reliquary Key', 'Cosmic Reliquary Key', 'Decaying Reliquary Key', 'Echo of Loneliness', 'Echo of Reverence', 'Echo of Trauma', 'Forgotten Reliquary Key', 'Lonely Reliquary Key', 'Mortal Ignorance', 'Mortal Rage', 'Oubliette Reliquary Key', 'Reverent Reliquary Key', 'Shiny Reliquary Key', 'Timeworn Reliquary Key', 'Traumatic Reliquary Key', 'Vaal Reliquary Key', 'Visceral Reliquary Key', 'Voidborn Reliquary Key'],
-    why: 'RePoE has no text for these fragments'
-  },
-  { type: 'Currency', names: ['Chronicle of Atzoatl', 'Divine Vessel', 'Forbidden Tome', 'Inscribed Ultimatum', 'Mirrored Tablet', 'Mortal Rage', 'Voidborn Reliquary Key'], why: 'RePoE has no text for it' },
+  { type: 'Fragment', names: ['Voidborn Reliquary Key'], why: 'the game files have no text for it (its item file is not in the patch)' },
+  { type: 'Currency', names: ['Voidborn Reliquary Key'], why: 'the game files have no text for it (its item file is not in the patch)' },
+  { type: 'Currency', names: ['Coin of Knowledge', 'Coin of Power', 'Coin of Skill', "Maven's Chisel of Scarabs"], why: 'no longer in the game files' },
+  { type: 'DeliriumOrb', names: ['Skittering Delirium Orb'], why: 'no longer in the game files' },
   { type: 'Currency', names: ['Viscera'], why: 'the Viscera row has its own tooltip (OWN_TIP)' },
   {
     type: 'Incubator',
