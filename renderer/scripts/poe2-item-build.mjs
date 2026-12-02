@@ -1,0 +1,181 @@
+// Builds PoE 2's items.ndjson (public/data/poe2/en) from the trade site's item
+// list (api/trade2/data/items: every base, gem and unique it can search) and
+// the game's base items as RePoE exports them
+// (https://repoe-fork.github.io/poe2/base_items.json, item_classes.json,
+// augments.json). The trade site's bulk exchange list (data/static) gives the
+// exchange tags.
+//
+// A few fields no export carries are kept from the file being replaced (see
+// `prev`): item art (the trade site's icon urls, which hold a hash we can't
+// work out), and a unique's fixed stats (lines the price check shouldn't
+// search because every copy has them).
+//
+// Pure functions only; build-poe2-item-data.mjs reads the sources and writes.
+
+// What a rune or soul core's category names, as item classes.
+const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']
+const CASTER = ['Staff', 'Wand']
+const ARMOUR_CLASSES = { 'Body Armour': 1, Boots: 1, Gloves: 1, Helmet: 1, Shield: 1, Buckler: 1, Focus: 1 }
+const ARMOUR = ['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield']
+export const AUGMENT_CLASSES = {
+  All: [...MARTIAL, ...CASTER, ...ARMOUR, 'Sceptre'],
+  'Martial Weapon': MARTIAL,
+  'Caster Weapon': CASTER,
+  'Wand or Staff': CASTER,
+  'Martial Or Caster Weapon': [...MARTIAL, ...CASTER],
+  'Martial Weapon Wand or Staff': [...MARTIAL, ...CASTER],
+  Armour: ARMOUR,
+  'Shield or Buckler': ['Shield', 'Buckler'],
+  Quarterstaff: ['Warstaff'],
+  'One Hand Mace or Quarterstaff': ['One Hand Mace', 'Warstaff'],
+  'Quarterstaff or Spear': ['Warstaff', 'Spear'],
+  'Crossbow Bow or Spear': ['Spear', 'Crossbow', 'Bow'],
+  'Maces or Talisman': ['One Hand Mace', 'Two Hand Mace', 'Talisman']
+}
+
+// Uniques the trade site lists under an older name than the game's.
+export const UNIQUE_RENAMES = {
+  "Sekhema's Resolve": "Sekhema's Resolve Fire",
+  'The Road Warrior': 'The Immortan',
+  Byrnabas: 'Brynabas',
+  'Splinter of Lorrata': 'Splinter of Loratta'
+}
+
+// Exchange entries whose tag the price check must not use for the item (one
+// entry for many items, or a tag for a different listing).
+const NO_TRADE_TAG = /precursor-tablet|idol-of-estazunti|gaze|waystone/
+
+/** A base's tags, as the mod tables match them ("str_armour", "ezomyte_basetype"). */
+export const tagsOf = b => [...new Set(b.tags.filter(t => t !== 'default'))]
+
+const plain = s => s.replace(/\[([^|\]]*)\|([^\]]*)\]/g, '$2').replace(/\[([^\]|]*)\]/g, '$1')
+
+/**
+ * @param src {
+ *   tradeItems: [[group, name, type, disc]] (api/trade2/data/items),
+ *   tradeStatic: [[group, id, text, image?]] (data/static),
+ *   baseItems: RePoE base_items, itemClasses: RePoE item_classes, augments: RePoE augments,
+ *   stats: the built stats lines (for a rune's wording and trade id),
+ *   prev: the items lines being replaced (art, fixed stats)
+ * }
+ */
+export function buildItems (src) {
+  const bases = Object.entries(src.baseItems)
+    .filter(([, b]) => b.name && b.release_state !== 'unreleased')
+    .map(([id, b]) => ({ id, ...b }))
+  const basesByName = new Map()
+  for (const b of bases) {
+    if (!basesByName.has(b.name)) basesByName.set(b.name, [])
+    basesByName.get(b.name).push(b)
+  }
+  const categoryOf = cls => src.itemClasses[cls]?.category_id
+
+  const prevKey = i => `${i.namespace}|${i.refName}|${i.unique?.base ?? ''}`
+  const prev = new Map((src.prev ?? []).map(i => [prevKey(i), i]))
+
+  const out = []
+  const seen = new Set()
+  for (const [group, name0, type, disc] of src.tradeItems) {
+    if (disc && !name0) continue
+    if (name0) {
+      const name = UNIQUE_RENAMES[name0] ?? name0
+      const key = `UNIQUE|${name}|${type}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const base = (basesByName.get(type) ?? [])[0]
+      // The price check finds a unique by the name its copy shows: the trade
+      // site's, which can be an older one than the game's.
+      const item = { name: name0, refName: name, namespace: 'UNIQUE', unique: { base: type } }
+      const fixed = prev.get(key)?.unique?.fixedStats
+      if (fixed) item.unique.fixedStats = fixed
+      if (base) {
+        // One line for every base of that name (Shrine Sceptre: one per element), so every tag.
+        item.tags = [...new Set(basesByName.get(type).flatMap(tagsOf))]
+        item.w = base.inventory_width
+        item.h = base.inventory_height
+      }
+      out.push(item)
+      continue
+    }
+    const namespace = group === 'gem' && !type.startsWith('Uncut') ? 'GEM' : 'ITEM'
+    const key = `${namespace}|${type}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    for (const base of basesByName.get(type) ?? []) {
+      const category = categoryOf(base.item_class)
+      if (!category) continue
+      const item = { name: type, refName: type, namespace, tags: tagsOf(base), craftable: { category }, w: base.inventory_width, h: base.inventory_height }
+      const p = base.properties ?? {}
+      const armour = {}
+      if (p.armour?.max) armour.ar = [p.armour.min, p.armour.max]
+      if (p.evasion?.max) armour.ev = [p.evasion.min, p.evasion.max]
+      if (p.energy_shield?.max) armour.es = [p.energy_shield.min, p.energy_shield.max]
+      if (Object.keys(armour).length || base.item_class in ARMOUR_CLASSES) item.armour = armour
+      if (namespace === 'GEM') item.gem = { awakened: false, transfigured: false }
+      const tier = /^Waystone \(Tier (\d+)\)$/.exec(type)
+      if (tier) item.map = { tier: Number(tier[1]) }
+      const augment = augmentOf(src.augments[base.id], src.stats)
+      if (augment.length) item.augment = augment
+      out.push(item)
+    }
+  }
+
+  // Exchange tags and art for currency-like items, from the bulk exchange list.
+  const statics = new Map()
+  for (const [, id, text, image] of src.tradeStatic ?? []) if (!statics.has(text)) statics.set(text, { id, image })
+  for (const item of out) {
+    const s = statics.get(item.refName)
+    if (s && item.namespace !== 'UNIQUE' && !NO_TRADE_TAG.test(s.id)) item.tradeTag = s.id
+    item.icon = prev.get(prevKey(item))?.icon ?? (s?.image ? `https://web.poecdn.com${s.image}` : '%NOT_FOUND%')
+  }
+
+  return out
+    .sort((a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0)
+    .map(i => {
+      const o = { name: i.name, refName: i.refName, namespace: i.namespace }
+      if (i.unique) o.unique = i.unique
+      o.icon = i.icon
+      o.tags = i.tags ?? []
+      if (i.tradeTag) o.tradeTag = i.tradeTag
+      if (i.craftable) o.craftable = i.craftable
+      o.w = i.w ?? 1
+      o.h = i.h ?? 1
+      for (const k of ['armour', 'gem', 'augment', 'map']) if (i[k]) o[k] = i[k]
+      return o
+    })
+}
+
+/** A rune, soul core or talisman's lines, by the item classes they apply to. */
+export function augmentOf (aug, stats) {
+  if (!aug) return []
+  const byId = new Map()
+  for (const s of stats ?? []) if (s.id && !byId.has(s.id)) byId.set(s.id, s)
+  const out = []
+  for (const [cat, c] of Object.entries(aug.categories ?? {})) {
+    const classes = AUGMENT_CLASSES[cat] ?? [cat]
+    // Bonded lines (an extra line while the rune sits in a bonded socket) are left out, as before.
+    for (const [kind, bound] of [['stats', false]]) {
+      const ids = (c[kind] ?? []).map(s => s.id)
+      const texts = c[kind === 'stats' ? 'stat_text' : 'bonded_stat_text'] ?? []
+      // One line per stat the game reads, numbers from its text.
+      const seen = new Set()
+      for (const id of ids) {
+        const stat = byId.get(id)
+        if (!stat || seen.has(stat.ref)) continue
+        seen.add(stat.ref)
+        const string = firstPlain(stat.matchers)
+        const text = texts.find(t => new RegExp('^' + string.split('#').map(escapeRe).join('[-+]?[\\d.]+') + '$').test(plain(t))) ?? ''
+        const values = (plain(text).match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+        out.push({ categories: classes, string, values, tradeId: stat.trade.ids.rune ?? null, socketBound: bound })
+      }
+    }
+  }
+  return out
+}
+
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function firstPlain (matchers) {
+  const sorted = [...matchers].sort((a, b) => a.string.length - b.string.length)
+  return (sorted.find(m => !m.negate && !m.value) ?? sorted.find(m => !m.value) ?? sorted[0]).string
+}
