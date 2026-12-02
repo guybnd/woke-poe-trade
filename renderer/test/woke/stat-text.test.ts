@@ -58,6 +58,11 @@ describe('wordings', () => {
     expect(w.lines({ damage_over_time_per_minute: 122427 })).toEqual(['Deals 2040.5 Base Chaos Damage per second'])
   })
 
+  it('shows no line for a stat a more specific file marks no_description', () => {
+    const hiding = parseStatDescriptions('no_description number_of_chains\n')
+    expect(wordings([GENERAL, hiding]).lines({ number_of_chains: 4, 'damage_+%': 4 })).toEqual(['4% increased Damage'])
+  })
+
   it('stops on a handler it does not know', () => {
     expect(() => w.lines({ strange_stat: 1 })).toThrow(/no_such_handler/)
   })

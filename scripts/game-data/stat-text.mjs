@@ -109,6 +109,9 @@ export function wordings (files) {
       order.set(e, f * 1e6 + k)
       for (const id of e.ids) byStat.set(id, e)
     }
+    // A more specific file's no_description hides the stat (a golem's
+    // Character Size, a brand's base attach limit).
+    for (const id of entries.hidden ?? []) if (!entries.some(e => e.ids.includes(id))) byStat.delete(id)
   }
   return {
     /** Is this stat described (shown) at all? */

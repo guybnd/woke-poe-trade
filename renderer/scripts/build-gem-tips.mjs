@@ -98,7 +98,9 @@ export function popupFiles (text) {
  *   quality, activeSkills, costTypes, xp (ItemExperiencePerLevel)
  * @param textFor (file name) -> wordings() of that stat description file
  * @param popup Map of active skill id -> its stat description file
- * @param names the gem names to build (the app's GEM items)
+ * @param names the gem names to build (the app's GEM items), as a Set, or a
+ *   Map to each gem's highest level: when two gems share a name (an old
+ *   version of the skill left in the tables), the one with that level wins.
  */
 export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)) {
   const statId = (k) => t.stats[k].Id
@@ -115,12 +117,13 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
   const once = (m) => { if (!warned.has(m)) { warned.add(m); warn(m) } }
 
   const gems = {}
+  const fits = new Map()
   for (const sg of t.skillGems) {
     for (const v of sg.GemVariants ?? []) {
       const ge = t.gemEffects[v]
       // A transfigured gem has its own name; the plain one goes by its base's.
       const name = ge.Name || t.bases[sg.BaseItemTypesKey]?.Name
-      if (!name || !names.has(name) || gems[name] || ge.GrantedEffect == null) continue
+      if (!name || !names.has(name) || fits.get(name) || ge.GrantedEffect == null) continue
       const effect = t.effects[ge.GrantedEffect]
       const support = Boolean(effect.IsSupport)
       const skill = effect.ActiveSkill != null ? t.activeSkills[effect.ActiveSkill] : undefined
@@ -129,6 +132,9 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
       const lines = (values, opts) => text.lines(values, opts).map(unlink)
 
       const max = top.get(sg.ItemExperienceType) ?? 1
+      const want = names instanceof Map ? names.get(name) : undefined
+      if (gems[name] && max !== want) continue
+      fits.set(name, want == null || max === want)
       const perLevel = effectLevels.get(ge.GrantedEffect) ?? new Map()
       const levels = []
       for (let l = 1; l <= max + 1 && perLevel.has(l); l++) levels.push(l)
@@ -165,7 +171,9 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
       // unit, such as milliseconds or tenths.
       const quality = t.quality.filter(q => q.GrantedEffectsKey === ge.GrantedEffect)
         .flatMap(q => (q.StatsKeys ?? []).map((k, i) => ({ id: statId(k), v: q.StatsValuesPermille[i] })))
-        .map(({ id, v }) => ({ t: lines({ [id]: v }, { quality: true })[0], v: [v] }))
+        // The wording already fits the sign ("#% reduced" for a negative
+        // value, "#% increased" for a negated one): keep the size only.
+        .map(({ id, v }) => ({ t: lines({ [id]: v }, { quality: true })[0], v: [Math.abs(v)] }))
         .filter(q => q.t && /^[^#]*#% (increased|reduced|more|less) [^#]*$/.test(q.t))
 
       const multipliers = new Set(levels.map(l => perLevel.get(l).CostMultiplier))
@@ -210,13 +218,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const popup = popupFiles(await game.text('Metadata/StatDescriptions/skillpopup_stat_filters.txt'))
   const files = new Map()
   for (const f of new Set(['gem_stat_descriptions', 'skill_stat_descriptions', ...popup.values()])) files.set(f, await statText(game, f))
-  const names = new Set(readFileSync(join(RENDERER, 'public/data/en/items.ndjson'), 'utf8').trim().split('\n')
-    .map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => i.name))
+  const names = new Map(readFileSync(join(RENDERER, 'public/data/en/items.ndjson'), 'utf8').trim().split('\n')
+    .map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => [i.name, i.gem?.maxLevel]))
   const gems = gemTips({ skillGems, gemEffects, bases, effects, effectLevels, statSets, statSetLevels, stats, quality, activeSkills, costTypes, xp, gemTags }, f => files.get(f), popup, names)
   const sorted = Object.fromEntries(Object.entries(gems).sort(([a], [b]) => a < b ? -1 : 1))
   const text = JSON.stringify(sorted)
   writeFileSync(OUT, text)
   console.log(`gems.json: ${Object.keys(gems).length} gems, ${(text.length / 1024).toFixed(0)} KB, patch ${game.version}`)
-  const missing = [...names].filter(n => !gems[n])
+  const missing = [...names.keys()].filter(n => !gems[n])
   console.log(`Gems in the app with no tooltip: ${missing.join(', ') || 'none'}`)
 }

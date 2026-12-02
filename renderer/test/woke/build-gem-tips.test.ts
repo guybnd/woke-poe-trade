@@ -174,4 +174,19 @@ describe('tips/gems.json from the game', () => {
     expect(gems['Arc of Surging'].lv['20'].x).toEqual(expect.arrayContaining([expect.stringMatching(/^Deals \d+ to \d+ Lightning Damage$/)]))
     expect(gems['Vaal Arc'].st).toEqual(expect.arrayContaining(['100% chance to Shock enemies']))
   })
+
+  it('takes the current Convocation, not the old one left in the tables', () => {
+    expect(Object.keys(gems.Convocation.lv)).toEqual(['1', '2'])
+    expect(gems.Convocation.st).toContain('Regenerate 2% of Life per second')
+  })
+
+  it('hides what the game hides: a golem\'s size, a brand\'s base attach limit', () => {
+    const all = JSON.stringify([gems['Summon Chaos Golem'], gems['Penance Brand']])
+    expect(all).not.toMatch(/Character Size|Your Skills can have/)
+  })
+
+  it('keeps a quality line\'s own word for a stat that lowers', () => {
+    const lines = flat(gemTip('Conductivity', gems.Conductivity, '1/20').sections)
+    expect(lines).toContain('Shocks on Cursed enemies have 20% increased Duration')
+  })
 })

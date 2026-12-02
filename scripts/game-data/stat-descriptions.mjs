@@ -60,7 +60,12 @@ function handlers (rest, count) {
 export function parseStatDescriptions (text) {
   const lines = text.split(/\r?\n/)
   const out = []
+  const hidden = new Set()
   for (let i = 0; i < lines.length; i++) {
+    // "no_description <id>": the file shows no line for that stat, even one
+    // a file it includes words.
+    const nd = /^no_description\s+(\S+)/.exec(lines[i].trim())
+    if (nd) { hidden.add(nd[1]); continue }
     if (!/^description\b/.test(lines[i].trim())) continue
     const head = lines[++i]?.trim().split(/\s+/) ?? []
     const count = Number(head[0])
@@ -86,5 +91,8 @@ export function parseStatDescriptions (text) {
   // Effect", later "{0}% increased effect of Offerings"): the game uses the
   // later one, as the trade site's wording shows. Keep it, in its place.
   const last = new Map(out.map((t, i) => [t.ids.join(','), i]))
-  return out.filter((t, i) => last.get(t.ids.join(',')) === i)
+  const kept = out.filter((t, i) => last.get(t.ids.join(',')) === i)
+  // Not an entry, so the mod builds' JSON never shows it.
+  Object.defineProperty(kept, 'hidden', { value: hidden })
+  return kept
 }
