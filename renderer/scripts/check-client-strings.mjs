@@ -14,6 +14,11 @@
 //   { "id": "ModDescriptionLineCrafted", "fill": ["PREFIX_MODIFIER"] }
 //                                             a text with another key's text in it
 //   "known": { "<lang>": "<why>" }             a difference kept on purpose
+//   "label": true                             the sheet holds the text + ": "
+//   "capture": false                          a regex that reads no value back
+//   "sample": "3", "lead": " — "              a regex's test value (a base name
+//                                             by default), text before its line
+//   "note": "..."                             why a source is what it is
 // A game patch that changes a wording, or a key read from the wrong text, fails
 // here. Keys with no source (chat formats, mod name lists) are listed as hand-kept.
 //
@@ -87,14 +92,39 @@ export function checkSheet (sheet, sources, tables, lang = 'en') {
     const texts = gameText(src, tables, sources)
     if (!texts) { res.wrong.push(`${key}: no game text for ${JSON.stringify(src)}`); continue }
     if (src.re) {
-      // Every line the game writes from the text: placeholders filled.
-      const lines = texts.map(t => t.replace(/\{\d+\}/g, '3').replace(/^[\s ]*—[\s ]*/, '').trim())
-      const missed = lines.filter(l => !(value instanceof RegExp) || !value.test(l))
-      if (missed.length) res.wrong.push(`${key}: ${value} doesn't read ${missed.map(l => JSON.stringify(l)).join(', ')}`)
+      // Every line the game writes from the text, its placeholders filled with
+      // a real value ("sample", a base name unless the source says): the regex
+      // reads each, its captures give the value back, and it doesn't read the
+      // value alone. "lead": text the game puts before the line the parser sees.
+      const sample = src.sample ?? 'Leather Belt'
+      const lines = texts.map(t => t.replace(/\{\d+\}/g, sample).replace(new RegExp(`^${src.lead ?? ''}`), ''))
+      const bad = !(value instanceof RegExp)
+        ? [...lines]
+        : lines.filter(l => {
+          const m = value.exec(l)
+          if (!m) return true
+          const caps = m.slice(1).filter(c => c !== undefined)
+          // It reads the game's value back (unless the line has none to read).
+          return caps.some(c => c !== sample) || (src.capture !== false && !caps.length)
+        })
+      if (value instanceof RegExp && value.test(sample)) bad.push(`${sample} (alone)`)
+      if (bad.length) res.wrong.push(`${key}: ${value} doesn't read ${bad.map(l => JSON.stringify(l)).join(', ')}`)
       else res.ok.push(key)
     } else {
-      const ours = typeof value === 'string' ? label(value) : null
-      if (ours != null && texts.some(t => label(t.split(/[\s ]*"?\{\d+\}/)[0]) === ours || label(t) === ours)) res.ok.push(key)
+      // The parser takes the exact sheet text off the line's start, so its
+      // ending counts: the text before the game's value ("Heist Target: "),
+      // without a quoted value's quote ('Prefix Modifier "{0}"'), or a label
+      // with ": " after it ("Rarity" read as "Rarity: ").
+      const ok = typeof value === 'string' && texts.some(t => {
+        const at = t.search(/\{\d+\}/)
+        if (at >= 0) {
+          const before = t.slice(0, at)
+          return value === before || value === before.replace(/\s*"$/, '')
+        }
+        // "label": the sheet holds the game text with ": " after it.
+        return src.label ? value === t + ': ' || (/[:：]$/.test(t) && value === t + ' ') : value === t
+      })
+      if (ok) res.ok.push(key)
       else res.wrong.push(`${key}: ${JSON.stringify(value)}, game ${texts.map(t => JSON.stringify(t)).join(' / ')}`)
     }
   }

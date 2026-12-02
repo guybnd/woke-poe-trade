@@ -19,12 +19,12 @@ const strings = new Map<string, string>([
 ])
 const tables = { strings, HeistJobs: [{ Name: 'Lockpicking' }] }
 const src = {
-  RARITY: { id: 'ItemDisplayStringRarity' },
+  RARITY: { id: 'ItemDisplayStringRarity', label: true },
   ITEM_SUPERIOR: { id: 'QualityItem', re: true },
   PREFIX_MODIFIER: { id: 'ModDescriptionLinePrefix' },
   CRAFTED_PREFIX: { id: 'ModDescriptionLineCrafted', fill: ['PREFIX_MODIFIER'] },
   UNSCALABLE_VALUE: { id: 'DescriptionLabelFixedValueStat' },
-  MAP_ATLAS_DROPS: { id: 'ItemDisplayMapDropScalingBonus' },
+  MAP_ATLAS_DROPS: { id: 'ItemDisplayMapDropScalingBonus', label: true },
   HEIST_JOB_LOCKPICKING: { table: 'HeistJobs', row: 0, col: 'Name' },
   ITEM_SYNTHESISED: { id: 'SynthesisedItem', re: true, known: { ko: 'test reason' } }
 }
@@ -60,6 +60,18 @@ describe('checkSheet', () => {
   it('fails a changed wording, and a regex that misses one gendered form', () => {
     const res = checkSheet({ ...good, RARITY: 'Rareness: ', ITEM_SYNTHESISED: /^(?:Синтезированный|Синтезированная) (.*)$/ }, src, tables)
     expect(res.wrong.map((w: string) => w.split(':')[0])).toEqual(['RARITY', 'ITEM_SYNTHESISED'])
+  })
+
+  it('holds a label to the exact text the parser takes off the line', () => {
+    for (const RARITY of ['Rarity:', 'Rarity', 'Rarity : ', 'Rarity:  ']) {
+      expect(checkSheet({ ...good, RARITY }, src, tables).wrong.map((w: string) => w.split(':')[0])).toEqual(['RARITY'])
+    }
+  })
+
+  it('fails a regex that reads a number, or anything, where the game writes a name', () => {
+    for (const ITEM_SUPERIOR of [/^Superior (\d)$/, /Superior/, /./, /^Superior .*$/]) {
+      expect(checkSheet({ ...good, ITEM_SUPERIOR }, src, tables).wrong.map((w: string) => w.split(':')[0])).toEqual(['ITEM_SUPERIOR'])
+    }
   })
 
   it('lists a key the game has that the sheet lacks, and keeps a known difference apart', () => {
