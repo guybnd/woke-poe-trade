@@ -1,0 +1,1 @@
+- Loot filter, Woke tuned: every rare shows through Semi-strict, fractured, influenced and synthesised rares get Standard's lower Small line (kept to Uber), 6-socket items show through Strict, Soft hides white and magic gear like Standard, and plain newest life and mana flasks show in maps through Regular.

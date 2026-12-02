@@ -201,7 +201,7 @@ export function recommend (group: string, area: number, now: number): { show: nu
   const keep = { show: now }
   const atLeast = (lvl: number, why: string) => now >= lvl ? keep : { show: lvl, why }
   // Currency and fragments stay until Strict, bar single shards (Guy
-  // 2026-12-02). Soft hides white and magic gear and old flasks like NeverSink
+  // 2026-12-02). Soft hides white and magic gear and old flasks like Standard
   // (Guy's pick B, Woke tuned page): those keep whatever the filter does.
   const plain = /^gear-(white|magic|rgb)$/.test(group) || group === 'flask-old'
   if (group === 'currency' || group === 'essences') return area < 68 && now < 3 ? { show: 6, why: 'levelling supply' } : atLeast(3, 'currency shows through Strict')

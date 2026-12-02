@@ -19,8 +19,22 @@ function steps (w: ReturnType<typeof defaultWeights>, level: number) {
 // numbers are relative to), whose Small is gone from Very strict. Both
 // tunings now use Standard's Small line (Guy's pick B, 2026-12-02), so this
 // file runs a tuning with that first ladder.
+const SHIPPED = TUNINGS.woke.gearLadder
 overrideTuning('woke', { ...TUNINGS.woke, gearLadder: GEAR_LADDER.map(r => [...r] as [number | null, number, number, number]) })
 setTuning('woke')
+
+// The ladder that ships (both tunings, tuning.ts): a fresh profile's line
+// sits on it at every level, Small kept through Uber.
+describe('Gear step ladder as shipped', () => {
+  it('fresh settings sit on the ladder both tunings use', () => {
+    const w = defaultWeights()
+    // Woke tuned ships Standard's ladder (this file swaps Woke tuned below).
+    expect(SHIPPED).toEqual(TUNINGS.std.gearLadder)
+    setTuning('std')
+    expect([0, 1, 2, 3, 4, 5, 6].map(l => steps(w, l))).toEqual(SHIPPED.map(r => [...r]))
+    setTuning('woke')
+  })
+})
 
 describe('Gear step ladder', () => {
   it('fresh settings sit on Guy\'s ladder at every level', () => {

@@ -30,8 +30,8 @@ export interface Tuning {
   // splinters, lifeforce, Expedition currency); at Soft every card too.
   currencyKeptUntil: number
   softCards: boolean
-  // Soft hides almost nothing: white and magic gear, the skeleton's hides
-  // and levelling's hides show at Soft.
+  // Soft shows white and magic gear, the skeleton's hides and levelling's
+  // hides (off in both: Guy picked NeverSink's Soft, 2026-12-02).
   softShowsAll: boolean
   // Levelling gear: the strictest level each step (1 Small .. 5 Tink) shows at.
   lvStepUntil: Readonly<Record<number, number>>

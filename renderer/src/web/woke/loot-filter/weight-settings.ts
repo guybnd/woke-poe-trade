@@ -392,7 +392,7 @@ export const GEAR_LADDER: ReadonlyArray<readonly [number | null, number, number,
 const fromPts = (p: number) => Math.pow(2, p / 10)
 const pts = (x: number) => 10 * Math.log2(x)
 // The active tuning's ladder (tuning.ts); saved numbers stay relative to
-// Woke tuned's Strict rung (REF), so a switch moves no player's drags.
+// GEAR_LADDER's Strict rung (REF), so a switch moves no player's drags.
 const rung = (level: number) => { const l = tuning().gearLadder; return l[Math.max(0, Math.min(l.length - 1, Math.round(level)))] }
 // The active tuning's rung at a level (Small null: hidden there).
 export const gearRung = rung

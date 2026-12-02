@@ -41,6 +41,8 @@ describe('exotic bases', () => {
   // 2026-12-02); Uber plus has none.
   it('a plain white one hides at Uber plus, unless one cell high (Tiny counts extra)', () => {
     expect(shown('6-UBER-PLUS-STRICT', 83, 'Normal', true)).toBe(0)
+    // Uber's Small line keeps them.
+    expect(shown('5-UBER-STRICT', 83, 'Normal', true)).toBe(1)
   })
 
   it('moves a saved ×8 to ×56 once, and leaves a row you changed alone', () => {

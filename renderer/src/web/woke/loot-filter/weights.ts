@@ -389,13 +389,9 @@ export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly Wei
 const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => w.off?.length ? w.always.filter(k => !w.off!.includes(k)) : w.always
 // Pins by level (Guy's picks on the strictness test page, 2026-12-02): a
 // 6-link always shows, a 5-link through Strict, whatever its base (plain
-// bases' hid in white and yellow maps). 6-socket items: SOCKET6_PIN_UNTIL;
-// every rare: RARE_PIN_UNTIL.
+// bases' hid in white and yellow maps). 6-socket items and every rare: by
+// the tuning (tuning.ts socket6Until, rareUntil).
 export const LINK5_PIN_UNTIL = 3
-export const SOCKET6_PIN_UNTIL = 2
-// Every rare shows at least Small through Regular (Guy's comments on the
-// strictness test, 2026-12-02: rares in white and yellow maps).
-export const RARE_PIN_UNTIL = 1
 // A row set to count nothing (×1 or off) doesn't pin by level.
 export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
   const out = [...livePins(w)]
@@ -815,10 +811,10 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   // A base set to Always show (Guy's R1 card): its rares pin like a row.
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
-  // Every 6-socket item through Semi-strict, whatever its base (Guy's pick).
+  // Every 6-socket item, whatever its base, through the tuning's level.
   if (w.level != null && w.level <= tuning().socket6Until) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
   if (w.level != null && w.level <= tuning().rareUntil) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
-  // Soft hides almost nothing (Guy 2026-12-02): white and magic gear too.
+  // A tuning whose Soft shows white and magic gear (neither does now).
   if (w.level === 0 && tuning().softShowsAll) pins.push({ k: null, conds: [c('Rarity', '', ['Normal', 'Magic'])], label: 'white and magic at Soft' })
   const bare = new Set<WeightKey>()
   const hide = (pre: FilterCondition[], note: string) => {
