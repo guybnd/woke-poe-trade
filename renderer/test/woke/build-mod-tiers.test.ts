@@ -3,10 +3,12 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-// @ts-expect-error plain .mjs build script
-import { modText, sources, buildModTiers, carryOver, compare, CARRIED } from '../../scripts/build-mod-tiers.mjs'
+import * as script from '../../scripts/build-mod-tiers.mjs'
 import { tierOfLine } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { TierData } from '@/web/woke/ui/tooltip/mod-tiers'
+
+// The build script is plain JS: its inferred types are too narrow for fixtures.
+const { modText, sources, buildModTiers, carryOver, compare, CARRIED } = script as any
 
 const tr = (ids: string[], English: unknown[]) => ({ ids, English })
 const en = (string: string, format: string[], handlers: string[][] = format.map(() => []), condition: unknown[] = format.map(() => ({}))) =>

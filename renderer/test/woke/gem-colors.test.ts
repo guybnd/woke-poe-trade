@@ -1,9 +1,10 @@
 // Transfigured gem colours for the Divine Font, built from RePoE's gems.json
 // (scripts/build-gem-colors.mjs) instead of GemCheck's list.
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error plain .mjs build script
-import { transfiguredByColor } from '../../scripts/build-gem-colors.mjs'
+import * as script from '../../scripts/build-gem-colors.mjs'
 import { TRANSFIGURED_GEMS } from '@/web/woke/lab-gems/gem-colors'
+
+const { transfiguredByColor } = script as any
 
 describe('transfiguredByColor', () => {
   const gem = (name: string, base: string, color: string, extra: Record<string, unknown> = {}) =>
