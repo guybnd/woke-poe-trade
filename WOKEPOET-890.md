@@ -43,6 +43,16 @@ history:
       of 225 found, 0 extras, 5 reported for hand lines. Left: client strings,
       ru/ko/cmn-Hant stats.
     id: a-2026-12-02t14-59-04-614z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T15:24:42.063Z'
+    comment: >-
+      Part 3 merged: PR 1390
+      (https://github.com/guybnd/woke-poe-trade/pull/1390). The English wording
+      sheet is checked against the game's ClientStrings every week (111/111
+      match). Next: gem tooltips (tips/gems.json) from game files instead of
+      RePoE.
+    id: a-2026-12-02t15-24-42-063z
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
