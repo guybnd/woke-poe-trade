@@ -45,7 +45,7 @@ test('PoE 2 editor: League start chip in a new league, off for the league on a c
   const editor = page.locator('[data-loot2-editor]')
   const chip = editor.locator('[data-loot2-league-start]')
   await expect(chip).toHaveText(/League start · 2d/)
-  await expect(chip).toHaveAttribute('title', /Strictness at most Semi-strict/)
+  await expect(chip).toHaveAttribute('title', /show at your Strictness/)
 
   await chip.click()
   await expect(chip).toHaveCount(0)

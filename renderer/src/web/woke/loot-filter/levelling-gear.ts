@@ -226,7 +226,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const t = lvTemplate(cfg, weapons, build)
   const out: FilterBlock[] = []
   const put = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
-    // Soft hides almost nothing (Guy 2026-12-02): what levelling hides shows Small.
+    // A tuning whose Soft shows everything: what levelling hides shows Small.
     if (conds && step === 0 && level === 0 && tuning().softShowsAll) out.push(gearBlock(1, conds, `${note} (shown at Soft)`, rgb))
     else if (conds) out.push(gearBlock(step, conds, note, rgb, actions))
   }

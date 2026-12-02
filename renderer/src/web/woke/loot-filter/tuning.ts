@@ -30,8 +30,8 @@ export interface Tuning {
   // splinters, lifeforce, Expedition currency); at Soft every card too.
   currencyKeptUntil: number
   softCards: boolean
-  // Soft hides almost nothing: white and magic gear, the skeleton's hides
-  // and levelling's hides show at Soft.
+  // Soft shows white and magic gear, the skeleton's hides and levelling's
+  // hides (off in both: Guy picked NeverSink's Soft, 2026-12-02).
   softShowsAll: boolean
   // Levelling gear: the strictest level each step (1 Small .. 5 Tink) shows at.
   lvStepUntil: Readonly<Record<number, number>>
@@ -50,19 +50,21 @@ export interface Tuning {
 
 const WOKE: Tuning = {
   slotFloor: [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4],
-  gearLadder: [[22, 38, 54, 80], [30, 44, 58, 80], [34, 47, 60, 80], [38, 50, 62, 80], [null, 55, 64, 80], [null, 60, 68, 80], [null, 65, 72, 80]],
+  // Guy's picks 2026-12-02: Standard's Small line (B), every rare through Semi-strict (C),
+  // 6-sockets through Strict (B), Soft not showing all (B), newest flasks through Regular.
+  gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [44, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
   kindMin: { cards: [0, 0, 0, 2, 2, 2, 2], uniques: [0, 0, 0, 5, 5, 5, 5] },
   fragmentsAlways: false,
   currencyKeptUntil: 3,
   softCards: true,
-  softShowsAll: true,
+  softShowsAll: false,
   lvStepUntil: { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 },
   link5Until: 3,
-  socket6Until: 2,
-  rareUntil: 1,
+  socket6Until: 3,
+  rareUntil: 2,
   flasksOffFrom: 4,
   rareJewelsOffFrom: 5,
-  newestFlasksUntil: 3,
+  newestFlasksUntil: 1,
   goldSmallOffFrom: 4
 }
 
