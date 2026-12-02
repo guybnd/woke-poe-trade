@@ -45,7 +45,7 @@ describe('godCard', () => {
     expect(card.sub).toBe('Minor god · 2 upgrades')
     expect(card.sections[0]).toMatchObject({ label: 'Base power · Minor god', text: ['Power one'], rows: [] })
     expect(card.sections[1]).toEqual({ label: 'Upgrade 1 · Boss A', text: ['Upgrade one'], rows: [{ label: 'Soul from', value: 'Reef Map boss' }] })
-    expect(card.sections[2].rows).toEqual([{ label: 'Soul from', value: "Map not in poedb's data", dim: true }])
+    expect(card.sections[2].rows).toEqual([{ label: 'Soul from', value: "Map not in the game's data", dim: true }])
     expect(card.sections.at(-1)!.text![0]).toMatch(/Divine Vessel/)
   })
   it('says where the god is killed', () => {
