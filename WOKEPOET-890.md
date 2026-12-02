@@ -53,6 +53,15 @@ history:
       match). Next: gem tooltips (tips/gems.json) from game files instead of
       RePoE.
     id: a-2026-12-02t15-24-42-063z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T16:10:41.653Z'
+    comment: >-
+      PR 1392 merged (https://github.com/guybnd/woke-poe-trade/pull/1392): gem
+      tooltips (tips/gems.json) now built from game files (build-gem-tips.mjs +
+      scripts/game-data/stat-text.mjs). Next: base/currency/tattoo text
+      (own-bases branch).
+    id: a-2026-12-02t16-10-41-653z
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
