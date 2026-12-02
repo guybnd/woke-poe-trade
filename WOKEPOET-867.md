@@ -53,6 +53,14 @@ history:
     date: '2026-12-02T01:15:15.244Z'
     selfAttested: true
     id: c-2026-12-02t01-15-15-244z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1376 merged: no Strictness cap in PoE 2 league start (pick 1C). All
+      picks built.
+    date: '2026-12-02T01:24:05.418Z'
+    selfAttested: true
+    id: c-2026-12-02t01-24-05-418z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1356'
 needsAction: null
 reviewState: null
