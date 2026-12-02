@@ -1,0 +1,1 @@
+- Loot filter: a rule value with a space or `#` is now always quoted when the editor writes it, so it can never split into separate words in the saved filter.

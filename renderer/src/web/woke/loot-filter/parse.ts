@@ -341,9 +341,11 @@ const BARE_KEYS = new Set([
 ])
 
 export function formatCondition (c: FilterCondition): string {
-  const looksBare = c.bare != null
-    ? c.bare && !c.values.some(v => /\s/.test(v))
-    : BARE_KEYS.has(c.key) || c.values.every(v => /^(True|False|-?\d+)$/.test(v))
+  // A space or `#` in a bare value would split it or start a comment, so
+  // such a value is always quoted (the round-trip test checks this).
+  const looksBare = !c.values.some(v => /[\s#]/.test(v)) && (c.bare != null
+    ? c.bare
+    : BARE_KEYS.has(c.key) || c.values.every(v => /^(True|False|-?\d+)$/.test(v)))
   const values = looksBare
     ? c.values.join(' ')
     : c.values.map(quote).join(' ')
