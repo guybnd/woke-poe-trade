@@ -65,6 +65,15 @@ export const TRIAL_DONE_LINES: readonly string[] = [
 const TRIAL_DONE = new Set(TRIAL_DONE_LINES)
 const IZARO_RE = /\] Izaro: (.+?)\s*$/
 
+// "You have received 2 Passive Skill Points." (PoE 2 writes it after each
+// quest that gives points; the Weapon Set line beside it doesn't match).
+// One point reads "You have received a Passive Skill Point." (a unique map).
+const QUEST_POINTS_RE = /\[[A-Z]+ Client \d+\] : You have received (\d+|a) Passive Skill Points?\.\s*$/
+export function questPointsIn (line: string): number | null {
+  const m = QUEST_POINTS_RE.exec(line)
+  return m ? (m[1] === 'a' ? 1 : Number(m[1])) : null
+}
+
 export function isTrialFinished (line: string): boolean {
   const m = IZARO_RE.exec(line)
   return m != null && TRIAL_DONE.has(m[1])

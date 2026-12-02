@@ -12,8 +12,13 @@ import type { LoadoutPick, PobDetails, PobGem, PobItem, PobItemSet, PobSkillGrou
 export interface Stage { kind: 'act' | 'level' | 'end', at: number }
 
 // Rough character level when each act starts, to compare "Act N" titles
-// with "Level N" titles.
+// with "Level N" titles. PoE 2's (active.ts sets it through useActStarts):
+// each act's first area level in the real log, the interludes counting as
+// act 4 (they come after it).
 const ACT_START_LEVEL = [0, 1, 13, 23, 33, 40, 45, 50, 55, 61, 64]
+export const POE2_ACT_START_LEVEL = [0, 1, 16, 33, 53]
+let actStarts: () => readonly number[] | null = () => null
+export function useActStarts (fn: () => readonly number[] | null) { actStarts = fn }
 
 export function stageOf (rawTitle: string): Stage | null {
   // "{3}" is the guide's item variant note, not a level.
@@ -36,7 +41,8 @@ export function stageOf (rawTitle: string): Stage | null {
 }
 
 function stageLevel (s: Stage): number {
-  return s.kind === 'act' ? ACT_START_LEVEL[s.at] : s.at
+  const starts = actStarts() ?? ACT_START_LEVEL
+  return s.kind === 'act' ? starts[Math.min(s.at, starts.length - 1)] : s.at
 }
 
 // With only one of level/act known, compare through the act start levels.
@@ -47,7 +53,8 @@ function reached (s: Stage, level: number | null, act: number | null): boolean {
   }
   if (level != null) return s.at <= level
   // Past the last act (the Epilogue): as far as the table goes.
-  return act != null ? s.at <= ACT_START_LEVEL[Math.min(act, ACT_START_LEVEL.length - 1)] : s.at <= 1
+  const starts = actStarts() ?? ACT_START_LEVEL
+  return act != null ? s.at <= starts[Math.min(act, starts.length - 1)] : s.at <= 1
 }
 
 export interface Picked<T> {
@@ -145,12 +152,22 @@ export function loadoutOf (d: PobDetails, level: number | null, act: number | nu
 // Passive points from quests done before each act starts (index = act),
 // leaving out the Bandits' 2: a build may help one of them.
 const QUEST_POINTS = [0, 0, 2, 3, 5, 6, 8, 11, 14, 17, 19, 22]
+// PoE 2's, from Guy's log (every recent character): 4 before act 2, 8 before
+// act 3, 12 before act 4 (16 to 20 by the interludes, counted here as act 4).
+// Used for a character whose points weren't counted from its start.
+export const POE2_QUEST_POINTS = [0, 0, 4, 8, 12]
+
+// Quest passive points counted from the game's own lines, when it writes
+// them (PoE 2: "You have received 2 Passive Skill Points."). Set by active.ts;
+// null means use PoE 1's table by act.
+let questPoints: () => number | null = () => null
+export function useQuestPoints (fn: () => number | null) { questPoints = fn }
 
 // Passive points you have by now, as a guess on the low side: null when the
 // level isn't known.
 export function pointsBy (level: number | null, act: number | null): number | null {
   if (level == null) return null
-  return Math.max(0, level - 1) + QUEST_POINTS[Math.min(act ?? 1, 11)]
+  return Math.max(0, level - 1) + (questPoints() ?? QUEST_POINTS[Math.min(act ?? 1, 11)])
 }
 
 // The passive points your character really spent, from its last read, and

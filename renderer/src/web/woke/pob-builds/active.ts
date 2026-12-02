@@ -10,7 +10,7 @@ import { Host } from '@/web/background/IPC'
 import { reportProblem } from '../dock/health'
 import { POB_BUILDS_TYPE, pobApi } from './widget'
 import type { PobBuildsWidget, PobDetails } from './widget'
-import { useLivePoints } from './build-model'
+import { POE2_ACT_START_LEVEL, POE2_QUEST_POINTS, useActStarts, useLivePoints, useQuestPoints } from './build-model'
 import { livePointsFor } from './character'
 import { activeGame } from '../game'
 
@@ -19,6 +19,16 @@ export const useActiveBuild = createGlobalState(() => {
   // a fresh read of it (character.ts). Set here, before any window asks.
   // PoE 2 has no account read of its character (and PoE 1's tree ids).
   useLivePoints(() => activeGame.value === 'poe2' ? null : livePointsFor(charName.value, level.value))
+  // PoE 2 writes the quest passive points it gives: the campaign tracker
+  // counts them from a character's start. One met mid-campaign (or from
+  // before the count) goes by PoE 2's points per act. PoE 1 by its own table.
+  useQuestPoints(() => {
+    if (activeGame.value !== 'poe2') return null
+    const counted = campaign.value?.questPoints
+    if (counted != null) return counted
+    return POE2_QUEST_POINTS[Math.min(act.value ?? 1, POE2_QUEST_POINTS.length - 1)]
+  })
+  useActStarts(() => activeGame.value === 'poe2' ? POE2_ACT_START_LEVEL : null)
 
   const pobWidget = computed(() => {
     const cfg = AppConfig()
@@ -38,10 +48,12 @@ export const useActiveBuild = createGlobalState(() => {
     const w = AppConfig<CampaignWidget>(CAMPAIGN_TYPE)
     return activeGame.value === 'poe2' ? w?.poe2?.state : w?.state
   })
-  // PoE 2: no level or act, so the loadout is the one active in PoB (stage
-  // picking counts PoE 1's quest points, build-model.ts QUEST_POINTS).
-  const level = computed(() => activeGame.value === 'poe2' ? null : campaign.value?.level ?? null)
-  const act = computed(() => activeGame.value === 'poe2' ? null : campaign.value?.act ?? null)
+  // PoE 2's interludes (act 21-23) come after act 4: "Act N" titles go up to 4.
+  const level = computed(() => campaign.value?.level ?? null)
+  const act = computed(() => {
+    const a = campaign.value?.act ?? null
+    return a != null && activeGame.value === 'poe2' && a > 20 ? 4 : a
+  })
   const charName = computed(() => campaign.value?.charName ?? '')
   // Class from Client.txt (ascendancy names work too), else the build's.
   const className = computed(() => campaign.value?.className || details.value?.ascendClassName || details.value?.className || '')

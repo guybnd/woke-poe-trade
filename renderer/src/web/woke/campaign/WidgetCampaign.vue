@@ -85,7 +85,7 @@ import { isModuleOn } from '../modules'
 import type { LogEvent } from './log-parse'
 import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
-import { emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
+import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
 import { actProgress, advanceOnEnter, advanceOnKill, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
@@ -421,13 +421,18 @@ function apply (ev: LogEvent, at: number): boolean {
       saveCharacter(P())
       streak = 0
     }
-    if (ev.areaId === g.firstArea) state.stepStarts = {}
+    if (ev.areaId === g.firstArea) {
+      state.stepStarts = {}
+      // A character's start: its quest points are counted from here.
+      if (state.questPoints == null) state.questPoints = 0
+    }
     if (ev.areaId === g.firstArea && P().step > 3) {
       P().step = 0
       state.charName = ''
       state.className = ''
       state.level = null
       state.gemsGot = []
+      state.questPoints = 0
     }
     state.asleep = g.asleepAfter(state.asleep ?? false, ev.areaId)
     // A character past the campaign doesn't walk the route by using towns.
@@ -545,6 +550,12 @@ function follow (c: SeenChar) {
   saveConfig()
 }
 
+// PoE 2's "You have received 2 Passive Skill Points." is the followed
+// character's (Weapon Set points are a separate line and don't count).
+function applyQuestPoints (line: string): boolean {
+  return gameId === 'poe2' && addQuestPoints(P().state, line)
+}
+
 // Replayed lines from the start-up read don't peek the next step.
 let caughtUp = false
 
@@ -552,7 +563,7 @@ function applyLines (lines: LogLine[]) {
   let changed = false
   let at = 0
   for (const { line, ev, at: lineAt } of lines) {
-    if (ev ? apply(ev, lineAt) : (isTrialFinished(line) ? applyTrialDone(lineAt) : applyBossDone(line, lineAt))) { changed = true; at = lineAt }
+    if (ev ? apply(ev, lineAt) : (isTrialFinished(line) ? applyTrialDone(lineAt) : (applyQuestPoints(line) || applyBossDone(line, lineAt)))) { changed = true; at = lineAt }
   }
   if (changed) {
     now.value = Date.now()

@@ -1,0 +1,1 @@
+- PoB builds in PoE 2: the build's tree, gems and gear set now follow your character's level, as in PoE 1, using the quest passive points PoE 2 writes to its log (the Campaign tool counts them).
