@@ -75,7 +75,6 @@ export function leagueStartMode2 (x: LeagueStart2Input): LeagueStart | null {
   return { cap: START_CAP, until }
 }
 
-
 // NeverSink's groups that league start shows in full: currency of every kind
 // (but gold), fragments, and runes and soul cores (PoE 2's Augments).
 export function startShowsType (type: string): boolean {
