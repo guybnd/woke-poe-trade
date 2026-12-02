@@ -135,7 +135,7 @@ test('divination card: the instant card shows the poe.ninja price and no trade s
   await expect(set.getByTestId('instant-card-set-sum')).toContainText('8 cards 40 div')
   await expect(set.getByTestId('instant-card-set-sum')).toContainText('reward 50 div')
   await expect(set.getByTestId('instant-card-set-gain')).toHaveText('+25%')
-  // A card's set and drops read as the whole check: the way to trade always shows (Guy's pick B, 2026-12-02).
+  // A card's set and drops read as the whole check: the way to trade always shows (recommended B, 2026-12-02).
   await expect(card.getByTestId('instant-ninja-live')).toBeVisible()
   await overlay.snap('the doctor instant check')
   expect(fakeApp.requests.some(r => r.url.includes('/api/trade/search/'))).toBe(false)
