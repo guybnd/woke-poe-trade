@@ -16,6 +16,7 @@ history:
     user: Agent
     date: '2026-12-01T17:12:02.420Z'
     comment: Created ticket.
+    id: a-2026-12-01t17-12-02-420z
 ---
 Split from WOKEPOET-756 after PR 1369 (one shared map tracker, shared/map-runs.ts; Session story <-> Net worth .ts cross imports moved to shared/).
 
