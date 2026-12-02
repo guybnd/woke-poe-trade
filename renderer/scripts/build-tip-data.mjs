@@ -6,9 +6,11 @@
 // Sources:
 //   poe.ninja       unique mods, flavour text and Foulborn variants, from the
 //                   league given, then Standard for uniques it has no listing of
-//   RePoE           gem stats per level; currency, card, scarab and essence
-//                   text; base item stats (repoe-fork.github.io)
+//   RePoE           currency, card, scarab and essence text; base item
+//                   stats (repoe-fork.github.io)
 //   Path of Building  tattoo effects, which RePoE leaves blank
+// Gem tooltips (gems.json) come from the game's own files instead:
+// scripts/build-gem-tips.mjs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,9 +23,6 @@ if (!LEAGUE) throw new Error('Usage: npm run tip-data -- <league name>, e.g. All
 const UA = 'woke-poe-trade tip-data'
 const TATTOOS = 'https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding/dev/src/Data/TattooPassives.lua'
 const UNIQUE_TYPES = ['UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel', 'UniqueMap', 'UniqueRelic', 'UniqueTincture']
-// Attribute and internal tags the game doesn't list on a gem.
-const HIDDEN_TAGS = new Set(['strength', 'dexterity', 'intelligence', 'default', 'exceptional', 'grants_active_skill', 'low_max_level', 'support_gem', 'active_skill'])
-
 async function getJson (url) {
   const res = await fetch(url, { headers: { 'User-Agent': UA } })
   if (!res.ok) throw new Error(`${res.status} from ${url}`)
@@ -70,45 +69,6 @@ function compactUnique (entry) {
   return { b: entry.b, ...(entry.f ? { f: entry.f } : {}), v }
 }
 
-function compactGem (gem) {
-  const perLevel = gem.per_level ?? {}
-  const lastLevel = (gem.base_item?.max_level ?? 20) + 1
-  const lines = (o) => Object.values(o?.stat_text ?? {}).filter(Boolean).map(unlink)
-  const lv = {}
-  for (const key of Object.keys(perLevel)) {
-    if (Number(key) > lastLevel) continue
-    const p = perLevel[key]
-    const req = p.stat_requirements ?? {}
-    const cost = Object.entries(p.costs ?? {}).map(([k, n]) => `${n} ${k}`).join(', ')
-    const attrs = { ...(req.str ? { s: req.str } : {}), ...(req.dex ? { d: req.dex } : {}), ...(req.int ? { i: req.int } : {}) }
-    lv[key] = {
-      ...(p.required_level ? { r: p.required_level } : {}),
-      ...(Object.keys(attrs).length ? { a: attrs } : {}),
-      ...(cost ? { c: cost } : {}),
-      ...(lines(p).length ? { x: lines(p) } : {})
-    }
-  }
-  const stat = gem.static ?? {}
-  // Only "#% increased" style lines have a known scale (1000 is 1% a quality
-  // point). Others use the stat's own unit, such as milliseconds or tenths.
-  const quality = (stat.quality_stats ?? []).filter(q => q.stat).map(q => ({
-    t: unlink(q.stat).replace(/\{[^}]+\}/g, () => '#'),
-    v: Object.values(q.stats ?? {})
-  })).filter(q => q.v.length === 1 && /^[^#]*#% (increased|reduced|more|less) [^#]*$/.test(q.t))
-  const description = gem.active_skill?.description
-  return {
-    c: gem.color || 'w',
-    ...(gem.is_support ? { s: 1 } : {}),
-    t: (gem.tags ?? []).filter(t => !HIDDEN_TAGS.has(t)).map(t => t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())),
-    ...(description ? { d: unlink(description) } : {}),
-    ...(stat.cost_multiplier ? { cm: stat.cost_multiplier } : {}),
-    ...(gem.cast_time ? { ct: gem.cast_time } : {}),
-    ...(lines(stat).length ? { st: lines(stat) } : {}),
-    ...(quality.length ? { q: quality } : {}),
-    lv
-  }
-}
-
 // Path of Building's generated tattoo table: effect lines by tattoo name.
 async function tattooEffects () {
   const res = await fetch(TATTOOS, { headers: { 'User-Agent': UA } })
@@ -124,19 +84,10 @@ async function tattooEffects () {
 
 async function main () {
   const items = appItems()
-  const repoeGems = await getJson('https://repoe-fork.github.io/gems.min.json')
   const repoeBases = await getJson('https://repoe-fork.github.io/base_items.min.json')
   const byBaseName = new Map()
   for (const b of Object.values(repoeBases)) {
     if (b.name && b.release_state !== 'unreleased' && !byBaseName.has(b.name)) byBaseName.set(b.name, b)
-  }
-
-  // ---- gems ----
-  const gemNames = new Set(items.filter(i => i.namespace === 'GEM').map(i => i.name))
-  const gems = {}
-  for (const g of Object.values(repoeGems)) {
-    const name = g.display_name
-    if (name && gemNames.has(name) && !gems[name]) gems[name] = compactGem(g)
   }
 
   // ---- currency, cards and everything else that stacks ----
@@ -192,12 +143,10 @@ async function main () {
     console.log(`${file}: ${Object.keys(data).length} entries, ${(text.length / 1024).toFixed(0)} KB`)
   }
   write('uniques.json', uniques)
-  write('gems.json', gems)
   write('items.json', stackables)
   write('bases.json', bases)
   console.log(`Uniques in the app with no text: ${[...appUniques].filter(n => !uniques[n]).join(', ') || 'none'}`)
   console.log(`Currency in the app with no text: ${items.filter(i => i.namespace === 'ITEM' && !i.craftable && i.name !== 'Viscera' && !stackables[i.name] && !bases[i.name]).map(i => i.name).join(', ') || 'none'}`)
-  console.log(`Gems in the app with no text: ${[...gemNames].filter(n => !gems[n]).join(', ') || 'none'}`)
 }
 
 await main()

@@ -74,9 +74,11 @@ export function parseStatDescriptions (text) {
       const q1 = line.indexOf('"')
       const q2 = line.lastIndexOf('"')
       if (q1 < 0 || q2 <= q1) continue
-      const conds = line.slice(0, q1).trim().split(/\s+/).slice(0, count).map(condition)
+      // "gem_quality" after the conditions: a wording only a gem's quality line uses.
+      const words = line.slice(0, q1).trim().split(/\s+/)
+      const conds = words.filter(w => w !== 'gem_quality').slice(0, count).map(condition)
       const { string, format } = wording(line.slice(q1 + 1, q2), count)
-      English.push({ condition: conds, format, index_handlers: handlers(line.slice(q2 + 1), count), string })
+      English.push({ condition: conds, format, index_handlers: handlers(line.slice(q2 + 1), count), string, ...(words.includes('gem_quality') ? { gem_quality: true } : {}) })
     }
     if (English.length) out.push({ ids, English })
   }

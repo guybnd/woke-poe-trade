@@ -50,4 +50,16 @@ describe('parseStatDescriptions', () => {
       string: 'Regenerate {0}% of Life per second\nand {1}'
     })
   })
+
+  it('marks a wording only a gem\'s quality line uses', () => {
+    const [q] = parseStatDescriptions([
+      'description',
+      '\t1 base_skill_effect_duration',
+      '\t2',
+      '\t\t# gem_quality "{0:+d} seconds to Base duration" milliseconds_to_seconds_2dp 1',
+      '\t\t# "Base duration is {0} seconds" milliseconds_to_seconds_2dp 1',
+      ''
+    ].join('\n'))
+    expect(q.English.map((e: any) => [e.condition, e.gem_quality])).toEqual([[[{}], true], [[{}], undefined]])
+  })
 })

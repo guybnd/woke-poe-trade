@@ -1,0 +1,168 @@
+// Writes stats as the game's text: a skill's "Deals 6 to 32 Lightning
+// Damage" from { spell_minimum_base_lightning_damage: 6, ...maximum: 32 }.
+//
+//   const text = await statText(game, 'skill_stat_descriptions')
+//   text.lines({ number_of_chains: 4 }) -> ['Chains +4 Times']
+//
+// A file "include"s a more general one (skill -> active_skill_gem -> gem ->
+// stat_descriptions). A stat takes the wording of the most specific file
+// that describes it.
+import { parseStatDescriptions } from './stat-descriptions.mjs'
+
+// What the game does to a value before it shows it. A handler not listed here
+// stops the build: add it once you know what it does.
+const HANDLERS = {
+  negate: v => -v,
+  negate_and_double: v => -2 * v,
+  double: v => 2 * v,
+  invert_chance: v => 100 - v,
+  multiplicative_damage_modifier: v => v + 100,
+  plus_two_hundred: v => v + 200,
+  times_twenty: v => v * 20,
+  times_one_point_five: v => v * 1.5,
+  multiply_by_four: v => v * 4,
+  '30%_of_value': v => v * 0.3,
+  '60%_of_value': v => v * 0.6,
+  divide_by_two_0dp: v => Math.trunc(v / 2),
+  divide_by_three: v => v / 3,
+  divide_by_four: v => v / 4,
+  divide_by_five: v => v / 5,
+  divide_by_six: v => v / 6,
+  divide_by_ten_0dp: v => Math.trunc(v / 10),
+  divide_by_ten_1dp: v => fixed(v / 10, 1),
+  divide_by_ten_1dp_if_required: v => v / 10,
+  divide_by_twelve: v => v / 12,
+  divide_by_fifteen_0dp: v => Math.trunc(v / 15),
+  divide_by_twenty: v => v / 20,
+  divide_by_twenty_then_double_0dp: v => Math.trunc(v / 20) * 2,
+  divide_by_one_hundred: v => v / 100,
+  divide_by_one_hundred_1dp: v => fixed(v / 100, 1),
+  divide_by_one_hundred_2dp: v => fixed(v / 100, 2),
+  divide_by_one_hundred_2dp_if_required: v => v / 100,
+  divide_by_one_hundred_and_negate: v => -v / 100,
+  divide_by_one_thousand: v => v / 1000,
+  per_minute_to_per_second: v => roundTo(v / 60, 1),
+  per_minute_to_per_second_0dp: v => Math.trunc(v / 60),
+  per_minute_to_per_second_1dp: v => fixed(v / 60, 1),
+  per_minute_to_per_second_2dp: v => fixed(v / 60, 2),
+  per_minute_to_per_second_2dp_if_required: v => v / 60,
+  'permyriad_per_minute_to_%_per_second': v => v / 6000,
+  milliseconds_to_seconds: v => v / 1000,
+  milliseconds_to_seconds_0dp: v => Math.trunc(v / 1000),
+  milliseconds_to_seconds_1dp: v => fixed(v / 1000, 1),
+  milliseconds_to_seconds_2dp: v => fixed(v / 1000, 2),
+  milliseconds_to_seconds_2dp_if_required: v => v / 1000,
+  deciseconds_to_seconds: v => v / 10,
+  locations_to_metres: v => v / 10,
+  old_leech_percent: v => v / 5,
+  old_leech_permyriad: v => v / 50
+}
+// Handlers that turn a number into a name (a gem, a passive, an item class):
+// the number is kept, as nothing the app shows uses them.
+for (const h of ['canonical_stat', 'mod_value_to_item_class', 'display_indexable_support', 'display_indexable_skill', 'display_indexable_non_active_support',
+  'passive_hash', 'tree_expansion_jewel_passive', 'passive_jewel_radius', 'alternate_tree_version_name', 'alternate_tree_version_keystone',
+  'affliction_reward_type', 'weapon_tree_unique_base_type_name', 'shaper_apparition_ability', 'fishing_lure_type', 'fishing_hook_type',
+  'pelagic_pearl_slot', 'atlas_exile_citadel_index', 'elder_guardian_index', 'minion_doubling_type']) HANDLERS[h] = v => v
+
+// Rounds as printf does: by the number's exact value, and a true half
+// (1755.25) to the even digit (1755.2).
+export function roundTo (v, dp) {
+  // toFixed works on the exact value; only a value whose exact digits end
+  // in a 5 right after the last place kept is a true half.
+  const exact = Math.abs(v).toFixed(dp + 30)
+  const cut = exact.indexOf('.') + 1 + dp
+  if (/^50*$/.test(exact.slice(cut))) {
+    const down = Number(exact.slice(0, cut).replace(/\.$/, ''))
+    const last = Number(exact[cut - 1] === '.' ? exact[cut - 2] : exact[cut - 1])
+    const r = last % 2 === 0 ? down : down + 10 ** -dp
+    return Math.sign(v) * Number(r.toFixed(dp))
+  }
+  return Number(v.toFixed(dp))
+}
+
+// "4.00": a handler with a set number of places keeps them.
+class Fixed { constructor (v, dp) { this.v = v; this.dp = dp } toString () { return roundTo(this.v, this.dp).toFixed(this.dp) } }
+function fixed (v, dp) { return new Fixed(v, dp) }
+
+function show (v, sign) {
+  if (v instanceof Fixed) return (sign && v.v >= 0 ? '+' : '') + String(v)
+  // Up to two places, without trailing zeros ("1.5", "0.33").
+  return (sign && v >= 0 ? '+' : '') + String(roundTo(v, 2))
+}
+
+function fits (c, v) {
+  if (c.negated) return v !== c.min
+  if (c.min != null && v < c.min) return false
+  if (c.max != null && v > c.max) return false
+  return true
+}
+
+/**
+ * The wordings of a chain of parsed files (parseStatDescriptions), most
+ * general first: a stat takes the last (most specific) file's wording.
+ */
+export function wordings (files) {
+  const byStat = new Map()
+  const order = new Map()
+  for (const [f, entries] of files.entries()) {
+    for (const [k, e] of entries.entries()) {
+      order.set(e, f * 1e6 + k)
+      for (const id of e.ids) byStat.set(id, e)
+    }
+  }
+  return {
+    /** Is this stat described (shown) at all? */
+    has: (id) => byStat.has(id),
+    /**
+     * The lines for these stats. Lines follow the order the stats are given
+     * in (by each line's first stat), as the game lists a skill's stats.
+     * Stats with no wording (most flags) give no line, nor does a line whose
+     * stats are all 0, nor a value no wording fits.
+     * @param {Record<string, number>} values
+     * @param {{ quality?: boolean }} [opts] quality: a gem's quality line:
+     *   its own wording when it has one, '#' for the value.
+     */
+    lines (values, opts = {}) {
+      const ids = Object.keys(values)
+      const entries = new Set()
+      for (const id of ids) if (byStat.has(id)) entries.add(byStat.get(id))
+      const rank = (e) => Math.min(...e.ids.map(id => { const i = ids.indexOf(id); return i < 0 ? Infinity : i }))
+      const out = []
+      for (const e of [...entries].sort((a, b) => (rank(a) - rank(b)) || (order.get(a) - order.get(b)))) {
+        // A stat the entry names but that isn't given counts as 0.
+        const vals = e.ids.map(id => values[id] ?? 0)
+        // Only the stats this entry still describes (a more specific file
+        // may have taken some), and not when they are all 0.
+        if (e.ids.every((id, i) => byStat.get(id) !== e || vals[i] === 0)) continue
+        // A quality line takes the quality wording ("{0:+d} seconds to Base
+        // duration") when there is one; other lines never do.
+        const fit = e.English.filter(w => w.condition.every((c, i) => fits(c, vals[i])))
+        const w = opts.quality ? fit.find(w => w.gem_quality) ?? fit.find(w => !w.gem_quality) : fit.find(w => !w.gem_quality)
+        if (!w) continue
+        const shown = vals.map((v, i) => {
+          let x = v
+          for (const h of w.index_handlers[i]) {
+            const fn = HANDLERS[h]
+            if (!fn) throw new Error(`stat text: unknown handler "${h}" on ${e.ids[i]}: add it to HANDLERS in stat-text.mjs`)
+            x = fn(x instanceof Fixed ? x.v : x)
+          }
+          return x
+        })
+        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.quality ? '#' : show(shown[i], w.format[i] === '+#'))
+        if (line.trim()) out.push(line)
+      }
+      return out
+    }
+  }
+}
+
+/** A stat description file of the game and the files it includes. */
+export async function statText (game, name) {
+  const files = []
+  for (let n = name; n;) {
+    const text = await game.text(`Metadata/StatDescriptions/${n}.csd`)
+    files.unshift(parseStatDescriptions(text))
+    n = /^include "[^"]*\/([^"/]+)\.csd"/m.exec(text)?.[1]
+  }
+  return wordings(files)
+}

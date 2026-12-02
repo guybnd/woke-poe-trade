@@ -1,0 +1,1 @@
+- Gem tooltips are now read from Path of Exile's own game files (3.30), so they show this league's numbers: per-level stats, costs, requirements and quality lines match the game.
