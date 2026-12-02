@@ -259,8 +259,13 @@ const CHANCE_TO = /^#% chance to (\S[\s\S]*)$/
 // increased X" and "10% reduced X", "Melee Critical Strikes have 50% chance to
 // Poison the Enemy" and, at 100, "Melee Critical Strikes Poison the Enemy". A
 // stat this patch adds knows only the trade text, so the game's other
-// wordings came out as unknown mods. The game's own wordings come from
-// RePoE's stat_translations.json, which names each one's trade stat id.
+// wordings came out as unknown mods. The game's own wordings come from its
+// stat_descriptions file (scripts/game-data, GGG's patch servers); a trade
+// stat's number is the hash of the game stat ids it shows (statHash), so
+// each wording knows its trade stat without a third-party map. (RePoE's
+// stat_translations.json also linked some trade stats by text; that found 6
+// more wordings in 2,346 on a 3.30 replay, and a text link done here picked
+// 2 wrong ones, so it's left out.)
 // A wording is added to our stat when:
 // - the game stat is a single stat (no hybrid lines) and our stat has its
 //   trade id
@@ -271,7 +276,6 @@ const CHANCE_TO = /^#% chance to (\S[\s\S]*)$/
 // - no stat of ours already reads those words
 // A stat we read with no number ("Trigger Level 20 Lesser Raise Spiders on
 // Kill") gets nothing: its other wordings carry numbers it has no place for.
-export const WORDINGS_URL = 'https://repoe-fork.github.io/stat_translations.json'
 const PLACEHOLDER = /\{(\d+)\}/g
 const shown = v => [...v.string.matchAll(PLACEHOLDER)].filter(p => v.format[+p[1]] !== 'ignore')
 export function wordingText (v) {
@@ -288,12 +292,16 @@ export function gameWordings (statLines, translations) {
   const stats = statLines.flatMap(s => s.stats ?? [s])
   const texts = new Set(stats.flatMap(s => s.matchers.map(m => m.string.trim())))
   const keys = new Set(stats.flatMap(s => s.matchers.map(m => wordingKey(m.string))))
+  // By the trade stat's number, whatever its kind: explicit.stat_1 and
+  // implicit.stat_1 are one game stat.
+  const tradeKey = id => id.replace(/^[^.]*\./, '')
   const byTrade = new Map()
   for (const t of translations) {
     if (t.ids.length !== 1 || t.hidden || !t.English?.length) continue
     for (const ts of t.trade_stats ?? []) {
-      if (!byTrade.has(ts.id)) byTrade.set(ts.id, [])
-      byTrade.get(ts.id).push(t)
+      const k = tradeKey(ts.id)
+      if (!byTrade.has(k)) byTrade.set(k, [])
+      if (!byTrade.get(k).includes(t)) byTrade.get(k).push(t)
     }
   }
   const added = []
@@ -303,7 +311,7 @@ export function gameWordings (statLines, translations) {
     const own = new Map(s.matchers.filter(m => m.value == null).map(m => [wordingKey(m.string), Boolean(m.negate)]))
     const seen = new Set()
     for (const id of Object.values(s.trade.ids).flat()) {
-      for (const t of byTrade.get(id) ?? []) {
+      for (const t of byTrade.get(tradeKey(id)) ?? []) {
         if (seen.has(t)) continue
         seen.add(t)
         const variants = t.English.filter(v => !v.is_markup && v.format.length <= 1)
@@ -475,11 +483,24 @@ function writeNdjson (file, lines) {
   fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join(eol) + eol)
 }
 
+// The game's stat wordings, each with its trade stat (the hash of its ids).
+// A gem's quality line (gem_quality) is never an item's.
+export function gameTranslations (entries, statHash) {
+  return entries.map(t => ({
+    ids: t.ids,
+    English: t.English.filter(v => !v.gem_quality),
+    trade_stats: [{ id: `stat_${statHash(t.ids)}` }]
+  }))
+}
+
 async function fetchWordings () {
-  const res = await fetch(WORDINGS_URL, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(45_000) })
-  if (!res.ok) throw new Error(`stat_translations.json: HTTP ${res.status}`)
-  const list = await res.json()
-  if (!Array.isArray(list) || list.length < 1000) throw new Error('stat_translations.json: not a full list')
+  const { openGame } = await import('./game-data/game-data.mjs')
+  const { parseStatDescriptions } = await import('./game-data/stat-descriptions.mjs')
+  const { statHash } = await import('../renderer/scripts/poe2-stat-build.mjs')
+  const game = await openGame('poe1')
+  const list = gameTranslations(parseStatDescriptions(await game.text('Metadata/StatDescriptions/stat_descriptions.csd')), statHash)
+  if (list.length < 1000) throw new Error(`stat_descriptions: only ${list.length} entries`)
+  console.log(`Game wordings: patch ${game.version}, ${list.length} entries`)
   return list
 }
 
@@ -558,7 +579,7 @@ async function main () {
   if (report.skipped.length) console.log(`Left out (add by hand if needed):\n  ${report.skipped.join('\n  ')}`)
   if (mode === 'check') return
 
-  // Best effort: without RePoE the patch still lands, run `wordings` later.
+  // Best effort: without the game files the patch still lands, run `wordings` later.
   // A --group run leaves every other stat alone, so no wordings either.
   let worded = []
   if (mode !== 'remap' && !group) {

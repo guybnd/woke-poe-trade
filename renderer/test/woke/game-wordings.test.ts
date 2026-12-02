@@ -3,7 +3,8 @@
 // gameWordings (scripts/trade-data-patch.mjs) adds the game's wordings.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseClipboard } from '@/parser'
-import { gameWordings } from '../../../scripts/trade-data-patch.mjs'
+import { gameTranslations, gameWordings } from '../../../scripts/trade-data-patch.mjs'
+import { statHash } from '../../scripts/poe2-stat-build.mjs'
 import { loadGameData } from '../helpers/game-data'
 
 beforeAll(loadGameData)
@@ -108,6 +109,20 @@ describe('gameWordings', () => {
     expect(lines[0].matchers).toContainEqual({ string: 'Goreblossom has # to maximum Blooms' })
     expect(lines[1].matchers).toContainEqual({ string: '#% reduced X', negate: true })
     expect(lines[2].matchers).toContainEqual({ string: 'Hits Y', value: 100 })
+  })
+
+  it("links the game's own wordings to a trade stat by the hash of their ids, any kind, never a gem's quality line", () => {
+    const tr = gameTranslations([{ ids: ['spell_damage_+%'], English: [
+      v('{0}% increased Spell Damage', 1, null, ['#']),
+      v('{0}% reduced Spell Damage', null, -1, ['#'], ['negate']),
+      { ...v('{0}% increased Spell Damage while quality', 1, null, ['#']), gem_quality: true }
+    ] }], statHash)
+    // spell_damage_+% is explicit.stat_2974417149 on the trade site.
+    expect(tr[0].trade_stats).toEqual([{ id: 'stat_2974417149' }])
+    expect(tr[0].English.length).toBe(2)
+    const lines = [line('#% increased Spell Damage', 'implicit.stat_2974417149')]
+    gameWordings(lines, tr)
+    expect(lines[0].matchers).toEqual([{ string: '#% increased Spell Damage' }, { string: '#% reduced Spell Damage', negate: true }])
   })
 
   it('follows our matcher when it reads the game wording negated', () => {
