@@ -100,14 +100,23 @@ const HANDLERS = {
   old_leech_permyriad: v => v / 50,
   canonical_line: v => v,
   canonical_stat: v => v,
-  plus_two_hundred: v => v + 200
+  plus_two_hundred: v => v + 200,
+  negate_and_double: v => -v * 2
 }
+// Handlers that never reach gear mods.
+const IGNORED_HANDLERS = /^fishing_/
 const num = v => String(Math.round(v * 100) / 100)
 
 function fmt (lo, hi, format, handlers) {
   let a = lo
   let b = hi
-  for (const h of handlers ?? []) { const fn = HANDLERS[h]; if (fn) { a = fn(a); b = fn(b) } }
+  for (const h of handlers ?? []) {
+    const fn = HANDLERS[h]
+    // A new handler would silently print the raw number: stop instead.
+    if (!fn) { if (IGNORED_HANDLERS.test(h)) continue; throw new Error(`unknown stat handler ${h}: add it to HANDLERS`) }
+    a = fn(a)
+    b = fn(b)
+  }
   if (a > b) [a, b] = [b, a]
   const v = a === b ? num(a) : `(${num(a)}-${num(b)})`
   if (format === '+#') return (a >= 0 ? '+' : '') + v
@@ -136,15 +145,24 @@ export function modText (src, stats, grants = []) {
     })
     const en = (tr.English ?? []).find(fits)
     if (!en) continue
-    const line = en.string.replace(/\{(\d+)(?::[^}]*)?\}/g, (_, i) => {
-      i = Number(i)
-      const format = en.format?.[i] ?? '#'
-      if (format === 'ignore') return ''
-      const x = val(tr.ids[i])
-      return fmt(x ? x.min : 0, x ? x.max : 0, format, en.index_handlers?.[i])
-    }).replace(/\s+/g, ' ').trim()
+    const kept = []
+    for (const part of en.string.split('\n')) {
+      // One translation can cover several stats, a line each ("+# to Level of
+      // all Raise Zombie Gems", "... Spectre Gems"): the game shows only the
+      // lines whose stats the mod has.
+      const used = [...part.matchAll(/\{(\d+)/g)].map(m => Number(m[1])).filter(i => (en.format?.[i] ?? '#') !== 'ignore')
+      // A stat the mod lists at 0 isn't shown either.
+      if (used.length && used.every(i => { const x = val(tr.ids[i]); return !x || (x.min === 0 && x.max === 0) })) continue
+      kept.push(part.replace(/\{(\d+)(?::[^}]*)?\}/g, (_, i) => {
+        i = Number(i)
+        const format = en.format?.[i] ?? '#'
+        if (format === 'ignore') return ''
+        const x = val(tr.ids[i])
+        return fmt(x ? x.min : 0, x ? x.max : 0, format, en.index_handlers?.[i])
+      }).replace(/\s+/g, ' ').trim())
+    }
     // "[PlayerItemRarity|Item Rarity]" -> "Item Rarity", "[Life]" -> "Life".
-    const clean = line.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
+    const clean = kept.filter(Boolean).join(' ').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
     if (clean) lines.push([src.order.get(tr), clean])
   }
   // Lines in the game's tooltip order.
@@ -171,7 +189,13 @@ export function sources (raw) {
 // spawn tags the item has decides.
 const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has(w.tag)) return w.weight; return 0 }
 
-export function buildModTiers (src) {
+// previous: the file as it was. Its Maven tiers decide which of RePoE's
+// elevated mods count: RePoE also lists some the game no longer makes, and a
+// new one would shift every tier number of its ladder.
+export function buildModTiers (src, previous = null) {
+  const tierKey = r => `${r[1]}|${r[2]}|${r[3]}`
+  // Per class: the Maven tiers of quivers aren't those of gloves.
+  const known = previous ? new Map(Object.entries(previous.more ?? {}).map(([cls, rows]) => [cls, new Set(rows.map(tierKey))])) : null
   const texts = []
   const textIndex = new Map()
   const textId = t => { let i = textIndex.get(t); if (i == null) { i = texts.length; texts.push(t); textIndex.set(t, i) } return i }
@@ -180,7 +204,9 @@ export function buildModTiers (src) {
   // Royale mods are the battle royale event's, not the league's.
   // A mod replaced by an "...New" copy is the old version, no longer made.
   const replaced = id => Object.hasOwn(src.mods, `${id}New`)
-  const plain = all.filter(([id, m]) => m.domain === 'item' && affix(m) && !/Royale/i.test(id) && !replaced(id))
+  // "...reservation_efficiency_-2%_per_1" is the retired form of reservation mods.
+  const retired = m => (m.stats ?? []).some(s => s.id.endsWith('_-2%_per_1'))
+  const plain = all.filter(([id, m]) => m.domain === 'item' && affix(m) && !/Royale/i.test(id) && !replaced(id) && !retired(m))
   const veiled = all.filter(([, m]) => m.domain === 'unveiled' && affix(m))
   const delve = all.filter(([, m]) => m.domain === 'delve' && affix(m))
   const classes = {}
@@ -209,11 +235,15 @@ export function buildModTiers (src) {
       const sets = [{ tags: new Set([infTag]) }]
       // Elevated (Maven) tiers name the influence tag with weight 0: only an
       // Orb of Dominance makes them, yet they're tiers of the same ladder.
-      const named = ([id, m]) => sets.some(t => {
-        const w = (m.spawn_weights ?? []).find(x => t.tags.has(x.tag))
-        return w && (w.weight > 0 || /Maven/i.test(id))
-      })
-      for (const [, m] of plain.filter(named)) extra.push(row(m, `${section}:`))
+      for (const [id, m] of plain) {
+        const w = (m.spawn_weights ?? []).find(x => sets[0].tags.has(x.tag))
+        if (!w) continue
+        const maven = w.weight <= 0
+        if (maven && !/Maven/i.test(id)) continue
+        const r = row(m, `${section}:`)
+        if (r && maven && known && !known.get(key)?.has(tierKey(r))) continue
+        extra.push(r)
+      }
     }
     for (const m of rolls(delve, tagSets)) extra.push(row(m, 'delve:'))
     const rows = extra.filter(Boolean)
@@ -231,11 +261,16 @@ export function carryOver (built, previous) {
   const key = r => `${r[1]}|${r[2]}|${r[3]}`
   let n = 0
   for (const [cls, rows] of Object.entries(previous.more)) {
-    const have = new Set((built.more[cls] ?? []).map(key))
+    // A tier can hold several mods ("(-34--20)" and "(-75--50) Physical
+    // Damage taken" are both Delve's level 1), so rows are told apart by
+    // their text as well: every one RePoE didn't make is kept.
+    const have = new Set((built.more[cls] ?? []).map(r => `${key(r)}|${built.texts[r[0]]}`))
     for (const r of rows) {
-      if (!CARRIED.includes(r[1].split(':')[0]) || have.has(key(r))) continue
-      ;(built.more[cls] ??= []).push([textId(previous.texts[r[0]]), r[1], r[2], r[3]])
-      have.add(key(r))
+      const text = previous.texts[r[0]]
+      const k = `${key(r)}|${text}`
+      if (!CARRIED.includes(r[1].split(':')[0]) || have.has(k)) continue
+      ;(built.more[cls] ??= []).push([textId(text), r[1], r[2], r[3]])
+      have.add(k)
       n++
     }
   }
@@ -283,17 +318,19 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2)
   const dir = args.find(a => !a.startsWith('--'))
   const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
-  const built = buildModTiers(sources(await load(dir)))
+  const built = buildModTiers(sources(await load(dir)), previous)
   const carried = carryOver(built, previous)
   const report = compare(previous, built)
+  let stop = false
   for (const [section, { lost, gained }] of Object.entries(report)) {
     console.log(`${section}: ${lost.length} tiers gone, ${gained.length} new`)
     for (const l of lost.slice(0, 5)) console.log(`  - ${l}`)
     for (const l of gained.slice(0, 5)) console.log(`  + ${l}`)
+    // Every section is checked, Jun's and the influences as much as plain mods.
+    if (previous && lost.length > 10) stop = true
   }
-  const plainLost = report.plain?.lost.length ?? 0
-  if (previous && plainLost > 10 && !args.includes('--accept')) {
-    console.error(`${plainLost} plain tiers would go missing: check RePoE's export, or pass --accept`)
+  if (stop && !args.includes('--accept')) {
+    console.error('tiers would go missing: check RePoE\'s export and the list above, or pass --accept')
     process.exit(1)
   }
   const rows = Object.values(built.classes).reduce((n, r) => n + r.length, 0)

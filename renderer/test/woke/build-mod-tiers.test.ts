@@ -59,6 +59,16 @@ describe('modText', () => {
     ])).toBe('Enemies within 6 metres have -9% to Fire Resistance')
   })
 
+  it('leaves out lines of a shared translation the mod sets to 0', () => {
+    const s2 = sources({
+      stat_translations: [tr(['zombie', 'spectre'], [en('{0} to Level of all Raise Zombie Gems\n{1} to Level of all Raise Spectre Gems', ['+#', '+#'])]),
+        tr(['reservation'], [en('{0}% increased Mana Reservation Efficiency', ['#'], [['negate_and_double']])])],
+      gems: {}, mods: {}, base_items: {}, item_classes: {}
+    })
+    expect(modText(s2, [{ id: 'zombie', min: 0, max: 0 }, { id: 'spectre', min: 1, max: 1 }])).toBe('+1 to Level of all Raise Spectre Gems')
+    expect(modText(s2, [{ id: 'reservation', min: -5, max: -4 }])).toBe('(8-10)% increased Mana Reservation Efficiency')
+  })
+
   it('adds supported-by and granted skill lines', () => {
     expect(modText(src, [{ id: 'base_skill_area_of_effect_+%', min: 7, max: 9 }], [{ granted_effect_id: 'SupportIncreasedAreaOfEffect', level: 16 }]))
       .toBe('(7-9)% increased Area of Effect\nSocketed Gems are Supported by Level 16 Increased Area of Effect Support')
@@ -91,6 +101,14 @@ describe('buildModTiers', () => {
     expect(rows('classes').sort()).toEqual(['+(20-22) to Strength|Strength|31', '+(8-12) to Strength|Strength|1'])
   })
 
+  it('keeps a Maven tier only where the previous file had it on that class', () => {
+    const previous = { texts: ['x'], classes: {}, more: { Amulets: [[0, 'shaper:Strength', 2, 85]] } }
+    const again = buildModTiers(s, previous)
+    const more = (again.more.Rings ?? []).map((r: [number, string, number, number]) => `${r[1]}|${r[3]}`)
+    expect(more).toContain('shaper:Strength|68')
+    expect(more).not.toContain('shaper:Strength|85')
+  })
+
   it('lists Jun\'s mods and influence tiers, Maven ones included', () => {
     expect(rows('more').sort()).toEqual([
       '+(30-32) to Strength|veiled:Strength|60',
@@ -99,10 +117,12 @@ describe('buildModTiers', () => {
     ])
   })
 
-  it('carries over only the sections RePoE can\'t place', () => {
-    const previous = { texts: ['a', 'b', 'c'], classes: {}, more: { Rings: [[0, 'delve:X', 2, 1], [1, 'incursion:Y', 2, 50], [2, 'shaper:Strength', 2, 68]] } }
+  it('carries over only the sections RePoE can\'t place, every mod of a tier', () => {
+    const previous = { texts: ['a', 'b', 'c', 'd'], classes: {}, more: { Rings: [[0, 'delve:X', 2, 1], [3, 'delve:X', 2, 1], [1, 'incursion:Y', 2, 50], [2, 'shaper:Strength', 2, 68]] } }
     const copy = structuredClone(built)
-    expect(carryOver(copy, previous)).toBe(2)
+    expect(carryOver(copy, previous)).toBe(3)
+    // Carrying again adds nothing.
+    expect(carryOver(copy, previous)).toBe(0)
     expect(CARRIED).toEqual(['delve', 'incursion'])
     // The old shaper tier is still there; only the Maven one is new.
     expect(compare(previous, copy).shaper).toEqual({ lost: [], gained: ['Rings shaper:Strength|2|85'] })
