@@ -187,7 +187,8 @@ export function describe (entry) {
   let dp
   let indexed = false
   for (const v of entry.English ?? []) {
-    if (!v.string || /table_only/.test(v.string)) continue
+    // A gem_quality wording is a gem's quality line only, never an item's.
+    if (!v.string || /table_only/.test(v.string) || v.gem_quality) continue
     const handlers = (v.index_handlers ?? []).flat().join(' ')
     if (/_index( |$)/.test(handlers)) indexed = true
     const placeholders = (v.condition ?? []).map(placeholderOf)

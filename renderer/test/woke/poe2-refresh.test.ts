@@ -34,6 +34,14 @@ describe('PoE 2 data build', () => {
     expect(desc(entry(['x'], '+1 to Armour per {0} Strength')).matchers[0].string).toBe('+1 to Armour per # Strength')
   })
 
+  it("never takes a gem's quality wording as a matcher", () => {
+    const e = { ids: ['skill_effect_duration'], English: [
+      { condition: [{}], format: ['+#'], index_handlers: [['milliseconds_to_seconds_2dp']], string: '{0:+d} seconds to Base duration', gem_quality: true },
+      { condition: [{}], format: ['#'], index_handlers: [[]], string: '{0}% increased Skill Effect Duration' }
+    ] }
+    expect(desc(e).matchers.map(m => m.string)).toEqual(['#% increased Skill Effect Duration'])
+  })
+
   it('marks a stat shown in hundredths as decimal', () => {
     expect(desc(entry(['life_regeneration_rate_per_minute'], 'Regenerate {0} Life per second', ['per_minute_to_per_second'])).dp).toBe(true)
     expect(desc(entry(['y'], '{0}% increased Damage')).dp).toBeUndefined()
