@@ -56,11 +56,11 @@ describe('the rows in the market tracker', () => {
     const tip = buildTip(pack, { name: 'A Chilling Wind', kind: 'card' })!
     expect(tip.frame).toBe('card')
     const lines = all(tip)
-    expect(lines).toEqual(['Stack Size: 4', 'Level 21 Vaal Cold Snap', 'Quality: +20%', 'Corrupted'])
+    expect(lines).toEqual(['Stack Size: 4', 'Level 21 Vaal Cold Snap', 'Quality: +20%', 'Twice Corrupted'])
     expect(tip.sections[1][2][0].tone).toBe('corrupted')
   })
 
-  it('shows a tattoo effect, from Path of Building', () => {
+  it('shows a tattoo effect, from its passive in the game files', () => {
     const lines = all(buildTip(pack, { name: 'Tattoo of the Hinekora Warmonger', kind: 'item' }))
     expect(lines).toContain('Minions have 5% increased maximum Life')
   })
@@ -220,7 +220,9 @@ describe('parseMarkup', () => {
     const bases = JSON.parse(readFileSync('public/data/tips/bases.json', 'utf8')) as Record<string, unknown>
     const items = readFileSync('public/data/en/items.ndjson', 'utf8').trim().split('\n').map(l => JSON.parse(l) as { name: string, namespace: string, craftable?: unknown })
     // A Viscera and its parts (craftable) have their own tooltip.
-    const bare = items.filter(i => i.namespace === 'ITEM' && !i.craftable && i.name !== 'Viscera' && !tips[i.name] && !bases[i.name]).map(i => i.name)
+    // Items no longer in the game files have no text to read.
+    const retired = new Set(['Coin of Knowledge', 'Coin of Power', 'Coin of Skill', "Maven's Chisel of Scarabs", 'Skittering Delirium Orb'])
+    const bare = items.filter(i => i.namespace === 'ITEM' && !i.craftable && i.name !== 'Viscera' && !retired.has(i.name) && !tips[i.name] && !bases[i.name]).map(i => i.name)
     expect(bare).toEqual([])
   })
 
