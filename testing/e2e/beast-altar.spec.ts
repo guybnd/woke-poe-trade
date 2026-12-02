@@ -50,6 +50,8 @@ test('captured beast: Space on the card opens the trade window, the recipes stil
   await overlay.page.keyboard.press('Space')
   await expect(card).toHaveCount(0)
   await expect(overlay.page.locator('#price-window')).toBeVisible()
+  // Space asks for live offers: the trade search runs.
+  await expect.poll(() => fakeApp.requests.some(r => r.url.includes('/api/trade/search/'))).toBe(true)
   await expect(overlay.page.getByTestId('beast-altar')).toContainText('Corrupt a map twice')
 })
 
