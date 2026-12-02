@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-891
 title: 'Tooltip, bestiary and map-bonus data from game tables'
-status: Todo
+status: In Progress
 priority: None
 effort: L
 assignee: unassigned
@@ -14,7 +14,38 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-02T12:24:50.228Z'
+    comment: Created ticket.
+    id: a-2026-12-02t12-24-50-228z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T12:24:50.228Z'
     comment: Created as subtask of WOKEPOET-880.
+    id: a-2026-12-02t12-24-50-228z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-02T16:28:49.211Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-02t16-28-49-211z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-02T16:28:49.211Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-02T16:28:50.662Z'
+    comment: >-
+      Gems done: PR 1392 merged (tips/gems.json from game files).
+      Bases/items/tattoos: PR 1394 open
+      (https://github.com/guybnd/woke-poe-trade/pull/1394), drops RePoE
+      base_items, PoB tattoos and the poedb hand list. Left: essences, pantheon,
+      vestigial, corpses, base-extras, bestiary, map bonuses.
+    id: a-2026-12-02t16-28-50-662z
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-02T16:28:49.211Z'
+  expiresAt: '2026-12-02T16:58:49.211Z'
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
