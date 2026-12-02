@@ -93,6 +93,10 @@ const H = {
 export const HASH = H
 
 /** Lower is better (-1), or neither (0). Everything else: higher is better. */
+// Stats a copy shows with a fixed number of decimal places (a bow's "+3.11% to
+// Critical Hit Chance"): searched to that many, not rounded to one.
+export const DP_PLACES = { '#% to Critical Hit Chance': 2 }
+
 export const BETTER = new Map([
   [H.REDUCED_ATTRIBUTE_REQUIREMENTS, -1], [H.SANCTUM_REDUCED_GOLD_MERCHANT_COST, -1],
   [H.REDUCED_CHARGES_PER_USE, -1], [H.SLOWING_POTENCY_ON_YOU, -1], [H.BLEED_WHEN_YOU_ARE_HIT, -1],
@@ -185,7 +189,10 @@ export function describe (entry) {
       .replace(/\\n/g, '\n')
       .replace(/ \n/g, '\n')
       .trim()
-    if (string.startsWith('+')) string = string.slice(1)
+    // A '+' before a number is part of the number when the reader reads a copy
+    // ("have +30% Surpassing chance" reads as "have #% ..."), so a matcher with
+    // it would never match.
+    string = string.replace(/(^|\s)\+#/g, '$1#')
     const m = { string }
     const value = valueOf(placeholders, hash)
     if (value !== undefined) {
@@ -321,7 +328,8 @@ export function buildStats (tradeStats, descs, opts = {}) {
 
   return stats.sort(byRef).map(s => {
     const out = { ref: s.ref }
-    if (s.dp) out.dp = s.dp
+    if (DP_PLACES[s.ref]) out.dp = DP_PLACES[s.ref]
+    else if (s.dp) out.dp = s.dp
     out.better = s.better ?? 1
     out.matchers = sortMatchers(s.matchers)
     out.trade = s.trade
