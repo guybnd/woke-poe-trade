@@ -46,7 +46,7 @@ const NO_TEXT: Array<{ type: string, names: string[], why: string }> = [
     names: ['Cobalt Jewel', 'Crimson Jewel', 'Ghastly Eye Jewel', 'Hypnotic Eye Jewel', 'Murderous Eye Jewel', 'Searching Eye Jewel', 'Viridian Jewel'],
     why: 'a base with no stats of its own; the hover adds its top tiers and uniques (withBaseExtras)'
   },
-  { type: 'SkillGem', names: ['Arcane Link', 'Dark Pact', 'Dark Pact of Trarthus', 'Fireball of Radiation', 'Minion Pact Support'], why: 'not in RePoE\'s gem data' },
+  { type: 'SkillGem', names: ['Dark Pact', 'Dark Pact of Trarthus', 'Minion Pact Support'], why: 'no longer a gem in the game files' },
   {
     type: 'UniqueIdol',
     names: ['Arbitrary Tenets', 'Black Thumb', 'Bold Undertakings', "Cassia's Pride", 'Crop Rotation', 'Crystallised Power', 'Dance of Destruction', 'Destructive Play', 'Dimensional Barrier', 'Eldritch Gaze', 'Endless Tide', 'Extreme Archaeology', 'Fungal Remission', 'Gruelling Gauntlet', 'Immutable Dogma', 'Loved by the Sun', 'Lucid Dreams', 'Meticulous Appraiser', 'Ominous Silence', 'Perceived Greatness', "Refiner's Bargain", 'Ruinous Wager', 'Sealed Domain', 'Secular Focus', 'Servant of Order', 'Shadow Shaping', 'Singular Focus', 'Smash and Grab', 'Speaker of the Dead', 'Straight and Narrow', 'Thorough Exploration', 'Timeless Conflict', 'Trade Embargo', 'Twist of Fate', 'Twisted Wish', 'Unending Nightmare', 'Well Supplied', 'Wellspring of Creation', 'Wrath of the Cosmos'],
