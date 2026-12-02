@@ -11,6 +11,7 @@ import { buildItems } from '../../scripts/poe2-item-build.mjs'
 const POE2 = path.join(__dirname, '../../public/data/poe2')
 const lines = (file: string) => fs.readFileSync(path.join(POE2, file), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l) as Record<string, unknown>)
 
+const desc = (e: unknown) => describeStat(e) as unknown as { matchers: Array<{ string: string }>, dp?: true }
 const entry = (ids: string[], string: string, handlers: string[] = []) =>
   ({ ids, English: [{ condition: [{}], format: ['#'], index_handlers: [handlers], string }] })
 
@@ -26,16 +27,16 @@ describe('PoE 2 data build', () => {
   })
 
   it('words a matcher the way the reader reads a copy: no tags, sign in the number', () => {
-    const d = describeStat(entry(['map_expedition_remnants_surpassing_chance_%'],
+    const d = desc(entry(['map_expedition_remnants_surpassing_chance_%'],
       '[ContainsExpedition|Expeditions] have +{0}% [SurpassChance|Surpassing] chance to contain an additional [ContainsExpedition2|Verisium Remnant]'))
     expect(d.matchers).toEqual([{ string: 'Expeditions have #% Surpassing chance to contain an additional Verisium Remnant' }])
     // A fixed "+1" is no placeholder: the reader keeps it.
-    expect(describeStat(entry(['x'], '+1 to Armour per {0} Strength')).matchers[0].string).toBe('+1 to Armour per # Strength')
+    expect(desc(entry(['x'], '+1 to Armour per {0} Strength')).matchers[0].string).toBe('+1 to Armour per # Strength')
   })
 
   it('marks a stat shown in hundredths as decimal', () => {
-    expect(describeStat(entry(['life_regeneration_rate_per_minute'], 'Regenerate {0} Life per second', ['per_minute_to_per_second'])).dp).toBe(true)
-    expect(describeStat(entry(['y'], '{0}% increased Damage')).dp).toBeUndefined()
+    expect(desc(entry(['life_regeneration_rate_per_minute'], 'Regenerate {0} Life per second', ['per_minute_to_per_second'])).dp).toBe(true)
+    expect(desc(entry(['y'], '{0}% increased Damage')).dp).toBeUndefined()
   })
 
   it('writes a stat the trade site can\'t search with empty ids, not null', () => {
@@ -54,7 +55,7 @@ describe('PoE 2 data build', () => {
       augments: {},
       stats: [],
       prev: []
-    }) as Array<{ namespace: string, tags: string[], craftable?: { category: string } }>
+    }) as unknown as Array<{ namespace: string, tags: string[], craftable?: { category: string } }>
     const uniques = items.filter(i => i.namespace === 'UNIQUE')
     expect(uniques).toHaveLength(1)
     expect(uniques[0].tags).toEqual(['fire_implicit_skill', 'sceptre', 'cold_implicit_skill'])
