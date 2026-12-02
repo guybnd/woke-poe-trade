@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
-export const LANGUAGES = { en: undefined, ru: 'Russian', ko: 'Korean', 'cmn-Hant': 'Traditional Chinese' }
+export const LANGUAGES = { 'en': undefined, 'ru': 'Russian', 'ko': 'Korean', 'cmn-Hant': 'Traditional Chinese' }
 
 /**
  * A game text as the item text shows it: every form it can take (Russian
@@ -53,7 +53,7 @@ export function forms (text) {
 
 // A label's text with its trailing colon and spaces aside (the sheet keeps
 // "Rarity: " for the line it reads, the game "Rarity").
-const label = (s) => s.replace(/[\s ]*\{0\}[\s ]*$/, '').replace(/[:：][\s ]*$/, '').trim()
+const label = (s) => s.replace(/[\s\u00a0]*\{0\}[\s\u00a0]*$/, '').replace(/[:：][\s\u00a0]*$/, '').trim()
 
 /**
  * The game's text for a key, in every form.
@@ -101,12 +101,12 @@ export function checkSheet (sheet, sources, tables, lang = 'en') {
       const bad = !(value instanceof RegExp)
         ? [...lines]
         : lines.filter(l => {
-          const m = value.exec(l)
-          if (!m) return true
-          const caps = m.slice(1).filter(c => c !== undefined)
-          // It reads the game's value back (unless the line has none to read).
-          return caps.some(c => c !== sample) || (src.capture !== false && !caps.length)
-        })
+            const m = value.exec(l)
+            if (!m) return true
+            const caps = m.slice(1).filter(c => c !== undefined)
+            // It reads the game's value back (unless the line has none to read).
+            return caps.some(c => c !== sample) || (src.capture !== false && !caps.length)
+          })
       if (value instanceof RegExp && value.test(sample)) bad.push(`${sample} (alone)`)
       if (bad.length) res.wrong.push(`${key}: ${value} doesn't read ${bad.map(l => JSON.stringify(l)).join(', ')}`)
       else res.ok.push(key)

@@ -75,7 +75,8 @@ describe('checkSheet', () => {
   })
 
   it('lists a key the game has that the sheet lacks, and keeps a known difference apart', () => {
-    const { MAP_ATLAS_DROPS, ...less } = good
+    const less: Record<string, unknown> = { ...good }
+    delete less.MAP_ATLAS_DROPS
     const res = checkSheet(less, src, tables, 'ko')
     expect(res.missing).toEqual(['MAP_ATLAS_DROPS: game "Atlas Drops"'])
     expect(res.known).toEqual(['ITEM_SYNTHESISED: test reason'])
@@ -86,5 +87,4 @@ describe('sources', () => {
   it('names only keys the English sheet has', () => {
     expect(Object.keys(sources).filter(k => !(k in en))).toEqual([])
   })
-
 })
