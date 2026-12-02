@@ -156,6 +156,8 @@ function valueOf (placeholders, hash) {
   const p = placeholders[hash === H.TIME_LOST_HISTORIC_JEWEL ? 1 : 0]
   if (p === undefined) return undefined
   if (/^-?\d+$/.test(p)) return Number(p)
+  // bleed_on_hit_with_attacks_%: "# # !0" reads "Attacks cannot cause Bleeding".
+  if (hash === 2055966527 && placeholders.join(' ') === '# # !0') return 0
   // current_energy_shield_%_as_elemental_damage_reduction, viper_strike_dual_wield_damage_+%_final
   if (hash === 2342939473 || hash === 4267306471) return undefined
   return VALUE_OF[p]
@@ -171,9 +173,11 @@ export function describe (entry) {
   const out = { id: entry.ids[0], hash, better: BETTER.get(hash) ?? 1 }
   let matchers = []
   let dp
+  let indexed = false
   for (const v of entry.English ?? []) {
     if (!v.string || /table_only/.test(v.string)) continue
     const handlers = (v.index_handlers ?? []).flat().join(' ')
+    if (/_index( |$)/.test(handlers)) indexed = true
     const placeholders = (v.condition ?? []).map(placeholderOf)
     let string = plainText(v.string)
       .replace(/\{(?:\d+)?(?::[^}]+)?\}/g, '#')
@@ -200,6 +204,7 @@ export function describe (entry) {
   }
   out.matchers = matchers
   if (dp) out.dp = true
+  if (indexed) out.indexed = true
   return out
 }
 
@@ -215,7 +220,7 @@ export function descriptions (files) {
   const lastById = new Map()
   all.forEach((d, i) => lastById.set(d.id, i))
   const deduped = all.filter((d, i) => lastById.get(d.id) === i)
-  const first = files.filter(([n]) => /^(atlas|tablet)_stat_descriptions$/.test(n))
+  const first = files.filter(([n]) => /^((atlas|tablet)_)?stat_descriptions$/.test(n))
     .flatMap(([, entries]) => entries.map(describe))
   return [...first, ...deduped]
 }
@@ -295,7 +300,7 @@ export function buildStats (tradeStats, descs, opts = {}) {
     if (/^(Small|Notable)/.test(s.ref) && localLookup.has(s.ref)) s.matchers = [{ string: localLookup.get(s.ref) }]
   }
 
-  stats.push(...optionStats(rows, opts))
+  stats.push(...optionStats(rows, opts), ...indexOptionStats(rows, byDesc))
 
   for (const s of stats) {
     if (opts.areaStatIds?.has(s.id)) s.fromAreaMods = true
@@ -307,6 +312,9 @@ export function buildStats (tradeStats, descs, opts = {}) {
   for (const r of rows) fill.set(r.ref, [{ string: r.type === 'pseudo' ? r.text + ' ' : r.text }])
   for (const s of stats) if (!s.matchers.length && fill.has(s.ref)) s.matchers = fill.get(s.ref)
 
+  for (const { name, id } of opts.grantedSkills ?? []) {
+    stats.push({ ref: `Grants Skill: ${name}`, better: 0, matchers: [{ string: `Grants Skill: ${name}` }], trade: { ids: {} }, id })
+  }
   for (const name of opts.factions ?? []) {
     stats.push({ ref: `Has Logbook Faction: ${name}`, better: 0, matchers: [{ string: name }], trade: { ids: {} }, id: name.toLowerCase().replace(/ /g, '_') })
   }
@@ -392,6 +400,48 @@ function optionStats (rows, opts) {
     }
     matchers.sort((a, b) => a.value - b.value)
     out.push({ ref: def.ref, id: def.id, hash: [hash], better: BETTER.get(hash) ?? 1, matchers, trade: { ids: Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, [...v]])), option: true } })
+  }
+  return out
+}
+
+/**
+ * Stats whose number picks a name from a list (a Megalomaniac-like jewel's
+ * keystone, a Mage's Legacy): the trade site lists one id per name. Each name
+ * reads as its own matcher; the game's advanced copy adds the list's range
+ * ("Oasis(Ancestral Bond-Zealot's Oath)").
+ */
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function indexOptionStats (rows, byDesc) {
+  const byHash = new Map()
+  for (const r of rows) {
+    if (!r.id.includes('|')) continue
+    const [base, value] = r.id.split('|')
+    const hash = Number(base.split('_').pop())
+    if (OPTION_STATS[hash]) continue
+    const desc = byDesc.get(hash)?.find(d => d.indexed)
+    if (!desc) continue
+    if (!byHash.has(hash)) byHash.set(hash, { desc, list: [] })
+    byHash.get(hash).list.push({ ...r, base, value: Number(value) })
+  }
+  const out = []
+  for (const [hash, { desc, list }] of byHash) {
+    const own = desc.matchers[0]?.string ?? '#'
+    // The name each option puts in place of "#" ("Legacy of Gold" -> "Gold").
+    const pattern = new RegExp('^' + own.split('#').map(escapeRe).join('(.+)') + '$')
+    const nameOf = text => text.match(pattern)?.[1] ?? text
+    const names = [...new Set(list.map(r => nameOf(r.text)))].sort()
+    const range = `(${names[0]}-${names[names.length - 1]})`
+    const ids = {}
+    const matchers = []
+    const seen = new Set()
+    for (const r of list) {
+      ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
+      if (seen.has(r.value)) continue
+      seen.add(r.value)
+      matchers.push({ string: r.text, value: r.value, advanced: r.text + range })
+    }
+    out.push({ ref: own === '#' ? '#' + range : own, id: desc.id, hash: [hash], better: desc.better, matchers, trade: { ids: Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, [...v]])), option: true } })
   }
   return out
 }
