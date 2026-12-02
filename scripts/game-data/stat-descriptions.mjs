@@ -60,7 +60,12 @@ function handlers (rest, count) {
 export function parseStatDescriptions (text) {
   const lines = text.split(/\r?\n/)
   const out = []
+  const hidden = new Set()
   for (let i = 0; i < lines.length; i++) {
+    // "no_description <id>": the file shows no line for that stat, even one
+    // a file it includes words.
+    const nd = /^no_description\s+(\S+)/.exec(lines[i].trim())
+    if (nd) { hidden.add(nd[1]); continue }
     if (!/^description\b/.test(lines[i].trim())) continue
     const head = lines[++i]?.trim().split(/\s+/) ?? []
     const count = Number(head[0])
@@ -74,9 +79,11 @@ export function parseStatDescriptions (text) {
       const q1 = line.indexOf('"')
       const q2 = line.lastIndexOf('"')
       if (q1 < 0 || q2 <= q1) continue
-      const conds = line.slice(0, q1).trim().split(/\s+/).slice(0, count).map(condition)
+      // "gem_quality" after the conditions: a wording only a gem's quality line uses.
+      const words = line.slice(0, q1).trim().split(/\s+/)
+      const conds = words.filter(w => w !== 'gem_quality').slice(0, count).map(condition)
       const { string, format } = wording(line.slice(q1 + 1, q2), count)
-      English.push({ condition: conds, format, index_handlers: handlers(line.slice(q2 + 1), count), string })
+      English.push({ condition: conds, format, index_handlers: handlers(line.slice(q2 + 1), count), string, ...(words.includes('gem_quality') ? { gem_quality: true } : {}) })
     }
     if (English.length) out.push({ ids, English })
   }
@@ -84,5 +91,8 @@ export function parseStatDescriptions (text) {
   // Effect", later "{0}% increased effect of Offerings"): the game uses the
   // later one, as the trade site's wording shows. Keep it, in its place.
   const last = new Map(out.map((t, i) => [t.ids.join(','), i]))
-  return out.filter((t, i) => last.get(t.ids.join(',')) === i)
+  const kept = out.filter((t, i) => last.get(t.ids.join(',')) === i)
+  // Not an entry, so the mod builds' JSON never shows it.
+  Object.defineProperty(kept, 'hidden', { value: hidden })
+  return kept
 }

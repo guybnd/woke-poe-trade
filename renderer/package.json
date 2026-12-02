@@ -9,6 +9,7 @@
     "test": "vitest run",
     "typecheck:test": "vue-tsc -p test/tsconfig.json",
     "tip-data": "node scripts/build-tip-data.mjs",
+    "gem-tips": "node scripts/build-gem-tips.mjs",
     "craft-data": "node scripts/build-craft-data.mjs",
     "gem-colors": "node scripts/build-gem-colors.mjs",
     "bestiary-data": "node scripts/build-bestiary-data.mjs",
