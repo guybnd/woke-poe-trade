@@ -21,7 +21,6 @@ import { formatAction, formatCondition, parseCondition, parseFilter, parseRuleLi
 import type { FilterBlock, FilterDoc } from '@/web/woke/loot-filter/parse'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
-import { itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
 import type { MatchResult } from '@/web/woke/loot-filter/match'
 import { parseClipboard } from '@/parser'
 import { FIXTURES, fixture, fixtureFiles, loadGameData } from '../helpers/game-data'
@@ -110,7 +109,9 @@ describe('loot filter round trip, PoE 1', () => {
 describe('loot filter round trip, PoE 2', () => {
   for (const f of POE2) it(f.name, () => checkFilter(f.text))
 
-  it('real PoE 2 item copies land on the same rule after a rewrite', () => {
+  it('real PoE 2 item copies land on the same rule after a rewrite', async () => {
+    // PoE 2 code loads on demand, as in the app.
+    const { itemFacts2, matchItem2 } = await import('@/web/woke/loot-filter/poe2/match')
     const files = fixtureFiles('poe2', '.txt')
     expect(files.length).toBeGreaterThan(30)
     for (const level of ['1-REGULAR', '3-STRICT']) {
