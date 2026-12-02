@@ -123,6 +123,51 @@
    }
   ]
  },
+ "items/beast-wild-hellion-alpha-keep.txt": {
+  "item": {
+   "namespace": "CAPTURED_BEAST",
+   "name": "Wild Hellion Alpha",
+   "refName": "Wild Hellion Alpha",
+   "tradeTag": null
+  },
+  "category": "Captured Beast",
+  "rarity": "Rare",
+  "itemLevel": 83,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Wild Hellion Alpha"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/card-the-calling.txt": {
   "item": {
    "namespace": "DIVINATION_CARD",

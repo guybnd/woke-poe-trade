@@ -186,6 +186,8 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+/* A good thing about the listing (a beast's Blood Altar keep chance). */
+.w-pc-tag-up { border-color: var(--w-up); color: var(--w-up); }
 /* With a Twice Corrupted row in the list, every corrupted tag takes its width
    (a hidden copy of the longer text sizes the box), so the tags line up. */
 .w-pc-tag-fit { display: inline-grid; justify-items: center; }

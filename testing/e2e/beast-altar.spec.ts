@@ -62,6 +62,10 @@ test('captured beast poe.ninja has no price for: the trade window opens at once'
   await expect(overlay.page.locator('#price-window')).toBeVisible()
   await expect(overlay.page.getByTestId('instant-ninja-card')).toHaveCount(0)
   await expect(overlay.page.getByTestId('beast-altar')).toContainText('Imprint of a Rare Talisman')
+  // Beast mods have no trade filter: no Stats ignored section, no Add a mod.
+  await expect(overlay.widget('price-check').getByText('Stats ignored')).toBeHidden()
+  await expect(overlay.widget('price-check').getByText('Add a mod')).toBeHidden()
+  await overlay.snap('fenumal plagued arachnid window')
 })
 
 test('unique beast poe.ninja prices: the quick card, like any other priced beast', async ({ overlay }) => {
@@ -106,9 +110,9 @@ test('captured beast: no unsearchable mods, its keep chance on the check and the
   const panel = overlay.widget('price-check')
   await expect(page.locator('#price-window')).toBeVisible()
   await expect(page.getByTestId('beast-keep')).toHaveText(/20% chance this beast isn't used up/)
-  await expect(panel.getByText('Stats ignored')).toHaveCount(0)
-  await expect(panel.getByText('Add a mod')).toHaveCount(0)
-  await expect(panel.getByText('Farric Presence')).toHaveCount(0)
+  await expect(panel.getByText('Stats ignored')).toBeHidden()
+  await expect(panel.getByText('Add a mod')).toBeHidden()
+  await expect(panel.getByText('Farric Presence')).toBeHidden()
   const rows = panel.locator('.w-pc-table tbody tr')
   await expect(rows).toHaveCount(4)
   await expect(panel.locator('[data-beast-keep]')).toHaveText(['20% keep', '10% keep'])

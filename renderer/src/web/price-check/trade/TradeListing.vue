@@ -177,7 +177,7 @@
                   <span v-if="improved && row.dropped && FIX_TAG[row.dropped]" class="w-pc-tag">{{ FIX_TAG[row.dropped] }}</span>
                   <span v-if="row.lead.corrupted" class="w-pc-tag" :class="{ 'w-pc-tag-fit': anyTwice }" :data-fit="anyTwice ? 'Twice Corrupted' : undefined">{{ row.lead.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted' }}</span>
                   <!-- woke: a beast's chance to survive the Blood Altar; the trade site can't filter by it. -->
-                  <span v-if="beastKeep(row.lead) != null" class="w-pc-tag" data-beast-keep
+                  <span v-if="beastKeep(row.lead) != null" class="w-pc-tag w-pc-tag-up" data-beast-keep
                     :title="`${beastKeep(row.lead)}% chance not to be consumed when sacrificed at the Blood Altar`">{{ beastKeep(row.lead) }}% keep</span>
                   <!-- woke: a Valdo map listing's mods your template rates (Bad, Care, Want), so they show without a filter. -->
                   <template v-if="valdoMarking">

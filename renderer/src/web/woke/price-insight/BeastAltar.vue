@@ -8,7 +8,7 @@
       <span v-if="recipes.length" :class="$style.count">{{ recipes.length }} recipe{{ recipes.length > 1 ? 's' : '' }}</span>
     </div>
     <!-- This copy's chance to survive its sacrifice; the trade site can't search it. -->
-    <div v-if="keep != null" :class="$style.keep" data-testid="beast-keep"
+    <div v-if="keep != null" :class="$style.keep" data-testid="beast-keep" data-goto-spot="beast-keep"
       :title="`${keep}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a ${keep}% keep tag.`">
       <i class="fas fa-recycle" /> {{ keep }}% chance this beast isn't used up
     </div>
