@@ -228,10 +228,12 @@ export function parseHotkeyTarget (target: string): { wmId: number, action: Camp
 }
 
 // A quest passive points line: the followed character's (no one followed
-// yet: nobody's). True when it counted.
+// yet: nobody's). Only counted for a character seen from its start (the count
+// starts on the first area); one met mid-campaign goes by points per act.
+// True when it counted.
 export function addQuestPoints (state: CampaignState, line: string): boolean {
   const n = questPointsIn(line)
-  if (n == null || !state.charName) return false
+  if (n == null || !state.charName || state.questPoints == null) return false
   state.questPoints = (state.questPoints ?? 0) + n
   return true
 }

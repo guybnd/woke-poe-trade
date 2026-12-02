@@ -2,7 +2,7 @@
 // quest passive points come from PoE 2's own Client.txt line, not PoE 1's
 // table by act.
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadoutOf, pointsBy, treeAhead, useQuestPoints } from '@/web/woke/pob-builds/build-model'
+import { POE2_ACT_START_LEVEL, loadoutOf, pickStage, pointsBy, treeAhead, useActStarts, useQuestPoints } from '@/web/woke/pob-builds/build-model'
 import { questPointsIn } from '@/web/woke/campaign/log-parse'
 import { addQuestPoints, emptyState } from '@/web/woke/campaign/widget'
 
@@ -11,7 +11,7 @@ const POINTS = '2024/12/07 15:42:27 178036734 3ef2336d [INFO Client 51508] : You
 const WEAPON = '2024/12/07 15:42:27 178036734 3ef2336d [INFO Client 51508] : You have received 2 Weapon Set Passive Skill Points.'
 const CHAT = '2024/12/07 15:26:02 177051468 3ef2336d [INFO Client 51508] #Trollkotze: You have received 2 Passive Skill Points.'
 
-afterEach(() => { useQuestPoints(() => null) })
+afterEach(() => { useQuestPoints(() => null); useActStarts(() => null) })
 
 describe('PoE 2 quest passive points', () => {
   it('reads the points line, not the Weapon Set line or chat', () => {
@@ -22,6 +22,7 @@ describe('PoE 2 quest passive points', () => {
 
   it('counts them for the followed character only', () => {
     const s = emptyState()
+    s.questPoints = 0
     // Nobody followed yet: not counted.
     expect(addQuestPoints(s, POINTS)).toBe(false)
     s.charName = 'jizaro'
@@ -29,6 +30,23 @@ describe('PoE 2 quest passive points', () => {
     expect(addQuestPoints(s, WEAPON)).toBe(false)
     expect(addQuestPoints(s, POINTS)).toBe(true)
     expect(s.questPoints).toBe(4)
+    // One met mid-campaign (no count from its start) isn't counted from a part.
+    const mid = { ...emptyState(), charName: 'whekk' }
+    expect(addQuestPoints(mid, POINTS)).toBe(false)
+    expect(mid.questPoints).toBeUndefined()
+  })
+
+  it('reads the one-point line', () => {
+    expect(questPointsIn('2026/09/09 05:41:39 1 abc [INFO Client 1] : You have received a Passive Skill Point.')).toBe(1)
+  })
+
+  it('sorts PoE 2 act titles by PoE 2 act levels', () => {
+    // PoE 1: Act 3 starts at 23, so a "Level 28" set comes after it. PoE 2's
+    // act 3 starts at 33: there "Act 3" is the later set at level 34.
+    const sets = [{ title: 'Level 28', isActive: true }, { title: 'Act 3', isActive: false }]
+    expect(pickStage(sets, 34, 3)?.item.title).toBe('Level 28')
+    useActStarts(() => POE2_ACT_START_LEVEL)
+    expect(pickStage(sets, 34, 3)?.item.title).toBe('Act 3')
   })
 
   it('points by level use the counted quest points instead of PoE 1\'s table', () => {

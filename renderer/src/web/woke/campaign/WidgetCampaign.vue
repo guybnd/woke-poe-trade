@@ -421,7 +421,11 @@ function apply (ev: LogEvent, at: number): boolean {
       saveCharacter(P())
       streak = 0
     }
-    if (ev.areaId === g.firstArea) state.stepStarts = {}
+    if (ev.areaId === g.firstArea) {
+      state.stepStarts = {}
+      // A character's start: its quest points are counted from here.
+      if (state.questPoints == null) state.questPoints = 0
+    }
     if (ev.areaId === g.firstArea && P().step > 3) {
       P().step = 0
       state.charName = ''
