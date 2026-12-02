@@ -1,0 +1,1 @@
+- Russian, Korean and Chinese clients: maps' Atlas Drops line and Stored Experience are now read (their wording comes from the game's own text).
