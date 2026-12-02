@@ -1,8 +1,8 @@
 name: Item lists
 
 # The loot filter's own item lists: every currency, fragment and divination
-# card in the game, with its filter Class, from RePoE's export of the game
-# data (scripts/gen-item-lists.mjs). Runs every Monday, by hand (Actions >
+# card in the game, with its filter Class, from the game's own data files,
+# read from GGG's patch servers by scripts/game-data (scripts/gen-item-lists.mjs). Runs every Monday, by hand (Actions >
 # Item lists > Run workflow, on master or a branch), and on a pull request
 # that changes the script. It commits the table to the branch it ran on and
 # starts that branch's tests. On master's schedule it opens a pull request
@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - scripts/gen-item-lists.mjs
+      - scripts/game-data/**
       - .github/workflows/item-lists.yml
 
 permissions:
@@ -39,6 +40,8 @@ jobs:
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
+    - name: Install the game data reader
+      run: npm ci --prefix scripts/game-data
     - name: Read the game data
       run: node scripts/gen-item-lists.mjs
     - name: Commit the table
@@ -58,7 +61,7 @@ jobs:
           git checkout -b "$NEW"
           git commit -m "Loot filter: item lists from the game data"
           git push origin "HEAD:$NEW"
-          gh pr create --base "$DEFAULT" --head "$NEW" --title "Loot filter: item lists from the game data" --body "The game's currency, fragments and divination cards changed (scripts/gen-item-lists.mjs, from RePoE's export). The Loot tab lists them from this table."
+          gh pr create --base "$DEFAULT" --head "$NEW" --title "Loot filter: item lists from the game data" --body "The game's currency, fragments and divination cards changed (scripts/gen-item-lists.mjs, from the game files). The Loot tab lists them from this table."
           gh workflow run test.yml --ref "$NEW"
         else
           git commit -m "Loot filter: item lists from the game data"

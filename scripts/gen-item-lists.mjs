@@ -1,15 +1,16 @@
 // The loot filter's own item lists (Guy 2026-11-28, NeverSink retirement M1):
 // every currency, fragment and divination card the game has, with the Class
 // the filter's Class condition names and the item's art path, read from the
-// game's data as RePoE exports it. The Loot tab builds its rows from this
-// table instead of NeverSink's BaseType lists.
+// game's own data files (BaseItemTypes, ItemClasses, ItemVisualIdentity) on
+// GGG's patch servers through scripts/game-data. The Loot tab builds its rows
+// from this table instead of NeverSink's BaseType lists.
 //
 // Runs in GitHub Actions (item-lists.yml), not in the app.
 //
 //   node scripts/gen-item-lists.mjs [base_items.json item_classes.json]
 //
-// With two paths it reads local copies (tests, a one-off run); without, it
-// downloads RePoE's current export.
+// With two paths it reads local copies in RePoE's shape (tests, a one-off
+// run); without, the game files.
 //
 // Writes renderer/src/web/woke/loot-filter/item-lists.json:
 //   { made, source, classes: [class, ...], items: [[name, classIndex, art], ...] }
@@ -21,14 +22,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 const OUT = path.resolve(import.meta.dirname, '../renderer/src/web/woke/loot-filter/item-lists.json')
-const UA = { 'User-Agent': 'woke-poe-trade item-lists (GitHub Actions)' }
-// RePoE's export, current fork first. Logged: the first that answers wins.
-const SOURCES = [
-  'https://repoe-fork.github.io',
-  'https://repoe-fork.github.io/RePoE'
-]
+// The game files don't say what's released. These are in the tables but
+// never drop: two legacy items, and a card RePoE's export also marked
+// unreleased. A new league's extras show in the table's diff.
+export const UNRELEASED = new Set([
+  'Metadata/Items/Currency/CurrencyImprintOrb', // Eternal Orb (legacy)
+  'Metadata/Items/Currency/CurrencyImprint', // Imprint (legacy)
+  'Metadata/Items/DivinationCards/DivinationCardBirthOfTheThree'
+])
 
-// The item classes the Loot tab lists by name (RePoE's ids). Gear, gems,
+// The item classes the Loot tab lists by name (ItemClasses ids). Gear, gems,
 // maps and jewels come from elsewhere (game data in the app, poe.ninja).
 export const CLASSES = new Set([
   'StackableCurrency',
@@ -38,7 +41,7 @@ export const CLASSES = new Set([
   'DivinationCard',
   'VaultKey'
 ])
-// And by the filter's Class name, for classes whose RePoE id isn't certain
+// And by the filter's Class name, for classes whose id isn't certain
 // (corpses came in 3.24 as "Corpses").
 export const CLASS_NAMES = new Set(['Corpses'])
 
@@ -68,8 +71,8 @@ export function checkItems (items) {
   const names = new Set(items.map(r => r[0]))
   const must = ['Chaos Orb', 'Divine Orb', 'Orb of Alchemy', 'Rain of Chaos', 'Deafening Essence of Greed', 'Fractured Fossil', 'Golden Oil', 'Fragment of the Phoenix']
   const missing = must.filter(n => !names.has(n))
-  if (missing.length) throw new Error(`The game data has no ${missing.join(', ')}: RePoE's export may have changed. Not writing.`)
-  if (items.length < 600) throw new Error(`Only ${items.length} items: RePoE's export may have changed. Not writing.`)
+  if (missing.length) throw new Error(`The game data has no ${missing.join(', ')}: the game tables may have changed. Not writing.`)
+  if (items.length < 600) throw new Error(`Only ${items.length} items: the game tables may have changed. Not writing.`)
   const cards = items.filter(r => r[1] === 'Divination Cards').length
   if (cards < 300) throw new Error(`Only ${cards} divination cards. Not writing.`)
 }
@@ -81,30 +84,40 @@ export function packItems (items, made, source) {
   return `{"made":${JSON.stringify(made)},"source":${JSON.stringify(source)},"classes":${JSON.stringify(classes)},"items":[\n${items.map(([n, c, a]) => JSON.stringify([n, at.get(c), a])).join(',\n')}\n]}\n`
 }
 
-async function get (url) {
-  const res = await fetch(url, { headers: UA })
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
-  return await res.json()
-}
-
-async function download () {
-  for (const root of SOURCES) {
-    try {
-      const [bases, classes] = await Promise.all([get(`${root}/base_items.json`), get(`${root}/item_classes.json`)])
-      console.log(`read ${root}`)
-      return { bases, classes, source: root }
-    } catch (e) {
-      console.warn(`no export at ${root}: ${e.message}`)
+// The game's tables in the shape listItems reads (RePoE's base_items and
+// item_classes).
+export function fromTables (bases, classes, visuals) {
+  const out = {}
+  for (const b of bases) {
+    out[b.Id] = {
+      name: b.Name,
+      item_class: classes[b.ItemClassesKey]?.Id,
+      release_state: UNRELEASED.has(b.Id) ? 'unreleased' : 'released',
+      visual_identity: { dds_file: visuals[b.ItemVisualIdentity]?.DDSFile ?? '' }
     }
   }
-  throw new Error('RePoE\'s export is not reachable.')
+  const cls = {}
+  for (const c of classes) cls[c.Id] = { name: c.Name }
+  return { bases: out, classes: cls }
+}
+
+// The game's own files, through scripts/game-data (loaded only here).
+async function fromGame () {
+  const { openGame } = await import('./game-data/game-data.mjs')
+  const game = await openGame('poe1')
+  const [bases, classes, visuals] = await Promise.all([
+    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClassesKey', 'ItemVisualIdentity']),
+    game.table('ItemClasses', ['Id', 'Name']),
+    game.table('ItemVisualIdentity', ['Id', 'DDSFile'])
+  ])
+  return { ...fromTables(bases, classes, visuals), source: `game files ${game.version}` }
 }
 
 async function main () {
   const [basesFile, classesFile] = process.argv.slice(2)
   const { bases, classes, source } = basesFile && classesFile
     ? { bases: JSON.parse(await fs.readFile(basesFile, 'utf8')), classes: JSON.parse(await fs.readFile(classesFile, 'utf8')), source: 'local' }
-    : await download()
+    : await fromGame()
   const items = listItems(bases, classes)
   checkItems(items)
   const made = new Date().toISOString().slice(0, 10)

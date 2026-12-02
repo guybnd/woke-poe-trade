@@ -1,6 +1,6 @@
 // The Loot tab's own item lists and price guesses (NeverSink retirement M1,
 // Guy's order A, 2026-11-28): which currency, fragments and divination cards
-// get a row comes from the game data (item-lists.json, from RePoE by
+// get a row comes from the game data (item-lists.json, from the game files by
 // item-lists.yml), and an item with no solid live price is guessed from what
 // it was worth over the last league read (item-guesses.json, from poe.ninja's
 // history by day1-prices.yml), not from NeverSink's tiers.

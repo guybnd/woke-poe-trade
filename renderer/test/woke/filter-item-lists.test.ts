@@ -11,6 +11,7 @@ interface Script {
   listItems: (bases: Record<string, unknown>, classes: Record<string, { name: string }>) => Row[]
   checkItems: (items: Row[]) => void
   packItems: (items: Row[], made: string, source: string) => string
+  fromTables: (bases: unknown[], classes: unknown[], visuals: unknown[]) => { bases: Record<string, unknown>, classes: Record<string, { name: string }> }
 }
 const load = async () => await import(/* @vite-ignore */ SCRIPT) as Script
 
@@ -47,6 +48,21 @@ describe('item lists from the game data', () => {
     const json = JSON.parse(packItems(rows, '2026-11-28', 'local'))
     expect(json.classes).toEqual(['Stackable Currency', 'Divination Cards'])
     expect(readLists(json)).toEqual(rows)
+  })
+
+  it("reads the game's tables, leaving out the bases that never drop", async () => {
+    const { fromTables, listItems } = await load()
+    const classes = [{ Id: 'StackableCurrency', Name: 'Stackable Currency' }, { Id: 'DivinationCard', Name: 'Divination Cards' }]
+    const visuals = [{ DDSFile: 'Art/2DItems/Currency/CurrencyRerollRare.dds' }, { DDSFile: 'Art/2DItems/Currency/CurrencyImprintOrb.dds' }, { DDSFile: 'Art/2DItems/Divination/InventoryIcon.dds' }]
+    const t = fromTables([
+      { Id: 'Metadata/Items/Currency/CurrencyRerollRare', Name: 'Chaos Orb', ItemClassesKey: 0, ItemVisualIdentity: 0 },
+      { Id: 'Metadata/Items/Currency/CurrencyImprintOrb', Name: 'Eternal Orb', ItemClassesKey: 0, ItemVisualIdentity: 1 },
+      { Id: 'Metadata/Items/DivinationCards/DivinationCardRainOfChaos', Name: 'Rain of Chaos', ItemClassesKey: 1, ItemVisualIdentity: 2 }
+    ], classes, visuals)
+    expect(listItems(t.bases, t.classes)).toEqual([
+      ['Chaos Orb', 'Stackable Currency', 'Currency/CurrencyRerollRare'],
+      ['Rain of Chaos', 'Divination Cards', 'Divination/InventoryIcon']
+    ])
   })
 
   it('refuses a table without the items every league has', async () => {
