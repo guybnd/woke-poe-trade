@@ -107,11 +107,13 @@ describe('map runs', () => {
     expect(counts(A_B_A)).toEqual({ sessionStory: 3, netWorth: 3, dropCounter: 3, deathRecap: 3 })
   })
 
-  it('every tool counts the same maps in two real PoE 2 nights', () => {
+  // Session story also counts Expedition logbook runs (Guy's pick B, 2026-12-02,
+  // session-story/logbook-runs.ts): 11 logbook runs that first night, 2 the second.
+  it('every tool counts the same maps in two real PoE 2 nights, Session story its logbook runs too', () => {
     Data.useGameData('poe2')
     useAreaRules(poe2AreaRules(AREAS))
     useLogReader(poe2LogEvent)
-    expect(counts(poe2Night(1), true)).toEqual({ sessionStory: 11, netWorth: 11, dropCounter: 11, deathRecap: 11 })
-    expect(counts(poe2Night(2), true)).toEqual({ sessionStory: 9, netWorth: 9, dropCounter: 9, deathRecap: 9 })
+    expect(counts(poe2Night(1), true)).toEqual({ sessionStory: 22, netWorth: 11, dropCounter: 11, deathRecap: 11 })
+    expect(counts(poe2Night(2), true)).toEqual({ sessionStory: 11, netWorth: 9, dropCounter: 9, deathRecap: 9 })
   })
 })

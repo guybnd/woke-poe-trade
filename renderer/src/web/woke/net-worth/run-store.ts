@@ -14,6 +14,7 @@ import type { LedgerPoint } from './ledger'
 import { savedRunBoard } from './board-signal'
 import type { StashDiff } from './valuation'
 import { netWorthDocs } from '../shared/net-worth-docs'
+import { isLogbookKey } from '../session-story/logbook-runs'
 
 export const runsDoc = shallowRef<RunsDoc>({ live: null, done: [] })
 // Map instances (enteredAt, leftAt) across the shown run's days.
@@ -130,7 +131,8 @@ async function readRunDays (run: Run, now: number): Promise<MapRecord[]> {
     // Later wins a tie: the recent list comes last and holds a map's visits merged.
     byKey.set(m.key, was ? (m.leftAt >= was.leftAt ? m : was) : m)
   }
-  return [...byKey.values()].filter(m => !isSkippedArea(m.name))
+  // Device maps only: Session story also keeps logbook runs (logbook-runs.ts).
+  return [...byKey.values()].filter(m => !isSkippedArea(m.name) && !isLogbookKey(m.key))
 }
 
 let mapsSeq = 0

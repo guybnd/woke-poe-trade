@@ -9,6 +9,7 @@ import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
 import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
 import { MapRuns } from '../shared/map-runs'
+import { LOGBOOK_ITEM, STORY_RULES, isLogbookKey } from './logbook-runs'
 import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { NIGHT_GAP_MS } from './story'
 import { MyChar, isGameStart } from './my-char'
@@ -100,7 +101,7 @@ export class MapLog {
   private naming = false
   // Which map run each area line is (shared/map-runs.ts): side areas of the
   // current map, a portal back into one from the hideout.
-  private runs = new MapRuns()
+  private runs = new MapRuns([], STORY_RULES)
   // Whether `char` is decided since the game started.
   private who = new MyChar()
 
@@ -267,9 +268,15 @@ export class MapLog {
 
 // Mean time of the last few finished maps before this one, or null with too few.
 export function usualMapMs (history: readonly MapRecord[], n = USUAL_OF): number | null {
-  const recent = history.filter(m => m.mapMs > 30_000 && !isSkippedArea(m.name)).slice(0, n)
+  // Maps only: a logbook run isn't timed against waystones.
+  const recent = history.filter(m => m.mapMs > 30_000 && !isSkippedArea(m.name) && !isLogbookKey(m.key)).slice(0, n)
   if (recent.length < 3) return null
   return recent.reduce((s, m) => s + m.mapMs, 0) / recent.length
+}
+
+// The item a run shows as: a logbook run its logbook (logbook-runs.ts), a map its map.
+export function runItemName (m: Pick<MapRecord, 'key' | 'name' | 'areaLevel'>): string {
+  return isLogbookKey(m.key) ? LOGBOOK_ITEM : mapItemName(m.name, undefined, m.areaLevel)
 }
 
 // The item a map run's name is: "Strand" is the "Strand Map" base, but a

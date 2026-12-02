@@ -78,7 +78,7 @@ import { formatChaos, formatClock, formatSigned } from '../ui/format'
 import { inRange } from '../analytics/stats'
 import type { AnalyticsRange } from '../analytics/types'
 import { isWidgetTypeOn } from '../modules'
-import { mapItemName, tierText } from './map-log'
+import { runItemName, tierText } from './map-log'
 import { incomeRows, interleave } from './income'
 import type { IncomeRow } from './income'
 import { clockTime, dayLabel, dayStart, openIndex, withDays } from './history-days'
@@ -272,7 +272,7 @@ const diedIn = computed(() => maps.value.filter(m => m.deaths > 0).length)
 // the run under it. A vault or other area that isn't counted shows just its
 // name and the run.
 function mapTip (m: MapRecord): ItemTipRef {
-  const item = mapItemName(m.name, undefined, m.areaLevel)
+  const item = runItemName(m)
   const run = [
     `Entered ${clockTime(m.enteredAt)} · ${formatClock(m.mapMs)} ${skippedRow(m) ? 'inside' : 'in the map'}${m.deaths ? ` · ${m.deaths} ${m.deaths === 1 ? 'death' : 'deaths'}` : ''}`,
     ...(m.char ? [`${m.char}${m.className ? `, ${m.className}` : ''}${m.charLevel != null ? `, level ${m.levelsGained ? `${m.charLevel} → ${m.charLevel + m.levelsGained}` : m.charLevel}` : ''}`] : []),
