@@ -1,0 +1,1 @@
+- Item list upkeep: new bases, uniques, gems, cards and beasts now come from the game's own files and the trade site, not a third-party data file.
