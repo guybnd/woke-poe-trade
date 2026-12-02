@@ -1,1 +1,0 @@
-- Loot filter: league start mode. In a new league's first 3 days every currency and fragment shows and Strictness goes no stricter than Semi-strict, until poe.ninja's prices settle. A chip beside Strictness shows the days left; click it to turn the mode off for the league.

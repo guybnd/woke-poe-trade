@@ -1,1 +1,0 @@
-- PoE 2: the overlay now reads PoE 2's Client.txt the way PoE 2 writes it. PoE 2 never logs "You have entered", so the zone name comes from the game's scene line, and the world map and Atlas screens no longer count as zones. On a Mac, PoE 2 no longer picks up PoE 1's log.

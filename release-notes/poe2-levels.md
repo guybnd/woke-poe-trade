@@ -1,1 +1,0 @@
-- Loot filter (PoE 2): our own PoE 2 filter's Strictness levels tuned to NeverSink's PoE 2 filter on 16,000 PoE 2 items: cheap currency and gold stay a level longer at Strict, quality charms and flasks show through Very strict, waystones well below your map and low uncut gems hide from Uber.

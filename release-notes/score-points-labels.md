@@ -1,1 +1,0 @@
-- Loot filter: Equipment score rows now add up exactly to their Total, and the change history shows Gear and flask scores in points instead of multipliers.

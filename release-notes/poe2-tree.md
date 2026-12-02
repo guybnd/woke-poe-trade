@@ -1,1 +1,0 @@
-- PoE 2, Ctrl+Space: type a keystone, notable or ascendancy notable (or what it does, like "tailwind") to see what it gives, from PoE 2's own passive tree (patch 0.5.5). Notables show the three Distilled Emotions that anoint them with their prices, ascendancy notables name their ascendancy and any skill they grant (Abyssal Lich included), and each card links to poe2db.

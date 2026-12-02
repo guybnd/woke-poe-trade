@@ -1,1 +1,0 @@
-- PoE 2: Map mods has a Juice tab. Pick a goal (item rarity, pack size, waystones, a league mechanic) to see the precursor tablet mods that give it and the waystone mods that add the same reward, and rate them right there.

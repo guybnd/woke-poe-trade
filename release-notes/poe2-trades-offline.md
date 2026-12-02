@@ -1,1 +1,0 @@
-- PoE 2, Trades: a buyer who has logged off now shows as offline. PoE 2 names the player ("Name is not online."), and Trades only knew PoE 1's wording.

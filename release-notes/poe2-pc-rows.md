@@ -1,1 +1,0 @@
-- PoE 2 price check: crossbows, spears, flails, talismans, foci and bucklers get DPS and defence rows, repeated uniques (Berek's Grip, Runemastered gear) no longer fail, rings get total resistance and life rows, waystones get Monster Rarity, Effectiveness and Revives, relic mods search, and the pointless Base Percentile row is gone.

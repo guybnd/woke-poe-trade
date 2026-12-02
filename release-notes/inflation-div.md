@@ -1,1 +1,0 @@
-- Net worth: + Inflation now measures price moves against divines, so a divine getting pricier in chaos no longer counts as a gain on the divines you hold.

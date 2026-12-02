@@ -1,1 +1,0 @@
-- Loot filter: high-tier plain magic gear now shows one drop tier behind the same rare, Crystal Belt and Opal Ring count as exotic bases, and eight base ranks follow NeverSink 8.21.2.

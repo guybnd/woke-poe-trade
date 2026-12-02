@@ -1,1 +1,0 @@
-- PoB builds in PoE 2: a build's Filter tab is back. It adds rules for your build to your PoE 2 loot filter: your uniques' bases, your rare bases, and (off by default) hiding white and blue weapons your build doesn't use while levelling. The loot filter editor's footer counts them; Save writes them.

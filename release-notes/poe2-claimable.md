@@ -1,1 +1,0 @@
-- PoE 2: hideouts you can claim (Felled, Shrine, Canal and the rest) count as maps when you run them with a waystone, in Session story and Drop counter, with their tier from the area level. Before, their time went to hideout time.

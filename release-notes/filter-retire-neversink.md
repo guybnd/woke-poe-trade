@@ -1,1 +1,0 @@
-- Loot filter: NeverSink's filter is retired for good. The editor no longer checks GitHub for NeverSink updates or offers them, and a filter still set to NeverSink from GitHub moves onto Woke's own filter, keeping its file name.

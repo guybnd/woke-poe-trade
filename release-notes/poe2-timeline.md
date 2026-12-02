@@ -1,1 +1,0 @@
-- Run timer (PoE 2): the Timeline tab now works in PoE 2, with each zone, level-up and death by act and interlude (in the order you played them); past PoE 2 runs open their timeline too, rebuilt from Client.txt when needed.

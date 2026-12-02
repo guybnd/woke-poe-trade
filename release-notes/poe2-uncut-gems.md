@@ -1,1 +1,0 @@
-- Search (PoE 2): uncut gem prices. "uncut" lists every Uncut Skill, Spirit and Support Gem by level with its price and the gem tiers it makes; a gem's Where to get card now prices the uncut gem that makes it, and a higher level when that is cheaper.

@@ -1,1 +1,0 @@
-- Search (PoE 2): an omen guide. Type a craft such as "exalted", "annul" or "desecrate" for its omens, priced, with what each does; "omen" lists every omen by the craft it changes.

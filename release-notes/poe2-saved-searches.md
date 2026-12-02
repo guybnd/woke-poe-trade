@@ -1,1 +1,0 @@
-- Path of Exile 2 (experimental): Trade searches works in PoE 2 with a saved list of its own. Searches saved from PoE 2's price check use its trade site (trade2) and follow your PoE 2 league; your PoE 1 searches, folders and hotkeys stay as they are and come back when you play PoE 1.
