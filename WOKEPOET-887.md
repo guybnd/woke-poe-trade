@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-887
 title: PoE 2 mod tiers from the game files
-status: Todo
+status: Done
 priority: None
 effort: L
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - data
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -42,7 +42,37 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-02T17:07:54.202Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-02T17:37:44.285Z'
+    comment: Updated implementation link.
+    id: a-2026-12-02t17-37-44-285z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1398 (merged 67af6d0): PoE 2 mod-tiers.json now built from
+      game files 0.5.5.10 (Mods/stat_descriptions/EssenceMods/spawn tags),
+      poe2db for spawn weights only. 0 tier/wording/weight changes on shared
+      rows; mana flasks lose the minion life ladder (game puts it on life flasks
+      only); new Cannons and Bucklers_str_dex kinds; 6 desecrated rows use game
+      wording. Open: Lightless bleed line order and Trarthan Cannon rare drop
+      not checked in game.
+    date: '2026-12-02T17:37:51.677Z'
+    completionComment: true
+    id: c-2026-12-02t17-37-51-677z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-02T17:37:51.677Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-02T17:37:53.237Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1398'
+reviewState: null
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
