@@ -61,6 +61,15 @@ history:
       Open calls on pick page https://claude.ai/artifact/9eD94LwnWJBFeLySkPX7Kj
       (logbook-break, poe2-bulk).
     id: a-2026-12-02t01-02-44-751z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T01:32:11.890Z'
+    comment: >-
+      Guy's picks built and merged in
+      https://github.com/guybnd/woke-poe-trade/pull/1377: Session story counts
+      logbook runs as maps (B); PoE 2 bulk says when too few sellers are online
+      (A).
+    id: a-2026-12-02t01-32-11-890z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1358'
 needsAction: null
 reviewState: null
