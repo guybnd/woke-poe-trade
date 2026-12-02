@@ -131,9 +131,8 @@ function levelIn (strictness: string | null): number {
 // From Very strict, every life, mana and hybrid flask under 20% quality hides
 // in maps, identified magic ones too (Guy 2026-11-30).
 export const FLASKS_OFF_FROM = 4
-// Through Strict, the newest life and mana flask sizes show in maps even
-// without quality (Guy's comment on the strictness test, 2026-12-02).
-export const NEWEST_FLASKS_UNTIL = 3
+// The newest life and mana flask sizes show in maps even without quality,
+// through the tuning's newestFlasksUntil (Woke tuned: through Regular).
 const NEWEST_FLASKS = ['Divine Life Flask', 'Eternal Life Flask', 'Divine Mana Flask', 'Eternal Mana Flask']
 // From Uber strict, rare jewels no Loot row took hide (Guy 2026-11-30).
 export const RARE_JEWELS_OFF_FROM = 5
@@ -146,8 +145,8 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
   const flasksOff = level >= t.flasksOffFrom
   const jewelsOff = level >= t.rareJewelsOffFrom
   const newestFlasks = level <= t.newestFlasksUntil
-  // Soft hides almost nothing (Guy 2026-12-02): the skeleton's hides show
-  // small and plain instead.
+  // A tuning whose Soft shows everything: the skeleton's hides show small
+  // and plain instead (neither tuning does now: Guy's pick B, 2026-12-02).
   const soft = level === 0 && t.softShowsAll
   const hideOr = (tier: string) => soft ? `Show # $type->${OWN_REST_TYPE} $tier->${tier}` : `Hide # $type->${OWN_REST_TYPE} $tier->${tier}`
   return [

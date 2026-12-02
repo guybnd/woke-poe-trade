@@ -93,7 +93,7 @@ async function setLevel (n: number) {
 }
 const TUNING_TIPS: Record<TuningId, string> = {
   std: 'Standard: each Strictness level shows about what NeverSink\'s filter does',
-  woke: 'Woke tuned: Soft hides almost nothing, currency stays until Strict, rares and junk go sooner'
+  woke: 'Woke tuned: every currency stays through Strict; cheap cards, cheap uniques and plain rares go from Strict; campaign gear goes sooner'
 }
 // Unset is the default (Standard), so a saved profile stays small.
 function setTuningPick (t: TuningId) {

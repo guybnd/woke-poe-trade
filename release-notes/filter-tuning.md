@@ -1,1 +1,1 @@
-- Loot filter: a Standard / Woke tuned switch beside Strictness. Standard (the default) shows about what NeverSink's newest filter shows at each level; Woke tuned is the tuning where Soft hides almost nothing, currency stays until Strict and rares and junk go sooner.
+- Loot filter: a Standard / Woke tuned switch beside Strictness. Standard (the default) shows about what NeverSink's newest filter shows at each level; Woke tuned keeps every currency through Strict, hides cheap cards and uniques from Strict, and drops plain rares from Strict and campaign gear sooner.

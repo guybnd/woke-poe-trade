@@ -377,7 +377,9 @@ export function needAt (line: number, level: number): number {
 // ---- Rare gear's step ladder (Guy 2026-11-30) ------------------------------
 // Strictness no longer slides the whole ruler: each level has its own points
 // for Small (the line), Normal, Big and Beam, and from Very strict on Small
-// is gone (the line sits on Normal). Soft to Uber plus.
+// is gone (the line sits on Normal). Soft to Uber plus. Saved numbers stay
+// relative to this ladder; the filter uses the tuning's own (tuning.ts:
+// both tunings now keep a Small line to Uber, Guy's pick 2026-12-02).
 export const GEAR_LADDER: ReadonlyArray<readonly [number | null, number, number, number]> = [
   [22, 38, 54, 80],
   [30, 44, 58, 80],
@@ -390,7 +392,7 @@ export const GEAR_LADDER: ReadonlyArray<readonly [number | null, number, number,
 const fromPts = (p: number) => Math.pow(2, p / 10)
 const pts = (x: number) => 10 * Math.log2(x)
 // The active tuning's ladder (tuning.ts); saved numbers stay relative to
-// Woke tuned's Strict rung (REF), so a switch moves no player's drags.
+// GEAR_LADDER's Strict rung (REF), so a switch moves no player's drags.
 const rung = (level: number) => { const l = tuning().gearLadder; return l[Math.max(0, Math.min(l.length - 1, Math.round(level)))] }
 // The active tuning's rung at a level (Small null: hidden there).
 export const gearRung = rung

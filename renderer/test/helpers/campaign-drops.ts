@@ -200,18 +200,21 @@ export function campaignDrops (): CampaignDrop[] {
 export function recommend (group: string, area: number, now: number): { show: number, why?: string } {
   const keep = { show: now }
   const atLeast = (lvl: number, why: string) => now >= lvl ? keep : { show: lvl, why }
-  // Soft hides almost nothing; currency and fragments stay until Strict, bar
-  // single shards (Guy 2026-12-02).
+  // Currency and fragments stay until Strict, bar single shards (Guy
+  // 2026-12-02). Soft hides white and magic gear and old flasks like Standard
+  // (Guy's pick B, Woke tuned page): those keep whatever the filter does.
+  const plain = /^gear-(white|magic|rgb)$/.test(group) || group === 'flask-old'
   if (group === 'currency' || group === 'essences') return area < 68 && now < 3 ? { show: 6, why: 'levelling supply' } : atLeast(3, 'currency shows through Strict')
   if (area < 68) {
-    if (/^gear-(white|magic|rare|rgb|4link|6socket)$/.test(group) || ['flask-old', 'shards', 'gold', 'gold-big', 'jewels'].includes(group)) return atLeast(0, 'Soft hides almost nothing')
+    if (plain) return keep
+    if (/^gear-(rare|4link|6socket)$/.test(group) || ['shards', 'gold', 'gold-big', 'jewels'].includes(group)) return atLeast(0, 'Soft shows it')
     if (group === 'cards') return atLeast(0, 'Soft shows every currency item and card')
     return atLeast(3, 'campaign: shows through Strict')
   }
   if (group === 'gear-6link') return now === 6 ? keep : { show: 6, why: 'a 6-link shows at every strictness' }
   if (group === 'gear-5link') return atLeast(3, 'a 5-link shows through Strict')
-  if (group === 'gear-6socket') return atLeast(2, 'a 6-socket item shows through Semi-strict')
-  if (group === 'flask-newest') return atLeast(3, 'the newest life and mana flasks show in maps through Strict')
-  if (/^(gear-rare|gear-rare-tier|gear-marked|rare-)/.test(group)) return atLeast(1, 'every rare shows through Regular')
-  return atLeast(0, 'Soft hides almost nothing')
+  if (group === 'gear-6socket') return atLeast(3, 'a 6-socket item shows through Strict')
+  if (group === 'flask-newest') return atLeast(1, 'the newest life and mana flasks show in maps through Regular')
+  if (/^(gear-rare|gear-rare-tier|gear-marked|rare-)/.test(group)) return atLeast(2, 'every rare shows through Semi-strict')
+  return plain || group === 'gear-4link' ? keep : atLeast(0, 'Soft shows it')
 }
