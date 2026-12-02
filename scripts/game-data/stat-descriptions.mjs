@@ -1,5 +1,5 @@
 // Parses the game's stat description files (data/statdescriptions/*.csd in
-// PoE 2, Metadata/StatDescriptions/*.txt in PoE 1) into the shape RePoE's
+// PoE 2, Metadata/StatDescriptions/*.csd in PoE 1) into the shape RePoE's
 // stat_translations.json has, so the mod text code reads either:
 //   [{ ids: ['base_maximum_life'], English: [{ condition: [{}], format: ['+#'],
 //      index_handlers: [[]], string: '{0} to maximum Life' }] }]
@@ -80,5 +80,9 @@ export function parseStatDescriptions (text) {
     }
     if (English.length) out.push({ ids, English })
   }
-  return out
+  // The file describes some stats twice ("Your Offerings have {0}% increased
+  // Effect", later "{0}% increased effect of Offerings"): the game uses the
+  // later one, as the trade site's wording shows. Keep it, in its place.
+  const last = new Map(out.map((t, i) => [t.ids.join(','), i]))
+  return out.filter((t, i) => last.get(t.ids.join(',')) === i)
 }

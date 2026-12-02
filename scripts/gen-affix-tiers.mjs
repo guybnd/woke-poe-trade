@@ -73,7 +73,9 @@ function textOf (stats, translations) {
     const value = (id) => { const x = (stats ?? []).find(y => y.id === id); return x ? Number(x.max) || 0 : 0 }
     const fits = (e) => (e.condition ?? []).every((c, i) => {
       const v = value(tr.ids[i])
-      return (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      const inRange = (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      // "!0": any value but this one.
+      return c?.negated ? !inRange : inRange
     })
     const en = (tr.English ?? []).find(e => e && typeof e.string === 'string' && fits(e))
     if (!en) continue

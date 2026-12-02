@@ -46,7 +46,11 @@ for s in stats:
 
 
 def fits(c, v):
-    return not c or ((c.get('min') is None or v >= c['min']) and (c.get('max') is None or v <= c['max']))
+    if not c:
+        return True
+    in_range = (c.get('min') is None or v >= c['min']) and (c.get('max') is None or v <= c['max'])
+    # "!0": any value but this one.
+    return not in_range if c.get('negated') else in_range
 
 
 def lines_of(mod):

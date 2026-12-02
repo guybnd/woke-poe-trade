@@ -145,7 +145,9 @@ export function modText (src, stats, grants = [], opts = {}) {
     const fits = e => (e.condition ?? []).every((c, i) => {
       const x = val(tr.ids[i])
       const v = x ? x.max : 0
-      return (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      const inRange = (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      // "!0": any value but this one.
+      return c?.negated ? !inRange : inRange
     })
     const en = (tr.English ?? []).find(fits)
     if (!en) continue

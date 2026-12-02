@@ -14,9 +14,10 @@ import { openGame } from './game-data.mjs'
 import { gameSources } from './game-sources.mjs'
 
 const args = process.argv.slice(2)
-const out = args.find(a => !a.startsWith('--'))
+const steamAt = args.indexOf('--steam')
+const out = args.find((a, i) => !a.startsWith("--") && (steamAt < 0 || i !== steamAt + 1))
 if (!out) throw new Error('usage: node scripts/game-data/dump.mjs <folder> [--steam <install>]')
-const steam = args.includes('--steam') ? args[args.indexOf('--steam') + 1] : undefined
+const steam = steamAt >= 0 ? args[steamAt + 1] : undefined
 const game = await openGame('poe1', steam ? { steam } : {})
 const raw = await gameSources(game)
 await fs.mkdir(out, { recursive: true })
