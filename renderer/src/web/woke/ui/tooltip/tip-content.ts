@@ -66,8 +66,8 @@ export interface TipBaseExtra {
   fl?: { l?: number, m?: number, d?: number, u?: number, x?: number, b?: string[] }
   tc?: { mb: number, cd: number }
 }
-// A corpse (public/data/tips/corpses.json, from the PoE wiki's Corpse_item
-// table): its monster category, the spectre's abilities, and m when it only
+// A corpse (public/data/tips/corpses.json, scripts/build-corpse-data.mjs from
+// the game files): its monster category, the spectre's abilities, and m when it only
 // comes from Mirage areas.
 export interface TipCorpse { c: string, a: string[], m?: 1 }
 export interface TipPack {

@@ -1,1 +1,1 @@
-- Essence tooltips, base item implicits, flask effects, tincture details and the Ctrl+Space Pantheon cards are now read from Path of Exile's own game files (3.30). Essence of Desolation now has its tooltip, and Mutewind Leader's soul now names its map (Iceberg).
+- Essence tooltips, base item implicits, flask effects, tincture details, corpse tooltips and the Ctrl+Space Pantheon cards are now read from Path of Exile's own game files (3.30). Essence of Desolation now has its tooltip, and Mutewind Leader's soul now names its map (Iceberg).
