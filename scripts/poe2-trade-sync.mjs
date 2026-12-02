@@ -54,9 +54,10 @@ export function compactStats (groups) {
 export function compactItems (groups) {
   return groups.flatMap(g => g.entries.map(e => [g.id, e.name ?? null, e.type, e.disc ?? null]))
 }
-// [group, id, text]; the group headings ("sep") left out.
+// [group, id, text, image?]; the group headings ("sep") left out. The image
+// is a new item's art for the data build (refresh-poe2-data.mjs).
 export function compactStatic (groups) {
-  return groups.flatMap(g => g.entries.filter(e => e.text && e.id && e.id !== 'sep').map(e => [g.id, e.id, e.text]))
+  return groups.flatMap(g => g.entries.filter(e => e.text && e.id && e.id !== 'sep').map(e => e.image ? [g.id, e.id, e.text, e.image] : [g.id, e.id, e.text]))
 }
 
 // Exchange groups whose entries aren't one item each: a waystone is searched
@@ -261,7 +262,7 @@ export function readSnapshot () {
   }
 }
 
-async function readLive () {
+export async function readLive () {
   const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: compactStatic(await fetchList('static')) }
   // A short or broken list would read as hundreds of dead ids.
   if (trade.stats.length < 5000 || trade.items.length < 2000) throw new Error(`The trade site's lists look short (${trade.stats.length} stats, ${trade.items.length} items): not trusting them`)

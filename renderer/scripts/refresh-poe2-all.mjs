@@ -13,7 +13,7 @@
 //   --route-sha <sha>     the Exile-UI commit for the campaign route; default
 //                         `latest` (the guide's last commit), `pinned` keeps the
 //                         commit in build-poe2-route.mjs
-//   --ee2-ref <ref>       Exiled Exchange 2 ref for items and stats (default origin/dev)
+//   --repoe <dir>         build items and stats from a folder of RePoE files (default: download)
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
 //   --version <x.y.z.w>   game version for areas.json (default: RePoE's index page)
@@ -25,7 +25,7 @@
 //   --report <file>       where the Markdown report goes (default .poe2-refresh-report.md)
 //
 // Steps, in order (ids for --only/--skip):
-//   ee2         items.ndjson, stats.ndjson, client_strings.js from Exiled Exchange 2
+//   data        items.ndjson, stats.ndjson, client_strings.js, built from RePoE and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
 //   areas       areas.json from RePoE's WorldAreas
 //   route       campaign-route.json from Exile-UI's act guide
@@ -58,7 +58,7 @@ const TRADE2 = 'testing/fixtures/poe2-trade2'
 const STEP_TIMEOUT = 45 * 60_000
 
 // Options: a typo or `--only=areas` must not run a full refresh instead.
-const VALUE_OPTS = ['--only', '--skip', '--route-sha', '--ee2-ref', '--league', '--version', '--report']
+const VALUE_OPTS = ['--only', '--skip', '--route-sha', '--repoe', '--league', '--version', '--report']
 const FLAG_OPTS = ['--dry-run', '--report-only', '--cached', '--no-tests', '--accept-shapes']
 function checkArgs (argv) {
   for (let i = 0; i < argv.length; i++) {
@@ -106,13 +106,13 @@ function dropCache (name) {
 
 const STEPS = [
   {
-    id: 'ee2',
+    id: 'data',
     files: [`${P2}/en/items.ndjson`, `${P2}/en/stats.ndjson`, `${P2}/en/client_strings.js`, `${P2}/README.md`],
     run: (notes) => {
-      const ref = arg('--ee2-ref')
-      node('scripts/refresh-poe2-data.mjs', ['--no-trade-sync', ...(ref ? ['--ref', ref] : [])])
+      const repoe = arg('--repoe')
+      node('scripts/refresh-poe2-data.mjs', ['--no-trade-sync', ...(repoe ? ['--repoe', repoe] : [])])
       const readme = fs.readFileSync(path.join(ROOT, P2, 'README.md'), 'utf8')
-      notes.push(`Exiled Exchange 2: ${readme.match(/MIT, (commit [^)]*)\)/)?.[1] ?? '?'}`)
+      notes.push(`Items and stats: ${readme.match(/^Built from: (.*)$/m)?.[1] ?? '?'}`)
     }
   },
   {
@@ -334,10 +334,10 @@ async function main () {
   try {
     for (const step of builds) await runStep(step)
 
-    // EE2 lacks what the trade sync adds (uniques, stats, exchange tags): items
-    // and stats rebuilt without it lose them.
+    // The trade sync adds what no export has (the game's own wordings, Ultimatum
+    // option stats, exchange tags): items and stats rebuilt without it lose them.
     const ok = (id) => results.some(r => r.id === id && r.ok)
-    if (ok('ee2') && !ok('trade')) problems.push('items and stats were rebuilt from Exiled Exchange 2 without the trade sync: run `--only trade` before shipping')
+    if (ok('data') && !ok('trade')) problems.push('items and stats were rebuilt without the trade sync: run `--only trade` before shipping')
 
     // What changed, file by file: against the files before the run, or HEAD.
     const expected = readShapes()

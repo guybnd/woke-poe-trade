@@ -27,13 +27,13 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     title: 'Code and data we use',
     credits: [
       { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI', use: 'Source for ported features: betrayal rewards, plus town and map tracker rules.', license: 'MIT' },
-      { name: 'Exiled Exchange 2', url: 'https://github.com/Kvan7/Exiled-Exchange-2', use: 'Path of Exile 2 item and stat data.', license: 'MIT' },
+      { name: 'Exiled Exchange 2', url: 'https://github.com/Kvan7/Exiled-Exchange-2', use: 'How our Path of Exile 2 item and stat data is built (ported from its data parser), and the first copy of that data.', license: 'MIT' },
       { name: 'exile-leveling', url: 'https://github.com/HeartofPhos/exile-leveling', use: 'The campaign route, area data and gem sources.', license: 'MIT' },
       { name: 'GemCheck', url: 'https://github.com/Lebedevsd/GemCheck', use: 'The Divine Font maths.', license: 'MIT' },
       { name: 'NeverSink filter', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', use: 'The loot filter base and its alert sounds.', license: 'MIT' },
       { name: 'poe-disenchant-tool', url: 'https://github.com/deronek/poe-disenchant-tool', use: 'The logic of the Disenchant panel: dust per chaos, catalysed jewellery, gold fees and the uniques that take no quality.', license: 'MIT' },
       { name: 'Path of Building Community', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', use: 'The build files and codes the PoB builds panel reads, and unique and base item data for tooltips.', license: 'MIT' },
-      { name: 'RePoE', url: 'https://github.com/repoe-fork/repoe', use: 'Game data behind item parsing, tooltips, mod tiers, transfigured gem colours and PoE 2 areas and gems (repoe-fork).', license: 'MIT' },
+      { name: 'RePoE', url: 'https://github.com/repoe-fork/repoe', use: 'Game data behind item parsing, tooltips, mod tiers, transfigured gem colours, and PoE 2 items, stats, areas and gems (repoe-fork).', license: 'MIT' },
       { name: 'Sidekick', url: 'https://github.com/Sidekick-Poe/Sidekick', use: 'The copy of the game\'s item header and divider art in tooltips.', license: 'MIT' },
       { name: 'Atlas tree export', url: 'https://github.com/grindinggear/atlastree-export', use: 'The Atlas passive tree data, published by Grinding Gear Games.' },
       { name: 'PoE 2 passive tree export', url: 'https://github.com/grindinggear/poe2-skilltree-export', use: 'The PoE 2 passive tree and ascendancies, published by Grinding Gear Games.' }

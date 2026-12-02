@@ -33,7 +33,7 @@ The report prints at the end and is saved to `renderer/.poe2-refresh-report.md`
   Usually `--report-only --accept-shapes` once the data is in place.
 - Options are exact: `--only=areas` or a misspelt option stops before anything runs.
 
-Steps (ids for `--only`): `ee2`, `trade`, `areas`, `route`, `tree`, `wiki`,
+Steps (ids for `--only`): `data`, `trade`, `areas`, `route`, `tree`, `wiki`,
 `modtiers`, `waystone`, `trials`, `expedition`, `ninja`, `tests`.
 
 ## 2. When each source is ready
@@ -43,7 +43,7 @@ the report's Sources part shows each one's version.
 
 | Step | Source | Ready when | The report shows |
 |---|---|---|---|
-| `ee2` | Exiled Exchange 2 (`dev` branch) | EE2 lands its 1.0 data, often a few days after launch | the EE2 commit and date |
+| `data` | RePoE `poe2/` (base items, stat descriptions, mods) and the trade2 lists | RePoE's index page shows a 1.0 version, and trade2 at launch | the date it was built |
 | `trade` | pathofexile.com trade2 lists | at launch | ids, stats and items new since the last snapshot |
 | `areas` | RePoE `poe2/world_areas.json` | RePoE's index page shows a 1.0 version (`0.5.5.10` today) | the game version |
 | `route` | Exile-UI act guide | Exile-UI's guide commit moves past "post-0.5.5 tweaks" (2026-10-27) | the guide's last change; "file kept" when the steps are the same |
@@ -53,7 +53,7 @@ the report's Sources part shows each one's version.
 | `ninja` | poe.ninja | the new league shows indexed (today it lists "Forbidden Rites" as not indexed yet) | rows per category, new or gone reply fields |
 
 Until a source has its 1.0 data, leave its step for later
-(`--skip ee2`), or run it and expect "no change".
+(`--skip data`), or run it and expect "no change".
 
 ## 3. Read the report
 
@@ -70,8 +70,8 @@ Until a source has its 1.0 data, leave its step for later
     divine*: every PoE 2 price would break. `background/poe2/ninja.ts` needs to
     read the new reply. Softer gaps (no volume, no Exalted rate) are notes.
   - *could not be read*: a file's format changed so much its ids can't be listed.
-  - *rebuilt without the trade sync*: run `--only trade`; Exiled Exchange 2 alone
-    lacks uniques, stats and exchange tags the trade sync adds.
+  - *rebuilt without the trade sync*: run `--only trade`; the data step alone
+    lacks the game wordings, Ultimatum stats and exchange tags the trade sync adds.
 - **Files**: for each list, how many ids are new, removed and changed, with up
   to 40 of each. Read the removed ones: a removed unique or base that still
   drops is a source problem, not a game change.

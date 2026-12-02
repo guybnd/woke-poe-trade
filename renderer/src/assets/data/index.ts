@@ -6,7 +6,7 @@ export * from './interfaces'
 
 export let ITEM_DROP: DropEntry[]
 
-// woke: PoE 2's item and stat data (Exiled Exchange 2's, English only) sits in
+// woke: PoE 2's item and stat data (our own build, English only) sits in
 // data/poe2/en. Set before init by web/woke/game.ts (WOKEPOET-731).
 let DATA_GAME: 'poe1' | 'poe2' = 'poe1'
 export function useGameData (game: 'poe1' | 'poe2') { DATA_GAME = game }
