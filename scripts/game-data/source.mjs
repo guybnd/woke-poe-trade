@@ -8,8 +8,8 @@
 //   openGame('poe2', { steam: true })            // find the install
 //   openGame('poe2', { steam: 'F:/.../Path of Exile 2' })
 //
-// The patch number comes from GGG's own patch server (the one the game
-// client asks), so it is current the second a patch goes live. A Steam
+// The install's patch number comes from GGG's own patch server (the one the
+// game client asks), so it is current the second a patch goes live. A Steam
 // install is only labelled with that number when its _.index.bin is the
 // CDN's for that patch; otherwise it is "steam-<hash>" and a warning says why.
 //
@@ -70,16 +70,31 @@ function askPatchServer (game, timeoutMs) {
   })
 }
 
-/** The live patch number: GGG's patch server first, the published copy if that fails. */
-export async function livePatchVersion (game, { timeoutMs = 15_000 } = {}) {
+async function publishedVersion (game) {
+  const res = await fetch(VERSION_URL[game], { signal: AbortSignal.timeout(60_000) })
+  if (!res.ok) throw new Error(`${VERSION_URL[game]}: HTTP ${res.status}`)
+  return (await res.text()).trim()
+}
+
+/**
+ * A patch number, from two places. `live` (Steam labelling): GGG's patch
+ * server first, current the second a patch goes live. `published` (CDN builds,
+ * the default): the published copy first, which moves about when the
+ * dat-schema does, so CI keeps building the last patch until the schema reads
+ * the new one. Each falls back to the other.
+ */
+export async function patchVersion (game, { prefer = 'published', timeoutMs = 15_000 } = {}) {
+  const ways = [
+    ['patch server', () => askPatchServer(game, timeoutMs)],
+    [VERSION_URL[game], () => publishedVersion(game)]
+  ]
+  if (prefer !== 'live') ways.reverse()
   let version
-  try {
-    version = await askPatchServer(game, timeoutMs)
-  } catch (e) {
-    console.warn(`${game}: ${e.message}; asking ${VERSION_URL[game]}`)
-    const res = await fetch(VERSION_URL[game], { signal: AbortSignal.timeout(60_000) })
-    if (!res.ok) throw new Error(`${VERSION_URL[game]}: HTTP ${res.status}`)
-    version = (await res.text()).trim()
+  for (const [i, [name, ask]] of ways.entries()) {
+    try { version = await ask(); break } catch (e) {
+      if (i === ways.length - 1) throw e
+      console.warn(`${game}: ${name}: ${e.message}; trying ${ways[i + 1][0]}`)
+    }
   }
   if (versionGame(version) !== game) throw new Error(`${game}: patch ${version} is the other game's`)
   return version
@@ -173,7 +188,7 @@ export async function steamSource (game, { dir, cacheDir, cdnUrl, version }) {
   const fallback = `steam-${hash.slice(0, 8)}`
   if (version) return { dir, version, hash, state }
   let live
-  try { live = await livePatchVersion(game) } catch (e) {
+  try { live = await patchVersion(game, { prefer: 'live' }) } catch (e) {
     console.warn(`${game}: can't learn the live patch (${e.message}); labelling the install ${fallback}`)
     return { dir, version: fallback, hash, state }
   }

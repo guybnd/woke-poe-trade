@@ -9,7 +9,7 @@
 //   const game = await openGame('poe2', { steam: true })     // the Steam install
 //   const game = await openGame('poe2', { steam: 'F:/.../Path of Exile 2' })
 //   const mods = await game.table('Mods', ['Id', 'Level'])   // rows with _index
-//   const text = await game.text('data/statdescriptions/stat_descriptions.csd')
+//   const text = await game.text('Metadata/StatDescriptions/stat_descriptions.csd')
 //
 // Bundles are cached in <repo>/.game-data-cache/<game>/<version>, so a second
 // run downloads nothing. A table or column the schema doesn't know throws:
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { FileLoader, toCdnUrl } from 'pathofexile-dat/bundles.js'
 import { readDatFile, readColumn, getHeaderLength } from 'pathofexile-dat/dat.js'
 import { SCHEMA_URL, SCHEMA_VERSION, ValidFor } from 'pathofexile-dat-schema'
-import { livePatchVersion, steamSource, versionGame, wantsSteam } from './source.mjs'
+import { patchVersion, steamSource, versionGame, wantsSteam } from './source.mjs'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const CACHE = path.join(REPO, '.game-data-cache')
@@ -145,7 +145,7 @@ export async function openGame (game, opts = {}) {
     steamDir = s.dir
     console.warn(`${game}: reading the Steam install ${s.dir} (patch ${version})`)
   } else {
-    version ??= await livePatchVersion(game)
+    version ??= await patchVersion(game)
     if (versionGame(version) !== game) throw new Error(`${game}: patch ${version} is the other game's`)
     const dir = cacheDir(version)
     await fs.mkdir(dir, { recursive: true })

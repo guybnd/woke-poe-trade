@@ -26,9 +26,11 @@ The install is found through Steam's `libraryfolders.vdf` (then
 
 ## The patch number
 
-Both sources ask GGG's own patch server (the one the game client asks) for the
-live patch, so it's right the second a patch goes live. The published copies
-(poe-tool-dev, repoe-fork) are only a fallback.
+Launch-day mode asks GGG's own patch server (the one the game client asks) for
+the live patch, so it's right the second a patch goes live. CDN builds keep the
+published number (poe-tool-dev, repoe-fork) first, since it moves about when the
+dat-schema does: CI keeps building the last patch until the schema can read the
+new one. Each falls back to the other.
 
 A Steam install is labelled with the live patch only when its `_.index.bin` is
 the CDN's for that patch (by hash when the CDN copy is cached, else by size and

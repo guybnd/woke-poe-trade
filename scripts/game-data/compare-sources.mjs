@@ -36,11 +36,13 @@ const TEXT = {
     'Metadata/Items/Armours/AbstractArmour.it',
     'Metadata/Items/Gems/ActiveSkillGem.it'
   ],
+  // PoE 2 keeps its stat wordings under data/.
   poe2: [
-    'Metadata/StatDescriptions/stat_descriptions.csd',
-    'Metadata/StatDescriptions/gem_stat_descriptions.csd',
-    'Metadata/StatDescriptions/skill_stat_descriptions.csd',
-    'Metadata/StatDescriptions/advanced_mod_stat_descriptions.csd',
+    'data/statdescriptions/stat_descriptions.csd',
+    'data/statdescriptions/gem_stat_descriptions.csd',
+    'data/statdescriptions/skill_stat_descriptions.csd',
+    'data/statdescriptions/active_skill_gem_stat_descriptions.csd',
+    'data/statdescriptions/advanced_mod_stat_descriptions.csd',
     'Metadata/Items/Item.it',
     'Metadata/Items/Equipment.it',
     'Metadata/Items/Weapons/AbstractWeapon.it',
@@ -59,7 +61,9 @@ function recordBundles (g) {
   return seen
 }
 
+if (!steamDir) throw new Error('--steam needs the install folder after it')
 const steam = await openGame(game, { steam: steamDir })
+if (steam.source !== 'steam') throw new Error('the Steam side did not open the install')
 if (steam.version.startsWith('steam-')) throw new Error(`${game}: the install isn't the live patch (${steam.version}); nothing to compare it with on the CDN`)
 const cdn = await openGame(game, { version: steam.version, steam: undefined })
 if (cdn.source !== 'cdn') throw new Error('unset GAME_DATA_SOURCE for this check')
@@ -96,7 +100,8 @@ for (const name of names) {
 // 3. Text files.
 for (const file of TEXT[game]) {
   const [a, b] = [await steam.loader.tryGetFileContents(file), await cdn.loader.tryGetFileContents(file)]
-  if (!a && !b) { out.text.missing.push(file); continue }
+  // A file the list names must exist: a check that reads nothing proves nothing.
+  if (!a && !b) { diffs++; out.text.missing.push(file); continue }
   if (!a || !b || Buffer.compare(Buffer.from(a), Buffer.from(b)) !== 0) { diffs++; out.text.differ.push(file); continue }
   out.text.same++
 }
