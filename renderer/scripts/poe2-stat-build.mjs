@@ -10,7 +10,12 @@
 // ids by kind, the game's wordings as matchers (with the negated and fixed
 // value ones), the game's stat id and whether higher is better.
 //
-// Pure functions only; build-poe2-item-data.mjs reads the sources and writes.
+// The rules (which file wins, which stats are flipped, better-lower, option
+// values, matcher order) follow Exiled Exchange 2's data parser
+// (https://github.com/Kvan7/Exiled-Exchange-2, MIT), whose files we shipped
+// before, so the reader sees the same lines (poe2-data-parity.test.ts).
+//
+// Pure functions only; refresh-poe2-data.mjs reads the sources and writes.
 
 // ---- the game's stat hash ---------------------------------------------------
 

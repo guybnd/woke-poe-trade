@@ -10,7 +10,7 @@
 // work out), and a unique's fixed stats (lines the price check shouldn't
 // search because every copy has them).
 //
-// Pure functions only; build-poe2-item-data.mjs reads the sources and writes.
+// Pure functions only; refresh-poe2-data.mjs reads the sources and writes.
 
 // What a rune or soul core's category names, as item classes.
 const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']

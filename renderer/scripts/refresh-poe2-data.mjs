@@ -57,18 +57,6 @@ export const STAT_FILES = [
 ]
 const OTHER_FILES = ['base_items', 'item_classes', 'augments', 'mods']
 
-/** Compact JSON lines, one object per line, LF, trailing newline. */
-export function compactNdjson (text) {
-  const lines = text.split(/\r?\n/).filter(l => l.trim() !== '')
-  return lines.map((l, i) => {
-    try {
-      return JSON.stringify(JSON.parse(l))
-    } catch (e) {
-      throw new Error(`line ${i + 1} is not JSON: ${String(e)}`)
-    }
-  }).join('\n') + '\n'
-}
-
 // Stat group strategies our reader resolves (StatGroupResolver in
 // src/assets/data/interfaces.ts, _resolveTranslation in parser/stat-translations.ts).
 // The build writes plain stats only; the test holds the shipped file to this.

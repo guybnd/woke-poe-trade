@@ -291,7 +291,7 @@ describe('PoE 2 price check rows', () => {
   })
 
   it('PoE 2 data has no null trade ids', () => {
-    // Exiled Exchange 2 writes "ids": null; the refresh writes {} (refresh-poe2-data.mjs).
+    // A stat the trade site can't search has "ids": {}, never null (refresh-poe2-data.mjs).
     expect(Data.STAT_BY_MATCH_STR('Knights of the Sun')?.stat.trade.ids).toEqual({})
     expect(ModifierType.Explicit in (Data.STAT_BY_MATCH_STR('Knights of the Sun')?.stat.trade.ids ?? {})).toBe(false)
   })

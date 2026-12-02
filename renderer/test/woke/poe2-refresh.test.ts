@@ -1,32 +1,65 @@
-// The PoE 2 data refresh (scripts/refresh-poe2-data.mjs, WOKEPOET-736 reruns it for 1.0).
+// The PoE 2 data build (scripts/refresh-poe2-data.mjs, WOKEPOET-885): items
+// and stats from RePoE and the trade site's lists. Whole-file parity with the
+// data before it is in poe2-data-parity.test.ts; these are the build's parts.
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
-import { compactNdjson, diffData, flattenStats, KNOWN_STRATS, setSource } from '../../scripts/refresh-poe2-data.mjs'
+import { diffData, KNOWN_STRATS, setSource } from '../../scripts/refresh-poe2-data.mjs'
+import { buildStats, describe as describeStat, statHash } from '../../scripts/poe2-stat-build.mjs'
+import { buildItems } from '../../scripts/poe2-item-build.mjs'
 
-const POE2_STATS = path.join(__dirname, '../../public/data/poe2/en/stats.ndjson')
+const POE2 = path.join(__dirname, '../../public/data/poe2')
+const lines = (file: string) => fs.readFileSync(path.join(POE2, file), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l) as Record<string, unknown>)
 
-describe('PoE 2 data refresh', () => {
+const entry = (ids: string[], string: string, handlers: string[] = []) =>
+  ({ ids, English: [{ condition: [{}], format: ['#'], index_handlers: [handlers], string }] })
+
+describe('PoE 2 data build', () => {
   it('ships only stat groups our reader can resolve', () => {
-    const strats = new Set(fs.readFileSync(POE2_STATS, 'utf8').split(/\r?\n/).filter(Boolean)
-      .map(l => JSON.parse(l)).filter(o => 'stats' in o).map(o => o.resolve.strat))
+    const strats = new Set(lines('en/stats.ndjson').filter(o => 'stats' in o).map(o => (o.resolve as { strat: string }).strat))
     expect([...strats].filter(s => !KNOWN_STRATS.includes(s))).toEqual([])
   })
 
-  it('splits "filter" groups into plain stats and stops on a strategy it doesn\'t know', () => {
-    const group = (strat: string) => JSON.stringify({ resolve: { strat }, stats: [{ ref: 'A' }, { ref: 'B' }] })
-    expect(flattenStats(`{"ref":"X"}\n${group('filter')}\n`)).toBe('{"ref":"X"}\n{"ref":"A"}\n{"ref":"B"}\n')
-    expect(flattenStats(group('select') + '\n')).toBe(group('select') + '\n')
-    expect(() => flattenStats(group('mystery') + '\n')).toThrow(/mystery/)
+  it('works out the trade site\'s stat number from the game\'s stat ids', () => {
+    // explicit.stat_3872306017 on trade2: "#% increased Power Charge Duration".
+    expect(statHash(['power_charge_duration_+%'])).toBe(3872306017)
+  })
+
+  it('words a matcher the way the reader reads a copy: no tags, sign in the number', () => {
+    const d = describeStat(entry(['map_expedition_remnants_surpassing_chance_%'],
+      '[ContainsExpedition|Expeditions] have +{0}% [SurpassChance|Surpassing] chance to contain an additional [ContainsExpedition2|Verisium Remnant]'))
+    expect(d.matchers).toEqual([{ string: 'Expeditions have #% Surpassing chance to contain an additional Verisium Remnant' }])
+    // A fixed "+1" is no placeholder: the reader keeps it.
+    expect(describeStat(entry(['x'], '+1 to Armour per {0} Strength')).matchers[0].string).toBe('+1 to Armour per # Strength')
+  })
+
+  it('marks a stat shown in hundredths as decimal', () => {
+    expect(describeStat(entry(['life_regeneration_rate_per_minute'], 'Regenerate {0} Life per second', ['per_minute_to_per_second'])).dp).toBe(true)
+    expect(describeStat(entry(['y'], '{0}% increased Damage')).dp).toBeUndefined()
   })
 
   it('writes a stat the trade site can\'t search with empty ids, not null', () => {
-    expect(flattenStats('{"ref":"Grants Skill: Parry","trade":{"ids":null}}\n')).toBe('{"ref":"Grants Skill: Parry","trade":{"ids":{}}}\n')
+    const stats = buildStats([], [], { grantedSkills: [{ name: 'Parry', id: 'parry' }] }) as Array<{ ref: string, trade: { ids: unknown } }>
+    expect(stats.find(s => s.ref === 'Grants Skill: Parry')?.trade.ids).toEqual({})
+    for (const s of lines('en/stats.ndjson')) expect((s.trade as { ids: unknown }).ids, String(s.ref)).not.toBeNull()
   })
 
-  it('re-saves Exiled Exchange 2\'s lines compact, LF, one per line', () => {
-    expect(compactNdjson('{"a": 1, "b": [1, 2]}\r\n\r\n{"c": "x"}\r\n')).toBe('{"a":1,"b":[1,2]}\n{"c":"x"}\n')
-    expect(() => compactNdjson('{"a": 1}\n{oops\n')).toThrow(/line 2/)
+  it('gives a unique one line per base name, with the tags of every base of that name', () => {
+    const base = (tag: string) => ({ name: 'Shrine Sceptre', item_class: 'Sceptre', tags: [tag, 'sceptre', 'default'], inventory_width: 2, inventory_height: 3, release_state: 'released', properties: {} })
+    const items = buildItems({
+      tradeItems: [['weapon', 'Guiding Palm', 'Shrine Sceptre', null], ['weapon', null, 'Shrine Sceptre', null]],
+      tradeStatic: [],
+      baseItems: { a: base('fire_implicit_skill'), b: base('cold_implicit_skill') },
+      itemClasses: { Sceptre: { category_id: 'Sceptre' } },
+      augments: {},
+      stats: [],
+      prev: []
+    }) as Array<{ namespace: string, tags: string[], craftable?: { category: string } }>
+    const uniques = items.filter(i => i.namespace === 'UNIQUE')
+    expect(uniques).toHaveLength(1)
+    expect(uniques[0].tags).toEqual(['fire_implicit_skill', 'sceptre', 'cold_implicit_skill'])
+    // The plain base: one line for each base of that name, as the game has them.
+    expect(items.filter(i => i.namespace === 'ITEM').map(i => i.craftable?.category)).toEqual(['Sceptre', 'Sceptre'])
   })
 
   it('reports items added, dropped and changed by key', () => {
@@ -36,9 +69,8 @@ describe('PoE 2 data refresh', () => {
   })
 
   it('can update the source line of the shipped README', () => {
-    const readme = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/README.md'), 'utf8')
-    const out = setSource(readme, 'abc1234', '2026-12-11')
-    expect(out).toContain('MIT, commit abc1234, 2026-12-11)')
-    expect(() => setSource('no source here', 'x', 'y')).toThrow()
+    const readme = fs.readFileSync(path.join(POE2, 'README.md'), 'utf8')
+    expect(setSource(readme, 'RePoE and the trade site\'s lists, 2026-12-11.')).toContain('Built from: RePoE and the trade site\'s lists, 2026-12-11.')
+    expect(() => setSource('no source here', 'x')).toThrow()
   })
 })
