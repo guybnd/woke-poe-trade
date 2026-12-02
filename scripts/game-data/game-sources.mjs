@@ -131,5 +131,9 @@ export async function gameSources (game) {
     if (GEAR.has(m.domain) && m.generation_type.startsWith('unknown_')) throw new Error(`game data: ${id} has an unknown generation type: map it in game-sources.mjs`)
   }
 
-  return { mods: outMods, base_items: baseItems, gems, item_classes: itemClasses, stat_translations: parseStatDescriptions(statText) }
+  // A gem_quality wording is only a gem's quality line ("+# to Quality of
+  // Skills"): RePoE's stat_translations never had them, and a mod must not
+  // take one.
+  const translations = parseStatDescriptions(statText).map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
+  return { mods: outMods, base_items: baseItems, gems, item_classes: itemClasses, stat_translations: translations }
 }
