@@ -23,6 +23,7 @@ vi.mock('@/web/Config', () => ({
 import { useGameReader } from '@/parser/Parser'
 import { Poe2ModTiers, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
 import { POE2_READER } from '@/parser/poe2/steps'
+import { augmentLine, splitAugments, type Poe2Augment } from '@/web/woke/search/poe2/cards'
 import type { ParsedItem } from '@/parser'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import type { ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -80,6 +81,46 @@ describe('PoE 2 data rebuild: real items read as before', () => {
     const before = JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')) as Record<string, unknown>
     expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
     for (const f of Object.keys(before)) expect(now[f], f).toEqual(before[f])
+  })
+})
+
+// Ctrl+Space shows what a rune, soul core or idol gives, by slot
+// (search/poe2/cards.ts). Every line must read as in the snapshot; a slot
+// list may only grow. The snapshot is the first own build's, checked line by
+// line against the old data: 25 lines changed, each one an old mistake
+// (per-minute regeneration shown as per second, milliseconds as seconds, a
+// row's first number on every row, "Martial Weapon" left off).
+describe('PoE 2 data rebuild: rune and soul core lines', () => {
+  it('no line shows a bare "#"', () => {
+    const items = fs.readFileSync(process.env.WOKE_PARITY_ITEMS ?? path.join(DATA, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
+      .map(l => JSON.parse(l) as { name: string, augment?: Poe2Augment[] })
+    const bare = items.flatMap(i => splitAugments(i.augment ?? []).map(augmentLine).filter(l => l.includes('#')).map(l => `${i.name}: ${l}`))
+    expect(bare).toEqual([])
+  })
+})
+describe('PoE 2 data rebuild: rune and soul core lines by slot', () => {
+  it('every socketable gives the lines the snapshot has', () => {
+    const file = path.join(FIXTURES, 'poe2-parity/augments.json')
+    const items = fs.readFileSync(process.env.WOKE_PARITY_ITEMS ?? path.join(DATA, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
+      .map(l => JSON.parse(l) as { name: string, augment?: Poe2Augment[] })
+    const now: Record<string, Record<string, string[]>> = {}
+    for (const i of items) {
+      if (!i.augment?.length) continue
+      const lines: Record<string, string[]> = now[i.name] ??= {}
+      for (const a of splitAugments(i.augment)) (lines[augmentLine(a)] ??= []).push(...a.categories)
+      for (const k of Object.keys(lines)) lines[k] = [...new Set(lines[k])].sort()
+    }
+    if (process.env.WOKE_WRITE_PARITY) fs.writeFileSync(file, JSON.stringify(now, null, 1) + '\n')
+    const before = JSON.parse(fs.readFileSync(file, 'utf8')) as typeof now
+    const problems: string[] = []
+    for (const [name, lines] of Object.entries(before)) {
+      for (const [line, cats] of Object.entries(lines)) {
+        const got = now[name]?.[line]
+        if (!got) problems.push(`${name}: "${line}" missing (now: ${Object.keys(now[name] ?? {}).join(' / ')})`)
+        else if (cats.some(c => !got.includes(c))) problems.push(`${name}: "${line}" lost ${cats.filter(c => !got.includes(c)).join(', ')}`)
+      }
+    }
+    expect(problems).toEqual([])
   })
 })
 

@@ -54,9 +54,10 @@ export function compactStats (groups) {
 export function compactItems (groups) {
   return groups.flatMap(g => g.entries.map(e => [g.id, e.name ?? null, e.type, e.disc ?? null]))
 }
-// [group, id, text]; the group headings ("sep") left out.
+// [group, id, text, image?]; the group headings ("sep") left out. The image
+// is a new item's art for the data build (refresh-poe2-data.mjs).
 export function compactStatic (groups) {
-  return groups.flatMap(g => g.entries.filter(e => e.text && e.id && e.id !== 'sep').map(e => [g.id, e.id, e.text]))
+  return groups.flatMap(g => g.entries.filter(e => e.text && e.id && e.id !== 'sep').map(e => e.image ? [g.id, e.id, e.text, e.image] : [g.id, e.id, e.text]))
 }
 
 // Exchange groups whose entries aren't one item each: a waystone is searched

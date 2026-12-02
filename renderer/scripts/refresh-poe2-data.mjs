@@ -8,7 +8,8 @@
 //    from RePoE (https://repoe-fork.github.io/poe2/, rebuilt from the game's
 //    files after each patch), or from --repoe <dir> (a folder of the same files).
 // 2. Reads the trade site's stat, item and exchange lists (api/trade2/data),
-//    or with --offline the saved ones (testing/fixtures/poe2-trade2).
+//    or with --offline the saved ones (testing/fixtures/poe2-trade2). If the
+//    live lists fail it stops: the saved ones are the old game's.
 // 3. Builds stats.ndjson (poe2-stat-build.mjs) and items.ndjson
 //    (poe2-item-build.mjs). A few things no export carries are kept from the
 //    files being replaced: item art, a unique's fixed stats, a notable's
@@ -17,22 +18,24 @@
 // 4. Rebuilds client_strings.js (build-poe2-client-strings.mjs, PoE 1's sheet
 //    plus our PoE 2 lines).
 // 5. Prints what changed (items and stats added, dropped and changed) to review,
-//    and stops before writing if a list lost more than a tenth of its lines.
+//    and items with no art yet, and stops before writing if a list lost more
+//    than a tenth of its lines or of the stats with the game's wording.
 // 6. Runs scripts/poe2-trade-sync.mjs apply (skip with --no-trade-sync): ids,
 //    stats and items only the trade site lists yet.
 //
 // --check builds and compares without writing anything.
 //
 // Then `npx vitest run test/woke/poe2-` and read every new copy in
-// testing/fixtures/poe2 (test/woke/poe2-fixture-parse.test.ts holds every
-// fixture's reading: a change there is a change to review).
+// testing/fixtures/poe2 (test/woke/poe2-data-parity.test.ts holds every
+// fixture's reading, each base's mod tier page and every rune's lines: a
+// change there is a change to review).
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { buildSheet } from './build-poe2-client-strings.mjs'
-import { buildStats, descriptions, describe } from './poe2-stat-build.mjs'
+import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
 import { buildItems } from './poe2-item-build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -134,6 +137,10 @@ export function buildAll (src) {
     factions: keep.factions,
     grantedSkills: keep.grantedSkills
   })
+  // Every game stat id to its line's trade hash, for runes' stats: a line
+  // merged from several descriptions keeps one id, but each id's hash is there.
+  const statHashes = new Map()
+  for (const [, entries] of files) for (const e of entries) for (const id of e.ids) if (!statHashes.has(id)) statHashes.set(id, statHash(e.ids))
   const items = buildItems({
     tradeItems: src.trade.items,
     tradeStatic: src.trade.static,
@@ -141,6 +148,7 @@ export function buildAll (src) {
     itemClasses: src.itemClasses,
     augments: src.augments,
     stats,
+    statHashes,
     prev: keep.prevItems
   })
   return { stats, items }
@@ -156,7 +164,7 @@ async function readRepoe (dir) {
     const file = path.join(cache, rel + '.json')
     if (dir) return JSON.parse(fs.readFileSync(file, 'utf8'))
     const res = await fetch(`${REPOE}/${rel}.min.json`, { headers: UA, signal: AbortSignal.timeout(180_000) })
-    if (!res.ok) throw new Error(`RePoE ${rel}: HTTP ${res.status}`)
+    if (!res.ok) throw Object.assign(new Error(`RePoE ${rel}: HTTP ${res.status}`), { status: res.status })
     const text = await res.text()
     const json = JSON.parse(text)
     fs.writeFileSync(file, text)
@@ -167,7 +175,9 @@ async function readRepoe (dir) {
     try {
       statFiles[n] = await get(`stat_translations/${n}`)
     } catch (e) {
-      // A file the game dropped: its lines are in another one.
+      // A file the game dropped (404): its lines are in another one. Any other
+      // failure would quietly turn its stats' wordings into the trade text.
+      if (e.status !== 404) throw e
       console.warn(`RePoE stat_translations/${n}: ${e.message}, skipped`)
     }
   }
@@ -179,11 +189,12 @@ async function readRepoe (dir) {
 async function readTrade () {
   const sync = await import('../../scripts/poe2-trade-sync.mjs')
   if (process.argv.includes('--offline')) return sync.readSnapshot()
+  // No quiet fallback: the saved lists are the old game's, and a build on them
+  // misses every new stat and item. Rerun later, or pass --offline on purpose.
   try {
     return await sync.readLive()
   } catch (e) {
-    console.warn(`trade site: ${e.message}; using the saved lists (testing/fixtures/poe2-trade2)`)
-    return sync.readSnapshot()
+    throw new Error(`trade site: ${e.message}. Rerun when it answers, or pass --offline to build on the saved lists (testing/fixtures/poe2-trade2)`)
   }
 }
 
@@ -219,9 +230,17 @@ async function main () {
     list('changed', d.changed)
     if (n(after[file]) < n(before[file]) * 0.9) shrunk = true
   }
+  // Stat lines come from the trade list, so lost wordings don't drop lines:
+  // count the lines the game's descriptions matched (they have its stat id).
+  const described = text => readLines(text).filter(s => s.id && s.matchers?.length).length
+  console.log(`stats with the game's wording: ${described(before.stats)} -> ${described(after.stats)}`)
+  if (described(after.stats) < described(before.stats) * 0.9) shrunk = true
+  // No export has art for an item the old file didn't: it shows no icon until
+  // someone adds one (the trade site's bulk list gives currency theirs).
+  list('items with no art', items.filter(i => i.icon === '%NOT_FOUND%').map(i => `${i.namespace}:${i.name}`))
   const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(path.join(OUT, 'client_strings.js'), 'utf8'))
   if (check) return
-  if (shrunk) throw new Error('a list lost more than a tenth of its lines: not writing (read the dropped lines above)')
+  if (shrunk) throw new Error('a list lost more than a tenth of its lines or game wordings: not writing (read the lines above)')
 
   fs.writeFileSync(path.join(OUT, 'stats.ndjson'), after.stats)
   fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
@@ -234,12 +253,7 @@ async function main () {
   if (process.argv.includes('--no-trade-sync')) return
   const sync = path.join(ROOT, 'scripts/poe2-trade-sync.mjs')
   const run = (...args) => execFileSync(process.execPath, [sync, 'apply', ...args], { stdio: 'inherit', cwd: ROOT, timeout: 300_000 })
-  try {
-    run(...(process.argv.includes('--offline') ? ['--offline'] : []))
-  } catch {
-    console.warn('trade sync: the live trade lists failed, using the saved ones (--offline)')
-    run('--offline')
-  }
+  run(...(process.argv.includes('--offline') ? ['--offline'] : []))
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {

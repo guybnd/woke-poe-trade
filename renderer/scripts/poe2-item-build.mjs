@@ -20,9 +20,10 @@ const ARMOUR = ['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 
 export const AUGMENT_CLASSES = {
   All: [...MARTIAL, ...CASTER, ...ARMOUR, 'Sceptre'],
   'Martial Weapon': MARTIAL,
-  'Caster Weapon': CASTER,
+  'Caster Weapon': [...CASTER, 'Sceptre'],
   'Wand or Staff': CASTER,
-  'Martial Or Caster Weapon': [...MARTIAL, ...CASTER],
+  // "Weapon" in the game: sceptres too.
+  'Martial Or Caster Weapon': [...MARTIAL, ...CASTER, 'Sceptre'],
   'Martial Weapon Wand or Staff': [...MARTIAL, ...CASTER],
   Armour: ARMOUR,
   'Shield or Buckler': ['Shield', 'Buckler'],
@@ -114,7 +115,7 @@ export function buildItems (src) {
       if (namespace === 'GEM') item.gem = { awakened: false, transfigured: false }
       const tier = /^Waystone \(Tier (\d+)\)$/.exec(type)
       if (tier) item.map = { tier: Number(tier[1]) }
-      const augment = augmentOf(src.augments[base.id], src.stats)
+      const augment = augmentOf(src.augments[base.id], src.stats, src.statHashes)
       if (augment.length) item.augment = augment
       out.push(item)
     }
@@ -146,26 +147,45 @@ export function buildItems (src) {
 }
 
 /** A rune, soul core or talisman's lines, by the item classes they apply to. */
-export function augmentOf (aug, stats) {
+export function augmentOf (aug, stats, statHashes) {
   if (!aug) return []
   const byId = new Map()
-  for (const s of stats ?? []) if (s.id && !byId.has(s.id)) byId.set(s.id, s)
+  const byHash = new Map()
+  for (const s of stats ?? []) {
+    if (s.id && !byId.has(s.id)) byId.set(s.id, s)
+    // Rune lines search by their rune.stat_<hash> id.
+    for (const id of s.trade?.ids?.rune ?? []) {
+      const h = Number(id.split('_').pop())
+      if (!byHash.has(h)) byHash.set(h, s)
+    }
+  }
   const out = []
   for (const [cat, c] of Object.entries(aug.categories ?? {})) {
     const classes = AUGMENT_CLASSES[cat] ?? [cat]
-    // Bonded lines (an extra line while the rune sits in a bonded socket) are left out, as before.
+    // Bonded lines (an extra line while the rune sits in a bonded socket) are
+    // left out: nothing shows them yet.
     for (const [kind, bound] of [['stats', false]]) {
       const ids = (c[kind] ?? []).map(s => s.id)
       const texts = c[kind === 'stats' ? 'stat_text' : 'bonded_stat_text'] ?? []
       // One line per stat the game reads, numbers from its text.
       const seen = new Set()
       for (const id of ids) {
-        const stat = byId.get(id)
+        const stat = byHash.get(statHashes?.get(id)) ?? byId.get(id)
         if (!stat || seen.has(stat.ref)) continue
         seen.add(stat.ref)
         const string = firstPlain(stat.matchers)
-        const text = texts.find(t => new RegExp('^' + string.split('#').map(escapeRe).join('[-+]?[\\d.]+') + '$').test(plain(t))) ?? ''
-        const values = (plain(text).match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+        // The game's text can be any of the stat's wordings: "25% reduced
+        // Spirit" is "#% increased Spirit" at -25, as the app writes it back.
+        let values = []
+        for (const m of stat.matchers) {
+          const re = new RegExp('^' + m.string.split('#').map(escapeRe).join('([-+]?[\\d.]+)') + '$')
+          const hit = texts.map(t => re.exec(plain(t))).find(Boolean)
+          if (!hit) continue
+          // A wording with its number in words ("fire an additional Arrow") holds it as its value.
+          const nums = hit.length > 1 ? hit.slice(1).map(Number) : m.value !== undefined ? [m.value] : []
+          values = nums.map(v => m.negate ? -v : v)
+          break
+        }
         out.push({ categories: classes, string, values, tradeId: stat.trade.ids.rune ?? null, socketBound: bound })
       }
     }

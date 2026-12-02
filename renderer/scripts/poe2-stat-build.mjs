@@ -278,6 +278,11 @@ export function buildStats (tradeStats, descs, opts = {}) {
 
   // Stats without a value: grouped by ref.
   const byDesc = new Map()
+  // The head (the line's game id, better and dp) is the description from the
+  // file that wins (descriptions' order: stat_descriptions first), not a map
+  // or skill file's, whatever the hashes' order.
+  const rank = new Map()
+  descs.forEach((d, i) => { if (!rank.has(d)) rank.set(d, i) })
   for (const d of descs) {
     if (!byDesc.has(d.hash)) byDesc.set(d.hash, [])
     byDesc.get(d.hash).push(d)
@@ -295,7 +300,8 @@ export function buildStats (tradeStats, descs, opts = {}) {
     const ids = {}
     for (const t of MOD_TYPES) if (g.ids[t]) ids[t === 'augment' ? 'rune' : t] = [...g.ids[t]].sort()
     const matched = hashes.flatMap(h => byDesc.get(h) ?? [])
-    const head = matched[0]
+    const local = d => d.id.startsWith('local_') ? 1 : 0
+    const head = [...matched].sort((a, b) => (rank.get(a) - rank.get(b)) || (local(a) - local(b)))[0]
     const row = { ref: g.ref, hash: matched.length ? hashes : [], trade: { ids }, matchers: uniqMatchers(matched.flatMap(d => d.matchers)) }
     // A stat no description matched still reads as its trade text (below).
     row.hash = hashes
