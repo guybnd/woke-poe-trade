@@ -11,9 +11,9 @@
 import { lineTime } from '../campaign/log-tail'
 import { actFromAreaId, isTownLike, parseLogLine, slainName } from '../campaign/log-parse'
 import { isBossArea } from '../shared/boss-areas'
-import { isMapArea, mapNameFromArea } from '../shared/map-areas'
+import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
-import { staysInRun } from '../shared/map-runs'
+import { STORY_RULES } from './logbook-runs'
 import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { MyChar, isGameStart } from './my-char'
 
@@ -163,10 +163,10 @@ export class NightTracker {
       const prev = this.draft.segs[this.draft.segs.length - 1]
       // Side areas, encounters and towers inside a map stay part of it.
       const areaKey = `${ev.areaId}:${ev.seed ?? ''}`
-      const runKey = staysInRun(ev.areaId) ? (prev?.map ? prev.key : this.sides.get(areaKey)) : undefined
+      const runKey = STORY_RULES.staysInRun(ev.areaId) ? (prev?.map ? prev.key : this.sides.get(areaKey)) : undefined
       const side = runKey != null
       if (side) this.sides.set(areaKey, runKey)
-      const map = isMapArea(ev.areaId) || side
+      const map = STORY_RULES.isMap(ev.areaId) || side
       const key = runKey ?? areaKey
       const known = map && !side ? knownAreaName(ev.areaId) : null
       this.draft.segs.push({ at, map, key, name: map && !side ? known ?? mapNameFromArea(ev.areaId) : '', named: side || !!known, level: ev.areaLevel, ...(isTownLike(ev.areaId) ? { hub: true } : !map && isEndgameArea(ev.areaId, ev.areaLevel) ? { end: true } : {}) })

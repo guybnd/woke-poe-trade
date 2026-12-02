@@ -9,6 +9,7 @@ import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
 import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
 import { MapRuns } from '../shared/map-runs'
+import { LOGBOOK_ITEM, STORY_RULES, isLogbookKey } from './logbook-runs'
 import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { NIGHT_GAP_MS } from './story'
 import { MyChar, isGameStart } from './my-char'
@@ -100,7 +101,7 @@ export class MapLog {
   private naming = false
   // Which map run each area line is (shared/map-runs.ts): side areas of the
   // current map, a portal back into one from the hideout.
-  private runs = new MapRuns()
+  private runs = new MapRuns([], STORY_RULES)
   // Whether `char` is decided since the game started.
   private who = new MyChar()
 
@@ -275,6 +276,11 @@ export function usualMapMs (history: readonly MapRecord[], n = USUAL_OF): number
 // The item a map run's name is: "Strand" is the "Strand Map" base, but a
 // unique map logs its own name ("Maelström of Chaos", "Cortex"), and is that
 // unique. A name the data doesn't know keeps the base's form.
+// The item a run shows as: a logbook run its logbook (logbook-runs.ts), a map its map.
+export function runItemName (m: Pick<MapRecord, 'key' | 'name' | 'areaLevel'>): string {
+  return isLogbookKey(m.key) ? LOGBOOK_ITEM : mapItemName(m.name, undefined, m.areaLevel)
+}
+
 export function mapItemName (
   name: string,
   lookup: (ns: BaseType['namespace'], name: string) => readonly BaseType[] | undefined = ITEM_BY_REF,

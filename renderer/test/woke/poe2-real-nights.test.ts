@@ -22,7 +22,8 @@ import { useAreaRules } from '@/web/woke/shared/area-rules'
 import { countNewMap } from '@/web/woke/shared/map-runs'
 import { zoneKind } from '@/web/woke/shared/zone'
 import { parseLogLine, useLogReader } from '@/web/woke/campaign/log-parse'
-import { MapLog, tierText } from '@/web/woke/session-story/map-log'
+import { MapLog, runItemName, tierText } from '@/web/woke/session-story/map-log'
+import { STORY_RULES, isLogbookRun } from '@/web/woke/session-story/logbook-runs'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
 import { NightTracker, summarize } from '@/web/woke/session-story/story'
 import type { NightDraft } from '@/web/woke/session-story/story'
@@ -130,15 +131,24 @@ describe('two real PoE 2 nights', () => {
     expect(two.died).toEqual([])
   })
 
-  it('Session story: one night of eleven maps, the logbooks outside maps', () => {
+  // Session story counts logbook runs as maps (Guy's pick B, session-story/logbook-runs.ts).
+  it('Session story: one night of eleven maps and eleven logbook runs, the death in Frigid Bluffs', () => {
     const { done, open } = story(night(1))
     expect(done).toEqual([])
     const s = summarize(open!)
-    expect(s.maps.map(m => m.name)).toEqual(NIGHT1_MAPS)
-    expect(s.maps.every(m => m.deaths === 0)).toBe(true)
+    const names = s.maps.map(m => m.name)
+    expect(names.filter(n => NIGHT1_MAPS.includes(n))).toEqual(NIGHT1_MAPS)
+    expect(names.filter(n => !NIGHT1_MAPS.includes(n))).toEqual([
+      'Grazed Prairie', 'Grazed Prairie', 'Scorched Cay', 'Lush Isle', 'Frigid Bluffs', 'Secluded Temple',
+      'Obscure Island', 'Stagnant Basin', 'Lush Isle', 'Barren Atoll', 'Frigid Bluffs'
+    ])
+    expect(s.maps.filter(m => m.deaths).map(m => m.name)).toEqual(['Frigid Bluffs'])
     expect(s.deathsAt).toHaveLength(1)
     expect(s.levelUps).toEqual([{ char: 'Exile_one', from: 96, to: 97 }])
-    expect(Math.round(s.mapMs / 60_000)).toBe(182)
+    // Not the 1h 18m of logbooks between Riverhold and Site of the Chosen any more.
+    // Now 00:53 to 01:11, after the death.
+    expect(Math.round(s.longestBreakMs / 1000)).toBe(18 * 60 + 2)
+    expect(Math.round(s.mapMs / 60_000)).toBe(314)
   })
 
   it('Session story: the boss evening is two nights, Grimhaven once, the fights outside maps', () => {
@@ -149,7 +159,18 @@ describe('two real PoE 2 nights', () => {
       'Vaal City', 'Necropolis', 'Ornate Chambers', 'Steppe', 'Grimhaven', 'Sandspit', 'Rugosa', 'Razed Fields', 'Digsite'
     ])
     expect(first.maps.map(m => m.level)).toEqual([75, 75, 75, 75, 76, 76, 76, 76, 76])
-    expect(summarize(open!).maps).toEqual([])
+    // Two logbook runs before the Kingsmarch fights; the fights stay out.
+    expect(summarize(open!).maps.map(m => m.name)).toEqual(['Frigid Bluffs', 'Obscure Island'])
+  })
+
+  it("logbook runs show as an Expedition Logbook; PoE 1's logbook areas count too", () => {
+    expect(runItemName({ key: 'ExpeditionLogBook_Tundra:970789879', name: 'Frigid Bluffs', areaLevel: 82 })).toBe('Expedition Logbook')
+    expect(runItemName({ key: 'ExpeditionSubArea_OlrothBoss:3030909877', name: 'Obscure Island', areaLevel: 79 })).toBe('Expedition Logbook')
+    expect(runItemName({ key: 'MapBastille:1604051667', name: 'Bastille', areaLevel: 79 })).toBe('Waystone (Tier 15)')
+    expect(isLogbookRun('ExpeditionKaruiWargraves')).toBe(true)
+    expect(isLogbookRun('ExpeditionSubArea_Cavern')).toBe(false)
+    expect(STORY_RULES.staysInRun('ExpeditionSubArea_Cavern')).toBe(true)
+    for (const id of ['MapBastille', 'HideoutShoreline', 'Abyss_Hub', 'MapUberBoss_FallenStar', 'G1_1']) expect(isLogbookRun(id), id).toBe(false)
   })
 
   it("Session story's map toast: waystone tiers from the area level", () => {

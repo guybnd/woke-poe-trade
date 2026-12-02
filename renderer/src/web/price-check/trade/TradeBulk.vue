@@ -37,6 +37,8 @@
         :title="`Whisper ${sellerName(nextPick.offer)} for ${nextPick.items}: the next cheapest seller for your amount`"
         @click="whisperNext">Whisper next<template v-if="whispers.length > 1"> ({{ nextIdx + 1 }}/{{ whispers.length }})</template></button>
     </div>
+    <!-- woke: PoE 2's trade site has almost no online bulk sellers (Guy's pick A, 2026-12-02). -->
+    <div v-if="thinNote" class="px-2 mb-1 text-gray-400" data-bulk-thin>{{ thinNote }}</div>
     <div ref="tableBox" data-goto-spot="exchange-ladder" class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
       <table class="w-pc-table w-full" :class="$style.ladder">
         <thead>
@@ -137,6 +139,7 @@ import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
+import { thinExchangeNote } from './thin-exchange'
 import TradeLinks from './TradeLinks.vue'
 import BulkVerdict from '@/web/woke/price-insight/BulkVerdict.vue'
 import { buildBulkInsight, pickBulkMarket, pickCheapestMarket, bulkSideWaiting, dropJunkAsks } from '@/web/woke/price-insight/bulk-insight'
@@ -563,6 +566,7 @@ export default defineComponent({
       // The exchange loads its cheapest offers only: more are listed than the plan could see.
       moreListed: computed(() => (result.value?.[selectedCurr.value].listed.value?.total ?? 0) > listedNow.value.length + junkDropped.value),
       shownCount: computed(() => listedNow.value.length),
+      thinNote: computed(() => tableLoading.value || result.value?.[selectedCurr.value].failed.value === true ? null : thinExchangeNote(listedNow.value, { poe2: isPoe2Data(), offline: !!props.filters.trade.offline })),
       plan,
       steps,
       depthWidth,
