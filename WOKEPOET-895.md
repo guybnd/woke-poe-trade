@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-02T16:09:14.977Z'
     comment: Created ticket.
+    id: a-2026-12-02t16-09-14-977z
+  - type: activity
+    user: Agent
+    date: '2026-12-02T16:21:56.150Z'
+    comment: Updated implementation link.
+    id: a-2026-12-02t16-21-56-150z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1393'
 ---
 Guy (2026-12-03): beast mods show as untradeable in the price check; hide them if they really are; the "chance not to be consumed" mod should be visible.
 
