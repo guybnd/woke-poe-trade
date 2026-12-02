@@ -121,7 +121,7 @@ export function wordings (files) {
      * in (by each line's first stat), as the game lists a skill's stats.
      * Stats with no wording (most flags) give no line, nor does a line whose
      * stats are all 0, nor a value no wording fits.
-     * @param {Record<string, number>} values
+     * @param {Record<string, number | [number, number]>} values a value, or a mod's [min, max] roll range
      * @param {{ quality?: boolean, fileOrder?: boolean }} [opts] quality: a gem's quality line:
      *   its own wording when it has one, '#' for the value. fileOrder: lines
      *   in the description files' order instead, as the game lists an item's
@@ -146,7 +146,11 @@ export function wordings (files) {
         // A quality line takes the quality wording ("{0:+d} seconds to Base
         // duration") when there is one; other lines never do. A range takes
         // the wording both its ends fit.
-        const fit = e.English.filter(w => w.condition.every((c, i) => fits(c, lo[i]) && fits(c, hi[i])))
+        // A range across a split ("1 additional Projectile" / "{0} additional
+        // Projectiles", or 0 to 5% "increased") fits no wording whole: it
+        // takes the one its high end fits rather than losing the line.
+        const both = e.English.filter(w => w.condition.every((c, i) => fits(c, lo[i]) && fits(c, hi[i])))
+        const fit = both.length ? both : e.English.filter(w => w.condition.every((c, i) => fits(c, hi[i])))
         const w = opts.quality ? fit.find(w => w.gem_quality) ?? fit.find(w => !w.gem_quality) : fit.find(w => !w.gem_quality)
         if (!w) continue
         const handle = (v, i) => {

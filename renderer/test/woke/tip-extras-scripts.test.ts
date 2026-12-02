@@ -67,7 +67,9 @@ const BASES = [
   base('Cured Quiver', 'Metadata/Items/Quivers/Quiver1', 'Quiver', ['OldStun']),
   base('Amethyst Ring', 'Metadata/Items/Rings/RingRoyale5', 'Ring', ['RoyaleFire']),
   base('Atonement Mask', 'Metadata/Items/Armours/Helmets/HelmetDexInt11', 'Helmet', ['Crushed']),
+  base('Cobra Talisman', 'Metadata/Items/Amulets/Talismans/Talisman1_1', 'Amulet', ['Frenzy']),
   base('Cobra Talisman', 'Metadata/Items/Amulets/Talismans/TalismanSnake', 'Amulet', [], ['Frenzy']),
+  base('Avian Twins Talisman', 'Metadata/Items/Amulets/Talismans/Talisman2_6_1', 'Amulet', ['ChaosResist']),
   base('Pit of the Chimera Map', 'Metadata/Items/Maps/MapGuardianChimera', 'Map', ['ChaosResist']),
   base('Crimson Jewel', 'Metadata/Items/Jewels/JewelStr', 'Jewel')
 ]
@@ -116,8 +118,9 @@ describe('base extras', () => {
   it('lists each implicit of a name several bases share, once each', () => {
     expect(out['Two-Stone Ring']).toEqual({ iv: [['+(12-16)% to Fire Resistance'], ['+(20-30)% to Fire Resistance']] })
   })
-  it("reads a talisman's enchant", () => {
+  it("reads a 3.30 talisman's enchant, not its old numbered copy's implicit too", () => {
     expect(out['Cobra Talisman']).toEqual({ en: ['+1 to Maximum Frenzy Charges'] })
+    expect(out['Avian Twins Talisman']).toEqual({ im: ['+(13-19)% to Chaos Resistance'] })
   })
   it('covers gear classes only, and leaves out a base with nothing to add', () => {
     expect(out['Pit of the Chimera Map']).toBeUndefined()

@@ -67,6 +67,8 @@ describe('wordings', () => {
     expect(w.lines({ number_of_chains: [1, 3] })).toEqual(['Chains +(1-3) Times'])
     expect(w.lines({ 'damage_+%': [-30, -20] })).toEqual(['(20-30)% reduced Damage'])
     expect(w.lines({ 'damage_+%': [5, 5] })).toEqual(['5% increased Damage'])
+    // Across the increased/reduced split: the high end's wording, not no line.
+    expect(w.lines({ 'damage_+%': [0, 5] })).toEqual(['(0-5)% increased Damage'])
   })
 
   it("orders lines by the files instead when asked, as an item's mod lines show", () => {

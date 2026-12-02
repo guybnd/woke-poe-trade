@@ -30,18 +30,23 @@ export const CLASSES = new Set([
   'LifeFlask', 'ManaFlask', 'HybridFlask', 'UtilityFlask', 'Jewel', 'AbyssJewel', 'Tincture'
 ])
 
-const REWORKED_QUIVER = /\/QuiverNew\d+$/
+// A reworked base's row: the 3.x quivers (QuiverNew4) and the 3.30 talismans,
+// named after their beast (TalismanBlackMaw) where the old ones were numbered
+// (Talisman1_1).
+const REWORKED = /\/QuiverNew\d+$|\/Talismans\/Talisman[A-Z]/
 
 /**
  * Bases the game keeps for another mode or from before a rework, under a
  * current base's name: Battle Royale copies (a Diamond Ring with 30-40%
- * crit), and the old quivers where a reworked one (QuiverNew) took the name.
- * Old quivers whose name is their own (Cured Quiver) stay: Standard has them.
+ * crit), and the old quiver or talisman where a reworked one took the name
+ * (an old Black Maw Talisman's socket implicit is the new one's enchant).
+ * Old bases whose name is their own (Cured Quiver, Avian Twins Talisman)
+ * stay: Standard has them.
  * @param {any[]} bases BaseItemTypes
  */
 export function legacyTest (bases) {
-  const reworked = new Set(bases.filter(b => REWORKED_QUIVER.test(b.Id)).map(b => b.Name))
-  return (/** @type {any} */ b) => /Royale/.test(b.Id) || (reworked.has(b.Name) && !REWORKED_QUIVER.test(b.Id))
+  const reworked = new Set(bases.filter(b => REWORKED.test(b.Id)).map(b => b.Name))
+  return (/** @type {any} */ b) => /Royale/.test(b.Id) || (reworked.has(b.Name) && !REWORKED.test(b.Id))
 }
 
 export const unlink = (/** @type {string} */ s) => s.replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2')
