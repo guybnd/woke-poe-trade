@@ -1,4 +1,4 @@
-// What each map mod gives (poedb, 3.30): the data file, Map mods' row numbers
+// What each map mod gives (the game files, 3.30): the data file, Map mods' row numbers
 // and the search palette's cards.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -70,7 +70,7 @@ describe('row numbers', () => {
     const tip = bonusTip(modsOfLine(data, '#% more Monster Life'), '2026-11-23')
     expect(tip).toContain('Fecund (T17)\n(90-100)% more Monster Life\n13% Atlas Drops · 8% rarity · 5% pack size · 47% more Currency')
     expect(tip).toContain('Fecund (top tier)')
-    expect(tip.endsWith('Bonuses from poedb, 2026-11-23')).toBe(true)
+    expect(tip.endsWith('Bonuses from the game files, 2026-11-23')).toBe(true)
   })
 })
 

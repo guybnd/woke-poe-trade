@@ -148,9 +148,11 @@ export function wordings (files) {
         // the wording both its ends fit.
         // A range across a split ("1 additional Projectile" / "{0} additional
         // Projectiles", or 0 to 5% "increased") fits no wording whole: it
-        // takes the one its high end fits rather than losing the line.
+        // takes the one its high end fits (or else its low end: -5 to 0%
+        // "reduced") rather than losing the line.
+        const end = (/** @type {number[]} */ v) => e.English.filter(w => w.condition.every((c, i) => fits(c, v[i])))
         const both = e.English.filter(w => w.condition.every((c, i) => fits(c, lo[i]) && fits(c, hi[i])))
-        const fit = both.length ? both : e.English.filter(w => w.condition.every((c, i) => fits(c, hi[i])))
+        const fit = both.length ? both : end(hi).length ? end(hi) : end(lo)
         const w = opts.quality ? fit.find(w => w.gem_quality) ?? fit.find(w => !w.gem_quality) : fit.find(w => !w.gem_quality)
         if (!w) continue
         const handle = (v, i) => {

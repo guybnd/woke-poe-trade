@@ -47,5 +47,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = corpseTips({ corpses, bases, tags })
   if (Object.keys(out).length < 50) throw new Error(`only ${Object.keys(out).length} corpses: the table changed?`)
   fs.writeFileSync(OUT, JSON.stringify(out))
-  console.log(`corpses.json: ${Object.keys(out).length} corpses, patch ${game.version}`)
+  console.log(`corpses.json: ${Object.keys(out).length} corpses (${Object.values(out).filter(c => c.m).length} Mirage), patch ${game.version}`)
+  // Check these each league: a new droppable corpse with no abilities text yet would hide here.
+  const skipped = corpses.map(r => bases[r.BaseItem]?.Name).filter(n => n && !out[n])
+  if (skipped.length) console.log(`Left out (no abilities): ${skipped.join('; ')}`)
 }
