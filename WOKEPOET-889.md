@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-889
 title: 'Own PoE 1 stat wording parser, RePoE out of tier and craft data'
-status: In Progress
+status: Done
 priority: None
 effort: M
 assignee: unassigned
@@ -26,7 +26,37 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-02T12:45:58.556Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-02T13:02:00.938Z'
+    comment: Updated implementation link.
+    id: a-2026-12-02t13-02-00-938z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1386 (merged 11bdc25): our own stat description parser +
+      game table joins replace RePoE for PoE 1 mod tiers, affix tiers (weekly
+      workflow ran green on CI reading the game files), implicit sources, bench
+      and gem colours. Mod tiers byte-identical to a RePoE build; 56,469 app
+      tier checks unchanged. Fixed '!0' conditions (Bleed mods) and the eldritch
+      type names on the way. Open: Blade Trap transfigured gems back in the
+      Divine Font list per the game files; unconfirmed in game.
+    date: '2026-12-02T13:02:03.271Z'
+    completionComment: true
+    id: c-2026-12-02t13-02-03-271z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-02T13:02:03.271Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-02T13:02:03.795Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1386'
+reviewState: null
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
