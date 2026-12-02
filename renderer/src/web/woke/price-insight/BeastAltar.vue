@@ -2,12 +2,17 @@
   <!-- woke: a captured beast's Blood Altar recipes, beside the price check and
        under the instant card (WOKEPOET-485). The same table Ctrl+Space shows
        under a beast's price; a click on another beast price checks it. -->
-  <div v-if="recipes.length" :class="$style.wrapper" class="w-pc-side" data-testid="beast-altar">
+  <div v-if="recipes.length || keep != null" :class="$style.wrapper" class="w-pc-side" data-testid="beast-altar">
     <div :class="$style.hd">
       <span>Blood Altar</span>
-      <span :class="$style.count">{{ recipes.length }} recipe{{ recipes.length > 1 ? 's' : '' }}</span>
+      <span v-if="recipes.length" :class="$style.count">{{ recipes.length }} recipe{{ recipes.length > 1 ? 's' : '' }}</span>
     </div>
-    <div :class="$style.list">
+    <!-- This copy's chance to survive its sacrifice; the trade site can't search it. -->
+    <div v-if="keep != null" :class="$style.keep" data-testid="beast-keep"
+      :title="`${keep}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a ${keep}% keep tag.`">
+      <i class="fas fa-recycle" /> {{ keep }}% chance this beast isn't used up
+    </div>
+    <div v-if="recipes.length" :class="$style.list">
       <div v-for="rec in recipes" :key="`${rec.g}: ${rec.r}`" :class="$style.row" data-testid="beast-altar-recipe">
         <!-- A currency result is an item: its tooltip, not the recipe text. -->
         <span v-if="recipeItem(rec)" v-item-tip="{ name: recipeItem(rec)! }" :class="$style.what">{{ recipeTitle(rec) }}</span>
@@ -30,7 +35,7 @@
         </span>
       </div>
     </div>
-    <div :class="$style.ft">Since 3.30 a recipe needs only these beasts. Click one to price check it.</div>
+    <div v-if="recipes.length" :class="$style.ft">Since 3.30 a recipe needs only these beasts. Click one to price check it.</div>
   </div>
 </template>
 
@@ -44,6 +49,7 @@ import type { PriceCheckInput } from '../ui/tooltip/item-menu-logic'
 import { beastsCost, recipeItem, recipeTitle, recipesWith, shortBeast } from '../search/lookups/bestiary'
 import type { BeastRecipe } from '../search/lookups/bestiary'
 import { bestiaryData, loadBestiary } from '../search/lookups/bestiary-load'
+import { beastKeepChance } from '../shared/beast-keep'
 
 const props = defineProps<{ item: ParsedItem }>()
 const emit = defineEmits<{ check: [input: PriceCheckInput] }>()
@@ -53,6 +59,7 @@ onMounted(() => { loadBestiary() })
 
 const me = computed(() => props.item.info.refName)
 const recipes = computed(() => recipesWith(bestiaryData.value, me.value))
+const keep = computed(() => beastKeepChance(props.item.rawText.split('\n')))
 const others = (rec: BeastRecipe) => rec.b.filter(b => b !== me.value)
 // The poe.ninja price the beast's own check shows.
 function price (name: string): number | null {
@@ -108,5 +115,7 @@ async function check (name: string) {
 .beast { color: #d98a4a; text-decoration: underline dotted; text-underline-offset: 2px; }
 .beast:hover { color: var(--w-accent); }
 .total { display: flex; gap: 5px; align-items: baseline; font-size: var(--w-fs-sm); font-variant-numeric: tabular-nums; }
+.keep { display: flex; gap: 6px; align-items: baseline; padding: 5px 12px; border-bottom: 1px solid var(--w-line); color: var(--w-up); font-size: var(--w-fs-sm); }
+.keep:last-child { border-bottom: 0; }
 .ft { padding: 4px 12px; border-top: 1px solid var(--w-line); font-size: var(--w-fs-sm); color: var(--w-faint); }
 </style>

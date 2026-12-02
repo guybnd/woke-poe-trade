@@ -1,0 +1,284 @@
+[
+ {
+  "w": 1,
+  "h": 1,
+  "name": "Terrorfangs the Cunning",
+  "typeLine": "Wild Hellion Alpha",
+  "baseType": "Wild Hellion Alpha",
+  "rarity": "Rare",
+  "ilvl": 83,
+  "identified": true,
+  "itemLevel": 83,
+  "properties": [
+   {
+    "name": "Genus",
+    "values": [
+     [
+      "Hellions",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 21
+   },
+   {
+    "name": "Group",
+    "values": [
+     [
+      "Felines",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 22
+   },
+   {
+    "name": "Family",
+    "values": [
+     [
+      "The Wilds",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 23
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "Tiger Prey"
+   },
+   {
+    "description": "Spectral Swipe"
+   },
+   {
+    "description": "Fertile Presence"
+   },
+   {
+    "description": "Increased Area of Effect"
+   },
+   {
+    "description": "Lightning and Shock Resistant"
+   },
+   {
+    "description": "Life Regen"
+   }
+  ],
+  "descrText": "Right-click to add this to your bestiary.",
+  "frameType": 2,
+  "frameTypeId": "Rare"
+ },
+ {
+  "w": 1,
+  "h": 1,
+  "name": "Grimscalp",
+  "typeLine": "Wild Hellion Alpha",
+  "baseType": "Wild Hellion Alpha",
+  "rarity": "Rare",
+  "ilvl": 83,
+  "identified": true,
+  "itemLevel": 83,
+  "properties": [
+   {
+    "name": "Genus",
+    "values": [
+     [
+      "Hellions",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 21
+   },
+   {
+    "name": "Group",
+    "values": [
+     [
+      "Felines",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 22
+   },
+   {
+    "name": "Family",
+    "values": [
+     [
+      "The Wilds",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 23
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "Farric Presence"
+   },
+   {
+    "description": "Satyr Storm"
+   },
+   {
+    "description": "Aspect of the Hellion"
+   },
+   {
+    "description": "Extra Life"
+   },
+   {
+    "description": "Lightning Storm"
+   },
+   {
+    "description": "Snow Bolt when Hit"
+   },
+   {
+    "description": "20% chance not to be consumed when sacrificed at the Blood Altar"
+   }
+  ],
+  "descrText": "Right-click to add this to your bestiary.",
+  "frameType": 2,
+  "frameTypeId": "Rare"
+ },
+ {
+  "w": 1,
+  "h": 1,
+  "name": "Sharpeyes",
+  "typeLine": "Wild Hellion Alpha",
+  "baseType": "Wild Hellion Alpha",
+  "rarity": "Rare",
+  "ilvl": 83,
+  "identified": true,
+  "itemLevel": 83,
+  "properties": [
+   {
+    "name": "Genus",
+    "values": [
+     [
+      "Hellions",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 21
+   },
+   {
+    "name": "Group",
+    "values": [
+     [
+      "Felines",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 22
+   },
+   {
+    "name": "Family",
+    "values": [
+     [
+      "The Wilds",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 23
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "Farric Presence"
+   },
+   {
+    "description": "Aspect of the Hellion"
+   },
+   {
+    "description": "Spectral Swipe"
+   },
+   {
+    "description": "Extra Life"
+   },
+   {
+    "description": "Crit Resistant"
+   },
+   {
+    "description": "Summons Undead"
+   },
+   {
+    "description": "Minions Lightning Explode on Death"
+   }
+  ],
+  "descrText": "Right-click to add this to your bestiary.",
+  "frameType": 2,
+  "frameTypeId": "Rare"
+ },
+ {
+  "w": 1,
+  "h": 1,
+  "name": "Pitmaul",
+  "typeLine": "Wild Hellion Alpha",
+  "baseType": "Wild Hellion Alpha",
+  "rarity": "Rare",
+  "ilvl": 83,
+  "identified": true,
+  "itemLevel": 83,
+  "properties": [
+   {
+    "name": "Genus",
+    "values": [
+     [
+      "Hellions",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 21
+   },
+   {
+    "name": "Group",
+    "values": [
+     [
+      "Felines",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 22
+   },
+   {
+    "name": "Family",
+    "values": [
+     [
+      "The Wilds",
+      0
+     ]
+    ],
+    "displayMode": 0,
+    "type": 23
+   }
+  ],
+  "explicitMods": [
+   {
+    "description": "Aspect of the Hellion"
+   },
+   {
+    "description": "Spectral Swipe"
+   },
+   {
+    "description": "Fertile Presence"
+   },
+   {
+    "description": "Extra Life"
+   },
+   {
+    "description": "Soul Eater"
+   },
+   {
+    "description": "10% chance not to be consumed when sacrificed at the Blood Altar"
+   }
+  ],
+  "descrText": "Right-click to add this to your bestiary.",
+  "frameType": 2,
+  "frameTypeId": "Rare"
+ }
+]

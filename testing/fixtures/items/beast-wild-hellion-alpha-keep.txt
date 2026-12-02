@@ -1,0 +1,20 @@
+Item Class: Stackable Currency
+Rarity: Rare
+Grimscalp
+Wild Hellion Alpha
+--------
+Genus: Hellions
+Group: Felines
+Family: The Wilds
+--------
+Item Level: 83
+--------
+Farric Presence
+Satyr Storm
+Aspect of the Hellion
+Extra Life
+Lightning Storm
+Snow Bolt when Hit
+20% chance not to be consumed when sacrificed at the Blood Altar
+--------
+Right-click to add this to your bestiary.

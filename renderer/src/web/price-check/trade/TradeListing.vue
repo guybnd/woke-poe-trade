@@ -176,6 +176,9 @@
                   </span>
                   <span v-if="improved && row.dropped && FIX_TAG[row.dropped]" class="w-pc-tag">{{ FIX_TAG[row.dropped] }}</span>
                   <span v-if="row.lead.corrupted" class="w-pc-tag" :class="{ 'w-pc-tag-fit': anyTwice }" :data-fit="anyTwice ? 'Twice Corrupted' : undefined">{{ row.lead.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted' }}</span>
+                  <!-- woke: a beast's chance to survive the Blood Altar; the trade site can't filter by it. -->
+                  <span v-if="beastKeep(row.lead) != null" class="w-pc-tag" data-beast-keep
+                    :title="`${beastKeep(row.lead)}% chance not to be consumed when sacrificed at the Blood Altar`">{{ beastKeep(row.lead) }}% keep</span>
                   <!-- woke: a Valdo map listing's mods your template rates (Bad, Care, Want), so they show without a filter. -->
                   <template v-if="valdoMarking">
                     <span v-for="m in valdoMarks(row.lead).slice(0, 3)" :key="m.label" :class="[$style.valdoMark, $style[`mark_${m.rating}`]]"
@@ -269,6 +272,7 @@ import { ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { ItemCategory } from '@/parser/meta'
 import { socketSummary, socketDots, ownSocketDots, runeSlots } from '@/web/woke/price-insight/listing-tip'
+import { beastKeepChance } from '@/web/woke/shared/beast-keep'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
@@ -639,6 +643,9 @@ export default defineComponent({
       return marks
     }
     const MARK_WORD = { deadly: 'Bad', warn: 'Care', good: 'Want' }
+    const beastKeep = (listing: PricingResult) => props.item.category === ItemCategory.CapturedBeast
+      ? beastKeepChance(listing.listedItem?.explicitMods ?? [])
+      : null
     const valdoSkipped = (listing: PricingResult) => !!valdoSkips.value?.size && valdoHides(listing.listedItem, valdoSkips.value.skip, valdoSkips.value.need)
     const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing)
     const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size)
@@ -1048,6 +1055,7 @@ export default defineComponent({
       valdoHiddenCount,
       valdoMarking,
       valdoMarks,
+      beastKeep,
       MARK_WORD,
       bulk,
       bulkNote,

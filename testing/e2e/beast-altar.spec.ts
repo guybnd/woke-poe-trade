@@ -2,6 +2,7 @@
 // under the instant card, and next to the full window. Craicic Vassal makes a
 // map's implicit on its own (3.30: no filler beasts) and corrupts a map twice
 // with a Fenumal Scorpion, whose row price checks the Scorpion.
+import { readFileSync } from 'fs'
 import { test, expect } from './harness'
 
 test('captured beast: the instant card lists its Blood Altar recipes', async ({ overlay }) => {
@@ -73,4 +74,51 @@ test('unique beast poe.ninja prices: the quick card, like any other priced beast
   await expect(card.getByTestId('beast-altar')).toBeVisible()
   await expect(overlay.page.locator('#price-window')).toHaveCount(0)
   await overlay.snap('black morrigan instant card')
+})
+
+// Beast mods have no trade filter, so the window doesn't list them or offer Add a
+// mod. The one that matters for price, the chance not to be consumed at the Blood
+// Altar, shows for this copy and as a tag on the listings that have it (real
+// Wild Hellion Alpha listings, 2026-12-02: none, 20%, none, 10%).
+const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
+const BEASTS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-beasts.json', import.meta.url), 'utf-8'))
+
+test('captured beast: no unsearchable mods, its keep chance on the check and the listings', async ({ overlay }) => {
+  const page = overlay.page
+  await page.route('**/api/trade/search/**', (route) => route.fulfill({
+    contentType: 'application/json',
+    headers: LIMITS,
+    body: JSON.stringify({ id: 'q', total: BEASTS.length, result: BEASTS.map((_, i) => `r${i}`) })
+  }))
+  await page.route('**/api/trade/fetch/**', (route) => route.fulfill({
+    contentType: 'application/json',
+    headers: LIMITS,
+    body: JSON.stringify({
+      result: BEASTS.map((item, i) => ({
+        id: `r${i}`,
+        item,
+        listing: { indexed: new Date().toISOString(), fee: 1, price: { amount: 100 + i * 50, currency: 'chaos' }, account: { name: `seller${i}`, lastCharacterName: `char${i}` } }
+      }))
+    })
+  }))
+  await overlay.boot()
+  await overlay.copyItem('items/beast-wild-hellion-alpha-keep.txt')
+  const panel = overlay.widget('price-check')
+  await expect(page.locator('#price-window')).toBeVisible()
+  await expect(page.getByTestId('beast-keep')).toHaveText(/20% chance this beast isn't used up/)
+  await expect(panel.getByText('Stats ignored')).toHaveCount(0)
+  await expect(panel.getByText('Add a mod')).toHaveCount(0)
+  await expect(panel.getByText('Farric Presence')).toHaveCount(0)
+  const rows = panel.locator('.w-pc-table tbody tr')
+  await expect(rows).toHaveCount(4)
+  await expect(panel.locator('[data-beast-keep]')).toHaveText(['20% keep', '10% keep'])
+  await overlay.snap('wild hellion alpha keep chance')
+})
+
+test('a beast without the keep mod shows no keep line', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/beast-craicic-vassal.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('beast-altar')).toBeVisible()
+  await expect(card.getByTestId('beast-keep')).toHaveCount(0)
 })
