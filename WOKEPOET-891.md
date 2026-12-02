@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-891
 title: 'Tooltip, bestiary and map-bonus data from game tables'
-status: In Progress
+status: Todo
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - data
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -51,11 +51,17 @@ history:
       recipes, map bonuses), under review. Vestigial blocked: unique mods are
       not in the client files (892 spike result).
     id: a-2026-12-02t16-54-03-648z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-02T16:58:54.158Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-02t16-58-54-158z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-02T16:58:54.161Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-02T16:28:49.211Z'
-  expiresAt: '2026-12-02T16:58:49.211Z'
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
