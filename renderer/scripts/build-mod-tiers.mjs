@@ -1,138 +1,341 @@
 // Builds public/data/mod-tiers.json: every prefix and suffix that can roll on
-// each kind of gear, with its tier family, level and value ranges, from
-// poedb.tw's item class pages (current for the league as soon as poedb is;
-// RePoE lags). The build window's tooltips use it to give a PoB or character
-// item's mods their tier and roll, as the trade site does for listings.
+// each kind of gear, with its tier family, level and value ranges, from the
+// game's own data as RePoE exports it (repoe-fork, MIT). The build window's
+// tooltips use it to give a PoB or character item's mods their tier and roll,
+// as the trade site does for listings.
 //
-//   npm run mod-tiers
+//   npm run mod-tiers                  (downloads RePoE's current export)
+//   npm run mod-tiers -- <dir>         (reads mods/base_items/stat_translations/
+//                                       gems/item_classes .json from <dir>)
 //
-// One page at a time with a pause between, cached in .mod-tiers-cache/ so a
-// second run reads nothing from the site.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Sections, as the file had them when it came from poedb (until 2026-12):
+//   classes: plain mods; more: Jun's (veiled:), the six influences
+//   (shaper:, elder:, crusader:, redeemer:, hunter:, warlord:, Maven tiers
+//   included), Delve (delve:) and Temple (incursion:).
+// RePoE doesn't say which gear the fossil-only Delve mods and the Temple mods
+// roll on, so those rows are carried over from the file as it was. Each run
+// prints what changed against the previous file and stops if plain tiers went
+// missing (pass --accept to write anyway).
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/mod-tiers.json')
-const CACHE = join(RENDERER, '.mod-tiers-cache')
-const UA = { 'User-Agent': 'Mozilla/5.0 (woke-poe-trade mod-tiers)' }
+const REPOE = 'https://repoe-fork.github.io'
+const FILES = ['mods', 'base_items', 'stat_translations', 'gems', 'item_classes']
 
 const ARMOUR = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int']
-// The app's class key -> poedb page.
-const PAGES = {
-  ...Object.fromEntries(['Helmets', 'Gloves', 'Boots', 'Shields'].flatMap(c => ARMOUR.map(a => [`${c}_${a}`, `${c}_${a}`]))),
-  ...Object.fromEntries([...ARMOUR, 'str_dex_int'].map(a => [`Body_Armours_${a}`, `Body_Armours_${a}`])),
-  Rings: 'Rings',
-  Amulets: 'Amulets',
-  Belts: 'Belts',
-  Quivers: 'Quivers',
-  One_Hand_Swords: 'One_Hand_Swords',
-  Thrusting_One_Hand_Swords: 'Thrusting_One_Hand_Swords',
-  One_Hand_Axes: 'One_Hand_Axes',
-  One_Hand_Maces: 'One_Hand_Maces',
-  Sceptres: 'Sceptres',
-  Daggers: 'Daggers',
-  Rune_Daggers: 'Rune_Daggers',
-  Claws: 'Claws',
-  Wands: 'Wands',
-  Two_Hand_Swords: 'Two_Hand_Swords',
-  Two_Hand_Axes: 'Two_Hand_Axes',
-  Two_Hand_Maces: 'Two_Hand_Maces',
-  Staves: 'Staves',
-  Warstaves: 'Warstaves',
-  Bows: 'Bows'
+// The app's class key -> [RePoE item class, armour tag the bases must have].
+export const CLASSES = {
+  ...Object.fromEntries([['Helmets', 'Helmet'], ['Gloves', 'Gloves'], ['Boots', 'Boots'], ['Shields', 'Shield']].flatMap(([k, c]) => ARMOUR.map(a => [`${k}_${a}`, [c, `${a}_armour`]]))),
+  ...Object.fromEntries([...ARMOUR, 'str_dex_int'].map(a => [`Body_Armours_${a}`, ['Body Armour', `${a}_armour`]])),
+  Rings: ['Ring'],
+  Amulets: ['Amulet'],
+  Belts: ['Belt'],
+  Quivers: ['Quiver'],
+  One_Hand_Swords: ['One Hand Sword'],
+  Thrusting_One_Hand_Swords: ['Thrusting One Hand Sword'],
+  One_Hand_Axes: ['One Hand Axe'],
+  One_Hand_Maces: ['One Hand Mace'],
+  Sceptres: ['Sceptre'],
+  Daggers: ['Dagger'],
+  Rune_Daggers: ['Rune Dagger'],
+  Claws: ['Claw'],
+  Wands: ['Wand'],
+  Two_Hand_Swords: ['Two Hand Sword'],
+  Two_Hand_Axes: ['Two Hand Axe'],
+  Two_Hand_Maces: ['Two Hand Mace'],
+  Staves: ['Staff'],
+  Warstaves: ['Warstaff'],
+  Bows: ['Bow']
 }
+// RePoE's influence tag suffix -> the file's section name.
+const INFLUENCES = { shaper: 'shaper', elder: 'elder', crusader: 'crusader', eyrie: 'redeemer', basilisk: 'hunter', adjudicator: 'warlord' }
+// Sections RePoE can't place on gear: kept from the previous file.
+export const CARRIED = ['delve', 'incursion']
 
-// poedb's sections of an item class's mods, each with tiers the game shows on
-// a copy: plain mods, unveiled (Jun's), the six influences, Delve and Temple.
-const GROUPS = ['normal', 'veiled', 'shaper', 'elder', 'crusader', 'redeemer', 'hunter', 'warlord', 'delve', 'incursion']
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-
-async function page (slug) {
-  const file = join(CACHE, `${slug}.html`)
-  if (existsSync(file)) return readFileSync(file, 'utf8')
-  const res = await fetch(`https://poedb.tw/us/${slug}`, { headers: UA, signal: AbortSignal.timeout(120_000) })
-  if (!res.ok) throw new Error(`${slug}: ${res.status}`)
-  const html = await res.text()
-  mkdirSync(CACHE, { recursive: true })
-  writeFileSync(file, html)
-  await sleep(1500)
-  return html
+// The game's number handlers (stat_translations index_handlers).
+const HANDLERS = {
+  negate: v => -v,
+  per_minute_to_per_second: v => Math.round(v / 6) / 10,
+  per_minute_to_per_second_0dp: v => Math.round(v / 60),
+  per_minute_to_per_second_1dp: v => Math.round(v / 6) / 10,
+  per_minute_to_per_second_2dp: v => Math.round(v / 0.6) / 100,
+  per_minute_to_per_second_2dp_if_required: v => Math.round(v / 0.6) / 100,
+  locations_to_metres: v => v / 10,
+  milliseconds_to_seconds: v => v / 1000,
+  milliseconds_to_seconds_0dp: v => Math.round(v / 1000),
+  milliseconds_to_seconds_1dp: v => Math.round(v / 100) / 10,
+  milliseconds_to_seconds_2dp: v => Math.round(v / 10) / 100,
+  milliseconds_to_seconds_2dp_if_required: v => Math.round(v / 10) / 100,
+  deciseconds_to_seconds: v => v / 10,
+  divide_by_two_0dp: v => Math.round(v / 2),
+  divide_by_three: v => v / 3,
+  divide_by_four: v => v / 4,
+  divide_by_five: v => v / 5,
+  divide_by_six: v => v / 6,
+  divide_by_ten_0dp: v => Math.round(v / 10),
+  divide_by_ten_1dp: v => Math.round(v) / 10,
+  divide_by_ten_1dp_if_required: v => Math.round(v) / 10,
+  divide_by_twelve: v => v / 12,
+  divide_by_fifteen_0dp: v => Math.round(v / 15),
+  divide_by_twenty_then_double_0dp: v => Math.round(v / 20) * 2,
+  divide_by_fifty: v => v / 50,
+  divide_by_one_hundred: v => v / 100,
+  divide_by_one_hundred_0dp: v => Math.round(v / 100),
+  divide_by_one_hundred_1dp: v => Math.round(v / 10) / 10,
+  divide_by_one_hundred_2dp: v => Math.round(v) / 100,
+  divide_by_one_hundred_2dp_if_required: v => Math.round(v) / 100,
+  divide_by_one_hundred_and_negate: v => -v / 100,
+  divide_by_one_thousand: v => v / 1000,
+  times_twenty: v => v * 20,
+  times_one_point_five: v => v * 1.5,
+  double: v => v * 2,
+  multiply_by_four: v => v * 4,
+  multiplicative_damage_modifier: v => v + 100,
+  '30%_of_value': v => v * 0.3,
+  '60%_of_value': v => v * 0.6,
+  old_leech_percent: v => v / 5,
+  old_leech_permyriad: v => v / 50,
+  canonical_line: v => v,
+  canonical_stat: v => v,
+  plus_two_hundred: v => v + 200,
+  negate_and_double: v => -v * 2
 }
+// Handlers that never reach gear mods.
+const IGNORED_HANDLERS = /^fishing_/
+const num = v => String(Math.round(v * 100) / 100)
 
-// The first `new ModsView({...})` on the page: the item class's own mods.
-function modsView (html) {
-  const at = html.indexOf('new ModsView(')
-  if (at < 0) return null
-  const start = at + 'new ModsView('.length
-  let depth = 0
-  let inStr = false
-  let i = start
-  for (; i < html.length; i++) {
-    const c = html[i]
-    if (inStr) {
-      if (c === '\\') i++
-      else if (c === '"') inStr = false
-      continue
-    }
-    if (c === '"') inStr = true
-    else if (c === '{') depth++
-    else if (c === '}' && --depth === 0) { i++; break }
+function fmt (lo, hi, format, handlers) {
+  let a = lo
+  let b = hi
+  for (const h of handlers ?? []) {
+    const fn = HANDLERS[h]
+    // A new handler would silently print the raw number: stop instead.
+    if (!fn) { if (IGNORED_HANDLERS.test(h)) continue; throw new Error(`unknown stat handler ${h}: add it to HANDLERS`) }
+    a = fn(a)
+    b = fn(b)
   }
-  return JSON.parse(html.slice(start, i))
+  if (a > b) [a, b] = [b, a]
+  const v = a === b ? num(a) : `(${num(a)}-${num(b)})`
+  if (format === '+#') return (a >= 0 ? '+' : '') + v
+  if (format === '#%') return v + '%'
+  return v
 }
 
-// "<span class='mod-value'>+(25<span class="ndash">—</span>39)</span> to maximum Life" -> "+(25-39) to maximum Life"
-function plain (html) {
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<span class="ndash">[^<]*<\/span>/g, '-')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&#39;/g, '\'').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/—/g, '-')
-    .split('\n').map(l => l.trim()).filter(Boolean).join('\n')
+// A mod's lines as the game writes them, with value ranges: "+(8-12) to Strength".
+export function modText (src, stats, grants = []) {
+  // An aura on nearby enemies carries its effect as a second, undisplayed
+  // stat ("-9% to Fire Resistance"): the game shows only the aura line.
+  if (stats.some(s => s.id.startsWith('local_display_nearby_enemy'))) stats = stats.filter(s => s.id.startsWith('local_display'))
+  const lines = []
+  const done = new Set()
+  const val = id => stats.find(s => s.id === id)
+  for (const s of stats) {
+    if (done.has(s.id)) continue
+    const tr = src.translation.get(s.id)
+    if (!tr) continue
+    for (const id of tr.ids) done.add(id)
+    // The wording for these values ("an additional Arrow" for 1, "2 additional Arrows").
+    const fits = e => (e.condition ?? []).every((c, i) => {
+      const x = val(tr.ids[i])
+      const v = x ? x.max : 0
+      return (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+    })
+    const en = (tr.English ?? []).find(fits)
+    if (!en) continue
+    const kept = []
+    for (const part of en.string.split('\n')) {
+      // One translation can cover several stats, a line each ("+# to Level of
+      // all Raise Zombie Gems", "... Spectre Gems"): the game shows only the
+      // lines whose stats the mod has.
+      const used = [...part.matchAll(/\{(\d+)/g)].map(m => Number(m[1])).filter(i => (en.format?.[i] ?? '#') !== 'ignore')
+      // A stat the mod lists at 0 isn't shown either.
+      if (used.length && used.every(i => { const x = val(tr.ids[i]); return !x || (x.min === 0 && x.max === 0) })) continue
+      kept.push(part.replace(/\{(\d+)(?::[^}]*)?\}/g, (_, i) => {
+        i = Number(i)
+        const format = en.format?.[i] ?? '#'
+        if (format === 'ignore') return ''
+        const x = val(tr.ids[i])
+        return fmt(x ? x.min : 0, x ? x.max : 0, format, en.index_handlers?.[i])
+      }).replace(/\s+/g, ' ').trim())
+    }
+    // "[PlayerItemRarity|Item Rarity]" -> "Item Rarity", "[Life]" -> "Life".
+    const clean = kept.filter(Boolean).join(' ').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
+    if (clean) lines.push([src.order.get(tr), clean])
+  }
+  // Lines in the game's tooltip order.
+  const out = lines.sort((a, b) => a[0] - b[0]).map(l => l[1])
+  for (const g of grants ?? []) {
+    const gem = src.gems[g.granted_effect_id]
+    if (!gem?.display_name) continue
+    out.push(gem.is_support ? `Socketed Gems are Supported by Level ${g.level} ${gem.display_name}` : `Grants Level ${g.level} ${gem.display_name}`)
+  }
+  return out.join('\n')
 }
 
-const texts = []
-const textIndex = new Map()
-const textId = (t) => {
-  let id = textIndex.get(t)
-  if (id == null) { id = texts.length; texts.push(t); textIndex.set(t, id) }
-  return id
+// RePoE's files, indexed. `raw` holds the parsed JSON under FILES' names.
+export function sources (raw) {
+  const translation = new Map()
+  const order = new Map()
+  raw.stat_translations.forEach((tr, i) => {
+    for (const id of tr.ids ?? []) if (!translation.has(id)) { translation.set(id, tr); order.set(tr, i) }
+  })
+  return { ...raw, translation, order }
 }
 
-const classes = {}
-// Other sources' mods (Jun's, influences, Delve, Temple), apart from classes so an
-// older app that reads only classes never mixes them into the plain tiers.
-const more = {}
-for (const [key, slug] of Object.entries(PAGES)) {
-  const view = modsView(await page(slug))
-  if (!view || !Array.isArray(view.normal)) { console.warn(`no mods on ${slug}`); continue }
-  const rows = []
-  const extra = []
-  for (const group of GROUPS) {
-    for (const m of view[group] ?? []) {
-      // 1 prefix, 2 suffix: the only ones with tiers.
-      const gen = Number(m.ModGenerationTypeID)
-      if (gen !== 1 && gen !== 2) continue
-      // Mods that never roll on their own (essence-only and the like) aren't
-      // tiers. Temple and Delve mods have no drop chance listed, yet roll.
-      if (group === 'normal' && !(Number(m.DropChance) > 0)) continue
-      const text = plain(m.str ?? '')
-      if (!text) continue
-      // Another source's tiers are a ladder of their own: "veiled:IncreasedMana"
-      // never joins the plain mana tiers.
-      const family = (group === 'normal' ? '' : `${group}:`) + (m.ModFamilyList ?? []).join('+')
-      const into = group === 'normal' ? rows : extra
-      into.push([textId(text), family, gen, Number(m.Level) || 1])
+// The weight a mod spawns with on an item with these tags: the first of its
+// spawn tags the item has decides.
+const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has(w.tag)) return w.weight; return 0 }
+
+// previous: the file as it was. Its Maven tiers decide which of RePoE's
+// elevated mods count: RePoE also lists some the game no longer makes, and a
+// new one would shift every tier number of its ladder.
+export function buildModTiers (src, previous = null) {
+  const tierKey = r => `${r[1]}|${r[2]}|${r[3]}`
+  // Per class: the Maven tiers of quivers aren't those of gloves.
+  const known = previous ? new Map(Object.entries(previous.more ?? {}).map(([cls, rows]) => [cls, new Set(rows.map(tierKey))])) : null
+  const texts = []
+  const textIndex = new Map()
+  const textId = t => { let i = textIndex.get(t); if (i == null) { i = texts.length; texts.push(t); textIndex.set(t, i) } return i }
+  const affix = m => (m.generation_type === 'prefix' || m.generation_type === 'suffix') && !m.is_essence_only
+  const all = Object.entries(src.mods)
+  // Royale mods are the battle royale event's, not the league's.
+  // A mod replaced by an "...New" copy is the old version, no longer made.
+  const replaced = id => Object.hasOwn(src.mods, `${id}New`)
+  // "...reservation_efficiency_-2%_per_1" is the retired form of reservation mods.
+  const retired = m => (m.stats ?? []).some(s => s.id.endsWith('_-2%_per_1'))
+  const plain = all.filter(([id, m]) => m.domain === 'item' && affix(m) && !/Royale/i.test(id) && !replaced(id) && !retired(m))
+  const veiled = all.filter(([, m]) => m.domain === 'unveiled' && affix(m))
+  const delve = all.filter(([, m]) => m.domain === 'delve' && affix(m))
+  const classes = {}
+  const more = {}
+  for (const [key, [cls, armour]] of Object.entries(CLASSES)) {
+    // Each released base's tags, plus its item class's own ("rune_dagger").
+    const tagSets = []
+    for (const b of Object.values(src.base_items)) {
+      if (b.item_class !== cls || b.release_state !== 'released' || b.domain !== 'item') continue
+      if (armour && !b.tags.includes(armour)) continue
+      const k = [...b.tags].sort().join(',')
+      if (!tagSets.some(t => t.k === k)) tagSets.push({ k, tags: new Set([...b.tags, cls.toLowerCase().replace(/ /g, '_')]) })
+    }
+    const row = (m, section) => {
+      const text = modText(src, m.stats ?? [], m.grants_effects)
+      return text ? [textId(text), section + (m.groups ?? []).join('+'), m.generation_type === 'prefix' ? 1 : 2, m.required_level || 1] : null
+    }
+    const rolls = (list, sets) => list.filter(([, m]) => sets.some(t => spawn(m, t.tags) > 0)).map(([, m]) => m)
+    classes[key] = rolls(plain, tagSets).map(m => row(m, '')).filter(Boolean)
+    const extra = rolls(veiled, tagSets).map(m => row(m, 'veiled:'))
+    for (const [suffix, section] of Object.entries(INFLUENCES)) {
+      // An influenced item gains its class's influence tag ("2h_sword_shaper").
+      const infTag = (src.item_classes[cls]?.influence_tags ?? []).find(t => t.endsWith(`_${suffix}`))
+      if (!infTag) continue
+      // Only the influence tag: the base's own tags would let plain mods in.
+      const sets = [{ tags: new Set([infTag]) }]
+      // Elevated (Maven) tiers name the influence tag with weight 0: only an
+      // Orb of Dominance makes them, yet they're tiers of the same ladder.
+      for (const [id, m] of plain) {
+        const w = (m.spawn_weights ?? []).find(x => sets[0].tags.has(x.tag))
+        if (!w) continue
+        const maven = w.weight <= 0
+        if (maven && !/Maven/i.test(id)) continue
+        const r = row(m, `${section}:`)
+        if (r && maven && known && !known.get(key)?.has(tierKey(r))) continue
+        extra.push(r)
+      }
+    }
+    for (const m of rolls(delve, tagSets)) extra.push(row(m, 'delve:'))
+    const rows = extra.filter(Boolean)
+    if (rows.length) more[key] = rows
+  }
+  return { texts, classes, more }
+}
+
+// Adds the previous file's rows in the sections RePoE can't place, unless the
+// new build already has that tier (same family, side and level).
+export function carryOver (built, previous) {
+  if (!previous?.more) return 0
+  const textIndex = new Map(built.texts.map((t, i) => [t, i]))
+  const textId = t => { let i = textIndex.get(t); if (i == null) { i = built.texts.length; built.texts.push(t); textIndex.set(t, i) } return i }
+  const key = r => `${r[1]}|${r[2]}|${r[3]}`
+  let n = 0
+  for (const [cls, rows] of Object.entries(previous.more)) {
+    // A tier can hold several mods ("(-34--20)" and "(-75--50) Physical
+    // Damage taken" are both Delve's level 1), so rows are told apart by
+    // their text as well: every one RePoE didn't make is kept.
+    const have = new Set((built.more[cls] ?? []).map(r => `${key(r)}|${built.texts[r[0]]}`))
+    for (const r of rows) {
+      const text = previous.texts[r[0]]
+      const k = `${key(r)}|${text}`
+      if (!CARRIED.includes(r[1].split(':')[0]) || have.has(k)) continue
+      ;(built.more[cls] ??= []).push([textId(text), r[1], r[2], r[3]])
+      have.add(k)
+      n++
     }
   }
-  classes[key] = rows
-  if (extra.length) more[key] = extra
-  console.log(`${key}: ${rows.length} + ${extra.length} more`)
+  return n
 }
 
-const out = JSON.stringify({ v: 1, source: 'poedb.tw', built: new Date().toISOString().slice(0, 10), texts, classes, more })
-writeFileSync(OUT, out)
-console.log(`${texts.length} mod texts, ${out.length} bytes -> ${OUT}`)
+// What changed against the previous file, by tier (family, side, level), so
+// a reworded line doesn't count as a change.
+export function compare (previous, next) {
+  const key = r => `${r[1]}|${r[2]}|${r[3]}`
+  const report = {}
+  for (const part of ['classes', 'more']) {
+    for (const cls of new Set([...Object.keys(previous?.[part] ?? {}), ...Object.keys(next[part] ?? {})])) {
+      const a = new Set((previous?.[part]?.[cls] ?? []).map(key))
+      const b = new Set((next[part]?.[cls] ?? []).map(key))
+      for (const k of a) {
+        if (b.has(k)) continue
+        const s = (report[k.split('|')[0].includes(':') ? k.split(':')[0] : 'plain'] ??= { lost: [], gained: [] })
+        s.lost.push(`${cls} ${k}`)
+      }
+      for (const k of b) {
+        if (a.has(k)) continue
+        const s = (report[k.split('|')[0].includes(':') ? k.split(':')[0] : 'plain'] ??= { lost: [], gained: [] })
+        s.gained.push(`${cls} ${k}`)
+      }
+    }
+  }
+  return report
+}
+
+async function load (dir) {
+  const raw = {}
+  for (const f of FILES) {
+    if (dir) raw[f] = JSON.parse(readFileSync(join(dir, `${f}.json`), 'utf8'))
+    else {
+      const res = await fetch(`${REPOE}/${f}.min.json`, { signal: AbortSignal.timeout(180_000) })
+      if (!res.ok) throw new Error(`${f}: ${res.status}`)
+      raw[f] = await res.json()
+    }
+  }
+  return raw
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const args = process.argv.slice(2)
+  const dir = args.find(a => !a.startsWith('--'))
+  const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
+  const built = buildModTiers(sources(await load(dir)), previous)
+  const carried = carryOver(built, previous)
+  const report = compare(previous, built)
+  let stop = false
+  for (const [section, { lost, gained }] of Object.entries(report)) {
+    console.log(`${section}: ${lost.length} tiers gone, ${gained.length} new`)
+    for (const l of lost.slice(0, 5)) console.log(`  - ${l}`)
+    for (const l of gained.slice(0, 5)) console.log(`  + ${l}`)
+    // Every section is checked, Jun's and the influences as much as plain mods.
+    if (previous && lost.length > 10) stop = true
+  }
+  if (stop && !args.includes('--accept')) {
+    console.error('tiers would go missing: check RePoE\'s export and the list above, or pass --accept')
+    process.exit(1)
+  }
+  const rows = Object.values(built.classes).reduce((n, r) => n + r.length, 0)
+  if (rows < 5000) throw new Error(`only ${rows} plain tiers: RePoE changed shape?`)
+  const out = JSON.stringify({ v: 1, source: 'RePoE (repoe-fork); delve and incursion rows carried over from poedb.tw', built: new Date().toISOString().slice(0, 10), ...built })
+  writeFileSync(OUT, out)
+  console.log(`${rows} plain tiers, ${carried} Delve/Temple rows carried over, ${built.texts.length} texts, ${out.length} bytes -> ${OUT}`)
+}
