@@ -53,6 +53,26 @@ export function gameBases ({ bases, classes, armour }) {
   return out
 }
 
+/**
+ * Each gem's max level: the last level of its experience table (3 for
+ * exceptional supports, 6 for Blood and Sand, 5 for Awakened). Keyed by the
+ * gem's item name and each variant's name (transfigured, Vaal).
+ * @param tables { bases: BaseItemTypes rows, skillGems: SkillGems rows,
+ *   gemEffects: GemEffects rows, xp: ItemExperiencePerLevel rows }
+ */
+export function gemLevels ({ bases, skillGems, gemEffects, xp }) {
+  const top = new Map()
+  for (const r of xp) top.set(r.ItemExperienceType, Math.max(top.get(r.ItemExperienceType) ?? 0, r.ItemCurrentLevel))
+  const out = new Map()
+  for (const r of skillGems) {
+    const max = top.get(r.ItemExperienceType)
+    if (max == null) continue
+    const names = [bases[r.BaseItemTypesKey]?.Name, ...(r.GemVariants ?? []).map(v => gemEffects[v]?.Name)]
+    for (const n of names) if (n && !out.has(n)) out.set(n, max)
+  }
+  return out
+}
+
 /** An ITEM line for a base, its fields in the file's order. */
 export function itemLine (name, base, category, exchange) {
   return {
@@ -81,7 +101,8 @@ export function tradeKeys (tradeItems) {
  * @param prev the file's lines now
  * @param src { bases: gameBases(), tradeItems: api/trade/data/items result,
  *   tradeStatic: data/static result, seen: keys of the last refresh,
- *   disenchant?: Map unique name -> value, categories?: the app's ItemCategory values }
+ *   disenchant?: Map unique name -> value, categories?: the app's ItemCategory values,
+ *   gemLevels?: gemLevels() }
  * @returns {{ lines, report, seen }} seen: the keys to remember, which leaves out
  *   every entry skipped here, so the next refresh reports it again
  */
@@ -90,7 +111,7 @@ export function refreshItems (prev, src) {
   const seen = new Set(src.seen ?? [])
   const isNew = (e) => !seen.has(tradeKey(e))
   const pending = new Set()
-  const report = { items: [], uniques: [], gems: [], cards: [], beasts: [], newClass: [], skipped: { legacy: 0, unknownBase: [], unknownClass: [], mixedClass: [], twoBases: [], unhandled: [] } }
+  const report = { items: [], uniques: [], gems: [], cards: [], beasts: [], newClass: [], skipped: { legacy: 0, unknownBase: [], unknownGem: [], unknownClass: [], mixedClass: [], twoBases: [], unhandled: [] } }
   const skip = (list, what, e) => { list.push(what); pending.add(tradeKey(e)) }
   const has = (ns, name) => lines.some(l => l.namespace === ns && l.name === name)
   const add = (line, list) => {
@@ -164,15 +185,14 @@ export function refreshItems (prev, src) {
       } else if (g.id === 'gem') {
         const name = e.disc ? e.text : e.type
         if (has('GEM', name)) continue
-        // Max level: the game's tables don't say it plainly, so the usual
-        // ones (check the report: exceptional gems stop at 3).
-        const maxLevel = /^Awakened /.test(name) ? 5 : 20
+        // Max level: where the gem's experience table ends (gemLevels()).
+        const maxLevel = src.gemLevels?.get(name)
+        if (maxLevel == null) { skip(report.skipped.unknownGem, name, e); continue }
         // A transfigured gem: the site lists it under its normal gem.
         const gem = e.disc
           ? { transfigured: true, normalVariant: e.type, maxLevel }
           : /^Vaal /.test(name) ? { vaal: true, maxLevel } : { maxLevel }
         add({ name, refName: name, namespace: 'GEM', ...(e.disc ? { tradeDisc: e.disc } : {}), icon: '', gem }, report.gems)
-        report.gems[report.gems.length - 1] += ` (max level ${maxLevel}?)`
       } else if (g.id === 'card') {
         if (has('DIVINATION_CARD', e.type)) continue
         add({ name: e.type, refName: e.type, namespace: 'DIVINATION_CARD', exchangeable: true, icon: CARD_ICON }, report.cards)
@@ -203,6 +223,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     game.table('VillageUniqueDisenchantValues', ['UniqueName', 'Value']),
     game.table('Words', ['Text'])
   ])
+  const [skillGems, gemEffects, xp] = await Promise.all([
+    game.table('SkillGems', ['BaseItemTypesKey', 'GemVariants', 'ItemExperienceType']),
+    game.table('GemEffects', ['Name']),
+    game.table('ItemExperiencePerLevel', ['ItemExperienceType', 'ItemCurrentLevel'])
+  ])
   const get = async (file, url) => {
     if (file) return JSON.parse(readFileSync(file, 'utf8'))
     const res = await fetch(url, { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })
@@ -225,7 +250,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     tradeItems,
     tradeStatic,
     seen,
-    categories
+    categories,
+    gemLevels: gemLevels({ bases, skillGems, gemEffects, xp })
   })
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   // What the site lists now, less what was skipped, so the next refresh adds

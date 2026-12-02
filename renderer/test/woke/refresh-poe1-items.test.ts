@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import * as script from '../../scripts/refresh-poe1-items.mjs'
 
 // Plain JS build script: its inferred types are too narrow for fixtures.
-const { gameBases, refreshItems, tradeKeys } = script as any
+const { gameBases, refreshItems, tradeKeys, gemLevels: gemLevelsOf } = script as any
 
 const bases = gameBases({
   classes: [{ Id: 'Body Armour' }, { Id: 'Viscera' }, { Id: 'Leaguestone' }, { Id: 'Ring' }, { Id: 'StackableCurrency' }, { Id: 'Jewel' }, { Id: 'CocoonedItem' }],
@@ -49,7 +49,7 @@ const tradeItems = [
   { id: 'jewel', label: 'Jewels', entries: [{ type: 'Mycelium Core' }, { type: 'Mycelium Core', name: 'Putrid Seed', text: 'Putrid Seed Mycelium Core', flags: { unique: true } }] },
   { id: 'enshrouded', label: 'Enshrouded Item', entries: [{ type: 'Enshrouded Quiver' }] },
   { id: 'currency', label: 'Currency', entries: [{ type: 'Orb of Horizons' }] },
-  { id: 'gem', label: 'Gems', entries: [{ type: 'Arcane Link' }, { type: 'Fireball', text: 'Fireball of Radiation', disc: 'alt_x' }, { type: 'Vaal Arcane Link' }, { type: 'Arc' }] },
+  { id: 'gem', label: 'Gems', entries: [{ type: 'Arcane Link' }, { type: 'Fireball', text: 'Fireball of Radiation', disc: 'alt_x' }, { type: 'Vaal Arcane Link' }, { type: 'Arc' }, { type: 'Empower Support' }, { type: 'Blood and Sand' }, { type: 'Brand New Gem' }] },
   { id: 'card', label: 'Cards', entries: [{ type: 'The Doctor' }] },
   { id: 'monster', label: 'Itemised Monsters', entries: [{ type: 'Shield Crab' }] }
 ]
@@ -57,9 +57,27 @@ const tradeStatic = [{ id: 'Currency', label: 'Currency', entries: [{ id: 'horiz
 // Last league the site already listed these: they no longer drop, or the file has them.
 const seen = tradeKeys(tradeItems).filter((k: string) => /Orb of Horizons|Ambush Leaguestone|^\|Plate Vest$|Kaom's Heart Plate/.test(k))
 const categories = ['Body Armour', 'Ring', 'Jewel', 'Cluster Jewel', 'Viscera']
+// The gems' experience tables: Arcane Link's ends at 20, Empower's at 3
+// (exceptional), Blood and Sand's at 6; Fireball's variants share its table.
+const gemLevels = gemLevelsOf({
+  bases: [{ Name: 'Arcane Link' }, { Name: 'Fireball' }, { Name: 'Empower Support' }, { Name: 'Blood and Sand' }, { Name: 'Vaal Arcane Link' }],
+  gemEffects: [{ Name: 'Arcane Link' }, { Name: 'Fireball' }, { Name: 'Fireball of Radiation' }, { Name: 'Empower Support' }, { Name: 'Blood and Sand' }, { Name: 'Vaal Arcane Link' }],
+  skillGems: [
+    { BaseItemTypesKey: 0, GemVariants: [0], ItemExperienceType: 0 },
+    { BaseItemTypesKey: 1, GemVariants: [1, 2], ItemExperienceType: 0 },
+    { BaseItemTypesKey: 2, GemVariants: [3], ItemExperienceType: 1 },
+    { BaseItemTypesKey: 3, GemVariants: [4], ItemExperienceType: 2 },
+    { BaseItemTypesKey: 4, GemVariants: [5], ItemExperienceType: 0 }
+  ],
+  xp: [
+    ...Array.from({ length: 20 }, (_, i) => ({ ItemExperienceType: 0, ItemCurrentLevel: i + 1 })),
+    ...Array.from({ length: 3 }, (_, i) => ({ ItemExperienceType: 1, ItemCurrentLevel: i + 1 })),
+    ...Array.from({ length: 6 }, (_, i) => ({ ItemExperienceType: 2, ItemCurrentLevel: i + 1 }))
+  ]
+})
 
 describe('refresh-poe1-items', () => {
-  const { lines, report, seen: nowSeen } = refreshItems(prev, { bases, tradeItems, tradeStatic, seen, categories, disenchant: new Map([['Skysunder', 15.371]]) })
+  const { lines, report, seen: nowSeen } = refreshItems(prev, { bases, tradeItems, tradeStatic, seen, categories, gemLevels, disenchant: new Map([['Skysunder', 15.371]]) })
   const added = lines.filter((l: any) => !prev.some(p => JSON.stringify(p) === JSON.stringify(l)))
   const byName = (n: string) => added.find((l: any) => l.name === n)
 
@@ -98,6 +116,15 @@ describe('refresh-poe1-items', () => {
     expect(report.gems).not.toContain('Arc')
   })
 
+  it('gives a gem the max level its experience table ends at (exceptional 3, Blood and Sand 6)', () => {
+    expect(byName('Empower Support')).toMatchObject({ gem: { maxLevel: 3 } })
+    expect(byName('Blood and Sand')).toMatchObject({ gem: { maxLevel: 6 } })
+    // No table for it: reported, never guessed.
+    expect(byName('Brand New Gem')).toBeUndefined()
+    expect(report.skipped.unknownGem).toEqual(['Brand New Gem'])
+    expect(nowSeen).not.toContain('|Brand New Gem')
+  })
+
   it('adds cards and captured beasts, beasts with the orb art', () => {
     expect(byName('The Doctor')).toMatchObject({ namespace: 'DIVINATION_CARD', exchangeable: true })
     expect(byName('Shield Crab')).toEqual({ name: 'Shield Crab', refName: 'Shield Crab', namespace: 'CAPTURED_BEAST', icon: 'orb' })
@@ -113,23 +140,23 @@ describe('refresh-poe1-items', () => {
     expect(nowSeen).not.toContain('Putrid Seed|Putrid Seed Mycelium Core')
     expect(nowSeen).toContain('|Chestplate')
     expect(nowSeen).toContain('Old One|Old One Plate Vest (Legacy)')
-    const again = refreshItems(lines, { bases, tradeItems, tradeStatic, categories, seen: nowSeen })
+    const again = refreshItems(lines, { bases, tradeItems, tradeStatic, categories, gemLevels, seen: nowSeen })
     expect(again.report.skipped.mixedClass).toEqual(['Mycelium Core (Jewel)'])
   })
 
   it('a second refresh with the new list as seen adds nothing', () => {
-    const again = refreshItems(lines, { bases, tradeItems, tradeStatic, categories, seen: tradeKeys(tradeItems) })
+    const again = refreshItems(lines, { bases, tradeItems, tradeStatic, categories, gemLevels, seen: tradeKeys(tradeItems) })
     expect(again.lines).toEqual(lines)
   })
 
   it('an entry the site moves to another group is not new', () => {
     const moved = tradeItems.map(g => g.id === 'leaguestone' ? { ...g, id: 'other' } : g)
-    expect(refreshItems(prev, { bases, tradeItems: moved, tradeStatic, categories, seen }).report.items).not.toContain('Ambush Leaguestone')
+    expect(refreshItems(prev, { bases, tradeItems: moved, tradeStatic, categories, gemLevels, seen }).report.items).not.toContain('Ambush Leaguestone')
   })
 
   it('reports a new variant of a base it has no rule for (a Chart place), never marking it seen', () => {
     const items = [...tradeItems, { id: 'map', label: 'Maps', entries: [{ type: 'Chart', disc: 'newplace', text: 'Chart (New Place)' }] }]
-    const r = refreshItems(prev, { bases, tradeItems: items, tradeStatic, categories, seen })
+    const r = refreshItems(prev, { bases, tradeItems: items, tradeStatic, categories, gemLevels, seen })
     expect(r.report.skipped.unhandled).toContain('Chart (New Place)')
     expect(r.seen).not.toContain('|Chart (New Place)')
   })
@@ -148,7 +175,7 @@ describe('refresh-poe1-items', () => {
       { name: 'Chestplate', refName: 'Chestplate', namespace: 'ITEM', craftable: { category: 'Body Armour' }, icon: 'x', w: 2, h: 3 }
     ]
     const items = [{ id: 'armour', label: 'Armour', entries: [{ type: 'Chestplate', name: 'Lioneye', text: 'Lioneye Chestplate', flags: { unique: true } }] }]
-    const r = refreshItems(p, { bases, tradeItems: items, tradeStatic, categories, seen: [] })
+    const r = refreshItems(p, { bases, tradeItems: items, tradeStatic, categories, gemLevels, seen: [] })
     expect(r.lines.slice(0, 3).map((l: any) => l.namespace)).toEqual(['UNIQUE', 'UNIQUE', 'DIVINATION_CARD'])
   })
 
