@@ -7,11 +7,11 @@
  */
 
 :root[data-woke-look="game"] {
-  --w-body: Fontin, FrizQuadrataC, Georgia, serif;
+  --w-body: Fontin, Georgia, serif;
   --w-num: Inter, system-ui, sans-serif;
   --w-small: Inter, system-ui, sans-serif;  /* text below 13px: Fontin reads too small there */
-  --w-label: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
-  --w-caps-face: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  --w-label: FontinSmallCaps, Georgia, serif;
+  --w-caps-face: FontinSmallCaps, Georgia, serif;
   --w-caps-case: none;
   --w-fs-caps: var(--w-fs-md);
   --w-caps-weight: 400;

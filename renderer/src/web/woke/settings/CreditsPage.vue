@@ -21,19 +21,50 @@
         <span v-if="c.license" :class="$style.license">{{ c.license }}</span>
       </div>
     </w-setting-section>
+    <w-setting-section title="Licence texts" data-setting="Licence texts">
+      <p class="w-dim" :class="$style.note">
+        The full licence of every project above and of every package inside the app. It is also
+        THIRD_PARTY_NOTICES.txt in the install folder.
+      </p>
+      <div v-if="notices === null" :class="$style.noticeBar">
+        <w-button size="sm" icon="fas fa-scroll" :disabled="loading" @click="loadNotices">{{ loading ? 'Loading…' : 'Show licence texts' }}</w-button>
+        <span v-if="noticeError" class="w-dim" :class="$style.note">{{ noticeError }}</span>
+      </div>
+      <pre v-else :class="$style.notices">{{ notices }}</pre>
+    </w-setting-section>
     <p class="w-dim" :class="$style.note">
       Woke PoE Trade is an unofficial fan project, not affiliated with or endorsed by Grinding Gear Games.
-      Smaller packages are listed in the project's package.json files.
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import type { Config } from '@/web/Config'
-import { WSettingSection } from '../ui'
+import { WButton, WSettingSection } from '../ui'
 import { CREDIT_GROUPS } from './credits'
 
 defineProps<{ config: Config }>()
+
+// THIRD_PARTY_NOTICES.txt is written at packaging time (main/build/notices.mjs),
+// so a dev build has none.
+const notices = ref<string | null>(null)
+const loading = ref(false)
+const noticeError = ref('')
+async function loadNotices () {
+  loading.value = true
+  noticeError.value = ''
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`)
+    const text = res.ok ? await res.text() : ''
+    if (!text.includes('third-party notices')) throw new Error('missing')
+    notices.value = text
+  } catch {
+    noticeError.value = 'Only the installed app has them.'
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <style module>
@@ -53,4 +84,10 @@ defineProps<{ config: Config }>()
   border: 1px solid var(--w-line); border-radius: var(--w-r-pill);
 }
 .note { font-size: var(--w-fs-sm); line-height: 1.5; }
+.noticeBar { display: flex; align-items: center; gap: var(--w-s3); flex-wrap: wrap; padding-top: var(--w-s2); }
+.notices {
+  margin-top: var(--w-s2); max-height: 360px; overflow: auto; padding: var(--w-s3);
+  font-family: var(--w-mono); font-size: var(--w-fs-xs); line-height: 1.45; white-space: pre-wrap;
+  background: var(--w-panel-3); border: 1px solid var(--w-line); border-radius: var(--w-r-md); user-select: text;
+}
 </style>

@@ -17,7 +17,7 @@
   padding: var(--w-s4) 0 var(--w-s2);
 }
 :root[data-woke-look="game"] [data-w-settings] .w-section-title {
-  font-family: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  font-family: FontinSmallCaps, Georgia, serif;
   font-size: var(--w-fs-xl);
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -35,7 +35,7 @@
   min-height: calc(36px * var(--w-text-scale, 1));
 }
 :root[data-woke-look="game"] [data-w-settings] .w-setting-label {
-  font-family: Fontin, FrizQuadrataC, Georgia, serif;
+  font-family: Fontin, Georgia, serif;
   font-size: var(--w-fs-lg);
   color: var(--w-opt-label);
 }
@@ -125,7 +125,7 @@
   border-radius: 0;
   box-shadow: none;
   padding: 0 4px;
-  font-family: FontinSmallCaps, FrizQuadrataC, Georgia, serif;
+  font-family: FontinSmallCaps, Georgia, serif;
   letter-spacing: 0.04em;
   text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8);
 }

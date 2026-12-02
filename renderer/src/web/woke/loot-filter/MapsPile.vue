@@ -92,7 +92,7 @@ onBeforeUnmount(() => ro?.disconnect())
 const ctx = document.createElement('canvas').getContext('2d')
 function measure (text: string, px: number): number {
   if (!ctx) return text.length * px * 0.68
-  ctx.font = `${px}px FontinSmallCaps, FrizQuadrataC, Georgia, serif`
+  ctx.font = `${px}px FontinSmallCaps, Georgia, serif`
   return ctx.measureText(text).width
 }
 

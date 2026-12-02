@@ -16,17 +16,13 @@
   font-weight:bold;
   src:url('./font/Fontin-Bold-Hinted.ttf') format("truetype");
 }
-@font-face {
-  font-family: 'FrizQuadrataC';
-  unicode-range: U+400-4FF; /* Cyrillic */
-  src:url('./font/FrizQuadrataITC-Hinted.ttf') format("truetype");
-}
 
 .font-poe {
-  font-family: Fontin, FrizQuadrataC;
+  /* Fontin has no Cyrillic: Russian text falls back to Georgia (Friz Quadrata, a paid font, was removed). */
+  font-family: Fontin, Georgia, serif;
 }
 .font-poe-sc {
-  font-family: FontinSmallCaps, FrizQuadrataC;
+  font-family: FontinSmallCaps, Georgia, serif;
 }
 
 @font-face {

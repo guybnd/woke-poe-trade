@@ -35,3 +35,18 @@ describe('Credits', () => {
     }
   })
 })
+
+describe('Credits data and licences', () => {
+  it('credits the wikis whose data we ship, with their share-alike licence', () => {
+    const data = CREDIT_GROUPS.find(g => g.id === 'data')!.credits
+    for (const name of ['Path of Exile Wiki data', 'Path of Exile 2 Wiki data']) {
+      expect(data.find(c => c.name === name)?.license).toBe('CC BY-NC-SA 3.0')
+    }
+    expect(data.map(c => c.name)).toContain('poedb and poe2db data')
+  })
+
+  it('credits the game files we copy and the fonts we ship', () => {
+    const names = all.map(c => c.name)
+    for (const name of ['Path of Exile art and sounds', 'Fontin', 'Exo 2', 'Inter', 'JetBrains Mono']) expect(names).toContain(name)
+  })
+})

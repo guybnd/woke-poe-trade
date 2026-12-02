@@ -37,6 +37,7 @@ testing/screens-out
 
 # woke: OCR data fetched for packaging (main/build/fetch-ocr.mjs)
 main/build/cv-ocr
+main/build/THIRD_PARTY_NOTICES.txt
 
 # flux-data orphan mode
 .flux/*.md

@@ -481,7 +481,7 @@ function startResize (e: PointerEvent, edge: 'e' | 's' | 'se') {
    lit cream with the game's copper arrow before it. */
 :global([data-woke-look="game"]) .item {
   position: relative; margin: 0; padding: 0 var(--w-s3) 0 28px; min-height: calc(30px * var(--w-text-scale, 1)); gap: 8px;
-  border: 0; border-radius: 0; font-family: Fontin, FrizQuadrataC, Georgia, serif; font-size: var(--w-fs-lg); color: #ab774c;
+  border: 0; border-radius: 0; font-family: Fontin, Georgia, serif; font-size: var(--w-fs-lg); color: #ab774c;
 }
 :global([data-woke-look="game"]) .item:hover { background: none; color: #e7d3a8; }
 :global([data-woke-look="game"]) .item .icon { width: 22px; height: 22px; }

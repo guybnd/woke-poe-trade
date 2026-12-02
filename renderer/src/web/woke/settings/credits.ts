@@ -32,10 +32,22 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       { name: 'GemCheck', url: 'https://github.com/Lebedevsd/GemCheck', use: 'Transfigured gem colours and the Divine Font maths.', license: 'MIT' },
       { name: 'NeverSink filter', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', use: 'The loot filter base and its alert sounds.', license: 'MIT' },
       { name: 'poe-disenchant-tool', url: 'https://github.com/deronek/poe-disenchant-tool', use: 'The logic of the Disenchant panel: dust per chaos, catalysed jewellery, gold fees and the uniques that take no quality.', license: 'MIT' },
-      { name: 'Path of Building Community', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', use: 'The build files and codes the PoB builds panel reads.', license: 'MIT' },
-      { name: 'RePoE', url: 'https://github.com/brather1ng/RePoE', use: 'Game data behind item parsing, through Awakened PoE Trade.', license: 'MIT' },
+      { name: 'Path of Building Community', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', use: 'The build files and codes the PoB builds panel reads, and unique and base item data for tooltips.', license: 'MIT' },
+      { name: 'RePoE', url: 'https://github.com/repoe-fork/repoe', use: 'Game data behind item parsing, tooltips, mod tiers and PoE 2 areas and gems (repoe-fork).', license: 'MIT' },
       { name: 'Sidekick', url: 'https://github.com/Sidekick-Poe/Sidekick', use: 'The copy of the game\'s item header and divider art in tooltips.', license: 'MIT' },
-      { name: 'Atlas tree export', url: 'https://github.com/grindinggear/atlastree-export', use: 'The Atlas passive tree data, published by Grinding Gear Games.' }
+      { name: 'Atlas tree export', url: 'https://github.com/grindinggear/atlastree-export', use: 'The Atlas passive tree data, published by Grinding Gear Games.' },
+      { name: 'PoE 2 passive tree export', url: 'https://github.com/grindinggear/poe2-skilltree-export', use: 'The PoE 2 passive tree and ascendancies, published by Grinding Gear Games.' }
+    ]
+  },
+  {
+    id: 'data',
+    title: 'Data we ship',
+    credits: [
+      { name: 'Path of Exile Wiki data', url: 'https://www.poewiki.net/', use: 'Where items drop and the vault rewards, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
+      { name: 'Path of Exile 2 Wiki data', url: 'https://www.poe2wiki.net/', use: 'PoE 2 uniques, bosses, and gem and stackable item text, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
+      { name: 'poedb and poe2db data', url: 'https://poedb.tw/', use: 'Mod tiers, map mod bonuses, the crafting bench, beast recipes and the pantheon, plus PoE 2 waystone, map, expedition and trial data.' },
+      { name: 'divicards', url: 'https://github.com/shonya3/divicards-site', use: 'Where each divination card drops.' },
+      { name: 'Prohibited Library', url: 'https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80', use: 'Stacked Deck card weights, from their community research.' }
     ]
   },
   {
@@ -77,7 +89,9 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       { name: 'Font Awesome Free', url: 'https://fontawesome.com/', use: 'Interface icons.', license: 'CC BY 4.0, OFL-1.1, MIT' },
       { name: 'Inter', url: 'https://rsms.me/inter/', use: 'The interface font.', license: 'OFL-1.1' },
       { name: 'Hero Patterns', url: 'https://heropatterns.com/', use: 'The background textures of the game look (Temple, Texture), by Steve Schoger.', license: 'CC BY 4.0' },
-      { name: 'Path of Exile interface art', url: 'https://www.pathofexile.com/', use: 'Window frames, title bars, checkboxes, info coins, slider handles and buttons of the game look, from the game files.', license: '(c) Grinding Gear Games' },
+      { name: 'Path of Exile art and sounds', url: 'https://www.pathofexile.com/', use: 'Window frames, title bars, checkboxes, info coins, slider handles and buttons of the game look, item frames, the item art in app icons, and the game\'s alert and drop sounds, from the game files.', license: '(c) Grinding Gear Games' },
+      { name: 'Fontin', url: 'https://www.exljbris.com/fontin.html', use: 'The game\'s font, by Jos Buivenga.', license: 'exljbris Free Font License' },
+      { name: 'Exo 2', url: 'https://github.com/googlefonts/Exo-2.0', use: 'The rolled numbers in mod lines.', license: 'OFL-1.1' },
       { name: 'JetBrains Mono', url: 'https://www.jetbrains.com/lp/mono/', use: 'The font for regex and code.', license: 'OFL-1.1' }
     ]
   }
