@@ -63,6 +63,17 @@ describe('wordings', () => {
     expect(wordings([GENERAL, hiding]).lines({ number_of_chains: 4, 'damage_+%': 4 })).toEqual(['4% increased Damage'])
   })
 
+  it('words a roll range, low to high, with one sign', () => {
+    expect(w.lines({ number_of_chains: [1, 3] })).toEqual(['Chains +(1-3) Times'])
+    expect(w.lines({ 'damage_+%': [-30, -20] })).toEqual(['(20-30)% reduced Damage'])
+    expect(w.lines({ 'damage_+%': [5, 5] })).toEqual(['5% increased Damage'])
+  })
+
+  it("orders lines by the files instead when asked, as an item's mod lines show", () => {
+    expect(w.lines({ 'damage_+%': 4, number_of_chains: 2 }, { fileOrder: true })).toEqual(['Chains +2 Times', '4% increased Damage'])
+    expect(w.lines({ base_skill_effect_duration: 4000, number_of_chains: 2 }, { fileOrder: true })).toEqual(['Chains +2 Times', 'Base duration is 4.00 seconds'])
+  })
+
   it('stops on a handler it does not know', () => {
     expect(() => w.lines({ strange_stat: 1 })).toThrow(/no_such_handler/)
   })

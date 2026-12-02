@@ -1,13 +1,14 @@
 // What a base item gives before any mods, for the item tooltip: its implicit
 // (an Amethyst Ring's chaos resistance), a flask's recovery, charges and
-// effect, a tincture's mana burn and cooldown. RePoE's base data, which
-// build-tip-data.mjs reads, has these only as mod ids.
+// effect, a tincture's mana burn and cooldown. From the game's own files.
 //
-//   npm run base-extras                    fetch Path of Building's data
-//   npm run base-extras -- <folder>        read src/Data/Bases/*.lua from a folder
+//   npm run base-extras              (patch from GGG's CDN)
+//   npm run base-extras -- --steam <PoE folder>
 //
-// Path of Building's src/Data/Bases/*.lua are Lua literals; this reads them
-// with regular expressions and never runs them.
+// BaseItemTypes names each base's implicit mods (and a 3.30 talisman's fixed
+// enchant); Mods gives their stats and roll ranges, worded by the game's
+// stat description files (scripts/game-data/stat-text.mjs). Flasks,
+// ComponentCharges, BuffDefinitions and Tinctures give the rest.
 //
 // Writes public/data/tips/base-extras.json:
 //   { "<base>": { im?: string[], iv?: string[][], en?: string[], fl?: { l?, m?, d, u, x, b? }, tc?: { mb, cd } } }
@@ -19,109 +20,121 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const POB = 'https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding/dev/src/Data/Bases/'
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data/tips/base-extras.json')
-const FILES = ['amulet', 'axe', 'belt', 'body', 'boots', 'bow', 'claw', 'dagger', 'flask', 'gloves', 'helmet', 'jewel', 'mace', 'quiver', 'ring', 'shield', 'staff', 'sword', 'tincture', 'wand']
 
-/** @param {string} name */
-async function source (name) {
-  const dir = process.argv[2]
-  if (dir) return fs.readFileSync(path.join(dir, `${name}.lua`), 'utf8')
-  const res = await fetch(`${POB}${name}.lua`, { signal: AbortSignal.timeout(60_000) })
-  if (!res.ok) throw new Error(`${name}: ${res.status}`)
-  return await res.text()
-}
+// The item classes a base tooltip covers: gear, flasks, jewels and tinctures.
+export const CLASSES = new Set([
+  'Amulet', 'Ring', 'Belt', 'Body Armour', 'Boots', 'Gloves', 'Helmet', 'Shield', 'Quiver',
+  'Bow', 'Claw', 'Dagger', 'Rune Dagger', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Thrusting One Hand Sword',
+  'Sceptre', 'Staff', 'Warstaff', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Wand',
+  'LifeFlask', 'ManaFlask', 'HybridFlask', 'UtilityFlask', 'Jewel', 'AbyssJewel', 'Tincture'
+])
 
-/** @param {string} s */
-const unquote = (s) => s.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1')
-
-/** @param {string} body @param {string} key */
-function num (body, key) {
-  const m = new RegExp(`\\b${key} = (-?[\\d.]+)`).exec(body)
-  return m ? Number(m[1]) : undefined
-}
-
-/** @typedef {{ im?: string[], iv?: string[][], en?: string[], fl?: Record<string, unknown>, tc?: Record<string, number> }} Extra */
-/** @param {string} text */
-const linesOf = (text) => unquote(text).split('\n').map(l => l.trim()).filter(Boolean)
+const REWORKED_QUIVER = /\/QuiverNew\d+$/
 
 /**
- * @param {string} lua
+ * Bases the game keeps for another mode or from before a rework, under a
+ * current base's name: Battle Royale copies (a Diamond Ring with 30-40%
+ * crit), and the old quivers where a reworked one (QuiverNew) took the name.
+ * Old quivers whose name is their own (Cured Quiver) stay: Standard has them.
+ * @param {any[]} bases BaseItemTypes
+ */
+export function legacyTest (bases) {
+  const reworked = new Set(bases.filter(b => REWORKED_QUIVER.test(b.Id)).map(b => b.Name))
+  return (/** @type {any} */ b) => /Royale/.test(b.Id) || (reworked.has(b.Name) && !REWORKED_QUIVER.test(b.Id))
+}
+
+export const unlink = (/** @type {string} */ s) => s.replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2')
+
+/** @typedef {{ lines: (values: Record<string, any>, opts?: { fileOrder?: boolean }) => string[] }} Text */
+/** @typedef {{ im?: string[], iv?: string[][], en?: string[], fl?: Record<string, unknown>, tc?: Record<string, number> }} Extra */
+
+/**
+ * @param {{ bases: any[], classes: any[], mods: any[], stats: any[], flasks: any[], charges: any[], buffs: any[], tinctures: any[], templates: any[] }} t game tables
+ * @param {Text} text stat_descriptions wordings
+ * @param {Text} tinctureText tincture_stat_descriptions wordings (tincture implicits)
+ * @param {(mod: any, statId: (k: number) => string, templates?: any[]) => Record<string, [number, number]>} modValues
  * @returns {Record<string, Extra>}
  */
-export function baseExtras (lua) {
-  /** @type {Record<string, Extra>} */
-  const out = {}
+export function baseExtras (t, text, tinctureText, modValues) {
+  const statId = (/** @type {number} */ k) => t.stats[k].Id
+  // In the game's own line order: the description files' order.
+  const words = (/** @type {Record<string, any>} */ values, using = text) =>
+    using.lines(values, { fileOrder: true }).flatMap(l => unlink(l).split('\n'))
+  const modLines = (/** @type {number[]} */ keys, using = text) =>
+    (keys ?? []).flatMap(k => words(modValues(t.mods[k], statId, t.templates), using))
+  const flaskOf = new Map(t.flasks.map(f => [f.BaseItemTypesKey, f]))
+  const chargesOf = new Map(t.charges.map(c => [c.BaseItemTypesKey, c]))
+  const tinctureOf = new Map(t.tinctures.map(c => [c.BaseItem, c]))
+  const legacy = legacyTest(t.bases)
+
+  /** @type {Map<string, Extra>} */
+  const out = new Map()
   /** @type {Map<string, string[][]>} */
   const variants = new Map()
-  // itemBases["Name"] = { ... \n}
-  for (const m of lua.matchAll(/^itemBases\["((?:[^"\\]|\\.)+)"\] = \{\n([\s\S]*?)\n\}/gm)) {
-    // "Two-Toned Boots (Armour/Evasion)": one of a name's bases, told apart by Path of Building only.
-    const name = unquote(m[1]).replace(/ \([^)]*\)$/, '')
-    const body = m[2]
-    // Hidden copies are legacy bases (old quivers) that share a current one's name.
-    if (/^\thidden = true,$/m.test(body)) continue
+  t.bases.forEach((b, key) => {
+    const cls = t.classes[b.ItemClassesKey]?.Id
+    if (!b.Name || !CLASSES.has(cls) || legacy(b)) return
     /** @type {Extra} */
     const entry = {}
-    const implicit = /^\timplicit = "((?:[^"\\]|\\.)*)",$/m.exec(body)
-    if (implicit) {
-      const lines = linesOf(implicit[1])
-      // "{variant:1}" style markup belongs to uniques; a base with it is skipped.
-      if (lines.length && !lines.some(l => l.includes('{'))) entry.im = lines
-    }
-    // 3.30 talismans carry their old implicit as a fixed enchant.
-    const enchant = /^\tenchant = "((?:[^"\\]|\\.)*)",$/m.exec(body)
-    if (enchant) {
-      const lines = linesOf(enchant[1])
-      if (lines.length && !lines.some(l => l.includes('{'))) entry.en = lines
-    }
-    const flask = /^\tflask = \{(.*)\},$/m.exec(body)
-    if (flask) {
-      const f = flask[1]
-      const buff = /buff = \{([^}]*)\}/.exec(f)
-      const life = num(f, 'life')
-      const mana = num(f, 'mana')
+    const im = modLines(b.Implicit_ModsKeys, cls === 'Tincture' ? tinctureText : text)
+    if (im.length) entry.im = im
+    const en = modLines(b.TalismanEnchants)
+    if (en.length) entry.en = en
+    const flask = flaskOf.get(key)
+    const charges = chargesOf.get(b.Id)
+    if (flask && charges) {
+      const buff = flask.BuffDefinitionsKey == null ? undefined : t.buffs[flask.BuffDefinitionsKey]
+      /** @type {Record<string, number>} */
+      const values = {}
+      buff?.StatsKeys?.forEach((/** @type {number} */ k, /** @type {number} */ i) => { values[statId(k)] = flask.BuffStatValues?.[i] ?? 0 })
+      // A buff that only grants a state (a Silver Flask's Onslaught) names it by a flag.
+      for (const k of buff?.GrantedFlags ?? []) values[statId(k)] ??= 1
+      const lines = buff ? words(values) : []
       entry.fl = {
-        ...(life ? { l: life } : {}),
-        ...(mana ? { m: mana } : {}),
-        d: num(f, 'duration'),
-        u: num(f, 'chargesUsed'),
-        x: num(f, 'chargesMax'),
-        ...(buff ? { b: [...buff[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(b => unquote(b[1])) } : {})
+        ...(flask.LifePerUse ? { l: flask.LifePerUse } : {}),
+        ...(flask.ManaPerUse ? { m: flask.ManaPerUse } : {}),
+        d: flask.RecoveryTime / 10,
+        u: charges.PerCharge,
+        x: charges.MaxCharges,
+        ...(lines.length ? { b: lines } : {})
       }
     }
-    const tincture = /^\ttincture = \{(.*)\},?$/m.exec(body)
-    if (tincture) {
-      const mb = num(tincture[1], 'manaBurn')
-      const cd = num(tincture[1], 'cooldown')
-      if (mb != null && cd != null) entry.tc = { mb, cd }
-    }
-    if (!Object.keys(entry).length) continue
-    const list = variants.get(name) ?? []
+    const tincture = tinctureOf.get(key)
+    if (tincture) entry.tc = { mb: tincture.DebuffInterval / 1000, cd: tincture.Cooldown / 1000 }
+    // A row with nothing (an unused copy of a base, like the first Ashbark Tincture) adds nothing.
+    if (!Object.keys(entry).length) return
+    const list = variants.get(b.Name) ?? []
     if (entry.im && !list.some(v => String(v) === String(entry.im))) list.push(entry.im)
-    variants.set(name, list)
-    out[name] ??= entry
-  }
-  // One name, several bases (Two-Stone Ring, Shadowed Ring): their implicits
-  // differ, so the name alone can't say which; the tooltip lists each.
-  return Object.fromEntries(Object.entries(out)
+    variants.set(b.Name, list)
+    const had = out.get(b.Name)
+    out.set(b.Name, had ? { ...entry, ...had } : entry)
+  })
+  // One name, several bases (Two-Stone Ring, Avian Twins Talisman): their
+  // implicits differ, so the name alone can't say which; the tooltip lists each.
+  return Object.fromEntries([...out]
     .map(([name, { im, ...rest }]) => {
       const vs = variants.get(name) ?? []
-      return /** @type {const} */ ([name, vs.length > 1 ? { iv: vs, ...rest } : { ...(im ? { im } : {}), ...rest }])
+      return /** @type {const} */ ([name, vs.length > 1 ? { iv: vs, ...rest } : { ...(vs.length ? { im: vs[0] } : {}), ...rest }])
     })
-    .filter(([, entry]) => Object.keys(entry).length))
+    .sort(([a], [b]) => a < b ? -1 : 1))
 }
 
-async function main () {
-  /** @type {Record<string, unknown>} */
-  const all = {}
-  for (const file of FILES) {
-    const found = baseExtras(await source(file))
-    for (const [name, entry] of Object.entries(found)) all[name] ??= entry
-  }
-  const sorted = Object.fromEntries(Object.entries(all).sort(([a], [b]) => a < b ? -1 : 1))
-  fs.writeFileSync(OUT, JSON.stringify(sorted))
-  console.log(`base-extras.json: ${Object.keys(sorted).length} bases`)
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { statText } = await import('../../scripts/game-data/stat-text.mjs')
+  const { modValues } = await import('../../scripts/game-data/mod-text.mjs')
+  const at = process.argv.indexOf('--steam')
+  const game = await openGame('poe1', at > 0 ? { steam: process.argv[at + 1] } : {})
+  const [bases, classes, mods, stats, flasks, charges, buffs, tinctures, templates] = await Promise.all([
+    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClassesKey', 'Implicit_ModsKeys', 'TalismanEnchants']),
+    game.table('ItemClasses', ['Id']), game.table('Mods'), game.table('Stats', ['Id']),
+    game.table('Flasks'), game.table('ComponentCharges'), game.table('BuffDefinitions'), game.table('Tinctures'),
+    game.table('BuffTemplates')
+  ])
+  const text = await statText(game, 'stat_descriptions')
+  const tinctureText = await statText(game, 'tincture_stat_descriptions')
+  const out = baseExtras({ bases, classes, mods, stats, flasks, charges, buffs, tinctures, templates }, text, tinctureText, modValues)
+  fs.writeFileSync(OUT, JSON.stringify(out))
+  console.log(`base-extras.json: ${Object.keys(out).length} bases, patch ${game.version}`)
 }
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main()

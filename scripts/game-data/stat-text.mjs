@@ -122,27 +122,34 @@ export function wordings (files) {
      * Stats with no wording (most flags) give no line, nor does a line whose
      * stats are all 0, nor a value no wording fits.
      * @param {Record<string, number>} values
-     * @param {{ quality?: boolean }} [opts] quality: a gem's quality line:
-     *   its own wording when it has one, '#' for the value.
+     * @param {{ quality?: boolean, fileOrder?: boolean }} [opts] quality: a gem's quality line:
+     *   its own wording when it has one, '#' for the value. fileOrder: lines
+     *   in the description files' order instead, as the game lists an item's
+     *   mod lines (a Ruby Flask's maximum Fire Resistance before its Fire
+     *   Resistance).
      */
     lines (values, opts = {}) {
       const ids = Object.keys(values)
       const entries = new Set()
       for (const id of ids) if (byStat.has(id)) entries.add(byStat.get(id))
-      const rank = (e) => Math.min(...e.ids.map(id => { const i = ids.indexOf(id); return i < 0 ? Infinity : i }))
+      const rank = (e) => opts.fileOrder ? 0 : Math.min(...e.ids.map(id => { const i = ids.indexOf(id); return i < 0 ? Infinity : i }))
       const out = []
       for (const e of [...entries].sort((a, b) => (rank(a) - rank(b)) || (order.get(a) - order.get(b)))) {
-        // A stat the entry names but that isn't given counts as 0.
-        const vals = e.ids.map(id => values[id] ?? 0)
+        // A stat the entry names but that isn't given counts as 0. A value
+        // may be a [min, max] roll range (a mod), shown "(min-max)".
+        const raw = e.ids.map(id => values[id] ?? 0)
+        const lo = raw.map(v => Array.isArray(v) ? v[0] : v)
+        const hi = raw.map(v => Array.isArray(v) ? v[1] : v)
         // Only the stats this entry still describes (a more specific file
         // may have taken some), and not when they are all 0.
-        if (e.ids.every((id, i) => byStat.get(id) !== e || vals[i] === 0)) continue
+        if (e.ids.every((id, i) => byStat.get(id) !== e || (lo[i] === 0 && hi[i] === 0))) continue
         // A quality line takes the quality wording ("{0:+d} seconds to Base
-        // duration") when there is one; other lines never do.
-        const fit = e.English.filter(w => w.condition.every((c, i) => fits(c, vals[i])))
+        // duration") when there is one; other lines never do. A range takes
+        // the wording both its ends fit.
+        const fit = e.English.filter(w => w.condition.every((c, i) => fits(c, lo[i]) && fits(c, hi[i])))
         const w = opts.quality ? fit.find(w => w.gem_quality) ?? fit.find(w => !w.gem_quality) : fit.find(w => !w.gem_quality)
         if (!w) continue
-        const shown = vals.map((v, i) => {
+        const handle = (v, i) => {
           let x = v
           for (const h of w.index_handlers[i]) {
             const fn = HANDLERS[h]
@@ -150,8 +157,16 @@ export function wordings (files) {
             x = fn(x instanceof Fixed ? x.v : x)
           }
           return x
-        })
-        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.quality ? '#' : show(shown[i], w.format[i] === '+#'))
+        }
+        const text = (i) => {
+          const sign = w.format[i] === '+#'
+          const a = handle(lo[i], i)
+          const b = handle(hi[i], i)
+          if (String(a) === String(b)) return show(a, sign)
+          const [x, y] = (a instanceof Fixed ? a.v : a) <= (b instanceof Fixed ? b.v : b) ? [a, b] : [b, a]
+          return `${sign && (x instanceof Fixed ? x.v : x) >= 0 ? '+' : ''}(${show(x, false)}-${show(y, false)})`
+        }
+        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.quality ? '#' : text(Number(i)))
         if (line.trim()) out.push(line)
       }
       return out

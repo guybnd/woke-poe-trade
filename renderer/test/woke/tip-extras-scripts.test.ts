@@ -1,78 +1,140 @@
-// The Path of Building readers behind tips/base-extras.json and
-// tips/unique-extras.json, on small samples in Path of Building's format.
+// The game-file reader behind tips/base-extras.json, on small game-table
+// samples, and the Path of Building reader behind tips/unique-extras.json.
 import { describe, expect, it } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
 import { baseExtras } from '../../scripts/build-base-extras.mjs'
 import { parseUnique, uniquesIn } from '../../scripts/build-unique-extras.mjs'
+import * as parser from '../../../scripts/game-data/stat-descriptions.mjs'
+import * as statText from '../../../scripts/game-data/stat-text.mjs'
+import * as modText from '../../../scripts/game-data/mod-text.mjs'
 
-const BASES = `itemBases["Amethyst Ring"] = {
-\tbaseId = "Metadata/Items/Rings/Ring10",
-\ttype = "Ring",
-\timplicit = "+(13-19)% to Chaos Resistance",
-\treq = { level = 30, },
+const { parseStatDescriptions } = parser as any
+const { wordings } = statText as any
+const { modValues } = modText as any
+
+const file = (...entries: string[][]) => parseStatDescriptions(entries.map(e => ['description', ...e, ''].join('\n')).join('\n'))
+// The file order is the order lines show in game: maximum resistance first.
+const TEXT = wordings([file(
+  ['\t1 base_maximum_fire_damage_resistance_%', '\t1', '\t\t# "{0:+d}% to maximum [Resistances|Fire Resistance]"'],
+  ['\t1 base_fire_damage_resistance_%', '\t1', '\t\t# "{0:+d}% to [Resistances|Fire Resistance]"'],
+  ['\t1 base_chaos_damage_resistance_%', '\t1', '\t\t# "{0:+d}% to Chaos Resistance"'],
+  ['\t1 base_additional_physical_damage_reduction_%', '\t1', '\t\t# "{0}% additional Physical Damage Reduction"'],
+  ['\t1 local_display_self_crushed', '\t1', '\t\t# "You are Crushed"'],
+  ['\t1 movement_velocity_+%', '\t1', '\t\t1|# "{0}% increased Movement Speed"'],
+  ['\t1 onslaught_flag', '\t1', '\t\t# "Onslaught"'],
+  ['\t1 max_frenzy_charges', '\t1', '\t\t# "{0:+d} to Maximum Frenzy Charges"'],
+  ['\t1 stun_duration_+%', '\t1', '\t\t1|# "{0}% increased Stun Duration on Enemies"'],
+  ['\t2 attack_minimum_added_physical_damage attack_maximum_added_physical_damage', '\t1', '\t\t# # "Adds {0} to {1} Physical Damage to Attacks"']
+)])
+const TINCTURE = wordings([file(['\t1 chance_to_ignite_%_with_tinctured_weapons', '\t1', '\t\t# "{0}% chance to Ignite with Melee Weapons"'])])
+
+const STATS = ['base_maximum_fire_damage_resistance_%', 'base_fire_damage_resistance_%', 'base_chaos_damage_resistance_%',
+  'base_additional_physical_damage_reduction_%', 'local_display_self_crushed', 'movement_velocity_+%', 'onslaught_flag',
+  'max_frenzy_charges', 'stun_duration_+%', 'attack_minimum_added_physical_damage', 'attack_maximum_added_physical_damage',
+  'chance_to_ignite_%_with_tinctured_weapons']
+const s = (id: string) => STATS.indexOf(id)
+const mod = (Id: string, ...stats: Array<[string, number, number]>) => ({
+  Id, BuffTemplate1: null, ...Object.fromEntries(stats.flatMap(([id, min, max], i) => [[`StatsKey${i + 1}`, s(id)], [`Stat${i + 1}Min`, min], [`Stat${i + 1}Max`, max]]))
+})
+const MODS = [
+  mod('ChaosResist', ['base_chaos_damage_resistance_%', 13, 19]),
+  mod('FireAndLightning', ['base_fire_damage_resistance_%', 12, 16]),
+  mod('FireOnly', ['base_fire_damage_resistance_%', 20, 30]),
+  { ...mod('Crushed', ['local_display_self_crushed', 1, 1], ['base_additional_physical_damage_reduction_%', -15, -15], ['base_chaos_damage_resistance_%', 3, 3]), BuffTemplate1: 0 },
+  mod('Frenzy', ['max_frenzy_charges', 1, 1]),
+  mod('OldStun', ['stun_duration_+%', 25, 35]),
+  mod('NewAdds', ['attack_minimum_added_physical_damage', 7, 9], ['attack_maximum_added_physical_damage', 13, 16]),
+  mod('RoyaleFire', ['base_fire_damage_resistance_%', 40, 50]),
+  mod('Ignite', ['chance_to_ignite_%_with_tinctured_weapons', 25, 25])
+]
+const m = (Id: string) => MODS.findIndex(x => x.Id === Id)
+const CLASSES = [{ Id: 'Ring' }, { Id: 'UtilityFlask' }, { Id: 'Tincture' }, { Id: 'Quiver' }, { Id: 'Helmet' }, { Id: 'Amulet' }, { Id: 'Map' }, { Id: 'Jewel' }]
+const c = (Id: string) => CLASSES.findIndex(x => x.Id === Id)
+const base = (Name: string, Id: string, cls: string, implicits: string[] = [], enchants: string[] = []) =>
+  ({ Name, Id, ItemClassesKey: c(cls), Implicit_ModsKeys: implicits.map(m), TalismanEnchants: enchants.map(m) })
+const BASES = [
+  base('Amethyst Ring', 'Metadata/Items/Rings/Ring10', 'Ring', ['ChaosResist']),
+  base('Two-Stone Ring', 'Metadata/Items/Rings/Ring12', 'Ring', ['FireAndLightning']),
+  base('Two-Stone Ring', 'Metadata/Items/Rings/Ring13', 'Ring', ['FireOnly']),
+  base('Two-Stone Ring', 'Metadata/Items/Rings/Ring14', 'Ring', ['FireOnly']),
+  base('Ruby Flask', 'Metadata/Items/Flasks/FlaskUtility2', 'UtilityFlask'),
+  base('Silver Flask', 'Metadata/Items/Flasks/FlaskUtility14', 'UtilityFlask'),
+  base('Ashbark Tincture', 'Metadata/Items/Tinctures/TinctureIgnite', 'Tincture'),
+  base('Ashbark Tincture', 'Metadata/Items/Tinctures/Tincture4', 'Tincture', ['Ignite']),
+  base('Blunt Arrow Quiver', 'Metadata/Items/Quivers/Quiver4', 'Quiver', ['OldStun']),
+  base('Blunt Arrow Quiver', 'Metadata/Items/Quivers/QuiverNew4', 'Quiver', ['NewAdds']),
+  base('Cured Quiver', 'Metadata/Items/Quivers/Quiver1', 'Quiver', ['OldStun']),
+  base('Amethyst Ring', 'Metadata/Items/Rings/RingRoyale5', 'Ring', ['RoyaleFire']),
+  base('Atonement Mask', 'Metadata/Items/Armours/Helmets/HelmetDexInt11', 'Helmet', ['Crushed']),
+  base('Cobra Talisman', 'Metadata/Items/Amulets/Talismans/TalismanSnake', 'Amulet', [], ['Frenzy']),
+  base('Pit of the Chimera Map', 'Metadata/Items/Maps/MapGuardianChimera', 'Map', ['ChaosResist']),
+  base('Crimson Jewel', 'Metadata/Items/Jewels/JewelStr', 'Jewel')
+]
+const b = (Name: string, Id: string) => BASES.findIndex(x => x.Name === Name && x.Id.endsWith(Id))
+const TABLES = {
+  bases: BASES,
+  classes: CLASSES,
+  mods: MODS,
+  stats: STATS.map(Id => ({ Id })),
+  flasks: [
+    { BaseItemTypesKey: b('Ruby Flask', 'FlaskUtility2'), LifePerUse: 0, ManaPerUse: 0, RecoveryTime: 80, BuffDefinitionsKey: 0, BuffStatValues: [40, 5] },
+    { BaseItemTypesKey: b('Silver Flask', 'FlaskUtility14'), LifePerUse: 0, ManaPerUse: 0, RecoveryTime: 60, BuffDefinitionsKey: 1, BuffStatValues: [] }
+  ],
+  charges: [
+    { BaseItemTypesKey: 'Metadata/Items/Flasks/FlaskUtility2', MaxCharges: 50, PerCharge: 20 },
+    { BaseItemTypesKey: 'Metadata/Items/Flasks/FlaskUtility14', MaxCharges: 60, PerCharge: 40 }
+  ],
+  buffs: [
+    { StatsKeys: [s('base_fire_damage_resistance_%'), s('base_maximum_fire_damage_resistance_%')], GrantedFlags: [] },
+    { StatsKeys: [], GrantedFlags: [s('onslaught_flag')] }
+  ],
+  tinctures: [{ BaseItem: b('Ashbark Tincture', 'Tincture4'), DebuffInterval: 600, Cooldown: 7000 }],
+  templates: [{ StatsKey: [s('base_additional_physical_damage_reduction_%')] }]
 }
-itemBases["Large Hybrid Flask"] = {
-\ttype = "Flask",
-\tflask = { life = 510, mana = 140, duration = 5, chargesUsed = 20, chargesMax = 40, },
-\treq = { level = 30, },
-}
-itemBases["Quicksilver Flask"] = {
-\ttype = "Flask",
-\tflask = { duration = 6, chargesUsed = 30, chargesMax = 60, buff = { "40% increased Movement Speed" }, },
-}
-itemBases["Ashbark Tincture"] = {
-\timplicit = "25% chance to Ignite with Melee Weapons\\n(60-90)% increased Damage with Ignite from Melee Weapons",
-\ttincture = { manaBurn = 0.6, cooldown = 7 },
-}
-itemBases["Plain Jewel"] = {
-\ttype = "Jewel",
-}
-itemBases["Blunt Arrow Quiver"] = {
-\thidden = true,
-\timplicit = "(25-35)% increased Stun Duration on Enemies",
-}
-itemBases["Blunt Arrow Quiver"] = {
-\timplicit = "Adds (7-9) to (13-16) Physical Damage to Attacks",
-}
-itemBases["Two-Stone Ring"] = {
-\timplicit = "+(12-16)% to Fire and Lightning Resistances",
-}
-itemBases["Two-Stone Ring"] = {
-\timplicit = "+(12-16)% to Cold and Lightning Resistances",
-}
-itemBases["Two-Toned Boots (Armour/Evasion)"] = {
-\timplicit = "+(16-20)% to Fire and Cold Resistances",
-}
-itemBases["Two-Toned Boots (Evasion/Energy Shield)"] = {
-\timplicit = "+(16-20)% to Cold and Lightning Resistances",
-}
-itemBases["Cobra Talisman"] = {
-\tenchant = "+1 to Maximum Frenzy Charges",
-}`
 
 describe('base extras', () => {
-  const out = baseExtras(BASES)
-  it('reads an implicit, split into lines', () => {
-    expect(out['Amethyst Ring'].im).toEqual(['+(13-19)% to Chaos Resistance'])
-    expect(out['Ashbark Tincture'].im).toHaveLength(2)
+  const out = baseExtras(TABLES, TEXT, TINCTURE, modValues)
+  it('words an implicit with its roll range', () => {
+    expect(out['Amethyst Ring']).toEqual({ im: ['+(13-19)% to Chaos Resistance'] })
   })
-  it('reads a flask and a tincture', () => {
-    expect(out['Large Hybrid Flask'].fl).toEqual({ l: 510, m: 140, d: 5, u: 20, x: 40 })
-    expect(out['Quicksilver Flask'].fl).toEqual({ d: 6, u: 30, x: 60, b: ['40% increased Movement Speed'] })
-    expect(out['Ashbark Tincture'].tc).toEqual({ mb: 0.6, cd: 7 })
+  it("reads a flask's recovery, charges and buff, its lines in the game's order", () => {
+    expect(out['Ruby Flask'].fl).toEqual({ d: 8, u: 20, x: 50, b: ['+5% to maximum Fire Resistance', '+40% to Fire Resistance'] })
+    expect(out['Silver Flask'].fl).toEqual({ d: 6, u: 40, x: 60, b: ['Onslaught'] })
   })
-  it('leaves out a base with nothing to add', () => {
-    expect(out['Plain Jewel']).toBeUndefined()
+  it("reads a tincture from its own description file, skipping the base's unused copy", () => {
+    expect(out['Ashbark Tincture']).toEqual({ im: ['25% chance to Ignite with Melee Weapons'], tc: { mb: 0.6, cd: 7 } })
   })
-  it('skips a hidden legacy copy of a name', () => {
-    expect(out['Blunt Arrow Quiver'].im).toEqual(['Adds (7-9) to (13-16) Physical Damage to Attacks'])
+  it('skips Battle Royale copies and the old quiver a reworked one replaced', () => {
+    expect(out['Blunt Arrow Quiver']).toEqual({ im: ['Adds (7-9) to (13-16) Physical Damage to Attacks'] })
+    expect(out['Cured Quiver']).toEqual({ im: ['(25-35)% increased Stun Duration on Enemies'] })
+  })
+  it("leaves out the stats of a buff the mod applies (Crushed's own Physical Damage Reduction)", () => {
+    expect(out['Atonement Mask'].im).toEqual(['+3% to Chaos Resistance', 'You are Crushed'])
   })
   // Base ranks' tooltips (Guy, 2026-12-01): every base shows its implicits.
-  it('lists each implicit of a name several bases share', () => {
-    expect(out['Two-Stone Ring']).toEqual({ iv: [['+(12-16)% to Fire and Lightning Resistances'], ['+(12-16)% to Cold and Lightning Resistances']] })
-    expect(out['Two-Toned Boots'].iv).toEqual([['+(16-20)% to Fire and Cold Resistances'], ['+(16-20)% to Cold and Lightning Resistances']])
+  it('lists each implicit of a name several bases share, once each', () => {
+    expect(out['Two-Stone Ring']).toEqual({ iv: [['+(12-16)% to Fire Resistance'], ['+(20-30)% to Fire Resistance']] })
   })
   it("reads a talisman's enchant", () => {
     expect(out['Cobra Talisman']).toEqual({ en: ['+1 to Maximum Frenzy Charges'] })
+  })
+  it('covers gear classes only, and leaves out a base with nothing to add', () => {
+    expect(out['Pit of the Chimera Map']).toBeUndefined()
+    expect(out['Crimson Jewel']).toBeUndefined()
+  })
+})
+
+describe('base extras data', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/data/tips/base-extras.json'), 'utf8'))
+  it('has the game-file implicits, flasks and tinctures', () => {
+    expect(data['Amethyst Ring'].im).toEqual(['+(13-19)% to Chaos Resistance'])
+    expect(data['Quicksilver Flask'].fl).toEqual({ d: 6, u: 30, x: 60, b: ['40% increased Movement Speed'] })
+    expect(data['Divine Life Flask'].fl).toEqual({ l: 2400, d: 3.5, u: 15, x: 45 })
+    expect(data['Prismatic Tincture'].tc).toEqual({ mb: 0.7, cd: 8 })
+    expect(data['Atonement Mask'].im).toEqual(['+3% to maximum Chaos Resistance', 'You are Crushed'])
+    expect(data['Two-Stone Ring'].iv).toHaveLength(3)
+    expect(Object.keys(data).length).toBeGreaterThan(600)
   })
 })
 

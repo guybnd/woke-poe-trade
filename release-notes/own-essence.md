@@ -1,0 +1,1 @@
+- Essence tooltips and base item implicits, flask effects and tincture details are now read from Path of Exile's own game files (3.30). Essence of Desolation now has its tooltip.

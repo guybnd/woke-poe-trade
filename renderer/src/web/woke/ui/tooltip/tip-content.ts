@@ -53,8 +53,8 @@ export interface TipBase {
   d?: number
   i?: number
 }
-// What a base gives before any mods (scripts/build-base-extras.mjs, from Path
-// of Building): im, its implicit lines; fl, a flask's life and mana recovered,
+// What a base gives before any mods (scripts/build-base-extras.mjs, from the
+// game's own files): im, its implicit lines; fl, a flask's life and mana recovered,
 // duration in seconds, charges used per use and most charges, and a utility
 // flask's effect lines; tc, a tincture's mana burn interval and cooldown.
 export interface TipBaseExtra {

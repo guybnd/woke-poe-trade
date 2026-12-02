@@ -1,6 +1,6 @@
 // An essence's tooltip: the mod it forces on each slot (Guy's pick I6 in the
 // tooltip audit, 2026-11-25), from tips/essences.json (scripts/
-// build-essence-data.mjs, Path of Building's data). Pure.
+// build-essence-data.mjs, from the game's own files). Pure.
 import type { TipLine, TipPart } from './tip-content'
 
 const part = (text: string, tone: TipPart['tone']): TipPart => ({ text, tone })
