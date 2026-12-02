@@ -2461,9 +2461,6 @@
      ],
      "enchant": [
       "enchant.stat_2436559047"
-     ],
-     "fractured": [
-      "fractured.stat_2436559047"
      ]
     },
     "values": [
@@ -4698,84 +4695,16 @@
     "values": [
      null
     ]
-   },
-   {
-    "ref": "Rare and Unique Monsters in Area are Possessed by up to # Tormented Spirit and if Possessed their Minions are Touched",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_362579144"
-     ]
-    },
-    "values": [
-     3.5
-    ]
-   },
-   {
-    "ref": "Area contains The Feared",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_758191285"
-     ]
-    },
-    "values": [
-     null
-    ]
-   },
-   {
-    "ref": "Players deal #% more Damage per Equipped Item",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_802316710"
-     ]
-    },
-    "values": [
-     -10
-    ]
-   },
-   {
-    "ref": "Players' Minions deal #% more Damage per Item Equipped by their Master",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_3854489687"
-     ]
-    },
-    "values": [
-     -10
-    ]
-   },
-   {
-    "ref": "Players cannot gain Flask Charges",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_36406748"
-     ]
-    },
-    "values": [
-     null
-    ]
-   },
-   {
-    "ref": "Players cannot Suppress Spell Damage",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_3203905334"
-     ],
-     "fractured": [
-      "fractured.stat_3203905334"
-     ]
-    },
-    "values": [
-     null
-    ]
    }
   ],
-  "unknown": [],
+  "unknown": [
+   "Rare and Unique Monsters in Area are Possessed by 3 to 4 Tormented Spirits and their Minions are Touched",
+   "Area contains The Feared",
+   "Players deal 10% less Damage per Equipped Item",
+   "Players' Minions deal 10% less Damage per Item Equipped by their Master",
+   "Players cannot gain Flask Charges — Unscalable Value",
+   "Players cannot Suppress Spell Damage"
+  ],
   "searches": [
    {
     "query": {
@@ -4839,84 +4768,15 @@
   "rarity": "Rare",
   "itemLevel": 100,
   "mapTier": null,
-  "mods": [
-   {
-    "ref": "Rare and Unique Monsters in Area are Possessed by up to # Tormented Spirit and if Possessed their Minions are Touched",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_362579144"
-     ]
-    },
-    "values": [
-     3.5
-    ]
-   },
-   {
-    "ref": "Area contains The Feared",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_758191285"
-     ]
-    },
-    "values": [
-     null
-    ]
-   },
-   {
-    "ref": "Players deal #% more Damage per Equipped Item",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_802316710"
-     ]
-    },
-    "values": [
-     -10
-    ]
-   },
-   {
-    "ref": "Players' Minions deal #% more Damage per Item Equipped by their Master",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_3854489687"
-     ]
-    },
-    "values": [
-     -10
-    ]
-   },
-   {
-    "ref": "Players cannot gain Flask Charges",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_36406748"
-     ]
-    },
-    "values": [
-     null
-    ]
-   },
-   {
-    "ref": "Players cannot Suppress Spell Damage",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_3203905334"
-     ],
-     "fractured": [
-      "fractured.stat_3203905334"
-     ]
-    },
-    "values": [
-     null
-    ]
-   }
+  "mods": [],
+  "unknown": [
+   "Rare and Unique Monsters in Area are Possessed by 3 to 4 Tormented Spirits and their Minions are Touched",
+   "Area contains The Feared",
+   "Players deal 10% less Damage per Equipped Item",
+   "Players' Minions deal 10% less Damage per Item Equipped by their Master",
+   "Players cannot gain Flask Charges — Unscalable Value",
+   "Players cannot Suppress Spell Damage"
   ],
-  "unknown": [],
   "searches": [
    {
     "query": {

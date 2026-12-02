@@ -39,6 +39,12 @@ const hashOf = id => { const n = id.split('|')[0].split('_').pop(); return /^\d+
 export const KEPT_KINDS = new Set(['explicit', 'implicit', 'fractured', 'enchant', 'crafted', 'imbued', 'veiled'])
 const keptIds = (trade) => Object.entries(trade?.ids ?? {}).filter(([k]) => KEPT_KINDS.has(k))
 
+// Map mods the game reworded: the old wording no longer rolls (the trade site
+// still lists it for old maps), and Map mods moves a rating on it to the new
+// one. Kept out so they stay gone. Same list as REWORDED in
+// src/web/woke/map-mods/rules.ts (map-verdicts.test.ts fails otherwise).
+const RETIRED = new Set(['Monsters reflect #% of Physical Damage', 'Monsters reflect #% of Elemental Damage'])
+
 // A wording a new line could be read by: words, not a bare "#".
 const readable = (m) => /[A-Za-z]{3}/.test(m.string)
 
@@ -60,11 +66,23 @@ export function withFullChance (matchers) {
  * @param files { [name]: stat_translations entries } (scripts/game-data/stat-descriptions.mjs)
  * @param tradeStats [[id, text]] in the site's order
  */
-export function freshStats (files, tradeStats) {
+// Stats only map-side mods use (areas, the atlas, the map device, charts),
+// never an item's or jewel's: map mods. RePoE-shaped mods (game-sources.mjs).
+export function areaOnlyStats (mods) {
+  const AREA = new Set(['area', 'atlas', 'map_device', 'delve_area', 'heist_area', 'deepwater_chart', 'deepwater_border', 'map_relic'])
+  const area = new Set(); const other = new Set()
+  for (const m of Object.values(mods)) for (const st of m.stats ?? []) (AREA.has(m.domain) ? area : other).add(st.id)
+  return new Set([...area].filter(id => !other.has(id)))
+}
+
+export function freshStats (files, tradeStats, areaStats = new Set()) {
   const list = Object.keys(files).sort().map(n => [n, files[n]])
   const advanced = {}
   for (const e of files.advanced_mod_stat_descriptions ?? []) advanced[e.ids[0]] = describe(e).matchers
-  return buildStats(tradeStats, descriptions(list), { advanced, modTypes: POE1_KINDS, areaStatIds: new Set(), factions: [], grantedSkills: [] })
+  // Stats of the map stat file are map mods (fromAreaMods): refreshStats
+  // leaves those to the hand-kept lines.
+  const areaStatIds = new Set([...areaStats, ...(files.map_stat_descriptions ?? []).flatMap(e => e.ids)])
+  return buildStats(tradeStats, descriptions(list), { advanced, modTypes: POE1_KINDS, areaStatIds, factions: [], grantedSkills: [] })
 }
 
 /**
@@ -75,21 +93,32 @@ export function freshStats (files, tradeStats) {
  */
 export function refreshStats (prev, fresh, tradeStats) {
   const lines = prev.map(l => structuredClone(l))
-  const report = { newIds: 0, newLines: 0, newWordings: 0, newOptions: 0, sameWordsOtherStat: 0, unplacedOptions: [] }
+  const report = { newIds: 0, newLines: 0, newWordings: 0, newOptions: 0, sameWordsOtherStat: 0, mapModsLeft: 0, unplacedOptions: [] }
   const byId = new Map()
   const byHash = new Map()
   // Wordings by how the reader sees them: a "+" before a number is part of
   // the number, and case is folded, so "+#% Chance to Block" and "#% chance
   // to Block" are one wording and never two lines.
-  const wkey = (s) => s.replace(/\+#/g, '#').toLowerCase()
+  // Numbers count as "#" too: the reader tries a copy's line with its numbers
+  // first, so a new "Projectiles Pierce 2 additional Targets" would take
+  // every quiver's "Pierce # additional Targets" with a 2.
+  const wkey = (s) => s.replace(/[+-]?\d+(\.\d+)?/g, '#').replace(/[+-]#/g, '#').toLowerCase()
   const byWording = new Map()
+  const byRef = new Set()
+  // A wording's numbers; a line takes a new wording only with as many as its
+  // own ("25% chance to gain Unholy Might on Block for 3 seconds" is another
+  // stat's words, not "Gain Unholy Might on Block for # seconds").
+  const holes = (s) => (s.match(/#/g) ?? []).length
   // A group line ({ resolve, stats: [...] }: one wording, two stats the
   // reader picks between) is indexed by its stats.
   const index = (line) => { for (const l of line.stats ?? [line]) indexStat(l) }
   const indexStat = (l) => {
+    byRef.add(l.ref)
     for (const ids of Object.values(l.trade?.ids ?? {})) for (const id of ids) {
       byId.set(id, l)
-      const h = hashOf(id)
+      // An option's line ("Allocates Acrimony": stat_2954116742|25970) is one
+      // value of its stat, never the stat's line.
+      const h = id.includes('|') ? null : hashOf(id)
       if (h != null && !byHash.has(h)) byHash.set(h, l)
     }
     for (const m of l.matchers ?? []) {
@@ -112,37 +141,67 @@ export function refreshStats (prev, fresh, tradeStats) {
 
   for (const f of fresh) {
     const ids = keptIds(f.trade)
-    if (!ids.length) continue
+    // Option stats (one trade id per value) are the options pass's, below.
+    if (!ids.length || f.trade.option) continue
     const freshMatchers = withFullChance(f.matchers ?? [])
     let target = null
     for (const [, list] of ids) for (const id of list) target ??= byId.get(id)
     for (const [, list] of ids) for (const id of list) { const h = hashOf(id); if (h != null) target ??= byHash.get(h) }
     if (!target) {
+      // Map mods are hand-kept: Map mods' searches, ratings and the price
+      // check's map search are built from those lines, and a new one changes
+      // what an old map searches by (Valdo's maps). Map-side words count too:
+      // a unique map's mods (Valdo's) are item mods in the game's tables.
+      if (f.fromAreaMods || /^(Players|Monsters|Rare Monsters|Unique Monsters|Area|Map|Your Maps)\b/.test(f.ref)) { report.mapModsLeft++; continue }
       // A stat no line has yet: a new line, unless every wording is read elsewhere.
-      const matchers = freshMatchers.filter(m => !byWording.has(wkey(m.string)))
-      if (!matchers.length || !matchers.some(readable)) continue
-      const line = { ref: f.ref, ...(f.dp ? { dp: f.dp } : {}), better: f.better ?? 1, matchers, trade: { ids: Object.fromEntries(ids) } }
+      // Not: wordings with another count of numbers than the stat's own
+      // ("#% chance for Flasks to gain # Charges" is a second stat's words);
+      // a copy's property lines ("Monster Level: #" would make the map's
+      // header a mod); a percentage beside a plain number ("#% chance to
+      // inflict Withered for # seconds"), until the trade site is checked for
+      // which one it searches by (trigger-mod-rolls.test.ts).
+      const matchers = freshMatchers.filter(m => !byWording.has(wkey(m.string)) && !RETIRED.has(m.string) &&
+        ('value' in m ? holes(m.string) === 0 : holes(m.string) === holes(f.ref)) &&
+        !/^[^:\n]+: [+-]?#/.test(m.string))
+      const mixed = (s) => { const pct = s.split('#').slice(1).map(x => x[0] === '%'); return pct.length === 2 && pct[0] !== pct[1] }
+      if (!matchers.length || !matchers.some(readable) || byRef.has(f.ref) || matchers.some(m => mixed(m.string))) continue
+      // A flag ("Players cannot Regenerate Life") has no number to compare:
+      // better 0, as the file's own flags (unique variants and Logbook area
+      // mods are told apart by it).
+      const better = holes(f.ref) ? (f.better ?? 1) : 0
+      const line = { ref: f.ref, ...(f.dp ? { dp: f.dp } : {}), better, matchers, trade: { ids: Object.fromEntries(ids) } }
       lines.push(line)
       index(line)
       report.newLines++
       continue
     }
+    // Map mod lines (fromAreaMods) stay as they are: Map mods builds its map
+    // searches from their wordings, and the price check its map searches.
+    if (target.fromAreaMods) continue
     // Only ids of a stat the line already searches by (a new kind: "fractured."
     // beside "explicit."). Another stat with the same words ("Monsters Poison
     // on Hit" is two stats on the trade site) would widen the line's search.
-    const own = new Set(Object.values(target.trade?.ids ?? {}).flat().map(hashOf))
+    const own = new Set(Object.values(target.trade?.ids ?? {}).flat().map(hashOf).filter(h => h != null))
+    let otherStat = false
     for (const [kind, list] of ids) {
       for (const id of list) {
         if (byId.has(id)) continue
-        if (!own.has(hashOf(id))) { report.sameWordsOtherStat++; continue }
+        const h = hashOf(id)
+        if (h == null || !own.has(h)) { report.sameWordsOtherStat++; otherStat = true; continue }
         target.trade ??= { ids: {} }
         ;(target.trade.ids[kind] ??= []).push(id)
         byId.set(id, target)
         report.newIds++
       }
     }
+    // Wordings only from a stat that is wholly this line's (a fresh line built
+    // from two stats' words carries the other's wordings too), with the
+    // line's count of numbers, or none with a set value.
+    if (otherStat) continue
+    const want = holes(target.ref)
     for (const m of freshMatchers) {
       if (byWording.has(wkey(m.string))) continue
+      if ('value' in m ? holes(m.string) !== 0 : holes(m.string) !== want) continue
       target.matchers.push(m)
       claim(m.string, target)
       report.newWordings++
@@ -188,13 +247,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const game = await openGame('poe1', steam ? { steam } : {})
   const files = {}
   for (const n of POE1_STAT_FILES) files[n] = parseStatDescriptions(await game.text(`Metadata/StatDescriptions/${n}.csd`))
+  const { gameSources } = await import('../../scripts/game-data/game-sources.mjs')
+  const { mods } = await gameSources(game)
   const tradeFile = opt('--trade')
   const trade = tradeFile
     ? JSON.parse(readFileSync(tradeFile, 'utf8'))
     : await (await fetch('https://www.pathofexile.com/api/trade/data/stats', { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })).json()
   const tradeStats = trade.result.flatMap(g => g.entries.map(e => [e.id, e.text]))
   const prev = readFileSync(OUT, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
-  const { lines, report } = refreshStats(prev, freshStats(files, tradeStats), tradeStats)
+  const { lines, report } = refreshStats(prev, freshStats(files, tradeStats, areaOnlyStats(mods)), tradeStats)
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   console.log(`patch ${game.version}: ${prev.length} -> ${lines.length} lines`, report)
 }

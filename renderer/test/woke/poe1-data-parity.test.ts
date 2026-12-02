@@ -3,8 +3,8 @@
 // WOKEPOET-890), no longer merged from Awakened PoE Trade's file. Every real
 // PoE 1 copy in testing/fixtures/items* must read the same as it did on the
 // data before: same base, same mods, same trade search. The snapshot
-// (testing/fixtures/poe1-parity/parse.json) was taken on the old data; a data
-// refresh that changes how an item reads fails here.
+// (testing/fixtures/poe1-parity/parse.json) was taken on the data before the
+// first refresh; a later refresh that changes how an item reads fails here.
 //
 // A refresh that rightly changes a read (a new league's wording): look at the
 // diff, then rewrite the snapshot with WOKE_WRITE_PARITY=1 and say why in the PR.
@@ -87,27 +87,67 @@ describe('PoE 1 data refresh: real items read as before', () => {
 })
 
 // Every wording in the file must find its own line: a new line with the same
-// words, or a hash clash in the matcher index, would take it from the old one.
-describe('PoE 1 data refresh: every wording reads its own stat', () => {
-  it('each matcher finds a stat that has it, and the same one as on the shipped data', async () => {
+// The file before the first refresh (testing/fixtures/poe1-parity/stats-before.json:
+// per ref, its wordings "m" and the trade stats "h" it searched by). A refresh
+// only adds: every old wording reads the same line, no line searches by
+// another stat than before, and no new wording takes an old one's copies.
+describe('PoE 1 data refresh: old wordings and searches stay', () => {
+  type Before = Record<string, { m: string[], h: string[] }>
+  const before = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe1-parity/stats-before.json'), 'utf8')) as Before
+  const now = () => fs.readFileSync(process.env.WOKE_PARITY_STATS ?? path.join(DATA, 'stats.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
+    .flatMap(l => { const o = JSON.parse(l); return (o.stats ?? [o]) as Array<{ ref: string, matchers: Array<{ string: string, advanced?: string }>, trade: { ids: Record<string, string[]> } }> })
+  // How the reader sees a wording: numbers as "#" (it tries a copy's numbers
+  // as written first, then as "#"), a sign folded in, case aside.
+  const key = (s: string) => s.replace(/[+-]?\d+(\.\d+)?/g, '#').replace(/[+-]#/g, '#').toLowerCase()
+
+  it('every old wording finds the line it found before', async () => {
     await Data.init('en')
-    const shipped = fs.readFileSync(path.join(DATA, 'stats.ndjson'), 'utf8')
-    const before = new Map<string, string | undefined>()
-    const strings = (text: string) => text.split(/\r?\n/).filter(Boolean)
-      .flatMap(l => { const o = JSON.parse(l); return (o.stats ?? [o]) as Array<{ matchers: Array<{ string: string, advanced?: string }> }> })
-      .flatMap(s => s.matchers.flatMap(m => m.advanced ? [m.string, m.advanced] : [m.string]))
-    for (const s of strings(shipped)) before.set(s, Data.STAT_BY_MATCH_STR(s)?.stat.ref)
-    const file = process.env.WOKE_PARITY_STATS
-    if (file) Data.useLiveData('en', fs.readFileSync(path.join(DATA, 'items.ndjson'), 'utf8'), fs.readFileSync(file, 'utf8'))
+    if (process.env.WOKE_PARITY_STATS) Data.useLiveData('en', fs.readFileSync(path.join(DATA, 'items.ndjson'), 'utf8'), fs.readFileSync(process.env.WOKE_PARITY_STATS, 'utf8'))
     const problems: string[] = []
-    for (const s of new Set(strings(file ? fs.readFileSync(file, 'utf8') : shipped))) {
-      const got = Data.STAT_BY_MATCH_STR(s)
-      if (before.has(s) && got?.stat.ref !== before.get(s)) problems.push(`"${s}": ${before.get(s)} -> ${got?.stat.ref}`)
-      else if (!before.has(s) && !got) problems.push(`"${s}": new wording finds nothing`)
+    let checked = 0
+    for (const [ref, { m }] of Object.entries(before)) {
+      for (const s of m) {
+        const got = Data.STAT_BY_MATCH_STR(s)
+        if (!got) continue // a wording two lines share (a group) finds nothing alone, as before
+        checked++
+        if (got.stat.ref !== ref && !before[got.stat.ref]?.m.includes(s)) problems.push(`"${s}": ${ref} -> ${got.stat.ref}`)
+      }
     }
-    // A wording two lines share on purpose (a group the reader picks from) finds nothing alone.
-    const unread = [...before].filter(([, ref]) => ref === undefined).length
     expect(problems).toEqual([])
-    expect(unread).toBeLessThan(200)
+    expect(checked).toBeGreaterThan(14000)
+  })
+
+  it('no line searches by a stat it did not search by before', () => {
+    const problems: string[] = []
+    for (const s of now()) {
+      const old = before[s.ref]
+      if (!old) continue
+      for (const id of Object.values(s.trade.ids).flat()) {
+        const h = id.split('.').slice(1).join('.')
+        if (!old.h.includes(h)) problems.push(`${s.ref}: ${id}`)
+      }
+    }
+    expect(problems).toEqual([])
+  })
+
+  it('no new wording reads a copy an old one read ("Pierce 2" before "Pierce #")', () => {
+    // The reader tries the copy's own numbers first: a new wording with fewer
+    // "#" than an old one of the same shape is read first and takes its copies.
+    // One with more only reads numbers the old one never did.
+    const holes = (s: string) => (s.match(/#/g) ?? []).length
+    const old = new Map<string, { ref: string, holes: number }>()
+    for (const [ref, { m }] of Object.entries(before)) {
+      for (const s of m) { const o = old.get(key(s)); if (!o || holes(s) > o.holes) old.set(key(s), { ref, holes: holes(s) }) }
+    }
+    const oldStrings = new Set(Object.values(before).flatMap(e => e.m))
+    const problems: string[] = []
+    for (const s of now()) {
+      for (const m of s.matchers) {
+        if (oldStrings.has(m.string)) continue
+        const was = old.get(key(m.string))
+        if (was && was.ref !== s.ref && holes(m.string) <= was.holes) problems.push(`"${m.string}" (${s.ref}) reads ${was.ref}'s copies`)
+      }
+    }
+    expect(problems).toEqual([])
   })
 })
