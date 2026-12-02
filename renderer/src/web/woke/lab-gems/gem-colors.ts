@@ -1,31 +1,6 @@
-// Transfigured gems by colour, from GemCheck (https://github.com/Lebedevsd/GemCheck,
-// data/gem_colors_transfigured.json). Used under the MIT licence below.
-// Added by hand (not in GemCheck), colours from poedb: Chain Hook of Angling,
-// Divine Blast of Radiance, Holy Hammers of Spirals, Holy Sweep of Hammerfalls,
-// Reap of Butchery (red) and Frost Wall of Encroachment (blue). The "of
-// Trarthus" gems aren't in the Lab's font.
-//
-// MIT License
-//
-// Copyright (c) 2026 GemCheck Contributors
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
+// Transfigured gems by colour, built from RePoE's gems.json (the game files)
+// by scripts/build-gem-colors.mjs: don't edit by hand, run npm run gem-colors.
+// The "of Trarthus" gems aren't offered by the Divine Font, so they're left out.
 
 export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
   r: [
@@ -80,8 +55,6 @@ export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
     'Blade Blast of Dagger Detonation',
     'Blade Blast of Unloading',
     'Blade Flurry of Incision',
-    'Blade Trap of Greatswords',
-    'Blade Trap of Laceration',
     'Blade Vortex of the Scythe',
     'Bladefall of Impaling',
     'Bladefall of Volleys',
@@ -138,8 +111,8 @@ export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
     'Storm Rain of the Fence',
     'Summon Ice Golem of Hordes',
     'Summon Ice Golem of Shattering',
-    'Tornado Shot of Cloudburst',
     'Tornado of Elemental Turbulence',
+    'Tornado Shot of Cloudburst',
     'Toxic Rain of Sporeburst',
     'Toxic Rain of Withering',
     'Viper Strike of the Mamba',
@@ -171,6 +144,7 @@ export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
     'Essence Drain of Wickedness',
     'Eye of Winter of Finality',
     'Eye of Winter of Transience',
+    'Fireball of Radiation',
     'Firestorm of Meteors',
     'Firestorm of Pelting',
     'Flame Dash of Return',
@@ -218,15 +192,15 @@ export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
     'Siphoning Trap of Pain',
     'Soulrend of Reaping',
     'Soulrend of the Spiral',
-    'Spark of Unpredictability',
     'Spark of the Nova',
+    'Spark of Unpredictability',
     'Storm Brand of Indecision',
     'Storm Burst of Repulsion',
     'Stormbind of Teleportation',
     'Summon Carrion Golem of Hordes',
     'Summon Carrion Golem of Scavenging',
     'Summon Chaos Golem of Hordes',
-    'Summon Chaos Golem of the Maelstr\u00f6m',
+    'Summon Chaos Golem of the Maelström',
     'Summon Holy Relic of Conviction',
     'Summon Lightning Golem of Hordes',
     'Summon Raging Spirit of Enormity',
