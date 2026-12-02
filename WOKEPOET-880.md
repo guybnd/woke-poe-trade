@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-880
 title: Replace other PoE tools' data with our own builds
-status: In Progress
+status: Done
 priority: None
 effort: L
 assignee: unassigned
@@ -16,12 +16,18 @@ history:
     date: '2026-12-02T05:12:00.715Z'
     comment: Created ticket.
     id: a-2026-12-02t05-12-00-715z
+  - type: status_change
+    from: In Progress
+    to: Done
+    user: Agent
+    date: '2026-12-02T09:04:43.618Z'
 subtasks:
   - WOKEPOET-881
   - WOKEPOET-882
   - WOKEPOET-883
   - WOKEPOET-884
   - WOKEPOET-885
+needsAction: null
 ---
 Guy (2026-12-02): "lets ticket all this and start doing it with robust testing to ensure we make it through the other side cleanly".
 
