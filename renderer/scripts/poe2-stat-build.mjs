@@ -61,6 +61,8 @@ const H = {
   BLEED_WHEN_YOU_ARE_HIT_BY_ATTACK: 2155467472,
   DAMAGE_TAKEN_WHEN_NOT_HIT_RECENTLY: 67637087,
   IGNITE_EFFECT_ON_YOU: 1269971728,
+  VIVISECTION_DAMAGE: 1274947822,
+  LEGACY_OF: 264262054,
   RITUAL_TABLET_REROLL_COST: 2282052746,
   RECOVERY_APPLIED_INSTANTLY: 2503377690,
   FEWER_ENEMIES_SURROUNDED: 2267564181,
@@ -110,7 +112,8 @@ export const BETTER = new Map([
 ])
 // The trade site lists these by the wording where a positive number is better
 // ("#% reduced Charm Charges Used"), the opposite of the game's own.
-const TRADE_INVERTED = new Set([H.FLASK_CHARGES_USED, H.CHARM_CHARGES_USED, H.IGNITE_EFFECT_ON_YOU])
+// "#% less Damage" (Vivisection) is searched by its "less" number too, as the data had it.
+const TRADE_INVERTED = new Set([H.FLASK_CHARGES_USED, H.CHARM_CHARGES_USED, H.IGNITE_EFFECT_ON_YOU, H.VIVISECTION_DAMAGE])
 const ALWAYS_POSITIVE = new Set([
   H.MONSTER_EFFECTIVENESS, H.LIFE_REGENERATION_PERCENT, H.DAMAGE_AS_LIFE_RECOUP_DURING_EFFECT,
   H.DAMAGE_AS_MANA_RECOUP, H.DAMAGE_AS_LIFE_RECOUP, H.ABYSSAL_WASTING_TO_COLD_RES,
@@ -312,6 +315,8 @@ export function buildStats (tradeStats, descs, opts = {}) {
   for (const s of stats) {
     if (opts.areaStatIds?.has(s.id)) s.fromAreaMods = true
     if (s.hash?.length && TRADE_INVERTED.has(s.hash[0])) s.trade.inverted = true
+    // Legacy of #: an option that counts (the data had it; nothing reads it yet).
+    if (s.trade.option && s.hash?.[0] === H.LEGACY_OF) s.trade.count = true
   }
 
   // No description: the trade text is the wording (a pseudo's with a trailing space).

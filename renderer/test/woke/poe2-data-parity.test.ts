@@ -21,6 +21,7 @@ vi.mock('@/web/Config', () => ({
 
 /* eslint-disable import-x/first */
 import { useGameReader } from '@/parser/Parser'
+import { Poe2ModTiers, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
 import { POE2_READER } from '@/parser/poe2/steps'
 import type { ParsedItem } from '@/parser'
 import { createPresets } from '@/web/price-check/filters/create-presets'
@@ -30,6 +31,8 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
 
 const SNAPSHOT = path.join(FIXTURES, 'poe2-parity/parse.json')
+const KINDS = path.join(FIXTURES, 'poe2-parity/kinds.json')
+const DATA = path.join(__dirname, '../../public/data/poe2')
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
 // The reader can't read this old Delirium tablet (poe2-reader.test.ts).
 const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
@@ -77,5 +80,22 @@ describe('PoE 2 data rebuild: real items read as before', () => {
     const before = JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')) as Record<string, unknown>
     expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort())
     for (const f of Object.keys(before)) expect(now[f], f).toEqual(before[f])
+  })
+})
+
+// The mod tier tables pick a base's page by its tags (mod-tiers.ts kindOf), so
+// every base must land on the same page as before.
+describe('PoE 2 data rebuild: every base keeps its mod tier page', () => {
+  it('kindOf of every base is what the snapshot has', () => {
+    const tiers = new Poe2ModTiers(JSON.parse(fs.readFileSync(path.join(DATA, 'mod-tiers.json'), 'utf8')) as Poe2ModTierFile)
+    const items = fs.readFileSync(process.env.WOKE_PARITY_ITEMS ?? path.join(DATA, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
+      .map(l => JSON.parse(l) as { name: string, namespace: string, tags?: string[], craftable?: { category: string } })
+    const now: Record<string, string | null> = {}
+    for (const i of items) {
+      if (i.namespace !== 'ITEM' || !i.craftable) continue
+      now[`${i.name}|${i.craftable.category}`] = tiers.kindOf({ name: i.name, category: i.craftable.category, tags: i.tags })
+    }
+    if (process.env.WOKE_WRITE_PARITY) fs.writeFileSync(KINDS, JSON.stringify(now, null, 1) + '\n')
+    expect(now).toEqual(JSON.parse(fs.readFileSync(KINDS, 'utf8')))
   })
 })
