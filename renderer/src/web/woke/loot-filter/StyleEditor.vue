@@ -75,7 +75,7 @@
       <WToggle :model-value="Boolean(look.effect)" :title="look.effect ? 'Turn beam off' : 'Turn beam on'" :aria-label="'Beam'" @update:model-value="switchEffect" />
     </div>
     <div v-if="open === 'beam'" :class="$style.foldBody">
-      <span class="flex items-center gap-1 flex-wrap">
+      <span class="flex items-center gap-1 flex-wrap" data-layout-ok="the beam colours wrap Only on drop to a second line in a narrow side list (flex-wrap)">
         <button type="button" :class="[$style.dot, $style.none, { [$style.picked]: !look.effect }]" title="No beam" aria-label="No beam"
           @click="setEffect('', false)"><i class="fas fa-ban" /></button>
         <button v-for="c in POE_COLOURS" :key="c" type="button" :class="[$style.dot, { [$style.picked]: look.effect?.color === c }]" :title="c" :aria-label="`${c} beam`"
