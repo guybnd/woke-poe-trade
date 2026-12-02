@@ -155,8 +155,12 @@ describe('PoE 2 mod tiers from the game files', () => {
     expect(data.kindOf(base('Leather Buckler', 'Buckler', ['dex_armour', 'dex_shield', 'buckler']))).toBe('Bucklers')
     expect(data.mods('Bucklers').some(m => /to Strength$/.test(m.text))).toBe(false)
     expect(data.mods('Bucklers_str_dex').some(m => /to Strength$/.test(m.text))).toBe(true)
-    // Weights borrowed from the kind poe2db has a page for.
+    // Weights from the kind poe2db has a page for: the crossbows', and the
+    // str/dex shields' (the same mods), every one known.
     expect(data.mods('Cannons').some(m => m.weight > 0)).toBe(true)
+    expect(data.mods('Bucklers_str_dex').filter(m => !(m.weight > 0))).toEqual([])
+    const dex = (kind: string) => data.mods(kind).find(m => m.name === 'of the Mongoose')!.weight
+    expect(dex('Bucklers_str_dex')).toBe(dex('Shields_str_dex'))
   })
 
   it('words Time-Lost jewel mods as the game does', () => {

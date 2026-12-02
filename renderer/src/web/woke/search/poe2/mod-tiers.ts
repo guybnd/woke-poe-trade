@@ -96,7 +96,10 @@ const rollOf = (text: string) => text.split('\n').map(l => (l.match(/[+-]?\(-?[\
 const shownLine = (text: string) => text.replace(/\(-?[\d.]+--?[\d.]+\)|\d+(?:\.\d+)?/g, '#').replace(/\n/g, ' / ')
 
 // Kinds the game files split off that poe2db shows on another kind's page.
-const POE2DB_PAGE: Record<string, string> = { Cannons: 'Crossbows', Bucklers_str_dex: 'Bucklers' }
+const POE2DB_PAGE: Record<string, string> = { Cannons: 'Crossbows', Bucklers_str_dex: 'Shields_str_dex' }
+// One-base kinds (a class's odd base): a mod line's card shows the class's
+// own kind rather than one of these when both have the same tiers.
+const ONE_BASE = new Set(['Cannons', 'Bucklers_str_dex'])
 
 const pct = (p: number) => p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
 
@@ -159,7 +162,7 @@ export function poe2ModTierLookup (data: Poe2ModTiers): Lookup {
     }
     return [...byLine.values()]
       .map(list => {
-        const best = [...list].sort((a, b) => b.mods.length - a.mods.length || a.kind.localeCompare(b.kind))[0]
+        const best = [...list].sort((a, b) => b.mods.length - a.mods.length || Number(ONE_BASE.has(a.kind)) - Number(ONE_BASE.has(b.kind)) || a.kind.localeCompare(b.kind))[0]
         const others = [...new Set(list.filter(g => g !== best).map(g => kindName(g.kind).replace(/ \(.*\)$/, '')))]
           .filter(n => n !== kindName(best.kind).replace(/ \(.*\)$/, ''))
         return { best, others, score: list.length }

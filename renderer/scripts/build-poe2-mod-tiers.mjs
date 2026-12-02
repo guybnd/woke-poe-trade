@@ -160,8 +160,8 @@ export function addTiers (rows, ladder, wording) {
   return of
 }
 
-// poe2db gives a weight as a string ("1000"). The number 1 is its stand-in
-// for a weight it couldn't work out for this page.
+// poe2db gives a weight as a string ("1000"). A number (1, sometimes 0) is
+// its stand-in for a weight it couldn't work out for this page.
 export function weightOf (dropChance) {
   return typeof dropChance === 'string' ? Number(dropChance) || 0 : null
 }
@@ -183,7 +183,8 @@ export const KINDS = {
   Bows: { cls: 'Bow' },
   Bucklers: { cls: 'Buckler', without: 'str_dex_armour' },
   // Runemastered Venerable Defender: a str/dex buckler, which rolls str/dex armour mods.
-  Bucklers_str_dex: { cls: 'Buckler', tag: 'str_dex_armour', weightsFrom: 'Bucklers' },
+  // Its mods are exactly the str/dex shields', so it takes their weights.
+  Bucklers_str_dex: { cls: 'Buckler', tag: 'str_dex_armour', weightsFrom: 'Shields_str_dex' },
   // Trarthan Cannon: a crossbow that rolls grenade mods.
   Cannons: { cls: 'Crossbow', tag: 'cannon', weightsFrom: 'Crossbows' },
   Charms: { cls: 'UtilityFlask' },
@@ -236,9 +237,11 @@ const pool = () => {
 
 /**
  * The tier file from the game's data (poe2Mods) and poe2db's weights.
- * @param raw poe2Mods(game), or the same shape
- * @param weights (kind) => Map(mod id -> weight, or null when poe2db can't
- *   say), or null when there's no page. A mod not in the map has no weight.
+ * @param {any} raw poe2Mods(game), or the same shape
+ * @param {(kind: string) => Map<string, number | null> | null} [weights]
+ *   mod id (or "name|level") -> weight, or null when poe2db can't say; the
+ *   whole map null when there's no page. A mod not in the map has no weight.
+ * @returns {{ texts: string[], words: string[], classes: Record<string, any>, guessed: number, missing: string[] }}
  */
 export function buildPoe2ModTiers (raw, weights = () => null) {
   // A gem's quality wording ("...Efficiency", not "...Efficiency of Skills") is never a mod's.
@@ -289,11 +292,17 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     // known weight of its ladder (flagged) where the page has weights; on a
     // page without any (flasks, charms, jewels, some weapons) it's 0, unknown.
     const w = weights(kind) ?? (def.weightsFrom ? weights(def.weightsFrom) : null)
-    for (const m of mods) m.splice(5, 0, w?.get(ids.get(m)) || w?.get(`${words.list[m[4]]}|${m[2]}`) || -1)
+    // The game files decide where a mod rolls: a weight poe2db gives as 0 (or
+    // can't give) counts as unknown, not as "doesn't roll".
+    for (const m of mods) {
+      const known = w?.get(ids.get(m)) ?? w?.get(`${words.list[m[4]]}|${m[2]}`)
+      m.splice(5, 0, known > 0 ? known : -1)
+    }
     const weighted = mods.some(m => m[5] > 0)
     for (const m of mods) {
       if (m[5] > 0) continue
-      const kin = ladderOfRow.get(m).filter(k => k[5] > 0)
+      // Only poe2db's own weights: never one a row of the ladder borrowed itself.
+      const kin = ladderOfRow.get(m).filter(k => k[5] > 0 && !k[8])
         .sort((a, b) => Math.abs(a[2] - m[2]) - Math.abs(b[2] - m[2]))
       if (weighted && kin.length) { m[5] = kin[0][5]; m.push(1); guessed++ } else m[5] = 0
     }
@@ -368,7 +377,8 @@ async function main () {
   const pages = new Map()
   for (const [kind, def] of Object.entries(KINDS)) {
     if (def.weightsFrom) continue
-    pages.set(kind, pageWeights(await page(kind).catch(e => { console.warn(`poe2db ${kind}: ${e.message}`); return null })))
+    // A failed fetch stops the build: a kind without its page would ship with every weight unknown.
+    pages.set(kind, pageWeights(await page(kind)))
   }
   const built = buildPoe2ModTiers(raw, kind => pages.get(kind))
   if (built.missing.length) throw new Error(`no bases for ${built.missing.join(', ')}: has an item class or tag changed?`)
