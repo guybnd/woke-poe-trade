@@ -1,10 +1,14 @@
 // Builds PoE 2's game wording sheet (public/data/poe2/en/client_strings.js)
 // in our own format (WOKEPOET-731): PoE 1's English sheet, with the lines PoE 2
-// words differently taken from Exiled Exchange 2's sheet, and its PoE 2-only
-// lines added at the end. PoE 1's keys keep their types (a RegExp stays a
-// RegExp), so every reader step can run on PoE 2 text.
+// words differently taken from the PoE 2 sheet, and its PoE 2-only lines added
+// at the end. PoE 1's keys keep their types (a RegExp stays a RegExp), so every
+// reader step can run on PoE 2 text.
 //
-//   node scripts/build-poe2-client-strings.mjs <Exiled Exchange 2's en/client_strings.js>
+// The PoE 2 sheet is our own file: a rerun takes PoE 1's changes in and keeps
+// every PoE 2 line (WOKEPOET-885). A wording PoE 2 changes is edited in that
+// file, in its PoE 2 only section or on a FROM_POE2 key.
+//
+//   node scripts/build-poe2-client-strings.mjs [<PoE 2 sheet>]   (default: our own)
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -42,13 +46,15 @@ export function buildSheet (poe1Text, poe2Text) {
   }
   const added = []
   for (const [key, line] of poe2) {
-    if (key in RENAMED) added.push(line.replace(KEY_LINE, `  ${RENAMED[key]}:`))
-    else if (!poe1.has(key)) added.push(line)
+    if (key in RENAMED) {
+      // Our own sheet has both: PoE 1's line under the key, PoE 2's renamed.
+      if (!poe2.has(RENAMED[key])) added.push(line.replace(KEY_LINE, `  ${RENAMED[key]}:`))
+    } else if (!poe1.has(key)) added.push(line)
   }
   return [
     '// @ts-check',
     '// PoE 2\'s wording, built by scripts/build-poe2-client-strings.mjs from PoE 1\'s',
-    '// sheet and Exiled Exchange 2\'s (MIT). Edit the script, not this file.',
+    '// sheet and the PoE 2 lines below. Edit a PoE 2 line here; a rebuild keeps it.',
     '/** @type{import(\'../../../../src/assets/data/interfaces\').TranslationDict} */',
     'export default {',
     [...lines, '  // PoE 2 only', ...added].map((l, i, all) => (l.startsWith('  //') || i === all.length - 1) ? l : l + ',').join('\n'),
@@ -58,9 +64,8 @@ export function buildSheet (poe1Text, poe2Text) {
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
-  const ee2 = process.argv[2]
-  if (!ee2) throw new Error('Pass the path of Exiled Exchange 2\'s en/client_strings.js')
-  const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(ee2, 'utf8'))
+  const own = path.join(DATA, 'poe2/en/client_strings.js')
+  const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(process.argv[2] ?? own, 'utf8'))
   fs.writeFileSync(path.join(DATA, 'poe2/en/client_strings.js'), sheet)
   console.log('wrote poe2/en/client_strings.js')
 }

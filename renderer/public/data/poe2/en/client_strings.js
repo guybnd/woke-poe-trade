@@ -1,6 +1,6 @@
 // @ts-check
 // PoE 2's wording, built by scripts/build-poe2-client-strings.mjs from PoE 1's
-// sheet and Exiled Exchange 2's (MIT). Edit the script, not this file.
+// sheet and the PoE 2 lines below. Edit a PoE 2 line here; a rebuild keeps it.
 /** @type{import('../../../../src/assets/data/interfaces').TranslationDict} */
 export default {
   RARITY_NORMAL: 'Normal',
