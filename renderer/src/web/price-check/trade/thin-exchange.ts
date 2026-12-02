@@ -16,5 +16,5 @@ export function thinExchangeNote (
   const online = new Set(offers.filter(o => o.accountStatus !== 'offline').map(o => o.accountName)).size
   if (online >= THIN_SELLERS) return null
   const who = online === 0 ? 'No sellers online' : `Only ${online} ${online === 1 ? 'seller' : 'sellers'} online`
-  return `${who} on the trade site, too few to trust: poe.ninja's price stands. Most currency now sells in the game's Currency Exchange.`
+  return `${who} on the trade site, too few to trust. Most currency now sells in the game's Currency Exchange.`
 }

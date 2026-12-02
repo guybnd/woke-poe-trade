@@ -22,7 +22,7 @@ import { useAreaRules } from '@/web/woke/shared/area-rules'
 import { countNewMap } from '@/web/woke/shared/map-runs'
 import { zoneKind } from '@/web/woke/shared/zone'
 import { parseLogLine, useLogReader } from '@/web/woke/campaign/log-parse'
-import { MapLog, runItemName, tierText } from '@/web/woke/session-story/map-log'
+import { MapLog, runItemName, tierText, usualMapMs } from '@/web/woke/session-story/map-log'
 import { STORY_RULES, isLogbookRun } from '@/web/woke/session-story/logbook-runs'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
 import { NightTracker, summarize } from '@/web/woke/session-story/story'
@@ -170,7 +170,15 @@ describe('two real PoE 2 nights', () => {
     expect(isLogbookRun('ExpeditionKaruiWargraves')).toBe(true)
     expect(isLogbookRun('ExpeditionSubArea_Cavern')).toBe(false)
     expect(STORY_RULES.staysInRun('ExpeditionSubArea_Cavern')).toBe(true)
-    for (const id of ['MapBastille', 'HideoutShoreline', 'Abyss_Hub', 'MapUberBoss_FallenStar', 'G1_1']) expect(isLogbookRun(id), id).toBe(false)
+    for (const id of ['MapBastille', 'HideoutShoreline', 'Abyss_Hub', 'MapUberBoss_FallenStar', 'G1_1', 'ExpeditionLeagueBoss']) expect(isLogbookRun(id), id).toBe(false)
+    expect(STORY_RULES.staysInRun('ExpeditionSubArea_Kalguur_Act1')).toBe(false)
+  })
+
+  it("the usual map time leaves logbook runs out: they aren't timed against waystones", () => {
+    const rec = (key: string, min: number) => ({ key, name: key, areaLevel: 79, mapMs: min * 60_000 }) as unknown as MapRecord
+    const maps = [rec('MapBastille:1', 6), rec('MapSump:2', 8), rec('MapMarrow:3', 7)]
+    expect(usualMapMs(maps)).toBe(7 * 60_000)
+    expect(usualMapMs([rec('ExpeditionLogBook_Tundra:9', 30), ...maps])).toBe(7 * 60_000)
   })
 
   it("Session story's map toast: waystone tiers from the area level", () => {

@@ -268,19 +268,20 @@ export class MapLog {
 
 // Mean time of the last few finished maps before this one, or null with too few.
 export function usualMapMs (history: readonly MapRecord[], n = USUAL_OF): number | null {
-  const recent = history.filter(m => m.mapMs > 30_000 && !isSkippedArea(m.name)).slice(0, n)
+  // Maps only: a logbook run isn't timed against waystones.
+  const recent = history.filter(m => m.mapMs > 30_000 && !isSkippedArea(m.name) && !isLogbookKey(m.key)).slice(0, n)
   if (recent.length < 3) return null
   return recent.reduce((s, m) => s + m.mapMs, 0) / recent.length
 }
 
-// The item a map run's name is: "Strand" is the "Strand Map" base, but a
-// unique map logs its own name ("Maelström of Chaos", "Cortex"), and is that
-// unique. A name the data doesn't know keeps the base's form.
 // The item a run shows as: a logbook run its logbook (logbook-runs.ts), a map its map.
 export function runItemName (m: Pick<MapRecord, 'key' | 'name' | 'areaLevel'>): string {
   return isLogbookKey(m.key) ? LOGBOOK_ITEM : mapItemName(m.name, undefined, m.areaLevel)
 }
 
+// The item a map run's name is: "Strand" is the "Strand Map" base, but a
+// unique map logs its own name ("Maelström of Chaos", "Cortex"), and is that
+// unique. A name the data doesn't know keeps the base's form.
 export function mapItemName (
   name: string,
   lookup: (ns: BaseType['namespace'], name: string) => readonly BaseType[] | undefined = ITEM_BY_REF,

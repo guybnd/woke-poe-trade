@@ -7,9 +7,9 @@ import { THIN_SELLERS, thinExchangeNote } from '@/web/price-check/trade/thin-exc
 const seller = (name: string, accountStatus = 'online') => ({ accountName: name, accountStatus })
 
 describe('thin exchange note', () => {
-  it('one AFK seller in PoE 2: says so, poe.ninja stands', () => {
+  it('one AFK seller in PoE 2: says so', () => {
     expect(thinExchangeNote([seller('Hunterer#2308', 'afk')], { poe2: true, offline: false }))
-      .toBe("Only 1 seller online on the trade site, too few to trust: poe.ninja's price stands. Most currency now sells in the game's Currency Exchange.")
+      .toBe("Only 1 seller online on the trade site, too few to trust. Most currency now sells in the game's Currency Exchange.")
   })
 
   it('nobody online', () => {

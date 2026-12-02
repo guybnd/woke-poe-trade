@@ -126,7 +126,7 @@ test('bulk: Space on the card asks PoE 2\'s Currency Exchange, exalts first', as
 
 // The trade site's PoE 2 bulk exchange is nearly empty (one AFK seller of
 // Divine Orbs on 2 Dec 2026): the list says too few to trust (Guy's pick A).
-test('bulk: one seller online says too few to trust, poe.ninja stands', async ({ overlay }) => {
+test('bulk: one seller online says too few to trust', async ({ overlay }) => {
   await routePoe2(overlay, { offers: [{ pay: 'exalted', amount: 12, stock: 40 }] })
   await overlay.boot({ game: 'poe2', patch: poe2League })
   const card = overlay.page.getByTestId('instant-ninja-card')
@@ -138,7 +138,7 @@ test('bulk: one seller online says too few to trust, poe.ninja stands', async ({
   const panel = overlay.widget('price-check')
   await expect(panel.getByTestId('bulk-each').first()).toHaveText('12', SLOW)
   await expect(panel.locator('[data-bulk-thin]')).toContainText('Only 1 seller online', SLOW)
-  await expect(panel.locator('[data-bulk-thin]')).toContainText("poe.ninja's price stands")
+  await expect(panel.locator('[data-bulk-thin]')).toContainText("too few to trust")
   await overlay.snap('poe2 price check bulk thin')
 })
 

@@ -9,6 +9,7 @@ import { agoPhrase } from '../../ui/format'
 import { areaIdOf, tierOf } from './atlas-progress'
 import type { AtlasMap } from './atlas-progress'
 import type { Lookup, LookupCard, LookupSection } from '../lookups/types'
+import { isLogbookKey } from '../../session-story/logbook-runs'
 
 export interface MapInfo {
   // The area id Client.txt logs ("MapBurialBog").
@@ -31,7 +32,7 @@ export interface MapRuns { runs: number, topTier: number | null, last: number | 
 export function runsByMap (maps: readonly AtlasMap[], league: string | null): Map<string, MapRuns> {
   const out = new Map<string, MapRuns>()
   for (const m of maps) {
-    if (league && m.league !== league) continue
+    if ((league && m.league !== league) || isLogbookKey(m.key)) continue
     const id = areaIdOf(m.key)
     const r = out.get(id) ?? { runs: 0, topTier: null, last: null }
     r.runs++

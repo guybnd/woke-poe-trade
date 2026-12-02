@@ -3,6 +3,7 @@
 // maps, and how high your waystones have reached. Plain functions, so they
 // test without the app; atlas.ts is the provider.
 import type { Lookup, LookupCard, LookupSection } from '../lookups/types'
+import { isLogbookKey } from '../../session-story/logbook-runs'
 
 export interface AtlasArea { name: string, kind: string, tower?: true }
 export interface AtlasMap { key: string, name: string, areaLevel: number, enteredAt: number, league?: string }
@@ -28,7 +29,8 @@ export interface AtlasProgress {
 }
 
 export function atlasProgress (maps: readonly AtlasMap[], league: string | null, area: (id: string) => AtlasArea | undefined, allTowers: readonly string[]): AtlasProgress {
-  const mine = maps.filter(m => !league || m.league === league)
+  // Session story also keeps logbook runs: not maps here.
+  const mine = maps.filter(m => (!league || m.league === league) && !isLogbookKey(m.key))
   const names = new Set<string>()
   const towers = new Set<string>()
   const uniques = new Set<string>()
