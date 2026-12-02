@@ -45,6 +45,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T14:38:38.158Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy's picks (2026-12-02): cap C (no Strictness cap), shows A, dates A,
+      sticky A, chip A. Cap C built in PR 1376.
+    date: '2026-12-02T01:15:15.244Z'
+    selfAttested: true
+    id: c-2026-12-02t01-15-15-244z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1356'
 needsAction: null
 reviewState: null
