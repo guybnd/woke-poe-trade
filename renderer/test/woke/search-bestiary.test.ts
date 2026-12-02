@@ -1,4 +1,4 @@
-// Search palette Blood Altar recipes, on the real table from poedb.
+// Search palette Blood Altar recipes, on the real table from the game files.
 import { describe, it, expect } from 'vitest'
 import { beastsCost, bestiaryLookup, denOf, recipeItem, recipeNeeds, recipeTitle, recipesMaking, recipesWith } from '@/web/woke/search/lookups/bestiary'
 import type { BestiaryData } from '@/web/woke/search/lookups/bestiary'
