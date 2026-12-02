@@ -35,7 +35,7 @@ import { applyShared2 } from './share2'
 import type { SharePart2, Shared2 } from './share2'
 import { TIER_1_LEVEL, tierOfLevel } from './ladder2'
 import { customSoundsIn, installPackSounds } from '../sounds'
-import { cappedLevel, startVis } from './league-start2'
+import { startVis } from './league-start2'
 import type { LeagueStart } from './league-start2'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -61,10 +61,10 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // sections leave them out: they're set in PoB builds › Filter).
   const buildBlocks = computed(() => buildRuleBlocks2(build(), state().buildRules))
   const buildSig = computed(() => buildBlocks.value.length ? JSON.stringify([build(), state().buildRules]) : '')
-  // League start mode (league-start2.ts): NeverSink's file no stricter than
-  // its cap, and its hidden currency steps shown. Never saved as your edits.
+  // League start mode (league-start2.ts): NeverSink's hidden currency steps
+  // shown at your Strictness. Never saved as your edits.
   const leagueStart = computed(() => start())
-  const fileLevel = () => cappedLevel(state().ns.level, leagueStart.value)
+  const fileLevel = () => state().ns.level
   const withStart = (vis: Poe2LootState['vis']) => source.value ? startVis(source.value, vis, leagueStart.value) : vis
   const doc = computed<FilterDoc | null>(() => {
     if (!source.value) return null
@@ -432,7 +432,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // League start mode turning on or off changes the file: read it again and,
   // when the game has one with nothing of yours unsaved, write it (the reload
   // waits for a press, as the tier ladder's).
-  watch(() => leagueStart.value?.cap ?? -1, (now, was) => {
+  watch(() => leagueStart.value != null, (now, was) => {
     if (now === was) return
     // A Strictness, style or change of yours not saved yet stays unsaved.
     const mine = nsUnsaved.value || dirty.value
@@ -465,8 +465,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     const tier = tierOfLevel(Math.max(...recentMaps.value))
     setLevel(target, { save: true }).then(() => {
       if (s.ns.level !== target) return
-      const capped = fileLevel() !== target ? ` (${LEVEL_NAMES[fileLevel()]} until league start ends)` : ''
-      toast(`Loot filter: ${LEVEL_NAMES[target]}${capped}, for tier ${tier} waystones.${pendingReload.value && !newFile.value ? ' Reload now to use it.' : ''}`, {
+      toast(`Loot filter: ${LEVEL_NAMES[target]}, for tier ${tier} waystones.${pendingReload.value && !newFile.value ? ' Reload now to use it.' : ''}`, {
         undo: () => { s.auto.paused = true; setLevel(before, { save: true }).catch(() => {}) }
       })
     }).catch(() => {})

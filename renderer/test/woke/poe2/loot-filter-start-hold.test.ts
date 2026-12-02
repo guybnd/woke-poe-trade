@@ -7,7 +7,7 @@ import { gunzipSync } from 'zlib'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
-import { START_CAP, cappedLevel, daysSettled, leagueStartMode2, poe2LeagueStart, startShowsType, startVis } from '@/web/woke/loot-filter/poe2/league-start2'
+import { START_CAP, daysSettled, leagueStartMode2, poe2LeagueStart, startShowsType, startVis } from '@/web/woke/loot-filter/poe2/league-start2'
 import { floorOf2, ownFilter2Text, stepOf2 } from '@/web/woke/loot-filter/poe2/shadow/own2'
 import { HOLD_MS, holdPrices2, normalizeHold2 } from '@/web/woke/loot-filter/poe2/shadow/step-hold2'
 import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
@@ -61,12 +61,6 @@ describe('PoE 2 league start mode', () => {
     expect(daysSettled(null)).toBe(false)
   })
 
-  it('caps the file NeverSink is read at to Semi-strict', () => {
-    expect(cappedLevel(5, ON)).toBe(2)
-    expect(cappedLevel(1, ON)).toBe(1)
-    expect(cappedLevel(5, null)).toBe(5)
-  })
-
   it('shows NeverSink 2\'s hidden currency, fragments and runes, not gold', () => {
     expect(startShowsType('currency')).toBe(true)
     expect(startShowsType('currency->omen')).toBe(true)
@@ -108,6 +102,17 @@ describe('PoE 2 league start mode', () => {
       }
     }
     expect(seen).toBeGreaterThan(100)
+  })
+
+  it('shows Very strict\'s hidden cheap currency and runes at Very strict (no Strictness cap, pick 1C)', () => {
+    const s = defaultPoe2Loot()
+    const on = applyEdits2(VERY, { ...s, vis: startVis(VERY, s.vis, ON) })
+    const off = applyEdits2(VERY, s)
+    for (const [name, cls] of [['Orb of Transmutation', 'Stackable Currency'], ['Lesser Jeweller\'s Orb', 'Stackable Currency'], ['Lesser Iron Rune', 'Augment']]) {
+      const it = currency(name, cls)
+      expect(matchItem2(off, it).visibility, name).toBe('Hide')
+      expect(matchItem2(on, it).visibility, name).toBe('Show')
+    }
   })
 
   it('keeps a step you hid yourself hidden', () => {
@@ -153,10 +158,10 @@ describe('our own PoE 2 filter: league start and sticky steps', () => {
       }
     }
     const price = (n: string) => prices.get(n) ?? null
-    // Uber plus hides cheap currency and runes on price; league start (capped
-    // to Semi-strict, floor lifted) hides none, while lineage gems keep theirs.
+    // Uber plus hides cheap currency and runes on price; league start (floor
+    // lifted for them, Strictness kept) hides none, while lineage gems keep theirs.
     const off = parseFilter(ownFilter2Text({ level: 6, lists, price, divine: 1 }))
-    const on = parseFilter(ownFilter2Text({ level: cappedLevel(6, ON), lists, price, divine: 1, start: true }))
+    const on = parseFilter(ownFilter2Text({ level: 6, lists, price, divine: 1, start: true }))
     const hidden = (d: ReturnType<typeof parseFilter>, type: string) => d.blocks.some(b => b.type === type && b.tier === 'exhide' && b.visibility === 'Hide')
     expect(hidden(off, 'currency')).toBe(true)
     expect(hidden(off, 'sockets->general')).toBe(true)
