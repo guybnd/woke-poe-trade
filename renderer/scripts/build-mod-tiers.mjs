@@ -1,12 +1,13 @@
 // Builds public/data/mod-tiers.json: every prefix and suffix that can roll on
 // each kind of gear, with its tier family, level and value ranges, from the
-// game's own data as RePoE exports it (repoe-fork, MIT). The build window's
+// game's own data files (our extraction, scripts/game-data). The build window's
 // tooltips use it to give a PoB or character item's mods their tier and roll,
 // as the trade site does for listings.
 //
-//   npm run mod-tiers                  (downloads RePoE's current export)
+//   npm run mod-tiers                  (reads the game files from GGG's patch servers)
 //   npm run mod-tiers -- <dir>         (reads mods/base_items/stat_translations/
-//                                       gems/item_classes .json from <dir>)
+//                                       gems/item_classes .json from <dir>: a
+//                                       scripts/game-data/dump.mjs folder, or RePoE's files)
 //
 // Sections, as the file had them when it came from poedb (until 2026-12):
 //   classes: plain mods; more: Jun's (veiled:), the six influences
@@ -22,7 +23,6 @@ import { fileURLToPath } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/mod-tiers.json')
-const REPOE = 'https://repoe-fork.github.io'
 const FILES = ['mods', 'base_items', 'stat_translations', 'gems', 'item_classes']
 
 const ARMOUR = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int']
@@ -145,7 +145,9 @@ export function modText (src, stats, grants = [], opts = {}) {
     const fits = e => (e.condition ?? []).every((c, i) => {
       const x = val(tr.ids[i])
       const v = x ? x.max : 0
-      return (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      const inRange = (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      // "!0": any value but this one.
+      return c?.negated ? !inRange : inRange
     })
     const en = (tr.English ?? []).find(fits)
     if (!en) continue
@@ -307,16 +309,17 @@ export function compare (previous, next) {
   return report
 }
 
+// The mod data: from a folder of RePoE-shaped files, or (no folder) read from
+// the game files themselves. The extractor is loaded only then, so tests and
+// folder runs don't need scripts/game-data's packages.
 export async function load (dir) {
-  const raw = {}
-  for (const f of FILES) {
-    if (dir) raw[f] = JSON.parse(readFileSync(join(dir, `${f}.json`), 'utf8'))
-    else {
-      const res = await fetch(`${REPOE}/${f}.min.json`, { signal: AbortSignal.timeout(180_000) })
-      if (!res.ok) throw new Error(`${f}: ${res.status}`)
-      raw[f] = await res.json()
-    }
+  if (!dir) {
+    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+    const { gameSources } = await import('../../scripts/game-data/game-sources.mjs')
+    return gameSources(await openGame('poe1'))
   }
+  const raw = {}
+  for (const f of FILES) raw[f] = JSON.parse(readFileSync(join(dir, `${f}.json`), 'utf8'))
   return raw
 }
 
@@ -341,7 +344,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const rows = Object.values(built.classes).reduce((n, r) => n + r.length, 0)
   if (rows < 5000) throw new Error(`only ${rows} plain tiers: RePoE changed shape?`)
-  const out = JSON.stringify({ v: 1, source: 'RePoE (repoe-fork); delve and incursion rows carried over from poedb.tw', built: new Date().toISOString().slice(0, 10), ...built })
+  const out = JSON.stringify({ v: 1, source: dir ? `files in ${dir}` : 'game files (scripts/game-data); delve and incursion rows carried over from poedb.tw', built: new Date().toISOString().slice(0, 10), ...built })
   writeFileSync(OUT, out)
   console.log(`${rows} plain tiers, ${carried} Delve/Temple rows carried over, ${built.texts.length} texts, ${out.length} bytes -> ${OUT}`)
 }

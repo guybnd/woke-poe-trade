@@ -61,7 +61,8 @@ describe('listing tooltip parity', () => {
   })
 
   it('still names the altar of a roll the data lacks, by its stat', () => {
-    const odd = { ...ELDRITCH, implicitMods: [mod('10% of Physical Damage from Hits taken as Chaos Damage', 'implicit', '4129825612', undefined, undefined, '10', '10')] }
+    // 99% rolls on no eldritch tier (the data from 3.30 has 10% as tier 1).
+    const odd = { ...ELDRITCH, implicitMods: [mod('99% of Physical Damage from Hits taken as Chaos Damage', 'implicit', '4129825612', undefined, undefined, '99', '99')] }
     expect(eldritchMark(find(odd, 'taken as Chaos').eldritch!, TABLE)).toEqual({ source: 'eater', rank: 0, label: 'Eater of Worlds implicit' })
   })
 

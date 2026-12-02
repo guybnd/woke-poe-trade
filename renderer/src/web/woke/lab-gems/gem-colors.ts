@@ -1,5 +1,5 @@
-// Transfigured gems by colour, built from RePoE's gems.json (the game files)
-// by scripts/build-gem-colors.mjs: don't edit by hand, run npm run gem-colors.
+// Transfigured gems by colour, built from the game's own data files by
+// scripts/build-gem-colors.mjs: don't edit by hand, run npm run gem-colors.
 // The "of Trarthus" gems aren't offered by the Divine Font, so they're left out.
 
 export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
@@ -55,6 +55,8 @@ export const TRANSFIGURED_GEMS: Record<'r' | 'g' | 'b', string[]> = {
     'Blade Blast of Dagger Detonation',
     'Blade Blast of Unloading',
     'Blade Flurry of Incision',
+    'Blade Trap of Greatswords',
+    'Blade Trap of Laceration',
     'Blade Vortex of the Scythe',
     'Bladefall of Impaling',
     'Bladefall of Volleys',

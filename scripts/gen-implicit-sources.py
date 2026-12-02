@@ -2,11 +2,18 @@
 # ranges of eldritch implicits (altar and tier) and of corruption implicits, so a
 # trade listing's tooltip can mark them. The trade site sends no such marks per line.
 #
-# python3 scripts/gen-implicit-sources.py mods.min.json stat_translations.min.json
-# (RePoE: https://github.com/brather1ng/RePoE/tree/master/RePoE/data)
+# python3 scripts/gen-implicit-sources.py <folder>/mods.json <folder>/stat_translations.json
+# The folder: our own extraction of the game files (node scripts/game-data/dump.mjs
+# <folder>), or RePoE's files, which have the same shape.
 import json, re, sys, collections
 
 mods = json.load(open(sys.argv[1]))
+# The game's names for the eldritch implicits' generation types; older RePoE
+# exports used the short ones this script matches.
+for mod in mods.values():
+    kind = mod.get('generation_type')
+    if kind == 'searing_exarch_implicit': mod['generation_type'] = 'exarch_implicit'
+    elif kind == 'eater_of_worlds_implicit': mod['generation_type'] = 'eater_implicit'
 translations = json.load(open(sys.argv[2]))
 STATS = 'renderer/public/data/en/stats.ndjson'
 OUT = 'renderer/public/data/implicit-sources.json'
@@ -39,7 +46,11 @@ for s in stats:
 
 
 def fits(c, v):
-    return not c or ((c.get('min') is None or v >= c['min']) and (c.get('max') is None or v <= c['max']))
+    if not c:
+        return True
+    in_range = (c.get('min') is None or v >= c['min']) and (c.get('max') is None or v <= c['max'])
+    # "!0": any value but this one.
+    return not in_range if c.get('negated') else in_range
 
 
 def lines_of(mod):

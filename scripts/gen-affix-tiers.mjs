@@ -1,7 +1,7 @@
 // The loot filter's mod names for identified gear (Guy 2026-11-28, NeverSink
 // retirement M6, pick A): every prefix and suffix name that can roll on each
 // kind of gear, with what it does and its tier there, read from the game's
-// data as RePoE exports it. A filter can only see a mod by its name
+// own data files (our extraction, scripts/game-data). A filter can only see a mod by its name
 // (HasExplicitMod "Merciless"), and the name tells the stat and the tier, so
 // Rare weights score identified gear from this table.
 //
@@ -9,8 +9,9 @@
 //
 //   node scripts/gen-affix-tiers.mjs [mods.json base_items.json stat_translations.json]
 //
-// With three paths it reads local copies (tests, a one-off run); without, it
-// downloads RePoE's current export.
+// With three paths it reads local copies (a scripts/game-data/dump.mjs folder,
+// or RePoE's files; tests, a one-off run); without, it reads the game files
+// from GGG's patch servers (needs `npm ci` in scripts/game-data).
 //
 // Writes renderer/public/data/affix-tiers.json:
 //   { made, source, texts: [stat text, ...], classes: { Class: [[name, text index, tier], ...] } }
@@ -21,11 +22,6 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 const OUT = path.resolve(import.meta.dirname, '../renderer/public/data/affix-tiers.json')
-const UA = { 'User-Agent': 'woke-poe-trade affix-tiers (GitHub Actions)' }
-const SOURCES = [
-  'https://repoe-fork.github.io',
-  'https://repoe-fork.github.io/RePoE'
-]
 
 // The gear Rare weights decide (weights.ts GEAR_CLASSES).
 export const GEAR_CLASSES = ['Amulets', 'Belts', 'Body Armours', 'Boots', 'Bows', 'Claws', 'Daggers', 'Gloves', 'Helmets', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quivers', 'Rings', 'Rune Daggers', 'Sceptres', 'Shields', 'Staves', 'Thrusting One Hand Swords', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands', 'Warstaves']
@@ -77,7 +73,9 @@ function textOf (stats, translations) {
     const value = (id) => { const x = (stats ?? []).find(y => y.id === id); return x ? Number(x.max) || 0 : 0 }
     const fits = (e) => (e.condition ?? []).every((c, i) => {
       const v = value(tr.ids[i])
-      return (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      const inRange = (c?.min == null || v >= c.min) && (c?.max == null || v <= c.max)
+      // "!0": any value but this one.
+      return c?.negated ? !inRange : inRange
     })
     const en = (tr.English ?? []).find(e => e && typeof e.string === 'string' && fits(e))
     if (!en) continue
@@ -157,23 +155,13 @@ export function checkTable ({ texts, classes }) {
   }
 }
 
-async function get (url) {
-  const res = await fetch(url, { headers: UA })
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
-  return await res.json()
-}
-
-async function download () {
-  for (const root of SOURCES) {
-    try {
-      const [mods, bases, translations] = await Promise.all([get(`${root}/mods.json`), get(`${root}/base_items.json`), get(`${root}/stat_translations.json`)])
-      console.log(`read ${root}`)
-      return { mods, bases, translations, source: root }
-    } catch (e) {
-      console.warn(`no export at ${root}: ${e.message}`)
-    }
-  }
-  throw new Error('RePoE\'s export is not reachable.')
+// The game's own files, through scripts/game-data (loaded only here).
+async function fromGame () {
+  const { openGame } = await import('./game-data/game-data.mjs')
+  const { gameSources } = await import('./game-data/game-sources.mjs')
+  const game = await openGame('poe1')
+  const raw = await gameSources(game)
+  return { mods: raw.mods, bases: raw.base_items, translations: raw.stat_translations, source: `game files ${game.version}` }
 }
 
 async function main () {
@@ -181,7 +169,7 @@ async function main () {
   const read = async f => JSON.parse(await fs.readFile(f, 'utf8'))
   const { mods, bases, translations, source } = modsFile && basesFile && trFile
     ? { mods: await read(modsFile), bases: await read(basesFile), translations: await read(trFile), source: 'local' }
-    : await download()
+    : await fromGame()
   const table = buildTable(mods, bases, translations)
   checkTable(table)
   const made = new Date().toISOString().slice(0, 10)

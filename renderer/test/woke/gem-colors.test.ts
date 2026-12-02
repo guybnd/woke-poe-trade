@@ -7,19 +7,24 @@ import { TRANSFIGURED_GEMS } from '@/web/woke/lab-gems/gem-colors'
 const { transfiguredByColor } = script as any
 
 describe('transfiguredByColor', () => {
-  const gem = (name: string, base: string, color: string, extra: Record<string, unknown> = {}) =>
-    ({ display_name: name, color, base_item: { display_name: base, release_state: 'released' }, ...extra })
+  // Stand-ins for the game's SkillGems, GemEffects and BaseItemTypes rows.
+  const bases = [{ Name: 'Frost Wall' }, { Name: 'Heavy Strike' }, { Name: 'Chain Hook' }, { Name: 'Fireball' }]
+  const effects = [
+    { Name: '' }, { Name: 'Frost Wall of Encroachment' },
+    { Name: 'Heavy Strike of Trarthus' },
+    { Name: 'Chain Hook of Angling' }, { Name: 'Chain Hook' },
+    { Name: '[DNT] FireballAltY' }
+  ]
+  const gems = [
+    { BaseItemTypesKey: 0, GemColour: 3, GemVariants: [0, 1] },
+    { BaseItemTypesKey: 1, GemColour: 1, GemVariants: [2] },
+    { BaseItemTypesKey: 2, GemColour: 1, GemVariants: [3, 4] },
+    { BaseItemTypesKey: 3, GemColour: 3, GemVariants: [5] }
+  ]
 
   it('keeps transfigured gems by colour and leaves out the rest', () => {
-    const out = transfiguredByColor({
-      a: gem('Frost Wall of Encroachment', 'Frost Wall', 'b'),
-      b: gem('Frost Wall', 'Frost Wall', 'b'),
-      c: gem('Heavy Strike of Trarthus', 'Heavy Strike', 'r'),
-      d: gem('Blade Trap of Greatswords', 'Blade Trap', 'g', { base_item: { display_name: 'Blade Trap', release_state: 'unreleased' } }),
-      e: gem('Added Fire of Something', 'Added Fire', 'r', { is_support: true }),
-      f: gem('Chain Hook of Angling', 'Chain Hook', 'r')
-    })
-    expect(out).toEqual({ r: ['Chain Hook of Angling'], g: [], b: ['Frost Wall of Encroachment'] })
+    // Out: the plain variants, an "of Trarthus" gem, an unreleased [DNT] placeholder.
+    expect(transfiguredByColor(gems, effects, bases)).toEqual({ r: ['Chain Hook of Angling'], g: [], b: ['Frost Wall of Encroachment'] })
   })
 })
 
