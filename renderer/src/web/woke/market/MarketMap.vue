@@ -22,7 +22,7 @@
             :style="tileStyle(t)" :aria-label="`${t.item.item.name}, ${changeText(t.item.change)}`" :aria-pressed="picked === t.item.key"
             @click="pick(t.item.key)">
             <template v-if="fits(t)">
-              <span class="w-trunc" :class="$style.name">{{ t.item.item.name }}</span>
+              <span :class="$style.name">{{ t.item.item.name }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
@@ -30,14 +30,14 @@
             :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
-              <span class="w-trunc" :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
+              <span :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
           <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
             <template v-if="fits(t)">
-              <span class="w-trunc" :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
+              <span :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </div>
@@ -284,11 +284,16 @@ function series (r: HistoryRange): HistoryPoint[] {
 .tile:hover { outline: 1px solid var(--w-line-strong); outline-offset: -1px; z-index: 1; }
 .tile:focus-visible { outline: 1px solid var(--w-accent); outline-offset: -1px; z-index: 1; }
 .on { outline: 2px solid var(--w-accent); outline-offset: -2px; z-index: 2; }
-.name { align-self: stretch; min-width: 0; font-size: var(--w-fs-sm, 12px); }
+/* Up to two lines, broken anywhere: a long name never runs past its tile. */
+.name {
+  align-self: stretch; min-width: 0; font-size: var(--w-fs-sm, 12px); overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .cat { color: var(--w-dim); }
 .other { cursor: default; color: var(--w-dim); }
 .pct { align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
-.caption { flex: none; }
+/* width 0 + min-width 100%: a long note wraps to the window, never widens it. */
+.caption { flex: none; width: 0; min-width: 100%; overflow-wrap: anywhere; }
 .bar { flex: none; display: flex; align-items: center; gap: var(--w-s2); }
 .history { flex: none; border-top: 1px solid var(--w-line-soft); }
 .head { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) 0 0; }
