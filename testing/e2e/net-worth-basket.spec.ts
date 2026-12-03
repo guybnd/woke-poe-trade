@@ -82,6 +82,16 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
     await panel.getByRole('button', { name: 'Refresh' }).click()
   }
   await expect(panel.getByText('Headhunter').first()).toBeVisible({ timeout: 20_000 })
+  // The stash fixture's icon URLs don't load here (as offline, or a moved icon):
+  // a Holdings row keeps an empty box, never a broken-image glyph (Guy, Dec 3).
+  const rowsArt = panel.locator('[data-nw-row] img')
+  await expect.poll(() => rowsArt.evaluateAll((imgs) => {
+    const art = imgs as HTMLImageElement[]
+    // WIcon loads lazily: an icon below the fold would never load (or fail) here.
+    for (const i of art) if (i.loading !== 'eager') i.loading = 'eager'
+    // Still loading: ask again (-1), so a load that fails later is seen.
+    return art.some(i => !i.complete) ? -1 : art.filter(i => i.naturalWidth === 0).length
+  }), { timeout: 10_000 }).toBe(0)
   // Read again: by now the app has saved poe.ninja's prices as its newest snapshot.
   await expect.poll(() => fs.readdirSync(dir).length, { timeout: 15_000 }).toBeGreaterThan(1)
   await panel.getByRole('button', { name: 'Refresh' }).click()

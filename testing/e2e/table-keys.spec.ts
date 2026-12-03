@@ -117,6 +117,45 @@ test('PoE 2 Market prices: the same keys', async ({ overlay }) => {
   await pricesKeys(overlay, 'Divine Orb', 'orb')
 })
 
+// Big prices read "90,000", like the rest of the app, not "90000" (Guy, Dec 3).
+async function noBareThousands (overlay: Overlay, row: string) {
+  const panel = overlay.widget('woke-market-tracker')
+  await expect(panel.locator('.w-row', { hasText: row }).first()).toBeVisible({ timeout: 20_000 })
+  // Each number on its own (a row's cells run together in its textContent; a
+  // patch note's year is no price).
+  const bare = await panel.locator('.w-row:not(.w-row--head)').evaluateAll((rows) => {
+    const out: string[] = []
+    for (const r of rows) {
+      const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT)
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/^\s*-?\d{4,}(\.\d+)?\s*$/.test(n.textContent ?? '')) out.push(n.textContent!)
+    }
+    return out
+  })
+  expect(bare).toEqual([])
+  expect(await panel.locator('.w-row:not(.w-row--head)').count()).toBeGreaterThan(5)
+}
+
+test('PoE 1 Market prices: a Mirror reads 90,000 with a separator', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot({ overlayActive: true, widgets: [MARKET] })
+  const panel = overlay.widget('woke-market-tracker')
+  await expect(panel.locator('.w-row', { hasText: 'Divine Orb' }).first()).toBeVisible({ timeout: 20_000 })
+  await panel.getByRole('searchbox').fill('mirror of')
+  const mirror = panel.locator('.w-row', { hasText: 'Mirror of Kalandra' }).first()
+  await expect(mirror).toContainText('90,000')
+  await overlay.snap('market mirror with separator')
+  await panel.getByRole('searchbox').fill('')
+  await noBareThousands(overlay, 'Divine Orb')
+})
+
+test('PoE 2 Market prices: no bare 4-digit prices either', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League, widgets: [MARKET] })
+  await noBareThousands(overlay, 'Divine Orb')
+  await overlay.snap('poe2 market prices separators')
+})
+
 test('a minimized or hidden Market window (still mounted) takes no keys', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({ overlayActive: true, widgets: [MARKET] })
