@@ -9424,6 +9424,203 @@
    }
   ]
  },
+ "items/unique-carcass-jack-6l.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Carcass Jack",
+   "refName": "Carcass Jack",
+   "tradeTag": null
+  },
+  "category": "Body Armour",
+  "rarity": "Unique",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Evasion and Energy Shield",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1999113824"
+     ],
+     "fractured": [
+      "fractured.stat_1999113824"
+     ],
+     "crafted": [
+      "crafted.stat_1999113824"
+     ]
+    },
+    "values": [
+     140
+    ]
+   },
+   {
+    "ref": "+# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     62
+    ]
+   },
+   {
+    "ref": "+#% to all Elemental Resistances",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2901986750"
+     ],
+     "implicit": [
+      "implicit.stat_2901986750"
+     ],
+     "fractured": [
+      "fractured.stat_2901986750"
+     ],
+     "crafted": [
+      "crafted.stat_2901986750"
+     ]
+    },
+    "values": [
+     11
+    ]
+   },
+   {
+    "ref": "#% increased Area Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4251717817"
+     ],
+     "implicit": [
+      "implicit.stat_4251717817"
+     ],
+     "fractured": [
+      "fractured.stat_4251717817"
+     ],
+     "crafted": [
+      "crafted.stat_4251717817"
+     ]
+    },
+    "values": [
+     45
+    ]
+   },
+   {
+    "ref": "Extra gore",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3403461239"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_1999113824",
+         "value": {
+          "min": 137
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3299347043",
+         "value": {
+          "min": 60
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2901986750",
+         "value": {
+          "min": 10
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_4251717817",
+         "value": {
+          "min": 44
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3403461239",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      },
+      "socket_filters": {
+       "filters": {
+        "links": {
+         "min": 6
+        }
+       }
+      },
+      "armour_filters": {
+       "filters": {
+        "ev": {
+         "min": 1021
+        },
+        "es": {
+         "min": 208
+        },
+        "base_defence_percentile": {
+         "min": 0
+        }
+       }
+      }
+     },
+     "name": "Carcass Jack",
+     "type": "Varnished Coat"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/unique-carcass-jack-foulborn.txt": {
   "item": {
    "namespace": "UNIQUE",

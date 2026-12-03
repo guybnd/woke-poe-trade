@@ -138,6 +138,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-unique-foulborn': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'foulborn' },
   // A unique: its drop tier (and its loot filter tier, with a filter loaded) heads the side list.
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
+  // A unique poe.ninja prices by links and Foulborn: what each version is worth against a plain one.
+  'price-check-unique-premiums': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-premiums' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
   'div-card-map-chance': { search: 'Strand Map' },
   // The uniques an unidentified Gold Ring can be.
