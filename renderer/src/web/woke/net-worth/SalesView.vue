@@ -2,11 +2,11 @@
   <WEmpty v-if="!all.length" icon="fas fa-coins">
     {{ reading ? 'Reading your sales…' : 'No sales read yet. Press Refresh.' }}
   </WEmpty>
-  <div v-else :class="$style.body">
+  <div v-else v-table-keys :class="$style.body">
     <section :class="$style.head">
       <span :class="$style.total" class="w-num" :title="inChaos(sum.chaos)">{{ div(sum.chaos) }}<Coin :chaos="!divine" :ex="smallEx" /></span>
       <span class="w-dim text-xs">{{ sum.count }} {{ sum.count === 1 ? 'sale' : 'sales' }}<template v-if="sum.unpriced"> · {{ sum.unpriced }} in a currency without a price</template><template v-if="outInRange"> · <span data-sales-left-out>{{ outInRange }} left out</span></template></span>
-      <WSegmented :model-value="range" :options="RANGES" :class="$style.range" title="Which sales to count" @update:model-value="range = $event as SaleRange" />
+      <WSegmented :model-value="range" :options="RANGES" :class="$style.range" title="Which sales to count" data-time-window @update:model-value="range = $event as SaleRange" />
       <!-- PoE 2's window puts its div / exalt switch here. -->
       <slot name="head" />
     </section>
@@ -56,6 +56,7 @@
         </tbody>
       </table>
     </div>
+    <WTableKeys v-if="rows.length" time />
   </div>
 </template>
 
@@ -64,6 +65,8 @@
 // filters the table under it, and every sale kept.
 import { computed, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WLineActs, vItemTip } from '../ui'
+import WTableKeys from '../ui/WTableKeys.vue'
+import { vTableKeys } from '../ui/table-keys'
 import { saleTip } from './sale-tip'
 import { useSaleLines } from './sale-lines'
 import { formatAmount, nowMinute, formatTimeOfDay } from '../ui/format'

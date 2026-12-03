@@ -11,11 +11,11 @@
       <WSkeleton v-if="!groups.length && waiting" :rows="10" />
     </nav>
 
-    <div :class="$style.main">
+    <div v-table-keys :class="$style.main">
       <div :class="$style.tools">
         <WSearchField v-model="query" :things="category ? category.label : 'prices'" class="grow" />
         <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
-        <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" />
+        <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" data-time-window />
         <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
         <WChip clickable :active="config.priceSkipThin" title="Leave out items poe.ninja had no price for on 3 or more of the last 7 days. Their prices are easy to fake."
           @click="config.priceSkipThin = !config.priceSkipThin">Skip low confidence</WChip>
@@ -32,7 +32,7 @@
           </div>
           <WNoMatch v-if="!shown.length && query.trim()" :query="query" @clear="query = ''" />
           <WEmpty v-else-if="!shown.length" icon="fas fa-search">No {{ category.label.toLowerCase() }} here.</WEmpty>
-          <div v-for="r in shown" :key="r.key" v-item-tip="r" class="w-row" :class="$style.grid" @contextmenu="rowMenu($event, r)">
+          <div v-for="r in shown" :key="r.key" v-item-tip="r" class="w-row" :class="$style.grid" @contextmenu="rowMenu($event, r)" @keydown.enter.self="rowMenuAt($event, r)">
             <span class="w-trunc inline-flex items-center gap-2" :class="rarityClass(r.type)">
               <WIcon :src="rowIcon(r)" size="md" />
               <!-- A long variant (a Viscera's effect) gets its own line under the name. -->
@@ -59,6 +59,7 @@
           </div>
         </template>
       </div>
+      <WTableKeys v-if="category && shown.length" time />
       <div v-if="category" class="w-faint text-xs" :class="$style.note">
         {{ filtered.length }} of {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }} · poe.ninja<template v-if="divine && exalt"> · Divine {{ Math.round(divine / exalt) }} ex</template><template v-else-if="divine"> · Divine {{ Math.round(divine) }}c</template>
       </div>
@@ -79,6 +80,8 @@ import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
 import WSortHead from '../ui/WSortHead.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
+import WTableKeys from '../ui/WTableKeys.vue'
+import { vTableKeys } from '../ui/table-keys'
 import { rarityClass } from '../search/search'
 import { lastWokePrices, onWokePricesLoaded } from './hook'
 import { feedDays } from './parse'
@@ -285,7 +288,13 @@ const pct = (v: number) => formatSigned(v, x => `${x >= 10 ? Math.round(x) : x.t
 
 // Right-click: the item strip (watch, trade, wiki…) from v-item-tip, then
 // what poe.ninja says about the row.
-function rowMenu (e: MouseEvent, r: MarketRow) {
+// Enter on a row picked with the arrow keys: its right-click menu, under it.
+function rowMenuAt (e: KeyboardEvent, r: MarketRow) {
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  e.preventDefault()
+  rowMenu({ x: box.left + 24, y: box.bottom, from: e.currentTarget as Element }, r)
+}
+function rowMenu (e: MouseEvent | { x: number, y: number, from: Element }, r: MarketRow) {
   const week = weekChange(r.graph)
   const page = poeninja.findPriceByQuery({ ns: namespaceForType(r.type), name: r.name, variant: r.variant || undefined })?.url
   const items: MenuEntry[] = [

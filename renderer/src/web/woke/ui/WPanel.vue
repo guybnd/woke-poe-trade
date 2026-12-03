@@ -356,6 +356,8 @@ function onKey (e: KeyboardEvent) {
   const el = root.value
   if (!el) return
   const target = e.target as HTMLElement
+  // A table's own keys (table-keys.ts) handle it.
+  if (target.closest('[data-table-keys]')) return
   const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable
   if (typing) {
     if (e.key === 'Escape' && target.tagName !== 'SELECT') target.blur()

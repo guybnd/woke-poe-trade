@@ -99,6 +99,8 @@ useGoto(props.config, 'woke-net-worth', {
     // for a minute anyway.
     'worth-selling': () => { revealSelling() },
     'still-cheapest': () => {},
+    // The table keys' hint line under the item table.
+    'table-keys': () => {},
     // Listed with its Stale chip picked.
     'stale': () => { askListed(props.config.wmId, 'stale') }
   }
