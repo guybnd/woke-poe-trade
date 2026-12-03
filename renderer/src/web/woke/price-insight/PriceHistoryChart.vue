@@ -15,7 +15,7 @@
       <path v-if="lastLine" :d="lastLine" :class="$style.lastLeague" data-last-league><title>{{ lastTitle }}</title></path>
       <line v-for="t in geo.yTicks" :key="'g' + t.y" :x1="34" :x2="W - 6" :y1="t.y" :y2="t.y" :class="$style.grid" />
       <text v-for="t in geo.yTicks" :key="'y' + t.y" x="30" :y="t.y + 3" text-anchor="end" :class="$style.lab">{{ fmt(t.chaos) }}</text>
-      <text v-for="(t, i) in geo.xTicks" :key="'x' + i" :x="t.x" :y="H - 3" :text-anchor="i ? 'end' : 'start'" :class="$style.lab">{{ t.label }}</text>
+      <text v-for="(t, i) in xTicks" :key="'x' + i" :x="t.x" :y="H - 3" :text-anchor="i ? 'end' : 'start'" :class="$style.lab">{{ t.label }}</text>
       <path :d="geo.area" :class="$style.area" />
       <path :d="geo.path" :class="$style.line" />
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
@@ -30,7 +30,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { WSegmented } from '../ui'
-import { dayLabelAt, sameDayExtend, sameDayPath } from './same-day-line'
+import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
 import { chartGeometry, HistoryPoint, HistoryRange, RANGE_LABEL, seriesChange } from './history'
@@ -62,9 +62,10 @@ function pick (v: string) { range.value = v as HistoryRange }
 const points = computed(() => props.series(range.value))
 // Same day, last league (Guy's pick A, WOKEPOET-912): a faint dashed line,
 // "day N" at the end of this league's line.
-const lastPoints = computed(() => range.value === 'league' ? sameDayExtend(props.lastLeague?.points, points.value[0]?.ts) : [])
+const lastPoints = computed(() => range.value === 'league' ? sameDayExtend(props.lastLeague?.points, points.value) : [])
 const lastLine = computed(() => geo.value && lastPoints.value.length ? sameDayPath(geo.value, lastPoints.value) : '')
 const dayLabel = computed(() => geo.value ? dayLabelAt(geo.value, W) : null)
+const xTicks = computed(() => geo.value && lastLine.value && props.lastLeague ? sameDayTicks(geo.value, lastPoints.value, props.lastLeague.start, W) : geo.value?.xTicks ?? [])
 const lastTitle = computed(() => props.lastLeague ? `Grey dashed line: ${props.lastLeague.league} (last league) on the same league day, from poe.ninja. Today is day ${props.lastLeague.day} of this league.` : '')
 const geo = computed(() => chartGeometry(points.value, W, H, 34, 16, lastPoints.value))
 const change = computed(() => seriesChange(points.value))

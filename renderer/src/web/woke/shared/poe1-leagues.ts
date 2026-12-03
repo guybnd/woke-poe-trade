@@ -29,13 +29,21 @@ export interface LastLeague {
   thisStart: number
 }
 
+// Permanent leagues, and leagues with no poe.ninja economy of their own.
+const NO_LAST = /^(Standard|Hardcore|Solo Self-Found|Hardcore SSF)$|Ruthless|SSF|\(PL\d+\)$/
+// A league missing from the table counts as the next challenge league only
+// this long after the table's newest one opened: challenge leagues run 3+
+// months, so an event league started meanwhile doesn't pass.
+export const NEXT_LEAGUE_GAP_MS = 12 * 7 * DAY_MS
+
 /**
  * The league before `league`, in the same mode (softcore or Hardcore), or
- * null (Standard, Ruthless, private leagues, the oldest one in the table).
- * `startedAt` is GGG's start date for `league`, when the league list gave one.
+ * null (Standard, Hardcore, Ruthless, SSF, private and event leagues, the
+ * oldest one in the table). `startedAt` is GGG's start date for `league`
+ * itself (not the picked league's), when the league list gave one.
  */
 export function lastLeagueOf (league: string | null | undefined, startedAt: number | null, table: readonly LeagueDates[] = POE1_LEAGUES): LastLeague | null {
-  if (!league || !table.length) return null
+  if (!league || !table.length || NO_LAST.test(league)) return null
   const hc = /^(Hardcore|HC) (.+)$/.exec(league)
   const base = hc ? hc[2] : league
   const prefix = hc ? 'Hardcore ' : ''
@@ -43,8 +51,7 @@ export function lastLeagueOf (league: string | null | undefined, startedAt: numb
   if (i > 0) return { league: prefix + table[i - 1].name, start: table[i - 1].start, thisStart: startedAt ?? table[i].start }
   if (i === 0) return null
   // A league newer than the table: the table's newest is its last league.
-  // A week's margin keeps that league's own Ruthless/SSF names out.
   const newest = table[table.length - 1]
-  if (startedAt != null && startedAt > newest.start + 7 * DAY_MS) return { league: prefix + newest.name, start: newest.start, thisStart: startedAt }
+  if (startedAt != null && startedAt > newest.start + NEXT_LEAGUE_GAP_MS) return { league: prefix + newest.name, start: newest.start, thisStart: startedAt }
   return null
 }

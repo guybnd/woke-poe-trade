@@ -9,21 +9,21 @@ import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const DAY = 24 * 3600e3
-// The fake league opened 8½ days ago: today is its day 9.
+// The check searches Covens, which GGG's league list says opened 8½ days ago
+// (a moved date, so today is always its day 9). Covens is in the league table
+// (shared/poe1-leagues.ts) with Allflame before it, so last league is Allflame:
+// poe.ninja's real Allflame answer for Headhunter.
+const LEAGUE = 'Covens'
 const STARTED = Date.now() - 8.5 * DAY
-// Covens and Allflame opened (shared/poe1-leagues.ts). Testleague is newer than
-// the table, so its last league is Covens; poe.ninja's real Allflame answer for
-// Headhunter stands in for Covens', moved by the gap between the two starts.
-const COVENS = Date.parse('2026-11-13T19:00:00Z')
-const ALLFLAME = Date.parse('2026-07-24T18:00:00Z')
 const FIXTURE = new URL('../fixtures/ninja-history/allflame-headhunter-leather-belt.json', import.meta.url)
+const inCovens = (c: any) => { c.leagueId = LEAGUE } // eslint-disable-line @typescript-eslint/no-explicit-any
 
 async function routeLeagues (page: Page) {
   await page.route('**/proxy/www.pathofexile.com/api/leagues**', route => route.fulfill({
     contentType: 'application/json',
     body: JSON.stringify([
       { id: 'Standard', realm: 'pc', rules: [], startAt: '2013-01-23T21:00:00Z' },
-      { id: 'Testleague', realm: 'pc', rules: [], startAt: new Date(STARTED).toISOString() }
+      { id: LEAGUE, realm: 'pc', rules: [], startAt: new Date(STARTED).toISOString() }
     ])
   }))
 }
@@ -41,7 +41,6 @@ async function routeNinja (page: Page) {
 async function routeDetails (page: Page): Promise<string[]> {
   const asked: string[] = []
   const body = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'))
-  body.leagueEndAt = new Date(Date.parse(body.leagueEndAt) + (COVENS - ALLFLAME)).toISOString()
   await page.route('**/proxy/poe.ninja/*/api/economy/**/details**', route => {
     asked.push(route.request().url())
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
@@ -55,10 +54,10 @@ function seedDaily (userData: string) {
   prices.forEach((chaos, i) => {
     const ts = STARTED + i * DAY + 3 * 3600e3
     const date = new Date(ts).toISOString().slice(0, 10)
-    const dir = path.join(userData, 'woke-market', 'Testleague', 'daily')
+    const dir = path.join(userData, 'woke-market', LEAGUE, 'daily')
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, `${date}.json`), JSON.stringify([
-      { league: 'Testleague', date, type: 'UniqueAccessory', name: 'Headhunter', variant: 'Leather Belt', chaos, divine: 180, ts }
+      { league: LEAGUE, date, type: 'UniqueAccessory', name: 'Headhunter', variant: 'Leather Belt', chaos, divine: 180, ts }
     ]))
   })
 }
@@ -74,7 +73,7 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await routeLeagues(overlay.page)
   await routeNinja(overlay.page)
   const asked = await routeDetails(overlay.page)
-  await overlay.boot()
+  await overlay.boot({ patch: inCovens })
   await overlay.copyItem('items/unique-headhunter.txt')
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
@@ -84,12 +83,15 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await expect(line).toHaveCount(1, { timeout: 15_000 })
   await expect(panel.locator('[data-league-day]')).toHaveText(/^day 9Grey dashed/)
   expect(asked).toHaveLength(1)
-  expect(asked[0]).toContain('/stash/current/item/details?league=Covens&type=UniqueAccessory&id=headhunter-leather-belt')
-  await expect(line.locator('title')).toContainText('Covens (last league)')
+  expect(asked[0]).toContain('/stash/current/item/details?league=Allflame&type=UniqueAccessory&id=headhunter-leather-belt')
+  await expect(line.locator('title')).toContainText('Allflame (last league)')
   // Last league runs on past today: this league's line ends mid-chart.
   const chart = (await panel.locator('svg[aria-label="Price history, League"]').boundingBox())!
   const day = (await panel.locator('[data-league-day]').boundingBox())!
   expect(day.x).toBeLessThan(chart.x + chart.width * 0.75)
+  // The right edge is named by its league day (twice today), apart from today's date.
+  const svg = panel.locator('svg[aria-label="Price history, League"]')
+  await expect(svg.locator('text', { hasText: /^day 18$/ })).toHaveCount(1)
   await overlay.snap('price history last league')
 
   // Other ranges keep their chart as it was.

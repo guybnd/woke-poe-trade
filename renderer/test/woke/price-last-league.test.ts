@@ -10,7 +10,8 @@ import { fixture, parseItem } from '../helpers/game-data'
 import { POE1_LEAGUES, lastLeagueOf, leagueDay } from '@/web/woke/shared/poe1-leagues'
 import { alignLastLeague, detailsUrls, horizonDay, ninjaDetailsPoints, sameDayLastLeague } from '@/web/woke/price-insight/last-league'
 import { chartGeometry } from '@/web/woke/price-insight/history'
-import { dayLabelAt, sameDayExtend, sameDayPath } from '@/web/woke/price-insight/same-day-line'
+import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from '@/web/woke/price-insight/same-day-line'
+import { denseInfoToDetailsId } from '@/web/background/ninja-id'
 
 const proxy = vi.fn()
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: (url: string) => proxy(url) } }))
@@ -47,10 +48,15 @@ describe('league days', () => {
     expect(lastLeagueOf('Allflame', null)?.league).toBe('Mirage')
   })
 
-  it('has none for permanent, private, Ruthless or the oldest league', () => {
+  it('has none for permanent, private, Ruthless, SSF or the oldest league', () => {
     expect(lastLeagueOf('Standard', Date.parse('2013-01-23T21:00:00Z'))).toBeNull()
     expect(lastLeagueOf('Hardcore', Date.parse('2013-01-23T21:00:00Z'))).toBeNull()
+    // Even with no start date, or a start that looks new.
+    expect(lastLeagueOf('Standard', null)).toBeNull()
+    expect(lastLeagueOf('Standard', Date.parse('2027-06-01T20:00:00Z'))).toBeNull()
+    expect(lastLeagueOf('Hardcore', Date.parse('2027-06-01T20:00:00Z'))).toBeNull()
     expect(lastLeagueOf('Ruthless Covens', COVENS)).toBeNull()
+    expect(lastLeagueOf('SSF Covens', COVENS)).toBeNull()
     expect(lastLeagueOf('Guild league (PL12345)', null)).toBeNull()
     expect(lastLeagueOf('Keepers', null)).toBeNull()
     expect(lastLeagueOf(null, null)).toBeNull()
@@ -61,6 +67,13 @@ describe('league days', () => {
     expect(lastLeagueOf('Some 3.31 League', next)).toEqual({ league: 'Covens', start: COVENS, thisStart: next })
     expect(lastLeagueOf('Hardcore Some 3.31 League', next)?.league).toBe('Hardcore Covens')
     expect(lastLeagueOf('Some 3.31 League', null)).toBeNull()
+  })
+
+  it('an event league weeks into Covens gets no line', () => {
+    // Started 4 and 11 weeks after Covens: too soon for the next challenge league.
+    expect(lastLeagueOf('Some Event', COVENS + 28 * DAY)).toBeNull()
+    expect(lastLeagueOf('Some Event', COVENS + 77 * DAY)).toBeNull()
+    expect(lastLeagueOf('Some 3.31 League', COVENS + 85 * DAY)?.league).toBe('Covens')
   })
 })
 
@@ -128,7 +141,7 @@ describe('on the chart', () => {
   it('uses the chart scale: a last-league point at a dot lands on it', () => {
     const series = [{ ts: COVENS + 2 * DAY, chaos: 20000 }, { ts: COVENS + 8 * DAY, chaos: 22000 }]
     const ghost = [{ ts: COVENS + DAY, chaos: 7082 }, { ts: COVENS + 2 * DAY, chaos: 20000 }, { ts: COVENS + 17 * DAY, chaos: 9000 }]
-    const shown = sameDayExtend(ghost, series[0].ts)
+    const shown = sameDayExtend(ghost, series)
     expect(shown).toHaveLength(2)
     const geo = chartGeometry(series, 400, 88, 34, 16, shown)!
     const [first] = sameDayPath(geo, shown).slice(1).split(' ')
@@ -141,7 +154,55 @@ describe('on the chart', () => {
   it('leaves the chart as it was without last league', () => {
     const series = [{ ts: COVENS + 2 * DAY, chaos: 20000 }, { ts: COVENS + 8 * DAY, chaos: 22000 }]
     expect(chartGeometry(series, 400, 88, 34, 16, [])).toEqual(chartGeometry(series, 400, 88))
-    expect(sameDayExtend(undefined, 0)).toEqual([])
+    expect(sameDayExtend(undefined, series)).toEqual([])
+  })
+
+  it('keeps this league most of the height when last league was far dearer', () => {
+    // This league 100-120c; last league 2,000c: it runs along the top edge.
+    const series = [{ ts: COVENS + DAY, chaos: 100 }, { ts: COVENS + 5 * DAY, chaos: 120 }]
+    const ghost = [{ ts: COVENS + DAY, chaos: 2000 }, { ts: COVENS + 3 * DAY, chaos: 110 }, { ts: COVENS + 9 * DAY, chaos: 1 }]
+    const shown = sameDayExtend(ghost, series)
+    // Half a span (high - low, at least a quarter of the high = 30c) either side.
+    expect(shown.map(p => p.chaos)).toEqual([135, 110, 85])
+    const geo = chartGeometry(series, 400, 88, 34, 16, shown)!
+    const height = 88 - 6 - 16
+    expect(Math.abs(geo.dots[0].y - geo.dots[1].y) / height).toBeGreaterThan(0.25)
+  })
+
+  it("names the right edge by league day, and drops today's date when it would hit the first", () => {
+    // Day 2 of a league with prices from day 1: today sits near the left.
+    const series = [{ ts: COVENS + 0.3 * DAY, chaos: 100 }, { ts: COVENS + 1.5 * DAY, chaos: 120 }]
+    const ghost = alignLastLeague(ninjaDetailsPoints(HH), lastLeagueOf('Covens', COVENS)!, COVENS + 1.5 * DAY)!
+    expect(ghost.day).toBe(2)
+    const shown = sameDayExtend(ghost.points, series)
+    const geo = chartGeometry(series, 400, 88, 34, 16, shown)!
+    const ticks = sameDayTicks(geo, shown, ghost.start, 400)
+    expect(ticks.map(t => t.label)).toEqual([geo.xTicks[0].label, 'day 9'])
+    expect(ticks[1].x).toBe(394)
+    // Later in the league both dates fit, and the edge still reads its day.
+    const later = [{ ts: COVENS + 0.3 * DAY, chaos: 100 }, { ts: COVENS + 8.5 * DAY, chaos: 120 }]
+    const line9 = alignLastLeague(ninjaDetailsPoints(HH), lastLeagueOf('Covens', COVENS)!, COVENS + 8.5 * DAY)!
+    const shown9 = sameDayExtend(line9.points, later)
+    const geo9 = chartGeometry(later, 400, 88, 34, 16, shown9)!
+    expect(sameDayTicks(geo9, shown9, line9.start, 400).map(t => t.label)).toEqual([...geo9.xTicks.map(t => t.label), 'day 18'])
+  })
+})
+
+describe("poe.ninja item ids with a slash (links and last league's request)", () => {
+  // Real rows from poe.ninja's dense overview. Master dropped the "/" ("4/23c"
+  // -> "423c"), which poe.ninja answers 404; these ids answer 200.
+  it.each([
+    [{ name: 'Greater Ancestral Call Support', variant: '4/23c' }, 'greater-ancestral-call-support-4-23c'],
+    [{ name: 'Awakened Enlighten Support', variant: '1/20' }, 'awakened-enlighten-support-1-20'],
+    [{ name: 'Fugitive Boots', variant: '86, Redeemer/Warlord' }, 'fugitive-boots-86-redeemer-warlord'],
+    [{ name: "Atziri's Splendour", variant: 'Evasion/ES/Life, Sacrificial Garb' }, 'atziris-splendour-evasion-es-life-sacrificial-garb'],
+    // No slash: as before.
+    [{ name: 'Headhunter', variant: 'Leather Belt' }, 'headhunter-leather-belt'],
+    [{ name: 'Mageblood', variant: '5 Flasks, Heavy Belt' }, 'mageblood-5-flasks-heavy-belt'],
+    [{ name: 'Black Mórrigan' }, 'black-morrigan'],
+    [{ name: 'Veritania Map (Tier 16)', variant: 'T0, , Gen-24' }, 'veritania-map-tier-16-t0--gen-24']
+  ])('%o -> %s', (info, id) => {
+    expect(denseInfoToDetailsId(info)).toBe(id)
   })
 })
 
@@ -177,6 +238,21 @@ describe('real items from each game', () => {
     const line = await sameDayLastLeague({ game: 'poe1', league: 'Covens', startedAt: COVENS, type: 'Coffin', url: 'https://poe.ninja/poe1/economy/covens/coffins/the-doctor', now: COVENS + 4 * DAY })
     expect(proxy).toHaveBeenCalledTimes(2)
     expect(line?.points.length).toBeGreaterThan(2)
+  })
+
+  it('a stored "null" day copy is read as empty, not a crash', async () => {
+    const store = new Map<string, string>([['woke.lastLeaguePrices', 'null']])
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } })
+    try {
+      proxy.mockResolvedValue(answer(HH))
+      const line = await sameDayLastLeague({ game: 'poe1', league: 'Covens', startedAt: COVENS, type: 'UniqueAccessory', url: 'https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt', now: COVENS + 12 * DAY })
+      expect(line?.day).toBe(13)
+      expect(proxy).toHaveBeenCalledTimes(1)
+      // The day's copy is saved for next launch.
+      expect(Object.keys(JSON.parse(store.get('woke.lastLeaguePrices')!))).toEqual(['Allflame|UniqueAccessory|headhunter-leather-belt'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('PoE 2 Mageblood: no line and no request', async () => {

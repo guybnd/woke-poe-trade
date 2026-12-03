@@ -497,6 +497,7 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/woke/shared/poe1-leagues.ts",
+   "renderer/src/web/background/ninja-id.ts",
    "testing/fixtures/ninja-history/"
   ],
   "price-check-seller-hover.spec.ts": [

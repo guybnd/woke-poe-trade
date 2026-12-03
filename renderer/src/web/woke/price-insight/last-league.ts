@@ -20,6 +20,8 @@ export interface SameDayLine {
   day: number
   /** poe.ninja's name for last league. */
   league: string
+  /** When this league opened (ms), for the chart's day labels. */
+  start: number
 }
 
 interface StashBody { history?: Array<{ value?: number, daysAgo?: number }>, leagueEndAt?: string }
@@ -64,7 +66,7 @@ export function alignLastLeague (points: HistoryPoint[], last: LastLeague, now: 
   const moved = points
     .map(p => ({ ts: p.ts + shift, chaos: p.chaos }))
     .filter(p => p.ts >= last.thisStart && p.ts <= end)
-  return moved.length >= 2 ? { points: moved, day, league: last.league } : null
+  return moved.length >= 2 ? { points: moved, day, league: last.league, start: last.thisStart } : null
 }
 
 // Stackables are on the exchange endpoint; these types on the stash one.
@@ -87,7 +89,10 @@ const asked = new Map<string, Promise<HistoryPoint[]>>()
 const today = (now: number) => new Date(now).toISOString().slice(0, 10)
 
 function readKept (): Kept {
-  try { return JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Kept } catch { return {} }
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}')
+    return kept && typeof kept === 'object' && !Array.isArray(kept) ? kept as Kept : {}
+  } catch { return {} }
 }
 function keep (key: string, points: HistoryPoint[], now: number) {
   try {
@@ -104,7 +109,7 @@ export function lastLeaguePrices (league: string, type: string, id: string, now 
   const mem = asked.get(key)
   if (mem) return mem
   const saved = readKept()[`${league}|${type}|${id}`]
-  if (saved?.d === today(now)) {
+  if (saved?.d === today(now) && Array.isArray(saved.p)) {
     const points = saved.p.map(([ts, chaos]) => ({ ts, chaos }))
     asked.set(key, Promise.resolve(points))
     return Promise.resolve(points)
