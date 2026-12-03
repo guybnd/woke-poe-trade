@@ -38,6 +38,11 @@
            top price loaded, adding those listings (Guy's pick 2B, WOKEPOET-523). -->
       <button v-if="canPricier || pricierNote" type="button" class="w-pc-bulk ml-1" data-pricier :disabled="fetching || !canPricier"
         :title="pricierTitle" @click="pricier">Pricier<span v-if="pricierNote" class="ml-1">{{ pricierNote }}</span></button>
+      <!-- woke: a beast's listings with the Blood Altar keep mod only, from what's loaded (no search can ask for it). -->
+      <button v-if="isBeast" type="button" class="w-pc-bulk ml-1" data-keep-only
+        :class="{ invisible: !list, on: keepOnly }" :aria-pressed="keepOnly"
+        title="Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded."
+        @click="keepOnly = !keepOnly"><i class="fas fa-recycle mr-1" />Keep only</button>
       <!-- woke: the price check's own chips beside Bulk (a map's Exchange, WOKEPOET-523). -->
       <slot name="chips" />
       <div class="w-pc-grow flex-1"></div>
@@ -219,6 +224,10 @@
             <!-- woke: the currency chip left nothing to show. -->
             <tr v-if="currency !== 'all' && !bulk && !narrow && !currencyCount && loadedCount && listSettled && list" class="w-pc-local-hint" data-currency-empty>
               <td colspan="100" class="px-2">No listings priced in {{ currencyWhat(currency) }} among the {{ loadedCount }} loaded.</td>
+            </tr>
+            <!-- woke: Keep only filters what's loaded, never the search: say so. -->
+            <tr v-if="keepOnly && isBeast && list && listSettled" class="w-pc-local-hint w-pc-keep-hint" data-keep-only-hint>
+              <td colspan="100" class="px-2">The trade site can't search for this mod, so Keep only filters the listings already loaded: {{ fitCount || 'none' }} of the {{ loadedCount }} loaded {{ fitCount === 1 ? 'has' : 'have' }} it.{{ canPricier ? ' Pricier loads more.' : '' }}</td>
             </tr>
             <!-- woke: Valdo skips hid most of what loaded: Pricier loads more. -->
             <tr v-if="valdoShort" class="w-pc-local-hint" data-valdo-short>
@@ -647,9 +656,15 @@ export default defineComponent({
     const beastKeep = (listing: PricingResult) => props.item.category === ItemCategory.CapturedBeast
       ? beastKeepChance(listing.listedItem?.explicitMods ?? [])
       : null
+    // woke: Keep only (Guy's pick A): the trade site can't search the keep mod, so the
+    // chip hides loaded listings without it. Off until clicked, and off for each new check.
+    const isBeast = computed(() => props.item.category === ItemCategory.CapturedBeast)
+    const keepOnly = shallowRef(false)
+    watch(() => props.item, () => { keepOnly.value = false })
+    const keepMissing = (listing: PricingResult) => keepOnly.value && isBeast.value && beastKeep(listing) == null
     const valdoSkipped = (listing: PricingResult) => !!valdoSkips.value?.size && valdoHides(listing.listedItem, valdoSkips.value.skip, valdoSkips.value.need)
-    const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing)
-    const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size)
+    const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing) && !keepMissing(listing)
+    const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size || (keepOnly.value && isBeast.value))
     const fitResults = computed(() => filtering.value ? groupedResults.value.filter(fits) : groupedResults.value)
     // woke: the funnel under the verdict counts what these filters hid (WOKEPOET-902).
     const narrowedCount = computed(() => groupedResults.value.length - fitResults.value.length)
@@ -1065,7 +1080,9 @@ export default defineComponent({
         const tone = statTone(statValue(listing, col), col)
         return tone ? { '--w-pc-stat-k': tone.strength } : undefined
       },
-      shownCount: computed(() => fetchResults.value.filter(r => r != null && !valdoSkipped(r)).length),
+      shownCount: computed(() => fetchResults.value.filter(r => r != null && !valdoSkipped(r) && !keepMissing(r)).length),
+      isBeast,
+      keepOnly,
       valdoHiddenCount,
       valdoMarking,
       valdoMarks,
