@@ -47,7 +47,8 @@ import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, stripRoomIds, strip
 import type { StripRoom, TempleRoom } from './temple'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[] }>()
-const emit = defineEmits<{ (e: 'search'): void }>()
+// The price check's own search, after a stat change (CheckedItem.vue).
+const search = inject<() => void>('price-check-search', () => {})
 const ninja = usePoeninja()
 const divine = computed(() => ninja.xchgRate.value ?? null)
 const showBrowser = inject<((url: string) => void) | null>('builtin-browser', null)
@@ -74,7 +75,7 @@ watchEffect(() => { if (owns) owns.value = mine = stripRoomIds(rooms.value) })
 
 // A tick is the price check's own filter: its search then asks for every ticked room.
 // Ticks in a row are one search (TICK_SEARCH_MS after the last).
-const searchSoon = debounce(() => emit('search'), TICK_SEARCH_MS)
+const searchSoon = debounce(() => search(), TICK_SEARCH_MS)
 onBeforeUnmount(() => {
   searchSoon.cancel()
   if (owns && owns.value === mine) owns.value = null

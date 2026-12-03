@@ -14,7 +14,7 @@
     <!-- woke: a unique, under the verdict: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
          copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
     <woke-unique-premiums v-if="item.rarity === 'Unique'" :item="item" :league="itemFilters.trade.league" :searched="searched"
-      :filters="itemFilters" :stats="itemStats" class="mb-2" @search="searchAfterPreset" />
+      :filters="itemFilters" :stats="itemStats" class="mb-2" />
     <filter-name
       ref="nameComponent"
       :filters="itemFilters"
@@ -54,7 +54,7 @@
     <woke-viscera-strip v-if="isViscera" :item="item" class="mb-2" />
     <!-- woke: PoE 1's Inscribed Ultimatum deal and a Chronicle's rooms (special-items, its own chunk). -->
     <woke-ultimatum-strip v-if="special === 'ultimatum'" :item="item" class="mb-2" />
-    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" :stats="itemStats" class="mb-2" @search="searchAfterPreset" />
+    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" :stats="itemStats" class="mb-2" />
     <!-- woke: where a divination card drops (Divcord). -->
     <woke-card-drops v-if="isDivCard" :name="item.info.refName" compact class="mb-2" />
     <!-- woke: a Nightmare Map goes into any of the five T17 maps; boss fragment value of each (Boss runs module). -->
