@@ -1,0 +1,114 @@
+{
+ "item": {
+  "id": "fusing",
+  "name": "Orb of Fusing",
+  "category": "Currency",
+  "detailsId": "orb-of-fusing"
+ },
+ "pairs": [
+  {
+   "id": "chaos",
+   "rate": 0.1524,
+   "volumePrimaryValue": 29607,
+   "history": [
+    {
+     "timestamp": "2026-12-03T00:00:00Z",
+     "rate": 0.1524,
+     "volumePrimaryValue": 29607
+    },
+    {
+     "timestamp": "2026-12-02T00:00:00Z",
+     "rate": 0.148,
+     "volumePrimaryValue": 35896
+    },
+    {
+     "timestamp": "2026-12-01T00:00:00Z",
+     "rate": 0.1384,
+     "volumePrimaryValue": 39537
+    },
+    {
+     "timestamp": "2026-11-30T00:00:00Z",
+     "rate": 0.1282,
+     "volumePrimaryValue": 42340
+    },
+    {
+     "timestamp": "2026-11-29T00:00:00Z",
+     "rate": 0.1243,
+     "volumePrimaryValue": 50322
+    },
+    {
+     "timestamp": "2026-11-28T00:00:00Z",
+     "rate": 0.1252,
+     "volumePrimaryValue": 47712
+    },
+    {
+     "timestamp": "2026-11-27T00:00:00Z",
+     "rate": 0.1287,
+     "volumePrimaryValue": 57870
+    },
+    {
+     "timestamp": "2026-11-26T00:00:00Z",
+     "rate": 0.1315,
+     "volumePrimaryValue": 52605
+    },
+    {
+     "timestamp": "2026-11-25T00:00:00Z",
+     "rate": 0.1201,
+     "volumePrimaryValue": 61169
+    }
+   ]
+  },
+  {
+   "id": "divine",
+   "rate": 0.0009429,
+   "volumePrimaryValue": 18506,
+   "history": [
+    {
+     "timestamp": "2026-12-03T00:00:00Z",
+     "rate": 0.0009429,
+     "volumePrimaryValue": 18506
+    },
+    {
+     "timestamp": "2026-12-02T00:00:00Z",
+     "rate": 0.000874,
+     "volumePrimaryValue": 19295
+    },
+    {
+     "timestamp": "2026-12-01T00:00:00Z",
+     "rate": 0.0008842,
+     "volumePrimaryValue": 20481
+    },
+    {
+     "timestamp": "2026-11-30T00:00:00Z",
+     "rate": 0.0009399,
+     "volumePrimaryValue": 24952
+    },
+    {
+     "timestamp": "2026-11-29T00:00:00Z",
+     "rate": 0.001002,
+     "volumePrimaryValue": 37604
+    },
+    {
+     "timestamp": "2026-11-28T00:00:00Z",
+     "rate": 0.0008745,
+     "volumePrimaryValue": 30006
+    },
+    {
+     "timestamp": "2026-11-27T00:00:00Z",
+     "rate": 0.0008508,
+     "volumePrimaryValue": 29130
+    },
+    {
+     "timestamp": "2026-11-26T00:00:00Z",
+     "rate": 0.0008341,
+     "volumePrimaryValue": 29594
+    },
+    {
+     "timestamp": "2026-11-25T00:00:00Z",
+     "rate": 0.0007324,
+     "volumePrimaryValue": 29103
+    }
+   ]
+  }
+ ]
+}

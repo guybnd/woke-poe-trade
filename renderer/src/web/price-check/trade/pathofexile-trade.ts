@@ -382,6 +382,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
   if (filters.foulborn?.value === false) {
     propSet(query.filters, 'misc_filters.filters.foulborn_item.option', String(false))
+  } else if (filters.foulborn?.only) {
+    propSet(query.filters, 'misc_filters.filters.foulborn_item.option', String(true))
   }
   if (filters.vestigial?.value === false) {
     propSet(query.filters, 'misc_filters.filters.vestigial.option', String(false))
@@ -414,6 +416,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
 
   if (filters.linkedSockets && !filters.linkedSockets.disabled) {
     propSet(query.filters, 'socket_filters.filters.links.min', filters.linkedSockets.value)
+    // woke: a cap (the unique premiums' 5-link chip: 6-links are 5-linked too).
+    if (filters.linkedSockets.max) propSet(query.filters, 'socket_filters.filters.links.max', filters.linkedSockets.max)
   }
 
   if (filters.whiteSockets && !filters.whiteSockets.disabled) {

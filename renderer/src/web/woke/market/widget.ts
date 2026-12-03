@@ -43,7 +43,10 @@ export function checkAlert (w: WatchedItem, price: number | null): { state: 'abo
 export interface MarketTrackerWidget extends Widget {
   anchor: Anchor
   // Prices: every poe.ninja category (MarketPrices.vue). Unset on old configs: Movers.
-  view: 'prices' | 'movers' | 'watchlist'
+  // Map: the market as tiles by traded value (MarketMap.vue).
+  view: 'prices' | 'map' | 'movers' | 'watchlist'
+  // The Map tab's map: by traded value, or uniques by listed value. Unset: traded.
+  mapView?: 'traded' | 'uniques'
   period: MoverPeriod
   minChaos: number
   typeFilter: string

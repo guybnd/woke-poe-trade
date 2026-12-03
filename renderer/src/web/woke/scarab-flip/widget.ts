@@ -1,5 +1,6 @@
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import type { FlipSort } from './calc'
+import type { GapSort } from './sell-for'
 import type { FlipMethodId, WeightOverrides } from './families'
 
 // Named when the panel only did scarabs; kept so placed panels carry over.
@@ -12,7 +13,7 @@ export interface ScarabFlipWidget extends Widget {
   sellDiscount: number
   reroll: boolean
   hideUntraded: boolean
-  // Which family's tab is open, and the method picked in each family.
+  // Which family's tab is open ('sell-for' for the Sell for tab), and the method picked in each family.
   family?: string
   methods?: Record<string, FlipMethodId>
   // Harvest cost per item, in lifeforce of the craft's colour.
@@ -25,6 +26,8 @@ export interface ScarabFlipWidget extends Widget {
   stashTotals?: boolean
   // The buy list's order; profit each when unset.
   sort?: FlipSort
+  // The Sell for tab's order; biggest gap first when unset.
+  sellSort?: GapSort
 }
 
 export function stashHotkeyTarget (wmId: number): string {

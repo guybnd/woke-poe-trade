@@ -65,6 +65,9 @@ export interface ItemFilters {
   }
   foulborn?: {
     value: boolean
+    // woke: Foulborn copies only (the unique premiums' Foulborn chip). Unset, a
+    // Foulborn item's search takes plain copies too; its Foulborn mod narrows it.
+    only?: true
   }
   vestigial?: {
     value: boolean

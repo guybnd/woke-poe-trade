@@ -55,6 +55,35 @@ Extra Life
 Right-click to add this to your bestiary.
 `
 
+// PoE 1 Inscribed Ultimatum and Chronicle of Atzoatl copies (testing/fixtures/items).
+const ULTIMATUM_ITEM = `Item Class: Misc Map Items
+Rarity: Currency
+Inscribed Ultimatum
+--------
+Challenge: Protect the Altar
+Area Level: 83
+Requires Sacrifice: Eclipse Solaris
+Reward: Jorrhast's Blacksteel
+--------
+Ruin III
+Hindering Flasks
+`
+const CHRONICLE_ITEM = `Item Class: Misc Map Items
+Rarity: Normal
+Chronicle of Atzoatl
+--------
+Area Level: 83
+--------
+Item Level: 83
+--------
+Open Rooms:
+Locus of Corruption (Tier 3)
+Apex of Atzoatl
+Doryani's Institute (Tier 3)
+Obstructed Rooms:
+Tombs
+`
+
 // An exceptional support at its top level, as the game copies it: its corruption target, level 4.
 export const ENLIGHTEN_GEM = `Item Class: Support Gems
 Rarity: Gem
@@ -90,6 +119,8 @@ A mind unfettered, a body freed of shackles.
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
+  // The same many sellers: the line under the verdict, used of fetched and the range.
+  'price-check-listing-funnel': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'funnel' },
   // A divination card: its full set's reward on the quick price card.
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A gem: its price and corruption targets on the quick price card.
@@ -98,6 +129,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
   // A beast with the keep mod: its chance on the Blood Altar panel.
   'price-check-beast-keep': { check: { name: 'Wild Hellion Alpha', text: HELLION_BEAST }, spot: 'beast-keep' },
+  // PoE 1: an Inscribed Ultimatum's deal, and a Chronicle's rooms.
+  'price-check-ultimatum-deal': { check: { name: 'Inscribed Ultimatum', text: ULTIMATUM_ITEM }, spot: 'ultimatum-deal' },
+  'price-check-temple-rooms': { check: { name: 'Chronicle of Atzoatl', text: CHRONICLE_ITEM }, spot: 'temple-rooms' },
   // PoE 2: every uncut gem by level, priced.
   'search-uncut-gems-poe2': { search: 'uncut gems' },
   // A Breach unique and its blessed upgrade.
@@ -106,6 +140,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-unique-foulborn': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'foulborn' },
   // A unique: its drop tier (and its loot filter tier, with a filter loaded) heads the side list.
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
+  // A unique poe.ninja prices by links and Foulborn: what each version is worth against a plain one.
+  'price-check-unique-premiums': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-premiums' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
   'div-card-map-chance': { search: 'Strand Map' },
   // The uniques an unidentified Gold Ring can be.
