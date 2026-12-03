@@ -33,7 +33,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, shallowRef, watch } from 'vue'
+import type { Ref } from 'vue'
 import { WSegmented } from '../ui'
 import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
@@ -116,7 +117,7 @@ const axisLeft = computed(() => {
   const widest = measured.value ?? Math.max(0, ...yLabels.value.map(l => l.length)) * 6.5
   return Math.max(34, Math.ceil(widest) + AXIS_GAP + AXIS_EDGE)
 })
-watch(yLabels, async () => {
+async function measure () {
   await nextTick()
   const texts = svgEl.value?.querySelectorAll<SVGTextElement>('[data-y-label]')
   if (!texts?.length) return
@@ -124,8 +125,13 @@ watch(yLabels, async () => {
   try {
     for (const t of texts) widest = Math.max(widest, t.getBBox().width)
   } catch { return }
-  if (widest > 0) measured.value = widest
-}, { immediate: true, flush: 'post' })
+  // 0 while the window is hidden (nothing laid out): back to the guess.
+  measured.value = widest > 0 ? widest : null
+}
+watch(yLabels, measure, { immediate: true, flush: 'post' })
+// Laid out again when the price check window shows (and the UI size may have changed).
+const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => true))
+watch(windowShown, (on) => { if (on) measure().catch(() => {}) })
 
 const emptyText = computed(() => {
   if (props.loading) return 'Reading saved prices…'

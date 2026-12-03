@@ -100,6 +100,8 @@ export function useSmartPrice (
     if (!n || leagueFor === n) return
     leagueFor = n
     leagueRows.value = null
+    // A new item: whatever the last one was still loading is no longer shown.
+    leagueLoading.value = false
     let slug = ''
     try { slug = new URL(n.url).pathname.split('/')[4] ?? '' } catch {}
     const type = typeForSlug(slug)
@@ -132,7 +134,8 @@ export function useSmartPrice (
   let ninjaAsk: { n: { url: string }, type: string, today: HistoryPoint } | null = null
   function askNinja () {
     const ask = ninjaAsk
-    if (!ask || leagueFor !== ask.n) { leagueLoading.value = false; return }
+    // Another item since: its own loadLeague owns the loading state.
+    if (!ask || leagueFor !== ask.n) return
     if (!shown.value || document.visibilityState === 'hidden') { leagueLoading.value = false; return }
     ninjaAsk = null
     leagueLoading.value = true

@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
-import { NinjaBusy, detailsUrls, ninjaDailyPrices, ninjaDetailsPoints, ninjaLeaguePrices, ninjaPausedFor, resetNinjaDaily } from '@/web/woke/price-insight/ninja-daily'
+import { NinjaBusy, busiestPair, detailsUrls, ninjaDailyPrices, ninjaDetailsPoints, ninjaLeaguePrices, ninjaPausedFor, resetNinjaDaily } from '@/web/woke/price-insight/ninja-daily'
 import { leagueSeries } from '@/web/woke/price-insight/history'
 import { denseInfoToDetailsId } from '@/web/background/ninja-id'
 
@@ -20,6 +20,9 @@ const HH = JSON.parse(fixture('ninja-history/covens-headhunter-leather-belt.json
 const DOCTOR = JSON.parse(fixture('ninja-history/covens-the-doctor.json'))
 const UNCUT = JSON.parse(fixture('ninja-history/poe2-runes-of-aldur-uncut-skill-gem-level-19.json'))
 const EXALT = JSON.parse(fixture('ninja-history/poe2-runes-of-aldur-exalted-orb.json'))
+const DIVINE = JSON.parse(fixture('ninja-history/covens-divine-orb.json'))
+const DOCTOR_URL = 'https://poe.ninja/poe1/economy/covens/divination-cards/the-doctor'
+const divineByDate = new Map<string, number>(DIVINE.pairs[0].history.map((h: { timestamp: string, rate: number }) => [h.timestamp.slice(0, 10), h.rate]))
 const HH_URL = 'https://poe.ninja/poe1/economy/covens/unique-accessories/headhunter-leather-belt'
 const UNCUT_URL = 'https://poe.ninja/poe2/economy/runesofaldur/uncut-gems/uncut-skill-gem-level-19'
 
@@ -44,23 +47,48 @@ describe('reading a running league', () => {
     expect(ninjaDetailsPoints(HH)).toEqual([])
   })
 
-  it('PoE 1 exchange: the chaos pair, oldest first', () => {
-    const pts = ninjaDetailsPoints(DOCTOR, { now: SAVED })
-    expect(pts[0]).toEqual({ ts: Date.parse('2026-11-15T00:00:00Z'), chaos: 525 })
-    expect(pts[pts.length - 1]).toEqual({ ts: Date.parse('2026-12-03T00:00:00Z'), chaos: 1846 })
+  it("PoE 1 exchange: the busiest pair, The Doctor's divine one at each day's Divine Orb price", () => {
+    // Its chaos pair is thin (0 volume Nov 15-24, 1,846c today); the divine pair traded 931k today.
+    expect(busiestPair(DOCTOR)).toBe('divine')
+    const pts = ninjaDetailsPoints(DOCTOR, { now: SAVED, divineByDate })
+    expect(pts).toHaveLength(20)
+    // 14 Nov: 7.54 div at 52.06c; 3 Dec: 15.23 div at 170.3c.
+    expect(pts[0]).toEqual({ ts: Date.parse('2026-11-14T00:00:00Z'), chaos: Number((7.54 * 52.06).toPrecision(6)) })
+    expect(pts[pts.length - 1].chaos).toBeCloseTo(15.23 * 170.3, 1)
+    // Without the Divine Orb's days: the answer's own rate (1 / 0.00587 a divine).
+    expect(ninjaDetailsPoints(DOCTOR, { now: SAVED })[19].chaos).toBeCloseTo(15.23 / 0.00587, 0)
+    // The Divine Orb itself has only its chaos pair.
+    expect(busiestPair(DIVINE)).toBe('chaos')
   })
 
-  it('PoE 2 exchange: the divine pair in the app\'s chaos (7.63 a divine)', () => {
-    const pts = ninjaDetailsPoints(UNCUT, { game: 'poe2', now: SAVED })
-    expect(pts.length).toBeGreaterThan(150)
-    // Today 0.2 div.
-    expect(pts[pts.length - 1].chaos).toBeCloseTo(0.2 * 7.63, 3)
-    // An Exalted Orb, 0.002001 div today: the same divine pair, not the thin chaos one.
+  it("PoE 2 exchange: the busiest pair in the app's chaos (7.63 a divine, 499.7 ex a divine)", () => {
+    // Exalted Orb: the divine pair is busiest (3.4M vs 0.47M on chaos).
+    expect(busiestPair(EXALT, 'poe2')).toBe('divine')
     const ex = ninjaDetailsPoints(EXALT, { game: 'poe2', now: SAVED })
     expect(ex[ex.length - 1].chaos).toBeCloseTo(0.002001 * 7.63, 6)
-    // PoE 1's reading of a PoE 2 answer would be wrong, so the game matters.
-    expect(ninjaDetailsPoints(EXALT, { game: 'poe1', now: SAVED })[0].chaos).not.toBeCloseTo(ex[0].chaos, 3)
+    // The uncut gem trades most against exalts: 35.21 ex today.
+    expect(busiestPair(UNCUT, 'poe2')).toBe('exalted')
+    const pts = ninjaDetailsPoints(UNCUT, { game: 'poe2', now: SAVED })
+    expect(pts.length).toBeGreaterThan(150)
+    expect(pts[pts.length - 1].chaos).toBeCloseTo(35.21 / 499.7 * 7.63, 4)
+    // No chaos per divine in the answer: nothing to read it in.
     expect(ninjaDetailsPoints({ pairs: UNCUT.pairs }, { game: 'poe2' })).toEqual([])
+  })
+
+  it('no jump on the last day when today becomes the live price', () => {
+    // poe.ninja's Doctor today on its overview: about 2,590c (15.23 div at 170.3c).
+    const live = { ts: SAVED + 3600e3, chaos: 2590 }
+    const rows = (pts: Array<{ ts: number, chaos: number }>) => pts.map(p => ({ date: new Date(p.ts).toISOString().slice(0, 10), ts: p.ts, chaos: p.chaos }))
+    const series = leagueSeries(rows(ninjaDetailsPoints(DOCTOR, { now: SAVED, divineByDate })), live)
+    const [before, last] = series.slice(-2)
+    expect(last).toEqual(live)
+    expect(Math.abs(last.chaos / before.chaos - 1)).toBeLessThan(0.15)
+    // Reading the thin chaos pair, as before this fix, jumped 40% on the last day.
+    const thin = DOCTOR.pairs.find((p: { id: string }) => p.id === 'chaos').history
+      .map((h: { timestamp: string, rate: number }) => ({ ts: Date.parse(h.timestamp), chaos: h.rate }))
+      .sort((a: { ts: number }, b: { ts: number }) => a.ts - b.ts)
+    const old = leagueSeries(rows(thin), live).slice(-2)
+    expect(old[1].chaos / old[0].chaos - 1).toBeGreaterThan(0.35)
   })
 
   it('becomes the League chart\'s points, today from the live price', () => {
@@ -98,23 +126,58 @@ describe('once a day, and backing off', () => {
     expect(proxy).toHaveBeenCalledTimes(2)
   })
 
-  it('a 429 pauses every request, doubling, and a success clears it', async () => {
+  it('a 429 pauses every request, doubling; a burst in flight counts once; a success clears it', async () => {
     proxy.mockResolvedValue(answer({}, 429))
     const ask = (now: number) => ninjaLeaguePrices({ game: 'poe1', league: 'Covens', type: 'UniqueAccessory', url: HH_URL, now })
-    await expect(ask(SAVED)).rejects.toBeInstanceOf(NinjaBusy)
+    const other = (now: number) => ninjaDailyPrices({ league: 'Covens', type: 'UniqueWeapon', id: 'starforge-infernal-sword', store: 'x', now })
+    // Two requests in flight both answered 429: one pause step.
+    await Promise.all([expect(ask(SAVED)).rejects.toBeInstanceOf(NinjaBusy), expect(other(SAVED)).rejects.toBeInstanceOf(NinjaBusy)])
     expect(ninjaPausedFor(SAVED)).toBe(60_000)
     // While paused: nothing is sent, for this or any other item.
     await expect(ask(SAVED + 30_000)).rejects.toBeInstanceOf(NinjaBusy)
-    await expect(ninjaDailyPrices({ league: 'Covens', type: 'DivinationCard', id: 'the-doctor', store: 'x', now: SAVED + 30_000 })).rejects.toBeInstanceOf(NinjaBusy)
-    expect(proxy).toHaveBeenCalledTimes(1)
+    expect(proxy).toHaveBeenCalledTimes(2)
     // Still busy after the pause: twice as long.
-    proxy.mockResolvedValue(answer({}, 503))
     await expect(ask(SAVED + 61_000)).rejects.toBeInstanceOf(NinjaBusy)
     expect(ninjaPausedFor(SAVED + 61_000)).toBe(120_000)
-    expect(proxy).toHaveBeenCalledTimes(2)
     proxy.mockResolvedValue(answer(HH))
     expect(await ask(SAVED + 182_000)).toHaveLength(20)
     expect(ninjaPausedFor(SAVED + 182_000)).toBe(0)
+  })
+
+  it('a 5xx skips only that item, for the day', async () => {
+    proxy.mockImplementation(async (url: string) => url.includes('headhunter') ? answer({}, 503) : answer(HH))
+    const ask = (now: number) => ninjaLeaguePrices({ game: 'poe1', league: 'Covens', type: 'UniqueAccessory', url: HH_URL, now })
+    await expect(ask(SAVED)).rejects.toBeInstanceOf(NinjaBusy)
+    expect(ninjaPausedFor(SAVED)).toBe(0)
+    // Not asked again today...
+    await expect(ask(SAVED + 60_000)).rejects.toBeInstanceOf(NinjaBusy)
+    expect(proxy).toHaveBeenCalledTimes(1)
+    // ...while other items still are.
+    expect(await ninjaDailyPrices({ league: 'Covens', type: 'UniqueWeapon', id: 'starforge-infernal-sword', store: 'x', now: SAVED + 60_000, running: true })).toHaveLength(20)
+    expect(proxy).toHaveBeenCalledTimes(2)
+    // Tomorrow it is.
+    proxy.mockResolvedValue(answer(HH))
+    expect(await ask(SAVED + DAY)).toHaveLength(20)
+  })
+
+  it("a divine-priced card asks the Divine Orb's days once, then both are kept for the day", async () => {
+    proxy.mockImplementation(async (url: string) => answer(url.includes('id=divine-orb') ? DIVINE : DOCTOR))
+    const ask = () => ninjaLeaguePrices({ game: 'poe1', league: 'Covens', type: 'DivinationCard', url: DOCTOR_URL, now: SAVED })
+    const pts = await ask()
+    expect(proxy.mock.calls.map(c => c[0])).toEqual([
+      'poe.ninja/poe1/api/economy/exchange/current/details?league=Covens&type=DivinationCard&id=the-doctor',
+      'poe.ninja/poe1/api/economy/exchange/current/details?league=Covens&type=Currency&id=divine-orb'
+    ])
+    expect(pts[pts.length - 1].chaos).toBeCloseTo(15.23 * 170.3, 1)
+    resetNinjaDaily()
+    await ask()
+    expect(proxy).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps at most 100 items a day for this league', async () => {
+    proxy.mockResolvedValue(answer(HH))
+    for (let i = 0; i < 105; i++) await ninjaLeaguePrices({ game: 'poe1', league: 'Covens', type: 'UniqueAccessory', url: `${HH_URL}-${i}`, now: SAVED })
+    expect(Object.keys(JSON.parse(localStorage.getItem('woke.ninjaLeaguePrices')!))).toHaveLength(100)
   })
 
   it('a 404 everywhere is kept as nothing for the day', async () => {
