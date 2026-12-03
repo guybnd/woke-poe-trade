@@ -1,0 +1,1 @@
+- Price check: a unique shows one line with what each version is worth against a plain copy (6L, 5L, Corrupted, Foil, Foulborn in PoE 1; Corrupted and sockets in PoE 2), from poe.ninja's rows and your own searches. The version your copy is, is lit.

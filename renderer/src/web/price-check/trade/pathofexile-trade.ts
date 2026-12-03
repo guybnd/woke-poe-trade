@@ -382,6 +382,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
   if (filters.foulborn?.value === false) {
     propSet(query.filters, 'misc_filters.filters.foulborn_item.option', String(false))
+  } else if (filters.foulborn?.only) {
+    propSet(query.filters, 'misc_filters.filters.foulborn_item.option', String(true))
   }
   if (filters.vestigial?.value === false) {
     propSet(query.filters, 'misc_filters.filters.vestigial.option', String(false))
