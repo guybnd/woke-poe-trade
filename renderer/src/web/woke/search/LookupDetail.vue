@@ -25,7 +25,7 @@
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
               <template v-else-if="typeof cell === 'string'">{{ cell }}</template>
-              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><template v-for="(it, n) in cell.items" :key="n"><template v-if="n"> · </template><span v-item-tip="{ name: it.name }">{{ it.label }}</span></template></span></template>
+              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><span v-for="(it, n) in cell.items" :key="n" v-item-tip="{ name: it.name }" :class="$style.part" :aria-label="it.name" data-cell-item><WIcon :src="rowIcon(it.name)" :title="''" />{{ it.label }}</span></span></template>
             </td>
           </tr>
         </tbody>
@@ -94,7 +94,9 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table .first { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sub { display: block; font-size: var(--w-fs-sm); }
-.parts { font-size: var(--w-fs-sm); }
+.parts { display: flex; flex-wrap: wrap; gap: 2px var(--w-s2); font-size: var(--w-fs-sm); }
+/* An oil or emotion of a recipe: its game art, then its short name; the hover is the item with its price. */
+.part { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .sort { margin-top: var(--w-s2); font-family: var(--w-caps-face); font-size: var(--w-fs-caps); color: var(--w-gold); }
 .acts { display: flex; flex-wrap: wrap; gap: var(--w-s1); margin-top: var(--w-s3); }
 </style>

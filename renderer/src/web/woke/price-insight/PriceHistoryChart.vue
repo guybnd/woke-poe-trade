@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { WSegmented } from '../ui'
 import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
@@ -52,7 +52,9 @@ const props = defineProps<{
   /** Last league's price on the same league days (League range only). */
   lastLeague?: SameDayLine | null
 }>()
-const emit = defineEmits<{ (e: 'range', r: HistoryRange): void }>()
+const emit = defineEmits<{ (e: 'range', r: HistoryRange): void, (e: 'ready'): void }>()
+// Lets the price check keep its small line until this lazy chart is on screen.
+onMounted(() => emit('ready'))
 
 const W = 400
 const H = 88
