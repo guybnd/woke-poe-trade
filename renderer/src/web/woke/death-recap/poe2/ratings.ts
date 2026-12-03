@@ -73,13 +73,14 @@ export function rateDeathMods (mods: readonly ModLine[], unknown: readonly strin
     ...mods.map(m => ({ text: shownText(m, idx), families: familiesOf(wordingsOf(m), idx) })),
     ...unknown.map(text => ({ text, families: familiesOf([modTemplate(text)], idx) }))
   ]
-  // A family more than one line here points to (a multi-line mod) wins.
+  // A family more than one line here points to (a multi-line mod) wins;
+  // else the one-line mod over a multi-line one that shares the line.
   const hits = new Map<WaystoneFamily, number>()
   for (const r of rows) for (const f of r.families) hits.set(f, (hits.get(f) ?? 0) + 1)
   const out: RatedDeathMod[] = []
   const byKey = new Map<string, RatedDeathMod>()
   for (const r of rows) {
-    const fam = [...r.families].sort((a, b) => (hits.get(b)! > 1 ? 1 : 0) - (hits.get(a)! > 1 ? 1 : 0))[0]
+    const fam = [...r.families].sort((a, b) => ((hits.get(b)! > 1 ? 1 : 0) - (hits.get(a)! > 1 ? 1 : 0)) || a.lines.length - b.lines.length)[0]
     const key = fam ? familyKey(fam) : null
     const same = key ? byKey.get(key) : undefined
     // One row per mod: a multi-line mod's lines go together.

@@ -20,11 +20,11 @@ export interface JuiceGoal {
 }
 export const JUICE_GOALS: JuiceGoal[] = [
   { id: 'rarity', label: 'Item rarity', words: ['rarity', 'item rarity', 'iir'], reward: 'rarity', tablet: /Rarity of Items/ },
-  { id: 'pack', label: 'Pack size', words: ['pack', 'pack size', 'packs', 'density'], reward: 'pack', tablet: /Pack Size|extra packs/i },
+  { id: 'pack', label: 'Pack size', words: ['pack', 'pack size', 'packs', 'density'], reward: 'pack', tablet: /Pack Size|extra packs?\b/i },
   { id: 'waystones', label: 'Waystones', words: ['waystones', 'waystone', 'sustain', 'maps', 'quantity', 'quant'], reward: 'waystones', tablet: /Quantity of Waystones/ },
   // "Monster Rarity" is more magic and rare monsters, not item rarity.
   { id: 'monsters', label: 'Magic and rare monsters', words: ['magic', 'rares', 'rare monsters', 'monsters', 'monster rarity'], reward: 'magicRare', tablet: /increased (?:number of )?(?:Magic|Rare) Monsters|Monster Rarity|additional Rare Monsters/ },
-  { id: 'encounters', label: 'Encounters', words: ['encounters', 'shrines', 'strongboxes', 'essences', 'exiles', 'chests', 'spirits'], tablet: /Shrines|Strongboxes|Essences|Rogue Exiles|Rare Chests|Azmeri Spirits|Summoning Circle/ },
+  { id: 'encounters', label: 'Encounters', words: ['encounters', 'shrines', 'strongboxes', 'essences', 'exiles', 'chests', 'spirits'], tablet: /Shrine|Strongbox|Essence|Rogue Exile|Rare Chest|Azmeri Spirit|Summoning Circle/ },
   { id: 'gold', label: 'Gold', words: ['gold'], tablet: /Gold found/ },
   { id: 'xp', label: 'Experience', words: ['xp', 'exp', 'experience'], tablet: /Experience/ },
   ...['Abyss', 'Breach', 'Delirium', 'Expedition', 'Ritual', 'Temple'].map(t => ({ id: t.toLowerCase(), label: t, words: [t.toLowerCase()], type: t })),

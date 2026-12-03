@@ -250,12 +250,13 @@ describe('waystone ratings', () => {
     it("a multi-line mod's lines are one row, worst rated first", () => {
       const rated = rateDeathMods([
         { matcher: '#% increased Monster Damage', roll: 28 },
-        { matcher: 'Rare Monsters have # additional Modifiers', roll: 2 },
-        { matcher: '#% increased Waystones found in Area', roll: 30 },
-        { matcher: '#% increased Rare Monsters', roll: 25 }
-      ], [], data, { 'Rare Monsters have # additional Modifiers': 'deadly' })
+        // The game's own wording: the mod only rolls 1 Modifier.
+        { matcher: 'Rare Monsters have # additional Modifier', roll: 1 },
+        { matcher: '#% increased number of Rare Monsters', roll: 25 },
+        { matcher: '#% increased Waystones found in Area', roll: 10 }
+      ], [], data, { 'Rare Monsters have # additional Modifier': 'deadly' })
       expect(rated.map(r => r.text)).toEqual([
-        'Rare Monsters have 2 additional Modifiers\n30% increased Waystones found in Area\n25% increased Rare Monsters',
+        'Rare Monsters have 1 additional Modifier\n25% increased number of Rare Monsters\n10% increased Waystones found in Area',
         '28% increased Monster Damage'
       ])
       expect(rated[0].rating).toBe('deadly')
