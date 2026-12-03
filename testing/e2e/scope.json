@@ -54,7 +54,7 @@
    "renderer/src/web/woke/shared/zone.ts",
    "renderer/src/web/woke/ui/WSpark.vue",
    "renderer/src/web/woke/ui/spark-geo.ts",
-   "renderer/src/assets/data/patches.json"
+   "renderer/public/data/league/patches.json"
   ],
   "chip-settings-layout.spec.ts": [
    "renderer/src/web/woke/session-story/"
@@ -279,7 +279,7 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/woke/shared/",
-   "renderer/src/assets/data/patches.json"
+   "renderer/public/data/league/patches.json"
   ],
   "poe2-loot-filter-gear-weights.spec.ts": [
    "main/src/woke/loot-filter.ts",

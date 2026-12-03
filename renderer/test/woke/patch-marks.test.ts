@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fixture } from '../helpers/game-data'
 import { addSeen, clientVersion, noteVersionLine, readSeen } from '@/web/woke/shared/game-version'
-import { marksIn, mergePatchMarks, patchMarks, seedList } from '@/web/woke/shared/patch-marks'
+import { LIVE_EVERY_MS, LIVE_URL, listRev, marksIn, mergeLists, mergePatchMarks, patchMarks, readPatchFile, refreshLivePatches, resetLivePatches, seedList } from '@/web/woke/shared/patch-marks'
+import SHIPPED from '../../public/data/league/patches.json'
 import { chartGeometry, pathPoints, placeLabels, timeX } from '@/web/woke/price-insight/history'
 import { sparkCoords, sparkMarks } from '@/web/woke/ui/spark-geo'
 import { graphTimes, rowRange, rowRangeTimes } from '@/web/woke/market/ranges'
@@ -338,5 +339,89 @@ describe('Price history labels', () => {
   it('pathPoints reads the chart path', () => {
     expect(pathPoints('M40.0,6.5 L120.2,30.0 L394.0,72.1')).toEqual([[40, 6.5], [120.2, 30], [394, 72.1]])
     expect(pathPoints('')).toEqual([])
+  })
+})
+
+// The list from GitHub master: a patch added there shows on every chart
+// within hours, with the shipped list as the fallback (Guy, Dec 3).
+describe('patch list download', () => {
+  const answer = (body: unknown, ok = true) => {
+    const calls: string[] = []
+    const fetcher = async (url: string) => { calls.push(url); return { ok, json: async () => body } }
+    return { calls, fetcher }
+  }
+  const hotfix1 = { v: '3.30.0f', at: '2026-12-04T01:15:00Z', title: '3.30.0f Patch Notes' }
+  const hotfix2 = { v: '0.5.5i', at: '2026-12-04T02:00:00Z', title: '0.5.5i Patch Notes' }
+  const NOW = Date.parse('2026-12-04T06:00:00Z')
+  beforeEach(() => { resetLivePatches() })
+
+  it("reads master's copy of the shipped file", () => {
+    expect(LIVE_URL).toBe('https://raw.githubusercontent.com/guybnd/woke-poe-trade/master/renderer/public/data/league/patches.json')
+    // Every shipped entry passes the download's own checks.
+    const file = readPatchFile(SHIPPED)!
+    expect(file.poe1).toHaveLength((SHIPPED as any).poe1.length)
+    expect(file.poe2).toHaveLength((SHIPPED as any).poe2.length)
+  })
+
+  it('a hotfix only the download has shows, each in its own game only', async () => {
+    const before = listRev.value
+    const shipped = { poe1: (SHIPPED as any).poe1, poe2: (SHIPPED as any).poe2 }
+    const { fetcher } = answer({ ...shipped, poe1: [...shipped.poe1, hotfix1], poe2: [...shipped.poe2, hotfix2] })
+    expect(await refreshLivePatches(fetcher, NOW)).toBe(true)
+    expect(listRev.value).toBe(before + 1)
+    expect(seedList('poe1').map(p => p.v)).toContain('3.30.0f')
+    expect(seedList('poe2').map(p => p.v)).toContain('0.5.5i')
+    expect(seedList('poe1').map(p => p.v)).not.toContain('0.5.5i')
+    expect(seedList('poe2').map(p => p.v)).not.toContain('3.30.0f')
+    const from = Date.parse('2026-12-01T00:00:00Z')
+    expect(patchMarks('poe1', from, NOW, 0).map(m => m.label)).toEqual(['3.30.0f'])
+    expect(patchMarks('poe2', from, NOW, 0).map(m => m.label)).toEqual(['0.5.5i'])
+  })
+
+  it("never puts one game's patch on the other's chart, even listed under the wrong game", () => {
+    const file = readPatchFile({ poe1: [hotfix2, hotfix1], poe2: [hotfix1, hotfix2] })!
+    expect(file.poe1!.map(p => p.v)).toEqual(['3.30.0f'])
+    expect(file.poe2!.map(p => p.v)).toEqual(['0.5.5i'])
+  })
+
+  it('leaves out unusable entries one by one, and an unusable file whole', () => {
+    const file = readPatchFile({ poe1: [hotfix1, { v: '3.30.0g' }, { v: '<b>', at: hotfix1.at }, { v: '3.30.0h', at: 'soon' }, 'x', null] })!
+    expect(file.poe1!.map(p => p.v)).toEqual(['3.30.0f'])
+    expect(readPatchFile('nope')).toBeNull()
+    expect(readPatchFile({ about: 'only text' })).toBeNull()
+  })
+
+  it('keeps the shipped list when the download fails or is unusable', async () => {
+    const shipped = seedList('poe1').map(p => p.v)
+    expect(await refreshLivePatches(answer(null, false).fetcher, NOW)).toBe(false)
+    expect(seedList('poe1').map(p => p.v)).toEqual(shipped)
+    resetLivePatches()
+    expect(await refreshLivePatches(async () => { throw new Error('offline') }, NOW)).toBe(false)
+    resetLivePatches()
+    expect(await refreshLivePatches(answer({}).fetcher, NOW)).toBe(false)
+    expect(seedList('poe1').map(p => p.v)).toEqual(shipped)
+  })
+
+  it("keeps the shipped patches an older download doesn't have, and takes the download's fixed time", () => {
+    const shipped = readPatchFile(SHIPPED)!.poe1!
+    const fixed = { ...shipped[shipped.length - 1], at: '2026-11-29T22:00:00Z' }
+    const merged = mergeLists(shipped, [fixed])
+    expect(merged).toHaveLength(shipped.length)
+    expect(merged.find(p => p.v === fixed.v)!.at).toBe('2026-11-29T22:00:00Z')
+  })
+
+  it('asks GitHub at most every 3 hours, and remembers the download across restarts', async () => {
+    const shipped = { poe1: [...(SHIPPED as any).poe1, hotfix1], poe2: (SHIPPED as any).poe2 }
+    const { calls, fetcher } = answer(shipped)
+    await refreshLivePatches(fetcher, NOW)
+    await refreshLivePatches(fetcher, NOW + LIVE_EVERY_MS - 1)
+    expect(calls).toHaveLength(1)
+    await refreshLivePatches(fetcher, NOW + LIVE_EVERY_MS)
+    expect(calls).toHaveLength(2)
+    // A restart: the saved download is used before (and without) asking again.
+    resetLivePatches()
+    expect(seedList('poe1').map(p => p.v)).toContain('3.30.0f')
+    await refreshLivePatches(fetcher, NOW + LIVE_EVERY_MS + 1)
+    expect(calls).toHaveLength(2)
   })
 })
