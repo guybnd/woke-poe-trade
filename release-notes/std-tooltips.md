@@ -1,0 +1,1 @@
+- Hover cards: in the game look, every hover card (titles, ? help) wears the windows' bronze frame and lit corners instead of a plain box, such as Net worth's inflation hover.

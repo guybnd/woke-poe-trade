@@ -13,6 +13,8 @@ const LIST = fs.readFileSync(path.join(FIXTURES, 'stash/tab-list.json'), 'utf8')
 const DUMP = fs.readFileSync(path.join(FIXTURES, 'stash/tab-dump.json'), 'utf8')
 const COVENS = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'market/covens-currency-snapshots.json'), 'utf8')) as { snapshots: Array<{ ts: number, divine: number, items: Array<{ name: string, chaos: number }> }> }
 const DENSE = '**/poe.ninja/poe1/api/economy/current/dense/overviews*'
+// --w-frame in the game look (theme.css): the bronze line every panel wears.
+const FRAME = 'rgb(107, 86, 54)'
 
 test('the inflation line says chaos fell against the basket', async ({ overlay, fakeApp }) => {
   test.setTimeout(60_000)
@@ -92,6 +94,10 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await today.hover()
   const tip = page.getByRole('tooltip')
   await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')
+  // The game look's card: the panels' bronze frame and lit corners, not a plain box (Guy, Dec 3).
+  await expect(tip).toHaveClass(/w-corners/)
+  expect(await tip.evaluate(el => getComputedStyle(el).borderTopColor)).toBe(FRAME)
+  expect(await tip.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
   await overlay.snap('net worth today hover with basket')
   await page.mouse.move(0, 0)
 

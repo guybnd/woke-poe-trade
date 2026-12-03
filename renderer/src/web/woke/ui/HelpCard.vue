@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip" ref="el" data-w-popup :class="[$style.card, { [$style.keysOnly]: !paragraphs.length }]" :style="pos" role="tooltip">
+    <div v-if="tip" ref="el" data-w-popup class="w-tip-card w-corners" :class="[$style.card, { [$style.keysOnly]: !paragraphs.length }]" :style="pos" role="tooltip">
       <template v-if="tip.lines">
         <p v-for="(p, i) in paragraphs" :key="i" :class="[$style.lines, { [$style.more]: i > 0 }]">{{ p }}</p>
       </template>
@@ -80,8 +80,8 @@ onUnmounted(() => {
 .card {
   position: fixed; z-index: 1002;
   width: 300px; padding: 8px 10px; pointer-events: none;
-  background: var(--w-tip-bg); border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm);
-  box-shadow: var(--w-shadow); color: var(--w-fg);
+  background: var(--w-tip-bg); border: 1px solid var(--w-tip-line); border-radius: var(--w-r-sm);
+  box-shadow: var(--w-tip-shadow); color: var(--w-fg);
   font-size: var(--w-fs-sm); font-weight: 400; line-height: 1.45; white-space: normal; text-align: left;
 }
 .card p { margin: 0; }

@@ -33,8 +33,8 @@ const WARM_MS = 600
 const CARD_STYLE = [
   'position:fixed', 'z-index:1002', 'left:0', 'top:0',
   'width:max-content', 'max-width:300px', 'padding:8px 10px', 'pointer-events:none',
-  'background:var(--w-tip-bg)', 'border:1px solid var(--w-line-strong)', 'border-radius:var(--w-r-sm)',
-  'box-shadow:var(--w-shadow)', 'color:var(--w-fg)', 'font-size:var(--w-fs-sm)', 'font-weight:400',
+  'background:var(--w-tip-bg)', 'border:1px solid var(--w-tip-line)', 'border-radius:var(--w-r-sm)',
+  'box-shadow:var(--w-tip-shadow)', 'color:var(--w-fg)', 'font-size:var(--w-fs-sm)', 'font-weight:400',
   'line-height:1.45', 'white-space:pre-line', 'text-align:left', 'overflow-wrap:anywhere'
 ].join(';')
 const KEYS_STYLE = 'display:flex;gap:3px;margin-top:5px'
@@ -97,6 +97,8 @@ export function installTitleTips (doc: Document = document): () => void {
       card = doc.createElement('div')
       card.setAttribute('role', 'tooltip')
       card.setAttribute('data-w-popup', '')
+      // The game look frames it like a panel: bronze line and lit corners (game-look.css).
+      card.className = 'w-tip-card w-corners'
       card.setAttribute('style', CARD_STYLE + ';visibility:hidden')
       doc.body.appendChild(card)
     }

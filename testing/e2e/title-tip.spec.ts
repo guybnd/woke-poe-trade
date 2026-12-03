@@ -1,8 +1,30 @@
 // A plain `title` hover shows in the app's own card (title-tip.ts), not the
 // browser's grey tooltip, and the title is back on the element once it's done.
 import { test, expect } from './harness'
+import { poe2League } from './poe2-world'
 
 const RELOAD = 'Load the league list again'
+// --w-frame in the game look (theme.css): the bronze line every panel wears.
+const FRAME = 'rgb(107, 86, 54)'
+
+// The card wears the panels' frame in the game look (Hybrid, the default), in
+// both games: bronze line, lit corner marks. In the plain look, a neutral line.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the title card wears the game look's bronze frame`, async ({ overlay }) => {
+    await overlay.boot({ overlayActive: true, widgets: [], titleTips: true, ...(game === 'poe2' ? { game, patch: poe2League } : {}) })
+    await overlay.widget('menu').locator('.fa-cog').click()
+    const page = overlay.page
+    expect(await page.evaluate(() => document.documentElement.dataset.wokeLook)).toBe('game')
+    await page.getByTitle(RELOAD).hover()
+    const card = page.getByRole('tooltip')
+    await expect(card).toHaveText(RELOAD)
+    await expect(card).toHaveClass(/w-tip-card/)
+    expect(await card.evaluate(el => getComputedStyle(el).borderTopColor)).toBe(FRAME)
+    // Lit corner marks (game-look.css .w-corners).
+    expect(await card.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
+    await overlay.snap(`title card framed ${game}`)
+  })
+}
 
 test('a title hover shows the app card under the pointer and puts the title back', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
