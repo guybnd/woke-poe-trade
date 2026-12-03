@@ -91,16 +91,14 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   const today = panel.locator('[data-nw-today]')
   await expect(today).not.toHaveAttribute('title', /./)
   const tip = page.getByRole('tooltip')
-  // The real gap between the two snapshots, not a fixed 24h (the basket loads after the read).
-  await expect(async () => {
-    await page.mouse.move(0, 0)
-    await today.hover()
-    await expect(tip).toContainText('Last 25h: Divine up 20% in chaos. Mostly chaos fell; your items held in divines. (Basket of 12 staple currencies: up 17% in chaos, down 2% in divines)', { timeout: 1500 })
-  }).toPass({ timeout: 15_000 })
+  // The real gap between the two snapshots, not a fixed 24h. One hover: the basket
+  // loads after the read, and the open card follows its text.
+  await today.hover()
+  await expect(tip).toContainText('Last 25h: Divine up 20% in chaos. Mostly chaos fell; your items held in divines. (Basket of 12 staple currencies: up 17% in chaos, down 2% in divines)', { timeout: 15_000 })
   await expect(tip.locator('p').first()).toHaveText("Since yesterday's last read")
   const bullets = tip.locator('li')
   await expect(bullets.filter({ hasText: 'Inflation (price moves on what you held, against divines)' })).toHaveCount(1)
-  await expect(bullets.filter({ hasText: 'Inflation' }).locator('b').first()).toHaveText('Inflation')
+  await expect(bullets.filter({ hasText: /^Inflation \(/ }).locator('b').first()).toHaveText('Inflation')
   await expect(bullets.filter({ hasText: 'Last 25h' })).toHaveCount(1)
   // Framed like the panels: the game art's frame, or the bronze line and lit corners.
   await expect(tip).toHaveClass(/w-corners/)
@@ -108,7 +106,14 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
     const cs = getComputedStyle(el)
     return cs.borderImageSource !== 'none' || cs.borderTopColor === frame
   }, FRAME)).toBe(true)
+  expect(await tip.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
+  // Screen readers get the same text.
+  await expect(today).toHaveAttribute('aria-description', /Last 25h: Divine up 20% in chaos/)
   await overlay.snap('net worth today hover with basket')
+  // A press closes it, as a title card does.
+  await page.mouse.down()
+  await expect(tip).toHaveCount(0)
+  await page.mouse.up()
   await page.mouse.move(0, 0)
 
   // In Per hour, under Details: the divine's move, the basket's in chaos, and one sentence.

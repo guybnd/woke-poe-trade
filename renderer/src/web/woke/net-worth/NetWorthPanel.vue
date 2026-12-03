@@ -51,11 +51,11 @@
       <!-- H1: one summary line; the rest folds away under Details -->
       <section :class="$style.summary">
         <span :class="$style.total" class="w-num" :title="totalTitle" data-net-total>{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
-        <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" data-nw-today @mouseenter="help($event, todayTip)" @mouseleave="unhelp">
+        <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" data-nw-today :aria-description="helpPlain(todayTip)" @mouseenter="help($event, () => todayTip)" @mouseleave="unhelp" @pointerdown="unhelp">
           <template v-if="sum?.sinceYesterdayDiv != null">{{ signed(sum.sinceYesterdayDiv) }}<Coin /> {{ since.label }}</template><template v-else>— today</template>
         </span>
         <!-- Per hour of play over the window picked under Details. -->
-        <span v-if="rateShown.div != null && !(detailsOpen && shown.perHour)" class="w-num" :class="tone(rateShown.div)" @mouseenter="help($event, rateShown.tip)" @mouseleave="unhelp">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h <span class="w-dim">{{ rateWindow === 'today' ? 'today' : rateWindow }}</span></span>
+        <span v-if="rateShown.div != null && !(detailsOpen && shown.perHour)" class="w-num" :class="tone(rateShown.div)" :aria-description="helpPlain(rateShown.tip)" @mouseenter="help($event, () => rateShown.tip)" @mouseleave="unhelp" @pointerdown="unhelp">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h <span class="w-dim">{{ rateWindow === 'today' ? 'today' : rateWindow }}</span></span>
         <button v-if="soldToday.count" type="button" class="w-num" :class="$style.soldToday" :title="`${soldToday.count} ${soldToday.count === 1 ? 'sale' : 'sales'} today. Click for the Sales view`" @click="view = 'sales'">Sold {{ div(soldToday.chaos) }}<Coin :chaos="!divine" /> today</button>
         <!-- The box counts your listings in the total or leaves them out
              (remembered; the same switch as Settings). The words open Listed. -->
@@ -112,7 +112,7 @@
           <div v-if="shown.perHour" :class="$style.box" data-goto-spot="per-hour">
             <div v-if="fold.perHour" :class="$style.boxHead">
               <WFoldHead :model-value="false" :class="$style.foldHead" title="Open Per hour" @update:model-value="flipFold('perHour')"><span :class="$style.caps">Per hour</span></WFoldHead>
-              <b class="w-num" :class="tone(rateShown.div)" @mouseenter="help($event, rateShown.tip)" @mouseleave="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else>—</template></b>
+              <b class="w-num" :class="tone(rateShown.div)" :aria-description="helpPlain(rateShown.tip)" @mouseenter="help($event, () => rateShown.tip)" @mouseleave="unhelp" @pointerdown="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else>—</template></b>
             </div>
             <div v-else :class="$style.boxHead">
               <WFoldHead :model-value="true" :class="$style.fold" title="Fold Per hour" aria-label="Fold Per hour" @update:model-value="flipFold('perHour')" />
@@ -121,7 +121,7 @@
               <InflationPick data-goto-spot="inflation" />
             </div>
             <div v-if="!fold.perHour" :class="$style.tiles">
-              <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" data-rate-big @mouseenter="help($event, rateShown.tip)" @mouseleave="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
+              <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" data-rate-big :aria-description="helpPlain(rateShown.tip)" @mouseenter="help($event, () => rateShown.tip)" @mouseleave="unhelp" @pointerdown="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
               <div><span :class="$style.caps">Maps</span><b class="w-num">{{ rateShown.r.maps }}</b></div>
               <div title="The middle map's time: short visits barely move it"><span :class="$style.caps">Median map</span><b class="w-num">{{ rateShown.r.medianMapMs != null ? shortSpan(rateShown.r.medianMapMs) : '—' }}</b></div>
               <div :title="playedTip" data-played><span :class="$style.caps">Played</span><b class="w-num">{{ span(rateShown.r.playMs) }}</b></div>
@@ -305,7 +305,7 @@
 // Net worth, pick A1 "Ledger", decluttered (H1 + T1): one summary line with
 // the rest under Details, a thin tab line that opens to the labels, and a
 // sections flyout to switch parts off.
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, onUpdated, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { usePoeninja } from '@/web/background/Prices'
@@ -358,7 +358,7 @@ import ItemTable from './ItemTable.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
 import WTipLine from '../ui/WTipLine.vue'
-import { hideHelp, showHelp } from '../ui/help-tip'
+import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'
 import SalesView from './SalesView.vue'
@@ -512,9 +512,25 @@ function helpText (lead: string, bullets: string[]): string {
   const rows = bullets.filter(Boolean)
   return rows.length ? `${lead}\n\n${rows.map(x => `- ${x}`).join('\n')}` : lead
 }
+// The card follows its text while hovered (the basket loads after the read, the
+// clock moves the rates) and closes when its element goes: a v-if removing it
+// sends no mouseleave.
 const helpOwner = {}
-function help (e: MouseEvent, text: string) { showHelp(helpOwner, e.currentTarget as HTMLElement, text) }
-function unhelp () { hideHelp(helpOwner) }
+let helpAt: { el: HTMLElement, text: () => string, shown: string } | null = null
+function help (e: MouseEvent, text: () => string) {
+  helpAt = { el: e.currentTarget as HTMLElement, text, shown: text() }
+  showHelp(helpOwner, helpAt.el, helpAt.shown)
+}
+function unhelp () { helpAt = null; hideHelp(helpOwner) }
+function helpFollow () {
+  if (!helpAt) return
+  if (!helpAt.el.isConnected) return unhelp()
+  const now = helpAt.text()
+  if (now === helpAt.shown) return
+  helpAt.shown = now
+  showHelp(helpOwner, helpAt.el, now)
+}
+onUpdated(helpFollow)
 onUnmounted(unhelp)
 // Which side moved, the divine or chaos, against a basket of staple currencies
 // (basket.ts), from the saved price snapshots. Read again with each stash read.
