@@ -40,6 +40,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',
   'net-worth-inflation': 'inflation',
+  'net-worth-inflation-basket': 'per-hour',
   'loot-filter-section-looks': 'section-look',
   'loot-filter-league-start': 'loot-strictness',
   'loot-filter-tuning': 'loot-strictness',

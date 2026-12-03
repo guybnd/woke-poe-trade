@@ -1,0 +1,1 @@
+- Net worth: the inflation line in the Today and Per hour hovers now says which side moved, the divine or chaos, measured against a fixed basket of 12 staple currencies from your saved prices (for example "Chaos fell 15% vs a basket of 12 staple currencies (basket up 17% in chaos, down 2% in divines)").

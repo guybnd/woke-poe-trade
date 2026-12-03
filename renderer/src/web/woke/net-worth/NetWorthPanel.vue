@@ -51,7 +51,7 @@
       <!-- H1: one summary line; the rest folds away under Details -->
       <section :class="$style.summary">
         <span :class="$style.total" class="w-num" :title="totalTitle" data-net-total>{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
-        <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" :title="todayTip">
+        <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" :title="todayTip" data-nw-today>
           <template v-if="sum?.sinceYesterdayDiv != null">{{ signed(sum.sinceYesterdayDiv) }}<Coin /> {{ since.label }}</template><template v-else>— today</template>
         </span>
         <!-- Per hour of play over the window picked under Details. -->
@@ -337,6 +337,9 @@ import RateTimePick from '../shared/RateTimePick.vue'
 import InflationPick from './InflationPick.vue'
 import { inflationNow } from './inflation-now'
 import { INFLATION_TIP } from './inflation'
+import { basketLine } from './basket'
+import type { BasketMove } from './basket'
+import { loadBasket } from './basket-now'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { nightRateMs } from '../session-story/night-rate'
@@ -487,7 +490,18 @@ const splitLabel = computed(() => {
 // "today", or "since Tue" when the read it compares with is older than yesterday.
 const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
 // Loot / + Inflation (inflation.ts): what today and per hour count.
-const inflationLine = computed(() => `${INFLATION_TIP} ${inflationNow() ? 'counted' : 'left out'}. Loot / + Inflation under Per hour changes it`)
+const inflationLine = computed(() => `${INFLATION_TIP} ${inflationNow() ? 'counted' : 'left out'}. Loot / + Inflation under Per hour changes it${basket.value ? `
+${basketLine(basket.value, basket.value.span)}` : ''}`)
+// Which side moved, the divine or chaos, against a basket of staple currencies
+// (basket.ts), from the saved price snapshots. Read again with each stash read.
+const basket = shallowRef<(BasketMove & { span: string }) | null>(null)
+let basketSeq = 0
+watch([leagueNow, () => ledger.value.points[ledger.value.points.length - 1]?.at], async () => {
+  const mine = ++basketSeq
+  const id = leagueNow.value
+  const got = id ? await loadBasket(id).catch(() => null) : null
+  if (mine === basketSeq) basket.value = got
+}, { immediate: true })
 const todaySplit = computed(() => {
   const s = sum.value
   if (!s?.todaySplit) return `\n${inflationLine.value}`
