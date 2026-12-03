@@ -346,6 +346,7 @@ import { INFLATION_TIP } from './inflation'
 import { basketLine, basketSentence, movePct } from './basket'
 import type { BasketMove } from './basket'
 import { loadBasket } from './basket-now'
+import { activeGame } from '../game'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { nightRateMs } from '../session-story/night-rate'
@@ -504,7 +505,8 @@ const basket = shallowRef<(BasketMove & { span: string }) | null>(null)
 // Up orange, down blue, as on the mock (the price colours, not gain/loss).
 const moveTone = (x: number) => Math.round(x * 100) === 0 ? 'flat' : x > 0 ? 'higher' : 'lower'
 let basketSeq = 0
-watch([leagueNow, () => ledger.value.points[ledger.value.points.length - 1]?.at], async () => {
+// A game switch reads again (PoE 2 clears it: basket-now.ts).
+watch([leagueNow, () => ledger.value.points[ledger.value.points.length - 1]?.at, activeGame], async () => {
   const mine = ++basketSeq
   const id = leagueNow.value
   const got = id ? await loadBasket(id).catch(() => null) : null

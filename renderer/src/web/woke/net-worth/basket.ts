@@ -81,15 +81,17 @@ export function basketMove (before: Prices, after: Prices): BasketMove | null {
   return { items, chaos, divines, divine, moved: mover(chaos, divines, divine) }
 }
 
-// The side that moved: the divine when the basket held in chaos, chaos when
-// it held in divines. Both when neither held; neither when the divine kept
-// its chaos price.
+// The side that moved, from the basket's two moves: the divine when the
+// basket held in chaos (under 2%) and moved more in divines, or when it moved
+// at most half as much in chaos as in divines ("mostly"); chaos the other way
+// round. Both when neither side clearly held (a split, even a small one);
+// neither when the divine kept its chaos price.
 export function mover (chaos: number, divines: number, divine: number): Mover {
   if (Math.abs(divine) < FLAT) return 'neither'
   const c = Math.abs(chaos)
   const d = Math.abs(divines)
-  if (c < FLAT || c <= d / 2) return 'divine'
-  if (d < FLAT || d <= c / 2) return 'chaos'
+  if (c <= d / 2 || (c < FLAT && d >= FLAT)) return 'divine'
+  if (d <= c / 2 || (d < FLAT && c >= FLAT)) return 'chaos'
   return 'both'
 }
 
@@ -100,27 +102,18 @@ export const movePct = (x: number) => Math.round(x * 100) === 0 ? '0%' : `${x > 
 export function basketSentence (m: BasketMove): string {
   if (m.moved === 'divine') return `Mostly the divine ${m.divine > 0 ? 'rose' : 'fell'}, not your items.`
   if (m.moved === 'chaos') return `Mostly chaos ${m.chaos > 0 ? 'fell' : 'rose'}; your items held in divines.`
-  if (m.moved === 'both') return 'The divine and your items both moved.'
+  if (m.moved === 'both') return 'Split: the divine and your items both moved.'
   return 'The divine held its chaos price.'
 }
 
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`
 const way = (x: number) => Math.round(x * 100) === 0 ? 'flat' : `${x > 0 ? 'up' : 'down'} ${pct(x)}`
 
-// One line for the inflation hover, e.g. "Last 24h: Divine fell 8% vs a
-// basket of 12 staple currencies (basket flat in chaos, up 9% in divines)".
+// One line for the inflation hover. It leads with the same number as the
+// Divine row (its change in chaos), then the sentence, then the basket's two
+// moves, e.g. "Last 24h: Divine up 20% in chaos. Mostly chaos fell; your
+// items held in divines. (Basket of 12 staple currencies: up 17% in chaos,
+// down 2% in divines)".
 export function basketLine (m: BasketMove, span: string): string {
-  const basket = `a basket of ${m.items} staple currencies`
-  const both = `basket ${way(m.chaos)} in chaos, ${way(m.divines)} in divines`
-  if (m.moved === 'neither') return `Last ${span}: Divine held its chaos price (${way(m.divine)}); ${basket} went ${way(m.chaos)} in chaos, ${way(m.divines)} in divines`
-  if (m.moved === 'divine') {
-    // The divine against the basket: its basket price, after over before.
-    const vs = 1 / (1 + m.divines) - 1
-    return `Last ${span}: Divine ${vs >= 0 ? 'rose' : 'fell'} ${pct(vs)} vs ${basket} (${both})`
-  }
-  if (m.moved === 'chaos') {
-    const vs = 1 / (1 + m.chaos) - 1
-    return `Last ${span}: Chaos ${vs >= 0 ? 'rose' : 'fell'} ${pct(vs)} vs ${basket} (${both})`
-  }
-  return `Last ${span}: Divine ${way(m.divine)} in chaos, and both moved vs ${basket} (${both})`
+  return `Last ${span}: Divine ${way(m.divine)} in chaos. ${basketSentence(m)} (Basket of ${m.items} staple currencies: ${way(m.chaos)} in chaos, ${way(m.divines)} in divines)`
 }
