@@ -6,6 +6,8 @@ import type { LogEvent } from '../campaign/log-parse'
 import { followGameLog } from './game-log'
 import { BOSS_ARENAS, bossAreaIds } from './boss-areas'
 import { areaRules } from './area-rules'
+import { noteVersionLine } from './game-version'
+import { activeGame } from '../game'
 
 export { BOSS_ARENAS }
 
@@ -78,7 +80,13 @@ export function useZone (): ZoneState {
   const scope = effectScope(true)
   scope.run(() => followGameLog({
     since: () => 0,
-    onLines: (lines, live) => { for (const l of lines) apply(l.ev, l.at, live) }
+    onLines: (lines, live) => {
+      for (const l of lines) {
+        apply(l.ev, l.at, live)
+        // The game's version line, for the chart patch marks.
+        if (!l.ev) noteVersionLine(l.line, l.at, activeGame.value)
+      }
+    }
   }))
   return zone
 }

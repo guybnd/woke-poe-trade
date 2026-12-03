@@ -9,7 +9,7 @@ import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { POE1_LEAGUES, lastLeagueOf, leagueDay } from '@/web/woke/shared/poe1-leagues'
 import { alignLastLeague, detailsUrls, horizonDay, ninjaDetailsPoints, sameDayLastLeague } from '@/web/woke/price-insight/last-league'
-import { chartGeometry } from '@/web/woke/price-insight/history'
+import { chartGeometry, timeX } from '@/web/woke/price-insight/history'
 import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from '@/web/woke/price-insight/same-day-line'
 import { denseInfoToDetailsId } from '@/web/background/ninja-id'
 
@@ -149,6 +149,16 @@ describe('on the chart', () => {
     // The box runs to last league's end, so today sits mid-chart with room for "day N".
     expect(geo.dots[1].x).toBeLessThan(300)
     expect(dayLabelAt(geo, 400)).toMatchObject({ anchor: 'start', x: geo.dots[1].x + 6 })
+  })
+
+  it('patch marks use the same x as the dots when the box runs past today', () => {
+    const series = [{ ts: COVENS + 2 * DAY, chaos: 20000 }, { ts: COVENS + 8 * DAY, chaos: 22000 }]
+    const shown = sameDayExtend([{ ts: COVENS + 2 * DAY, chaos: 20000 }, { ts: COVENS + 17 * DAY, chaos: 9000 }], series)
+    const geo = chartGeometry(series, 400, 88, 34, 16, shown)!
+    expect(geo.plot.t1).toBe(COVENS + 17 * DAY)
+    // A patch on today's date sits on today's dot, not at the right edge.
+    expect(timeX(geo, COVENS + 8 * DAY)).toBeCloseTo(geo.dots[1].x, 5)
+    expect(timeX(geo, COVENS + 17 * DAY)).toBeCloseTo(geo.plot.right, 5)
   })
 
   it('leaves the chart as it was without last league', () => {

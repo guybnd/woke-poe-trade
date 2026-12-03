@@ -1,0 +1,110 @@
+// Net worth's inflation hover says which side moved, the divine or chaos
+// (WOKEPOET-905): a basket of staple currencies from the saved price
+// snapshots, here real Covens prices (league days 1 and 4: the divine
+// 143.6c -> 172.1c): day 1 saved 25 hours ago, day 4 as poe.ninja's prices
+// now, which the app saves as its newest snapshot. PoE 1 only: Net worth
+// in PoE 2 is the sales window, with no inflation line
+// (renderer/test/woke/net-worth-basket.test.ts checks PoE 2 reads nothing).
+import fs from 'fs'
+import path from 'path'
+import { test, expect, FIXTURES, fixtureText } from './harness'
+
+const LIST = fs.readFileSync(path.join(FIXTURES, 'stash/tab-list.json'), 'utf8')
+const DUMP = fs.readFileSync(path.join(FIXTURES, 'stash/tab-dump.json'), 'utf8')
+const COVENS = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'market/covens-currency-snapshots.json'), 'utf8')) as { snapshots: Array<{ ts: number, divine: number, items: Array<{ name: string, chaos: number }> }> }
+const DENSE = '**/poe.ninja/poe1/api/economy/current/dense/overviews*'
+
+test('the inflation line says chaos fell against the basket', async ({ overlay, fakeApp }) => {
+  test.setTimeout(60_000)
+  // Day 1, saved 25 hours ago where market-store.ts keeps the test league's snapshots.
+  const dir = path.join(fakeApp.opts.userData, 'woke-market', 'Testleague', 'snapshots')
+  fs.mkdirSync(dir, { recursive: true })
+  const first = COVENS.snapshots[0]
+  const last = COVENS.snapshots[COVENS.snapshots.length - 1]
+  const startTs = Date.now() - 25.2 * 3_600_000
+  fs.writeFileSync(path.join(dir, `${startTs}.json`), JSON.stringify({ league: 'Testleague', ts: startTs, divine: first.divine, items: first.items }))
+  // Day 4 as poe.ninja's currency prices now.
+  const dense = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json')) as { currencyOverviews: Array<{ type: string, lines: Array<{ name: string, chaos: number, graph: number[] }> }> }
+  const currency = dense.currencyOverviews.find(o => o.type === 'Currency')!
+  for (const it of last.items) {
+    if (it.name === 'Chaos Orb') continue
+    const line = currency.lines.find(l => l.name === it.name)
+    if (line) line.chaos = it.chaos
+    else currency.lines.push({ name: it.name, chaos: it.chaos, graph: [0, 0, 0, 0, 0, 0, 0] })
+  }
+  await overlay.page.route(DENSE, route => route.fulfill({ json: dense }))
+  fakeApp.site.reply = (url) => {
+    const u = new URL(url)
+    if (u.pathname === '/my-account') return { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
+    if (u.pathname === '/character-window/get-stash-items') return { status: 200, body: u.searchParams.get('tabIndex') === '0' ? LIST : DUMP }
+    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: JSON.stringify({ result: [] }) }
+    return null
+  }
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot({ overlayActive: true, titleTips: true })
+  await overlay.widget('menu').locator('.fa-cog').click()
+  const settings = overlay.widget('settings')
+  await settings.getByText('All modules', { exact: true }).first().click()
+  // The fake app is shared by a worker's tests: the reader may already be on.
+  const reader = settings.getByRole('switch', { name: 'Net worth' })
+  await expect(reader).toBeVisible()
+  await expect(reader).toHaveAttribute('aria-checked', /true|false/)
+  if (await reader.getAttribute('aria-checked') !== 'true') {
+    const turnOn = settings.getByRole('button', { name: 'Turn on' })
+    await expect(async () => {
+      if (!await turnOn.isVisible()) await reader.click()
+      await expect(turnOn).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 20_000 })
+    await turnOn.click()
+    await expect(reader).toHaveAttribute('aria-checked', 'true')
+  }
+  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await settings.getByTitle('Close').first().click()
+
+  await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  const page = overlay.page
+  let panelId = ''
+  await expect(async () => {
+    for (const id of await page.locator('[id^="widget-"]').evaluateAll(els => els.map(e => e.id))) {
+      const w = page.locator(`#${id}`)
+      if (await w.getByText('Tabs to read').isVisible() || await w.getByRole('button', { name: 'Refresh' }).isVisible()) { panelId = id; return }
+    }
+    throw new Error('Net worth window not open yet')
+  }).toPass({ timeout: 20_000 })
+  const panel = page.locator(`#${panelId}`)
+  if (await panel.getByText('Tabs to read').isVisible()) {
+    await panel.getByRole('checkbox', { name: /Dump/ }).check()
+    await panel.getByRole('button', { name: 'Read these tabs' }).click()
+  } else {
+    await panel.getByRole('button', { name: 'Refresh' }).click()
+  }
+  await expect(panel.getByText('Headhunter').first()).toBeVisible({ timeout: 20_000 })
+  // Read again: by now the app has saved poe.ninja's prices as its newest snapshot.
+  await expect.poll(() => fs.readdirSync(dir).length, { timeout: 15_000 }).toBeGreaterThan(1)
+  await panel.getByRole('button', { name: 'Refresh' }).click()
+
+  // Today's hover: the inflation line, then which side moved.
+  const today = panel.locator('[data-nw-today]')
+  await expect(today).toHaveAttribute('title', /Inflation: price moves on what you held, against divines/)
+  // The real gap between the two snapshots, not a fixed 24h.
+  await expect(today).toHaveAttribute('title', /Last 25h: Divine up 20% in chaos\. Mostly chaos fell; your items held in divines\. \(Basket of 12 staple currencies: up 17% in chaos, down 2% in divines\)/, { timeout: 15_000 })
+  await today.hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')
+  await overlay.snap('net worth today hover with basket')
+  await page.mouse.move(0, 0)
+
+  // In Per hour, under Details: the divine's move, the basket's in chaos, and one sentence.
+  const details = panel.getByRole('button', { name: /^Details/ })
+  if (await details.getAttribute('aria-expanded') !== 'true') await details.click()
+  const rows = panel.locator('[data-nw-basket]')
+  await expect(rows).toContainText('Divine+20% in 25h')
+  await expect(rows).toContainText('Basket in chaos+17%')
+  await expect(rows).toContainText('Mostly chaos fell; your items held in divines.')
+  await rows.scrollIntoViewIfNeeded()
+  await rows.hover()
+  await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')
+  await overlay.snap('net worth per hour basket rows')
+  await page.mouse.move(0, 0)
+})

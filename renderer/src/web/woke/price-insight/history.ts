@@ -77,6 +77,15 @@ export interface ChartGeometry {
   dots: Array<{ x: number, y: number, chaos: number, ts: number }>
   yTicks: Array<{ y: number, chaos: number }>
   xTicks: Array<{ x: number, label: string }>
+  // The plot box and the times at its left and right edges (for patch marks).
+  plot: { left: number, right: number, top: number, bottom: number, t0: number, t1: number }
+}
+
+/** Where a time falls on the chart, or null outside its range. */
+export function timeX (geo: ChartGeometry, ts: number): number | null {
+  const { left, right, t0, t1 } = geo.plot
+  if (!(t1 > t0) || ts <= t0 || ts > t1) return null
+  return left + (ts - t0) / (t1 - t0) * (right - left)
 }
 
 /** Lays points out on a width × height box with room for axis labels on the left and bottom. */
@@ -115,5 +124,28 @@ export function chartGeometry (points: HistoryPoint[], width: number, height: nu
     { x: dots[0].x, label: fmt(minTs) },
     { x: dots[dots.length - 1].x, label: fmt(maxTs) }
   ]
-  return { path, area, dots, yTicks, xTicks }
+  return { path, area, dots, yTicks, xTicks, plot: { left, right: left + w, top, bottom: top + h, t0: minTs, t1: endTs } }
+}
+
+// A chart label's rough width at the axis label size (Inter, about 6 px a
+// character), and the room between a label and its line.
+const CHAR_PX = 6
+const LABEL_PAD = 3
+
+/**
+ * Which marks get their label, and on which side of the line. A label goes at
+ * the right of its line, or the left when it would pass `right`; one that
+ * would overlap a label already placed (or pass `left`) is left to the hover.
+ */
+export function placeLabels<M extends { x: number, label: string }> (marks: M[], left: number, right: number, gap = 4): Array<M & { showLabel: boolean, flip: boolean }> {
+  const taken: Array<[number, number]> = []
+  return [...marks].sort((a, b) => a.x - b.x).map(m => {
+    const w = m.label.length * CHAR_PX
+    const flip = m.x + LABEL_PAD + w > right
+    const from = flip ? m.x - LABEL_PAD - w : m.x + LABEL_PAD
+    const to = from + w
+    const showLabel = from >= left && taken.every(([a, b]) => to + gap <= a || from >= b + gap)
+    if (showLabel) taken.push([from, to])
+    return { ...m, showLabel, flip }
+  })
 }

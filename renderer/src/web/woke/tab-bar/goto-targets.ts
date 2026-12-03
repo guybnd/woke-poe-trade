@@ -15,7 +15,9 @@ export const GOTO_TARGETS = {
   // Its one place is the editor (the sample card isn't a tab).
   'woke-loot-filter': { editor: 'Editor' },
   // With no run going, Show me opens Past runs (their timelines).
-  'woke-run-timer': { timeline: 'Timeline' }
+  'woke-run-timer': { timeline: 'Timeline' },
+  // Only the tabs a What's new line opens.
+  'woke-market-tracker': { prices: 'Prices' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,
@@ -40,6 +42,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',
   'net-worth-inflation': 'inflation',
+  'net-worth-inflation-basket': 'per-hour',
   'loot-filter-section-looks': 'section-look',
   'loot-filter-league-start': 'loot-strictness',
   'loot-filter-tuning': 'loot-strictness',
