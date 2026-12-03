@@ -139,6 +139,20 @@ describe('renamed ratings', () => {
     expect(poe2State(owner).waystone.ratings).toEqual({ 'Area contains an additional Incubator Queen': 'warn' })
   })
 
+  it('moves once: a rating cleared on the new line stays cleared', () => {
+    const owner = { poe2: { tablet: { ratings: { 'Map contains # additional Shrines': 'deadly' } } } } as any
+    expect(poe2State(owner).tablet.ratings['Map contains an additional Shrine']).toBe('deadly')
+    delete owner.poe2.tablet.ratings['Map contains an additional Shrine']
+    expect(poe2State(owner).tablet.ratings).toEqual({ 'Map contains # additional Shrines': 'deadly' })
+  })
+
+  it('a new config has nothing to move', () => {
+    const owner = {} as any
+    poe2State(owner)
+    owner.poe2.tablet.ratings['Map contains # additional Shrines'] = 'good'
+    expect(poe2State(owner).tablet.ratings).toEqual({ 'Map contains # additional Shrines': 'good' })
+  })
+
   it('every new line is a first line in the data', () => {
     for (const kind of ['waystone', 'tablet'] as const) {
       const firsts = new Set(data[kind].map((f: { lines: string[] }) => f.lines[0]))

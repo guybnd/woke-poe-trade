@@ -4,7 +4,7 @@ import { shallowRef } from 'vue'
 import { dataFileUrl } from '../../app/live-data'
 import type { ModRating } from '../rules'
 import { defaultRemnantRatings } from './expedition'
-import { RENAMED_KEYS, defaultWaystoneRatings, moveRenamedRatings } from './waystone-rules'
+import { RENAMED_KEYS, RENAMED_VERSION, defaultWaystoneRatings, moveRenamedRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
 import type { TrialRating } from '../../search/poe2/trials-guide'
@@ -39,6 +39,9 @@ export interface Poe2MapModsState {
   // The Planner tab's goal, ticks and counts (planner.ts).
   planner?: Partial<Poe2PlannerState>
   regexText: { waystone: string, tablet: string }
+  // Set once ratings saved under renamed mod lines were moved (RENAMED_KEYS),
+  // so a rating the player clears later is never copied back.
+  renamedV?: number
 }
 
 export function defaultPoe2State (): Poe2MapModsState {
@@ -50,7 +53,8 @@ export function defaultPoe2State (): Poe2MapModsState {
     expedition: { ratings: defaultRemnantRatings() },
     tab: 'waystone',
     kind: 'waystone',
-    regexText: { waystone: '', tablet: '' }
+    regexText: { waystone: '', tablet: '' },
+    renamedV: RENAMED_VERSION
   }
 }
 
@@ -69,9 +73,12 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   // Older configs: the saved tab when it's a mod tab, else waystones.
   if (s.kind !== 'waystone' && s.kind !== 'tablet') s.kind = s.tab === 'tablet' ? 'tablet' : 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
-  // Ratings saved under a mod line the data words differently now.
-  moveRenamedRatings(s.waystone.ratings, RENAMED_KEYS.waystone)
-  moveRenamedRatings(s.tablet.ratings, RENAMED_KEYS.tablet)
+  // Ratings saved under a mod line the data words differently now, moved once.
+  if (s.renamedV !== RENAMED_VERSION) {
+    moveRenamedRatings(s.waystone.ratings, RENAMED_KEYS.waystone)
+    moveRenamedRatings(s.tablet.ratings, RENAMED_KEYS.tablet)
+    s.renamedV = RENAMED_VERSION
+  }
   return s
 }
 

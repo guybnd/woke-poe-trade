@@ -149,6 +149,8 @@ export function withRating (ratings: Record<string, ModRating>, key: string, rat
 // ones; an old line still in the data (a plural that rolls 1-2 on Overseer
 // tablets) keeps its rating too. build-poe2-waystone-mods.mjs lists lines
 // that leave the data.
+// Raise when RENAMED_KEYS gains entries, so saved configs are moved again.
+export const RENAMED_VERSION = 1
 export const RENAMED_KEYS: Record<'waystone' | 'tablet', Record<string, string[]>> = {
   waystone: {
     'Rare Monsters have # additional Modifiers': ['Rare Monsters have # additional Modifier'],
