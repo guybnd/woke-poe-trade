@@ -69,7 +69,7 @@
     </template>
 
     <price-history-chart v-if="expanded && historyOpen && ranges.length" :ranges="ranges" :series="series" :divine="divine"
-      :from-ninja="Boolean(ninjaInfo)" :loading="leagueLoading" @range="onRange" />
+      :from-ninja="Boolean(ninjaInfo)" :loading="leagueLoading" :last-league="lastLeague" @range="onRange" />
 
     <div v-if="expanded && sourcesAddAnything(blend, headline?.from)" :class="$style.sources">
       <div v-if="blend.points.length > 1" :class="$style.agree">{{ AGREEMENT_SENTENCE[blend.agreement] }} <WInfo v-if="headline?.from === 'blend'" text="The headline blends them, listings count most." /></div>
@@ -149,7 +149,7 @@ const RISK_LABEL: Record<FixRisk, string> = { none: '', low: 'Fixing: low', medi
 
 const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef(props, 'divine'), toRef(props, 'logKey'), toRef(props, 'league'), toRef(props, 'ninjaFits'))
 onUnmounted(smart.stop)
-const { ninjaInfo, blend, headline, ranges, series, leagueLoading } = smart
+const { ninjaInfo, blend, headline, ranges, series, leagueLoading, lastLeague } = smart
 
 const { updatedAt, isLoading: ninjaLoading, exaltRate } = usePoeninja()
 const age = computed(() => dataAge(props.divine, updatedAt.value, nowMinute.value, ninjaLoading.value, exaltRate.value))

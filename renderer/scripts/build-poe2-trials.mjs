@@ -1,12 +1,15 @@
 // Builds public/data/poe2/trials.json: the Trial of Chaos modifiers (each
-// tier's line) and the Trial of the Sekhemas afflictions (Minor or Major),
-// from poe2db.tw. Ctrl+Space's trial guide (search/poe2/trials.ts) rates them.
-// Inscribed Ultimatums carry no modifiers on the item: the trial offers them
-// round by round, so the guide is where they're looked up.
+// tier's line) and the Trial of the Sekhemas afflictions (Minor or Major).
+// Ctrl+Space's trial guide (search/poe2/trials.ts) rates them. Inscribed
+// Ultimatums carry no modifiers on the item: the trial offers them round by
+// round, so the guide is where they're looked up.
 //
-//   node scripts/build-poe2-trials.mjs
+//   node scripts/build-poe2-trials.mjs            from the game's own tables
+//                                                 (scripts/game-data/poe2-trials.mjs)
+//   node scripts/build-poe2-trials.mjs --poe2db   from poe2db.tw, as before:
+//                                                 a fallback for launch day
 //
-// Pages are cached in .poe2-trials-cache/; delete it to read poe2db again.
+// poe2db pages are cached in .poe2-trials-cache/; delete it to read poe2db again.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -76,13 +79,28 @@ function afflictions (html) {
   return out
 }
 
-const [chaos, sekhemas] = await Promise.all([page('The_Trial_of_Chaos'), page('Trial_of_the_Sekhemas')])
-const data = {
-  source: 'poe2db.tw/us/The_Trial_of_Chaos (Modifiers) and /Trial_of_the_Sekhemas (Affliction), read by scripts/build-poe2-trials.mjs',
-  fetched: new Date().toISOString().slice(0, 10),
-  chaos: chaosMods(chaos),
-  afflictions: afflictions(sekhemas)
+async function fromPoe2db () {
+  const [chaos, sekhemas] = await Promise.all([page('The_Trial_of_Chaos'), page('Trial_of_the_Sekhemas')])
+  return {
+    source: 'poe2db.tw/us/The_Trial_of_Chaos (Modifiers) and /Trial_of_the_Sekhemas (Affliction), read by scripts/build-poe2-trials.mjs',
+    fetched: new Date().toISOString().slice(0, 10),
+    chaos: chaosMods(chaos),
+    afflictions: afflictions(sekhemas)
+  }
 }
-if (data.chaos.length < 50 || data.afflictions.length < 20) throw new Error(`too few rows: ${data.chaos.length} modifiers, ${data.afflictions.length} afflictions`)
-writeFileSync(OUT, JSON.stringify(data, null, 1) + '\n')
-console.log(`${OUT}: ${data.chaos.length} Trial of Chaos modifiers, ${data.afflictions.length} afflictions`)
+
+async function main () {
+  let data
+  if (process.argv.includes('--poe2db')) data = await fromPoe2db()
+  else {
+    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+    const { poe2Trials } = await import('../../scripts/game-data/poe2-trials.mjs')
+    const game = await openGame('poe2')
+    data = { source: `the game's tables (${game.version}): UltimatumModifiers and SanctumPersistentEffects`, fetched: new Date().toISOString().slice(0, 10), ...await poe2Trials(game) }
+  }
+  if (data.chaos.length < 50 || data.afflictions.length < 20) throw new Error(`too few rows: ${data.chaos.length} modifiers, ${data.afflictions.length} afflictions: has the game data changed?`)
+  writeFileSync(OUT, JSON.stringify(data, null, 1) + '\n')
+  console.log(`${OUT}: ${data.chaos.length} Trial of Chaos modifiers, ${data.afflictions.length} afflictions`)
+}
+
+main().catch(e => { console.error(e); process.exit(1) })

@@ -1,5 +1,7 @@
 // Search: the palette on its hotkey, prices in the launcher, and the Market
 // tracker's search row with the corrupted filter, on recorded poe.ninja prices.
+import fs from 'fs'
+import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 
@@ -294,6 +296,58 @@ test('a vendor recipe shows what to sell and what you get', async ({ overlay }) 
   await recipe.click()
   await expect(panel.getByText('An item with 6 linked sockets', { exact: true })).toBeVisible()
   await overlay.snap('search-recipe')
+})
+
+// poe.ninja's oil prices as recorded (Covens), added to the fake overview for
+// this test only, so the other specs' prices stay as they were.
+const DENSE = fileURLToPath(new URL('../fixtures/http/poe.ninja/poe1/api/economy/current/dense/overviews.json', import.meta.url))
+const RECORDED = fileURLToPath(new URL('../fixtures/drops/poe1-prices.json', import.meta.url))
+function oilOverview (): string {
+  const items = (JSON.parse(fs.readFileSync(RECORDED, 'utf8')) as { items: Array<[string, string, string, number]> }).items
+  return JSON.stringify({ type: 'Oil', lines: items.filter(i => i[0] === 'Oil').map(i => ({ name: i[1], chaos: i[3], graph: [0, 0, 0, 0, 0, 0, 0] })) })
+}
+
+test('amulet anoints list their oils with prices, cheapest first', async ({ overlay }) => {
+  const recorded = fs.readFileSync(DENSE, 'utf8')
+  await overlay.page.route('**/dense/overviews*', (route) => route.fulfill({
+    contentType: 'application/json',
+    body: recorded.replace(/"itemOverviews":\[/, () => `"itemOverviews":[${oilOverview()},`)
+  }))
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot(bootOptions())
+  await overlay.showScreen('screens/map-real-01.png')
+  await overlay.pressHotkey(SEARCH_KEY)
+  const { panel, box } = await waitForPrices(overlay)
+
+  // The tree loads when the palette is idle: type until the card comes.
+  await expect(async () => {
+    await box.fill('anoint maximum life')
+    await panel.getByText('Anoints: maximum life').first().click({ timeout: 1000 })
+    await expect(panel.locator('table').first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  const table = panel.locator('table').first()
+  await expect(table.locator('th').nth(2)).toHaveText('Cost')
+  // Each oil is its item, with its own price beside it.
+  const oil = table.locator('[data-item-tip]').first()
+  await expect(oil).toBeVisible()
+  await expect(table.locator('tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
+  // The recorded oil prices give the cheapest life anoint a total at the row's end.
+  await expect(table.locator('tbody tr').first().locator('td').nth(2)).not.toHaveText('—')
+  await overlay.snap('search-anoint-oils')
+
+  // Sort: Cost · Name, Cost first; Name re-runs the search A to Z.
+  await expect(panel.getByText('Sort:')).toBeVisible()
+  await panel.getByRole('button', { name: 'Sort by Name', exact: true }).click()
+  await expect(box).toHaveValue('anoint maximum life by name')
+  await expect(panel.getByText(/notables · by name/).first()).toBeVisible()
+  await expect(panel.locator('table tbody tr').first()).toContainText('Barbarism')
+  await panel.getByText('Sort:').scrollIntoViewIfNeeded()
+  await overlay.snap('search-anoint-by-name')
+
+  await box.fill('anoint')
+  await panel.getByText('Anoints: cheapest amulet anoints').first().click()
+  await expect(panel.getByText('Clear Oil', { exact: true })).toBeVisible()
+  await overlay.snap('search-anoint-cheapest')
 })
 
 test('a bench mod lists its tiers, and a Harvest craft its lifeforce', async ({ overlay }) => {

@@ -77,16 +77,27 @@ export interface ChartGeometry {
   dots: Array<{ x: number, y: number, chaos: number, ts: number }>
   yTicks: Array<{ y: number, chaos: number }>
   xTicks: Array<{ x: number, label: string }>
+  // The plot box and the times at its left and right edges (for patch marks).
+  plot: { left: number, right: number, top: number, bottom: number, t0: number, t1: number }
+}
+
+/** Where a time falls on the chart, or null outside its range. */
+export function timeX (geo: ChartGeometry, ts: number): number | null {
+  const { left, right, t0, t1 } = geo.plot
+  if (!(t1 > t0) || ts <= t0 || ts > t1) return null
+  return left + (ts - t0) / (t1 - t0) * (right - left)
 }
 
 /** Lays points out on a width × height box with room for axis labels on the left and bottom. */
-export function chartGeometry (points: HistoryPoint[], width: number, height: number, left = 34, bottom = 16): ChartGeometry | null {
+export function chartGeometry (points: HistoryPoint[], width: number, height: number, left = 34, bottom = 16, extend: HistoryPoint[] = []): ChartGeometry | null {
   if (points.length < 2) return null
   const top = 6
   const right = 6
   const minTs = points[0].ts
   const maxTs = points[points.length - 1].ts
-  const values = points.map(p => p.chaos)
+  // `extend`: last league's line (same-day-line.ts) widens the box past today.
+  const endTs = Math.max(maxTs, ...extend.map(p => p.ts))
+  const values = points.concat(extend).map(p => p.chaos)
   let lo = Math.min(...values)
   let hi = Math.max(...values)
   if (hi - lo < hi * 0.02) { lo *= 0.98; hi *= 1.02 }
@@ -95,7 +106,7 @@ export function chartGeometry (points: HistoryPoint[], width: number, height: nu
   hi += pad
   const w = width - left - right
   const h = height - top - bottom
-  const x = (ts: number) => left + (maxTs === minTs ? w : (ts - minTs) / (maxTs - minTs) * w)
+  const x = (ts: number) => left + (endTs === minTs ? w : (ts - minTs) / (endTs - minTs) * w)
   const y = (c: number) => top + (1 - (c - lo) / (hi - lo)) * h
   const dots = points.map(p => ({ x: x(p.ts), y: y(p.chaos), chaos: p.chaos, ts: p.ts }))
   const path = dots.map((d, i) => `${i ? 'L' : 'M'}${d.x.toFixed(1)},${d.y.toFixed(1)}`).join(' ')
@@ -113,5 +124,28 @@ export function chartGeometry (points: HistoryPoint[], width: number, height: nu
     { x: dots[0].x, label: fmt(minTs) },
     { x: dots[dots.length - 1].x, label: fmt(maxTs) }
   ]
-  return { path, area, dots, yTicks, xTicks }
+  return { path, area, dots, yTicks, xTicks, plot: { left, right: left + w, top, bottom: top + h, t0: minTs, t1: endTs } }
+}
+
+// A chart label's rough width at the axis label size (Inter, about 6 px a
+// character), and the room between a label and its line.
+const CHAR_PX = 6
+const LABEL_PAD = 3
+
+/**
+ * Which marks get their label, and on which side of the line. A label goes at
+ * the right of its line, or the left when it would pass `right`; one that
+ * would overlap a label already placed (or pass `left`) is left to the hover.
+ */
+export function placeLabels<M extends { x: number, label: string }> (marks: M[], left: number, right: number, gap = 4): Array<M & { showLabel: boolean, flip: boolean }> {
+  const taken: Array<[number, number]> = []
+  return [...marks].sort((a, b) => a.x - b.x).map(m => {
+    const w = m.label.length * CHAR_PX
+    const flip = m.x + LABEL_PAD + w > right
+    const from = flip ? m.x - LABEL_PAD - w : m.x + LABEL_PAD
+    const to = from + w
+    const showLabel = from >= left && taken.every(([a, b]) => to + gap <= a || from >= b + gap)
+    if (showLabel) taken.push([from, to])
+    return { ...m, showLabel, flip }
+  })
 }

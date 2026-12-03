@@ -172,6 +172,8 @@ export interface MarketRow {
   vol?: number
   // poe.ninja's 7 daily values, for the shorter ranges (ranges.ts).
   graph?: unknown
+  // When each `trend` value was (ranges.ts rowRangeTimes), for patch marks.
+  times?: number[] | null
 }
 
 // One category's rows. poe.ninja's graph is 7 daily values, % change against
