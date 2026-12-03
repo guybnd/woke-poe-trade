@@ -77,3 +77,29 @@ test('PoE 2 Market prices: the same keys', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League, widgets: [MARKET] })
   await pricesKeys(overlay, 'Divine Orb', 'orb')
 })
+
+test('a minimized or hidden Market window (still mounted) takes no keys', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot({ overlayActive: true, widgets: [MARKET] })
+  const page = overlay.page
+  const panel = overlay.widget('woke-market-tracker')
+  await expect(panel.locator('.w-row', { hasText: 'Divine Orb' }).first()).toBeVisible({ timeout: 20_000 })
+  const untouched = async () => {
+    await page.keyboard.press('/')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Shift+ArrowLeft')
+    // Nothing took focus, nothing got picked, the range stayed at 7d.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('INPUT')
+    await expect(panel.locator('[data-table-sel]')).toHaveCount(0)
+    await expect(panel.locator('[data-time-window] button[aria-pressed="true"]')).toHaveText('7d')
+  }
+  await panel.getByRole('button', { name: 'Minimize' }).click()
+  await expect(panel.getByRole('searchbox')).toBeHidden()
+  await untouched()
+  await panel.getByRole('button', { name: 'Restore' }).click()
+  await panel.getByRole('button', { name: /^(hide|close)$/i }).click()
+  await expect(panel.getByRole('searchbox')).toBeHidden()
+  await expect(panel.locator('[data-table-keys]')).toHaveCount(1)
+  await untouched()
+  expect(overlay.errors).toEqual([])
+})
