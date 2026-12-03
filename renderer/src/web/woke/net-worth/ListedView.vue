@@ -186,16 +186,18 @@ watch(() => hasListedAsk(props.wmId), has => {
   const f = takeListedAsk(props.wmId)
   if (f === 'stale' && sum.value.stale) { filter.value = f; limit.value = 100 }
 }, { immediate: true })
-const search = useTableSearch()
-const shown = computed(() => {
+// The rows the chip picks; the search box ("/", table-keys.ts) narrows them
+// for the table only, never the head's numbers or the chip.
+const chipped = computed(() => {
   const f = filter.value
-  const list = search.query.value.trim() ? sorted.value.filter(r => search.matches(saleName(r.item))) : sorted.value
-  if (!f) return list
-  return list.filter(r => f === 'changed' ? isOut(r) : f === 'stale' ? r.stale && !isOut(r) : f === 'over' ? isOver(r) : f === 'undercut' ? isUndercut(r) : f === 'reprice' ? targetOf(r) != null : saleType(r.item) === f)
+  if (!f) return sorted.value
+  return sorted.value.filter(r => f === 'changed' ? isOut(r) : f === 'stale' ? r.stale && !isOut(r) : f === 'over' ? isOver(r) : f === 'undercut' ? isUndercut(r) : f === 'reprice' ? targetOf(r) != null : saleType(r.item) === f)
 })
+const search = useTableSearch()
+const shown = computed(() => search.query.value.trim() ? chipped.value.filter(r => search.matches(saleName(r.item))) : chipped.value)
 // The head's numbers: the rows the chip picked, or all of them.
 // Changed: what the left-out ones ask; any other chip, the counted ones.
-const head = computed(() => filter.value === 'changed' ? pendingTotals(shown.value) : filter.value ? pendingTotals(shown.value.filter(r => !isOut(r))) : sum.value)
+const head = computed(() => filter.value === 'changed' ? pendingTotals(chipped.value) : filter.value ? pendingTotals(chipped.value.filter(r => !isOut(r))) : sum.value)
 const filterLabel = computed(() => {
   const f = filter.value
   if (!f) return ''
@@ -205,7 +207,7 @@ const headTitle = computed(() => filter.value
   ? `Asking ${inChaos(head.value.askChaos)} for the picked chip (all ${sum.value.count}: ${inChaos(sum.value.askChaos)}). Click the chip again for all`
   : `Asking ${inChaos(sum.value.askChaos)}`)
 // A filter that has nothing left drops.
-watch(shown, (list) => { if (filter.value && !list.length) filter.value = null })
+watch(chipped, (list) => { if (filter.value && !list.length) filter.value = null })
 
 const fmt = (n: number) => formatAmount(n)
 const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`

@@ -16,6 +16,10 @@ describe('tableKeyAction', () => {
     expect(tableKeyAction(key('ArrowLeft', { shift: true }), false)).toBe('earlier')
     expect(tableKeyAction(key('ArrowRight', { shift: true }), false)).toBe('later')
   })
+  it('/ with Shift (German, French, Nordic layouts) still searches', () => {
+    expect(tableKeyAction(key('/', { shift: true }), false)).toBe('search')
+    expect(tableKeyAction(key('/', { shift: true }), true)).toBeNull()
+  })
   it('leaves plain ← →, Shift + ↑ ↓ and other keys alone', () => {
     expect(tableKeyAction(key('ArrowLeft'), false)).toBeNull()
     expect(tableKeyAction(key('ArrowRight'), false)).toBeNull()
@@ -96,12 +100,14 @@ describe('pickTable', () => {
   it('focus in a control outside every table: none', () => {
     expect(pickTable('settings' as unknown as Node, false, [market, sales], market, on)).toBeNull()
   })
-  it('focus nowhere: the last clicked, else the only one on screen', () => {
+  it('focus nowhere: only the table the last click was in', () => {
     expect(pickTable(null, true, [market, sales], sales, on)).toBe(sales)
+    // At startup, or after a click in another window (Loot filter's blank
+    // space): no table, even when only one is on screen.
     expect(pickTable(null, true, [market, sales], null, on)).toBeNull()
-    expect(pickTable(null, true, [market, sales], null, t => t === market)).toBe(market)
-    // The last clicked one closed: the one still up.
-    expect(pickTable(null, true, [market, sales], sales, t => t === market)).toBe(market)
+    expect(pickTable(null, true, [market], null, on)).toBeNull()
+    // The last clicked one was hidden since: none.
+    expect(pickTable(null, true, [market, sales], sales, t => t === market)).toBeNull()
   })
 })
 

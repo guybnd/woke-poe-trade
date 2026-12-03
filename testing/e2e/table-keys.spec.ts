@@ -15,7 +15,11 @@ async function pricesKeys (overlay: Overlay, row: string, filter: string) {
   await expect(hint).toHaveText(/search · ↑↓ move · Shift\+←→ time window/)
   await overlay.snap('hint line')
 
-  // Nothing has focus yet: the keys go to the only table on screen.
+  // Nothing clicked yet: the keys aren't the table's.
+  await page.keyboard.press('/')
+  await expect(panel.getByRole('searchbox')).not.toBeFocused()
+  // A click in the table (here its hint line) gives it the keys.
+  await hint.click()
   await page.keyboard.press('/')
   const box = panel.getByRole('searchbox')
   await expect(box).toBeFocused()
@@ -31,13 +35,25 @@ async function pricesKeys (overlay: Overlay, row: string, filter: string) {
   await expect(rows.nth(0)).not.toHaveAttribute('data-table-sel', '')
   await page.keyboard.press('ArrowUp')
   await expect(rows.nth(0)).toBeFocused()
+  // A click on a row: the arrows go on from it.
+  await rows.nth(3).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(rows.nth(4)).toHaveAttribute('data-table-sel', '')
+  await expect(rows.nth(4)).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
   await overlay.snap('row picked')
   // Enter: the row's menu (its right-click), as a click on it would open.
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem', { name: 'Open on poe.ninja' })).toBeVisible()
+  // A click outside closes it (on the menu's backdrop); one in the table
+  // gives it the keys again.
   await page.mouse.click(1800, 1000)
   await expect(menu).toHaveCount(0)
+  await hint.click()
 
   // Shift + ← →: the time window, one step, no wrap past 7d.
   const trendHead = panel.locator('.w-row--head button').nth(2)
@@ -62,6 +78,16 @@ async function pricesKeys (overlay: Overlay, row: string, filter: string) {
   await expect(box).toHaveValue('')
   await page.keyboard.press('ArrowDown')
   await expect(rows.nth(0)).toHaveAttribute('data-table-sel', '')
+
+  // A click anywhere else (another window, the page): the keys aren't the
+  // table's any more, so ↓, / and Shift + ← leave it alone.
+  await page.mouse.click(1800, 1000)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.press('/')
+  await expect(rows.nth(1)).not.toHaveAttribute('data-table-sel', '')
+  await expect(trendHead).toHaveText('Last 7 days')
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('INPUT')
   expect(overlay.errors).toEqual([])
 }
 
@@ -93,11 +119,17 @@ test('a minimized or hidden Market window (still mounted) takes no keys', async 
     await expect(panel.locator('[data-table-sel]')).toHaveCount(0)
     await expect(panel.locator('[data-time-window] button[aria-pressed="true"]')).toHaveText('7d')
   }
-  await panel.getByRole('button', { name: 'Minimize' }).click()
+  // The last click was in the table, so its keys would work; then the window
+  // goes away by a click event with no pointer press (one in the title bar
+  // would move the keys off the table anyway).
+  const hint = panel.locator('[data-table-keys-hint]')
+  await hint.click()
+  await panel.getByRole('button', { name: 'Minimize' }).dispatchEvent('click')
   await expect(panel.getByRole('searchbox')).toBeHidden()
   await untouched()
-  await panel.getByRole('button', { name: 'Restore' }).click()
-  await panel.getByRole('button', { name: /^(hide|close)$/i }).click()
+  await panel.getByRole('button', { name: 'Restore' }).dispatchEvent('click')
+  await hint.click()
+  await panel.getByRole('button', { name: /^(hide|close)$/i }).dispatchEvent('click')
   await expect(panel.getByRole('searchbox')).toBeHidden()
   await expect(panel.locator('[data-table-keys]')).toHaveCount(1)
   await untouched()

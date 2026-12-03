@@ -417,6 +417,25 @@ test('the stash reader turns on, reads the picked tabs, and Net worth prices the
     await panel.locator('[data-listed]').getByText(/^Uniques 3$/).click()
     await expect(panel.locator('[data-listed-filtered]')).toHaveText('uniques')
     await expect(head).toHaveText(allAsk)
+    // The table keys (table-keys.ts): "/" shows Listed's own filter box. A
+    // search that finds nothing keeps the chip and the head as they were.
+    await head.click()
+    await overlay.page.keyboard.press('/')
+    const listedSearch = panel.locator('[data-listed-search] input')
+    await expect(listedSearch).toBeFocused()
+    await overlay.page.keyboard.type('zzz no such')
+    await expect(panel.locator('[data-listed]')).toContainText('Nothing matches')
+    await expect(panel.locator('[data-listed-filtered]')).toHaveText('uniques')
+    await expect(head).toHaveText(allAsk)
+    await listedSearch.fill('kaom')
+    await expect(listedRows).toHaveCount(1)
+    await expect(head).toHaveText(allAsk)
+    // ↓ from the box: the row.
+    await overlay.page.keyboard.press('ArrowDown')
+    await expect(listedRows.first()).toHaveAttribute('data-table-sel', '')
+    await expect(listedRows.first()).toBeFocused()
+    await listedSearch.fill('')
+    await expect(listedRows).toHaveCount(3)
     await panel.locator('[data-listed]').getByText(/^Uniques 3$/).click()
     await expect(panel.locator('[data-listed-filtered]')).toHaveCount(0)
     // A listing is the shared line item: ⊘ leaves it out of the total (it

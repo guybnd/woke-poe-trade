@@ -335,14 +335,11 @@ body {
 /* Keyboard focus (pick K2): the hover look plus a gold edge, so the mouse and
  * the keys feel like one thing. .w-focus is set by useListNav for the active row. */
 .w-row:focus-visible, .w-row.w-focus,
-.w-focusable:focus-visible, .w-focusable.w-focus,
-[data-table-keys] [data-table-sel]:focus {
+.w-focusable:focus-visible, .w-focusable.w-focus {
   outline: none;
   background: var(--w-accent-soft);
   box-shadow: inset 2px 0 0 var(--w-accent);
 }
-/* A table with the table keys (table-keys.ts) takes focus on a click: no ring. */
-[data-table-keys]:focus { outline: none; }
 :where(.w-surface) button:focus-visible:not(.w-row):not(.w-focusable),
 :where(.w-surface) a:focus-visible {
   outline: 1px solid var(--w-accent);

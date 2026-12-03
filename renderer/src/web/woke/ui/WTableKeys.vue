@@ -25,3 +25,15 @@ defineProps<{ time?: boolean }>()
   color: var(--w-dim);
 }
 </style>
+
+<style>
+/* The table keys' row selection (table-keys.ts): the keyboard focus look
+   (theme.css .w-focus). Here, not in theme.css: it loads with the tables. */
+[data-table-keys] [data-table-sel]:focus {
+  outline: none;
+  background: var(--w-accent-soft);
+  box-shadow: inset 2px 0 0 var(--w-accent);
+}
+/* A table takes focus on a click so its keys work: no ring for that. */
+[data-table-keys]:focus { outline: none; }
+</style>

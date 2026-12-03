@@ -5,9 +5,9 @@
 //   Esc          leave the filter box (the keys work again)
 // Put v-table-keys on the element holding the table, its filter box and its
 // time picker (data-time-window on the WSegmented). <WTableKeys> is the hint
-// line. Keys count only while the overlay has focus, focus is in the table
-// (or nowhere, right after a click in it), and no text field has focus.
-// One listener for every table, added with the first one (perf: listeners).
+// line. Keys count only while the overlay has focus, the table is on screen,
+// focus is in the table (or nowhere, right after a click in it), and no text
+// field has focus. One window listener for every table, added with the first.
 import { nextTick, shallowRef } from 'vue'
 import type { Directive } from 'vue'
 
@@ -23,11 +23,12 @@ export function tableKeyAction (e: KeyLike, typing: boolean): TableKeyAction | n
     if (e.shiftKey) return null
     return e.key === 'Escape' ? 'leave' : e.key === 'ArrowDown' ? 'first' : null
   }
+  // On German, French or Nordic layouts "/" takes Shift.
+  if (e.key === '/') return 'search'
   if (e.shiftKey) {
     return e.key === 'ArrowLeft' ? 'earlier' : e.key === 'ArrowRight' ? 'later' : null
   }
   switch (e.key) {
-    case '/': return 'search'
     case 'ArrowDown': return 'down'
     case 'ArrowUp': return 'up'
     case 'Enter': return 'open'
@@ -50,7 +51,9 @@ export function stepOption (at: number, count: number, dir: 1 | -1): number {
 }
 
 // Which table a key is for: the one holding the focus; with focus nowhere
-// (the page itself), the one last clicked, else the only one on screen.
+// (the page itself, after a click on something that can't take focus), the
+// table that last click was in. `last` is null when the last click was
+// anywhere else, so another window's keys are never taken.
 export function pickTable<T extends { contains: (n: Node | null) => boolean }> (
   target: Node | null, nowhere: boolean, tables: T[], last: T | null, shown: (t: T) => boolean
 ): T | null {
@@ -58,9 +61,7 @@ export function pickTable<T extends { contains: (n: Node | null) => boolean }> (
   // Nested tables: the innermost.
   if (holding.length) return holding.find(t => !holding.some(o => o !== t && t.contains(o as unknown as Node))) ?? holding[0]
   if (!nowhere) return null
-  if (last && tables.includes(last) && shown(last)) return last
-  const on = tables.filter(shown)
-  return on.length === 1 ? on[0] : null
+  return last && tables.includes(last) && shown(last) ? last : null
 }
 
 // ---- DOM ----
@@ -98,7 +99,8 @@ function timeOf (table: HTMLElement): HTMLButtonElement[] {
 function run (table: HTMLElement, what: TableKeyAction, e: KeyboardEvent) {
   const target = e.target as HTMLElement
   if (what === 'leave') {
-    // Leaves the box; WField empties it on the same Esc.
+    // Leaves the box; WField empties it on the same Esc. A list keeps Esc.
+    if (target.tagName === 'SELECT') return
     target.blur()
     table.focus({ preventScroll: true })
     return
@@ -144,18 +146,34 @@ function run (table: HTMLElement, what: TableKeyAction, e: KeyboardEvent) {
   selectRow(table, rows[next])
 }
 
+function handle (e: KeyboardEvent, table: HTMLElement | null) {
+  if (!table || !document.hasFocus() || !shown(table)) return
+  const what = tableKeyAction(e, typingIn(e.target as Element))
+  if (!what) return
+  run(table, what, e)
+  // Taken here: WPanel's older keys for the whole window don't run as well.
+  if (e.defaultPrevented) e.stopPropagation()
+}
+// Keys from inside a table: on the table itself, before its window sees them.
+function onTableKey (e: KeyboardEvent) {
+  const t = e.currentTarget as HTMLElement
+  if (pickTable(e.target as Node, false, [...tables], null, shown) === t) handle(e, t)
+}
+// Keys with focus nowhere: the table the last click was in, if any.
 function onKey (e: KeyboardEvent) {
-  if (!document.hasFocus()) return
-  const target = e.target as HTMLElement | null
-  const nowhere = !target || target === document.body || target === document.documentElement
-  const table = pickTable(target, nowhere, [...tables], last, shown)
-  if (!table || !shown(table)) return
-  const what = tableKeyAction(e, typingIn(target))
-  if (what) run(table, what, e)
+  const t = e.target as HTMLElement | null
+  if (t && t !== document.body && t !== document.documentElement) return
+  handle(e, pickTable(null, true, [...tables], last, shown))
 }
 function onPointer (e: PointerEvent) {
   const t = e.target as Element | null
-  last = [...tables].find(tb => tb.contains(t)) ?? last
+  last = [...tables].filter(tb => tb.contains(t)).find(tb => t?.closest('[data-table-keys]') === tb) ?? null
+  // The clicked row is where the arrows go on from.
+  const row = last && t?.closest<HTMLElement>(ROWS)
+  if (last && row && own(last, row)) {
+    for (const r of last.querySelectorAll(`[${SEL}]`)) r.removeAttribute(SEL)
+    row.setAttribute(SEL, '')
+  }
 }
 
 export const vTableKeys: Directive<HTMLElement> = {
@@ -163,6 +181,7 @@ export const vTableKeys: Directive<HTMLElement> = {
     el.setAttribute('data-table-keys', '')
     // A click on a plain row focuses the table, so the keys come from in it.
     if (!el.hasAttribute('tabindex')) el.tabIndex = -1
+    el.addEventListener('keydown', onTableKey)
     if (!tables.size) {
       window.addEventListener('keydown', onKey)
       window.addEventListener('pointerdown', onPointer, true)
@@ -170,6 +189,7 @@ export const vTableKeys: Directive<HTMLElement> = {
     tables.add(el)
   },
   unmounted (el) {
+    el.removeEventListener('keydown', onTableKey)
     tables.delete(el)
     if (last === el) last = null
     if (!tables.size) {
