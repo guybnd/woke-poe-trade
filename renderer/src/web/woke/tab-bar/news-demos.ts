@@ -158,8 +158,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-trials-poe2': { search: 'trial of chaos' },
   // A kind word filters: the heading says Vestigial.
   'search-mod-filter-words': { search: 'rarity vestigial' },
-  // Notables and keystones by their stats, under Passive tree.
-  'search-tree-by-stat': { search: 'onslaught' },
   // The amulet notables with life, cheapest oils first.
   'search-anoint-oil-cost': { search: 'anoint life' },
   // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).

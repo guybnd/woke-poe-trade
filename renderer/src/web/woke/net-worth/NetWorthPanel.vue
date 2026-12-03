@@ -47,7 +47,7 @@
       {{ status?.running ? `Stash ${readLine}` : status?.account ? 'Not read yet. Press Refresh.' : 'Sign in under Settings › Game & league, then press Refresh.' }}
     </WEmpty>
     <WEmpty v-else-if="!v" icon="fas fa-hourglass-half">Waiting for poe.ninja prices…</WEmpty>
-    <div v-else :class="$style.body">
+    <div v-else v-table-keys :class="$style.body">
       <!-- H1: one summary line; the rest folds away under Details -->
       <section :class="$style.summary">
         <span :class="$style.total" class="w-num" :title="totalTitle" data-net-total>{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
@@ -96,7 +96,7 @@
                 <!-- Maps behind the line (pick D): off until switched on. -->
                 <button v-if="chartMode === 'total' && farming?.runs.length" type="button" :class="[$style.mapsBtn, { [$style.mapsOn]: mapsOn }]" :aria-pressed="mapsOn"
                   :title="mapsOn ? 'Hide your maps behind the line' : 'Show your maps behind the line'" data-chart-maps @click="config.chartMaps = !mapsOn">Maps</button>
-                <WSegmented v-model="range" :options="RANGE_OPTIONS" title="How far back the chart goes" />
+                <WSegmented v-model="range" :options="RANGE_OPTIONS" title="How far back the chart goes" data-time-window />
               </span>
             </div>
             <LedgerChart v-if="!fold.chart" ref="chartComp" :series="series" axes :mode="chartMode as 'total' | 'category'" :goal-div="chartListed ? goal?.div ?? null : goalStashDiv" :height="shown.perHour ? undefined : chartHShown" :class="{ [$style.chartFill]: shown.perHour }" :style="shown.perHour && chartHShown != null ? { minHeight: chartHShown + 'px' } : undefined" :tip-of="(name, count) => tipFor(tips, null, name, count)" :spend-action="chartSpendAction" :sales="chartSales" :listed="chartListed" :maps="chartMaps" :run-from="!liveRun" :run-start-at="liveRun?.startAt ?? null" @spend="onChartSpend" @run="onChartRun" />
@@ -282,6 +282,7 @@
       <WTipLine v-if="tableLines.length" :id="LINE_HINT">
         <WKbd keys="Click" /> a dashed number: your own price · hover a row: ⊘ leave it out · <WKbd keys="Right-click" /> more
       </WTipLine>
+      <WTableKeys v-if="tableLines.length" data-goto-spot="table-keys" :time="detailsOpen && anyDetails && shown.chart && !fold.chart" />
 
       <div class="w-dim text-xs" :class="$style.foot">
         <span>
@@ -354,6 +355,8 @@ import type { RateWindow } from './play-time'
 import LedgerChart from './LedgerChart.vue'
 import Coin from './Coin.vue'
 import ItemTable from './ItemTable.vue'
+import WTableKeys from '../ui/WTableKeys.vue'
+import { vTableKeys } from '../ui/table-keys'
 import WTipLine from '../ui/WTipLine.vue'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'

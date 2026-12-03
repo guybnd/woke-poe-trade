@@ -349,6 +349,11 @@
   "map-toast-resize.spec.ts": [
    "renderer/src/web/woke/session-story/"
   ],
+  "table-keys.spec.ts": [
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/ui/table-keys.ts",
+   "renderer/src/web/woke/ui/WTableKeys.vue"
+  ],
   "market-browser.spec.ts": [
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
