@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-903
 title: 'Charts: patch marks on Price history + Market tracker'
-status: Todo
+status: In Progress
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,12 +9,28 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
     date: '2026-12-03T02:13:30.641Z'
     comment: Created ticket.
+    id: a-2026-12-03t02-13-30-641z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-03T02:15:14.873Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-03t02-15-14-873z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-03T02:15:14.874Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-03T02:15:14.873Z'
+  expiresAt: '2026-12-03T02:45:14.873Z'
 ---
 Thin mark at each patch on Price history and Market tracker charts; hover shows patch number. Patch times from GGG patch-notes forum posts (first party; check robots/ToS, cache, ship a seed list). Client.txt version change only as offline fallback labelled "seen". Both games.
 
