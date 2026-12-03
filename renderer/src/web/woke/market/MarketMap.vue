@@ -60,7 +60,7 @@ import { mapTiles, poe1MapItems, poe2MapItems, readDenseRows, squarify, tileBack
 import type { MapItem, MapTile, Rect } from './market-map'
 import { loadVolumes } from './map-feed'
 import type { Volumes } from './map-feed'
-import { POE2_MARKET } from './poe2/market'
+import type { MarketLayout } from './browser'
 import { dailyHistory } from './db'
 import type { DailyRow } from './types'
 import { marketState } from './widget'
@@ -114,7 +114,10 @@ const items = computed<MapItem[]>(() => {
   if (isPoe2Data()) return poe2MapItems(rows.value)
   return volumes.value ? poe1MapItems(rows.value, volumes.value) : []
 })
-const tiles = computed(() => mapTiles(items.value, isPoe2Data() ? POE2_MARKET.labels : undefined))
+// PoE 2's category names (poe2/market.ts), loaded only in PoE 2.
+const layout = shallowRef<MarketLayout | null>(null)
+if (isPoe2Data()) import('./poe2/market').then(m => { layout.value = m.POE2_MARKET }).catch(() => {})
+const tiles = computed(() => mapTiles(items.value, layout.value?.labels))
 const hasListed = computed(() => items.value.some(i => i.basis === 'listed'))
 const loading = computed(() => !!leagueId.value && (
   (!chunks.value && poeninja.isLoading.value) ||
