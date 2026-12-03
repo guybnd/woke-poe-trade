@@ -13,6 +13,8 @@ const LIST = fs.readFileSync(path.join(FIXTURES, 'stash/tab-list.json'), 'utf8')
 const DUMP = fs.readFileSync(path.join(FIXTURES, 'stash/tab-dump.json'), 'utf8')
 const COVENS = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'market/covens-currency-snapshots.json'), 'utf8')) as { snapshots: Array<{ ts: number, divine: number, items: Array<{ name: string, chaos: number }> }> }
 const DENSE = '**/poe.ninja/poe1/api/economy/current/dense/overviews*'
+// --w-frame in the game look (theme.css): the bronze line every panel wears.
+const FRAME = 'rgb(107, 86, 54)'
 
 test('the inflation line says chaos fell against the basket', async ({ overlay, fakeApp }) => {
   test.setTimeout(60_000)
@@ -84,15 +86,33 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await expect.poll(() => fs.readdirSync(dir).length, { timeout: 15_000 }).toBeGreaterThan(1)
   await panel.getByRole('button', { name: 'Refresh' }).click()
 
-  // Today's hover: the inflation line, then which side moved.
+  // Today's hover: the app's help card (the WInfo "?" card), a lead line then
+  // bullets, not a wall of text in a title (Guy, Dec 3: "doesn't fit our protocol").
   const today = panel.locator('[data-nw-today]')
-  await expect(today).toHaveAttribute('title', /Inflation: price moves on what you held, against divines/)
-  // The real gap between the two snapshots, not a fixed 24h.
-  await expect(today).toHaveAttribute('title', /Last 25h: Divine up 20% in chaos\. Mostly chaos fell; your items held in divines\. \(Basket of 12 staple currencies: up 17% in chaos, down 2% in divines\)/, { timeout: 15_000 })
-  await today.hover()
+  await expect(today).not.toHaveAttribute('title', /./)
   const tip = page.getByRole('tooltip')
-  await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')
+  // The real gap between the two snapshots, not a fixed 24h. One hover: the basket
+  // loads after the read, and the open card follows its text.
+  await today.hover()
+  await expect(tip).toContainText('Last 25h: Divine up 20% in chaos. Mostly chaos fell; your items held in divines. (Basket of 12 staple currencies: up 17% in chaos, down 2% in divines)', { timeout: 15_000 })
+  await expect(tip.locator('p').first()).toHaveText("Since yesterday's last read")
+  const bullets = tip.locator('li')
+  await expect(bullets.filter({ hasText: 'Inflation (price moves on what you held, against divines)' })).toHaveCount(1)
+  await expect(bullets.filter({ hasText: /^Inflation \(/ }).locator('b').first()).toHaveText('Inflation')
+  await expect(bullets.filter({ hasText: 'Last 25h' })).toHaveCount(1)
+  // Framed like the panels: the game art's frame, or the bronze line; lit corners drawn on top.
+  expect(await tip.evaluate((el, frame) => {
+    const cs = getComputedStyle(el)
+    return cs.borderImageSource !== 'none' || cs.borderTopColor === frame
+  }, FRAME)).toBe(true)
+  expect(await tip.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
+  // Screen readers get the same text.
+  await expect(today).toHaveAttribute('aria-description', /Last 25h: Divine up 20% in chaos/)
   await overlay.snap('net worth today hover with basket')
+  // A press closes it, as a title card does.
+  await page.mouse.down()
+  await expect(tip).toHaveCount(0)
+  await page.mouse.up()
   await page.mouse.move(0, 0)
 
   // In Per hour, under Details: the divine's move, the basket's in chaos, and one sentence.
