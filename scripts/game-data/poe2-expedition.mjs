@@ -66,5 +66,7 @@ export async function poe2Expedition (game) {
     const name = boss && /^Area contains ([^,]+),/.exec(lines[0])?.[1]
     island.push({ lines, ...(name ? { boss: name, level: m.Level } : {}) })
   }
+  // Upsides first, as the Expedition tab has always listed them.
+  remnant.sort((a, b) => (a.kind === 'S' ? 0 : 1) - (b.kind === 'S' ? 0 : 1))
   return { remnant, island }
 }
