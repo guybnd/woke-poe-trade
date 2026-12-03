@@ -55,7 +55,7 @@ export async function poe2Sources (game, statFiles) {
   // wording the reader can't handle (a new handler) leaves the mod without
   // text, counted below; RePoE's export has text for the same mods.
   const text = wordings([translations.stat_descriptions])
-  let noText = 0
+  const noText = []
   const outMods = {}
   for (const m of mods) {
     const modStats = []
@@ -65,7 +65,7 @@ export async function poe2Sources (game, statFiles) {
       modStats.push({ id: stats[m[`Stat${k}`]].Id, min, max })
     }
     let lines
-    try { lines = text.lines(Object.fromEntries(modStats.map(st => [st.id, [st.min, st.max]])), { fileOrder: true }) } catch { noText++ }
+    try { lines = text.lines(Object.fromEntries(modStats.map(st => [st.id, [st.min, st.max]])), { fileOrder: true }) } catch { noText.push(m.Id) }
     outMods[m.Id] = {
       domain: DOMAIN[m.Domain] ?? `other_${m.Domain}`,
       generation_type: GENERATION[m.GenerationType] ?? `other_${m.GenerationType}`,
@@ -74,7 +74,10 @@ export async function poe2Sources (game, statFiles) {
       ...(lines?.length ? { text: lines.join('\n') } : {})
     }
   }
-  if (noText) console.warn(`PoE 2 game files: ${noText} mods have a stat wording the reader can't write (scripts/game-data/stat-text.mjs HANDLERS)`)
+  if (noText.length) console.warn(`PoE 2 game files: ${noText.length} mods have a stat wording the reader can't write (scripts/game-data/stat-text.mjs HANDLERS): ${noText.slice(0, 10).join(' ')}`)
+  // Vaal Orb outcomes (corruption.json) are read by their text: none may go missing.
+  const lostCorrupt = noText.filter(id => outMods[id].generation_type === 'corrupted' && outMods[id].domain === 'item')
+  if (lostCorrupt.length) throw new Error(`PoE 2 game files: corrupted mods with no text: ${lostCorrupt.join(' ')}: add their handlers to stat-text.mjs`)
 
   // A base's tags: its own, then every tag its item files inherit, less any "remove_tag".
   const inherited = new Map()

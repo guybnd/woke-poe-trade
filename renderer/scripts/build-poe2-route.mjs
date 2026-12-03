@@ -23,6 +23,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../public/data/poe2/campaign-route.json')
 
 // Exile-UI's last guide update for 0.5.5 ("act-tracker: minor post-0.5.5 tweaks").
+const WORLD_AREAS = 'https://repoe-fork.github.io/poe2/world_areas.json'
 const COMMIT = '93bf01f1cea3b974bbe8db3e43abadcf5ec48adf'
 const RAW = (sha, file) => `https://raw.githubusercontent.com/Lailloken/Exile-UI/${sha}/data/english/${encodeURIComponent(file)}`
 
@@ -280,11 +281,14 @@ async function getJson (url) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const [sha = COMMIT, dir] = process.argv.slice(2)
+  // [<sha>] [<dir of saved files>] [--repoe]: areas from the game's files unless
+  // a dir or --repoe (RePoE's download) is given.
+  const [sha = COMMIT, dir] = process.argv.slice(2).filter(a => !a.startsWith('--'))
+  const repoe = process.argv.includes('--repoe')
   const read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
   const guide = dir ? read('guide.json') : await getJson(RAW(sha, '[leveltracker] default guide 2.json'))
   const euiAreas = dir ? read('areas.json') : await getJson(RAW(sha, '[leveltracker] areas 2.json'))
-  const world = dir ? read('world_areas.json') : (await gameWorldAreas()).rows
+  const world = dir ? read('world_areas.json') : repoe ? await getJson(WORLD_AREAS) : (await gameWorldAreas()).rows
   const { areas, recommend, idOf, add } = buildAreas(euiAreas, world)
   // Areas the guide names but the area list doesn't.
   const text = JSON.stringify(guide)
@@ -292,7 +296,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const start = idOf.get('g1_1')
   const route = buildRoute(guide, idOf, start)
   const out = {
-    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from ${dir ? 'RePoE PoE 2 WorldAreas' : "the game's WorldAreas table"}`,
+    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from ${dir || repoe ? 'RePoE PoE 2 WorldAreas' : "the game's WorldAreas table"}`,
     commit: sha,
     start: [start, idOf.get('g1_town')],
     areas,
