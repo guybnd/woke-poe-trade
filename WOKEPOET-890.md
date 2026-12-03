@@ -86,6 +86,8 @@ history:
       Left: upstream-data.yml still merges APT's items and stats for
       en/ru/ko/cmn-Hant. Retiring it for English is a call for Guy.
     id: a-2026-12-02t19-55-38-191z
+subtasks:
+  - WOKEPOET-897
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
