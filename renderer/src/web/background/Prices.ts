@@ -6,6 +6,7 @@ import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
 import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
 import { exaltChaos, exaltRateRaw, setExaltRate } from '@/web/woke/ui/small-unit'
+import { denseInfoToDetailsId } from './ninja-id'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 
 interface NinjaDenseInfo {
@@ -271,14 +272,6 @@ export function poe2NinjaLeague (league: string): string {
   const hc = /^(HC|Hardcore) ./.test(league)
   const id = league.replace(/^(HC|Hardcore) /, '').toLowerCase().replace(/[^a-z0-9]/g, '')
   return hc ? `${id}hc` : id
-}
-
-function denseInfoToDetailsId (info: NinjaDenseInfo): string {
-  return ((info.variant) ? `${info.name}, ${info.variant}` : info.name)
-    .normalize('NFKD')
-    .replace(/[^a-zA-Z0-9:\- ]/g, '')
-    .toLowerCase()
-    .replace(/ /g, '-')
 }
 
 // woke: a cut-off body, an error page or a feed with no prices must not replace

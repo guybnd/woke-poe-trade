@@ -516,6 +516,15 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-history-last-league.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/shared/poe1-leagues.ts",
+   "renderer/src/web/background/ninja-id.ts",
+   "testing/fixtures/ninja-history/"
+  ],
   "price-check-seller-hover.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
