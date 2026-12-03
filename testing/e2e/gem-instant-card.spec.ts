@@ -99,7 +99,7 @@ test('PoE 1: a corrupted gem shows its own price and no targets', async ({ overl
   await expect(card.getByTestId('instant-ninja-gem-targets')).toHaveCount(0)
 })
 
-test('PoE 2: a lineage support gets the instant card with no targets, Space searches trade2', async ({ overlay }) => {
+test('PoE 2: a lineage support gets the instant card with no targets, Space asks the trade2 exchange', async ({ overlay }) => {
   const trade = await routePoe2(overlay)
   // poe.ninja's PoE 2 lineage supports, by name (as poe2-price-check-fixes.test.ts).
   const core = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-ninja', 'Currency.json'), 'utf8')).core
@@ -120,10 +120,11 @@ test('PoE 2: a lineage support gets the instant card with no targets, Space sear
   await expect(card).toContainText("Ahn's Citadel")
   await expect(card.getByTestId('instant-ninja-price')).toBeVisible()
   await expect(card.getByTestId('instant-ninja-gem-targets')).toHaveCount(0)
-  const asked = trade.searches.length
+  // A lineage support is on trade2's bulk exchange: Space asks it, as a currency's card does.
+  const asked = trade.exchanges.length
   await overlay.snap('poe2 lineage gem instant card')
   await overlay.page.keyboard.press('Space')
   await expect(card).toHaveCount(0)
-  await expect.poll(() => trade.searches.length, { timeout: 20_000 }).toBeGreaterThan(asked)
-  expect(trade.searches[trade.searches.length - 1].url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
+  await expect.poll(() => trade.exchanges.length, { timeout: 20_000 }).toBeGreaterThan(asked)
+  expect(trade.exchanges[trade.exchanges.length - 1].url).toContain(`/api/trade2/exchange/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
 })
