@@ -93,6 +93,17 @@ export function mover (chaos: number, divines: number, divine: number): Mover {
   return 'both'
 }
 
+// A change as "−35%" / "+8%" / "0%".
+export const movePct = (x: number) => Math.round(x * 100) === 0 ? '0%' : `${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)}%`
+
+// The one plain sentence under the two numbers (mock option A).
+export function basketSentence (m: BasketMove): string {
+  if (m.moved === 'divine') return `Mostly the divine ${m.divine > 0 ? 'rose' : 'fell'}, not your items.`
+  if (m.moved === 'chaos') return `Mostly chaos ${m.chaos > 0 ? 'fell' : 'rose'}; your items held in divines.`
+  if (m.moved === 'both') return 'The divine and your items both moved.'
+  return 'The divine held its chaos price.'
+}
+
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`
 const way = (x: number) => Math.round(x * 100) === 0 ? 'flat' : `${x > 0 ? 'up' : 'down'} ${pct(x)}`
 

@@ -86,4 +86,17 @@ test('the inflation hover says chaos fell against the basket', async ({ overlay,
   await expect(tip).toContainText('Chaos fell 15% vs a basket')
   await overlay.snap('net worth today hover with basket')
   await page.mouse.move(0, 0)
+
+  // In Per hour, under Details: the divine's move, the basket's in chaos, and one sentence.
+  const details = panel.getByRole('button', { name: /^Details/ })
+  if (await details.getAttribute('aria-expanded') !== 'true') await details.click()
+  const rows = panel.locator('[data-nw-basket]')
+  await expect(rows).toContainText('Divine+20% in 24h')
+  await expect(rows).toContainText('Basket in chaos+17%')
+  await expect(rows).toContainText('Mostly chaos fell; your items held in divines.')
+  await rows.scrollIntoViewIfNeeded()
+  await rows.hover()
+  await expect(tip).toContainText('Chaos fell 15% vs a basket')
+  await overlay.snap('net worth per hour basket rows')
+  await page.mouse.move(0, 0)
 })

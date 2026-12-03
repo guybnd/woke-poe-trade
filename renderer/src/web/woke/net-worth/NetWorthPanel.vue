@@ -142,6 +142,12 @@
                 <span v-for="x in splitParts" :key="x.id" :title="`${x.label}: ${pct(x.ms)}`" @mouseenter="pickSplit(x.id)"><i :class="$style[x.id]" />{{ x.short }} {{ span(x.ms) }}</span>
               </div>
             </template>
+            <!-- Which side moved, the divine or chaos (basket.ts; mock option A). -->
+            <div v-if="!fold.perHour && basket" :class="$style.basket" :title="basketLine(basket, basket.span)" data-nw-basket>
+              <div><span>Divine</span><b class="w-num" :class="$style[moveTone(basket.divine)]">{{ movePct(basket.divine) }} in {{ basket.span }}</b></div>
+              <div><span>Basket in chaos</span><b class="w-num" :class="$style[moveTone(basket.chaos)]">{{ movePct(basket.chaos) }}</b></div>
+              <div :class="$style.basketSay">{{ basketSentence(basket) }}</div>
+            </div>
           </div>
           <SplitHandle v-if="shown.chart && shown.perHour" dir="x" :style="{ left: topEdge }" title="Drag to resize · double-click to reset" @start="startDrag" @move="dragTopEdge" @end="saveLayout" @reset="resetLayout('half')" />
         </section>
@@ -337,7 +343,7 @@ import RateTimePick from '../shared/RateTimePick.vue'
 import InflationPick from './InflationPick.vue'
 import { inflationNow } from './inflation-now'
 import { INFLATION_TIP } from './inflation'
-import { basketLine } from './basket'
+import { basketLine, basketSentence, movePct } from './basket'
 import type { BasketMove } from './basket'
 import { loadBasket } from './basket-now'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
@@ -495,6 +501,8 @@ ${basketLine(basket.value, basket.value.span)}` : ''}`)
 // Which side moved, the divine or chaos, against a basket of staple currencies
 // (basket.ts), from the saved price snapshots. Read again with each stash read.
 const basket = shallowRef<(BasketMove & { span: string }) | null>(null)
+// Up orange, down blue, as on the mock (the price colours, not gain/loss).
+const moveTone = (x: number) => Math.round(x * 100) === 0 ? 'flat' : x > 0 ? 'higher' : 'lower'
 let basketSeq = 0
 watch([leagueNow, () => ledger.value.points[ledger.value.points.length - 1]?.at], async () => {
   const mine = ++basketSeq
@@ -1139,6 +1147,12 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles b { font-weight: 500; }
 .hubTiles { margin-top: var(--w-s2); padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); }
+.basket { margin-top: var(--w-s2); padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); display: flex; flex-direction: column; gap: 1px; }
+.basket > div:not(.basketSay) { display: flex; justify-content: space-between; gap: var(--w-s3); }
+.basket b { font-weight: 500; }
+.basketSay { font-size: var(--w-fs-xs); color: var(--w-dim); }
+.higher { color: var(--w-higher); }
+.lower { color: var(--w-lower); }
 .netPart { font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeLegend { flex-wrap: nowrap; gap: var(--w-s2); white-space: nowrap; overflow: hidden; }
 .timeLegend i { opacity: 1; }

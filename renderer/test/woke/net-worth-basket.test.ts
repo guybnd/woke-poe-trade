@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async () => { throw new Error('no host in tests') } }))
 
-const { BASKET, basketLine, basketMove, mover } = await import('@/web/woke/net-worth/basket')
+const { BASKET, basketLine, basketMove, basketSentence, movePct, mover } = await import('@/web/woke/net-worth/basket')
 const { BASKET_SPANS, loadBasket } = await import('@/web/woke/net-worth/basket-now')
 const { activeGame } = await import('@/web/woke/game')
 
@@ -48,6 +48,8 @@ describe('the inflation basket', () => {
     expect(m.divines).toBeCloseTo(-0.020, 3)
     expect(m.moved).toBe('chaos')
     expect(basketLine(m, '24h')).toBe('Last 24h: Chaos fell 15% vs a basket of 12 staple currencies (basket up 17% in chaos, down 2% in divines)')
+    // Option A's two numbers and sentence.
+    expect([movePct(m.divine), movePct(m.chaos), basketSentence(m)]).toEqual(['+20%', '+17%', 'Mostly chaos fell; your items held in divines.'])
     // The two indexes and the divine's move agree: chaos change = divines change x divine change.
     expect((1 + m.chaos)).toBeCloseTo((1 + m.divines) * (1 + m.divine), 10)
   })
@@ -55,6 +57,7 @@ describe('the inflation basket', () => {
   it('a quiet real day: the divine held its chaos price', () => {
     const m = basketMove(prices(dayAgo), prices(newest))!
     expect(m.moved).toBe('neither')
+    expect([movePct(m.divine), basketSentence(m)]).toEqual(['0%', 'The divine held its chaos price.'])
     expect(basketLine(m, '24h')).toBe('Last 24h: Divine held its chaos price (flat); a basket of 12 staple currencies went flat in chaos, up 1% in divines')
   })
 
@@ -65,8 +68,12 @@ describe('the inflation basket', () => {
     const m = basketMove(before, after)!
     expect(m.moved).toBe('divine')
     expect(basketLine(m, '12h')).toBe('Last 12h: Divine rose 8% vs a basket of 12 staple currencies (basket flat in chaos, down 7% in divines)')
+    expect(basketSentence(m)).toBe('Mostly the divine rose, not your items.')
     const cheaper = basketMove(before, { ...before, 'Divine Orb': before['Divine Orb'] * 0.92 })!
     expect(basketLine(cheaper, '24h')).toMatch(/^Last 24h: Divine fell 8% vs a basket/)
+    // The mock's sample: the divine −35%, the basket −8% in chaos.
+    const mock = basketMove(before, Object.fromEntries(Object.entries(before).map(([k, v]) => [k, k === 'Divine Orb' ? v * 0.65 : v * 0.92])))!
+    expect([movePct(mock.divine), movePct(mock.chaos), basketSentence(mock)]).toEqual(['−35%', '−8%', 'Mostly the divine fell, not your items.'])
   })
 
   it('says both moved when neither index held', () => {
