@@ -75,7 +75,7 @@ function toggle (p: Premium) {
   emit('search')
   // The lit chip moves first; a keyed move drops keyboard focus, so put it back.
   const el = document.activeElement as HTMLElement | null
-  if (el?.dataset.premium === p.key) void nextTick(() => chips.value.find(c => c.dataset.premium === p.key)?.focus())
+  if (el?.dataset.premium === p.key) nextTick(() => chips.value.find(c => c.dataset.premium === p.key)?.focus())
 }
 
 onMounted(() => { loadUniqueReads().catch(() => {}) })
@@ -159,9 +159,9 @@ watch([row, head], ([r, h]) => {
   ro ??= new ResizeObserver(() => measure())
   ro.observe(r)
   if (h) ro.observe(h)
-  void nextTick(measure)
+  nextTick(measure)
 })
-watch([ordered, open, more, () => fmt(1)], () => { void nextTick(measure) })
+watch([ordered, open, more, () => fmt(1)], () => { nextTick(measure) })
 onBeforeUnmount(() => ro?.disconnect())
 
 const tip = computed(() => {
