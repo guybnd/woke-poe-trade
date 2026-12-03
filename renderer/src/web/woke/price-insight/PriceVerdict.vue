@@ -232,13 +232,16 @@ const emptyText = computed(() => {
 })
 
 // Once listings are in: how many the verdict used and why the rest were left out.
-const showFunnel = computed(() => !props.loading && !props.blankSearch &&
+// Drawn as soon as the row shows a price, not after the table's short wait: that wait
+// left the room empty under the price for about half a second (Guy, Dec 3: "empty forehead").
+const listingsIn = computed(() => !props.loading || props.insight.range != null)
+const showFunnel = computed(() => listingsIn.value && !props.blankSearch &&
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
 // Its room: the full height while listings load (as under "Search for listing prices"), then
 // only what it draws: the band box + funnel line, the funnel line alone, or nothing.
 const funnelRoom = computed<'full' | 'line' | null>(() => {
   if (props.blankSearch) return null
-  if (props.loading) return 'full'
+  if (!listingsIn.value) return 'full'
   if (!showFunnel.value) return null
   return drawsBandBox(props.insight, lowValue.value) ? 'full' : 'line'
 })
