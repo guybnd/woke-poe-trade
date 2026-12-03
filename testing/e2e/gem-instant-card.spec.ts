@@ -76,8 +76,18 @@ test('PoE 1: a clean gem shows its price and corruption targets on the instant c
   await expect(card.getByTestId('instant-ninja-price')).toContainText('25')
   const chips = card.getByTestId('instant-ninja-gem-target')
   await expect(chips).toHaveCount(2)
-  await expect(chips.nth(0)).toHaveText(/^21\/20\s+90\s?c$/)
-  await expect(chips.nth(1)).toHaveText(/^20\/23\s+60\s?c$/)
+  // The price with the game's chaos icon, not a letter c, in the app's gold (Guy, Dec 3).
+  await expect(chips.nth(0)).toHaveText(/^21\/20\s+90$/)
+  await expect(chips.nth(1)).toHaveText(/^20\/23\s+60$/)
+  await expect(chips.nth(0).locator('img[alt="c"]')).toHaveCount(1)
+  expect(await chips.nth(0).locator('b').evaluate(el => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--w-gold)'
+    document.body.append(probe)
+    const gold = getComputedStyle(probe).color
+    probe.remove()
+    return getComputedStyle(el).color === gold
+  })).toBe(true)
   await expect(chips.nth(0)).toHaveAttribute('title', /Vaal Orb that adds a level/)
   await overlay.page.waitForTimeout(300)
   expect(searches).toHaveLength(0)
