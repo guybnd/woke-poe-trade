@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-906
 title: Price range band (p10-p90) + one thin-market flag everywhere
-status: Todo
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
@@ -10,7 +10,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -37,7 +37,35 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-03T02:45:31.879Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T04:53:06.591Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t04-53-06-591z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1416. Price band bar under the price (Guy's pick B). One "!
+      N listings" thin flag (not on "Not worth listing" items). The verdict's
+      poe.ninja "!" matches the blend. The Market keeps master's gear rule, plus
+      the PoE 2 volume rule. Tests: thin-market.test.ts (7),
+      price-check-funnel.spec.ts.
+    date: '2026-12-03T04:53:13.042Z'
+    completionComment: true
+    id: c-2026-12-03t04-53-13-042z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-03T04:53:13.042Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-03T04:53:18.436Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1416'
+reviewState: null
 ---
 Price check and Market tracker show a low-to-high band (p10-p90 or similar) and the same thin-market flag everywhere. Both games.
 

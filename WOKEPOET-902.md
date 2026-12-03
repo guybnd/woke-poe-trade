@@ -3,7 +3,7 @@ id: WOKEPOET-902
 title: >-
   Price check: listing funnel line ("Used 14 of 40 listings: 18 price-fixers, 8
   stale left out")
-status: Todo
+status: Done
 priority: Medium
 effort: S
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -38,7 +38,34 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-03T02:45:30.626Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T04:53:06.320Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t04-53-06-320z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1416. The price check verdict says how many listings it used
+      and why the rest were left out (keyboard reachable). Both games. Tests:
+      listing-funnel.test.ts (12), price-check-funnel.spec.ts (6, PoE 1 + PoE
+      2).
+    date: '2026-12-03T04:53:11.233Z'
+    completionComment: true
+    id: c-2026-12-03t04-53-11-233z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-03T04:53:11.233Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-03T04:53:17.899Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1416'
+reviewState: null
 ---
 Under the price check verdict, say how many listings were used and why the rest were dropped; hover lists each dropped reason. We already drop these, just say so. Both games.
 
