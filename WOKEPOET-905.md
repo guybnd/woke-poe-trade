@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-905
 title: 'Net worth: inflation basket split (divine fell vs chaos squeezed)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - net-worth
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:15:15.685Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T02:45:29.972Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t02-45-29-972z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T02:45:31.539Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:15:15.685Z'
-  expiresAt: '2026-12-03T02:45:15.685Z'
 ---
 Inflation line measures against divines only (PR 1323). Add a fixed basket of goods priced in both chaos and divines so Net worth and Flips can say whether the divine fell or chaos got squeezed. PoE 1 (Net worth is PoE 1 only).
 

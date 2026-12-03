@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-908
 title: 'Price check: Chronicle of Atzoatl by room (room prices + trade search)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:15:16.773Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T02:45:29.972Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t02-45-29-972z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T02:45:32.615Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:15:16.773Z'
-  expiresAt: '2026-12-03T02:45:16.773Z'
 ---
 On a Chronicle of Atzoatl price check, show its rooms' usual prices and a trade search button per room. PoE 1.
 

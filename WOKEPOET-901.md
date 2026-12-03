@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-901
 title: 'Price check: unique premiums line (6L/5L/corrupted/foil/foulborn multipliers)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:15:14.072Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T02:45:29.972Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t02-45-29-972z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T02:45:29.981Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:15:14.072Z'
-  expiresAt: '2026-12-03T02:45:14.072Z'
 ---
 On a unique price check, one line showing what each property is worth as a multiplier vs the plain item: 6-link, 5-link, corrupted, foil, foulborn (PoE 1); PoE 2: corrupted and sockets only. Source: poe.ninja variants plus our own trade reads. Idea from divinetoll.com (rebuild only, no code/numbers copied).
 

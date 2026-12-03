@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-907
 title: 'Price check: Inscribed Ultimatum payoff (reward vs sacrifice)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:15:16.536Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T02:45:29.972Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t02-45-29-972z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T02:45:32.211Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:15:16.536Z'
-  expiresAt: '2026-12-03T02:45:16.536Z'
 ---
 On an Inscribed Ultimatum price check: "Reward 42c, sacrifice 9c, worth running". PoE 1.
 
