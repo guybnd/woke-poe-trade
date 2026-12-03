@@ -16,6 +16,13 @@ history:
     user: Agent
     date: '2026-12-03T12:19:54.932Z'
     comment: Created ticket.
+    id: a-2026-12-03t12-19-54-932z
+  - type: activity
+    user: Agent
+    date: '2026-12-03T12:42:39.380Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t12-42-39-380z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1433'
 ---
 Four "Looks off" picks from the PC summary page (all Fix):
 1. PoE 2 price check showed raw ITEM.RUNE_SOCKETS: rows with no app string now read their own text.
