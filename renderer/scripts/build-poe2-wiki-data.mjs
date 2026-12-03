@@ -7,6 +7,9 @@
 //   public/data/poe2/item-text.json  for Ctrl+Space: gems (tags, attribute,
 //     tier, level, description) and stackables (currency, omens, runes and
 //     soul cores, fragments...: what they do, how they're used).
+//     Only with --item-text: the file is the game's own now
+//     (build-poe2-item-text.mjs), and this brings in, on a release day, the
+//     stat and augment lines the game's tables lack.
 //   public/data/poe2/bosses.json     unique monsters (bosses) with their
 //     level, areas and what they resist, and each area id with its bosses.
 //
@@ -18,7 +21,7 @@
 // each page in Category:Unique monsters (the wiki's `monsters` table is empty
 // for PoE 2, so boss names come from their pages).
 //
-//   npm run poe2-wiki-data            (add --fresh to skip the cache)
+//   npm run poe2-wiki-data            (add --fresh to skip the cache, --item-text for item-text.json)
 //
 // Requests go one at a time, RATE_MS apart, and are cached for a day in
 // .poe2-wiki-cache/ (delete it, or pass --fresh, to read the wiki again).
@@ -440,20 +443,7 @@ function writeKeyed (head, key, entries) {
   return `${top}\n  ${JSON.stringify(key)}: {\n${lines.join(',\n')}\n  }`
 }
 
-async function main () {
-  fresh = process.argv.includes('--fresh')
-  const date = new Date().toISOString().slice(0, 10)
-  const head = { source: 'poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0', fetched: date }
-
-  const itemRows = await cargo({
-    tables: 'items',
-    fields: 'name,base_item,required_level,implicit_stat_text,explicit_stat_text,flavour_text,drop_text,drop_enabled,is_drop_restricted,is_in_game,removal_version',
-    where: 'rarity_id="unique"',
-    order_by: 'name'
-  })
-  const uniques = buildUniques(itemRows)
-  writeFileSync(join(OUT, 'uniques.json'), `{\n${writeKeyed(head, 'uniques', uniques)}\n}\n`)
-
+async function wikiItemText (head) {
   const gemRows = await cargo({
     tables: 'items,skill_gems',
     join_on: 'items._pageID=skill_gems._pageID',
@@ -475,6 +465,26 @@ async function main () {
   writeFileSync(join(OUT, 'item-text.json'),
     `{\n${writeKeyed(head, 'gems', gems)},\n${writeKeyed({}, 'stackables', stackables).replace(/^\n/, '')}\n}\n`)
   console.log(`${Object.keys(gems).length} gems, ${Object.keys(stackables).length} stackables`)
+}
+
+async function main () {
+  fresh = process.argv.includes('--fresh')
+  const date = new Date().toISOString().slice(0, 10)
+  const head = { source: 'poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0', fetched: date }
+
+  const itemRows = await cargo({
+    tables: 'items',
+    fields: 'name,base_item,required_level,implicit_stat_text,explicit_stat_text,flavour_text,drop_text,drop_enabled,is_drop_restricted,is_in_game,removal_version',
+    where: 'rarity_id="unique"',
+    order_by: 'name'
+  })
+  const uniques = buildUniques(itemRows)
+  writeFileSync(join(OUT, 'uniques.json'), `{\n${writeKeyed(head, 'uniques', uniques)}\n}\n`)
+
+  // item-text.json is the game's (build-poe2-item-text.mjs): the wiki's
+  // only with --item-text, on a release day, to bring in the lines the game's
+  // tables lack for new items; run build-poe2-item-text.mjs after it.
+  if (process.argv.includes('--item-text')) await wikiItemText(head)
 
   const areaRows = await cargo({
     tables: 'areas',
