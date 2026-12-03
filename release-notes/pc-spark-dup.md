@@ -1,0 +1,1 @@
+- Price check: the poe.ninja chip's small price line hides while the big price chart is open, so the same graph no longer shows twice.

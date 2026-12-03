@@ -31,7 +31,7 @@
         <ninja-mark v-if="ninjaInfo" />
         <i v-else class="fas fa-history" :class="$style.mineIcon" />
         <w-price v-if="ninjaInfo" :class="$style.ninjaPrice" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
-        <w-spark v-if="!expanded && sparkValues.length > 1" :values="sparkValues" :width="34" :height="12" />
+        <w-spark v-if="!(chartShown && chartReady) && sparkValues.length > 1" :values="sparkValues" :width="34" :height="12" data-verdict-spark />
         <span v-if="sparkChange != null" class="w-num" :class="sparkChange >= 0 ? 'w-up' : 'w-down'">{{ sparkChange >= 0 ? '+' : '' }}{{ Math.round(sparkChange * 100) }}%</span>
       </button>
       <button type="button" class="w-icon-btn" :title="expanded ? 'Show less' : 'Show more detail and what drives the price'"
@@ -48,8 +48,8 @@
       <p v-if="age?.stale" :class="$style.note" :style="{ color: 'var(--w-warn)' }">{{ age.text }}</p>
     </template>
 
-    <price-history-chart v-if="expanded && ranges.length" :ranges="ranges" :series="series" :divine="divine"
-      :loading="leagueLoading" :last-league="lastLeague" :open-on="openOn" :ninja-url="ninjaInfo?.url" @range="onRange" />
+    <price-history-chart v-if="chartShown" :ranges="ranges" :series="series" :divine="divine"
+      :loading="leagueLoading" :last-league="lastLeague" :open-on="openOn" :ninja-url="ninjaInfo?.url" @range="onRange" @ready="chartReady = true" />
 
     <p v-if="expanded && canAsk && usePoeprices && ppStatus" :class="$style.ppToggle">
       <span class="w-faint">poeprices.info: {{ ppStatus }}</span>
@@ -58,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onUnmounted, toRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onUnmounted, shallowRef, toRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
@@ -157,6 +157,10 @@ const ninjaGap = computed(() => {
 })
 const ninjaApart = computed(() => ninjaGap.value != null && Math.abs(ninjaGap.value) >= 0.25)
 
+const chartShown = computed(() => Boolean(expanded.value && ranges.value.length))
+// The chart loads lazily: the chip's small line stays until it has mounted, so the chip never goes blank.
+const chartReady = shallowRef(false)
+watch(chartShown, on => { if (!on) chartReady.value = false })
 // The chip's line: poe.ninja's 7 days, else this search's own checks.
 const sparkSeries = computed(() => series(ranges.value.includes('week') ? 'week' : ranges.value.includes('mine') ? 'mine' : ranges.value[0] ?? 'mine'))
 const sparkValues = computed(() => sparkSeries.value.map(p => p.chaos))

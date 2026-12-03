@@ -9,37 +9,41 @@
         title="Open this item on poe.ninja"><w-ninja-mark /><i class="fas fa-external-link-alt" /></a>
     </div>
     <svg v-if="geo" ref="svgEl" :viewBox="`0 0 ${W} ${H}`" :class="$style.chart" role="img"
-      :aria-label="`Price history, ${RANGE_LABEL[range]}`">
-      <path v-if="lastLine" :d="lastLine" :class="$style.lastLeague" data-last-league><title>{{ lastTitle }}</title></path>
+      :aria-label="`Price history, ${RANGE_LABEL[range]}`" @mousemove="onHover" @mouseleave="offHover">
+      <path v-if="lastLine" :d="lastLine" :class="$style.lastLeague" data-last-league />
       <line v-for="t in geo.yTicks" :key="'g' + t.y" :x1="axisLeft" :x2="W - 6" :y1="t.y" :y2="t.y" :class="$style.grid" />
       <text v-for="t in geo.yTicks" :key="'y' + t.y" :x="axisLeft - AXIS_GAP" :y="t.y + 3" text-anchor="end" :class="$style.lab" data-y-label>{{ fmt(t.chaos) }}</text>
       <text v-for="(t, i) in xTicks" :key="'x' + i" :x="t.x" :y="H - 3" :text-anchor="i ? 'end' : 'start'" :class="$style.lab">{{ t.label }}</text>
       <path :d="geo.area" :class="$style.area" />
+      <line v-if="hover" :x1="hover.x" :x2="hover.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.guide" data-chart-guide />
       <path :d="geo.path" :class="$style.line" />
       <g v-for="m in shownMarks" :key="'p' + m.at" :class="[$style.patch, { [$style.seen]: m.seen }]" data-patch-mark :data-patch="m.label">
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchLine" />
         <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="m.y" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit"><title>{{ m.title }}</title></line>
       </g>
-      <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
+      <circle v-if="hover && hover.y != null" :cx="hover.x" :cy="hover.y" r="3" :class="$style.hoverPt" data-hover-dot />
+      <circle v-if="hover && hover.lastY != null" :cx="hover.lastX" :cy="hover.lastY" r="2.6" :class="$style.lastPt" data-hover-last-dot />
+      <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="[$style.pt, { [$style.quiet]: readout }]">
         <title>{{ fmt(d.chaos) }} · {{ new Date(d.ts).toLocaleString() }}</title>
       </circle>
-      <text v-if="lastLine && dayLabel" :x="dayLabel.x" :y="dayLabel.y" :text-anchor="dayLabel.anchor" :class="$style.dayLab" data-league-day>day {{ lastLeague!.day }}<title>{{ lastTitle }}</title></text>
+      <text v-if="lastLine && dayLabel" :x="dayLabel.x" :y="dayLabel.y" :text-anchor="dayLabel.anchor" :class="$style.dayLab" data-league-day>day {{ lastLeague!.day }}</text>
     </svg>
     <div v-else class="w-faint text-xs" :class="$style.empty">{{ emptyText }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { WSegmented } from '../ui'
 import WNinjaMark from './NinjaMark.vue'
-import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
+import { dayLabelAt, leagueDayOf, sameDayExtend, sameDayPath, sameDayPoint, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
 import { chartGeometry, HistoryPoint, HistoryRange, openingRange, orderRanges, pathPoints, placeLabels, RANGE_LABEL, timeX } from './history'
 import { usePatchMarks } from '../shared/use-patch-marks'
+import { hideHelp, showHelp } from '../ui/help-tip'
 
 const props = defineProps<{
   ranges: HistoryRange[]
@@ -53,7 +57,9 @@ const props = defineProps<{
   /** poe.ninja's page for the item: the chart head's link. */
   ninjaUrl?: string
 }>()
-const emit = defineEmits<{ (e: 'range', r: HistoryRange): void }>()
+const emit = defineEmits<{ (e: 'range', r: HistoryRange): void, (e: 'ready'): void }>()
+// Lets the price check keep its small line until this lazy chart is on screen.
+onMounted(() => emit('ready'))
 
 const W = 400
 const H = 88
@@ -78,7 +84,6 @@ const lastPoints = computed(() => range.value === 'league' ? sameDayExtend(props
 const lastLine = computed(() => geo.value && lastPoints.value.length ? sameDayPath(geo.value, lastPoints.value) : '')
 const dayLabel = computed(() => geo.value ? dayLabelAt(geo.value, W) : null)
 const xTicks = computed(() => geo.value && lastLine.value && props.lastLeague ? sameDayTicks(geo.value, lastPoints.value, props.lastLeague.start, W) : geo.value?.xTicks ?? [])
-const lastTitle = computed(() => props.lastLeague ? `Grey dashed line: ${props.lastLeague.league} (last league) on the same league day, from poe.ninja. Today is day ${props.lastLeague.day} of this league.` : '')
 const geo = computed(() => chartGeometry(points.value, W, H, axisLeft.value, 16, lastPoints.value))
 
 // A thin line at each game patch inside the range; hover names it.
@@ -168,6 +173,82 @@ const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => tru
 watch(windowShown, (on) => { if (on) measure().catch(() => {}) })
 watch(() => shownMarks.value.some(m => m.showLabel), (on) => { if (on) measureLabels() }, { flush: 'post' })
 
+// League range with last league drawn (WOKEPOET-912 follow-up, Guy Dec 3: the
+// hover says what each line is, no legend): hovering the chart puts a guide at
+// the nearest day, a dot on each line, and the app's card beside the chart
+// naming each line's league, its date and its price on that league day. Other ranges and the Market's chart keep
+// their dot titles. Patch marks keep their own hover.
+const DAY = 86_400_000
+const tipOwner = {}
+const readout = computed(() => range.value === 'league' && Boolean(lastLine.value && props.lastLeague))
+const hover = shallowRef<{ x: number, y: number | null, lastX: number, lastY: number | null } | null>(null)
+function nearest (list: HistoryPoint[], ts: number): HistoryPoint | undefined {
+  let best: HistoryPoint | undefined
+  for (const p of list) if (!best || Math.abs(p.ts - ts) < Math.abs(best.ts - ts)) best = p
+  return best
+}
+function yAt (chaos: number): number | null {
+  const g = geo.value
+  const [t1, t2] = [g?.yTicks[0], g?.yTicks[g.yTicks.length - 1]]
+  if (!t1 || !t2 || t1.chaos === t2.chaos) return null
+  return t1.y + (chaos - t1.chaos) / (t2.chaos - t1.chaos) * (t2.y - t1.y)
+}
+function onHover (e: MouseEvent) {
+  const g = geo.value
+  const ll = props.lastLeague
+  const svg = svgEl.value
+  if (!readout.value || !g || !ll || !svg || !points.value.length) { if (hover.value) offHover(); return }
+  if ((e.target as Element | null)?.closest?.('[data-patch-mark]')) { offHover(); return }
+  const box = svg.getBoundingClientRect()
+  if (!box.width) return
+  const { left, right, top, bottom, t0, t1 } = g.plot
+  if (!(t1 > t0)) return
+  const xAt = (ts: number) => left + (ts - t0) / (t1 - t0) * (right - left)
+  const x = Math.min(right, Math.max(left, (e.clientX - box.left) / box.width * W))
+  const ts = t0 + (x - left) / (right - left) * (t1 - t0)
+  // The day nearest the pointer on this league's line; past its end (last
+  // league runs on past today) last league's day nearest the pointer.
+  const own = nearest(points.value, ts)!
+  const past = ts > points.value[points.value.length - 1].ts + DAY / 2
+  const at = past ? nearest(lastPoints.value, ts)?.ts ?? ts : own.ts
+  // Last league's point on the same league day, by day number.
+  const day = leagueDayOf(ll.start, at)
+  const key = `${day}|${past}`
+  if (hover.value && hoverKey === key) return
+  const was = sameDayPoint(ll.points, ll.start, at)
+  if (past && !was) { offHover(); return }
+  hoverKey = key
+  // One unit for both prices on the card.
+  const shown = [past ? null : own.chaos, was?.chaos ?? null].filter((v): v is number => v != null)
+  const div = Boolean(props.divine && (unitDiv.value || shown.some(v => v >= props.divine!)))
+  const price = (c: number) => formatChaos(c, props.divine, div ? 'div' : 'chaos')
+  const rows: string[] = []
+  const date = (ts: number) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  if (!past) rows.push(`- **${ll.thisLeague ?? 'This league'}** ${date(own.ts)}: ${price(own.chaos)}`)
+  if (was) rows.push(`- **${ll.league}** (last league) ${date(was.ts - (ll.shift ?? 0))}: ${price(was.chaos)}`)
+  const ownDot = g.dots.find(d => d.ts === own.ts)
+  // Last league's dot on its own point of the dashed line, at its price; off
+  // the chart (its line runs along the edge there) no dot.
+  const drawn = was && sameDayPoint(lastPoints.value, ll.start, at)
+  const wasY = was && drawn ? yAt(was.chaos) : null
+  hover.value = {
+    x: past ? xAt(at) : ownDot?.x ?? xAt(at),
+    y: past ? null : ownDot?.y ?? null,
+    lastX: drawn ? xAt(drawn.ts) : 0,
+    lastY: wasY != null && wasY >= top - 0.5 && wasY <= bottom + 0.5 ? wasY : null
+  }
+  showHelp(tipOwner, svg as unknown as HTMLElement, `League day ${day}\n\n${rows.join('\n')}`)
+}
+let hoverKey = ''
+function offHover () {
+  hover.value = null
+  hoverKey = ''
+  hideHelp(tipOwner)
+}
+// Closed when the range, the item or last league's line changes.
+watch([range, points, () => props.lastLeague], offHover)
+onBeforeUnmount(offHover)
+
 const emptyText = computed(() => {
   if (props.loading) return 'Reading saved prices…'
   if (range.value === 'league') return 'No league history on this PC yet. Turn on the Market module to save poe.ninja prices daily.'
@@ -185,10 +266,11 @@ const emptyText = computed(() => {
 .grid { stroke: var(--w-line-soft, var(--w-line)); stroke-width: 1; pointer-events: none; }
 .lab { fill: var(--w-faint); font-family: var(--w-num); font-size: var(--w-fs-xs); }
 .lastLeague { fill: none; stroke: #6a6256; stroke-width: 2; stroke-dasharray: 4 3; stroke-linejoin: round; }
-.dayLab { fill: var(--w-dim, #a0978a); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: var(--w-fs-xs); }
+.dayLab { pointer-events: none; fill: var(--w-dim, #a0978a); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: var(--w-fs-xs); }
 .area { fill: var(--w-accent); opacity: 0.12; pointer-events: none; }
 .line { fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linejoin: round; pointer-events: none; }
 .pt { fill: var(--w-accent); }
+.quiet { pointer-events: none; }
 /* Patch marks (Guy's pick A): a light blue dashed line, the version beside it. */
 .patch { --patch: #7fb5d6; }
 .patchLine { stroke: var(--patch); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.8; pointer-events: none; }
@@ -196,5 +278,8 @@ const emptyText = computed(() => {
 .patchHit { stroke: transparent; stroke-width: 6; }
 .seen .patchLine, .seen .patchLab { opacity: 0.6; }
 .patch:hover .patchLine { opacity: 1; }
+.guide { stroke: var(--w-line-strong, var(--w-line)); stroke-width: 1; pointer-events: none; }
+.lastPt { fill: #8a8070; pointer-events: none; }
+.hoverPt { fill: var(--w-accent); pointer-events: none; }
 .empty { padding: 6px 0; }
 </style>

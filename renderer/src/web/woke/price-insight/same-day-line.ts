@@ -58,3 +58,20 @@ export function dayLabelAt (geo: ChartGeometry, width: number): { x: number, y: 
     ? { x: end.x - 6, y: end.y - 6, anchor: 'end' }
     : { x: end.x + 6, y: end.y + 3, anchor: 'start' }
 }
+
+/** League day of `ts` (1 on the opening day) for a league that opened at `start`. */
+export function leagueDayOf (start: number, ts: number): number {
+  return Math.floor((ts - start) / 86_400_000) + 1
+}
+
+/**
+ * The point of `points` on the same league day as `ts`, by day number, not
+ * nearest time: a late-evening snapshot on day 9 is never matched with last
+ * league's day 10. The last one of the day when there are several.
+ */
+export function sameDayPoint<P extends HistoryPoint> (points: P[], start: number, ts: number): P | undefined {
+  const day = leagueDayOf(start, ts)
+  let hit: P | undefined
+  for (const p of points) if (leagueDayOf(start, p.ts) === day) hit = p
+  return hit
+}
