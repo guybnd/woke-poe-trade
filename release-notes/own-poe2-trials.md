@@ -1,0 +1,1 @@
+- PoE 2: the Trial of Chaos modifiers, Sekhemas afflictions and Expedition remnant and Logbook island mods now come from the game's own files, worded as the game words them; a remnant mod you rated under its old wording keeps its rating.
