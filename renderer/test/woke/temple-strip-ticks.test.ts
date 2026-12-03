@@ -6,7 +6,7 @@ import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { TICK_SEARCH_MS, debounce, isStripRoomFilter, myTempleState, openRooms, stripRoomRefs, stripRooms, tickMyTemple, toggleMyTemple } from '@/web/woke/special-items/temple'
+import { TICK_SEARCH_MS, debounce, isStripRoomFilter, myTempleState, openRooms, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple } from '@/web/woke/special-items/temple'
 
 // vi.mock is hoisted above the imports.
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -63,7 +63,7 @@ describe('Chronicle rooms strip ticks', () => {
   it("ticks rooms on the strip with the price check's own filters: the default ticks, every searchable open room listed", () => {
     const { item, stats } = chronicle()
     const rows = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
-    const own = stats.filter(f => isStripRoomFilter(f, stripRoomRefs(rows)))
+    const own = stats.filter(f => isStripRoomFilter(f, stripRoomIds(rows)))
     expect(rows.map(r => [r.name, r.filter ? (r.filter.disabled ? 'off' : 'on') : 'none'])).toEqual([
       ['Locus of Corruption (Tier 3)', 'on'],
       ["Doryani's Institute (Tier 3)", 'on'],
@@ -131,8 +131,8 @@ describe('Chronicle rooms strip ticks', () => {
     // The folded Tier 3 room is listed with its tick, and leaves the stat rows.
     const storm = rows.find(r => r.name === 'Storm of Corruption (Tier 3)')!
     expect(storm.filter?.hidden).toBeTruthy()
-    expect(isStripRoomFilter(storm.filter!, stripRoomRefs(rows))).toBe(true)
-    expect(stripRoomRefs(rows).has(nexus.ref)).toBe(false)
+    expect(isStripRoomFilter(storm.filter!, stripRoomIds(rows))).toBe(true)
+    expect([...stripRoomIds(rows)].some(id => nexus.tradeIds.includes(id))).toBe(false)
     // My temple reads on once every tickable important room is ticked, and its search asks for them.
     expect(toggleMyTemple(rows)).toBe('on')
     const asked = (createTradeRequest(filters, stats).query.stats ?? []).flatMap(g => g.filters.filter(f => !f.disabled).map(f => f.id))

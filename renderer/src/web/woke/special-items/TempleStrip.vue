@@ -43,7 +43,7 @@ import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade
 import { TEMPLE_ROOMS } from '../loot-filter/league-classes'
 import WPrice from '../ui/WPrice.vue'
 import { vItemTip } from '../ui/tooltip/item-tip'
-import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, stripRoomRefs, stripRooms, tickMyTemple, toggleMyTemple } from './temple'
+import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple } from './temple'
 import type { StripRoom, TempleRoom } from './temple'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[] }>()
@@ -66,9 +66,10 @@ const rooms = computed(() => {
   return stripRooms(openRooms(props.item), roomPrice, all, roomFilters.value)
 })
 
-// The rooms ticked here leave the stat rows (CheckedItem.vue's rowStats), only while the strip is up.
-const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('temple-strip-owns', null)
-watchEffect(() => { if (owns) owns.value = stripRoomRefs(rooms.value) })
+// The rooms ticked here leave the stat rows, only while the strip is up: CheckedItem.vue's
+// rowStats drops the stats whose trade id is in the map strip's set (never up on a Chronicle).
+const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('map-strip-owns', null)
+watchEffect(() => { if (owns) owns.value = stripRoomIds(rooms.value) })
 
 // A tick is the price check's own filter: its search then asks for every ticked room.
 // Ticks in a row are one search (TICK_SEARCH_MS after the last).
