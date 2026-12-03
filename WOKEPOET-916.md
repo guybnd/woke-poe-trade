@@ -21,6 +21,15 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-03T02:28:00.536Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy (mock comment): gem check should use the small instant card like
+      currency, with the corruption-target row; Space opens the full chart/price
+      check. Mock: https://claude.ai/artifact/RcU9fjpwwjYSJGjH457Q95
+    date: '2026-12-03T02:31:54.548Z'
+    selfAttested: true
+    id: c-2026-12-03t02-31-54-548z
 needsAction: null
 ---
 Maybe. On a gem price check, show the prices of the corruption outcomes (21/20, 20/23 etc.).
