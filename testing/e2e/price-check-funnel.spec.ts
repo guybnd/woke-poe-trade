@@ -68,8 +68,8 @@ test('PoE 1: "Not worth listing" keeps the funnel line only: no band, no few-lis
   await expect(panel.getByTestId('price-few')).toHaveCount(0)
   await expect(panel.getByTestId('price-band')).toHaveCount(0)
   // One line's room, not the band's.
-  const room = await panel.locator('.w-pc-funnel-room').boundingBox()
-  expect(room!.height).toBeLessThan(25)
+  // (Held at full height until the listings table's short wait ends.)
+  await expect.poll(async () => (await panel.locator('.w-pc-funnel-room').boundingBox())!.height, SLOW).toBeLessThan(25)
   await overlay.snap('poe1 not worth listing funnel')
 })
 
