@@ -47,10 +47,11 @@ export function formatAmount (v: number): string {
   return (+v.toFixed(1)).toString()
 }
 
-// formatAmount's text with thousands separators, for display only: "90,000".
-// Kept apart so text that is read back as a number (+formatAmount) still parses.
+// formatAmount's text with thousands grouped like the rest of the app, for
+// display only: "90,000". Kept apart so text read back as a number
+// (+formatAmount) still parses. The one grouping (WPrice, Market Prices and Map).
 export function groupAmount (text: string): string {
-  return /^-?\d{4,}$/.test(text) ? Number(text).toLocaleString('en-US') : text
+  return text.replace(/\B(?=(\d{3})+$)/g, ',')
 }
 
 // Decided on the rounded chaos, so 199.6c with divine at 200 reads "1 div",
