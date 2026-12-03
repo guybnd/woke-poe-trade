@@ -103,7 +103,7 @@ export const HERO = {
   tagline: 'No more second monitor',
   scenes: [
     { label: 'Enhanced price check', clip: 'clip-price-check', shot: 'clip-price-check', say: 'Every listing, stat by stat.' },
-    { label: 'Filter from the drop', clip: 'clip-filter', shot: 'clip-filter', say: 'Its rule, and every unique it can be.' },
+    { label: 'Real time loot filtering', clip: 'clip-filter', shot: 'clip-filter', say: 'Its rule, and every unique it can be.' },
     { label: 'Contextual info', shot: 'hl-ans-vaal', say: 'Every outcome. Chance and price.' },
     { label: 'Search anything', clip: 'clip-search', shot: 'clip-search', say: 'Type it. Answered.' }
   ]
