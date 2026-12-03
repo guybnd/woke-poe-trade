@@ -154,14 +154,17 @@ test('PoE 1: the band bar ticks instant buyouts apart from whisper listings, wit
   await expect(band).toHaveAttribute('title', /Each tick is one listing used: blue an instant buyout/)
   // Blue and grey from the theme (--w-info, --w-dim), not new colours.
   const colours = await band.evaluate(el => {
-    const css = getComputedStyle(document.documentElement)
+    // Resolve the tokens where the bar is, since a theme can set them on the panel.
+    const resolve = (v: string) => {
+      const probe = document.createElement('i')
+      probe.style.color = `var(${v})`
+      el.append(probe)
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      return c
+    }
     const of = (sel: string) => getComputedStyle(el.querySelector(sel)!).backgroundColor
-    const probe = document.createElement('i')
-    document.body.append(probe)
-    const resolve = (v: string) => { probe.style.color = css.getPropertyValue(v); const c = getComputedStyle(probe).color; return c }
-    const out = { instant: of('[data-tick="instant"]'), whisper: of('[data-tick="whisper"]'), info: resolve('--w-info'), dim: resolve('--w-dim') }
-    probe.remove()
-    return out
+    return { instant: of('[data-tick="instant"]'), whisper: of('[data-tick="whisper"]'), info: resolve('--w-info'), dim: resolve('--w-dim') }
   })
   expect(colours.instant).toBe(colours.info)
   expect(colours.whisper).toBe(colours.dim)

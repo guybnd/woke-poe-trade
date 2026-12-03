@@ -83,8 +83,8 @@ const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 
 .funnel { padding: 0 calc(1rem - 4px) 3px 1rem; line-height: calc(14px * var(--w-text-scale, 1)); font-family: var(--w-body); font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .left { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--w-dim) 60%, transparent); text-underline-offset: 2px; cursor: help; }
 /* Pick 6 B: an 8px bar (dark track, brown-gold fill, pale gold mark taller than the bar). */
-.bandBox { display: flex; flex-direction: column; gap: 2px; padding: 2px calc(1rem - 4px) 3px 1rem; max-width: 260px; }
-.bar { position: relative; height: 8px; margin: 3px 0; background: #070605; border: 1px solid var(--w-line); }
+.bandBox { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px calc(1rem - 4px) 3px 1rem; }
+.bar { position: relative; box-sizing: border-box; width: 100%; max-width: calc(260px - 2rem + 4px); height: 8px; margin: 3px 0; background: #070605; border: 1px solid var(--w-line); }
 .fill { position: absolute; top: 0; bottom: 0; background: #7a6340; pointer-events: none; }
 .mark { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: #ffe2a0; pointer-events: none; }
 .bandText { display: inline-flex; align-items: center; gap: 3px; height: calc(14px * var(--w-text-scale, 1)); font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
