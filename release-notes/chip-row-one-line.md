@@ -1,0 +1,1 @@
+- Price check: the "Worth vs plain" chips on a unique stay on one line, the version your item is first; the rest fold behind a +N chip that opens them. Prices on these chips and on a gem's corruption chips now show the currency icon in the app's gold instead of an orange "c".
