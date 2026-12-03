@@ -1,7 +1,7 @@
-// The band bar + listing funnel under the price check's verdict draw as soon as the
+// The band bar + listing funnel on the price check's verdict row draw as soon as the
 // verdict shows its price. They used to wait out the listings table's short wait
-// (artificial-slowdown.ts), so the room held for them sat empty under the price
-// for about half a second (Guy, Dec 3: "empty forehead").
+// (artificial-slowdown.ts), so their place sat empty for about half a second
+// (Guy, Dec 3: "empty forehead"). Since WOKEPOET-933 they sit on the row itself.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
@@ -9,7 +9,7 @@ import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 type Frames = { priced: number, waitingPriced: number, emptyUnderPrice: number, noRoom: number, heights: number[] }
 
 // Every frame: is a price on the verdict row, is the listings table still waiting,
-// and is the room under the price empty while it does.
+// and are the listings missing from the row while it does.
 async function watchFrames (page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __frames: Frames, __stop?: boolean }
@@ -22,14 +22,16 @@ async function watchFrames (page: Page) {
       const text = row?.textContent ?? ''
       if (row && !/Reading listings/.test(text) && /\d/.test(text)) {
         w.__frames.priced++
-        const room = row.parentElement!.querySelector(':scope > .w-pc-funnel-room[data-goto-spot="funnel"]') as HTMLElement | null
-        if (!room) w.__frames.noRoom++
-        else {
-          const h = Math.round(room.getBoundingClientRect().height)
-          if (w.__frames.heights[w.__frames.heights.length - 1] !== h) w.__frames.heights.push(h)
-          const waiting = document.querySelector('.w-pc-skel') != null
-          const drawn = room.querySelector('[data-testid="price-funnel"], [data-testid="price-band"], [data-testid="price-few"]') != null
-          if (waiting) w.__frames.waitingPriced++
+        const h = Math.round(row.getBoundingClientRect().height)
+        if (w.__frames.heights[w.__frames.heights.length - 1] !== h) w.__frames.heights.push(h)
+        const room = row.querySelector('[data-goto-spot="funnel"]') as HTMLElement | null
+        const waiting = document.querySelector('.w-pc-skel') != null
+        if (waiting) w.__frames.waitingPriced++
+        if (!room) {
+          w.__frames.noRoom++
+          if (waiting) w.__frames.emptyUnderPrice++
+        } else {
+          const drawn = room.querySelector('[data-testid="price-funnel-text"], [data-testid="price-band"], [data-testid="price-few"]') != null
           if (waiting && !drawn) w.__frames.emptyUnderPrice++
         }
       }
@@ -54,13 +56,13 @@ test('PoE 1: the funnel under the price draws with the price, not after the tabl
   await overlay.copyItem('items/unique-will-of-uul-netol.txt')
   await expect(live.or(check.getByText(/^Matched:/)).first()).toBeVisible({ timeout: 20_000 })
   if (await live.isVisible()) await live.click()
-  await expect(check.getByTestId('price-funnel-text')).toHaveText('Used all 10', { timeout: 20_000 })
+  await expect(check.getByTestId('price-funnel-text')).toHaveText('10 used', { timeout: 20_000 })
   // The same item again: the listings come back and the table waits its short wait.
   await watchFrames(overlay.page)
   await overlay.copyItem('items/unique-will-of-uul-netol.txt')
   await expect(live.or(check.getByText(/^Matched:/)).first()).toBeVisible({ timeout: 20_000 })
   if (await live.isVisible()) await live.click()
-  await expect(check.getByTestId('price-funnel-text')).toHaveText('Used all 10', { timeout: 20_000 })
+  await expect(check.getByTestId('price-funnel-text')).toHaveText('10 used', { timeout: 20_000 })
   await expect(check.locator('.w-pc-skel')).toHaveCount(0)
   const f = await stopFrames(overlay.page)
   expect(f.waitingPriced, JSON.stringify(f)).toBeGreaterThan(0)
@@ -75,10 +77,10 @@ test('PoE 2: the funnel under the price draws with the price, not after the tabl
   await overlay.boot({ game: 'poe2', patch: poe2League })
   const check = overlay.widget('price-check')
   await overlay.copyItem(poe2Item('UniqueKeystone'))
-  await expect(check.getByTestId('price-funnel-text')).toContainText('Used', { timeout: 20_000 })
+  await expect(check.getByTestId('price-funnel-text')).toContainText('used', { timeout: 20_000 })
   await watchFrames(overlay.page)
   await overlay.copyItem(poe2Item('UniqueKeystone'))
-  await expect(check.getByTestId('price-funnel-text')).toContainText('Used', { timeout: 20_000 })
+  await expect(check.getByTestId('price-funnel-text')).toContainText('used', { timeout: 20_000 })
   await expect(check.locator('.w-pc-skel')).toHaveCount(0)
   const f = await stopFrames(overlay.page)
   expect(f.waitingPriced, JSON.stringify(f)).toBeGreaterThan(0)
@@ -88,8 +90,8 @@ test('PoE 2: the funnel under the price draws with the price, not after the tabl
   expect(overlay.errors).toEqual([])
 })
 
-// More than one page of listings (10 a page): the room is held full while they load,
-// so the first page's partial count never shrinks it before the rest lands (mods bounce).
+// More than one page of listings (10 a page): the row never shrinks then grows back
+// while they load (mods bounce).
 test('PoE 2: two pages of listings never shrink the room then grow it back', async ({ overlay }) => {
   const trade = await routePoe2(overlay, { listings: Array.from({ length: 25 }, (_, i) => ({ amount: 2 + i * 0.05, currency: 'divine' })) })
   await overlay.boot({ game: 'poe2', patch: poe2League })
@@ -97,7 +99,7 @@ test('PoE 2: two pages of listings never shrink the room then grow it back', asy
   // A fresh search (a recheck reads its cache in one go): page 2 lands after page 1.
   await watchFrames(overlay.page)
   await overlay.copyItem(poe2Item('UniqueKeystone'))
-  await expect(check.getByTestId('price-funnel-text')).toContainText('Used', { timeout: 20_000 })
+  await expect(check.getByTestId('price-funnel-text')).toContainText('used', { timeout: 20_000 })
   await expect(check.locator('.w-pc-skel')).toHaveCount(0)
   await overlay.page.waitForTimeout(1500)
   const f = await stopFrames(overlay.page)

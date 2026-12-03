@@ -35,9 +35,11 @@
       <template v-if="isOpen(sec)">
       <!-- woke: a unique's Foulborn kinds: the mod each adds and the one it
            gives up, priced, against a plain copy. Hover: the Foulborn copy's
-           tooltip. Click: the trade site's search for that kind. -->
-      <div v-if="sec.foul" :class="$style.list" data-goto-spot="foulborn">
-        <button v-for="(k, i) in sec.foul" :key="i" type="button" v-item-tip="foulTip(k)" data-foul-kind :data-own="k.own ? 'true' : undefined"
+           tooltip. Click: the trade site's search for that kind. Folded to the
+           first few kinds, one line per mod, until "N more" (WOKEPOET-933). -->
+      <template v-if="sec.foul">
+      <div :class="[$style.list, { [$style.short]: !expanded.has(sec.key) }]" data-goto-spot="foulborn">
+        <button v-for="(k, i) in shownFoul(sec)" :key="i" type="button" v-item-tip="foulTip(k)" data-foul-kind :data-own="k.own ? 'true' : undefined"
           :class="[$style.row, $style.foulRow, $style.click, { [$style.me]: k.own }]" @click="openFoul(k)">
           <span :class="$style.foulLines">
             <span v-for="(l, j) in k.adds" :key="'a' + j" :class="$style.foul">{{ l }}</span>
@@ -54,6 +56,9 @@
           </span>
         </button>
       </div>
+      <button v-if="shownFoul(sec).length < sec.foul.length" type="button" :class="$style.more" data-foul-more
+        @click="expanded = new Set([...expanded, sec.key])">{{ sec.foul.length - shownFoul(sec).length }} more</button>
+      </template>
       <!-- woke: the unique's versions, priced: the lines each one has alone.
            Click: a price check of that version. -->
       <div v-else-if="sec.versions" :class="$style.list">
@@ -915,6 +920,14 @@ export default defineComponent({
       }
       return rows
     }
+    // Foulborn kinds: the first FOUL_ROWS (and the checked item's own) until "N more".
+    const FOUL_ROWS = 3
+    function shownFoul (sec: Section): FoulKindRow[] {
+      const all = sec.foul ?? []
+      if (expanded.value.has(sec.key) || all.length <= FOUL_ROWS + 1) return all
+      const own = all.findIndex(k => k.own)
+      return own >= FOUL_ROWS ? [...all.slice(0, FOUL_ROWS - 1), all[own]] : all.slice(0, FOUL_ROWS)
+    }
     const isOpen = (sec: Section) => opened.value.has(sec.key)
     function toggle (sec: Section) {
       touched = true
@@ -968,6 +981,7 @@ export default defineComponent({
       tierShown,
       expanded,
       shownRows,
+      shownFoul,
       isOpen,
       toggle,
       summary,
@@ -1073,6 +1087,8 @@ button.row { width: 100%; text-align: left; }
 .kindName { color: var(--w-faint); }
 .foul { color: var(--w-mod-foulborn); }
 .gone { color: var(--w-faint); text-decoration: line-through; }
+/* Folded: each mod on one line; the full text is in the row's tooltip and under "N more". */
+.short .foulLines > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foulPrice { display: grid; justify-items: end; }
 .foulPrice > span:first-child { display: inline-flex; align-items: center; gap: 3px; }
 .ratio { font-size: var(--w-fs-xs); font-weight: 400; color: var(--w-faint); }

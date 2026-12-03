@@ -63,7 +63,6 @@ function seedDaily (userData: string, prices: number[]) {
 
 async function openLeagueChart (panel: Locator) {
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
   await panel.getByText('League', { exact: true }).click()
 }
 
@@ -111,19 +110,26 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
 
 // Guy (Dec 3): "why have the same graph twice in small and big". The poe.ninja chip's
 // small line is the chart's 7 days; it shows while the chart is shut and hides while it is open.
+// poe.ninja's chip on the verdict row opens and shuts the chart (WOKEPOET-933).
 async function sparkOnlyWhenShut (panel: Locator) {
-  const btn = panel.getByTitle(/price history/).first()
+  const chip = panel.getByTestId('price-ninja-chip')
   const spark = panel.locator('[data-verdict-spark]')
-  await panel.getByTitle('Show more detail and what drives the price').click()
   await expect(spark).toHaveCount(1)
-  await btn.click()
+  // One row: the listings and the chip share it, no wrap.
+  const mid = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2 }
+  await expect(panel.getByTestId('price-listings')).toBeVisible()
+  expect(Math.abs(await mid(chip) - await mid(panel.getByTestId('price-listings')))).toBeLessThan(6)
+  await chip.click()
   await expect(panel.locator('svg[aria-label^="Price history"]')).toBeVisible({ timeout: 15_000 })
   await expect(spark).toHaveCount(0)
-  // The chip keeps its words: the source, its price and the 7-day change.
-  await expect(btn).toContainText(/poe\.ninja|My checks/)
-  await btn.click()
+  // The chip keeps its mark and price, and its hover names the source.
+  await expect(chip.locator('[aria-label="poe.ninja"]')).toBeVisible()
+  await expect(chip).toHaveAttribute('title', /^poe\.ninja/)
+  await chip.click()
   await expect(panel.locator('svg[aria-label^="Price history"]')).toHaveCount(0)
   await expect(spark).toHaveCount(1)
+  await chip.click()
+  await expect(panel.locator('svg[aria-label^="Price history"]')).toBeVisible()
 }
 
 test("PoE 1: the chip's small line hides while the big chart is open", async ({ overlay }) => {
@@ -135,7 +141,6 @@ test("PoE 1: the chip's small line hides while the big chart is open", async ({ 
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
   await sparkOnlyWhenShut(panel)
-  await panel.getByTitle(/Show price history/).first().click()
   await overlay.snap('price check chart open no small line poe1')
   expect(overlay.errors).toEqual([])
 })
@@ -186,7 +191,9 @@ async function poe2Mageblood (overlay: any) { // eslint-disable-line @typescript
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
+  // The chart opens on the view for the league's age: pick 7 days.
+  const days7 = panel.getByText('7 days', { exact: true })
+  if (await days7.isVisible({ timeout: 5_000 }).catch(() => false)) await days7.click()
   const week = panel.locator('svg[aria-label="Price history, 7 days"]')
   await expect(week).toBeVisible({ timeout: 15_000 })
   return { panel, week, asked }
@@ -226,7 +233,6 @@ test("PoE 2: the chip's small line hides while the big chart is open", async ({ 
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
   await sparkOnlyWhenShut(panel)
-  await panel.getByTitle(/Show price history/).first().click()
   await overlay.snap('price check chart open no small line poe2')
   expect(overlay.errors).toEqual([])
 })

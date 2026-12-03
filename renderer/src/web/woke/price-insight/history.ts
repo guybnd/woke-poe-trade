@@ -1,6 +1,8 @@
 // Price history series for the price check chart. Pure functions.
 //
-// Three ranges:
+// Five ranges:
+// - 24h: the prices this app saved about every half hour (the Market module's snapshots)
+// - 3 days: the last three days of poe.ninja's 7-day graph
 // - 7 days: poe.ninja's own 7-day graph (every poe.ninja item has it)
 // - League: daily prices the market tracker saved on this PC, plus today
 // - My checks: this PC's log of checks of the same search (works for rares)
@@ -11,15 +13,64 @@ import { formatTimeOfDay } from '../ui/format'
 
 export interface HistoryPoint { ts: number, chaos: number }
 
-export type HistoryRange = 'week' | 'league' | 'mine'
+export type HistoryRange = 'day' | '3d' | 'week' | 'league' | 'mine'
 
 export const RANGE_LABEL: Record<HistoryRange, string> = {
-  week: '7 days',
-  league: 'League',
-  mine: 'My checks'
+  'day': '24h',
+  '3d': '3 days',
+  'week': '7 days',
+  'league': 'League',
+  'mine': 'My checks'
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Shortest first: the order the chart's switch lists them in. */
+export const RANGE_ORDER: readonly HistoryRange[] = ['day', '3d', 'week', 'league', 'mine']
+
+/** Sorts ranges into RANGE_ORDER. */
+export function orderRanges (ranges: Iterable<HistoryRange>): HistoryRange[] {
+  const set = new Set(ranges)
+  return RANGE_ORDER.filter(r => set.has(r))
+}
+
+/**
+ * The view the chart opens on, by how old the league is (Guy, 2026-12-03):
+ * 24h on day 1, 3 days on days 2 and 3, 7 days to day 7, then the whole league.
+ * No start date known: 7 days.
+ */
+export function rangeForLeagueAge (startAt: number | null | undefined, now: number): HistoryRange {
+  if (startAt == null || !(now >= startAt)) return 'week'
+  const day = Math.floor((now - startAt) / DAY_MS) + 1
+  if (day <= 1) return 'day'
+  if (day <= 3) return '3d'
+  if (day <= 7) return 'week'
+  return 'league'
+}
+
+/** `want` when it can be drawn, else the next longer view that can, else the first that can. */
+export function openingRange (want: HistoryRange, ranges: readonly HistoryRange[]): HistoryRange | null {
+  if (ranges.includes(want)) return want
+  const later = RANGE_ORDER.slice(RANGE_ORDER.indexOf(want) + 1).find(r => ranges.includes(r))
+  return later ?? ranges[0] ?? null
+}
+
+/** The points of a daily line from the last `days` days (3 days: four points, three days of change). */
+export function lastDays (points: HistoryPoint[], days: number, now: number): HistoryPoint[] {
+  const from = now - days * DAY_MS - DAY_MS / 2
+  return points.filter(p => p.ts >= from)
+}
+
+/** Saved half-hourly prices (market-series) as a line; a snapshot without the item is left out. */
+export function savedSeries (times: number[], prices: Array<number | null> | undefined): HistoryPoint[] {
+  if (!prices) return []
+  const out: HistoryPoint[] = []
+  times.forEach((ts, i) => {
+    const c = prices[i]
+    if (typeof c === 'number' && c > 0) out.push({ ts, chaos: c })
+  })
+  return out
+}
 
 /**
  * poe.ninja's graph: 7 values, % change against a week ago, today last

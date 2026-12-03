@@ -64,7 +64,6 @@ function seedDaily (userData: string) {
 
 async function openLeagueChart (panel: Locator) {
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
   await panel.getByText('League', { exact: true }).click()
 }
 
@@ -165,7 +164,6 @@ test('PoE 2: no last-league line and nothing asked of poe.ninja for it', async (
   // Its chart is drawn (poe.ninja's week for a PoE 2 unique): hovering it shows
   // no last-league card, no guide, and breaks nothing.
   await panel.getByTitle('Show more detail and what drives the price').click({ timeout: 10_000 })
-  await panel.getByTitle(/Show price history/).click()
   const chart = panel.locator('svg[aria-label^="Price history"]')
   await expect(chart).toBeVisible()
   const hoverChart = async () => {

@@ -1,38 +1,44 @@
 <template>
   <div :class="[$style.card, $style[insight.confidence]]">
-    <!-- One row with the answer; everything else opens from the chevron. -->
+    <!-- woke: one row says it all (WOKEPOET-933, Guy's pick A): the price, the listings
+         (band, "N used"), poe.ninja's chip. Each fact once; detail in hovers. The chip or the
+         chevron opens the warnings and the chart. -->
     <div :class="$style.row">
       <span v-if="!insight.range && loading">Reading listings…</span>
       <template v-else-if="!insight.range">
-        <w-price v-if="headline" :class="$style.price" :title="blendTitle" :chaos="headline.chaos" :divine="divine" />
+        <w-price v-if="headline" :class="$style.price" :title="priceTitle" :chaos="headline.chaos" :divine="divine" />
         <span :class="$style.badge">{{ blankSearch ? 'No mods' : (headline ? 'No listings' : 'No data') }}</span>
         <span v-if="!headline" :class="$style.rowNote" :title="emptyText">{{ emptyText }}</span>
       </template>
       <template v-else>
-        <span v-if="lowValue" :class="$style.priceText" :title="blendTitle">Not worth listing</span>
-        <w-price v-else :class="$style.price" :title="blendTitle" :chaos="headline?.chaos ?? insight.range.fair" :divine="divine" />
+        <span v-if="lowValue" :class="$style.priceText" :title="priceTitle">Not worth listing</span>
+        <w-price v-else :class="$style.price" :title="priceTitle" :chaos="headline?.chaos ?? insight.range.fair" :divine="divine" />
         <span :class="$style.badge" :title="CONFIDENCE_HINT[insight.confidence]">{{ CONFIDENCE_LABEL[insight.confidence] }}</span>
         <!-- woke: thin listings lead with the cheapest instant buyout (veteran critique, pick B1). -->
-        <span v-if="!lowValue && headline?.from === 'buyout'" :class="$style.fact">cheapest instant buyout</span>
-        <span v-if="!expanded && !(headline?.from === 'buyout' && headline.chaos === insight.range.low)" class="w-num" :class="$style.fact">Cheapest <w-price :class="$style.factPrice" :chaos="insight.range.low" :divine="divine" :unit="ninjaInfo ? 'auto' : rangeUnit" /></span>
+        <i v-if="!lowValue && headline?.from === 'buyout'" class="fas fa-bolt" :class="$style.bolt" data-instant-lead
+          title="The cheapest trusted instant buyout: listings are few, so it leads over a blend" />
       </template>
-      <span v-if="!expanded && ninjaInfo" class="w-num" :class="$style.fact" :title="ninjaNotCounted ? NOT_COUNTED : undefined">
-        <span :class="$style.ninjaName">poe.ninja</span>
-        <w-price :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
+      <!-- The listings: band, thin "!", "N used" (WOKEPOET-902/906); What's new's spot. -->
+      <span v-if="showFunnel" :class="$style.listings" data-goto-spot="funnel">
+        <listing-funnel :insight="insight" :divine="divine" :narrowed="narrowed" :account-missing="accountMissing"
+          :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
       </span>
       <button v-if="hasWarning" type="button" :class="[$style.warn, { [$style.warnHigh]: insight.range && insight.risk === 'high' }]" :title="warningTitle"
         @click="verdictExpanded = true">⚑<template v-if="riskLabel"> {{ riskLabel }}</template></button>
       <span class="flex-1" />
+      <!-- poe.ninja, named once by its mark: price, trend line (hidden while the chart is open), change. -->
+      <button v-if="ninjaInfo || ranges.length" type="button" :class="[$style.chip, { [$style.on]: expanded, [$style.apart]: ninjaApart, [$style.notCounted]: ninjaNotCounted }]"
+        :title="chipTitle" data-testid="price-ninja-chip" data-goto-spot="price-chart" @click="verdictExpanded = !verdictExpanded">
+        <ninja-mark v-if="ninjaInfo" />
+        <i v-else class="fas fa-history" :class="$style.mineIcon" />
+        <w-price v-if="ninjaInfo" :class="$style.ninjaPrice" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
+        <w-spark v-if="!(chartShown && chartReady) && sparkValues.length > 1" :values="sparkValues" :width="26" :height="12" data-verdict-spark />
+        <span v-if="sparkChange != null" class="w-num" :class="sparkChange >= 0 ? 'w-up' : 'w-down'">{{ sparkChange >= 0 ? '+' : '' }}{{ Math.round(sparkChange * 100) }}%</span>
+      </button>
       <button type="button" class="w-icon-btn" :title="expanded ? 'Show less' : 'Show more detail and what drives the price'"
         @click="verdictExpanded = !verdictExpanded">
         <i class="fas text-xs" :class="expanded ? 'fa-chevron-up' : 'fa-chevron-down'" />
       </button>
-    </div>
-    <!-- woke: the band bar (WOKEPOET-906, pick 6 B) and the listing funnel (WOKEPOET-902, pick 2 A), async. -->
-    <!-- One fixed height, held from before the first search (CheckedItem's wait line), so the mods don't move. -->
-    <div v-if="funnelRoom" class="w-pc-funnel-room" :class="{ 'w-pc-funnel-room-line': funnelRoom === 'line' }" data-goto-spot="funnel">
-      <listing-funnel v-if="showFunnel" :insight="insight" :divine="divine" :narrowed="narrowed"
-        :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
     </div>
 
     <template v-if="expanded">
@@ -40,50 +46,12 @@
       <div v-if="insight.range && insight.signals.length" :class="$style.signals">
         <div v-for="s in insight.signals" :key="s.kind" :class="$style.signal"><span :class="$style.flag">⚑</span> {{ s.text }}</div>
       </div>
-      <div v-if="insight.range && !lowValue && notes.length" :class="$style.actions">
-        <button v-for="n in notes" :key="n.key" type="button" :class="$style.note2"
-          :title="'Copy the listing note: ' + n.text" @click="copy(n)">
-          <span class="w-dim">{{ n.label }}</span>
-          <span class="w-num">{{ copied === n.key ? 'Copied' : n.text }}</span>
-        </button>
-      </div>
-
-      <div v-if="insight.range || ranges.length" :class="$style.line">
-        <template v-if="insight.range">
-          <span class="w-num" :class="$style.fact">Cheapest <w-price :class="$style.factPrice" :chaos="insight.range.low" :divine="divine" :unit="rangeUnit" /></span>
-          <span v-if="insight.range.high > insight.range.low" class="w-num" :class="$style.fact">up to <w-price :class="$style.factPrice" :chaos="insight.range.high" :divine="divine" :unit="rangeUnit" /></span>
-        </template>
-        <button v-if="ranges.length" type="button" :class="[$style.sparkBtn, { [$style.on]: historyOpen }]"
-          :title="(historyOpen ? 'Hide' : 'Show') + ' price history' + (ninjaNotCounted ? '. ' + NOT_COUNTED : '')" @click="historyOpen = !historyOpen">
-          <!-- The small line is the big chart's 7 days: hidden while the chart is open, so the same graph never shows twice (Guy, Dec 3). -->
-          <w-spark v-if="!(chartShown && chartReady)" :values="sparkValues" :width="40" :height="14" data-verdict-spark />
-          <span class="w-num" :class="$style.fact">
-            <span :class="{ [$style.ninjaName]: ninjaInfo }">{{ ninjaInfo ? 'poe.ninja' : 'My checks' }}</span>
-            <w-price v-if="ninjaInfo" :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
-            <span v-if="ninjaInfo && ninjaNotCounted">not counted</span>
-            <span v-if="sparkChange != null" :class="sparkChange >= 0 ? 'w-up' : 'w-down'">{{ sparkChange >= 0 ? '+' : '' }}{{ Math.round(sparkChange * 100) }}%</span>
-          </span>
-        </button>
-      </div>
-
-      <p v-if="age" :class="$style.note" :style="age.stale ? { color: 'var(--w-warn)' } : undefined">{{ age.text }}</p>
+      <p v-if="age?.stale" :class="$style.note" :style="{ color: 'var(--w-warn)' }">{{ age.text }}</p>
     </template>
 
     <price-history-chart v-if="chartShown" :ranges="ranges" :series="series" :divine="divine"
-      :from-ninja="Boolean(ninjaInfo)" :loading="leagueLoading" :last-league="lastLeague" @range="onRange" @ready="chartReady = true" />
+      :loading="leagueLoading" :last-league="lastLeague" :open-on="openOn" :ninja-url="ninjaInfo?.url" @range="onRange" @ready="chartReady = true" />
 
-    <div v-if="expanded && sourcesAddAnything(blend, headline?.from)" :class="$style.sources">
-      <div v-if="blend.points.length > 1" :class="$style.agree">{{ AGREEMENT_SENTENCE[blend.agreement] }} <WInfo v-if="headline?.from === 'blend'" text="The headline blends them, listings count most." /></div>
-      <div v-for="p in blend.points" :key="p.key" :class="[$style.source, { [$style.off]: p.weight === 0 }]" :title="p.note">
-        <span :class="{ [$style.ninjaName]: p.key === 'ninja' }">{{ p.label }}</span>
-        <span class="w-num" :class="$style.sourceNote" :title="p.key === 'ninja' && ninjaGapText ? 'Listings disagree with poe.ninja, which averages recent prices. Trust the listings for rolls and corruption, poe.ninja for the going rate.' : undefined">{{ p.weight === 0 ? 'not counted' : (p.key === 'ninja' ? ninjaGapText : '') }}</span>
-        <span class="w-num" :class="$style.sourcePrice">
-          <w-price :chaos="p.low" :divine="divine" /><template v-if="p.high > p.low">–<w-price :chaos="p.high" :divine="divine" /></template>
-        </span>
-      </div>
-    </div>
-    <p v-if="expanded && ninjaInfo" :class="$style.note"><a :class="$style.ninjaLink" :href="ninjaInfo.url" target="_blank">Open on poe.ninja ↗</a></p>
-    <p v-if="expanded && insight.range && accountMissing" :class="$style.note">Your own listings may be counted here. Add your account name in settings to leave them out.</p>
     <p v-if="expanded && canAsk && usePoeprices && ppStatus" :class="$style.ppToggle">
       <span class="w-faint">poeprices.info: {{ ppStatus }}</span>
     </p>
@@ -95,20 +63,18 @@ import { computed, defineAsyncComponent, inject, onUnmounted, shallowRef, toRef,
 import type { Ref } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
-import { WInfo, WPrice, WSpark } from '../ui'
-import { useCopy } from '../ui/copy'
-import { nowMinute } from '../ui/format'
+import { WPrice, WSpark } from '../ui'
+import { formatChaos, nowMinute } from '../ui/format'
 import { smallSuffix, toSmall } from '../ui/small-unit'
 import { usePoeninja } from '@/web/background/Prices'
 import { dataAge } from './data-age'
-import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
-import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
+import { verdictExpanded, collapseForNewItem } from './view'
+import { Insight, Confidence, FixRisk } from './insight'
 import { thinText } from '../shared/thin-market'
 import { useNinjaDoubt } from './use-ninja-doubt'
-import { drawsBandBox } from './price-band'
-import { blendNinjaThin, sourcesAddAnything } from './sources'
-import type { Agreement } from './sources'
+import { blendNinjaThin } from './sources'
 import { seriesChange, HistoryRange } from './history'
+import NinjaMark from './NinjaMark.vue'
 import { useSmartPrice } from './useSmartPrice'
 import { canAskPoeprices, poepricesState, usePoeprices, loadPoeprices } from './check-state'
 
@@ -155,7 +121,10 @@ const RISK_LABEL: Record<FixRisk, string> = { none: '', low: 'Fixing: low', medi
 const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => true))
 const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef(props, 'divine'), toRef(props, 'logKey'), toRef(props, 'league'), toRef(props, 'ninjaFits'), windowShown)
 onUnmounted(smart.stop)
-const { ninjaInfo, blend, headline, ranges, series, leagueLoading, lastLeague } = smart
+const { ninjaInfo, blend, headline, ranges, series, leagueLoading, lastLeague, openOn } = smart
+// Opening the card reads the last 24 hours of saved prices, for the chart's 24h view.
+// Again when the item's poe.ninja row turns up after the card was opened.
+watch([verdictExpanded, smart.dayKey], ([on]) => { if (on) smart.loadDay().catch(() => {}) }, { immediate: true })
 
 const { updatedAt, isLoading: ninjaLoading, exaltRate } = usePoeninja()
 const age = computed(() => dataAge(props.divine, updatedAt.value, nowMinute.value, ninjaLoading.value, exaltRate.value))
@@ -179,34 +148,47 @@ const warningTitle = computed(() => [
 
 const accountMissing = computed(() => !AppConfig().accountName?.trim())
 
-const NOT_COUNTED = 'poe.ninja isn\'t counted in this price'
 const ninjaNotCounted = computed(() => blend.value.points.some(p => p.key === 'ninja' && p.weight === 0))
 
-// Only worth mentioning when listings and poe.ninja are a quarter or more apart.
-const ninjaGapText = computed(() => {
+// How far the listings sit from poe.ninja, as a fraction (-0.04 = 4% under). The
+// chip turns amber at a quarter or more apart (it replaces the "Sources disagree" box).
+const ninjaGap = computed(() => {
   const fair = props.insight.range?.fair
   const ninja = ninjaInfo.value?.chaos
-  if (!fair || !ninja) return ''
-  const ratio = fair / ninja - 1
-  if (Math.abs(ratio) < 0.25) return ''
-  const pct = Math.round(ratio * 100)
-  return `listings ${pct > 0 ? '+' : ''}${pct}%`
+  return fair && ninja ? fair / ninja - 1 : null
 })
+const ninjaApart = computed(() => ninjaGap.value != null && Math.abs(ninjaGap.value) >= 0.25)
 
-const AGREEMENT_SENTENCE: Record<Agreement, string> = {
-  single: 'One source counted',
-  agree: 'Sources agree',
-  mixed: 'Sources differ a bit',
-  disagree: 'Sources disagree'
-}
-
-const chartShown = computed(() => Boolean(expanded.value && historyOpen.value && ranges.value.length))
-// The chart loads lazily: the small line stays until it has mounted, so the chip never goes blank.
+const chartShown = computed(() => Boolean(expanded.value && ranges.value.length))
+// The chart loads lazily: the chip's small line stays until it has mounted, so the chip never goes blank.
 const chartReady = shallowRef(false)
 watch(chartShown, on => { if (!on) chartReady.value = false })
-const sparkSeries = computed(() => ranges.value.length ? series(ranges.value[0]) : [])
+// The chip's line: poe.ninja's 7 days, else this search's own checks.
+const sparkRange = computed<HistoryRange>(() => ranges.value.includes('week') ? 'week' : ranges.value.includes('mine') ? 'mine' : ranges.value[0] ?? 'mine')
+const sparkSeries = computed(() => series(sparkRange.value))
 const sparkValues = computed(() => sparkSeries.value.map(p => p.chaos))
 const sparkChange = computed(() => seriesChange(sparkSeries.value))
+
+// The chip's hover: everything about poe.ninja's price, said once.
+const chipTitle = computed(() => {
+  const n = ninjaInfo.value
+  const ch = sparkChange.value
+  const change = ch != null ? `${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}%` : ''
+  if (!n) return `My checks of this search${change ? `: ${change} since the first one` : ''}. Click for the chart.`
+  const over = sparkRange.value === 'week' ? ' in 7 days' : sparkRange.value === 'day' ? ' in 24 hours' : sparkRange.value === 'mine' ? ' since your first check' : ''
+  const lines = ['poe.ninja · typical rolls',
+    `${formatChaos(n.chaos, props.divine)}${change ? `, ${change}${over}` : ''}`]
+  const gap = ninjaGap.value
+  if (gap != null) {
+    const pct = Math.round(Math.abs(gap) * 100)
+    lines.push(pct === 0 ? 'Listings ask about the same' : `Listings ask ${pct}% ${gap < 0 ? 'under' : 'over'} it${ninjaApart.value ? ': trust the listings for rolls and corruption, poe.ninja for the going rate' : ''}`)
+  }
+  if (ninjaNotCounted.value) lines.push('Not counted in the price: it does not fit this search')
+  if (typeof ninjaThin.value === 'string') lines.push(ninjaThin.value)
+  if (age.value) lines.push(age.value.text)
+  lines.push(verdictExpanded.value ? 'Click to close the chart' : 'Click for the chart')
+  return lines.join('\n')
+})
 
 function onRange (r: HistoryRange) {
   if (r === 'league') smart.loadLeague()
@@ -222,12 +204,6 @@ const ppStatus = computed(() => {
   return ''
 })
 
-const rangeUnit = computed(() => {
-  const r = props.insight.range
-  if (!r || !props.divine) return 'chaos'
-  return r.high >= props.divine ? 'div' : 'chaos'
-})
-
 const emptyText = computed(() => {
   if (props.blankSearch) return 'No mods are ticked, so these listings can\'t price this rare. Tick the mods that matter, then search.'
   if (props.total === 0) return 'Nobody is selling this with these filters'
@@ -239,18 +215,9 @@ const emptyText = computed(() => {
 
 // Once listings are in: how many the verdict used and why the rest were left out.
 // Drawn as soon as the row shows a price, not after the table's short wait: that wait
-// left the room empty under the price for about half a second (Guy, Dec 3: "empty forehead").
+// left the listings missing beside the price for about half a second (Guy, Dec 3: "empty forehead").
 const showFunnel = computed(() => (!props.loading || props.insight.range) && !props.blankSearch &&
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
-// Its room: the full height while listings load (as under "Search for listing prices"), then
-// only what it draws: the band box + funnel line, the funnel line alone, or nothing.
-// Held full until loading ends, so a first page's partial count can't shrink it before more lands.
-const funnelRoom = computed<'full' | 'line' | null>(() => {
-  if (props.blankSearch) return null
-  if (props.loading) return 'full'
-  if (!showFunnel.value) return null
-  return drawsBandBox(props.insight, lowValue.value) ? 'full' : 'line'
-})
 
 // The one thin-market look (shared/thin-market.ts). Shown whenever the blend counts
 // poe.ninja lightly for its missing days (sources.ts, gear too: the row is greyed then),
@@ -267,28 +234,14 @@ const blendTitle = computed(() => {
     `${p.label}: ${Math.round(toSmall(p.low))}${p.high > p.low ? '–' + Math.round(toSmall(p.high)) : ''}${smallSuffix()}${p.weight === 0 ? ' (not counted)' : ''}. ${p.note}`)
   if (headline.value?.from === 'buyout') lines.unshift('The cheapest trusted instant buyout, in line with other trusted asks. Listings are few, so it leads over a blend.')
   else if (headline.value?.from === 'blend') lines.unshift('Blend of every source, listings count most:')
-  else lines.unshift('What sellers ask (no sales shown): ' + (headline.value?.chaos === props.insight.range?.low ? 'the cheapest trusted listing.' : 'the middle of the cheapest trusted listings, online and recent sellers count more.'))
+  else if (headline.value?.chaos === props.insight.range?.low) lines.unshift('What sellers ask (no sales shown): the cheapest trusted listing.')
+  else lines.unshift('What sellers ask (no sales shown): the middle of the cheapest trusted listings, online and recent sellers count more.')
   return lines.join('\n')
 })
 
-const notes = computed(() => {
-  const s = props.insight.suggest
-  if (!s || missingDivines.value) return []
-  const fast = noteText(notePrice(s.fast, props.divine))
-  // Listings nobody has bought say little: being patient means asking the blended price.
-  const oldOnly = props.insight.signals.some(sig => sig.kind === 'old')
-  const patient = noteText(notePrice(oldOnly ? Math.max(headline.value?.chaos ?? s.patient, s.patient) : s.patient, props.divine))
-  if (fast === patient) return [{ key: 'fast', label: 'List', text: fast }]
-  return [
-    { key: 'fast', label: 'Sell fast', text: fast },
-    { key: 'patient', label: 'Patient', text: patient }
-  ]
-})
+// The price's hover: how it was worked out, plus the divine rate it was read with.
+const priceTitle = computed(() => [blendTitle.value, ...(age.value ? ['', age.value.text] : [])].join('\n'))
 
-const { copied, copy: copyText } = useCopy(1500)
-async function copy (n: { key: string, text: string }) {
-  await copyText(n.text, n.key)
-}
 </script>
 
 <style module>
@@ -303,7 +256,7 @@ async function copy (n: { key: string, text: string }) {
   font-variant-numeric: tabular-nums;
 }
 /* The answer, on one row. It only wraps when the text is scaled past the window. */
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; padding: 2px calc(1rem - 4px) 2px 1rem; font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 32px; padding: 2px calc(1rem - 4px) 2px 1rem; font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
 /* Stays on the row: a second line would push the mods down when a search finds nothing. */
 .rowNote { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .price { justify-content: flex-start; font-family: var(--w-num); font-size: var(--w-fs-lg); font-weight: 600; color: var(--w-accent); }
@@ -312,10 +265,8 @@ async function copy (n: { key: string, text: string }) {
 .warn { color: var(--w-warn); }
 .warnHigh { color: var(--w-down); }
 .note { margin: 0; padding: 0 1rem 8px; color: var(--w-dim); font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
-/* One line of facts, for whoever wants them. */
-.line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 28px; padding: 2px calc(1rem - 4px) 2px 1rem; border-top: 1px solid var(--w-line-soft); font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
-.fact { display: inline-flex; align-items: center; gap: 4px; }
-.factPrice { color: var(--w-fg); font-weight: 600; }
+/* Beside the price: it is the cheapest instant buyout. */
+.bolt { margin-left: -4px; font-size: calc(11px * var(--w-text-scale, 1)); color: var(--w-info); cursor: help; }
 .ninjaPrice { color: var(--w-ninja); font-weight: 600; }
 .notCounted { opacity: .6; }
 .badge {
@@ -334,33 +285,16 @@ async function copy (n: { key: string, text: string }) {
 .high .badge { color: var(--w-up); border-color: currentColor; }
 .medium .badge { color: var(--w-accent); border-color: currentColor; }
 .low .badge { color: var(--w-warn); border-color: currentColor; }
-.sparkBtn { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 1px 4px; margin: 0 -4px; border-radius: var(--w-r-sm); border: 1px solid transparent; }
-.sparkBtn:hover, .sparkBtn.on { border-color: var(--w-line-strong); background: var(--w-panel-3); }
 .signals { display: flex; flex-direction: column; gap: 2px; padding: 6px 1rem; color: var(--w-fg); background: color-mix(in srgb, var(--w-down) 10%, transparent); border-top: 1px solid color-mix(in srgb, var(--w-down) 35%, transparent); }
 .signal { font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
 .flag { color: var(--w-down); }
-.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(160px * var(--w-text-scale, 1)), 1fr)); gap: 4px 8px; padding: 6px 1rem; border-top: 1px solid var(--w-line-soft); }
-.note2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 8px;
-  border-radius: var(--w-r-sm);
-  border: 1px solid var(--w-line);
-  background: var(--w-panel-3);
-  font-size: var(--w-fs-sm);
-  white-space: nowrap;
-}
-.note2:hover { border-color: var(--w-accent); }
-.sources { display: flex; flex-direction: column; gap: 2px; padding: 6px 1rem; border-top: 1px solid var(--w-line-soft); font-size: var(--w-fs-sm); color: var(--w-dim); }
-.agree { color: var(--w-dim); margin-bottom: 2px; }
-.source { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; }
-.source.off { opacity: .6; }
-.sourceNote { color: var(--w-faint); }
-.sourcePrice { display: inline-flex; align-items: center; gap: 2px; color: var(--w-fg); font-weight: 600; }
-.ninjaName { color: var(--w-ninja); }
-.ninjaLink { color: var(--w-ninja); justify-self: start; }
-.ninjaLink:hover { text-decoration: underline; }
+/* poe.ninja's chip: its mark, price, trend line and change in one button; amber when the
+   listings sit a quarter or more from it, faded when it isn't counted. */
+.chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 1px 4px; border-radius: var(--w-r-sm); border: 1px solid var(--w-line); background: var(--w-panel-3); color: var(--w-dim); }
+.chip:hover, .chip.on { border-color: var(--w-line-strong); background: var(--w-panel-2, var(--w-panel-3)); }
+.chip.apart { border-color: color-mix(in srgb, var(--w-warn) 70%, transparent); }
+.chip.apart .ninjaPrice { color: var(--w-warn); }
+.mineIcon { font-size: calc(11px * var(--w-text-scale, 1)); color: var(--w-faint); }
+.listings { display: inline-flex; align-items: center; min-width: 0; }
 .ppToggle { display: flex; align-items: center; gap: 6px; padding: 0 1rem 8px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 </style>
