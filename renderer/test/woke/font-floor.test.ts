@@ -15,7 +15,8 @@ const ALLOWED: Record<string, string> = {
   'woke/ui/controls.css|font: calc(10px': 'ON/OFF inside the PoE-art switch track',
   'woke/ui/SizeSettings.vue|.more i': 'chevron icon',
   'woke/net-worth/ItemTable.vue|.held': 'lock icon',
-  'woke/loot-filter/LootRuler.vue|.eye {': 'eye icon on a ruler step tag'
+  'woke/loot-filter/LootRuler.vue|.eye {': 'eye icon on a ruler step tag',
+  'woke/price-insight/NinjaMark.vue|font: 700 calc(10px': 'the "n" inside poe.ninja\'s 13px mark (an icon, named by its hover)'
 }
 
 function files (dir: string): string[] {
