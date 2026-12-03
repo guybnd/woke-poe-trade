@@ -24,6 +24,8 @@ test('instilling: the notables that give it, cheapest emotions first', async ({ 
     await box.fill('anoint life')
     await expect(panel.getByText('Anoints: life').first()).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
+  // Each emotion in a row is its item, priced beside it.
+  await expect(panel.locator('table tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
   await overlay.snap('poe2 anoint life')
   await box.fill('anoint')
   await expect(panel.getByText('Distilled Emotions').first()).toBeVisible({ timeout: 10_000 })

@@ -55,6 +55,25 @@ Extra Life
 Right-click to add this to your bestiary.
 `
 
+// An exceptional support at its top level, as the game copies it: its corruption target, level 4.
+export const ENLIGHTEN_GEM = `Item Class: Support Gems
+Rarity: Gem
+Enlighten Support
+--------
+Support, Exceptional
+Level: 3 (Max)
+Cost & Reservation Multiplier: 100%
+--------
+Requirements:
+Level: 60
+--------
+Supports any skill gem. Once this gem reaches level 2 or above, will apply a mana multiplier to supported gems. Cannot support triggered skills.
+--------
+Experience: 1/1
+--------
+This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.
+`
+
 // A divination card as the game copies it.
 export const DOCTOR_CARD = `Item Class: Divination Cards
 Rarity: Divination Card
@@ -73,6 +92,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   // A divination card: its full set's reward on the quick price card.
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
+  // A gem: its price and corruption targets on the quick price card.
+  'price-check-gem-targets': { check: { name: 'Enlighten Support', text: ENLIGHTEN_GEM }, spot: 'gem-targets' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
   // A beast with the keep mod: its chance on the Blood Altar panel.
@@ -103,6 +124,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
+  // The amulet notables with life, cheapest oils first.
+  'search-anoint-oil-cost': { search: 'anoint life' },
   // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
   'search-instill-poe2': { search: 'anoint life' },
   // PoE 2: what each socketable gives in boots, priced.

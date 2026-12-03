@@ -1,0 +1,10 @@
+# Real "User agent" lines, the first game start on each version, from Client.txt on
+# Guy's PC (PoE 1, then PoE 2). PoE 2 wrote 4.x for its 0.x patches until 0.5.5h.
+2026/11/15 13:58:07 70968984 f9543642 [INFO Client 28304] [HTTP2] User agent: PoE release/tags/3.30.0b Windows x64
+2026/11/19 11:05:56 279082578 f9543642 [INFO Client 48108] [HTTP2] User agent: PoE release/tags/3.30.0c Windows x64
+2026/11/20 13:00:37 372359484 f9543642 [INFO Client 41328] [HTTP2] User agent: PoE release/tags/3.30.0d Windows x64
+2026/12/01 02:40:10 1285490468 f9543648 [INFO Client 70924] [HTTP2] User agent: PoE release/tags/3.30.0e Windows x64
+2026/09/01 15:09:05 596677468 a1e2d5d4 [INFO Client 111304] [HTTP2] User agent: PoE poe2_production/tags/4.5.4f Windows x64
+2026/09/05 12:46:19 179417937 a1e2d5d6 [INFO Client 56484] [HTTP2] User agent: PoE poe2_production/tags/4.5.5 Windows x64
+2026/09/11 13:18:26 170243187 a1e2d5d6 [INFO Client 41208] [HTTP2] User agent: PoE poe2_production/tags/4.5.5b Windows x64
+2026/12/01 01:04:31 1279751000 a1e2d5d9 [INFO Client 39748] [HTTP2] User agent: PoE poe2_production/tags/0.5.5h Windows x64

@@ -1104,7 +1104,12 @@ test('price check: a gem\'s other versions, priced', async ({ overlay }) => {
       }))
     })
   }))
-  await overlay.boot()
+  await overlay.boot({
+    // The window, not the gem's instant card by the item.
+    patch: (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
+    }
+  })
   await backdrop(overlay, 'frames/town-inventory.jpg')
   await overlay.copyItem(TRANSIENCE)
   const panel = overlay.widget('price-check')
