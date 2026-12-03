@@ -1,0 +1,1 @@
+- Price check: the League chart has a legend for its two lines (this league, and last league on the same league day), and hovering the chart shows the price on that day for both in the app's card.

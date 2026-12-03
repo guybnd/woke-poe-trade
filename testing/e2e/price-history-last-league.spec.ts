@@ -81,10 +81,13 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
 
   const line = panel.locator('[data-last-league]')
   await expect(line).toHaveCount(1, { timeout: 15_000 })
-  await expect(panel.locator('[data-league-day]')).toHaveText(/^day 9Grey dashed/)
+  await expect(panel.locator('[data-league-day]')).toHaveText(/^day 9$/)
   expect(asked).toHaveLength(1)
   expect(asked[0]).toContain('/stash/current/item/details?league=Allflame&type=UniqueAccessory&id=headhunter-leather-belt')
-  await expect(line.locator('title')).toContainText('Allflame (last league)')
+  // A legend names both lines (Guy, Dec 3: "nowhere here says what the dotted line even is").
+  const legend = panel.locator('[data-chart-legend]')
+  await expect(legend).toContainText('This league')
+  await expect(legend.locator('[data-legend-last]')).toHaveText('Last league (Allflame), same league day')
   // Last league runs on past today: this league's line ends mid-chart.
   const chart = (await panel.locator('svg[aria-label="Price history, League"]').boundingBox())!
   const day = (await panel.locator('[data-league-day]').boundingBox())!
@@ -93,6 +96,26 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   const svg = panel.locator('svg[aria-label="Price history, League"]')
   await expect(svg.locator('text', { hasText: /^day 18$/ })).toHaveCount(1)
   await overlay.snap('price history last league')
+
+  // Hover: the app's card names this league's price that day and last league's
+  // on the same league day: day 1 at the left edge.
+  const hit = (await svg.locator('[data-chart-hover]').boundingBox())!
+  await overlay.page.mouse.move(hit.x + 2, hit.y + hit.height / 2)
+  const card = overlay.page.locator('[role="tooltip"][data-w-popup]')
+  await expect(card).toBeVisible()
+  await expect(card).toContainText(/^Day 1 · /)
+  await expect(card).toContainText(/This league\s*[\d.,]+ ?(c|div)/)
+  await expect(card).toContainText(/Last league \(Allflame\)\s*[\d.,]+ ?(c|div)/)
+  await expect(svg.locator('[data-chart-guide]')).toHaveCount(1)
+  await overlay.snap('price history last league hover')
+  // Past today only last league is drawn: the card names it alone.
+  await overlay.page.mouse.move(hit.x + hit.width - 3, hit.y + hit.height / 2)
+  await expect(card).toContainText(/^Day 1[5-9] · /)
+  await expect(card).not.toContainText('This league')
+  await expect(card).toContainText('Last league (Allflame)')
+  await overlay.page.mouse.move(hit.x - 40, hit.y - 40)
+  await expect(card).toHaveCount(0)
+  await expect(svg.locator('[data-chart-guide]')).toHaveCount(0)
 
   // Other ranges keep their chart as it was.
   await panel.getByText('7 days', { exact: true }).click()
@@ -125,6 +148,7 @@ test('PoE 2: no last-league line and nothing asked of poe.ninja for it', async (
   await overlay.page.waitForTimeout(1000)
   await expect(panel.locator('[data-last-league]')).toHaveCount(0)
   await expect(panel.locator('[data-league-day]')).toHaveCount(0)
+  await expect(panel.locator('[data-legend-last]')).toHaveCount(0)
   expect(asked).toEqual([])
   await overlay.snap('price history last league poe2')
 })
