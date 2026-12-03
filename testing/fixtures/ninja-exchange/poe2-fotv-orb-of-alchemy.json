@@ -1,0 +1,166 @@
+{
+ "item": {
+  "id": "alch",
+  "name": "Orb of Alchemy",
+  "category": "Currency",
+  "detailsId": "orb-of-alchemy"
+ },
+ "pairs": [
+  {
+   "id": "divine",
+   "rate": 0.002574,
+   "volumePrimaryValue": 11.67,
+   "history": [
+    {
+     "timestamp": "2026-05-25T00:00:00Z",
+     "rate": 0.002574,
+     "volumePrimaryValue": 11.67
+    },
+    {
+     "timestamp": "2026-05-24T00:00:00Z",
+     "rate": 0.002851,
+     "volumePrimaryValue": 20.68
+    },
+    {
+     "timestamp": "2026-05-23T00:00:00Z",
+     "rate": 0.003223,
+     "volumePrimaryValue": 24.53
+    },
+    {
+     "timestamp": "2026-05-22T00:00:00Z",
+     "rate": 0.004449,
+     "volumePrimaryValue": 21.57
+    },
+    {
+     "timestamp": "2026-05-21T00:00:00Z",
+     "rate": 0.005488,
+     "volumePrimaryValue": 31.84
+    },
+    {
+     "timestamp": "2026-05-20T00:00:00Z",
+     "rate": 0.006889,
+     "volumePrimaryValue": 37.6
+    },
+    {
+     "timestamp": "2026-05-19T00:00:00Z",
+     "rate": 0.007315,
+     "volumePrimaryValue": 23.46
+    },
+    {
+     "timestamp": "2026-05-18T00:00:00Z",
+     "rate": 0.00692,
+     "volumePrimaryValue": 46.22
+    },
+    {
+     "timestamp": "2026-05-17T00:00:00Z",
+     "rate": 0.008909,
+     "volumePrimaryValue": 58.28
+    }
+   ]
+  },
+  {
+   "id": "exalted",
+   "rate": 0.8766,
+   "volumePrimaryValue": 14.45,
+   "history": [
+    {
+     "timestamp": "2026-05-25T00:00:00Z",
+     "rate": 0.8766,
+     "volumePrimaryValue": 14.45
+    },
+    {
+     "timestamp": "2026-05-24T00:00:00Z",
+     "rate": 0.6085,
+     "volumePrimaryValue": 5.21
+    },
+    {
+     "timestamp": "2026-05-23T00:00:00Z",
+     "rate": 0.6979,
+     "volumePrimaryValue": 15.68
+    },
+    {
+     "timestamp": "2026-05-22T00:00:00Z",
+     "rate": 0.8106,
+     "volumePrimaryValue": 11.69
+    },
+    {
+     "timestamp": "2026-05-21T00:00:00Z",
+     "rate": 0.7677,
+     "volumePrimaryValue": 28.94
+    },
+    {
+     "timestamp": "2026-05-20T00:00:00Z",
+     "rate": 0.6427,
+     "volumePrimaryValue": 9.13
+    },
+    {
+     "timestamp": "2026-05-19T00:00:00Z",
+     "rate": 1.12,
+     "volumePrimaryValue": 19.89
+    },
+    {
+     "timestamp": "2026-05-18T00:00:00Z",
+     "rate": 1.04,
+     "volumePrimaryValue": 17.51
+    },
+    {
+     "timestamp": "2026-05-17T00:00:00Z",
+     "rate": 0.9434,
+     "volumePrimaryValue": 22.5
+    }
+   ]
+  },
+  {
+   "id": "chaos",
+   "rate": 0.117,
+   "volumePrimaryValue": 0.3582,
+   "history": [
+    {
+     "timestamp": "2026-05-25T00:00:00Z",
+     "rate": 0.117,
+     "volumePrimaryValue": 0.3576
+    },
+    {
+     "timestamp": "2026-05-24T00:00:00Z",
+     "rate": 0.1337,
+     "volumePrimaryValue": 0.3687
+    },
+    {
+     "timestamp": "2026-05-23T00:00:00Z",
+     "rate": 0.1441,
+     "volumePrimaryValue": 1.11
+    },
+    {
+     "timestamp": "2026-05-22T00:00:00Z",
+     "rate": 0.1553,
+     "volumePrimaryValue": 0.7007
+    },
+    {
+     "timestamp": "2026-05-21T00:00:00Z",
+     "rate": 0.1369,
+     "volumePrimaryValue": 0.3536
+    },
+    {
+     "timestamp": "2026-05-20T00:00:00Z",
+     "rate": 0.1241,
+     "volumePrimaryValue": 0.4835
+    },
+    {
+     "timestamp": "2026-05-19T00:00:00Z",
+     "rate": 0.1989,
+     "volumePrimaryValue": 0.4136
+    },
+    {
+     "timestamp": "2026-05-18T00:00:00Z",
+     "rate": 0.1983,
+     "volumePrimaryValue": 0.5358
+    },
+    {
+     "timestamp": "2026-05-17T00:00:00Z",
+     "rate": 0.1526,
+     "volumePrimaryValue": 0.5448
+    }
+   ]
+  }
+ ]
+}

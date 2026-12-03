@@ -1,0 +1,114 @@
+{
+ "item": {
+  "id": "exalted",
+  "name": "Exalted Orb",
+  "category": "Currency",
+  "detailsId": "exalted-orb"
+ },
+ "pairs": [
+  {
+   "id": "chaos",
+   "rate": 1.23,
+   "volumePrimaryValue": 47942,
+   "history": [
+    {
+     "timestamp": "2026-12-03T00:00:00Z",
+     "rate": 1.23,
+     "volumePrimaryValue": 47941
+    },
+    {
+     "timestamp": "2026-12-02T00:00:00Z",
+     "rate": 1.14,
+     "volumePrimaryValue": 58174
+    },
+    {
+     "timestamp": "2026-12-01T00:00:00Z",
+     "rate": 1.07,
+     "volumePrimaryValue": 59324
+    },
+    {
+     "timestamp": "2026-11-30T00:00:00Z",
+     "rate": 0.8637,
+     "volumePrimaryValue": 53891
+    },
+    {
+     "timestamp": "2026-11-29T00:00:00Z",
+     "rate": 0.8477,
+     "volumePrimaryValue": 68934
+    },
+    {
+     "timestamp": "2026-11-28T00:00:00Z",
+     "rate": 0.9458,
+     "volumePrimaryValue": 68327
+    },
+    {
+     "timestamp": "2026-11-27T00:00:00Z",
+     "rate": 0.9657,
+     "volumePrimaryValue": 67905
+    },
+    {
+     "timestamp": "2026-11-26T00:00:00Z",
+     "rate": 0.9724,
+     "volumePrimaryValue": 82433
+    },
+    {
+     "timestamp": "2026-11-25T00:00:00Z",
+     "rate": 0.9094,
+     "volumePrimaryValue": 78960
+    }
+   ]
+  },
+  {
+   "id": "divine",
+   "rate": 0.00675,
+   "volumePrimaryValue": 36354,
+   "history": [
+    {
+     "timestamp": "2026-12-03T00:00:00Z",
+     "rate": 0.00675,
+     "volumePrimaryValue": 36354
+    },
+    {
+     "timestamp": "2026-12-02T00:00:00Z",
+     "rate": 0.00644,
+     "volumePrimaryValue": 37291
+    },
+    {
+     "timestamp": "2026-12-01T00:00:00Z",
+     "rate": 0.006364,
+     "volumePrimaryValue": 46527
+    },
+    {
+     "timestamp": "2026-11-30T00:00:00Z",
+     "rate": 0.007087,
+     "volumePrimaryValue": 52825
+    },
+    {
+     "timestamp": "2026-11-29T00:00:00Z",
+     "rate": 0.006777,
+     "volumePrimaryValue": 55780
+    },
+    {
+     "timestamp": "2026-11-28T00:00:00Z",
+     "rate": 0.006634,
+     "volumePrimaryValue": 56554
+    },
+    {
+     "timestamp": "2026-11-27T00:00:00Z",
+     "rate": 0.00612,
+     "volumePrimaryValue": 52434
+    },
+    {
+     "timestamp": "2026-11-26T00:00:00Z",
+     "rate": 0.005802,
+     "volumePrimaryValue": 45429
+    },
+    {
+     "timestamp": "2026-11-25T00:00:00Z",
+     "rate": 0.005178,
+     "volumePrimaryValue": 42852
+    }
+   ]
+  }
+ ]
+}

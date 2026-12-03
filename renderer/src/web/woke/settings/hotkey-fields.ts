@@ -174,7 +174,11 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     if (spec) {
       const scan = w.wmType === 'woke-essence-scan'
       // PoE 2's Net worth is your sales only: no Listed tab, no runs.
-      const keys = w.wmType === 'woke-net-worth' && activeGame.value === 'poe2' ? spec.keys.filter(([prop]) => prop === 'hotkey') : spec.keys
+      // Flips' only key outlines PoE 1's stash tabs.
+      const keys = activeGame.value !== 'poe2' ? spec.keys
+        : w.wmType === 'woke-net-worth' ? spec.keys.filter(([prop]) => prop === 'hotkey')
+          : w.wmType === 'woke-scarab-flip' ? []
+            : spec.keys
       for (const [prop, label] of keys) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan, ...field(w, prop) })
       // Map scan's keys: only the first Map mods window scans (shortcuts.ts).
       if (w.wmType === MAP_MODS_TYPE && w === find(MAP_MODS_TYPE)) {
