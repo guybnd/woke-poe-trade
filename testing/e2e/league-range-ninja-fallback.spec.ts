@@ -8,10 +8,11 @@ import { test, expect } from './harness'
 import { POE2_LEAGUE, poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const DAY = 24 * 3600e3
-const LEAGUE = 'Covens'
+// The fake app's main process is shared by a worker's tests and keeps a
+// league's daily files once read, so each test plays in a league no other
+// spec uses: an empty read here must not hide another spec's saved Covens days.
+const LEAGUE = 'Covens Event'
 const inCovens = (c: any) => { c.leagueId = LEAGUE } // eslint-disable-line @typescript-eslint/no-explicit-any
-// The saved-prices test plays in Hardcore: the fake app's main process is
-// shared by a worker's tests and keeps a league's daily files once read.
 const HC = 'Hardcore Covens'
 const inHardcore = (c: any) => { c.leagueId = HC } // eslint-disable-line @typescript-eslint/no-explicit-any
 const fixture = (name: string) => fs.readFileSync(new URL(`../fixtures/ninja-history/${name}.json`, import.meta.url), 'utf8')
@@ -81,7 +82,7 @@ async function labelsFit (chart: Locator) {
 test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', async ({ overlay }) => {
   await routeLeagues(overlay.page)
   await routeNinja(overlay.page)
-  const asked = await routeDetails(overlay.page, { Covens: fixture('covens-headhunter-leather-belt') })
+  const asked = await routeDetails(overlay.page, { [LEAGUE]: fixture('covens-headhunter-leather-belt') })
   await overlay.boot({ patch: inCovens })
   await overlay.copyItem('items/unique-headhunter.txt')
   const panel = overlay.widget('price-check')
@@ -90,9 +91,9 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
   const chart = panel.locator('svg[aria-label="Price history, League"]')
   await expect(chart).toBeVisible({ timeout: 15_000 })
   await expect(panel).not.toContainText('No league history on this PC yet')
-  const covens = asked.filter(u => u.includes('league=Covens'))
+  const covens = asked.filter(u => u.includes(`league=${encodeURIComponent(LEAGUE)}`))
   expect(covens).toHaveLength(1)
-  expect(covens[0]).toContain('/stash/current/item/details?league=Covens&type=UniqueAccessory&id=headhunter-leather-belt')
+  expect(covens[0]).toContain(`/stash/current/item/details?league=${encodeURIComponent(LEAGUE)}&type=UniqueAccessory&id=headhunter-leather-belt`)
   // 20 days from poe.ninja: one line, its last dot today.
   await expect(chart.locator('path').nth(0)).toBeAttached()
   // Prices of 100+ div: the labels are the widest the chart draws.
@@ -104,7 +105,7 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
   await labelsFit(panel.locator('svg[aria-label="Price history, 7 days"]'))
   await panel.getByText('League', { exact: true }).click()
   await expect(chart).toBeVisible()
-  expect(asked.filter(u => u.includes('league=Covens'))).toHaveLength(1)
+  expect(asked.filter(u => u.includes(`league=${encodeURIComponent(LEAGUE)}`))).toHaveLength(1)
   expect(overlay.errors).toEqual([])
 })
 

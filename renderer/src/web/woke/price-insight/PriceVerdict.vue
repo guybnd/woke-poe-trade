@@ -100,7 +100,6 @@ import { nowMinute } from '../ui/format'
 import { smallSuffix, toSmall } from '../ui/small-unit'
 import { usePoeninja } from '@/web/background/Prices'
 import { dataAge } from './data-age'
-import PriceHistoryChart from './PriceHistoryChart.vue'
 import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
 import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
 import { thinText } from '../shared/thin-market'
@@ -133,6 +132,8 @@ const props = defineProps<{
 
 // woke: the listing funnel and band (WOKEPOET-902, 906), async so startup JS doesn't grow.
 const ListingFunnel = defineAsyncComponent(() => import('./ListingFunnel.vue'))
+// Only drawn once the history panel is open: keep it out of startup JS.
+const PriceHistoryChart = defineAsyncComponent(() => import('./PriceHistoryChart.vue'))
 
 const LOW_VALUE = 3
 watch(() => props.item, collapseForNewItem, { immediate: true })
