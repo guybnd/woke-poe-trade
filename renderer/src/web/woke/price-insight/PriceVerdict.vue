@@ -15,7 +15,8 @@
         <w-price v-else :class="$style.price" :title="priceTitle" :chaos="headline?.chaos ?? insight.range.fair" :divine="divine" />
         <span :class="$style.badge" :title="CONFIDENCE_HINT[insight.confidence]">{{ CONFIDENCE_LABEL[insight.confidence] }}</span>
         <!-- woke: thin listings lead with the cheapest instant buyout (veteran critique, pick B1). -->
-        <span v-if="!lowValue && headline?.from === 'buyout'" :class="$style.fact">instant buyout</span>
+        <i v-if="!lowValue && headline?.from === 'buyout'" class="fas fa-bolt" :class="$style.bolt" data-instant-lead
+          title="The cheapest trusted instant buyout: listings are few, so it leads over a blend" />
       </template>
       <!-- The listings: band, thin "!", "N used" (WOKEPOET-902/906); What's new's spot. -->
       <span v-if="showFunnel" :class="$style.listings" data-goto-spot="funnel">
@@ -31,7 +32,7 @@
         <ninja-mark v-if="ninjaInfo" />
         <i v-else class="fas fa-history" :class="$style.mineIcon" />
         <w-price v-if="ninjaInfo" :class="$style.ninjaPrice" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
-        <w-spark v-if="!(chartShown && chartReady) && sparkValues.length > 1" :values="sparkValues" :width="34" :height="12" data-verdict-spark />
+        <w-spark v-if="!(chartShown && chartReady) && sparkValues.length > 1" :values="sparkValues" :width="26" :height="12" data-verdict-spark />
         <span v-if="sparkChange != null" class="w-num" :class="sparkChange >= 0 ? 'w-up' : 'w-down'">{{ sparkChange >= 0 ? '+' : '' }}{{ Math.round(sparkChange * 100) }}%</span>
       </button>
       <button type="button" class="w-icon-btn" :title="expanded ? 'Show less' : 'Show more detail and what drives the price'"
@@ -255,7 +256,7 @@ const priceTitle = computed(() => [blendTitle.value, ...(age.value ? ['', age.va
   font-variant-numeric: tabular-nums;
 }
 /* The answer, on one row. It only wraps when the text is scaled past the window. */
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; padding: 2px calc(1rem - 4px) 2px 1rem; font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 32px; padding: 2px calc(1rem - 4px) 2px 1rem; font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
 /* Stays on the row: a second line would push the mods down when a search finds nothing. */
 .rowNote { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .price { justify-content: flex-start; font-family: var(--w-num); font-size: var(--w-fs-lg); font-weight: 600; color: var(--w-accent); }
@@ -264,8 +265,8 @@ const priceTitle = computed(() => [blendTitle.value, ...(age.value ? ['', age.va
 .warn { color: var(--w-warn); }
 .warnHigh { color: var(--w-down); }
 .note { margin: 0; padding: 0 1rem 8px; color: var(--w-dim); font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
-/* A small fact beside the price ("instant buyout"). */
-.fact { display: inline-flex; align-items: center; gap: 4px; }
+/* Beside the price: it is the cheapest instant buyout. */
+.bolt { margin-left: -4px; font-size: calc(11px * var(--w-text-scale, 1)); color: var(--w-info); cursor: help; }
 .ninjaPrice { color: var(--w-ninja); font-weight: 600; }
 .notCounted { opacity: .6; }
 .badge {
@@ -289,7 +290,7 @@ const priceTitle = computed(() => [blendTitle.value, ...(age.value ? ['', age.va
 .flag { color: var(--w-down); }
 /* poe.ninja's chip: its mark, price, trend line and change in one button; amber when the
    listings sit a quarter or more from it, faded when it isn't counted. */
-.chip { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 1px 6px; border-radius: var(--w-r-sm); border: 1px solid var(--w-line); background: var(--w-panel-3); color: var(--w-dim); }
+.chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 1px 4px; border-radius: var(--w-r-sm); border: 1px solid var(--w-line); background: var(--w-panel-3); color: var(--w-dim); }
 .chip:hover, .chip.on { border-color: var(--w-line-strong); background: var(--w-panel-2, var(--w-panel-3)); }
 .chip.apart { border-color: color-mix(in srgb, var(--w-warn) 70%, transparent); }
 .chip.apart .ninjaPrice { color: var(--w-warn); }

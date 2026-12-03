@@ -115,6 +115,10 @@ async function sparkOnlyWhenShut (panel: Locator) {
   const chip = panel.getByTestId('price-ninja-chip')
   const spark = panel.locator('[data-verdict-spark]')
   await expect(spark).toHaveCount(1)
+  // One row: the listings and the chip share it, no wrap.
+  const mid = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2 }
+  await expect(panel.getByTestId('price-listings')).toBeVisible()
+  expect(Math.abs(await mid(chip) - await mid(panel.getByTestId('price-listings')))).toBeLessThan(6)
   await chip.click()
   await expect(panel.locator('svg[aria-label^="Price history"]')).toBeVisible({ timeout: 15_000 })
   await expect(spark).toHaveCount(0)

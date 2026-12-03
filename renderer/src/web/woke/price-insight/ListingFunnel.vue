@@ -1,10 +1,9 @@
 <template>
   <!-- woke: the listings part of the price check's one row (WOKEPOET-933, Guy's pick A):
-       a list icon, the band (cheapest tenth to dearest tenth, the bar between, the price
-       marked), the thin "!" under 20 listings, and "N used". Its hover lists what was left
+       the band (cheapest tenth to dearest tenth, the bar between, the price marked),
+       the thin "!" under 20 listings, and "N used" (the count said once). Its hover lists what was left
        out and why (WOKEPOET-902). Loaded async from PriceVerdict, so startup JS doesn't grow. -->
   <span :class="$style.box" data-testid="price-listings">
-    <svg :class="$style.icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h8" /></svg>
     <template v-if="bandView">
       <span class="w-num" :class="$style.end" data-testid="price-band-low">{{ bandView.low }}</span>
       <span :class="$style.bar" data-testid="price-band" :data-low="bandView.low" :data-high="bandView.high"
@@ -16,7 +15,7 @@
       <span v-if="bandView.ticks" class="w-num" :class="$style.key" data-testid="price-band-key" :title="splitText ?? undefined" tabindex="0"><span><i :class="[$style.sw, $style.instant]" />{{ funnel.instant }}</span><span><i :class="[$style.sw, $style.whisper]" />{{ funnel.used - funnel.instant }}</span></span>
     </template>
     <span v-else-if="cheapest" class="w-num" :class="$style.end" data-testid="price-cheapest" title="The cheapest listing used">{{ cheapest }}</span>
-    <span v-if="few != null" :class="$style.few" data-testid="price-few" :title="fewTitle"><span class="w-thin" data-thin>!</span>{{ few }}</span>
+    <span v-if="few != null" :class="$style.few" data-testid="price-few" :title="fewTitle"><span class="w-thin" data-thin>!</span></span>
     <span v-if="funnel.seen > 0" :class="[$style.used, { [$style.left]: parts.left }]" :title="hover" tabindex="0"
       data-testid="price-funnel-text" :data-used="funnel.used" :data-seen="funnel.seen">{{ short }}</span>
   </span>
@@ -89,11 +88,10 @@ const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 
 </script>
 
 <style module>
-.box { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--w-dim); font-size: var(--w-fs-sm); white-space: nowrap; }
-.icon { flex: none; width: calc(12px * var(--w-text-scale, 1)); height: calc(12px * var(--w-text-scale, 1)); fill: none; stroke: currentColor; stroke-width: 1.6; }
+.box { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--w-dim); font-size: var(--w-fs-sm); white-space: nowrap; }
 .end { color: var(--w-fg); font-weight: 600; }
 /* Pick 6 B: a dark track, brown-gold fill, pale gold mark taller than the bar. */
-.bar { position: relative; flex: none; width: calc(64px * var(--w-text-scale, 1)); height: 6px; background: #070605; border: 1px solid var(--w-line); }
+.bar { position: relative; flex: none; width: calc(40px * var(--w-text-scale, 1)); height: 6px; background: #070605; border: 1px solid var(--w-line); }
 .fill { position: absolute; top: 0; bottom: 0; background: #7a6340; pointer-events: none; }
 .mark { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: #ffe2a0; pointer-events: none; }
 /* Instant buyouts against whisper listings: --w-info blue, --w-dim grey (short), as ticks on the bar and in the key. */
@@ -108,7 +106,7 @@ const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 
 .sw { display: inline-block; width: 3px; height: calc(10px * var(--w-text-scale, 1)); }
 .sw.whisper { height: calc(6px * var(--w-text-scale, 1)); }
 .coin { width: calc(13px * var(--w-text-scale, 1)); height: calc(13px * var(--w-text-scale, 1)); margin-left: -2px; }
-.few { color: var(--w-warn); cursor: help; }
+.few { margin-right: -3px; color: var(--w-warn); cursor: help; }
 .few :global(.w-thin) { margin: 0 1px 0 0; }
 .used { cursor: help; }
 .left { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, var(--w-dim) 60%, transparent); text-underline-offset: 3px; }
