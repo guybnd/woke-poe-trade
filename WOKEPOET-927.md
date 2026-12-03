@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-03T12:07:22.333Z'
     comment: Created ticket.
+    id: a-2026-12-03t12-07-22-333z
+  - type: activity
+    user: Agent
+    date: '2026-12-03T12:14:40.718Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t12-14-40-718z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1426'
 ---
 Guy (summary page comment, Dec 3) on Net worth's inflation hover: "what is this ugly ass tooltip it doesnt fit our protocol".
 
