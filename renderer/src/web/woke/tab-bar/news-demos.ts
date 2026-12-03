@@ -103,6 +103,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-mod-filter-words': { search: 'rarity vestigial' },
   // Notables and keystones by their stats, under Passive tree.
   'search-tree-by-stat': { search: 'onslaught' },
+  // The amulet notables with life, cheapest oils first.
+  'search-anoint-oil-cost': { search: 'anoint life' },
   // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
   'search-instill-poe2': { search: 'anoint life' },
   // PoE 2: what each socketable gives in boots, priced.

@@ -296,6 +296,33 @@ test('a vendor recipe shows what to sell and what you get', async ({ overlay }) 
   await overlay.snap('search-recipe')
 })
 
+test('amulet anoints list their oils with prices, cheapest first', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot(bootOptions())
+  await overlay.showScreen('screens/map-real-01.png')
+  await overlay.pressHotkey(SEARCH_KEY)
+  const { panel, box } = await waitForPrices(overlay)
+
+  // The tree loads when the palette is idle: type until the card comes.
+  await expect(async () => {
+    await box.fill('anoint maximum life')
+    await panel.getByText('Anoints: maximum life').first().click({ timeout: 1000 })
+    await expect(panel.locator('table').first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  const table = panel.locator('table').first()
+  await expect(table.locator('th').nth(2)).toHaveText('Cost')
+  // Each oil is its item, with its own price beside it.
+  const oil = table.locator('[data-item-tip]').first()
+  await expect(oil).toBeVisible()
+  await expect(table.locator('tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
+  await overlay.snap('search-anoint-oils')
+
+  await box.fill('anoint')
+  await panel.getByText('Anoints: cheapest amulet anoints').first().click()
+  await expect(panel.getByText('Clear Oil', { exact: true })).toBeVisible()
+  await overlay.snap('search-anoint-cheapest')
+})
+
 test('a bench mod lists its tiers, and a Harvest craft its lifeforce', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot(bootOptions())

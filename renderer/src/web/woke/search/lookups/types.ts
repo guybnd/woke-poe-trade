@@ -24,9 +24,16 @@ export interface LookupRow {
   note?: string
 }
 
-// A row of a table. A cell can carry a small second line.
+// A row of a table. A cell can carry a small second line, and items, each
+// named short with its item tooltip and price ("Clear 1c" for Clear Oil).
 export interface LookupTableRow {
-  cells: Array<string | { text: string, sub?: string }>
+  cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[] }>
+  chaos?: number | null
+}
+
+export interface LookupCellItem {
+  name: string
+  label: string
   chaos?: number | null
 }
 
