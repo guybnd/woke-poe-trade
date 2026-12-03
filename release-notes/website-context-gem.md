@@ -1,0 +1,1 @@
+- Website: the Contextual info clip now checks a Haste gem sitting in the inventory, not an empty slot.

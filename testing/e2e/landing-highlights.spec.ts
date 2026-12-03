@@ -1383,6 +1383,17 @@ Experience: 1/1
 --------
 Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
 
+// An item's art (a file under testing/fixtures/icons) in an inventory cell of
+// the backdrop, on the game's blue ground for an item in the bag.
+async function inventoryItem (overlay: Overlay, at: Rect, icon: string) {
+  const url = `data:image/png;base64,${fs.readFileSync(path.join(FIXTURES, 'icons', icon)).toString('base64')}`
+  await overlay.page.evaluate(({ x, y, width, height, url }) => {
+    const d = document.createElement('div')
+    Object.assign(d.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, background: `url(${url}) center / 92% no-repeat, rgba(28, 36, 92, .55)`, pointerEvents: 'none', zIndex: '0' })
+    document.body.prepend(d)
+  }, { ...at, url })
+}
+
 async function labelOnGround (overlay: Overlay, at: Rect) {
   await overlay.page.evaluate(({ x, y, width, height }) => {
     const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
@@ -2048,12 +2059,16 @@ test.describe('clips', () => {
     await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
     await backdrop(overlay, 'frames/town-inventory.jpg')
     const page = overlay.page
+    // The gem in the frame's empty inventory slot it is checked from (column
+    // 8, row 2: cells are 52.6px from 1273, 587), as the game draws it.
+    const gem = { x: 1641, y: 640, width: 53, height: 52 }
+    await inventoryItem(overlay, gem, 'gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9IYXN0ZSIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/151b5aa85b/Haste.png')
     const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
     const rest: [number, number] = [1420, 470]
     const clip = await Clip.start(page, 'clip-context', rest, { x: 0, y: 0, width: 1920, height: 1080 })
     await clip.hold(700)
-    await clip.moveTo(1690, 690, 700, 'game', game)
-    await clip.keys(['Ctrl', 'D'], 1608, 780, () => overlay.copyItem(HASTE))
+    await clip.moveTo(gem.x + 30, gem.y + 30, 700, 'game', game)
+    await clip.keys(['Ctrl', 'D'], gem.x - 60, gem.y + 110, () => overlay.copyItem(HASTE))
     const panel = overlay.widget('price-check')
     const chip = panel.locator('[data-vaal-chip]')
     await expect(chip).toBeVisible({ timeout: 15_000 })
