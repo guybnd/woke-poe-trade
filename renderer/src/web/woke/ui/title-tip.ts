@@ -78,9 +78,18 @@ export function installTitleTips (doc: Document = document): () => void {
   // `held` is cut-off text with no title: nothing to take off or put back.
   let cut = false
   // `held` is an SVG shape titled by a <title> child (a chart's patch mark, a
-  // line): its text nodes are emptied while held, so the browser has nothing to
-  // draw. The nodes themselves stay, so Vue can still patch them.
-  let svgTitle: Array<[Text, string]> | null = null
+  // line): the <title> is emptied while held, so the browser has nothing to
+  // draw. New text from Vue meanwhile is taken the same way (svgWatch).
+  let svgTitle: Element | null = null
+  const svgWatch = new MutationObserver(() => {
+    if (!svgTitle) return
+    const now = svgTitle.textContent
+    if (!now) return
+    text = now
+    svgTitle.textContent = ''
+    svgWatch.takeRecords()
+    if (card) show()
+  })
 
   const observer = new MutationObserver(() => {
     if (!held) return
@@ -137,8 +146,8 @@ export function installTitleTips (doc: Document = document): () => void {
     if (!held) return
     observer.disconnect()
     if (svgTitle) {
-      // Put back each one Vue didn't give new text meanwhile.
-      for (const [node, was] of svgTitle) if (node.data === '') node.data = was
+      svgWatch.disconnect()
+      if (!svgTitle.textContent && text != null) svgTitle.textContent = text
     } else if (!cut && text != null && !held.hasAttribute('title')) held.setAttribute('title', text)
     svgTitle = null
     cut = false
@@ -159,6 +168,8 @@ export function installTitleTips (doc: Document = document): () => void {
     let node = target instanceof Element ? target : null
     while (node && node !== doc.documentElement) {
       if (node.hasAttribute('data-native-title')) return null
+      // The held SVG shape: its <title> is empty while held, but it's still the one.
+      if (node === held && svgTitle) return node
       if (svgTitleOf(node)?.textContent?.trim()) return node
       const t = node.getAttribute('title')
       if (t?.trim()) return node instanceof HTMLElement && !(node instanceof HTMLIFrameElement) ? node : null
@@ -203,11 +214,10 @@ export function installTitleTips (doc: Document = document): () => void {
       if (short) {
         cut = true
         text = short.textContent!.replace(/\s+/g, ' ')
-      } else if (svgTitleOf(held)) {
-        const t = svgTitleOf(held)!
-        text = t.textContent
-        svgTitle = [...t.childNodes].filter((n): n is Text => n.nodeType === 3).map(n => [n, n.data])
-        for (const [node] of svgTitle) node.data = ''
+      } else if ((svgTitle = svgTitleOf(held))) {
+        text = svgTitle.textContent
+        svgTitle.textContent = ''
+        svgWatch.observe(svgTitle, { childList: true, characterData: true, subtree: true })
       } else {
         text = held.getAttribute('title')
         take(held)
