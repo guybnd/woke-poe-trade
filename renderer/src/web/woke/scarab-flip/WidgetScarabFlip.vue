@@ -375,7 +375,7 @@ const best = computed(() => !poe2 && snapshot.value && dockShow.value
   : null)
 
 useGoto(props.config, 'woke-scarab-flip', {
-  tattoos: () => {
+  'tattoos': () => {
     pinnedFamily.value = 'tattoos'
     props.config.family = 'tattoos'
   },

@@ -7,7 +7,7 @@ export const GOTO_TARGETS = {
   // Juice, Trials and Expedition are PoE 2's (map-mods/poe2); the others are PoE 1's.
   'woke-map-mods': { maps: 'Maps', heist: 'Heist', charts: 'Charts', planner: 'Planner', scan: 'Scan', juice: 'Juice', trials: 'Trials', expedition: 'Expedition' },
   // Only the tabs a What's new line opens.
-  'woke-scarab-flip': { tattoos: 'Tattoos', 'sell-for': 'Sell for' },
+  'woke-scarab-flip': { 'tattoos': 'Tattoos', 'sell-for': 'Sell for' },
   'woke-mechanics': { settlers: 'Settlers', breach: 'Breach' },
   // No tabs (NO_TABS): its one place is the list, with the picked strategy.
   'woke-atlas-strategies': { strategies: 'Strategies' },
