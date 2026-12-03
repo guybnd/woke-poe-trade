@@ -179,7 +179,7 @@ export function moveRenamedRatings (ratings: Record<string, ModRating>, renamed:
     if (!Object.prototype.hasOwnProperty.call(ratings, was)) continue
     const rating = ratings[was]
     for (const key of now) if (!Object.prototype.hasOwnProperty.call(ratings, key)) { ratings[key] = rating; changed = true }
-    if (!now.includes(was)) { delete ratings[was]; changed = true }
+    if (!now.includes(was)) { Reflect.deleteProperty(ratings, was); changed = true }
   }
   return changed
 }
