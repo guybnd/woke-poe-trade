@@ -189,6 +189,8 @@ export interface StatFilter {
   mapKind?: { family: import('./pseudo/map-kind').KindFamily, pick: import('./pseudo/map-kind').FamilyPick }
   /** woke: a map number this map hasn't got (pseudo/maps.ts), off until added on the map strip's + tile; never a row. */
   mapExtra?: true
+  /** woke: a Chronicle room ticked on its rooms strip (TempleStrip.vue), set while the strip is up; never a row. */
+  roomStrip?: true
   /** woke: a map mod with sibling variants (the 3 Evocators, the 3 buried Sentinels):
    * Has searches any of them until narrowed to this one on the map strip (pseudo/maps.ts). */
   anyOf?: { label: string, ids: string[], exact: string[] }
