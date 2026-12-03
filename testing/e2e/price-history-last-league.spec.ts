@@ -64,7 +64,6 @@ function seedDaily (userData: string) {
 
 async function openLeagueChart (panel: Locator) {
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
   await panel.getByText('League', { exact: true }).click()
 }
 
@@ -115,12 +114,9 @@ test('PoE 2: no last-league line and nothing asked of poe.ninja for it', async (
   const more = panel.getByTitle('Show more detail and what drives the price')
   if (await more.isVisible({ timeout: 10_000 }).catch(() => false)) {
     await more.click()
-    const spark = panel.getByTitle(/Show price history/)
-    if (await spark.isVisible().catch(() => false)) {
-      await spark.click()
-      const league = panel.getByText('League', { exact: true })
-      if (await league.isVisible().catch(() => false)) await league.click()
-    }
+    // The chevron opens the chart too (WOKEPOET-933).
+    const league = panel.getByText('League', { exact: true })
+    if (await league.isVisible().catch(() => false)) await league.click()
   }
   await overlay.page.waitForTimeout(1000)
   await expect(panel.locator('[data-last-league]')).toHaveCount(0)

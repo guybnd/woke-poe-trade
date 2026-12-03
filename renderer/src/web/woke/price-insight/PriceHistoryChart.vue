@@ -3,12 +3,10 @@
     <div :class="$style.head">
       <w-segmented v-if="ranges.length > 1" :model-value="range" :options="options" @update:model-value="pick" />
       <span v-else class="w-dim text-xs">{{ RANGE_LABEL[range] }}</span>
-      <span v-if="fromNinja && range !== 'mine'" class="w-faint text-xs"
-        title="poe.ninja's price for this item with typical rolls. It doesn't know this search's rolls and filters, so it can sit far from the listings below.">poe.ninja, typical rolls</span>
       <span class="flex-1" />
-      <span v-if="change != null" class="text-xs w-num" :class="change >= 0 ? 'w-up' : 'w-down'">
-        {{ change >= 0 ? '+' : '' }}{{ Math.round(change * 100) }}%
-      </span>
+      <!-- woke: the one link to poe.ninja's page (WOKEPOET-933, Guy's pick A): its icon, no words. -->
+      <a v-if="ninjaUrl" :href="ninjaUrl" target="_blank" :class="$style.ninjaLink" data-ninja-link
+        title="Open this item on poe.ninja"><w-ninja-mark /><i class="fas fa-external-link-alt" /></a>
     </div>
     <svg v-if="geo" ref="svgEl" :viewBox="`0 0 ${W} ${H}`" :class="$style.chart" role="img"
       :aria-label="`Price history, ${RANGE_LABEL[range]}`">
@@ -36,10 +34,11 @@
 import { computed, inject, nextTick, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { WSegmented } from '../ui'
+import WNinjaMark from './NinjaMark.vue'
 import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
-import { chartGeometry, HistoryPoint, HistoryRange, pathPoints, placeLabels, RANGE_LABEL, seriesChange, timeX } from './history'
+import { chartGeometry, HistoryPoint, HistoryRange, openingRange, orderRanges, pathPoints, placeLabels, RANGE_LABEL, timeX } from './history'
 import { usePatchMarks } from '../shared/use-patch-marks'
 
 const props = defineProps<{
@@ -47,24 +46,30 @@ const props = defineProps<{
   series: (r: HistoryRange) => HistoryPoint[]
   divine: number | undefined
   loading: boolean
-  /** The week and league ranges are poe.ninja's prices, not this search's. */
-  fromNinja?: boolean
   /** Last league's price on the same league days (League range only). */
   lastLeague?: SameDayLine | null
+  /** The view to open on (by the league's age); the next longer one when it can't be drawn. */
+  openOn?: HistoryRange
+  /** poe.ninja's page for the item: the chart head's link. */
+  ninjaUrl?: string
 }>()
 const emit = defineEmits<{ (e: 'range', r: HistoryRange): void }>()
 
 const W = 400
 const H = 88
 
-const range = shallowRef<HistoryRange>(props.ranges[0] ?? 'mine')
-watch(() => props.ranges, (r) => {
-  if (r.length && !r.includes(range.value)) range.value = r[0]
-}, { immediate: true })
+// The view picked by hand on this check, else the one for the league's age
+// (or the next longer one that has points: 24h needs the app's own saved prices).
+const picked = shallowRef<HistoryRange | null>(null)
+const shownRanges = computed(() => orderRanges(props.ranges))
+const range = computed<HistoryRange>(() => {
+  if (picked.value && shownRanges.value.includes(picked.value)) return picked.value
+  return openingRange(props.openOn ?? shownRanges.value[0] ?? 'mine', shownRanges.value) ?? 'mine'
+})
 watch(range, (r) => emit('range', r), { immediate: true })
 
-const options = computed(() => props.ranges.map(r => ({ value: r, label: RANGE_LABEL[r] })))
-function pick (v: string) { range.value = v as HistoryRange }
+const options = computed(() => shownRanges.value.map(r => ({ value: r, label: RANGE_LABEL[r] })))
+function pick (v: string) { picked.value = v as HistoryRange }
 
 const points = computed(() => props.series(range.value))
 // Same day, last league (Guy's pick A, WOKEPOET-912): a faint dashed line,
@@ -76,7 +81,6 @@ const xTicks = computed(() => geo.value && lastLine.value && props.lastLeague ? 
 const lastTitle = computed(() => props.lastLeague ? `Grey dashed line: ${props.lastLeague.league} (last league) on the same league day, from poe.ninja. Today is day ${props.lastLeague.day} of this league.` : '')
 const geo = computed(() => chartGeometry(points.value, W, H, axisLeft.value, 16, lastPoints.value))
 
-const change = computed(() => seriesChange(points.value))
 // A thin line at each game patch inside the range; hover names it.
 const marks = usePatchMarks(() => geo.value ? [geo.value.plot.t0, geo.value.plot.t1] : null)
 // Labels: the version at the top right of its line, at the left of it when it
@@ -175,6 +179,8 @@ const emptyText = computed(() => {
 <style module>
 .box { display: flex; flex-direction: column; gap: 4px; padding: 6px 1rem 8px; border-top: 1px solid var(--w-line-soft); }
 .head { display: flex; align-items: center; gap: 6px; }
+.ninjaLink { display: inline-flex; align-items: center; gap: 4px; color: var(--w-faint); font-size: var(--w-fs-xs); }
+.ninjaLink:hover { color: var(--w-ninja); }
 .chart { display: block; width: 100%; height: auto; }
 .grid { stroke: var(--w-line-soft, var(--w-line)); stroke-width: 1; pointer-events: none; }
 .lab { fill: var(--w-faint); font-family: var(--w-num); font-size: var(--w-fs-xs); }

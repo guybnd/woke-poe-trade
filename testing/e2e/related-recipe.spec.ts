@@ -317,6 +317,30 @@ test('side window: a Foulborn unique lists its Foulborn kinds, priced, its own l
   await expect(kinds).toHaveCount(2)
 })
 
+test('side window: a unique with many Foulborn kinds shows the first 3, one line per mod, until "N more"', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/unique-headhunter.txt')
+  const side = overlay.page.locator('.w-pc-side')
+  await expect(side).toBeVisible({ timeout: 20_000 })
+  const head = side.locator('[data-related-head]', { hasText: 'Foulborn' })
+  await expect(head).toBeVisible()
+  if (await head.getAttribute('aria-expanded') === 'false') await head.click()
+  const kinds = side.locator('[data-foul-kind]')
+  await expect(kinds).toHaveCount(3)
+  const all = Number((await head.textContent())!.match(/Foulborn(\d+)/)![1])
+  expect(all).toBeGreaterThan(4)
+  // Folded: every mod line stays on one line (the full text is in the row's tooltip).
+  const line = kinds.first().locator('span span').first()
+  const box = (await line.boundingBox())!
+  expect(box.height).toBeLessThan(22)
+  const more = side.locator('[data-foul-more]')
+  await expect(more).toHaveText(`${all - 3} more`)
+  await overlay.snap('headhunter foulborn folded')
+  await more.click()
+  await expect(kinds).toHaveCount(all)
+  await expect(more).toHaveCount(0)
+})
+
 test('side window: a unique with versions lists each, priced, its own lit; a click checks that version', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/unique-impresence-fire.txt')

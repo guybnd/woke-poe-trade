@@ -98,6 +98,11 @@ export function funnelParts (f: Funnel): { used: string, left: string | null } {
   return { used, left: `${named.join(', ')}${more > 0 ? ` +${more} more` : ''}` }
 }
 
+/** The price check row's short count (WOKEPOET-933): "20 used", or "14 of 40 used" when some were left out. */
+export function funnelShort (f: Funnel): string {
+  return f.seen === f.used ? `${f.used} used` : `${f.used} of ${f.seen} used`
+}
+
 /** "Used 14 of 40 · 18 price-fixers, 8 stale left out". */
 export function funnelText (f: Funnel): string {
   const p = funnelParts(f)

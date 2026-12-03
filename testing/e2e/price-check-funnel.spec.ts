@@ -1,5 +1,5 @@
-// The listing funnel and price band under the price check's verdict
-// (WOKEPOET-902, 906), in PoE 1 and PoE 2, and the one thin-market "!" the
+// The listing funnel and price band on the price check's one verdict row
+// (WOKEPOET-902, 906, 933), in PoE 1 and PoE 2, and the one thin-market "!" the
 // price check and the Market share.
 import { readFileSync } from 'fs'
 import { test, expect } from './harness'
@@ -24,14 +24,19 @@ test('PoE 1: the verdict says how many listings it used, why the rest were left 
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
   const text = panel.getByTestId('price-funnel-text')
-  await expect(text).toHaveText('Used 7 of 10 · 2 stale, 1 price-fixer left out', SLOW)
-  // The hover names each reason and the asks it left out.
-  await expect(panel.getByTestId('price-funnel-left')).toHaveAttribute('title', /2 × seller offline and listing older than 3 days\n {4}.+\n1 × far under the rest, likely bait from a price fixer\n {4}2 c/)
-  // Under the price: the band bar, low · high, and the thin flag under 20 used listings.
+  await expect(text).toHaveText('7 of 10 used', SLOW)
+  // The hover says what was left out, then names each reason and the asks it left out.
+  await expect(text).toHaveAttribute('title', /^Used 7 of 10 · 2 stale, 1 price-fixer left out\n2 × seller offline and listing older than 3 days\n {4}.+\n1 × far under the rest, likely bait from a price fixer\n {4}2 c/)
+  // On the price's row: the band (low, bar, high), and the thin flag under 20 used listings.
   await expect(panel.getByTestId('price-band')).toBeVisible()
-  await expect(panel.getByTestId('price-band-text')).toContainText(' · ')
+  await expect(panel.getByTestId('price-band-low')).not.toBeEmpty()
+  await expect(panel.getByTestId('price-band-high')).not.toBeEmpty()
   await expect(panel.getByTestId('price-band-mark')).toBeVisible()
-  await expect(panel.getByTestId('price-few')).toHaveText('! 7 listings')
+  await expect(panel.getByTestId('price-few')).toHaveText('!7')
+  // One row: the listings sit beside poe.ninja's chip, not under the price.
+  const chip = (await panel.getByTestId('price-ninja-chip').boundingBox())!
+  const listings = (await panel.getByTestId('price-listings').boundingBox())!
+  expect(Math.abs((chip.y + chip.height / 2) - (listings.y + listings.height / 2))).toBeLessThan(6)
   await overlay.snap('poe1 listing funnel')
 })
 
@@ -46,8 +51,8 @@ test('PoE 1: every listing asking the same draws no band, but keeps the few-list
   await overlay.boot()
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
-  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 10', SLOW)
-  await expect(panel.getByTestId('price-few')).toHaveText('! 10 listings')
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('10 used', SLOW)
+  await expect(panel.getByTestId('price-few')).toHaveText('!10')
   await expect(panel.getByTestId('price-band')).toHaveCount(0)
 })
 
@@ -63,13 +68,10 @@ test('PoE 1: "Not worth listing" keeps the funnel line only: no band, no few-lis
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 10', SLOW)
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('10 used', SLOW)
   await expect(panel).toContainText('Not worth listing')
   await expect(panel.getByTestId('price-few')).toHaveCount(0)
   await expect(panel.getByTestId('price-band')).toHaveCount(0)
-  // One line's room, not the band's.
-  const room = await panel.locator('.w-pc-funnel-room').boundingBox()
-  expect(room!.height).toBeLessThan(25)
   await overlay.snap('poe1 not worth listing funnel')
 })
 
@@ -81,8 +83,8 @@ test('PoE 2: two listings draw no band, but keep the few-listings "!"', async ({
   const button = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel).toContainText('total maximum Life', SLOW)
   if (await button.isVisible()) await button.click()
-  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 2', SLOW)
-  await expect(panel.getByTestId('price-few')).toHaveText('! 2 listings')
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('2 used', SLOW)
+  await expect(panel.getByTestId('price-few')).toHaveText('!2')
   await expect(panel.getByTestId('price-band')).toHaveCount(0)
 })
 
@@ -101,12 +103,13 @@ test('PoE 2: the funnel and range read trade2 listings in exalts', async ({ over
   await expect(panel).toContainText('total maximum Life', SLOW)
   if (await button.isVisible()) await button.click()
   const text = panel.getByTestId('price-funnel-text')
-  await expect(text).toHaveText('Used 5 of 6 · 1 price-fixer left out', SLOW)
+  await expect(text).toHaveText('5 of 6 used', SLOW)
+  await expect(text).toHaveAttribute('title', /^Used 5 of 6 · 1 price-fixer left out/)
   const band = panel.getByTestId('price-band')
   await expect(band).toBeVisible()
-  await expect(panel.getByTestId('price-band-text')).toContainText(' · ')
-  await expect(panel.getByTestId('price-few')).toHaveText('! 5 listings')
-  await expect(panel.locator('[data-testid="price-band-text"] + img[alt="ex"]')).toBeVisible()
+  await expect(panel.getByTestId('price-band-low')).not.toBeEmpty()
+  await expect(panel.getByTestId('price-few')).toHaveText('!5')
+  await expect(panel.locator('[data-testid="price-band-coin"][alt="ex"]')).toBeVisible()
   await overlay.snap('poe2 listing funnel')
 })
 

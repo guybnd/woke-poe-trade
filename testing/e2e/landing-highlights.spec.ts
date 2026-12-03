@@ -1588,7 +1588,6 @@ test('answers: today\'s price against the same day last league', async ({ overla
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
   await panel.getByText('League', { exact: true }).click()
   await expect(panel.getByText(/day 9/).first()).toBeAttached({ timeout: 15_000 })
   await page.mouse.move(1900, 1060)

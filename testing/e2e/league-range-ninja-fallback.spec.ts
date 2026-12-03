@@ -63,7 +63,6 @@ function seedDaily (userData: string, prices: number[]) {
 
 async function openLeagueChart (panel: Locator) {
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
   await panel.getByText('League', { exact: true }).click()
 }
 
@@ -155,7 +154,6 @@ async function poe2Mageblood (overlay: any) { // eslint-disable-line @typescript
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
   await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
   const week = panel.locator('svg[aria-label="Price history, 7 days"]')
   await expect(week).toBeVisible({ timeout: 15_000 })
   return { panel, week, asked }
