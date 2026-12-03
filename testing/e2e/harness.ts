@@ -452,8 +452,6 @@ export class Overlay {
   }
 }
 
-export const PATCHES_LIVE_URL = 'https://raw.githubusercontent.com/guybnd/woke-poe-trade/master/renderer/public/data/league/patches.json'
-
 let baseline: Set<string> | undefined
 function layoutBaseline () {
   baseline ??= new Set((JSON.parse(fs.readFileSync(path.join(here, 'layout-baseline.json'), 'utf-8')) as string[]).map(normalizeGateKey))
@@ -471,9 +469,6 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp }>({
   }, { scope: 'worker' }],
 
   overlay: async ({ page, fakeApp }, use, testInfo) => {
-    // The charts' patch list from GitHub: none, so the shipped list is used
-    // (a spec routes it again to test the download).
-    await page.route(PATCHES_LIVE_URL, async (route) => await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
     await page.route('**/__fake/screen.png*', async (route) => {
       const file = fakeApp.game.screenFile
       if (!file) return await route.fulfill({ status: 404 })

@@ -1,14 +1,16 @@
 // Thin marks on the price charts at each game patch. The times come from the
 // seed list (public/data/league/patches.json, read by hand from GGG's patch
-// notes posts). The app ships that file and also reads master's copy from
-// GitHub every few hours, so a patch added there shows without a release;
-// a version Client.txt shows that the list doesn't know gets a mark at the
-// time this PC first saw it, labelled "seen <version>" (it can be days late:
-// only when the game was first started on that version). Loaded on demand by
-// the charts, so the list stays out of startup JS.
+// notes posts). That file is one of the live data's shared files
+// (main/src/woke/live-data.ts, in PoE 2 too), so a patch added there with a
+// data version bump shows without a release; a version Client.txt shows that
+// the list doesn't know gets a mark at the time this PC first saw it,
+// labelled "seen <version>" (it can be days late: only when the game was
+// first started on that version). Loaded on demand by the charts, so the list
+// stays out of startup JS.
 import { shallowRef } from 'vue'
 import PATCHES from '../../../../public/data/league/patches.json'
 import type { Game } from '../game-profile'
+import { dataFileUrl, onSharedDataChange } from '../app/live-data'
 import { fitsGame, readSeen } from './game-version'
 import type { SeenVersion } from './game-version'
 
@@ -30,6 +32,9 @@ export type PatchFile = Partial<Record<Game, SeedPatch[]>>
 
 const GAMES: Game[] = ['poe1', 'poe2']
 const VERSION = /^\d{1,2}\.\d{1,3}(\.\d{1,3}[a-z]?)?$/i
+// A UTC or offset ISO time: Date.parse would take one without a zone as this
+// PC's local time, and odd strings ("3") as a time at all.
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/
 
 // A patch file's entries that can be used: a version of that game (a PoE 1
 // 3.x never under poe2, and the other way), a real time, a short title.
@@ -44,7 +49,7 @@ export function readPatchFile (value: unknown): PatchFile | null {
       if (!p || typeof p !== 'object') return []
       const { v, at, title } = p as Record<string, unknown>
       if (typeof v !== 'string' || !VERSION.test(v) || !fitsGame(v, game)) return []
-      if (typeof at !== 'string' || at.length > 40 || !Number.isFinite(Date.parse(at))) return []
+      if (typeof at !== 'string' || !ISO_TIME.test(at) || !Number.isFinite(Date.parse(at))) return []
       return [{ v, at, ...(typeof title === 'string' && title.length <= 120 ? { title } : {}) }]
     })
   }
@@ -53,86 +58,48 @@ export function readPatchFile (value: unknown): PatchFile | null {
 
 const BUNDLED = readPatchFile(PATCHES) ?? {}
 
-// The shipped list and the downloaded one: every version in either, the
-// download's time and title where both have it (a fixed time wins). An app
-// update with a newer list than the last download keeps its extra patches.
-export function mergeLists (bundled: SeedPatch[], live: SeedPatch[] | undefined): SeedPatch[] {
-  const byV = new Map<string, SeedPatch>()
-  for (const p of bundled) byV.set(p.v.toLowerCase(), p)
-  for (const p of live ?? []) byV.set(p.v.toLowerCase(), p)
-  return [...byV.values()]
+// The shipped list, or the downloaded one for a game it has. A download is
+// never older than the app's own data (main drops it once an update brings
+// newer), so it replaces the list whole: a wrong entry taken out of the file
+// goes from every chart too.
+export function pickList (bundled: SeedPatch[], live: SeedPatch[] | undefined): SeedPatch[] {
+  return live ?? bundled
 }
 
-// master's copy of the file, as players' apps read it.
-export const LIVE_URL = 'https://raw.githubusercontent.com/guybnd/woke-poe-trade/master/renderer/public/data/league/patches.json'
-const LIVE_KEY = 'woke.patchesLive'
-export const LIVE_EVERY_MS = 3 * 3600e3
-const LIVE_TIMEOUT_MS = 15_000
-
-function storedLive (): { at: number, file: PatchFile } | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(LIVE_KEY) ?? 'null') as { at?: unknown, file?: unknown } | null
-    const file = readPatchFile(saved?.file)
-    return file && typeof saved?.at === 'number' ? { at: saved.at, file } : null
-  } catch {
-    return null
-  }
-}
-
-let live: { at: number, file: PatchFile } | null | undefined
-// Moves when a download brings a new list: the charts draw again.
+let live: PatchFile | null = null
+// Moves when the downloaded list changes: the charts draw again.
 export const listRev = shallowRef(0)
 
-function liveFile (): PatchFile | null {
-  if (live === undefined) live = storedLive()
-  return live?.file ?? null
-}
-
 export function seedList (game: Game): SeedPatch[] {
-  return mergeLists(BUNDLED[game] ?? [], liveFile()?.[game])
+  return pickList(BUNDLED[game] ?? [], live?.[game])
 }
 
-type Fetcher = (url: string, init: { signal: AbortSignal, cache: RequestCache }) => Promise<{ ok: boolean, json: () => Promise<unknown> }>
-
-let lastTry = 0
-
-// Reads master's list when the saved one is older than LIVE_EVERY_MS. A
-// failed or unusable answer keeps what was there (the saved download, or the
-// shipped list), and the next try waits as long.
-export async function refreshLivePatches (fetcher: Fetcher = fetch, now = Date.now()): Promise<boolean> {
-  liveFile()
-  if ((live && now - live.at < LIVE_EVERY_MS) || now - lastTry < LIVE_EVERY_MS) return false
-  lastTry = now
-  try {
-    const res = await fetcher(LIVE_URL, { signal: AbortSignal.timeout(LIVE_TIMEOUT_MS), cache: 'no-store' })
-    if (!res.ok) return false
-    const file = readPatchFile(await res.json())
-    if (!file) return false
-    const changed = JSON.stringify(file) !== JSON.stringify(live?.file ?? null)
-    live = { at: now, file }
-    try { localStorage.setItem(LIVE_KEY, JSON.stringify(live)) } catch {}
-    if (changed) listRev.value++
-    return changed
-  } catch {
-    return false
-  }
+type Loader = () => Promise<unknown>
+const readFile: Loader = async () => {
+  const res = await fetch(dataFileUrl('league/patches.json'))
+  if (!res.ok) throw new Error(`patches.json: ${res.status}`)
+  return await res.json()
 }
 
-let started = false
+let reading = 0
 
-// From the first chart that draws marks: now, then every LIVE_EVERY_MS.
-export function startLivePatches () {
-  if (started) return
-  started = true
-  refreshLivePatches().catch(() => {})
-  setInterval(() => { refreshLivePatches().catch(() => {}) }, LIVE_EVERY_MS)
+// The file the live data has in use (the download, or the app's own). An
+// unusable one leaves the shipped list.
+export async function readLivePatches (load: Loader = readFile): Promise<boolean> {
+  const mine = ++reading
+  let file: PatchFile | null = null
+  try { file = readPatchFile(await load()) } catch {}
+  if (mine !== reading) return false
+  const changed = JSON.stringify(file) !== JSON.stringify(live)
+  live = file
+  if (changed) listRev.value++
+  return changed
 }
 
-// Tests: forget the download and the last try.
-export function resetLivePatches () {
-  live = undefined
-  lastTry = 0
-}
+// On load, and each time the live data brings other files (whenever the
+// first chart was opened).
+readLivePatches().catch(() => {})
+onSharedDataChange(() => { readLivePatches().catch(() => {}) })
 
 export function mergePatchMarks (seed: SeedPatch[], seen: SeenVersion[]): PatchMark[] {
   const out: PatchMark[] = []

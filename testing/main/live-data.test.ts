@@ -4,7 +4,7 @@ import { createHash } from 'crypto'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { cachedLiveData, checkLiveData, liveDataRoot } from '../../main/src/woke/live-data'
+import { BOTH_GAMES_DIR, BOTH_GAMES_FILES, SHARED_FILES, cachedLiveData, checkLiveData, liveDataRoot } from '../../main/src/woke/live-data'
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex')
 const ITEMS = '{"name":"New"}\n'
@@ -166,5 +166,67 @@ describe('tooltips and the passive tree', () => {
     await checkLiveData({ language: 'en', bundled: 3 }, site().fetcher)
     await expect(checkLiveData({ language: 'en', bundled: 3 }, sharedSite({ version: 6, tree: 'tampered' }).fetcher)).rejects.toThrow('hash')
     expect(await cachedLiveData({ language: 'en', bundled: 3 })).toBe(5)
+  })
+})
+
+// PoE 2 runs on its own item data (WOKEPOET-731): it takes only the files both
+// games use (the patch list), never PoE 1's items, stats or league files.
+describe('PoE 2: only the files both games use', () => {
+  const PATCHES = '{"poe1":[],"poe2":[{"v":"0.5.8","at":"2026-12-04T18:00:00Z"}]}'
+  const VAULTS = '{"vaults":[]}'
+  function bothSite (over: { version?: number, patches?: string } = {}) {
+    const manifest = {
+      format: 1,
+      version: over.version ?? 5,
+      files: { en: { items: sha(ITEMS), stats: sha(STATS) } },
+      shared: { 'league/patches.json': sha(PATCHES), 'league/vaults.json': sha(VAULTS), 'tips/uniques.json': sha('{}') }
+    }
+    const asked: string[] = []
+    const fetcher = async (url: string) => {
+      asked.push(url)
+      const body = url.endsWith('data-version.json') ? JSON.stringify(manifest)
+        : url.endsWith('patches.json') ? (over.patches ?? PATCHES)
+          : url.endsWith('vaults.json') ? VAULTS
+            : url.endsWith('items.ndjson') ? ITEMS : url.endsWith('stats.ndjson') ? STATS : '{}'
+      return { ok: true, status: 200, text: async () => body }
+    }
+    return { fetcher, asked }
+  }
+  const both = (name: string) => fs.readFileSync(path.join(liveDataRoot(), BOTH_GAMES_DIR, name), 'utf8')
+
+  it('the patch list is shared, and the only file PoE 2 takes', () => {
+    expect(SHARED_FILES).toContain('league/patches.json')
+    expect(BOTH_GAMES_FILES).toEqual(['league/patches.json'])
+  })
+
+  it('downloads the patch list alone into its own folder, and later runs find it', async () => {
+    const { fetcher, asked } = bothSite()
+    expect(await checkLiveData({ language: 'en', bundled: 3, game: 'poe2' }, fetcher)).toBe(5)
+    expect(both('league/patches.json')).toBe(PATCHES)
+    expect(JSON.parse(both('shared.json'))).toEqual(['league/patches.json'])
+    expect(asked.filter(u => !u.endsWith('data-version.json')).map(u => u.split('/data/')[1])).toEqual(['league/patches.json'])
+    // PoE 1's own download is untouched: no items, stats, vaults.
+    expect(fs.readdirSync(liveDataRoot())).toEqual([BOTH_GAMES_DIR])
+    expect(await cachedLiveData({ language: 'en', bundled: 3, game: 'poe2' })).toBe(5)
+    expect(await cachedLiveData({ language: 'en', bundled: 3 })).toBeNull()
+  })
+
+  it('a PoE 1 app takes the patch list with its other shared files', async () => {
+    expect(await checkLiveData({ language: 'en', bundled: 3 }, bothSite().fetcher)).toBe(5)
+    expect(JSON.parse(onDisk('shared.json')).sort()).toEqual(['league/patches.json', 'league/vaults.json', 'tips/uniques.json'])
+  })
+
+  it('nothing when the app\'s list is the same; a tampered list is refused', async () => {
+    const same = bothSite()
+    expect(await checkLiveData({ language: 'en', bundled: 3, game: 'poe2', bundledShared: { 'league/patches.json': sha(PATCHES) } }, same.fetcher)).toBe(5)
+    expect(JSON.parse(both('shared.json'))).toEqual([])
+    await expect(checkLiveData({ language: 'en', bundled: 3, game: 'poe2' }, bothSite({ version: 6, patches: 'tampered' }).fetcher)).rejects.toThrow('hash')
+    expect(await cachedLiveData({ language: 'en', bundled: 3, game: 'poe2' })).toBe(5)
+  })
+
+  it('an app update with data as new drops the download', async () => {
+    await checkLiveData({ language: 'en', bundled: 3, game: 'poe2' }, bothSite().fetcher)
+    expect(await cachedLiveData({ language: 'en', bundled: 5, game: 'poe2' })).toBeNull()
+    expect(fs.existsSync(path.join(liveDataRoot(), BOTH_GAMES_DIR))).toBe(false)
   })
 })

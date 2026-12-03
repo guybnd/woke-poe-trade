@@ -14,7 +14,7 @@ let loading = false
 export function usePatchMarks (span: () => [number, number] | null): ComputedRef<PatchMark[]> {
   if (!mod.value && !loading) {
     loading = true
-    import('./patch-marks').then(m => { mod.value = m; m.startLivePatches() }).catch(() => { loading = false })
+    import('./patch-marks').then(m => { mod.value = m }).catch(() => { loading = false })
   }
   return computed(() => {
     const s = span()

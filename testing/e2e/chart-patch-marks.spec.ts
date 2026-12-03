@@ -2,7 +2,7 @@
 // and the price check's Price history. A version
 // Client.txt shows that the shipped list doesn't know is marked "seen <version>"
 // at the game start that first ran it.
-import { test, expect, PATCHES_LIVE_URL } from './harness'
+import { test, expect } from './harness'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 
 // "2026/12/01 02:40:10" in local time, as the game writes it.
@@ -170,13 +170,15 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(overlay.errors).toEqual([])
   })
 }
-// The patch list from GitHub master (renderer/public/data/league/patches.json):
-// a patch added there shows on the charts without a release, in its own game
-// only, even one listed under the wrong game by mistake.
+// The patch list file the live data has in use (data/league/patches.json, or
+// its download under /live-data/ in the app): a patch only that file has
+// shows on the charts, in its own game only, even one listed under the wrong
+// game by mistake. The download itself is covered by testing/main/live-data
+// and renderer live-data-games tests: the fake host's page isn't Electron.
 async function routeLivePatches (overlay: { page: import('@playwright/test').Page }) {
   const at = new Date(Date.now() - 2 * 86400_000).toISOString()
   const asked: string[] = []
-  await overlay.page.route(PATCHES_LIVE_URL, async (route) => {
+  await overlay.page.route('**/data/league/patches.json', async (route) => {
     asked.push(route.request().url())
     await route.fulfill({
       contentType: 'application/json',

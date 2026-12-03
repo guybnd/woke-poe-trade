@@ -17,7 +17,11 @@ export function checkDelay (leagueStartedAt: number | null, now = Date.now()): n
 }
 
 // Tooltips and the tree, when a download has newer ones than the app's own.
+// `language` is the download's folder: a language, or BOTH_GAMES_DIR in PoE 2.
 let sharedInUse: { language: string, version: number, files: Set<string> } | null = null
+// PoE 2 takes only the files both games use (main's BOTH_GAMES_FILES), from
+// a folder of its own: never PoE 1's items, stats or league files.
+const BOTH_GAMES_DIR = 'all-games'
 const changeListeners = new Set<() => void>()
 
 // Where to read a file of public/data from: the download, or the app's own.
@@ -69,7 +73,16 @@ async function sharedList (language: string): Promise<string[]> {
   }
 }
 
+async function applyBothGames (version: number) {
+  const mine = ++latestRequest
+  const shared = await sharedList(BOTH_GAMES_DIR)
+  if (mine !== latestRequest) return
+  inUse = { language: BOTH_GAMES_DIR, version }
+  setShared({ language: BOTH_GAMES_DIR, version, files: new Set(shared) })
+}
+
 async function apply (language: string, version: number) {
+  if (isPoe2Data()) { await applyBothGames(version); return }
   const mine = ++latestRequest
   const get = async (name: string) => {
     const res = await fetch(`/live-data/${language}/${name}.ndjson`)
@@ -86,27 +99,29 @@ async function apply (language: string, version: number) {
 // Data downloaded on an earlier run. Before anything needs it, at startup and
 // after a language change (which goes back to the bundled data).
 export async function useDownloadedData (language: string) {
-  // PoE 2's data ships with the app only for now (WOKEPOET-731).
-  if (!MainProcess.isElectron || isPoe2Data()) return
+  if (!MainProcess.isElectron) return
   inUse = null
   setShared(null)
   latestRequest++
   try {
-    // Short: the overlay waits for this at startup.
-    const version = await hostRequest('live-data-cached', { language, bundled: await bundledVersion() }, 3000)
+    // Short: the overlay waits for this at startup. PoE 2's item data ships
+    // with the app only (WOKEPOET-731): it takes the both-games files alone.
+    const version = await hostRequest('live-data-cached', { language, bundled: await bundledVersion(), ...gameArg() }, 3000)
     if (version != null) await apply(language, version)
   } catch (e) {
     console.warn('[live data] Staying on the bundled data', e)
   }
 }
 
+const gameArg = () => isPoe2Data() ? { game: 'poe2' } : {}
+
 async function check (getLanguage: () => string) {
   const language = getLanguage()
   try {
     const bundled = await bundledManifest()
-    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {} }, 120_000)
+    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {}, ...gameArg() }, 120_000)
     if (version == null || language !== getLanguage()) return
-    if (inUse?.language === language && inUse.version === version) return
+    if (inUse?.language === (isPoe2Data() ? BOTH_GAMES_DIR : language) && inUse.version === version) return
     await apply(language, version)
     console.info(`[live data] Item data is now version ${version}`)
   } catch (e) {
@@ -130,7 +145,7 @@ function leagueStart (): number | null {
 
 // Every 6 hours, or every 30 minutes in the picked league's first two weeks.
 export function startLiveDataChecks (getLanguage: () => string, leagueStartedAt: () => number | null = () => null) {
-  if (!MainProcess.isElectron || isPoe2Data()) return
+  if (!MainProcess.isElectron) return
   currentLanguage = getLanguage
   startedAtOf = leagueStartedAt
   tick = () => {

@@ -13,7 +13,11 @@ const FILES = ['items', 'stats'] as const
 // Data every language shares: item tooltips and the passive tree. Only these
 // names are ever fetched, and only when they differ from the app's own copy.
 export const SHARED_FILES = ['tips/bases.json', 'tips/base-extras.json', 'tips/drops.json', 'tips/gems.json', 'tips/items.json', 'tips/uniques.json', 'tips/unique-extras.json', 'tips/vestigial.json',
-  'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'league/viscera.json', 'mod-tiers.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json']
+  'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'league/viscera.json', 'mod-tiers.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json']
+// Of those, the ones that apply to PoE 2 too. A PoE 2 app downloads only
+// these (no items, stats or PoE 1 league files), into a folder of their own.
+export const BOTH_GAMES_FILES = ['league/patches.json']
+export const BOTH_GAMES_DIR = 'all-games'
 const MAX_FILE_BYTES = 32 * 1024 * 1024
 // A stalled download must not hold up every later check.
 const DOWNLOAD_TIMEOUT_MS = 90_000
@@ -30,15 +34,17 @@ interface Manifest {
 
 export interface CheckArgs {
   language: unknown
+  // 'poe2': only BOTH_GAMES_FILES, for an app on PoE 2's data.
+  game?: unknown
   bundled: number
   // The app's own hashes of SHARED_FILES, from its data-version.json.
   bundledShared?: unknown
 }
 
-function sharedHashes (value: unknown): Record<string, string> {
+function sharedHashes (value: unknown, names: readonly string[] = SHARED_FILES): Record<string, string> {
   const out: Record<string, string> = {}
   if (value && typeof value === 'object') {
-    for (const name of SHARED_FILES) {
+    for (const name of names) {
       const hash = (value as Record<string, unknown>)[name]
       if (typeof hash === 'string') out[name] = hash
     }
@@ -77,8 +83,8 @@ async function getText (fetcher: Fetcher, url: string): Promise<string> {
 
 // The version to use for this language, if it's newer than the app's own data.
 // An app update can bring newer data than the download, which then just goes.
-export async function cachedLiveData (args: { language: unknown, bundled: number }): Promise<number | null> {
-  const lang = language(args.language)
+export async function cachedLiveData (args: { language: unknown, bundled: number, game?: unknown }): Promise<number | null> {
+  const lang = args.game === 'poe2' ? BOTH_GAMES_DIR : language(args.language)
   const version = await cachedVersion(lang)
   if (version == null) return null
   if (version > args.bundled) return version
@@ -166,12 +172,46 @@ async function download (lang: string, bundled: number, bundledShared: Record<st
   return manifest.version
 }
 
+// PoE 2: the same version file and hashes, but only the files both games use.
+async function downloadBothGames (bundled: number, bundledShared: Record<string, string>, fetcher: Fetcher): Promise<number | null> {
+  const manifest = JSON.parse(await getText(fetcher, `${RAW}/data-version.json`)) as Manifest | null
+  if (manifest == null || !Number.isInteger(manifest.format) || !Number.isInteger(manifest.version)) throw new Error('The version file is not usable')
+  const have = Math.max(bundled, await cachedVersion(BOTH_GAMES_DIR) ?? 0)
+  if (manifest.format !== FORMAT || !(manifest.version > have)) {
+    return await cachedLiveData({ language: null, bundled, game: 'poe2' })
+  }
+  const root = liveDataRoot()
+  const target = path.join(root, BOTH_GAMES_DIR)
+  const shared = sharedHashes(manifest.shared, BOTH_GAMES_FILES)
+  const sharedTexts = await Promise.all(Object.entries(shared)
+    .filter(([name, hash]) => bundledShared[name] !== hash)
+    .map(async ([name, hash]) => {
+      const text = await readIfHash(path.join(target, name), hash) ?? await getText(fetcher, `${RAW}/${name}`)
+      if (hashOf(text) !== hash) throw new Error(`${name} doesn't match its hash`)
+      return [name, text] as const
+    }))
+  const fresh = path.join(root, `${BOTH_GAMES_DIR}.new`)
+  await fs.rm(fresh, { recursive: true, force: true })
+  await fs.mkdir(fresh, { recursive: true })
+  for (const [name, text] of sharedTexts) {
+    await fs.mkdir(path.dirname(path.join(fresh, name)), { recursive: true })
+    await fs.writeFile(path.join(fresh, name), text)
+  }
+  await fs.writeFile(path.join(fresh, 'shared.json'), JSON.stringify(sharedTexts.map(([name]) => name)))
+  await fs.writeFile(path.join(fresh, 'version.json'), JSON.stringify({ version: manifest.version }))
+  await moveIntoPlace(fresh, target)
+  return manifest.version
+}
+
 // Returns the version to use, newly downloaded or not, or null for the bundled data.
 export function checkLiveData (args: CheckArgs, fetcher: Fetcher): Promise<number | null> {
-  const lang = language(args.language)
+  const poe2 = args.game === 'poe2'
+  const lang = poe2 ? BOTH_GAMES_DIR : language(args.language)
   let running = checking.get(lang)
   if (!running) {
-    running = download(lang, args.bundled, sharedHashes(args.bundledShared), fetcher).finally(() => { checking.delete(lang) })
+    running = (poe2
+      ? downloadBothGames(args.bundled, sharedHashes(args.bundledShared, BOTH_GAMES_FILES), fetcher)
+      : download(lang, args.bundled, sharedHashes(args.bundledShared), fetcher)).finally(() => { checking.delete(lang) })
     checking.set(lang, running)
   }
   return running
