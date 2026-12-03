@@ -15,6 +15,7 @@ import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText } from './harn
 import { Clip, around } from './clip'
 import type { Rect } from './clip'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
+import { openEditor } from './loot-filter-kit'
 import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, lastLeave, localIcons } from './profit-showcase'
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/public/shots')
@@ -1345,6 +1346,194 @@ test('profit: every map timed, with stash reads between', async ({ overlay, fake
   } finally { fakeApp.site.reply = null }
 })
 
+// ---- Showcase (website refresh, WOKEPOET-924) ----
+// Every shot shows the item it is about (Guy, 2026-12-03): the price check's
+// own heading names it, or its label sits on the ground beside the card.
+
+const ownFilter = (folder: string) => ({ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } })
+const STUDDED = 'Item Class: Belts\nRarity: Unique\nStudded Belt\n--------\nItem Level: 83\n--------\nUnidentified\n'
+
+// The card's own label for the item, drawn on the ground where the backdrop's
+// label was, as the filter would show it there.
+async function labelOnGround (overlay: Overlay, at: Rect) {
+  await overlay.page.evaluate(({ x, y, width, height }) => {
+    const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
+    if (!src) throw new Error('no card label')
+    const copy = src.cloneNode(true) as HTMLElement
+    const holder = document.createElement('div')
+    Object.assign(holder.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, display: 'grid', placeItems: 'center', background: '#000', pointerEvents: 'none', zIndex: '0' })
+    copy.style.transform = `scale(${height / Math.max(1, src.getBoundingClientRect().height) * 0.8})`
+    holder.append(copy)
+    document.body.prepend(holder)
+  }, at)
+}
+
+test('filter: Alt+F on an unidentified unique, every unique it can be', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    await liveNinja(overlay.page)
+    await overlay.boot({ widgets: [ownFilter(folder)] })
+    await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
+    await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+    await overlay.copyItem(STUDDED, 'Alt + F')
+    const card = overlay.page.locator('[data-currency-card="Studded Belt"]')
+    await expect(card).toBeVisible({ timeout: 15_000 })
+    await expect(card).toContainText('Ryslatha')
+    await labelOnGround(overlay, { x: 150, y: 448, width: 385, height: 88 })
+    await overlay.page.mouse.move(340, 492)
+    await saveAround(overlay, 'hl-filter-altf', [overlay.page.locator('[data-w-panel]').filter({ has: card }), overlay.page.locator('body > div').first()], 1240)
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+async function ownEditor (overlay: Overlay, fakeApp: FakeApp, folder: string) {
+  await liveNinja(overlay.page)
+  await overlay.boot({ widgets: [ownFilter(folder)] })
+  await backdrop(overlay, 'frames/hideout.jpg')
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await expect(page.locator('[data-loot-strictness]')).toBeVisible({ timeout: 15_000 })
+  return page.locator('[data-w-panel]').filter({ has: page.locator('[data-loot-strictness]') }).first()
+}
+
+test('filter: the Loot tab, one Strictness for every drop', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    const win = await ownEditor(overlay, fakeApp, folder)
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-filter-loot', [win], 1280)
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('filter: currency by today\'s price', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    const win = await ownEditor(overlay, fakeApp, folder)
+    await overlay.page.locator('[data-loot-class="currency"]').click()
+    await expect(win.getByText('Orbs', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-filter-currency', [win], 1280)
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('filter: the Gear page, bases ranked by slot', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    const win = await ownEditor(overlay, fakeApp, folder)
+    await overlay.page.getByRole('tab', { name: /^Gear/ }).click()
+    await overlay.page.waitForTimeout(1500)
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-filter-gear', [win], 1280)
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('price check: poe.ninja\'s price first, on a card', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/currency-divine.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('instant-ninja-price')).toBeVisible({ timeout: 15_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-pc-instant', [card], 1120)
+})
+
+test('price check: point at a listing\'s time to see who sells it', async ({ overlay }) => {
+  await richListings(overlay.page, n => n % 3 === 1 ? 'StashFlipper' : `seller${n}`)
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/rare-body-armour-es.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(panel.locator('tbody')).toContainText('1268', { timeout: 15_000 })
+  await panel.locator('[data-seller-hover]').nth(1).hover()
+  await expect(panel.locator('.w-pc-seller-over').first()).toBeVisible()
+  await saveAround(overlay, 'hl-pc-seller', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')], 1240)
+})
+
+test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/gem-haste-vaal.txt')
+  const panel = overlay.widget('price-check')
+  const chip = panel.locator('[data-vaal-chip]')
+  await expect(chip).toBeVisible({ timeout: 15_000 })
+  await chip.hover()
+  const vaal = overlay.page.locator('[data-vaal-card]')
+  await expect(vaal).toBeVisible()
+  await saveAround(overlay, 'hl-ans-vaal', [panel, vaal], 1240)
+})
+
+test('answers: a div card stack against what it turns into', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/card-the-doctor.txt')
+  const side = overlay.page.locator('.w-pc-side')
+  await expect(side).toBeVisible({ timeout: 20_000 })
+  await expect(side).toContainText('The Doctor')
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-ans-divstack', [overlay.page.getByTestId('instant-ninja-card'), side], 1120)
+})
+
+test('answers: a captured beast\'s Blood Altar recipes', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/beast-craicic-vassal.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('beast-altar')).toContainText('2 recipes', { timeout: 15_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-ans-beast', [card], 1120)
+})
+
+test('answers: today\'s price against the same day last league', async ({ overlay, fakeApp }) => {
+  const DAY = 24 * 3600e3
+  const STARTED = Date.now() - 8.5 * DAY
+  const prices = [6000, 8000, 10500, 11800, 12500, 12000, 11000, 10000]
+  prices.forEach((chaos, i) => {
+    const ts = STARTED + i * DAY + 3 * 3600e3
+    const date = new Date(ts).toISOString().slice(0, 10)
+    const dir = path.join(fakeApp.opts.userData, 'woke-market', 'Covens', 'daily')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, `${date}.json`), JSON.stringify([{ league: 'Covens', date, type: 'UniqueAccessory', name: 'Headhunter', variant: 'Leather Belt', chaos, divine: 180, ts }]))
+  })
+  const page = overlay.page
+  await page.route('**/proxy/www.pathofexile.com/api/leagues**', route => route.fulfill({ json: [{ id: 'Standard', realm: 'pc', rules: [], startAt: '2013-01-23T21:00:00Z' }, { id: 'Covens', realm: 'pc', rules: [], startAt: new Date(STARTED).toISOString() }] }))
+  const dense = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'))
+  dense.itemOverviews.find((o: { type: string }) => o.type === 'UniqueAccessory').lines.push({ name: 'Headhunter', variant: 'Leather Belt', chaos: 9000, graph: [12, 15, 10, 8, 5, 3, 0] })
+  await page.route('**/proxy/poe.ninja/poe1/api/economy/current/dense/overviews**', route => route.fulfill({ json: dense }))
+  const history = JSON.parse(fixtureText('ninja-history/allflame-headhunter-leather-belt.json'))
+  await page.route('**/proxy/poe.ninja/*/api/economy/**/details**', route => route.fulfill({ json: history }))
+  await overlay.boot({ patch: (c: { leagueId?: string }) => { c.leagueId = 'Covens' } })
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/unique-headhunter.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
+  await panel.getByTitle('Show more detail and what drives the price').click()
+  await panel.getByTitle(/Show price history/).click()
+  await panel.getByText('League', { exact: true }).click()
+  await expect(panel.getByText(/day 9/).first()).toBeAttached({ timeout: 15_000 })
+  await page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-ans-league', [panel], 1240)
+})
+
+test('net worth: total, per hour, what changed and where it is', async ({ overlay, fakeApp }) => {
+  try {
+    const { site, panel } = await profitSetup(overlay, fakeApp)
+    await secondRead(overlay, site, panel)
+    await panel.getByRole('tab', { name: 'Holdings' }).click()
+    await expect(panel.getByRole('button', { name: 'Refresh' })).toBeEnabled({ timeout: 20_000 })
+    await overlay.page.waitForTimeout(1000)
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()], 1280)
+  } finally { fakeApp.site.reply = null }
+})
+
 // ---- Clips: the same setups, recorded while the overlay is used ----
 //
 //   WOKE_LANDING_CLIPS=1 npx playwright test landing-highlights -g "clip:"
@@ -1363,7 +1552,7 @@ const RES: Array<[string, string, number, number]> = [['of Tzteosh', 'S1', 46, 4
 const COLD: Array<[string, string, number, number]> = [['of Ephij', 'S1', 46, 48], ['of the Polar Bear', 'S2', 42, 45], ['of the Ice', 'S3', 36, 41], ['of the Tundra', 'S4', 30, 35]]
 const CHAOS: Array<[string, string, number, number]> = [['of Bameth', 'S1', 31, 35], ['of Exile', 'S2', 26, 30], ['of Expulsion', 'S3', 21, 25]]
 
-async function richListings (page: Page) {
+async function richListings (page: Page, seller = (n: number) => `sellerr${n}`) {
   await page.route('**/api/trade/search/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: LIMITS,
@@ -1400,7 +1589,7 @@ async function richListings (page: Page) {
             indexed: new Date(Date.now() - n * 7 * 60_000).toISOString(),
             fee: 1,
             price: { amount, currency: 'chaos' },
-            account: { name: `seller${id}`, lastCharacterName: `char${id}` }
+            account: { name: seller(n), lastCharacterName: `char${id}` }
           }
         }
       })
