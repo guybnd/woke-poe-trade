@@ -353,6 +353,12 @@
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
   ],
+  "market-map.spec.ts": [
+   "main/src/woke/market-store.ts",
+   "renderer/src/web/background/poe2/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "mechanics-poe2.spec.ts": [
    "renderer/src/web/woke/mechanics/",
    "renderer/src/web/woke/search/"

@@ -16,19 +16,20 @@
       </template>
     </DockItem>
     <WPanel ref="panel" :title="config.wmTitle || 'Market'" icon="divine" :updated="latest?.ts ?? null" :fresh-min="40" :stale-min="180"
-      :width="prices ? '46rem' : '30rem'" :size-key="prices ? 'prices' : 'main'" :max-height="prices ? '80vh' : undefined" :scroll="!prices" :fill="prices">
+      :width="wide ? '46rem' : '30rem'" :size-key="wide ? 'prices' : 'main'" :max-height="wide ? '80vh' : undefined" :scroll="!wide" :fill="wide">
       <template v-if="collector.lastError.value" #banner>
         <WBanner>Could not save the latest prices ({{ collector.lastError.value }}). This shows the last saved prices and tries again at the next refresh.</WBanner>
       </template>
       <template #tabs>
         <WTabs v-model="config.view" :options="[
           { value: 'prices', label: GOTO_TARGETS['woke-market-tracker'].prices },
+          { value: 'map', label: GOTO_TARGETS['woke-market-tracker'].map },
           { value: 'movers', label: 'Movers' },
           { value: 'watchlist', label: 'Watchlist', count: state.watchlist.length }
         ]" />
       </template>
 
-      <template v-if="!prices" #toolbar>
+      <template v-if="!wide" #toolbar>
         <div :class="$style.searchRow"><WField v-model="query" icon="fas fa-search" placeholder="Search every price" class="w-full" /></div>
         <template v-if="config.view === 'movers' || searching">
           <WSegmented v-model="config.period" :options="[
@@ -42,7 +43,7 @@
         </template>
       </template>
 
-      <template v-if="!prices && ((searching && latest) || !latest || (config.view === 'movers' && !searching && divMove != null))" #meta>
+      <template v-if="!wide && ((searching && latest) || !latest || (config.view === 'movers' && !searching && divMove != null))" #meta>
         <template v-if="searching && latest">
           <span>{{ searchCount }} {{ searchCount === 1 ? 'price' : 'prices' }} for "{{ query.trim() }}"<template v-if="searchGroups.length >= PRICE_GROUP_LIMIT">, first {{ PRICE_GROUP_LIMIT }} items only</template></span>
           <WInfo text="Category and the Settings filters don't apply to a search." />
@@ -56,6 +57,7 @@
       </template>
 
       <MarketPrices v-if="prices" :config="config" :open="config.wmWants === 'show'" />
+      <MarketMap v-else-if="config.view === 'map'" :config="config" :open="config.wmWants === 'show'" />
       <template v-else-if="searching">
         <WSkeleton v-if="!latest && league" :rows="8" />
         <WNoMatch v-else-if="!searchGroups.length" :query="query" @clear="query = ''"><template v-if="corrupted !== 'any'">The corrupted filter is on. </template>Rares, bases, flasks and cluster jewels have no saved price.</WNoMatch>
@@ -143,7 +145,7 @@ export default { widget: widgetMarketTrackerSpec }
 
 <script setup lang="ts">
 import { popupAnchor } from '../ui/window-anchor'
-import { inject, computed, shallowRef, watch } from 'vue'
+import { inject, computed, defineAsyncComponent, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { useLeagues } from '@/web/background/Leagues'
@@ -170,6 +172,9 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
 
+// The Map tab, loaded when it is first opened: kept out of startup.
+const MarketMap = defineAsyncComponent(() => import('./MarketMap.vue'))
+
 const props = defineProps<{
   config: MarketTrackerWidget
 }>()
@@ -195,6 +200,8 @@ const state = computed(() => marketState(props.config))
 const collector = useMarketCollector({ poll: true })
 // The Prices tab: poe.ninja's categories. Its rows come from MarketPrices.
 const prices = computed(() => props.config.view === 'prices')
+// Prices and Map take the wide window, with no search row.
+const wide = computed(() => prices.value || props.config.view === 'map')
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
 
@@ -223,7 +230,8 @@ const corrupted = computed({
 const query = shallowRef('')
 // What's new's Show me: the Prices tab (its lines carry the patch marks).
 useGoto(props.config, 'woke-market-tracker', {
-  prices: () => { query.value = ''; props.config.view = 'prices' }
+  prices: () => { query.value = ''; props.config.view = 'prices' },
+  map: () => { query.value = ''; props.config.view = 'map' }
 })
 const searching = computed(() => query.value.trim().length >= 2)
 const searchGroups = computed(() => searching.value
@@ -250,7 +258,7 @@ function searchChange (item: PriceItem) {
 }
 watch(marketSearchRequest, (text) => {
   if (text == null) return
-  if (props.config.view === 'prices') props.config.view = 'movers'
+  if (wide.value) props.config.view = 'movers'
   query.value = text
   // You asked for this item: an old filter mustn't hide it.
   props.config.corrupted = 'any'

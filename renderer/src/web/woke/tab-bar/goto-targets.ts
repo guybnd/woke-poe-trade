@@ -17,7 +17,7 @@ export const GOTO_TARGETS = {
   // With no run going, Show me opens Past runs (their timelines).
   'woke-run-timer': { timeline: 'Timeline' },
   // Only the tabs a What's new line opens.
-  'woke-market-tracker': { prices: 'Prices' }
+  'woke-market-tracker': { prices: 'Prices', map: 'Map' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,
