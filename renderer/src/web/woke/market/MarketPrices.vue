@@ -17,7 +17,7 @@
         <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
         <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" />
         <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
-        <WChip clickable :active="config.priceSkipThin" title="Leave out items poe.ninja had no price for on 3 or more of the last 7 days. Their prices are easy to fake."
+        <WChip clickable :active="config.priceSkipThin" :title="skipThinTitle()"
           @click="config.priceSkipThin = !config.priceSkipThin">Skip low confidence</WChip>
       </div>
 
@@ -42,7 +42,7 @@
               <span v-else class="w-trunc">{{ r.name }}<span v-if="r.variant" class="w-dim ml-1">{{ r.variant }}</span></span>
             </span>
             <span :class="$style.value">
-              <WPrice :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="mainUnit(r)" bulk />
+              <WPrice :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="mainUnit(r)" bulk :thin="thinTip(r)" />
               <WPrice v-if="subUnit(r)" :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="subUnit(r)!" class="w-faint" :class="$style.sub" />
             </span>
             <span :class="$style.trend">
@@ -87,7 +87,8 @@ import { ICON_ITEMS, categoryGroups, filterRows, parseCategory, sortRows, weekCh
 import type { Category, MarketLayout, MarketRow, MarketSort } from './browser'
 import { marketState } from './widget'
 import type { MarketTrackerWidget } from './widget'
-import { isCorrupted, isThin, namespaceForType } from './types'
+import { isCorrupted, namespaceForType } from './types'
+import { thinMark, thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter } from './types'
 import { PRICE_RANGES, rangeInfo, rowRange, rowRangeTimes } from './ranges'
 import { usePatchMarks } from '../shared/use-patch-marks'
@@ -240,7 +241,7 @@ const LONG_VARIANT = 24
 const sorted = computed(() => sortRows(rows.value, props.config.priceSort ?? 'value', props.config.priceDesc ?? true))
 const filtered = computed(() => {
   let list = filterRows(sorted.value, query.value)
-  if (props.config.priceSkipThin) list = list.filter(r => !isThin(r))
+  if (props.config.priceSkipThin) list = list.filter(r => !thinMark(r))
   if (category.value?.type === 'SkillGem' && corrupted.value !== 'any') {
     const want = corrupted.value === 'only'
     list = list.filter(r => isCorrupted(r) === want)

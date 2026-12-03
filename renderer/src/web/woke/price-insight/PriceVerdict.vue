@@ -18,7 +18,7 @@
       </template>
       <span v-if="!expanded && ninjaInfo" class="w-num" :class="$style.fact" :title="ninjaNotCounted ? 'poe.ninja isn\'t counted in this price' : undefined">
         <span :class="$style.ninjaName">poe.ninja</span>
-        <w-price :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" />
+        <w-price :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
       </span>
       <button v-if="hasWarning" type="button" :class="[$style.warn, { [$style.warnHigh]: insight.range && insight.risk === 'high' }]" :title="warningTitle"
         @click="verdictExpanded = true">⚑<template v-if="riskLabel"> {{ riskLabel }}</template></button>
@@ -27,6 +27,12 @@
         @click="verdictExpanded = !verdictExpanded">
         <i class="fas text-xs" :class="expanded ? 'fa-chevron-up' : 'fa-chevron-down'" />
       </button>
+    </div>
+    <!-- woke: the band bar (WOKEPOET-906, pick 6 B) and the listing funnel (WOKEPOET-902, pick 2 A), async. -->
+    <!-- One fixed height, held from before the first search (CheckedItem's wait line), so the mods don't move. -->
+    <div v-if="funnelRoom" class="w-pc-funnel-room" :class="{ 'w-pc-funnel-room-line': funnelRoom === 'line' }" data-goto-spot="funnel">
+      <listing-funnel v-if="showFunnel" :insight="insight" :divine="divine" :narrowed="narrowed"
+        :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
     </div>
 
     <template v-if="expanded">
@@ -52,13 +58,11 @@
           <w-spark :values="sparkValues" :width="40" :height="14" />
           <span class="w-num" :class="$style.fact">
             <span :class="{ [$style.ninjaName]: ninjaInfo }">{{ ninjaInfo ? 'poe.ninja' : 'My checks' }}</span>
-            <w-price v-if="ninjaInfo" :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" />
+            <w-price v-if="ninjaInfo" :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
             <span v-if="ninjaInfo && ninjaNotCounted">not counted</span>
             <span v-if="sparkChange != null" :class="sparkChange >= 0 ? 'w-up' : 'w-down'">{{ sparkChange >= 0 ? '+' : '' }}{{ Math.round(sparkChange * 100) }}%</span>
           </span>
         </button>
-        <span class="flex-1" />
-        <span v-if="insight.range" :class="$style.count" :title="droppedTitle">{{ countText }}</span>
       </div>
 
       <p v-if="age" :class="$style.note" :style="age.stale ? { color: 'var(--w-warn)' } : undefined">{{ age.text }}</p>
@@ -86,7 +90,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, toRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, toRef, watch } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
 import { WInfo, WPrice, WSpark } from '../ui'
@@ -97,8 +101,11 @@ import { usePoeninja } from '@/web/background/Prices'
 import { dataAge } from './data-age'
 import PriceHistoryChart from './PriceHistoryChart.vue'
 import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
-import { DROP_LABEL, DropReason, Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
-import { sourcesAddAnything } from './sources'
+import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
+import { thinText } from '../shared/thin-market'
+import { useNinjaDoubt } from './use-ninja-doubt'
+import { drawsBandBox } from './price-band'
+import { blendNinjaThin, sourcesAddAnything } from './sources'
 import type { Agreement } from './sources'
 import { seriesChange, HistoryRange } from './history'
 import { useSmartPrice } from './useSmartPrice'
@@ -119,7 +126,12 @@ const props = defineProps<{
   skipsTopMods?: boolean
   /** False when the search looks for something poe.ninja's price doesn't cover. */
   ninjaFits: boolean
+  /** Fetched listings the price check's own filters hid before the verdict (the funnel counts them). */
+  narrowed?: number
 }>()
+
+// woke: the listing funnel and band (WOKEPOET-902, 906), async so startup JS doesn't grow.
+const ListingFunnel = defineAsyncComponent(() => import('./ListingFunnel.vue'))
 
 const LOW_VALUE = 3
 watch(() => props.item, collapseForNewItem, { immediate: true })
@@ -215,19 +227,26 @@ const emptyText = computed(() => {
   return 'No listings yet'
 })
 
-const countText = computed(() => {
-  const used = props.insight.kept.length
-  const skipped = props.insight.dropped.size
-  return skipped ? `${used} trusted · ${skipped} ignored` : `${used} trusted`
+// Once listings are in: how many the verdict used and why the rest were left out.
+const showFunnel = computed(() => !props.loading && !props.blankSearch &&
+  (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
+// Its room: the full height while listings load (as under "Search for listing prices"), then
+// only what it draws: the band box + funnel line, the funnel line alone, or nothing.
+const funnelRoom = computed<'full' | 'line' | null>(() => {
+  if (props.blankSearch) return null
+  if (props.loading) return 'full'
+  if (!showFunnel.value) return null
+  return drawsBandBox(props.insight, lowValue.value) ? 'full' : 'line'
 })
 
-const droppedTitle = computed(() => {
-  const counts = new Map<DropReason, number>()
-  for (const reason of props.insight.dropped.values()) {
-    counts.set(reason, (counts.get(reason) ?? 0) + 1)
-  }
-  if (!counts.size) return 'Every fetched listing was used'
-  return Array.from(counts, ([reason, n]) => `${n} × ${DROP_LABEL[reason]}`).join('\n')
+// The one thin-market look (shared/thin-market.ts). Shown whenever the blend counts
+// poe.ninja lightly for its missing days (sources.ts, gear too: the row is greyed then),
+// else when the instant card's doubt calls it thin (ninjaDoubt: PoE 2's volume).
+const ninjaDoubtNow = useNinjaDoubt(ninjaInfo)
+const ninjaThin = computed(() => {
+  const gaps = blend.value.points.some(p => p.key === 'ninja') ? blendNinjaThin(ninjaInfo.value) : null
+  if (gaps != null) return thinText({ gaps })
+  return ninjaDoubtNow.value?.kind === 'thin' ? thinText(ninjaDoubtNow.value) : false
 })
 
 const blendTitle = computed(() => {
@@ -280,7 +299,6 @@ async function copy (n: { key: string, text: string }) {
 .priceText { font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-accent); }
 .warn { color: var(--w-warn); }
 .warnHigh { color: var(--w-down); }
-.count { color: var(--w-dim); font-size: var(--w-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .note { margin: 0; padding: 0 1rem 8px; color: var(--w-dim); font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
 /* One line of facts, for whoever wants them. */
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 28px; padding: 2px calc(1rem - 4px) 2px 1rem; border-top: 1px solid var(--w-line-soft); font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
