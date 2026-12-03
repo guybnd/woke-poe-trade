@@ -76,7 +76,6 @@
    "renderer/src/web/woke/death-recap/",
    "renderer/src/web/woke/map-mods/"
   ],
-  "demo-record.spec.ts": [],
   "disenchant.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

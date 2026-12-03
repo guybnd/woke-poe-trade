@@ -1981,6 +1981,36 @@ test.describe('clips', () => {
     await clip.save()
   })
 
+  // Contextual info: a gem's Vaal it? card, opened from its price check.
+  test('clip: contextual info, Vaal it? on a gem', async ({ overlay }) => {
+    await liveNinja(overlay.page)
+    // The gem's own price check, not the instant poe.ninja card.
+    await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
+    await backdrop(overlay, 'frames/town-inventory.jpg')
+    const page = overlay.page
+    const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
+    const rest: [number, number] = [1420, 470]
+    const clip = await Clip.start(page, 'clip-context', rest, { x: 0, y: 0, width: 1920, height: 1080 })
+    await clip.hold(700)
+    await clip.moveTo(1690, 690, 700, 'game', game)
+    await clip.keys(['Ctrl', 'D'], 1608, 780, () => overlay.copyItem(HASTE))
+    const panel = overlay.widget('price-check')
+    const chip = panel.locator('[data-vaal-chip]')
+    await expect(chip).toBeVisible({ timeout: 15_000 })
+    await allflameLabel(panel)
+    await clip.hold(900)
+    const cb = (await chip.boundingBox())!
+    await clip.moveTo(cb.x + cb.width / 2, cb.y + cb.height / 2, 800)
+    await expect(page.locator('[data-vaal-card]')).toBeVisible()
+    await allflameLabel(panel)
+    await clip.hold(400)
+    await clip.poster()
+    await clip.hold(4200)
+    await clip.moveTo(...rest, 700)
+    await clip.hold(700)
+    await clip.save()
+  })
+
   // Profit, slide 1: a stash read, the run it adds to, and the sales behind it.
   test('clip: profit, a read and the run it counts toward', async ({ overlay, fakeApp }) => {
     try {

@@ -43,13 +43,23 @@ try {
     })
     await page.waitForLoadState('networkidle')
 
-    // At the top the hero's demo plays its first scene, and nothing else plays.
-    await page.waitForFunction(() => {
-      const v = document.querySelector('.hero-demo video[data-scene="0"]')
-      return v && !v.paused && v.readyState >= 2
-    }, null, { timeout: 15_000 }).catch(() => fail(`${name}: the hero demo did not play`))
-    const atTop = await page.$$eval('.landing video', vs => vs.filter(v => !v.paused).length)
-    if (atTop > 1) fail(`${name}: ${atTop} clips play at once at the top`)
+    // A rotating highlight moves to its next clip when one ends.
+    const rotating = HIGHLIGHTS.find(h => h.rotate)
+    if (rotating) {
+      await page.$eval(`#${rotating.id}`, el => el.scrollIntoView({ block: 'center' }))
+      const on = () => page.$eval(`#${rotating.id} .plates [aria-pressed="true"]`, b => b.textContent.trim())
+      await page.waitForFunction((id) => {
+        const v = document.querySelector(`#${id} .stage video.on`)
+        return v && !v.paused && v.readyState >= 2
+      }, rotating.id, { timeout: 15_000 }).catch(() => fail(`${name}: the ${rotating.id} clip did not play`))
+      const first = await on()
+      await page.$eval(`#${rotating.id} .stage video.on`, v => { v.currentTime = Math.max(0, v.duration - 0.3) })
+      await page.waitForFunction(([id, was]) => document.querySelector(`#${id} .plates [aria-pressed="true"]`)?.textContent.trim() !== was,
+        [rotating.id, first], { timeout: 10_000 }).catch(() => fail(`${name}: ${rotating.id} did not move on when "${first}" ended`))
+      const playing = await page.$$eval('.landing video', vs => vs.filter(v => !v.paused).length)
+      if (playing > 1) fail(`${name}: ${playing} clips play at once`)
+      await page.evaluate(() => scrollTo(0, 0))
+    }
 
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     if (wide > 0) fail(`${name}: the page is ${wide}px wider than the screen`)
