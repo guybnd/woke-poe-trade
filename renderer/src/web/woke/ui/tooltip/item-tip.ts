@@ -554,13 +554,21 @@ function tipEl (node: EventTarget | null): HTMLElement | null {
   return null
 }
 
+function hasSvgTitle (el: Element): boolean {
+  if (el.namespaceURI !== 'http://www.w3.org/2000/svg') return false
+  for (const c of el.children) if (c.localName === 'title') return true
+  return false
+}
+
 let watchingHover = false
 function watchHover () {
   if (watchingHover) return
   watchingHover = true
   document.addEventListener('mouseover', (e) => {
-    // A `data-tip-now` part of a row (a stack bar piece) shows its own title card, not the item.
-    const el = e.target instanceof Element && e.target.closest('[data-tip-now]') ? null : tipEl(e.target)
+    // A `data-tip-now` part of a row (a stack bar piece) and a chart shape with its
+    // own SVG <title> (a patch mark on a price line) show their own title card, not the item.
+    const own = e.target instanceof Element && (e.target.closest('[data-tip-now]') || hasSvgTitle(e.target))
+    const el = own ? null : tipEl(e.target)
     if (el === hovered) return
     if (el && el === closed) return
     closed = null
