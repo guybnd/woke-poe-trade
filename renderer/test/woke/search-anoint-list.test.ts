@@ -93,6 +93,41 @@ describe('PoE 1 amulet anoints', () => {
     expect(card.sections[0].text).toContain('poe.ninja has no oil prices for this league yet.')
     const names = tableOf(card).rows.map(nameOf)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    // ...and says A to Z, with Name the active sort, not Cheapest / Cost.
+    expect(card.sections.find(s => s.table)!.label).toBe('A to Z')
+    expect(card.sections.find(s => s.sort)!.sort!.options.map(o => [o.label, !!o.active])).toEqual([['Cost', false], ['Name', true]])
+    const [life] = look('anoint maximum life', ctxWith(() => null))
+    expect(life.sub).toMatch(/· by name$/)
+  })
+  it('lists Worship the Blightheart, the keystone three Prismatic Oils anoint', () => {
+    const blight = anointRecipes(passives).find(r => r.name === 'Worship the Blightheart')!
+    expect(blight.oils).toEqual(['Prismatic Oil', 'Prismatic Oil', 'Prismatic Oil'])
+    const [card] = look('anoint worship the blightheart', poe1Ctx)
+    const row = tableOf(card).rows.find(r => nameOf(r) === 'Worship the Blightheart')!
+    expect(row.chaos).toBe(3 * 1700)
+  })
+  it('orders each recipe lowest tier first, Prismatic Oil after Golden', () => {
+    expect(anointRecipes(passives).find(r => r.name === "Sione's Ambition")!.oils).toEqual(['Azure Oil', 'Black Oil', 'Prismatic Oil'])
+  })
+  it("an oil's name lists the anoints that take it, cheapest first", () => {
+    for (const q of ['anoint golden oil', 'anoint golden']) {
+      const [card] = look(q, poe1Ctx)
+      expect(card.name).toBe('Anoints: golden')
+      expect(card.sub).toMatch(/with Golden Oil · cheapest first$/)
+      expect(card.sections[0].rows!.map(r => [r.label, r.chaos, r.item?.name])).toEqual([['Golden Oil', 137, 'Golden Oil']])
+      const rows = tableOf(card).rows
+      expect(rows.length).toBeGreaterThan(5)
+      expect(rows.every(r => oilCell(r).items.some(o => o.name === 'Golden Oil'))).toBe(true)
+      const costs = rows.map(r => r.chaos ?? Infinity)
+      expect(costs).toEqual([...costs].sort((a, b) => a - b))
+    }
+    // "anoint oil" alone names no oil: the overview.
+    expect(look('anoint oil', poe1Ctx)[0].name).toBe('Anoints: cheapest amulet anoints')
+  })
+  it('a "by" still being typed is no part of the search', () => {
+    expect(look('anoint maximum life by', poe1Ctx).map(c => c.name)).toEqual(['Anoints: maximum life'])
+    expect(look('anoint maximum life by na', poe1Ctx).map(c => c.name)).toEqual(['Anoints: maximum life'])
+    expect(look('anoint by', poe1Ctx)[0].name).toBe('Anoints: cheapest amulet anoints')
   })
   it('Sort: Cost · Name switches the order by query, Cost first', () => {
     const [card] = look('anoint maximum life', poe1Ctx)
@@ -130,6 +165,16 @@ const poe2Ctx = ctxWith(n => /Liquid/.test(n) ? EMOTION(n) : null, 300)
 const look2 = instillLookup(anoints2)
 
 describe('PoE 2 instilling cost', () => {
+  it("an emotion's name lists the anoints that take it", () => {
+    for (const q of ['anoint isolation', 'anoint concentrated isolation', 'instill liquid isolation']) {
+      const [card] = look2(q, poe2Ctx)
+      expect(card.sections[0].rows!.map(r => [r.label, r.chaos, r.item?.name])).toEqual([['Concentrated Liquid Isolation', 12, 'Concentrated Liquid Isolation']])
+      expect(card.sub).toMatch(/with Concentrated Liquid Isolation · cheapest first$/)
+      const rows = tableOf(card).rows
+      expect(rows.length).toBeGreaterThan(5)
+      expect(rows.every(r => oilCell(r).items.some(o => o.name === 'Concentrated Liquid Isolation'))).toBe(true)
+    }
+  })
   it('adds up three emotions, the breakdown per emotion with its item', () => {
     const [card] = look2('anoint maximum life', poe2Ctx)
     expect(card.group).toBe('Instilling')

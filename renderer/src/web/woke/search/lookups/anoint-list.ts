@@ -5,6 +5,7 @@
 //
 //   "anoint": the cheapest anoints, and every oil's price.
 //   "anoint life": the notables that do it, cheapest first.
+//   "anoint golden": the anoints that take a Golden Oil (PoE 2: an emotion).
 //   "... by name": the same, A to Z (the card's Sort: Cost · Name switch).
 import type { Passive } from './tree'
 import { modQueryWords, normText, startsWords, wordsOf } from '../mod-words'
@@ -18,13 +19,14 @@ export interface AnointRecipe {
   anointOnly?: true
 }
 
-// Every notable an amulet can be anointed with, once each. Two notables can
-// share a name (PoE 2's "Puppet Master chance"): by name and recipe.
+// Every notable (and keystone: Worship the Blightheart) an amulet can be
+// anointed with, once each. Two notables can share a name (PoE 2's "Puppet
+// Master chance"): by name and recipe.
 export function anointRecipes (passives: readonly Passive[]): AnointRecipe[] {
   const out = new Map<string, AnointRecipe>()
   for (const p of passives) {
     const key = `${p.name}|${p.oils?.join('|')}`
-    if (p.kind !== 'Notable' || !p.oils || p.oils.length !== 3 || out.has(key)) continue
+    if ((p.kind !== 'Notable' && p.kind !== 'Keystone') || !p.oils || p.oils.length !== 3 || out.has(key)) continue
     out.set(key, { name: p.name, stats: p.stats, oils: [...p.oils], ...(p.anointOnly ? { anointOnly: true } : {}) })
   }
   return [...out.values()]
@@ -105,11 +107,21 @@ function table (list: readonly Priced[], game: AnointGame) {
   }
 }
 
-function overview (recipes: readonly AnointRecipe[], game: AnointGame, ctx: LookupContext, sort: AnointSort, ask: string): LookupCard {
-  const priced = recipes.map(r => ({ r, cost: recipeCost(r.oils, ctx.price) })).sort(sort === 'name' ? byName : byCost)
+// Prices the recipes and sorts them. With no total priced at all the list
+// is A to Z whatever was asked, and says so.
+function priceAndSort (list: Priced[], asked: AnointSort): { list: Priced[], sort: AnointSort, anyPrice: boolean } {
+  const anyPrice = list.some(p => p.cost != null)
+  const sort = anyPrice ? asked : 'name'
+  list.sort(sort === 'name' ? byName : byCost)
+  return { list, sort, anyPrice }
+}
+
+const orderText = (sort: AnointSort) => sort === 'name' ? 'by name' : 'cheapest first'
+
+function overview (recipes: readonly AnointRecipe[], game: AnointGame, ctx: LookupContext, asked: AnointSort, ask: string): LookupCard {
+  const { list: priced, sort, anyPrice } = priceAndSort(recipes.map(r => ({ r, cost: recipeCost(r.oils, ctx.price) })), asked)
   const oils = [...new Set(recipes.flatMap(r => r.oils))]
     .sort((x, y) => (ctx.price(x) ?? Infinity) - (ctx.price(y) ?? Infinity) || x.localeCompare(y))
-  const anyPrice = priced.some(p => p.cost != null)
   return {
     id: game.id,
     group: game.group,
@@ -126,21 +138,21 @@ function overview (recipes: readonly AnointRecipe[], game: AnointGame, ctx: Look
   }
 }
 
-function matches (recipes: readonly AnointRecipe[], parts: string[], game: AnointGame, ctx: LookupContext, sort: AnointSort, base: string): LookupCard | null {
-  const hits: Priced[] = []
+function matches (recipes: readonly AnointRecipe[], parts: string[], game: AnointGame, ctx: LookupContext, asked: AnointSort, base: string): LookupCard | null {
+  const found: Priced[] = []
   for (const r of recipes) {
     const nameHit = startsWords(wordsOf(normText(r.name)), parts)
     const line = nameHit ? undefined : r.stats.find(s => startsWords(wordsOf(normText(s)), parts))
-    if (nameHit || line) hits.push({ r, cost: recipeCost(r.oils, ctx.price), line })
+    if (nameHit || line) found.push({ r, cost: recipeCost(r.oils, ctx.price), line })
   }
-  if (!hits.length) return null
-  hits.sort(sort === 'name' ? byName : byCost)
+  if (!found.length) return null
+  const { list: hits, sort } = priceAndSort(found, asked)
   const words = parts.join(' ')
   return {
     id: `${game.id}:${words}`,
     group: game.group,
     name: `Anoints: ${words}`,
-    sub: `${hits.length} ${hits.length === 1 ? 'notable' : 'notables'} · ${sort === 'name' ? 'by name' : 'cheapest first'}`,
+    sub: `${hits.length} ${hits.length === 1 ? 'notable' : 'notables'} · ${orderText(sort)}`,
     icon: 'fas fa-droplet',
     sections: [
       { table: table(hits.slice(0, ANOINT_LIMIT), game) },
@@ -151,23 +163,71 @@ function matches (recipes: readonly AnointRecipe[], parts: string[], game: Anoin
   }
 }
 
+// Generic words in oil and emotion names: alone they name no oil.
+const OIL_WORDS = new Set(['oil', 'oils', 'liquid', 'distilled', 'emotion', 'emotions'])
+
+// The oils the words name: each word one of the oil's own words ("golden",
+// "concentrated isolation"), at least one of them not generic.
+export function oilsNamed (oils: Iterable<string>, words: readonly string[]): string[] {
+  if (!words.some(w => !OIL_WORDS.has(w))) return []
+  const out: string[] = []
+  for (const o of oils) {
+    const own = o.toLowerCase().split(/\s+/)
+    if (words.every(w => own.includes(w))) out.push(o)
+  }
+  return out
+}
+
+// The anoints that take one of these oils, with each oil's price.
+function withOil (recipes: readonly AnointRecipe[], named: readonly string[], words: string, game: AnointGame, ctx: LookupContext, asked: AnointSort, base: string): LookupCard | null {
+  const want = new Set(named)
+  const found = recipes.filter(r => r.oils.some(o => want.has(o))).map(r => ({ r, cost: recipeCost(r.oils, ctx.price) }))
+  if (!found.length) return null
+  const { list: hits, sort } = priceAndSort(found, asked)
+  const what = named.length === 1 ? named[0] : `${named.length} ${game.oilsLabel.toLowerCase()}`
+  return {
+    id: `${game.id}:oil:${words}`,
+    group: game.group,
+    name: `Anoints: ${words}`,
+    sub: `${hits.length} with ${what} · ${orderText(sort)}`,
+    icon: 'fas fa-droplet',
+    sections: [
+      { label: game.oilsLabel, rows: named.map(o => ({ label: o, item: { name: o }, chaos: ctx.price(o), bulk: true })) },
+      { table: table(hits.slice(0, ANOINT_LIMIT), game) },
+      ...hits.length > ANOINT_LIMIT ? [{ text: [`And ${hits.length - ANOINT_LIMIT} more: add a word to narrow.`] }] : [],
+      sortSection(base, sort)
+    ],
+    actions: [{ label: `Find ${game.oilsLabel.toLowerCase()} in stash`, stash: game.stash }]
+  }
+}
+
 export function anointListLookup (recipes: readonly AnointRecipe[] | null, game: AnointGame): Lookup {
+  const allOils = recipes ? [...new Set(recipes.flatMap(r => r.oils))] : []
   return (query, ctx) => {
     if (!recipes?.length) return []
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     // Only when asked: "life" alone is everyone's.
     if (!words.length || !game.ask.test(words[0]) || words[0].length < 5) return []
     if (game.elsewhere && words.some(w => game.elsewhere!.test(w))) return []
-    // "by name" / "by cost" at the end picks the order.
+    // "by name" / "by cost" at the end picks the order; a "by" still being
+    // typed ("life by", "life by na") isn't part of the search.
     let sort: AnointSort = 'cost'
-    const tail = words.slice(-2).join(' ')
-    if (/^by (?:name|cost|price)$/.test(tail)) {
-      if (tail === 'by name') sort = 'name'
+    if (words.length > 1 && words.at(-1) === 'by') words.pop()
+    else if (words.length > 2 && words.at(-2) === 'by' && ['name', 'cost', 'price'].some(k => k.startsWith(words.at(-1)!))) {
+      if (words.at(-1) === 'name') sort = 'name'
       words.splice(-2)
     }
     const rest = words.slice(1).filter(w => !game.ask.test(w) && !game.filler.test(w))
     const base = words.join(' ')
     if (!rest.length) return [overview(recipes, game, ctx, sort, base)]
+    // An oil's name: the anoints that take it, then any that do those words.
+    const named = oilsNamed(allOils, rest)
+    if (named.length) {
+      const oilCard = withOil(recipes, named, rest.join(' '), game, ctx, sort, base)
+      const parts = modQueryWords(rest.join(' '))
+      const statCard = parts.length ? matches(recipes, parts, game, ctx, sort, base) : null
+      return [oilCard, statCard].filter((c): c is LookupCard => c != null)
+    }
     // "es" is how players write it.
     const parts = modQueryWords(rest.map(w => w === 'es' ? 'energy shield' : w).join(' '))
     if (!parts.length) return []
