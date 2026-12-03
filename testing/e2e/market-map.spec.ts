@@ -75,7 +75,7 @@ async function artTiles (map: ReturnType<Page['locator']>) {
   return map.evaluate(root => [...root.querySelectorAll<HTMLElement>('button')].map(b => {
     const r = b.getBoundingClientRect()
     const img = b.querySelector<HTMLImageElement>('img[data-tile-art]')
-    return { name: b.getAttribute('aria-label') ?? '', w: r.width, h: r.height, art: !!img && img.complete && img.naturalWidth > 0 }
+    return { name: b.getAttribute('aria-label') ?? '', w: r.width, h: r.height, art: !!img && img.complete && img.naturalWidth > 0, size: img?.getBoundingClientRect().width ?? 0 }
   }))
 }
 
@@ -123,6 +123,13 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   // The biggest tiles show the item's art; small tiles none. Names never split a word.
   const art = await artTiles(map)
   expect(art.find(t => t.name.startsWith('Divine Orb,'))?.art).toBe(true)
+  // Art sits inside its tile: 20 to 48 px, never wider than the tile less its padding.
+  const withArt = art.filter(t => t.art)
+  expect(withArt.length).toBeGreaterThan(0)
+  for (const t of withArt) {
+    expect(t.size, t.name).toBeGreaterThanOrEqual(20)
+    expect(t.size, t.name).toBeLessThanOrEqual(Math.min(48, t.w - 8))
+  }
   for (const t of art) if (t.w < 40 || t.h < 40) expect(t.art, t.name).toBe(false)
   expect(await splitWords(map)).toEqual([])
   await overlay.snap('market map')
@@ -166,7 +173,7 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   await expect(divine).toBeVisible()
 
   // The small essences share one tile; it opens them in Prices.
-  await map.getByRole('button', { name: /^Essences,/ }).click()
+  await map.getByRole('button', { name: /^\d+ more Essences,/ }).click()
   await expect(panel.getByRole('tab', { name: 'Prices' })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('searchbox')).toHaveAttribute('placeholder', 'Filter Essences')
   expect(overlay.errors).toEqual([])
@@ -213,7 +220,7 @@ test('PoE 1: a category that does not load is named, the rest still show', async
   const map = panel.getByRole('group', { name: 'Market map' })
   await expect(map.getByRole('button', { name: /^Divine Orb,/ })).toBeVisible({ timeout: 20_000 })
   await expect(panel).toContainText("Some categories didn't load (Essences)")
-  await expect(map.getByRole('button', { name: /^Essences,/ })).toHaveCount(0)
+  await expect(map.getByRole('button', { name: /^\d+ more Essences,/ })).toHaveCount(0)
   expect(overlay.errors).toEqual([])
 })
 
@@ -234,7 +241,11 @@ test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ 
   // never the bare category name as if it were an item. No name splits a word.
   expect((await artTiles(map)).filter(t => t.art).length).toBeGreaterThan(0)
   const catNames = await map.locator('[data-tile-name]').evaluateAll(els => els.filter(e => e.closest('button')?.hasAttribute('data-item-tip') === false).map(e => e.textContent ?? ''))
+  expect(catNames.length).toBeGreaterThan(0)
   for (const n of catNames) expect(n).toMatch(/^\d+ more /)
+  // A screen reader hears what the tile shows.
+  const catLabels = await map.locator('button:not([data-item-tip])').evaluateAll(els => els.map(e => [e.getAttribute('aria-label') ?? '', e.querySelector('[data-tile-name]')?.getAttribute('data-full') ?? '']))
+  for (const [label, shown] of catLabels) if (shown) expect(label.startsWith(`${shown}, `), label).toBe(true)
   expect(await splitWords(map)).toEqual([])
   // Hover: the item's own tooltip.
   const firstName = (await map.getByRole('button').first().getAttribute('aria-label'))!.split(',')[0]
@@ -259,6 +270,7 @@ test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ 
   await expect(panel.getByRole('button', { name: 'Close price history' })).toBeVisible()
   // The listed value groups its thousands like the rest of the app.
   const listed = (await panel.getByText(/^Listed/).first().locator('..').textContent()) ?? ''
+  expect(listed).toMatch(/\d{1,3}(,\d{3})+/)
   expect(listed).not.toMatch(/\d{4}/)
   await overlay.page.mouse.move(0, 0)
   await overlay.snap('poe2 market map uniques')

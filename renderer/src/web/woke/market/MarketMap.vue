@@ -23,22 +23,22 @@
             @click="pick(t.item.key)">
             <template v-if="fits(t)">
               <WIcon v-if="artSize(t)" :src="tileArt(t.item.item)" :class="$style.art" :style="{ width: `${artSize(t)}px`, height: `${artSize(t)}px` }" title="" data-tile-art />
-              <span :class="nameClass(t)" data-tile-name :data-key="t.item.key">{{ shortName.get(t.item.key) ?? t.item.item.name }}</span>
+              <span :class="nameClass(t)" data-tile-name :data-key="t.item.key" :data-full="t.item.item.name">{{ shortName.get(t.item.key) ?? t.item.item.name }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
-          <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
+          <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
-              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
+              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
-          <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
+          <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
             <template v-if="fits(t)">
-              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
+              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </div>
@@ -200,6 +200,7 @@ onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect
     if (width > 0 && height > 0 && (Math.abs(width - size.value.w) > 0.5 || Math.abs(height - size.value.h) > 0.5)) size.value = { w: width, h: height }
+    recheck()
   })
   observer.observe(box.value)
 })
@@ -245,49 +246,47 @@ function tileLabel (tile: MapTile): string {
 // Names break only between words. A two-line tile whose name has a word too
 // wide for it (measured after layout) shows one line cut with an ellipsis instead.
 const style = useCssModule()
-const longWord = shallowRef(new Set<string>())
-function nameClass (t: Laid) {
-  if (longWord.value.has(t.item.key)) return [style.name, style.cut]
-  return [style.name, style.clamp, twoLines(t) ? style.two : style.one]
-}
 // A name with a word wider than its tile: cut to what fits plus "…" here, not
 // by CSS, so its text never runs past the tile (the hover tooltip has it whole).
+// Measured off-screen from the full name, so a cut name is checked again as is.
 const shortName = shallowRef(new Map<string, string>())
-function cutToFit (el: HTMLElement, full: string, width: number): string {
-  const probe = document.createElement('span')
-  probe.className = el.className
-  probe.style.cssText = 'position:absolute;visibility:hidden;display:inline-block;width:auto;white-space:nowrap'
-  el.parentElement!.append(probe)
-  const fits = (text: string) => { probe.textContent = text; return probe.getBoundingClientRect().width <= width }
-  let lo = 0
-  let hi = full.length
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2)
-    if (fits(`${full.slice(0, mid).trimEnd()}…`)) lo = mid
-    else hi = mid - 1
-  }
-  probe.remove()
-  return lo ? `${full.slice(0, lo).trimEnd()}…` : ''
+function nameClass (t: Laid) {
+  if (shortName.value.has(t.item.key)) return [style.name, style.cut]
+  return [style.name, style.clamp, twoLines(t) ? style.two : style.one]
 }
 async function checkWords () {
   await nextTick()
-  const found = new Map<string, string>()
-  for (const el of box.value?.querySelectorAll<HTMLElement>(`.${style.clamp}[data-tile-name]`) ?? []) {
+  const root = box.value
+  if (!root) return
+  const probe = document.createElement('span')
+  probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap'
+  root.append(probe)
+  const width = (text: string) => { probe.textContent = text; return probe.getBoundingClientRect().width }
+  const next = new Map<string, string>()
+  for (const el of root.querySelectorAll<HTMLElement>('[data-tile-name]')) {
     const key = el.dataset.key
-    if (!key || el.scrollWidth <= el.clientWidth + 1) continue
-    found.set(key, cutToFit(el, el.textContent ?? '', el.clientWidth - 1))
+    const full = el.dataset.full ?? ''
+    const room = el.clientWidth - 1
+    if (!key) continue
+    // Hidden (no width yet): keep what was measured before.
+    if (room <= 0) { const had = shortName.value.get(key); if (had != null) next.set(key, had); continue }
+    probe.className = el.className
+    if (full.split(/\s+/).every(w => width(w) <= room)) continue
+    let lo = 0
+    let hi = full.length
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2)
+      if (width(`${full.slice(0, mid).trimEnd()}…`) <= room) lo = mid
+      else hi = mid - 1
+    }
+    next.set(key, lo ? `${full.slice(0, lo).trimEnd()}…` : '')
   }
-  if (found.size) {
-    longWord.value = new Set([...longWord.value, ...found.keys()])
-    shortName.value = new Map([...shortName.value, ...found])
-  }
+  probe.remove()
+  const old = shortName.value
+  if (next.size !== old.size || [...next].some(([k, v]) => old.get(k) !== v)) shortName.value = next
 }
-function recheck () {
-  longWord.value = new Set()
-  shortName.value = new Map()
-  checkWords().catch(() => {})
-}
-watch(laid, recheck)
+function recheck () { checkWords().catch(() => {}) }
+watch(laid, recheck, { immediate: true, flush: 'post' })
 // Widths change once the game font is in.
 document.fonts?.ready.then(recheck).catch(() => {})
 
