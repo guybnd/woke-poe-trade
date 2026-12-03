@@ -24,7 +24,7 @@ export async function poe2Gems (game, levels) {
     game.table('GrantedEffects', ['Id', 'IsSupport', 'CastTime', 'ActiveSkill', 'StatSet', 'AdditionalStatSets', 'CostTypes']),
     game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'Cooldown', 'Reservation', 'CostAmounts']),
     game.table('GrantedEffectStatSets', ['Id', 'Label', 'ImplicitStats', 'ConstantStats', 'ConstantStatsValues', 'IgnoredStats']),
-    game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'SpellCritChance', 'AttackCritChance', 'BaseResolvedValues', 'FloatStats', 'AdditionalStats', 'AdditionalStatsValues']),
+    game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'SpellCritChance', 'AttackCritChance', 'BaseResolvedValues', 'FloatStats', 'AdditionalStats', 'AdditionalStatsValues', 'AdditionalFlags']),
     game.table('GrantedEffectQualityStats', ['GrantedEffect', 'Stats', 'StatsValuesPermille', 'ApplyToStatSets']),
     game.table('GrantedEffectLabels', ['Id']),
     game.table('ActiveSkills', ['StatDescription']),
@@ -124,6 +124,8 @@ export async function poe2Gems (game, levels) {
         const values = {}
         ;(r.FloatStats ?? []).forEach((s, j) => { values[statId(s)] = r.BaseResolvedValues[j] })
         ;(r.AdditionalStats ?? []).forEach((s, j) => { values[statId(s)] = r.AdditionalStatsValues[j] })
+        // Flags a level turns on (1), like the set's implicit ones.
+        ;(r.AdditionalFlags ?? []).forEach(s => { values[statId(s)] = 1 })
         return [r.GemLevel, values]
       }))
       return { implicit, constant, levels, first: rows[0] }
