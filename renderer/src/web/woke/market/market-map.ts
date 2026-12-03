@@ -5,8 +5,9 @@ import { categoryLabel, dayChange } from './browser'
 import { SKIPPED_TYPES, typeForSlug } from './types'
 import type { DenseChunk } from './parse'
 
-// One item on the map: its price, what changes hands of it a day (in chaos)
-// and its 24h change in % (null without yesterday's price).
+// One item on the map: its price, its size in chaos (what changes hands of it
+// a day on the traded map; what is listed of it on the uniques map) and its
+// 24h change in % (null without yesterday's price).
 export interface MapItem {
   type: string
   name: string
@@ -14,9 +15,6 @@ export interface MapItem {
   chaos: number
   traded: number
   change: number | null
-  // 'listed': poe.ninja has no trade count for it (PoE 1 uniques), so it is
-  // sized by what is listed (listings × price) instead.
-  basis: 'traded' | 'listed'
   graph?: unknown
 }
 
@@ -24,12 +22,15 @@ export interface MapItem {
 export type MapTile =
   | { kind: 'item', key: string, item: MapItem, value: number, change: number | null }
   | { kind: 'category', key: string, type: string, label: string, count: number, value: number, change: number | null }
+  // The smallest categories together.
+  | { kind: 'other', key: string, label: string, count: number, value: number, change: number | null }
 
 // ---- reading poe.ninja ----
 
 // A dense row as the price download keeps it. PoE 2's exchange rows carry
 // `vol`: divines traded a day (background/poe2/ninja.ts); PoE 1's have none.
-export interface DenseRow { type: string, name: string, variant: string, chaos: number, graph?: unknown, vol?: number }
+// PoE 2's unique rows carry `list`: how many are listed.
+export interface DenseRow { type: string, name: string, variant: string, chaos: number, graph?: unknown, vol?: number, list?: number }
 
 const ENTRY_START = '{"name":'
 
@@ -46,13 +47,21 @@ export function readDenseRows (chunks: DenseChunk[]): DenseRow[] {
       const end = lines.indexOf('}', pos)
       if (end === -1) break
       try {
-        const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, vol?: unknown }
+        const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, vol?: unknown, list?: unknown }
         if (typeof info.name === 'string' && typeof info.chaos === 'number' && info.chaos > 0) {
           const variant = typeof info.variant === 'string' ? info.variant : ''
           const key = `${type}\u0000${info.name}\u0000${variant}`
           if (!seen.has(key)) {
             seen.add(key)
-            out.push({ type, name: info.name, variant, chaos: info.chaos, graph: info.graph, ...(typeof info.vol === 'number' && info.vol >= 0 ? { vol: info.vol } : {}) })
+            out.push({
+              type,
+              name: info.name,
+              variant,
+              chaos: info.chaos,
+              graph: info.graph,
+              ...(typeof info.vol === 'number' && info.vol >= 0 ? { vol: info.vol } : {}),
+              ...(typeof info.list === 'number' && info.list >= 0 ? { list: info.list } : {})
+            })
           }
         }
       } catch {}
@@ -67,7 +76,14 @@ export function poe2MapItems (rows: DenseRow[]): MapItem[] {
   const divine = rows.find(r => r.type === 'Currency' && r.name === 'Divine Orb' && !r.variant)?.chaos
   if (!divine) return []
   return rows.flatMap(r => r.vol != null && r.vol > 0
-    ? [{ type: r.type, name: r.name, variant: r.variant, chaos: r.chaos, traded: r.vol * divine, change: dayChange(r.graph), basis: 'traded' as const, graph: r.graph }]
+    ? [{ type: r.type, name: r.name, variant: r.variant, chaos: r.chaos, traded: r.vol * divine, change: dayChange(r.graph), graph: r.graph }]
+    : [])
+}
+
+// PoE 2 uniques: listed value (listings × price), from the price download.
+export function poe2UniqueItems (rows: DenseRow[]): MapItem[] {
+  return rows.flatMap(r => r.type.startsWith('Unique') && r.list != null && r.list > 0
+    ? [{ type: r.type, name: r.name, variant: r.variant, chaos: r.chaos, traded: r.list * r.chaos, change: dayChange(r.graph), graph: r.graph }]
     : [])
 }
 
@@ -90,14 +106,17 @@ export function exchangeVolumes (feed: ExchangeFeed): Map<string, number> | null
   return out
 }
 
-// PoE 1's unique overview: listings × price by name, the plain versions only
-// (no 5 or 6 links, no relic), as Disenchant counts them.
-interface UniquePage { lines?: Array<{ name?: unknown, detailsId?: unknown, listingCount?: unknown, chaosValue?: unknown }> }
+// PoE 1's unique pages: what is listed of each unique, in chaos (listings ×
+// price), its plain version only (no 5- or 6-link, no relic). poe.ninja has
+// no traded count for uniques, so the uniques map is sized by this.
+interface UniquePage { lines?: Array<{ name?: unknown, detailsId?: unknown, links?: unknown, listingCount?: unknown, chaosValue?: unknown }> }
 
-export function listedValues (page: UniquePage): Map<string, number> {
+export function listedValues (page: UniquePage): Map<string, number> | null {
+  if (!Array.isArray(page.lines)) return null
   const out = new Map<string, number>()
-  for (const line of page.lines ?? []) {
+  for (const line of page.lines) {
     if (typeof line.name !== 'string' || typeof line.listingCount !== 'number' || typeof line.chaosValue !== 'number') continue
+    if (typeof line.links === 'number' && line.links > 0) continue
     if (typeof line.detailsId === 'string' && /-(5l|6l|relic)$/.test(line.detailsId)) continue
     if (!(line.listingCount > 0 && line.chaosValue > 0)) continue
     out.set(line.name, (out.get(line.name) ?? 0) + line.listingCount * line.chaosValue)
@@ -105,25 +124,40 @@ export function listedValues (page: UniquePage): Map<string, number> {
   return out
 }
 
+type Sizes = Map<string, { byName: Map<string, number> }>
+
 // PoE 1: the price download's rows joined with the volumes, by type and name.
 // A volume for an item of another type (or none at all) is left out; an item
-// with several rows takes its plain one.
-export function poe1MapItems (rows: DenseRow[], volumes: Map<string, { basis: 'traded' | 'listed', byName: Map<string, number> }>): MapItem[] {
+// with several rows takes its plain one. Uniques never: poe.ninja has no
+// traded volume for them, and their listed stock would dwarf every traded
+// item (hundreds of Headhunters listed at 40k+ each). They have their own map.
+export function poe1MapItems (rows: DenseRow[], volumes: Sizes): MapItem[] {
+  return join(rows, volumes, type => !type.startsWith('Unique'))
+}
+
+// PoE 1 uniques, sized by listed value (listedValues).
+export function poe1UniqueItems (rows: DenseRow[], listed: Sizes): MapItem[] {
+  return join(rows, listed, type => type.startsWith('Unique'))
+}
+
+function join (rows: DenseRow[], sizes: Sizes, keep: (type: string) => boolean): MapItem[] {
   const out: MapItem[] = []
   const byType = new Map<string, Map<string, DenseRow>>()
   for (const r of rows) {
+    if (!keep(r.type)) continue
     let names = byType.get(r.type)
     if (!names) byType.set(r.type, names = new Map())
     const had = names.get(r.name)
     if (!had || (had.variant && !r.variant)) names.set(r.name, r)
   }
-  for (const [type, { basis, byName }] of volumes) {
+  for (const [type, { byName }] of sizes) {
+    if (!keep(type)) continue
     const names = byType.get(type)
     if (!names) continue
     for (const [name, value] of byName) {
       const r = names.get(name)
       if (!r || !(value > 0)) continue
-      out.push({ type, name: r.name, variant: r.variant, chaos: r.chaos, traded: value, change: dayChange(r.graph), basis, graph: r.graph })
+      out.push({ type, name: r.name, variant: r.variant, chaos: r.chaos, traded: value, change: dayChange(r.graph), graph: r.graph })
     }
   }
   return out
@@ -132,9 +166,11 @@ export function poe1MapItems (rows: DenseRow[], volumes: Map<string, { basis: 't
 // ---- tiles ----
 
 // The biggest items get their own tile, up to MAX_ITEM_TILES and while each is
-// at least MIN_ITEM_SHARE of the whole; the rest go in one tile per category.
+// at least MIN_ITEM_SHARE of the whole; the rest go in one tile per category,
+// and categories under MIN_CATEGORY_SHARE in one Other tile.
 export const MAX_ITEM_TILES = 36
 export const MIN_ITEM_SHARE = 0.006
+export const MIN_CATEGORY_SHARE = 0.002
 
 export function mapTiles (items: MapItem[], labels?: Record<string, string>): MapTile[] {
   const list = items.filter(i => i.traded > 0 && Number.isFinite(i.traded)).sort((a, b) => b.traded - a.traded)
@@ -151,9 +187,14 @@ export function mapTiles (items: MapItem[], labels?: Record<string, string>): Ma
       else rest.set(item.type, [item])
     }
   }
+  const other: MapItem[] = []
   for (const [type, group] of rest) {
     const value = group.reduce((n, i) => n + i.traded, 0)
-    tiles.push({ kind: 'category', key: `cat\u0000${type}`, type, label: categoryLabel(type, labels), count: group.length, value, change: weightedChange(group) })
+    if (value < total * MIN_CATEGORY_SHARE) other.push(...group)
+    else tiles.push({ kind: 'category', key: `cat\u0000${type}`, type, label: categoryLabel(type, labels), count: group.length, value, change: weightedChange(group) })
+  }
+  if (other.length) {
+    tiles.push({ kind: 'other', key: 'other', label: 'Other', count: other.length, value: other.reduce((n, i) => n + i.traded, 0), change: weightedChange(other) })
   }
   return tiles.sort((a, b) => b.value - a.value)
 }

@@ -1,9 +1,21 @@
 <template>
   <div :class="$style.wrap">
+    <div :class="$style.bar">
+      <WSegmented v-model="mapView" :options="[
+        { value: 'traded', label: 'Traded', title: 'Everything that trades on the exchange, sized by what changes hands a day' },
+        { value: 'uniques', label: 'Uniques', title: 'Uniques, sized by what is listed of them (listings × price): poe.ninja has no trade count for uniques' }
+      ]" />
+    </div>
     <div ref="box" :class="$style.map" role="group" aria-label="Market map">
       <WSkeleton v-if="loading" :rows="8" />
       <WEmpty v-else-if="!leagueId" :art="{ currency: 'divine' }">Select a league in Settings.</WEmpty>
-      <WEmpty v-else-if="!tiles.length" :art="{ currency: 'divine' }">poe.ninja has no trade volumes for this league yet.</WEmpty>
+      <WEmpty v-else-if="!chunks" :art="{ currency: 'divine' }">poe.ninja's prices haven't loaded.
+        <button type="button" class="w-btn" @click="retryPrices">Retry</button></WEmpty>
+      <WEmpty v-else-if="readFailed" :art="{ currency: 'divine' }">
+        <template v-if="volRead?.limited">poe.ninja asked to slow down. Trying again at {{ retryTime }}.</template>
+        <template v-else>Couldn't read poe.ninja's {{ uniques ? 'unique listings' : 'trade volumes' }}. <button type="button" class="w-btn" @click="retryVolumes">Retry</button></template>
+      </WEmpty>
+      <WEmpty v-else-if="!tiles.length" :art="{ currency: 'divine' }">poe.ninja has no {{ uniques ? 'unique listings' : 'trade volumes' }} for this league yet.</WEmpty>
       <template v-else>
         <template v-for="t in laid" :key="t.item.key">
           <button v-if="t.item.kind === 'item'" v-item-tip="t.item.item" type="button" :class="[$style.tile, { [$style.on]: picked === t.item.key }]"
@@ -14,7 +26,7 @@
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
-          <button v-else type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
+          <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
@@ -22,10 +34,18 @@
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
+          <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
+            :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
+            <template v-if="fits(t)">
+              <span class="w-trunc" :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
+              <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
+            </template>
+          </div>
         </template>
       </template>
     </div>
-    <div class="w-faint text-xs" :class="$style.caption">Size: traded value · colour: 24h change, −20% to +20%<template v-if="hasListed"> · uniques by listings × price</template></div>
+    <div class="w-faint text-xs" :class="$style.caption">{{ uniques ? 'Size: listed value (listings × price)' : 'Size: traded value' }} · colour: 24h change, −20% to +20%</div>
+    <div v-if="partialNote" class="w-faint text-xs" :class="$style.caption">{{ partialNote }}</div>
 
     <div v-if="pickedItem" :class="$style.history">
       <div :class="$style.head">
@@ -33,7 +53,7 @@
         <WPrice :chaos="pickedItem.chaos" :divine="divine" :exalt="exaltFor(pickedItem.name)" :unit="pickedItem.name === 'Divine Orb' ? 'chaos' : 'auto'" />
         <WDelta :value="pickedItem.change == null ? null : pickedItem.change / 100" title="Change over the last 24 hours" />
         <span class="flex-1" />
-        <span class="w-faint text-xs">{{ pickedItem.basis === 'listed' ? 'Listed' : 'Traded a day' }}
+        <span class="w-faint text-xs">{{ uniques ? 'Listed' : 'Traded a day' }}
           <WPrice :chaos="pickedItem.traded" :divine="divine" :exalt="exalt" /></span>
         <button type="button" class="w-icon-btn" title="Close price history" aria-label="Close price history" @click="picked = null"><i class="fas fa-times" /></button>
       </div>
@@ -49,7 +69,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { isPoe2Data } from '@/assets/data'
-import { WDelta, WEmpty, WPrice, WSkeleton, vItemTip } from '../ui'
+import { WDelta, WEmpty, WPrice, WSegmented, WSkeleton, vItemTip } from '../ui'
 import { rarityClass } from '../search/search'
 import PriceHistoryChart from '../price-insight/PriceHistoryChart.vue'
 import { leagueSeries, ninjaWeek } from '../price-insight/history'
@@ -57,10 +77,12 @@ import type { HistoryPoint, HistoryRange } from '../price-insight/history'
 import { lastWokePrices, onWokePricesLoaded } from './hook'
 import type { DenseChunk } from './parse'
 import { findExaltPrice } from './parse'
-import { mapTiles, poe1MapItems, poe2MapItems, readDenseRows, squarify, tileBackground } from './market-map'
+import { mapTiles, poe1MapItems, poe1UniqueItems, poe2MapItems, poe2UniqueItems, readDenseRows, squarify, tileBackground } from './market-map'
 import type { MapItem, MapTile, Rect } from './market-map'
-import { loadVolumes } from './map-feed'
-import type { Volumes } from './map-feed'
+import { LISTED, TRADED, loadVolumes } from './map-feed'
+import type { VolumeRead } from './map-feed'
+import { categoryLabel } from './browser'
+import { formatTimeOfDay } from '../ui/format'
 import type { MarketLayout } from './browser'
 import { dailyHistory } from './db'
 import type { DailyRow } from './types'
@@ -73,6 +95,14 @@ const wm = inject<WidgetManager>('wm')!
 // Shown and not minimized: the window stays mounted while hidden, and nothing
 // is read or asked of poe.ninja then.
 const isOpen = computed(() => props.open && !(props.config as { wokeMinimized?: boolean }).wokeMinimized)
+
+// Traded (exchange items by what trades) or uniques (by what is listed).
+const mapView = computed({
+  get: () => props.config.mapView ?? 'traded',
+  set: (v: string) => { props.config.mapView = v === 'uniques' ? 'uniques' : 'traded' }
+})
+const uniques = computed(() => mapView.value === 'uniques')
+const source = computed(() => uniques.value ? LISTED : TRADED)
 
 const leagues = useLeagues()
 const leagueId = computed(() => leagues.selectedId.value)
@@ -98,35 +128,62 @@ watch(() => isOpen.value && wm.active.value, (shown) => {
   if (shown) poeninja.queuePricesFetch()
 }, { immediate: true })
 
-// PoE 1: volumes from poe.ninja's exchange and unique pages (map-feed.ts).
-// PoE 2: they come with the prices.
-const volumes = shallowRef<Volumes | null>(null)
+function retryPrices () {
+  poeninja.queuePricesFetch()
+}
+
+// PoE 1: sizes from poe.ninja's exchange or unique pages (map-feed.ts), read
+// while the window is open. A read with gaps is tried again once its wait is over, by
+// one timer that only runs while the window is open. PoE 2: they come with the prices.
+const volRead = shallowRef<VolumeRead | null>(null)
 let volSeq = 0
-watch([isOpen, leagueId], async ([open, league]) => {
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+function clearRetry () {
+  if (retryTimer) clearTimeout(retryTimer)
+  retryTimer = null
+}
+async function readVolumes (force = false) {
   const mine = ++volSeq
-  if (!open || !league || isPoe2Data()) { volumes.value = null; return }
-  try {
-    const got = await loadVolumes(league)
-    if (mine === volSeq) volumes.value = got
-  } catch {
-    if (mine === volSeq) volumes.value = new Map()
+  clearRetry()
+  const league = leagueId.value
+  if (!isOpen.value || !league || isPoe2Data()) { volRead.value = null; return }
+  const got = await loadVolumes(league, { force, source: source.value })
+  if (mine !== volSeq) return
+  volRead.value = got
+  if (got.failed.length && isOpen.value) {
+    retryTimer = setTimeout(() => { readVolumes().catch(() => {}) }, Math.max(5000, got.retryAt - Date.now()))
   }
-}, { immediate: true })
+}
+function retryVolumes () {
+  readVolumes(true).catch(() => {})
+}
+watch([isOpen, leagueId, source], () => { volRead.value = null; readVolumes().catch(() => {}) }, { immediate: true })
+onScopeDispose(clearRetry)
+const volumes = computed(() => volRead.value?.volumes ?? null)
+// Every category failed: say so, instead of "no volumes".
+const readFailed = computed(() => !isPoe2Data() && !!volRead.value && volRead.value.failed.length === source.value.types.length)
+const retryTime = computed(() => volRead.value ? formatTimeOfDay(new Date(volRead.value.retryAt)) : '')
+const partialNote = computed(() => {
+  const r = volRead.value
+  if (!r || !r.failed.length || readFailed.value) return ''
+  const names = r.failed.map(t => categoryLabel(t)).join(', ')
+  return `Some categories didn't load (${names}), so they aren't on the map. ${r.limited ? `poe.ninja asked to slow down; trying again at ${retryTime.value}.` : 'Trying again shortly.'}`
+})
 
 const rows = computed(() => chunks.value ? readDenseRows(chunks.value) : [])
 const items = computed<MapItem[]>(() => {
   if (!chunks.value) return []
-  if (isPoe2Data()) return poe2MapItems(rows.value)
-  return volumes.value ? poe1MapItems(rows.value, volumes.value) : []
+  if (isPoe2Data()) return uniques.value ? poe2UniqueItems(rows.value) : poe2MapItems(rows.value)
+  if (!volumes.value) return []
+  return uniques.value ? poe1UniqueItems(rows.value, volumes.value) : poe1MapItems(rows.value, volumes.value)
 })
 // PoE 2's category names (poe2/market.ts), loaded only in PoE 2.
 const layout = shallowRef<MarketLayout | null>(null)
 if (isPoe2Data()) import('./poe2/market').then(m => { layout.value = m.POE2_MARKET }).catch(() => {})
 const tiles = computed(() => mapTiles(items.value, layout.value?.labels))
-const hasListed = computed(() => items.value.some(i => i.basis === 'listed'))
 const loading = computed(() => !!leagueId.value && (
   (!chunks.value && poeninja.isLoading.value) ||
-  (!!chunks.value && !isPoe2Data() && volumes.value == null)))
+  (!!chunks.value && !isPoe2Data() && volRead.value == null)))
 
 const divine = computed(() => chunks.value ? poeninja.xchgRate.value || null : null)
 // PoE 2 shows prices in Exalted Orbs; an Exalted Orb's own in chaos.
@@ -135,7 +192,8 @@ function exaltFor (name: string) {
   return name === 'Exalted Orb' ? null : exalt.value
 }
 
-// ---- layout: the treemap in the box's own pixels ----
+// ---- layout: squarified in the box's own pixels, placed in % so a stale size
+// never pushes a tile past the edge ----
 const box = shallowRef<HTMLElement | null>(null)
 const size = shallowRef({ w: 640, h: 340 })
 let observer: ResizeObserver | null = null
@@ -154,10 +212,10 @@ const laid = computed<Laid[]>(() => squarify(tiles.value, t => t.value, { x: 0, 
 
 function tileStyle (t: Laid) {
   return {
-    left: `${t.x}px`,
-    top: `${t.y}px`,
-    width: `${t.w}px`,
-    height: `${t.h}px`,
+    left: `${t.x / size.value.w * 100}%`,
+    top: `${t.y / size.value.h * 100}%`,
+    width: `${t.w / size.value.w * 100}%`,
+    height: `${t.h / size.value.h * 100}%`,
     background: tileBackground(t.item.change)
   }
 }
@@ -228,8 +286,10 @@ function series (r: HistoryRange): HistoryPoint[] {
 .on { outline: 2px solid var(--w-accent); outline-offset: -2px; z-index: 2; }
 .name { align-self: stretch; min-width: 0; font-size: var(--w-fs-sm, 12px); }
 .cat { color: var(--w-dim); }
+.other { cursor: default; color: var(--w-dim); }
 .pct { align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
 .caption { flex: none; }
+.bar { flex: none; display: flex; align-items: center; gap: var(--w-s2); }
 .history { flex: none; border-top: 1px solid var(--w-line-soft); }
 .head { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) 0 0; }
 </style>

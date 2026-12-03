@@ -6,10 +6,11 @@ import { afterAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'
 import {
-  CHANGE_CLAMP, changeTone, exchangeVolumes, listedValues, mapTiles, MAX_ITEM_TILES, poe1MapItems, poe2MapItems,
-  readDenseRows, squarify, tileBackground, weightedChange, type MapItem
+  CHANGE_CLAMP, changeTone, exchangeVolumes, mapTiles, MAX_ITEM_TILES, MIN_CATEGORY_SHARE, poe1MapItems, poe2MapItems,
+  listedValues, poe1UniqueItems, poe2UniqueItems, readDenseRows, squarify, tileBackground, weightedChange, type MapItem
 } from '@/web/woke/market/market-map'
-import { exchangeBlock } from '@/web/background/poe2/ninja'
+import { EXCHANGE_TYPES, FULL_MAX_AGE_MS, LISTED, PARTIAL_MAX_AGE_MS, UNIQUE_TYPES, loadVolumes, readVolumes, resetVolumeCache } from '@/web/woke/market/map-feed'
+import { denseBlock, exchangeBlock, itemRows } from '@/web/background/poe2/ninja'
 import { namespaceForType, slugForType } from '@/web/woke/market/types'
 import type { DenseChunk } from '@/web/woke/market/parse'
 
@@ -85,7 +86,7 @@ describe('colour scale', () => {
 
 describe('tiles', () => {
   const item = (name: string, traded: number, change: number | null, type = 'Currency'): MapItem =>
-    ({ type, name, variant: '', chaos: 1, traded, change, basis: 'traded' })
+    ({ type, name, variant: '', chaos: 1, traded, change })
 
   it('gives big items their own tile and folds small ones into their category', () => {
     const items = [
@@ -108,6 +109,20 @@ describe('tiles', () => {
     const tiles = mapTiles(items)
     expect(tiles.filter(t => t.kind === 'item')).toHaveLength(MAX_ITEM_TILES)
     expect(tiles.find(t => t.kind === 'category')).toMatchObject({ count: 10, change: null })
+  })
+
+  it('folds the smallest categories into one Other tile', () => {
+    const items = [
+      item('Divine Orb', 100_000, 1),
+      item('Ambush Scarab', 300, 2, 'Scarab'),
+      item('Fossil A', 50, 4, 'Fossil'),
+      item('Oil A', 50, -4, 'Oil')
+    ]
+    // 300 of ~100k is over 0.2%; 50 is under.
+    expect(300 / 100_400).toBeGreaterThan(MIN_CATEGORY_SHARE)
+    const tiles = mapTiles(items)
+    expect(tiles.map(t => t.kind === 'item' ? t.item.name : t.label)).toEqual(['Divine Orb', 'Scarabs', 'Other'])
+    expect(tiles[2]).toMatchObject({ kind: 'other', count: 2, value: 100, change: 0 })
   })
 
   it('weighs no change where none is known', () => {
@@ -138,14 +153,14 @@ describe('PoE 1: prices from the download, volume from poe.ninja\'s exchange', (
     expect(rows.some(r => r.vol != null)).toBe(false)
     const feed = JSON.parse(fixture('http/poe.ninja/poe1/api/economy/exchange/current/overview.json'))
     const items = poe1MapItems(rows, new Map([
-      ['Scarab', { basis: 'traded' as const, byName: exchangeVolumes(feed)! }],
+      ['Scarab', { byName: exchangeVolumes(feed)! }],
       // The same feed answered for Currency (as the fake app does) matches nothing there.
-      ['Currency', { basis: 'traded' as const, byName: exchangeVolumes(feed)! }]
+      ['Currency', { byName: exchangeVolumes(feed)! }]
     ]))
     expect(items.every(i => i.type === 'Scarab')).toBe(true)
     const containment = items.find(i => i.name === 'Ambush Scarab of Containment')!
     // The download's price, poe.ninja's volume.
-    expect(containment).toMatchObject({ chaos: 8, traded: 6338, basis: 'traded' })
+    expect(containment).toMatchObject({ chaos: 8, traded: 6338 })
     // poe.ninja's line [.., 30, 40]: 1.40 / 1.30 - 1.
     const cloister = items.find(i => i.name === 'Divination Scarab of The Cloister')!
     expect(cloister.change).toBeCloseTo((1.4 / 1.3 - 1) * 100, 6)
@@ -155,16 +170,19 @@ describe('PoE 1: prices from the download, volume from poe.ninja\'s exchange', (
     expect(tiles[0]).toMatchObject({ kind: 'item', key: `Scarab\u0000${top.name}\u0000` })
   })
 
-  it('sizes uniques by listings × price, plain versions only', () => {
-    const page = {
-      lines: [
-        { name: 'Mageblood', detailsId: 'mageblood-heavy-belt', listingCount: 40, chaosValue: 30000 },
-        { name: 'Mageblood', detailsId: 'mageblood-heavy-belt-relic', listingCount: 2, chaosValue: 90000 },
-        { name: "Kaom's Heart", detailsId: 'kaoms-heart-glorious-plate-6l', listingCount: 9, chaosValue: 400 },
-        { name: 'Tabula Rasa', detailsId: 'tabula-rasa-simple-robe', listingCount: 0, chaosValue: 5 }
-      ]
-    }
-    expect([...listedValues(page)]).toEqual([['Mageblood', 1200000]])
+  it('leaves uniques off the map: listed stock is not traded value', () => {
+    const rows = readDenseRows(poe1Chunks())
+    // Hundreds of Headhunters listed at 40k+ each would be ~18M "value", far
+    // over the Divine Orb's 900k traded a day. They never become tiles.
+    const items = poe1MapItems(rows, new Map([
+      ['Currency', { byName: new Map([['Divine Orb', 900_000], ['Exalted Orb', 240_000]]) }],
+      ['UniqueAccessory', { byName: new Map([['Mageblood', 210 * 36_000]]) }],
+      ['UniqueArmour', { byName: new Map([['Headhunter', 400 * 45_000]]) }]
+    ]))
+    expect(items.map(i => i.name).sort()).toEqual(['Divine Orb', 'Exalted Orb'])
+    expect(mapTiles(items)[0]).toMatchObject({ kind: 'item', item: { name: 'Divine Orb' } })
+    expect(EXCHANGE_TYPES.some(t => t.startsWith('Unique'))).toBe(false)
+    expect(EXCHANGE_TYPES).toEqual(expect.arrayContaining(['AllflameEmber', 'Resonator']))
   })
 })
 
@@ -189,12 +207,169 @@ describe('PoE 2: volume comes with the prices', () => {
     const line = currency.lines.find((l: { id: string }) => l.id === exalted.id)
     const ex = items.find(i => i.name === 'Exalted Orb')!
     expect(ex.traded).toBeCloseTo(Number(line.volumePrimaryValue.toPrecision(4)) * divine, 3)
-    expect(ex.basis).toBe('traded')
-    // A row with no volume (the Divine Orb is the unit) gets no tile.
+    // Rows without a volume (the reply's own unit rows) get no tile.
+    expect(items.every(i => i.traded > 0)).toBe(true)
     expect(mapTiles(items).length).toBeGreaterThan(0)
   })
 
   it('shows nothing without a Divine Orb price to turn divines into chaos', () => {
     expect(poe2MapItems([{ type: 'Runes', name: 'Iron Rune', variant: '', chaos: 1, vol: 4 }])).toEqual([])
+  })
+})
+
+describe('reading PoE 1 volumes', () => {
+  const T0 = Date.UTC(2026, 11, 3, 12)
+  const feed = fixture('http/poe.ninja/poe1/api/economy/exchange/current/overview.json')
+  // Answers each category, or the status `fail` gives it.
+  function server (fail: Record<string, number> = {}) {
+    const asked: string[] = []
+    const get = async (url: string) => {
+      const type = new URL(`https://${url}`).searchParams.get('type')!
+      asked.push(type)
+      return fail[type] ? new Response('no', { status: fail[type] }) : new Response(feed)
+    }
+    return { asked, get }
+  }
+
+  it('stops the batch at a 429 and backs off, doubling', async () => {
+    resetVolumeCache()
+    const s = server({ Scarab: 429 })
+    const r = await readVolumes('Keepers', T0, s.get)
+    // Currency and Fragment, then Scarab's 429: nothing more is asked.
+    expect(s.asked).toEqual(['Currency', 'Fragment', 'Scarab'])
+    expect(r.limited).toBe(true)
+    expect(r.failed).toEqual(EXCHANGE_TYPES.slice(2))
+    expect(r.retryAt - T0).toBe(60_000)
+    // Inside the wait nothing is asked, for either map.
+    const n = s.asked.length
+    expect((await readVolumes('Keepers', T0 + 1000, s.get)).retryAt - T0).toBe(60_000)
+    expect((await readVolumes('Keepers', T0 + 1000, s.get, LISTED)).limited).toBe(true)
+    expect(s.asked.length).toBe(n)
+    // Another 429 after it: twice as long.
+    const again = await readVolumes('Keepers', T0 + 60_000, s.get)
+    expect(again.retryAt - (T0 + 60_000)).toBe(120_000)
+    resetVolumeCache()
+  })
+
+  it('keeps a full read 20 minutes, a partial one 2, and asks nothing in between', async () => {
+    resetVolumeCache()
+    const s = server({ Currency: 503 })
+    const first = await loadVolumes('Keepers', { now: T0, get: s.get })
+    expect(first.failed).toEqual(['Currency'])
+    expect(first.retryAt - T0).toBe(PARTIAL_MAX_AGE_MS)
+    const n = s.asked.length
+    // Within the wait: the same read, nothing asked.
+    expect(await loadVolumes('Keepers', { now: T0 + 60_000, get: s.get })).toBe(first)
+    expect(s.asked.length).toBe(n)
+    // After it: asked again; now complete, kept for 20 minutes.
+    const ok = server()
+    const second = await loadVolumes('Keepers', { now: T0 + PARTIAL_MAX_AGE_MS + 1, get: ok.get })
+    expect(second.failed).toEqual([])
+    expect(second.retryAt - second.ts).toBe(FULL_MAX_AGE_MS)
+    expect(await loadVolumes('Keepers', { now: second.ts + FULL_MAX_AGE_MS - 1, get: ok.get })).toBe(second)
+    expect(ok.asked.length).toBe(EXCHANGE_TYPES.length)
+    resetVolumeCache()
+  })
+
+  it('a Retry click reads again, but never inside a 429 wait', async () => {
+    resetVolumeCache()
+    const limited = server({ Currency: 429 })
+    const r = await loadVolumes('Keepers', { now: T0, get: limited.get })
+    expect(r.limited).toBe(true)
+    const ok = server()
+    expect(await loadVolumes('Keepers', { now: T0 + 1000, get: ok.get, force: true })).toBe(r)
+    expect(ok.asked).toEqual([])
+    resetVolumeCache()
+  })
+})
+
+describe('the uniques map: sized by what is listed', () => {
+  // Realistic PoE 1 unique pages: hundreds of Headhunters at 40k+, a 6-link
+  // and a relic copy that are left out.
+  const ACCESSORIES = {
+    lines: [
+      { name: 'Headhunter', detailsId: 'headhunter-leather-belt', listingCount: 412, chaosValue: 45_000 },
+      { name: 'Mageblood', detailsId: 'mageblood-heavy-belt', listingCount: 168, chaosValue: 61_000 },
+      { name: 'Headhunter', detailsId: 'headhunter-leather-belt-relic', listingCount: 6, chaosValue: 90_000 },
+      { name: "Ventor's Gamble", detailsId: 'ventors-gamble-gold-ring', listingCount: 2900, chaosValue: 1.5 },
+      { name: 'Broken', detailsId: 'broken', listingCount: 0, chaosValue: 10 }
+    ]
+  }
+  const ARMOURS = {
+    lines: [
+      { name: "Kaom's Heart", detailsId: 'kaoms-heart-glorious-plate', listingCount: 320, chaosValue: 25 },
+      { name: "Kaom's Heart", detailsId: 'kaoms-heart-glorious-plate-6l', links: 6, listingCount: 40, chaosValue: 400 }
+    ]
+  }
+
+  it('reads listings × price, plain versions only', () => {
+    const acc = listedValues(ACCESSORIES)!
+    expect(acc.get('Headhunter')).toBe(412 * 45_000)
+    expect(acc.get('Mageblood')).toBe(168 * 61_000)
+    expect(acc.has('Broken')).toBe(false)
+    expect(listedValues(ARMOURS)!.get("Kaom's Heart")).toBe(320 * 25)
+    expect(listedValues({} as never)).toBeNull()
+  })
+
+  it('PoE 1: joins the listings with the price download; the traded map never shows them', () => {
+    const rows = [
+      { type: 'UniqueAccessory', name: 'Headhunter', variant: '', chaos: 45_000, graph: [0, 0, 0, 0, 0, 0, 10] },
+      { type: 'UniqueAccessory', name: 'Mageblood', variant: '', chaos: 61_000 },
+      { type: 'UniqueArmour', name: "Kaom's Heart", variant: '6L', chaos: 400 },
+      { type: 'UniqueArmour', name: "Kaom's Heart", variant: '', chaos: 25 },
+      { type: 'Currency', name: 'Divine Orb', variant: '', chaos: 190 }
+    ]
+    const listed = new Map([
+      ['UniqueAccessory', { byName: listedValues(ACCESSORIES)! }],
+      ['UniqueArmour', { byName: listedValues(ARMOURS)! }],
+      ['Currency', { byName: new Map([['Divine Orb', 999]]) }]
+    ])
+    const items = poe1UniqueItems(rows, listed)
+    expect(items.map(i => i.name).sort()).toEqual(['Headhunter', "Kaom's Heart", 'Mageblood'])
+    expect(items.find(i => i.name === "Kaom's Heart")).toMatchObject({ variant: '', chaos: 25, traded: 8000 })
+    expect(items.find(i => i.name === 'Headhunter')!.change).toBeCloseTo(10)
+    const tiles = mapTiles(items)
+    expect(tiles[0]).toMatchObject({ kind: 'item', item: { name: 'Headhunter' } })
+    // The same listings never reach the traded map.
+    expect(poe1MapItems(rows, listed).map(i => i.name)).toEqual(['Divine Orb'])
+    expect(UNIQUE_TYPES.every(t => t.startsWith('Unique'))).toBe(true)
+  })
+
+  it('PoE 1: reads each unique page from poe.ninja', async () => {
+    resetVolumeCache()
+    const asked: string[] = []
+    const get = async (url: string) => {
+      asked.push(url)
+      return new Response(JSON.stringify(url.includes('UniqueAccessory') ? ACCESSORIES : { lines: [] }))
+    }
+    const r = await loadVolumes('Keepers', { now: 0, get, source: LISTED })
+    expect(asked).toHaveLength(UNIQUE_TYPES.length)
+    expect(asked.every(u => u.startsWith('poe.ninja/poe1/api/economy/stash/current/item/overview?league=Keepers&type=Unique'))).toBe(true)
+    expect(r.failed).toEqual([])
+    expect(r.volumes.get('UniqueAccessory')!.byName.get('Headhunter')).toBe(412 * 45_000)
+    resetVolumeCache()
+  })
+})
+
+describe('PoE 2: the uniques map from the price download', () => {
+  afterAll(() => Data.useGameData('poe1'))
+
+  it('sizes real PoE 2 unique rows by listings × price', () => {
+    Data.useGameData('poe2')
+    const reply = JSON.parse(fixture('poe2-ninja/UniqueAccessories.json'))
+    const rows = itemRows('UniqueAccessory', reply)!
+    const chunks: DenseChunk[] = [{ ns: namespaceForType('UniqueAccessory'), url: slugForType('UniqueAccessory'), lines: denseBlock('UniqueAccessory', rows) }]
+    const dense = readDenseRows(chunks)
+    const mageblood = dense.find(r => r.name === 'Mageblood')!
+    // Real reply: 3752 Magebloods listed.
+    expect(mageblood.list).toBe(3752)
+    const items = poe2UniqueItems(dense)
+    // Every row the price download keeps (3+ listings) gets a size.
+    expect(items.length).toBe(rows.length)
+    expect(items.length).toBeGreaterThan(1)
+    expect(items.find(i => i.name === 'Mageblood')!.traded).toBeCloseTo(3752 * mageblood.chaos, 3)
+    // Exchange rows (no listings) aren't uniques.
+    expect(poe2UniqueItems([{ type: 'Currency', name: 'Divine Orb', variant: '', chaos: 8, vol: 50 }])).toEqual([])
+    expect(mapTiles(items).length).toBeGreaterThan(0)
   })
 })

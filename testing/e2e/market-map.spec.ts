@@ -1,7 +1,8 @@
 // The Market window's Map tab (WOKEPOET-913): the market as tiles, sized by
 // traded value and coloured by the 24h move; a tile opens its price history,
-// a category tile its page in Prices. PoE 1 reads volumes from poe.ninja's
-// exchange and unique pages; PoE 2's come with its prices.
+// a category tile its page in Prices. A second map, Uniques, sizes uniques by
+// what is listed of them. PoE 1 reads both from poe.ninja's exchange and
+// unique pages; PoE 2's come with its prices.
 import fs from 'node:fs'
 import type { Page, Route } from '@playwright/test'
 import { test, expect, FIXTURES } from './harness'
@@ -28,11 +29,24 @@ const exchange = (rows: Array<[string, number, number]>) => ({
 const EXCHANGE: Record<string, unknown> = {
   Currency: exchange([['Divine Orb', 180, 900_000], ['Exalted Orb', 12, 240_000], ['Orb of Annulment', 6, 60_000], ['Orb of Alchemy', 0.4, 400]]),
   DivinationCard: exchange([['The Doctor', 900, 180_000], ['The Apothecary', 1800, 90_000], ['Rain of Chaos', 0.5, 300]]),
-  Essence: exchange([['Deafening Essence of Misery', 6, 900], ['Deafening Essence of Envy', 4, 600], ['Deafening Essence of Dread', 3.5, 500]])
+  Essence: exchange([['Deafening Essence of Misery', 6, 3600], ['Deafening Essence of Envy', 4, 2400], ['Deafening Essence of Dread', 3.5, 2000]])
 }
+// Realistic listings: hundreds of Headhunters at 40k+ would dwarf every traded
+// item, so uniques have their own map. (The recorded download files Headhunter
+// under UniqueArmour.)
 const UNIQUES: Record<string, unknown> = {
-  UniqueAccessory: { lines: [{ name: 'Mageblood', detailsId: 'mageblood-heavy-belt', listingCount: 12, chaosValue: 36000 }] },
-  UniqueArmour: { lines: [{ name: 'Headhunter', detailsId: 'headhunter-leather-belt', listingCount: 10, chaosValue: 9000 }] }
+  UniqueAccessory: {
+    lines: [
+      { name: 'Mageblood', detailsId: 'mageblood-heavy-belt', listingCount: 168, chaosValue: 36_000 },
+      { name: 'The Will of Xoph', detailsId: 'the-will-of-xoph-enthalpic-ring', listingCount: 60, chaosValue: 40 }
+    ]
+  },
+  UniqueArmour: {
+    lines: [
+      { name: 'Headhunter', detailsId: 'headhunter-leather-belt', listingCount: 412, chaosValue: 45_000 },
+      { name: "Kaom's Heart", detailsId: 'kaoms-heart-glorious-plate', listingCount: 320, chaosValue: 15 }
+    ]
+  }
 }
 
 async function routePoe1 (page: Page) {
@@ -64,17 +78,18 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   const divine = map.getByRole('button', { name: /^Divine Orb,/ })
   await expect(divine).toBeVisible({ timeout: 20_000 })
   await expect(panel).toContainText('Size: traded value · colour: 24h change, −20% to +20%')
-  await expect(panel).toContainText('uniques by listings × price')
 
-  // The most traded item is the biggest tile; Mageblood's listings make a tile too.
+  // The most traded item is the biggest tile. Uniques aren't on this map, however much is listed.
   const sizeOf = async (name: RegExp) => map.getByRole('button', { name }).evaluate(el => el.getBoundingClientRect().width * el.getBoundingClientRect().height)
   expect(await sizeOf(/^Divine Orb,/)).toBeGreaterThan(await sizeOf(/^Exalted Orb,/))
-  await expect(map.getByRole('button', { name: /^Mageblood, \+14%/ })).toBeVisible()
   await expect(map.getByRole('button', { name: /^Exalted Orb, −9/ })).toBeVisible()
+  await expect(map.getByRole('button', { name: /^(Headhunter|Mageblood),/ })).toHaveCount(0)
   // Colour: up is green, down red, from the theme's own colours.
   const bg = (name: RegExp) => map.getByRole('button', { name }).evaluate(el => el.getAttribute('style') ?? '')
-  expect(await bg(/^Mageblood,/)).toContain('--w-up')
+  expect(await bg(/^Divine Orb,/)).toContain('--w-up')
   expect(await bg(/^The Doctor,/)).toContain('--w-down')
+  // The smallest categories share one Other tile.
+  await expect(map.getByRole('img', { name: /^Other,/ })).toBeVisible()
   await overlay.snap('market map')
 
   // Hover: the item's tooltip.
@@ -90,6 +105,24 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   await overlay.snap('market map history')
   await panel.getByRole('button', { name: 'Close price history' }).click()
   await expect(panel.getByRole('button', { name: 'Close price history' })).toHaveCount(0)
+
+  // Uniques: their own map, sized by what is listed.
+  await panel.getByRole('button', { name: 'Uniques', exact: true }).click()
+  const hh = map.getByRole('button', { name: /^Headhunter,/ })
+  await expect(hh).toBeVisible({ timeout: 20_000 })
+  await expect(panel).toContainText('Size: listed value (listings × price) · colour: 24h change, −20% to +20%')
+  await expect(map.getByRole('button', { name: /^Divine Orb,/ })).toHaveCount(0)
+  expect(await sizeOf(/^Headhunter,/)).toBeGreaterThan(await sizeOf(/^Mageblood,/))
+  await expect(map.getByRole('button', { name: /^Mageblood, \+14%/ })).toBeVisible()
+  expect(await bg(/^Mageblood,/)).toContain('--w-up')
+  await hh.hover()
+  await expect(overlay.page.getByRole('tooltip')).toContainText('Headhunter')
+  await hh.click()
+  await expect(panel.getByRole('button', { name: 'Close price history' })).toBeVisible()
+  await expect(panel).toContainText('Listed')
+  await overlay.snap('market map uniques')
+  await panel.getByRole('button', { name: 'Traded', exact: true }).click()
+  await expect(divine).toBeVisible()
 
   // The small essences share one tile; it opens them in Prices.
   await map.getByRole('button', { name: /^Essences,/ }).click()
@@ -113,6 +146,36 @@ test('a hidden Market window on the Map tab asks poe.ninja nothing', async ({ ov
   expect(overlay.errors).toEqual([])
 })
 
+test('a minimized Market window on the Map tab asks poe.ninja nothing', async ({ overlay }) => {
+  const asked: string[] = []
+  await overlay.page.route('**/poe.ninja/poe1/api/economy/exchange/**', route => { asked.push(route.request().url()); return route.fulfill({ json: exchange([]) }) })
+  await overlay.page.route('**/poe.ninja/poe1/api/economy/stash/**', route => { asked.push(route.request().url()); return route.fulfill({ json: { lines: [] } }) })
+  await overlay.boot({
+    overlayActive: true,
+    widgets: [{
+      wmType: 'woke-market-tracker', wmWants: 'show', wokeMinimized: true, wmTitle: 'Market', anchor: { pos: 'tl', x: 20, y: 12 },
+      view: 'map', period: '24h', minChaos: 5, typeFilter: '', watchlist: []
+    }]
+  })
+  await overlay.page.waitForTimeout(3000)
+  expect(asked).toEqual([])
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 1: a category that does not load is named, the rest still show', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await routePoe1(overlay.page)
+  await overlay.page.route('**/poe.ninja/poe1/api/economy/exchange/current/overview*type=Essence*', route => route.fulfill({ status: 503, body: 'down' }))
+  await overlay.boot({ overlayActive: true, widgets: [MARKET] })
+  const panel = overlay.widget('woke-market-tracker')
+  await panel.getByRole('tab', { name: 'Map' }).click()
+  const map = panel.getByRole('group', { name: 'Market map' })
+  await expect(map.getByRole('button', { name: /^Divine Orb,/ })).toBeVisible({ timeout: 20_000 })
+  await expect(panel).toContainText("Some categories didn't load (Essences)")
+  await expect(map.getByRole('button', { name: /^Essences,/ })).toHaveCount(0)
+  expect(overlay.errors).toEqual([])
+})
+
 test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await routePoe2(overlay)
@@ -126,12 +189,20 @@ test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ 
   await expect(map.getByRole('button').first()).toBeVisible({ timeout: 20_000 })
   expect(await map.getByRole('button').count()).toBeGreaterThan(5)
   await expect(panel).toContainText('Size: traded value · colour: 24h change, −20% to +20%')
-  await expect(panel).not.toContainText('uniques by listings')
   await overlay.snap('poe2 market map')
   const first = map.getByRole('button').first()
   await first.click()
   await expect(panel.getByRole('button', { name: 'Close price history' })).toBeVisible()
   await overlay.snap('poe2 market map history')
+
+  // Uniques: poe.ninja's PoE 2 unique pages give listing counts, so the map shows there too.
+  await panel.getByRole('button', { name: 'Uniques', exact: true }).click()
+  await expect(panel).toContainText('Size: listed value (listings × price)')
+  await expect(map.getByRole('button', { name: /^Mageblood,/ })).toBeVisible({ timeout: 20_000 })
+  expect(await map.getByRole('button').count()).toBeGreaterThan(1)
+  await map.getByRole('button', { name: /^Mageblood,/ }).click()
+  await expect(panel.getByRole('button', { name: 'Close price history' })).toBeVisible()
+  await overlay.snap('poe2 market map uniques')
   expect(poe1Asks).toEqual([])
   expect(overlay.errors).toEqual([])
 })
