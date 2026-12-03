@@ -2,7 +2,7 @@
   <span :class="[$style.price, bulkN != null ? $style.bulk : undefined]" class="w-num">
     <template v-if="chaos == null"><span class="w-faint" :title="none" data-no-price>—</span></template>
     <template v-else-if="bulkN != null">
-      1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkText }}
+      1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkN.toLocaleString('en-US') }}
     </template>
     <template v-else>
       {{ text }}<img :src="coinSrc(useDivine ? 'div' : small)" :class="$style.coin" :alt="useDivine ? 'div' : small === 'ex' ? 'ex' : 'c'">
@@ -39,8 +39,8 @@ const props = withDefaults(defineProps<{
   exalt?: number | null
 }>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false, exalt: null })
 
-const rate = computed(() => props.exalt ?? exaltChaos.value ?? null)
-const small = computed<'chaos' | 'ex'>(() => rate.value != null && rate.value > 0 ? 'ex' : 'chaos')
+const rate = computed(() => props.exalt ?? exaltChaos.value)
+const small = computed<'chaos' | 'ex'>(() => (rate.value ?? 0) > 0 ? 'ex' : 'chaos')
 // The price and the divine in the small unit.
 const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)
 const divineAmount = computed(() => !props.divine ? null : small.value === 'ex' ? props.divine / rate.value! : props.divine)
@@ -51,10 +51,10 @@ const useDivine = computed(() => {
 })
 const text = computed(() => {
   if (amount.value == null) return ''
-  return formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value)
+  // Thousands grouped like the rest of the app (498,837), so big prices read at a glance.
+  return formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value).replace(/\B(?=(\d{3})+$)/g, ',')
 })
 const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(amount.value, divineAmount.value) : null)
-const bulkText = computed(() => bulkN.value?.toLocaleString('en-US') ?? '')
 </script>
 
 <style module>
