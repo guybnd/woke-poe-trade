@@ -15,7 +15,8 @@
         @contextmenu="rowMenu($event, l)" @keydown="lineKeys($event, stateOf(l), handlersOf(l))">
         <td :class="$style.left">
           <span :class="$style.name" v-item-tip="tipOf(l)">
-            <img v-if="l.icon" :src="l.icon" alt="" :class="$style.icon">
+            <!-- WIcon: art that fails to load (offline, a moved icon) leaves an empty box, never a broken-image glyph. -->
+            <WIcon v-if="l.icon" :src="l.icon" size="md" :class="$style.icon" />
             <span class="w-trunc w-line-name" :style="{ color: colourOf(l) }">{{ l.name }}</span>
           </span>
           <span v-if="l.state === 'ignored'" class="w-line-tag" :class="$style.tag">left out</span>
@@ -54,7 +55,7 @@
 // The item table (A1): sortable, the game tooltip on hover (with the tabs that
 // hold it, and poe.ninja's 7-day line), the item menu on right-click.
 import { computed, nextTick, shallowRef, watch } from 'vue'
-import { WButton, WLineActs, WLineNum, lineKeys, lineMenu, openMenu, vItemTip } from '../ui'
+import { WButton, WIcon, WLineActs, WLineNum, lineKeys, lineMenu, openMenu, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui/layer'
 import { formatAmount, formatSigned } from '../ui/format'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
@@ -297,7 +298,7 @@ function menuOf (l: ValuedLine): ItemMenuRef {
 .left { text-align: left !important; }
 .on { color: var(--w-gold) !important; }
 .name { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.icon { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.icon { object-fit: contain; flex: none; }
 .shareCell { white-space: nowrap; }
 .pctText { display: inline-block; min-width: 3.2em; margin-right: 6px; font-size: var(--w-fs-sm); text-align: right; }
 .share { display: inline-block; width: 40px; height: 5px; background: var(--w-panel-3); vertical-align: middle; }
