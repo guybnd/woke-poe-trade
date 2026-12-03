@@ -1,0 +1,1 @@
+- Website: the Contextual info clip now checks the Shield Charge gem in the inventory, not an empty slot, and the search clip ends on "rarity vestigial".

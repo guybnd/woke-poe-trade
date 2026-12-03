@@ -38,6 +38,8 @@ test('a listing shows tiers, rolls and its numbers on hover', async ({ overlay }
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
+  // Keep only is a captured beast's chip.
+  await expect(panel.locator('[data-keep-only]')).toHaveCount(0)
 
   const tip = overlay.page.getByRole('tooltip')
   const rows = panel.locator('.w-pc-table tbody tr')
