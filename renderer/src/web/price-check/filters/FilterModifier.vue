@@ -146,6 +146,7 @@ const ORIGIN_TAGS = {
 import { mayHaveTiers, useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
 import { defineAsyncComponent, defineComponent, PropType, computed, ref, nextTick, useCssModule, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { rowLabel } from './row-label'
 import UiPopover from '@/web/ui/Popover.vue'
 import StatRollSlider from '../../ui/StatRollSlider.vue'
 import ItemModifierText from '../../ui/ItemModifierText.vue'
@@ -469,7 +470,7 @@ export default defineComponent({
         } else {
           // woke: PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app
           // string: their own text, never the raw key (ITEM.RUNE_SOCKETS).
-          return te(props.filter.tradeId[0]) ? t(props.filter.tradeId[0], ['#', '#']) : props.filter.text
+          return rowLabel({ t, te }, props.filter.tradeId[0], props.filter.text)
         }
       }),
       roll: computed(() => props.filter.roll),

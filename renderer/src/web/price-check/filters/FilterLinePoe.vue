@@ -32,6 +32,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { rowLabel } from './row-label'
 import PoeModText from '@/web/woke/price-insight/PoeModText.vue'
 import { useStatActions } from '@/web/woke/price-insight/stat-actions'
 import { poeLook, poeTier, isTopTier, eldritchMark } from '@/web/woke/price-insight/poe-kind'
@@ -70,8 +71,8 @@ const modName = computed(() => {
   return hybrid.value?.first ? `${info.name} · hybrid` : info.name
 })
 // PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app string: their own text.
-const text = computed(() => INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0]) && te(props.filter.tradeId[0])
-  ? t(props.filter.tradeId[0], ['#', '#'])
+const text = computed(() => INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0])
+  ? rowLabel({ t, te }, props.filter.tradeId[0], props.filter.text)
   : props.filter.text)
 
 // Anywhere on the line picks it, apart from its own Q tag and split buttons.

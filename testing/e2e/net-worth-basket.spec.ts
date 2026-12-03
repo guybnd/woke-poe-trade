@@ -85,6 +85,8 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   const rowsArt = panel.locator('[data-nw-row] img')
   await expect.poll(() => rowsArt.evaluateAll((imgs) => {
     const art = imgs as HTMLImageElement[]
+    // WIcon loads lazily: an icon below the fold would never load (or fail) here.
+    for (const i of art) if (i.loading !== 'eager') i.loading = 'eager'
     // Still loading: ask again (-1), so a load that fails later is seen.
     return art.some(i => !i.complete) ? -1 : art.filter(i => i.naturalWidth === 0).length
   }), { timeout: 10_000 }).toBe(0)

@@ -59,6 +59,16 @@ describe('Client.txt version lines', () => {
     expect(readSeen('poe2').map(s => s.v)).toEqual(['0.5.9'])
   })
 
+  it("never takes PoE 2's poe2_production lines for PoE 1, and drops ones saved before (review, Dec 3)", () => {
+    const poe2Line = '2026/09/11 13:18:26 1 a [INFO Client 1] [HTTP2] User agent: PoE poe2_production/tags/4.5.5b Windows x64'
+    expect(clientVersion(poe2Line, 'poe1')).toBeNull()
+    expect(clientVersion(poe2Line, 'poe2')).toBe('0.5.5b')
+    noteVersionLine(poe2Line, at('2026-09-11T00:00:00Z'), 'poe1')
+    expect(readSeen('poe1')).toEqual([])
+    localStorage.setItem('woke.seenVersions', JSON.stringify({ poe1: [{ v: '4.5.5b', at: 1 }, { v: '3.30.0e', at: 2 }, { v: '4.0.0', at: 3 }] }))
+    expect(readSeen('poe1').map(s => s.v)).toEqual(['3.30.0e', '4.0.0'])
+  })
+
   it('ignores every other line', () => {
     for (const l of lines('mapping-session.txt')) expect(clientVersion(l, 'poe1')).toBeNull()
   })

@@ -24,6 +24,9 @@ export function clientVersion (line: string, game: Game): string | null {
   if (!line.includes('User agent: PoE ')) return null
   const m = UA_RE.exec(line)
   if (!m) return null
+  // A PoE 2 branch is never PoE 1's patch (a Client.txt both games wrote to).
+  // The other way round isn't decided by the branch (see above): fitsGame does it.
+  if (game === 'poe1' && line.includes('poe2_production/')) return null
   // PoE 2's 0.x patches were tagged 4.x until 0.5.5h.
   const major = game === 'poe2' && m[1] === '4' ? '0' : m[1]
   const v = `${major}.${m[2]}`
@@ -39,11 +42,18 @@ export function fitsGame (v: string, game: Game): boolean {
   return game === 'poe1' ? major >= 3 : major < 3
 }
 
+// Saved for PoE 1 before PoE 2 lines were turned away: PoE 2's old 4.1-4.5
+// tags. PoE 1 4.0 (not out yet) would start at 4.0, so that stays.
+function oldPoe2Tag (v: string): boolean {
+  const [major, minor] = v.split('.').map(Number)
+  return major === 4 && minor >= 1 && minor <= 5
+}
+
 export function readSeen (game: Game): SeenVersion[] {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     // Versions saved before fitsGame existed may be the other game's.
-    return Array.isArray(all[game]) ? all[game].filter((s: SeenVersion) => typeof s?.v === 'string' && fitsGame(s.v, game)) : []
+    return Array.isArray(all[game]) ? all[game].filter((s: SeenVersion) => typeof s?.v === 'string' && fitsGame(s.v, game) && !(game === 'poe1' && oldPoe2Tag(s.v))) : []
   } catch { return [] }
 }
 
