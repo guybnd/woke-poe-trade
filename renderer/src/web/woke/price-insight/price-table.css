@@ -303,6 +303,8 @@
   height: calc(28px + 28px * var(--w-text-scale, 1));
   overflow: hidden;
 }
+/* Only the funnel line ("Not worth listing", or no band): its own height. */
+.w-pc-funnel-room.w-pc-funnel-room-line { height: calc(5px + 14px * var(--w-text-scale, 1)); }
 .w-pc-verdict-wait {
   display: flex;
   align-items: center;

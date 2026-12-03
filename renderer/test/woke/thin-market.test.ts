@@ -6,6 +6,7 @@ import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'
 import { thinMark, thinText, thinTip, skipThinTitle, THIN_GAPS, THIN_VOLUME_DIV } from '@/web/woke/shared/thin-market'
 import { ninjaDoubt, categoryOfType } from '@/web/woke/shared/price-trust'
+import { blendNinjaThin } from '@/web/woke/price-insight/sources'
 import { doubtText } from '@/web/woke/price-insight/ninja-trust'
 import { thinTitle, isThin } from '@/web/woke/market/types'
 import { parseDenseChunks } from '@/web/woke/market/parse'
@@ -53,32 +54,38 @@ describe('thin-market rule', () => {
   })
 })
 
-describe('PoE 1 gear is never thin, in the verdict or the Market (real Covens snapshot)', () => {
+describe('PoE 1 gear: thin in the Market and the verdict, not on the instant card (real Covens snapshot)', () => {
   // testing/fixtures/drops/poe1-prices.json: the app's own poe.ninja snapshot, rows of
   // [type, name, variant, chaos, gaps].
   const rows = (JSON.parse(fixture('drops/poe1-prices.json')) as { items: Array<[string, string, string, number, number]> }).items
   const row = (type: string, name: string, variant = '') => rows.find(r => r[0] === type && r[1] === name && r[2] === variant)!
 
-  it('a gappy unique gets no "!", a gappy card with as many gaps does', () => {
+  it('a gappy unique: "!" in the Market (as Boss runs, Lab gems, Disenchant) and on the verdict (as the blend greys it)', () => {
     Data.useGameData('poe1')
     const [type, , , chaos, gaps] = row('UniqueJewel', 'Grand Spectrum', 'Power, Cobalt Jewel')
     expect(gaps).toBeGreaterThanOrEqual(THIN_GAPS)
-    // The Market's rows: the type rides along.
-    expect(thinMark({ gaps, type }, false)).toBeNull()
-    expect(thinTip({ gaps, type })).toBe(false)
-    // The verdict's: ninjaDoubt, as the instant card asks, skips gear too.
+    // The Market's rows and Skip low confidence: thin, as master's isThin.
+    expect(thinMark({ gaps }, false)).toEqual({ gaps })
+    expect(isThin({ gaps })).toBe(true)
+    expect(thinTip({ gaps })).toBe(thinText({ gaps }))
+    expect(skipThinTitle(false)).toContain(`no price on ${THIN_GAPS} or more of the last 7 days`)
+    // The verdict: the blend counts it lightly for its gaps, so the "!" shows.
+    expect(blendNinjaThin({ gaps })).toBe(gaps)
+    expect(blendNinjaThin({ gaps: 1 })).toBeNull()
+    // The instant card's doubt line leaves gear out (its lines are mostly gaps).
     const graph = Array.from({ length: 7 }, (_, i) => i < gaps ? null : 0)
     expect(ninjaDoubt({ chaos, graph, days: 7, category: categoryOfType(type) })).toBeNull()
     // A card as gappy is thin in both.
     const card = row('DivinationCard', "Winter's Embrace")
     expect(card[4]).toBeGreaterThanOrEqual(THIN_GAPS)
     const cardGraph = Array.from({ length: 7 }, (_, i) => i < card[4] ? null : 0)
-    expect(thinMark({ gaps: card[4], type: card[0] }, false)).toEqual({ gaps: card[4] })
+    expect(thinMark({ gaps: card[4] }, false)).toEqual({ gaps: card[4] })
     expect(ninjaDoubt({ chaos: card[3], graph: cardGraph, days: 7, category: categoryOfType(card[0]) })).toEqual({ kind: 'thin', gaps: card[4] })
   })
 
-  it('PoE 2 reads the volume only, gear or not', () => {
-    expect(thinMark({ vol: 0.01, type: 'UniqueArmour' }, true)).toEqual({ gaps: 0, vol: 0.01 })
+  it('PoE 2 reads the volume only', () => {
+    expect(thinMark({ vol: 0.01, gaps: 0 }, true)).toEqual({ gaps: 0, vol: 0.01 })
+    expect(thinMark({ vol: 0.2, gaps: 7 }, true)).toBeNull()
   })
 })
 

@@ -27,7 +27,7 @@ import { requestResults } from '@/web/price-check/trade/pathofexile-trade'
 import type { PricingResult } from '@/web/price-check/trade/pathofexile-trade'
 import { buildInsight } from '@/web/woke/price-insight/insight'
 import { listingFunnel, funnelText, funnelParts, funnelTitle, percentile, priceBand, BAND_MIN } from '@/web/woke/price-insight/listing-funnel'
-import { fewListings, THIN_LISTINGS } from '@/web/woke/price-insight/price-band'
+import { fewListings, fewFlag, drawsBandBox, THIN_LISTINGS } from '@/web/woke/price-insight/price-band'
 /* eslint-enable import-x/first */
 
 // One row per listing, as the price check groups them (groupListings sets listedTimes).
@@ -188,5 +188,15 @@ describe('few listings flag', () => {
     expect(fewListings(ins(19))).toBe(19)
     expect(fewListings(ins(20))).toBeNull()
     expect(fewListings(ins(0))).toBeNull()
+  })
+
+  it('never on "Not worth listing": nearly every cheap item has few listings', () => {
+    const ins = { kept: Array.from({ length: 5 }, (_, i) => ({ id: String(i), chaos: 1 + i * 0.1 })), range: { low: 1, fair: 1.2, high: 1.4 } }
+    expect(fewFlag(ins, false)).toBe(5)
+    expect(fewFlag(ins, true)).toBeNull()
+    // Nothing drawn above the funnel line then: the verdict keeps one line's room.
+    expect(drawsBandBox(ins, true)).toBe(false)
+    expect(drawsBandBox(ins, false)).toBe(true)
+    expect(drawsBandBox({ kept: [], range: null }, false)).toBe(false)
   })
 })

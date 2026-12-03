@@ -963,7 +963,8 @@ export default defineComponent({
     // first, so its height right now is already short by the bar.
     let lastScrollHeight = 0
     const scrollSize = typeof ResizeObserver === 'undefined' ? null
-      : new ResizeObserver(([e]) => { if (!heldForNarrow) lastScrollHeight = (e.target as HTMLElement).offsetHeight })
+      // Not while stale either: the toolbar is swapped for the window's bar then, and the list squeezed.
+      : new ResizeObserver(([e]) => { if (!heldForNarrow && !props.stale) lastScrollHeight = (e.target as HTMLElement).offsetHeight })
     watch(scrollEl, (el, old) => { if (old) scrollSize?.unobserve(old); if (el) scrollSize?.observe(el) }, { immediate: true })
     onUnmounted(() => { scrollSize?.disconnect() })
     function holdTableHeight (hold: boolean) {

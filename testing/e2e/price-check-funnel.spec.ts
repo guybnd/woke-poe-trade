@@ -51,6 +51,28 @@ test('PoE 1: every listing asking the same draws no band, but keeps the few-list
   await expect(panel.getByTestId('price-band')).toHaveCount(0)
 })
 
+test('PoE 1: "Not worth listing" keeps the funnel line only: no band, no few-listings "!"', async ({ overlay }) => {
+  const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
+  for (const r of fetched.result) r.listing.price = { type: '~price', amount: 1, currency: 'chaos' }
+  await overlay.page.route('**/api/trade/fetch/**', route => route.fulfill({
+    contentType: 'application/json',
+    headers: { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' },
+    body: JSON.stringify(fetched)
+  }))
+  await overlay.boot()
+  await overlay.copyItem('items/rare-body-armour-es.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 10', SLOW)
+  await expect(panel).toContainText('Not worth listing')
+  await expect(panel.getByTestId('price-few')).toHaveCount(0)
+  await expect(panel.getByTestId('price-band')).toHaveCount(0)
+  // One line's room, not the band's.
+  const room = await panel.locator('.w-pc-funnel-room').boundingBox()
+  expect(room!.height).toBeLessThan(25)
+  await overlay.snap('poe1 not worth listing funnel')
+})
+
 test('PoE 2: two listings draw no band, but keep the few-listings "!"', async ({ overlay }) => {
   await routePoe2(overlay, { listings: [{ amount: 300, currency: 'exalted' }, { amount: 320, currency: 'exalted' }] })
   await overlay.boot({ game: 'poe2', patch: poe2League })

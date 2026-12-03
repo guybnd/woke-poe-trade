@@ -30,7 +30,7 @@
     </div>
     <!-- woke: the band bar (WOKEPOET-906, pick 6 B) and the listing funnel (WOKEPOET-902, pick 2 A), async. -->
     <!-- One fixed height, held from before the first search (CheckedItem's wait line), so the mods don't move. -->
-    <div v-if="!blankSearch" class="w-pc-funnel-room" data-goto-spot="funnel">
+    <div v-if="funnelRoom" class="w-pc-funnel-room" :class="{ 'w-pc-funnel-room-line': funnelRoom === 'line' }" data-goto-spot="funnel">
       <listing-funnel v-if="showFunnel" :insight="insight" :divine="divine" :narrowed="narrowed"
         :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
     </div>
@@ -104,7 +104,8 @@ import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
 import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
 import { thinText } from '../shared/thin-market'
 import { useNinjaDoubt } from './use-ninja-doubt'
-import { sourcesAddAnything } from './sources'
+import { drawsBandBox } from './price-band'
+import { blendNinjaThin, sourcesAddAnything } from './sources'
 import type { Agreement } from './sources'
 import { seriesChange, HistoryRange } from './history'
 import { useSmartPrice } from './useSmartPrice'
@@ -229,11 +230,24 @@ const emptyText = computed(() => {
 // Once listings are in: how many the verdict used and why the rest were left out.
 const showFunnel = computed(() => !props.loading && !props.blankSearch &&
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
+// Its room: the full height while listings load (as under "Search for listing prices"), then
+// only what it draws: the band box + funnel line, the funnel line alone, or nothing.
+const funnelRoom = computed<'full' | 'line' | null>(() => {
+  if (props.blankSearch) return null
+  if (props.loading) return 'full'
+  if (!showFunnel.value) return null
+  return drawsBandBox(props.insight, lowValue.value) ? 'full' : 'line'
+})
 
-// The one thin-market rule and look (shared/thin-market.ts), as the Market shows it.
-// Through ninjaDoubt, as the instant card asks: PoE 1 gear and prices held 3 days aren't thin.
+// The one thin-market look (shared/thin-market.ts). Shown whenever the blend counts
+// poe.ninja lightly for its missing days (sources.ts, gear too: the row is greyed then),
+// else when the instant card's doubt calls it thin (ninjaDoubt: PoE 2's volume).
 const ninjaDoubtNow = useNinjaDoubt(ninjaInfo)
-const ninjaThin = computed(() => ninjaDoubtNow.value?.kind === 'thin' ? thinText(ninjaDoubtNow.value) : false)
+const ninjaThin = computed(() => {
+  const gaps = blend.value.points.some(p => p.key === 'ninja') ? blendNinjaThin(ninjaInfo.value) : null
+  if (gaps != null) return thinText({ gaps })
+  return ninjaDoubtNow.value?.kind === 'thin' ? thinText(ninjaDoubtNow.value) : false
+})
 
 const blendTitle = computed(() => {
   const lines = blend.value.points.map(p =>

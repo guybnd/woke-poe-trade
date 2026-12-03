@@ -26,6 +26,16 @@ export function priceBand (ins: Pick<Insight, 'kept'>): { low: number, high: num
 /** Under this many used listings the price check flags its price with the thin "!" on its band (pick 6 B). */
 export const THIN_LISTINGS = 20
 
+/** The few-listings flag under the price: none on "Not worth listing" (nearly every cheap item has few listings). */
+export function fewFlag (ins: Pick<Insight, 'kept' | 'range'>, lowValue: boolean | undefined): number | null {
+  return lowValue ? null : fewListings(ins)
+}
+
+/** Whether ListingFunnel draws its band box (the bar, or the few-listings flag alone), for the room it needs. */
+export function drawsBandBox (ins: Pick<Insight, 'kept' | 'range'>, lowValue: boolean | undefined): boolean {
+  return !lowValue && (priceBand(ins) != null || fewListings(ins) != null)
+}
+
 /** The used-listing count to flag, or null when there are enough (or none: no price to flag). */
 export function fewListings (ins: Pick<Insight, 'kept' | 'range'>): number | null {
   const n = ins.kept.length

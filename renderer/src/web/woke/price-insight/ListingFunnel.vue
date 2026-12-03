@@ -24,7 +24,7 @@
 import { computed } from 'vue'
 import type { Insight } from './insight'
 import { funnelParts, funnelTitle, listingFunnel } from './listing-funnel'
-import { fewListings, priceBand, THIN_LISTINGS } from './price-band'
+import { fewFlag, priceBand, THIN_LISTINGS } from './price-band'
 import { formatAmount, formatChaos, worthADivine } from '../ui/format'
 import { exaltChaos } from '../ui/small-unit'
 import { coinSrc } from '../ui/coins'
@@ -66,7 +66,7 @@ const bandView = computed(() => {
 })
 
 // Few listings used: the thin "!" with the count (pick 6 B).
-const few = computed(() => fewListings(props.insight))
+const few = computed(() => fewFlag(props.insight, props.lowValue))
 const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 1 ? 'listing' : 'listings'} used (under ${THIN_LISTINGS}), so one seller can move this price. Check by hand.`)
 </script>
 

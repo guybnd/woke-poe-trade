@@ -202,7 +202,7 @@ const league = computed(() => leagues.selectedId.value)
 const latest = shallowRef<Snapshot | null>(null)
 const movers = shallowRef<Mover[]>([])
 const moversNote = shallowRef('')
-const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], times: number[], live?: { gaps?: number, vol?: number, type?: string } }>>([])
+const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], times: number[], live?: { gaps?: number, vol?: number } }>>([])
 // Game patches inside the watch lines' days get a thin mark on each line.
 const watchMarks = usePatchMarks(() => {
   const times = watchRows.value.flatMap(w => w.times.length >= 2 ? [w.times[0], w.times[w.times.length - 1]] : [])
@@ -394,7 +394,7 @@ async function loadWatchlist () {
       change: (nowUnit != null && prev) ? nowUnit / prev - 1 : null,
       history: shown.map(r => r.v),
       times: shown.map(r => r.ts),
-      live: live ? { gaps: live.gaps, vol: live.vol, type: live.type } : undefined
+      live: live ? { gaps: live.gaps, vol: live.vol } : undefined
     }
   }))
   if (seq === watchSeq) watchRows.value = rows
