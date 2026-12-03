@@ -16,7 +16,7 @@
         <span v-if="!lowValue && headline?.from === 'buyout'" :class="$style.fact">cheapest instant buyout</span>
         <span v-if="!expanded && !(headline?.from === 'buyout' && headline.chaos === insight.range.low)" class="w-num" :class="$style.fact">Cheapest <w-price :class="$style.factPrice" :chaos="insight.range.low" :divine="divine" :unit="ninjaInfo ? 'auto' : rangeUnit" /></span>
       </template>
-      <span v-if="!expanded && ninjaInfo" class="w-num" :class="$style.fact" :title="ninjaNotCounted ? 'poe.ninja isn\'t counted in this price' : undefined">
+      <span v-if="!expanded && ninjaInfo" class="w-num" :class="$style.fact" :title="ninjaNotCounted ? NOT_COUNTED : undefined">
         <span :class="$style.ninjaName">poe.ninja</span>
         <w-price :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
       </span>
@@ -54,7 +54,7 @@
           <span v-if="insight.range.high > insight.range.low" class="w-num" :class="$style.fact">up to <w-price :class="$style.factPrice" :chaos="insight.range.high" :divine="divine" :unit="rangeUnit" /></span>
         </template>
         <button v-if="ranges.length" type="button" :class="[$style.sparkBtn, { [$style.on]: historyOpen }]"
-          :title="(historyOpen ? 'Hide price history' : 'Show price history') + (ninjaNotCounted ? '. poe.ninja isn\'t counted in this price' : '')" @click="historyOpen = !historyOpen">
+          :title="(historyOpen ? 'Hide' : 'Show') + ' price history' + (ninjaNotCounted ? '. ' + NOT_COUNTED : '')" @click="historyOpen = !historyOpen">
           <!-- The small line is the big chart's 7 days: hidden while the chart is open, so the same graph never shows twice (Guy, Dec 3). -->
           <w-spark v-if="!(chartShown && chartReady)" :values="sparkValues" :width="40" :height="14" data-verdict-spark />
           <span class="w-num" :class="$style.fact">
@@ -179,6 +179,7 @@ const warningTitle = computed(() => [
 
 const accountMissing = computed(() => !AppConfig().accountName?.trim())
 
+const NOT_COUNTED = 'poe.ninja isn\'t counted in this price'
 const ninjaNotCounted = computed(() => blend.value.points.some(p => p.key === 'ninja' && p.weight === 0))
 
 // Only worth mentioning when listings and poe.ninja are a quarter or more apart.
@@ -239,14 +240,13 @@ const emptyText = computed(() => {
 // Once listings are in: how many the verdict used and why the rest were left out.
 // Drawn as soon as the row shows a price, not after the table's short wait: that wait
 // left the room empty under the price for about half a second (Guy, Dec 3: "empty forehead").
-const listingsIn = computed(() => !props.loading || props.insight.range != null)
-const showFunnel = computed(() => listingsIn.value && !props.blankSearch &&
+const showFunnel = computed(() => (!props.loading || props.insight.range) && !props.blankSearch &&
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
 // Its room: the full height while listings load (as under "Search for listing prices"), then
 // only what it draws: the band box + funnel line, the funnel line alone, or nothing.
 const funnelRoom = computed<'full' | 'line' | null>(() => {
   if (props.blankSearch) return null
-  if (!listingsIn.value) return 'full'
+  if (props.loading && !props.insight.range) return 'full'
   if (!showFunnel.value) return null
   return drawsBandBox(props.insight, lowValue.value) ? 'full' : 'line'
 })
@@ -266,8 +266,7 @@ const blendTitle = computed(() => {
     `${p.label}: ${Math.round(toSmall(p.low))}${p.high > p.low ? '–' + Math.round(toSmall(p.high)) : ''}${smallSuffix()}${p.weight === 0 ? ' (not counted)' : ''}. ${p.note}`)
   if (headline.value?.from === 'buyout') lines.unshift('The cheapest trusted instant buyout, in line with other trusted asks. Listings are few, so it leads over a blend.')
   else if (headline.value?.from === 'blend') lines.unshift('Blend of every source, listings count most:')
-  else if (headline.value?.chaos === props.insight.range?.low) lines.unshift('What sellers ask (no sales shown): the cheapest trusted listing.')
-  else lines.unshift('What sellers ask (no sales shown): the middle of the cheapest trusted listings, online and recent sellers count more.')
+  else lines.unshift('What sellers ask (no sales shown): ' + (headline.value?.chaos === props.insight.range?.low ? 'the cheapest trusted listing.' : 'the middle of the cheapest trusted listings, online and recent sellers count more.'))
   return lines.join('\n')
 })
 
