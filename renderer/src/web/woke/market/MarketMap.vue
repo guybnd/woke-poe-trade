@@ -258,32 +258,9 @@ async function checkWords () {
   await nextTick()
   const root = box.value
   if (!root) return
-  const probe = document.createElement('span')
-  probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap'
-  root.append(probe)
-  const width = (text: string) => { probe.textContent = text; return probe.getBoundingClientRect().width }
-  const next = new Map<string, string>()
-  for (const el of root.querySelectorAll<HTMLElement>('[data-tile-name]')) {
-    const key = el.dataset.key
-    const full = el.dataset.full ?? ''
-    const room = el.clientWidth - 1
-    if (!key) continue
-    // Hidden (no width yet): keep what was measured before.
-    if (room <= 0) { const had = shortName.value.get(key); if (had != null) next.set(key, had); continue }
-    probe.className = el.className
-    if (full.split(/\s+/).every(w => width(w) <= room)) continue
-    let lo = 0
-    let hi = full.length
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2)
-      if (width(`${full.slice(0, mid).trimEnd()}…`) <= room) lo = mid
-      else hi = mid - 1
-    }
-    next.set(key, lo ? `${full.slice(0, lo).trimEnd()}…` : '')
-  }
-  probe.remove()
-  const old = shortName.value
-  if (next.size !== old.size || [...next].some(([k, v]) => old.get(k) !== v)) shortName.value = next
+  const { fitNames, sameNames } = await import('./tile-names')
+  const next = fitNames(root, shortName.value)
+  if (!sameNames(next, shortName.value)) shortName.value = next
 }
 function recheck () { checkWords().catch(() => {}) }
 watch(laid, recheck, { immediate: true, flush: 'post' })
