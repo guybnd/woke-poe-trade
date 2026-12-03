@@ -3,33 +3,11 @@
 // per highlight, built from the game's own frame art, with name plates to step
 // through its slides and a strip of their pictures under the shot, then a plain
 // list of everything else. A slide with a `clip` plays it over its still.
-import { reactive, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { reactive, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { withBase } from 'vitepress'
 import { MODULES } from '../../../../renderer/src/web/woke/modules.ts'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
-import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS, HERO } from './content.js'
-
-// The hero's demo: its scenes take turns every few seconds until one is
-// picked; with motion off it stays on the picked still.
-const scene = ref(0)
-let sceneTimer = null
-const ROTATE_MS = 12000
-function pickScene (i, byHand = false) {
-  scene.value = i
-  if (byHand && sceneTimer) { clearInterval(sceneTimer); sceneTimer = null }
-}
-// Only the scene on show plays, from its start, and only while the hero is on
-// screen: the other clips stay unloaded (preload none) until picked.
-const heroOnScreen = ref(true)
-function playScene () {
-  document.querySelectorAll('.landing .hero-demo video').forEach((v) => {
-    const want = Number(v.dataset.scene) === scene.value && heroOnScreen.value
-    if (want && v.paused) v.play().catch(() => {})
-    else if (!want && !v.paused) { v.pause(); v.currentTime = 0 }
-  })
-}
-watch([scene, heroOnScreen], () => nextTick(playScene))
-let heroWatcher = null
+import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS, TAGLINE } from './content.js'
 
 const shot = (name) => withBase(`/shots/${name}.webp`)
 // Made by docs/scripts/phone-shots.mjs: the shot at 1280px wide, and the 4:5
@@ -66,8 +44,7 @@ function playClips () {
   let top = null
   for (const [id, px] of onScreen) if (!top || px > onScreen.get(top)) top = id
   for (const v of document.querySelectorAll('.landing .stage video')) {
-    // One clip at a time: the hero's demo, while it is on screen, comes first.
-    const want = !heroOnScreen.value && v.classList.contains('on') && v.closest('section')?.id === top
+    const want = v.classList.contains('on') && v.closest('section')?.id === top
     if (want && v.paused) v.play().catch(() => {})
     else if (!want && !v.paused) v.pause()
   }
@@ -83,6 +60,38 @@ const clipAt = (s) => {
 // The clip shows once it plays, fading over its still, so a slow load or its
 // first frame never flashes a blank stage.
 const playing = reactive({})
+// Keyed by the video, not the clip: At a Glance shows the same clips as the
+// sections below, and one playing must not show the other before it loads.
+const playKey = (h, s) => `${h.id}/${s.clip}`
+// A clip that fails after it began loading (a decode error partway, as some
+// Chrome builds hit, or a dropped connection) tries the other file once: the
+// browser only moves on to the next <source> while picking one. A clip that
+// can't play at all (both files fail) lets a rotating highlight move on.
+function clipFailed (e, h, s) {
+  const v = e.target.closest('video')
+  if (v.dataset.retried || e.target !== v) { clipGaveUp(h); return }
+  v.dataset.retried = '1'
+  v.src = clipFile(s.clip, v.currentSrc.endsWith('.webm') ? 'mp4' : 'webm')
+  v.load()
+  playClips()
+}
+// Moves on, but stops after a whole round of failures, so a page whose clips
+// all fail shows a still instead of flicking through them.
+const failed = {}
+function clipGaveUp (h) {
+  if (!h.rotate) return
+  failed[h.id] = (failed[h.id] ?? 0) + 1
+  if (failed[h.id] < h.slides.filter(s => s.clip).length) nextClip(h)
+}
+// A rotating highlight (`rotate`) moves to its next clip when one ends, until
+// a plate is picked by hand; from then the picked clip loops.
+const byHand = reactive({})
+function nextClip (h) {
+  if (!h.rotate || byHand[h.id]) return
+  const clips = h.slides.flatMap((s, i) => s.clip ? [i] : [])
+  go(h, clips[(clips.indexOf(current(h)) + 1) % clips.length])
+}
+const pick = (h, i, j = -1) => { byHand[h.id] = true; go(h, i, j) }
 
 // Picking a plate, or a plate in the open folder (j).
 function go (h, i, j = -1) {
@@ -116,7 +125,7 @@ function touchEnd (h, e) {
   const dx = t.clientX - touch.x
   const dy = t.clientY - touch.y
   touch = null
-  if (Math.abs(dx) >= 40 && Math.abs(dx) > 2 * Math.abs(dy)) step(h, dx < 0 ? 1 : -1)
+  if (Math.abs(dx) >= 40 && Math.abs(dx) > 2 * Math.abs(dy)) { byHand[h.id] = true; step(h, dx < 0 ? 1 : -1) }
 }
 // On a phone the plates are one row that scrolls sideways: bring the picked one
 // to the middle of it.
@@ -139,13 +148,6 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeTip)
   document.addEventListener('keydown', onKey)
   motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (motion.value) sceneTimer = setInterval(() => { if (heroOnScreen.value) scene.value = (scene.value + 1) % HERO.scenes.length }, ROTATE_MS)
-  // The demo counts as on screen while a quarter of it shows (a small phone
-  // shows under half of it at the top).
-  heroWatcher = new IntersectionObserver(([e]) => { heroOnScreen.value = e.isIntersecting && e.intersectionRatio >= 0.25; playClips() }, { threshold: [0, 0.25] })
-  const hero = document.querySelector('.landing .hero-demo') ?? document.querySelector('.landing .hero')
-  if (hero) heroWatcher.observe(hero)
-  nextTick(playScene)
   watcher = new IntersectionObserver((entries) => {
     for (const e of entries) {
       // On screen: 15% of it or more. A 900px-tall window shows only 31% of
@@ -165,8 +167,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   window.removeEventListener('hashchange', openShot)
   watcher?.disconnect()
-  if (sceneTimer) clearInterval(sceneTimer)
-  heroWatcher?.disconnect()
 })
 
 // Phones show a crop: "Whole screen" opens the full shot over the page.
@@ -205,7 +205,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
       <img class="hero-art" :src="shot('hero-plaza')" alt="" width="1720" height="617">
       <div class="hero-text">
         <h1>Woke PoE Trade</h1>
-        <p class="tagline">{{ HERO.tagline }}</p>
+        <p class="tagline">{{ TAGLINE }}</p>
         <p class="facts">Path of Exile 1 and 2 · Free · Windows 10 and up</p>
         <p class="actions">
           <a class="btn" :href="DOWNLOAD"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3V3zM4 15h2v4h12v-4h2v6H4v-6z"/></svg>Download on GitHub</a>
@@ -214,23 +214,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
         </p>
         <p class="unsigned-note">Windows SmartScreen may warn on first run: click More info &gt; Run anyway.</p>
         <p class="phone-note">On a phone? Open this page on your PC to install.</p>
-      </div>
-      <div class="hero-demo">
-        <div class="demo-chips" role="tablist" aria-label="See it answer">
-          <button v-for="(s, i) in HERO.scenes" :key="s.label" type="button" role="tab" class="demo-chip"
-            :aria-selected="i === scene" @click="pickScene(i, true)">{{ s.label }}</button>
-        </div>
-        <div class="demo-screen">
-          <template v-for="(s, i) in HERO.scenes" :key="s.label">
-            <video v-if="s.clip && motion" v-show="i === scene" class="demo-media" :poster="sized(s.shot)"
-              :data-scene="i" muted loop playsinline :preload="i === 0 ? 'auto' : 'none'" :aria-label="s.say">
-              <source :src="clipFile(s.clip, 'webm')" type="video/webm">
-              <source :src="clipFile(s.clip, 'mp4')" type="video/mp4">
-            </video>
-            <img v-else v-show="i === scene" class="demo-media" :src="sized(s.shot)" :alt="s.say" loading="lazy">
-          </template>
-        </div>
-        <p class="demo-say"><a :href="withBase('/demo/')" target="_self">Try it in your browser ›</a></p>
       </div>
     </header>
 
@@ -248,7 +231,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             <template v-for="(s, i) in h.slides" :key="s.label">
               <button type="button" class="plate"
                 :class="{ folder: s.folder }" :aria-pressed="i === current(h)"
-                :aria-expanded="s.folder ? i === current(h) : undefined" @click="go(h, i)">
+                :aria-expanded="s.folder ? i === current(h) : undefined" @click="pick(h, i)">
                 <i aria-hidden="true"></i>
                 <span><b v-if="h.steps" class="step-num" aria-hidden="true">{{ i + 1 }}</b><b v-if="s.folder" class="folder-mark" aria-hidden="true"></b>{{ s.label }}<small v-if="s.folder" class="folder-count">{{ s.folder.length }}</small></span>
                 <i aria-hidden="true"></i>
@@ -259,7 +242,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
           <!-- A story section: one line on how its steps add up. -->
           <div v-if="open(h).folder" class="plates sub" role="group" :aria-label="open(h).label">
             <button v-for="(s, j) in open(h).folder" :key="s.label" type="button" class="plate"
-              :aria-pressed="j === innerAt(folderKey(h))" @click="go(h, current(h), j)">
+              :aria-pressed="j === innerAt(folderKey(h))" @click="pick(h, current(h), j)">
               <i aria-hidden="true"></i>
               <span>{{ s.label }}</span>
               <i aria-hidden="true"></i>
@@ -274,13 +257,14 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
                   sizes="(max-width: 1312px) calc(100vw - 34px), 1280px" :alt="s.alt"
                   width="2560" height="1440" loading="lazy">
               </picture>
-              <video v-if="motion && s.clip" :class="{ on: s === slide(h), playing: playing[s.clip] }" :style="{ objectPosition: clipAt(s) }"
-                muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true"
-                @playing="playing[s.clip] = true">
+              <video v-if="motion && s.clip" :class="{ on: s === slide(h), playing: playing[playKey(h, s)] }" :style="{ objectPosition: clipAt(s) }"
+                muted :loop="!h.rotate || byHand[h.id]" playsinline disablepictureinpicture preload="none" aria-hidden="true"
+                @playing="playing[playKey(h, s)] = true" @ended="nextClip(h)" @error="clipFailed($event, h, s)">
                 <!-- MP4 first: the WebM files fail to decode in some Chrome builds
-                     (PIPELINE_ERROR_DECODE), and a failed first source isn't retried. -->
+                     (PIPELINE_ERROR_DECODE), which the browser doesn't retry once
+                     playing. The last source failing means neither file plays. -->
                 <source :src="clipFile(s.clip, 'mp4')" type="video/mp4">
-                <source :src="clipFile(s.clip, 'webm')" type="video/webm">
+                <source :src="clipFile(s.clip, 'webm')" type="video/webm" @error="clipFailed($event, h, s)">
               </video>
             </template>
             <button type="button" class="whole" @click="view(slide(h))">
@@ -290,7 +274,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
           <!-- The plates above already name these, for keyboards and screen readers. -->
           <div v-if="h.slides.length > 1" class="strip" aria-hidden="true">
             <button v-for="(s, i) in h.slides" :key="s.label" type="button" class="thumb" tabindex="-1"
-              :class="{ clip: thumbOf(h, i).clip }" :aria-pressed="i === current(h)" :title="s.label" @click="go(h, i)">
+              :class="{ clip: thumbOf(h, i).clip }" :aria-pressed="i === current(h)" :title="s.label" @click="pick(h, i)">
               <img :src="thumb(thumbOf(h, i).shot)" alt="" width="320" height="180" loading="lazy">
             </button>
           </div>
@@ -394,7 +378,8 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 
 /* ---------- hero ---------- */
 .hero { position: relative; overflow: hidden; background: var(--ground); }
-.hero-art { display: block; width: 100%; height: 620px; object-fit: cover; object-position: center top; opacity: 0.7; }
+/* The art fills the hero behind the text, whatever height the text needs. */
+.hero-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; opacity: 0.7; }
 .hero::after {
   content: '';
   position: absolute;
@@ -403,35 +388,19 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 }
 .hero-text {
   z-index: 1;
-  position: absolute;
-  inset: 0 50% 0 0;
+  position: relative;
+  min-height: 460px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 24px;
+  padding: 40px 16px 32px;
   text-align: center;
 }
 .hero h1 { font: 40px/1 var(--caps); color: var(--title); text-shadow: 0 2px 18px #000; }
 .tagline { font: 58px/1.05 var(--caps); color: #fff3cf; text-shadow: 0 2px 18px #000; max-width: 640px; }
-.lead { font-size: 22px; color: var(--text); text-shadow: 0 1px 8px #000; max-width: 560px; }
-/* The demo: chips to pick a scene, then the scene. */
-.hero-demo { z-index: 1; position: absolute; top: 50%; right: 3vw; width: min(46vw, 860px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
-.demo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.demo-chip { padding: 6px 14px; border: 1px solid #5a3f1c; border-radius: 3px; background: rgba(7, 6, 5, 0.75); color: var(--dim); font: 16px/1.2 var(--caps); cursor: pointer; }
-.demo-chip:hover { color: var(--text); }
-.demo-chip[aria-selected='true'] { border-color: #c28a3b; color: #fff3cf; background: rgba(60, 38, 14, 0.85); }
-@media (max-width: 640px) { .demo-chips { display: grid; grid-template-columns: 1fr 1fr; } .demo-chip { font-size: 14px; padding: 8px 6px; } }
-.demo-screen { position: relative; aspect-ratio: 16 / 9; border: 1px solid #5a3f1c; background: #000; box-shadow: 0 8px 40px #000; overflow: hidden; }
-.demo-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.demo-say { color: var(--text); font-size: 15px; text-shadow: 0 1px 8px #000; }
-.demo-say a { color: var(--link); white-space: nowrap; }
-/* Narrow screens: the text, then the demo under it, over the same art. */
 @media (max-width: 1300px) {
-  .hero-art { position: absolute; inset: 0; height: 100%; }
-  .hero-text { position: relative; inset: auto; padding: 56px 16px 20px; }
-  .hero-demo { position: relative; top: auto; right: auto; width: auto; max-width: 860px; margin: 0 auto 36px; padding: 0 16px; transform: none; }
   .tagline { font-size: 44px; }
 }
 .facts { color: var(--text); text-shadow: 0 1px 8px #000; margin-bottom: 8px; }
@@ -586,7 +555,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 @media (max-width: 600px) {
   .hero h1 { font-size: 28px; }
   .tagline { font-size: 34px; }
-  .lead { font-size: 18px; }
   /* Plates: one row that slides sideways, like the stash's tab row, faded at the
      edge so it shows there's more. Thumb-sized. */
   .plates { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 12px 2px; }

@@ -103,8 +103,8 @@ async function closeRail (overlay: Overlay, keep?: string) {
   }
 }
 
-// The demo's sample prices (boss drops and more) on top of the recorded
-// poe.ninja answer, as docs/scripts/build-demo.mjs serves them to the demo.
+// Sample prices (boss drops and more) on top of the recorded
+// poe.ninja answer.
 async function withDemoPrices (overlay: Overlay) {
   const dense = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'http/poe.ninja/poe1/api/economy/current/dense/overviews.json'), 'utf8'))
   const extra = JSON.parse(fs.readFileSync(path.resolve(OUT, '../../scripts/demo-prices.json'), 'utf8'))

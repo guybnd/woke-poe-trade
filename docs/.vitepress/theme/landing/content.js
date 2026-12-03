@@ -18,11 +18,23 @@ export const DOWNLOAD = `${REPO}/releases/latest`
 export const DISCORD = 'https://discord.gg/XrUcvXrt4e'
 
 export const HIGHLIGHTS = [
+  // The first panel: one clip from each of the four, taking turns (`rotate`).
+  {
+    id: 'at-a-glance',
+    name: 'At a Glance',
+    rotate: true,
+    slides: [
+      { label: 'Enhanced price check', shot: 'clip-price-check', clip: 'clip-price-check', focus: [900, 0, 1152], alt: 'Price check of a body armour: the mouse moves down the listings, each compared stat by stat to yours, and the tooltip of each opens with its mod tiers' },
+      { label: 'Real time loot filtering', shot: 'clip-filter', clip: 'clip-filter', focus: [1100, 0, 1152], alt: 'An unidentified Iron Ring on the ground: Alt+F shows every unique it can be is worth a few chaos at most, Show it goes to Always hide, Save + reload, and the label pops off the ground' },
+      { label: 'Contextual info', shot: 'clip-context', clip: 'clip-context', focus: [880, 0, 1152], alt: 'Price check of a 20/20 Haste gem: the mouse moves to its Vaal chip and the Vaal it? card opens with every corruption outcome, its chance and price' },
+      { label: 'Search anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], alt: 'Search palette: typing craicic brings up the beast with its Blood Altar recipes, then headhunter its price and mods, then rarity every unique with an item rarity mod' }
+    ]
+  },
   {
     id: 'loot-filter',
     name: 'Loot Filter',
     slides: [
-      { label: 'Alt+F on a drop', module: 'loot-filter', shot: 'clip-filter', clip: 'clip-filter', focus: [1000, 0, 1152], alt: 'An unidentified Studded Belt on the ground: Alt+F opens its filter card with its price step and the uniques it can be, and the mouse points at Ryslatha\'s Coil to show its tooltip' },
+      { label: 'Alt+F on a drop', module: 'loot-filter', shot: 'clip-filter', clip: 'clip-filter', focus: [1100, 0, 1152], alt: 'An unidentified Iron Ring on the ground: Alt+F shows every unique it can be is worth a few chaos at most, Show it goes to Always hide, Save + reload, and the label pops off the ground' },
       { label: 'What it can be', module: 'loot-filter', shot: 'hl-filter-altf', focus: [1350, 230, 900], alt: 'Filter card for an unidentified Studded Belt: Ryslatha\'s Coil, The Magnate and Ynda\'s Stand with their chances and prices, and the average drop the filter uses' },
       { label: 'One Strictness', module: 'loot-filter', shot: 'hl-filter-loot', focus: [300, 80, 1000], alt: 'Loot tab of the filter editor: one Strictness slider with the Faint to Tink steps, the loot sections down the side and a live drops preview' },
       { label: 'Currency by price', module: 'loot-filter', shot: 'hl-filter-currency', focus: [700, 80, 1000], alt: 'Currency page of the filter editor: sections such as Orbs and Essences with their step bars, and the preview of currency labels' },
@@ -97,14 +109,4 @@ export const HIGHLIGHTS = [
   }
 ]
 
-// The hero's rotating demo: one scene per answer, each a clip (or a still for
-// visitors who turned motion off) with the item it is about in the picture.
-export const HERO = {
-  tagline: 'No more second monitor',
-  scenes: [
-    { label: 'Enhanced price check', clip: 'clip-price-check', shot: 'clip-price-check', say: 'Every listing, stat by stat.' },
-    { label: 'Real time loot filtering', clip: 'clip-filter', shot: 'clip-filter', say: 'Its rule, and every unique it can be.' },
-    { label: 'Contextual info', shot: 'hl-ans-vaal', say: 'Every outcome. Chance and price.' },
-    { label: 'Search anything', clip: 'clip-search', shot: 'clip-search', say: 'Type it. Answered.' }
-  ]
-}
+export const TAGLINE = 'No more second monitor'

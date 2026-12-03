@@ -2,8 +2,7 @@ name: Docs
 
 # The site (landing page + help pages) deploys from master only: GitHub Pages
 # takes deploys from the default branch. It also reads the module list and the
-# app version, and builds the overlay for the browser demo (docs/demo), so
-# those changes redeploy it too.
+# app version, so those changes redeploy it too.
 on:
   push:
     branches:
@@ -45,8 +44,6 @@ jobs:
       - run: npm ci
         working-directory: ./renderer
       - run: npx vitepress build
-        working-directory: ./docs
-      - run: node scripts/build-demo.mjs
         working-directory: ./docs
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

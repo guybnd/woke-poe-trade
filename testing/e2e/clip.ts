@@ -113,6 +113,12 @@ export class Clip {
     }, [x, y, scale])
   }
 
+  // One frame on the clip's own clock (1/30 s), for a step the test animates
+  // itself, such as a label popping off the ground.
+  async tick () {
+    await this.frame(1 / FPS)
+  }
+
   // Real time passes, with frames taken as fast as they come.
   async hold (ms: number) {
     const end = Date.now() + ms

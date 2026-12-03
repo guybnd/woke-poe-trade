@@ -1397,6 +1397,28 @@ async function labelOnGround (overlay: Overlay, at: Rect) {
   }, at)
 }
 
+// A cheap unique for the filter clip: every unique an Iron Ring can be is a few chaos at most.
+const IRON_RING = 'Item Class: Rings\nRarity: Unique\nIron Ring\n--------\nItem Level: 83\n--------\nUnidentified\n'
+
+// The card's own label for the item, on open floor (no label there to cover),
+// with a hidden ring behind it for the pop when the filter hides it.
+async function groundLabel (overlay: Overlay, at: Rect) {
+  await overlay.page.evaluate(({ x, y, width, height }) => {
+    const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
+    if (!src) throw new Error('no card label')
+    const copy = src.cloneNode(true) as HTMLElement
+    const holder = document.createElement('div')
+    holder.dataset.groundLabel = ''
+    Object.assign(holder.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, display: 'grid', placeItems: 'center', pointerEvents: 'none', zIndex: '0', transformOrigin: 'center' })
+    copy.style.transform = `scale(${height / Math.max(1, src.getBoundingClientRect().height)})`
+    holder.append(copy)
+    const ring = document.createElement('div')
+    Object.assign(ring.style, { position: 'fixed', left: `${x + width / 2 - 90}px`, top: `${y + height / 2 - 90}px`, width: '180px', height: '180px', borderRadius: '50%', border: '3px solid rgba(255, 220, 150, .9)', boxShadow: '0 0 30px rgba(255, 200, 120, .7), inset 0 0 30px rgba(255, 200, 120, .5)', opacity: '0', pointerEvents: 'none', zIndex: '0' })
+    document.body.prepend(ring)
+    document.body.prepend(holder)
+  }, at)
+}
+
 test('filter: Alt+F on an unidentified unique, every unique it can be', async ({ overlay, fakeApp }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   try {
@@ -1839,47 +1861,85 @@ test.describe('clips', () => {
     await clip.save()
   })
 
-  test('clip: filter, re-tier an item from the ground', async ({ overlay, fakeApp }) => {
+  // A cheap unique on the ground: Alt+F shows every unique its base can be is
+  // worth next to nothing, so it goes to Always hide; Save, and the label pops
+  // off the ground.
+  test('clip: filter, hide a cheap unique from the ground', async ({ overlay, fakeApp }) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
     try {
       await liveNinja(overlay.page)
       await overlay.boot({ widgets: [ownFilter(folder)] })
-      await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
+      // Open floor, with no label of its own to cover.
+      await backdrop(overlay, 'frames/submerged-passage.jpg')
       await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
-      // The belt's label on the ground (the card's own label, cloned there),
-      // and where the card opens beside it.
-      const label = { x: 150, y: 448, width: 385, height: 88 }
-      const cardBox = { x: 665, y: 85, width: 432, height: 700 }
-      const top = around([label, { ...cardBox, height: 860 }], 1040, 30)
-      const rest: [number, number] = [640, 760]
+      const page = overlay.page
+      const label = { x: 250, y: 650, width: 300, height: 64 }
       const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
-      // Show the label before recording: open the card once, copy its label, close it.
-      await overlay.copyItem(STUDDED, 'Alt + F')
-      const card = overlay.page.locator('[data-currency-card="Studded Belt"]')
-      await expect(card).toContainText('Ryslatha', { timeout: 15_000 })
-      await labelOnGround(overlay, label)
-      const panel = overlay.page.locator('[data-w-panel]').filter({ has: card })
+      // Put the label on the ground before recording: open the card once,
+      // copy its label, close it.
+      await overlay.copyItem(IRON_RING, 'Alt + F')
+      const card = page.locator('[data-currency-card="Iron Ring"]')
+      await expect(card).toContainText('Blackheart', { timeout: 15_000 })
+      await groundLabel(overlay, label)
+      const panel = page.locator('[data-w-panel]').filter({ has: card })
+      const cardBox = (await panel.boundingBox())!
       await panel.locator('button:has(i.fa-times)').last().click()
       await expect(panel).toBeHidden()
       overlay.app.focusGame(true)
       await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
-      const clip = await Clip.start(overlay.page, 'clip-filter', rest, top)
+      const top = around([label, cardBox], 1040, 30)
+      const rest: [number, number] = [label.x + 120, label.y + 190]
+      const clip = await Clip.start(page, 'clip-filter', rest, top)
       await clip.hold(600)
-      await clip.moveTo(label.x + 190, label.y + 45, 650, 'game', game)
-      await clip.keys(['Alt', 'F'], label.x + 110, label.y + 120, () => overlay.copyItem(STUDDED, 'Alt + F'))
+      await clip.moveTo(label.x + label.width / 2, label.y + label.height / 2, 650, 'game', game)
+      await clip.keys(['Alt', 'F'], label.x + 60, label.y + 90, () => overlay.copyItem(IRON_RING, 'Alt + F'))
       await expect(panel).toBeVisible()
-      await clip.hold(1400)
-      // Every unique it can be, with its chance and price: point at one.
-      const coil = (await panel.getByText("Ryslatha's Coil").first().boundingBox())!
-      await clip.moveTo(coil.x + coil.width / 2, coil.y + coil.height / 2, 800)
-      await expect(overlay.page.getByRole('tooltip').first()).toBeVisible()
-      await clip.hold(400)
-      await clip.poster()
-      await clip.hold(1200)
-      const close = (await panel.locator('button:has(i.fa-times)').last().boundingBox())!
-      await clip.moveTo(close.x + close.width / 2, close.y + close.height / 2, 700)
+      await clip.hold(900)
+      // Every unique an Iron Ring can be, and none worth more than a few chaos.
+      const best = (await panel.getByText('Blackheart').first().boundingBox())!
+      await clip.moveTo(best.x + best.width / 2, best.y + best.height / 2, 800)
+      await expect(page.getByRole('tooltip').first()).toBeVisible()
+      await clip.hold(1300)
+      // Show it: Always hide.
+      const chip = card.locator('[data-currency-card-mode] button')
+      const cb = (await chip.boundingBox())!
+      await clip.moveTo(cb.x + cb.width / 2, cb.y + cb.height / 2, 700)
       await clip.click()
+      const hide = page.getByRole('menuitemradio', { name: /^Always hide/ })
+      await expect(hide).toBeVisible()
+      await clip.hold(500)
+      const hb = (await hide.boundingBox())!
+      await clip.moveTo(hb.x + Math.min(hb.width / 2, 70), hb.y + hb.height / 2, 500)
+      await clip.click()
+      await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
+      await clip.poster()
+      await clip.hold(1100)
+      // Save, and it is gone from the ground.
+      const save = page.locator('[data-filter-card-save]')
+      const sb = (await save.boundingBox())!
+      await clip.moveTo(sb.x + sb.width / 2, sb.y + sb.height / 2, 700)
+      const file = path.join(folder, 'Loot filter (woke).filter')
+      const before = fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0
+      await clip.click()
+      // Save + reload writes the file, reloads it in game and gives the game back.
+      await expect.poll(() => fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0, { timeout: 15_000 }).toBeGreaterThan(before)
       await expect(panel).toBeHidden()
+      await clip.moveTo(label.x + label.width / 2 + 40, label.y + label.height + 70, 500, 'none')
+      await clip.hold(200)
+      for (let f = 1; f <= 9; f++) {
+        await page.evaluate((f) => {
+          const g = document.querySelector('[data-ground-label]') as HTMLElement
+          // Up a little, then down to nothing, with a flash ring.
+          const s = f <= 3 ? 1 + f * 0.05 : Math.max(0, 1.15 * (1 - (f - 3) / 6))
+          g.style.transform = `scale(${s})`
+          g.style.opacity = String(f <= 3 ? 1 : Math.max(0, 1 - (f - 3) / 6))
+          const ring = g.nextElementSibling as HTMLElement
+          ring.style.opacity = String(f <= 2 ? f / 2 : Math.max(0, 1 - (f - 2) / 7))
+          ring.style.transform = `scale(${0.6 + f * 0.12})`
+        }, f)
+        await clip.tick()
+      }
+      await clip.hold(1100)
       await clip.moveTo(...rest, 800, 'none')
       await clip.hold(900)
       await clip.save()
@@ -1976,6 +2036,36 @@ test.describe('clips', () => {
       if (n === 0) await clip.poster()
       await clip.hold(1500)
     }
+    await clip.moveTo(...rest, 700)
+    await clip.hold(700)
+    await clip.save()
+  })
+
+  // Contextual info: a gem's Vaal it? card, opened from its price check.
+  test('clip: contextual info, Vaal it? on a gem', async ({ overlay }) => {
+    await liveNinja(overlay.page)
+    // The gem's own price check, not the instant poe.ninja card.
+    await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
+    await backdrop(overlay, 'frames/town-inventory.jpg')
+    const page = overlay.page
+    const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
+    const rest: [number, number] = [1420, 470]
+    const clip = await Clip.start(page, 'clip-context', rest, { x: 0, y: 0, width: 1920, height: 1080 })
+    await clip.hold(700)
+    await clip.moveTo(1690, 690, 700, 'game', game)
+    await clip.keys(['Ctrl', 'D'], 1608, 780, () => overlay.copyItem(HASTE))
+    const panel = overlay.widget('price-check')
+    const chip = panel.locator('[data-vaal-chip]')
+    await expect(chip).toBeVisible({ timeout: 15_000 })
+    await allflameLabel(panel)
+    await clip.hold(900)
+    const cb = (await chip.boundingBox())!
+    await clip.moveTo(cb.x + cb.width / 2, cb.y + cb.height / 2, 800)
+    await expect(page.locator('[data-vaal-card]')).toBeVisible()
+    await allflameLabel(panel)
+    await clip.hold(400)
+    await clip.poster()
+    await clip.hold(4200)
     await clip.moveTo(...rest, 700)
     await clip.hold(700)
     await clip.save()
