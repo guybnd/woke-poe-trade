@@ -21,6 +21,10 @@ export interface SameDayLine {
   league: string
   /** When this league opened (ms), for the chart's day labels. */
   start: number
+  /** How far last league's prices were moved (ms): a point's own date is `ts - shift`. */
+  shift?: number
+  /** This league's name, for the chart's hover card. */
+  thisLeague?: string
 }
 
 export { ninjaDetailsPoints, detailsUrls } from './ninja-daily'
@@ -42,7 +46,7 @@ export function alignLastLeague (points: HistoryPoint[], last: LastLeague, now: 
   const moved = points
     .map(p => ({ ts: p.ts + shift, chaos: p.chaos }))
     .filter(p => p.ts >= last.thisStart && p.ts <= end)
-  return moved.length >= 2 ? { points: moved, day, league: last.league, start: last.thisStart } : null
+  return moved.length >= 2 ? { points: moved, day, league: last.league, start: last.thisStart, shift } : null
 }
 
 /** Last league's daily prices for one poe.ninja item ([] when it had none). */
@@ -62,5 +66,6 @@ export async function sameDayLastLeague (x: { game: 'poe1' | 'poe2', league: str
   const id = idOfNinjaUrl(x.url)
   if (!id) return null
   const now = x.now ?? Date.now()
-  return alignLastLeague(await lastLeaguePrices(last.league, x.type, id, now), last, now)
+  const line = alignLastLeague(await lastLeaguePrices(last.league, x.type, id, now), last, now)
+  return line && { ...line, thisLeague: x.league }
 }
