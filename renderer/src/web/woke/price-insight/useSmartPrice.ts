@@ -21,7 +21,9 @@ export function useSmartPrice (
   divine: Ref<number | undefined>,
   logKey: Ref<string | null>,
   league: Ref<string>,
-  ninjaFits: Ref<boolean>
+  ninjaFits: Ref<boolean>,
+  /** The price check window is on screen (no fetch while it's hidden). */
+  shown: Ref<boolean> = shallowRef(true)
 ) {
   const ninja = usePoeninja()
 
@@ -105,15 +107,45 @@ export function useSmartPrice (
     if (!type) { leagueRows.value = leagueSeries([], today); return }
     loadLastLeague(n, type)
     leagueLoading.value = true
+    let saved = false
     try {
       const rows = await dailyHistory(league.value, { type, name: n.name, variant: n.variant ?? '' })
-      if (leagueFor === n) leagueRows.value = leagueSeries(rows, today)
+      const series = leagueSeries(rows, today)
+      // Enough for a line: a saved day besides today (the Market module
+      // saves today's price as soon as it's on, so one row isn't history).
+      saved = series.length >= 2
+      if (leagueFor === n) leagueRows.value = series
     } catch {
       if (leagueFor === n) leagueRows.value = leagueSeries([], today)
     } finally {
-      leagueLoading.value = false
+      if (leagueFor === n && saved) leagueLoading.value = false
     }
+    if (leagueFor !== n) return
+    if (saved) return
+    // Nothing saved by the Market module: poe.ninja's own daily prices
+    // (WOKEPOET-922), asked only while the window is on screen.
+    ninjaAsk = { n, type, today }
+    askNinja()
   }
+
+  // ---- poe.ninja's daily prices when the Market saved none ----
+  let ninjaAsk: { n: { url: string }, type: string, today: HistoryPoint } | null = null
+  function askNinja () {
+    const ask = ninjaAsk
+    if (!ask || leagueFor !== ask.n) { leagueLoading.value = false; return }
+    if (!shown.value || document.visibilityState === 'hidden') { leagueLoading.value = false; return }
+    ninjaAsk = null
+    leagueLoading.value = true
+    import('./ninja-daily')
+      .then(m => m.ninjaLeaguePrices({ game: isPoe2Data() ? 'poe2' : 'poe1', league: league.value, type: ask.type, url: ask.n.url }))
+      .then(points => {
+        if (leagueFor === ask.n && points.length) leagueRows.value = leagueSeries(points.map(p => ({ date: new Date(p.ts).toISOString().slice(0, 10), ts: p.ts, chaos: p.chaos })), ask.today)
+      })
+      .catch(() => {})
+      .finally(() => { if (leagueFor === ask.n) leagueLoading.value = false })
+  }
+  // Opened while hidden (or the window came back): ask once it's on screen.
+  watch(shown, (on) => { if (on && ninjaAsk) askNinja() })
 
   // Same day, last league (WOKEPOET-912): PoE 1 only, its code loaded here on demand.
   const lastLeague = shallowRef<SameDayLine | null>(null)

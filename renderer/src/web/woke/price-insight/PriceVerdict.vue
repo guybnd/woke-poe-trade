@@ -86,7 +86,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, toRef, watch } from 'vue'
+import { computed, inject, onUnmounted, toRef, watch } from 'vue'
+import type { Ref } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
 import { WInfo, WPrice, WSpark } from '../ui'
@@ -136,7 +137,9 @@ const CONFIDENCE_HINT: Record<Confidence, string> = {
 }
 const RISK_LABEL: Record<FixRisk, string> = { none: '', low: 'Fixing: low', medium: 'Fixing: medium', high: 'Fixing: high' }
 
-const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef(props, 'divine'), toRef(props, 'logKey'), toRef(props, 'league'), toRef(props, 'ninjaFits'))
+// The price check window says when it's on screen; elsewhere (a test page) it always is.
+const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => true))
+const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef(props, 'divine'), toRef(props, 'logKey'), toRef(props, 'league'), toRef(props, 'ninjaFits'), windowShown)
 onUnmounted(smart.stop)
 const { ninjaInfo, blend, headline, ranges, series, leagueLoading, lastLeague } = smart
 
