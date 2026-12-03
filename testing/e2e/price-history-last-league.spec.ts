@@ -1,0 +1,128 @@
+// Same day, last league (WOKEPOET-912): the price check's League chart draws
+// last league's poe.ninja price as a faint dashed line, lined up by league
+// day, with "day N" at the end of this league's line. PoE 1 only: PoE 2 asks
+// for nothing and draws no line.
+import fs from 'node:fs'
+import path from 'node:path'
+import type { Locator, Page } from '@playwright/test'
+import { test, expect } from './harness'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+
+const DAY = 24 * 3600e3
+// The fake league opened 8½ days ago: today is its day 9.
+const STARTED = Date.now() - 8.5 * DAY
+// Covens and Allflame opened (shared/poe1-leagues.ts). Testleague is newer than
+// the table, so its last league is Covens; poe.ninja's real Allflame answer for
+// Headhunter stands in for Covens', moved by the gap between the two starts.
+const COVENS = Date.parse('2026-11-13T19:00:00Z')
+const ALLFLAME = Date.parse('2026-07-24T18:00:00Z')
+const FIXTURE = new URL('../fixtures/ninja-history/allflame-headhunter-leather-belt.json', import.meta.url)
+
+async function routeLeagues (page: Page) {
+  await page.route('**/proxy/www.pathofexile.com/api/leagues**', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify([
+      { id: 'Standard', realm: 'pc', rules: [], startAt: '2013-01-23T21:00:00Z' },
+      { id: 'Testleague', realm: 'pc', rules: [], startAt: new Date(STARTED).toISOString() }
+    ])
+  }))
+}
+
+// poe.ninja lists Headhunter with its base as the variant (the fake download
+// has it bare, so the price check wouldn't find it).
+const DENSE = new URL('../fixtures/http/poe.ninja/poe1/api/economy/current/dense/overviews.json', import.meta.url)
+async function routeNinja (page: Page) {
+  const dense = JSON.parse(fs.readFileSync(DENSE, 'utf8'))
+  dense.itemOverviews.find((o: { type: string }) => o.type === 'UniqueAccessory').lines
+    .push({ name: 'Headhunter', variant: 'Leather Belt', chaos: 9000, graph: [12, 15, 10, 8, 5, 3, 0] })
+  await page.route('**/proxy/poe.ninja/poe1/api/economy/current/dense/overviews**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(dense) }))
+}
+
+async function routeDetails (page: Page): Promise<string[]> {
+  const asked: string[] = []
+  const body = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'))
+  body.leagueEndAt = new Date(Date.parse(body.leagueEndAt) + (COVENS - ALLFLAME)).toISOString()
+  await page.route('**/proxy/poe.ninja/*/api/economy/**/details**', route => {
+    asked.push(route.request().url())
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  return asked
+}
+
+// This league's saved daily prices (the Market module's files), days 1 to 8.
+function seedDaily (userData: string) {
+  const prices = [6000, 8000, 10500, 11800, 12500, 12000, 11000, 10000]
+  prices.forEach((chaos, i) => {
+    const ts = STARTED + i * DAY + 3 * 3600e3
+    const date = new Date(ts).toISOString().slice(0, 10)
+    const dir = path.join(userData, 'woke-market', 'Testleague', 'daily')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, `${date}.json`), JSON.stringify([
+      { league: 'Testleague', date, type: 'UniqueAccessory', name: 'Headhunter', variant: 'Leather Belt', chaos, divine: 180, ts }
+    ]))
+  })
+}
+
+async function openLeagueChart (panel: Locator) {
+  await panel.getByTitle('Show more detail and what drives the price').click()
+  await panel.getByTitle(/Show price history/).click()
+  await panel.getByText('League', { exact: true }).click()
+}
+
+test('PoE 1: last league as a dashed line on the League chart, "day 9" at today', async ({ overlay, fakeApp }) => {
+  seedDaily(fakeApp.opts.userData)
+  await routeLeagues(overlay.page)
+  await routeNinja(overlay.page)
+  const asked = await routeDetails(overlay.page)
+  await overlay.boot()
+  await overlay.copyItem('items/unique-headhunter.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
+  await openLeagueChart(panel)
+
+  const line = panel.locator('[data-last-league]')
+  await expect(line).toHaveCount(1, { timeout: 15_000 })
+  await expect(panel.locator('[data-league-day]')).toHaveText(/^day 9Grey dashed/)
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toContain('/stash/current/item/details?league=Covens&type=UniqueAccessory&id=headhunter-leather-belt')
+  await expect(line.locator('title')).toContainText('Covens (last league)')
+  // Last league runs on past today: this league's line ends mid-chart.
+  const chart = (await panel.locator('svg[aria-label="Price history, League"]').boundingBox())!
+  const day = (await panel.locator('[data-league-day]').boundingBox())!
+  expect(day.x).toBeLessThan(chart.x + chart.width * 0.75)
+  await overlay.snap('price history last league')
+
+  // Other ranges keep their chart as it was.
+  await panel.getByText('7 days', { exact: true }).click()
+  await expect(line).toHaveCount(0)
+  await expect(panel.locator('[data-league-day]')).toHaveCount(0)
+  // Asked once: the same item again is answered from the day's copy.
+  await panel.getByText('League', { exact: true }).click()
+  await expect(line).toHaveCount(1)
+  expect(asked).toHaveLength(1)
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 2: no last-league line and nothing asked of poe.ninja for it', async ({ overlay }) => {
+  await routePoe2(overlay)
+  const asked = await routeDetails(overlay.page)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('UniqueMageblood'))
+  const panel = overlay.widget('price-check')
+  await expect(panel).toContainText('Mageblood', { timeout: 20_000 })
+  const more = panel.getByTitle('Show more detail and what drives the price')
+  if (await more.isVisible({ timeout: 10_000 }).catch(() => false)) {
+    await more.click()
+    const spark = panel.getByTitle(/Show price history/)
+    if (await spark.isVisible().catch(() => false)) {
+      await spark.click()
+      const league = panel.getByText('League', { exact: true })
+      if (await league.isVisible().catch(() => false)) await league.click()
+    }
+  }
+  await overlay.page.waitForTimeout(1000)
+  await expect(panel.locator('[data-last-league]')).toHaveCount(0)
+  await expect(panel.locator('[data-league-day]')).toHaveCount(0)
+  expect(asked).toEqual([])
+  await overlay.snap('price history last league poe2')
+})

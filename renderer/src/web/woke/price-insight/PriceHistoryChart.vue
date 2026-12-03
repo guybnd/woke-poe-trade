@@ -12,6 +12,7 @@
     </div>
     <svg v-if="geo" :viewBox="`0 0 ${W} ${H}`" :class="$style.chart" role="img"
       :aria-label="`Price history, ${RANGE_LABEL[range]}`">
+      <path v-if="lastLine" :d="lastLine" :class="$style.lastLeague" data-last-league><title>{{ lastTitle }}</title></path>
       <line v-for="t in geo.yTicks" :key="'g' + t.y" :x1="34" :x2="W - 6" :y1="t.y" :y2="t.y" :class="$style.grid" />
       <text v-for="t in geo.yTicks" :key="'y' + t.y" x="30" :y="t.y + 3" text-anchor="end" :class="$style.lab">{{ fmt(t.chaos) }}</text>
       <text v-for="(t, i) in geo.xTicks" :key="'x' + i" :x="t.x" :y="H - 3" :text-anchor="i ? 'end' : 'start'" :class="$style.lab">{{ t.label }}</text>
@@ -20,6 +21,7 @@
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
         <title>{{ fmt(d.chaos) }} · {{ new Date(d.ts).toLocaleString() }}</title>
       </circle>
+      <text v-if="lastLine && dayLabel" :x="dayLabel.x" :y="dayLabel.y" :text-anchor="dayLabel.anchor" :class="$style.dayLab" data-league-day>day {{ lastLeague!.day }}<title>{{ lastTitle }}</title></text>
     </svg>
     <div v-else class="w-faint text-xs" :class="$style.empty">{{ emptyText }}</div>
   </div>
@@ -28,6 +30,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
 import { WSegmented } from '../ui'
+import { dayLabelAt, sameDayExtend, sameDayPath } from './same-day-line'
+import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
 import { chartGeometry, HistoryPoint, HistoryRange, RANGE_LABEL, seriesChange } from './history'
 
@@ -38,6 +42,8 @@ const props = defineProps<{
   loading: boolean
   /** The week and league ranges are poe.ninja's prices, not this search's. */
   fromNinja?: boolean
+  /** Last league's price on the same league days (League range only). */
+  lastLeague?: SameDayLine | null
 }>()
 const emit = defineEmits<{ (e: 'range', r: HistoryRange): void }>()
 
@@ -54,7 +60,13 @@ const options = computed(() => props.ranges.map(r => ({ value: r, label: RANGE_L
 function pick (v: string) { range.value = v as HistoryRange }
 
 const points = computed(() => props.series(range.value))
-const geo = computed(() => chartGeometry(points.value, W, H))
+// Same day, last league (Guy's pick A, WOKEPOET-912): a faint dashed line,
+// "day N" at the end of this league's line.
+const lastPoints = computed(() => range.value === 'league' ? sameDayExtend(props.lastLeague?.points, points.value[0]?.ts) : [])
+const lastLine = computed(() => geo.value && lastPoints.value.length ? sameDayPath(geo.value, lastPoints.value) : '')
+const dayLabel = computed(() => geo.value ? dayLabelAt(geo.value, W) : null)
+const lastTitle = computed(() => props.lastLeague ? `Grey dashed line: ${props.lastLeague.league} (last league) on the same league day, from poe.ninja. Today is day ${props.lastLeague.day} of this league.` : '')
+const geo = computed(() => chartGeometry(points.value, W, H, 34, 16, lastPoints.value))
 const change = computed(() => seriesChange(points.value))
 // Dots only where they mean single readings (your checks) or a short series.
 const shownDots = computed(() => {
@@ -81,6 +93,8 @@ const emptyText = computed(() => {
 .chart { display: block; width: 100%; height: auto; }
 .grid { stroke: var(--w-line-soft, var(--w-line)); stroke-width: 1; }
 .lab { fill: var(--w-faint); font-family: var(--w-num); font-size: var(--w-fs-xs); }
+.lastLeague { fill: none; stroke: #6a6256; stroke-width: 2; stroke-dasharray: 4 3; stroke-linejoin: round; }
+.dayLab { fill: var(--w-dim, #a0978a); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: 10px; }
 .area { fill: var(--w-accent); opacity: 0.12; }
 .line { fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linejoin: round; }
 .pt { fill: var(--w-accent); }

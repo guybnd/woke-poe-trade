@@ -10,6 +10,9 @@ import { buildBlend, headlinePrice } from './sources'
 import { priceLog, previousCheck, entriesFor } from './price-log'
 import { ninjaWeek, leagueSeries, mineSeries, HistoryPoint, HistoryRange } from './history'
 import { poepricesState, poepricesChaos, loadPoeprices, checkedFair } from './check-state'
+import { useLeagues } from '@/web/background/Leagues'
+import { isPoe2Data } from '@/assets/data'
+import type { SameDayLine } from './last-league'
 
 /** Everything the improved verdict shows beyond the listings themselves. */
 export function useSmartPrice (
@@ -100,6 +103,7 @@ export function useSmartPrice (
     const type = typeForSlug(slug)
     const today = { chaos: n.chaos, ts: Date.now() }
     if (!type) { leagueRows.value = leagueSeries([], today); return }
+    loadLastLeague(n, type)
     leagueLoading.value = true
     try {
       const rows = await dailyHistory(league.value, { type, name: n.name, variant: n.variant ?? '' })
@@ -109,6 +113,18 @@ export function useSmartPrice (
     } finally {
       leagueLoading.value = false
     }
+  }
+
+  // Same day, last league (WOKEPOET-912): PoE 1 only, its code loaded here on demand.
+  const lastLeague = shallowRef<SameDayLine | null>(null)
+  function loadLastLeague (n: { url: string }, type: string) {
+    lastLeague.value = null
+    if (isPoe2Data()) return
+    const asked = leagueFor
+    import('./last-league')
+      .then(m => m.sameDayLastLeague({ game: 'poe1', league: league.value, startedAt: useLeagues().startedAt.value, type, url: n.url }))
+      .then(line => { if (leagueFor === asked) lastLeague.value = line })
+      .catch(() => {})
   }
 
   function series (range: HistoryRange): HistoryPoint[] {
@@ -135,6 +151,7 @@ export function useSmartPrice (
     series,
     loadLeague,
     leagueLoading,
+    lastLeague,
     stop: () => clearInterval(timer)
   }
 }
