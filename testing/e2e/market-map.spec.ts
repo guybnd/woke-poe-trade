@@ -98,6 +98,21 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   expect(overlay.errors).toEqual([])
 })
 
+test('a hidden Market window on the Map tab asks poe.ninja nothing', async ({ overlay }) => {
+  const asked: string[] = []
+  await overlay.page.route('**/poe.ninja/poe1/api/economy/exchange/**', route => { asked.push(route.request().url()); return route.fulfill({ json: exchange([]) }) })
+  await overlay.page.route('**/poe.ninja/poe1/api/economy/stash/**', route => { asked.push(route.request().url()); return route.fulfill({ json: { lines: [] } }) })
+  await overlay.boot({
+    widgets: [{
+      wmType: 'woke-market-tracker', wmWants: 'hide', wmFlags: ['invisible-on-blur'], wmTitle: 'Market', anchor: { pos: 'tl', x: 20, y: 12 },
+      view: 'map', period: '24h', minChaos: 5, typeFilter: '', watchlist: []
+    }]
+  })
+  await overlay.page.waitForTimeout(3000)
+  expect(asked).toEqual([])
+  expect(overlay.errors).toEqual([])
+})
+
 test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await routePoe2(overlay)

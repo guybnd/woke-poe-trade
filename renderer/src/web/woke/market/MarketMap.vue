@@ -70,6 +70,10 @@ import type { MarketTrackerWidget } from './widget'
 const props = defineProps<{ config: MarketTrackerWidget, open: boolean }>()
 const wm = inject<WidgetManager>('wm')!
 
+// Shown and not minimized: the window stays mounted while hidden, and nothing
+// is read or asked of poe.ninja then.
+const isOpen = computed(() => props.open && !(props.config as { wokeMinimized?: boolean }).wokeMinimized)
+
 const leagues = useLeagues()
 const leagueId = computed(() => leagues.selectedId.value)
 const poeninja = usePoeninja()
@@ -80,7 +84,7 @@ function take (league: string, list: DenseChunk[]) {
   if (league === leagueId.value) chunks.value = list
 }
 let stop: (() => void) | null = null
-watch([() => props.open, leagueId], ([open]) => {
+watch([isOpen, leagueId], ([open]) => {
   stop?.()
   stop = null
   chunks.value = null
@@ -90,7 +94,7 @@ watch([() => props.open, leagueId], ([open]) => {
   if (last) take(last.leagueId, last.chunks)
 }, { immediate: true })
 onScopeDispose(() => { stop?.() })
-watch(() => props.open && wm.active.value, (shown) => {
+watch(() => isOpen.value && wm.active.value, (shown) => {
   if (shown) poeninja.queuePricesFetch()
 }, { immediate: true })
 
@@ -98,7 +102,7 @@ watch(() => props.open && wm.active.value, (shown) => {
 // PoE 2: they come with the prices.
 const volumes = shallowRef<Volumes | null>(null)
 let volSeq = 0
-watch([() => props.open, leagueId], async ([open, league]) => {
+watch([isOpen, leagueId], async ([open, league]) => {
   const mine = ++volSeq
   if (!open || !league || isPoe2Data()) { volumes.value = null; return }
   try {
