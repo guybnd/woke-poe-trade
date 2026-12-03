@@ -321,7 +321,7 @@ test('amulet anoints list their oils with prices, cheapest first', async ({ over
 
   // Sort: Cost · Name, Cost first; Name re-runs the search A to Z.
   await expect(panel.getByText('Sort:')).toBeVisible()
-  await panel.getByRole('button', { name: 'Name', exact: true }).click()
+  await panel.getByRole('button', { name: 'Sort by Name', exact: true }).click()
   await expect(box).toHaveValue('anoint maximum life by name')
   await expect(panel.getByText(/notables · by name/).first()).toBeVisible()
   await expect(panel.locator('table tbody tr').first()).toContainText('Barbarism')

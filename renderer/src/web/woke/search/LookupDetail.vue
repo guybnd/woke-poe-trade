@@ -30,8 +30,10 @@
           </tr>
         </tbody>
       </table>
+      <!-- The list's order under it ("Sort: Cost · Name"), each choice the
+           shared sort heading; a choice re-runs the search that sorts that way. -->
       <div v-if="section.sort" :class="$style.sort">Sort:
-        <template v-for="(o, n) in section.sort.options" :key="o.label"><template v-if="n"> · </template><b v-if="o.active" aria-current="true">{{ o.label }}</b><button v-else type="button" :class="$style.sortBtn" @click="$emit('act', { label: `Sort by ${o.label.toLowerCase()}`, search: o.search })">{{ o.label }}</button></template>
+        <template v-for="(o, n) in section.sort.options" :key="o.label"><template v-if="n"> · </template><WSortHead :label="o.label" :active="!!o.active" :desc="false" @sort="o.active || $emit('act', { label: `Sort by ${o.label.toLowerCase()}`, search: o.search })" /></template>
       </div>
     </div>
     <!-- An item card: the same buttons as an item row. -->
@@ -47,6 +49,7 @@
 
 <script setup lang="ts">
 import { WButton, WIcon, WPrice, itemRefFromName, vItemTip } from '../ui'
+import WSortHead from '../ui/WSortHead.vue'
 import { itemArt } from '../ui/game-icons'
 import ItemActions from './ItemActions.vue'
 import { isImageIcon } from './lookups/types'
@@ -93,8 +96,5 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .sub { display: block; font-size: var(--w-fs-sm); }
 .parts { font-size: var(--w-fs-sm); }
 .sort { margin-top: var(--w-s2); font-family: var(--w-caps-face); font-size: var(--w-fs-caps); color: var(--w-gold); }
-.sort b { font-weight: 700; }
-.sortBtn { all: unset; cursor: pointer; color: var(--w-gold); }
-.sortBtn:hover, .sortBtn:focus-visible { color: var(--w-gold-hi); text-decoration: underline; }
 .acts { display: flex; flex-wrap: wrap; gap: var(--w-s1); margin-top: var(--w-s3); }
 </style>
