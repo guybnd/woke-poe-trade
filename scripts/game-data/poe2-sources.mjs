@@ -1,0 +1,120 @@
+// PoE 2's tables joined into the shape RePoE's PoE 2 JSON has
+// (https://repoe-fork.github.io/poe2/: base_items, item_classes, augments,
+// mods, stat_translations/<file>), so renderer/scripts/refresh-poe2-data.mjs
+// builds stats.ndjson and items.ndjson from the game itself. Only the fields
+// that build reads are filled.
+//
+//   const src = await poe2Sources(await openGame('poe2'), STAT_FILES)
+//   src.baseItems['Metadata/Items/Armours/BodyArmours/FourBodyStr1'] ->
+//     { name: 'Rusted Cuirass', item_class: 'Body Armour', tags: [...], inventory_width: 2,
+//       inventory_height: 3, properties: { armour: { min: 45, max: 45 } }, release_state: 'released' }
+//   src.augments['Metadata/Items/SoulCores/AmanamusGaze'].categories['Body Armour'] ->
+//     { stats: [{ id }], stat_text: ['+2 to [Armour] per 1 [Spirit]'] }
+import { parseStatDescriptions } from './stat-descriptions.mjs'
+import { wordings } from './stat-text.mjs'
+
+// Mods.Domain / GenerationType numbers the build reads (area mods' stats are
+// waystone mods). Learned by joining PoE 2's mods with RePoE's on Id (0.5).
+const DOMAIN = { 1: 'item', 2: 'flask', 3: 'monster', 4: 'chest', 5: 'strongbox', 6: 'area' }
+const GENERATION = { 1: 'prefix', 2: 'suffix', 3: 'unique' }
+
+/**
+ * @param game openGame('poe2')
+ * @param statFiles the stat description files to read, by name ("stat_descriptions")
+ */
+export async function poe2Sources (game, statFiles) {
+  if (game.game !== 'poe2') throw new Error('poe2Sources: PoE 2 only')
+  const [mods, stats, tags, bases, classes, categories, armours, cores, coreStats, coreCats] = await Promise.all([
+    game.table('Mods', ['Id', 'Domain', 'GenerationType', ...[1, 2, 3, 4, 5, 6, 7, 8].map(k => `Stat${k}`)]),
+    game.table('Stats', ['Id']),
+    game.table('Tags', ['Id']),
+    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass', 'Width', 'Height', 'Tags', 'InheritsFrom']),
+    game.table('ItemClasses', ['Id', 'ItemClassCategory']),
+    game.table('ItemClassCategories', ['Id']),
+    game.table('ArmourTypes', ['BaseItemType', 'Armour', 'Evasion', 'EnergyShield']),
+    game.table('SoulCores', ['BaseItemType']),
+    game.table('SoulCoreStats', ['SoulCore', 'StatCategory', 'Stats', 'StatsValues']),
+    game.table('SoulCoreStatCategories', ['Id'])
+  ])
+
+  // Stat descriptions: every file asked for that the game has.
+  const translations = {}
+  for (const n of statFiles) {
+    let text
+    try { text = await game.text(`data/statdescriptions/${n}.csd`) } catch (e) { if (e?.name === 'NoFileInfoError') continue; throw e }
+    // A gem_quality wording is a gem's quality line only: no stat line takes it.
+    translations[n] = parseStatDescriptions(text).map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
+  }
+  if (!translations.stat_descriptions?.length) throw new Error('PoE 2 game files have no stat_descriptions')
+
+  const outMods = {}
+  for (const m of mods) {
+    const modStats = []
+    for (let k = 1; k <= 8; k++) if (m[`Stat${k}`] != null) modStats.push({ id: stats[m[`Stat${k}`]].Id })
+    outMods[m.Id] = { domain: DOMAIN[m.Domain] ?? `other_${m.Domain}`, generation_type: GENERATION[m.GenerationType] ?? `other_${m.GenerationType}`, stats: modStats }
+  }
+
+  // A base's tags: its own, then every tag its item files inherit, less any "remove_tag".
+  const inherited = new Map()
+  async function itTags (p) {
+    if (!p) return []
+    if (inherited.has(p)) return inherited.get(p)
+    const job = (async () => {
+      let text
+      try { text = await game.text(`${p}.it`) } catch (e) { if (e?.name === 'NoFileInfoError') return []; throw e }
+      const parent = /^extends\s+"([^"]+)"/m.exec(text)?.[1]
+      const own = [...text.matchAll(/^\s*tag\s*=\s*"([^"]+)"/gm)].map(m => m[1])
+      const removed = new Set([...text.matchAll(/^\s*remove_tag\s*=\s*"([^"]+)"/gm)].map(m => m[1]))
+      const parentTags = parent && parent !== 'nothing' ? await itTags(parent) : []
+      return [...own, ...parentTags.filter(t => !removed.has(t))]
+    })()
+    inherited.set(p, job)
+    return job
+  }
+  const armourOf = new Map(armours.map(a => [a.BaseItemType, a]))
+  const range = v => ({ min: v, max: v })
+  const baseItems = {}
+  for (const b of bases) {
+    // Placeholders ("[DNT] ...") stay: the trade site lists a few, and only
+    // what it lists becomes an item line.
+    if (!b.Name) continue
+    const a = armourOf.get(b._index)
+    const properties = {}
+    if (a?.Armour) properties.armour = range(a.Armour)
+    if (a?.Evasion) properties.evasion = range(a.Evasion)
+    if (a?.EnergyShield) properties.energy_shield = range(a.EnergyShield)
+    baseItems[b.Id] = {
+      name: b.Name,
+      item_class: classes[b.ItemClass]?.Id ?? '',
+      tags: [...new Set([...(b.Tags ?? []).map(k => tags[k].Id), ...await itTags(b.InheritsFrom)])],
+      inventory_width: b.Width,
+      inventory_height: b.Height,
+      properties,
+      release_state: 'released'
+    }
+  }
+
+  const itemClasses = {}
+  for (const c of classes) {
+    const cat = categories[c.ItemClassCategory]?.Id
+    itemClasses[c.Id] = cat ? { category_id: cat } : {}
+  }
+
+  // Runes, soul cores and talismans: their lines per kind of item, worded
+  // as the item shows them.
+  const text = wordings([translations.stat_descriptions])
+  const augments = {}
+  for (const c of cores) augments[bases[c.BaseItemType].Id] = { categories: {} }
+  for (const s of coreStats) {
+    const base = bases[cores[s.SoulCore].BaseItemType]
+    const cat = coreCats[s.StatCategory]
+    const ids = (s.Stats ?? []).map(k => stats[k].Id)
+    const values = Object.fromEntries(ids.map((id, i) => [id, s.StatsValues[i]]))
+    augments[base.Id].categories[cat.Id] = { stats: ids.map(id => ({ id })), stat_text: text.lines(values) }
+  }
+
+  // Kinds of item in name order, as RePoE lists them (the lines' order in items.ndjson).
+  for (const a of Object.values(augments)) a.categories = Object.fromEntries(Object.entries(a.categories).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
+
+  return { statFiles: translations, baseItems, itemClasses, augments, mods: outMods }
+}

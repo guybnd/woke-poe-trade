@@ -43,7 +43,7 @@ the report's Sources part shows each one's version.
 
 | Step | Source | Ready when | The report shows |
 |---|---|---|---|
-| `data` | RePoE `poe2/` (base items, stat descriptions, mods) and the trade2 lists | RePoE's index page shows a 1.0 version, and trade2 at launch | the date it was built |
+| `data` | the game's own files (base items, stat descriptions, runes, mods; `scripts/game-data`) and the trade2 lists | at launch: the patch is live, or the Steam install has updated (`GAME_DATA_SOURCE=steam`), and the dat-schema reads its tables; trade2 at launch. If a table won't read yet, `--repoe download` builds from RePoE once its index page shows 1.0 | the game version and the date |
 | `trade` | pathofexile.com trade2 lists | at launch | ids, stats and items new since the last snapshot |
 | `areas` | RePoE `poe2/world_areas.json` | RePoE's index page shows a 1.0 version (`0.5.5.10` today) | the game version |
 | `route` | Exile-UI act guide | Exile-UI's guide commit moves past "post-0.5.5 tweaks" (2026-10-27) | the guide's last change; "file kept" when the steps are the same |

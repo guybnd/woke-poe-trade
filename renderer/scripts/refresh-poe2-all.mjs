@@ -13,7 +13,8 @@
 //   --route-sha <sha>     the Exile-UI commit for the campaign route; default
 //                         `latest` (the guide's last commit), `pinned` keeps the
 //                         commit in build-poe2-route.mjs
-//   --repoe <dir>         build items and stats from a folder of RePoE files (default: download)
+//   --repoe <dir|download>  build items and stats from RePoE (a folder of its
+//                         files, or downloaded) instead of the game's own files
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
 //   --version <x.y.z.w>   game version for areas.json (default: RePoE's index page)
@@ -25,7 +26,7 @@
 //   --report <file>       where the Markdown report goes (default .poe2-refresh-report.md)
 //
 // Steps, in order (ids for --only/--skip):
-//   data        items.ndjson, stats.ndjson, client_strings.js, built from RePoE and the trade site
+//   data        items.ndjson, stats.ndjson, client_strings.js, built from the game's files and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
 //   areas       areas.json from RePoE's WorldAreas
 //   route       campaign-route.json from Exile-UI's act guide
@@ -110,7 +111,7 @@ const STEPS = [
     files: [`${P2}/en/items.ndjson`, `${P2}/en/stats.ndjson`, `${P2}/en/client_strings.js`, `${P2}/README.md`],
     run: (notes) => {
       const repoe = arg('--repoe')
-      node('scripts/refresh-poe2-data.mjs', ['--no-trade-sync', ...(repoe ? ['--repoe', repoe] : [])])
+      node('scripts/refresh-poe2-data.mjs', ['--no-trade-sync', ...(repoe ? ['--repoe', ...(repoe === 'download' ? [] : [repoe])] : [])])
       const readme = fs.readFileSync(path.join(ROOT, P2, 'README.md'), 'utf8')
       notes.push(`Items and stats: ${readme.match(/^Built from: (.*)$/m)?.[1] ?? '?'}`)
     }

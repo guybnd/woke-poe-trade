@@ -2,11 +2,14 @@
 // game's own exports and the trade site, so a game patch (1.0 on Dec 11,
 // WOKEPOET-736) is just a rerun and waits on no other tool (WOKEPOET-885):
 //
-//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--repoe <dir>] [--no-trade-sync]
+//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--repoe [<dir>]] [--no-trade-sync]
 //
 // 1. Reads the game's stat descriptions, base items, item classes and runes
-//    from RePoE (https://repoe-fork.github.io/poe2/, rebuilt from the game's
-//    files after each patch), or from --repoe <dir> (a folder of the same files).
+//    from the game's own files (scripts/game-data/poe2-sources.mjs: GGG's patch
+//    servers, or the Steam install with GAME_DATA_SOURCE=steam). --repoe reads
+//    RePoE's copy instead (https://repoe-fork.github.io/poe2/, or a folder of
+//    its files with --repoe <dir>): a cross-check for launch day, when the
+//    community dat-schema may not read a changed table yet.
 // 2. Reads the trade site's stat, item and exchange lists (api/trade2/data),
 //    or with --offline the saved ones (testing/fixtures/poe2-trade2). If the
 //    live lists fail it stops: the saved ones are the old game's.
@@ -157,6 +160,16 @@ export function buildAll (src) {
 const readLines = text => text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
 const toNdjson = lines => lines.map(l => JSON.stringify(l)).join('\n') + '\n'
 
+/** The same files as RePoE's, from the game itself (scripts/game-data). */
+async function readGame () {
+  // Loaded here, not at the top: the tests import this file without the
+  // game reader's packages (npm ci --prefix scripts/game-data).
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { poe2Sources } = await import('../../scripts/game-data/poe2-sources.mjs')
+  const game = await openGame('poe2')
+  return { ...await poe2Sources(game, STAT_FILES), source: `the game's files (${game.version})` }
+}
+
 async function readRepoe (dir) {
   const cache = dir ?? path.join(os.tmpdir(), 'woke-repoe-poe2')
   fs.mkdirSync(path.join(cache, 'stat_translations'), { recursive: true })
@@ -183,7 +196,7 @@ async function readRepoe (dir) {
   }
   if (!statFiles.stat_descriptions?.length) throw new Error('RePoE has no stat_descriptions: not building without it')
   const [baseItems, itemClasses, augments, mods] = await Promise.all(OTHER_FILES.map(get))
-  return { statFiles, baseItems, itemClasses, augments, mods }
+  return { statFiles, baseItems, itemClasses, augments, mods, source: `RePoE (${dir ? 'a saved copy' : REPOE})` }
 }
 
 async function readTrade () {
@@ -214,9 +227,11 @@ async function main () {
     stats: fs.readFileSync(path.join(OUT, 'stats.ndjson'), 'utf8'),
     items: fs.readFileSync(path.join(OUT, 'items.ndjson'), 'utf8')
   }
-  const repoe = await readRepoe(arg('--repoe'))
+  const repoeDir = arg('--repoe')
+  const src = process.argv.includes('--repoe') ? await readRepoe(repoeDir?.startsWith('--') ? undefined : repoeDir) : await readGame()
+  console.log(`game data: ${src.source}`)
   const trade = await readTrade()
-  const { stats, items } = buildAll({ ...repoe, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
+  const { stats, items } = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
 
   // Build everything before writing anything, so a failure leaves the files as they were.
   const after = { stats: toNdjson(stats), items: toNdjson(items) }
@@ -247,7 +262,7 @@ async function main () {
   fs.writeFileSync(path.join(OUT, 'client_strings.js'), sheet)
   const readme = path.join(DATA, 'poe2/README.md')
   const today = new Date().toISOString().slice(0, 10)
-  fs.writeFileSync(readme, setSource(fs.readFileSync(readme, 'utf8'), `RePoE (${REPOE}) and the trade site's lists, ${today}.`))
+  fs.writeFileSync(readme, setSource(fs.readFileSync(readme, 'utf8'), `${src.source} and the trade site's lists, ${today}.`))
   console.log('written: stats.ndjson, items.ndjson, client_strings.js, README.md')
 
   if (process.argv.includes('--no-trade-sync')) return
