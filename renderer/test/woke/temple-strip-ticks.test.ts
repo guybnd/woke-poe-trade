@@ -6,7 +6,7 @@ import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { TICK_SEARCH_MS, debounce, isStripRoomFilter, myTempleState, openRooms, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple, roomStat, withTicked } from '@/web/woke/special-items/temple'
+import { TICK_SEARCH_MS, debounce, markStripRooms, myTempleState, openRooms, stripRooms, tickMyTemple, toggleMyTemple, roomStat, withTicked } from '@/web/woke/special-items/temple'
 
 // vi.mock is hoisted above the imports.
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -63,7 +63,10 @@ describe('Chronicle rooms strip ticks', () => {
   it("ticks rooms on the strip with the price check's own filters: the default ticks, every searchable open room listed", () => {
     const { item, stats } = chronicle()
     const rows = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
-    const own = stats.filter(f => isStripRoomFilter(f, stripRoomIds(rows)))
+    // Until the strip is up it marks nothing: every room stays a stat row.
+    expect(stats.filter(f => f.roomStrip)).toEqual([])
+    markStripRooms(rows)
+    const own = stats.filter(f => f.roomStrip)
     expect(rows.map(r => [r.name, r.filter ? (r.filter.disabled ? 'off' : 'on') : 'none'])).toEqual([
       ['Locus of Corruption (Tier 3)', 'on'],
       ["Doryani's Institute (Tier 3)", 'on'],
@@ -77,8 +80,9 @@ describe('Chronicle rooms strip ticks', () => {
     const onStrip = new Set(rows.flatMap(r => r.filter ? [r.filter] : []))
     expect(new Set(own)).toEqual(onStrip)
     expect(own.some(f => f.hidden)).toBe(true)
-    // Until the strip is up it owns nothing: every room stays a stat row.
-    expect(stats.filter(f => isStripRoomFilter(f, null))).toEqual([])
+    // The strip going away puts them back.
+    markStripRooms(rows, false)
+    expect(stats.filter(f => f.roomStrip)).toEqual([])
     // A folded low room (Surveyor's Study, Tier 1) stays a folded stat row, not a strip row;
     // a folded room worth listing (Breach, 92 c) is ticked on the strip.
     expect(rows.some(r => r.name.startsWith("Surveyor's Study"))).toBe(false)
@@ -131,8 +135,9 @@ describe('Chronicle rooms strip ticks', () => {
     // The folded Tier 3 room is listed with its tick, and leaves the stat rows.
     const storm = rows.find(r => r.name === 'Storm of Corruption (Tier 3)')!
     expect(storm.filter?.hidden).toBeTruthy()
-    expect(isStripRoomFilter(storm.filter!, stripRoomIds(rows))).toBe(true)
-    expect([...stripRoomIds(rows)].some(id => nexus.tradeIds.includes(id))).toBe(false)
+    markStripRooms(rows)
+    expect(storm.filter!.roomStrip).toBe(true)
+    expect(stats.some(f => f.roomStrip && nexus.tradeIds.includes(f.tradeId[0]))).toBe(false)
     // My temple reads on once every tickable important room is ticked, and its search asks for them.
     expect(toggleMyTemple(rows)).toBe('on')
     const asked = (createTradeRequest(filters, stats).query.stats ?? []).flatMap(g => g.filters.filter(f => !f.disabled).map(f => f.id))

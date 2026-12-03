@@ -195,6 +195,52 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   expect(asked().filter(id => id.startsWith('pseudo.pseudo_temple')).length).toBe(2)
   // The folded Breach is ticked on the strip only, never again in the stat rows.
   await expect(panel.getByText(/Breach Containment Chamber/)).toHaveCount(1)
+  // The rooms strip isn't the map strip: a mod can still be added to a Chronicle's search.
+  await expect(panel.getByRole('combobox', { name: 'Add a mod to search for' })).toBeVisible()
+  expect(overlay.errors).toEqual([])
+})
+
+// Another Chronicle (area level 82, three listed rooms).
+const CHRONICLE_2 = `Item Class: Misc Map Items
+Rarity: Normal
+Chronicle of Atzoatl
+--------
+Area Level: 82
+--------
+Item Level: 82
+--------
+Open Rooms:
+Apex of Atzoatl
+Doryani's Institute (Tier 3)
+Breach Containment Chamber (Tier 2)
+Hall of Offerings (Tier 2)
+Banquet Hall
+Obstructed Rooms:
+Tombs
+--------
+Take this item to Alva Valai in Highgate to access the Temple of Atzoatl.`
+
+test('Chronicle of Atzoatl: a pending strip search stays with its Chronicle', async ({ overlay }) => {
+  const { searches } = await setup(overlay)
+  await overlay.copyItem('items/chronicle-atzoatl.txt')
+  const panel = overlay.widget('price-check')
+  const strip = panel.locator('[data-woke-temple]')
+  const mine = strip.locator('[data-temple-mine-tick]')
+  await expect(strip.locator('[data-temple-room]')).toHaveCount(4, SLOW)
+  await expect.poll(() => searches.length, SLOW).toBeGreaterThan(0)
+  let before = searches.length
+  await mine.click()
+  await expect.poll(() => searches.length, SLOW).toBe(before + 1)
+  await expect(mine).toBeChecked()
+  // Off and on again, then the next Chronicle before that search is due: it never runs there.
+  await mine.click()
+  await mine.click()
+  await expect(mine).toBeChecked()
+  await overlay.copyItem(CHRONICLE_2)
+  await expect(strip.locator('[data-temple-room]')).toHaveCount(3, SLOW)
+  before = searches.length
+  await overlay.page.waitForTimeout(1500)
+  expect(searches.length).toBe(before)
   expect(overlay.errors).toEqual([])
 })
 

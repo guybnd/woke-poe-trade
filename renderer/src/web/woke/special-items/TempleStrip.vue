@@ -14,7 +14,7 @@
       <input v-if="r.filter" type="checkbox" :class="$style.tick" :checked="!r.filter.disabled" data-temple-tick
         :aria-label="`Search for a Chronicle with ${r.name}`" @change="tick(r)">
       <span v-else :class="[$style.tick, $style.none]" data-temple-no-tick
-        title="Left out of the price check's search: it hardly changes a Chronicle's price. Search opens a search for it alone.">–</span>
+        title="Left out of the price check's search: it hardly changes a Chronicle's price. The search icon looks for it alone.">–</span>
       <span v-item-tip="{ name: r.name, type: 'IncursionTemple', variant: 'Temple' }" :class="$style.name">{{ shortName(r.name) }}</span>
       <WPrice v-if="loaded" :chaos="r.chaos" :divine="divine" none="No poe.ninja price for this room" />
       <span v-else class="w-faint" title="Loading poe.ninja prices" data-temple-loading>…</span>
@@ -32,7 +32,6 @@
 
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
-import type { ShallowRef } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
 import { Host } from '@/web/background/IPC'
@@ -45,7 +44,7 @@ import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade
 import { TEMPLE_ROOMS } from '../loot-filter/league-classes'
 import WPrice from '../ui/WPrice.vue'
 import { vItemTip } from '../ui/tooltip/item-tip'
-import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, roomStat, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple, withTicked } from './temple'
+import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, roomStat, markStripRooms, stripRooms, tickMyTemple, toggleMyTemple, withTicked } from './temple'
 import type { StripRoom, TempleRoom } from './temple'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[] }>()
@@ -69,18 +68,15 @@ const rooms = computed(() => {
   return stripRooms(openRooms(props.item), roomPrice, all, roomFilters.value)
 })
 
-// The rooms ticked here leave the stat rows, only while the strip is up: CheckedItem.vue's rowStats
-// drops the stats whose trade id is in this set, shared with the map strip (no map result on a Chronicle).
-const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('map-strip-owns', null)
-let mine: ReadonlySet<string> | null = null
-watchEffect(() => { if (owns) owns.value = mine = stripRoomIds(rooms.value) })
+// The rooms ticked here leave the stat rows (CheckedItem.vue's rowStats), only while the strip is up.
+watchEffect(() => { markStripRooms(rooms.value) })
 
 // A tick is the price check's own filter: its search then asks for every ticked room.
 // Ticks in a row are one search (TICK_SEARCH_MS after the last).
 const searchSoon = debounce(() => search(), TICK_SEARCH_MS)
 onBeforeUnmount(() => {
   searchSoon.cancel()
-  if (owns && owns.value === mine) owns.value = null
+  markStripRooms(rooms.value, false)
 })
 const tickable = computed(() => rooms.value.some(r => r.filter))
 const ticked = computed(() => rooms.value.filter(r => r.filter && !r.filter.disabled).length)
@@ -104,6 +100,12 @@ function tick (r: StripRoom) {
   if (r.important && f.disabled) mineOn.value = false
   searchSoon()
 }
+// The strip stays up from one Chronicle to the next (the price check keeps its item view):
+// My temple and a tick's pending search belong to the item they were made on.
+watch(() => props.item, () => {
+  mineOn.value = false
+  searchSoon.cancel()
+})
 watch(() => rooms.value.filter(r => r.important && r.filter).map(r => r.ref).join('|'), () => {
   if (mineOn.value && tickMyTemple(rooms.value)) searchSoon()
 })
@@ -113,9 +115,11 @@ watch(() => rooms.value.filter(r => r.important && r.filter).map(r => r.ref).joi
 // exact temple, on the trade site.
 function bulkTitle (r: StripRoom): string {
   const n = withTicked(rooms.value, r).length
-  return n > 1
-    ? `Trade search: a Chronicle with ${shortName(r.name)} and the other ticked rooms (${n} rooms)`
-    : `Trade search: a Chronicle with ${shortName(r.name)} and the ticked rooms (none ticked yet)`
+  const room = shortName(r.name)
+  if (n > 1) return `Trade search: a Chronicle with ${room} and the other ticked rooms (${n} rooms)`
+  return r.filter && !r.filter.disabled
+    ? `Trade search: a Chronicle with ${room}, the only ticked room`
+    : `Trade search: a Chronicle with ${room} and the ticked rooms (none ticked yet)`
 }
 
 // This Chronicle's search (league, online, area level) by these rooms.

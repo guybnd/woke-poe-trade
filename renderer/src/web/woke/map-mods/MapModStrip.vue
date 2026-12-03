@@ -244,12 +244,8 @@ watch(worthOpen, (now) => { if (accordion.value) open.value = !now })
 // Tells the price check which number rows the chips stand in for (CheckedItem.vue).
 const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('map-strip-owns', null)
 const PROP_IDS: ReadonlySet<string> = new Set([...Object.values(PROP_TRADE_ID), ...MAP_KIND_TRADE_IDS])
-// A Chronicle's rooms strip shares the set (TempleStrip.vue): only clear it while it's ours.
-watchEffect(() => {
-  if (owns && result.value) owns.value = PROP_IDS
-  else if (owns?.value === PROP_IDS) owns.value = null
-})
-onBeforeUnmount(() => { if (owns?.value === PROP_IDS) owns.value = null })
+watchEffect(() => { if (owns) owns.value = result.value ? PROP_IDS : null })
+onBeforeUnmount(() => { if (owns) owns.value = null })
 
 // The second line: how many mods of each rating, so a folded section keeps
 // the verdict's reasons.

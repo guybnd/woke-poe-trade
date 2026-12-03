@@ -67,16 +67,6 @@ export function pricedRooms (rooms: TempleRoom[], price: (name: string) => numbe
 /** A room's search filter as the price check made it (pseudo/atzoatl-rules.ts keeps the rooms worth a search). */
 export interface RoomFilter { statRef: string, tradeId: string[], disabled: boolean, hidden?: string, option?: { value: unknown } }
 
-/**
- * An open room's filter that the rooms strip ticks (`owned`: the strip's trade ids,
- * stripRoomIds), so the stat rows leave it out. Until the strip is up it owns none, so no
- * room is ever shown nowhere; a folded low room the strip doesn't list stays a row.
- * CheckedItem.vue's rowStats does it with the set the strip shares with the map strip ('map-strip-owns').
- */
-export function isStripRoomFilter (f: { group?: unknown, statRef?: string, tradeId?: string[] }, owned: ReadonlySet<string> | null): boolean {
-  return !f.group && typeof f.statRef === 'string' && f.statRef.startsWith(ROOM) && !!f.tradeId && !!owned?.has(f.tradeId[0])
-}
-
 export interface StripRoom<F extends RoomFilter = RoomFilter> extends PricedRoom {
   /** Its search filter: ticked, the price check's search asks for it. None for a room the
    * search leaves out (atzoatl-rules.ts removes it: Temple Nexus, Shrine of Unmaking). */
@@ -101,9 +91,18 @@ export function stripRooms<F extends RoomFilter> (rooms: TempleRoom[], price: (n
     .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1))
 }
 
-/** The trade ids of the strip's ticked rooms: the stat rows leave these out (isStripRoomFilter). */
-export function stripRoomIds (rows: Array<StripRoom>): ReadonlySet<string> {
-  return new Set(rows.flatMap(r => r.filter?.tradeId.length ? [r.filter.tradeId[0]] : []))
+/**
+ * Marks the rows' filters as ticked on the strip (`roomStrip`), so CheckedItem.vue's rowStats
+ * leaves them out; `on` false (the strip going away) puts them back. Until the strip is up
+ * nothing is marked, so no room is ever shown nowhere; a folded low room the strip doesn't
+ * list stays a row.
+ */
+export function markStripRooms (rows: Array<StripRoom<RoomFilter & { roomStrip?: true }>>, on = true): void {
+  for (const r of rows) {
+    if (!r.filter) continue
+    if (on && !r.filter.roomStrip) r.filter.roomStrip = true
+    else if (!on && r.filter.roomStrip) delete r.filter.roomStrip
+  }
 }
 
 /** My temple's box: on when every important room with a tick is ticked, off when none is, mixed between.
