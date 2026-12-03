@@ -477,6 +477,215 @@
    }
   ]
  },
+ "items/chronicle-atzoatl.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Chronicle of Atzoatl",
+   "refName": "Chronicle of Atzoatl",
+   "tradeTag": null
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": 83,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Has Room: Locus of Corruption (Tier 3)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_corruption_room_3"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Apex of Atzoatl",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_apex"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Doryani's Institute (Tier 3)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_gem_room_3"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Hall of Offerings (Tier 2)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_sacrifice_room_2"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Breach Containment Chamber (Tier 2)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_breach_room_2"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Omnitect Forge (Tier 2)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_boss_fire_2"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Surveyor's Study (Tier 1)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_cartography_room_1"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Banquet Hall",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_banquet_hall"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Wealth of the Vaal (Tier 3)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_currency_vault_3"
+     ]
+    },
+    "values": [
+     2
+    ]
+   },
+   {
+    "ref": "Has Room: Tombs",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_tombs"
+     ]
+    },
+    "values": [
+     2
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_temple_corruption_room_3",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_apex",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_gem_room_3",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_breach_room_2",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_cartography_room_1",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "ilvl": {
+         "min": 83
+        }
+       }
+      }
+     },
+     "type": "Chronicle of Atzoatl"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/currency-chaos.txt": {
   "item": {
    "namespace": "ITEM",
@@ -8402,6 +8611,141 @@
       }
      },
      "type": "Spiked Gloves"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/ultimatum-cards.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Inscribed Ultimatum",
+   "refName": "Inscribed Ultimatum",
+   "tradeTag": null
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Inscribed Ultimatum"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/ultimatum-currency.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Inscribed Ultimatum",
+   "refName": "Inscribed Ultimatum",
+   "tradeTag": null
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Inscribed Ultimatum"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/ultimatum-unique.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Inscribed Ultimatum",
+   "refName": "Inscribed Ultimatum",
+   "tradeTag": null
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Inscribed Ultimatum"
     },
     "sort": {
      "price": "asc"

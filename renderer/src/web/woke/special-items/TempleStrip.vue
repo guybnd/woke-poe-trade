@@ -43,8 +43,8 @@ const shortName = (name: string) => name.replace(/ \(Tier 3\)$/, '')
 const roomPrice = (name: string) => ninja.findPriceByQuery({ ns: 'ITEM', name, variant: 'Temple' })?.chaos ?? null
 
 const rooms = computed(() => {
-  // Prices load in the background: read them again when they arrive.
-  void ninja.updatedAt.value
+  // Prices load in the background: read again when they arrive.
+  if (ninja.updatedAt.value == null) return pricedRooms(openRooms(props.item), () => null, [])
   const all = TEMPLE_ROOMS.map(roomPrice).filter((c): c is number => c != null)
   return pricedRooms(openRooms(props.item), roomPrice, all)
 })

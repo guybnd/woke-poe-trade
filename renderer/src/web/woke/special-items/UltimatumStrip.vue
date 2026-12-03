@@ -63,14 +63,13 @@ function unit (part: DealPart): number | null {
 }
 
 const own = computed(() => {
-  // Prices load in the background: read them again when they arrive.
-  void ninja.updatedAt.value
-  return cheapest('ITEM', 'Inscribed Ultimatum')
+  // Prices load in the background: read again when they arrive.
+  return ninja.updatedAt.value == null ? null : cheapest('ITEM', 'Inscribed Ultimatum')
 })
 
 const value = computed(() => {
-  void ninja.updatedAt.value
-  return valueDeal(deal.value!, unit, own.value)
+  const loaded = ninja.updatedAt.value != null
+  return valueDeal(deal.value!, loaded ? unit : () => null, own.value)
 })
 
 const signed = (chaos: number) => formatSigned(chaos, x => formatChaos(x, divine.value))
