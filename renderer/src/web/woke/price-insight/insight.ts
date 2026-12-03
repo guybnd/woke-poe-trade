@@ -51,7 +51,7 @@ export type Confidence = 'high' | 'medium' | 'low' | 'none'
 
 export interface Insight {
   /** Listings used for the range, cheapest first, with their chaos value. */
-  kept: Array<{ id: string, chaos: number, weight?: number }>
+  kept: Array<{ id: string, chaos: number, weight?: number, instant?: boolean }>
   dropped: Map<string, DropReason>
   /** Chaos value of every listing that could be converted, kept or not. */
   prices: Map<string, number>
@@ -279,7 +279,7 @@ export function buildInsight (listings: InsightListing[], opts: InsightOptions):
   }
 
   return {
-    kept: kept.map(k => ({ id: k.id, chaos: k.chaos, weight: k.weight })),
+    kept: kept.map(k => ({ id: k.id, chaos: k.chaos, weight: k.weight, instant: k.instant })),
     dropped,
     prices,
     range,

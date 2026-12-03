@@ -130,3 +130,173 @@ test('PoE 2: the Market marks thin poe.ninja prices with the same "!" as the pri
   await panel.locator('.w-row', { hasText: 'Vaal Siphoner' }).first().scrollIntoViewIfNeeded()
   await overlay.snap('poe2 market thin mark')
 })
+
+// Instant buyouts against whisper listings on the band bar (Guy, Dec 3): one tick per
+// listing used, blue for instant buyouts, short grey for whispers, and a count of each.
+test('PoE 1: the band bar ticks instant buyouts apart from whisper listings, with a count of each', async ({ overlay }) => {
+  const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
+  // Four of the ten as the trade site sends instant buyouts: a fee and a hideout token.
+  for (const i of [0, 3, 5, 7]) Object.assign(fetched.result[i].listing, { fee: 120, method: 'psapi', hideout_token: `token${i}` })
+  await overlay.page.route('**/api/trade/fetch/**', route => route.fulfill({
+    contentType: 'application/json',
+    headers: { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' },
+    body: JSON.stringify(fetched)
+  }))
+  await overlay.boot()
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 10', SLOW)
+  const band = panel.getByTestId('price-band')
+  await expect(band.locator('[data-tick="instant"]')).toHaveCount(4)
+  await expect(band.locator('[data-tick="whisper"]')).toHaveCount(6)
+  await expect(panel.getByTestId('price-band-key')).toHaveText(/4 instant\s*6 whisper/)
+  await expect(panel.getByTestId('price-band-key')).toHaveAttribute('title', '4 instant buyouts, 6 whisper listings')
+  await expect(band).toHaveAttribute('title', /Each tick is one listing used: blue an instant buyout/)
+  // Blue and grey from the theme (--w-info, --w-dim), not new colours.
+  const colours = await band.evaluate(el => {
+    // Resolve the tokens where the bar is, since a theme can set them on the panel.
+    const resolve = (v: string) => {
+      const probe = document.createElement('i')
+      probe.style.color = `var(${v})`
+      el.append(probe)
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      return c
+    }
+    const of = (sel: string) => getComputedStyle(el.querySelector(sel)!).backgroundColor
+    return { instant: of('[data-tick="instant"]'), whisper: of('[data-tick="whisper"]'), info: resolve('--w-info'), dim: resolve('--w-dim') }
+  })
+  expect(colours.instant).toBe(colours.info)
+  expect(colours.whisper).toBe(colours.dim)
+  // The key sits on the band's one line.
+  const line = await panel.getByTestId('price-band-text').boundingBox()
+  const key = await panel.getByTestId('price-band-key').boundingBox()
+  expect(Math.abs(line!.y - key!.y)).toBeLessThan(4)
+  await overlay.snap('poe1 band instant and whisper')
+})
+
+test('PoE 1: whisper listings only draw no ticks and no key', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText(/^Used/, SLOW)
+  await expect(panel.getByTestId('price-band')).toBeVisible()
+  await expect(panel.locator('[data-tick]')).toHaveCount(0)
+  await expect(panel.getByTestId('price-band-key')).toHaveCount(0)
+})
+
+test('PoE 2: trade2 instant buyouts (gold fee, seller offline) tick blue, whispers grey', async ({ overlay }) => {
+  await routePoe2(overlay, {
+    listings: [
+      { amount: 300, currency: 'exalted', fee: 2000, ageDays: 20 }, { amount: 320, currency: 'exalted' },
+      { amount: 340, currency: 'exalted', fee: 2000 }, { amount: 360, currency: 'exalted' }, { amount: 400, currency: 'exalted' }
+    ]
+  })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const button = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('total maximum Life', SLOW)
+  if (await button.isVisible()) await button.click()
+  // The 20-day-old instant buyout from an offline seller is still used.
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 5', SLOW)
+  const band = panel.getByTestId('price-band')
+  await expect(band.locator('[data-tick="instant"]')).toHaveCount(2)
+  await expect(band.locator('[data-tick="whisper"]')).toHaveCount(3)
+  await expect(panel.getByTestId('price-band-key')).toHaveText(/2 instant\s*3 whisper/)
+  await overlay.snap('poe2 band instant and whisper')
+})
+
+// Review fixes: the key fits the band's one line at 130% text, hides when the
+// listings used are all of one kind, and takes focus for its hover.
+const fits = (panel: import('@playwright/test').Locator) => panel.getByTestId('price-band-text').locator('..').evaluate(el => {
+  const key = el.querySelector('[data-testid="price-band-key"]')
+  const box = el.getBoundingClientRect()
+  return { over: el.scrollWidth - el.clientWidth, keyRight: key ? key.getBoundingClientRect().right - box.right : null, fit: key?.getAttribute('data-fit') ?? 'none' }
+})
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game === 'poe1' ? 'PoE 1' : 'PoE 2'}: at 130% text, a thin market's "!" and the key stay on one line, never cut`, async ({ overlay }) => {
+    await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.textScale', '130') } catch {} })
+    if (game === 'poe1') {
+      const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
+      fetched.result[2].listing.price = { type: '~price', amount: 2, currency: 'chaos' }
+      for (const i of [0, 3, 5]) Object.assign(fetched.result[i].listing, { fee: 120, method: 'psapi', hideout_token: `token${i}` })
+      await overlay.page.route('**/api/trade/fetch/**', route => route.fulfill({
+        contentType: 'application/json',
+        headers: { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' },
+        body: JSON.stringify(fetched)
+      }))
+      await overlay.boot()
+      await overlay.copyItem('items/unique-kaoms-heart.txt')
+    } else {
+      await routePoe2(overlay, {
+        listings: [
+          { amount: 300, currency: 'exalted', fee: 2000 }, { amount: 320, currency: 'exalted' },
+          { amount: 340, currency: 'exalted', fee: 2000 }, { amount: 360, currency: 'exalted' }, { amount: 400, currency: 'exalted' }
+        ]
+      })
+      await overlay.boot({ game: 'poe2', patch: poe2League })
+      await overlay.copyItem(poe2Item('RareRingResLife'))
+      const button = overlay.widget('price-check').getByRole('button', { name: 'Search', exact: true })
+      await expect(overlay.widget('price-check')).toContainText('total maximum Life', SLOW)
+      if (await button.isVisible()) await button.click()
+    }
+    const panel = overlay.widget('price-check')
+    await expect(panel.getByTestId('price-few')).toBeVisible(SLOW)
+    await expect(panel.locator('[data-tick="instant"]').first()).toBeAttached()
+    await expect.poll(async () => (await fits(panel)).over).toBeLessThanOrEqual(0)
+    const f = await fits(panel)
+    if (f.keyRight != null) expect(f.keyRight).toBeLessThanOrEqual(0.5)
+    // The band's text stays one line: same height as at 100% times the scale, no second row.
+    const h = (await panel.getByTestId('price-band-text').locator('..').boundingBox())!.height
+    expect(h).toBeLessThan(14 * 1.3 + 2)
+    await overlay.snap(`${game} band key at 130 percent`)
+    // A narrower panel: the key drops its words, then itself, rather than being cut.
+    const box = panel.getByTestId('price-band-text').locator('../..')
+    await box.evaluate(el => { el.style.width = '190px' })
+    // (The range and "!" are the band's own text; only the key steps aside for them.)
+    const keyWhole = async () => { const r = await fits(panel); return r.keyRight == null || r.keyRight <= 0.5 }
+    await expect.poll(async () => (await fits(panel)).fit).not.toBe('full')
+    await expect.poll(keyWhole).toBe(true)
+    await box.evaluate(el => { el.style.width = '120px' })
+    await expect.poll(async () => (await fits(panel)).fit).toBe('none')
+    await box.evaluate(el => { el.style.width = '' })
+    await expect.poll(async () => (await fits(panel)).fit).toBe(f.fit)
+  })
+}
+
+test('PoE 2: every listing used an instant buyout draws no ticks and no key', async ({ overlay }) => {
+  await routePoe2(overlay, {
+    listings: [
+      { amount: 300, currency: 'exalted', fee: 2000 }, { amount: 320, currency: 'exalted', fee: 2000 },
+      { amount: 340, currency: 'exalted', fee: 2000 }, { amount: 360, currency: 'exalted', fee: 2000 }
+    ]
+  })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const button = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('total maximum Life', SLOW)
+  if (await button.isVisible()) await button.click()
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 4', SLOW)
+  await expect(panel.getByTestId('price-band')).toBeVisible()
+  await expect(panel.locator('[data-tick]')).toHaveCount(0)
+  await expect(panel.getByTestId('price-band-key')).toHaveCount(0)
+})
+
+test('PoE 1: the key takes keyboard focus for its hover', async ({ overlay }) => {
+  const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
+  for (const i of [0, 3]) Object.assign(fetched.result[i].listing, { fee: 120, method: 'psapi', hideout_token: `token${i}` })
+  await overlay.page.route('**/api/trade/fetch/**', route => route.fulfill({
+    contentType: 'application/json',
+    headers: { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' },
+    body: JSON.stringify(fetched)
+  }))
+  await overlay.boot()
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const key = overlay.widget('price-check').getByTestId('price-band-key')
+  await expect(key).toHaveAttribute('tabindex', '0', SLOW)
+  await key.focus()
+  await expect(key).toBeFocused()
+})
