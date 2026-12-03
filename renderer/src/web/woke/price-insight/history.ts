@@ -147,7 +147,7 @@ export function pathPoints (d: string): Array<[number, number]> {
 interface Box { x1: number, x2: number, y1: number, y2: number }
 
 /** Points along a polyline every half unit, within `pad` of x1..x2. */
-function* along (line: Array<[number, number]>, x1: number, x2: number, pad: number): Generator<[number, number]> {
+function * along (line: Array<[number, number]>, x1: number, x2: number, pad: number): Generator<[number, number]> {
   for (let i = 1; i < line.length; i++) {
     const [ax, ay] = line[i - 1]
     const [bx, by] = line[i]
