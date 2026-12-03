@@ -87,8 +87,7 @@ test('unique beast poe.ninja prices: the quick card, like any other priced beast
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const BEASTS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-beasts.json', import.meta.url), 'utf-8'))
 
-test('captured beast: no unsearchable mods, its keep chance on the check and the listings', async ({ overlay }) => {
-  const page = overlay.page
+async function fakeBeastTrade (page: import('@playwright/test').Page, oneSeller = false) {
   await page.route('**/api/trade/search/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: LIMITS,
@@ -101,10 +100,17 @@ test('captured beast: no unsearchable mods, its keep chance on the check and the
       result: BEASTS.map((item, i) => ({
         id: `r${i}`,
         item,
-        listing: { indexed: new Date().toISOString(), fee: 1, price: { amount: 100 + i * 50, currency: 'chaos' }, account: { name: `seller${i}`, lastCharacterName: `char${i}` } }
+        listing: oneSeller
+          ? { indexed: new Date().toISOString(), fee: 1, price: { amount: 100, currency: 'chaos' }, account: { name: 'seller', lastCharacterName: 'char' } }
+          : { indexed: new Date().toISOString(), fee: 1, price: { amount: 100 + i * 50, currency: 'chaos' }, account: { name: `seller${i}`, lastCharacterName: `char${i}` } }
       }))
     })
   }))
+}
+
+test('captured beast: no unsearchable mods, its keep chance on the check and the listings', async ({ overlay }) => {
+  const page = overlay.page
+  await fakeBeastTrade(page)
   await overlay.boot()
   await overlay.copyItem('items/beast-wild-hellion-alpha-keep.txt')
   const panel = overlay.widget('price-check')
@@ -125,4 +131,41 @@ test('a beast without the keep mod shows no keep line', async ({ overlay }) => {
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card.getByTestId('beast-altar')).toBeVisible()
   await expect(card.getByTestId('beast-keep')).toHaveCount(0)
+})
+
+test('Keep only: shows the loaded beast listings with the keep mod, and says it filters what loaded', async ({ overlay }) => {
+  const page = overlay.page
+  await fakeBeastTrade(page)
+  await overlay.boot()
+  await overlay.copyItem('items/beast-wild-hellion-alpha-keep.txt')
+  const panel = overlay.widget('price-check')
+  const listingRows = panel.locator('.w-pc-table tbody tr:not(.w-pc-local-hint)')
+  await expect(listingRows).toHaveCount(4)
+  const chip = panel.locator('[data-keep-only]')
+  await expect(chip).toBeVisible()
+  await expect(chip).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel.locator('[data-keep-only-hint]')).toHaveCount(0)
+  await chip.click()
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  await expect(listingRows).toHaveCount(2)
+  await expect(panel.locator('[data-beast-keep]')).toHaveText(['20% keep', '10% keep'])
+  await expect(panel.locator('[data-keep-only-hint]')).toHaveText(/can't search for this mod.*2 of the 4 listings the search found have it/)
+  await overlay.snap('beast keep only')
+  await chip.click()
+  await expect(listingRows).toHaveCount(4)
+  await expect(panel.locator('[data-keep-only-hint]')).toHaveCount(0)
+})
+
+test('one seller: keep and plain beasts at one price stay apart, so Keep only shows just the keep ones', async ({ overlay }) => {
+  await fakeBeastTrade(overlay.page, true)
+  await overlay.boot()
+  await overlay.copyItem('items/beast-wild-hellion-alpha-keep.txt')
+  const panel = overlay.widget('price-check')
+  const listingRows = panel.locator('.w-pc-table tbody tr:not(.w-pc-local-hint)')
+  // none, 20, none, 10: the two plain ones fold into one row, each keep copy keeps its own.
+  await expect(listingRows).toHaveCount(3)
+  await panel.locator('[data-keep-only]').click()
+  await expect(listingRows).toHaveCount(2)
+  await expect(panel.locator('[data-beast-keep]')).toHaveText(['20% keep', '10% keep'])
+  await expect(panel.locator('.w-pc-foot')).toContainText('2 without the keep mod hidden')
 })

@@ -10,7 +10,7 @@ import { fixture, parseItem } from '../helpers/game-data'
 import { POE1_LEAGUES, lastLeagueOf, leagueDay } from '@/web/woke/shared/poe1-leagues'
 import { alignLastLeague, detailsUrls, horizonDay, ninjaDetailsPoints, sameDayLastLeague } from '@/web/woke/price-insight/last-league'
 import { chartGeometry, timeX } from '@/web/woke/price-insight/history'
-import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from '@/web/woke/price-insight/same-day-line'
+import { dayLabelAt, leagueDayOf, sameDayExtend, sameDayPath, sameDayPoint, sameDayTicks } from '@/web/woke/price-insight/same-day-line'
 import { denseInfoToDetailsId } from '@/web/background/ninja-id'
 
 const proxy = vi.fn()
@@ -279,5 +279,30 @@ describe('real items from each game', () => {
     const line = await sameDayLastLeague({ game: 'poe2', league: 'Rise of the Abyssal', startedAt: null, type: 'UniqueAccessory', url: 'https://poe.ninja/poe2/economy/abyss/unique-accessories/mageblood', now: COVENS + 4 * DAY })
     expect(line).toBeNull()
     expect(proxy).not.toHaveBeenCalled()
+  })
+})
+
+describe('the League chart hover matches last league by league day', () => {
+  const S = Date.parse('2026-11-25T18:00:00Z')
+  const H = 3600e3
+  const D = 24 * H
+
+  it('a late day-9 snapshot gets last league\'s day 9, not the nearer-in-time day 10', () => {
+    const at = S + 8 * D + 23 * H
+    expect(leagueDayOf(S, at)).toBe(9)
+    const last = [{ ts: S + 8 * D, chaos: 100 }, { ts: S + 9 * D, chaos: 200 }]
+    // Nearest in time would be day 10 (1 h away against 23 h).
+    expect(Math.abs(last[1].ts - at)).toBeLessThan(Math.abs(last[0].ts - at))
+    expect(sameDayPoint(last, S, at)).toEqual({ ts: S + 8 * D, chaos: 100 })
+  })
+
+  it('no point that day: nothing, not a neighbour', () => {
+    expect(sameDayPoint([{ ts: S + 7 * D, chaos: 1 }, { ts: S + 9 * D, chaos: 2 }], S, S + 8 * D + 2 * H)).toBeUndefined()
+  })
+
+  it('several on one day: the last of them; day 1 starts at the opening', () => {
+    expect(leagueDayOf(S, S)).toBe(1)
+    expect(leagueDayOf(S, S + D - 1)).toBe(1)
+    expect(sameDayPoint([{ ts: S + H, chaos: 1 }, { ts: S + 20 * H, chaos: 3 }], S, S + 5 * H)?.chaos).toBe(3)
   })
 })

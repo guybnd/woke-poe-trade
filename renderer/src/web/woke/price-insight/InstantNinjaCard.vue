@@ -33,7 +33,7 @@
            rows (Guy's pick A, WOKEPOET-916). PoE 1 only (gem-versions/targets.ts). -->
       <section v-if="targets.length" :class="$style.block" data-testid="instant-ninja-gem-targets" data-goto-spot="gem-targets">
         <div :class="$style.targets">
-          <span v-for="t in targets" :key="t.id" :class="$style.target" :title="targetTitle(t)" data-testid="instant-ninja-gem-target" :data-target="t.id">{{ t.label }} <b>{{ formatChaos(t.chaos, xchgRate) }}</b></span>
+          <span v-for="t in targets" :key="t.id" :class="$style.target" :title="targetTitle(t)" data-testid="instant-ninja-gem-target" :data-target="t.id">{{ t.label }} <b><w-price :chaos="t.chaos" :divine="xchgRate" /></b></span>
         </div>
       </section>
       <!-- PoE 2: what it trades at in each pair of the in-game Currency Exchange, and a
@@ -112,13 +112,12 @@ import { ninjaRange, savedRange } from '../market/ranges'
 import type { CardPair } from '../search/poe2/exchange-flips'
 import { itemGemTargets, type GemTarget } from '../gem-versions/targets'
 import type { NinjaGemRow } from '../gem-versions/versions'
-import { formatChaos } from '../ui/format'
 
 const DAY_MS = 24 * 3600 * 1000
 // One point every 4 hours.
 const DAY_POINTS = 7
 const SAVED_WAIT_MS = 400
-import { WSpark, WKbd, WPriceText, agoPhrase, vItemTip } from '../ui'
+import { WSpark, WKbd, WPrice, WPriceText, agoPhrase, vItemTip } from '../ui'
 import { wheelStep } from '../dock/wheel'
 
 const CardDrops = defineAsyncComponent(() => import('../card-drops/CardDrops.vue'))
@@ -568,10 +567,10 @@ onUnmounted(() => {
 .pair { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-family: var(--w-num); font-size: calc(15px * var(--w-text-scale, 1)); }
 .thin { color: var(--w-dim); font-family: var(--w-head); font-size: var(--w-fs-xs); }
 .flip { color: var(--w-r-magic, #8888ff); font-size: calc(15px * var(--w-text-scale, 1)); margin-top: 2px; }
-/* The gem's corruption targets: one chip each, the price bold in orange (the mock's look). */
+/* The gem's corruption targets: one chip each (the app's chip look), the price in gold with its currency icon. */
 .targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.target { padding: 1px 7px; border: 1px solid #4a3d29; background: #110e0a; color: var(--w-dim); font-family: var(--w-num); font-size: calc(14px * var(--w-text-scale, 1)); white-space: nowrap; }
-.target b { color: #f5a04a; font-weight: 600; }
+.target { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--w-chip-line); background: var(--w-chip-ground); color: var(--w-dim); font-family: var(--w-num); font-size: calc(14px * var(--w-text-scale, 1)); white-space: nowrap; }
+.target b { color: var(--w-gold); font-weight: 600; }
 .doubt { color: var(--w-warn, #e0a03c); max-width: 18rem; }
 .fg { color: var(--w-r-magic, #8888ff); }
 /* The graph box and, for a divine, its parts in chaos: side by side under the card. */
