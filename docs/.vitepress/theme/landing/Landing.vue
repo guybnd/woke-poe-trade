@@ -62,7 +62,8 @@ const onScreen = new Set()
 let watcher = null
 function playClips () {
   for (const v of document.querySelectorAll('.landing .stage video')) {
-    const want = v.classList.contains('on') && onScreen.has(v.closest('section')?.id)
+    // One clip at a time: the hero's demo, while it is on screen, comes first.
+    const want = !heroOnScreen.value && v.classList.contains('on') && onScreen.has(v.closest('section')?.id)
     if (want && v.paused) v.play().catch(() => {})
     else if (!want && !v.paused) v.pause()
   }
@@ -135,8 +136,10 @@ onMounted(() => {
   document.addEventListener('keydown', onKey)
   motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
   if (motion.value) sceneTimer = setInterval(() => { if (heroOnScreen.value) scene.value = (scene.value + 1) % HERO.scenes.length }, ROTATE_MS)
-  heroWatcher = new IntersectionObserver(([e]) => { heroOnScreen.value = e.isIntersecting })
-  const hero = document.querySelector('.landing .hero')
+  // The demo counts as on screen while a quarter of it shows (a small phone
+  // shows under half of it at the top).
+  heroWatcher = new IntersectionObserver(([e]) => { heroOnScreen.value = e.isIntersecting && e.intersectionRatio >= 0.25; playClips() }, { threshold: [0, 0.25] })
+  const hero = document.querySelector('.landing .hero-demo') ?? document.querySelector('.landing .hero')
   if (hero) heroWatcher.observe(hero)
   nextTick(playScene)
   watcher = new IntersectionObserver((entries) => {

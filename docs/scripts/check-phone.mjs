@@ -43,6 +43,14 @@ try {
     })
     await page.waitForLoadState('networkidle')
 
+    // At the top the hero's demo plays its first scene, and nothing else plays.
+    await page.waitForFunction(() => {
+      const v = document.querySelector('.hero-demo video[data-scene="0"]')
+      return v && !v.paused && v.readyState >= 2
+    }, null, { timeout: 15_000 }).catch(() => fail(`${name}: the hero demo did not play`))
+    const atTop = await page.$$eval('.landing video', vs => vs.filter(v => !v.paused).length)
+    if (atTop > 1) fail(`${name}: ${atTop} clips play at once at the top`)
+
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     if (wide > 0) fail(`${name}: the page is ${wide}px wider than the screen`)
 
@@ -64,11 +72,12 @@ try {
     const wantThumbs = HIGHLIGHTS.filter(h => h.slides.length > 1).reduce((n, h) => n + h.slides.length, 0)
     if (thumbs.length !== wantThumbs) fail(`${name}: ${thumbs.length} thumbnails in the strips, want ${wantThumbs}`)
     for (const t of thumbs) if (t.shown && !t.w) fail(`${name}: thumbnail ${t.src} did not load`)
-    await page.click('#market .strip .thumb:nth-child(2)')
-    if (await page.$eval('#market .plates [aria-pressed="true"]', b => b.textContent.trim()) !== HIGHLIGHTS.find(h => h.id === 'market').slides[1].label) {
+    const strip = HIGHLIGHTS.find(h => h.slides.length > 1)
+    await page.click(`#${strip.id} .strip .thumb:nth-child(2)`)
+    if (await page.$eval(`#${strip.id} .plates [aria-pressed="true"]`, b => b.textContent.trim()) !== strip.slides[1].label) {
       fail(`${name}: the second thumbnail did not pick the second slide`)
     }
-    await page.click('#market .strip .thumb:nth-child(1)')
+    await page.click(`#${strip.id} .strip .thumb:nth-child(1)`)
 
     // The first highlight's clip plays once it is on screen; clips elsewhere wait.
     const clipped = HIGHLIGHTS.filter(h => h.slides[0].clip)
@@ -78,7 +87,7 @@ try {
         const v = document.querySelector(`#${id} .stage video.on`)
         return v && !v.paused && v.readyState >= 2
       }, clipped[0].id, { timeout: 15_000 }).catch(() => fail(`${name}: the ${clipped[0].id} clip did not play`))
-      const playing = await page.$$eval('.stage video', vs => vs.filter(v => !v.paused).length)
+      const playing = await page.$$eval('.landing video', vs => vs.filter(v => !v.paused).length)
       if (playing > 1) fail(`${name}: ${playing} clips play at once`)
     }
 
@@ -127,7 +136,7 @@ try {
   const clipLoads = []
   page.on('request', r => { if (r.url().includes('/clips/')) clipLoads.push(r.url()) })
   await page.goto(SITE, { waitUntil: 'networkidle' })
-  if (await page.$$eval('.stage video', vs => vs.length)) fail('reduced motion: clips are on the page')
+  if (await page.$$eval('.landing video', vs => vs.length)) fail('reduced motion: clips are on the page')
   if (clipLoads.length) fail(`reduced motion: ${clipLoads.length} clips loaded`)
   await still.close()
   console.log('reduced motion: checked')
