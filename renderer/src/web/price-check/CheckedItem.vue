@@ -54,7 +54,7 @@
     <woke-viscera-strip v-if="isViscera" :item="item" class="mb-2" />
     <!-- woke: PoE 1's Inscribed Ultimatum deal and a Chronicle's rooms (special-items, its own chunk). -->
     <woke-ultimatum-strip v-if="special === 'ultimatum'" :item="item" class="mb-2" />
-    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" class="mb-2" />
+    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" :stats="itemStats" class="mb-2" @search="searchAfterPreset" />
     <!-- woke: where a divination card drops (Divcord). -->
     <woke-card-drops v-if="isDivCard" :name="item.info.refName" compact class="mb-2" />
     <!-- woke: a Nightmare Map goes into any of the five T17 maps; boss fragment value of each (Boss runs module). -->
@@ -161,6 +161,7 @@
 import { defineAsyncComponent, defineComponent, PropType, watch, ref, nextTick, computed, provide, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
+import { IncursionRoom } from '@/parser/ParsedItem'
 import TradeListing from './trade/TradeListing.vue'
 import TradeLinks from './trade/TradeLinks.vue'
 import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
@@ -298,10 +299,12 @@ export default defineComponent({
     // The trade ids the map strip shows as chips, set by the strip while it's up (MapModStrip.vue).
     const stripProps = shallowRef<ReadonlySet<string> | null>(null)
     provide('map-strip-owns', stripProps)
+    const special = computed(() => specialPanel(props.item.info.refName, isPoe2Data()))
     const rowStats = computed(() => {
       // Only while the strip is up: with Map mods off, the map's mods stay rows.
       // A Valdo map's Void filter is on the Valdo strip, which is always up.
-      const onStrip = (s: FilterOrGroup) => !s.group && (!!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
+      // A Chronicle's open rooms are ticked on its rooms strip (special-items/TempleStrip.vue).
+      const onStrip = (s: FilterOrGroup) => !s.group && ((special.value === 'temple' && !s.hidden && s.statRef.startsWith('Has Room: ') && s.option?.value === IncursionRoom.Open) || !!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
       return itemStats.value.some(onStrip) ? itemStats.value.filter(s => !onStrip(s)) : itemStats.value
     })
     const doSearch = ref(false)
@@ -683,7 +686,7 @@ export default defineComponent({
       wokeVerdictShown,
       isGem: computed(() => props.item.category === ItemCategory.Gem),
       isViscera: computed(() => props.item.category === ItemCategory.Viscera),
-      special: computed(() => specialPanel(props.item.info.refName, isPoe2)),
+      special,
       isDivCard: computed(() => props.item.category === ItemCategory.DivinationCard),
       // Net worth's type, written out: its widget module stays out of startup.
       listedBarOn: computed(() => isWidgetTypeOn(AppConfig(), 'woke-net-worth')),
