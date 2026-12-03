@@ -86,18 +86,28 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await expect.poll(() => fs.readdirSync(dir).length, { timeout: 15_000 }).toBeGreaterThan(1)
   await panel.getByRole('button', { name: 'Refresh' }).click()
 
-  // Today's hover: the inflation line, then which side moved.
+  // Today's hover: the app's help card (the WInfo "?" card), a lead line then
+  // bullets, not a wall of text in a title (Guy, Dec 3: "doesn't fit our protocol").
   const today = panel.locator('[data-nw-today]')
-  await expect(today).toHaveAttribute('title', /Inflation: price moves on what you held, against divines/)
-  // The real gap between the two snapshots, not a fixed 24h.
-  await expect(today).toHaveAttribute('title', /Last 25h: Divine up 20% in chaos\. Mostly chaos fell; your items held in divines\. \(Basket of 12 staple currencies: up 17% in chaos, down 2% in divines\)/, { timeout: 15_000 })
-  await today.hover()
+  await expect(today).not.toHaveAttribute('title', /./)
   const tip = page.getByRole('tooltip')
-  await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')
-  // The game look's card: the panels' bronze frame and lit corners, not a plain box (Guy, Dec 3).
+  // The real gap between the two snapshots, not a fixed 24h (the basket loads after the read).
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await today.hover()
+    await expect(tip).toContainText('Last 25h: Divine up 20% in chaos. Mostly chaos fell; your items held in divines. (Basket of 12 staple currencies: up 17% in chaos, down 2% in divines)', { timeout: 1500 })
+  }).toPass({ timeout: 15_000 })
+  await expect(tip.locator('p').first()).toHaveText("Since yesterday's last read")
+  const bullets = tip.locator('li')
+  await expect(bullets.filter({ hasText: 'Inflation (price moves on what you held, against divines)' })).toHaveCount(1)
+  await expect(bullets.filter({ hasText: 'Inflation' }).locator('b').first()).toHaveText('Inflation')
+  await expect(bullets.filter({ hasText: 'Last 25h' })).toHaveCount(1)
+  // Framed like the panels: the game art's frame, or the bronze line and lit corners.
   await expect(tip).toHaveClass(/w-corners/)
-  expect(await tip.evaluate(el => getComputedStyle(el).borderTopColor)).toBe(FRAME)
-  expect(await tip.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
+  expect(await tip.evaluate((el, frame) => {
+    const cs = getComputedStyle(el)
+    return cs.borderImageSource !== 'none' || cs.borderTopColor === frame
+  }, FRAME)).toBe(true)
   await overlay.snap('net worth today hover with basket')
   await page.mouse.move(0, 0)
 

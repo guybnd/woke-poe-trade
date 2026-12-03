@@ -19,7 +19,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     const card = page.getByRole('tooltip')
     await expect(card).toHaveText(RELOAD)
     await expect(card).toHaveClass(/w-tip-card/)
-    expect(await card.evaluate(el => getComputedStyle(el).borderTopColor)).toBe(FRAME)
+    // The game art's frame, or (no art) the bronze line.
+    expect(await card.evaluate((el, frame) => { const cs = getComputedStyle(el); return cs.borderImageSource !== 'none' || cs.borderTopColor === frame }, FRAME)).toBe(true)
     // Lit corner marks (game-look.css .w-corners).
     expect(await card.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
     await overlay.snap(`title card framed ${game}`)

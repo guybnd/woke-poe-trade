@@ -5,7 +5,7 @@
     <circle :cx="last[0]" :cy="last[1]" r="1.8" :fill="color" />
     <g v-for="m in markXs" :key="m.at" data-patch-mark :data-patch="m.label">
       <line :x1="m.x" :x2="m.x" y1="0" :y2="height" :class="m.seen ? $style.markSeen : $style.mark" />
-      <line :x1="m.x" :x2="m.x" y1="0" :y2="height" :class="$style.hit"><title>{{ m.title }}</title></line>
+      <line :x1="m.x" :x2="m.x" y1="0" :y2="height" :class="$style.hit" data-tip-now><title>{{ m.title }}</title></line>
     </g>
   </svg>
   <span v-else :style="{ width: width + 'px' }" />

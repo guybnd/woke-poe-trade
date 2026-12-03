@@ -51,11 +51,11 @@
       <!-- H1: one summary line; the rest folds away under Details -->
       <section :class="$style.summary">
         <span :class="$style.total" class="w-num" :title="totalTitle" data-net-total>{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
-        <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" :title="todayTip" data-nw-today>
+        <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" data-nw-today @mouseenter="help($event, todayTip)" @mouseleave="unhelp">
           <template v-if="sum?.sinceYesterdayDiv != null">{{ signed(sum.sinceYesterdayDiv) }}<Coin /> {{ since.label }}</template><template v-else>— today</template>
         </span>
         <!-- Per hour of play over the window picked under Details. -->
-        <span v-if="rateShown.div != null && !(detailsOpen && shown.perHour)" class="w-num" :class="tone(rateShown.div)" :title="rateShown.tip">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h <span class="w-dim">{{ rateWindow === 'today' ? 'today' : rateWindow }}</span></span>
+        <span v-if="rateShown.div != null && !(detailsOpen && shown.perHour)" class="w-num" :class="tone(rateShown.div)" @mouseenter="help($event, rateShown.tip)" @mouseleave="unhelp">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h <span class="w-dim">{{ rateWindow === 'today' ? 'today' : rateWindow }}</span></span>
         <button v-if="soldToday.count" type="button" class="w-num" :class="$style.soldToday" :title="`${soldToday.count} ${soldToday.count === 1 ? 'sale' : 'sales'} today. Click for the Sales view`" @click="view = 'sales'">Sold {{ div(soldToday.chaos) }}<Coin :chaos="!divine" /> today</button>
         <!-- The box counts your listings in the total or leaves them out
              (remembered; the same switch as Settings). The words open Listed. -->
@@ -112,7 +112,7 @@
           <div v-if="shown.perHour" :class="$style.box" data-goto-spot="per-hour">
             <div v-if="fold.perHour" :class="$style.boxHead">
               <WFoldHead :model-value="false" :class="$style.foldHead" title="Open Per hour" @update:model-value="flipFold('perHour')"><span :class="$style.caps">Per hour</span></WFoldHead>
-              <b class="w-num" :class="tone(rateShown.div)" :title="rateShown.tip"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else>—</template></b>
+              <b class="w-num" :class="tone(rateShown.div)" @mouseenter="help($event, rateShown.tip)" @mouseleave="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else>—</template></b>
             </div>
             <div v-else :class="$style.boxHead">
               <WFoldHead :model-value="true" :class="$style.fold" title="Fold Per hour" aria-label="Fold Per hour" @update:model-value="flipFold('perHour')" />
@@ -121,7 +121,7 @@
               <InflationPick data-goto-spot="inflation" />
             </div>
             <div v-if="!fold.perHour" :class="$style.tiles">
-              <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" :title="rateShown.tip" data-rate-big><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
+              <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" data-rate-big @mouseenter="help($event, rateShown.tip)" @mouseleave="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
               <div><span :class="$style.caps">Maps</span><b class="w-num">{{ rateShown.r.maps }}</b></div>
               <div title="The middle map's time: short visits barely move it"><span :class="$style.caps">Median map</span><b class="w-num">{{ rateShown.r.medianMapMs != null ? shortSpan(rateShown.r.medianMapMs) : '—' }}</b></div>
               <div :title="playedTip" data-played><span :class="$style.caps">Played</span><b class="w-num">{{ span(rateShown.r.playMs) }}</b></div>
@@ -358,6 +358,7 @@ import ItemTable from './ItemTable.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
 import WTipLine from '../ui/WTipLine.vue'
+import { hideHelp, showHelp } from '../ui/help-tip'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'
 import SalesView from './SalesView.vue'
@@ -448,7 +449,8 @@ const lootRates = computed(() => inflationNow() ? ratesAt(now.value, rateTime(),
 const rateAmount = (chaos: number) => `${signed(toDiv(chaos))} ${unit.value}`
 const rateShown = computed(() => {
   const r = rates.value[rateWindow.value]
-  const tip = `${rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff)}\n${inflationLine.value}`
+  const [lead, ...more] = rateTip(rateWindow.value, r, rates.value.fromLog, rateAmount, rates.value.withHub, rates.value.withOff).split('\n')
+  const tip = helpText(lead, [...more, ...inflationLines.value])
   return { r, div: r.perHour == null ? null : toDiv(r.perHour), tip }
 })
 // The window's hideout time and sales (crafting, trading), hub-row.ts. Sales
@@ -500,8 +502,20 @@ const splitLabel = computed(() => {
 // "today", or "since Tue" when the read it compares with is older than yesterday.
 const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
 // Loot / + Inflation (inflation.ts): what today and per hour count.
-const inflationLine = computed(() => `${INFLATION_TIP} ${inflationNow() ? 'counted' : 'left out'}. Loot / + Inflation under Per hour changes it${basket.value ? `
-${basketLine(basket.value, basket.value.span)}` : ''}`)
+const inflationLines = computed(() => [
+  `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. **Loot / + Inflation** under Per hour changes it`,
+  ...(basket.value ? [basketLine(basket.value, basket.value.span)] : [])
+])
+// A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line,
+// then bullets, not a wall of text (Guy, Dec 3: the old title "doesn't fit our protocol").
+function helpText (lead: string, bullets: string[]): string {
+  const rows = bullets.filter(Boolean)
+  return rows.length ? `${lead}\n\n${rows.map(x => `- ${x}`).join('\n')}` : lead
+}
+const helpOwner = {}
+function help (e: MouseEvent, text: string) { showHelp(helpOwner, e.currentTarget as HTMLElement, text) }
+function unhelp () { hideHelp(helpOwner) }
+onUnmounted(unhelp)
 // Which side moved, the divine or chaos, against a basket of staple currencies
 // (basket.ts), from the saved price snapshots. Read again with each stash read.
 const basket = shallowRef<(BasketMove & { span: string }) | null>(null)
@@ -515,15 +529,14 @@ watch([leagueNow, () => ledger.value.points[ledger.value.points.length - 1]?.at,
   const got = id ? await loadBasket(id).catch(() => null) : null
   if (mine === basketSeq) basket.value = got
 }, { immediate: true })
-const todaySplit = computed(() => {
-  const s = sum.value
-  if (!s?.todaySplit) return `\n${inflationLine.value}`
-  return `\nLoot ${signed(s.todaySplit.lootDiv)} ${unit.value}, inflation ${signed(s.todaySplit.inflationDiv)} ${unit.value}\n${inflationLine.value}`
-})
 const todayTip = computed(() => {
   const t = rates.value.today
-  return (t.perHour == null ? since.value.tip : `${since.value.tip}
-Per hour today: ${signed(toDiv(t.perHour))} ${unit.value}/h over ${duration(t.playMs)}, ${leftOutText(rateTime())}`) + todaySplit.value
+  const split = sum.value?.todaySplit
+  return helpText(since.value.tip, [
+    t.perHour == null ? '' : `Per hour today: ${signed(toDiv(t.perHour))} ${unit.value}/h over ${duration(t.playMs)}, ${leftOutText(rateTime())}`,
+    split ? `**Loot** ${signed(split.lootDiv)} ${unit.value}, **inflation** ${signed(split.inflationDiv)} ${unit.value}` : '',
+    ...inflationLines.value
+  ])
 })
 const best = computed(() => v.value?.lines[0] ?? null)
 
