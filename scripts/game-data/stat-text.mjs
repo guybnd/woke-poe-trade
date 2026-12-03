@@ -36,6 +36,14 @@ const HANDLERS = {
   divide_by_twenty: v => v / 20,
   divide_by_twenty_then_double_0dp: v => Math.trunc(v / 20) * 2,
   divide_by_one_hundred: v => v / 100,
+  // PoE 2's.
+  divide_by_one_hundred_0dp: v => Math.trunc(v / 100),
+  divide_by_ten_thousand_1dp: v => fixed(v / 10000, 1),
+  divide_by_fifty: v => v / 50,
+  one_hundred_divide_by_value: v => v ? 100 / v : 0,
+  multiply_by_one_hundred: v => v * 100,
+  add_one: v => v + 1,
+  subtract_one: v => v - 1,
   divide_by_one_hundred_1dp: v => fixed(v / 100, 1),
   divide_by_one_hundred_2dp: v => fixed(v / 100, 2),
   divide_by_one_hundred_2dp_if_required: v => v / 100,
@@ -62,7 +70,8 @@ const HANDLERS = {
 for (const h of ['canonical_stat', 'mod_value_to_item_class', 'display_indexable_support', 'display_indexable_skill', 'display_indexable_non_active_support',
   'passive_hash', 'tree_expansion_jewel_passive', 'passive_jewel_radius', 'alternate_tree_version_name', 'alternate_tree_version_keystone',
   'affliction_reward_type', 'weapon_tree_unique_base_type_name', 'shaper_apparition_ability', 'fishing_lure_type', 'fishing_hook_type',
-  'pelagic_pearl_slot', 'atlas_exile_citadel_index', 'elder_guardian_index', 'minion_doubling_type']) HANDLERS[h] = v => v
+  'pelagic_pearl_slot', 'atlas_exile_citadel_index', 'elder_guardian_index', 'minion_doubling_type',
+  'ultimatum_wager_type_hash', 'mages_legacy_index', 'specific_skill', 'passive_keystone_index']) HANDLERS[h] = v => v
 
 // Rounds as printf does: by the number's exact value, and a true half
 // (1755.25) to the even digit (1755.2).
@@ -126,7 +135,8 @@ export function wordings (files) {
      *   its own wording when it has one, '#' for the value. fileOrder: lines
      *   in the description files' order instead, as the game lists an item's
      *   mod lines (a Ruby Flask's maximum Fire Resistance before its Fire
-     *   Resistance).
+     *   Resistance). withIds: [the line's stat ids, line] pairs. template:
+     *   numbers left as "{<stat id>/<handler>...}".
      */
     lines (values, opts = {}) {
       const ids = Object.keys(values)
@@ -150,8 +160,10 @@ export function wordings (files) {
         // Projectiles", or 0 to 5% "increased") fits no wording whole: it
         // takes the one its high end fits (or else its low end: -5 to 0%
         // "reduced") rather than losing the line.
-        const end = (/** @type {number[]} */ v) => e.English.filter(w => w.condition.every((c, i) => fits(c, v[i])))
-        const both = e.English.filter(w => w.condition.every((c, i) => fits(c, lo[i]) && fits(c, hi[i])))
+        // A table_only wording is a skill table's short label, never a tooltip line.
+        const shown = e.English.filter(w => !w.table_only)
+        const end = (/** @type {number[]} */ v) => shown.filter(w => w.condition.every((c, i) => fits(c, v[i])))
+        const both = shown.filter(w => w.condition.every((c, i) => fits(c, lo[i]) && fits(c, hi[i])))
         const fit = both.length ? both : end(hi).length ? end(hi) : end(lo)
         const w = opts.quality ? fit.find(w => w.gem_quality) ?? fit.find(w => !w.gem_quality) : fit.find(w => !w.gem_quality)
         if (!w) continue
@@ -172,8 +184,12 @@ export function wordings (files) {
           const [x, y] = (a instanceof Fixed ? a.v : a) <= (b instanceof Fixed ? b.v : b) ? [a, b] : [b, a]
           return `${sign && (x instanceof Fixed ? x.v : x) >= 0 ? '+' : ''}(${show(x, false)}-${show(y, false)})`
         }
-        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.quality ? '#' : text(Number(i)))
-        if (line.trim()) out.push(line)
+        // template: each number as "{<stat id>/<handler>...}" (RePoE's quality
+        // lines), the sign the wording shows kept in front unless the number is below 0.
+        const plus = (i) => { const x = handle(lo[i], i); return (x instanceof Fixed ? x.v : x) >= 0 }
+        const slot = (i) => `${w.format[i] === '+#' && plus(i) ? '+' : ''}{${[e.ids[i], ...w.index_handlers[i]].join('/')}}`
+        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.template ? slot(Number(i)) : opts.quality ? '#' : text(Number(i)))
+        if (line.trim()) out.push(opts.withIds ? [e.ids, line] : line)
       }
       return out
     }
