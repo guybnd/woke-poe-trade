@@ -32,6 +32,16 @@ async function routeCarcass (page: Page) {
 }
 
 const readsFile = (userData: string) => path.join(userData, 'woke-docs', 'unique-premiums', 'reads.json')
+
+// The row is one line: every chip shown sits on the head's line, and the row is no taller than a chip.
+async function oneLine (line: ReturnType<Page['locator']>) {
+  return line.evaluate((row) => {
+    const shown = [...row.querySelectorAll<HTMLElement>('button')].filter(b => getComputedStyle(b).visibility !== 'hidden')
+    const tops = new Set(shown.map(b => Math.round(b.getBoundingClientRect().top)))
+    const chipH = Math.max(...shown.map(b => b.getBoundingClientRect().height))
+    return { lines: tops.size, rowH: row.getBoundingClientRect().height, chipH, overflow: row.scrollWidth > row.clientWidth + 1, shown: shown.map(b => b.dataset.premium ?? 'more') }
+  })
+}
 const ORANGE = 'rgb(245, 160, 74)'
 
 test('PoE 1: a 6-link Carcass Jack shows the 6-link, 5-link and Foulborn prices, 6-link lit; a chip searches its version', async ({ overlay, fakeApp }) => {
@@ -44,10 +54,13 @@ test('PoE 1: a 6-link Carcass Jack shows the 6-link, 5-link and Foulborn prices,
   await expect(line).toBeVisible(SLOW)
   await expect(line).toContainText('Worth vs plain')
   // Price first (orange: above the plain copy's 2 c), the multiplier dim after it.
-  await expect(line.locator('[data-premium="6L"]')).toHaveText('6-link 35 c ×18')
-  await expect(line.locator('[data-premium="5L"]')).toHaveText('5-link 5 c ×2.5')
-  await expect(line.locator('[data-premium="foulborn"]')).toHaveText('Foulborn 4.3 c–15 c ×2.2–7.5')
-  expect(await line.locator('[data-premium="6L"] [data-premium-price]').evaluate(el => getComputedStyle(el).color)).toBe(ORANGE)
+  // Prices carry the game's currency icon (not a letter c) and the app's gold, not orange (Guy, Dec 3).
+  await expect(line.locator('[data-premium="6L"]')).toHaveText('6-link 35 ×18')
+  await expect(line.locator('[data-premium="5L"]')).toHaveText('5-link 5 ×2.5')
+  await expect(line.locator('[data-premium="foulborn"]')).toHaveText('Foulborn 4.3–15 ×2.2–7.5')
+  await expect(line.locator('[data-premium="6L"] [data-premium-price] img[alt="c"]')).toHaveCount(1)
+  await expect(line.locator('[data-premium="foulborn"] [data-premium-price] img[alt="c"]')).toHaveCount(2)
+  expect(await line.locator('[data-premium="6L"] [data-premium-price]').evaluate(el => getComputedStyle(el).color)).not.toBe(ORANGE)
   await expect(line.locator('[data-applies]')).toHaveCount(1)
   await expect(line.locator('[data-premium="6L"]')).toHaveAttribute('data-applies', 'true')
   // The hover says where each number comes from.
@@ -80,6 +93,41 @@ test('PoE 1: a 6-link Carcass Jack shows the 6-link, 5-link and Foulborn prices,
   expect(overlay.errors).toEqual([])
 })
 
+for (const scale of [100, 130]) {
+  test(`PoE 1 at ${scale}% text: the chip row stays one line, the lit chip first; +N opens the rest, Less closes`, async ({ overlay, fakeApp }) => {
+    fs.rmSync(readsFile(fakeApp.opts.userData), { force: true })
+    if (scale !== 100) await overlay.page.addInitScript(v => { try { localStorage.setItem('woke.textScale', v) } catch {} }, String(scale))
+    await routeCarcass(overlay.page)
+    await overlay.boot()
+    await overlay.copyItem('items/unique-carcass-jack-6l.txt')
+    const line = overlay.widget('price-check').locator('[data-unique-premiums]')
+    await expect(line.locator('[data-premium="foulborn"]')).toHaveCount(1, SLOW)
+    await expect.poll(async () => (await oneLine(line)).lines, SLOW).toBe(1)
+    const shut = await oneLine(line)
+    expect(shut.rowH).toBeLessThanOrEqual(shut.chipH + 1)
+    expect(shut.overflow).toBe(false)
+    // The lit chip (this copy is a 6-link) comes first.
+    expect(shut.shown[0]).toBe('6L')
+    const more = line.locator('[data-premium-more]')
+    if (shut.shown.length < 4) {
+      // Some chips folded: +N counts them, and a click shows every chip; Less folds them again.
+      await expect(more).toHaveText(`+${4 - shut.shown.length}`)
+      await overlay.snap(`unique premiums one line ${scale}`)
+      await more.click()
+      await expect(line).toHaveAttribute('data-open', 'true')
+      await expect(more).toHaveText('Less')
+      const opened = await oneLine(line)
+      expect(opened.shown).toEqual(['6L', '5L', 'foulborn', 'more'])
+      await overlay.snap(`unique premiums opened ${scale}`)
+      await more.click()
+      await expect.poll(async () => (await oneLine(line)).lines).toBe(1)
+    } else {
+      await expect(more).toHaveCount(0)
+    }
+    expect(overlay.errors).toEqual([])
+  })
+}
+
 test('PoE 1: a unique poe.ninja has only a plain row for, and no searches of yours: no line', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/unique-kaoms-heart.txt')
@@ -109,8 +157,8 @@ test('PoE 2: your Corrupted search shows against a plain copy; a click searches 
   const panel = overlay.widget('price-check')
   const line = panel.locator('[data-unique-premiums]')
   await expect(line).toBeVisible(SLOW)
-  // 4 div (1 div = 14.05 c in the PoE 2 Currency fixture), at first against poe.ninja's plain row.
-  await expect(line.locator('[data-premium="corrupted"]')).toContainText('Corrupted 4 div ×', SLOW)
+  // 4 div, with the divine icon (1 div = 14.05 c in the PoE 2 Currency fixture), at first against poe.ninja's plain row.
+  await expect(line.locator('[data-premium="corrupted"]')).toContainText('Corrupted 4 ×', SLOW)
   await expect(line.locator('[data-premium="foil"], [data-premium="6L"], [data-premium="foulborn"]')).toHaveCount(0)
   await expect(line.locator('[data-applies]')).toHaveCount(0)
   await expect(line).toHaveAttribute('title', /your search for Corrupted copies .* \(12 listings\)/)
@@ -119,7 +167,8 @@ test('PoE 2: your Corrupted search shows against a plain copy; a click searches 
   await expect.poll(() => {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')).some((r: { g?: string, tag: string }) => r.g === 'poe2' && r.tag === 'plain') } catch { return false }
   }, { timeout: 20_000 }).toBe(true)
-  await expect(line.locator('[data-premium="corrupted"]')).toHaveText('Corrupted 4 div ×2', SLOW)
+  await expect(line.locator('[data-premium="corrupted"]')).toHaveText('Corrupted 4 ×2', SLOW)
+  await expect(line.locator('[data-premium="corrupted"] [data-premium-price] img[alt="div"]')).toHaveCount(1)
   await expect(line).toHaveAttribute('title', /against your plain search/)
   await overlay.snap('unique premiums poe2')
 
