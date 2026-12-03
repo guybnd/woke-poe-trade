@@ -3,7 +3,7 @@
 // per highlight, built from the game's own frame art, with name plates to step
 // through its slides and a strip of their pictures under the shot, then a plain
 // list of everything else. A slide with a `clip` plays it over its still.
-import { reactive, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { reactive, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { withBase } from 'vitepress'
 import { MODULES } from '../../../../renderer/src/web/woke/modules.ts'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
@@ -13,11 +13,23 @@ import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS, HERO } from './content.js'
 // picked; with motion off it stays on the picked still.
 const scene = ref(0)
 let sceneTimer = null
-const ROTATE_MS = 7000
+const ROTATE_MS = 12000
 function pickScene (i, byHand = false) {
   scene.value = i
   if (byHand && sceneTimer) { clearInterval(sceneTimer); sceneTimer = null }
 }
+// Only the scene on show plays, from its start, and only while the hero is on
+// screen: the other clips stay unloaded (preload none) until picked.
+const heroOnScreen = ref(true)
+function playScene () {
+  document.querySelectorAll('.landing .hero-demo video').forEach((v) => {
+    const want = Number(v.dataset.scene) === scene.value && heroOnScreen.value
+    if (want && v.paused) v.play().catch(() => {})
+    else if (!want && !v.paused) { v.pause(); v.currentTime = 0 }
+  })
+}
+watch([scene, heroOnScreen], () => nextTick(playScene))
+let heroWatcher = null
 
 const shot = (name) => withBase(`/shots/${name}.webp`)
 // Made by docs/scripts/phone-shots.mjs: the shot at 1280px wide, and the 4:5
@@ -122,7 +134,11 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeTip)
   document.addEventListener('keydown', onKey)
   motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (motion.value) sceneTimer = setInterval(() => { scene.value = (scene.value + 1) % HERO.scenes.length }, ROTATE_MS)
+  if (motion.value) sceneTimer = setInterval(() => { if (heroOnScreen.value) scene.value = (scene.value + 1) % HERO.scenes.length }, ROTATE_MS)
+  heroWatcher = new IntersectionObserver(([e]) => { heroOnScreen.value = e.isIntersecting })
+  const hero = document.querySelector('.landing .hero')
+  if (hero) heroWatcher.observe(hero)
+  nextTick(playScene)
   watcher = new IntersectionObserver((entries) => {
     for (const e of entries) {
       // On screen: 15% of it or more. A 900px-tall window shows only 31% of
@@ -143,6 +159,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('hashchange', openShot)
   watcher?.disconnect()
   if (sceneTimer) clearInterval(sceneTimer)
+  heroWatcher?.disconnect()
 })
 
 // Phones show a crop: "Whole screen" opens the full shot over the page.
@@ -200,14 +217,14 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
         <div class="demo-screen">
           <template v-for="(s, i) in HERO.scenes" :key="s.label">
             <video v-if="s.clip && motion" v-show="i === scene" class="demo-media" :poster="sized(s.shot)"
-              muted loop playsinline autoplay preload="metadata" :aria-label="s.say">
+              :data-scene="i" muted loop playsinline :preload="i === 0 ? 'auto' : 'none'" :aria-label="s.say">
               <source :src="clipFile(s.clip, 'webm')" type="video/webm">
               <source :src="clipFile(s.clip, 'mp4')" type="video/mp4">
             </video>
             <img v-else v-show="i === scene" class="demo-media" :src="sized(s.shot)" :alt="s.say" loading="lazy">
           </template>
         </div>
-        <p class="demo-say">{{ HERO.scenes[scene].say }} <a :href="withBase('/demo/')">Try it in your browser ›</a></p>
+        <p class="demo-say">{{ HERO.scenes[scene].say }} <a :href="withBase('/demo/')" target="_self">Try it in your browser ›</a></p>
       </div>
     </header>
 
@@ -408,7 +425,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .demo-say { color: var(--text); font-size: 15px; text-shadow: 0 1px 8px #000; }
 .demo-say a { color: var(--link); white-space: nowrap; }
 /* Narrow screens: the text, then the demo under it, over the same art. */
-@media (max-width: 1100px) {
+@media (max-width: 1300px) {
   .hero-art { position: absolute; inset: 0; height: 100%; }
   .hero-text { position: relative; inset: auto; padding: 56px 16px 20px; }
   .hero-demo { position: relative; top: auto; right: auto; width: auto; max-width: 860px; margin: 0 auto 36px; padding: 0 16px; transform: none; }

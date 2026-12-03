@@ -54,7 +54,7 @@ async function saveAround (overlay: Overlay, name: string, around: Locator[], mi
     // The test app's league, named as the prices it shows (Allflame's).
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replace('Testleague', 'Allflame')
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
     }
   })
   const boxes = (await Promise.all(around.map(l => l.first().boundingBox()))).filter(b => b != null)
@@ -230,7 +230,7 @@ async function allflameLabel (palette: Locator) {
   await palette.evaluate(root => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replace('Testleague', 'Allflame')
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
     }
   })
 }
