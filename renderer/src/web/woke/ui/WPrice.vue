@@ -51,7 +51,9 @@ const useDivine = computed(() => {
 })
 const text = computed(() => {
   if (amount.value == null) return ''
-  return formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value)
+  // Thousands grouped like the rest of the app (498,837), so big prices read at a glance.
+  const v = useDivine.value ? amount.value / divineAmount.value! : amount.value
+  return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : formatAmount(v)
 })
 const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(amount.value, divineAmount.value) : null)
 const bulkText = computed(() => bulkN.value?.toLocaleString('en-US') ?? '')
