@@ -69,8 +69,8 @@ describe('unique premiums, PoE 2', () => {
     const mod = off.map((s, i) => i === off.length - 1 ? { ...s, disabled: false } : s)
     expect(mod.at(-1)!.tradeId[0]).not.toBe('item.rune_sockets')
     expect(classifySearch(filters, mod, 'poe2')).toBeNull()
-    // PoE 1's links and Foil don't count in PoE 2.
-    expect(classifySearch({ ...filters, linkedSockets: { value: 6, disabled: false } }, off, 'poe2')).toEqual({ tag: 'plain' })
+    // PoE 1's links aren't a PoE 2 version: a search with them tells nothing.
+    expect(classifySearch({ ...filters, linkedSockets: { value: 6, disabled: false } }, off, 'poe2')).toBeNull()
   })
 
   it('Corrupted and Sockets from your searches against poe.ninja\'s plain row; never 6L, 5L, Foil or Foulborn', () => {
@@ -104,6 +104,32 @@ describe('unique premiums, PoE 2', () => {
     ])
   })
 
+  it("poe.ninja's real plain price for the mask (0.00137 div) is too thin to divide by: the Corrupted price shows alone", () => {
+    const { item } = mask()
+    const rows = itemRows('UniqueArmour', REPLY)!
+    const plain = rows.find(r => r.name === 'Mask of the Sanguimancer' && r.variant === 'Face Mask')!
+    const reads: OwnRead[] = [{ g: 'poe2', league: 'Runes of Aldur', name: 'Mask of the Sanguimancer', tag: 'corrupted', fair: 0.5, n: 30, ts: NOW - HOUR }]
+    const input = {
+      game: 'poe2' as const,
+      plain,
+      l6: null,
+      l5: null,
+      foulborn: [],
+      reads,
+      item: { links: 0, corrupted: item.isCorrupted, foil: false, foulborn: false, sockets: 1 },
+      now: NOW,
+      divine: 7.03
+    }
+    const [corrupted] = premiumsFor(input)
+    expect(corrupted.price).toBe(0.5)
+    expect(corrupted.low).toBeNull()
+    expect(premiumText(corrupted)).toBe('')
+    expect(corrupted.why).toContain('no plain price to compare against')
+    // Your own plain search is trusted: the multiplier comes back.
+    const withPlain = premiumsFor({ ...input, reads: [...reads, { g: 'poe2', league: 'Runes of Aldur', name: 'Mask of the Sanguimancer', tag: 'plain', fair: 0.25, n: 40, ts: NOW - HOUR }] })
+    expect(premiumText(withPlain[0])).toBe('×2')
+  })
+
   it('a plain PoE 2 unique with no reads: no line', () => {
     const item = parseItem(fixture('poe2/UniqueItem.txt'))
     const id = getDetailsId(item)!
@@ -134,8 +160,33 @@ describe('unique premiums, PoE 2', () => {
     applyVariant({ key: 'sockets', s: 2 }, filters, stats)
     expect(req().query.filters.misc_filters.filters.corrupted.option).toBe('false')
     expect(req().query.filters.equipment_filters.filters.rune_sockets.min).toBe(2)
-    expect(classifySearch(filters, stats.map(s => s.tradeId[0] === 'item.rune_sockets' ? s : { ...s, disabled: true }), 'poe2')).toEqual({ tag: 'sockets', s: 2 })
+    // The mask's mods start ticked; the chip unticks them, so its search is the version's.
+    expect(classifySearch(filters, stats, 'poe2')).toEqual({ tag: 'sockets', s: 2 })
 
+    restoreVariant(filters, stats, own)
+    applyVariant({ key: 'corrupted' }, filters, stats)
+    expect(classifySearch(filters, stats, 'poe2')).toEqual({ tag: 'corrupted' })
+
+    restoreVariant(filters, stats, own)
+    expect(JSON.stringify(req())).toBe(before)
+  })
+
+  it('a Sanctified mask searches Sanctified copies only: not the plain price; a chip turns Sanctified off and back on', () => {
+    const item = parseItem(fixture('poe2/UniqueKeystone.txt').trimEnd() + '\n--------\nSanctified\n')
+    expect(item.isSanctified).toBe(true)
+    const out = createPresets(item, OPTS)
+    const { filters, stats } = out.presets.find(p => p.id === out.active)!
+    expect(filters.sanctified).toEqual({ disabled: false })
+    const req = () => toPoe2Request(createTradeRequest(filters, stats)) as any // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(req().query.filters.misc_filters.filters.sanctified.option).toBe('true')
+    // Every mod unticked, still Sanctified: not the plain copy's price.
+    const off = stats.map(s => s.group ? s : { ...s, disabled: true })
+    expect(classifySearch(filters, off, 'poe2')).toBeNull()
+    const before = JSON.stringify(req())
+    const own = snapshotVariant(filters, stats)
+    applyVariant({ key: 'corrupted' }, filters, stats)
+    expect(req().query.filters.misc_filters.filters.sanctified).toBeUndefined()
+    expect(classifySearch(filters, stats, 'poe2')).toEqual({ tag: 'corrupted' })
     restoreVariant(filters, stats, own)
     expect(JSON.stringify(req())).toBe(before)
   })

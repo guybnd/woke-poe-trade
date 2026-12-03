@@ -64,7 +64,7 @@ test('PoE 1: a 6-link Carcass Jack shows the 6-link, 5-link and Foulborn prices,
   const asked = bodies().length
   await line.locator('[data-premium="5L"]').click()
   await expect.poll(() => bodies().length, SLOW).toBe(asked + 1)
-  expect(bodies().at(-1).query.filters.socket_filters.filters.links.min).toBe(5)
+  expect(bodies().at(-1).query.filters.socket_filters.filters.links).toEqual({ min: 5, max: 5 })
   expect(bodies().at(-1).query.filters.misc_filters.filters.corrupted.option).toBe('false')
   await expect(line.locator('[data-premium="5L"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(line.locator('[data-lit]')).toHaveCount(1)

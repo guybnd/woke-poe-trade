@@ -416,6 +416,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
 
   if (filters.linkedSockets && !filters.linkedSockets.disabled) {
     propSet(query.filters, 'socket_filters.filters.links.min', filters.linkedSockets.value)
+    // woke: a cap (the unique premiums' 5-link chip: 6-links are 5-linked too).
+    if (filters.linkedSockets.max) propSet(query.filters, 'socket_filters.filters.links.max', filters.linkedSockets.max)
   }
 
   if (filters.whiteSockets && !filters.whiteSockets.disabled) {

@@ -821,6 +821,12 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/pins/"
   ],
+  "unique-premiums.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "valdo-map.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",

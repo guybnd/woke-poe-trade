@@ -8,13 +8,13 @@
     <button v-for="p in list" :key="p.key" type="button" :class="[$style.chip, lit(p) && $style.on]" :data-premium="p.key"
       :data-applies="p.applies || undefined" :data-active="active === p.key || undefined" :data-lit="lit(p) || undefined" :aria-pressed="active === p.key"
       :disabled="!canSearch(p)" @click="toggle(p)">
-      {{ p.label }} <b :class="p.low >= 1 ? $style.higher : $style.lower" data-premium-price>{{ premiumPrice(p, fmt) }}</b> <span :class="$style.mult">{{ premiumText(p) }}</span>
+      {{ p.label }} <b :class="tone(p)" data-premium-price>{{ premiumPrice(p, fmt) }}</b> <span v-if="p.low != null" :class="$style.mult">{{ premiumText(p) }}</span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, watch } from 'vue'
+import { computed, onMounted, shallowRef, useCssModule, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import type { ItemFilters, FilterOrGroup } from '@/web/price-check/filters/interfaces'
 import { usePoeninja } from '@/web/background/Prices'
@@ -25,7 +25,7 @@ import { agoPhrase, formatChaos, nowMinute } from '../ui/format'
 import { priceLog } from './price-log'
 import { searchLogKey } from './useCheckLog'
 import {
-  applyVariant, canSearchVariant, classifySearch, premiumPrice, premiumsFor, premiumText, restoreVariant, snapshotVariant, unlinkedVariant,
+  applyVariant, canSearchVariant, classifySearch, foulbornRows, premiumPrice, premiumsFor, premiumText, restoreVariant, snapshotVariant, unlinkedVariant,
   type Premium, type PremiumKey, type VariantSnapshot
 } from './unique-premiums'
 import { addUniqueRead, loadUniqueReads, readsOf, uniqueReads } from './unique-reads'
@@ -46,6 +46,7 @@ const { selectedId } = useLeagues()
 const game = isPoe2Data() ? 'poe2' : 'poe1'
 
 // The app's price format: "45 c", "7.7 div" (PoE 2: exalts under a divine).
+const style = useCssModule()
 const fmt = (chaos: number) => formatChaos(chaos, xchgRate.value)
 
 // The version a click searched, and the item's own filters to put back.
@@ -53,6 +54,12 @@ const active = shallowRef<PremiumKey | null>(null)
 let own: VariantSnapshot | null = null
 watch(() => props.item, () => { active.value = null; own = null })
 
+// Orange above the plain copy, blue below, by the range's middle; plain colour at ×1 or with no plain price.
+const tone = (p: Premium) => {
+  if (p.low == null || p.high == null) return undefined
+  const mid = (p.low + p.high) / 2
+  return mid > 1 ? style.higher : mid < 1 ? style.lower : undefined
+}
 const lit = (p: Premium) => active.value ? active.value === p.key : p.applies
 const canSearch = (p: Premium) => canSearchVariant(p, props.filters, props.stats)
 
@@ -107,15 +114,17 @@ const list = computed(() => {
       foulborn: Boolean(it.isFoulborn),
       sockets: it.runeSockets ?? 0
     },
-    now: nowMinute.value
+    now: nowMinute.value,
+    divine: xchgRate.value
   }, agoPhrase)
 })
 
 const tip = computed(() => {
   const lines = ['What each version of this unique sells for, against a plain copy (no 5 or 6 links, not corrupted, foil or Foulborn).']
-  for (const p of list.value) lines.push(`${p.label} ${premiumPrice(p, fmt)}, ${premiumText(p)} the plain price: ${p.why}.`)
+  for (const p of list.value) lines.push(`${p.label} ${premiumPrice(p, fmt)}${p.low != null ? `, ${premiumText(p)} the plain price` : ''}: ${p.why}.`)
   if (list.value.some(p => p.source === 'ninja') && updatedAt.value) {
-    const rows = [ninja.value?.plain, ninja.value?.l6, ninja.value?.l5].filter(Boolean).length + (ninja.value?.foulborn.length ?? 0)
+    const n = ninja.value
+    const rows = [n?.plain, n?.l6, n?.l5].filter(Boolean).length + (n ? foulbornRows(n.foulborn, n.baseVariant).length : 0)
     lines.push(`poe.ninja: ${rows} rows of this unique, loaded ${agoPhrase(updatedAt.value)}.`)
   }
   if (list.value.some(p => p.applies)) lines.push('Lit: what this copy is.')

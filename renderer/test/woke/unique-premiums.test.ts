@@ -14,7 +14,8 @@ vi.mock('@/web/Config', () => ({
 /* eslint-disable import-x/first */
 import type { ParsedItem } from '@/parser'
 import { createFilters } from '@/web/price-check/filters/create-item-filters'
-import type { StatFilter } from '@/web/price-check/filters/interfaces'
+import { createPresets } from '@/web/price-check/filters/create-presets'
+import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import {
@@ -208,7 +209,79 @@ describe('unique premiums, PoE 1', () => {
     expect(classifySearch(filters, stats, 'poe1')).toEqual({ tag: 'foil' })
 
     restoreVariant(filters, stats, own)
+    applyVariant({ key: '5L' }, filters, stats)
+    // 6-links are 5-linked too: the 5-link chip caps the links at 5.
+    expect(createTradeRequest(filters, stats).query.filters.socket_filters?.filters.links).toEqual({ min: 5, max: 5 })
+    expect(classifySearch(filters, stats, 'poe1')).toEqual({ tag: '5L' })
+
+    restoreVariant(filters, stats, own)
     expect(JSON.stringify(createTradeRequest(filters, stats))).toBe(before)
     expect(['6L', '5L', 'corrupted', 'foil', 'foulborn'].every(key => canSearchVariant({ key } as any, filters, stats))).toBe(true) // eslint-disable-line @typescript-eslint/no-explicit-any
+  })
+
+  // The price check's real default presets: mods and socket colours start ticked.
+  function preset (file: string) {
+    const item = parseItem(fixture(file))
+    const out = createPresets(item, OPTS)
+    const p = out.presets.find(p => p.id === out.active)!
+    return { item, filters: p.filters, stats: p.stats }
+  }
+  const ticked = (stats: FilterOrGroup[]) => stats.filter(r => r.group ? !r.meta.disabled : !r.disabled).length
+
+  it("Kaom's Heart and Foulborn Carcass Jack at their default presets: the item's own search tells nothing, every chip's search is that version's, and a second click puts the ticks back", () => {
+    for (const file of ['items/unique-kaoms-heart.txt', 'items/unique-carcass-jack-foulborn.txt']) {
+      const { filters, stats } = preset(file)
+      expect(ticked(stats), file).toBeGreaterThan(0)
+      // Its rolls are ticked: not a version's price.
+      expect(classifySearch(filters, stats, 'poe1'), file).toBeNull()
+      const before = JSON.stringify(createTradeRequest(filters, stats))
+      const own = snapshotVariant(filters, stats)
+      for (const key of ['6L', '5L', 'corrupted', 'foil', 'foulborn'] as const) {
+        if (!canSearchVariant({ key }, filters, stats)) continue
+        restoreVariant(filters, stats, own)
+        applyVariant({ key }, filters, stats)
+        expect(ticked(stats), `${file} ${key}`).toBe(0)
+        expect(classifySearch(filters, stats, 'poe1'), `${file} ${key}`).toEqual({ tag: key })
+      }
+      restoreVariant(filters, stats, own)
+      expect(JSON.stringify(createTradeRequest(filters, stats)), file).toBe(before)
+      expect(ticked(stats), file).toBeGreaterThan(0)
+    }
+  })
+
+  it("Skin of the Lords searches its socket colours: not a version's price until a chip turns them off", () => {
+    const { filters, stats } = preset('items/unique-skin-of-the-lords.txt')
+    const colours = Object.values(filters.socketColours ?? {}).filter(t => !t.disabled && t.value > 0)
+    expect(colours.length).toBeGreaterThan(0)
+    const quiet = { ...filters, linkedSockets: undefined }
+    for (const r of stats) if (r.group) r.meta.disabled = true; else r.disabled = true
+    expect(classifySearch(quiet, stats, 'poe1')).toBeNull()
+    applyVariant({ key: 'corrupted' }, filters, stats)
+    expect(createTradeRequest(filters, stats).query.filters.socket_filters).toBeUndefined()
+    expect(classifySearch(filters, stats, 'poe1')).toEqual({ tag: 'corrupted' })
+  })
+
+  it("anything else the request asks for (quality, item level, an influence) is not a version's price; a 5-link search with no cap takes 6-links too", () => {
+    const item = parseItem(fixture('items/unique-carcass-jack-6l.txt'))
+    const filters = createFilters(item, OPTS)
+    const none: StatFilter[] = []
+    const plain = { ...filters, linkedSockets: undefined }
+    expect(classifySearch(plain, none, 'poe1')).toEqual({ tag: 'plain' })
+    expect(classifySearch({ ...plain, quality: { value: 20, disabled: false } }, none, 'poe1')).toBeNull()
+    expect(classifySearch({ ...plain, itemLevel: { value: 84, disabled: false } }, none, 'poe1')).toBeNull()
+    expect(classifySearch({ ...plain, whiteSockets: { value: 1, disabled: false } }, none, 'poe1')).toBeNull()
+    expect(classifySearch({ ...filters, linkedSockets: { value: 5, disabled: false } }, none, 'poe1')).toBeNull()
+    expect(classifySearch({ ...filters, linkedSockets: { value: 5, max: 5, disabled: false } }, none, 'poe1')).toEqual({ tag: '5L' })
+  })
+
+  it('Foulborn rows match the whole base variant, not its last part', () => {
+    const rows: NinjaRow[] = [
+      { name: 'Foulborn Lightpoacher', variant: 'Mod A, 2 Jewels', chaos: 40 },
+      { name: 'Foulborn Lightpoacher', variant: 'Mod A, 1 Jewel', chaos: 10 },
+      { name: "Foulborn Atziri's Splendour", variant: 'Mod A, Armour/Energy Shield, Life', chaos: 8 },
+      { name: "Foulborn Atziri's Splendour", variant: 'Mod A, Armour/Evasion, Life', chaos: 9 }
+    ]
+    expect(foulbornRows(rows, '2 Jewels').map(r => r.chaos)).toEqual([40])
+    expect(foulbornRows(rows, 'Armour/Energy Shield, Life').map(r => r.chaos)).toEqual([8])
   })
 })
