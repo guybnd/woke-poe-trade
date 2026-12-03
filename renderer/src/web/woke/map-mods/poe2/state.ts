@@ -3,7 +3,7 @@
 import { shallowRef } from 'vue'
 import { dataFileUrl } from '../../app/live-data'
 import type { ModRating } from '../rules'
-import { defaultRemnantRatings } from './expedition'
+import { REMNANT_RENAMED_VERSION, RENAMED_REMNANT_KEYS, defaultRemnantRatings } from './expedition'
 import { RENAMED_KEYS, RENAMED_VERSION, defaultWaystoneRatings, moveRenamedRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
@@ -42,6 +42,8 @@ export interface Poe2MapModsState {
   // Set once ratings saved under renamed mod lines were moved (RENAMED_KEYS),
   // so a rating the player clears later is never copied back.
   renamedV?: number
+  // The same for remnant mods (RENAMED_REMNANT_KEYS).
+  remnantRenamedV?: number
 }
 
 export function defaultPoe2State (): Poe2MapModsState {
@@ -54,7 +56,8 @@ export function defaultPoe2State (): Poe2MapModsState {
     tab: 'waystone',
     kind: 'waystone',
     regexText: { waystone: '', tablet: '' },
-    renamedV: RENAMED_VERSION
+    renamedV: RENAMED_VERSION,
+    remnantRenamedV: REMNANT_RENAMED_VERSION
   }
 }
 
@@ -78,6 +81,10 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
     moveRenamedRatings(s.waystone.ratings, RENAMED_KEYS.waystone)
     moveRenamedRatings(s.tablet.ratings, RENAMED_KEYS.tablet)
     s.renamedV = RENAMED_VERSION
+  }
+  if (s.remnantRenamedV !== REMNANT_RENAMED_VERSION) {
+    moveRenamedRatings(s.expedition.ratings, RENAMED_REMNANT_KEYS)
+    s.remnantRenamedV = REMNANT_RENAMED_VERSION
   }
   return s
 }

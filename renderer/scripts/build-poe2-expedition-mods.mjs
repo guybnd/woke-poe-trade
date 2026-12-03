@@ -1,12 +1,17 @@
 // Builds public/data/poe2/expedition-mods.json: PoE 2's Expedition remnant mods
-// and the modifiers a Logbook can give the islands it reveals, from poe2db.tw.
-// In 0.5 a Logbook is plain stackable currency ("Reveals an Ocean Biome on the
-// Atlas"): it has no mods of its own, so Map mods rates the remnant mods you
-// meet in the run, and the price check shows the ones you marked.
+// and the modifiers a Logbook can give the islands it reveals. In 0.5 a Logbook
+// is plain stackable currency ("Reveals an Ocean Biome on the Atlas"): it has
+// no mods of its own, so Map mods rates the remnant mods you meet in the run,
+// and the price check shows the ones you marked.
 //
-//   node scripts/build-poe2-expedition-mods.mjs
+//   node scripts/build-poe2-expedition-mods.mjs            from the game's own tables
+//                                                          (scripts/game-data/poe2-expedition.mjs)
+//   node scripts/build-poe2-expedition-mods.mjs --poe2db   from poe2db.tw, as before:
+//                                                          a fallback for launch day
 //
-// Pages are cached in .poe2-expedition-cache/; delete it to read poe2db again.
+// The build lists remnant mods whose lines left the file: a rating saved
+// under one moves only if RENAMED_REMNANT_KEYS (map-mods/poe2/expedition.ts)
+// names its new lines. poe2db pages are cached in .poe2-expedition-cache/.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -51,37 +56,50 @@ function table (html, id) {
 // Remnant mods: Level | Prefix/Suffix | lines. A prefix is the remnant's
 // downside (monsters get stronger), a suffix its upside. Each has one fixed
 // value, so the lines keep their numbers, as the remnant shows them.
-const remnant = []
-const seen = new Set()
-for (const cells of table(await page('Expedition'), 'RemnantMod')) {
-  const lines = plain(cells[2])
-  if (!lines.length) continue
-  const key = lines.join('\n')
-  if (seen.has(key)) continue
-  seen.add(key)
-  const id = /Data%5CMods%2F(\w+)/.exec(cells[2])?.[1] ?? null
-  remnant.push({ lines, kind: cells[1].includes('Suffix') ? 'S' : 'P', ...(id ? { id } : {}) })
+async function fromPoe2db () {
+  const remnant = []
+  const seen = new Set()
+  for (const cells of table(await page('Expedition'), 'RemnantMod')) {
+    const lines = plain(cells[2])
+    if (!lines.length) continue
+    const key = lines.join('\n')
+    if (seen.has(key)) continue
+    seen.add(key)
+    const id = /Data%5CMods%2F(\w+)/.exec(cells[2])?.[1] ?? null
+    remnant.push({ lines, kind: cells[1].includes('Suffix') ? 'S' : 'P', ...(id ? { id } : {}) })
+  }
+
+  // Logbook (island) mods: Level | Description | Weight. The four boss lines have
+  // weight 0: the biome or a Saga picks the boss, they never roll.
+  const island = []
+  for (const cells of table(await page('Expedition_Logbook'), 'ExpeditionLogbookMod')) {
+    const lines = plain(cells[1])
+    if (!lines.length) continue
+    const level = Number(plain(cells[0])[0]) || 1
+    const boss = /^Area contains (Medved|Vorana|Uhtred|Olroth),/.exec(lines[0])?.[1]
+    island.push({ lines, ...(boss ? { boss, level } : {}) })
+  }
+
+  return { remnant, island }
 }
 
-// Logbook (island) mods: Level | Description | Weight. The four boss lines have
-// weight 0: the biome or a Saga picks the boss, they never roll.
-const island = []
-for (const cells of table(await page('Expedition_Logbook'), 'ExpeditionLogbookMod')) {
-  const lines = plain(cells[1])
-  if (!lines.length) continue
-  const level = Number(plain(cells[0])[0]) || 1
-  const boss = /^Area contains (Medved|Vorana|Uhtred|Olroth),/.exec(lines[0])?.[1]
-  island.push({ lines, ...(boss ? { boss, level } : {}) })
+async function main () {
+  let out
+  if (process.argv.includes('--poe2db')) out = { v: 1, source: 'poe2db.tw', built: new Date().toISOString().slice(0, 10), ...await fromPoe2db() }
+  else {
+    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+    const { poe2Expedition } = await import('../../scripts/game-data/poe2-expedition.mjs')
+    const game = await openGame('poe2')
+    out = { v: 1, source: `the game's tables (${game.version})`, built: new Date().toISOString().slice(0, 10), ...await poe2Expedition(game) }
+  }
+  if (out.remnant.length < 40 || out.island.length < 15) throw new Error(`too few mods: ${out.remnant.length} remnant, ${out.island.length} island: has the game data changed?`)
+  const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
+  writeFileSync(OUT, JSON.stringify(out) + '\n')
+  console.log(`${out.remnant.length} remnant mods, ${out.island.length} island mods -> ${OUT}`)
+  // A remnant mod's rating is saved under its lines (remnantKey).
+  const now = new Set(out.remnant.map(r => r.lines.join('\n')))
+  const gone = (old?.remnant ?? []).map(r => r.lines.join('\n')).filter(k => !now.has(k))
+  if (gone.length) console.log(`remnant mods no longer in the file (check RENAMED_REMNANT_KEYS in map-mods/poe2/expedition.ts) (${gone.length}):\n  ${gone.join('\n  ')}`)
 }
 
-if (remnant.length < 40 || island.length < 15) throw new Error(`too few mods: ${remnant.length} remnant, ${island.length} island`)
-
-const out = {
-  v: 1,
-  source: 'poe2db.tw',
-  built: new Date().toISOString().slice(0, 10),
-  remnant,
-  island
-}
-writeFileSync(OUT, JSON.stringify(out) + '\n')
-console.log(`${remnant.length} remnant mods, ${island.length} island mods -> ${OUT}`)
+main().catch(e => { console.error(e); process.exit(1) })

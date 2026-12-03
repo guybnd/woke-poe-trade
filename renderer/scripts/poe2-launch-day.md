@@ -52,7 +52,9 @@ the report's Sources part shows each one's version.
 | `wiki` | poe2wiki.net Cargo tables (uniques, bosses; item-text too with `--wiki-item-text`) | the wiki fills in over the first days | |
 | `item-text` | the game's gem and currency tables (`scripts/game-data/poe2-item-text.mjs`); stat, augment and outcome lines the tables lack stay from the last file. Once the wiki has the new items, run `--only wiki,item-text --wiki-item-text` to bring their lines in | at launch, as `data` | the game version |
 | `waystone` | the game's mod tables (`scripts/game-data/poe2-waystone.mjs`): waystone, desecrated and tablet mods and their rewards; poe2db.tw with `--repoe` | at launch, as `data`. The build lists first lines no longer in the file: add each to `RENAMED_KEYS` (`map-mods/poe2/waystone-rules.ts`) so saved ratings follow | the game version |
-| `modtiers`, `trials`, `expedition` | poe2db.tw | poe2db updates from the patch files, usually on launch day | |
+| `modtiers` | poe2db.tw | poe2db updates from the patch files, usually on launch day | |
+| `trials` | the game's tables (`scripts/game-data/poe2-trials.mjs`): UltimatumModifiers (Trial of Chaos) and SanctumPersistentEffects (Sekhemas afflictions); poe2db.tw with `--repoe` | at launch, as `data` | the game version |
+| `expedition` | the game's mod tables (`scripts/game-data/poe2-expedition.mjs`): remnant mods (domain 29) and Logbook island mods; poe2db.tw with `--repoe`. The build lists remnant mods whose lines left the file: add each to `RENAMED_REMNANT_KEYS` (`map-mods/poe2/expedition.ts`) and raise `REMNANT_RENAMED_VERSION` so saved ratings follow | at launch, as `data` | the game version |
 | `ninja` | poe.ninja | the new league shows indexed (today it lists "Forbidden Rites" as not indexed yet) | rows per category, new or gone reply fields |
 
 Until a source has its 1.0 data, leave its step for later
@@ -118,8 +120,8 @@ These the command can't judge:
 | `uniques.json`, `item-text.json`, `bosses.json` | `poe2-wiki.test.ts`, `poe2-boss-runs.test.ts` |
 | `mod-tiers.json` | `poe2-mod-tiers.test.ts`, `poe2-tier-table.test.ts`, `poe2-tier-rows.test.ts` |
 | `waystone-mods.json` | `poe2-waystone-mods.test.ts`, `poe2-waystone-game.test.ts` |
-| `trials.json` | `poe2-trials.test.ts` |
-| `expedition-mods.json` | `poe2-expedition.test.ts` |
+| `trials.json` | `poe2-trials.test.ts`, `poe2-trials-expedition-game.test.ts` |
+| `expedition-mods.json` | `poe2-expedition.test.ts`, `poe2-trials-expedition-game.test.ts` |
 | poe.ninja replies | `poe2-ninja.test.ts`, `poe2-data-shapes.test.ts` (fixtures and the last live replies have every field the reader uses) |
 
 The `tests` step runs all of `test/woke/poe2*`. Tests that pin a 0.5 count or name
