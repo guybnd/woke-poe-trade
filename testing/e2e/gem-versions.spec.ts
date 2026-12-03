@@ -32,6 +32,11 @@ const VERSIONS: Array<[string, number]> = [
   ['21/23c', 155], ['21/20c', 90], ['21c', 30], ['20/20', 25], ['20/20c', 20], ['1/20', 10], ['1', 3]
 ]
 
+// The window, not the gem's instant card by the item (gem-instant-card.spec.ts).
+const windowOnly = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
+}
+
 async function fakeMarket (page: Page) {
   const searches: string[] = []
   await page.route('**/dense/overviews**', (route) => {
@@ -70,7 +75,7 @@ async function fakeMarket (page: Page) {
 
 test('a gem lists its other versions with poe.ninja prices and searches one only on a click', async ({ overlay }) => {
   const searches = await fakeMarket(overlay.page)
-  await overlay.boot()
+  await overlay.boot({ patch: windowOnly })
   await overlay.copyItem(GEM)
   const panel = overlay.widget('price-check')
   const fold = panel.getByRole('button', { name: /7 versions/ })
@@ -135,7 +140,7 @@ test('a gem lists its other versions with poe.ninja prices and searches one only
 
 test('a version that matches the copied filters still searches on its first click', async ({ overlay }) => {
   const searches = await fakeMarket(overlay.page)
-  await overlay.boot()
+  await overlay.boot({ patch: windowOnly })
   // An uncorrupted 20/20 copy: its filters are already the 20/20 row's.
   await overlay.copyItem(GEM.replace('Level: 21 (Max)', 'Level: 20 (Max)').replace('\n--------\nCorrupted', ''))
   const table = overlay.widget('price-check').locator('[data-gem-versions]')
@@ -154,7 +159,7 @@ test('a version that matches the copied filters still searches on its first clic
 
 test('a gem shows what a Vaal Orb on its 20/20 gives, outcomes on hover, and spends no search', async ({ overlay }) => {
   const searches = await fakeMarket(overlay.page)
-  await overlay.boot()
+  await overlay.boot({ patch: windowOnly })
   await overlay.copyItem(GEM)
   const panel = overlay.widget('price-check')
   const chip = panel.locator('[data-vaal-chip]')

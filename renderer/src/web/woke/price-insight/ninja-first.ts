@@ -67,6 +67,15 @@ export function fixedPriceItem (item: FixedItem): boolean {
   return item.itemLevel == null || info.refName.endsWith('Wombgift') || isCorpse(info.refName)
 }
 
+/**
+ * The kinds of item the instant poe.ninja card is for, when poe.ninja has its
+ * row: exchange items, the fixed items above, and gems (with their corruption
+ * targets, WOKEPOET-916; PoE 2's are its lineage supports, its uncut gems being currency).
+ */
+export function instantCardKind (item: FixedItem & { category?: string }): boolean {
+  return !!item.info.tradeTag || fixedPriceItem(item) || item.category === 'Gem'
+}
+
 /** An unidentified unique jewel the price check has a unique for (picked or guessed, WOKEPOET-481). */
 export function isUnidUniqueJewel (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown, category?: string }): boolean {
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null &&

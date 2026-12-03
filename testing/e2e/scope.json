@@ -101,6 +101,11 @@
    "renderer/src/web/woke/forbidden/",
    "renderer/src/web/woke/search/"
   ],
+  "gem-instant-card.spec.ts": [
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/gem-versions/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "gem-versions.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
