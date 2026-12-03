@@ -6,7 +6,7 @@
   <div v-if="rooms.length" :class="$style.strip" data-woke-temple data-goto-spot="temple-rooms"
     title="Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.">
     <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine
-      title="Ticks every important room on this Chronicle: Tier 3 rooms, the Apex, and any lower room poe.ninja prices at twice a usual Chronicle or more. Untick to clear them.">
+      title="Ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more. Untick to clear them.">
       <input type="checkbox" :class="$style.tick" :checked="myState === 'on'" :indeterminate="myState === 'mixed'" data-temple-mine-tick @change="tickMine">
       <span :class="$style.name"><b>My temple</b> <span class="w-faint">ticks Tier 3 rooms, the Apex and dear rooms ({{ importantCount }})</span></span>
     </label>
