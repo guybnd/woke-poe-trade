@@ -4,7 +4,7 @@ import { shallowRef } from 'vue'
 import { dataFileUrl } from '../../app/live-data'
 import type { ModRating } from '../rules'
 import { defaultRemnantRatings } from './expedition'
-import { defaultWaystoneRatings } from './waystone-rules'
+import { RENAMED_KEYS, defaultWaystoneRatings, moveRenamedRatings } from './waystone-rules'
 import type { WaystoneData } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
 import type { TrialRating } from '../../search/poe2/trials-guide'
@@ -69,6 +69,9 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
   // Older configs: the saved tab when it's a mod tab, else waystones.
   if (s.kind !== 'waystone' && s.kind !== 'tablet') s.kind = s.tab === 'tablet' ? 'tablet' : 'waystone'
   if (!s.regexText || typeof s.regexText !== 'object') s.regexText = d.regexText
+  // Ratings saved under a mod line the data words differently now.
+  moveRenamedRatings(s.waystone.ratings, RENAMED_KEYS.waystone)
+  moveRenamedRatings(s.tablet.ratings, RENAMED_KEYS.tablet)
   return s
 }
 

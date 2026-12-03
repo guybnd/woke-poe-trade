@@ -1,10 +1,10 @@
 // Map mods in PoE 2: waystone and precursor tablet mods. Pure logic, no Vue.
 // Loaded only in PoE 2 (dynamic import), so PoE 1 never carries it.
 //
-// The mod list comes from public/data/poe2/waystone-mods.json (built from
-// poe2db by scripts/build-poe2-waystone-mods.mjs). A mod is matched by its
-// lines with every number as "#", the same way the data writes them, so the
-// rating of a family covers all its tiers.
+// The mod list comes from public/data/poe2/waystone-mods.json (built from the
+// game's tables by scripts/build-poe2-waystone-mods.mjs). A mod is matched by
+// its lines with every number as "#", the same way the data writes them, so
+// the rating of a family covers all its tiers.
 import type { ModRating, Verdict } from '../rules'
 
 export type RewardKey = 'rarity' | 'pack' | 'waystones' | 'magicRare' | 'effect'
@@ -142,6 +142,46 @@ export function withRating (ratings: Record<string, ModRating>, key: string, rat
 
 // A fresh profile's ratings, like PoE 1's: the two mods most builds have to
 // watch, nothing else.
+// First lines the data used to have (poe2db's plurals), and the ones they are
+// now: the game words a mod that only rolls 1 in the singular ("Rare Monsters
+// have 1 additional Modifier", "Map contains an additional Shrine"), as a copy
+// of the item shows it. A rating saved under an old line moves to the new
+// ones; an old line still in the data (a plural that rolls 1-2 on Overseer
+// tablets) keeps its rating too. build-poe2-waystone-mods.mjs lists lines
+// that leave the data.
+export const RENAMED_KEYS: Record<'waystone' | 'tablet', Record<string, string[]>> = {
+  waystone: {
+    'Rare Monsters have # additional Modifiers': ['Rare Monsters have # additional Modifier'],
+    'Area contains # additional Incubator Queens': ['Area contains an additional Incubator Queen'],
+    'Natural Rare Monsters in Area have # extra Abyssal Modifiers': ['Natural Rare Monsters in Area have # extra Abyssal Modifier'],
+    'Monsters inflict # Grasping Vines on Hit': ['Monsters inflict # Grasping Vine on Hit']
+  },
+  tablet: {
+    'Map is inhabited by # additional Rogue Exiles': ['Map is inhabited by # additional Rogue Exile'],
+    'Map contains # additional Summoning Circles': ['Map contains an additional Summoning Circle'],
+    'Unique Monsters have # additional Rare Modifiers': ['Unique Monsters have # additional Rare Modifier'],
+    'Map contains # additional Abysses': ['Map contains an additional Abyss'],
+    '# extra packs of Monsters around Vaal Beacons in Map': ['# extra pack of Monsters around Vaal Beacons in Map'],
+    'Map contains # additional Strongboxes': ['Map contains # additional Strongboxes', 'Map contains an additional Strongbox'],
+    'Map contains # additional Shrines': ['Map contains # additional Shrines', 'Map contains an additional Shrine'],
+    'Map contains # additional Essences': ['Map contains # additional Essences', 'Map contains an additional Essence'],
+    'Map contains # additional Azmeri Spirits': ['Map contains # additional Azmeri Spirits', 'Map contains # additional Azmeri Spirit']
+  }
+}
+
+// Moves ratings saved under old first lines (RENAMED_KEYS) to the new ones.
+// A rating already saved under a new line wins. True when anything changed.
+export function moveRenamedRatings (ratings: Record<string, ModRating>, renamed: Record<string, string[]>): boolean {
+  let changed = false
+  for (const [was, now] of Object.entries(renamed)) {
+    if (!Object.prototype.hasOwnProperty.call(ratings, was)) continue
+    const rating = ratings[was]
+    for (const key of now) if (!Object.prototype.hasOwnProperty.call(ratings, key)) { ratings[key] = rating; changed = true }
+    if (!now.includes(was)) { delete ratings[was]; changed = true }
+  }
+  return changed
+}
+
 export function defaultWaystoneRatings (): Record<string, ModRating> {
   return {
     '#% maximum Player Resistances': 'warn',
