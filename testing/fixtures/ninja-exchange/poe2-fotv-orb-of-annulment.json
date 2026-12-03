@@ -1,0 +1,166 @@
+{
+ "item": {
+  "id": "annul",
+  "name": "Orb of Annulment",
+  "category": "Currency",
+  "detailsId": "orb-of-annulment"
+ },
+ "pairs": [
+  {
+   "id": "divine",
+   "rate": 0.1198,
+   "volumePrimaryValue": 2825,
+   "history": [
+    {
+     "timestamp": "2026-05-25T00:00:00Z",
+     "rate": 0.1198,
+     "volumePrimaryValue": 2825
+    },
+    {
+     "timestamp": "2026-05-24T00:00:00Z",
+     "rate": 0.1084,
+     "volumePrimaryValue": 2234
+    },
+    {
+     "timestamp": "2026-05-23T00:00:00Z",
+     "rate": 0.1067,
+     "volumePrimaryValue": 2682
+    },
+    {
+     "timestamp": "2026-05-22T00:00:00Z",
+     "rate": 0.08551,
+     "volumePrimaryValue": 2112
+    },
+    {
+     "timestamp": "2026-05-21T00:00:00Z",
+     "rate": 0.08713,
+     "volumePrimaryValue": 2069
+    },
+    {
+     "timestamp": "2026-05-20T00:00:00Z",
+     "rate": 0.08331,
+     "volumePrimaryValue": 1626
+    },
+    {
+     "timestamp": "2026-05-19T00:00:00Z",
+     "rate": 0.08186,
+     "volumePrimaryValue": 1565
+    },
+    {
+     "timestamp": "2026-05-18T00:00:00Z",
+     "rate": 0.07406,
+     "volumePrimaryValue": 2272
+    },
+    {
+     "timestamp": "2026-05-17T00:00:00Z",
+     "rate": 0.06948,
+     "volumePrimaryValue": 1385
+    }
+   ]
+  },
+  {
+   "id": "exalted",
+   "rate": 21.54,
+   "volumePrimaryValue": 20.22,
+   "history": [
+    {
+     "timestamp": "2026-05-25T00:00:00Z",
+     "rate": 21.54,
+     "volumePrimaryValue": 20.15
+    },
+    {
+     "timestamp": "2026-05-24T00:00:00Z",
+     "rate": 21.6,
+     "volumePrimaryValue": 29.29
+    },
+    {
+     "timestamp": "2026-05-23T00:00:00Z",
+     "rate": 19.68,
+     "volumePrimaryValue": 55.21
+    },
+    {
+     "timestamp": "2026-05-22T00:00:00Z",
+     "rate": 24.51,
+     "volumePrimaryValue": 64.18
+    },
+    {
+     "timestamp": "2026-05-21T00:00:00Z",
+     "rate": 22.84,
+     "volumePrimaryValue": 24.74
+    },
+    {
+     "timestamp": "2026-05-20T00:00:00Z",
+     "rate": 17.87,
+     "volumePrimaryValue": 21.88
+    },
+    {
+     "timestamp": "2026-05-19T00:00:00Z",
+     "rate": 17.57,
+     "volumePrimaryValue": 18
+    },
+    {
+     "timestamp": "2026-05-18T00:00:00Z",
+     "rate": 13.95,
+     "volumePrimaryValue": 59.96
+    },
+    {
+     "timestamp": "2026-05-17T00:00:00Z",
+     "rate": 12.75,
+     "volumePrimaryValue": 25.04
+    }
+   ]
+  },
+  {
+   "id": "chaos",
+   "rate": 3.12,
+   "volumePrimaryValue": 3.01,
+   "history": [
+    {
+     "timestamp": "2026-05-25T00:00:00Z",
+     "rate": 3.12,
+     "volumePrimaryValue": 2.93
+    },
+    {
+     "timestamp": "2026-05-24T00:00:00Z",
+     "rate": 4.58,
+     "volumePrimaryValue": 2.18
+    },
+    {
+     "timestamp": "2026-05-23T00:00:00Z",
+     "rate": 3.6,
+     "volumePrimaryValue": 8.01
+    },
+    {
+     "timestamp": "2026-05-22T00:00:00Z",
+     "rate": 3.1,
+     "volumePrimaryValue": 2.54
+    },
+    {
+     "timestamp": "2026-05-21T00:00:00Z",
+     "rate": 3.34,
+     "volumePrimaryValue": 3.2
+    },
+    {
+     "timestamp": "2026-05-20T00:00:00Z",
+     "rate": 4.26,
+     "volumePrimaryValue": 17.67
+    },
+    {
+     "timestamp": "2026-05-19T00:00:00Z",
+     "rate": 2.96,
+     "volumePrimaryValue": 2.44
+    },
+    {
+     "timestamp": "2026-05-18T00:00:00Z",
+     "rate": 3.1,
+     "volumePrimaryValue": 6.01
+    },
+    {
+     "timestamp": "2026-05-17T00:00:00Z",
+     "rate": 2.98,
+     "volumePrimaryValue": 4.63
+    }
+   ]
+  }
+ ]
+}

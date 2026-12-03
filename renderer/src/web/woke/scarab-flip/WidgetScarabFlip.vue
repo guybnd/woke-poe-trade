@@ -1,32 +1,37 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <!-- The best flip on hover, so a quick check doesn't open the panel. -->
-    <DockItem :menu="dockMenu" id="scarab-flip" title="Flips" :show="dockShow" :wm-id="config.wmId" :game-click="runOutlines">
+    <DockItem :menu="dockMenu" id="scarab-flip" title="Flips" :show="dockShow" :wm-id="config.wmId" :game-click="poe2 ? undefined : runOutlines">
       <template #card>
         <div v-if="best" class="flex flex-col gap-0.5" style="padding: 2px var(--w-pad) 6px;">
           <span class="w-num">Best supply: <span v-item-tip="{ name: best.item, type: best.family.ninjaType }">{{ shortName(best.name) }}</span></span>
           <span class="w-dim w-num">{{ best.family.label }}, {{ best.method.label.toLowerCase() }}, +{{ fmt(best.profitEach) }} each<template v-if="best.profitPerDay != null">, up to {{ fmt(best.profitPerDay) }} a day</template></span>
         </div>
+        <div v-else-if="poe2" class="w-dim" style="padding: 2px var(--w-pad) 6px;">Sell for: divines or {{ unitWord(sellSmall) }}, per currency</div>
         <div v-else class="w-dim" style="padding: 2px var(--w-pad) 6px;">Nothing worth flipping right now</div>
         <div v-if="clickHint" class="w-dim" style="padding: 0 var(--w-pad) 6px;">Click to outline flips in the open stash tab</div>
       </template>
     </DockItem>
     <WPanel :title="config.wmTitle || 'Flips'" :icon="panelIcon" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="34rem">
       <template #tabs>
-        <WTabs :model-value="family.id" :options="families.map(f => ({ value: f.id, label: f.label }))"
+        <WTabs :model-value="tab" :options="tabOptions"
           @update:model-value="config.family = $event" />
       </template>
-      <template #toolbar>
+      <template v-if="tab !== SELL_FOR" #toolbar>
         <WSegmented v-if="family.methods.length > 1" :model-value="method.id"
           :options="family.methods.map(m => ({ value: m.id, label: m.label }))"
           @update:model-value="pickMethod($event)" />
         <WSegmented v-if="views.length > 1" :model-value="view" :options="views"
           @update:model-value="pickView($event)" />
       </template>
-      <template v-if="!snapshot" #meta>
+      <template v-if="!snapshot && tab !== SELL_FOR" #meta>
         <span>Waiting for poe.ninja prices.</span>
       </template>
 
+      <SellForList v-if="tab === SELL_FOR" :game="game" :league="league" :small="sellSmall" :sort="config.sellSort"
+        :active="onScreen" :league-start="leagues.startedAt.value"
+        @update:sort="config.sellSort = $event" @menu="rowMenu" />
+      <template v-else>
       <div v-if="flip?.kind === 'pool' || flip?.kind === 'upgrade'" :class="$style.verdict" class="w-num w-verdict">
         <b>{{ verdict }}</b>
         <span class="w-dim">{{ verdictSub }}</span>
@@ -178,8 +183,12 @@
           </div>
         </template>
       </template>
+      </template>
 
-      <template #footer>
+      <template v-if="tab === SELL_FOR" #footer>
+        <span>{{ SELL_FOR_SOURCE }}</span>
+      </template>
+      <template v-else #footer>
         <span>{{ footerText }}</span> <button v-if="pool || flip?.kind === 'range' || flip?.kind === 'tribes'" type="button" :class="$style.weightsLink" @click="openWeights">Weights</button> <WInfo :text="footerTitle" />
       </template>
     </WPanel>
@@ -226,6 +235,13 @@ import { buildMarks, clearStashMarks, justCleared, stashClearCount, stashMarks }
 import type { StashRead } from './stash-marks'
 import { tattooProfitEach, tribeIconItem } from './tattoos'
 import { useGoto } from '../tab-bar/goto'
+import { GOTO_TARGETS } from '../tab-bar/goto-targets'
+import { activeGame } from '../game'
+import { exaltChaos, exaltRateRaw } from '../ui/small-unit'
+import SellForList from './SellForList.vue'
+import { unitWord } from './sell-for'
+import type { SmallId } from './sell-for'
+import { useWidgetVisible } from '../shared/visible-clock'
 import type { TattooTribe } from './tattoos'
 
 const props = defineProps<{
@@ -254,6 +270,10 @@ const zone = useZone()
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
 
+// Flips' recipes are PoE 1's; PoE 2 has only the Sell for tab.
+const game = activeGame.value
+const poe2 = game === 'poe2'
+
 const snapshot = shallowRef<Snapshot | null>(null)
 const exchanges = shallowRef<Exchanges>(new Map())
 
@@ -269,7 +289,7 @@ async function load () {
   } catch {
     if (seq === loadSeq) snapshot.value = null
   }
-  loadExchanges(id)
+  if (!poe2) loadExchanges(id)
 }
 
 // The dense prices have no volume, so each family's exchange feed is fetched
@@ -316,11 +336,24 @@ const dockShow = computed(() => Boolean(snapshot.value) && (zone.kind === 'town'
 // A tab Show me asked for stays even before poe.ninja prices it, so Show me lands on it.
 const pinnedFamily = shallowRef<string | null>(null)
 const families = computed(() => {
+  if (poe2) return []
   const priced = pricedFamilies(snapshot.value?.items)
   const pinned = pinnedFamily.value ? knownFamily(pinnedFamily.value) : null
   return pinned && !priced.includes(pinned) ? [...priced, pinned] : priced
 })
 const family = computed(() => shownFamily(props.config.family, families.value))
+// The Sell for tab sits after the families; it's the only one in PoE 2.
+const SELL_FOR = 'sell-for'
+const tab = computed(() => poe2 || props.config.family === SELL_FOR ? SELL_FOR : family.value.id)
+const tabOptions = computed(() => [...families.value.map(f => ({ value: f.id, label: f.label })), { value: SELL_FOR, label: GOTO_TARGETS['woke-scarab-flip']['sell-for'] }])
+// Divines against the small unit: chaos in PoE 1; exalts in PoE 2 unless the
+// player shows prices in chaos (Settings > Price check).
+const sellSmall = computed<SmallId>(() => poe2 && !(exaltRateRaw.value && !exaltChaos.value) ? 'exalted' : 'chaos')
+// Shown and not minimized: Sell for asks poe.ninja only then.
+const shown = useWidgetVisible(() => props.config)
+const onScreen = computed(() => shown.value && !(props.config as { wokeMinimized?: unknown }).wokeMinimized)
+const SELL_FOR_SOURCE = 'Rates: poe.ninja, from the in-game Currency Exchange.'
+
 const method = computed(() => {
   const picked = props.config.methods?.[family.value.id]
   return family.value.methods.find(m => m.id === picked) ?? family.value.methods[0]
@@ -343,15 +376,16 @@ const rows = computed<Array<FlipRow | UpgradeRow>>(() => {
   return flip.value?.kind === 'upgrade' ? flip.value.rows : []
 })
 // Only for the icon, which is off in maps, so maps don't pay for the ranking.
-const best = computed(() => snapshot.value && dockShow.value
+const best = computed(() => !poe2 && snapshot.value && dockShow.value
   ? bestFlip(snapshot.value.items, exchanges.value, options.value, lifeforcePerItem.value, props.config.weights)
   : null)
 
 useGoto(props.config, 'woke-scarab-flip', {
-  tattoos: () => {
+  'tattoos': () => {
     pinnedFamily.value = 'tattoos'
     props.config.family = 'tattoos'
-  }
+  },
+  'sell-for': () => { props.config.family = SELL_FOR }
 })
 
 // Tattoos: the tribe whose list is open, and the best tribe to vendor.
@@ -530,7 +564,7 @@ const FlipName = defineComponent({
 })
 
 // The shortcut and the icon click: outlines on the open stash tab, or clears them.
-const clickHint = computed(() => Host.isElectron && !wm.active.value && dockConfig().hoverOpens !== false)
+const clickHint = computed(() => !poe2 && Host.isElectron && !wm.active.value && dockConfig().hoverOpens !== false)
 
 function stashNote (text: string) {
   toast(text, { anchor: dockIconEl('scarab-flip'), dock: true, ms: 2500 })
@@ -603,7 +637,7 @@ function runOutlines () {
 }
 
 const stashHotkey = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
-  if (e.target === stashHotkeyTarget(props.config.wmId)) runOutlines()
+  if (!poe2 && e.target === stashHotkeyTarget(props.config.wmId)) runOutlines()
 })
 onUnmounted(() => { stashHotkey.abort() })
 

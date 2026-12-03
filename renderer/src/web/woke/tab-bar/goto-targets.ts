@@ -7,7 +7,7 @@ export const GOTO_TARGETS = {
   // Juice, Trials and Expedition are PoE 2's (map-mods/poe2); the others are PoE 1's.
   'woke-map-mods': { maps: 'Maps', heist: 'Heist', charts: 'Charts', planner: 'Planner', scan: 'Scan', juice: 'Juice', trials: 'Trials', expedition: 'Expedition' },
   // Only the tabs a What's new line opens.
-  'woke-scarab-flip': { tattoos: 'Tattoos' },
+  'woke-scarab-flip': { 'tattoos': 'Tattoos', 'sell-for': 'Sell for' },
   'woke-mechanics': { settlers: 'Settlers', breach: 'Breach' },
   // No tabs (NO_TABS): its one place is the list, with the picked strategy.
   'woke-atlas-strategies': { strategies: 'Strategies' },
@@ -17,7 +17,7 @@ export const GOTO_TARGETS = {
   // With no run going, Show me opens Past runs (their timelines).
   'woke-run-timer': { timeline: 'Timeline' },
   // Only the tabs a What's new line opens.
-  'woke-market-tracker': { prices: 'Prices' }
+  'woke-market-tracker': { prices: 'Prices', map: 'Map' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,

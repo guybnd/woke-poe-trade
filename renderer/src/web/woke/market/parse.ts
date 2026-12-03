@@ -31,7 +31,7 @@ export function parseDenseChunks (chunks: DenseChunk[]): PriceItem[] {
       if (end === -1) break
       try {
         const info = JSON.parse(chunk.lines.slice(pos, end + 1)) as {
-          name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown
+          name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, vol?: unknown
         }
         if (typeof info.name === 'string' && typeof info.chaos === 'number' && Number.isFinite(info.chaos)) {
           out.push({
@@ -40,7 +40,8 @@ export function parseDenseChunks (chunks: DenseChunk[]): PriceItem[] {
             variant: typeof info.variant === 'string' ? info.variant : '',
             chaos: info.chaos,
             gaps: 0,
-            ...trendPrices(info.chaos, info.graph)
+            ...trendPrices(info.chaos, info.graph),
+            ...(typeof info.vol === 'number' && Number.isFinite(info.vol) ? { vol: info.vol } : {})
           })
           graphs.push(info.graph)
         }

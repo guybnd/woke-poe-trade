@@ -115,6 +115,11 @@
    "renderer/src/web/woke/forbidden/",
    "renderer/src/web/woke/search/"
   ],
+  "gem-instant-card.spec.ts": [
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/gem-versions/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "gem-versions.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -353,6 +358,12 @@
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
   ],
+  "market-map.spec.ts": [
+   "main/src/woke/market-store.ts",
+   "renderer/src/web/background/poe2/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "mechanics-poe2.spec.ts": [
    "renderer/src/web/woke/mechanics/",
    "renderer/src/web/woke/search/"
@@ -499,6 +510,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-funnel.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/shared/thin-market.ts"
+  ],
   "price-check-local-filter.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -516,6 +535,15 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-history-last-league.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/shared/poe1-leagues.ts",
+   "renderer/src/web/background/ninja-id.ts",
+   "testing/fixtures/ninja-history/"
+  ],
   "price-check-seller-hover.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -527,6 +555,12 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
+  ],
+  "price-check-special-items.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/special-items/"
   ],
   "price-check-steady.spec.ts": [
    "renderer/src/parser/",
@@ -717,6 +751,8 @@
    "renderer/src/web/woke/trade-searches/"
   ],
   "poe2-search-instill.spec.ts": [
+   "renderer/src/web/woke/search/LookupDetail.vue",
+   "renderer/src/web/woke/search/lookups/anoint-list.ts",
    "renderer/src/web/woke/search/poe2/instill.ts",
    "renderer/src/assets/data/poe2/passive-tree.ts"
   ],
@@ -846,6 +882,12 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/pins/"
   ],
+  "unique-premiums.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "valdo-map.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -902,6 +944,10 @@
   "poe2-map-mods-presets.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
+  ],
+  "flips-sell-for.spec.ts": [
+   "renderer/src/web/woke/scarab-flip/",
+   "testing/fixtures/ninja-exchange/"
   ]
  }
 }

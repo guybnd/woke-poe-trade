@@ -1,0 +1,22 @@
+Item Class: Misc Map Items
+Rarity: Normal
+Chronicle of Atzoatl
+--------
+Area Level: 83
+--------
+Item Level: 83
+--------
+Open Rooms:
+Locus of Corruption (Tier 3)
+Apex of Atzoatl
+Doryani's Institute (Tier 3)
+Hall of Offerings (Tier 2)
+Breach Containment Chamber (Tier 2)
+Royal Forge (Tier 2)
+Surveyor's Study (Tier 1)
+Banquet Hall
+Obstructed Rooms:
+Wealth of the Vaal (Tier 3)
+Tombs
+--------
+Take this item to Alva Valai in Highgate to access the Temple of Atzoatl.

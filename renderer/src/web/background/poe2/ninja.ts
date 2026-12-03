@@ -46,7 +46,8 @@ interface ItemReply {
 
 // vol: what poe.ninja saw traded, in divines (volumePrimaryValue), exchange rows
 // only: under a little the price is thin straight away (Guy's pick P3 A).
-export interface Row { name: string, variant?: string, chaos: number, vol?: number }
+// list: how many are listed, unique rows only (the Market map's uniques map).
+export interface Row { name: string, variant?: string, chaos: number, vol?: number, list?: number }
 interface Category { type: string, rows: Row[] }
 
 const toChaos = (divines: number, chaosPerDivine: number) => Number((divines * chaosPerDivine).toPrecision(6))
@@ -105,7 +106,8 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
     const key = `${name}\n${variant ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
-    rows.push(variant ? { name, variant, chaos: toChaos(line.primaryValue, chaosPerDivine) } : { name, chaos: toChaos(line.primaryValue, chaosPerDivine) })
+    const list = typeof line.listingCount === 'number' && line.listingCount >= 0 ? { list: line.listingCount } : {}
+    rows.push(variant ? { name, variant, chaos: toChaos(line.primaryValue, chaosPerDivine), ...list } : { name, chaos: toChaos(line.primaryValue, chaosPerDivine), ...list })
   }
   return rows.length ? rows : null
 }
@@ -113,12 +115,13 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
 // A category as PoE 1's dense block: {"type":"Runes","lines":[{"name":..,"chaos":..,"graph":[..]}]}.
 // Key order matters: lookups search for `{"name":..,"variant":..,"chaos":`.
 export function denseBlock (type: string, rows: Row[], graph: (row: Row) => Array<number | null> = () => []): string {
-  // vol goes last: lookups read a row from its name to its first "}".
+  // vol and list go last: lookups read a row from its name to its first "}".
   const lines = rows.map(r => JSON.stringify({
     ...(r.variant ? { name: r.name, variant: r.variant } : { name: r.name }),
     chaos: r.chaos,
     graph: graph(r),
-    ...(r.vol != null ? { vol: r.vol } : {})
+    ...(r.vol != null ? { vol: r.vol } : {}),
+    ...(r.list != null ? { list: r.list } : {})
   }))
   return `{"type":"${type}","lines":[${lines.join(',')}]}`
 }

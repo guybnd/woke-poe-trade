@@ -24,10 +24,23 @@ export interface LookupRow {
   note?: string
 }
 
-// A row of a table. A cell can carry a small second line.
+// A row of a table. A cell can carry a small second line, or a dim list of
+// items, each named short with its item tooltip ("Clear" for Clear Oil): the
+// tooltip gives that item's own price.
 export interface LookupTableRow {
-  cells: Array<string | { text: string, sub?: string }>
+  cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[] }>
   chaos?: number | null
+}
+
+export interface LookupCellItem {
+  name: string
+  label: string
+}
+
+// A sort switch under a list: each choice searches the query that sorts
+// that way ("anoint life by name").
+export interface LookupSort {
+  options: Array<{ label: string, search: string, active?: boolean }>
 }
 
 export interface LookupSection {
@@ -36,6 +49,7 @@ export interface LookupSection {
   text?: string[]
   // Columns of plain cells; the price, when given, goes in at `priceAt`.
   table?: { head: string[], priceAt?: number, rows: LookupTableRow[] }
+  sort?: LookupSort
 }
 
 // What a card's button does. Enter does the first one.

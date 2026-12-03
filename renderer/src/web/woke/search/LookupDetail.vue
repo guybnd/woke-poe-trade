@@ -25,11 +25,16 @@
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
               <template v-else-if="typeof cell === 'string'">{{ cell }}</template>
-              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span></template>
+              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><template v-for="(it, n) in cell.items" :key="n"><template v-if="n"> · </template><span v-item-tip="{ name: it.name }">{{ it.label }}</span></template></span></template>
             </td>
           </tr>
         </tbody>
       </table>
+      <!-- The list's order under it ("Sort: Cost · Name"), each choice the
+           shared sort heading; a choice re-runs the search that sorts that way. -->
+      <div v-if="section.sort" :class="$style.sort">Sort:
+        <template v-for="(o, n) in section.sort.options" :key="o.label"><template v-if="n"> · </template><WSortHead :label="o.label" :active="!!o.active" :desc="false" @sort="o.active || $emit('act', { label: `Sort by ${o.label.toLowerCase()}`, search: o.search })" /></template>
+      </div>
     </div>
     <!-- An item card: the same buttons as an item row. -->
     <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="canPrice(card)" :market="false" :db-name="card.item.dbName"
@@ -44,6 +49,7 @@
 
 <script setup lang="ts">
 import { WButton, WIcon, WPrice, itemRefFromName, vItemTip } from '../ui'
+import WSortHead from '../ui/WSortHead.vue'
 import { itemArt } from '../ui/game-icons'
 import ItemActions from './ItemActions.vue'
 import { isImageIcon } from './lookups/types'
@@ -88,5 +94,7 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table .first { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sub { display: block; font-size: var(--w-fs-sm); }
+.parts { font-size: var(--w-fs-sm); }
+.sort { margin-top: var(--w-s2); font-family: var(--w-caps-face); font-size: var(--w-fs-caps); color: var(--w-gold); }
 .acts { display: flex; flex-wrap: wrap; gap: var(--w-s1); margin-top: var(--w-s3); }
 </style>

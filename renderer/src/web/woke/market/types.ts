@@ -1,5 +1,6 @@
 import type { HeldPrice } from '../shared/price-trust'
 import { isPoe2Data } from '@/assets/data'
+import { THIN_GAPS, thinText } from '../shared/thin-market'
 // poe.ninja category slugs (as used by APT's dense overview) mapped to the
 // overview "type" names, which are also the Type column of poe.ninja's
 // per-league data dumps.
@@ -129,6 +130,9 @@ export interface PriceItem {
   // available sign of a thin, easily price-fixed market. Missing on
   // snapshots saved before it was recorded.
   gaps?: number
+  // PoE 2: what poe.ninja saw traded, in divines (exchange rows only). Its
+  // thin-market sign there (shared/thin-market.ts).
+  vol?: number
   // poe.ninja's price looks fake (shared/price-trust.ts): `chaos` is still
   // poe.ninja's; the price index counts held.chaos instead (none when null).
   held?: HeldPrice
@@ -137,15 +141,16 @@ export interface PriceItem {
   day1?: boolean
 }
 
-// Thin market: poe.ninja had no price on 3+ of the last 7 days.
-export const THIN_GAPS = 3
+// Thin market: poe.ninja had no price on 3+ of the last 7 days. The rule the
+// price check and the Market share lives in shared/thin-market.ts.
+export { THIN_GAPS } from '../shared/thin-market'
 
 export function isThin (item: { gaps?: number }): boolean {
   return (item.gaps ?? 0) >= THIN_GAPS
 }
 
 export function thinTitle (item: { gaps?: number }): string {
-  return `Thin market: poe.ninja recorded no price on about ${item.gaps ?? 0} of every 7 days, so this price is easy to fake.`
+  return thinText({ gaps: item.gaps ?? 0 })
 }
 
 // poe.ninja only prices corrupted items for gems: a variant like "21/20c".

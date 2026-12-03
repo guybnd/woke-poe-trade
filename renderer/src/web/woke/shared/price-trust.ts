@@ -2,7 +2,7 @@
 // the price check and every window that shows a poe.ninja price share.
 // Pure: no Vue or IO, and small, so windows loaded at startup can use it.
 import { graphGaps, pricedOnlyToday } from '../market/parse'
-import { THIN_GAPS } from '../market/types'
+import { thinMark, THIN_VOLUME_DIV } from './thin-market'
 import { isPoe2Data } from '@/assets/data'
 
 export type Category = 'currency' | 'fragments' | 'cards' | 'gear' | 'other'
@@ -131,7 +131,7 @@ export interface TrustInput {
 }
 
 /** PoE 2: an exchange row traded under this many divines is thin straight away (Guy's pick P3 A, 2026-12-01). */
-export const THIN_VOLUME_DIV = 0.05
+export { THIN_VOLUME_DIV }
 
 /** Why poe.ninja's price may be wrong, or null when nothing points that way. */
 export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
@@ -139,7 +139,10 @@ export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
   // PoE 2's poe.ninja prices come with no 7-day line (background/poe2-ninja.ts),
   // so every one read as thin ("no price on 7 of the last 7 days"): only its
   // traded volume says a market is thin there.
-  if (isPoe2Data()) return p.vol != null && p.vol < THIN_VOLUME_DIV ? { kind: 'thin', gaps: 0, vol: p.vol } : null
+  if (isPoe2Data()) {
+    const t = thinMark({ vol: p.vol }, true)
+    return t ? { kind: 'thin', ...t } : null
+  }
   const history = p.history?.some(v => typeof v === 'number' && v > 0) ? p.history : undefined
   // Gear trades on so few days that a one-day price there is usually real (valuation.ts).
   if (p.category !== 'gear' && p.chaos >= ONE_DAY_MIN && pricedOnlyToday(p.graph, p.days)) {
@@ -152,8 +155,8 @@ export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
   if (step === 'confirmed') return null
   // Gear's lines are mostly gaps even when its price is real: no thin mark there.
   if (p.category === 'gear') return null
-  const gaps = graphGaps(p.graph, p.days)
-  if (gaps >= THIN_GAPS) return { kind: 'thin', gaps }
+  const t = thinMark({ gaps: graphGaps(p.graph, p.days) }, false)
+  if (t) return { kind: 'thin', ...t }
   return null
 }
 

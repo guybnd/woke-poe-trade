@@ -76,7 +76,7 @@ export const CLASS_ITEMS: CorpusItem[] = [
     ['Item Class: Jewels', 'Rarity: Rare', 'Dire Glimmer', 'Cobalt Jewel'], ['Item Level: 80'], ['{ Prefix Modifier "Sapphire" (Tier: 1) — Life }', '7% increased maximum Life'], ['Place into an allocated Jewel Socket on the Passive Skill Tree.']),
   item('abyss jewel', { itemClass: 'Abyss Jewels', baseType: 'Murderous Eye Jewel', rarity: 'Rare', itemLevel: 84 },
     ['Item Class: Abyss Jewels', 'Rarity: Rare', 'Dire Eye', 'Murderous Eye Jewel'], reqs(40), ['Item Level: 84'], ['{ Prefix Modifier "Hale" (Tier: 1) — Life }', '+40 to maximum Life']),
-  item('cluster jewel', { itemClass: 'Jewels', baseType: 'Large Cluster Jewel', rarity: 'Rare', enchantmentPassiveNum: 8, enchantPassiveNodes: ['12% increased Fire Damage'], anyEnchantment: true },
+  item('cluster jewel', { itemClass: 'Jewels', baseType: 'Large Cluster Jewel', rarity: 'Rare', enchantmentPassiveNum: 8, enchantPassiveNodes: ['Fire Damage'], anyEnchantment: true },
     ['Item Class: Jewels', 'Rarity: Rare', 'Rune Spark', 'Large Cluster Jewel'], ['Item Level: 84'],
     ['Adds 8 Passive Skills (enchant)', '2 Added Passive Skills are Jewel Sockets (enchant)', 'Added Small Passive Skills grant: 12% increased Fire Damage (enchant)'],
     ['{ Prefix Modifier "Blazing" (Tier: 1) }', 'Added Small Passive Skills also grant: +5 to Strength']),

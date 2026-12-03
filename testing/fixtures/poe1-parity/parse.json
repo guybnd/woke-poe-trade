@@ -477,6 +477,215 @@
    }
   ]
  },
+ "items/chronicle-atzoatl.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Chronicle of Atzoatl",
+   "refName": "Chronicle of Atzoatl",
+   "tradeTag": null
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": 83,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Has Room: Locus of Corruption (Tier 3)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_corruption_room_3"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Apex of Atzoatl",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_apex"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Doryani's Institute (Tier 3)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_gem_room_3"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Hall of Offerings (Tier 2)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_sacrifice_room_2"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Breach Containment Chamber (Tier 2)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_breach_room_2"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Omnitect Forge (Tier 2)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_boss_fire_2"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Surveyor's Study (Tier 1)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_cartography_room_1"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Banquet Hall",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_banquet_hall"
+     ]
+    },
+    "values": [
+     1
+    ]
+   },
+   {
+    "ref": "Has Room: Wealth of the Vaal (Tier 3)",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_currency_vault_3"
+     ]
+    },
+    "values": [
+     2
+    ]
+   },
+   {
+    "ref": "Has Room: Tombs",
+    "type": "pseudo",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_temple_tombs"
+     ]
+    },
+    "values": [
+     2
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_temple_corruption_room_3",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_apex",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_gem_room_3",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_breach_room_2",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_temple_cartography_room_1",
+         "value": {
+          "option": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "ilvl": {
+         "min": 83
+        }
+       }
+      }
+     },
+     "type": "Chronicle of Atzoatl"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/currency-chaos.txt": {
   "item": {
    "namespace": "ITEM",
@@ -8409,6 +8618,141 @@
    }
   ]
  },
+ "items/ultimatum-cards.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Inscribed Ultimatum",
+   "refName": "Inscribed Ultimatum",
+   "tradeTag": null
+  },
+  "category": "Currency",
+  "rarity": null,
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Inscribed Ultimatum"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/ultimatum-currency.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Inscribed Ultimatum",
+   "refName": "Inscribed Ultimatum",
+   "tradeTag": null
+  },
+  "category": "Currency",
+  "rarity": null,
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Inscribed Ultimatum"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/ultimatum-unique.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Inscribed Ultimatum",
+   "refName": "Inscribed Ultimatum",
+   "tradeTag": null
+  },
+  "category": "Currency",
+  "rarity": null,
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Inscribed Ultimatum"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/unique-baleful-dominion.txt": {
   "item": {
    "namespace": "UNIQUE",
@@ -9073,6 +9417,203 @@
      },
      "name": "Bubonic Trail",
      "type": "Murder Boots"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-carcass-jack-6l.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Carcass Jack",
+   "refName": "Carcass Jack",
+   "tradeTag": null
+  },
+  "category": "Body Armour",
+  "rarity": "Unique",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Evasion and Energy Shield",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1999113824"
+     ],
+     "fractured": [
+      "fractured.stat_1999113824"
+     ],
+     "crafted": [
+      "crafted.stat_1999113824"
+     ]
+    },
+    "values": [
+     140
+    ]
+   },
+   {
+    "ref": "+# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     62
+    ]
+   },
+   {
+    "ref": "+#% to all Elemental Resistances",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2901986750"
+     ],
+     "implicit": [
+      "implicit.stat_2901986750"
+     ],
+     "fractured": [
+      "fractured.stat_2901986750"
+     ],
+     "crafted": [
+      "crafted.stat_2901986750"
+     ]
+    },
+    "values": [
+     11
+    ]
+   },
+   {
+    "ref": "#% increased Area Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4251717817"
+     ],
+     "implicit": [
+      "implicit.stat_4251717817"
+     ],
+     "fractured": [
+      "fractured.stat_4251717817"
+     ],
+     "crafted": [
+      "crafted.stat_4251717817"
+     ]
+    },
+    "values": [
+     45
+    ]
+   },
+   {
+    "ref": "Extra gore",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3403461239"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_1999113824",
+         "value": {
+          "min": 137
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3299347043",
+         "value": {
+          "min": 60
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2901986750",
+         "value": {
+          "min": 10
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_4251717817",
+         "value": {
+          "min": 44
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3403461239",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      },
+      "socket_filters": {
+       "filters": {
+        "links": {
+         "min": 6
+        }
+       }
+      },
+      "armour_filters": {
+       "filters": {
+        "ev": {
+         "min": 1021
+        },
+        "es": {
+         "min": 208
+        },
+        "base_defence_percentile": {
+         "min": 0
+        }
+       }
+      }
+     },
+     "name": "Carcass Jack",
+     "type": "Varnished Coat"
     },
     "sort": {
      "price": "asc"

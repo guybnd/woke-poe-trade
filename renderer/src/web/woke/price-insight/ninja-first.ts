@@ -67,6 +67,25 @@ export function fixedPriceItem (item: FixedItem): boolean {
   return item.itemLevel == null || info.refName.endsWith('Wombgift') || isCorpse(info.refName)
 }
 
+/**
+ * The kinds of item the instant poe.ninja card is for, when poe.ninja has its
+ * row: exchange items, the fixed items above, and gems (with their corruption
+ * targets, WOKEPOET-916; PoE 2's are its lineage supports, its uncut gems being currency).
+ */
+export function instantCardKind (item: FixedItem & { category?: string, gemLevel?: number }, ninjaVariant?: string): boolean {
+  return !!item.info.tradeTag || fixedPriceItem(item) || (item.category === 'Gem' && gemRowIsOwn(item.gemLevel, ninjaVariant))
+}
+
+/**
+ * poe.ninja's row is the gem's own level: "20/20" for a 20/20, "3" for a level 3
+ * Enlighten. A gem under 20 (a 15/20, a 5/20 Awakened Multistrike) is looked up
+ * as its level 1 row ("1/20"), whose price isn't the gem's: it gets the window.
+ */
+export function gemRowIsOwn (gemLevel: number | undefined, ninjaVariant: string | undefined): boolean {
+  const m = /^(\d+)/.exec(ninjaVariant ?? '')
+  return m != null && Number(m[1]) === (gemLevel ?? 1)
+}
+
 /** An unidentified unique jewel the price check has a unique for (picked or guessed, WOKEPOET-481). */
 export function isUnidUniqueJewel (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown, category?: string }): boolean {
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null &&

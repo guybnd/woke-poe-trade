@@ -1,0 +1,16 @@
+Item Class: Misc Map Items
+Rarity: Currency
+Inscribed Ultimatum
+--------
+Challenge: Defeat waves of enemies
+Area Level: 83
+Requires Sacrifice: Gemcutter's Prism x5
+Reward: Doubles sacrificed Currency
+--------
+Choking Miasma II
+Stormcaller Runes
+Razor Dance II
+Reduced Recovery
+Escalating Monster Speed
+--------
+Can be used in a personal map device to open portals to the Trialmaster's Domain and attempt his challenge. Portals will close once the challenge begins. While viewing your Atlas, Right-click this item to pinpoint its location.
