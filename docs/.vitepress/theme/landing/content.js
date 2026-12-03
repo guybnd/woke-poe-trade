@@ -100,7 +100,7 @@ export const HIGHLIGHTS = [
 // The hero's rotating demo: one scene per answer, each a clip (or a still for
 // visitors who turned motion off) with the item it is about in the picture.
 export const HERO = {
-  tagline: 'The answer, right when you need it',
+  tagline: 'No more second monitor',
   scenes: [
     { label: 'Price check', clip: 'clip-price-check', shot: 'clip-price-check', say: 'Every listing, stat by stat.' },
     { label: 'Alt+F', clip: 'clip-filter', shot: 'clip-filter', say: 'Its rule, and every unique it can be.' },
