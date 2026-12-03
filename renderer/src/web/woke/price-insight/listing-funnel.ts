@@ -57,7 +57,7 @@ const LABEL: Record<FunnelKey, string> = {
   stale: DROP_LABEL.stale,
   mine: DROP_LABEL.mine,
   currency: DROP_LABEL.currency,
-  narrowed: 'hidden by the price check\'s own filters (tighter ranges, mods your build skips)'
+  narrowed: 'hidden by the price check\'s own filters (tighter ranges, mods your build skips, Keep only)'
 }
 
 /**
