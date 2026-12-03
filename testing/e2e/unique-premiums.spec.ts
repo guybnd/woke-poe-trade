@@ -37,12 +37,15 @@ const readsFile = (userData: string) => path.join(userData, 'woke-docs', 'unique
 async function oneLine (line: ReturnType<Page['locator']>) {
   return line.evaluate((row) => {
     const shown = [...row.querySelectorAll<HTMLElement>('button')].filter(b => getComputedStyle(b).visibility !== 'hidden')
-    const tops = new Set(shown.map(b => Math.round(b.getBoundingClientRect().top)))
-    const chipH = Math.max(...shown.map(b => b.getBoundingClientRect().height))
+    // Chips of different heights sit centred on the line: count lines by centre, 3 px apart.
+    const mids = shown.map(b => { const r = b.getBoundingClientRect(); return r.top + r.height / 2 }).sort((a, b) => a - b)
+    const tops = new Set<number>()
+    let last = -Infinity
+    for (const m of mids) { if (m - last > 3) tops.add(m); last = m }
+    const chipH = Math.max(...shown.map(b => b.getBoundingClientRect().height), row.querySelector('span')!.getBoundingClientRect().height)
     return { lines: tops.size, rowH: row.getBoundingClientRect().height, chipH, overflow: row.scrollWidth > row.clientWidth + 1, shown: shown.map(b => b.dataset.premium ?? 'more') }
   })
 }
-const ORANGE = 'rgb(245, 160, 74)'
 
 test('PoE 1: a 6-link Carcass Jack shows the 6-link, 5-link and Foulborn prices, 6-link lit; a chip searches its version', async ({ overlay, fakeApp }) => {
   fs.rmSync(readsFile(fakeApp.opts.userData), { force: true })
@@ -60,7 +63,14 @@ test('PoE 1: a 6-link Carcass Jack shows the 6-link, 5-link and Foulborn prices,
   await expect(line.locator('[data-premium="foulborn"]')).toHaveText('Foulborn 4.3–15 ×2.2–7.5')
   await expect(line.locator('[data-premium="6L"] [data-premium-price] img[alt="c"]')).toHaveCount(1)
   await expect(line.locator('[data-premium="foulborn"] [data-premium-price] img[alt="c"]')).toHaveCount(2)
-  expect(await line.locator('[data-premium="6L"] [data-premium-price]').evaluate(el => getComputedStyle(el).color)).not.toBe(ORANGE)
+  expect(await line.locator('[data-premium="6L"] [data-premium-price]').evaluate(el => {
+    const probe = document.createElement('span')
+    probe.style.color = 'var(--w-gold)'
+    document.body.append(probe)
+    const gold = getComputedStyle(probe).color
+    probe.remove()
+    return getComputedStyle(el).color === gold && gold !== 'rgb(245, 160, 74)'
+  })).toBe(true)
   await expect(line.locator('[data-applies]')).toHaveCount(1)
   await expect(line.locator('[data-premium="6L"]')).toHaveAttribute('data-applies', 'true')
   // The hover says where each number comes from.
@@ -109,9 +119,9 @@ for (const scale of [100, 130]) {
     // The lit chip (this copy is a 6-link) comes first.
     expect(shut.shown[0]).toBe('6L')
     const more = line.locator('[data-premium-more]')
-    if (shut.shown.length < 4) {
+    if (shut.shown.includes('more')) {
       // Some chips folded: +N counts them, and a click shows every chip; Less folds them again.
-      await expect(more).toHaveText(`+${4 - shut.shown.length}`)
+      await expect(more).toHaveText(`+${3 - (shut.shown.length - 1)}`)
       await overlay.snap(`unique premiums one line ${scale}`)
       await more.click()
       await expect(line).toHaveAttribute('data-open', 'true')

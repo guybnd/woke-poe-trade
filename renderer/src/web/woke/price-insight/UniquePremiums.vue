@@ -73,6 +73,9 @@ function toggle (p: Premium) {
     active.value = p.key
   }
   emit('search')
+  // The lit chip moves first; a keyed move drops keyboard focus, so put it back.
+  const el = document.activeElement as HTMLElement | null
+  if (el?.dataset.premium === p.key) void nextTick(() => chips.value.find(c => c.dataset.premium === p.key)?.focus())
 }
 
 onMounted(() => { loadUniqueReads().catch(() => {}) })
@@ -135,9 +138,11 @@ function measure () {
   const r = row.value
   if (!r || open.value) return
   const room = r.clientWidth
-  const byKey = new Map(chips.value.map(el => [el.dataset.premium, el.offsetWidth]))
+  // Natural widths: a chip squeezed by flex-shrink (scrollWidth is its content) plus its border.
+  const natural = (el: HTMLElement) => el.scrollWidth + el.offsetWidth - el.clientWidth
+  const byKey = new Map(chips.value.map(el => [el.dataset.premium, natural(el)]))
   const widths = ordered.value.map(p => byKey.get(p.key) ?? 0)
-  const headW = head.value ? head.value.offsetWidth + 2 + GAP : 0
+  const headW = head.value ? natural(head.value) + 2 + GAP : 0
   const all = widths.reduce((a, w) => a + w + GAP, headW) - GAP
   if (all <= room) { fit.value = widths.length; return }
   // Room for the +N chip, sized for the widest count it can show.
@@ -252,6 +257,8 @@ watch(() => {
   pointer-events: none;
 }
 .more { color: var(--w-dim); flex: none; }
+/* Too narrow even for the lit chip: the head and that chip give way (ellipsis) so +N stays in reach. */
+.shut .head, .shut .chip:not(.more) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The version this copy is, or the one a click searched. */
 .on {
   border-color: var(--w-gold);
