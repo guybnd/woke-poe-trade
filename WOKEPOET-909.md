@@ -1,0 +1,21 @@
+---
+id: WOKEPOET-909
+title: 'Backlog: official GGG Currency Exchange rates'
+status: Todo
+priority: Low
+effort: L
+assignee: unassigned
+tags:
+  - backlog
+  - divinetoll
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-03T02:13:43.703Z'
+    comment: Created ticket.
+---
+Use the official GGG Currency Exchange rates. Deferred. Guy: "ticket it eventually; if large userbase we invest in a server".
+
+Pick page: https://claude.ai/artifact/BsdC4veAHmsXuBwMgNu8yR (card 9, Deferred)
