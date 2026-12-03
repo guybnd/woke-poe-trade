@@ -18,6 +18,9 @@
 // Tailwind's `truncate` do) and no title of its own shows its whole text the
 // same way, so a cut name or mod can always be read.
 //
+// An SVG shape's <title> child (a chart's patch mark, its last-league line, a
+// point) shows in the same card, not the browser's grey box.
+//
 // Opt out with `data-native-title` on the element or a parent. The e2e harness
 // turns it off (window.__wokeNativeTitles) so getByTitle finds hovered elements.
 import { watch } from 'vue'
@@ -27,6 +30,7 @@ import { hotkeyParts } from './key-label'
 import { tipZoom } from './popup-zoom'
 
 const COLD_MS = 450
+const SVG_NS = 'http://www.w3.org/2000/svg'
 // Moving from one title straight to the next shows it at once, like the system tooltip.
 const WARM_MS = 600
 
@@ -63,7 +67,7 @@ export function installTitleTips (doc: Document = document): () => void {
   const win = doc.defaultView
   if (!win || (win as unknown as { __wokeNativeTitles?: boolean }).__wokeNativeTitles) return () => {}
   let card: HTMLElement | null = null
-  let held: HTMLElement | null = null
+  let held: Element | null = null
   // The title taken off `held`; null once Vue cleared it, so it isn't put back.
   let text: string | null = null
   let at = { x: 0, y: 0 }
@@ -73,6 +77,10 @@ export function installTitleTips (doc: Document = document): () => void {
   let muted = false
   // `held` is cut-off text with no title: nothing to take off or put back.
   let cut = false
+  // `held` is an SVG shape titled by a <title> child (a chart's patch mark, a
+  // line): its text nodes are emptied while held, so the browser has nothing to
+  // draw. The nodes themselves stay, so Vue can still patch them.
+  let svgTitle: Array<[Text, string]> | null = null
 
   const observer = new MutationObserver(() => {
     if (!held) return
@@ -83,7 +91,7 @@ export function installTitleTips (doc: Document = document): () => void {
     else if (card) show()
   })
 
-  function take (el: HTMLElement) {
+  function take (el: Element) {
     el.removeAttribute('title')
     observer.takeRecords()
   }
@@ -128,18 +136,30 @@ export function installTitleTips (doc: Document = document): () => void {
     hide()
     if (!held) return
     observer.disconnect()
-    if (!cut && text != null && !held.hasAttribute('title')) held.setAttribute('title', text)
+    if (svgTitle) {
+      // Put back each one Vue didn't give new text meanwhile.
+      for (const [node, was] of svgTitle) if (node.data === '') node.data = was
+    } else if (!cut && text != null && !held.hasAttribute('title')) held.setAttribute('title', text)
+    svgTitle = null
     cut = false
     held = null
     text = null
     muted = false
   }
 
+  // An SVG element's own <title> child, which the browser shows as its tooltip.
+  function svgTitleOf (node: Element): Element | null {
+    if (node.namespaceURI !== SVG_NS) return null
+    for (const c of node.children) if (c.localName === 'title' && c.namespaceURI === SVG_NS) return c
+    return null
+  }
+
   // The element whose title the browser would show for this target.
-  function titled (target: EventTarget | null): HTMLElement | null {
+  function titled (target: EventTarget | null): Element | null {
     let node = target instanceof Element ? target : null
     while (node && node !== doc.documentElement) {
       if (node.hasAttribute('data-native-title')) return null
+      if (svgTitleOf(node)?.textContent?.trim()) return node
       const t = node.getAttribute('title')
       if (t?.trim()) return node instanceof HTMLElement && !(node instanceof HTMLIFrameElement) ? node : null
       // title="" (WInfo) silences any title further up, as in the browser.
@@ -183,6 +203,11 @@ export function installTitleTips (doc: Document = document): () => void {
       if (short) {
         cut = true
         text = short.textContent!.replace(/\s+/g, ' ')
+      } else if (svgTitleOf(held)) {
+        const t = svgTitleOf(held)!
+        text = t.textContent
+        svgTitle = [...t.childNodes].filter((n): n is Text => n.nodeType === 3).map(n => [n, n.data])
+        for (const [node] of svgTitle) node.data = ''
       } else {
         text = held.getAttribute('title')
         take(held)
