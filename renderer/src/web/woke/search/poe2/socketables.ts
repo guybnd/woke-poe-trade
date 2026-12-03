@@ -3,7 +3,7 @@
 // provider of registry.ts; each socketable's own card is the item answers'
 // (cards.ts), and "dexterity" alone already lists the ones that give it.
 //
-//   "runes", "soul cores", "idols", "socketables": that kind, dearest first.
+//   "runes", "soul cores", "idols", "socketables": that kind, priciest first.
 //   "boots runes", "runes for boots": what each gives in boots.
 //   "boots life", "helmet mana": the ones with that in boots, what it gives.
 import { shallowRef } from 'vue'
@@ -135,7 +135,7 @@ function kindCard (kind: SocketKind | 'all', list: readonly Socketable[], ctx: L
     id: `poe2:socketables:${kind}`,
     group: SOCKET_GROUP,
     name: label,
-    sub: `${mine.length} · dearest first`,
+    sub: `${mine.length} · priciest first`,
     icon: iconOf(mine),
     sections: [
       { text: ['Type a slot with it ("boots runes") for what each gives there, or a slot and a stat ("boots life").'] },
@@ -162,7 +162,7 @@ function slotCard (slot: typeof SLOTS[number], kind: SocketKind | 'all' | null, 
     id: `poe2:socketables:${slot.label}:${kind ?? ''}:${rest.join(' ')}`,
     group: SOCKET_GROUP,
     name,
-    sub: `${hits.length} · dearest first`,
+    sub: `${hits.length} · priciest first`,
     icon: iconOf(shown.map(h => h.s)),
     sections: [
       { rows: shown.map(h => row(h.s, ctx)) },

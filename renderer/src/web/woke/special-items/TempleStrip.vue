@@ -8,7 +8,7 @@
     <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine
       title="Ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more. Untick to clear them.">
       <input type="checkbox" :class="$style.tick" :checked="myState === 'on'" :indeterminate="myState === 'mixed'" data-temple-mine-tick @change="tickMine">
-      <span :class="$style.name"><b>My temple</b> <span class="w-faint">ticks Tier 3 rooms, the Apex and dear rooms ({{ importantCount }})</span></span>
+      <span :class="$style.name"><b>My temple</b> <span class="w-faint">ticks Tier 3 rooms, the Apex and pricey rooms ({{ importantCount }})</span></span>
     </label>
     <div v-for="r in rooms" :key="r.ref" :class="[$style.room, r.filter && r.filter.disabled && $style.off]" :data-temple-room="r.name">
       <input v-if="r.filter" type="checkbox" :class="$style.tick" :checked="!r.filter.disabled" data-temple-tick
@@ -88,7 +88,7 @@ const summary = computed(() => ticked.value === 0
 const myState = computed(() => myTempleState(rooms.value))
 const importantCount = computed(() => rooms.value.filter(r => r.important && r.filter).length)
 // On, My temple keeps every important room ticked as the set grows (poe.ninja's prices
-// load and list a dear lower room); a room unticked by hand turns it off.
+// load and list a pricey lower room); a room unticked by hand turns it off.
 const mineOn = ref(false)
 function tickMine () {
   mineOn.value = toggleMyTemple(rooms.value) === 'on'

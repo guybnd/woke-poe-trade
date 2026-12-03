@@ -17,7 +17,7 @@ describe('currencyConversions', () => {
     expect(c.rows.map(r => [r.amount, r.chaos, r.div])).toEqual([[1, 90, null], [2, 180, null], [5, 450, null], [10, 900, null]])
     expect(c.perDivine).toBeNull()
   })
-  it('uses bigger amounts for cheap currency and small ones for dear', () => {
+  it('uses bigger amounts for cheap currency and small ones for pricey', () => {
     expect(currencyConversions('Orb of Alchemy', 0.25, 90)!.rows.map(r => r.amount)).toEqual([10, 100, 1000])
     expect(currencyConversions('Orb of Annulment', 4, 90)!.rows.map(r => r.amount)).toEqual([1, 10, 100])
     expect(currencyConversions('Mirror of Kalandra', 9000, 90)!.rows.map(r => r.amount)).toEqual([1, 2, 5, 10])

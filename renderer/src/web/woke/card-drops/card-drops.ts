@@ -133,7 +133,7 @@ export function mapsMatching (data: CardDropData, query: string): string[] {
   return out.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(([n]) => n)
 }
 
-// The map's own tooltip: its tier and the cards in it, dearest first.
+// The map's own tooltip: its tier and the cards in it, priciest first.
 export function mapTip (data: CardDropData, map: string, price: (card: string) => number | null, fmt: (chaos: number) => string): LookupTip {
   const cards = cardsInMap(data, map)
     .map(name => ({ name, chaos: price(name) }))

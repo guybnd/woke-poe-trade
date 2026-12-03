@@ -468,7 +468,7 @@ function uniqueByRef (ref: string): BaseType | undefined {
   }
   return uniqueRefs.get(ref)
 }
-// The group: priced uniques first (the closest match, then dearest), then the
+// The group: priced uniques first (the closest match, then priciest), then the
 // ones poe.ninja has no price for. Ones already listed above stay out.
 function modSection (q: string, items: readonly PriceItem[], shown: ReadonlySet<string>): { label: string, entries: Entry[], capped?: boolean, note?: string } {
   const ms = modSearch.value
@@ -480,7 +480,7 @@ function modSection (q: string, items: readonly PriceItem[], shown: ReadonlySet<
     const h = byName.get(name)
     return h && { line: h.line, parts: ms.mod.litParts(h.line, read.words), kind: h.kind, pool: h.pool }
   }
-  // Closest match first, a jewel that only can roll it after, then dearest.
+  // Closest match first, a jewel that only can roll it after, then priciest.
   const rankOf = (name: string) => { const h = byName.get(name); return h ? h.rank + (h.pool ? 2 : 0) : 9 }
   const groups = namedUniquePrices(items, new Set(byName.keys()), { corrupted: corrupted.value, limit: Infinity })
     .sort((a, b) => rankOf(a.name) - rankOf(b.name) || b.high - a.high)
@@ -1286,7 +1286,7 @@ const conv = computed(() => {
   const each = e.group.variants[0]?.chaos
   return each == null ? null : currencyConversions(e.group.name, each, divine.value, exaltChaos.value)
 })
-// Every unique on a selected base, priced ones dearest first, then the rest by name.
+// Every unique on a selected base, priced ones priciest first, then the rest by name.
 // A base with no price, or one poe.ninja prices as a base type (Spine Bow).
 const baseUniques = computed(() => {
   const e = selected.value

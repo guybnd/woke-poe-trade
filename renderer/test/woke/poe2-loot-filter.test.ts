@@ -189,7 +189,7 @@ describe('PoE 2 rulers by price (pick B)', () => {
     expect(l.spans[0].a).toBe(0)
     expect(l.spans[3].b).toBe(100)
     for (let i = 1; i < 4; i++) expect(l.spans[i].a).toBeCloseTo(l.spans[i - 1].b)
-    // Dearer steps take more room on a log line than an even split would give the cheap one.
+    // Pricier steps take more room on a log line than an even split would give the cheap one.
     expect(l.spans.every(s => s.b > s.a)).toBe(true)
     expect(l.joins.length).toBe(1)
     expect(l.joins[0].chaos).toBeCloseTo(Math.sqrt(10))

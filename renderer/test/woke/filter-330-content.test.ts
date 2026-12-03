@@ -130,7 +130,7 @@ describe('the safety net on NeverSink 8.21', () => {
     const cheap: PriceLookup = () => ({ chaos: 0.6, thin: false })
     expect(stackNet(doc, cheap, 20)).toEqual({ 40: ['Breach Thread'] })
     // 1.5c: 20 Divine Vessels make the line.
-    const dearer: PriceLookup = () => ({ chaos: 1.5, thin: false })
-    expect(stackNet(doc, dearer, 20)).toEqual({ 20: ['Breach Thread', 'Divine Vessel'] })
+    const pricier: PriceLookup = () => ({ chaos: 1.5, thin: false })
+    expect(stackNet(doc, pricier, 20)).toEqual({ 20: ['Breach Thread', 'Divine Vessel'] })
   })
 })

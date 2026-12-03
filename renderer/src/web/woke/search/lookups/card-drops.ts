@@ -1,4 +1,4 @@
-// A map name lists the divination cards that drop there, dearest first: which
+// A map name lists the divination cards that drop there, priciest first: which
 // map to run for cards. From the Divcord data (card-drops/card-drops.ts).
 import { cardChanceIn, cardPageUrl, cardsInMap, mapLabel, mapTip, mapsMatching, oneInText, valuePerCardDrop, DIVCORD_URL } from '../../card-drops/card-drops'
 import type { CardDropData } from '../../card-drops/card-drops'

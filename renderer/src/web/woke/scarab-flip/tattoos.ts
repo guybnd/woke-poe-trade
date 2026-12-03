@@ -56,7 +56,7 @@ export interface TribeRow {
   tribe: TattooTribe
   // Average result after your sell discount.
   average: number
-  // Dearest first.
+  // Priciest first.
   tattoos: TribeTattoo[]
   // The cheapest one to put in; null when none trades.
   cheapest: TribeTattoo | null

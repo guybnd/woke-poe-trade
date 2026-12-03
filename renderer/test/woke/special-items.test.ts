@@ -127,7 +127,7 @@ describe('Chronicle of Atzoatl (PoE 1)', () => {
     expect(rooms.some(r => r.name.includes('Wealth'))).toBe(false)
   })
 
-  it('lists Tier 3 rooms, the Apex and dear lower rooms, dearest first', () => {
+  it('lists Tier 3 rooms, the Apex and pricey lower rooms, priciest first', () => {
     const rooms = openRooms(parseItem(fixture('items/chronicle-atzoatl.txt')))
     const shown = pricedRooms(rooms, n => NINJA[n] ?? null, PAGE)
     expect(shown.map(r => [r.name, r.chaos])).toEqual([

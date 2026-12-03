@@ -83,7 +83,7 @@ const priceOf = (name: string): number | null => {
   return p
 }
 
-// Worst on the left, as PoE 1's rulers run cheap to dear.
+// Worst on the left, as PoE 1's rulers run cheap to pricey.
 const ordered = computed(() => [...props.section.steps].reverse())
 const openKey = ref<string | null>(props.focusTier ? `${props.section.type}|${props.focusTier}` : null)
 const open = computed(() => props.section.steps.find(s => s.key === openKey.value) ?? null)

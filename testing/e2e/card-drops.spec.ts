@@ -47,7 +47,7 @@ test('a div card says which maps it drops in, and a map chip lists its cards', a
   await overlay.snap('card-drops-search')
 })
 
-test('a map name lists the cards that drop there, dearest first', async ({ overlay }) => {
+test('a map name lists the cards that drop there, priciest first', async ({ overlay }) => {
   const { panel, box } = await openSearch(overlay)
   // The drop data loads a moment after the palette opens: type again until it's in.
   const result = panel.getByText(/^Burial Chambers: \d+ cards$/)

@@ -23,7 +23,7 @@
          click for every section. A click price checks the row's item the way the
          item menu's Price button does; nothing searches before that. -->
     <!-- woke: each group folds to one line with its count and what matters (the
-         dearest row, or the set's total); as many open as fit on screen, the rest
+         priciest row, or the set's total); as many open as fit on screen, the rest
          folded (Guy's pick S1, 2026-11-25). A click opens or folds one. -->
     <template v-for="sec in sections" :key="sec.key">
       <button type="button" :class="[$style.hd, $style.fold]" :aria-expanded="isOpen(sec)" data-related-head @click="toggle(sec)">
@@ -165,7 +165,7 @@ function findPriceByQueryId (queryId: string) {
 }
 
 // woke: the rest of a bulk item's family (fossils, catalysts, essences of its
-// tier...), dearest first, from the item data and poe.ninja rows already loaded.
+// tier...), priciest first, from the item data and poe.ninja rows already loaded.
 // Members come from a scan of the item data, so each family is read once.
 // An item can be in more than one (Tainted Exalted Orb: tainted currency and exalts).
 const familyCache = new Map<string, Family[]>()
@@ -311,18 +311,18 @@ function getGemKinds (item: ParsedItem, variant: string | undefined) {
     const chaos = variant != null ? findPriceByQuery({ ns: 'GEM', name: info.refName, variant })?.chaos : undefined
     return sideRow(info, chaos != null ? autoCurrency(chaos) : undefined, info.refName === item.info.refName, `gem:${info.refName}`)
   }
-  const dearest = (a: SideRow, b: SideRow) => chaosOfPrice(b.price) - chaosOfPrice(a.price)
+  const priciest = (a: SideRow, b: SideRow) => chaosOfPrice(b.price) - chaosOfPrice(a.price)
   return [{
     key: 'gem-kinds',
     title: `${base}, transfigured`,
-    rows: [priced(baseInfo), ...kinds.map(priced).sort(dearest)],
+    rows: [priced(baseInfo), ...kinds.map(priced).sort(priciest)],
     note: `${variant ? `Priced as ${gemStateText(variant)}. ` : ''}The Divine Font in the Labyrinth turns one into another.`
   }]
 }
 
 // woke: a normal base lists the uniques an Orb of Chance can make of it:
 // those that drop at random on that base (a boss-only or league unique, or a
-// Heist replica, never comes from one), dearest first, each priced on this
+// Heist replica, never comes from one), priciest first, each priced on this
 // base. Chance works only on a normal item that isn't corrupted or mirrored.
 function getChanceTargets (item: ParsedItem, drops: TipPack['drops'], dropTiers: Record<string, number> | null) {
   if (item.rarity !== ItemRarity.Normal || item.isCorrupted || item.isMirrored) return []
@@ -405,7 +405,7 @@ function setSum (group: DropEntry): SumLine | undefined {
 }
 
 // woke: where the item drops: each drop group that lists it, with what opens it
-// (Nimis: the Devouring Fragment), then what else that boss drops, dearest
+// (Nimis: the Devouring Fragment), then what else that boss drops, priciest
 // first (Dawnbreaker: Forbidden Flame, Dawnstrider...). Recipe groups are
 // recipes, not drops. A group of only cards (The Doctor, The Nurse, The
 // Patient) goes when the cards that give the item are listed already.
@@ -420,7 +420,7 @@ function sourceTitle (query: string[]): string {
   return 'Drops from'
 }
 function getSources (item: ParsedItem, queryId: string, cardsShown: boolean, shown: Set<string>) {
-  const dearest = (a: SideRow, b: SideRow) => chaosOfPrice(b.price) - chaosOfPrice(a.price)
+  const priciest = (a: SideRow, b: SideRow) => chaosOfPrice(b.price) - chaosOfPrice(a.price)
   return ITEM_DROP
     .filter(g => !book().used.has(g) && realDrops(g).includes(queryId))
     .filter(g => !cardsShown || !g.query.every(id => id.startsWith('DIVINATION_CARD::')))
@@ -436,7 +436,7 @@ function getSources (item: ParsedItem, queryId: string, cardsShown: boolean, sho
         const info = findItemByQueryId(id)
         if (info && info.name !== item.info.name && !shown.has(info.name)) also.push(sideRow(info, findPriceByQueryId(id), false, `also:${id}`))
       }
-      also.sort(dearest)
+      also.sort(priciest)
       if (also.length) also[0] = { ...also[0], lead: 'Also drops' }
       return { key: `from:${i}`, title: sourceTitle(g.query), rows, also, sum: setSum(g) }
     })
@@ -446,7 +446,7 @@ function getSources (item: ParsedItem, queryId: string, cardsShown: boolean, sho
 
 // woke: a unique only one boss drops, when the drop groups don't list it
 // (Delve, Abyss, Harvest, Expedition bosses...): the boss and its other
-// uniques, dearest first. From boss-drops.ts, checked on poedb.
+// uniques, priciest first. From boss-drops.ts, checked on poedb.
 function getBossDrops (item: ParsedItem) {
   if (item.info.namespace !== 'UNIQUE') return []
   const own = item.info.refName

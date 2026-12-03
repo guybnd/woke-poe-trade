@@ -238,7 +238,7 @@ const raw = computed<CurrencyItem | null>(() => {
   return gemItemFor(all, props.name, props.gem, props.rule)
 })
 const wrongRarity = (i: CurrencyItem) => notItsRarity(i, props.facts?.rarity)
-// A row whose BaseTypes and conditions fit the item; the dearest first, as
+// A row whose BaseTypes and conditions fit the item; the priciest first, as
 // the rules go loudest first.
 function rowFor (all: CurrencyItem[]): CurrencyItem | undefined {
   const f = props.facts

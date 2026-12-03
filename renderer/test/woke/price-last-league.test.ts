@@ -171,7 +171,7 @@ describe('on the chart', () => {
     expect(sameDayExtend(undefined, series)).toEqual([])
   })
 
-  it('keeps this league most of the height when last league was far dearer', () => {
+  it('keeps this league most of the height when last league was far pricier', () => {
     // This league 100-120c; last league 2,000c: it runs along the top edge.
     const series = [{ ts: COVENS + DAY, chaos: 100 }, { ts: COVENS + 5 * DAY, chaos: 120 }]
     const ghost = [{ ts: COVENS + DAY, chaos: 2000 }, { ts: COVENS + 3 * DAY, chaos: 110 }, { ts: COVENS + 9 * DAY, chaos: 1 }]

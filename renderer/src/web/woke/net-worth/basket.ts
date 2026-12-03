@@ -1,6 +1,6 @@
 // Which side moved: the divine or chaos (WOKEPOET-905). Inflation is measured
 // against divines (inflation.ts), but a divine at more chaos can mean the
-// divine got dearer or chaos got cheaper. A fixed basket of everyday
+// divine got pricier or chaos got cheaper. A fixed basket of everyday
 // currencies, priced in chaos and in divines from the app's own saved price
 // snapshots (market-store.ts) over the same window, tells which: the side the
 // basket held still against is the one that kept its value. Pure: no Vue, no
@@ -12,7 +12,7 @@
 // sub-0.05c orbs (poe.ninja's rounding swings them by whole percents),
 // fragments and league items (prices follow one mechanic's drop rate), and
 // scarabs (not in the saved snapshots). Each counts the same (a geometric
-// mean), so no single dear orb carries the basket.
+// mean), so no single pricey orb carries the basket.
 export const BASKET: readonly string[] = [
   'Exalted Orb',
   'Chromatic Orb',

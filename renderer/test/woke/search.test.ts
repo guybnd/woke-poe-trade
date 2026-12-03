@@ -45,10 +45,10 @@ describe('searchPrices', () => {
     expect(searchPrices(items, 'm')).toEqual([])
     expect(searchPrices(items, ' m ')).toEqual([])
   })
-  it('ranks better matches first, even when another is dearer', () => {
+  it('ranks better matches first, even when another is pricier', () => {
     expect(searchPrices(items, 'mage').map(g => g.name)).toEqual(['Mageblood', 'Foulborn Mageblood', 'Minion Damage Support'])
   })
-  it('groups variants, dearest first, and knows the range', () => {
+  it('groups variants, priciest first, and knows the range', () => {
     const [g] = searchPrices(items, 'mageblood')
     expect(g.variants.map(v => v.chaos)).toEqual([1002060, 9370])
     expect(g.high).toBe(1002060)
@@ -90,7 +90,7 @@ describe('uniquePrices', () => {
   ]
   const shagreen = new Set(['Three-step Assault', 'Temptation Step'])
 
-  it('lists the uniques on a base, Foulborn ones too, dearest first', () => {
+  it('lists the uniques on a base, Foulborn ones too, priciest first', () => {
     expect(uniquePrices(items, shagreen).map(g => g.name)).toEqual(['Foulborn Temptation Step', 'Temptation Step', 'Three-step Assault'])
   })
   it('takes unique rows only', () => {

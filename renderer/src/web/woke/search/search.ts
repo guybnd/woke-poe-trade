@@ -73,7 +73,7 @@ export function searchPrices (
 }
 
 // The uniques on some bases, by name: "Shagreen Boots" brings Three-step
-// Assault and its Foulborn one. Unique rows only, dearest first.
+// Assault and its Foulborn one. Unique rows only, priciest first.
 export function uniquePrices (
   items: readonly PriceItem[],
   names: ReadonlySet<string>,
@@ -84,7 +84,7 @@ export function uniquePrices (
 }
 
 // Uniques by their exact name, Foulborn ones apart from the plain: a mod
-// search's hits. Dearest first.
+// search's hits. Priciest first.
 export function namedUniquePrices (
   items: readonly PriceItem[],
   names: ReadonlySet<string>,
@@ -98,7 +98,7 @@ export function namedUniquePrices (
 export { uniqueBaseIndex } from '../shared/uniques-on-base'
 export type { UniqueBaseIndex } from '../shared/uniques-on-base'
 
-// One group per type and name, ranked (-1 leaves an item out), then dearest first.
+// One group per type and name, ranked (-1 leaves an item out), then priciest first.
 function groupPrices (
   items: readonly PriceItem[],
   rankOf: (item: PriceItem) => number,

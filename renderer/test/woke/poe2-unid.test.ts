@@ -39,7 +39,7 @@ describe('PoE 2 unid in Ctrl+Space', () => {
     expect(poe2UnidLookup(bases, null)('unid', ctx)).toEqual([])
   })
 
-  it('lists a base\'s uniques, dearest first, the ruled out last and dim', () => {
+  it('lists a base\'s uniques, priciest first, the ruled out last and dim', () => {
     const cards = poe2UnidLookup(bases, rulesFrom(wiki))('unid linen', ctx)
     expect(cards.map(c => c.name)).toEqual(['Unidentified Linen Wraps'])
     const rows = cards[0].sections[1].rows!

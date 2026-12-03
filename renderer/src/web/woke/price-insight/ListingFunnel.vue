@@ -1,6 +1,6 @@
 <template>
   <!-- woke: the listings part of the price check's one row (WOKEPOET-933, Guy's pick A):
-       the band (cheapest tenth to dearest tenth, the bar between, the price marked),
+       the band (cheapest tenth to priciest tenth, the bar between, the price marked),
        the thin "!" under 20 listings, and "N used" (the count said once). Its hover lists what was left
        out and why (WOKEPOET-902). Loaded async from PriceVerdict, so startup JS doesn't grow. -->
   <span :class="$style.box" data-testid="price-listings">
@@ -63,7 +63,7 @@ const bandView = computed(() => {
   const high = at(b.high)
   if (low === high) return null
   const unit = div ? 'div' : ex ? 'ex' : 'chaos'
-  // The track: the cheapest to the dearest listing used.
+  // The track: the cheapest to the priciest listing used.
   const min = Math.min(...props.insight.kept.map(k => k.chaos))
   const max = Math.max(...props.insight.kept.map(k => k.chaos))
   const pct = (c: number) => max > min ? Math.min(100, Math.max(0, (c - min) / (max - min) * 100)) : 50
@@ -77,7 +77,7 @@ const bandView = computed(() => {
   return { low, high, from: pct(b.low), to: pct(b.high), at: mark, coin: coinSrc(unit), alt: unit === 'chaos' ? 'c' : unit, ticks }
 })
 const splitText = computed(() => instantSplit(funnel.value))
-const barTitle = computed(() => 'What the listings used ask: the fill runs from the cheapest tenth to the dearest tenth (p10 to p90), the mark is the price' +
+const barTitle = computed(() => 'What the listings used ask: the fill runs from the cheapest tenth to the priciest tenth (p10 to p90), the mark is the price' +
   (bandView.value?.ticks ? `\nEach tick is one listing used: blue an instant buyout (anyone can buy it now), grey a whisper listing. ${splitText.value}.` : ''))
 // No band (under 3 listings, or all asking the same): the cheapest one used.
 const cheapest = computed(() => !props.lowValue && props.insight.range ? formatChaos(props.insight.range.low, props.divine) : '')

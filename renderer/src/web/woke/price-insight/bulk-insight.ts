@@ -25,7 +25,7 @@ export interface BulkInsight {
   /** Too few sellers hold that amount, so smaller offers count after all. */
   fewWithStock: boolean
   sellers: number
-  /** What sellers ask, each seller's best offer once: the range without the dearest tenth, and the price most ask. */
+  /** What sellers ask, each seller's best offer once: the range without the priciest tenth, and the price most ask. */
   spread: BulkSpread
 }
 
@@ -90,7 +90,7 @@ export function buildBulkInsight (listings: readonly BulkListing[], need: number
 }
 
 const SPREAD_MIN_SELLERS = 4
-// The dearest tenth is left out of the range: one silly ask would swamp it.
+// The priciest tenth is left out of the range: one silly ask would swamp it.
 const SPREAD_TOP_CUT = 0.9
 
 /** Sellers' prices (one each, cheapest first) as a range and the price most ask. */

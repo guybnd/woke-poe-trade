@@ -1103,7 +1103,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }
   // A guessed price never hides an item for its size, and a unique base is
-  // judged by the dearest unique that drops on it (its average is often a
+  // judged by the priciest unique that drops on it (its average is often a
   // cheap one's): the floor only hides what can't be worth its slots.
   if (c.slotV === 1 && it.type !== 'gold' && !it.est && slotsOf(it) > 1) {
     const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
@@ -1111,13 +1111,13 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
   // From Strict, cards and uniques need a price of their own as well
-  // (KIND_MIN): a unique base by its dearest unique, as above.
+  // (KIND_MIN): a unique base by its priciest unique, as above.
   const kmin = kindMin(it, c)
   if (kmin > 0 && it.type !== 'gold' && !it.est) {
     const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
     const floor = minStack({ ...worth, chaos: top }, kmin, c.from[1])
     // A unique's louder steps come from rules its row price doesn't show
-    // (a base's dearest drop, a chase floor): only its Small pile is cut.
+    // (a base's priciest drop, a chase floor): only its Small pile is cut.
     const upTo = kindOf(it.cat) === 'uniques' ? 1 : out.length
     for (let i = 0; i < upTo; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }

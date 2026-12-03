@@ -859,13 +859,13 @@ export default defineComponent({
       }
     }
 
-    // woke: Pricier (WOKEPOET-523). The floor is the dearest listing loaded, as its own
+    // woke: Pricier (WOKEPOET-523). The floor is the priciest listing loaded, as its own
     // amount, never converted: the trade site reads a "chaos or divine" min at its own
     // divine rate, which lags poe.ninja's (price-currency.ts), so a converted floor
-    // could skip listings. Chaos searches use the dearest chaos listing, divine-only
-    // searches the dearest divine one. Overlap is fine: ids already loaded are dropped.
+    // could skip listings. Chaos searches use the priciest chaos listing, divine-only
+    // searches the priciest divine one. Overlap is fine: ids already loaded are dropped.
     // PoE 2: its small unit is the Exalted Orb (trade2's default price is in exalts),
-    // so exalt searches use the dearest exalt listing.
+    // so exalt searches use the priciest exalt listing.
     const poe2Prices = isPoe2Data()
     const PRICIER_CURRENCIES = new Set(poe2Prices
       // chaos_divine is what non-gear (waystones, tablets...) starts on: any currency in PoE 2.

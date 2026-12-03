@@ -20,7 +20,7 @@ vi.hoisted(() => {
 interface NinjaRow { name: string, variant?: string, chaos: number, graph: Array<number | null> }
 const NINJA: Record<string, NinjaRow[]> = {
   UNIQUE: [
-    { name: 'Two Variants', variant: 'Dear', chaos: 90, graph: [] },
+    { name: 'Two Variants', variant: 'Pricey', chaos: 90, graph: [] },
     { name: 'Two Variants', variant: 'Cheap', chaos: 10, graph: [] },
     { name: 'Has Plain', variant: '6L', chaos: 500, graph: [] },
     { name: 'Has Plain', chaos: 40, graph: [] }
@@ -44,7 +44,7 @@ vi.mock('@/web/background/Leagues', () => ({ useLeagues: () => ({ selectedId: { 
 const snap = (name: string, variant: string, chaos: number, type = 'UniqueArmour'): PriceItem =>
   ({ type, name, variant, chaos } as PriceItem)
 const SNAPSHOT = [
-  snap('Two Variants', 'Dear', 90),
+  snap('Two Variants', 'Pricey', 90),
   snap('Two Variants', 'Cheap', 10),
   snap('Has Plain', '6L', 500),
   snap('Has Plain', '', 40)
@@ -53,7 +53,7 @@ const SNAPSHOT = [
 describe('price row by name', () => {
   it('Boss runs: the asked variant, else the plain row, else the cheapest', () => {
     const p = priceResolver(SNAPSHOT)
-    expect(p.price('Two Variants', 'Dear')).toBe(90)
+    expect(p.price('Two Variants', 'Pricey')).toBe(90)
     expect(p.price('Two Variants')).toBe(10)
     expect(p.price('Has Plain')).toBe(40)
     expect(p.price('Has Plain', '6L')).toBe(500)
@@ -77,7 +77,7 @@ describe('price row by name', () => {
   it('a row and its tooltip show the same price for the same item', async () => {
     const { marketFor } = await import('@/web/woke/ui/tooltip/item-tip')
     const boss = priceResolver(SNAPSHOT)
-    for (const [name, variant] of [['Two Variants'], ['Two Variants', 'Dear'], ['Has Plain'], ['Has Plain', '6L']] as Array<[string, string?]>) {
+    for (const [name, variant] of [['Two Variants'], ['Two Variants', 'Pricey'], ['Has Plain'], ['Has Plain', '6L']] as Array<[string, string?]>) {
       expect(marketFor({ name, variant }, 'unique')?.chaos, `${name} ${variant ?? ''}`).toBe(boss.price(name, variant))
     }
   })

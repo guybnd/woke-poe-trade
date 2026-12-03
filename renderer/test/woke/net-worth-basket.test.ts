@@ -65,7 +65,7 @@ describe('the inflation basket', () => {
   })
 
   it('puts the move on the divine when the basket held in chaos', () => {
-    // The newest real prices, with only the divine 8% dearer.
+    // The newest real prices, with only the divine 8% pricier.
     const before = prices(newest)
     const after = { ...before, 'Divine Orb': before['Divine Orb'] * 1.08 }
     const m = basketMove(before, after)!

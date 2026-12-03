@@ -95,7 +95,7 @@ export type EssenceVerdict = 'corrupt' | 'open' | 'done'
 // rule of thumb (a Misery, Envy, Dread or Scorn is there):
 // - upgrade: every tiered essence goes up one tier
 // - special: one Misery/Envy/Dread/Scorn turns into a corruption-only essence,
-//   the dearest of the four (without one of those, nothing changes)
+//   the priciest of the four (without one of those, nothing changes)
 
 export interface CorruptEstimate {
   now: number

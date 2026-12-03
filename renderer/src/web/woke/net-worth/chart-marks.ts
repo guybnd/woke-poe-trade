@@ -32,7 +32,7 @@ export interface ChartMap {
 }
 
 // A tick per slot of time: about `slots` across the chart, on a round step.
-// Each is its slot's dearest sale, worth the slot's total, with how many sold.
+// Each is its slot's priciest sale, worth the slot's total, with how many sold.
 const STEPS = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080].map(m => m * 60_000)
 export function slotOf (t0: number, t1: number, slots = 16): number {
   const want = Math.max(1, t1 - t0) / slots

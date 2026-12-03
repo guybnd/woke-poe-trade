@@ -10,7 +10,7 @@ export interface DropUnique extends PricedName {
   setsTier: boolean
   // The copied item is this unique.
   own: boolean
-  // poe.ninja's Foulborn lines for it (mutated mods), cheapest and dearest.
+  // poe.ninja's Foulborn lines for it (mutated mods), cheapest and priciest.
   foulborn: { min: number, max: number, thin: boolean } | null
 }
 
@@ -58,7 +58,7 @@ export function dropUniques (
         ...u,
         setsTier: u.name === setter,
         own: u.name === own,
-        // `thin` is the dearest line's: that's the number the eye takes.
+        // `thin` is the priciest line's: that's the number the eye takes.
         foulborn: top ? { min: Math.min(...lines.map(i => i.chaos)), max: top.chaos, thin: isThin(top) } : null
       }
     })

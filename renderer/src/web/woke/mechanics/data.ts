@@ -60,7 +60,7 @@ const EXPEDITION_VENDORS: Record<string, string> = {
   'Burial Medallion': 'Dannig'
 }
 
-// Per unit, and the four don't drop in the same amounts, so the dearest isn't
+// Per unit, and the four don't drop in the same amounts, so the priciest isn't
 // necessarily the one worth most per run.
 const EXPEDITION_GROUP: PriceGroup = {
   label: 'Refresh currency, each',
@@ -101,7 +101,7 @@ export const MECHANICS: Mechanic[] = [
     groups: [EXPEDITION_GROUP],
     scarabs: /Expedition/,
     tips: [
-      'Prices are per unit and drop amounts differ, so the dearest currency is not always the best faction to run.',
+      'Prices are per unit and drop amounts differ, so the priciest currency is not always the best faction to run.',
       'Place explosives on remnants that add vendor currency quantity or rarity first.',
       'Skip remnants your build cannot handle; one bad remnant can brick the run.'
     ],

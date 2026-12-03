@@ -61,7 +61,7 @@ export interface Flip {
 }
 
 // The best round trip a currency has: bought where it's cheapest, sold where
-// it's dearest, over pairs with enough trade. Null with fewer than two.
+// it's priciest, over pairs with enough trade. Null with fewer than two.
 export function bestFlip (item: ExchangeItem, values: PairValues): Flip | null {
   const legs = item.pairs
     .filter(p => p.volume >= MIN_VOLUME && p.rate > 0 && values[p.id] != null && p.id !== nameToId(item.name))

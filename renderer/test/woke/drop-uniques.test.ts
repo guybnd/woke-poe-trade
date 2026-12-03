@@ -23,14 +23,14 @@ const LIST = [
 ]
 
 describe('dropUniques', () => {
-  it('sorts dearest first with unpriced last, tags the setter and the copied item', () => {
+  it('sorts priciest first with unpriced last, tags the setter and the copied item', () => {
     const rows = dropUniques(LIST, ITEMS, T, 'Imperial Claw', 'Hand of Thought and Motion', 'Touch of Anguish')
     expect(rows.map(r => r.name)).toEqual(['Hand of Thought and Motion', 'Hand of Wisdom and Action', 'Touch of Anguish', 'Unpriced'])
     expect(rows.filter(r => r.setsTier).map(r => r.name)).toEqual(['Hand of Thought and Motion'])
     expect(rows.filter(r => r.own).map(r => r.name)).toEqual(['Touch of Anguish'])
   })
 
-  it('gives each unique its Foulborn range, thin by the dearest line, skipping linked lines', () => {
+  it('gives each unique its Foulborn range, thin by the priciest line, skipping linked lines', () => {
     const rows = dropUniques(LIST, ITEMS, T, 'Imperial Claw', null, null)
     const by = Object.fromEntries(rows.map(r => [r.name, r.foulborn]))
     expect(by['Hand of Thought and Motion']).toEqual({ min: 1, max: 243.7, thin: true })

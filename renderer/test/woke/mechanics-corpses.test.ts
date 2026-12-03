@@ -13,7 +13,7 @@ const items = [
 ]
 
 describe('corpses and Allflame Embers', () => {
-  it('prices corpses on the Ritual tab, dearest first', () => {
+  it('prices corpses on the Ritual tab, priciest first', () => {
     const group = mechanicById('ritual')!.groups.find(g => g.label === 'Corpses')!
     expect(priceGroup(group, items).map(r => r.item.name)).toEqual(['Perfect Astral Lich', 'Perfect Blasphemer'])
   })

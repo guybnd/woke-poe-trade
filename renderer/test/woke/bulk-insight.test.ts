@@ -148,7 +148,7 @@ describe('bulkSideWaiting', () => {
 
 describe('bulkSpread / spreadText (WOKEPOET-540)', () => {
   const c = (v: number) => `${bulkAmount(v)}c`
-  it('gives the range without the dearest tenth, and the price most ask', () => {
+  it('gives the range without the priciest tenth, and the price most ask', () => {
     const units = [1, 8, 10, 10, 10, 10, 12, 15, 15, 500]
     const s = bulkSpread(units)
     expect(s).toEqual({ low: 1, high: 15, most: 10 })

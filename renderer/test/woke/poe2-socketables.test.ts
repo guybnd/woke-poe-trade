@@ -41,7 +41,7 @@ describe('PoE 2 socketables lookup', () => {
     expect(parseQuery('armour boots')).toMatchObject({ slot: { label: 'Boots' }, rest: ['armour'] })
     expect(parseQuery('one hand mace runes')).toMatchObject({ kind: 'rune', slot: { label: 'Maces' }, rest: [] })
   })
-  it('"runes" lists runes, dearest first, each row the item', () => {
+  it('"runes" lists runes, priciest first, each row the item', () => {
     const [card] = look('runes', ctx)
     expect(card.name).toBe('Runes')
     const rows = card.sections[1].rows!

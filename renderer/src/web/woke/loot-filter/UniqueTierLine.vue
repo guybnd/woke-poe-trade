@@ -24,9 +24,9 @@
         <button v-if="tier.rule" type="button" :class="$style.go" @click="goToRule">Go to rule ›</button>
         <WInfo v-if="!drop" :text="help" />
       </div>
-      <div v-if="tier?.dearest" :class="$style.ln">
-        <span :class="$style.dim">{{ tier.dearest.setsTier ? 'Sets the tier:' : 'Best on base:' }}</span>
-        <span v-if="tier.dearest.name !== item.info.refName" v-item-tip="{ name: tier.dearest.name }" :class="$style.uname">{{ tier.dearest.name }}</span>
+      <div v-if="tier?.priciest" :class="$style.ln">
+        <span :class="$style.dim">{{ tier.priciest.setsTier ? 'Sets the tier:' : 'Best on base:' }}</span>
+        <span v-if="tier.priciest.name !== item.info.refName" v-item-tip="{ name: tier.priciest.name }" :class="$style.uname">{{ tier.priciest.name }}</span>
         <span v-else :class="$style.dim">this one</span>
         <span v-if="price" :class="$style.price">{{ price.text }}<img :class="$style.coin" :src="price.coin" :alt="price.unit" :title="price.unit"></span>
       </div>
@@ -94,7 +94,7 @@ watch(() => [props.item, Boolean(drop.value || tier.value)] as const, ([, shown]
 const groundName = computed(() => props.item.isUnidentified ? (props.item.info.unique?.base ?? props.item.info.name) : props.item.info.name)
 
 const price = computed(() => {
-  const chaos = tier.value?.dearest?.chaos
+  const chaos = tier.value?.priciest?.chaos
   if (chaos == null) return null
   const p = autoCurrency(chaos)
   const text = p.min === p.max ? displayRounding(p.min, true) : `${displayRounding(p.min, true)}–${displayRounding(p.max, true)}`
@@ -120,7 +120,7 @@ const bullets = computed(() => {
     drop.value?.foulborn ? '- A Foulborn copy drops as rarely as the plain unique.' : null,
     t?.safety ? '- **Safety net**: your filter would hide it, the safety net shows it.' : null,
     t?.byBase && !t.safety ? `- **By base**: other ${kind}uniques on ${t.base} look like this too, unless a special rule catches them.` : null,
-    t?.dearest?.setsTier ? '- **Sets the tier**: the best price on the base picks the tier.' : null
+    t?.priciest?.setsTier ? '- **Sets the tier**: the best price on the base picks the tier.' : null
   ].filter(Boolean).join('\n')
 })
 const help = computed(() => `How rare it drops, and how your loot filter shows it.\n${bullets.value}`)

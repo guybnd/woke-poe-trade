@@ -23,7 +23,7 @@ title: FAQ
   You can disable "Mousewheel Zoom" in PoE settings (Options -> UI -> 3-rd check mark starting from the bottom)
   ![](https://imgur.com/WJcChYb.png)
 
-  Don't worry, you still can use keys
+  You can still zoom with keys
   ![](https://imgur.com/F3GA0f0.png)
 
 - **Will my language be supported?**
