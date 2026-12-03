@@ -13,6 +13,7 @@
     "base-tips": "node scripts/build-base-tips.mjs",
     "craft-data": "node scripts/build-craft-data.mjs",
     "gem-colors": "node scripts/build-gem-colors.mjs",
+    "cluster-nodes": "node scripts/build-cluster-nodes.mjs",
     "bestiary-data": "node scripts/build-bestiary-data.mjs",
     "pantheon-data": "node scripts/build-pantheon-data.mjs",
     "mod-tiers": "node scripts/build-mod-tiers.mjs",

@@ -6,6 +6,7 @@ import path from 'path'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { BASE_FACTS } from '@/web/woke/loot-filter/base-facts'
+import { clusterNodeOf, clusterSizeOfBase } from '@/web/woke/loot-filter/cluster-node-text'
 import { CSTEP_NAMES } from '@/web/woke/loot-filter/currency-settings'
 import type { PriceItem } from '@/web/woke/market/types'
 import type { NinjaClusterLine } from '@/web/woke/loot-filter/cluster-prices'
@@ -142,7 +143,7 @@ export function dropFacts (d: Drop, areaLevel = 83): ItemFacts {
     enchantmentPassiveNum: passives,
     anyEnchantment: enchants.length > 0,
     enchantments: enchants,
-    enchantPassiveNodes: enchants.map(e => /^Added Small Passive Skills grant: (.*)$/.exec(e)?.[1]).filter((x): x is string => !!x),
+    enchantPassiveNodes: [...new Set(enchants.map(e => /^Added Small Passive Skills grant: (.*)$/.exec(e)?.[1]).filter((x): x is string => !!x).map(g => clusterNodeOf(g, clusterSizeOfBase(i.baseType)) ?? g))],
     areaLevel
   })
 }
