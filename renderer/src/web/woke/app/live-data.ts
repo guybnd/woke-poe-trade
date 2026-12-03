@@ -66,19 +66,23 @@ let itemsInUse = ''
 
 const ITEM_FILES = ['items', 'stats'] as const
 
-// Which item files the download has, by hash. Downloads from before the list
-// have both, under no known hash.
-async function itemList (language: string, version: number): Promise<Partial<Record<typeof ITEM_FILES[number], string>>> {
+// Which item files the download has, by hash; null when its list is missing
+// or unreadable (downloads from before the list, or a damaged one).
+async function itemList (language: string): Promise<Partial<Record<typeof ITEM_FILES[number], string>> | null> {
   try {
     const res = await fetch(`/live-data/${language}/files.json`)
-    if (res.ok) {
-      const list = await res.json() as Record<string, unknown> | null
-      const out: Partial<Record<typeof ITEM_FILES[number], string>> = {}
-      for (const name of ITEM_FILES) if (typeof list?.[name] === 'string') out[name] = list[name] as string
-      return out
+    if (!res.ok) return null
+    const list = await res.json() as unknown
+    if (!list || typeof list !== 'object' || Array.isArray(list)) return null
+    const out: Partial<Record<typeof ITEM_FILES[number], string>> = {}
+    for (const name of ITEM_FILES) {
+      const hash = (list as Record<string, unknown>)[name]
+      if (typeof hash === 'string') out[name] = hash
     }
-  } catch {}
-  return { items: `v${version}`, stats: `v${version}` }
+    return out
+  } catch {
+    return null
+  }
 }
 
 async function bundledVersion (): Promise<number> {
@@ -108,19 +112,39 @@ async function applyBothGames (version: number) {
 async function apply (language: string, version: number) {
   if (isPoe2Data()) { await applyBothGames(version); return }
   const mine = ++latestRequest
-  const [files, shared] = await Promise.all([itemList(language, version), sharedList(language)])
-  const key = Object.keys(files).length ? JSON.stringify(files) : ''
-  if (key !== itemsInUse) {
-    // A file the download doesn't have is the same as the app's own.
+  const [files, shared] = await Promise.all([itemList(language), sharedList(language)])
+  const own = (name: typeof ITEM_FILES[number]) => `${import.meta.env.BASE_URL}data/${language}/${name}.ndjson`
+  const read = async (url: string, name: string) => {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`Couldn't read ${name}: ${res.status}`)
+    return await res.text()
+  }
+  if (files) {
+    const key = Object.keys(files).length ? JSON.stringify(files) : ''
+    if (key !== itemsInUse) {
+      // A file the download doesn't have is the same as the app's own.
+      const get = async (name: typeof ITEM_FILES[number]) => await read(files[name] ? `/live-data/${language}/${name}.ndjson` : own(name), name)
+      const [items, stats] = await Promise.all([get('items'), get('stats')])
+      if (mine !== latestRequest) return
+      useLiveData(language, items, stats)
+      itemsInUse = key
+    }
+  } else {
+    // No usable list: a file counts as downloaded only if it's there,
+    // else the app's own is used.
+    const live: string[] = []
     const get = async (name: typeof ITEM_FILES[number]) => {
-      const res = await fetch(files[name] ? `/live-data/${language}/${name}.ndjson` : `${import.meta.env.BASE_URL}data/${language}/${name}.ndjson`)
-      if (!res.ok) throw new Error(`Couldn't read ${name}: ${res.status}`)
-      return await res.text()
+      const res = await fetch(`/live-data/${language}/${name}.ndjson`).catch(() => null)
+      if (res?.ok) { live.push(name); return await res.text() }
+      return await read(own(name), name)
     }
     const [items, stats] = await Promise.all([get('items'), get('stats')])
     if (mine !== latestRequest) return
-    useLiveData(language, items, stats)
-    itemsInUse = key
+    const key = live.length ? JSON.stringify(Object.fromEntries(live.sort().map(name => [name, `v${version}`]))) : ''
+    if (key !== itemsInUse) {
+      useLiveData(language, items, stats)
+      itemsInUse = key
+    }
   }
   if (mine !== latestRequest) return
   inUse = { language, version }

@@ -89,5 +89,23 @@ describe('live data per game', () => {
     expect(state.asked.find(a => a.name === 'live-data-check')!.args.bundledFiles).toEqual({ items: 'own-items', stats: 'own-stats' })
     expect(useLiveData).toHaveBeenCalledTimes(1)
   })
+
+  it('PoE 1: a damaged files.json with no item files downloaded still applies the patch list, on the app\'s own item data', async () => {
+    state.poe2 = false
+    files['/live-data/en/files.json'] = 'not json'
+    const saved = { items: files['/live-data/en/items.ndjson'], stats: files['/live-data/en/stats.ndjson'] }
+    delete files['/live-data/en/items.ndjson']
+    delete files['/live-data/en/stats.ndjson']
+    files['/data/en/items.ndjson'] = ''
+    files['/data/en/stats.ndjson'] = ''
+    try {
+      await useDownloadedData('en')
+      expect(dataFileUrl('league/patches.json')).toBe('/live-data/en/league/patches.json')
+      expect(useLiveData).not.toHaveBeenCalled()
+    } finally {
+      files['/live-data/en/items.ndjson'] = saved.items
+      files['/live-data/en/stats.ndjson'] = saved.stats
+    }
+  })
 })
 
