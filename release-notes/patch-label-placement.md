@@ -1,0 +1,1 @@
+- Price check: a patch label on the Price history chart no longer sits on the price line when the price peaks at that patch (The Doctor around 3.30.0c). It moves to the bottom edge, or the other side of its mark, wherever no line runs.
