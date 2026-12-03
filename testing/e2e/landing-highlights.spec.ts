@@ -147,6 +147,38 @@ async function statListings (page: Page) {
   }))
 }
 
+// Headhunter listings near its poe.ninja price (50 div), listed in the last day: the
+// "answers" league shot used the stock fixture's chaos listings, so the card read
+// 14 div with listings at 0.9 to 2.1 div beside poe.ninja's 50 (Guy, Dec 4: Fix).
+const HH_DIV = [46, 47, 48, 48, 49, 50, 50, 52, 54, 58]
+
+async function headhunterListings (page: Page) {
+  await page.route('**/api/trade/search/**', (route) => route.fulfill({
+    contentType: 'application/json',
+    headers: LIMITS,
+    body: JSON.stringify({ id: 'q', total: HH_DIV.length, result: HH_DIV.map((_, i) => `h${i}`) })
+  }))
+  await page.route('**/api/trade/fetch/**', (route) => route.fulfill({
+    contentType: 'application/json',
+    headers: LIMITS,
+    body: JSON.stringify({
+      result: route.request().url().split('/fetch/')[1].split('?')[0].split(',').map(id => {
+        const i = Number(id.slice(1))
+        return {
+          id,
+          item: { ilvl: 84, frameType: 3, name: 'Headhunter', typeLine: 'Leather Belt', identified: true },
+          listing: {
+            indexed: new Date(Date.now() - (i + 1) * 3600e3).toISOString(),
+            fee: 1,
+            price: { type: '~b/o', amount: HH_DIV[i], currency: 'divine' },
+            account: { name: `seller${id}`, lastCharacterName: `char${id}` }
+          }
+        }
+      })
+    })
+  }))
+}
+
 const TIER_ITEMS: unknown[] = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'trade/listing-tiers.json'), 'utf8'))
 
 async function tierListings (page: Page) {
@@ -1582,6 +1614,7 @@ test('answers: today\'s price against the same day last league', async ({ overla
   await page.route('**/proxy/poe.ninja/poe1/api/economy/current/dense/overviews**', route => route.fulfill({ json: dense }))
   const history = JSON.parse(fixtureText('ninja-history/allflame-headhunter-leather-belt.json'))
   await page.route('**/proxy/poe.ninja/*/api/economy/**/details**', route => route.fulfill({ json: history }))
+  await headhunterListings(page)
   await overlay.boot({ patch: (c: { leagueId?: string }) => { c.leagueId = 'Covens' } })
   await backdrop(overlay, 'frames/town-inventory.jpg')
   await overlay.copyItem('items/unique-headhunter.txt')
@@ -1590,6 +1623,12 @@ test('answers: today\'s price against the same day last league', async ({ overla
   await panel.getByTitle('Show more detail and what drives the price').click()
   await panel.getByText('League', { exact: true }).click()
   await expect(panel.getByText(/day 9/).first()).toBeAttached({ timeout: 15_000 })
+  // The listings agree with poe.ninja's 50 div: the band reads in divines, near 50.
+  for (const id of ['price-band-low', 'price-band-high']) {
+    const n = Number((await panel.getByTestId(id).textContent())!.trim())
+    expect(n, id).toBeGreaterThanOrEqual(40)
+    expect(n, id).toBeLessThanOrEqual(65)
+  }
   await page.mouse.move(1900, 1060)
   await saveAround(overlay, 'hl-ans-league', [panel.getByText('League', { exact: true }).first(), panel.getByText('Headhunter').first()], 1000)
 })
