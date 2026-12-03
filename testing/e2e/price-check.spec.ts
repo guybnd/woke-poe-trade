@@ -566,9 +566,12 @@ test('the poe.ninja card folds onto the name row and stays as left', async ({ ov
   // Folded by default: the price sits on the name row, the same height as the title.
   await expect(chip).toBeVisible()
   await expect(fold).toHaveCount(0)
-  const title = (await panel.locator('.filter-name-title').boundingBox())!
-  const chipBox = (await chip.boundingBox())!
-  expect(Math.abs(chipBox.y - title.y)).toBeLessThan(8)
+  // Polled: the exchange's verdict lands above both a moment later (no blank room is held for it now).
+  await expect.poll(async () => {
+    const title = (await panel.locator('.filter-name-title').boundingBox())!
+    const chipBox = (await chip.boundingBox())!
+    return Math.abs(chipBox.y - title.y)
+  }).toBeLessThan(8)
 
   await chip.click()
   await expect(fold).toBeVisible()

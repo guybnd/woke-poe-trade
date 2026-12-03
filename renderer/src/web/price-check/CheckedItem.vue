@@ -6,9 +6,8 @@
     <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed, 'w-pc-verdict-held': verdictHeld }">
       <woke-ninja-verdict v-if="ninjaVerdictShown" :item="item" :filters="itemFilters" :api="tradeAPI" />
       <template v-else-if="verdictHeld && !searched">
+        <!-- The listings sit on the verdict's one row now (WOKEPOET-933): no room to hold below. -->
         <div class="w-pc-verdict-wait">Search for listing prices</div>
-        <!-- woke: the room the band bar + listing funnel take once listings are in (WOKEPOET-902/906). -->
-        <div class="w-pc-funnel-room" />
       </template>
     </div>
     <!-- woke: a unique, under the verdict: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)

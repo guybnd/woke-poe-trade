@@ -83,7 +83,6 @@ test("PoE 1: the price check's Price history marks a game patch, the version bes
   await expect(check).toContainText('Matched:')
   const more = check.getByTitle('Show more detail and what drives the price')
   if (await more.count()) await more.first().click()
-  await check.getByTitle(/^Show price history/).first().click()
   const chart = check.getByRole('img', { name: /^Price history/ })
   await expect(chart).toBeVisible()
   const mark = chart.locator('[data-patch="seen 3.30.9"]')

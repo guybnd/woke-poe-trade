@@ -4,15 +4,18 @@ import { usePoeninja } from '@/web/background/Prices'
 import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { graphGaps, graphHistory } from '../market/parse'
 import { typeForSlug } from '../market/types'
-import { dailyHistory } from '../market/db'
+import { dailyHistory, savedPriceSeries } from '../market/db'
 import type { Insight } from './insight'
 import { buildBlend, headlinePrice } from './sources'
 import { priceLog, previousCheck, entriesFor } from './price-log'
-import { ninjaWeek, leagueSeries, mineSeries, HistoryPoint, HistoryRange } from './history'
+import { ninjaWeek, leagueSeries, mineSeries, lastDays, savedSeries, rangeForLeagueAge, HistoryPoint, HistoryRange } from './history'
 import { poepricesState, poepricesChaos, loadPoeprices, checkedFair } from './check-state'
 import { useLeagues } from '@/web/background/Leagues'
 import { isPoe2Data } from '@/assets/data'
 import type { SameDayLine } from './last-league'
+
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 /** Everything the improved verdict shows beyond the listings themselves. */
 export function useSmartPrice (
@@ -170,7 +173,44 @@ export function useSmartPrice (
     if (start != null && was == null && lastAsk && !lastLeague.value) loadLastLeague(lastAsk.n, lastAsk.type)
   })
 
+  // ---- the last 24 hours, from the prices this app saved (Market module snapshots) ----
+  // poe.ninja has one price a day, so 24h only exists when the app was running.
+  // Keyed by the item (and league), not the poe.ninja object: a price refresh
+  // keeps the line; a new item, or one with no poe.ninja row, clears it at once.
+  const dayRows = shallowRef<HistoryPoint[]>([])
+  const dayKey = computed(() => ninjaInfo.value ? `${league.value}\u0000${ninjaInfo.value.name}\u0000${ninjaInfo.value.variant ?? ''}` : '')
+  let dayFor = ''
+  watch(dayKey, (k) => { if (k !== dayFor) { dayFor = ''; dayRows.value = [] } })
+  async function loadDay () {
+    const n = ninjaInfo.value
+    const want = dayKey.value
+    if (!n || !want || dayFor === want) return
+    dayFor = want
+    dayRows.value = []
+    let slug = ''
+    try { slug = new URL(n.url).pathname.split('/')[4] ?? '' } catch {}
+    const type = typeForSlug(slug)
+    if (!type) return
+    const key = `${n.name}\u0000${n.variant ?? ''}`
+    // On the league's first day the saved prices start at its launch: ask from there.
+    const start = leagueStart.value
+    const age = start != null ? Date.now() - start : Infinity
+    const span = Math.max(HOUR_MS, Math.min(DAY_MS, age - HOUR_MS / 2))
+    try {
+      const got = await savedPriceSeries(league.value, type, span, [n.name], 13, 8000)
+      if (dayFor === want) dayRows.value = savedSeries(got.times, got.rows[key])
+    } catch {
+      if (dayFor === want) dayFor = ''
+    }
+  }
+  const threeDays = computed(() => lastDays(week.value, 3, now.value))
+
+  // The view the chart opens on: by the league's age (24h on day 1 ... League after day 7).
+  const openOn = computed<HistoryRange>(() => rangeForLeagueAge(leagueStart.value, now.value))
+
   function series (range: HistoryRange): HistoryPoint[] {
+    if (range === 'day') return dayRows.value
+    if (range === '3d') return threeDays.value
     if (range === 'week') return week.value
     if (range === 'mine') return mineHistory.value
     return leagueRows.value ?? []
@@ -178,6 +218,8 @@ export function useSmartPrice (
 
   const ranges = computed<HistoryRange[]>(() => {
     const out: HistoryRange[] = []
+    if (dayRows.value.length >= 2) out.push('day')
+    if (threeDays.value.length >= 2 && threeDays.value.length < week.value.length) out.push('3d')
     if (week.value.length >= 2) out.push('week')
     if (ninjaInfo.value) out.push('league')
     if (mineHistory.value.length >= 2) out.push('mine')
@@ -193,6 +235,9 @@ export function useSmartPrice (
     ranges,
     series,
     loadLeague,
+    loadDay,
+    dayKey,
+    openOn,
     leagueLoading,
     lastLeague,
     stop: () => clearInterval(timer)
