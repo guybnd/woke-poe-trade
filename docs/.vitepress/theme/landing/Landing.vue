@@ -308,7 +308,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             <li v-for="m in more" :key="m.id"><b>{{ m.name }}</b>{{ m.description }}</li>
           </ul>
           <div class="sep" aria-hidden="true"></div>
-          <p class="end">Switch off any tool and it doesn't load, take hotkeys or poll.</p>
+          <p class="end">Tools you switch off never load.</p>
           <p class="end"><a class="btn" :href="DOWNLOAD">Download on GitHub</a></p>
           <p class="end phone-note">On a phone? Open this page on your PC to install.</p>
         </div>
