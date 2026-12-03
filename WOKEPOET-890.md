@@ -88,6 +88,7 @@ history:
     id: a-2026-12-02t19-55-38-191z
 subtasks:
   - WOKEPOET-897
+  - WOKEPOET-898
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 
