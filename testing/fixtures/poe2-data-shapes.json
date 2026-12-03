@@ -67,7 +67,7 @@
   ],
   "renderer/public/data/poe2/item-text.json": [
     ".: object",
-    "fetched: string",
+    "built: string",
     "gems.*.attr: string",
     "gems.*.class: string",
     "gems.*.level: number",

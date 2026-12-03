@@ -1,4 +1,5 @@
-// PoE 2 data read from poe2wiki.net by scripts/build-poe2-wiki-data.mjs:
+// PoE 2 data read from poe2wiki.net by scripts/build-poe2-wiki-data.mjs
+// (item-text.json from the game's own tables by scripts/build-poe2-item-text.mjs):
 //
 //   data/poe2/uniques.json    each unique's base, mod lines, flavour text, and
 //     where it drops when that's restricted.
@@ -85,7 +86,8 @@ export interface Poe2BossArea {
   bossCount?: number
 }
 
-interface WikiHead { source: string, fetched: string }
+// item-text.json is built from the game's tables (`built`); the others fetched from the wiki.
+interface WikiHead { source: string, fetched?: string, built?: string }
 export interface Poe2UniqueFile extends WikiHead { uniques: Record<string, Poe2UniqueInfo> }
 export interface Poe2ItemTextFile extends WikiHead { gems: Record<string, Poe2Gem>, stackables: Record<string, Poe2Stackable> }
 export interface Poe2BossFile extends WikiHead { bosses: Record<string, Poe2Boss>, areas: Record<string, Poe2BossArea> }

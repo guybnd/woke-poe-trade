@@ -224,7 +224,7 @@ describe('PoE 2 cards with the wiki text', () => {
   it("shows a gem's tags and what it does", () => {
     const card = wikiSearch('spark').find(c => c.name === 'Spark')!
     const rows = card.sections[0].rows!
-    expect(rows.find(r => r.label === 'Tags')!.value).toBe('Spell, Projectile, Lightning, Duration')
+    expect(rows.find(r => r.label === 'Tags')!.value).toBe('Spell, Projectile, Lightning, Duration, Repeatable')
     expect(rows.find(r => r.label === 'Attribute')!.value).toBe('Intelligence')
     expect(card.sections.some(s => s.text?.[0]?.startsWith('Launch a spray'))).toBe(true)
   })

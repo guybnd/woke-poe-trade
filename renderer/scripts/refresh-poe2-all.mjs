@@ -20,6 +20,9 @@
 //                         first indexed non-Standard softcore league)
 //   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
+//   --wiki-item-text      the wiki step also rebuilds item-text.json from the wiki,
+//                         so the item-text step keeps its stat and augment lines
+//                         for new items (a release day)
 //   --accept-shapes       after reading the report and fixing the readers: take
 //                         the new shapes as the expected ones
 //                         (testing/fixtures/poe2-data-shapes.json); only when
@@ -32,7 +35,8 @@
 //   areas       areas.json from the game's WorldAreas (RePoE's with --repoe)
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
-//   wiki        uniques.json, item-text.json, bosses.json from poe2wiki.net
+//   wiki        uniques.json, bosses.json from poe2wiki.net (item-text.json too with --wiki-item-text)
+//   item-text   item-text.json (Ctrl+Space gem and currency text) from the game's tables
 //   modtiers    mod-tiers.json from poe2db
 //   waystone    waystone-mods.json from poe2db
 //   maps        maps.json (endgame maps and their bosses) from poe2db
@@ -61,7 +65,7 @@ const STEP_TIMEOUT = 45 * 60_000
 
 // Options: a typo or `--only=areas` must not run a full refresh instead.
 const VALUE_OPTS = ['--only', '--skip', '--route-sha', '--repoe', '--league', '--version', '--report']
-const FLAG_OPTS = ['--dry-run', '--report-only', '--cached', '--no-tests', '--accept-shapes']
+const FLAG_OPTS = ['--dry-run', '--report-only', '--cached', '--no-tests', '--accept-shapes', '--wiki-item-text']
 function checkArgs (argv) {
   for (let i = 0; i < argv.length; i++) {
     if (VALUE_OPTS.includes(argv[i])) {
@@ -184,9 +188,10 @@ const STEPS = [
   },
   {
     id: 'wiki',
-    files: [`${P2}/uniques.json`, `${P2}/item-text.json`, `${P2}/bosses.json`],
-    run: () => node('scripts/build-poe2-wiki-data.mjs', flag('--cached') ? [] : ['--fresh'])
+    files: [`${P2}/uniques.json`, `${P2}/bosses.json`, ...(flag('--wiki-item-text') ? [`${P2}/item-text.json`] : [])],
+    run: () => node('scripts/build-poe2-wiki-data.mjs', [...(flag('--cached') ? [] : ['--fresh']), ...(flag('--wiki-item-text') ? ['--item-text'] : [])])
   },
+  { id: 'item-text', files: [`${P2}/item-text.json`], run: () => node('scripts/build-poe2-item-text.mjs') },
   {
     id: 'modtiers',
     files: [`${P2}/mod-tiers.json`],

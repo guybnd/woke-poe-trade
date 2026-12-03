@@ -34,7 +34,7 @@ The report prints at the end and is saved to `renderer/.poe2-refresh-report.md`
 - Options are exact: `--only=areas` or a misspelt option stops before anything runs.
 
 Steps (ids for `--only`): `data`, `trade`, `areas`, `route`, `tree`, `wiki`,
-`modtiers`, `waystone`, `trials`, `expedition`, `ninja`, `tests`.
+`item-text`, `modtiers`, `waystone`, `trials`, `expedition`, `ninja`, `tests`.
 
 ## 2. When each source is ready
 
@@ -49,7 +49,8 @@ the report's Sources part shows each one's version.
 | `gem-levels` | the game's skill gem tables and skill stat description files (`scripts/game-data/poe2-gems.mjs`); RePoE's `poe2/skill_gems` + `skills` with `--repoe` | at launch, as `data` | the game version |
 | `route` | Exile-UI act guide | Exile-UI's guide commit moves past "post-0.5.5 tweaks" (2026-10-27) | the guide's last change; "file kept" when the steps are the same |
 | `tree` | GGG `poe2-skilltree-export` | GGG pushes the 1.0 export (today: `0.5.5`, 2026-09-05) | the export's commit and version |
-| `wiki` | poe2wiki.net Cargo tables | the wiki fills in over the first days | |
+| `wiki` | poe2wiki.net Cargo tables (uniques, bosses; item-text too with `--wiki-item-text`) | the wiki fills in over the first days | |
+| `item-text` | the game's gem and currency tables (`scripts/game-data/poe2-item-text.mjs`); stat, augment and outcome lines the tables lack stay from the last file. Once the wiki has the new items, run `--only wiki,item-text --wiki-item-text` to bring their lines in | at launch, as `data` | the game version |
 | `modtiers`, `waystone`, `trials`, `expedition` | poe2db.tw | poe2db updates from the patch files, usually on launch day | |
 | `ninja` | poe.ninja | the new league shows indexed (today it lists "Forbidden Rites" as not indexed yet) | rows per category, new or gone reply fields |
 
