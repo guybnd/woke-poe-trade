@@ -206,8 +206,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
       <div class="hero-text">
         <h1>Woke PoE Trade</h1>
         <p class="tagline">{{ HERO.tagline }}</p>
-        <p class="lead">{{ HERO.sub }}</p>
-        <p class="facts">An overlay for Path of Exile 1 and 2. Free, for Windows 10 and up.</p>
+        <p class="facts">Path of Exile 1 and 2 · Free · Windows 10 and up</p>
         <p class="actions">
           <a class="btn" :href="DOWNLOAD"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3V3zM4 15h2v4h12v-4h2v6H4v-6z"/></svg>Download on GitHub</a>
           <a class="btn btn-quiet" :href="REPO"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Open source on GitHub</a>
@@ -231,18 +230,17 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             <img v-else v-show="i === scene" class="demo-media" :src="sized(s.shot)" :alt="s.say" loading="lazy">
           </template>
         </div>
-        <p class="demo-say">{{ HERO.scenes[scene].say }} <a :href="withBase('/demo/')" target="_self">Try it in your browser ›</a></p>
+        <p class="demo-say"><a :href="withBase('/demo/')" target="_self">Try it in your browser ›</a></p>
       </div>
     </header>
 
     <main>
       <section v-for="h in HIGHLIGHTS" :id="h.id" :key="h.id" class="highlight" :aria-labelledby="`${h.id}-title`">
-        <div class="item" :class="{ 'with-tray': open(h).folder, 'with-strip': h.slides.length > 1, 'with-flow': h.flow }">
+        <div class="item" :class="{ 'with-tray': open(h).folder, 'with-strip': h.slides.length > 1 }">
           <div class="head">
             <i aria-hidden="true"></i>
             <div>
               <h2 :id="`${h.id}-title`">{{ h.name }}</h2>
-              <p>{{ h.tag }}</p>
             </div>
             <i aria-hidden="true"></i>
           </div>
@@ -259,7 +257,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             </template>
           </div>
           <!-- A story section: one line on how its steps add up. -->
-          <p v-if="h.flow" class="flow">{{ h.flow }}</p>
           <div v-if="open(h).folder" class="plates sub" role="group" :aria-label="open(h).label">
             <button v-for="(s, j) in open(h).folder" :key="s.label" type="button" class="plate"
               :aria-pressed="j === innerAt(folderKey(h))" @click="go(h, current(h), j)">
@@ -269,7 +266,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             </button>
           </div>
           <div class="sep" aria-hidden="true"></div>
-          <p class="say" aria-live="polite">{{ slide(h).text }}<button v-if="slide(h).more" type="button" class="say-more" :class="{ open: tip === h.id }" :aria-label="slide(h).more" :aria-expanded="tip === h.id" @click.stop="tip = tip === h.id ? null : h.id">?<span class="say-card" aria-hidden="true">{{ slide(h).more }}</span></button></p>
           <div class="stage" @touchstart.passive="touchStart" @touchend.passive="touchEnd(h, $event)">
             <template v-for="s in pictures(h)" :key="s.shot">
               <picture :class="{ on: s === slide(h) }" :aria-hidden="s !== slide(h)">
@@ -309,10 +305,9 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             <i aria-hidden="true"></i>
           </div>
           <ul class="more">
-            <li v-for="m in more" :key="m.id"><b>{{ m.name }}</b>{{ m.description }}</li>
+            <li v-for="m in more" :key="m.id">{{ m.name }}</li>
           </ul>
           <div class="sep" aria-hidden="true"></div>
-          <p class="end">Tools you switch off never load.</p>
           <p class="end"><a class="btn" :href="DOWNLOAD">Download on GitHub</a></p>
           <p class="end phone-note">On a phone? Open this page on your PC to install.</p>
         </div>
