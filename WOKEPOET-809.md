@@ -42,6 +42,14 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T18:10:42.669Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T11:48:57.027Z'
+    comment: >-
+      Guy's "ladder ok" (3 Dec) on special-case points 42/54/56/66/80: already
+      on master since PR 1252 (special-gear.ts CASE_PTS), released in
+      v1.330.25+. No new change needed.
+    id: a-2026-12-03t11-48-57-027z
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
