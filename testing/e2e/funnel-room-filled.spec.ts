@@ -6,25 +6,32 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
-type Frames = { priced: number, waitingPriced: number, emptyUnderPrice: number }
+type Frames = { priced: number, waitingPriced: number, emptyUnderPrice: number, noRoom: number, heights: number[] }
 
 // Every frame: is a price on the verdict row, is the listings table still waiting,
 // and is the room under the price empty while it does.
 async function watchFrames (page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __frames: Frames, __stop?: boolean }
-    w.__frames = { priced: 0, waitingPriced: 0, emptyUnderPrice: 0 }
+    w.__frames = { priced: 0, waitingPriced: 0, emptyUnderPrice: 0, noRoom: 0, heights: [] }
     w.__stop = false
     const tick = () => {
       if (w.__stop) return
-      const room = document.querySelector('.w-pc-funnel-room[data-goto-spot="funnel"]') as HTMLElement | null
-      const row = room?.previousElementSibling as HTMLElement | null
-      if (room && row && !/Reading listings/.test(row.textContent ?? '')) {
+      // The verdict card: its first child is the row, the room sits right under it.
+      const row = document.querySelector('.w-pc-verdict-slot > div > div:first-child') as HTMLElement | null
+      const text = row?.textContent ?? ''
+      if (row && !/Reading listings/.test(text) && /\d/.test(text)) {
         w.__frames.priced++
-        const waiting = document.querySelector('.w-pc-skel') != null
-        const drawn = room.querySelector('[data-testid="price-funnel"], [data-testid="price-band"], [data-testid="price-few"]') != null
-        if (waiting) w.__frames.waitingPriced++
-        if (waiting && !drawn) w.__frames.emptyUnderPrice++
+        const room = row.parentElement!.querySelector(':scope > .w-pc-funnel-room[data-goto-spot="funnel"]') as HTMLElement | null
+        if (!room) w.__frames.noRoom++
+        else {
+          const h = Math.round(room.getBoundingClientRect().height)
+          if (w.__frames.heights[w.__frames.heights.length - 1] !== h) w.__frames.heights.push(h)
+          const waiting = document.querySelector('.w-pc-skel') != null
+          const drawn = room.querySelector('[data-testid="price-funnel"], [data-testid="price-band"], [data-testid="price-few"]') != null
+          if (waiting) w.__frames.waitingPriced++
+          if (waiting && !drawn) w.__frames.emptyUnderPrice++
+        }
       }
       requestAnimationFrame(tick)
     }
@@ -58,6 +65,7 @@ test('PoE 1: the funnel under the price draws with the price, not after the tabl
   const f = await stopFrames(overlay.page)
   expect(f.waitingPriced, JSON.stringify(f)).toBeGreaterThan(0)
   expect(f.emptyUnderPrice, JSON.stringify(f)).toBe(0)
+  expect(f.noRoom, JSON.stringify(f)).toBe(0)
   await overlay.snap('funnel room filled poe1')
   expect(overlay.errors).toEqual([])
 })
@@ -75,6 +83,28 @@ test('PoE 2: the funnel under the price draws with the price, not after the tabl
   const f = await stopFrames(overlay.page)
   expect(f.waitingPriced, JSON.stringify(f)).toBeGreaterThan(0)
   expect(f.emptyUnderPrice, JSON.stringify(f)).toBe(0)
+  expect(f.noRoom, JSON.stringify(f)).toBe(0)
   await overlay.snap('funnel room filled poe2')
+  expect(overlay.errors).toEqual([])
+})
+
+// More than one page of listings (10 a page): the room is held full while they load,
+// so the first page's partial count never shrinks it before the rest lands (mods bounce).
+test('PoE 2: two pages of listings never shrink the room then grow it back', async ({ overlay }) => {
+  const trade = await routePoe2(overlay, { listings: Array.from({ length: 25 }, (_, i) => ({ amount: 2 + i * 0.05, currency: 'divine' })) })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  const check = overlay.widget('price-check')
+  // A fresh search (a recheck reads its cache in one go): page 2 lands after page 1.
+  await watchFrames(overlay.page)
+  await overlay.copyItem(poe2Item('UniqueKeystone'))
+  await expect(check.getByTestId('price-funnel-text')).toContainText('Used', { timeout: 20_000 })
+  await expect(check.locator('.w-pc-skel')).toHaveCount(0)
+  await overlay.page.waitForTimeout(1500)
+  const f = await stopFrames(overlay.page)
+  expect(trade.fetches.map(ids => ids.length), 'two pages fetched').toEqual([10, 10])
+  expect(f.noRoom, JSON.stringify(f)).toBe(0)
+  // Heights in the order they showed: once one goes down, none goes back up.
+  const down = f.heights.findIndex((h, i) => i > 0 && h < f.heights[i - 1])
+  if (down > 0) expect(Math.max(...f.heights.slice(down)), JSON.stringify(f)).toBeLessThanOrEqual(f.heights[down])
   expect(overlay.errors).toEqual([])
 })

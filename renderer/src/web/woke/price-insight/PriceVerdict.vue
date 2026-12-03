@@ -244,9 +244,10 @@ const showFunnel = computed(() => (!props.loading || props.insight.range) && !pr
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
 // Its room: the full height while listings load (as under "Search for listing prices"), then
 // only what it draws: the band box + funnel line, the funnel line alone, or nothing.
+// Held full until loading ends, so a first page's partial count can't shrink it before more lands.
 const funnelRoom = computed<'full' | 'line' | null>(() => {
   if (props.blankSearch) return null
-  if (props.loading && !props.insight.range) return 'full'
+  if (props.loading) return 'full'
   if (!showFunnel.value) return null
   return drawsBandBox(props.insight, lowValue.value) ? 'full' : 'line'
 })
