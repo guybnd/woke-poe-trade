@@ -143,6 +143,44 @@ describe('PoE 2 trade2 listings', () => {
   })
 })
 
+describe('the thinnest markets: no band, still the few-listings flag', () => {
+  afterAll(() => { Data.useGameData('poe1') })
+
+  it('PoE 1: two listings', async () => {
+    const rows = (await listings('poe1')).slice(0, 2)
+    const ins = buildInsight(rows, { divine: 200, now: NOW })
+    expect(ins.kept).toHaveLength(2)
+    expect(priceBand(ins)).toBeNull()
+    expect(ins.range).not.toBeNull()
+    expect(fewListings(ins)).toBe(2)
+  })
+
+  it('PoE 1: one listing', async () => {
+    const rows = (await listings('poe1')).slice(0, 1)
+    const ins = buildInsight(rows, { divine: 200, now: NOW })
+    expect(priceBand(ins)).toBeNull()
+    expect(fewListings(ins)).toBe(1)
+  })
+
+  it('PoE 1: every listing asks the same', async () => {
+    const rows = (await listings('poe1')).slice(0, 5).map(r => ({ ...r, priceAmount: 200, priceCurrency: 'chaos' }))
+    const ins = buildInsight(rows, { divine: 200, now: NOW })
+    const band = priceBand(ins)!
+    // A band of one price: ListingFunnel draws no bar, but the "!" stays.
+    expect(band.low).toBe(band.high)
+    expect(fewListings(ins)).toBe(ins.kept.length)
+    expect(ins.kept.length).toBeGreaterThan(0)
+  })
+
+  it('PoE 2: two trade2 listings', async () => {
+    const rows = (await listings('poe2')).filter(r => !r.isMine && r.priceCurrency === 'regal').slice(0, 2)
+    const ins = buildInsight(rows, { divine: 400, otherRates: { transmute: 0.02, aug: 0.04, regal: 0.6 }, now: NOW })
+    expect(priceBand(ins)).toBeNull()
+    expect(fewListings(ins)).toBe(ins.kept.length)
+    expect(ins.kept.length).toBeGreaterThan(0)
+  })
+})
+
 describe('few listings flag', () => {
   it('flags a priced verdict under 20 used listings, never an empty one', () => {
     const ins = (n: number) => ({ kept: Array.from({ length: n }, (_, i) => ({ id: String(i), chaos: 10 + i })), range: n ? { low: 10, fair: 11, high: 12 } : null })

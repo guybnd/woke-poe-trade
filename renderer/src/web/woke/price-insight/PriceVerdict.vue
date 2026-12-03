@@ -29,8 +29,11 @@
       </button>
     </div>
     <!-- woke: the band bar (WOKEPOET-906, pick 6 B) and the listing funnel (WOKEPOET-902, pick 2 A), async. -->
-    <listing-funnel v-if="showFunnel" :insight="insight" :divine="divine" :narrowed="narrowed"
-      :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
+    <!-- One fixed height, held from before the first search (CheckedItem's wait line), so the mods don't move. -->
+    <div v-if="!blankSearch" class="w-pc-funnel-room" data-goto-spot="funnel">
+      <listing-funnel v-if="showFunnel" :insight="insight" :divine="divine" :narrowed="narrowed"
+        :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
+    </div>
 
     <template v-if="expanded">
       <p v-if="!insight.range && !loading && headline" :class="$style.note">{{ emptyText }}</p>
@@ -99,7 +102,8 @@ import { dataAge } from './data-age'
 import PriceHistoryChart from './PriceHistoryChart.vue'
 import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
 import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
-import { thinTip } from '../shared/thin-market'
+import { thinText } from '../shared/thin-market'
+import { useNinjaDoubt } from './use-ninja-doubt'
 import { sourcesAddAnything } from './sources'
 import type { Agreement } from './sources'
 import { seriesChange, HistoryRange } from './history'
@@ -227,7 +231,9 @@ const showFunnel = computed(() => !props.loading && !props.blankSearch &&
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
 
 // The one thin-market rule and look (shared/thin-market.ts), as the Market shows it.
-const ninjaThin = computed(() => thinTip(ninjaInfo.value))
+// Through ninjaDoubt, as the instant card asks: PoE 1 gear and prices held 3 days aren't thin.
+const ninjaDoubtNow = useNinjaDoubt(ninjaInfo)
+const ninjaThin = computed(() => ninjaDoubtNow.value?.kind === 'thin' ? thinText(ninjaDoubtNow.value) : false)
 
 const blendTitle = computed(() => {
   const lines = blend.value.points.map(p =>

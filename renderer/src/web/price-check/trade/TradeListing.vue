@@ -958,12 +958,21 @@ export default defineComponent({
     // Rows filtered here leave their room, so the window doesn't shrink and grow while you type.
     // The verdict above the mods too: its text changes with what fits, and the mods mustn't move.
     let heldForNarrow = false
+    // The listings' height as last drawn. The window above puts its "search again" bar in
+    // before this hold runs; in a window as tall as the screen that bar squeezes the list
+    // first, so its height right now is already short by the bar.
+    let lastScrollHeight = 0
+    const scrollSize = typeof ResizeObserver === 'undefined' ? null
+      : new ResizeObserver(([e]) => { if (!heldForNarrow) lastScrollHeight = (e.target as HTMLElement).offsetHeight })
+    watch(scrollEl, (el, old) => { if (old) scrollSize?.unobserve(old); if (el) scrollSize?.observe(el) }, { immediate: true })
+    onUnmounted(() => { scrollSize?.disconnect() })
     function holdTableHeight (hold: boolean) {
       // Only undo our own hold: a new search holds the verdict's height itself.
       if (hold === heldForNarrow) return
       heldForNarrow = hold
       for (const el of [scrollEl.value, verdictSlot.value]) {
-        if (el) el.style.minHeight = hold ? `${el.offsetHeight}px` : ''
+        const h = el === scrollEl.value ? Math.max(el?.offsetHeight ?? 0, lastScrollHeight) : el?.offsetHeight
+        if (el) el.style.minHeight = hold ? `${h}px` : ''
       }
     }
     watch(() => props.narrow != null, (on) => { holdTableHeight(on) }, { flush: 'pre' })

@@ -35,6 +35,35 @@ test('PoE 1: the verdict says how many listings it used, why the rest were left 
   await overlay.snap('poe1 listing funnel')
 })
 
+test('PoE 1: every listing asking the same draws no band, but keeps the few-listings "!"', async ({ overlay }) => {
+  const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
+  for (const r of fetched.result) r.listing.price = { type: '~price', amount: 200, currency: 'chaos' }
+  await overlay.page.route('**/api/trade/fetch/**', route => route.fulfill({
+    contentType: 'application/json',
+    headers: { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' },
+    body: JSON.stringify(fetched)
+  }))
+  await overlay.boot()
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 10', SLOW)
+  await expect(panel.getByTestId('price-few')).toHaveText('! 10 listings')
+  await expect(panel.getByTestId('price-band')).toHaveCount(0)
+})
+
+test('PoE 2: two listings draw no band, but keep the few-listings "!"', async ({ overlay }) => {
+  await routePoe2(overlay, { listings: [{ amount: 300, currency: 'exalted' }, { amount: 320, currency: 'exalted' }] })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const button = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('total maximum Life', SLOW)
+  if (await button.isVisible()) await button.click()
+  await expect(panel.getByTestId('price-funnel-text')).toHaveText('Used all 2', SLOW)
+  await expect(panel.getByTestId('price-few')).toHaveText('! 2 listings')
+  await expect(panel.getByTestId('price-band')).toHaveCount(0)
+})
+
 test('PoE 2: the funnel and range read trade2 listings in exalts', async ({ overlay }) => {
   await routePoe2(overlay, {
     listings: [
@@ -55,7 +84,7 @@ test('PoE 2: the funnel and range read trade2 listings in exalts', async ({ over
   await expect(band).toBeVisible()
   await expect(panel.getByTestId('price-band-text')).toContainText(' · ')
   await expect(panel.getByTestId('price-few')).toHaveText('! 5 listings')
-  await expect(band.locator('img[alt="ex"]').first()).toBeVisible()
+  await expect(panel.locator('[data-testid="price-band-text"] + img[alt="ex"]')).toBeVisible()
   await overlay.snap('poe2 listing funnel')
 })
 

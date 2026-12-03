@@ -5,7 +5,11 @@
     <!-- The verdict's height from the start and through errors, so the mods don't move for either. -->
     <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed, 'w-pc-verdict-held': verdictHeld }">
       <woke-ninja-verdict v-if="ninjaVerdictShown" :item="item" :filters="itemFilters" :api="tradeAPI" />
-      <div v-else-if="verdictHeld && !searched" class="w-pc-verdict-wait">Search for listing prices</div>
+      <template v-else-if="verdictHeld && !searched">
+        <div class="w-pc-verdict-wait">Search for listing prices</div>
+        <!-- woke: the room the band bar + listing funnel take once listings are in (WOKEPOET-902/906). -->
+        <div class="w-pc-funnel-room" />
+      </template>
     </div>
     <filter-name
       ref="nameComponent"

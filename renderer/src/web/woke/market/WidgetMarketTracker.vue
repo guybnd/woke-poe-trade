@@ -199,7 +199,7 @@ const league = computed(() => leagues.selectedId.value)
 const latest = shallowRef<Snapshot | null>(null)
 const movers = shallowRef<Mover[]>([])
 const moversNote = shallowRef('')
-const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], live?: { gaps?: number, vol?: number } }>>([])
+const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], live?: { gaps?: number, vol?: number, type?: string } }>>([])
 const divMove = shallowRef<number | null>(null)
 const alertKey = shallowRef<string | null>(null)
 
@@ -380,7 +380,7 @@ async function loadWatchlist () {
         const v = ownUnit ? r.chaos : inUnit(r.chaos, r.date)
         return v != null ? [v] : []
       }),
-      live: live ? { gaps: live.gaps, vol: live.vol } : undefined
+      live: live ? { gaps: live.gaps, vol: live.vol, type: live.type } : undefined
     }
   }))
   if (seq === watchSeq) watchRows.value = rows

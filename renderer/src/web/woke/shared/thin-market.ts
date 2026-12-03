@@ -9,6 +9,10 @@
 // so only the traded volume says a market is thin there (Guy's pick P3 A,
 // 2026-12-01): under THIN_VOLUME_DIV divines traded. A PoE 2 row without a
 // volume (stash items) is never thin.
+//
+// PoE 1 gear (uniques and gems) is never thin here: its 7-day lines are mostly
+// gaps even when the price is real, the same skip the price check's doubt line
+// makes (shared/price-trust.ts ninjaDoubt).
 import { isPoe2Data } from '@/assets/data'
 
 /** PoE 1: thin when poe.ninja had no price on this many of the last 7 days. */
@@ -23,10 +27,18 @@ export interface ThinMark {
   vol?: number
 }
 
+/** poe.ninja types whose PoE 1 lines are gappy by nature: uniques and gems. */
+export function isGearType (type: string | undefined): boolean {
+  return !!type && (type.startsWith('Unique') || type === 'SkillGem')
+}
+
+export interface ThinInput { gaps?: number, vol?: number, /** poe.ninja type: PoE 1 gear is never thin. */ type?: string }
+
 /** Whether a poe.ninja price comes from a thin market, and why; null when it doesn't. */
-export function thinMark (p: { gaps?: number, vol?: number } | null | undefined, poe2 = isPoe2Data()): ThinMark | null {
+export function thinMark (p: ThinInput | null | undefined, poe2 = isPoe2Data()): ThinMark | null {
   if (!p) return null
   if (poe2) return typeof p.vol === 'number' && p.vol < THIN_VOLUME_DIV ? { gaps: 0, vol: p.vol } : null
+  if (isGearType(p.type)) return null
   const gaps = p.gaps ?? 0
   return gaps >= THIN_GAPS ? { gaps } : null
 }
@@ -50,7 +62,7 @@ export function skipThinTitle (poe2 = isPoe2Data()): string {
 }
 
 /** Shorthand for a WPrice's `thin` prop: the hover text, or false. */
-export function thinTip (p: { gaps?: number, vol?: number } | null | undefined): string | false {
+export function thinTip (p: ThinInput | null | undefined): string | false {
   const m = thinMark(p)
   return m ? thinText(m) : false
 }

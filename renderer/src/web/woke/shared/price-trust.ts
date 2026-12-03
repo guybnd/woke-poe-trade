@@ -2,7 +2,7 @@
 // the price check and every window that shows a poe.ninja price share.
 // Pure: no Vue or IO, and small, so windows loaded at startup can use it.
 import { graphGaps, pricedOnlyToday } from '../market/parse'
-import { thinMark, THIN_VOLUME_DIV } from './thin-market'
+import { isGearType, thinMark, THIN_VOLUME_DIV } from './thin-market'
 import { isPoe2Data } from '@/assets/data'
 
 export type Category = 'currency' | 'fragments' | 'cards' | 'gear' | 'other'
@@ -164,7 +164,7 @@ export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
 export function categoryOfType (type: string | undefined): Category | undefined {
   if (!type) return undefined
   if (type === 'DivinationCard') return 'cards'
-  if (type.startsWith('Unique') || type === 'SkillGem') return 'gear'
+  if (isGearType(type)) return 'gear'
   if (type === 'Currency' || type === 'Omen') return 'currency'
   return 'other'
 }

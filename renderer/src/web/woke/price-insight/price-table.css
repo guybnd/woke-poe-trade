@@ -296,6 +296,13 @@
   min-height: 33px;
   background: var(--w-pc-well, var(--w-panel-solid));
 }
+/* The band bar + listing funnel under the verdict (ListingFunnel.vue): one fixed height,
+ * reserved under the wait line too, so the mods don't move when listings arrive. */
+.w-pc-funnel-room {
+  box-sizing: border-box;
+  height: calc(28px + 28px * var(--w-text-scale, 1));
+  overflow: hidden;
+}
 .w-pc-verdict-wait {
   display: flex;
   align-items: center;
@@ -308,6 +315,7 @@
   font-family: var(--w-body);
   font-size: var(--w-fs-sm);
 }
+.w-pc-verdict-wait + .w-pc-funnel-room { background: var(--w-pc-well, var(--w-panel-solid)); }
 
 /* The listings' Sockets column (Guy's pick "6L / 6S column"): gold 6L, blue 6S. */
 .w-pc-sockets { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--w-dim); text-align: left; }
