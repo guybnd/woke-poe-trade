@@ -119,6 +119,7 @@ test('Flips Sell for (PoE 2): divines or exalts, the only tab there', async ({ o
 for (const game of ['poe1', 'poe2'] as const) {
   test(`Flips Sell for (${game}): hidden, it asks poe.ninja for nothing`, async ({ overlay }) => {
     await routeExchange(overlay.page, game)
+    if (game === 'poe2') await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
     const asked: string[] = []
     overlay.page.on('request', r => { if (r.url().includes(`poe.ninja/${game}/api/economy/exchange/current/details`)) asked.push(r.url()) })
     await overlay.boot({ game, widgets: [{ ...FLIPS, wmWants: 'hide', family: 'sell-for' }] })
