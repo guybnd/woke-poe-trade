@@ -4,6 +4,8 @@
 // opens its trade search only when clicked.
 import { IncursionRoom } from '@/parser/ParsedItem'
 import type { ParsedItem } from '@/parser'
+import { ModifierType } from '@/parser/modifiers'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
 
 export interface TempleRoom {
   /** As the copy shows it (3.30's new names: "Cradle of Creation (Tier 3)"). */
@@ -60,4 +62,95 @@ export function pricedRooms (rooms: TempleRoom[], price: (name: string) => numbe
     .map(r => ({ ...r, chaos: price(r.name) }))
     .filter(r => r.tier === 3 || r.name === APEX || (floor != null && r.chaos != null && r.chaos >= floor * 2))
     .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1))
+}
+
+/** A room's search filter as the price check made it (pseudo/atzoatl-rules.ts keeps the rooms worth a search). */
+export interface RoomFilter { statRef: string, tradeId: string[], disabled: boolean, hidden?: string, option?: { value: unknown } }
+
+export interface StripRoom<F extends RoomFilter = RoomFilter> extends PricedRoom {
+  /** Its search filter: ticked, the price check's search asks for it. None for a room the
+   * search leaves out (atzoatl-rules.ts removes it: Temple Nexus, Shrine of Unmaking). */
+  filter: F | null
+  /** Worth listing on its own (pricedRooms' rule: Tier 3, the Apex, a dear lower room): My temple ticks these. */
+  important: boolean
+}
+
+/**
+ * The strip's rows (Guy, 2026-12-03: pick several rooms and price that exact temple):
+ * the rooms worth listing (pricedRooms) and every other open room the search ticks by
+ * default or shows as a row, dearest first. Each carries the price check's own filter
+ * for it (`filters`: every room filter, folded ones too), so a tick there is the main
+ * search's tick. A folded room (`hidden`) shows only when it's worth listing.
+ */
+export function stripRooms<F extends RoomFilter> (rooms: TempleRoom[], price: (name: string) => number | null, allPrices: number[], filters: F[]): Array<StripRoom<F>> {
+  const byRef = new Map(filters.filter(f => f.statRef.startsWith(ROOM) && f.option?.value === IncursionRoom.Open).map(f => [f.statRef, f]))
+  const listed = new Set(pricedRooms(rooms, price, allPrices).map(r => r.ref))
+  return rooms
+    .filter(r => listed.has(r.ref) || (byRef.has(r.ref) && !byRef.get(r.ref)!.hidden))
+    .map(r => ({ ...r, chaos: price(r.name), filter: byRef.get(r.ref) ?? null, important: listed.has(r.ref) }))
+    .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1))
+}
+
+/**
+ * Marks the rows' filters as ticked on the strip (`roomStrip`), so CheckedItem.vue's rowStats
+ * leaves them out; `on` false (the strip going away) puts them back. Until the strip is up
+ * nothing is marked, so no room is ever shown nowhere; a folded low room the strip doesn't
+ * list stays a row.
+ */
+export function markStripRooms (rows: Array<StripRoom<RoomFilter & { roomStrip?: true }>>, on = true): void {
+  for (const r of rows) {
+    if (!r.filter) continue
+    if (on && !r.filter.roomStrip) r.filter.roomStrip = true
+    else if (!on && r.filter.roomStrip) delete r.filter.roomStrip
+  }
+}
+
+/** My temple's box: on when every important room with a tick is ticked, off when none is, mixed between.
+ * An important room the search leaves out (no filter) isn't counted: it can't be ticked. */
+export function myTempleState (rows: Array<StripRoom>): 'on' | 'off' | 'mixed' | null {
+  const mine = rows.filter(r => r.important && r.filter)
+  if (!mine.length) return null
+  const on = mine.filter(r => !r.filter!.disabled).length
+  return on === mine.length ? 'on' : on === 0 ? 'off' : 'mixed'
+}
+
+/** Ticks every important room. True when one was unticked (a search is due). */
+export function tickMyTemple (rows: Array<StripRoom>): boolean {
+  let changed = false
+  for (const r of rows) {
+    if (r.important && r.filter && r.filter.disabled) { r.filter.disabled = false; changed = true }
+  }
+  return changed
+}
+
+/** A click on My temple: all important rooms ticked unless they all were, then all cleared.
+ * Returns the box's new state: 'on' means My temple stays on as the set grows (prices load). */
+export function toggleMyTemple (rows: Array<StripRoom>): 'on' | 'off' | 'mixed' | null {
+  if (myTempleState(rows) !== 'on') tickMyTemple(rows)
+  else for (const r of rows) if (r.important && r.filter) r.filter.disabled = true
+  return myTempleState(rows)
+}
+
+/** One call `ms` after the last: ticking four rooms in a row costs one trade search. */
+export function debounce (fn: () => void, ms: number): { (): void, cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const call = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => { timer = undefined; fn() }, ms)
+  }
+  call.cancel = () => { clearTimeout(timer); timer = undefined }
+  return call
+}
+
+/** How long the strip waits after a tick before it searches. */
+export const TICK_SEARCH_MS = 600
+
+/** A room as its own search filter: the room open. */
+export function roomStat (r: TempleRoom): StatFilter {
+  return { tradeId: r.tradeIds, statRef: r.ref, text: r.name, tag: ModifierType.Pseudo, sources: [], option: { value: IncursionRoom.Open }, disabled: false }
+}
+
+/** A row's bulk search icon: that room with every ticked room (the exact temple), the row first. */
+export function withTicked<R extends StripRoom> (rows: R[], r: R): R[] {
+  return [r, ...rows.filter(o => o !== r && o.filter && !o.filter.disabled)]
 }

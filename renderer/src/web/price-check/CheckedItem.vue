@@ -53,7 +53,7 @@
     <woke-viscera-strip v-if="isViscera" :item="item" class="mb-2" />
     <!-- woke: PoE 1's Inscribed Ultimatum deal and a Chronicle's rooms (special-items, its own chunk). -->
     <woke-ultimatum-strip v-if="special === 'ultimatum'" :item="item" class="mb-2" />
-    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" class="mb-2" />
+    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" :stats="itemStats" class="mb-2" />
     <!-- woke: where a divination card drops (Divcord). -->
     <woke-card-drops v-if="isDivCard" :name="item.info.refName" compact class="mb-2" />
     <!-- woke: a Nightmare Map goes into any of the five T17 maps; boss fragment value of each (Boss runs module). -->
@@ -300,7 +300,7 @@ export default defineComponent({
     const rowStats = computed(() => {
       // Only while the strip is up: with Map mods off, the map's mods stay rows.
       // A Valdo map's Void filter is on the Valdo strip, which is always up.
-      const onStrip = (s: FilterOrGroup) => !s.group && (!!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
+      const onStrip = (s: FilterOrGroup) => !s.group && (!!s.roomStrip || !!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
       return itemStats.value.some(onStrip) ? itemStats.value.filter(s => !onStrip(s)) : itemStats.value
     })
     const doSearch = ref(false)
