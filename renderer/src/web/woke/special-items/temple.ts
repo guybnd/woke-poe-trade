@@ -69,7 +69,7 @@ export interface RoomFilter { statRef: string, tradeId: string[], disabled: bool
  * An open room's filter that the rooms strip ticks (`owned`: the strip's trade ids,
  * stripRoomIds), so the stat rows leave it out. Until the strip is up it owns none, so no
  * room is ever shown nowhere; a folded low room the strip doesn't list stays a row.
- * CheckedItem.vue's rowStats repeats it ('temple-strip-owns'), to keep this module out of startup.
+ * CheckedItem.vue's rowStats does it with the set the strip shares with the map strip ('map-strip-owns').
  */
 export function isStripRoomFilter (f: { group?: unknown, statRef?: string, tradeId?: string[] }, owned: ReadonlySet<string> | null): boolean {
   return !f.group && typeof f.statRef === 'string' && f.statRef.startsWith(ROOM) && !!f.tradeId && !!owned?.has(f.tradeId[0])

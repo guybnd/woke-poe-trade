@@ -5,7 +5,7 @@
        several rooms and price that exact temple): the ticked rooms are searched together. -->
   <div v-if="rooms.length" :class="$style.strip" data-woke-temple data-goto-spot="temple-rooms"
     title="Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.">
-    <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine data-goto-spot="temple-mine"
+    <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine
       title="Ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more. Untick to clear them.">
       <input type="checkbox" :class="$style.tick" :checked="myState === 'on'" :indeterminate="myState === 'mixed'" data-temple-mine-tick @change="tickMine">
       <span :class="$style.name"><b>My temple</b> <span class="w-faint">ticks Tier 3 rooms, the Apex and dear rooms ({{ importantCount }})</span></span>
@@ -66,16 +66,18 @@ const rooms = computed(() => {
   return stripRooms(openRooms(props.item), roomPrice, all, roomFilters.value)
 })
 
-// The rooms ticked here leave the stat rows (CheckedItem.vue's rowStats), only while the strip is up.
-const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('temple-strip-owns', null)
-watchEffect(() => { if (owns) owns.value = stripRoomIds(rooms.value) })
+// The rooms ticked here leave the stat rows, only while the strip is up: CheckedItem.vue's rowStats
+// drops the stats whose trade id is in this set, shared with the map strip (no map result on a Chronicle).
+const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('map-strip-owns', null)
+let mine: ReadonlySet<string> | null = null
+watchEffect(() => { if (owns) owns.value = mine = stripRoomIds(rooms.value) })
 
 // A tick is the price check's own filter: its search then asks for every ticked room.
 // Ticks in a row are one search (TICK_SEARCH_MS after the last).
 const searchSoon = debounce(() => emit('search'), TICK_SEARCH_MS)
 onBeforeUnmount(() => {
   searchSoon.cancel()
-  if (owns) owns.value = null
+  if (owns && owns.value === mine) owns.value = null
 })
 const tickable = computed(() => rooms.value.some(r => r.filter))
 const ticked = computed(() => rooms.value.filter(r => r.filter && !r.filter.disabled).length)
