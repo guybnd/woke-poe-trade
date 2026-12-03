@@ -1,1 +1,1 @@
-- Hover cards: in the game look, every hover card (titles, ? help) wears the windows' bronze frame and lit corners instead of a plain box, such as Net worth's inflation hover.
+- Hover cards: in the game look, every hover card (titles, ? help) wears the windows' bronze frame and lit corners instead of a plain box, such as Net worth's inflation hover. Chart hovers (patch marks, last league's line, price points) now use the same card instead of the system's grey tooltip.
