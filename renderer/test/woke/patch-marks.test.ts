@@ -3,7 +3,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { fixture } from '../helpers/game-data'
 import { addSeen, clientVersion, noteVersionLine, readSeen } from '@/web/woke/shared/game-version'
-import { marksIn, mergePatchMarks, patchMarks, seedList } from '@/web/woke/shared/patch-marks'
+import { listRev, marksIn, mergePatchMarks, patchMarks, pickList, readLivePatches, readPatchFile, seedList } from '@/web/woke/shared/patch-marks'
+import { SHARED } from '@/assets/bump-data-version.mjs'
+import SHIPPED from '../../public/data/league/patches.json'
 import { chartGeometry, pathPoints, placeLabels, timeX } from '@/web/woke/price-insight/history'
 import { sparkCoords, sparkMarks } from '@/web/woke/ui/spark-geo'
 import { graphTimes, rowRange, rowRangeTimes } from '@/web/woke/market/ranges'
@@ -338,5 +340,89 @@ describe('Price history labels', () => {
   it('pathPoints reads the chart path', () => {
     expect(pathPoints('M40.0,6.5 L120.2,30.0 L394.0,72.1')).toEqual([[40, 6.5], [120.2, 30], [394, 72.1]])
     expect(pathPoints('')).toEqual([])
+  })
+})
+
+// The list from GitHub master: a patch added there shows on every chart
+// within hours, with the shipped list as the fallback (Guy, Dec 3).
+describe('patch list through the live data', () => {
+  const hotfix1 = { v: '3.30.0f', at: '2026-12-04T01:15:00Z', title: '3.30.0f Patch Notes' }
+  const hotfix2 = { v: '0.5.5i', at: '2026-12-04T02:00:00Z', title: '0.5.5i Patch Notes' }
+  const NOW = Date.parse('2026-12-04T06:00:00Z')
+  const shipped = () => ({ poe1: (SHIPPED as any).poe1, poe2: (SHIPPED as any).poe2 })
+  // Back to the shipped list after each test.
+  beforeEach(async () => { await readLivePatches(async () => SHIPPED) })
+
+  it('is one of the shared files the live data downloads, and every shipped entry is usable', () => {
+    expect(SHARED).toContain('league/patches.json')
+    const file = readPatchFile(SHIPPED)!
+    expect(file.poe1).toHaveLength((SHIPPED as any).poe1.length)
+    expect(file.poe2).toHaveLength((SHIPPED as any).poe2.length)
+  })
+
+  it('a hotfix only the downloaded file has shows, each in its own game only', async () => {
+    const before = listRev.value
+    expect(await readLivePatches(async () => ({ ...shipped(), poe1: [...shipped().poe1, hotfix1], poe2: [...shipped().poe2, hotfix2] }))).toBe(true)
+    expect(listRev.value).toBe(before + 1)
+    expect(seedList('poe1').map(p => p.v)).toContain('3.30.0f')
+    expect(seedList('poe2').map(p => p.v)).toContain('0.5.5i')
+    expect(seedList('poe1').map(p => p.v)).not.toContain('0.5.5i')
+    expect(seedList('poe2').map(p => p.v)).not.toContain('3.30.0f')
+    const from = Date.parse('2026-12-01T00:00:00Z')
+    expect(patchMarks('poe1', from, NOW, 0).map(m => m.label)).toEqual(['3.30.0f'])
+    expect(patchMarks('poe2', from, NOW, 0).map(m => m.label)).toEqual(['0.5.5i'])
+  })
+
+  it("never puts one game's patch on the other's chart, even listed under the wrong game", () => {
+    const file = readPatchFile({ poe1: [hotfix2, hotfix1], poe2: [hotfix1, hotfix2] })!
+    expect(file.poe1!.map(p => p.v)).toEqual(['3.30.0f'])
+    expect(file.poe2!.map(p => p.v)).toEqual(['0.5.5i'])
+  })
+
+  it('leaves out unusable entries one by one, and an unusable file whole', () => {
+    const file = readPatchFile({ poe1: [hotfix1, { v: '3.30.0g' }, { v: '<b>', at: hotfix1.at }, { v: '3.30.0h', at: 'soon' }, 'x', null] })!
+    expect(file.poe1!.map(p => p.v)).toEqual(['3.30.0f'])
+    expect(readPatchFile('nope')).toBeNull()
+    expect(readPatchFile({ about: 'only text' })).toBeNull()
+  })
+
+  it('takes only a UTC or offset ISO time: none without a zone (read as local time) or odd strings', () => {
+    const times = ['2026-12-04T18:00:00Z', '2026-12-04T18:00Z', '2026-12-04T18:00:00.250Z', '2026-12-05T07:00:00+13:00',
+      '2026-12-04T18:00:00', '2026-12-04', '3', 'Dec 4 2026 18:00 UTC', '2026-12-04 18:00:00Z']
+    const file = readPatchFile({ poe1: times.map((at, i) => ({ v: `3.30.${i}`, at })) })!
+    expect(file.poe1!.map(p => p.at)).toEqual(times.slice(0, 4))
+  })
+
+  it('keeps the shipped list when the file is unreadable or unusable', async () => {
+    const list = seedList('poe1').map(p => p.v)
+    await readLivePatches(async () => { throw new Error('offline') })
+    expect(seedList('poe1').map(p => p.v)).toEqual(list)
+    await readLivePatches(async () => ({}))
+    expect(seedList('poe1').map(p => p.v)).toEqual(list)
+    await readLivePatches(async () => ({ poe2: shipped().poe2 }))
+    expect(seedList('poe1').map(p => p.v)).toEqual(list)
+    await readLivePatches(async () => ({ ...shipped(), poe1: [{ v: '3.30.0f', at: 'soon' }] }))
+    expect(seedList('poe1').map(p => p.v)).toEqual(list)
+  })
+
+  it('a download replaces its game\'s list: a fixed time wins, and an entry taken out goes', () => {
+    const list = readPatchFile(SHIPPED)!.poe1!
+    const fixed = { ...list[list.length - 1], at: '2026-11-29T22:00:00Z' }
+    const picked = pickList(list, [...list.slice(1, -1), fixed])
+    expect(picked).toHaveLength(list.length - 1)
+    expect(picked.find(p => p.v === list[0].v)).toBeUndefined()
+    expect(picked.find(p => p.v === fixed.v)!.at).toBe('2026-11-29T22:00:00Z')
+    expect(pickList(list, undefined)).toBe(list)
+    // Every entry for a game left out: the shipped list, not a chart without marks.
+    expect(pickList(list, [])).toBe(list)
+  })
+
+  it('an older read finishing last never wins over the newer one', async () => {
+    let finishOld!: (v: unknown) => void
+    const old = readLivePatches(async () => await new Promise(resolve => { finishOld = resolve }))
+    await readLivePatches(async () => ({ ...shipped(), poe1: [...shipped().poe1, hotfix1] }))
+    finishOld(shipped())
+    expect(await old).toBe(false)
+    expect(seedList('poe1').map(p => p.v)).toContain('3.30.0f')
   })
 })

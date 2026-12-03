@@ -163,8 +163,8 @@ export interface WokeOps {
   // A small text file saved where the player picks, or read from one (share codes).
   'text-file-save': Op<{ name?: string, text?: string, title?: string, extensions?: string[] }, string | null>
   'text-file-open': Op<{ title?: string, extensions?: string[] }, { path: string, text: string } | null>
-  'live-data-cached': Op<{ language: unknown, bundled: number }, number | null>
-  'live-data-check': Op<{ language: unknown, bundled: number, bundledShared?: unknown }, number | null>
+  'live-data-cached': Op<{ language: unknown, bundled: number, game?: unknown }, number | null>
+  'live-data-check': Op<{ language: unknown, bundled: number, bundledShared?: unknown, bundledFiles?: unknown, game?: unknown }, number | null>
   'game-log-tail': Op<{ bytes?: number, since?: number } | NoArgs, { path: string | null, lines: string[] }>
   // Zone, level-up and death lines written between two times (ms). sessions:
   // also game start and AFK on/off lines.

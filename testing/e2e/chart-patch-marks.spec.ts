@@ -169,3 +169,69 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(overlay.errors).toEqual([])
   })
 }
+// The patch list file the live data has in use (data/league/patches.json, or
+// its download under /live-data/ in the app): a patch only that file has
+// shows on the charts, in its own game only, even one listed under the wrong
+// game by mistake. The download itself is covered by testing/main/live-data
+// and renderer live-data-games tests: the fake host's page isn't Electron.
+async function routeLivePatches (overlay: { page: import('@playwright/test').Page }) {
+  const at = new Date(Date.now() - 2 * 86400_000).toISOString()
+  const asked: string[] = []
+  await overlay.page.route('**/data/league/patches.json', async (route) => {
+    asked.push(route.request().url())
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        poe1: [{ v: '3.30.8', at, title: '3.30.8 Patch Notes' }, { v: '0.5.8', at, title: 'misfiled' }],
+        poe2: [{ v: '0.5.8', at, title: '0.5.8 Patch Notes' }, { v: '3.30.8', at, title: 'misfiled' }]
+      })
+    })
+  })
+  return asked
+}
+
+test('PoE 1: a patch only the downloaded list has gets its mark, and a PoE 2 one never shows', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  const asked = await routeLivePatches(overlay)
+  await overlay.boot({
+    overlayActive: true,
+    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
+  })
+  const panel = overlay.widget('woke-market-tracker')
+  const row = panel.locator('.w-row', { hasText: 'Divine Orb' }).first()
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  const mark = row.locator('[data-patch="3.30.8"]')
+  await expect(mark).toHaveCount(1, { timeout: 20_000 })
+  expect(asked.length).toBeGreaterThan(0)
+  await expect(panel.locator('[data-patch="0.5.8"]')).toHaveCount(0)
+  await row.scrollIntoViewIfNeeded()
+  await overlay.snap('prices line downloaded patch mark')
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 2: a patch only the downloaded list has gets its mark, and a PoE 1 one never shows', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await routePoe2(overlay)
+  const asked = await routeLivePatches(overlay)
+  await overlay.page.addInitScript((league) => {
+    const days = [6, 5, 4, 3, 2, 1].map(n => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10))
+    try {
+      localStorage.setItem('woke.poe2.priceDays.' + league, JSON.stringify({ days, prices: { 'Currency|Divine Orb|': [14.5, 15, 14.8, 15.3, 15.6, 15.4] } }))
+    } catch {}
+  }, POE2_LEAGUE)
+  await overlay.boot({
+    game: 'poe2',
+    overlayActive: true,
+    patch: poe2League,
+    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
+  })
+  const panel = overlay.widget('woke-market-tracker')
+  const row = panel.locator('.w-row', { hasText: 'Divine Orb' }).first()
+  await expect(row.locator('svg')).toHaveCount(1, { timeout: 20_000 })
+  await expect(row.locator('[data-patch="0.5.8"]')).toBeAttached({ timeout: 20_000 })
+  expect(asked.length).toBeGreaterThan(0)
+  await expect(panel.locator('[data-patch="3.30.8"]')).toHaveCount(0)
+  await row.scrollIntoViewIfNeeded()
+  await overlay.snap('poe2 prices line downloaded patch mark')
+  expect(overlay.errors).toEqual([])
+})

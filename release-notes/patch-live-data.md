@@ -1,0 +1,1 @@
+- Patch marks on the price charts now update on their own: a new patch or hotfix shows within a few hours of being added, without an app update, in PoE 1 and PoE 2.
