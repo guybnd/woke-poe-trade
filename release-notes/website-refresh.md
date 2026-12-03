@@ -1,1 +1,0 @@
-- Website: a fresh look at what Woke does. New sections for the loot filter, price check, item answers (Vaal it?, card stacks, Blood Altar recipes, last league), Net worth, Ctrl+Space, PoB and PoE 2, and every picture retaken on the current app.

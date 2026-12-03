@@ -1,1 +1,0 @@
-- Price check: an Inscribed Ultimatum shows its reward and sacrifice with poe.ninja prices and whether it's worth running; a Chronicle of Atzoatl lists its best open rooms with poe.ninja's price for each and a button that opens that room's trade search (PoE 1).

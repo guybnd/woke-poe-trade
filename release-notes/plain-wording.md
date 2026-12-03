@@ -1,1 +1,0 @@
-- Wording: "dear" and "dearest" are now "pricey" and "priciest" everywhere in the app (price check side list, Ctrl+Space search, loot filter, Flips, My temple and others), and two help pages read plainer.

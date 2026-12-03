@@ -1,1 +1,0 @@
-- Mod tiers on PoB and character items now come straight from the game's data (RePoE) instead of poedb: the same tiers, the game's own wording ("an additional Arrow"), and the minion mods of necromancer shields now get theirs. Lab gems' Divine Font colours also come from the game's data and now include Fireball of Radiation.

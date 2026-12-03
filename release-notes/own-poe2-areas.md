@@ -1,1 +1,0 @@
-- PoE 2's area list, campaign route areas, base drop levels and Vaal Orb outcomes now build from the game's own files.

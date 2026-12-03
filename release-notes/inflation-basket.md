@@ -1,1 +1,0 @@
-- Net worth: Per hour now shows which side moved, the divine or chaos, against a fixed basket of 12 staple currencies from your saved prices: the divine's change and the basket's change in chaos over the last 24 hours, with one plain sentence (for example "Mostly chaos fell; your items held in divines."). The Today and Per hour hovers carry the same line.

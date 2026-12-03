@@ -1,1 +1,0 @@
-- Price check: a captured beast's trade listings have a Keep only chip that shows just the listings with a chance not to be consumed at the Blood Altar. The trade site can't search for that mod, so it filters the listings already loaded and says so (Pricier loads more).

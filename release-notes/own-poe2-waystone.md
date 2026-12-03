@@ -1,1 +1,0 @@
-- PoE 2 Map mods now reads waystone, desecrated and tablet mods from the game's own files. Lines use the game's wording ("Rare Monsters have 1 additional Modifier", "Map contains an additional Shrine"), so those mods now match a copied waystone or tablet; ratings you saved under the old wording carry over.

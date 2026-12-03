@@ -1,1 +1,0 @@
-- Fixed four things that looked off: PoE 2's price check shows "Augmentable Sockets" (and Spirit, Gem Sockets) instead of a raw key, a patch of one game is never marked on the other game's chart, big prices read "90,000" with a separator in Market and everywhere WPrice shows them, and Net worth Holdings shows an empty box instead of a broken image when an item's art doesn't load.

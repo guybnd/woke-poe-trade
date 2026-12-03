@@ -1,1 +1,0 @@
-- Flips: a new Sell for tab shows, for each busy currency, whether selling it for divines or for chaos (exalts in PoE 2) pays more on the in-game Currency Exchange, and the gap, from poe.ninja's last 7 days. Sort by Gap; hover a gap for both ways with their numbers. Flips now opens in PoE 2 with this tab.

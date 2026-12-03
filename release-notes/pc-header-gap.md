@@ -1,1 +1,0 @@
-- Price check: the band bar and listing funnel under the price now show together with the price, so there's no empty strip under it for a moment while the listings table finishes loading.
