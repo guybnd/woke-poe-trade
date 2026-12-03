@@ -25,11 +25,14 @@
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
               <template v-else-if="typeof cell === 'string'">{{ cell }}</template>
-              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" :class="$style.parts"><span v-for="(it, n) in cell.items" :key="n" v-item-tip="{ name: it.name }" :class="$style.part">{{ it.label }}<WPrice v-if="it.chaos !== undefined" :chaos="it.chaos" :divine="divine" :class="$style.partPrice" /></span></span></template>
+              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><template v-for="(it, n) in cell.items" :key="n"><template v-if="n"> · </template><span v-item-tip="{ name: it.name }">{{ it.label }}</span></template></span></template>
             </td>
           </tr>
         </tbody>
       </table>
+      <div v-if="section.sort" :class="$style.sort">Sort:
+        <template v-for="(o, n) in section.sort.options" :key="o.label"><template v-if="n"> · </template><b v-if="o.active" aria-current="true">{{ o.label }}</b><button v-else type="button" :class="$style.sortBtn" @click="$emit('act', { label: `Sort by ${o.label.toLowerCase()}`, search: o.search })">{{ o.label }}</button></template>
+      </div>
     </div>
     <!-- An item card: the same buttons as an item row. -->
     <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="canPrice(card)" :market="false" :db-name="card.item.dbName"
@@ -88,8 +91,10 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table .first { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sub { display: block; font-size: var(--w-fs-sm); }
-.parts { display: flex; flex-wrap: wrap; gap: 0 var(--w-s2); }
-.part { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-.partPrice { font-size: var(--w-fs-sm); color: var(--w-dim); }
+.parts { font-size: var(--w-fs-sm); }
+.sort { margin-top: var(--w-s2); font-family: var(--w-caps-face); font-size: var(--w-fs-caps); color: var(--w-gold); }
+.sort b { font-weight: 700; }
+.sortBtn { all: unset; cursor: pointer; color: var(--w-gold); }
+.sortBtn:hover, .sortBtn:focus-visible { color: var(--w-gold-hi); text-decoration: underline; }
 .acts { display: flex; flex-wrap: wrap; gap: var(--w-s1); margin-top: var(--w-s3); }
 </style>

@@ -315,7 +315,18 @@ test('amulet anoints list their oils with prices, cheapest first', async ({ over
   const oil = table.locator('[data-item-tip]').first()
   await expect(oil).toBeVisible()
   await expect(table.locator('tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
+  // The recorded oil prices give the cheapest life anoint a total at the row's end.
+  await expect(table.locator('tbody tr').first().locator('td').nth(2)).not.toHaveText('—')
   await overlay.snap('search-anoint-oils')
+
+  // Sort: Cost · Name, Cost first; Name re-runs the search A to Z.
+  await expect(panel.getByText('Sort:')).toBeVisible()
+  await panel.getByRole('button', { name: 'Name', exact: true }).click()
+  await expect(box).toHaveValue('anoint maximum life by name')
+  await expect(panel.getByText(/notables · by name/).first()).toBeVisible()
+  await expect(panel.locator('table tbody tr').first()).toContainText('Barbarism')
+  await panel.getByText('Sort:').scrollIntoViewIfNeeded()
+  await overlay.snap('search-anoint-by-name')
 
   await box.fill('anoint')
   await panel.getByText('Anoints: cheapest amulet anoints').first().click()

@@ -33,7 +33,7 @@ describe('PoE 2 instilling', () => {
     const rows = card.sections[1].table!.rows
     expect(rows[0].chaos).toBe(3)
     expect(rows.every((r, i) => i === 0 || (r.chaos ?? Infinity) >= (rows[i - 1].chaos ?? Infinity))).toBe(true)
-    const emotions = card.sections[2].rows!
+    const emotions = card.sections.find(s => s.label === 'Distilled Emotions')!.rows!
     expect(emotions.every(r => r.item?.name === r.label)).toBe(true)
     expect(look('anoint', ctx)[0].name).toBe('Instilling: cheapest anoints')
   })

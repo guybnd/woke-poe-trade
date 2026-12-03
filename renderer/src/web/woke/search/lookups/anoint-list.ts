@@ -5,9 +5,10 @@
 //
 //   "anoint": the cheapest anoints, and every oil's price.
 //   "anoint life": the notables that do it, cheapest first.
+//   "... by name": the same, A to Z (the card's Sort: Cost · Name switch).
 import type { Passive } from './tree'
 import { modQueryWords, normText, startsWords, wordsOf } from '../mod-words'
-import type { Lookup, LookupCard, LookupContext, LookupTableRow } from './types'
+import type { Lookup, LookupCard, LookupContext, LookupSection, LookupTableRow } from './types'
 
 export interface AnointRecipe {
   name: string
@@ -47,6 +48,23 @@ interface Priced { r: AnointRecipe, cost: number | null, line?: string }
 export function byCost (a: Priced, b: Priced): number {
   return (a.cost ?? Infinity) - (b.cost ?? Infinity) || a.r.name.localeCompare(b.r.name)
 }
+export function byName (a: Priced, b: Priced): number {
+  return a.r.name.localeCompare(b.r.name) || (a.cost ?? Infinity) - (b.cost ?? Infinity)
+}
+
+export type AnointSort = 'cost' | 'name'
+
+// The switch under the list: the query without its sort words, then with.
+function sortSection (base: string, sort: AnointSort): LookupSection {
+  return {
+    sort: {
+      options: [
+        { label: 'Cost', search: base, ...(sort === 'cost' ? { active: true } : {}) },
+        { label: 'Name', search: `${base} by name`, ...(sort === 'name' ? { active: true } : {}) }
+      ]
+    }
+  }
+}
 
 // What differs between the games.
 export interface AnointGame {
@@ -72,23 +90,23 @@ export interface AnointGame {
 // Most rows a card lists.
 export const ANOINT_LIMIT = 20
 
-function table (list: readonly Priced[], game: AnointGame, ctx: LookupContext) {
+function table (list: readonly Priced[], game: AnointGame) {
   return {
     head: ['Notable', game.oilsLabel, 'Cost'],
     priceAt: 2,
     rows: list.map(({ r, cost, line }): LookupTableRow => ({
       cells: [
         { text: r.name, sub: line ?? r.stats[0] },
-        // Each oil with its own price, its name hovering the item.
-        { text: '', items: r.oils.map(o => ({ name: o, label: game.short(o), chaos: ctx.price(o) })) }
+        // Each oil's name hovers the item, with its own price.
+        { text: '', items: r.oils.map(o => ({ name: o, label: game.short(o) })) }
       ],
       chaos: cost
     }))
   }
 }
 
-function overview (recipes: readonly AnointRecipe[], game: AnointGame, ctx: LookupContext): LookupCard {
-  const priced = recipes.map(r => ({ r, cost: recipeCost(r.oils, ctx.price) })).sort(byCost)
+function overview (recipes: readonly AnointRecipe[], game: AnointGame, ctx: LookupContext, sort: AnointSort, ask: string): LookupCard {
+  const priced = recipes.map(r => ({ r, cost: recipeCost(r.oils, ctx.price) })).sort(sort === 'name' ? byName : byCost)
   const oils = [...new Set(recipes.flatMap(r => r.oils))]
     .sort((x, y) => (ctx.price(x) ?? Infinity) - (ctx.price(y) ?? Infinity) || x.localeCompare(y))
   const anyPrice = priced.some(p => p.cost != null)
@@ -100,14 +118,15 @@ function overview (recipes: readonly AnointRecipe[], game: AnointGame, ctx: Look
     icon: 'fas fa-droplet',
     sections: [
       { text: [game.hint, ...anyPrice ? [] : [game.noPrices]] },
-      { label: 'Cheapest', table: table(priced.slice(0, ANOINT_LIMIT), game, ctx) },
+      { label: sort === 'name' ? 'A to Z' : 'Cheapest', table: table(priced.slice(0, ANOINT_LIMIT), game) },
+      sortSection(ask, sort),
       { label: game.oilsLabel, rows: oils.map(o => ({ label: o, item: { name: o }, chaos: ctx.price(o), bulk: true })) }
     ],
     actions: [{ label: `Find ${game.oilsLabel.toLowerCase()} in stash`, stash: game.stash }]
   }
 }
 
-function matches (recipes: readonly AnointRecipe[], parts: string[], game: AnointGame, ctx: LookupContext): LookupCard | null {
+function matches (recipes: readonly AnointRecipe[], parts: string[], game: AnointGame, ctx: LookupContext, sort: AnointSort, base: string): LookupCard | null {
   const hits: Priced[] = []
   for (const r of recipes) {
     const nameHit = startsWords(wordsOf(normText(r.name)), parts)
@@ -115,17 +134,18 @@ function matches (recipes: readonly AnointRecipe[], parts: string[], game: Anoin
     if (nameHit || line) hits.push({ r, cost: recipeCost(r.oils, ctx.price), line })
   }
   if (!hits.length) return null
-  hits.sort(byCost)
+  hits.sort(sort === 'name' ? byName : byCost)
   const words = parts.join(' ')
   return {
     id: `${game.id}:${words}`,
     group: game.group,
     name: `Anoints: ${words}`,
-    sub: `${hits.length} ${hits.length === 1 ? 'notable' : 'notables'} · cheapest first`,
+    sub: `${hits.length} ${hits.length === 1 ? 'notable' : 'notables'} · ${sort === 'name' ? 'by name' : 'cheapest first'}`,
     icon: 'fas fa-droplet',
     sections: [
-      { table: table(hits.slice(0, ANOINT_LIMIT), game, ctx) },
-      ...hits.length > ANOINT_LIMIT ? [{ text: [`And ${hits.length - ANOINT_LIMIT} more: add a word to narrow.`] }] : []
+      { table: table(hits.slice(0, ANOINT_LIMIT), game) },
+      ...hits.length > ANOINT_LIMIT ? [{ text: [`And ${hits.length - ANOINT_LIMIT} more: add a word to narrow.`] }] : [],
+      sortSection(base, sort)
     ],
     actions: [{ label: `Find ${game.oilsLabel.toLowerCase()} in stash`, stash: game.stash }]
   }
@@ -138,12 +158,20 @@ export function anointListLookup (recipes: readonly AnointRecipe[] | null, game:
     // Only when asked: "life" alone is everyone's.
     if (!words.length || !game.ask.test(words[0]) || words[0].length < 5) return []
     if (game.elsewhere && words.some(w => game.elsewhere!.test(w))) return []
+    // "by name" / "by cost" at the end picks the order.
+    let sort: AnointSort = 'cost'
+    const tail = words.slice(-2).join(' ')
+    if (/^by (?:name|cost|price)$/.test(tail)) {
+      if (tail === 'by name') sort = 'name'
+      words.splice(-2)
+    }
     const rest = words.slice(1).filter(w => !game.ask.test(w) && !game.filler.test(w))
-    if (!rest.length) return [overview(recipes, game, ctx)]
+    const base = words.join(' ')
+    if (!rest.length) return [overview(recipes, game, ctx, sort, base)]
     // "es" is how players write it.
     const parts = modQueryWords(rest.map(w => w === 'es' ? 'energy shield' : w).join(' '))
     if (!parts.length) return []
-    const card = matches(recipes, parts, game, ctx)
+    const card = matches(recipes, parts, game, ctx, sort, base)
     return card ? [card] : []
   }
 }
