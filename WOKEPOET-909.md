@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-909
 title: 'Backlog: official GGG Currency Exchange rates'
-status: Todo
+status: Backlog
 priority: Low
 effort: L
 assignee: unassigned
@@ -15,6 +15,13 @@ history:
     user: Agent
     date: '2026-12-03T02:13:43.703Z'
     comment: Created ticket.
+    id: a-2026-12-03t02-13-43-703z
+  - type: status_change
+    from: Todo
+    to: Backlog
+    user: Agent
+    date: '2026-12-03T02:27:58.241Z'
+needsAction: null
 ---
 Use the official GGG Currency Exchange rates. Deferred. Guy: "ticket it eventually; if large userbase we invest in a server".
 
