@@ -51,6 +51,11 @@ async function saveAround (overlay: Overlay, name: string, around: Locator[], mi
   await page.waitForTimeout(500)
   await page.evaluate(() => {
     for (const img of document.images) if (img.complete && !img.naturalWidth) img.style.visibility = 'hidden'
+    // The test app's league, named as the prices it shows (Allflame's).
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replace('Testleague', 'Allflame')
+    }
   })
   const boxes = (await Promise.all(around.map(l => l.first().boundingBox()))).filter(b => b != null)
   if (!boxes.length) throw new Error(`Nothing to crop around for ${name}`)
@@ -1467,7 +1472,7 @@ test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) =
   await chip.hover()
   const vaal = overlay.page.locator('[data-vaal-card]')
   await expect(vaal).toBeVisible()
-  await saveAround(overlay, 'hl-ans-vaal', [panel, vaal], 1240)
+  await saveAround(overlay, 'hl-ans-vaal', [panel.getByText('Haste', { exact: true }).first(), vaal], 1000)
 })
 
 test('answers: a div card stack against what it turns into', async ({ overlay }) => {
@@ -1521,7 +1526,7 @@ test('answers: today\'s price against the same day last league', async ({ overla
   await panel.getByText('League', { exact: true }).click()
   await expect(panel.getByText(/day 9/).first()).toBeAttached({ timeout: 15_000 })
   await page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-ans-league', [panel], 1240)
+  await saveAround(overlay, 'hl-ans-league', [panel.getByText('League', { exact: true }).first(), panel.getByText('Headhunter').first()], 1000)
 })
 
 test('net worth: total, per hour, what changed and where it is', async ({ overlay, fakeApp }) => {
@@ -1548,6 +1553,8 @@ function seedNeverSink2 (userData: string) {
 }
 
 test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }) => {
+  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
+  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('RareRingResLife'))
@@ -1561,6 +1568,8 @@ test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }
 })
 
 test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
+  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
+  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
   await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')

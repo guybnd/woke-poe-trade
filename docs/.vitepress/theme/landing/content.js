@@ -51,7 +51,7 @@ export const HIGHLIGHTS = [
       { label: 'Vaal it?', module: 'apt-price-check', shot: 'hl-ans-vaal', focus: [880, 80, 960], text: 'A gem shows what a Vaal Orb on it gives: every outcome with its chance and price, and whether it pays on average.', alt: 'Price check of a Haste gem with the Vaal it card: each corruption outcome with its chance, price and the average result' },
       { label: 'Card stack', module: 'apt-price-check', shot: 'hl-ans-divstack', focus: [460, 180, 1000], text: 'A divination card against what a full set turns into, where it drops, and the cards like it.', alt: 'Instant card for The Doctor: its price, a full set of 8 gives Headhunter with the reward\'s value, the maps it drops in, and related cards' },
       { label: 'Blood Altar', module: 'apt-price-check', shot: 'hl-ans-beast', focus: [700, 360, 1000], text: 'A captured beast shows its price and the Blood Altar recipes it makes, with what the other beasts cost.', alt: 'Instant card for a Craicic Vassal with its Blood Altar recipes: corrupt a map to have an implicit modifier, and corrupt a map twice with a Fenumal Scorpion' },
-      { label: 'Last league', module: 'apt-price-check', shot: 'hl-ans-league', focus: [800, 0, 900], text: 'Today\'s price against the same day of last league, so you know if it will drop or climb from here.', alt: 'Price check of Headhunter with its price history drawn against the same days of last league' }
+      { label: 'Last league', module: 'apt-price-check', shot: 'hl-ans-league', focus: [1080, 280, 1000], text: 'Today\'s price against the same day of last league, so you know if it will drop or climb from here.', alt: 'Price check of Headhunter with its price history drawn against the same days of last league' }
     ]
   },
   {
@@ -97,7 +97,7 @@ export const HIGHLIGHTS = [
     name: 'Path of Exile 2',
     tag: 'The same overlay, the other game',
     slides: [
-      { label: 'Price check', module: 'apt-price-check', shot: 'hl-poe2-pc', focus: [770, 0, 900], text: 'PoE 2 items search the PoE 2 trade site, priced in exalts and divines.', alt: 'PoE 2 price check of a rare ring: its mods as filters and five listings priced in exalts' },
+      { label: 'Price check', module: 'apt-price-check', shot: 'hl-poe2-pc', focus: [820, 0, 900], text: 'PoE 2 items search the PoE 2 trade site, priced in exalts and divines.', alt: 'PoE 2 price check of a rare ring: its mods as filters and five listings priced in exalts' },
       { label: 'Waystones', module: 'map-mods', shot: 'hl-poe2-waystone', focus: [800, 100, 960], text: 'Alt+M on a waystone rates its mods against your build and adds up its rewards.', alt: 'Map mods card for a tier 15 waystone: rated Risky, with its rarity, pack size and waystone bonuses and each mod' },
       { label: 'Ctrl+Space', shot: 'hl-poe2-search', focus: [190, 220, 1000], text: 'PoE 2\'s own answers: omens by the craft they change, socketables, uncut gems and more.', alt: 'PoE 2 search palette for omens for exalted orb: each omen and what it does' },
       { label: 'Loot filter', module: 'loot-filter', shot: 'hl-poe2-filter', focus: [400, 150, 1000], text: 'NeverSink\'s PoE 2 filter with your own rules on top, Strictness by waystone tier.', alt: 'PoE 2 loot filter editor: Strictness steps, the Currency page and the sections down the side' }
