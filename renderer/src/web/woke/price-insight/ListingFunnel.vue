@@ -72,8 +72,8 @@ const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 
 /* Pick 6 B: an 8px bar (dark track, brown-gold fill, pale gold mark taller than the bar). */
 .bandBox { display: flex; flex-direction: column; gap: 2px; padding: 2px calc(1rem - 4px) 4px 1rem; max-width: 260px; }
 .bar { position: relative; height: 8px; margin: 3px 0; background: #070605; border: 1px solid var(--w-line); }
-.fill { position: absolute; top: 0; bottom: 0; background: #7a6340; }
-.mark { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: #ffe2a0; }
+.fill { position: absolute; top: 0; bottom: 0; background: #7a6340; pointer-events: none; }
+.mark { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: #ffe2a0; pointer-events: none; }
 .bandText { display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
 .bandCoin { width: calc(12px * var(--w-text-scale, 1)); height: calc(12px * var(--w-text-scale, 1)); }
 .few { color: var(--w-warn); font-size: var(--w-fs-xs); cursor: help; margin-left: 8px; }

@@ -474,6 +474,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-funnel.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/shared/thin-market.ts"
+  ],
   "price-check-local-filter.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
