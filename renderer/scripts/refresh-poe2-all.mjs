@@ -13,11 +13,12 @@
 //   --route-sha <sha>     the Exile-UI commit for the campaign route; default
 //                         `latest` (the guide's last commit), `pinned` keeps the
 //                         commit in build-poe2-route.mjs
-//   --repoe <dir|download>  build items and stats from RePoE (a folder of its
-//                         files, or downloaded) instead of the game's own files
+//   --repoe <dir|download>  build items, stats and areas from RePoE (for items and
+//                         stats: a folder of its files, or downloaded) instead of
+//                         the game's own files
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
-//   --version <x.y.z.w>   game version for areas.json (default: RePoE's index page)
+//   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
 //   --accept-shapes       after reading the report and fixing the readers: take
 //                         the new shapes as the expected ones
@@ -28,7 +29,7 @@
 // Steps, in order (ids for --only/--skip):
 //   data        items.ndjson, stats.ndjson, client_strings.js, built from the game's files and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
-//   areas       areas.json from RePoE's WorldAreas
+//   areas       areas.json from the game's WorldAreas (RePoE's with --repoe)
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
 //   wiki        uniques.json, item-text.json, bosses.json from poe2wiki.net
@@ -129,6 +130,11 @@ const STEPS = [
     id: 'areas',
     files: [`${P2}/areas.json`],
     run: async (notes) => {
+      if (!arg('--repoe')) {
+        node('scripts/build-poe2-areas.mjs', ['--game'])
+        notes.push(`Areas: the game's files (${JSON.parse(fs.readFileSync(path.join(ROOT, P2, 'areas.json'), 'utf8')).version})`)
+        return
+      }
       const version = arg('--version') ?? (await getText('https://repoe-fork.github.io/poe2/')).match(/version\s+(\d+(?:\.\d+)+)/i)?.[1]
       if (!version) throw new Error('RePoE\'s index page shows no game version: pass --version')
       const file = path.join(tmp('areas'), 'world_areas.json')

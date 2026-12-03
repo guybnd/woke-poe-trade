@@ -1,5 +1,5 @@
 {
-  "source": "RePoE PoE 2 export of WorldAreas (https://repoe-fork.github.io/poe2/world_areas.json)",
+  "source": "the game's WorldAreas table (scripts/game-data)",
   "version": "0.5.5.10",
   "areas": {
     "Abyss_Boss1": {"name":"Lightless Void","kind":"boss","level":79},
