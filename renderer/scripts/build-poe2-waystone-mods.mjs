@@ -1,12 +1,14 @@
 // Builds public/data/poe2/waystone-mods.json: every PoE 2 waystone mod and
-// precursor tablet mod, from poe2db.tw. In PoE 2 each waystone mod also adds a
-// fixed reward (more rarity, pack size, waystones, magic and rare monsters or
-// monster effectiveness), shown on poe2db but not in the stat data. Map mods
-// (PoE 2) rates mods by family and shows those rewards on each row.
+// precursor tablet mod. In PoE 2 each waystone mod also adds a fixed reward
+// (more rarity, pack size, waystones, magic and rare monsters or monster
+// effectiveness). Map mods (PoE 2) rates mods by family and shows those
+// rewards on each row.
 //
-//   node scripts/build-poe2-waystone-mods.mjs
+// From the game's own tables (scripts/game-data/poe2-waystone.mjs) by default.
+// With --poe2db, from poe2db.tw as before (a release day whose tables the
+// dat-schema can't read yet); its pages are cached in .poe2-waystone-cache/.
 //
-// Pages are cached in .poe2-waystone-cache/; delete it to read poe2db again.
+//   node scripts/build-poe2-waystone-mods.mjs [--poe2db]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -148,42 +150,74 @@ function modsView (html) {
   return JSON.parse(html.slice(start, i))
 }
 
-const waystones = await page('Waystones')
-const waystoneMods = [
-  ...families(waystoneRows(waystones, 'WaystonesMods'), 'waystone'),
-  ...families(waystoneRows(waystones, 'DesecratedWaystoneMods'), 'desecrated')
-]
 
-// poe2db names some Temple tablet mods by their internal id
-// ("TowerIncursionPackSize"): those have no name in game, so none here.
-const modName = name => /[a-z][A-Z]/.test(name) && !/\s/.test(name) ? '' : name
+async function fromPoe2db () {
+  const waystones = await page('Waystones')
+  const waystoneMods = [
+    ...families(waystoneRows(waystones, 'WaystonesMods'), 'waystone'),
+    ...families(waystoneRows(waystones, 'DesecratedWaystoneMods'), 'desecrated')
+  ]
 
-// Tablet mods: the shared ones roll on every tablet ("default" spawn tag),
-// the rest only on their own type.
-const tabletMods = new Map()
-for (const type of TABLETS) {
-  const view = modsView(await page(`${type}_Tablet`))
-  if (!view) throw new Error(`${type} Tablet: no mod list`)
-  for (const m of view.normal) {
-    const lines = plain(m.str).map(template)
-    const key = lines.map(l => l.text).join('\n')
-    const own = m.spawn_no.some(t => t.startsWith('tower_augment_'))
-    let mod = tabletMods.get(key)
-    if (!mod) {
-      mod = { lines: lines.map(l => l.text), kind: m.ModGenerationTypeID === '2' ? 'S' : 'P', name: modName(m.Name), rolls: lines.flatMap(l => l.rolls), tablets: own ? [] : null }
-      tabletMods.set(key, mod)
+  // poe2db names some Temple tablet mods by their internal id
+  // ("TowerIncursionPackSize"): those have no name in game, so none here.
+  const modName = name => /[a-z][A-Z]/.test(name) && !/\s/.test(name) ? '' : name
+
+  // Tablet mods: the shared ones roll on every tablet ("default" spawn tag),
+  // the rest only on their own type.
+  const tabletMods = new Map()
+  for (const type of TABLETS) {
+    const view = modsView(await page(`${type}_Tablet`))
+    if (!view) throw new Error(`${type} Tablet: no mod list`)
+    for (const m of view.normal) {
+      const lines = plain(m.str).map(template)
+      const key = lines.map(l => l.text).join('\n')
+      const own = m.spawn_no.some(t => t.startsWith('tower_augment_'))
+      let mod = tabletMods.get(key)
+      if (!mod) {
+        mod = { lines: lines.map(l => l.text), kind: m.ModGenerationTypeID === '2' ? 'S' : 'P', name: modName(m.Name), rolls: lines.flatMap(l => l.rolls), tablets: own ? [] : null }
+        tabletMods.set(key, mod)
+      }
+      if (own && mod.tablets && !mod.tablets.includes(type)) mod.tablets.push(type)
     }
-    if (own && mod.tablets && !mod.tablets.includes(type)) mod.tablets.push(type)
   }
+  // tablets: null = rolls on every tablet type.
+  return { v: 1, source: 'poe2db.tw', built: new Date().toISOString().slice(0, 10), waystone: waystoneMods, tablet: [...tabletMods.values()] }
 }
 
-const out = {
-  v: 1,
-  source: 'poe2db.tw',
-  built: new Date().toISOString().slice(0, 10),
-  waystone: waystoneMods,
-  // tablets: null = rolls on every tablet type.
-  tablet: [...tabletMods.values()]
+// Old first lines the game words differently now (its singular for a mod that
+// only rolls 1, "an additional"): ratings saved under them move by
+// RENAMED_KEYS in map-mods/poe2/waystone-rules.ts, so list them for a check.
+function renamed (old, out) {
+  const norm = l => l.toLowerCase().replace(/\ban additional\b/, '# additional').replace(/s\b/g, '')
+  const lines = []
+  for (const kind of ['waystone', 'tablet']) {
+    const now = out[kind].map(r => r.lines[0])
+    for (const r of old?.[kind] ?? []) {
+      const was = r.lines[0]
+      if (now.includes(was)) continue
+      const to = now.filter(l => norm(l) === norm(was))
+      lines.push(`${kind}: ${was} -> ${to.length ? to.join(' | ') : '(gone)'}`)
+    }
+  }
+  return lines
 }
-writeFileSync(OUT, JSON.stringify(out) + '\n')
-console.log(`${waystoneMods.length} waystone families, ${tabletMods.size} tablet mods -> ${OUT}`)
+
+async function main () {
+  const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
+  let out
+  if (process.argv.includes('--poe2db')) out = await fromPoe2db()
+  else {
+    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+    const { poe2WaystoneMods } = await import('../../scripts/game-data/poe2-waystone.mjs')
+    const game = await openGame('poe2')
+    const mods = await poe2WaystoneMods(game, old)
+    if (mods.waystone.length < 30 || mods.tablet.length < 30) throw new Error(`only ${mods.waystone.length} waystone and ${mods.tablet.length} tablet mods read: has the game data changed?`)
+    out = { v: 1, source: `the game's tables (${game.version})`, built: new Date().toISOString().slice(0, 10), ...mods }
+  }
+  writeFileSync(OUT, JSON.stringify(out) + '\n')
+  console.log(`${out.waystone.length} waystone families, ${out.tablet.length} tablet mods -> ${OUT}`)
+  const moved = renamed(old, out)
+  if (moved.length) console.log(`first lines no longer in the file (check RENAMED_KEYS in map-mods/poe2/waystone-rules.ts) (${moved.length}):\n  ${moved.join('\n  ')}`)
+}
+
+main().catch(e => { console.error(e); process.exit(1) })

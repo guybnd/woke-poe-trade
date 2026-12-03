@@ -15,7 +15,7 @@
 //                         commit in build-poe2-route.mjs
 //   --repoe <dir|download>  build from RePoE instead of the game's own files (data,
 //                         areas, route, corruption, gem-levels; data reads <dir> as a folder
-//                         of its files, the others always download)
+//                         of its files, the others always download; waystone reads poe2db)
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
 //   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
@@ -38,7 +38,7 @@
 //   wiki        uniques.json, bosses.json from poe2wiki.net (item-text.json too with --wiki-item-text)
 //   item-text   item-text.json (Ctrl+Space gem and currency text) from the game's tables
 //   modtiers    mod-tiers.json from poe2db
-//   waystone    waystone-mods.json from poe2db
+//   waystone    waystone-mods.json from the game's mod tables (poe2db's with --repoe)
 //   maps        maps.json (endgame maps and their bosses) from poe2db
 //   corruption  corruption.json and base-drops.json from RePoE's mods and base items
 //   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from the game's gem tables
@@ -197,7 +197,7 @@ const STEPS = [
     files: [`${P2}/mod-tiers.json`],
     run: () => node('scripts/build-poe2-mod-tiers.mjs', flag('--cached') ? [] : ['--fresh'])
   },
-  { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs') } },
+  { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
   { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); const r = arg('--repoe') ? ['--repoe'] : []; node('scripts/build-poe2-corruption.mjs', r); node('scripts/build-poe2-base-drops.mjs', r) } },
   { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs', arg('--repoe') ? ['--repoe'] : []) } },
