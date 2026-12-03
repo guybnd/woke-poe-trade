@@ -226,9 +226,9 @@ function series (r: HistoryRange): HistoryPoint[] {
 .tile:hover { outline: 1px solid var(--w-line-strong); outline-offset: -1px; z-index: 1; }
 .tile:focus-visible { outline: 1px solid var(--w-accent); outline-offset: -1px; z-index: 1; }
 .on { outline: 2px solid var(--w-accent); outline-offset: -2px; z-index: 2; }
-.name { max-width: 100%; font-size: var(--w-fs-sm, 12px); }
+.name { align-self: stretch; min-width: 0; font-size: var(--w-fs-sm, 12px); }
 .cat { color: var(--w-dim); }
-.pct { font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
+.pct { align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
 .caption { flex: none; }
 .history { flex: none; border-top: 1px solid var(--w-line-soft); }
 .head { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) 0 0; }
