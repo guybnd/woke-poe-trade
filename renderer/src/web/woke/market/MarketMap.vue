@@ -23,7 +23,7 @@
             @click="pick(t.item.key)">
             <template v-if="fits(t)">
               <WIcon v-if="artSize(t)" :src="tileArt(t.item.item)" :class="$style.art" :style="{ width: `${artSize(t)}px`, height: `${artSize(t)}px` }" title="" data-tile-art />
-              <span :class="nameClass(t)" data-tile-name :data-key="t.item.key">{{ t.item.item.name }}</span>
+              <span :class="nameClass(t)" data-tile-name :data-key="t.item.key">{{ shortName.get(t.item.key) ?? t.item.item.name }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
@@ -31,14 +31,14 @@
             :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
-              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key">{{ tileLabel(t.item) }}</span>
+              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
           <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
             <template v-if="fits(t)">
-              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key">{{ tileLabel(t.item) }}</span>
+              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </div>
@@ -250,15 +250,46 @@ function nameClass (t: Laid) {
   if (longWord.value.has(t.item.key)) return [style.name, style.cut]
   return [style.name, style.clamp, twoLines(t) ? style.two : style.one]
 }
+// A name with a word wider than its tile: cut to what fits plus "…" here, not
+// by CSS, so its text never runs past the tile (the hover tooltip has it whole).
+const shortName = shallowRef(new Map<string, string>())
+function cutToFit (el: HTMLElement, full: string, width: number): string {
+  const probe = document.createElement('span')
+  probe.className = el.className
+  probe.style.cssText = 'position:absolute;visibility:hidden;display:inline-block;width:auto;white-space:nowrap'
+  el.parentElement!.append(probe)
+  const fits = (text: string) => { probe.textContent = text; return probe.getBoundingClientRect().width <= width }
+  let lo = 0
+  let hi = full.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (fits(`${full.slice(0, mid).trimEnd()}…`)) lo = mid
+    else hi = mid - 1
+  }
+  probe.remove()
+  return lo ? `${full.slice(0, lo).trimEnd()}…` : ''
+}
 async function checkWords () {
   await nextTick()
-  const found = new Set<string>()
+  const found = new Map<string, string>()
   for (const el of box.value?.querySelectorAll<HTMLElement>(`.${style.clamp}[data-tile-name]`) ?? []) {
-    if (el.scrollWidth > el.clientWidth + 1 && el.dataset.key) found.add(el.dataset.key)
+    const key = el.dataset.key
+    if (!key || el.scrollWidth <= el.clientWidth + 1) continue
+    found.set(key, cutToFit(el, el.textContent ?? '', el.clientWidth - 1))
   }
-  if (found.size) longWord.value = new Set([...longWord.value, ...found])
+  if (found.size) {
+    longWord.value = new Set([...longWord.value, ...found.keys()])
+    shortName.value = new Map([...shortName.value, ...found])
+  }
 }
-watch(laid, () => { longWord.value = new Set(); checkWords().catch(() => {}) })
+function recheck () {
+  longWord.value = new Set()
+  shortName.value = new Map()
+  checkWords().catch(() => {})
+}
+watch(laid, recheck)
+// Widths change once the game font is in.
+document.fonts?.ready.then(recheck).catch(() => {})
 
 function changeText (change: number | null) {
   if (change == null) return 'no 24h price'
