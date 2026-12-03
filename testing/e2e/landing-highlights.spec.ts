@@ -1361,6 +1361,7 @@ async function labelOnGround (overlay: Overlay, at: Rect) {
     if (!src) throw new Error('no card label')
     const copy = src.cloneNode(true) as HTMLElement
     const holder = document.createElement('div')
+    holder.dataset.groundLabel = ''
     Object.assign(holder.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, display: 'grid', placeItems: 'center', background: '#000', pointerEvents: 'none', zIndex: '0' })
     copy.style.transform = `scale(${height / Math.max(1, src.getBoundingClientRect().height) * 0.8})`
     holder.append(copy)
@@ -1711,40 +1712,35 @@ test.describe('clips', () => {
     await backdrop(overlay, 'frames/hideout.jpg')
     const page = overlay.page
     // Open it once to learn its size with results, then start empty.
-    const { panel, box, palette } = await searchFor(overlay, 'headhunter', /Headhunter/)
-    await panel.getByRole('button', { name: /Headhunter/ }).first().hover()
-    const tip = page.getByRole('tooltip')
-    await expect(tip).toBeVisible()
-    const view = around([await palette.boundingBox(), await tip.boundingBox()], 1000, 30)
+    const { panel, box, palette } = await searchFor(overlay, 'craicic vassal', /Craicic Vassal/)
+    const view = around([await palette.boundingBox()], 1000, 30)
     await box.fill('')
     const pb = (await box.boundingBox())!
-    const rest: [number, number] = [pb.x + pb.width + 60, pb.y + 220]
+    const rest: [number, number] = [pb.x + pb.width * 0.6, pb.y + pb.height / 2]
     await page.mouse.move(...rest)
     await page.waitForTimeout(400)
     await allflameLabel(palette)
     const clip = await Clip.start(page, 'clip-search', rest, view)
     await clip.hold(700)
-    const show = async (query: string, expected: RegExp, pause = 1400) => {
+    // Three kinds of answer: a beast's Blood Altar recipes, a unique's
+    // price and mods, and every unique with a mod word.
+    const show = async (query: string, expected: RegExp, pause = 2200) => {
       await box.focus()
       await clip.type(query, 95)
       await expect(panel.getByRole('button', { name: expected }).first()).toBeVisible({ timeout: 10_000 })
+      await page.waitForTimeout(300)
       await allflameLabel(palette)
       await clip.hold(pause)
     }
-    await show('divine', /Divine Orb/)
+    await show('craicic', /Craicic Vassal/)
     await box.fill('')
     await clip.hold(250)
-    await show('filter', /Loot filter editor/)
+    await show('headhunter', /Headhunter/)
     await box.fill('')
     await clip.hold(250)
-    await show('headhunter', /Headhunter/, 500)
-    const hb = (await panel.getByRole('button', { name: /Headhunter/ }).first().boundingBox())!
-    await clip.moveTo(hb.x + 120, hb.y + hb.height / 2, 600)
-    await expect(tip).toBeVisible()
-    await allflameLabel(palette)
+    await show('rarity', /Kingmaker/, 600)
     await clip.poster()
-    await clip.hold(2000)
-    await clip.moveTo(...rest, 600)
+    await clip.hold(1800)
     await box.fill('')
     await clip.hold(600)
     await clip.save()
@@ -1753,34 +1749,40 @@ test.describe('clips', () => {
   test('clip: filter, re-tier an item from the ground', async ({ overlay, fakeApp }) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
     try {
-      fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
-      await overlay.boot({ widgets: [lootFilter(folder)] })
+      await liveNinja(overlay.page)
+      await overlay.boot({ widgets: [ownFilter(folder)] })
       await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
       await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
-      // The boots' label on the ground, and where the card opens beside it.
-      const label = { x: 160, y: 450, width: 365, height: 85 }
-      const card = { x: 665, y: 85, width: 432, height: 911 }
-      const top = around([label, { ...card, height: 540 }], 1040, 60)
+      // The belt's label on the ground (the card's own label, cloned there),
+      // and where the card opens beside it.
+      const label = { x: 150, y: 448, width: 385, height: 88 }
+      const cardBox = { x: 665, y: 85, width: 432, height: 700 }
+      const top = around([label, { ...cardBox, height: 860 }], 1040, 30)
       const rest: [number, number] = [640, 760]
       const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
+      // Show the label before recording: open the card once, copy its label, close it.
+      await overlay.copyItem(STUDDED, 'Alt + F')
+      const card = overlay.page.locator('[data-currency-card="Studded Belt"]')
+      await expect(card).toContainText('Ryslatha', { timeout: 15_000 })
+      await labelOnGround(overlay, label)
+      const panel = overlay.page.locator('[data-w-panel]').filter({ has: card })
+      await panel.locator('button:has(i.fa-times)').last().click()
+      await expect(panel).toBeHidden()
+      overlay.app.focusGame(true)
+      await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
       const clip = await Clip.start(overlay.page, 'clip-filter', rest, top)
       await clip.hold(600)
       await clip.moveTo(label.x + 190, label.y + 45, 650, 'game', game)
-      await clip.keys(['Alt', 'F'], label.x + 110, label.y + 120, () => overlay.copyItem(BOOTS, 'Alt + F'))
-      const panel = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByText('Filter rule for this item') })
+      await clip.keys(['Alt', 'F'], label.x + 110, label.y + 120, () => overlay.copyItem(STUDDED, 'Alt + F'))
       await expect(panel).toBeVisible()
-      await clip.hold(700)
-      const go = async (name: string | RegExp, ms = 600) => {
-        const b = (await panel.getByRole('button', { name }).first().boundingBox())!
-        await clip.moveTo(b.x + Math.min(b.width / 2, 50), b.y + b.height / 2, ms)
-        await clip.click()
-      }
-      // Rare gear moves by its rank in NeverSink's gear table.
-      await go(/^Rank 3$/)
-      await clip.hold(500)
+      await clip.hold(1400)
+      // Every unique it can be, with its chance and price: point at one.
+      const coil = (await panel.getByText("Ryslatha's Coil").first().boundingBox())!
+      await clip.moveTo(coil.x + coil.width / 2, coil.y + coil.height / 2, 800)
+      await expect(overlay.page.getByRole('tooltip').first()).toBeVisible()
+      await clip.hold(400)
       await clip.poster()
-      await clip.hold(800)
-      // Close the card: back to the ground, as the clip began.
+      await clip.hold(1200)
       const close = (await panel.locator('button:has(i.fa-times)').last().boundingBox())!
       await clip.moveTo(close.x + close.width / 2, close.y + close.height / 2, 700)
       await clip.click()
