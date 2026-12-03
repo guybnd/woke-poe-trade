@@ -1,5 +1,5 @@
 {
- "source": "Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/93bf01f1cea3b974bbe8db3e43abadcf5ec48adf; areas from RePoE PoE 2 WorldAreas",
+ "source": "Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/93bf01f1cea3b974bbe8db3e43abadcf5ec48adf; areas from the game's WorldAreas table",
  "commit": "93bf01f1cea3b974bbe8db3e43abadcf5ec48adf",
  "start": [
   "G1_1",

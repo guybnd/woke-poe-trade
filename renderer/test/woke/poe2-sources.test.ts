@@ -13,14 +13,15 @@ const noFile = () => Object.assign(new Error('no file'), { name: 'NoFileInfoErro
 function fakeGame (files: Record<string, string>) {
   const tables: Record<string, unknown[]> = {
     Mods: rows([
-      { Id: 'MapMonsterLife1', Domain: 6, GenerationType: 1, Stat1: 0 },
+      { Id: 'MapMonsterLife1', Domain: 6, GenerationType: 1, Stat1: 0, Stat1Value: [20, 29] },
+      { Id: 'CorruptionLife1', Domain: 1, GenerationType: 5, Stat1: 1, Stat1Value: [40, 30], SpawnWeight_Tags: [0, 2], SpawnWeight_Values: [0, 1] },
       { Id: 'IncreasedLife1', Domain: 1, GenerationType: 1, Stat1: 1 },
       { Id: 'MapStrongbox1', Domain: 5, GenerationType: 1, Stat1: 0 }
     ]),
     Stats: rows([{ Id: 'map_monster_life_+%' }, { Id: 'base_maximum_life' }, { Id: 'spirit_+%' }]),
-    Tags: rows([{ Id: 'str_armour' }, { Id: 'rune' }]),
+    Tags: rows([{ Id: 'str_armour' }, { Id: 'rune' }, { Id: 'default' }]),
     BaseItemTypes: rows([
-      { Id: 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', Name: 'Rusted Cuirass', ItemClass: 0, Width: 2, Height: 3, Tags: [0], InheritsFrom: 'Metadata/Items/Armours/BodyArmours/AbstractBodyArmour' },
+      { Id: 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', Name: 'Rusted Cuirass', ItemClass: 0, Width: 2, Height: 3, Tags: [0], InheritsFrom: 'Metadata/Items/Armours/BodyArmours/AbstractBodyArmour', DropLevel: 1, ModDomain: 1 },
       { Id: 'Metadata/Items/SoulCores/RuneLife', Name: 'Body Rune', ItemClass: 1, Width: 1, Height: 1, Tags: [1], InheritsFrom: '' },
       { Id: 'Metadata/Items/Currency/Hidden', Name: '[DNT] Not Shown To Players', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' },
       { Id: 'Metadata/Items/Nothing', Name: '', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' }
@@ -76,6 +77,8 @@ describe('poe2Sources', async () => {
       tags: ['str_armour', 'body_armour', 'armour', 'default'],
       inventory_width: 2,
       inventory_height: 3,
+      drop_level: 1,
+      domain: 'item',
       properties: { armour: { min: 45, max: 45 } },
       release_state: 'released'
     })
@@ -99,9 +102,19 @@ describe('poe2Sources', async () => {
   })
 
   it('names area mods so waystone mod stats are found, strongbox mods apart', () => {
-    expect(src.mods.MapMonsterLife1).toEqual({ domain: 'area', generation_type: 'prefix', stats: [{ id: 'map_monster_life_+%' }] })
+    expect(src.mods.MapMonsterLife1).toEqual({ domain: 'area', generation_type: 'prefix', stats: [{ id: 'map_monster_life_+%', min: 20, max: 29 }], spawn_weights: [] })
     expect(src.mods.MapStrongbox1.domain).toBe('strongbox')
     expect(src.mods.IncreasedLife1.domain).toBe('item')
+  })
+
+  it('words a mod as the item shows it, with its roll range and spawn weights', () => {
+    expect(src.mods.CorruptionLife1).toEqual({
+      domain: 'item',
+      generation_type: 'corrupted',
+      stats: [{ id: 'base_maximum_life', min: 40, max: 30 }],
+      spawn_weights: [{ tag: 'str_armour', weight: 0 }, { tag: 'default', weight: 1 }],
+      text: '+(30-40) to maximum [Life]'
+    })
   })
 
   it('refuses a game with no stat descriptions, and PoE 1', async () => {

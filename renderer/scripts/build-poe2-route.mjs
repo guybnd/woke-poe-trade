@@ -1,6 +1,7 @@
 // PoE 2's campaign route for the Campaign tool (WOKEPOET-729), from Exile-UI's
 // PoE 2 act tracker guide (MIT, https://github.com/Lailloken/Exile-UI), with
-// area names, levels, towns and waypoints from RePoE's PoE 2 WorldAreas export.
+// area names, levels, towns and waypoints from the game's WorldAreas table
+// (scripts/game-data; a saved RePoE world_areas.json in <dir> runs offline).
 //
 // The guide is rewritten into the exile-leveling route syntax PoE 1's route
 // uses ({enter|G1_4}, {kill|Beira}, #sub, #ifdef LEAGUE_START), so the same
@@ -16,14 +17,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gameWorldAreas } from './build-poe2-areas.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../public/data/poe2/campaign-route.json')
 
 // Exile-UI's last guide update for 0.5.5 ("act-tracker: minor post-0.5.5 tweaks").
+const WORLD_AREAS = 'https://repoe-fork.github.io/poe2/world_areas.json'
 const COMMIT = '93bf01f1cea3b974bbe8db3e43abadcf5ec48adf'
 const RAW = (sha, file) => `https://raw.githubusercontent.com/Lailloken/Exile-UI/${sha}/data/english/${encodeURIComponent(file)}`
-const WORLD_AREAS = 'https://repoe-fork.github.io/poe2/world_areas.json'
 
 // ---- areas ----
 
@@ -279,11 +281,14 @@ async function getJson (url) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const [sha = COMMIT, dir] = process.argv.slice(2)
+  // [<sha>] [<dir of saved files>] [--repoe]: areas from the game's files unless
+  // a dir or --repoe (RePoE's download) is given.
+  const [sha = COMMIT, dir] = process.argv.slice(2).filter(a => !a.startsWith('--'))
+  const repoe = process.argv.includes('--repoe')
   const read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
   const guide = dir ? read('guide.json') : await getJson(RAW(sha, '[leveltracker] default guide 2.json'))
   const euiAreas = dir ? read('areas.json') : await getJson(RAW(sha, '[leveltracker] areas 2.json'))
-  const world = dir ? read('world_areas.json') : await getJson(WORLD_AREAS)
+  const world = dir ? read('world_areas.json') : repoe ? await getJson(WORLD_AREAS) : (await gameWorldAreas()).rows
   const { areas, recommend, idOf, add } = buildAreas(euiAreas, world)
   // Areas the guide names but the area list doesn't.
   const text = JSON.stringify(guide)
@@ -291,7 +296,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const start = idOf.get('g1_1')
   const route = buildRoute(guide, idOf, start)
   const out = {
-    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from RePoE PoE 2 WorldAreas`,
+    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from ${dir || repoe ? 'RePoE PoE 2 WorldAreas' : "the game's WorldAreas table"}`,
     commit: sha,
     start: [start, idOf.get('g1_town')],
     areas,

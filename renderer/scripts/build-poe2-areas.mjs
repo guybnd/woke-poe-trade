@@ -1,5 +1,6 @@
-// Builds PoE 2's area list (public/data/poe2/areas.json) from RePoE's PoE 2
-// export of the game's WorldAreas table (WOKEPOET-729, F4). Keyed by the area
+// Builds PoE 2's area list (public/data/poe2/areas.json) from the game's
+// WorldAreas table (WOKEPOET-729, F4), read from the game's own files
+// (scripts/game-data), or from RePoE's PoE 2 export of it. Keyed by the area
 // id Client.txt logs ('Generating level 1 area "G1_1"'), so log readers know
 // what kind of place a player entered without a list of names in code.
 //
@@ -9,12 +10,16 @@
 // and league areas. Left out: test worlds and the world map screens. The 1.0
 // swap (WOKEPOET-736) is a rerun of this script on the new export.
 //
+//   node scripts/build-poe2-areas.mjs --game        (GGG's patch servers, or the
+//                                                     Steam install with GAME_DATA_SOURCE=steam)
 //   curl -o world_areas.json https://repoe-fork.github.io/poe2/world_areas.json
 //   node scripts/build-poe2-areas.mjs world_areas.json <game version, e.g. 0.5.5.10>
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+const SOURCE_REPOE = 'RePoE PoE 2 export of WorldAreas (https://repoe-fork.github.io/poe2/world_areas.json)'
+const SOURCE_GAME = "the game's WorldAreas table (scripts/game-data)"
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data/poe2/areas.json')
 
 // Areas the game files keep but no player reaches ("[DNT] Ship", test worlds).
@@ -50,7 +55,22 @@ export function kindOf (a) {
   return null
 }
 
-export function buildAreas (worldAreas, version) {
+/** WorldAreas from the game's files, in RePoE's shape (the fields buildAreas reads). */
+export async function gameWorldAreas () {
+  // Loaded here: the tests import this file without the game reader's packages.
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const game = await openGame('poe2')
+  const [areas, tags] = await Promise.all([
+    game.table('WorldAreas', ['Id', 'Name', 'Act', 'IsTown', 'HasWaypoint', 'AreaLevel', 'Tags']),
+    game.table('Tags', ['Id'])
+  ])
+  return {
+    version: game.version,
+    rows: areas.map(a => ({ id: a.Id, name: a.Name, act: a.Act, is_town: a.IsTown, has_waypoint: a.HasWaypoint, area_level: a.AreaLevel, tags: (a.Tags ?? []).map(k => tags[k].Id) }))
+  }
+}
+
+export function buildAreas (worldAreas, version, source = SOURCE_REPOE) {
   const areas = {}
   const rows = Array.isArray(worldAreas) ? worldAreas : Object.values(worldAreas)
   for (const a of rows) {
@@ -75,7 +95,7 @@ export function buildAreas (worldAreas, version) {
   const skipped = rows.filter(a => a.id && String(a.name ?? '').trim() && !UNUSED.test(a.name) && a.area_level > 0 && !areas[a.id]).map(a => a.id)
   const sorted = Object.fromEntries(Object.entries(areas).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
   return {
-    source: 'RePoE PoE 2 export of WorldAreas (https://repoe-fork.github.io/poe2/world_areas.json)',
+    source,
     version,
     areas: sorted,
     skipped
@@ -84,11 +104,12 @@ export function buildAreas (worldAreas, version) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const [file, version] = process.argv.slice(2)
-  if (!file || !version) {
-    console.error('usage: node scripts/build-poe2-areas.mjs <world_areas.json> <game version>')
+  if (file !== '--game' && (!file || !version)) {
+    console.error('usage: node scripts/build-poe2-areas.mjs --game | <world_areas.json> <game version>')
     process.exit(1)
   }
-  const { skipped, ...out } = buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
+  const game = file === '--game' ? await gameWorldAreas() : null
+  const { skipped, ...out } = game ? buildAreas(game.rows, game.version, SOURCE_GAME) : buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
   // One area a line: small diffs when the game changes.
   const lines = Object.entries(out.areas).map(([id, row]) => `    ${JSON.stringify(id)}: ${JSON.stringify(row)}`)
   const text = `{\n  "source": ${JSON.stringify(out.source)},\n  "version": ${JSON.stringify(out.version)},\n  "areas": {\n${lines.join(',\n')}\n  }\n}\n`

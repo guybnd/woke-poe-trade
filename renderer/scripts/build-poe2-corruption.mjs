@@ -1,15 +1,17 @@
 // Builds public/data/poe2/corruption.json: every enchantment a Vaal Orb can
-// add to a PoE 2 item, with the item tags it rolls on, from RePoE's PoE 2
-// export of the game's mods (https://repoe-fork.github.io/poe2/mods.min.json,
-// generation type "corrupted") and base items (which item classes roll each). Ctrl+Space's Vaal Orb answers
+// add to a PoE 2 item, with the item tags it rolls on, from the game's mods
+// (generation type "corrupted") and base items (which item classes roll each),
+// read by scripts/game-data/poe2-sources.mjs; with --repoe from RePoE's PoE 2
+// export of them (https://repoe-fork.github.io/poe2/mods.min.json). Ctrl+Space's Vaal Orb answers
 // (search/poe2/corruption.ts) read it.
 //
-//   node scripts/build-poe2-corruption.mjs
+//   node scripts/build-poe2-corruption.mjs [--repoe]
 //
-// The export is cached in .poe2-repoe-cache/; delete it to read it again.
+// RePoE's export is cached in .poe2-repoe-cache/; delete it to read it again.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openPoe2Sources } from '../../scripts/game-data/poe2-sources.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/corruption.json')
@@ -93,10 +95,12 @@ function gearBases (all) {
 }
 
 async function main () {
-  const list = readEnchants(await cached(URL), gearBases(await cached(BASES)))
+  const repoe = process.argv.includes('--repoe')
+  const game = repoe ? null : await openPoe2Sources()
+  const list = readEnchants(repoe ? await cached(URL) : game.mods, gearBases(repoe ? await cached(BASES) : game.baseItems))
   if (list.length < 60) throw new Error(`only ${list.length} enchantments read: has the export changed?`)
   const body = list.map(e => JSON.stringify(e)).join(',\n    ')
-  writeFileSync(OUT, `{\n  "source": "${URL} (generation_type corrupted), ${BASES} (item classes)",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "enchants": [\n    ${body}\n  ]\n}\n`)
+  writeFileSync(OUT, `{\n  "source": "${repoe ? `${URL} (generation_type corrupted), ${BASES} (item classes)` : "the game's Mods (corrupted) and BaseItemTypes (item classes)"}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "enchants": [\n    ${body}\n  ]\n}\n`)
   console.log(`${list.length} enchantments -> ${OUT}`)
 }
 

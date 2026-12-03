@@ -1,6 +1,6 @@
 {
-  "source": "https://repoe-fork.github.io/poe2/mods.min.json (generation_type corrupted), https://repoe-fork.github.io/poe2/base_items.min.json (item classes)",
-  "built": "2026-12-01",
+  "source": "the game's Mods (corrupted) and BaseItemTypes (item classes)",
+  "built": "2026-12-03",
   "enchants": [
     {"text":"(10-15) Mana gained when you Block","on":{"Buckler":null,"Shield":null}},
     {"text":"(10-15)% chance to cause Bleeding on Hit","on":{"Flail":null,"One Hand Axe":null,"One Hand Mace":null,"One Hand Sword":null,"Two Hand Axe":null,"Two Hand Mace":null,"Two Hand Sword":null}},

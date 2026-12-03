@@ -1,15 +1,17 @@
 // Builds public/data/poe2/base-drops.json: the item level each PoE 2 gear base
-// starts dropping at, from RePoE's PoE 2 export of the game's base items
-// (https://repoe-fork.github.io/poe2/base_items.min.json, drop_level).
+// starts dropping at, from the game's BaseItemTypes.DropLevel
+// (scripts/game-data/poe2-sources.mjs), or with --repoe from RePoE's PoE 2
+// export of it (https://repoe-fork.github.io/poe2/base_items.min.json, drop_level).
 // Ctrl+Space's base cards (search/poe2/cards.ts) show it, as PoE 1's base
 // tooltips do.
 //
-//   node scripts/build-poe2-base-drops.mjs
+//   node scripts/build-poe2-base-drops.mjs [--repoe]
 //
-// The export is cached in .poe2-repoe-cache/; delete it to read it again.
+// RePoE's export is cached in .poe2-repoe-cache/; delete it to read it again.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openPoe2Sources } from '../../scripts/game-data/poe2-sources.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/base-drops.json')
@@ -45,10 +47,11 @@ export function readDrops (all, known) {
 
 async function main () {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.name))
-  const drops = readDrops(await bases(), known)
+  const repoe = process.argv.includes('--repoe')
+  const drops = readDrops(repoe ? await bases() : (await openPoe2Sources()).baseItems, known)
   const n = Object.keys(drops).length
   if (n < 500) throw new Error(`only ${n} bases read: has the export changed?`)
-  writeFileSync(OUT, `{\n  "source": "${URL} (drop_level)",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)}\n}\n`)
+  writeFileSync(OUT, `{\n  "source": "${repoe ? `${URL} (drop_level)` : "the game's BaseItemTypes (DropLevel)"}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)}\n}\n`)
   console.log(`${n} bases -> ${OUT}`)
 }
 

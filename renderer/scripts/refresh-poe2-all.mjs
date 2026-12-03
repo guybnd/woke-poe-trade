@@ -13,11 +13,12 @@
 //   --route-sha <sha>     the Exile-UI commit for the campaign route; default
 //                         `latest` (the guide's last commit), `pinned` keeps the
 //                         commit in build-poe2-route.mjs
-//   --repoe <dir|download>  build items and stats from RePoE (a folder of its
-//                         files, or downloaded) instead of the game's own files
+//   --repoe <dir|download>  build from RePoE instead of the game's own files (data,
+//                         areas, route, corruption; data reads <dir> as a folder
+//                         of its files, the others always download)
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
-//   --version <x.y.z.w>   game version for areas.json (default: RePoE's index page)
+//   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
 //   --accept-shapes       after reading the report and fixing the readers: take
 //                         the new shapes as the expected ones
@@ -28,7 +29,7 @@
 // Steps, in order (ids for --only/--skip):
 //   data        items.ndjson, stats.ndjson, client_strings.js, built from the game's files and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
-//   areas       areas.json from RePoE's WorldAreas
+//   areas       areas.json from the game's WorldAreas (RePoE's with --repoe)
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
 //   wiki        uniques.json, item-text.json, bosses.json from poe2wiki.net
@@ -129,6 +130,11 @@ const STEPS = [
     id: 'areas',
     files: [`${P2}/areas.json`],
     run: async (notes) => {
+      if (!arg('--repoe')) {
+        node('scripts/build-poe2-areas.mjs', ['--game'])
+        notes.push(`Areas: the game's files (${JSON.parse(fs.readFileSync(path.join(ROOT, P2, 'areas.json'), 'utf8')).version})`)
+        return
+      }
       const version = arg('--version') ?? (await getText('https://repoe-fork.github.io/poe2/')).match(/version\s+(\d+(?:\.\d+)+)/i)?.[1]
       if (!version) throw new Error('RePoE\'s index page shows no game version: pass --version')
       const file = path.join(tmp('areas'), 'world_areas.json')
@@ -156,7 +162,7 @@ const STEPS = [
       if (sha === 'latest') sha = last.sha
       const file = path.join(ROOT, P2, 'campaign-route.json')
       const old = fs.readFileSync(file, 'utf8')
-      node('scripts/build-poe2-route.mjs', sha === 'pinned' ? [] : [sha])
+      node('scripts/build-poe2-route.mjs', [...(sha === 'pinned' ? [] : [sha]), ...(arg('--repoe') ? ['--repoe'] : [])])
       // Same route from another commit: keep the old file (no diff to review).
       const body = (text) => { const { source, commit, ...rest } = JSON.parse(text); return JSON.stringify(rest) }
       if (body(old) === body(fs.readFileSync(file, 'utf8'))) {
@@ -188,7 +194,7 @@ const STEPS = [
   },
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs') } },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
-  { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-corruption.mjs'); node('scripts/build-poe2-base-drops.mjs') } },
+  { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); const r = arg('--repoe') ? ['--repoe'] : []; node('scripts/build-poe2-corruption.mjs', r); node('scripts/build-poe2-base-drops.mjs', r) } },
   { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs') } },
   { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs') } },
   { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs') } },

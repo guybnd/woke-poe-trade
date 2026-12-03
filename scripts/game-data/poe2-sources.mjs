@@ -16,7 +16,7 @@ import { wordings } from './stat-text.mjs'
 // Mods.Domain / GenerationType numbers the build reads (area mods' stats are
 // waystone mods). Learned by joining PoE 2's mods with RePoE's on Id (0.5).
 const DOMAIN = { 1: 'item', 2: 'flask', 3: 'monster', 4: 'chest', 5: 'strongbox', 6: 'area' }
-const GENERATION = { 1: 'prefix', 2: 'suffix', 3: 'unique' }
+const GENERATION = { 1: 'prefix', 2: 'suffix', 3: 'unique', 5: 'corrupted' }
 
 /**
  * @param game openGame('poe2')
@@ -25,10 +25,10 @@ const GENERATION = { 1: 'prefix', 2: 'suffix', 3: 'unique' }
 export async function poe2Sources (game, statFiles) {
   if (game.game !== 'poe2') throw new Error('poe2Sources: PoE 2 only')
   const [mods, stats, tags, bases, classes, categories, armours, cores, coreStats, coreCats] = await Promise.all([
-    game.table('Mods', ['Id', 'Domain', 'GenerationType', ...[1, 2, 3, 4, 5, 6, 7, 8].map(k => `Stat${k}`)]),
+    game.table('Mods', ['Id', 'Domain', 'GenerationType', 'SpawnWeight_Tags', 'SpawnWeight_Values', ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
     game.table('Tags', ['Id']),
-    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass', 'Width', 'Height', 'Tags', 'InheritsFrom']),
+    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass', 'Width', 'Height', 'Tags', 'InheritsFrom', 'DropLevel', 'ModDomain']),
     game.table('ItemClasses', ['Id', 'ItemClassCategory']),
     game.table('ItemClassCategories', ['Id']),
     game.table('ArmourTypes', ['BaseItemType', 'Armour', 'Evasion', 'EnergyShield']),
@@ -51,12 +51,33 @@ export async function poe2Sources (game, statFiles) {
   }
   if (!translations.stat_descriptions?.length) throw new Error('PoE 2 game files have no stat_descriptions')
 
+  // A mod's text as the item shows it, "(min-max)" for a roll range. A
+  // wording the reader can't handle (a new handler) leaves the mod without
+  // text, counted below; RePoE's export has text for the same mods.
+  const text = wordings([translations.stat_descriptions])
+  const noText = []
   const outMods = {}
   for (const m of mods) {
     const modStats = []
-    for (let k = 1; k <= 8; k++) if (m[`Stat${k}`] != null) modStats.push({ id: stats[m[`Stat${k}`]].Id })
-    outMods[m.Id] = { domain: DOMAIN[m.Domain] ?? `other_${m.Domain}`, generation_type: GENERATION[m.GenerationType] ?? `other_${m.GenerationType}`, stats: modStats }
+    for (let k = 1; k <= 8; k++) {
+      if (m[`Stat${k}`] == null) continue
+      const [min, max] = m[`Stat${k}Value`] ?? [0, 0]
+      modStats.push({ id: stats[m[`Stat${k}`]].Id, min, max })
+    }
+    let lines
+    try { lines = text.lines(Object.fromEntries(modStats.map(st => [st.id, [st.min, st.max]])), { fileOrder: true }) } catch { noText.push(m.Id) }
+    outMods[m.Id] = {
+      domain: DOMAIN[m.Domain] ?? `other_${m.Domain}`,
+      generation_type: GENERATION[m.GenerationType] ?? `other_${m.GenerationType}`,
+      stats: modStats,
+      spawn_weights: (m.SpawnWeight_Tags ?? []).map((k, i) => ({ tag: tags[k].Id, weight: m.SpawnWeight_Values[i] })),
+      ...(lines?.length ? { text: lines.join('\n') } : {})
+    }
   }
+  if (noText.length) console.warn(`PoE 2 game files: ${noText.length} mods have a stat wording the reader can't write (scripts/game-data/stat-text.mjs HANDLERS): ${noText.slice(0, 10).join(' ')}`)
+  // Vaal Orb outcomes (corruption.json) are read by their text: none may go missing.
+  const lostCorrupt = noText.filter(id => outMods[id].generation_type === 'corrupted' && outMods[id].domain === 'item')
+  if (lostCorrupt.length) throw new Error(`PoE 2 game files: corrupted mods with no text: ${lostCorrupt.join(' ')}: add their handlers to stat-text.mjs`)
 
   // A base's tags: its own, then every tag its item files inherit, less any "remove_tag".
   const inherited = new Map()
@@ -93,6 +114,8 @@ export async function poe2Sources (game, statFiles) {
       tags: [...new Set([...(b.Tags ?? []).map(k => tags[k].Id), ...await itTags(b.InheritsFrom)])],
       inventory_width: b.Width,
       inventory_height: b.Height,
+      drop_level: b.DropLevel,
+      domain: DOMAIN[b.ModDomain] ?? `other_${b.ModDomain}`,
       properties,
       release_state: 'released'
     }
@@ -106,7 +129,6 @@ export async function poe2Sources (game, statFiles) {
 
   // Runes, soul cores and talismans: their lines per kind of item, worded
   // as the item shows them.
-  const text = wordings([translations.stat_descriptions])
   const augments = {}
   for (const c of cores) augments[bases[c.BaseItemType].Id] = { categories: {} }
   for (const s of coreStats) {
@@ -124,4 +146,14 @@ export async function poe2Sources (game, statFiles) {
   for (const a of Object.values(augments)) a.categories = Object.fromEntries(Object.entries(a.categories).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
 
   return { statFiles: translations, baseItems, itemClasses, augments, mods: outMods }
+}
+
+/**
+ * Opens PoE 2's files and reads them, for a build script. The reader's
+ * packages load here, so a test can import this file without them.
+ */
+export async function openPoe2Sources (statFiles = ['stat_descriptions']) {
+  const { openGame } = await import('./game-data.mjs')
+  const game = await openGame('poe2')
+  return { version: game.version, ...await poe2Sources(game, statFiles) }
 }
