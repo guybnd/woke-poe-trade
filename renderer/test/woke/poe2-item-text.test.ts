@@ -87,6 +87,14 @@ describe('mergeItemText', () => {
     expect(out.stackables['Essence of Ice']).toEqual({ class: 'StackableCurrency', text: 'Upgrades a Normal item Gloves: +10% Cold Resistance', help: 'Right click it.' })
   })
 
+  it('lists a text the game reworded when the old one had more after it', () => {
+    const r = mergeItemText({ gems: {}, stackables: { Essence: { class: 'StackableCurrency', text: 'New wording' } } },
+      { gems: {}, stackables: { Essence: { class: 'StackableCurrency', text: 'Old wording Gloves: +10% Cold Resistance' } } })
+    expect(r.stackables.Essence.text).toBe('New wording')
+    expect(r.reworded).toEqual(['stackables: Essence'])
+    expect(out.reworded).toEqual([])
+  })
+
   it('adds a new name only when the app knows the item, and keeps old names the game lacks', () => {
     expect(out.gems['New Gem']).toEqual({ class: 'active' })
     expect(out.gems['Fossil Gem']).toBeUndefined()

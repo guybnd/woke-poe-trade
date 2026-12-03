@@ -1,4 +1,5 @@
-// PoE 2 data read from poe2wiki.net by scripts/build-poe2-wiki-data.mjs:
+// PoE 2 data read from poe2wiki.net by scripts/build-poe2-wiki-data.mjs
+// (item-text.json from the game's own tables by scripts/build-poe2-item-text.mjs):
 //
 //   data/poe2/uniques.json    each unique's base, mod lines, flavour text, and
 //     where it drops when that's restricted.

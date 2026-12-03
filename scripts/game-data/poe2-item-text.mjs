@@ -108,6 +108,9 @@ export async function poe2ItemText (game) {
  */
 export function mergeItemText (game, old, known) {
   const kept = []
+  // The game reworded a text the old file had more lines after (an essence's
+  // outcomes): those lines are gone, listed so the wiki build can bring them back.
+  const reworded = []
   const out = {}
   for (const kind of ['gems', 'stackables']) {
     const rows = {}
@@ -115,12 +118,15 @@ export function mergeItemText (game, old, known) {
       const prev = old?.[kind]?.[name]
       if (!prev) { if (!known || known.has(name)) rows[name] = row; continue }
       const merged = { ...prev, ...row }
-      if (row.text && prev.text && prev.text.length > row.text.length && prev.text.startsWith(row.text)) merged.text = prev.text
+      if (row.text && prev.text && prev.text.length > row.text.length) {
+        if (prev.text.startsWith(row.text)) merged.text = prev.text
+        else reworded.push(`${kind}: ${name}`)
+      }
       // Keep the old file's key order, so a diff shows only real changes.
       rows[name] = Object.fromEntries([...new Set([...Object.keys(prev), ...Object.keys(row)])].map(k => [k, merged[k]]))
     }
     for (const [name, row] of Object.entries(old?.[kind] ?? {})) if (!rows[name]) { rows[name] = row; kept.push(`${kind}: ${name}`) }
     out[kind] = sortKeys(rows)
   }
-  return { ...out, kept }
+  return { ...out, kept, reworded }
 }

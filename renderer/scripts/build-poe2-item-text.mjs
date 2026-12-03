@@ -30,7 +30,7 @@ async function main () {
   const game = await openGame('poe2')
   const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l).name))
-  const { gems, stackables, kept } = mergeItemText(await poe2ItemText(game), old, known)
+  const { gems, stackables, kept, reworded } = mergeItemText(await poe2ItemText(game), old, known)
   const n = Object.keys(gems).length
   if (n < 300) throw new Error(`only ${n} gems read: has the game data changed?`)
   const head = {
@@ -39,6 +39,7 @@ async function main () {
   }
   writeFileSync(OUT, `{\n${writeKeyed(head, 'gems', gems)},\n${writeKeyed({}, 'stackables', stackables).replace(/^\n/, '')}\n}\n`)
   console.log(`${n} gems, ${Object.keys(stackables).length} stackables -> ${OUT}`)
+  if (reworded.length) console.log(`reworded by the game, lines after the old text lost (run the wiki build with --item-text, then this) (${reworded.length}): ${reworded.join('; ')}`)
   if (kept.length) console.log(`not under that name in the game's tables, kept as they were (${kept.length}): ${kept.join('; ')}`)
 }
 
