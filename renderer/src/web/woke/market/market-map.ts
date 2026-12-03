@@ -3,6 +3,7 @@
 // window is MarketMap.vue, the PoE 1 downloads map-feed.ts. Loaded with the tab.
 import { categoryLabel, dayChange } from './browser'
 import { SKIPPED_TYPES, typeForSlug } from './types'
+import { dataUniqueName } from '../shared/item-identity'
 import type { DenseChunk } from './parse'
 
 // One item on the map: its price, its size in chaos (what changes hands of it
@@ -81,10 +82,24 @@ export function poe2MapItems (rows: DenseRow[]): MapItem[] {
 }
 
 // PoE 2 uniques: listed value (listings × price), from the price download.
+// A Foulborn copy counts with its unique (one tile, the plain one's price).
 export function poe2UniqueItems (rows: DenseRow[]): MapItem[] {
-  return rows.flatMap(r => r.type.startsWith('Unique') && r.list != null && r.list > 0
-    ? [{ type: r.type, name: r.name, variant: r.variant, chaos: r.chaos, traded: r.list * r.chaos, change: dayChange(r.graph), graph: r.graph }]
-    : [])
+  const out = new Map<string, MapItem>()
+  for (const r of rows) {
+    if (!r.type.startsWith('Unique') || r.list == null || !(r.list > 0)) continue
+    const name = dataUniqueName(r.name)
+    const key = `${r.type}\u0000${name}`
+    const value = r.list * r.chaos
+    const had = out.get(key)
+    if (!had) {
+      out.set(key, { type: r.type, name: r.name, variant: r.variant, chaos: r.chaos, traded: value, change: dayChange(r.graph), graph: r.graph })
+      continue
+    }
+    had.traded += value
+    // The plain unique's own row names and prices the tile.
+    if (r.name === name && had.name !== name) Object.assign(had, { name: r.name, variant: r.variant, chaos: r.chaos, change: dayChange(r.graph), graph: r.graph })
+  }
+  return [...out.values()]
 }
 
 // PoE 1's exchange overview: chaos traded a day by item name. Null when it
@@ -107,8 +122,9 @@ export function exchangeVolumes (feed: ExchangeFeed): Map<string, number> | null
 }
 
 // PoE 1's unique pages: what is listed of each unique, in chaos (listings ×
-// price), its plain version only (no 5- or 6-link, no relic). poe.ninja has
-// no traded count for uniques, so the uniques map is sized by this.
+// price), its plain version only (no 5- or 6-link, no relic), a Foulborn copy
+// counted with its unique (as Disenchant's listings). poe.ninja has no traded
+// count for uniques, so the uniques map is sized by this.
 interface UniquePage { lines?: Array<{ name?: unknown, detailsId?: unknown, links?: unknown, listingCount?: unknown, chaosValue?: unknown }> }
 
 export function listedValues (page: UniquePage): Map<string, number> | null {
@@ -119,7 +135,8 @@ export function listedValues (page: UniquePage): Map<string, number> | null {
     if (typeof line.links === 'number' && line.links > 0) continue
     if (typeof line.detailsId === 'string' && /-(5l|6l|relic)$/.test(line.detailsId)) continue
     if (!(line.listingCount > 0 && line.chaosValue > 0)) continue
-    out.set(line.name, (out.get(line.name) ?? 0) + line.listingCount * line.chaosValue)
+    const name = dataUniqueName(line.name)
+    out.set(name, (out.get(name) ?? 0) + line.listingCount * line.chaosValue)
   }
   return out
 }
@@ -187,12 +204,17 @@ export function mapTiles (items: MapItem[], labels?: Record<string, string>): Ma
       else rest.set(item.type, [item])
     }
   }
-  const other: MapItem[] = []
+  const category = (type: string, group: MapItem[]): MapTile => ({
+    kind: 'category', key: `cat\u0000${type}`, type, label: categoryLabel(type, labels), count: group.length, value: group.reduce((n, i) => n + i.traded, 0), change: weightedChange(group)
+  })
+  const small: Array<[string, MapItem[]]> = []
   for (const [type, group] of rest) {
-    const value = group.reduce((n, i) => n + i.traded, 0)
-    if (value < total * MIN_CATEGORY_SHARE) other.push(...group)
-    else tiles.push({ kind: 'category', key: `cat\u0000${type}`, type, label: categoryLabel(type, labels), count: group.length, value, change: weightedChange(group) })
+    if (group.reduce((n, i) => n + i.traded, 0) < total * MIN_CATEGORY_SHARE) small.push([type, group])
+    else tiles.push(category(type, group))
   }
+  // One small category shows as itself; two or more share an Other tile.
+  if (small.length === 1) tiles.push(category(...small[0]))
+  const other = small.length > 1 ? small.flatMap(([, g]) => g) : []
   if (other.length) {
     tiles.push({ kind: 'other', key: 'other', label: 'Other', count: other.length, value: other.reduce((n, i) => n + i.traded, 0), change: weightedChange(other) })
   }

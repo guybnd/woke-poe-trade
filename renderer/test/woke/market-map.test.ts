@@ -2,14 +2,14 @@
 // market, tiles sized by traded value and coloured by the 24h move.
 // PoE 1: the recorded dense prices + poe.ninja's real Scarab exchange overview.
 // PoE 2: poe.ninja's real PoE 2 Currency and Runes replies (testing/fixtures/poe2-ninja).
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'
 import {
   CHANGE_CLAMP, changeTone, exchangeVolumes, mapTiles, MAX_ITEM_TILES, MIN_CATEGORY_SHARE, poe1MapItems, poe2MapItems,
   listedValues, poe1UniqueItems, poe2UniqueItems, readDenseRows, squarify, tileBackground, weightedChange, type MapItem
 } from '@/web/woke/market/market-map'
-import { EXCHANGE_TYPES, FULL_MAX_AGE_MS, LISTED, PARTIAL_MAX_AGE_MS, UNIQUE_TYPES, loadVolumes, readVolumes, resetVolumeCache } from '@/web/woke/market/map-feed'
+import { EXCHANGE_TYPES, FULL_MAX_AGE_MS, LISTED, PARTIAL_MAX_AGE_MS, TRADED, UNIQUE_TYPES, createVolumeReader, loadVolumes, readVolumes, resetVolumeCache, type VolumeRead } from '@/web/woke/market/map-feed'
 import { denseBlock, exchangeBlock, itemRows } from '@/web/background/poe2/ninja'
 import { namespaceForType, slugForType } from '@/web/woke/market/types'
 import type { DenseChunk } from '@/web/woke/market/parse'
@@ -123,6 +123,12 @@ describe('tiles', () => {
     const tiles = mapTiles(items)
     expect(tiles.map(t => t.kind === 'item' ? t.item.name : t.label)).toEqual(['Divine Orb', 'Scarabs', 'Other'])
     expect(tiles[2]).toMatchObject({ kind: 'other', count: 2, value: 100, change: 0 })
+  })
+
+  it('shows one small category as itself, not as Other', () => {
+    const tiles = mapTiles([item('Divine Orb', 100_000, 1), item('Ambush Scarab', 300, 2, 'Scarab'), item('Fossil A', 50, 4, 'Fossil')])
+    expect(tiles.map(t => t.kind === 'item' ? t.item.name : t.label)).toEqual(['Divine Orb', 'Scarabs', 'Fossils'])
+    expect(tiles[2]).toMatchObject({ kind: 'category', type: 'Fossil', count: 1, value: 50 })
   })
 
   it('weighs no change where none is known', () => {
@@ -261,13 +267,47 @@ describe('reading PoE 1 volumes', () => {
     // Within the wait: the same read, nothing asked.
     expect(await loadVolumes('Keepers', { now: T0 + 60_000, get: s.get })).toBe(first)
     expect(s.asked.length).toBe(n)
-    // After it: asked again; now complete, kept for 20 minutes.
+    // After it: only Currency is asked again, merged in; now complete, kept
+    // 20 minutes from the first read.
     const ok = server()
     const second = await loadVolumes('Keepers', { now: T0 + PARTIAL_MAX_AGE_MS + 1, get: ok.get })
+    expect(ok.asked).toEqual(['Currency'])
     expect(second.failed).toEqual([])
-    expect(second.retryAt - second.ts).toBe(FULL_MAX_AGE_MS)
-    expect(await loadVolumes('Keepers', { now: second.ts + FULL_MAX_AGE_MS - 1, get: ok.get })).toBe(second)
-    expect(ok.asked.length).toBe(EXCHANGE_TYPES.length)
+    expect(second.volumes.size).toBeGreaterThan(first.volumes.size)
+    expect(second.ts).toBe(T0)
+    expect(second.retryAt).toBe(T0 + FULL_MAX_AGE_MS)
+    expect(await loadVolumes('Keepers', { now: T0 + FULL_MAX_AGE_MS - 1, get: ok.get })).toBe(second)
+    expect(ok.asked).toEqual(['Currency'])
+    // Then everything is read again.
+    await loadVolumes('Keepers', { now: T0 + FULL_MAX_AGE_MS + 1, get: ok.get })
+    expect(ok.asked.length).toBe(1 + EXCHANGE_TYPES.length)
+    resetVolumeCache()
+  })
+
+  it('a 404 is no such category: not failed, never asked again', async () => {
+    resetVolumeCache()
+    const s = server({ Runegraft: 404 })
+    const r = await loadVolumes('Keepers', { now: T0, get: s.get })
+    expect(r.failed).toEqual([])
+    expect(r.dropped).toEqual([])
+    expect(r.retryAt).toBe(T0 + FULL_MAX_AGE_MS)
+    resetVolumeCache()
+  })
+
+  it('stops asking a category after it failed twice', async () => {
+    resetVolumeCache()
+    const s = server({ Tattoo: 500 })
+    const first = await loadVolumes('Keepers', { now: T0, get: s.get })
+    expect(first.failed).toEqual(['Tattoo'])
+    const t1 = T0 + PARTIAL_MAX_AGE_MS + 1
+    const second = await loadVolumes('Keepers', { now: t1, get: s.get })
+    expect(second.failed).toEqual([])
+    expect(second.dropped).toEqual(['Tattoo'])
+    // No more 2-minute retries: the read waits out its 20 minutes.
+    expect(second.retryAt).toBe(T0 + FULL_MAX_AGE_MS)
+    const n = s.asked.length
+    expect(await loadVolumes('Keepers', { now: t1 + PARTIAL_MAX_AGE_MS + 1, get: s.get })).toBe(second)
+    expect(s.asked.length).toBe(n)
     resetVolumeCache()
   })
 
@@ -302,9 +342,12 @@ describe('the uniques map: sized by what is listed', () => {
     ]
   }
 
-  it('reads listings × price, plain versions only', () => {
+  it('reads listings × price, plain versions only, Foulborn with its unique', () => {
     const acc = listedValues(ACCESSORIES)!
     expect(acc.get('Headhunter')).toBe(412 * 45_000)
+    const armour = listedValues({ lines: [...ARMOURS.lines, { name: "Foulborn Kaom's Heart", detailsId: 'foulborn-kaoms-heart-glorious-plate', listingCount: 12, chaosValue: 200 }] })!
+    expect(armour.get("Kaom's Heart")).toBe(320 * 25 + 12 * 200)
+    expect(armour.has("Foulborn Kaom's Heart")).toBe(false)
     expect(acc.get('Mageblood')).toBe(168 * 61_000)
     expect(acc.has('Broken')).toBe(false)
     expect(listedValues(ARMOURS)!.get("Kaom's Heart")).toBe(320 * 25)
@@ -368,8 +411,53 @@ describe('PoE 2: the uniques map from the price download', () => {
     expect(items.length).toBe(rows.length)
     expect(items.length).toBeGreaterThan(1)
     expect(items.find(i => i.name === 'Mageblood')!.traded).toBeCloseTo(3752 * mageblood.chaos, 3)
+    // A Foulborn copy counts with its unique: one tile, the plain one's price.
+    const folded = poe2UniqueItems([
+      { type: 'UniqueAccessory', name: 'Foulborn Mageblood', variant: 'Utility Belt', chaos: 2000, list: 5 },
+      { type: 'UniqueAccessory', name: 'Mageblood', variant: 'Utility Belt', chaos: 1000, list: 100 }
+    ])
+    expect(folded).toEqual([expect.objectContaining({ name: 'Mageblood', chaos: 1000, traded: 100 * 1000 + 5 * 2000 })])
     // Exchange rows (no listings) aren't uniques.
     expect(poe2UniqueItems([{ type: 'Currency', name: 'Divine Orb', variant: '', chaos: 8, vol: 50 }])).toEqual([])
     expect(mapTiles(items).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the Map tab reading loop', () => {
+  const read = (over: Partial<VolumeRead> = {}): VolumeRead => ({ volumes: new Map(), failed: [], dropped: [], fails: new Map(), limited: false, ts: 0, retryAt: 0, ...over })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('drops a read that lands after the tab is gone, and leaves no timer', async () => {
+    vi.useFakeTimers()
+    let land!: (r: VolumeRead) => void
+    const load = vi.fn(() => new Promise<VolumeRead>(resolve => { land = resolve }))
+    const onRead = vi.fn()
+    const reader = createVolumeReader({ active: () => true, league: () => 'Keepers', source: () => TRADED, onRead, load, now: () => 0 })
+    const pending = reader.refresh()
+    reader.stop()
+    land(read({ failed: ['Currency'], retryAt: 120_000 }))
+    await pending
+    await vi.advanceTimersByTimeAsync(60 * 60_000)
+    expect(onRead).not.toHaveBeenCalled()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('asks the gaps again once while active, and nothing while hidden', async () => {
+    vi.useFakeTimers()
+    let active = true
+    const load = vi.fn(async () => read({ failed: ['Currency'], retryAt: 120_000 }))
+    const reader = createVolumeReader({ active: () => active, league: () => 'Keepers', source: () => TRADED, onRead: () => {}, load, now: () => 0 })
+    await reader.refresh()
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(load).toHaveBeenCalledTimes(2)
+    // Hidden (window or overlay): the timer goes, nothing more is asked.
+    active = false
+    await reader.refresh()
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(60 * 60_000)
+    expect(load).toHaveBeenCalledTimes(2)
+    reader.stop()
   })
 })

@@ -22,7 +22,7 @@
             :style="tileStyle(t)" :aria-label="`${t.item.item.name}, ${changeText(t.item.change)}`" :aria-pressed="picked === t.item.key"
             @click="pick(t.item.key)">
             <template v-if="fits(t)">
-              <span :class="$style.name">{{ t.item.item.name }}</span>
+              <span :class="[$style.name, { [$style.two]: twoLines(t) }]">{{ t.item.item.name }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
@@ -30,14 +30,14 @@
             :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
-              <span :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
+              <span :class="[$style.name, $style.cat, { [$style.two]: twoLines(t) }]">{{ t.item.label }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
           <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
             <template v-if="fits(t)">
-              <span :class="[$style.name, $style.cat]">{{ t.item.label }}</span>
+              <span :class="[$style.name, $style.cat, { [$style.two]: twoLines(t) }]">{{ t.item.label }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </div>
@@ -79,7 +79,7 @@ import type { DenseChunk } from './parse'
 import { findExaltPrice } from './parse'
 import { mapTiles, poe1MapItems, poe1UniqueItems, poe2MapItems, poe2UniqueItems, readDenseRows, squarify, tileBackground } from './market-map'
 import type { MapItem, MapTile, Rect } from './market-map'
-import { LISTED, TRADED, loadVolumes } from './map-feed'
+import { LISTED, TRADED, createVolumeReader } from './map-feed'
 import type { VolumeRead } from './map-feed'
 import { categoryLabel } from './browser'
 import { formatTimeOfDay } from '../ui/format'
@@ -133,41 +133,37 @@ function retryPrices () {
 }
 
 // PoE 1: sizes from poe.ninja's exchange or unique pages (map-feed.ts), read
-// while the window is open. A read with gaps is tried again once its wait is over, by
-// one timer that only runs while the window is open. PoE 2: they come with the prices.
+// only while the window is open, shown and the overlay is in front (it hides
+// on blur, so never while Guy plays). A read with gaps asks its failed
+// categories again once its wait is over, by one timer that stops with the
+// tab. PoE 2: they come with the prices.
+const reading = computed(() => isOpen.value && wm.active.value && !isPoe2Data())
 const volRead = shallowRef<VolumeRead | null>(null)
-let volSeq = 0
-let retryTimer: ReturnType<typeof setTimeout> | null = null
-function clearRetry () {
-  if (retryTimer) clearTimeout(retryTimer)
-  retryTimer = null
-}
-async function readVolumes (force = false) {
-  const mine = ++volSeq
-  clearRetry()
-  const league = leagueId.value
-  if (!isOpen.value || !league || isPoe2Data()) { volRead.value = null; return }
-  const got = await loadVolumes(league, { force, source: source.value })
-  if (mine !== volSeq) return
-  volRead.value = got
-  if (got.failed.length && isOpen.value) {
-    retryTimer = setTimeout(() => { readVolumes().catch(() => {}) }, Math.max(5000, got.retryAt - Date.now()))
-  }
-}
+const reader = createVolumeReader({
+  active: () => reading.value,
+  league: () => leagueId.value,
+  source: () => source.value,
+  onRead: (r) => { volRead.value = r }
+})
 function retryVolumes () {
-  readVolumes(true).catch(() => {})
+  reader.refresh(true).catch(() => {})
 }
-watch([isOpen, leagueId, source], () => { volRead.value = null; readVolumes().catch(() => {}) }, { immediate: true })
-onScopeDispose(clearRetry)
+watch([reading, leagueId, source], (now, before) => {
+  // Another league or map: the old sizes don't apply. Hidden: kept, not re-read.
+  if (!before || now[1] !== before[1] || now[2] !== before[2]) volRead.value = null
+  reader.refresh().catch(() => {})
+}, { immediate: true })
+onScopeDispose(() => { reader.stop() })
 const volumes = computed(() => volRead.value?.volumes ?? null)
 // Every category failed: say so, instead of "no volumes".
-const readFailed = computed(() => !isPoe2Data() && !!volRead.value && volRead.value.failed.length === source.value.types.length)
+const readFailed = computed(() => !isPoe2Data() && !!volRead.value && !volRead.value.volumes.size && volRead.value.failed.length + volRead.value.dropped.length > 0)
 const retryTime = computed(() => volRead.value ? formatTimeOfDay(new Date(volRead.value.retryAt)) : '')
 const partialNote = computed(() => {
   const r = volRead.value
-  if (!r || !r.failed.length || readFailed.value) return ''
-  const names = r.failed.map(t => categoryLabel(t)).join(', ')
-  return `Some categories didn't load (${names}), so they aren't on the map. ${r.limited ? `poe.ninja asked to slow down; trying again at ${retryTime.value}.` : 'Trying again shortly.'}`
+  if (!r || readFailed.value || !(r.failed.length + r.dropped.length)) return ''
+  const names = [...r.failed, ...r.dropped].map(t => categoryLabel(t)).join(', ')
+  const next = r.limited ? `poe.ninja asked to slow down; trying again at ${retryTime.value}.` : r.failed.length ? 'Trying again shortly.' : ''
+  return `Some categories didn't load (${names}), so they aren't on the map. ${next}`.trim()
 })
 
 const rows = computed(() => chunks.value ? readDenseRows(chunks.value) : [])
@@ -221,7 +217,9 @@ function tileStyle (t: Laid) {
 }
 // Text only where it can be read.
 const fits = (t: Laid) => t.w >= 44 && t.h >= 18
+// The % under the name; a second line of name only where both still fit.
 const tall = (t: Laid) => t.h >= 36
+const twoLines = (t: Laid) => t.h >= 52
 
 function changeText (change: number | null) {
   if (change == null) return 'no 24h price'
@@ -284,14 +282,15 @@ function series (r: HistoryRange): HistoryPoint[] {
 .tile:hover { outline: 1px solid var(--w-line-strong); outline-offset: -1px; z-index: 1; }
 .tile:focus-visible { outline: 1px solid var(--w-accent); outline-offset: -1px; z-index: 1; }
 .on { outline: 2px solid var(--w-accent); outline-offset: -2px; z-index: 2; }
-/* Up to two lines, broken anywhere: a long name never runs past its tile. */
+/* One line (two in tall tiles), broken anywhere: a long name never runs past its tile. */
 .name {
-  align-self: stretch; min-width: 0; font-size: var(--w-fs-sm, 12px); overflow: hidden; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  align-self: stretch; min-width: 0; min-height: 0; flex: 0 1 auto; font-size: var(--w-fs-sm, 12px); overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1;
 }
+.two { -webkit-line-clamp: 2; }
 .cat { color: var(--w-dim); }
 .other { cursor: default; color: var(--w-dim); }
-.pct { align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
+.pct { flex-shrink: 0; align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
 /* width 0 + min-width 100%: a long note wraps to the window, never widens it. */
 .caption { flex: none; width: 0; min-width: 100%; overflow-wrap: anywhere; }
 .bar { flex: none; display: flex; align-items: center; gap: var(--w-s2); }
