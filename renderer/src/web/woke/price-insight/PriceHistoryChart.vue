@@ -20,7 +20,7 @@
       <path :d="geo.path" :class="$style.line" />
       <g v-for="m in shownMarks" :key="'p' + m.at" :class="[$style.patch, { [$style.seen]: m.seen }]" data-patch-mark :data-patch="m.label">
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchLine" />
-        <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="geo.plot.top + 8" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
+        <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="m.row === 'top' ? geo.plot.top + 8 : geo.plot.bottom - 2" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit"><title>{{ m.title }}</title></line>
       </g>
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
@@ -39,7 +39,7 @@ import { WSegmented } from '../ui'
 import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
-import { chartGeometry, HistoryPoint, HistoryRange, placeLabels, RANGE_LABEL, seriesChange, timeX } from './history'
+import { chartGeometry, HistoryPoint, HistoryRange, pathPoints, placeLabels, RANGE_LABEL, seriesChange, timeX } from './history'
 import { usePatchMarks } from '../shared/use-patch-marks'
 
 const props = defineProps<{
@@ -80,15 +80,21 @@ const change = computed(() => seriesChange(points.value))
 // A thin line at each game patch inside the range; hover names it.
 const marks = usePatchMarks(() => geo.value ? [geo.value.plot.t0, geo.value.plot.t1] : null)
 // Labels: the version at the top right of its line, at the left of it when it
-// would run past the right edge. A label that would touch one already placed
-// is left to the hover.
+// would run past the right edge. When the price line (or last league's line)
+// runs through that spot, along the bottom edge or on the other side instead.
+// A label with no clear spot, or that would touch one already placed, is left
+// to the hover.
 const shownMarks = computed(() => {
   const g = geo.value
   if (!g) return []
   return placeLabels(marks.value.flatMap(m => {
     const x = timeX(g, m.at)
     return x == null ? [] : [{ ...m, x }]
-  }), g.plot.left, g.plot.right)
+  }), g.plot.left, g.plot.right, 4, {
+    top: g.plot.top,
+    bottom: g.plot.bottom,
+    lines: [pathPoints(g.path), pathPoints(lastLine.value)].filter(l => l.length > 1)
+  })
 })
 
 // Dots only where they mean single readings (your checks) or a short series.

@@ -128,24 +128,80 @@ export function chartGeometry (points: HistoryPoint[], width: number, height: nu
 }
 
 // A chart label's rough width at the axis label size (Inter, about 6 px a
-// character), and the room between a label and its line.
+// character), its height, and the room between a label and its line.
 const CHAR_PX = 6
 const LABEL_PAD = 3
+const LABEL_H = 10
+// How close a label may come to a drawn line.
+const LINE_CLEAR = 2
+
+/** The points of an SVG path made of M and L steps (the chart's lines). */
+export function pathPoints (d: string): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  for (const m of d.matchAll(/[ML]\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/g)) out.push([Number(m[1]), Number(m[2])])
+  return out
+}
+
+interface Box { x1: number, x2: number, y1: number, y2: number }
+
+/** How far a box is from a polyline (0 when it touches or crosses it). */
+function lineGap (b: Box, line: Array<[number, number]>): number {
+  let best = Infinity
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1]
+    const [bx, by] = line[i]
+    // Skip segments far to the side of the box.
+    if (Math.max(ax, bx) < b.x1 - 20 || Math.min(ax, bx) > b.x2 + 20) continue
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 2))
+    for (let s = 0; s <= steps; s++) {
+      const x = ax + (bx - ax) * s / steps
+      const y = ay + (by - ay) * s / steps
+      const dx = Math.max(b.x1 - x, 0, x - b.x2)
+      const dy = Math.max(b.y1 - y, 0, y - b.y2)
+      best = Math.min(best, Math.hypot(dx, dy))
+      if (best === 0) return 0
+    }
+  }
+  return best
+}
+
+export interface LabelRoom {
+  /** The plot's top and bottom: a label sits along one edge or the other. */
+  top: number
+  bottom: number
+  /** Drawn lines (price line, last league's line) a label must not cross. */
+  lines: Array<Array<[number, number]>>
+}
 
 /**
- * Which marks get their label, and on which side of the line. A label goes at
- * the right of its line, or the left when it would pass `right`; one that
- * would overlap a label already placed (or pass `left`) is left to the hover.
+ * Which marks get their label, and where. A label goes at the right of its
+ * line, or the left when it would pass `right`. Along the plot's top edge
+ * first; when a drawn line runs there (a price peak at the patch), along the
+ * bottom edge, then on the other side of the mark. One that would cross a
+ * line or overlap a label already placed (or pass `left`) is left to the hover.
  */
-export function placeLabels<M extends { x: number, label: string }> (marks: M[], left: number, right: number, gap = 4): Array<M & { showLabel: boolean, flip: boolean }> {
-  const taken: Array<[number, number]> = []
+export function placeLabels<M extends { x: number, label: string }> (marks: M[], left: number, right: number, gap = 4, room?: LabelRoom): Array<M & { showLabel: boolean, flip: boolean, row: 'top' | 'bottom' }> {
+  const taken: Box[] = []
+  const rows: Array<'top' | 'bottom'> = room ? ['top', 'bottom'] : ['top']
   return [...marks].sort((a, b) => a.x - b.x).map(m => {
     const w = m.label.length * CHAR_PX
-    const flip = m.x + LABEL_PAD + w > right
-    const from = flip ? m.x - LABEL_PAD - w : m.x + LABEL_PAD
-    const to = from + w
-    const showLabel = from >= left && taken.every(([a, b]) => to + gap <= a || from >= b + gap)
-    if (showLabel) taken.push([from, to])
-    return { ...m, showLabel, flip }
+    const natural = m.x + LABEL_PAD + w > right
+    const sides = [natural, !natural]
+    let pick: { flip: boolean, row: 'top' | 'bottom', box: Box } | null = null
+    for (const flip of sides) {
+      const x1 = flip ? m.x - LABEL_PAD - w : m.x + LABEL_PAD
+      const x2 = x1 + w
+      if (x1 < left || x2 > right) continue
+      for (const row of rows) {
+        const y1 = row === 'top' ? (room?.top ?? 0) : (room?.bottom ?? 0) - LABEL_H
+        const box = { x1, x2, y1, y2: y1 + LABEL_H }
+        const free = taken.every(t => box.x2 + gap <= t.x1 || box.x1 >= t.x2 + gap || box.y2 <= t.y1 || box.y1 >= t.y2)
+        const clear = !room || room.lines.every(l => lineGap(box, l) >= LINE_CLEAR)
+        if (free && clear) { pick = { flip, row, box }; break }
+      }
+      if (pick) break
+    }
+    if (pick) taken.push(pick.box)
+    return { ...m, showLabel: pick != null, flip: pick?.flip ?? natural, row: pick?.row ?? 'top' }
   })
 }

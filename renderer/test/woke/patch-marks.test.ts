@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { fixture } from '../helpers/game-data'
 import { addSeen, clientVersion, noteVersionLine, readSeen } from '@/web/woke/shared/game-version'
 import { marksIn, mergePatchMarks, patchMarks, seedList } from '@/web/woke/shared/patch-marks'
-import { chartGeometry, placeLabels, timeX } from '@/web/woke/price-insight/history'
+import { chartGeometry, pathPoints, placeLabels, timeX } from '@/web/woke/price-insight/history'
 import { sparkCoords, sparkMarks } from '@/web/woke/ui/spark-geo'
 import { graphTimes, rowRange, rowRangeTimes } from '@/web/woke/market/ranges'
 import { trendLine } from '@/web/woke/market/browser'
@@ -218,5 +218,35 @@ describe('Price history labels', () => {
     ])
     // Far enough apart, a flipped label shows.
     expect(placeLabels([{ x: 200, label: '3.30.0e' }, { x: 390, label: 'seen 3.30.9' }], 34, 394).map(m => m.showLabel)).toEqual([true, true])
+  })
+  // The Doctor's League chart: its price peaks right at a patch (3.30.0c).
+  // The label used to sit on the line's top; now it goes along the bottom edge.
+  const peak = (game: 'poe1' | 'poe2', v: string) => {
+    const mark = mergePatchMarks(seedList(game), []).find(m => m.label === v)!
+    // The chart starts four days before the patch: the patch day is its top.
+    const t0 = mark.at - 4 * 86400_000 + 3600e3
+    const prices = [40, 48, 70, 125, 130, 128, 90, 60, 55]
+    const g = chartGeometry(prices.map((chaos, i) => ({ ts: t0 + i * 86400_000, chaos })), 400, 88, 40, 16)!
+    const x = timeX(g, mark.at)!
+    const room = { top: g.plot.top, bottom: g.plot.bottom, lines: [pathPoints(g.path)] }
+    return { g, x, room, label: mark.label }
+  }
+  for (const [game, v] of [['poe1', '3.30.0c'], ['poe2', '0.5.5c']] as const) {
+    it(`${game}: a label over a price peak moves to the bottom edge, clear of the line`, () => {
+      const p = peak(game, v)
+      // Without the line it would be at the top (where the peak is).
+      expect(placeLabels([{ x: p.x, label: p.label }], p.g.plot.left, p.g.plot.right)[0].row).toBe('top')
+      const [m] = placeLabels([{ x: p.x, label: p.label }], p.g.plot.left, p.g.plot.right, 4, p.room)
+      expect([m.showLabel, m.row]).toEqual([true, 'bottom'])
+    })
+  }
+  it('a label with no clear spot (line along both edges) is left to the hover', () => {
+    const line: Array<[number, number]> = [[40, 7], [200, 7], [200, 70], [394, 70]]
+    const room = { top: 6, bottom: 72, lines: [line, line.map(([x, y]) => [x, y === 7 ? 70 : 7] as [number, number])] }
+    expect(placeLabels([{ x: 200, label: '3.30.0c' }], 40, 394, 4, room)[0].showLabel).toBe(false)
+  })
+  it('pathPoints reads the chart path', () => {
+    expect(pathPoints('M40.0,6.5 L120.2,30.0 L394.0,72.1')).toEqual([[40, 6.5], [120.2, 30], [394, 72.1]])
+    expect(pathPoints('')).toEqual([])
   })
 })
