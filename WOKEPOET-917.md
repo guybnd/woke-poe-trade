@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-917
 title: 'Backlog (Maybe): keyboard search in tables'
-status: Backlog
+status: Todo
 priority: Low
 effort: None
 assignee: unassigned
@@ -21,6 +21,11 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-03T02:28:01.150Z'
+  - type: status_change
+    from: Backlog
+    to: Todo
+    user: Agent
+    date: '2026-12-03T02:32:31.609Z'
 needsAction: null
 ---
 Maybe. Type-to-search in the app's tables (keyboard filter).

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-916
 title: 'Backlog (Maybe): gem corruption-target prices (21/20, 20/23)'
-status: Backlog
+status: Todo
 priority: Low
 effort: None
 assignee: unassigned
@@ -30,6 +30,11 @@ history:
     date: '2026-12-03T02:31:54.548Z'
     selfAttested: true
     id: c-2026-12-03t02-31-54-548z
+  - type: status_change
+    from: Backlog
+    to: Todo
+    user: Agent
+    date: '2026-12-03T02:32:31.207Z'
 needsAction: null
 ---
 Maybe. On a gem price check, show the prices of the corruption outcomes (21/20, 20/23 etc.).
