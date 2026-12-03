@@ -503,6 +503,12 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-special-items.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/special-items/"
+  ],
   "price-check-steady.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

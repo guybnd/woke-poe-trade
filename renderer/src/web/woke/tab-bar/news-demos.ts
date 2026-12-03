@@ -55,6 +55,35 @@ Extra Life
 Right-click to add this to your bestiary.
 `
 
+// PoE 1 Inscribed Ultimatum and Chronicle of Atzoatl copies (testing/fixtures/items).
+const ULTIMATUM_ITEM = `Item Class: Misc Map Items
+Rarity: Normal
+Inscribed Ultimatum
+--------
+Challenge: Protect the Altar
+Area Level: 83
+Requires Sacrifice: Eclipse Solaris
+Reward: Jorrhast's Blacksteel
+--------
+Ruin III
+Hindering Flasks
+`
+const CHRONICLE_ITEM = `Item Class: Misc Map Items
+Rarity: Normal
+Chronicle of Atzoatl
+--------
+Area Level: 83
+--------
+Item Level: 83
+--------
+Open Rooms:
+Locus of Corruption (Tier 3)
+Apex of Atzoatl
+Doryani's Institute (Tier 3)
+Obstructed Rooms:
+Tombs
+`
+
 // A divination card as the game copies it.
 export const DOCTOR_CARD = `Item Class: Divination Cards
 Rarity: Divination Card
@@ -77,6 +106,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
   // A beast with the keep mod: its chance on the Blood Altar panel.
   'price-check-beast-keep': { check: { name: 'Wild Hellion Alpha', text: HELLION_BEAST }, spot: 'beast-keep' },
+  // PoE 1: an Inscribed Ultimatum's deal, and a Chronicle's rooms.
+  'price-check-ultimatum-deal': { check: { name: 'Inscribed Ultimatum', text: ULTIMATUM_ITEM }, spot: 'ultimatum-deal' },
+  'price-check-temple-rooms': { check: { name: 'Chronicle of Atzoatl', text: CHRONICLE_ITEM }, spot: 'temple-rooms' },
   // PoE 2: every uncut gem by level, priced.
   'search-uncut-gems-poe2': { search: 'uncut gems' },
   // A Breach unique and its blessed upgrade.

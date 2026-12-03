@@ -1,0 +1,14 @@
+Item Class: Misc Map Items
+Rarity: Normal
+Inscribed Ultimatum
+--------
+Challenge: Stand in the Stone Circles
+Area Level: 81
+Requires Sacrifice: The Mayor x3
+Reward: Doubles sacrificed Divination Cards
+--------
+Blistering Cold
+Stalking Ruin III
+Razor Dance III
+--------
+Can be used in a personal map device to open portals to the Trialmaster's Domain and attempt his challenge. Portals will close once the challenge begins. While viewing your Atlas, Right-click this item to pinpoint its location.
