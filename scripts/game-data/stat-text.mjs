@@ -199,8 +199,10 @@ export function wordings (files) {
 /** A stat description file of the game and the files it includes. */
 export async function statText (game, name) {
   const files = []
+  // PoE 2 keeps them in data/statdescriptions (its paths are lowercase).
+  const path = n => game.game === 'poe2' ? `data/statdescriptions/${n}.csd`.toLowerCase() : `Metadata/StatDescriptions/${n}.csd`
   for (let n = name; n;) {
-    const text = await game.text(`Metadata/StatDescriptions/${n}.csd`)
+    const text = await game.text(path(n))
     files.unshift(parseStatDescriptions(text))
     n = /^include "[^"]*\/([^"/]+)\.csd"/m.exec(text)?.[1]
   }
