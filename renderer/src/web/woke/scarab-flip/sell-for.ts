@@ -41,8 +41,10 @@ export const EVEN = 0.01
 // gaps that size were poe.ninja's averages, not something a seller gets.
 export const WILD = 0.3
 // Under this many divines each (over 100 to a divine), the divine pair's
-// rate is a poor guide to what sellers get: such rows are dimmed and last.
+// rate is a poor guide to what sellers get, so a cheap currency's gap over
+// CHEAP_WILD reads "check in game" too.
 export const CHEAP_DIVINE = 0.01
+export const CHEAP_WILD = 0.1
 // A new league's first days trade wildly: they leave the average.
 export const LEAGUE_START_DAYS = 3
 
@@ -64,7 +66,7 @@ export interface SellGap {
   // Divines traded a day through the thinner of the two pairs.
   volume: number
   thin: boolean
-  // Over 100 to a divine: the divine pair's rate is a poor guide.
+  // Over 100 to a divine: the divine pair's rate is a poor guide (see CHEAP_WILD).
   cheap: boolean
   // Days left out as the league's first days.
   startDropped: number
@@ -142,10 +144,11 @@ export function sellForText (g: SellGap): string {
   return g.sellFor === 'either' ? 'either' : unitWord(g.sellFor)
 }
 
-// Too big to be a gap a seller gets: shown as "check in game".
-export const isWild = (g: SellGap) => g.gap > WILD
+// Too big to be a gap a seller gets: shown as "check in game". Over WILD for
+// any currency, over CHEAP_WILD for a cheap one.
+export const isWild = (g: SellGap) => g.gap > WILD || (g.cheap && g.gap > CHEAP_WILD)
 
-// "+6%", "<1%" for an even one, "check in game" for one over WILD.
+// "+6%", "<1%" for an even one, "check in game" for a wild one.
 export function gapText (g: SellGap): string {
   if (g.sellFor === 'either') return '<1%'
   return isWild(g) ? 'check in game' : `+${Math.round(g.gap * 100)}%`
@@ -174,7 +177,7 @@ export function gapTitle (g: SellGap): string {
       : `Selling for ${unitWord(g.sellFor)} pays ${Math.round(g.gap * 100)}% more${isWild(g) ? ' by these averages. A gap this big is rarely there for a seller: check the exchange in game before you count on it.' : '.'}`
   ]
   if (g.startDropped) lines.push(`The league's first ${LEAGUE_START_DAYS} days are left out (${g.startDropped} ${g.startDropped === 1 ? 'day' : 'days'}): prices then jump around.`)
-  if (g.cheap) lines.push('Over 100 to a divine: poe.ninja\'s divine rate for something this cheap is a poor guide to what sellers get, so it\'s listed last.')
+  if (g.cheap && isWild(g)) lines.push(`Over 100 to a divine: poe.ninja's divine rate for something this cheap is a poor guide to what sellers get, so a gap over ${Math.round(CHEAP_WILD * 100)}% is one to check.`)
   if (g.thin) lines.push(`Thin: only ${num(g.volume)} div a day goes through one of the two pairs, so its rate may be off.`)
   lines.push('These are poe.ninja\'s averages of the in-game Currency Exchange, not prices you are sure to get, and the exchange\'s gold fee isn\'t counted.')
   return lines.join('\n')
@@ -186,9 +189,8 @@ export type GapSortKey = 'item' | 'gap'
 export interface GapSort { key: GapSortKey, dir: 'asc' | 'desc' }
 export const DEFAULT_GAP_SORT: GapSort = { key: 'gap', dir: 'desc' }
 
-// Unsure rows (thin, or too cheap for the divine pair) go after the rest
-// whatever the order: their gap is the least sure.
-export const isUnsure = (g: SellGap) => g.thin || g.cheap
+// Thin rows go after the rest whatever the order: their gap is the least sure.
+export const isUnsure = (g: SellGap) => g.thin
 export function sortGaps (rows: SellGap[], sort: GapSort): SellGap[] {
   const sign = sort.dir === 'asc' ? 1 : -1
   return [...rows].sort((a, b) => {

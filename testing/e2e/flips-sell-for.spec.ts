@@ -64,12 +64,13 @@ test('Flips Sell for (PoE 1): divines or chaos per currency, sorted by gap', asy
 
   const rows = panel.locator('[data-sell-row]')
   await expect(rows).toHaveCount(3, { timeout: 20_000 })
-  // Biggest gap first. All three are over 100 to a divine, so dimmed; Regal's
-  // +116% is past 30%: "check in game", not an orange number.
+  // Biggest gap first. Regal's +116% is past 30%: "check in game", not an
+  // orange number. All three are over 100 to a divine, but only a gap over 10%
+  // is doubted for that: Fusing's +3% shows, and none is dimmed.
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Regal Orb', 'Orb of Fusing', 'Exalted Orb'])
   await expect(rows.locator('[data-sell-for-cell]')).toHaveText(['divines', 'divines', 'either'])
   await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+3%', '<1%'])
-  await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(3)
+  await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(0)
   await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /pays 116% more by these averages\. A gap this big is rarely there for a seller/)
   const fusingGap = rows.nth(1).locator('[data-sell-gap]')
   await expect(fusingGap).toHaveAttribute('title', /Orb of Fusing, 7-day average:\nSold for divines: .* div each on average, worth 0\.139c on average \(each day's rate at that day's divine price; the divine averaged \d+c\)\nSold for chaos: 0\.135c each on average\nSelling for divines pays 3% more\./)
@@ -98,9 +99,9 @@ test('Flips Sell for (PoE 2): divines or exalts, the only tab there', async ({ o
   await expect(rows).toHaveCount(2, { timeout: 20_000 })
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Orb of Annulment', 'Orb of Alchemy'])
   await expect(rows.locator('[data-sell-for-cell]')).toHaveText(['exalts', 'exalts'])
-  // Annulment's +35% is past 30%; Alchemy (over 100 to a divine) is dimmed and last.
+  // Annulment's +35% is past 30%; Alchemy is over 100 to a divine, but its +4% shows.
   await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+4%'])
-  await expect(rows.nth(1)).toHaveAttribute('data-unsure', 'true')
+  await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(0)
   await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /Sold for exalts: 20\.8ex each on average/)
   await expect(panel.getByText(/sell it for divines, or for exalts\?/)).toBeVisible()
   await overlay.snap('flips-sell-for-poe2')
