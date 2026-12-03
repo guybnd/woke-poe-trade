@@ -247,13 +247,13 @@ function tileLabel (tile: MapTile): string {
 const style = useCssModule()
 const longWord = shallowRef(new Set<string>())
 function nameClass (t: Laid) {
-  const two = twoLines(t) && !longWord.value.has(t.item.key)
-  return [style.name, two ? style.two : style.one]
+  if (longWord.value.has(t.item.key)) return [style.name, style.cut]
+  return [style.name, style.clamp, twoLines(t) ? style.two : style.one]
 }
 async function checkWords () {
   await nextTick()
   const found = new Set<string>()
-  for (const el of box.value?.querySelectorAll<HTMLElement>(`.${style.two}[data-tile-name]`) ?? []) {
+  for (const el of box.value?.querySelectorAll<HTMLElement>(`.${style.clamp}[data-tile-name]`) ?? []) {
     if (el.scrollWidth > el.clientWidth + 1 && el.dataset.key) found.add(el.dataset.key)
   }
   if (found.size) longWord.value = new Set([...longWord.value, ...found])
@@ -324,8 +324,12 @@ function series (r: HistoryRange): HistoryPoint[] {
 /* One line (two in tall tiles), broken only between words; a name that still
    doesn't fit ends in an ellipsis, never runs past its tile or splits a word. */
 .name { align-self: stretch; min-width: 0; min-height: 0; flex: 0 1 auto; font-size: var(--w-fs-sm, 12px); overflow: hidden; }
-.one { display: block; white-space: nowrap; text-overflow: ellipsis; }
-.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: normal; word-break: normal; }
+/* Wrapped and clamped, so the text never runs sideways past its tile. */
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow-wrap: normal; word-break: normal; }
+.one { -webkit-line-clamp: 1; }
+.two { -webkit-line-clamp: 2; }
+/* A single word wider than the tile: cut with an ellipsis on one line. */
+.cut { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .art { flex: none; object-fit: contain; }
 .cat { color: var(--w-dim); }
 .other { cursor: default; color: var(--w-dim); }
