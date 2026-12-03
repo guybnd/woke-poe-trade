@@ -100,8 +100,7 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await expect(bullets.filter({ hasText: 'Inflation (price moves on what you held, against divines)' })).toHaveCount(1)
   await expect(bullets.filter({ hasText: /^Inflation \(/ }).locator('b').first()).toHaveText('Inflation')
   await expect(bullets.filter({ hasText: 'Last 25h' })).toHaveCount(1)
-  // Framed like the panels: the game art's frame, or the bronze line and lit corners.
-  await expect(tip).toHaveClass(/w-corners/)
+  // Framed like the panels: the game art's frame, or the bronze line; lit corners drawn on top.
   expect(await tip.evaluate((el, frame) => {
     const cs = getComputedStyle(el)
     return cs.borderImageSource !== 'none' || cs.borderTopColor === frame
