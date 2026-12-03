@@ -331,6 +331,14 @@ test('amulet anoints list their oils with prices, cheapest first', async ({ over
   const oil = table.locator('[data-item-tip]').first()
   await expect(oil).toBeVisible()
   await expect(table.locator('tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
+  // Each oil shows its game art before its short name, in recipe order (Guy, Dec 3).
+  const oils = table.locator('tbody tr').first().locator('[data-cell-item]')
+  await expect(oils.locator('img.w-game-icon')).toHaveCount(3)
+  for (let i = 0; i < 3; i++) {
+    await expect(oils.nth(i).locator('img')).toHaveAttribute('src', /\S/)
+    expect(await oils.nth(i).getAttribute('aria-label')).toMatch(/ Oil$/)
+    await expect.poll(() => oils.nth(i).locator('img').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  }
   // The recorded oil prices give the cheapest life anoint a total at the row's end.
   await expect(table.locator('tbody tr').first().locator('td').nth(2)).not.toHaveText('—')
   await overlay.snap('search-anoint-oils')

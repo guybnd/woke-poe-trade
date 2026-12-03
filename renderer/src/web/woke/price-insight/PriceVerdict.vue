@@ -55,7 +55,8 @@
         </template>
         <button v-if="ranges.length" type="button" :class="[$style.sparkBtn, { [$style.on]: historyOpen }]"
           :title="(historyOpen ? 'Hide price history' : 'Show price history') + (ninjaNotCounted ? '. poe.ninja isn\'t counted in this price' : '')" @click="historyOpen = !historyOpen">
-          <w-spark :values="sparkValues" :width="40" :height="14" />
+          <!-- The small line is the big chart's 7 days: hidden while the chart is open, so the same graph never shows twice (Guy, Dec 3). -->
+          <w-spark v-if="!(chartShown && chartReady)" :values="sparkValues" :width="40" :height="14" data-verdict-spark />
           <span class="w-num" :class="$style.fact">
             <span :class="{ [$style.ninjaName]: ninjaInfo }">{{ ninjaInfo ? 'poe.ninja' : 'My checks' }}</span>
             <w-price v-if="ninjaInfo" :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
@@ -68,8 +69,8 @@
       <p v-if="age" :class="$style.note" :style="age.stale ? { color: 'var(--w-warn)' } : undefined">{{ age.text }}</p>
     </template>
 
-    <price-history-chart v-if="expanded && historyOpen && ranges.length" :ranges="ranges" :series="series" :divine="divine"
-      :from-ninja="Boolean(ninjaInfo)" :loading="leagueLoading" :last-league="lastLeague" @range="onRange" />
+    <price-history-chart v-if="chartShown" :ranges="ranges" :series="series" :divine="divine"
+      :from-ninja="Boolean(ninjaInfo)" :loading="leagueLoading" :last-league="lastLeague" @range="onRange" @ready="chartReady = true" />
 
     <div v-if="expanded && sourcesAddAnything(blend, headline?.from)" :class="$style.sources">
       <div v-if="blend.points.length > 1" :class="$style.agree">{{ AGREEMENT_SENTENCE[blend.agreement] }} <WInfo v-if="headline?.from === 'blend'" text="The headline blends them, listings count most." /></div>
@@ -90,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onUnmounted, toRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onUnmounted, shallowRef, toRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
@@ -198,6 +199,10 @@ const AGREEMENT_SENTENCE: Record<Agreement, string> = {
   disagree: 'Sources disagree'
 }
 
+const chartShown = computed(() => Boolean(expanded.value && historyOpen.value && ranges.value.length))
+// The chart loads lazily: the small line stays until it has mounted, so the chip never goes blank.
+const chartReady = shallowRef(false)
+watch(chartShown, on => { if (!on) chartReady.value = false })
 const sparkSeries = computed(() => ranges.value.length ? series(ranges.value[0]) : [])
 const sparkValues = computed(() => sparkSeries.value.map(p => p.chaos))
 const sparkChange = computed(() => seriesChange(sparkSeries.value))
