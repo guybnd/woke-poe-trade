@@ -42,7 +42,7 @@
       <button v-if="isBeast" type="button" class="w-pc-bulk ml-1" data-keep-only
         :class="{ invisible: !list, on: keepOnly }" :aria-pressed="keepOnly"
         title="Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded."
-        @click="keepOnly = !keepOnly"><i class="fas fa-recycle mr-1" />Keep only</button>
+        @click="toggleKeepOnly"><i class="fas fa-recycle mr-1" />Keep only</button>
       <!-- woke: the price check's own chips beside Bulk (a map's Exchange, WOKEPOET-523). -->
       <slot name="chips" />
       <div class="w-pc-grow flex-1"></div>
@@ -227,7 +227,7 @@
             </tr>
             <!-- woke: Keep only filters what's loaded, never the search: say so. -->
             <tr v-if="keepOnly && isBeast && list && listSettled" class="w-pc-local-hint w-pc-keep-hint" data-keep-only-hint>
-              <td colspan="100" class="px-2">The trade site can't search for this mod, so Keep only filters the listings already loaded: {{ fitCount || 'none' }} of the {{ loadedCount }} loaded {{ fitCount === 1 ? 'has' : 'have' }} it.{{ canPricier ? ' Pricier loads more.' : '' }}</td>
+              <td colspan="100" class="px-2">The trade site can't search for this mod, so Keep only filters the listings already loaded: {{ keepCount || 'none' }} of the {{ loadedCount }} {{ allLoaded ? 'listings the search found' : 'loaded' }} {{ keepCount === 1 ? 'has' : 'have' }} it.{{ canPricier ? ' Pricier loads more.' : '' }}{{ keepNote ? ` ${keepNote}` : '' }}</td>
             </tr>
             <!-- woke: Valdo skips hid most of what loaded: Pricier loads more. -->
             <tr v-if="valdoShort" class="w-pc-local-hint" data-valdo-short>
@@ -245,7 +245,7 @@
       </table>
     </div>
     <div v-if="improved || bulk || currency !== 'all'" class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
-      title="Prices come from the cheapest listings the trade site returned"><template v-if="list && narrow"><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template>{{ fitCount }} of {{ loadedCount }} loaded listings fit · the search found {{ list.total }}{{ list.inexact ? '+' : '' }}</template><template v-else-if="list"><span v-if="allStale" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }} · </span><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template><template v-if="bulk">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }} in </template>{{ shownCount }} of {{ list.total }}{{ list.inexact ? '+' : '' }} listings<template v-if="valdoHiddenCount"> · {{ valdoHiddenCount }} hidden by your Valdo Has / Not</template></template><template v-else>&nbsp;</template></div>
+      title="Prices come from the cheapest listings the trade site returned"><template v-if="list && narrow"><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template>{{ fitCount }} of {{ loadedCount }} loaded listings fit · the search found {{ list.total }}{{ list.inexact ? '+' : '' }}</template><template v-else-if="list"><span v-if="allStale" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }} · </span><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template><template v-if="bulk">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }} in </template>{{ shownCount }} of {{ list.total }}{{ list.inexact ? '+' : '' }} listings<template v-if="valdoHiddenCount"> · {{ valdoHiddenCount }} hidden by your Valdo Has / Not</template><template v-if="keepHiddenCount"> · {{ keepHiddenCount }} without the keep mod hidden</template></template><template v-else>&nbsp;</template></div>
   </div>
   <ui-error-box v-else>
     <template #name>{{ t(':error') }}</template>
@@ -620,6 +620,8 @@ export default defineComponent({
       listingStatValue(listing.listedItem, col, props.item.category)
 
     const { error, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
+      // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
+      beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)))
     const { retryIn, rateLimited } = useRetryCountdown(error)
     const refreshNote = shallowRef('')
@@ -670,6 +672,9 @@ export default defineComponent({
     const narrowedCount = computed(() => groupedResults.value.length - fitResults.value.length)
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
     const fitCount = computed(() => filtering.value ? fetchResults.value.filter(r => r != null && fits(r)).length : loadedCount.value)
+    // The hint's own count: loaded listings with the keep mod, whatever else filters them.
+    const keepCount = computed(() => isBeast.value ? fetchResults.value.filter(r => r != null && beastKeep(r) != null).length : 0)
+    const keepHiddenCount = computed(() => keepOnly.value && isBeast.value ? fetchResults.value.filter(r => r != null && keepMissing(r)).length : 0)
     const valdoHiddenCount = computed(() => valdoSkips.value?.size ? fetchResults.value.filter(r => r != null && valdoSkipped(r)).length : 0)
     watch([valdoHiddenCount, loadedCount, valdoSkips], ([hidden, loaded, keys]) => {
       valdoHidden.value = keys ? { hidden, loaded } : null
@@ -828,6 +833,20 @@ export default defineComponent({
     const tableListings = computed(() => bulk.value
       ? bulkOnly(currencyResults.value, sameKind)
       : currencyResults.value)
+    // Keep only loads more pages of the same search until enough show, as Bulk does.
+    const keepNote = shallowRef('')
+    watch(() => props.item, () => { keepNote.value = '' })
+    async function toggleKeepOnly () {
+      keepOnly.value = !keepOnly.value
+      keepNote.value = ''
+      if (!keepOnly.value) return
+      const forSearch = searchResult.value
+      const note = await loadMore(() => !keepOnly.value || enoughShown())
+      if (note && keepOnly.value && searchResult.value === forSearch) {
+        keepNote.value = note
+        setTimeout(() => { if (keepNote.value === note) keepNote.value = '' }, 3000)
+      }
+    }
     async function toggleBulk () {
       bulk.value = !bulk.value
       bulkNote.value = ''
@@ -907,6 +926,8 @@ export default defineComponent({
         if (props.item.stackSize) parts.push(r.stackSize)
         if (showItemLevel.value) parts.push(r.itemLevel)
         if (props.item.category === 'Gem') parts.push(r.level)
+        // A beast's keep chance is its row's tag: keep and plain copies don't share one.
+        if (isBeast.value) parts.push(beastKeep(r))
         if (showQuality.value) parts.push(r.quality)
         if (widget.value.showSeller) parts.push(widget.value.showSeller === 'ign' ? r.ign : r.accountName)
         // Different numbers can't share a row: the row only shows one of them.
@@ -1083,6 +1104,10 @@ export default defineComponent({
       shownCount: computed(() => fetchResults.value.filter(r => r != null && !valdoSkipped(r) && !keepMissing(r)).length),
       isBeast,
       keepOnly,
+      toggleKeepOnly,
+      keepNote,
+      keepCount,
+      keepHiddenCount,
       valdoHiddenCount,
       valdoMarking,
       valdoMarks,
