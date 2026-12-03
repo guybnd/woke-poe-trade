@@ -16,6 +16,7 @@ import { Clip, around } from './clip'
 import type { Rect } from './clip'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
 import { openEditor } from './loot-filter-kit'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, lastLeave, localIcons } from './profit-showcase'
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/public/shots')
@@ -1533,6 +1534,67 @@ test('net worth: total, per hour, what changed and where it is', async ({ overla
     await overlay.page.mouse.move(1900, 1060)
     await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()], 1280)
   } finally { fakeApp.site.reply = null }
+})
+
+// ---- PoE 2 (website refresh): the same tools in the other game ----
+// No PoE 2 game frames yet, so a plain dark ground behind them.
+const POE2_NS = '0.10.4'
+function seedNeverSink2 (userData: string) {
+  const text = fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8')
+  const dir = path.join(userData, 'woke', 'neversink-poe2', POE2_NS, 'DEFAULT')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.mkdirSync(path.join(userData, 'Documents', 'My Games', 'Path of Exile 2'), { recursive: true })
+  for (const l of ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']) fs.writeFileSync(path.join(dir, `${l}.filter`), text.replace('# TYPE:     1-REGULAR', `# TYPE:     ${l}`))
+}
+
+test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('total maximum Life', { timeout: 20_000 })
+  if (await search.isVisible()) await search.click()
+  await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, { timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-pc', [panel], 1240)
+})
+
+test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
+  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
+  const card = overlay.page.locator('[data-w-panel]').filter({ hasText: 'more Monster Life' }).first()
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-waystone', [card], 1120)
+})
+
+test('poe2: Ctrl+Space, every omen by the craft it changes', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', widgets: [] })
+  const panel = overlay.widget('woke-search')
+  const box = panel.getByRole('textbox', { name: 'Search', exact: true })
+  await expect(async () => {
+    if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
+    await expect(box).toBeFocused({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(async () => {
+    await box.fill('omens for exalted orb')
+    await expect(panel.getByText('What each does').first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-search', [panel.locator('[data-search-palette]')], 1240)
+})
+
+test('poe2: the loot filter editor on NeverSink\'s PoE 2 filter', async ({ overlay, fakeApp }) => {
+  seedNeverSink2(fakeApp.opts.userData)
+  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', poe2Loot: { ns: { version: POE2_NS, style: '', level: 1, latest: POE2_NS, checkedAt: Date.now() } } }] })
+  await openEditor(overlay, fakeApp)
+  const editor = overlay.page.locator('[data-loot2-editor]')
+  await expect(editor.locator('[data-loot2-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await overlay.page.waitForTimeout(1500)
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-filter', [editor], 1280)
 })
 
 // ---- Clips: the same setups, recorded while the overlay is used ----
