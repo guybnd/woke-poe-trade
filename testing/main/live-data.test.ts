@@ -60,7 +60,7 @@ describe('checkLiveData', () => {
 
   it('refuses a file that doesn\'t match its hash, and keeps what it had', async () => {
     await checkLiveData({ language: 'en', bundled: 3 }, site().fetcher)
-    await expect(checkLiveData({ language: 'en', bundled: 3 }, site({ version: 6, items: 'tampered\n' }).fetcher)).rejects.toThrow('hash')
+    await expect(checkLiveData({ language: 'en', bundled: 3 }, site({ version: 6, items: 'tampered\n', itemsHash: sha('{"name":"Other"}\n') }).fetcher)).rejects.toThrow('hash')
     expect(onDisk('items.ndjson')).toBe(ITEMS)
     expect(await cachedLiveData({ language: 'en', bundled: 3 })).toBe(5)
   })
@@ -228,5 +228,59 @@ describe('PoE 2: only the files both games use', () => {
     await checkLiveData({ language: 'en', bundled: 3, game: 'poe2' }, bothSite().fetcher)
     expect(await cachedLiveData({ language: 'en', bundled: 5, game: 'poe2' })).toBeNull()
     expect(fs.existsSync(path.join(liveDataRoot(), BOTH_GAMES_DIR))).toBe(false)
+  })
+})
+
+// A data version bump for the patch list (or a tooltip) alone: the item data
+// is the app's own, so none is downloaded and the page rebuilds nothing.
+describe("items and stats the same as the app's own", () => {
+  const PATCHES = '{"poe1":[{"v":"3.30.0f","at":"2026-12-04T18:00:00Z"}],"poe2":[]}'
+  function patchSite (over: { version?: number, items?: string } = {}) {
+    const items = over.items ?? ITEMS
+    const manifest = {
+      format: 1,
+      version: over.version ?? 5,
+      files: { en: { items: sha(items), stats: sha(STATS) } },
+      shared: { 'league/patches.json': sha(PATCHES) }
+    }
+    const asked: string[] = []
+    const fetcher = async (url: string) => {
+      asked.push(url)
+      const body = url.endsWith('data-version.json') ? JSON.stringify(manifest)
+        : url.endsWith('patches.json') ? PATCHES
+          : url.endsWith('items.ndjson') ? items : STATS
+      return { ok: true, status: 200, text: async () => body }
+    }
+    return { fetcher, asked }
+  }
+  const own = { items: sha(ITEMS), stats: sha(STATS) }
+
+  it('a bump that only changes patches.json downloads no items or stats', async () => {
+    const { fetcher, asked } = patchSite()
+    expect(await checkLiveData({ language: 'en', bundled: 3, bundledFiles: own }, fetcher)).toBe(5)
+    expect(asked.some(u => u.endsWith('.ndjson'))).toBe(false)
+    expect(hasData()).toBe(true)
+    expect(fs.existsSync(path.join(liveDataRoot(), 'en', 'items.ndjson'))).toBe(false)
+    expect(JSON.parse(onDisk('files.json'))).toEqual({})
+    expect(onDisk('league/patches.json')).toBe(PATCHES)
+  })
+
+  it("only the file that differs, and the last download's copy reused for the next version", async () => {
+    const NEWER = '{"name":"Newer"}\n'
+    const first = patchSite({ items: NEWER })
+    await checkLiveData({ language: 'en', bundled: 3, bundledFiles: own }, first.fetcher)
+    expect(first.asked.filter(u => u.endsWith('.ndjson'))).toEqual([expect.stringContaining('/en/items.ndjson')])
+    expect(JSON.parse(onDisk('files.json'))).toEqual({ items: sha(NEWER) })
+    const next = patchSite({ version: 6, items: NEWER })
+    expect(await checkLiveData({ language: 'en', bundled: 3, bundledFiles: own }, next.fetcher)).toBe(6)
+    expect(next.asked.some(u => u.endsWith('.ndjson'))).toBe(false)
+    expect(onDisk('items.ndjson')).toBe(NEWER)
+  })
+
+  it("an app that doesn't say its own hashes still gets both, as before", async () => {
+    const { fetcher, asked } = patchSite()
+    await checkLiveData({ language: 'en', bundled: 3 }, fetcher)
+    expect(asked.filter(u => u.endsWith('.ndjson'))).toHaveLength(2)
+    expect(Object.keys(JSON.parse(onDisk('files.json'))).sort()).toEqual(['items', 'stats'])
   })
 })

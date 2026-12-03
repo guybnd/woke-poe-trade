@@ -52,9 +52,33 @@ let inUse: { language: string, version: number } | null = null
 let latestRequest = 0
 let currentLanguage: (() => string) | null = null
 
-async function bundledManifest (): Promise<{ version: number, shared?: Record<string, string> }> {
+interface BundledManifest { version: number, shared?: Record<string, string>, files?: Record<string, Record<string, string>> }
+
+async function bundledManifest (): Promise<BundledManifest> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/data-version.json`)
-  return await res.json() as { version: number, shared?: Record<string, string> }
+  return await res.json() as BundledManifest
+}
+
+// The item data in use: '' for the app's own, else the download's items and
+// stats hashes. A download that brings the same (a bump for the patch list
+// alone) rebuilds nothing.
+let itemsInUse = ''
+
+const ITEM_FILES = ['items', 'stats'] as const
+
+// Which item files the download has, by hash. Downloads from before the list
+// have both, under no known hash.
+async function itemList (language: string, version: number): Promise<Partial<Record<typeof ITEM_FILES[number], string>>> {
+  try {
+    const res = await fetch(`/live-data/${language}/files.json`)
+    if (res.ok) {
+      const list = await res.json() as Record<string, unknown> | null
+      const out: Partial<Record<typeof ITEM_FILES[number], string>> = {}
+      for (const name of ITEM_FILES) if (typeof list?.[name] === 'string') out[name] = list[name] as string
+      return out
+    }
+  } catch {}
+  return { items: `v${version}`, stats: `v${version}` }
 }
 
 async function bundledVersion (): Promise<number> {
@@ -84,14 +108,21 @@ async function applyBothGames (version: number) {
 async function apply (language: string, version: number) {
   if (isPoe2Data()) { await applyBothGames(version); return }
   const mine = ++latestRequest
-  const get = async (name: string) => {
-    const res = await fetch(`/live-data/${language}/${name}.ndjson`)
-    if (!res.ok) throw new Error(`Couldn't read ${name}: ${res.status}`)
-    return await res.text()
+  const [files, shared] = await Promise.all([itemList(language, version), sharedList(language)])
+  const key = Object.keys(files).length ? JSON.stringify(files) : ''
+  if (key !== itemsInUse) {
+    // A file the download doesn't have is the same as the app's own.
+    const get = async (name: typeof ITEM_FILES[number]) => {
+      const res = await fetch(files[name] ? `/live-data/${language}/${name}.ndjson` : `${import.meta.env.BASE_URL}data/${language}/${name}.ndjson`)
+      if (!res.ok) throw new Error(`Couldn't read ${name}: ${res.status}`)
+      return await res.text()
+    }
+    const [items, stats] = await Promise.all([get('items'), get('stats')])
+    if (mine !== latestRequest) return
+    useLiveData(language, items, stats)
+    itemsInUse = key
   }
-  const [items, stats, shared] = await Promise.all([get('items'), get('stats'), sharedList(language)])
   if (mine !== latestRequest) return
-  useLiveData(language, items, stats)
   inUse = { language, version }
   setShared({ language, version, files: new Set(shared) })
 }
@@ -101,6 +132,8 @@ async function apply (language: string, version: number) {
 export async function useDownloadedData (language: string) {
   if (!MainProcess.isElectron) return
   inUse = null
+  // The language's own data was just loaded (startup, or a language change).
+  itemsInUse = ''
   setShared(null)
   latestRequest++
   try {
@@ -119,11 +152,11 @@ async function check (getLanguage: () => string) {
   const language = getLanguage()
   try {
     const bundled = await bundledManifest()
-    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {}, ...gameArg() }, 120_000)
+    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {}, bundledFiles: bundled.files?.[language] ?? {}, ...gameArg() }, 120_000)
     if (version == null || language !== getLanguage()) return
     if (inUse?.language === (isPoe2Data() ? BOTH_GAMES_DIR : language) && inUse.version === version) return
     await apply(language, version)
-    console.info(`[live data] Item data is now version ${version}`)
+    console.info(isPoe2Data() ? `[live data] Shared files (patch list) are now version ${version}` : `[live data] Data is now version ${version}`)
   } catch (e) {
     console.warn('[live data] Update failed', e)
   }

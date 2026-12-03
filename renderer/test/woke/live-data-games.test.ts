@@ -13,7 +13,7 @@ vi.mock('@/web/woke/shared/host', () => ({
 }))
 
 const files: Record<string, unknown> = {
-  '/data/data-version.json': { version: 5, shared: {} },
+  '/data/data-version.json': { version: 5, shared: {}, files: { en: { items: 'own-items', stats: 'own-stats' } } },
   '/live-data/all-games/shared.json': ['league/patches.json'],
   '/live-data/en/shared.json': ['league/patches.json', 'league/vaults.json', 'league/viscera.json', 'league/ninja-icons.json'],
   '/live-data/en/items.ndjson': '',
@@ -26,10 +26,10 @@ globalThis.fetch = (async (url: string) => {
     : new Response(typeof body === 'string' ? body : JSON.stringify(body))
 }) as typeof fetch
 
-const { dataFileUrl, onSharedDataChange, useDownloadedData } = await import('@/web/woke/app/live-data')
+const { checkLiveDataNow, dataFileUrl, onSharedDataChange, startLiveDataChecks, useDownloadedData } = await import('@/web/woke/app/live-data')
 const { useLiveData } = await import('@/assets/data')
 
-beforeEach(() => { state.asked = []; state.version = 7; vi.mocked(useLiveData).mockClear() })
+beforeEach(() => { state.asked = []; state.version = 7; vi.mocked(useLiveData).mockClear(); delete files['/live-data/en/files.json'] })
 
 describe('live data per game', () => {
   it('PoE 2: only the patch list comes from the download; items, stats and PoE 1 league files stay the app\'s own', async () => {
@@ -65,4 +65,29 @@ describe('live data per game', () => {
       expect(dataFileUrl('league/patches.json')).toBe('/data/league/patches.json')
     }
   })
+
+  it('PoE 1: a version bump for the patch list alone rebuilds no item data', async () => {
+    state.poe2 = false
+    files['/live-data/en/files.json'] = {}
+    await useDownloadedData('en')
+    expect(useLiveData).not.toHaveBeenCalled()
+    expect(dataFileUrl('league/patches.json')).toBe('/live-data/en/league/patches.json')
+  })
+
+  it('PoE 1: new item data is rebuilt once; a later bump with the same item data rebuilds nothing', async () => {
+    state.poe2 = false
+    files['/live-data/en/files.json'] = { items: 'h1' }
+    files['/data/en/stats.ndjson'] = ''
+    await useDownloadedData('en')
+    expect(useLiveData).toHaveBeenCalledTimes(1)
+    // The periodic check finds version 8, a patch list bump: same items.
+    startLiveDataChecks(() => 'en')
+    state.version = 8
+    checkLiveDataNow()
+    await vi.waitFor(() => { expect(state.asked.some(a => a.name === 'live-data-check')).toBe(true) })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(state.asked.find(a => a.name === 'live-data-check')!.args.bundledFiles).toEqual({ items: 'own-items', stats: 'own-stats' })
+    expect(useLiveData).toHaveBeenCalledTimes(1)
+  })
 })
+

@@ -39,6 +39,10 @@ export interface CheckArgs {
   bundled: number
   // The app's own hashes of SHARED_FILES, from its data-version.json.
   bundledShared?: unknown
+  // The app's own items/stats hashes for this language: a file the same as
+  // the app's isn't downloaded (a version bump for the patch list alone
+  // fetches no item data, and the page rebuilds nothing).
+  bundledFiles?: unknown
 }
 
 function sharedHashes (value: unknown, names: readonly string[] = SHARED_FILES): Record<string, string> {
@@ -129,7 +133,18 @@ async function readIfHash (file: string, hash: string): Promise<string | null> {
   }
 }
 
-async function download (lang: string, bundled: number, bundledShared: Record<string, string>, fetcher: Fetcher): Promise<number | null> {
+function fileHashes (value: unknown): Partial<Record<typeof FILES[number], string>> {
+  const out: Partial<Record<typeof FILES[number], string>> = {}
+  if (value && typeof value === 'object') {
+    for (const name of FILES) {
+      const hash = (value as Record<string, unknown>)[name]
+      if (typeof hash === 'string') out[name] = hash
+    }
+  }
+  return out
+}
+
+async function download (lang: string, bundled: number, bundledShared: Record<string, string>, bundledFiles: Partial<Record<typeof FILES[number], string>>, fetcher: Fetcher): Promise<number | null> {
   const manifest = JSON.parse(await getText(fetcher, `${RAW}/data-version.json`)) as Manifest | null
   if (!isManifest(manifest, lang)) throw new Error('The version file is not usable')
   const have = Math.max(bundled, await cachedVersion(lang) ?? 0)
@@ -139,14 +154,17 @@ async function download (lang: string, bundled: number, bundledShared: Record<st
   }
 
   const hashes = manifest.files[lang]
-  const texts = await Promise.all(FILES.map(async (name) => {
-    const text = await getText(fetcher, `${RAW}/${lang}/${name}.ndjson`)
+  const root = liveDataRoot()
+  const target = path.join(root, lang)
+  // Items and stats: only those that differ from the app's own, taken from
+  // the last download when it already has them.
+  const itemFiles = FILES.filter(name => bundledFiles[name] !== hashes[name])
+  const texts = await Promise.all(itemFiles.map(async (name) => {
+    const text = await readIfHash(path.join(target, `${name}.ndjson`), hashes[name]) ?? await getText(fetcher, `${RAW}/${lang}/${name}.ndjson`)
     if (hashOf(text) !== hashes[name]) throw new Error(`${name}.ndjson doesn't match its hash`)
     return text
   }))
 
-  const root = liveDataRoot()
-  const target = path.join(root, lang)
   // Tooltips and the tree: only those that differ from the app's own, taken
   // from the last download when it already has them.
   const shared = sharedHashes(manifest.shared)
@@ -161,7 +179,10 @@ async function download (lang: string, bundled: number, bundledShared: Record<st
   const fresh = path.join(root, `${lang}.new`)
   await fs.rm(fresh, { recursive: true, force: true })
   await fs.mkdir(fresh, { recursive: true })
-  await Promise.all(FILES.map(async (name, i) => { await fs.writeFile(path.join(fresh, `${name}.ndjson`), texts[i]) }))
+  await Promise.all(itemFiles.map(async (name, i) => { await fs.writeFile(path.join(fresh, `${name}.ndjson`), texts[i]) }))
+  // Which item files the download has, by hash: the page reloads item data
+  // only when these change. Older downloads have no list and both files.
+  await fs.writeFile(path.join(fresh, 'files.json'), JSON.stringify(Object.fromEntries(itemFiles.map(name => [name, hashes[name]]))))
   for (const [name, text] of sharedTexts) {
     await fs.mkdir(path.dirname(path.join(fresh, name)), { recursive: true })
     await fs.writeFile(path.join(fresh, name), text)
@@ -211,7 +232,7 @@ export function checkLiveData (args: CheckArgs, fetcher: Fetcher): Promise<numbe
   if (!running) {
     running = (poe2
       ? downloadBothGames(args.bundled, sharedHashes(args.bundledShared, BOTH_GAMES_FILES), fetcher)
-      : download(lang, args.bundled, sharedHashes(args.bundledShared), fetcher)).finally(() => { checking.delete(lang) })
+      : download(lang, args.bundled, sharedHashes(args.bundledShared), fileHashes(args.bundledFiles), fetcher)).finally(() => { checking.delete(lang) })
     checking.set(lang, running)
   }
   return running

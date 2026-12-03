@@ -62,8 +62,10 @@ const BUNDLED = readPatchFile(PATCHES) ?? {}
 // never older than the app's own data (main drops it once an update brings
 // newer), so it replaces the list whole: a wrong entry taken out of the file
 // goes from every chart too.
+// A download with no usable entry for a game (all left out) keeps the
+// shipped list: never a chart without its marks.
 export function pickList (bundled: SeedPatch[], live: SeedPatch[] | undefined): SeedPatch[] {
-  return live ?? bundled
+  return live?.length ? live : bundled
 }
 
 let live: PatchFile | null = null

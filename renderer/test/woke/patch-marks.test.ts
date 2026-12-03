@@ -401,6 +401,8 @@ describe('patch list through the live data', () => {
     expect(seedList('poe1').map(p => p.v)).toEqual(list)
     await readLivePatches(async () => ({ poe2: shipped().poe2 }))
     expect(seedList('poe1').map(p => p.v)).toEqual(list)
+    await readLivePatches(async () => ({ ...shipped(), poe1: [{ v: '3.30.0f', at: 'soon' }] }))
+    expect(seedList('poe1').map(p => p.v)).toEqual(list)
   })
 
   it('a download replaces its game\'s list: a fixed time wins, and an entry taken out goes', () => {
@@ -411,6 +413,8 @@ describe('patch list through the live data', () => {
     expect(picked.find(p => p.v === list[0].v)).toBeUndefined()
     expect(picked.find(p => p.v === fixed.v)!.at).toBe('2026-11-29T22:00:00Z')
     expect(pickList(list, undefined)).toBe(list)
+    // Every entry for a game left out: the shipped list, not a chart without marks.
+    expect(pickList(list, [])).toBe(list)
   })
 
   it('an older read finishing last never wins over the newer one', async () => {
