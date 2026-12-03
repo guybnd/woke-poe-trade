@@ -78,17 +78,16 @@ export function installTitleTips (doc: Document = document): () => void {
   // `held` is cut-off text with no title: nothing to take off or put back.
   let cut = false
   // `held` is an SVG shape titled by a <title> child (a chart's patch mark, a
-  // line): the <title> is emptied while held, so the browser has nothing to
-  // draw. New text from Vue meanwhile is taken the same way (svgWatch).
+  // line): the <title> is taken out of the shape while held, so the browser has
+  // nothing to draw, and put back when the pointer leaves. Vue keeps the node and
+  // patches it out there (svgWatch follows), so what goes back is Vue's latest,
+  // an empty title too.
   let svgTitle: Element | null = null
   const svgWatch = new MutationObserver(() => {
     if (!svgTitle) return
-    const now = svgTitle.textContent
-    if (!now) return
-    text = now
-    svgTitle.textContent = ''
-    svgWatch.takeRecords()
-    if (card) show()
+    text = svgTitle.textContent || null
+    if (!text?.trim()) hide()
+    else if (card) show()
   })
 
   const observer = new MutationObserver(() => {
@@ -147,7 +146,7 @@ export function installTitleTips (doc: Document = document): () => void {
     observer.disconnect()
     if (svgTitle) {
       svgWatch.disconnect()
-      if (!svgTitle.textContent && text != null) svgTitle.textContent = text
+      if (held.isConnected && !svgTitle.parentNode) held.append(svgTitle)
     } else if (!cut && text != null && !held.hasAttribute('title')) held.setAttribute('title', text)
     svgTitle = null
     cut = false
@@ -163,12 +162,17 @@ export function installTitleTips (doc: Document = document): () => void {
     return null
   }
 
-  // The element whose title the browser would show for this target.
+  // The element whose title the browser would show for this target, unless it
+  // or a parent opts out with `data-native-title`.
   function titled (target: EventTarget | null): Element | null {
+    const found = titledNode(target)
+    return found?.closest('[data-native-title]') ? null : found
+  }
+  function titledNode (target: EventTarget | null): Element | null {
     let node = target instanceof Element ? target : null
     while (node && node !== doc.documentElement) {
       if (node.hasAttribute('data-native-title')) return null
-      // The held SVG shape: its <title> is empty while held, but it's still the one.
+      // The held SVG shape: its <title> is out while held, but it's still the one.
       if (node === held && svgTitle) return node
       if (svgTitleOf(node)?.textContent?.trim()) return node
       const t = node.getAttribute('title')
@@ -216,7 +220,7 @@ export function installTitleTips (doc: Document = document): () => void {
         text = short.textContent!.replace(/\s+/g, ' ')
       } else if ((svgTitle = svgTitleOf(held))) {
         text = svgTitle.textContent
-        svgTitle.textContent = ''
+        svgTitle.remove()
         svgWatch.observe(svgTitle, { childList: true, characterData: true, subtree: true })
       } else {
         text = held.getAttribute('title')

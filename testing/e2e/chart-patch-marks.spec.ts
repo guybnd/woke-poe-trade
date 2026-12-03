@@ -162,7 +162,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(card).toHaveClass(/w-tip-card/)
     expect(await card.evaluate(el => { const cs = getComputedStyle(el); return cs.borderImageSource !== 'none' || cs.borderTopColor === 'rgb(107, 86, 54)' })).toBe(true)
     // The browser's box has nothing to draw while the card is up.
-    await expect(mark.locator('title')).toHaveText('')
+    await expect(mark.locator('title')).toHaveCount(0)
     await overlay.snap(`${game} patch mark hover card`)
     await overlay.page.mouse.move(5, 5)
     await expect(card).toHaveCount(0)

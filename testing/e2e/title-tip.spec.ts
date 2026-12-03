@@ -161,3 +161,51 @@ test('a title card in Settings is as big as Settings at a bigger Size', async ({
   expect(box.x + box.width).toBeLessThanOrEqual(view.width)
   expect(box.y + box.height).toBeLessThanOrEqual(view.height)
 })
+
+// A chart shape's SVG <title> (patch marks, last league's line): the card shows
+// it and follows what the page writes to it while hovered, as Vue patches it,
+// an empty title too, which then stays empty after (Guy, Dec 3; review of PR 1426).
+// data-native-title on a parent keeps the browser's own tooltip, for SVG too.
+async function svgShape (page: import('@playwright/test').Page, id: string, native: boolean) {
+  await page.evaluate(([id, native]) => {
+    const box = document.createElement('div')
+    if (native) box.setAttribute('data-native-title', '')
+    box.style.cssText = 'position:fixed;left:900px;top:400px;z-index:5000'
+    box.innerHTML = `<svg width="120" height="60"><rect id="${id}" width="120" height="60" fill="#444"><title>Patch 3.30.9</title></rect></svg>`
+    document.body.append(box)
+  }, [id, native] as const)
+  return page.locator(`#${id}`)
+}
+
+test('an SVG title shows in the card, follows its text and comes back as the page left it', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  const page = overlay.page
+  const shape = await svgShape(page, 'svg-tip', false)
+  // The page's own reference to the node, as Vue keeps one.
+  await page.evaluate(() => { (window as any).__t = document.querySelector('#svg-tip title') })
+  await shape.hover()
+  const card = page.getByRole('tooltip')
+  await expect(card).toHaveText('Patch 3.30.9')
+  // Out of the shape while the card is up: the browser has nothing to draw.
+  await expect(shape.locator('title')).toHaveCount(0)
+  // New text while hovered: the card follows.
+  await page.evaluate(() => { (window as any).__t.textContent = 'Patch 3.30.10' })
+  await expect(card).toHaveText('Patch 3.30.10')
+  // Emptied while hovered: no card, and empty it stays once the pointer leaves.
+  await page.evaluate(() => { (window as any).__t.textContent = '' })
+  await expect(card).toHaveCount(0)
+  await page.mouse.move(5, 5)
+  await expect(shape.locator('title')).toHaveCount(1)
+  expect(await shape.locator('title').textContent()).toBe('')
+  expect(overlay.errors).toEqual([])
+})
+
+test('data-native-title on a parent keeps an SVG title on the browser', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  const page = overlay.page
+  const shape = await svgShape(page, 'svg-native', true)
+  await shape.hover()
+  await page.waitForTimeout(800)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await expect(shape.locator('title')).toHaveText('Patch 3.30.9')
+})
