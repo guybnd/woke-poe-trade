@@ -1383,6 +1383,28 @@ Experience: 1/1
 --------
 Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
 
+// The 20/20 Shield Charge in the bag of frames/town-inventory.jpg.
+const SHIELD_CHARGE = `Item Class: Skill Gems
+Rarity: Gem
+Shield Charge
+--------
+Attack, AoE, Movement, Travel, Melee
+Level: 20 (Max)
+Cost: 7 Mana
+Attack Speed: 125% of base
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Str: 98
+Dex: 68
+--------
+Charges across an area, towards a target, using your shield to deal damage to enemies at the end of the charge. The distance travelled and attack speed are increased with each enemy hit.
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
+
 async function labelOnGround (overlay: Overlay, at: Rect) {
   await overlay.page.evaluate(({ x, y, width, height }) => {
     const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
@@ -1853,9 +1875,15 @@ test.describe('clips', () => {
     await show('headhunter', /Headhunter/)
     await box.fill('')
     await clip.hold(250)
-    await show('rarity', /Kingmaker/, 600)
+    await show('rarity', /Kingmaker/, 1500)
+    // Then only the Vestigial uniques with it.
+    await box.focus()
+    await clip.type(' vestigial', 95)
+    await expect(panel.locator('[data-search-mod-hit]').filter({ hasText: 'Vestigial' }).first()).toBeVisible({ timeout: 10_000 })
+    await page.waitForTimeout(300)
+    await allflameLabel(palette)
     await clip.poster()
-    await clip.hold(1800)
+    await clip.hold(2400)
     await box.fill('')
     await clip.hold(600)
     await clip.save()
@@ -2048,12 +2076,15 @@ test.describe('clips', () => {
     await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
     await backdrop(overlay, 'frames/town-inventory.jpg')
     const page = overlay.page
+    // The Shield Charge already in the frame's bag (column 5, row 4: cells are
+    // 52.6px from 1273, 587).
+    const gem = { x: 1483, y: 745, width: 53, height: 52 }
     const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
     const rest: [number, number] = [1420, 470]
     const clip = await Clip.start(page, 'clip-context', rest, { x: 0, y: 0, width: 1920, height: 1080 })
     await clip.hold(700)
-    await clip.moveTo(1690, 690, 700, 'game', game)
-    await clip.keys(['Ctrl', 'D'], 1608, 780, () => overlay.copyItem(HASTE))
+    await clip.moveTo(gem.x + 30, gem.y + 30, 700, 'game', game)
+    await clip.keys(['Ctrl', 'D'], gem.x - 60, gem.y + 110, () => overlay.copyItem(SHIELD_CHARGE))
     const panel = overlay.widget('price-check')
     const chip = panel.locator('[data-vaal-chip]')
     await expect(chip).toBeVisible({ timeout: 15_000 })
