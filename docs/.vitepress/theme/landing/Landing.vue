@@ -416,12 +416,13 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .hero h1 { font: 40px/1 var(--caps); color: var(--title); text-shadow: 0 2px 18px #000; }
 .tagline { font: 58px/1.05 var(--caps); color: #fff3cf; text-shadow: 0 2px 18px #000; max-width: 640px; }
 .lead { font-size: 22px; color: var(--text); text-shadow: 0 1px 8px #000; max-width: 560px; }
-/* The demo: chips to pick a scene, the scene, one line on what it shows. */
+/* The demo: chips to pick a scene, then the scene. */
 .hero-demo { z-index: 1; position: absolute; top: 50%; right: 3vw; width: min(46vw, 860px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
 .demo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .demo-chip { padding: 6px 14px; border: 1px solid #5a3f1c; border-radius: 3px; background: rgba(7, 6, 5, 0.75); color: var(--dim); font: 16px/1.2 var(--caps); cursor: pointer; }
 .demo-chip:hover { color: var(--text); }
 .demo-chip[aria-selected='true'] { border-color: #c28a3b; color: #fff3cf; background: rgba(60, 38, 14, 0.85); }
+@media (max-width: 640px) { .demo-chips { display: grid; grid-template-columns: 1fr 1fr; } .demo-chip { font-size: 14px; padding: 8px 6px; } }
 .demo-screen { position: relative; aspect-ratio: 16 / 9; border: 1px solid #5a3f1c; background: #000; box-shadow: 0 8px 40px #000; overflow: hidden; }
 .demo-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .demo-say { color: var(--text); font-size: 15px; text-shadow: 0 1px 8px #000; }
@@ -503,11 +504,9 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .plate[aria-pressed='true'] .folder-count { color: var(--unique); }
 /* Its row: smaller plates in a tray hung from the row above, like an open
    stash folder. */
-/* A story section (`steps`): each plate numbered, an arrow to the next, and
-   the `flow` line saying how they add up. */
+/* A story section (`steps`): each plate numbered, an arrow to the next. */
 .step-num { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; margin: 0 6px 0 1px; border: 1.5px solid currentColor; border-radius: 50%; font: 12px/1 var(--caps); }
 .step-arrow { align-self: center; padding: 0 3px; color: var(--edge); font: 20px/1 var(--caps); }
-.flow { flex: none; margin: 4px 14px 0; padding: 2px 8px; border-block: 1px solid #3a2814; color: var(--dim); font: 15px/22px var(--caps); text-align: center; }
 .item.with-flow { --flow: 30px; }
 .plates.sub { margin: 4px 14px 2px; padding: 5px 6px 4px; border: 1px solid #4a3218; border-top-color: var(--unique); background: linear-gradient(rgba(175, 96, 37, 0.12), transparent 70%); }
 .plates.sub .plate { height: 28px; font-size: 14.5px; }
@@ -516,14 +515,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 
 .sep { flex: none; height: 8px; background: url('../../../../renderer/public/images/item-frame/separator-unique.png') center no-repeat; }
 
-.say { position: relative; flex: none; min-height: 30px; padding: 2px 12px; color: var(--magic); font-size: 17px; line-height: 26px; text-align: center; }
-@media (max-width: 860px), (max-height: 680px) { .say { min-height: 56px; } }
-@media (max-width: 480px) { .say { min-height: 82px; } }
-.say-more { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 8px; vertical-align: 1px; padding: 0; background: none; border: 1px solid currentColor; border-radius: 50%; color: var(--dim); font-size: 12px; line-height: 1; cursor: help; }
-.say-more:hover, .say-more:focus-visible { color: var(--title); outline: none; }
-.say-card { display: none; position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: min(300px, 76vw); padding: 8px 10px; background: var(--ground); border: 1px solid var(--unique); color: var(--text); font-size: 14px; line-height: 1.45; text-align: left; }
-.say-more.open .say-card, .say-more:focus-visible .say-card { display: block; }
-@media (hover: hover) { .say-more:hover .say-card { display: block; } }
 
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-top: 1px solid #3a2412; background: #000; }
 .stage picture { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 250ms ease; }

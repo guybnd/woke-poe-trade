@@ -102,9 +102,9 @@ export const HIGHLIGHTS = [
 export const HERO = {
   tagline: 'No more second monitor',
   scenes: [
-    { label: 'Price check', clip: 'clip-price-check', shot: 'clip-price-check', say: 'Every listing, stat by stat.' },
-    { label: 'Alt+F', clip: 'clip-filter', shot: 'clip-filter', say: 'Its rule, and every unique it can be.' },
-    { label: 'Vaal it?', shot: 'hl-ans-vaal', say: 'Every outcome. Chance and price.' },
-    { label: 'Ctrl+Space', clip: 'clip-search', shot: 'clip-search', say: 'Type it. Answered.' }
+    { label: 'Enhanced price check', clip: 'clip-price-check', shot: 'clip-price-check', say: 'Every listing, stat by stat.' },
+    { label: 'Filter from the drop', clip: 'clip-filter', shot: 'clip-filter', say: 'Its rule, and every unique it can be.' },
+    { label: 'Contextual info', shot: 'hl-ans-vaal', say: 'Every outcome. Chance and price.' },
+    { label: 'Search anything', clip: 'clip-search', shot: 'clip-search', say: 'Type it. Answered.' }
   ]
 }
