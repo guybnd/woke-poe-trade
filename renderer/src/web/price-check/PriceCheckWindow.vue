@@ -139,7 +139,7 @@ import { exactDetailsId } from './trends/getDetailsId'
 import { instantCardShown } from '@/web/woke/price-insight/view'
 import { countPriceCheck, hintsOff, isHintDone } from '@/web/woke/shared/hints'
 import { PRICE_CHECK_TOUR, TOUR_AT_CHECK, TOUR_SHOWS } from '@/web/woke/price-insight/tour-steps'
-import { fixedPriceItem, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
+import { instantCardKind, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 
 type ParseError = { name: string; message: string; rawText: ParsedItem['rawText']; unsupported?: boolean }
 const UNSUPPORTED = 'woke.unsupported'
@@ -285,8 +285,8 @@ export default defineComponent({
     function instantCheck (it: ParsedItem): boolean {
       const cfg = props.config
       if (cfg.wokeNinjaFirst === false || cfg.wokeNinjaInstant === false) return false
-      if (!(it.info.tradeTag || fixedPriceItem(it)) || !leagues.selectedId.value) return false
       const q = exactDetailsId(it)
+      if (!instantCardKind(it, q?.variant) || !leagues.selectedId.value) return false
       if (chaosOrbRow(it, poeninja.xchgRate.value) ?? (q && (poeninja.findPriceByQuery(q)?.chaos ?? 0) > 0)) return true
       // A divination card poe.ninja doesn't price yet (a new league) still gets the
       // card, for what its set gives; a search waits for Space (Guy, 2026-11-28).
