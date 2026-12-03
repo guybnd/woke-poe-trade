@@ -10,8 +10,10 @@
     <!-- The few-listings "!" shows without a band too: 1-2 listings, or asks all the same, are the thinnest cases. -->
     <div v-if="bandView || few != null" :class="$style.bandBox">
       <div v-if="bandView" :class="$style.bar" data-testid="price-band" :data-low="bandView.low" :data-high="bandView.high"
-        title="What the listings used ask: the fill runs from the cheapest tenth to the dearest tenth (p10 to p90), the mark is the price above"><i :class="$style.fill" :style="{ left: bandView.from + '%', width: (bandView.to - bandView.from) + '%' }" /><b v-if="bandView.at != null" :class="$style.mark" :style="{ left: bandView.at + '%' }" data-testid="price-band-mark" /></div>
-      <div :class="$style.bandText" class="w-num"><template v-if="bandView"><span data-testid="price-band-text">{{ bandView.low }} · {{ bandView.high }}</span><img :src="bandView.coin" :class="$style.bandCoin" :alt="bandView.alt"></template><span v-if="few != null" :class="$style.few" data-testid="price-few" :title="fewTitle"><span class="w-thin" data-thin>!</span> {{ few }} {{ few === 1 ? 'listing' : 'listings' }}</span></div>
+        :title="barTitle"><i :class="$style.fill" :style="{ left: bandView.from + '%', width: (bandView.to - bandView.from) + '%' }" /><!--
+        One tick per listing used, at its ask: instant buyouts blue, whisper listings short and grey (Guy, Dec 3).
+        --><template v-if="bandView.ticks"><i v-for="(t, i) in bandView.ticks" :key="i" :class="[$style.tick, t.instant ? $style.instant : $style.whisper]" :style="{ left: t.at + '%' }" :data-tick="t.instant ? 'instant' : 'whisper'" /></template><b v-if="bandView.at != null" :class="$style.mark" :style="{ left: bandView.at + '%' }" data-testid="price-band-mark" /></div>
+      <div :class="$style.bandText" class="w-num"><template v-if="bandView"><span data-testid="price-band-text">{{ bandView.low }} · {{ bandView.high }}</span><img :src="bandView.coin" :class="$style.bandCoin" :alt="bandView.alt"></template><span v-if="few != null" :class="$style.few" data-testid="price-few" :title="fewTitle"><span class="w-thin" data-thin>!</span> {{ few }} {{ few === 1 ? 'listing' : 'listings' }}</span><span v-if="bandView?.ticks" :class="$style.key" data-testid="price-band-key" :title="splitText ?? undefined"><span><i :class="[$style.sw, $style.instant]" />{{ funnel.instant }} instant</span><span v-if="funnel.used > funnel.instant"><i :class="[$style.sw, $style.whisper]" />{{ funnel.used - funnel.instant }} whisper</span></span></div>
     </div>
     <div v-if="funnel.seen > 0" :class="$style.funnel" data-testid="price-funnel">
       <span data-testid="price-funnel-text" :data-used="funnel.used" :data-seen="funnel.seen">{{ parts.used }}<template v-if="parts.left"> · <span
@@ -23,7 +25,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Insight } from './insight'
-import { funnelParts, funnelTitle, listingFunnel } from './listing-funnel'
+import { funnelParts, funnelTitle, instantSplit, listingFunnel } from './listing-funnel'
 import { fewFlag, priceBand, THIN_LISTINGS } from './price-band'
 import { formatAmount, formatChaos, worthADivine } from '../ui/format'
 import { exaltChaos } from '../ui/small-unit'
@@ -62,8 +64,15 @@ const bandView = computed(() => {
   // A price outside the listings used (poe.ninja's, say) has no place on the track: no mark.
   const price = props.price ?? b.low
   const mark = price >= min && price <= max ? pct(price) : null
-  return { low, high, from: pct(b.low), to: pct(b.high), at: mark, coin: coinSrc(unit), alt: unit === 'chaos' ? 'c' : unit }
+  // Ticks only when some listings used are instant buyouts: all whispers needs no key.
+  const ticks = props.insight.kept.some(k => k.instant)
+    ? props.insight.kept.map(k => ({ at: pct(k.chaos), instant: Boolean(k.instant) }))
+    : null
+  return { low, high, from: pct(b.low), to: pct(b.high), at: mark, coin: coinSrc(unit), alt: unit === 'chaos' ? 'c' : unit, ticks }
 })
+const splitText = computed(() => instantSplit(funnel.value))
+const barTitle = computed(() => 'What the listings used ask: the fill runs from the cheapest tenth to the dearest tenth (p10 to p90), the mark is the price above' +
+  (bandView.value?.ticks ? `\nEach tick is one listing used: blue an instant buyout (anyone can buy it now), grey a whisper listing. ${splitText.value}.` : ''))
 
 // Few listings used: the thin "!" with the count (pick 6 B).
 const few = computed(() => fewFlag(props.insight, props.lowValue))
@@ -84,4 +93,15 @@ const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 
 .bandCoin + .few { margin-left: 8px; }
 .left:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .few :global(.w-thin) { margin-left: 0; }
+/* Instant buyouts against whisper listings: --w-info blue, --w-dim grey (short), as ticks on the bar and in the key. */
+.tick { position: absolute; bottom: -1px; width: 2px; margin-left: -1px; pointer-events: none; }
+.tick.instant { height: 10px; }
+.tick.whisper { height: 6px; }
+.instant { background: var(--w-info); }
+.whisper { background: var(--w-dim); }
+.key { display: inline-flex; gap: 8px; margin-left: 8px; cursor: help; }
+.key > span { display: inline-flex; align-items: center; gap: 3px; }
+.sw { display: inline-block; width: 3px; height: calc(10px * var(--w-text-scale, 1)); }
+.sw.whisper { height: calc(6px * var(--w-text-scale, 1)); }
+.bandCoin + .key, .few + .key { margin-left: 8px; }
 </style>

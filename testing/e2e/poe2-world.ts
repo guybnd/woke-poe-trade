@@ -51,7 +51,8 @@ const UNIQUES: Record<string, string> = {
   UniqueSanctumRelics: 'UniqueSanctumRelics'
 }
 
-export interface Poe2Listing { amount: number, currency: string, seller?: string, ageDays?: number }
+// `fee`: an instant buyout (trade2 sends its gold fee; the seller shows offline, as the real ones do).
+export interface Poe2Listing { amount: number, currency: string, seller?: string, ageDays?: number, fee?: number }
 export interface Poe2Offer { pay: string, amount: number, stock: number, seller?: string }
 
 export interface Poe2Trade {
@@ -110,7 +111,8 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
             listing: {
               indexed: new Date(Date.now() - (l.ageDays ?? i) * 86400_000).toISOString(),
               price: { type: '~price', amount: l.amount, currency: l.currency },
-              account: { name: `${l.seller ?? `exile${i}`}#1234`, lastCharacterName: `${l.seller ?? `Exile${i}`}Char`, online: { league: POE2_LEAGUE } }
+              account: { name: `${l.seller ?? `exile${i}`}#1234`, lastCharacterName: `${l.seller ?? `Exile${i}`}Char`, ...(l.fee != null ? {} : { online: { league: POE2_LEAGUE } }) },
+              ...(l.fee != null ? { fee: l.fee, method: 'psapi', hideout_token: `token${i}` } : {})
             }
           }
         })
