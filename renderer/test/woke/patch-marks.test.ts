@@ -1,0 +1,222 @@
+// Chart patch marks: the seed list of patches merged with the versions
+// Client.txt showed (real lines from both games, testing/fixtures/client-logs).
+import { beforeEach, describe, expect, it } from 'vitest'
+import { fixture } from '../helpers/game-data'
+import { addSeen, clientVersion, noteVersionLine, readSeen } from '@/web/woke/shared/game-version'
+import { marksIn, mergePatchMarks, patchMarks, seedList } from '@/web/woke/shared/patch-marks'
+import { chartGeometry, placeLabels, timeX } from '@/web/woke/price-insight/history'
+import { sparkCoords, sparkMarks } from '@/web/woke/ui/spark-geo'
+import { graphTimes, rowRange, rowRangeTimes } from '@/web/woke/market/ranges'
+import { trendLine } from '@/web/woke/market/browser'
+import { lineTime as logLineTime } from '@/web/woke/campaign/log-tail'
+
+const lines = (name: string) => fixture(`client-logs/${name}`).split('\n').filter(l => l.trim() && !l.startsWith('#'))
+const real = lines('version-lines.txt')
+// The fixture's first four lines are from PoE 1's Client.txt, the rest PoE 2's.
+const fromLog = (i: number) => i < 4 ? 'poe1' as const : 'poe2' as const
+const realOf = (game: 'poe1' | 'poe2') => real.filter((_, i) => fromLog(i) === game)
+const at = (iso: string) => Date.parse(iso)
+
+// A plain in-memory localStorage for the "seen" record.
+beforeEach(() => {
+  const store = new Map<string, string>()
+  ;(globalThis as any).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, String(v)) },
+    removeItem: (k: string) => { store.delete(k) }
+  }
+})
+
+describe('Client.txt version lines', () => {
+  it('reads PoE 1 versions', () => {
+    expect(realOf('poe1').map(l => clientVersion(l, 'poe1'))).toEqual(['3.30.0b', '3.30.0c', '3.30.0d', '3.30.0e'])
+  })
+
+  it('reads PoE 2 versions, turning its old 4.x tags into 0.x', () => {
+    expect(realOf('poe2').map(l => clientVersion(l, 'poe2'))).toEqual(['0.5.4f', '0.5.5', '0.5.5b', '0.5.5h'])
+    const first = lines('poe2-lines.txt').map(l => clientVersion(l, 'poe2')).find(Boolean)
+    expect(first).toBe('0.1.0')
+  })
+
+  it('takes the game from the log read, not the tag: PoE 2 1.0 may be tagged "release" like PoE 1', () => {
+    const line = '2026/12/11 21:05:00 1 a1e2d5d9 [INFO Client 1] [HTTP2] User agent: PoE release/tags/1.0.0 Windows x64'
+    expect(clientVersion(line, 'poe2')).toBe('1.0.0')
+    noteVersionLine(line, at('2026-12-11T10:05:00Z'), 'poe2')
+    expect(readSeen('poe2').map(s => s.v)).toEqual(['1.0.0'])
+    expect(readSeen('poe1')).toEqual([])
+    // 4.x is only PoE 2's old numbering: in PoE 1 a 4.0 stays 4.0.
+    expect(clientVersion('2027/06/01 10:00:00 1 a [INFO Client 1] [HTTP2] User agent: PoE release/tags/4.0.0 Windows x64', 'poe1')).toBe('4.0.0')
+  })
+
+  it('ignores every other line', () => {
+    for (const l of lines('mapping-session.txt')) expect(clientVersion(l, 'poe1')).toBeNull()
+  })
+
+  it('keeps the first time each version was seen, per game', () => {
+    real.forEach((l, i) => noteVersionLine(l, logLineTime(l)!, fromLog(i)))
+    // Seen again later: the first time stays.
+    noteVersionLine(real[3], logLineTime(real[3])! + 86400e3, 'poe1')
+    expect(readSeen('poe1').map(s => s.v)).toEqual(['3.30.0b', '3.30.0c', '3.30.0d', '3.30.0e'])
+    expect(readSeen('poe1')[3].at).toBe(logLineTime(real[3]))
+    expect(readSeen('poe2').map(s => s.v)).toEqual(['0.5.4f', '0.5.5', '0.5.5b', '0.5.5h'])
+    expect(addSeen([{ v: '3.30.0e', at: 5 }], '3.30.0e', 9)).toBeNull()
+    expect(addSeen([{ v: '3.30.0e', at: 5 }], '3.30.0e', 2)).toEqual([{ v: '3.30.0e', at: 2 }])
+  })
+
+  it('a full list ignores a version older than all it keeps: nothing is written', () => {
+    const full = Array.from({ length: 40 }, (_, i) => ({ v: `3.30.${i}`, at: 1000 + i }))
+    expect(addSeen(full, '3.29.0', 10)).toBeNull()
+    // A newer one still goes in, the oldest out.
+    const next = addSeen(full, '3.31.0', 5000)!
+    expect(next).toHaveLength(40)
+    expect(next[0].v).toBe('3.30.1')
+    expect(next[39].v).toBe('3.31.0')
+  })
+})
+
+describe('seed list', () => {
+  it.each(['poe1', 'poe2'] as const)('%s: versions in time order, real times', (game) => {
+    const seed = seedList(game)
+    expect(seed.length).toBeGreaterThan(5)
+    const times = seed.map(p => Date.parse(p.at))
+    expect(times.every(Number.isFinite)).toBe(true)
+    expect([...times].sort((a, b) => a - b)).toEqual(times)
+    expect(new Set(seed.map(p => p.v)).size).toBe(seed.length)
+  })
+
+  // Each patch is out before this PC first started the game on it.
+  it.each(['poe1', 'poe2'] as const)('%s: every listed patch is before Client.txt first saw it', (game) => {
+    const seed = new Map(seedList(game).map(p => [p.v, Date.parse(p.at)]))
+    let checked = 0
+    for (const l of realOf(game)) {
+      const v = clientVersion(l, game)!
+      if (!seed.has(v)) continue
+      expect(seed.get(v)!).toBeLessThan(logLineTime(l)!)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(2)
+  })
+})
+
+describe('mergePatchMarks', () => {
+  const seed = [
+    { v: '3.30.0d', at: '2026-11-19T19:32:37Z' },
+    { v: '3.30.0e', at: '2026-11-29T21:27:23Z' }
+  ]
+
+  it('PoE 1: a listed version keeps its patch time; one only Client.txt knows is "seen"', () => {
+    const marks = mergePatchMarks(seed, [
+      { v: '3.30.0e', at: at('2026-11-30T15:40:10Z') },
+      { v: '3.30.0f', at: at('2026-12-02T09:00:00Z') }
+    ])
+    expect(marks.map(m => [m.label, m.seen])).toEqual([['3.30.0d', false], ['3.30.0e', false], ['seen 3.30.0f', true]])
+    expect(marks[1].at).toBe(at('2026-11-29T21:27:23Z'))
+    expect(marks[1].title).toMatch(/^3\.30\.0e Patch Notes · /)
+    expect(marks[2].title).toMatch(/^Patch 3\.30\.0f, seen /)
+  })
+
+  it('PoE 2: the real log versions merge with the shipped list', () => {
+    real.forEach((l, i) => noteVersionLine(l, logLineTime(l)!, fromLog(i)))
+    noteVersionLine('2026/12/12 10:00:00 1 a [INFO Client 1] [HTTP2] User agent: PoE poe2_production/tags/1.0.0 Windows x64', at('2026-12-12T00:00:00Z'), 'poe2')
+    const marks = mergePatchMarks(seedList('poe2'), readSeen('poe2'))
+    // Every version the log showed is listed, so only 1.0.0 is "seen".
+    expect(marks.filter(m => m.seen).map(m => m.label)).toEqual(['seen 1.0.0'])
+    expect(marks.find(m => m.label === '0.5.5h')?.at).toBe(at('2026-11-17T21:23:33Z'))
+    // Hover: the patch notes thread's title and the day.
+    expect(marks.find(m => m.label === '0.5.5h')?.title).toMatch(/^0\.5\.5h Patch Notes · /)
+    // A PoE 2 version never leaks into PoE 1's marks.
+    expect(mergePatchMarks(seedList('poe1'), readSeen('poe1')).some(m => m.label.includes('1.0.0'))).toBe(false)
+  })
+
+  it('a seen time before the list starts still shows, in time order', () => {
+    const marks = mergePatchMarks(seed, [{ v: '3.29.0b', at: at('2026-07-26T22:46:36Z') }])
+    expect(marks.map(m => m.label)).toEqual(['seen 3.29.0b', '3.30.0d', '3.30.0e'])
+  })
+})
+
+describe('marks in a chart range', () => {
+  const marks = mergePatchMarks(seedList('poe1'), [])
+
+  it('only those inside the range', () => {
+    const week = marksIn(marks, at('2026-11-26T00:00:00Z'), at('2026-12-03T00:00:00Z'))
+    expect(week.map(m => m.label)).toEqual(['3.30.0e'])
+    expect(marksIn(marks, at('2026-12-01T00:00:00Z'), at('2026-12-03T00:00:00Z'))).toEqual([])
+    expect(marksIn(marks, 10, 5)).toEqual([])
+    expect(patchMarks('poe2', at('2026-11-10T00:00:00Z'), at('2026-12-03T00:00:00Z')).map(m => m.label)).toEqual(['0.5.5h'])
+  })
+
+  it('price history chart: the mark sits between the edges at its time', () => {
+    const pts = [{ ts: at('2026-11-26T00:00:00Z'), chaos: 10 }, { ts: at('2026-12-03T00:00:00Z'), chaos: 12 }]
+    const geo = chartGeometry(pts, 400, 88)!
+    const x = timeX(geo, at('2026-11-29T21:27:23Z'))!
+    expect(x).toBeGreaterThan(geo.plot.left)
+    expect(x).toBeLessThan(geo.plot.right)
+    expect(timeX(geo, at('2026-11-20T00:00:00Z'))).toBeNull()
+  })
+})
+
+describe('small price lines (Market): marks by time, even with gaps', () => {
+  const day = (d: string) => at(`2026-${d}T12:00:00Z`)
+  const mark = { at: at('2026-11-29T21:27:23Z'), label: '3.30.0e' }
+
+  it('Watchlist days Nov 15, 16, Dec 1, 2: 3.30.0e lands between Nov 16 and Dec 1, not between Dec 1 and Dec 2', () => {
+    const times = [day('11-15'), day('11-16'), day('12-01'), day('12-02')]
+    const values = [10, 11, 12, 13]
+    const pts = sparkCoords(values, times, 64, 18)
+    const [m] = sparkMarks(values, times, [mark], 64)
+    expect(m.x).toBeGreaterThan(pts[1][0])
+    expect(m.x).toBeLessThan(pts[2][0])
+    // The points sit by time too: the long gap is a long segment.
+    expect(pts[2][0] - pts[1][0]).toBeGreaterThan(5 * (pts[1][0] - pts[0][0]))
+  })
+
+  it('no mark before the first real value or without times', () => {
+    const values = [10, 11]
+    expect(sparkMarks(values, [day('12-01'), day('12-02')], [mark], 64)).toEqual([])
+    expect(sparkMarks(values, null, [{ at: day('12-01') + 1 }], 64)).toEqual([])
+    expect(sparkMarks(values, [day('12-02')], [mark], 64)).toEqual([])
+  })
+
+  it('poe.ninja 7 days with a missing day keeps each value at its own day', () => {
+    const now = day('12-03')
+    const graph = [0, null, 5, null, null, 8, 10]
+    const trend = trendLine(100, graph)
+    const times = graphTimes(graph, 7, now)
+    expect(times).toHaveLength(trend.length)
+    expect(times.map(t => Math.round((now - t) / 86400e3))).toEqual([6, 4, 1, 0])
+    const row = { key: 'k', type: 'Currency', name: 'Divine Orb', variant: '', chaos: 100, trend, change: 10, dayChange: 2, gaps: 0, graph }
+    expect(rowRangeTimes(row, '7d', null, now)).toEqual(times)
+    // 3 days from poe.ninja: the last 4 days, missing ones left out like ninjaRange.
+    expect(rowRangeTimes(row, '3d', null, now)!.map(t => Math.round((now - t) / 86400e3))).toEqual([1, 0])
+    expect(rowRange(row, '3d', null).trend).toHaveLength(2)
+  })
+
+  it('saved snapshots: a missed snapshot is left out, today last', () => {
+    const now = at('2026-12-03T12:00:00Z')
+    const snapTimes = [now - 3 * 3600e3, now - 2 * 3600e3, now - 3600e3]
+    const row = { key: 'k', type: 'Currency', name: 'Divine Orb', variant: '', chaos: 100, trend: [], change: null, dayChange: null, gaps: 0 }
+    const saved = { times: snapTimes, rows: { k: [90, null, 95] } }
+    expect(rowRange(row, '3h', saved.rows).trend).toEqual([90, 95, 100])
+    expect(rowRangeTimes(row, '3h', saved, now)).toEqual([snapTimes[0], snapTimes[2], now])
+  })
+})
+
+describe('Price history labels', () => {
+  it('a label that would overlap the last one is left to the hover; near the right edge it goes left of its line', () => {
+    const placed = placeLabels([
+      { x: 100, label: '3.30.0c' },
+      { x: 120, label: '3.30.0d' },
+      { x: 300, label: '3.30.0e' },
+      { x: 390, label: 'seen 3.30.9' }
+    ], 34, 394)
+    expect(placed.map(m => [m.label, m.showLabel, m.flip])).toEqual([
+      ['3.30.0c', true, false],
+      ['3.30.0d', false, false],
+      ['3.30.0e', true, false],
+      // Flipped left it would span 321..387, over 3.30.0e's 303..345: hover only.
+      ['seen 3.30.9', false, true]
+    ])
+    // Far enough apart, a flipped label shows.
+    expect(placeLabels([{ x: 200, label: '3.30.0e' }, { x: 390, label: 'seen 3.30.9' }], 34, 394).map(m => m.showLabel)).toEqual([true, true])
+  })
+})
