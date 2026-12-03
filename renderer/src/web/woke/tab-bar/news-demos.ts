@@ -71,6 +71,8 @@ A mind unfettered, a body freed of shackles.
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
+  // The same many sellers: the line under the verdict, used of fetched and the range.
+  'price-check-listing-funnel': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'funnel' },
   // A divination card: its full set's reward on the quick price card.
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A corpse: the quick price card (the window when poe.ninja has no row).

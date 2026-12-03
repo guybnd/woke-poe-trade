@@ -18,7 +18,7 @@
       </template>
       <span v-if="!expanded && ninjaInfo" class="w-num" :class="$style.fact" :title="ninjaNotCounted ? 'poe.ninja isn\'t counted in this price' : undefined">
         <span :class="$style.ninjaName">poe.ninja</span>
-        <w-price :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" />
+        <w-price :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
       </span>
       <button v-if="hasWarning" type="button" :class="[$style.warn, { [$style.warnHigh]: insight.range && insight.risk === 'high' }]" :title="warningTitle"
         @click="verdictExpanded = true">⚑<template v-if="riskLabel"> {{ riskLabel }}</template></button>
@@ -28,6 +28,9 @@
         <i class="fas text-xs" :class="expanded ? 'fa-chevron-up' : 'fa-chevron-down'" />
       </button>
     </div>
+    <!-- woke: the band bar (WOKEPOET-906, pick 6 B) and the listing funnel (WOKEPOET-902, pick 2 A), async. -->
+    <listing-funnel v-if="showFunnel" :insight="insight" :divine="divine" :narrowed="narrowed"
+      :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
 
     <template v-if="expanded">
       <p v-if="!insight.range && !loading && headline" :class="$style.note">{{ emptyText }}</p>
@@ -52,13 +55,11 @@
           <w-spark :values="sparkValues" :width="40" :height="14" />
           <span class="w-num" :class="$style.fact">
             <span :class="{ [$style.ninjaName]: ninjaInfo }">{{ ninjaInfo ? 'poe.ninja' : 'My checks' }}</span>
-            <w-price v-if="ninjaInfo" :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" />
+            <w-price v-if="ninjaInfo" :class="[$style.ninjaPrice, { [$style.notCounted]: ninjaNotCounted }]" :chaos="ninjaInfo.chaos" :divine="divine" :thin="ninjaThin" />
             <span v-if="ninjaInfo && ninjaNotCounted">not counted</span>
             <span v-if="sparkChange != null" :class="sparkChange >= 0 ? 'w-up' : 'w-down'">{{ sparkChange >= 0 ? '+' : '' }}{{ Math.round(sparkChange * 100) }}%</span>
           </span>
         </button>
-        <span class="flex-1" />
-        <span v-if="insight.range" :class="$style.count" :title="droppedTitle">{{ countText }}</span>
       </div>
 
       <p v-if="age" :class="$style.note" :style="age.stale ? { color: 'var(--w-warn)' } : undefined">{{ age.text }}</p>
@@ -86,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, toRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, toRef, watch } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
 import { WInfo, WPrice, WSpark } from '../ui'
@@ -97,7 +98,8 @@ import { usePoeninja } from '@/web/background/Prices'
 import { dataAge } from './data-age'
 import PriceHistoryChart from './PriceHistoryChart.vue'
 import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
-import { DROP_LABEL, DropReason, Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
+import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
+import { thinTip } from '../shared/thin-market'
 import { sourcesAddAnything } from './sources'
 import type { Agreement } from './sources'
 import { seriesChange, HistoryRange } from './history'
@@ -119,7 +121,12 @@ const props = defineProps<{
   skipsTopMods?: boolean
   /** False when the search looks for something poe.ninja's price doesn't cover. */
   ninjaFits: boolean
+  /** Fetched listings the price check's own filters hid before the verdict (the funnel counts them). */
+  narrowed?: number
 }>()
+
+// woke: the listing funnel and band (WOKEPOET-902, 906), async so startup JS doesn't grow.
+const ListingFunnel = defineAsyncComponent(() => import('./ListingFunnel.vue'))
 
 const LOW_VALUE = 3
 watch(() => props.item, collapseForNewItem, { immediate: true })
@@ -215,20 +222,12 @@ const emptyText = computed(() => {
   return 'No listings yet'
 })
 
-const countText = computed(() => {
-  const used = props.insight.kept.length
-  const skipped = props.insight.dropped.size
-  return skipped ? `${used} trusted · ${skipped} ignored` : `${used} trusted`
-})
+// Once listings are in: how many the verdict used and why the rest were left out.
+const showFunnel = computed(() => !props.loading && !props.blankSearch &&
+  (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
 
-const droppedTitle = computed(() => {
-  const counts = new Map<DropReason, number>()
-  for (const reason of props.insight.dropped.values()) {
-    counts.set(reason, (counts.get(reason) ?? 0) + 1)
-  }
-  if (!counts.size) return 'Every fetched listing was used'
-  return Array.from(counts, ([reason, n]) => `${n} × ${DROP_LABEL[reason]}`).join('\n')
-})
+// The one thin-market rule and look (shared/thin-market.ts), as the Market shows it.
+const ninjaThin = computed(() => thinTip(ninjaInfo.value))
 
 const blendTitle = computed(() => {
   const lines = blend.value.points.map(p =>
@@ -280,7 +279,6 @@ async function copy (n: { key: string, text: string }) {
 .priceText { font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-accent); }
 .warn { color: var(--w-warn); }
 .warnHigh { color: var(--w-down); }
-.count { color: var(--w-dim); font-size: var(--w-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .note { margin: 0; padding: 0 1rem 8px; color: var(--w-dim); font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); }
 /* One line of facts, for whoever wants them. */
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 28px; padding: 2px calc(1rem - 4px) 2px 1rem; border-top: 1px solid var(--w-line-soft); font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }

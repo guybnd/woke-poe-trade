@@ -59,7 +59,8 @@
         :league="filters.trade.league"
         :blank-search="blankSearch"
         :skips-top-mods="skipsTop"
-        :ninja-fits="ninjaFits" />
+        :ninja-fits="ninjaFits"
+        :narrowed="narrowedCount" />
       <price-drivers v-if="list"
         :key="list.id"
         :item="item"
@@ -650,6 +651,8 @@ export default defineComponent({
     const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing)
     const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size)
     const fitResults = computed(() => filtering.value ? groupedResults.value.filter(fits) : groupedResults.value)
+    // woke: the funnel under the verdict counts what these filters hid (WOKEPOET-902).
+    const narrowedCount = computed(() => groupedResults.value.length - fitResults.value.length)
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
     const fitCount = computed(() => filtering.value ? fetchResults.value.filter(r => r != null && fits(r)).length : loadedCount.value)
     const valdoHiddenCount = computed(() => valdoSkips.value?.size ? fetchResults.value.filter(r => r != null && valdoSkipped(r)).length : 0)
@@ -1005,6 +1008,7 @@ export default defineComponent({
       improved,
       blankSearch,
       verdictInsight,
+      narrowedCount,
       skipsTop: computed(() => skipsTopMods(props.item, props.stats)),
       ninjaFits: computed(() => ninjaFitsSearch(props.item, props.stats, props.filters.corrupted?.search, socketColoursOn(props.filters), props.filters.addedMods)),
       verdictSlot,

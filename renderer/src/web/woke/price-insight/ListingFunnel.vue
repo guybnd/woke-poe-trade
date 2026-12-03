@@ -1,0 +1,81 @@
+<template>
+  <!-- woke: under the verdict, the band bar (WOKEPOET-906, Guy's pick 6 B) and the listing
+     funnel (WOKEPOET-902, pick 2 A): one dim line, the left-out part underlined, its hover
+     lists each reason and ask. Loaded async from PriceVerdict, so startup JS doesn't grow. -->
+  <div data-goto-spot="funnel">
+    <!-- woke: the band bar under the price (WOKEPOET-906, Guy's pick 6 B): the track runs from
+         the cheapest to the dearest listing used, the fill from the cheapest tenth to the
+         dearest tenth (p10 to p90), the marker at the verdict's price. -->
+    <div v-if="bandView" :class="$style.bandBox" data-testid="price-band" :data-low="bandView.low" :data-high="bandView.high"
+      title="What the listings used ask: the fill runs from the cheapest tenth to the dearest tenth (p10 to p90), the mark is the price above">
+      <div :class="$style.bar"><i :class="$style.fill" :style="{ left: bandView.from + '%', width: (bandView.to - bandView.from) + '%' }" /><b :class="$style.mark" :style="{ left: bandView.at + '%' }" data-testid="price-band-mark" /></div>
+      <div :class="$style.bandText" class="w-num"><span data-testid="price-band-text">{{ bandView.low }} · {{ bandView.high }}</span><img :src="bandView.coin" :class="$style.bandCoin" :alt="bandView.alt"><span v-if="few != null" :class="$style.few" data-testid="price-few" :title="fewTitle"><span class="w-thin" data-thin>!</span> {{ few }} {{ few === 1 ? 'listing' : 'listings' }}</span></div>
+    </div>
+    <div v-if="funnel.seen > 0" :class="$style.funnel" data-testid="price-funnel">
+      <span data-testid="price-funnel-text" :data-used="funnel.used" :data-seen="funnel.seen">{{ parts.used }}<template v-if="parts.left"> · <span
+        :class="$style.left" :title="hover" data-testid="price-funnel-left">{{ parts.left }}</span> left out</template></span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Insight } from './insight'
+import { funnelParts, funnelTitle, listingFunnel } from './listing-funnel'
+import { fewListings, priceBand, THIN_LISTINGS } from './price-band'
+import { formatAmount, formatChaos, worthADivine } from '../ui/format'
+import { exaltChaos } from '../ui/small-unit'
+import { coinSrc } from '../ui/coins'
+
+const props = defineProps<{
+  insight: Insight
+  divine: number | undefined
+  /** Fetched listings the price check's own filters hid before the verdict. */
+  narrowed?: number
+  /** The verdict's price, marked on the band. */
+  price: number | null
+  /** "Not worth listing": no band. */
+  lowValue?: boolean
+}>()
+
+const funnel = computed(() => listingFunnel(props.insight, props.narrowed ?? 0))
+const parts = computed(() => funnelParts(funnel.value))
+const hover = computed(() => funnelTitle(funnel.value, c => formatChaos(c, props.divine)))
+// The band under the price, in one unit for both ends: divines when its top is
+// worth one, else the small unit (exalts in PoE 2). Same ends once rounded: no band.
+const bandView = computed(() => {
+  const b = priceBand(props.insight)
+  if (!b || props.lowValue) return null
+  const div = props.divine ? worthADivine(b.high, props.divine) : false
+  const ex = exaltChaos.value
+  const at = (c: number) => formatAmount(div ? c / props.divine! : ex ? c / ex : c)
+  const low = at(b.low)
+  const high = at(b.high)
+  if (low === high) return null
+  const unit = div ? 'div' : ex ? 'ex' : 'chaos'
+  // The track: the cheapest to the dearest listing used.
+  const min = Math.min(...props.insight.kept.map(k => k.chaos))
+  const max = Math.max(...props.insight.kept.map(k => k.chaos))
+  const pct = (c: number) => max > min ? Math.min(100, Math.max(0, (c - min) / (max - min) * 100)) : 50
+  const price = props.price ?? b.low
+  return { low, high, from: pct(b.low), to: pct(b.high), at: pct(price), coin: coinSrc(unit), alt: unit === 'chaos' ? 'c' : unit }
+})
+
+// Few listings used: the thin "!" with the count (pick 6 B).
+const few = computed(() => fewListings(props.insight))
+const fewTitle = computed(() => `Thin market: only ${few.value} ${few.value === 1 ? 'listing' : 'listings'} used (under ${THIN_LISTINGS}), so one seller can move this price. Check by hand.`)
+</script>
+
+<style module>
+.funnel { padding: 0 calc(1rem - 4px) 3px 1rem; margin-top: -2px; font-family: var(--w-body); font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.left { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--w-dim) 60%, transparent); text-underline-offset: 2px; cursor: help; }
+/* Pick 6 B: an 8px bar (dark track, brown-gold fill, pale gold mark taller than the bar). */
+.bandBox { display: flex; flex-direction: column; gap: 2px; padding: 2px calc(1rem - 4px) 4px 1rem; max-width: 260px; }
+.bar { position: relative; height: 8px; margin: 3px 0; background: #070605; border: 1px solid var(--w-line); }
+.fill { position: absolute; top: 0; bottom: 0; background: #7a6340; }
+.mark { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: #ffe2a0; }
+.bandText { display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
+.bandCoin { width: calc(12px * var(--w-text-scale, 1)); height: calc(12px * var(--w-text-scale, 1)); }
+.few { color: var(--w-warn); font-size: var(--w-fs-xs); cursor: help; margin-left: 8px; }
+.few :global(.w-thin) { margin-left: 0; }
+</style>

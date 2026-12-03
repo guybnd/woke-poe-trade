@@ -168,6 +168,8 @@ export interface MarketRow {
   // Change since the day before, in %. Null without both days.
   dayChange: number | null
   gaps: number
+  // PoE 2: what poe.ninja saw traded, in divines (shared/thin-market.ts).
+  vol?: number
   // poe.ninja's 7 daily values, for the shorter ranges (ranges.ts).
   graph?: unknown
 }
@@ -193,7 +195,7 @@ function readRows (type: string, chunk: DenseChunk, days: number): MarketRow[] {
     const end = lines.indexOf('}', pos)
     if (end === -1) break
     try {
-      const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown }
+      const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, vol?: unknown }
       if (typeof info.name === 'string' && typeof info.chaos === 'number' && Number.isFinite(info.chaos)) {
         const variant = typeof info.variant === 'string' ? info.variant : ''
         const key = `${info.name}\u0000${variant}`
@@ -210,7 +212,8 @@ function readRows (type: string, chunk: DenseChunk, days: number): MarketRow[] {
             change: weekChange(info.graph),
             dayChange: dayChange(info.graph),
             gaps: 0,
-            graph: info.graph
+            graph: info.graph,
+            ...(typeof info.vol === 'number' && Number.isFinite(info.vol) ? { vol: info.vol } : {})
           })
           graphs.push(info.graph)
         }

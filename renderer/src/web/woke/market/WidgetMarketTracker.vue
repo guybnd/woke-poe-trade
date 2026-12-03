@@ -37,7 +37,7 @@
           <WSelect v-if="!searching" v-model="state.typeFilter" :options="typeOptions" style="max-width: 11rem;" />
           <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
           <WCorruptedFilter v-model="corrupted" />
-          <WChip v-if="!searching" clickable :active="!config.showThin" title="Leave thin-market items out: poe.ninja had no price on 3 or more of the last 7 days, so their moves are easy to fake."
+          <WChip v-if="!searching" clickable :active="!config.showThin" :title="skipThinTitle()"
             @click="config.showThin = !config.showThin"><i class="fas fa-exclamation-circle" /> Skip low confidence</WChip>
         </template>
       </template>
@@ -77,7 +77,7 @@
               <span v-else class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(v.type)" :title="v.type">
                 <WIcon :src="ninjaIcon(v.type, v.name) ?? undefined" />{{ v.name }}<span v-if="v.variant" class="w-dim ml-1">{{ v.variant }}</span></span>
               <WPrice :chaos="searchThen(v)" :divine="latest?.divine" :exalt="exaltThenFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" class="w-dim" />
-              <WPrice :chaos="v.chaos" :divine="latest?.divine" :exalt="exaltFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" :thin="isThin(v) && thinTitle(v)" />
+              <WPrice :chaos="v.chaos" :divine="latest?.divine" :exalt="exaltFor(v.name)" :unit="unitFor({ name: v.name, now: v.chaos })" :thin="thinTip(v)" />
               <WDelta :value="searchChange(v)" class="text-right" />
             </div>
           </template>
@@ -98,7 +98,7 @@
             <span class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(m.type)">
               <WIcon :src="ninjaIcon(m.type, m.name) ?? undefined" />{{ m.name }}<span v-if="m.variant" class="w-dim ml-1">{{ m.variant }}</span></span>
             <WPrice :chaos="m.then" :divine="latest?.divine" :exalt="exaltThenFor(m.name)" :unit="unitFor(m)" class="w-dim" />
-            <WPrice :chaos="m.now" :divine="latest?.divine" :exalt="exaltFor(m.name)" :unit="unitFor(m)" :thin="isThin(m) && thinTitle(m)" />
+            <WPrice :chaos="m.now" :divine="latest?.divine" :exalt="exaltFor(m.name)" :unit="unitFor(m)" :thin="thinTip(m)" />
             <WDelta :value="m.change" class="text-right" />
           </div>
         </template>
@@ -117,7 +117,7 @@
               @click="alertKey = alertKey === key(w.item) ? null : key(w.item)"><i class="fas fa-bell text-xs" /></button>
           </span>
           <WSpark :values="w.history" />
-          <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="w.thin && thinTitle({ gaps: w.gaps })" />
+          <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="thinTip(w.live)" />
           <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
           <div v-if="alertKey === key(w.item)" class="flex flex-wrap gap-2 items-center py-1" style="grid-column: 2 / -1;">
             <span class="w-dim text-xs">Alert when</span>
@@ -156,7 +156,8 @@ import { WInfo, WPanel, WTabs, WSegmented, WOrbToggle, WSelect, WField, WPrice, 
 import WNoMatch from '../ui/WNoMatch.vue'
 import { copyText } from '../ui/copy'
 import type { Mover } from './analysis'
-import { isThin, itemKey, thinTitle, utcDate } from './types'
+import { itemKey, utcDate } from './types'
+import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
 import { PERIOD_MS, checkAlert, marketSearchRequest, marketState } from './widget'
 import { findExaltPrice } from './parse'
@@ -198,7 +199,7 @@ const league = computed(() => leagues.selectedId.value)
 const latest = shallowRef<Snapshot | null>(null)
 const movers = shallowRef<Mover[]>([])
 const moversNote = shallowRef('')
-const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], thin: boolean, gaps?: number }>>([])
+const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], live?: { gaps?: number, vol?: number } }>>([])
 const divMove = shallowRef<number | null>(null)
 const alertKey = shallowRef<string | null>(null)
 
@@ -379,8 +380,7 @@ async function loadWatchlist () {
         const v = ownUnit ? r.chaos : inUnit(r.chaos, r.date)
         return v != null ? [v] : []
       }),
-      thin: live ? isThin(live) : false,
-      gaps: live?.gaps
+      live: live ? { gaps: live.gaps, vol: live.vol } : undefined
     }
   }))
   if (seq === watchSeq) watchRows.value = rows
