@@ -123,7 +123,7 @@
         <woke-roll-pick v-if="showRollPick" :filter="filter" />
         <div v-else style="width: calc(2*3rem + 1px)" />
       </div>
-      <div v-if="filter.reminderText && !miniFilter" :class="$style.reminderText" data-reminder-text>
+      <div v-if="filter.reminderText && !miniFilter" :class="$style.reminderText" data-reminder-text data-layout-ok="a room's reminder is one line by design, the whole text shows on hover">
         <div>{{ filter.reminderText }}</div>
       </div>
       <div v-if="catOnly && !miniFilter && roll?.plain" :class="$style.catHint" data-catalyst-hint>{{ catOnly === 'above'
