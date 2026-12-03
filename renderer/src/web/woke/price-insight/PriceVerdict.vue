@@ -90,7 +90,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onUnmounted, toRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onUnmounted, toRef, watch } from 'vue'
+import type { Ref } from 'vue'
 import { ParsedItem } from '@/parser'
 import { AppConfig } from '@/web/Config'
 import { WInfo, WPrice, WSpark } from '../ui'
@@ -99,7 +100,6 @@ import { nowMinute } from '../ui/format'
 import { smallSuffix, toSmall } from '../ui/small-unit'
 import { usePoeninja } from '@/web/background/Prices'
 import { dataAge } from './data-age'
-import PriceHistoryChart from './PriceHistoryChart.vue'
 import { verdictExpanded, historyOpen, collapseForNewItem } from './view'
 import { Insight, Confidence, FixRisk, notePrice, noteText } from './insight'
 import { thinText } from '../shared/thin-market'
@@ -132,6 +132,8 @@ const props = defineProps<{
 
 // woke: the listing funnel and band (WOKEPOET-902, 906), async so startup JS doesn't grow.
 const ListingFunnel = defineAsyncComponent(() => import('./ListingFunnel.vue'))
+// Only drawn once the history panel is open: keep it out of startup JS.
+const PriceHistoryChart = defineAsyncComponent(() => import('./PriceHistoryChart.vue'))
 
 const LOW_VALUE = 3
 watch(() => props.item, collapseForNewItem, { immediate: true })
@@ -148,7 +150,9 @@ const CONFIDENCE_HINT: Record<Confidence, string> = {
 }
 const RISK_LABEL: Record<FixRisk, string> = { none: '', low: 'Fixing: low', medium: 'Fixing: medium', high: 'Fixing: high' }
 
-const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef(props, 'divine'), toRef(props, 'logKey'), toRef(props, 'league'), toRef(props, 'ninjaFits'))
+// The price check window says when it's on screen; elsewhere (a test page) it always is.
+const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => true))
+const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef(props, 'divine'), toRef(props, 'logKey'), toRef(props, 'league'), toRef(props, 'ninjaFits'), windowShown)
 onUnmounted(smart.stop)
 const { ninjaInfo, blend, headline, ranges, series, leagueLoading, lastLeague } = smart
 

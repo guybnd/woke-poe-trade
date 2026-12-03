@@ -40,7 +40,7 @@ export function ninjaWeek (chaos: number, graph: Array<number | null> | undefine
   return out
 }
 
-export function leagueSeries (rows: DailyRow[], today: { chaos: number, ts: number } | null): HistoryPoint[] {
+export function leagueSeries (rows: Array<Pick<DailyRow, 'date' | 'ts' | 'chaos'>>, today: { chaos: number, ts: number } | null): HistoryPoint[] {
   const byDate = new Map<string, HistoryPoint>()
   for (const r of rows) {
     if (!(r.chaos > 0)) continue
