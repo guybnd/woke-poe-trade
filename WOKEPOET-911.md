@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-911
 title: 'Flips: divine-vs-chaos sell gap column'
-status: In Progress
+status: Todo
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - flips
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:33:02.368Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.071Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t03-03-30-071z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.077Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:33:02.368Z'
-  expiresAt: '2026-12-03T03:03:02.368Z'
 ---
 Adopt (round 2). Column in Flips showing the gap between selling for divines vs chaos (which side pays more after conversion). Both games. Build waits for the coordinator to relay Guy's mock pick.
 

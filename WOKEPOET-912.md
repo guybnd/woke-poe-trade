@@ -3,7 +3,7 @@ id: WOKEPOET-912
 title: >-
   Price history: last league's price as faint dashed line (aligned by league
   day)
-status: In Progress
+status: Todo
 priority: Medium
 effort: M
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -28,11 +28,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:33:03.471Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.071Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t03-03-30-071z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.705Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:33:03.471Z'
-  expiresAt: '2026-12-03T03:03:03.471Z'
 ---
 Adopt (round 2). Price history shows last league's price for the same item as a faint dashed line aligned by league day. PoE 1 first. Build waits for the coordinator to relay Guy's mock pick.
 

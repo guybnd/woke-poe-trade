@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-917
 title: 'Backlog (Maybe): keyboard search in tables'
-status: In Progress
+status: Todo
 priority: Low
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - backlog
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -36,11 +36,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:33:06.418Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.071Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t03-03-30-071z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T03:03:31.604Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:33:06.418Z'
-  expiresAt: '2026-12-03T03:03:06.418Z'
 ---
 Maybe. Type-to-search in the app's tables (keyboard filter).
 

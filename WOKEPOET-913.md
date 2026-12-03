@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-913
 title: 'Market tracker: Market map tiles (size = traded value, colour = 24h change)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:33:04.708Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.071Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t03-03-30-071z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T03:03:31.041Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:33:04.707Z'
-  expiresAt: '2026-12-03T03:03:04.707Z'
 ---
 Adopt (round 2). Treemap-style Market map in Market tracker: tile size = traded value, colour = 24h change. Build waits for the coordinator to relay Guy's mock pick.
 

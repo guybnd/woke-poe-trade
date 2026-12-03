@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-916
 title: 'Backlog (Maybe): gem corruption-target prices (21/20, 20/23)'
-status: In Progress
+status: Todo
 priority: Low
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - backlog
   - divinetoll
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -45,11 +45,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-03T02:33:05.178Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-03T03:03:30.071Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-03t03-03-30-071z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-03T03:03:31.290Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-03T02:33:05.178Z'
-  expiresAt: '2026-12-03T03:03:05.178Z'
 ---
 Maybe. On a gem price check, show the prices of the corruption outcomes (21/20, 20/23 etc.).
 
