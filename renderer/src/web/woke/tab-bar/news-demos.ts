@@ -121,6 +121,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   // The same many sellers: the line under the verdict, used of fetched and the range.
   'price-check-listing-funnel': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'funnel' },
+  'price-check-band-instant': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'funnel' },
   // A divination card: its full set's reward on the quick price card.
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A gem: its price and corruption targets on the quick price card.
@@ -137,7 +138,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
-  'price-check-unique-foulborn': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'foulborn' },
   // A unique: its drop tier (and its loot filter tier, with a filter loaded) heads the side list.
   'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
   // A unique poe.ninja prices by links and Foulborn: what each version is worth against a plain one.
@@ -173,7 +173,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-waystone-dangers-poe2': { search: 'dangerous waystone mods' },
   'search-things-to-try-poe2': { search: '?' },
   // A base with no saved price: its Price check button leads.
-  'search-price-check-bases': { search: 'manifold ring' },
   // A rare: the roll strip's Base step prices it as its base.
   'price-check-base-step': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'base-preset' },
   // Worth knowing lines (worth-knowing.ts).
