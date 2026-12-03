@@ -877,6 +877,10 @@
   "poe2-map-mods-presets.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
+  ],
+  "flips-sell-for.spec.ts": [
+   "renderer/src/web/woke/scarab-flip/",
+   "testing/fixtures/ninja-exchange/"
   ]
  }
 }
