@@ -155,6 +155,6 @@ function openTrade (rs: TempleRoom[]) {
 .off .name { color: var(--w-dim); }
 .sum { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--w-line-strong); color: var(--w-dim); }
 .name { flex: 1; min-width: 0; cursor: default; }
-.ico { flex: none; width: 22px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--w-r-sm); color: var(--w-gold); font-size: 11px; }
+.ico { flex: none; width: 22px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--w-r-sm); color: var(--w-gold); font-size: var(--w-fs-xs); }
 .ico:hover { background: var(--w-hover, rgba(255, 255, 255, .08)); }
 </style>
