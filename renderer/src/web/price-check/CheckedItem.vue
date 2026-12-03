@@ -295,14 +295,16 @@ export default defineComponent({
     const itemFilters = computed(() => presets.value.presets.find(preset => preset.id === presets.value.active)!.filters)
     const itemStats = computed(() => presets.value.presets.find(preset => preset.id === presets.value.active)!.stats)
     // woke: a map's mods and numbers are set on the map strip, so the rows leave them out.
-    // The trade ids the map strip shows as chips, set by the strip while it's up (MapModStrip.vue);
-    // a Chronicle's rooms strip sets its ticked rooms' ids the same way (TempleStrip.vue).
+    // The trade ids the map strip shows as chips, set by the strip while it's up (MapModStrip.vue).
     const stripProps = shallowRef<ReadonlySet<string> | null>(null)
     provide('map-strip-owns', stripProps)
+    // The trade ids of the rooms a Chronicle's rooms strip ticks, the same way (TempleStrip.vue).
+    const templeOwns = shallowRef<ReadonlySet<string> | null>(null)
+    provide('temple-strip-owns', templeOwns)
     const rowStats = computed(() => {
       // Only while the strip is up: with Map mods off, the map's mods stay rows.
       // A Valdo map's Void filter is on the Valdo strip, which is always up.
-      const onStrip = (s: FilterOrGroup) => !s.group && (!!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
+      const onStrip = (s: FilterOrGroup) => !s.group && (!!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))) || !!templeOwns.value?.has(s.tradeId[0]))
       return itemStats.value.some(onStrip) ? itemStats.value.filter(s => !onStrip(s)) : itemStats.value
     })
     const doSearch = ref(false)

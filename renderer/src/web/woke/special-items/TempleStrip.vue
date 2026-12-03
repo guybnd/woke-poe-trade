@@ -66,9 +66,8 @@ const rooms = computed(() => {
   return stripRooms(openRooms(props.item), roomPrice, all, roomFilters.value)
 })
 
-// The rooms ticked here leave the stat rows, only while the strip is up: CheckedItem.vue's
-// rowStats drops the stats whose trade id is in the map strip's set (never up on a Chronicle).
-const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('map-strip-owns', null)
+// The rooms ticked here leave the stat rows (CheckedItem.vue's rowStats), only while the strip is up.
+const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('temple-strip-owns', null)
 watchEffect(() => { if (owns) owns.value = stripRoomIds(rooms.value) })
 
 // A tick is the price check's own filter: its search then asks for every ticked room.
