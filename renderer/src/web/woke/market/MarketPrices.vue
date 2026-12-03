@@ -206,8 +206,8 @@ const rows = computed<MarketRow[]>(() => {
 // The lines end now and reach back over the range (poe.ninja's 7 days are 7
 // daily prices: 6 days back). Game patches inside it get a thin mark.
 const sparkSpan = computed((): [number, number] => {
-  void rows.value
-  const now = Date.now()
+  // Re-read with each new set of rows, so "now" moves with the prices.
+  const now = rows.value.length >= 0 ? Date.now() : 0
   return [now - (range.value === '7d' ? 6 * 24 * 3600e3 : rangeInfo(range.value).ms), now]
 })
 const patchMarks = usePatchMarks(() => sparkSpan.value)

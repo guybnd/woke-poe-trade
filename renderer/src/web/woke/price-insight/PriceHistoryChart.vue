@@ -110,7 +110,7 @@ const emptyText = computed(() => {
 /* Patch marks (Guy's pick A): a light blue dashed line, the version beside it. */
 .patch { --patch: #7fb5d6; }
 .patchLine { stroke: var(--patch); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.8; pointer-events: none; }
-.patchLab { fill: var(--patch); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: 10px; pointer-events: none; }
+.patchLab { fill: var(--patch); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: var(--w-fs-xs); pointer-events: none; }
 .patchHit { stroke: transparent; stroke-width: 6; }
 .seen .patchLine, .seen .patchLab { opacity: 0.6; }
 .patch:hover .patchLine { opacity: 1; }
