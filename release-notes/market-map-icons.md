@@ -1,0 +1,1 @@
+- Market: Map tab tiles show the item's art where they have room, names wrap only between words (an ellipsis when they still don't fit), a tile of a category's smaller items reads "12 more Currency" instead of looking like an item, and big prices group their thousands (498,837).

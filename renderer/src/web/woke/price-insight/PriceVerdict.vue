@@ -213,7 +213,9 @@ const emptyText = computed(() => {
 })
 
 // Once listings are in: how many the verdict used and why the rest were left out.
-const showFunnel = computed(() => !props.loading && !props.blankSearch &&
+// Drawn as soon as the row shows a price, not after the table's short wait: that wait
+// left the listings missing beside the price for about half a second (Guy, Dec 3: "empty forehead").
+const showFunnel = computed(() => (!props.loading || props.insight.range) && !props.blankSearch &&
   (props.insight.kept.length + props.insight.dropped.size + (props.narrowed ?? 0)) > 0)
 
 // The one thin-market look (shared/thin-market.ts). Shown whenever the blend counts

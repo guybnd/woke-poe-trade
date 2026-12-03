@@ -22,22 +22,23 @@
             :style="tileStyle(t)" :aria-label="`${t.item.item.name}, ${changeText(t.item.change)}`" :aria-pressed="picked === t.item.key"
             @click="pick(t.item.key)">
             <template v-if="fits(t)">
-              <span :class="[$style.name, { [$style.two]: twoLines(t) }]">{{ t.item.item.name }}</span>
+              <WIcon v-if="artSize(t)" :src="tileArt(t.item.item)" :class="$style.art" :style="{ width: `${artSize(t)}px`, height: `${artSize(t)}px` }" title="" data-tile-art />
+              <span :class="nameClass(t)" data-tile-name :data-key="t.item.key" :data-full="t.item.item.name">{{ shortName.get(t.item.key) ?? t.item.item.name }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
-          <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
+          <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
-              <span :class="[$style.name, $style.cat, { [$style.two]: twoLines(t) }]">{{ t.item.label }}</span>
+              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
-          <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${t.item.label}, ${changeText(t.item.change)}`"
+          <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
             <template v-if="fits(t)">
-              <span :class="[$style.name, $style.cat, { [$style.two]: twoLines(t) }]">{{ t.item.label }}</span>
+              <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
               <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </div>
@@ -64,12 +65,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, onScopeDispose, shallowRef, useCssModule, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { isPoe2Data } from '@/assets/data'
-import { WDelta, WEmpty, WPrice, WSegmented, WSkeleton, vItemTip } from '../ui'
+import { WDelta, WEmpty, WIcon, WPrice, WSegmented, WSkeleton, ninjaIcon, vItemTip } from '../ui'
+import { ninjaArt } from './ninja-icons'
 import { rarityClass } from '../search/search'
 import PriceHistoryChart from '../price-insight/PriceHistoryChart.vue'
 import { leagueSeries, ninjaWeek } from '../price-insight/history'
@@ -198,6 +200,7 @@ onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect
     if (width > 0 && height > 0 && (Math.abs(width - size.value.w) > 0.5 || Math.abs(height - size.value.h) > 0.5)) size.value = { w: width, h: height }
+    recheck()
   })
   observer.observe(box.value)
 })
@@ -220,6 +223,49 @@ const fits = (t: Laid) => t.w >= 44 && t.h >= 18
 // The % under the name; a second line of name only where both still fit.
 const tall = (t: Laid) => t.h >= 36
 const twoLines = (t: Laid) => t.h >= 52
+
+// The item's art above its name, on tiles with room for it (none on small tiles):
+// a third of the tile's short side, 20 to 48 px, with the name and % still under it.
+function artSize (t: Laid): number {
+  if (t.item.kind !== 'item' || !tileArt(t.item.item)) return 0
+  // Under the art: one or two lines of name and the %, each ~14 px, plus padding.
+  const room = Math.min(t.w - 8, t.h - (twoLines(t) ? 56 : tall(t) ? 40 : 24))
+  if (room < 20) return 0
+  return Math.max(20, Math.min(48, Math.round(Math.min(t.w, t.h) / 3), room))
+}
+function tileArt (i: MapItem): string | undefined {
+  return ninjaIcon(i.type, i.name) ?? ninjaArt(i.type, i.name) ?? undefined
+}
+// A category tile holds the smaller items of that category: "12 more Currency",
+// so it never reads as an item of that name.
+function tileLabel (tile: MapTile): string {
+  if (tile.kind === 'category') return `${tile.count} more ${tile.label}`
+  return tile.kind === 'item' ? tile.item.name : tile.label
+}
+
+// Names break only between words. A two-line tile whose name has a word too
+// wide for it (measured after layout) shows one line cut with an ellipsis instead.
+const style = useCssModule()
+// A name with a word wider than its tile: cut to what fits plus "…" here, not
+// by CSS, so its text never runs past the tile (the hover tooltip has it whole).
+// Measured off-screen from the full name, so a cut name is checked again as is.
+const shortName = shallowRef(new Map<string, string>())
+function nameClass (t: Laid) {
+  if (shortName.value.has(t.item.key)) return [style.name, style.cut]
+  return [style.name, style.clamp, twoLines(t) ? style.two : style.one]
+}
+async function checkWords () {
+  await nextTick()
+  const root = box.value
+  if (!root) return
+  const { fitNames, sameNames } = await import('./tile-names')
+  const next = fitNames(root, shortName.value)
+  if (!sameNames(next, shortName.value)) shortName.value = next
+}
+function recheck () { checkWords().catch(() => {}) }
+watch(laid, recheck, { immediate: true, flush: 'post' })
+// Widths change once the game font is in.
+document.fonts?.ready.then(recheck).catch(() => {})
 
 function changeText (change: number | null) {
   if (change == null) return 'no 24h price'
@@ -282,12 +328,16 @@ function series (r: HistoryRange): HistoryPoint[] {
 .tile:hover { outline: 1px solid var(--w-line-strong); outline-offset: -1px; z-index: 1; }
 .tile:focus-visible { outline: 1px solid var(--w-accent); outline-offset: -1px; z-index: 1; }
 .on { outline: 2px solid var(--w-accent); outline-offset: -2px; z-index: 2; }
-/* One line (two in tall tiles), broken anywhere: a long name never runs past its tile. */
-.name {
-  align-self: stretch; min-width: 0; min-height: 0; flex: 0 1 auto; font-size: var(--w-fs-sm, 12px); overflow: hidden; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1;
-}
+/* One line (two in tall tiles), broken only between words; a name that still
+   doesn't fit ends in an ellipsis, never runs past its tile or splits a word. */
+.name { align-self: stretch; min-width: 0; min-height: 0; flex: 0 1 auto; font-size: var(--w-fs-sm, 12px); overflow: hidden; }
+/* Wrapped and clamped, so the text never runs sideways past its tile. */
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow-wrap: normal; word-break: normal; }
+.one { -webkit-line-clamp: 1; }
 .two { -webkit-line-clamp: 2; }
+/* A single word wider than the tile: cut with an ellipsis on one line. */
+.cut { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.art { flex: none; object-fit: contain; }
 .cat { color: var(--w-dim); }
 .other { cursor: default; color: var(--w-dim); }
 .pct { flex-shrink: 0; align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
