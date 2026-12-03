@@ -41,6 +41,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T14:04:39.376Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T14:56:33.916Z'
+    comment: >-
+      Guy's Delivered picks: Fix Last league gap, Leave wrap + 24h. The gap was
+      the website league shot's test data (stock chaos listings beside a 50 div
+      poe.ninja price), not the app. Fixed in PR 1439 (merged): own Headhunter
+      listings + band guard, shot retaken.
+    id: a-2026-12-03t14-56-33-916z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1437'
 needsAction: null
 reviewState: null
