@@ -3,7 +3,7 @@ id: WOKEPOET-929
 title: >-
   Looks off batch: PoE 2 row labels, per-game patch marks, thousands separators,
   Holdings icons
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -22,7 +22,29 @@ history:
     date: '2026-12-03T12:42:39.380Z'
     comment: Updated implementation link.
     id: a-2026-12-03t12-42-39-380z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1433 (merged 3e68da8b0): PoE 2 rows read their own words
+      (English fallback kept), patch marks per game both ways, one thousands
+      grouping (groupAmount) in WPrice, Holdings art falls back to an empty box.
+      Review findings fixed; startup JS under master.
+    date: '2026-12-03T13:47:02.019Z'
+    completionComment: true
+    id: c-2026-12-03t13-47-02-019z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-03T13:47:02.019Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-03T13:47:02.473Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1433'
+needsAction: null
+reviewState: null
 ---
 Four "Looks off" picks from the PC summary page (all Fix):
 1. PoE 2 price check showed raw ITEM.RUNE_SOCKETS: rows with no app string now read their own text.
