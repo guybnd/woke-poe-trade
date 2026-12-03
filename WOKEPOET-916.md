@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-916
 title: 'Backlog (Maybe): gem corruption-target prices (21/20, 20/23)'
-status: Todo
+status: Done
 priority: Low
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - backlog
   - divinetoll
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -55,7 +55,36 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-03T03:03:31.290Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T03:56:01.510Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t03-56-01-510z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1418. Gems get the instant poe.ninja card with
+      corruption-target chips, and Space opens the full check. Gems below their
+      own poe.ninja level row still open the window. PoE 2 is unchanged: lineage
+      supports already got the card, and no targets show there. Tests:
+      gem-corruption-targets.test.ts (13), gem-instant-card.spec.ts (4: 3 PoE 1,
+      1 PoE 2).
+    date: '2026-12-03T03:56:05.447Z'
+    completionComment: true
+    id: c-2026-12-03t03-56-05-447z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-03T03:56:05.447Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-03T03:56:09.475Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1418'
+reviewState: null
 ---
 Maybe. On a gem price check, show the prices of the corruption outcomes (21/20, 20/23 etc.).
 
