@@ -13,7 +13,7 @@ await makePhoneShots()
 
 export default defineConfig({
   title: 'Woke PoE Trade',
-  description: 'An overlay for Path of Exile 1: price check, maps, profit and trading, without leaving the game',
+  description: 'An overlay for Path of Exile 1 and 2: price check, loot filter, net worth and trading, without leaving the game',
   base: BASE,
   // Not MPA: the landing page's story and presets need Vue running in the browser.
   mpa: false,

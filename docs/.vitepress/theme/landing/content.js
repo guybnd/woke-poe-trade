@@ -19,31 +19,65 @@ export const DISCORD = 'https://discord.gg/XrUcvXrt4e'
 
 export const HIGHLIGHTS = [
   {
+    id: 'loot-filter',
+    name: 'Loot Filter',
+    tag: 'Your own filter, priced every day',
+    slides: [
+      { label: 'Alt+F on a drop', module: 'loot-filter', shot: 'clip-filter', clip: 'clip-filter', focus: [1000, 0, 1152], text: 'Hover any drop and press Alt+F. Its rule opens beside it, with the step it shows at and every unique an unidentified base can be.', alt: 'An unidentified Studded Belt on the ground: Alt+F opens its filter card with its price step and the uniques it can be, and the mouse points at Ryslatha\'s Coil to show its tooltip' },
+      { label: 'What it can be', module: 'loot-filter', shot: 'hl-filter-altf', focus: [1350, 230, 900], text: 'An unidentified unique is priced by what it can turn into, each with its chance, so a cheap base with one big unique still shows.', alt: 'Filter card for an unidentified Studded Belt: Ryslatha\'s Coil, The Magnate and Ynda\'s Stand with their chances and prices, and the average drop the filter uses' },
+      { label: 'One Strictness', module: 'loot-filter', shot: 'hl-filter-loot', focus: [300, 80, 1000], text: 'One slider for every drop. Each step has its own look, and a price decides which step an item lands on.', alt: 'Loot tab of the filter editor: one Strictness slider with the Faint to Tink steps, the loot sections down the side and a live drops preview' },
+      { label: 'Currency by price', module: 'loot-filter', shot: 'hl-filter-currency', focus: [700, 80, 1000], text: 'Every currency section follows today\'s poe.ninja prices, and the preview shows how the drops will look before you save.', alt: 'Currency page of the filter editor: sections such as Orbs and Essences with their step bars, and the preview of currency labels' },
+      { label: 'Gear page', module: 'loot-filter', shot: 'hl-filter-gear', focus: [700, 150, 1000], text: 'Rares ranked by base, item level and mods, slot by slot, with one ladder for how strict each step is.', alt: 'Gear page of the filter editor: base ranks, item level and mod weights with a step ladder from Faint to Tink' }
+    ]
+  },
+  {
     id: 'price-check',
     name: 'Price Check',
-    tag: 'See what you are up against',
+    tag: 'The price, then why',
     slides: [
       { label: 'Competing listings', module: 'apt-price-check', shot: 'clip-price-check', clip: 'clip-price-check', focus: [900, 0, 1152], text: 'Every listing beside yours, stat by stat. Green where yours is better, red where theirs is. Hover one to see its tiers and rolls.', alt: 'Price check of a body armour: the mouse moves down the listings, each compared stat by stat to yours, and the tooltip of each opens with its mod tiers' },
+      { label: 'poe.ninja first', module: 'apt-price-check', shot: 'hl-pc-instant', focus: [450, 180, 1000], text: 'Currency, cards, gems and beasts get poe.ninja\'s price on a card at once, with no search. Space opens live offers.', alt: 'Instant card for a Divine Orb: its price in chaos, the last day\'s line, a divine split into chaos tenths, and the cards that turn into it' },
+      { label: 'Who sells it', module: 'apt-price-check', shot: 'hl-pc-seller', focus: [880, 0, 900], text: 'Point at a listing\'s time to see its seller, and every other row from the same seller lights up.', alt: 'Price check listings of a body armour with one seller\'s rows marked after hovering a listing time' },
       { label: 'Listing tooltip', module: 'apt-price-check', shot: 'hl-price-tooltip', focus: [1060, 90, 920], text: 'Hover a listing to see the item as the game shows it, with mod tiers and a line under each mod showing how good its roll is.', alt: 'Tooltip of a listed body armour with the tier and roll quality of each mod' },
       { label: 'Mod menu', module: 'apt-price-check', shot: 'hl-pc-mod-menu', focus: [830, 120, 920], text: 'Right-click a mod to search only it, set its minimum from its tier, or always tick it on later checks.', alt: 'Price check of a body armour with the right-click menu of its life row: search only this, minimums and tick choices' },
-      { label: 'Sockets', module: 'apt-price-check', shot: 'hl-pc-sockets', focus: [780, 60, 1000], text: 'Socket colours as tiles you can switch off, and each listing\'s sockets as coloured dots. Right-click Links for the tiles on any item.', alt: 'Price check of Skin of the Lords: R, G and B tiles beside the name, and each listing\'s sockets as dots' },
-      { label: 'Versions', module: 'apt-price-check', shot: 'hl-pc-versions', focus: [780, 60, 1000], text: 'A gem\'s other levels and qualities with poe.ninja prices. Click one to search it.', alt: 'Price check of a corrupted level 21 gem listing its seven versions with poe.ninja prices' },
-      { label: 'Open affixes', module: 'apt-price-check', shot: 'hl-pc-affixes', focus: [760, 200, 900], text: 'Pre ≤ and Suf ≤ find items with a prefix or suffix still open. Add any mod to the search by typing its name.', alt: 'Price check of a body armour with Pre ≤ 2 set and the add-a-mod box listing movement speed mods' },
       { label: 'Saved searches', module: 'trade-searches', shot: 'hl-trade-searches', focus: [180, 60, 1100], text: 'Save a price check\'s trade search, then reopen it, or its live search, from a folder.', alt: 'Trade searches window: folders of saved searches with when each was last opened, and a pinned live search' }
     ]
   },
   {
-    id: 'profit',
-    name: 'Profit',
+    id: 'answers',
+    name: 'Item Answers',
+    tag: 'The question you were about to look up',
+    slides: [
+      { label: 'Vaal it?', module: 'apt-price-check', shot: 'hl-ans-vaal', focus: [880, 80, 960], text: 'A gem shows what a Vaal Orb on it gives: every outcome with its chance and price, and whether it pays on average.', alt: 'Price check of a Haste gem with the Vaal it card: each corruption outcome with its chance, price and the average result' },
+      { label: 'Card stack', module: 'apt-price-check', shot: 'hl-ans-divstack', focus: [460, 180, 1000], text: 'A divination card against what a full set turns into, where it drops, and the cards like it.', alt: 'Instant card for The Doctor: its price, a full set of 8 gives Headhunter with the reward\'s value, the maps it drops in, and related cards' },
+      { label: 'Blood Altar', module: 'apt-price-check', shot: 'hl-ans-beast', focus: [700, 360, 1000], text: 'A captured beast shows its price and the Blood Altar recipes it makes, with what the other beasts cost.', alt: 'Instant card for a Craicic Vassal with its Blood Altar recipes: corrupt a map to have an implicit modifier, and corrupt a map twice with a Fenumal Scorpion' },
+      { label: 'Last league', module: 'apt-price-check', shot: 'hl-ans-league', focus: [800, 0, 900], text: 'Today\'s price against the same day of last league, so you know if it will drop or climb from here.', alt: 'Price check of Headhunter with its price history drawn against the same days of last league' }
+    ]
+  },
+  {
+    id: 'net-worth',
+    name: 'Net Worth',
     tag: 'Stash, maps and trades, one number',
     // A story: numbered plates in order, and a line on how they add up.
     steps: true,
-    flow: 'Stash reads + maps + trades = profit per map and per hour',
+    flow: 'Stash reads + maps + trades = what you made per map and per hour',
     slides: [
-      { label: 'Stash reads', shot: 'clip-profit', clip: 'clip-profit', focus: [700, 0, 1152], text: 'Pick your stash tabs. Each read is priced at poe.ninja, so your stash keeps the score.', more: 'A price that jumps 5× or more overnight is held at its usual price until the market agrees, so one fake listing can\'t move your total.', alt: 'Net worth window: a refresh adds a point to the chart, and a strategy run\'s profit goes up' },
+      { label: 'Stash reads', shot: 'clip-profit', clip: 'clip-profit', focus: [700, 0, 1152], text: 'Pick your stash tabs. Each read is priced at poe.ninja, so your stash keeps the score.', more: 'A price that jumps 5× or more overnight is held at its usual price until the market agrees, so one fake listing can\'t move your total.', alt: 'Net worth window: a refresh reprices the stash, then the Runs tab shows a map run with what came in, and the Sales tab what sold' },
+      { label: 'Holdings', shot: 'hl-nw-holdings', focus: [380, 160, 1000], text: 'Your total, what it made per hour, and every item by its share, so you know what is worth selling.', alt: 'Net worth Holdings tab: the total with today\'s change and per hour, and each item with its quantity, value, share and tab' },
       { label: 'Every map', module: 'session-analytics', modules: ['session-story'], shot: 'hl-profit-maps', focus: [600, 120, 1000], text: 'Each map is timed and logged, with a small card after it. Stash reads land between maps, so a change is tied to the maps that made it.', alt: 'Map history grouped by day with stash reads between the maps, and the card after a map with its time against the last hour' },
-      { label: 'Buys and sales', shot: 'hl-profit-sales', focus: [700, 120, 1000], text: 'Your trade history is read in, so a sale shows what it went for against the market, and a buy isn\'t counted as a loss.', alt: 'Net worth Sales tab: each sale with its price and how far under the market it went' },
-      { label: 'Strategy run', shot: 'hl-profit-run', focus: [700, 120, 1000], text: 'Name a run and play. Profit since the start, per map and per hour, with what got used up and what came in.', alt: 'A strategy run: Nightmare maps, its profit, per map, per hour and cost per map, with what came in and what was used up' }
+      { label: 'Buys and sales', shot: 'hl-profit-sales', focus: [700, 120, 1000], text: 'Your trade history is read in, so a sale shows what it went for against the market, and a buy isn\'t counted as a loss.', alt: 'Net worth Sales tab: each sale with its price and how far under the market it went' }
+    ]
+  },
+  {
+    id: 'quick-search',
+    name: 'Quick Search',
+    tag: 'Ctrl+Space, from anywhere',
+    slides: [
+      { label: 'Type anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], text: 'Press Ctrl+Space and type. A beast\'s Blood Altar recipes, a unique\'s price and mods, every unique with a mod: the answer fills in as you go.', alt: 'Search palette: typing craicic brings up the beast with its Blood Altar recipes, then headhunter its price and mods, then rarity every unique with an item rarity mod' },
+      { label: 'Any price', shot: 'hl-search-price', focus: [180, 130, 900], text: 'Press Ctrl+Space and type. Any item\'s price now, a day ago and a week ago, without leaving the game.', alt: 'Search palette on Mageblood: each variant\'s price now, 24 hours ago and 7 days ago, with buttons for the wiki, poedb and the trade site' },
+      { label: 'Compare', shot: 'hl-search-compare', focus: [190, 140, 900], text: 'Pin a few prices to keep them side by side while you look up the next one.', alt: 'Search palette with Divine Orb, Headhunter and Mirror of Kalandra pinned along the top' },
+      { label: 'Lookups', shot: 'hl-search-lookups', focus: [1320, 180, 1000], text: 'Bench and Harvest crafts, ring anoints with their oils, bestiary recipes, bosses and campaign zones, with today\'s prices.', alt: 'Search palette for arc tower chains: the Blight ring anoint with Amber and Golden Oil priced' },
+      { label: 'Tools and settings', shot: 'hl-search-tools', focus: [190, 150, 900], text: 'It finds tools, actions and settings too. Paste an item from chat and it opens in price check.', alt: 'Search palette for "filter": the loot filter tool, a reload action with its hotkey, and the settings page' }
     ]
   },
   {
@@ -53,109 +87,33 @@ export const HIGHLIGHTS = [
     slides: [
       { label: 'Loadouts', module: 'pob-builds', shot: 'clip-pob', clip: 'clip-pob', focus: [950, 0, 1152], text: 'Switch loadouts, flip through the gear and filter tabs, and open the passive tree with what the next tree changes.', alt: 'PoB builds: switching loadout, then the Gear and Filter tabs, then the passive tree with the changes of the next tree marked' },
       { label: 'Gear and links', module: 'pob-builds', shot: 'hl-pob-gear', focus: [800, 130, 920], text: 'Your gear and links from PoB. Search any item to price check it.', alt: 'A build\'s gear tab with an item tooltip and a price check button on each item' },
-      { label: 'Levelling', module: 'pob-builds', shot: 'hl-pob-levelling', focus: [780, 220, 900], text: 'Gems by level, and where to get each one.', alt: 'A build\'s leveling tab: gem links, and each gem by level with its vendor or quest' },
-      { label: 'Next step', module: 'pob-builds', shot: 'hl-pob-next', focus: [770, 160, 900], text: 'What changes in your next tree, gems and gear, before you get there.', alt: 'The Next section of a build: new passive points, gems to add and drop, and the gear that changes' },
       { label: 'Passive tree', module: 'pob-builds', shot: 'hl-pob-tree', focus: [900, 190, 1000], text: 'The tree right in the overlay: your points in gold, new ones in green, respecs in red. Alt+T draws it over the game\'s own tree.', alt: 'Passive tree panel with allocated paths, new points and a list of what the next tree adds and removes' },
-      { label: 'Stage costs', module: 'pob-builds', shot: 'hl-pob-costs', focus: [770, 150, 900], text: 'What the uniques in each stage of the build cost at poe.ninja prices, with the rares to search for.', alt: 'Gear tab with the cost of each stage, and one stage opened to its uniques and rares' },
       { label: 'Compare builds', module: 'pob-builds', shot: 'hl-pob-compare', focus: [690, 0, 1150], text: 'Pick any two of your builds to see how their stats, gear, gems and tree differ.', alt: 'Compare builds panel: the gear that differs, the gems only one has, and tree differences' },
-      { label: 'Swap check', module: 'pob-builds', shot: 'hl-pob-swap', focus: [800, 128, 1100], text: 'Price check a piece of gear and compare its numbers to what your build wears.', alt: 'Price check of a body armour with a tooltip comparing its numbers to the build\'s body armour' },
-      { label: 'Build icon', module: 'pob-builds', shot: 'hl-pob-hover', focus: [680, 315, 900], text: 'Your links, next tree, pantheon and stats, one hover away, even in a map.', alt: 'A small dock icon with a card showing the build\'s links and next tree' }
+      { label: 'Swap check', module: 'pob-builds', shot: 'hl-pob-swap', focus: [800, 128, 1100], text: 'Price check a piece of gear and compare its numbers to what your build wears.', alt: 'Price check of a body armour with a tooltip comparing its numbers to the build\'s body armour' }
     ]
   },
   {
-    id: 'loot-filter',
-    name: 'Loot Filter',
-    tag: 'Fix it mid-map',
+    id: 'poe2',
+    name: 'Path of Exile 2',
+    tag: 'The same overlay, the other game',
     slides: [
-      { label: 'Alt+F on an item', module: 'loot-filter', shot: 'clip-filter', clip: 'clip-filter', focus: [1250, 0, 1152], text: 'Hover any drop, press Alt+F, and you are on its rule. Move it to another tier in one click, or hide or restyle it.', alt: 'Rare boots on the ground: Alt+F opens their filter rule card, and a click moves them from tier 1 to tier 3' },
-      { label: 'The editor', module: 'loot-filter', shot: 'tour-filter-rules', focus: [680, 280, 900], text: 'Every tier styled as it drops. Save, and it reloads in game.', alt: 'Loot filter editor: the currency tiers with their game-styled labels' },
-      { label: 'Price updates', module: 'loot-filter', shot: 'hl-filter-moves', focus: [300, 280, 900], text: 'Today\'s poe.ninja prices show which items should change tier. Tick the moves you want, and it saves and reloads in game.', alt: 'Loot filter prices tab: 143 items that would move tier, each with its price and a tick box' },
-      { label: 'Safety net', module: 'loot-filter', shot: 'tour-filter-prices', focus: [380, 200, 900], text: 'A safety net shows anything valuable your filter would hide, so a price jump does not cost you a drop.', alt: 'Loot filter prices tab: a hidden Headhunter caught by the safety net' }
-    ]
-  },
-  {
-    id: 'market',
-    name: 'Market',
-    tag: 'Vaalstreet broker terminal in-game',
-    slides: [
-      { label: 'Stash highlighter', module: 'scarab-flip', shot: 'clip-market', clip: 'clip-market', focus: [320, 0, 1152], text: 'Click the Flips icon on a stash tab and it outlines what is worth flipping, with the profit on each.', more: 'Bind a key or click the icon. Scarab tabs work at any size; Delirium, Delve, Essence and Blight tabs from 1080p up.', alt: 'A Delirium orb stash tab: a click on the Flips icon outlines the orbs worth rerolling, each with its profit' },
-      { label: 'Flips', module: 'scarab-flip', shot: 'hl-flips', focus: [310, 100, 900], text: 'Vendor recipes and Harvest rerolls that pay today, sorted by profit.', alt: 'Flips window: scarabs worth vendoring, with price, profit and supply' },
-      { label: 'Disenchant', module: 'disenchant', shot: 'hl-disenchant', focus: [380, 140, 1040], text: 'Every unique ranked by Thaumaturgic Dust per chaos at today\'s prices, with the gold fee if you want it counted.', alt: 'Disenchant window: uniques ranked by dust per chaos, with price, dust and gold fee' },
-      { label: 'Boss runs', module: 'boss-runs', shot: 'tour-boss-runs', focus: [600, 140, 1040], text: 'Every boss costed from entry and drops, per run and per hour, with a luck check.', alt: 'Boss runs window: Uber Atziri loot, profit per run and the luck check' },
-      { label: 'Prices', module: 'market', shot: 'hl-market-prices', focus: [295, 20, 1135], text: 'Every poe.ninja category in one window, with the last 7 days. Movers and a watchlist are in the next tabs.', alt: 'Market window on Currency: categories down the side, each item with its value and 7-day line' },
-      { label: 'Lab gems', module: 'lab-gems', shot: 'hl-lab-gems', focus: [300, 100, 900], text: 'What each Divine Font roll is worth today, by gem colour and level.', alt: 'Lab gems window: value of red, green and blue gems at each level and quality' },
-      { label: 'Stacked decks', module: 'stacked-decks', shot: 'hl-stacked-decks', focus: [710, 300, 760], text: 'Open decks and it counts the cards from your game log: what you spent, what you got and the result, priced.', alt: 'Stacked decks card: 8 opened, 24c spent, The Doctor drawn, result +4.9 div' }
-    ]
-  },
-  {
-    id: 'on-screen',
-    name: 'On Your Screen',
-    tag: 'Only when it matters',
-    slides: [
-      { label: 'Mechanics window', module: 'mechanics', shot: 'clip-on-screen', clip: 'clip-on-screen', focus: [300, 0, 1152], text: 'Every league mechanic in one window: what to pick and what it is worth, a tab each.', alt: 'League mechanics window: clicking through the Delve, Blight, Delirium, Ritual and Harvest tabs, each with its items priced' },
-      { label: 'Trades', module: 'trade', shot: 'hl-trade', focus: [740, 320, 760], text: 'Whispers become cards with the stash spot. Invite, trade, thank and kick in a click.', alt: 'Trade card in the hideout: buyers with the item, price and stash position' },
-      {
-        label: 'League mechanics',
-        module: 'mechanics',
-        // A folder, like one in the stash: its own row of plates, one per mechanic.
-        folder: [
-          { label: 'Expedition', shot: 'hl-expedition', focus: [700, 380, 720], text: 'Each vendor\'s currency priced, with whoever is here on top.', alt: 'Expedition card: Tujen is here, with Exotic Coinage and the other currencies priced' },
-          { label: 'Betrayal', shot: 'hl-betrayal', focus: [80, 160, 920], text: 'Star the Syndicate slots you want, and it tells you who to move when you meet them.', alt: 'League mechanics window on Betrayal: each member and slot with its reward and price, some starred' },
-          { label: 'Harvest', shot: 'hl-mech-harvest', focus: [700, 400, 720], text: 'Which lifeforce colour to open, priced per 100.', alt: 'Harvest card: the three lifeforce colours priced per 100, Wild on top' },
-          { label: 'Delve', shot: 'hl-mech-delve', focus: [700, 400, 720], text: 'Fossils ranked by price, so you only detour for the ones on top.', alt: 'Delve card: Fractured, Faceted and Glyphic Fossil priced' },
-          { label: 'Blight', shot: 'hl-mech-blight', focus: [700, 420, 720], text: 'Every oil priced, top tier first.', alt: 'Blight card: Tainted, Golden and Prismatic Oil priced' },
-          { label: 'Delirium', shot: 'hl-mech-delirium', focus: [700, 420, 720], text: 'Delirium orbs ranked while the fog is up.', alt: 'Delirium card: Kalguuran, Fine and Skittering Delirium Orb priced' },
-          { label: 'Ritual', shot: 'hl-mech-ritual', focus: [60, 120, 900], text: 'Omens and corpses ranked by price, so you know which ones to defer for.', alt: 'League mechanics window on Ritual: omens and corpses ranked by price, Omen of Fortune on top' },
-          { label: 'Bestiary', shot: 'hl-mech-bestiary', focus: [700, 400, 720], text: 'When Einhar shows up, which beasts are worth catching.', alt: 'Bestiary card: Wild Brambleback, Fenumal Plagued Arachnid and Vivid Vulture priced' }
-        ]
-      },
-      { label: 'Campaign', module: 'campaign', shot: 'hl-campaign', focus: [720, 430, 800], text: 'Your zone, your level against it, the next steps and your run timer.', alt: 'Campaign card: the current zone, level and the next steps' },
-      { label: 'Run timer', module: 'run-timer', shot: 'hl-run-timer', focus: [100, 120, 900], text: 'Splits for every act and zone, your level over time and your deaths, kept for each run.', alt: 'Run timer timeline: act bars, a level chart and the time in each Act 1 zone' },
-      { label: 'Wickerman', module: 'wickerman', shot: 'hl-wickerman', focus: [330, 60, 1100], text: 'Every 3.30 Viscera with its mod, the bosses that drop it and where they are.', alt: 'Wickerman window: Viscera by slot, each with its mod and the bosses and maps it drops in' },
-      { label: 'Challenges', module: 'challenges', shot: 'hl-challenges', focus: [700, 420, 720], text: 'Your count and what is next, on one small icon.', alt: 'Challenges card under a small icon: 23 of 40 and the next three' },
-      { label: 'Lab run', module: 'lab', shot: 'hl-lab', focus: [900, 65, 1100], text: 'Today\'s layout stays one hover away while you run.', alt: 'Today\'s Normal Labyrinth layout in a card under a small icon' },
-      { label: 'Drop counter', module: 'drop-counter', shot: 'hl-drop-counter', focus: [700, 330, 760], text: 'A tally of the drops you care about. Press +1 while you play, and maps count themselves.', alt: 'Drop counter card: maps run, and Divine Orb, Exalted Orb and Annulment counts with how long since the last' },
-      { label: 'Death recap', module: 'death-recap', shot: 'hl-death-recap', focus: [720, 220, 900], text: 'Where you died, how long in, and the mods of the map if you checked it first.', alt: 'Death recap card: Cemetery, first death, time since entering and the map\'s mods' }
-    ]
-  },
-  {
-    id: 'quick-search',
-    name: 'Quick Search',
-    tag: 'Ctrl+Space, from anywhere',
-    slides: [
-      { label: 'Type anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], text: 'Press Ctrl+Space and type. Prices, tools and settings come up as you go.', alt: 'Search palette: typing divine, then filter, then headhunter, each bringing up its results, and the Headhunter tooltip on hover' },
-      { label: 'Any price', shot: 'hl-search-price', focus: [180, 130, 900], text: 'Press Ctrl+Space and type. Any item\'s price now, a day ago and a week ago, without leaving the game.', alt: 'Search palette on Mageblood: each variant\'s price now, 24 hours ago and 7 days ago, with buttons for the wiki, poedb and the trade site' },
-      { label: 'Compare', shot: 'hl-search-compare', focus: [190, 140, 900], text: 'Pin a few prices to keep them side by side while you look up the next one.', alt: 'Search palette with Divine Orb, Headhunter and Mirror of Kalandra pinned along the top' },
-      { label: 'Item on hover', shot: 'hl-search-hover', focus: [560, 200, 900], text: 'Hover a result to see the item as the game shows it, with its price.', alt: 'Search palette with the Headhunter tooltip shown over its result' },
-      { label: 'Lookups', shot: 'hl-search-lookups', focus: [1320, 180, 1000], text: 'Bench and Harvest crafts, ring anoints with their oils, bestiary recipes, bosses and campaign zones, with today\'s prices.', alt: 'Search palette for arc tower chains: the Blight ring anoint with Amber and Golden Oil priced' },
-      { label: 'Tools and settings', shot: 'hl-search-tools', focus: [190, 150, 900], text: 'It finds tools, actions and settings too. Paste an item from chat and it opens in price check.', alt: 'Search palette for "filter": the loot filter tool, a reload action with its hotkey, and the settings page' }
-    ]
-  },
-  {
-    id: 'maps',
-    name: 'Maps',
-    tag: 'Know before you run it',
-    slides: [
-      { label: 'Map scan', module: 'map-scan', shot: 'hl-map-scan', focus: [500, 0, 1152], text: 'Press Alt+S on a map. It reads the tooltip and flags the mods you said to watch.', alt: 'Map scan reading a T16 map tooltip and marking it Risky for max res down' },
-      { label: 'Essence scan', module: 'essence-scan', shot: 'hl-essence-scan', focus: [500, 0, 1152], text: 'Press Alt+E on a monolith to see whether corrupting it pays, at today\'s prices.', alt: 'Essence scan beside a monolith, saying CORRUPT with what each essence is worth' },
-      { label: 'Atlas strategies', module: 'atlas', shot: 'hl-atlas', focus: [700, 150, 900], text: 'Each strategy\'s tree, priced scarabs, map device and regex, in one place. Alt+T draws the tree on the game\'s atlas.', alt: 'Atlas strategies window: an essence strategy with its scarabs, map device, notes and what to allocate' }
-    ]
-  },
-  {
-    id: 'regex',
-    name: 'Regex',
-    tag: 'Stop typing stash searches',
-    slides: [
-      { label: 'Maker', module: 'map-mods', shot: 'hl-regex-maker', focus: [780, 60, 1010], text: 'Rate map mods as avoid, careful or want, set the rewards a map must have, and get the stash search.', alt: 'Map mods window: mods rated careful and want, the Rewards table, and the stash search it builds' },
-      { label: 'Clipboard', module: 'regex-library', shot: 'hl-regex-clipboard', focus: [400, 120, 880], text: 'Your saved strings and the classics, one click from the stash search.', alt: 'Regex library with saved stash search strings' }
-    ]
-  },
-  {
-    id: 'setup',
-    name: 'Your Setup',
-    tag: 'Only the tools you play with',
-    slides: [
-      { label: 'Pick your tools', shot: 'hl-setup', focus: [0, 0, 1000], text: 'Start from a preset, then switch each tool on or off. A tool that is off does not load, take hotkeys or poll.', alt: 'First-run setup: presets for how you play, and a switch for each tool' }
+      { label: 'Price check', module: 'apt-price-check', shot: 'hl-poe2-pc', focus: [770, 0, 900], text: 'PoE 2 items search the PoE 2 trade site, priced in exalts and divines.', alt: 'PoE 2 price check of a rare ring: its mods as filters and five listings priced in exalts' },
+      { label: 'Waystones', module: 'map-mods', shot: 'hl-poe2-waystone', focus: [800, 100, 960], text: 'Alt+M on a waystone rates its mods against your build and adds up its rewards.', alt: 'Map mods card for a tier 15 waystone: rated Risky, with its rarity, pack size and waystone bonuses and each mod' },
+      { label: 'Ctrl+Space', shot: 'hl-poe2-search', focus: [190, 220, 1000], text: 'PoE 2\'s own answers: omens by the craft they change, socketables, uncut gems and more.', alt: 'PoE 2 search palette for omens for exalted orb: each omen and what it does' },
+      { label: 'Loot filter', module: 'loot-filter', shot: 'hl-poe2-filter', focus: [400, 150, 1000], text: 'NeverSink\'s PoE 2 filter with your own rules on top, Strictness by waystone tier.', alt: 'PoE 2 loot filter editor: Strictness steps, the Currency page and the sections down the side' }
     ]
   }
 ]
+
+// The hero's rotating demo: one scene per answer, each a clip (or a still for
+// visitors who turned motion off) with the item it is about in the picture.
+export const HERO = {
+  tagline: 'The answer, right when you need it',
+  sub: 'Hard-to-find prices, odds and picks, on the item in front of you.',
+  scenes: [
+    { label: 'Price check', clip: 'clip-price-check', shot: 'clip-price-check', say: 'Every listing against yours, stat by stat.' },
+    { label: 'Alt+F', clip: 'clip-filter', shot: 'clip-filter', say: 'A drop\'s filter rule, and every unique it can be.' },
+    { label: 'Vaal it?', shot: 'hl-ans-vaal', say: 'Every corruption outcome, with its chance and price.' },
+    { label: 'Ctrl+Space', clip: 'clip-search', shot: 'clip-search', say: 'Type a beast, a unique or a mod. The answer fills in.' }
+  ]
+}

@@ -85,7 +85,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
 | Mapping | Death recap | Where you died, and the mods of maps you checked |
 | Mapping | Essence scan | Reads essence monoliths and flags MEDS |
-| Mapping | Loot filter editor | Edit the NeverSink rule for a sampled item |
+| Mapping | Loot filter editor | Your own filter priced daily; Alt+F on a drop opens its rule |
 | Mapping | Atlas strategies | Atlas tree, Threads and regex per strategy |
 | Mapping | League mechanics | Prices and picks for each league mechanic |
 | Campaign & lab | Campaign | Next steps for the act you are in |

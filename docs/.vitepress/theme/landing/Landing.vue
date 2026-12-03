@@ -7,7 +7,17 @@ import { reactive, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { withBase } from 'vitepress'
 import { MODULES } from '../../../../renderer/src/web/woke/modules.ts'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
-import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS } from './content.js'
+import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS, HERO } from './content.js'
+
+// The hero's demo: its scenes take turns every few seconds until one is
+// picked; with motion off it stays on the picked still.
+const scene = ref(0)
+let sceneTimer = null
+const ROTATE_MS = 7000
+function pickScene (i, byHand = false) {
+  scene.value = i
+  if (byHand && sceneTimer) { clearInterval(sceneTimer); sceneTimer = null }
+}
 
 const shot = (name) => withBase(`/shots/${name}.webp`)
 // Made by docs/scripts/phone-shots.mjs: the shot at 1280px wide, and the 4:5
@@ -112,6 +122,7 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeTip)
   document.addEventListener('keydown', onKey)
   motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (motion.value) sceneTimer = setInterval(() => { scene.value = (scene.value + 1) % HERO.scenes.length }, ROTATE_MS)
   watcher = new IntersectionObserver((entries) => {
     for (const e of entries) {
       // On screen: 15% of it or more. A 900px-tall window shows only 31% of
@@ -131,6 +142,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   window.removeEventListener('hashchange', openShot)
   watcher?.disconnect()
+  if (sceneTimer) clearInterval(sceneTimer)
 })
 
 // Phones show a crop: "Whole screen" opens the full shot over the page.
@@ -169,8 +181,9 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
       <img class="hero-art" :src="shot('hero-plaza')" alt="" width="1720" height="617">
       <div class="hero-text">
         <h1>Woke PoE Trade</h1>
-        <p class="lead">trade macro with extra chromosomes</p>
-        <p class="facts">An overlay for Path of Exile 1. Free, for Windows 10 and up.</p>
+        <p class="tagline">{{ HERO.tagline }}</p>
+        <p class="lead">{{ HERO.sub }}</p>
+        <p class="facts">An overlay for Path of Exile 1 and 2. Free, for Windows 10 and up.</p>
         <p class="actions">
           <a class="btn" :href="DOWNLOAD"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3V3zM4 15h2v4h12v-4h2v6H4v-6z"/></svg>Download on GitHub</a>
           <a class="btn btn-quiet" :href="REPO"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Open source on GitHub</a>
@@ -178,6 +191,23 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
         </p>
         <p class="unsigned-note">Windows SmartScreen may warn on first run: click More info &gt; Run anyway.</p>
         <p class="phone-note">On a phone? Open this page on your PC to install.</p>
+      </div>
+      <div class="hero-demo">
+        <div class="demo-chips" role="tablist" aria-label="See it answer">
+          <button v-for="(s, i) in HERO.scenes" :key="s.label" type="button" role="tab" class="demo-chip"
+            :aria-selected="i === scene" @click="pickScene(i, true)">{{ s.label }}</button>
+        </div>
+        <div class="demo-screen">
+          <template v-for="(s, i) in HERO.scenes" :key="s.label">
+            <video v-if="s.clip && motion" v-show="i === scene" class="demo-media" :poster="sized(s.shot)"
+              muted loop playsinline autoplay preload="metadata" :aria-label="s.say">
+              <source :src="clipFile(s.clip, 'webm')" type="video/webm">
+              <source :src="clipFile(s.clip, 'mp4')" type="video/mp4">
+            </video>
+            <img v-else v-show="i === scene" class="demo-media" :src="sized(s.shot)" :alt="s.say" loading="lazy">
+          </template>
+        </div>
+        <p class="demo-say">{{ HERO.scenes[scene].say }} <a :href="withBase('/demo/')">Try it in your browser ›</a></p>
       </div>
     </header>
 
@@ -355,7 +385,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .hero-text {
   z-index: 1;
   position: absolute;
-  inset: 0;
+  inset: 0 50% 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -364,8 +394,26 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
   padding: 24px;
   text-align: center;
 }
-.hero h1 { font: 92px/1 var(--caps); color: var(--title); text-shadow: 0 2px 18px #000; }
-.lead { font-size: 26px; font-style: italic; color: var(--text); text-shadow: 0 1px 8px #000; }
+.hero h1 { font: 40px/1 var(--caps); color: var(--title); text-shadow: 0 2px 18px #000; }
+.tagline { font: 58px/1.05 var(--caps); color: #fff3cf; text-shadow: 0 2px 18px #000; max-width: 640px; }
+.lead { font-size: 22px; color: var(--text); text-shadow: 0 1px 8px #000; max-width: 560px; }
+/* The demo: chips to pick a scene, the scene, one line on what it shows. */
+.hero-demo { z-index: 1; position: absolute; top: 50%; right: 3vw; width: min(46vw, 860px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+.demo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-chip { padding: 6px 14px; border: 1px solid #5a3f1c; border-radius: 3px; background: rgba(7, 6, 5, 0.75); color: var(--dim); font: 16px/1.2 var(--caps); cursor: pointer; }
+.demo-chip:hover { color: var(--text); }
+.demo-chip[aria-selected='true'] { border-color: #c28a3b; color: #fff3cf; background: rgba(60, 38, 14, 0.85); }
+.demo-screen { position: relative; aspect-ratio: 16 / 9; border: 1px solid #5a3f1c; background: #000; box-shadow: 0 8px 40px #000; overflow: hidden; }
+.demo-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.demo-say { color: var(--text); font-size: 15px; text-shadow: 0 1px 8px #000; }
+.demo-say a { color: var(--link); white-space: nowrap; }
+/* Narrow screens: the text, then the demo under it, over the same art. */
+@media (max-width: 1100px) {
+  .hero-art { position: absolute; inset: 0; height: 100%; }
+  .hero-text { position: relative; inset: auto; padding: 56px 16px 20px; }
+  .hero-demo { position: relative; top: auto; right: auto; width: auto; max-width: 860px; margin: 0 auto 36px; padding: 0 16px; transform: none; }
+  .tagline { font-size: 44px; }
+}
 .facts { color: var(--text); text-shadow: 0 1px 8px #000; margin-bottom: 8px; }
 .unsigned-note { color: var(--dim); font-size: 14px; text-shadow: 0 1px 8px #000; margin-top: 10px; }
 
@@ -521,15 +569,14 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .foot-links .ico { width: 15px; height: 15px; }
 
 @media (max-width: 860px) {
-  .hero h1 { font-size: 54px; }
-  .hero-art { height: 480px; }
+  .hero h1 { font-size: 32px; }
   .more { columns: 1; }
 }
 /* Phones held upright. Landscape phones are wide enough for the layout above. */
 @media (max-width: 600px) {
-  .hero-art { height: 430px; }
-  .hero h1 { font-size: 46px; }
-  .lead { font-size: 21px; }
+  .hero h1 { font-size: 28px; }
+  .tagline { font-size: 34px; }
+  .lead { font-size: 18px; }
   /* Plates: one row that slides sideways, like the stash's tab row, faded at the
      edge so it shows there's more. Thumb-sized. */
   .plates { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 12px 2px; }
