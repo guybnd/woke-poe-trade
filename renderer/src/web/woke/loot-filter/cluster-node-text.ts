@@ -22,7 +22,8 @@ export function clusterNodeOf (line: string, size?: string | null): string | und
   }
   const hits = byShape.get(shape(line))
   if (!hits) return undefined
-  return (hits.find(n => n.size === size) ?? hits[0]).node
+  // A known size takes only its own types (a Small jewel never has Large's Fire Damage).
+  return (size ? hits.find(n => n.size === size) : hits[0])?.node
 }
 
 // A cluster jewel base type's size, or null.
