@@ -66,16 +66,18 @@ export function pricedRooms (rooms: TempleRoom[], price: (name: string) => numbe
 export interface RoomFilter { statRef: string, disabled: boolean, hidden?: string, option?: { value: unknown } }
 
 /**
- * An open room's filter: these are ticked on the rooms strip, so the stat rows leave them out.
- * Rooms the rules fold away as low value (`hidden`, atzoatl-rules.ts) stay with the rows.
+ * An open room's filter that the rooms strip ticks (`owned`: the strip's refs, stripRoomRefs),
+ * so the stat rows leave it out. Until the strip is up (its chunk loads on its own) it owns
+ * none, so no room is ever shown nowhere; a folded low room the strip doesn't list stays a row.
  * CheckedItem.vue's rowStats repeats this test inline, to keep this module out of startup.
  */
-export function isStripRoomFilter (f: { group?: unknown, statRef?: string, hidden?: string, option?: { value: unknown } }): boolean {
-  return !f.group && !f.hidden && typeof f.statRef === 'string' && f.statRef.startsWith(ROOM) && f.option?.value === IncursionRoom.Open
+export function isStripRoomFilter (f: { group?: unknown, statRef?: string, option?: { value: unknown } }, owned: ReadonlySet<string> | null): boolean {
+  return !f.group && typeof f.statRef === 'string' && f.statRef.startsWith(ROOM) && f.option?.value === IncursionRoom.Open && !!owned?.has(f.statRef)
 }
 
 export interface StripRoom<F extends RoomFilter = RoomFilter> extends PricedRoom {
-  /** Its search filter: ticked, the price check's search asks for it. None for rooms not worth a filter. */
+  /** Its search filter: ticked, the price check's search asks for it. None for a room the
+   * search leaves out (atzoatl-rules.ts removes it: Temple Nexus, Shrine of Unmaking). */
   filter: F | null
   /** Worth listing on its own (pricedRooms' rule: Tier 3, the Apex, a dear lower room): My temple ticks these. */
   important: boolean
@@ -97,7 +99,13 @@ export function stripRooms<F extends RoomFilter> (rooms: TempleRoom[], price: (n
     .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1))
 }
 
-/** My temple's box: on when every important room is ticked, off when none is, mixed between. */
+/** The refs of the strip's rows with a tick: the stat rows leave these out (isStripRoomFilter). */
+export function stripRoomRefs (rows: Array<StripRoom>): ReadonlySet<string> {
+  return new Set(rows.flatMap(r => r.filter ? [r.ref] : []))
+}
+
+/** My temple's box: on when every important room with a tick is ticked, off when none is, mixed between.
+ * An important room the search leaves out (no filter) isn't counted: it can't be ticked. */
 export function myTempleState (rows: Array<StripRoom>): 'on' | 'off' | 'mixed' | null {
   const mine = rows.filter(r => r.important && r.filter)
   if (!mine.length) return null
@@ -105,8 +113,33 @@ export function myTempleState (rows: Array<StripRoom>): 'on' | 'off' | 'mixed' |
   return on === mine.length ? 'on' : on === 0 ? 'off' : 'mixed'
 }
 
-/** A click on My temple: all important rooms ticked unless they all were, then all cleared. */
-export function toggleMyTemple (rows: Array<StripRoom>): void {
-  const tickAll = myTempleState(rows) !== 'on'
-  for (const r of rows) if (r.important && r.filter) r.filter.disabled = !tickAll
+/** Ticks every important room. True when one was unticked (a search is due). */
+export function tickMyTemple (rows: Array<StripRoom>): boolean {
+  let changed = false
+  for (const r of rows) {
+    if (r.important && r.filter && r.filter.disabled) { r.filter.disabled = false; changed = true }
+  }
+  return changed
 }
+
+/** A click on My temple: all important rooms ticked unless they all were, then all cleared.
+ * Returns the box's new state: 'on' means My temple stays on as the set grows (prices load). */
+export function toggleMyTemple (rows: Array<StripRoom>): 'on' | 'off' | 'mixed' | null {
+  if (myTempleState(rows) !== 'on') tickMyTemple(rows)
+  else for (const r of rows) if (r.important && r.filter) r.filter.disabled = true
+  return myTempleState(rows)
+}
+
+/** One call `ms` after the last: ticking four rooms in a row costs one trade search. */
+export function debounce (fn: () => void, ms: number): { (): void, cancel: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const call = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => { timer = undefined; fn() }, ms)
+  }
+  call.cancel = () => { clearTimeout(timer); timer = undefined }
+  return call
+}
+
+/** How long the strip waits after a tick before it searches. */
+export const TICK_SEARCH_MS = 600

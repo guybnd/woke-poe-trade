@@ -122,7 +122,7 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   await expect(tick("Doryani's Institute (Tier 3)")).toBeChecked()
   await expect(tick('Apex of Atzoatl')).toBeChecked()
   await expect(tick('Breach Containment Chamber (Tier 2)')).not.toBeChecked()
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the price above is for a Chronicle with all 3.')
+  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the search asks for a Chronicle with all 3.')
   // The rooms are ticked here only: the stat rows below leave them out.
   await expect(panel.getByText(/Doryani's Institute/)).toHaveCount(1)
   const asked = () => (searches.at(-1) as { query: { stats: Array<{ filters: Array<{ id: string, disabled?: boolean }> }> } })
@@ -143,7 +143,7 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   for (const name of ['Locus of Corruption (Tier 3)', "Doryani's Institute (Tier 3)", 'Apex of Atzoatl', 'Breach Containment Chamber (Tier 2)']) await expect(tick(name)).toBeChecked()
   expect(asked()).toEqual(expect.arrayContaining(['pseudo.pseudo_temple_gem_room_3', 'pseudo.pseudo_temple_corruption_room_3']))
   expect(asked().some(id => id.includes('breach'))).toBe(true)
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the price above is for a Chronicle with all 4.')
+  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the search asks for a Chronicle with all 4.')
   await overlay.snap('chronicle my temple')
   // Again: those rooms cleared.
   before = searches.length
@@ -151,7 +151,7 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   await expect.poll(() => searches.length, SLOW).toBe(before + 1)
   await expect(mine).not.toBeChecked()
   expect(asked().some(id => id.startsWith('pseudo.pseudo_temple'))).toBe(false)
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('No room ticked: the price above is for any Chronicle at this area level.')
+  await expect(strip.locator('[data-temple-sum]')).toHaveText('No room ticked: the search asks for any Chronicle at this area level.')
 
   // Single rooms still tick on their own: Breach, then Doryani's, each a search of exactly those.
   before = searches.length
@@ -164,9 +164,20 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   await expect.poll(() => searches.length, SLOW).toBe(before + 1)
   expect(asked()).toContain('pseudo.pseudo_temple_gem_room_3')
   expect(asked().filter(id => id.startsWith('pseudo.pseudo_temple')).length).toBe(2)
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the price above is for a Chronicle with all 2.')
+  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the search asks for a Chronicle with all 2.')
   expect(await mine.evaluate(el => (el as HTMLInputElement).indeterminate)).toBe(true)
   await overlay.snap('chronicle rooms ticked')
+  // Ticks in a row are one search: Apex on, Breach off, then the search for Doryani's + the Apex.
+  before = searches.length
+  await tick('Apex of Atzoatl').check()
+  await tick('Breach Containment Chamber (Tier 2)').uncheck()
+  await expect.poll(() => searches.length, SLOW).toBe(before + 1)
+  await overlay.page.waitForTimeout(1200)
+  expect(searches.length).toBe(before + 1)
+  expect(asked().some(id => id.includes('breach'))).toBe(false)
+  expect(asked().filter(id => id.startsWith('pseudo.pseudo_temple')).length).toBe(2)
+  // The folded Breach is ticked on the strip only, never again in the stat rows.
+  await expect(panel.getByText(/Breach Containment Chamber/)).toHaveCount(1)
   expect(overlay.errors).toEqual([])
 })
 

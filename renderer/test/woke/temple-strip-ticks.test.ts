@@ -1,12 +1,12 @@
 // A Chronicle's rooms strip ticks rooms with the price check's own filters (Guy,
 // 2026-12-03: pick several rooms and price that exact temple). Real PoE 1 copy;
 // PoE 2 has no Chronicle (special-items/panel.ts never shows the strip there).
-import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
 import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { isStripRoomFilter, myTempleState, openRooms, stripRooms, toggleMyTemple } from '@/web/woke/special-items/temple'
+import { TICK_SEARCH_MS, debounce, isStripRoomFilter, myTempleState, openRooms, stripRoomRefs, stripRooms, tickMyTemple, toggleMyTemple } from '@/web/woke/special-items/temple'
 
 // vi.mock is hoisted above the imports.
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -19,8 +19,27 @@ beforeAll(loadGameData)
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
 
-function chronicle () {
-  const item = parseItem(fixture('items/chronicle-atzoatl.txt'))
+// Temple Nexus (Tier 3) is a room the search leaves out (atzoatl-rules.ts removes it);
+// Storm of Corruption (Tier 3) is one it folds away.
+const SECOND = `Item Class: Misc Map Items
+Rarity: Normal
+Chronicle of Atzoatl
+--------
+Area Level: 83
+--------
+Item Level: 83
+--------
+Open Rooms:
+Locus of Corruption (Tier 3)
+Temple Nexus (Tier 3)
+Storm of Corruption (Tier 3)
+Apex of Atzoatl
+Surveyor's Study (Tier 1)
+--------
+Take this item to Alva Valai in Highgate to access the Temple of Atzoatl.`
+
+function chronicle (text = fixture('items/chronicle-atzoatl.txt')) {
+  const item = parseItem(text)
   const presets = createPresets(item, OPTS)
   const preset = presets.presets.find(p => p.id === presets.active)!
   return { item, filters: preset.filters, stats: preset.stats.filter((f): f is StatFilter => !f.group) }
@@ -43,8 +62,8 @@ describe('Chronicle rooms strip ticks', () => {
 
   it("ticks rooms on the strip with the price check's own filters: the default ticks, every searchable open room listed", () => {
     const { item, stats } = chronicle()
-    const own = stats.filter(isStripRoomFilter)
     const rows = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
+    const own = stats.filter(f => isStripRoomFilter(f, stripRoomRefs(rows)))
     expect(rows.map(r => [r.name, r.filter ? (r.filter.disabled ? 'off' : 'on') : 'none'])).toEqual([
       ['Locus of Corruption (Tier 3)', 'on'],
       ["Doryani's Institute (Tier 3)", 'on'],
@@ -53,10 +72,13 @@ describe('Chronicle rooms strip ticks', () => {
     ])
     // Each row's filter is the price check's own object: a tick there is the search's tick.
     for (const r of rows) if (r.filter) expect(stats).toContain(r.filter)
-    // Every open room the stat rows leave out (isStripRoomFilter) has its tick on the strip.
+    // The stat rows leave out exactly the rooms with a tick on the strip: no room has two
+    // tick boxes, the folded Breach (92 c) included.
     const onStrip = new Set(rows.flatMap(r => r.filter ? [r.filter] : []))
-    expect(own.length).toBeGreaterThan(0)
-    expect(own.every(f => onStrip.has(f))).toBe(true)
+    expect(new Set(own)).toEqual(onStrip)
+    expect(own.some(f => f.hidden)).toBe(true)
+    // Until the strip is up it owns nothing: every room stays a stat row.
+    expect(stats.filter(f => isStripRoomFilter(f, null))).toEqual([])
     // A folded low room (Surveyor's Study, Tier 1) stays a folded stat row, not a strip row;
     // a folded room worth listing (Breach, 92 c) is ticked on the strip.
     expect(rows.some(r => r.name.startsWith("Surveyor's Study"))).toBe(false)
@@ -98,5 +120,53 @@ describe('Chronicle rooms strip ticks', () => {
     expect(stripRooms(openRooms(item), () => null, [], stats).filter(r => r.important).map(r => r.name)).toEqual([
       'Locus of Corruption (Tier 3)', 'Apex of Atzoatl', "Doryani's Institute (Tier 3)"
     ])
+  })
+
+  it('a room the search leaves out shows without a tick and is not counted by My temple', () => {
+    const { item, filters, stats } = chronicle(SECOND)
+    const rows = stripRooms(openRooms(item), () => null, [], stats)
+    const nexus = rows.find(r => r.name === 'Temple Nexus (Tier 3)')!
+    expect(nexus.important).toBe(true)
+    expect(nexus.filter).toBeNull()
+    // The folded Tier 3 room is listed with its tick, and leaves the stat rows.
+    const storm = rows.find(r => r.name === 'Storm of Corruption (Tier 3)')!
+    expect(storm.filter?.hidden).toBeTruthy()
+    expect(isStripRoomFilter(storm.filter!, stripRoomRefs(rows))).toBe(true)
+    expect(stripRoomRefs(rows).has(nexus.ref)).toBe(false)
+    // My temple reads on once every tickable important room is ticked, and its search asks for them.
+    expect(toggleMyTemple(rows)).toBe('on')
+    const asked = (createTradeRequest(filters, stats).query.stats ?? []).flatMap(g => g.filters.filter(f => !f.disabled).map(f => f.id))
+    expect(asked).toEqual(expect.arrayContaining(storm.filter!.tradeId))
+  })
+
+  it('My temple, on, ticks a dear room that poe.ninja prices list after the click', () => {
+    const { item, stats } = chronicle()
+    // Clicked before prices load: Tier 3 rooms and the Apex.
+    const before = stripRooms(openRooms(item), () => null, [], stats)
+    before[0].filter!.disabled = true
+    expect(toggleMyTemple(before)).toBe('on')
+    // Prices load: Breach (92 c, twice the usual) joins the set, unticked.
+    const after = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
+    expect(myTempleState(after)).toBe('mixed')
+    // The strip re-applies My temple: one change, so one search is due.
+    expect(tickMyTemple(after)).toBe(true)
+    expect(myTempleState(after)).toBe('on')
+    expect(tickMyTemple(after)).toBe(false)
+  })
+
+  describe('ticks in a row', () => {
+    afterEach(() => { vi.useRealTimers() })
+    it('are one search, TICK_SEARCH_MS after the last', () => {
+      vi.useFakeTimers()
+      const search = vi.fn()
+      const soon = debounce(search, TICK_SEARCH_MS)
+      for (let i = 0; i < 4; i++) { soon(); vi.advanceTimersByTime(200) }
+      expect(search).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(TICK_SEARCH_MS)
+      expect(search).toHaveBeenCalledTimes(1)
+      // Closed before it fires (next item): no search.
+      soon(); soon.cancel(); vi.advanceTimersByTime(TICK_SEARCH_MS * 2)
+      expect(search).toHaveBeenCalledTimes(1)
+    })
   })
 })

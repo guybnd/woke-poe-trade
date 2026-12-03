@@ -132,7 +132,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // PoE 1: an Inscribed Ultimatum's deal, and a Chronicle's rooms.
   'price-check-ultimatum-deal': { check: { name: 'Inscribed Ultimatum', text: ULTIMATUM_ITEM }, spot: 'ultimatum-deal' },
   'price-check-temple-rooms': { check: { name: 'Chronicle of Atzoatl', text: CHRONICLE_ITEM }, spot: 'temple-rooms' },
-  'price-check-temple-my-temple': { check: { name: 'Chronicle of Atzoatl', text: CHRONICLE_ITEM }, spot: 'temple-rooms' },
+  'price-check-temple-my-temple': { check: { name: 'Chronicle of Atzoatl', text: CHRONICLE_ITEM }, spot: 'temple-mine' },
   // PoE 2: every uncut gem by level, priced.
   'search-uncut-gems-poe2': { search: 'uncut gems' },
   // A Breach unique and its blessed upgrade.

@@ -5,15 +5,16 @@
        several rooms and price that exact temple): the ticked rooms are searched together. -->
   <div v-if="rooms.length" :class="$style.strip" data-woke-temple data-goto-spot="temple-rooms"
     title="Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.">
-    <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine
+    <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine data-goto-spot="temple-mine"
       title="Ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more. Untick to clear them.">
       <input type="checkbox" :class="$style.tick" :checked="myState === 'on'" :indeterminate="myState === 'mixed'" data-temple-mine-tick @change="tickMine">
       <span :class="$style.name"><b>My temple</b> <span class="w-faint">ticks Tier 3 rooms, the Apex and dear rooms ({{ importantCount }})</span></span>
     </label>
     <div v-for="r in rooms" :key="r.ref" :class="[$style.room, r.filter && r.filter.disabled && $style.off]" :data-temple-room="r.name">
       <input v-if="r.filter" type="checkbox" :class="$style.tick" :checked="!r.filter.disabled" data-temple-tick
-        :aria-label="`Search for a Chronicle with ${r.name}`" @change="tick(r.filter)">
-      <span v-else :class="$style.tick" />
+        :aria-label="`Search for a Chronicle with ${r.name}`" @change="tick(r)">
+      <span v-else :class="[$style.tick, $style.none]" data-temple-no-tick
+        title="Left out of the price check's search: it hardly changes a Chronicle's price. Search opens a search for it alone.">–</span>
       <span v-item-tip="{ name: r.name, type: 'IncursionTemple', variant: 'Temple' }" :class="$style.name">{{ shortName(r.name) }}</span>
       <WPrice v-if="loaded" :chaos="r.chaos" :divine="divine" none="No poe.ninja price for this room" />
       <span v-else class="w-faint" title="Loading poe.ninja prices" data-temple-loading>…</span>
@@ -26,7 +27,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import type { ShallowRef } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { IncursionRoom } from '@/parser/ParsedItem'
 import { ModifierType } from '@/parser/modifiers'
@@ -41,8 +43,8 @@ import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade
 import { TEMPLE_ROOMS } from '../loot-filter/league-classes'
 import WPrice from '../ui/WPrice.vue'
 import { vItemTip } from '../ui/tooltip/item-tip'
-import { myTempleState, openRooms, stripRooms, toggleMyTemple } from './temple'
-import type { TempleRoom } from './temple'
+import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, stripRoomRefs, stripRooms, tickMyTemple, toggleMyTemple } from './temple'
+import type { StripRoom, TempleRoom } from './temple'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[] }>()
 const emit = defineEmits<{ (e: 'search'): void }>()
@@ -64,24 +66,42 @@ const rooms = computed(() => {
   return stripRooms(openRooms(props.item), roomPrice, all, roomFilters.value)
 })
 
+// The rooms ticked here leave the stat rows (CheckedItem.vue's rowStats), only while the strip is up.
+const owns = inject<ShallowRef<ReadonlySet<string> | null> | null>('temple-strip-owns', null)
+watchEffect(() => { if (owns) owns.value = stripRoomRefs(rooms.value) })
+
 // A tick is the price check's own filter: its search then asks for every ticked room.
+// Ticks in a row are one search (TICK_SEARCH_MS after the last).
+const searchSoon = debounce(() => emit('search'), TICK_SEARCH_MS)
+onBeforeUnmount(() => {
+  searchSoon.cancel()
+  if (owns) owns.value = null
+})
 const tickable = computed(() => rooms.value.some(r => r.filter))
 const ticked = computed(() => rooms.value.filter(r => r.filter && !r.filter.disabled).length)
 const summary = computed(() => ticked.value === 0
-  ? 'No room ticked: the price above is for any Chronicle at this area level.'
+  ? 'No room ticked: the search asks for any Chronicle at this area level.'
   : ticked.value === 1
-    ? 'Ticked: the price above is for a Chronicle with this room.'
-    : `Ticked rooms are searched together: the price above is for a Chronicle with all ${ticked.value}.`)
+    ? 'Ticked: the search asks for a Chronicle with this room.'
+    : `Ticked rooms are searched together: the search asks for a Chronicle with all ${ticked.value}.`)
 const myState = computed(() => myTempleState(rooms.value))
 const importantCount = computed(() => rooms.value.filter(r => r.important && r.filter).length)
+// On, My temple keeps every important room ticked as the set grows (poe.ninja's prices
+// load and list a dear lower room); a room unticked by hand turns it off.
+const mineOn = ref(false)
 function tickMine () {
-  toggleMyTemple(rooms.value)
-  emit('search')
+  mineOn.value = toggleMyTemple(rooms.value) === 'on'
+  searchSoon()
 }
-function tick (f: StatFilter) {
+function tick (r: StripRoom) {
+  const f = r.filter!
   f.disabled = !f.disabled
-  emit('search')
+  if (r.important && f.disabled) mineOn.value = false
+  searchSoon()
 }
+watch(() => rooms.value.filter(r => r.important && r.filter).map(r => r.ref).join('|'), () => {
+  if (mineOn.value && tickMyTemple(rooms.value)) searchSoon()
+})
 
 // This Chronicle's search (league, online, area level) by this one room.
 function roomLink (r: TempleRoom): string {
@@ -124,6 +144,7 @@ function openTrade (r: TempleRoom) {
 .mine { cursor: pointer; }
 .mine + .room { border-top-color: var(--w-line-strong); }
 .mine b { font-weight: 600; }
+.none { text-align: center; color: var(--w-dim); cursor: help; }
 .tick { flex: none; width: 13px; height: 13px; margin: 0; accent-color: var(--w-gold); cursor: pointer; }
 .off .name { color: var(--w-dim); }
 .sum { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--w-line-strong); color: var(--w-dim); }

@@ -300,11 +300,14 @@ export default defineComponent({
     const stripProps = shallowRef<ReadonlySet<string> | null>(null)
     provide('map-strip-owns', stripProps)
     const special = computed(() => specialPanel(props.item.info.refName, isPoe2Data()))
+    // The room refs a Chronicle's rooms strip ticks, set by the strip while it's up (TempleStrip.vue).
+    const templeOwns = shallowRef<ReadonlySet<string> | null>(null)
+    provide('temple-strip-owns', templeOwns)
     const rowStats = computed(() => {
       // Only while the strip is up: with Map mods off, the map's mods stay rows.
       // A Valdo map's Void filter is on the Valdo strip, which is always up.
-      // A Chronicle's open rooms are ticked on its rooms strip (special-items/TempleStrip.vue).
-      const onStrip = (s: FilterOrGroup) => !s.group && ((special.value === 'temple' && !s.hidden && s.statRef.startsWith('Has Room: ') && s.option?.value === IncursionRoom.Open) || !!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
+      // A Chronicle's rooms the rooms strip ticks leave the rows, once it's up (special-items/TempleStrip.vue).
+      const onStrip = (s: FilterOrGroup) => !s.group && ((templeOwns.value != null && s.statRef.startsWith('Has Room: ') && s.option?.value === IncursionRoom.Open && templeOwns.value.has(s.statRef)) || !!s.valdoVoid || !!s.mapKind || !!s.mapExtra || (stripProps.value != null && (!!s.mapMod || !!s.mapLine || stripProps.value.has(s.tradeId[0]))))
       return itemStats.value.some(onStrip) ? itemStats.value.filter(s => !onStrip(s)) : itemStats.value
     })
     const doSearch = ref(false)
