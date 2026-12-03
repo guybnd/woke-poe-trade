@@ -15,7 +15,7 @@
 import { coinSrc } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import WThin from './WThin.vue'
-import { bulkPerDivine, formatAmount, NO_PRICE, worthADivine } from './format'
+import { bulkPerDivine, formatAmount, groupAmount, NO_PRICE, worthADivine } from './format'
 import { exaltChaos } from './small-unit'
 
 // Shows a chaos value, switching to divines when it is worth at least one.
@@ -51,7 +51,8 @@ const useDivine = computed(() => {
 })
 const text = computed(() => {
   if (amount.value == null) return ''
-  return formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value)
+  // "90,000", like every other big number in the app.
+  return groupAmount(formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value))
 })
 const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(amount.value, divineAmount.value) : null)
 const bulkText = computed(() => bulkN.value?.toLocaleString('en-US') ?? '')

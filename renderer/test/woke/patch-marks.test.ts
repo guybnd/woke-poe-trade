@@ -48,6 +48,17 @@ describe('Client.txt version lines', () => {
     expect(clientVersion('2027/06/01 10:00:00 1 a [INFO Client 1] [HTTP2] User agent: PoE release/tags/4.0.0 Windows x64', 'poe1')).toBe('4.0.0')
   })
 
+  it("never takes the other game's version: a PoE 1 3.x line read for PoE 2 is no PoE 2 patch (Guy, Dec 3)", () => {
+    const poe1Line = '2026/11/30 10:00:00 1 a [INFO Client 1] [HTTP2] User agent: PoE release/tags/3.30.9 Windows x64'
+    expect(clientVersion(poe1Line, 'poe2')).toBeNull()
+    expect(clientVersion(poe1Line, 'poe1')).toBe('3.30.9')
+    noteVersionLine(poe1Line, at('2026-11-30T00:00:00Z'), 'poe2')
+    expect(readSeen('poe2')).toEqual([])
+    // Saved before this rule: a PoE 1 version under PoE 2 is dropped on read.
+    localStorage.setItem('woke.seenVersions', JSON.stringify({ poe2: [{ v: '3.30.9', at: 1 }, { v: '0.5.9', at: 2 }] }))
+    expect(readSeen('poe2').map(s => s.v)).toEqual(['0.5.9'])
+  })
+
   it('ignores every other line', () => {
     for (const l of lines('mapping-session.txt')) expect(clientVersion(l, 'poe1')).toBeNull()
   })

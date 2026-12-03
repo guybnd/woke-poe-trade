@@ -337,7 +337,7 @@ export default defineComponent({
       }
     }
 
-    const { t } = useI18n()
+    const { t, te } = useI18n()
 
     // woke: PoE mode's "Fractured only": the row searches the fractured copy of its mod.
     // The chip sits on a fractured mod's row, and on any row the menu switched.
@@ -467,7 +467,9 @@ export default defineComponent({
           }
           return props.filter.text
         } else {
-          return t(props.filter.tradeId[0], ['#', '#'])
+          // woke: PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app
+          // string: their own text, never the raw key (ITEM.RUNE_SOCKETS).
+          return te(props.filter.tradeId[0]) ? t(props.filter.tradeId[0], ['#', '#']) : props.filter.text
         }
       }),
       roll: computed(() => props.filter.roll),

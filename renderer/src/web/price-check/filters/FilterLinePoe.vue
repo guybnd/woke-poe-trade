@@ -46,7 +46,7 @@ import { useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
 const props = defineProps<{ filter: StatFilter, item?: ParsedItem }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const actions = useStatActions()
 const modTip = useModTipHover(() => props)
 
@@ -69,7 +69,8 @@ const modName = computed(() => {
   if (!info?.name) return ''
   return hybrid.value?.first ? `${info.name} · hybrid` : info.name
 })
-const text = computed(() => INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0])
+// PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app string: their own text.
+const text = computed(() => INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0]) && te(props.filter.tradeId[0])
   ? t(props.filter.tradeId[0], ['#', '#'])
   : props.filter.text)
 
