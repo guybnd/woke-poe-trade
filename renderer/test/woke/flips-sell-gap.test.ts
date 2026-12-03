@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  busiest, divineHistory, divineNow, gapText, gapTitle, primaryPerDivine, readPairs, sellForText, sellGap, sortGaps
+  busiest, divineHistory, divineNow, gapText, gapTitle, isWild, primaryPerDivine, readPairs, sellForText, sellGap, sortGaps
 } from '@/web/woke/scarab-flip/sell-for'
 import type { Details, Overview, SellGap } from '@/web/woke/scarab-flip/sell-for'
 
@@ -51,15 +51,39 @@ describe('PoE 1: divines or chaos', () => {
     expect(gapTitle(g)).toContain('Both ways pay about the same.')
   })
 
-  it('Regal Orb: its divine pair pays about twice its chaos pair', () => {
+  it('Regal Orb: +116% by the averages, but too cheap and too big a gap to trust: "check in game", listed last', () => {
     const g = sellGap('Regal Orb', readPairs(fixture('poe1-covens-regal-orb')), 'chaos', divine, per)!
-    // 0.0033 div (0.52c) a regal against 0.24c.
+    // 0.0033 div (0.52c) a regal against 0.24c: arithmetically +116%.
     expect(g.divineValue).toBeCloseTo(0.518, 2)
     expect(g.smallRate).toBeCloseTo(0.2397, 3)
-    expect(gapText(g)).toBe('+116%')
-    // 22 div a day through its thinner pair: not thin.
-    expect(g.volume).toBeCloseTo(22.5, 0)
+    expect(g.gap).toBeCloseTo(1.16, 2)
+    // Over 100 regals to a divine, and over 30%: no orange number.
+    expect(g.cheap).toBe(true)
+    expect(isWild(g)).toBe(true)
+    expect(gapText(g)).toBe('check in game')
+    expect(gapTitle(g)).toContain('pays 116% more by these averages. A gap this big is rarely there for a seller')
+    expect(gapTitle(g)).toContain('Over 100 to a divine')
+    // 22 div a day through its thinner pair: not thin, but still last.
     expect(g.thin).toBe(false)
+    const fusing = sellGap('Orb of Fusing', readPairs(fixture('poe1-covens-orb-of-fusing')), 'chaos', divine, per)!
+    expect(fusing.cheap).toBe(true)
+    const exalted = sellGap('Exalted Orb', readPairs(fixture('poe1-covens-exalted-orb')), 'chaos', divine, per)!
+    expect(exalted.cheap).toBe(true)
+    expect(sortGaps([g, fusing, exalted], { key: 'gap', dir: 'desc' }).map(r => r.name)).toEqual(['Regal Orb', 'Orb of Fusing', 'Exalted Orb'])
+  })
+
+  it("a league's first 3 days leave the average", () => {
+    // Covens as if it began on 25 Nov: 25-27 Nov are left out, 28 Nov to 3 Dec (6 days) stay.
+    const leagueStart = Date.parse('2026-11-25T00:00:00Z')
+    const g = sellGap('Orb of Fusing', readPairs(fixture('poe1-covens-orb-of-fusing')), 'chaos', divine, per, { leagueStart })!
+    expect(g.days).toBe(6)
+    // The fixture's 9 days run 25 Nov to 3 Dec: 25, 26 and 27 Nov dropped.
+    expect(g.startDropped).toBe(3)
+    expect(gapTitle(g)).toContain("The league's first 3 days are left out (3 days)")
+    // Only its first 3 days in: today's rates.
+    const fresh = sellGap('Orb of Fusing', readPairs(fixture('poe1-covens-orb-of-fusing')), 'chaos', divine, per, { leagueStart: Date.parse('2026-12-02T00:00:00Z') })!
+    expect(fresh.days).toBe(0)
+    expect(gapText(fresh)).toBe('+6%')
   })
 
   it('with no history, today\'s rates: Fusing +6% for divines', () => {
@@ -82,8 +106,9 @@ describe('PoE 1: divines or chaos', () => {
     const g = sellGap('Orb of Fusing', readPairs(fixture('poe1-covens-orb-of-fusing')), 'chaos', divine, per)!
     const t = gapTitle(g)
     expect(t).toContain('Orb of Fusing, 7-day average:')
-    expect(t).toMatch(/Sold for divines: 0\.000\d+ div each, worth 0\.139c at \d+c a divine/)
-    expect(t).toContain('Sold for chaos: 0.135c each')
+    // Averages of rate × that day's price, said as averages.
+    expect(t).toMatch(/Sold for divines: 0\.000\d+ div each on average, worth 0\.139c on average \(each day's rate at that day's divine price; the divine averaged \d+c\)/)
+    expect(t).toContain('Sold for chaos: 0.135c each on average')
     expect(t).toContain('Selling for divines pays 3% more.')
   })
 
@@ -103,16 +128,19 @@ describe('PoE 2: divines or exalts', () => {
     expect(per).toBe(1)
   })
 
-  it('Orb of Annulment: selling for exalts pays 35% more', () => {
+  it('Orb of Annulment: selling for exalts pays 35% more, over 30%: check in game', () => {
     const g = sellGap('Orb of Annulment', readPairs(fixture('poe2-fotv-orb-of-annulment')), 'exalted', divine, per)!
     expect(g.days).toBe(7)
     expect(g.divineValue).toBeCloseTo(15.41, 1)
     expect(g.smallRate).toBeCloseTo(20.8, 1)
     expect(g.sellFor).toBe('exalted')
     expect(sellForText(g)).toBe('exalts')
-    expect(gapText(g)).toBe('+35%')
+    expect(gapText(g)).toBe('check in game')
+    expect(g.gap).toBeCloseTo(0.35, 2)
+    // 0.096 div each: not cheap.
+    expect(g.cheap).toBe(false)
     expect(g.thin).toBe(false)
-    expect(gapTitle(g)).toContain('Sold for exalts: 20.8ex each')
+    expect(gapTitle(g)).toContain('Sold for exalts: 20.8ex each on average')
   })
 
   it('a player showing chaos compares divines with chaos, and a thin chaos pair is flagged', () => {
@@ -142,12 +170,12 @@ describe('lists and order', () => {
     expect(busiest(o, 'chaos').map(c => c.name)).toEqual(['Orb of Annulment', 'Exalted Orb'])
   })
 
-  it('sorts by gap or name, thin rows last', () => {
-    const row = (name: string, gap: number, thin = false) => ({ name, gap, thin }) as SellGap
-    const rows = [row('B', 0.02), row('A', 0.1), row('C', 0.5, true)]
-    expect(sortGaps(rows, { key: 'gap', dir: 'desc' }).map(r => r.name)).toEqual(['A', 'B', 'C'])
-    expect(sortGaps(rows, { key: 'gap', dir: 'asc' }).map(r => r.name)).toEqual(['B', 'A', 'C'])
-    expect(sortGaps(rows, { key: 'item', dir: 'asc' }).map(r => r.name)).toEqual(['A', 'B', 'C'])
+  it('sorts by gap or name, thin and cheap rows last', () => {
+    const row = (name: string, gap: number, thin = false, cheap = false) => ({ name, gap, thin, cheap }) as SellGap
+    const rows = [row('B', 0.02), row('A', 0.1), row('C', 0.5, true), row('D', 0.9, false, true)]
+    expect(sortGaps(rows, { key: 'gap', dir: 'desc' }).map(r => r.name)).toEqual(['A', 'B', 'D', 'C'])
+    expect(sortGaps(rows, { key: 'gap', dir: 'asc' }).map(r => r.name)).toEqual(['B', 'A', 'C', 'D'])
+    expect(sortGaps(rows, { key: 'item', dir: 'asc' }).map(r => r.name)).toEqual(['A', 'B', 'C', 'D'])
   })
 
   it('a gap under 1% reads as either', () => {

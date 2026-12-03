@@ -64,17 +64,20 @@ test('Flips Sell for (PoE 1): divines or chaos per currency, sorted by gap', asy
 
   const rows = panel.locator('[data-sell-row]')
   await expect(rows).toHaveCount(3, { timeout: 20_000 })
-  // Biggest gap first: Regal +116% for divines, Fusing +3%, Exalted even.
+  // Biggest gap first. All three are over 100 to a divine, so dimmed; Regal's
+  // +116% is past 30%: "check in game", not an orange number.
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Regal Orb', 'Orb of Fusing', 'Exalted Orb'])
   await expect(rows.locator('[data-sell-for-cell]')).toHaveText(['divines', 'divines', 'either'])
-  await expect(rows.locator('[data-sell-gap]')).toHaveText(['+116%', '+3%', '<1%'])
+  await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+3%', '<1%'])
+  await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(3)
+  await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /pays 116% more by these averages\. A gap this big is rarely there for a seller/)
   const fusingGap = rows.nth(1).locator('[data-sell-gap]')
-  await expect(fusingGap).toHaveAttribute('title', /Orb of Fusing, 7-day average:\nSold for divines: .* div each, worth 0\.139c at \d+c a divine.*\nSold for chaos: 0\.135c each\nSelling for divines pays 3% more\./)
+  await expect(fusingGap).toHaveAttribute('title', /Orb of Fusing, 7-day average:\nSold for divines: .* div each on average, worth 0\.139c on average \(each day's rate at that day's divine price; the divine averaged \d+c\)\nSold for chaos: 0\.135c each on average\nSelling for divines pays 3% more\./)
   await overlay.snap('flips-sell-for')
 
   // Gap again: smallest first.
   await panel.getByRole('button', { name: /Gap, sorted descending/ }).click()
-  await expect(rows.locator('[data-sell-gap]')).toHaveText(['<1%', '+3%', '+116%'])
+  await expect(rows.locator('[data-sell-gap]')).toHaveText(['<1%', '+3%', 'check in game'])
   await panel.getByRole('button', { name: 'Sort by Item' }).click()
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Exalted Orb', 'Orb of Fusing', 'Regal Orb'])
 
@@ -95,8 +98,32 @@ test('Flips Sell for (PoE 2): divines or exalts, the only tab there', async ({ o
   await expect(rows).toHaveCount(2, { timeout: 20_000 })
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Orb of Annulment', 'Orb of Alchemy'])
   await expect(rows.locator('[data-sell-for-cell]')).toHaveText(['exalts', 'exalts'])
-  await expect(rows.locator('[data-sell-gap]')).toHaveText(['+35%', '+4%'])
-  await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /Sold for exalts: 20\.8ex each/)
+  // Annulment's +35% is past 30%; Alchemy (over 100 to a divine) is dimmed and last.
+  await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+4%'])
+  await expect(rows.nth(1)).toHaveAttribute('data-unsure', 'true')
+  await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /Sold for exalts: 20\.8ex each on average/)
   await expect(panel.getByText(/sell it for divines, or for exalts\?/)).toBeVisible()
   await overlay.snap('flips-sell-for-poe2')
+
+  // Settings > Market & flips: no PoE 1 controls, just what Flips is here.
+  await overlay.widget('menu').locator('.fa-cog').click()
+  const settings = overlay.widget('settings')
+  await settings.getByText('Market & flips', { exact: true }).first().click()
+  await expect(settings.locator('[data-flips-poe2-note]')).toBeVisible()
+  await expect(settings.locator('[data-setting="Sell discount"]')).toHaveCount(0)
+  await expect(settings.locator('[data-flip-weights]')).toHaveCount(0)
 })
+
+// Flips stays mounted while hidden: its Sell for tab mustn't read poe.ninja
+// then (in PoE 2 it's always the open tab).
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`Flips Sell for (${game}): hidden, it asks poe.ninja for nothing`, async ({ overlay }) => {
+    await routeExchange(overlay.page, game)
+    const asked: string[] = []
+    overlay.page.on('request', r => { if (r.url().includes(`poe.ninja/${game}/api/economy/exchange/current/details`)) asked.push(r.url()) })
+    await overlay.boot({ game, widgets: [{ ...FLIPS, wmWants: 'hide', family: 'sell-for' }] })
+    await expect(overlay.widget('woke-scarab-flip')).toBeHidden()
+    await overlay.page.waitForTimeout(4000)
+    expect(asked).toEqual([])
+  })
+}

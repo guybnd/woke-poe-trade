@@ -7,7 +7,7 @@
           <span class="w-num">Best supply: <span v-item-tip="{ name: best.item, type: best.family.ninjaType }">{{ shortName(best.name) }}</span></span>
           <span class="w-dim w-num">{{ best.family.label }}, {{ best.method.label.toLowerCase() }}, +{{ fmt(best.profitEach) }} each<template v-if="best.profitPerDay != null">, up to {{ fmt(best.profitPerDay) }} a day</template></span>
         </div>
-        <div v-else-if="poe2" class="w-dim" style="padding: 2px var(--w-pad) 6px;">Sell for: divines or exalts, per currency</div>
+        <div v-else-if="poe2" class="w-dim" style="padding: 2px var(--w-pad) 6px;">Sell for: divines or {{ unitWord(sellSmall) }}, per currency</div>
         <div v-else class="w-dim" style="padding: 2px var(--w-pad) 6px;">Nothing worth flipping right now</div>
         <div v-if="clickHint" class="w-dim" style="padding: 0 var(--w-pad) 6px;">Click to outline flips in the open stash tab</div>
       </template>
@@ -29,6 +29,7 @@
       </template>
 
       <SellForList v-if="tab === SELL_FOR" :game="game" :league="league" :small="sellSmall" :sort="config.sellSort"
+        :active="onScreen" :league-start="leagues.startedAt.value"
         @update:sort="config.sellSort = $event" @menu="rowMenu" />
       <template v-else>
       <div v-if="flip?.kind === 'pool' || flip?.kind === 'upgrade'" :class="$style.verdict" class="w-num w-verdict">
@@ -238,7 +239,9 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { activeGame } from '../game'
 import { exaltChaos, exaltRateRaw } from '../ui/small-unit'
 import SellForList from './SellForList.vue'
+import { unitWord } from './sell-for'
 import type { SmallId } from './sell-for'
+import { useWidgetVisible } from '../shared/visible-clock'
 import type { TattooTribe } from './tattoos'
 
 const props = defineProps<{
@@ -346,6 +349,9 @@ const tabOptions = computed(() => [...families.value.map(f => ({ value: f.id, la
 // Divines against the small unit: chaos in PoE 1; exalts in PoE 2 unless the
 // player shows prices in chaos (Settings > Price check).
 const sellSmall = computed<SmallId>(() => poe2 && !(exaltRateRaw.value && !exaltChaos.value) ? 'exalted' : 'chaos')
+// Shown and not minimized: Sell for asks poe.ninja only then.
+const shown = useWidgetVisible(() => props.config)
+const onScreen = computed(() => shown.value && !(props.config as { wokeMinimized?: unknown }).wokeMinimized)
 const SELL_FOR_SOURCE = 'Rates: poe.ninja, from the in-game Currency Exchange.'
 
 const method = computed(() => {

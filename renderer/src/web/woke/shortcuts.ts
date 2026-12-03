@@ -156,6 +156,8 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     return [{ shortcut: counter.hotkey, action: { type: 'copy-item', target: DROP_COUNTER_TARGET } }]
   }
   if (widget.wmType === SCARAB_FLIP_TYPE) {
+    // Stash outlines read PoE 1's stash tabs: in PoE 2 the key stays free.
+    if (isPoe2Data()) return []
     const key = (widget as ScarabFlipWidget).stashHotkey
     return key ? [{ shortcut: key, keepModKeys: true, action: { type: 'trigger-event', target: stashHotkeyTarget(widget.wmId) } }] : []
   }
