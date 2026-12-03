@@ -1,1 +1,0 @@
-- Price check: the price range bar under the verdict now draws a tick for each listing it used, instant buyouts in blue and whisper listings in grey, with a count of each beside it (PoE 1 and PoE 2). Instant buyouts were already never counted as stale or price-fixer bait; now you can see them.

@@ -1,1 +1,0 @@
-- PoE 2's item and stat data now builds from the game's own files instead of a community export, so a new PoE 2 patch can be read the day it lands.

@@ -1,1 +1,0 @@
-- Price check: captured beasts no longer list their mods as "Stats ignored" or offer Add a mod (the trade site can't search beast mods at all), and a beast's chance not to be consumed at the Blood Altar now shows on its Blood Altar panel and as a green "N% keep" tag on the trade listings that have it.

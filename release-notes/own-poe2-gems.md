@@ -1,1 +1,0 @@
-- PoE 2 gem numbers by level, quality lines and recommended supports now build from the game's own files, and show each skill's Spirit reservation and cooldown.

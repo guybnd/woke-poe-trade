@@ -1,1 +1,0 @@
-- PoE 2 Ctrl+Space gem and currency text now builds from the game's own files: 55 more gems and 61 more currency items, omens and uncut gems get a card, and gem tags and rune text follow the current patch.

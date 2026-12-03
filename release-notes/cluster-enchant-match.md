@@ -1,1 +1,0 @@
-- Loot filter: a cluster jewel with a money enchant (a Large Lightning Damage, for example) now shows on its own priced row in the Alt+F card and Preview instead of the plain passives-and-item-level row.

@@ -1,1 +1,0 @@
-- Tables: the same keys in Market prices and Net worth's Holdings, Sales and Listed tables: `/` jumps to the filter box (Listed shows one), ↑ ↓ pick a row and Enter does what a click on it does (Market: its menu; Net worth: your own price), Shift + ← → steps the time window. A dim line under each table shows the keys.

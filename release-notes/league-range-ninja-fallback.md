@@ -1,1 +1,0 @@
-- Price check: the League price chart works without the Market module: when nothing is saved for the item, it draws poe.ninja's own daily prices for this league (PoE 1 items, and PoE 2 currency, runes, gems and other exchange items). The chart's price labels on the left no longer get their first digit cut off.

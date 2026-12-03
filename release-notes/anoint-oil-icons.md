@@ -1,1 +1,0 @@
-- Ctrl+Space: anoint results show each oil's game icon (PoE 2: each Distilled Emotion's) before its name, with the item tooltip and price on hover.

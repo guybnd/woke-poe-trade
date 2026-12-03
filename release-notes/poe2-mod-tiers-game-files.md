@@ -1,1 +1,0 @@
-- PoE 2 mod tiers now come from the game's own files (wording, levels, where each mod rolls, essences); only spawn weights still come from poe2db. Mana flasks no longer list the minion life recovery mod, and the Trarthan Cannon and the str/dex Runemastered Venerable Defender buckler get their own mod lists.
