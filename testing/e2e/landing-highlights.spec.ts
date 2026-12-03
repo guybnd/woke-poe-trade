@@ -15,6 +15,8 @@ import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText } from './harn
 import { Clip, around } from './clip'
 import type { Rect } from './clip'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
+import { openEditor } from './loot-filter-kit'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, lastLeave, localIcons } from './profit-showcase'
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/public/shots')
@@ -49,6 +51,11 @@ async function saveAround (overlay: Overlay, name: string, around: Locator[], mi
   await page.waitForTimeout(500)
   await page.evaluate(() => {
     for (const img of document.images) if (img.complete && !img.naturalWidth) img.style.visibility = 'hidden'
+    // The test app's league, named as the prices it shows (Allflame's).
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
+    }
   })
   const boxes = (await Promise.all(around.map(l => l.first().boundingBox()))).filter(b => b != null)
   if (!boxes.length) throw new Error(`Nothing to crop around for ${name}`)
@@ -223,7 +230,7 @@ async function allflameLabel (palette: Locator) {
   await palette.evaluate(root => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replace('Testleague', 'Allflame')
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
     }
   })
 }
@@ -1345,6 +1352,282 @@ test('profit: every map timed, with stash reads between', async ({ overlay, fake
   } finally { fakeApp.site.reply = null }
 })
 
+// ---- Showcase (website refresh, WOKEPOET-924) ----
+// Every shot shows the item it is about (Guy, 2026-12-03): the price check's
+// own heading names it, or its label sits on the ground beside the card.
+
+const ownFilter = (folder: string) => ({ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } })
+const STUDDED = 'Item Class: Belts\nRarity: Unique\nStudded Belt\n--------\nItem Level: 83\n--------\nUnidentified\n'
+
+// The card's own label for the item, drawn on the ground where the backdrop's
+// label was, as the filter would show it there.
+// A 20/20 Haste: the Vaal it? card. Inline, as the fixtures/items folder feeds
+// golden tests that list every item in it.
+const HASTE = `Item Class: Skill Gems
+Rarity: Gem
+Haste
+--------
+Aura, Buff, AoE, Vaal
+Level: 20 (Max)
+Reservation: 50% Mana
+Cooldown Time: 1.20 sec
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Dex: 111
+--------
+Casts an aura that increases the movement speed, attack speed and cast speed of you and your allies.
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
+
+async function labelOnGround (overlay: Overlay, at: Rect) {
+  await overlay.page.evaluate(({ x, y, width, height }) => {
+    const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
+    if (!src) throw new Error('no card label')
+    const copy = src.cloneNode(true) as HTMLElement
+    const holder = document.createElement('div')
+    holder.dataset.groundLabel = ''
+    Object.assign(holder.style, { position: 'fixed', left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, display: 'grid', placeItems: 'center', background: '#000', pointerEvents: 'none', zIndex: '0' })
+    copy.style.transform = `scale(${height / Math.max(1, src.getBoundingClientRect().height) * 0.8})`
+    holder.append(copy)
+    document.body.prepend(holder)
+  }, at)
+}
+
+test('filter: Alt+F on an unidentified unique, every unique it can be', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    await liveNinja(overlay.page)
+    await overlay.boot({ widgets: [ownFilter(folder)] })
+    await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
+    await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+    await overlay.copyItem(STUDDED, 'Alt + F')
+    const card = overlay.page.locator('[data-currency-card="Studded Belt"]')
+    await expect(card).toBeVisible({ timeout: 15_000 })
+    await expect(card).toContainText('Ryslatha')
+    await labelOnGround(overlay, { x: 150, y: 448, width: 385, height: 88 })
+    await overlay.page.mouse.move(340, 492)
+    await saveAround(overlay, 'hl-filter-altf', [overlay.page.locator('[data-w-panel]').filter({ has: card }), overlay.page.locator('body > div').first()], 1240)
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+async function ownEditor (overlay: Overlay, fakeApp: FakeApp, folder: string) {
+  await liveNinja(overlay.page)
+  await overlay.boot({ widgets: [ownFilter(folder)] })
+  await backdrop(overlay, 'frames/hideout.jpg')
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await expect(page.locator('[data-loot-strictness]')).toBeVisible({ timeout: 15_000 })
+  return page.locator('[data-w-panel]').filter({ has: page.locator('[data-loot-strictness]') }).first()
+}
+
+test('filter: the Loot tab, one Strictness for every drop', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    const win = await ownEditor(overlay, fakeApp, folder)
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-filter-loot', [win], 1280)
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('filter: currency by today\'s price', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    const win = await ownEditor(overlay, fakeApp, folder)
+    await overlay.page.locator('[data-loot-class="currency"]').click()
+    await expect(win.getByText('Orbs', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-filter-currency', [win], 1280)
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('filter: the Gear page, bases ranked by slot', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    const win = await ownEditor(overlay, fakeApp, folder)
+    await overlay.page.getByRole('tab', { name: /^Gear/ }).click()
+    await overlay.page.waitForTimeout(1500)
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-filter-gear', [win], 1280)
+  } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('price check: poe.ninja\'s price first, on a card', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/currency-divine.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('instant-ninja-price')).toBeVisible({ timeout: 15_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-pc-instant', [card], 1120)
+})
+
+test('price check: point at a listing\'s time to see who sells it', async ({ overlay }) => {
+  await richListings(overlay.page, n => n % 3 === 1 ? 'StashFlipper' : `seller${n}`)
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/rare-body-armour-es.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(panel.locator('tbody')).toContainText('1268', { timeout: 15_000 })
+  await panel.locator('[data-seller-hover]').nth(1).hover()
+  await expect(panel.locator('.w-pc-seller-over').first()).toBeVisible()
+  await saveAround(overlay, 'hl-pc-seller', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')], 1240)
+})
+
+test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem(HASTE)
+  const panel = overlay.widget('price-check')
+  const chip = panel.locator('[data-vaal-chip]')
+  await expect(chip).toBeVisible({ timeout: 15_000 })
+  await chip.hover()
+  const vaal = overlay.page.locator('[data-vaal-card]')
+  await expect(vaal).toBeVisible()
+  await saveAround(overlay, 'hl-ans-vaal', [panel.getByText('Haste', { exact: true }).first(), vaal], 1000)
+})
+
+test('answers: a div card stack against what it turns into', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/card-the-doctor.txt')
+  const side = overlay.page.locator('.w-pc-side')
+  await expect(side).toBeVisible({ timeout: 20_000 })
+  await expect(side).toContainText('The Doctor')
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-ans-divstack', [overlay.page.getByTestId('instant-ninja-card'), side], 1120)
+})
+
+test('answers: a captured beast\'s Blood Altar recipes', async ({ overlay }) => {
+  await liveNinja(overlay.page)
+  await overlay.boot()
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/beast-craicic-vassal.txt')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(card.getByTestId('beast-altar')).toContainText('2 recipes', { timeout: 15_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-ans-beast', [card], 1120)
+})
+
+test('answers: today\'s price against the same day last league', async ({ overlay, fakeApp }) => {
+  const DAY = 24 * 3600e3
+  const STARTED = Date.now() - 8.5 * DAY
+  const prices = [6000, 8000, 10500, 11800, 12500, 12000, 11000, 10000]
+  prices.forEach((chaos, i) => {
+    const ts = STARTED + i * DAY + 3 * 3600e3
+    const date = new Date(ts).toISOString().slice(0, 10)
+    const dir = path.join(fakeApp.opts.userData, 'woke-market', 'Covens', 'daily')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, `${date}.json`), JSON.stringify([{ league: 'Covens', date, type: 'UniqueAccessory', name: 'Headhunter', variant: 'Leather Belt', chaos, divine: 180, ts }]))
+  })
+  const page = overlay.page
+  await page.route('**/proxy/www.pathofexile.com/api/leagues**', route => route.fulfill({ json: [{ id: 'Standard', realm: 'pc', rules: [], startAt: '2013-01-23T21:00:00Z' }, { id: 'Covens', realm: 'pc', rules: [], startAt: new Date(STARTED).toISOString() }] }))
+  const dense = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'))
+  dense.itemOverviews.find((o: { type: string }) => o.type === 'UniqueAccessory').lines.push({ name: 'Headhunter', variant: 'Leather Belt', chaos: 9000, graph: [12, 15, 10, 8, 5, 3, 0] })
+  await page.route('**/proxy/poe.ninja/poe1/api/economy/current/dense/overviews**', route => route.fulfill({ json: dense }))
+  const history = JSON.parse(fixtureText('ninja-history/allflame-headhunter-leather-belt.json'))
+  await page.route('**/proxy/poe.ninja/*/api/economy/**/details**', route => route.fulfill({ json: history }))
+  await overlay.boot({ patch: (c: { leagueId?: string }) => { c.leagueId = 'Covens' } })
+  await backdrop(overlay, 'frames/town-inventory.jpg')
+  await overlay.copyItem('items/unique-headhunter.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
+  await panel.getByTitle('Show more detail and what drives the price').click()
+  await panel.getByTitle(/Show price history/).click()
+  await panel.getByText('League', { exact: true }).click()
+  await expect(panel.getByText(/day 9/).first()).toBeAttached({ timeout: 15_000 })
+  await page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-ans-league', [panel.getByText('League', { exact: true }).first(), panel.getByText('Headhunter').first()], 1000)
+})
+
+test('net worth: total, per hour, what changed and where it is', async ({ overlay, fakeApp }) => {
+  try {
+    const { site, panel } = await profitSetup(overlay, fakeApp)
+    await secondRead(overlay, site, panel)
+    await panel.getByRole('tab', { name: 'Holdings' }).click()
+    await expect(panel.getByRole('button', { name: 'Refresh' })).toBeEnabled({ timeout: 20_000 })
+    await overlay.page.waitForTimeout(1000)
+    await overlay.page.mouse.move(1900, 1060)
+    await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()], 1280)
+  } finally { fakeApp.site.reply = null }
+})
+
+// ---- PoE 2 (website refresh): the same tools in the other game ----
+// No PoE 2 game frames yet, so a plain dark ground behind them.
+const POE2_NS = '0.10.4'
+function seedNeverSink2 (userData: string) {
+  const text = fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8')
+  const dir = path.join(userData, 'woke', 'neversink-poe2', POE2_NS, 'DEFAULT')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.mkdirSync(path.join(userData, 'Documents', 'My Games', 'Path of Exile 2'), { recursive: true })
+  for (const l of ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']) fs.writeFileSync(path.join(dir, `${l}.filter`), text.replace('# TYPE:     1-REGULAR', `# TYPE:     ${l}`))
+}
+
+test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }) => {
+  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
+  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('total maximum Life', { timeout: 20_000 })
+  if (await search.isVisible()) await search.click()
+  await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, { timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-pc', [panel], 1240)
+})
+
+test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
+  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
+  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
+  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
+  const card = overlay.page.locator('[data-w-panel]').filter({ hasText: 'more Monster Life' }).first()
+  await expect(card).toBeVisible({ timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-waystone', [card], 1120)
+})
+
+test('poe2: Ctrl+Space, every omen by the craft it changes', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', widgets: [] })
+  const panel = overlay.widget('woke-search')
+  const box = panel.getByRole('textbox', { name: 'Search', exact: true })
+  await expect(async () => {
+    if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
+    await expect(box).toBeFocused({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(async () => {
+    await box.fill('omens for exalted orb')
+    await expect(panel.getByText('What each does').first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-search', [panel.locator('[data-search-palette]')], 1240)
+})
+
+test('poe2: the loot filter editor on NeverSink\'s PoE 2 filter', async ({ overlay, fakeApp }) => {
+  seedNeverSink2(fakeApp.opts.userData)
+  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', poe2Loot: { ns: { version: POE2_NS, style: '', level: 1, latest: POE2_NS, checkedAt: Date.now() } } }] })
+  await openEditor(overlay, fakeApp)
+  const editor = overlay.page.locator('[data-loot2-editor]')
+  await expect(editor.locator('[data-loot2-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await overlay.page.waitForTimeout(1500)
+  await overlay.page.mouse.move(1900, 1060)
+  await saveAround(overlay, 'hl-poe2-filter', [editor], 1280)
+})
+
 // ---- Clips: the same setups, recorded while the overlay is used ----
 //
 //   WOKE_LANDING_CLIPS=1 npx playwright test landing-highlights -g "clip:"
@@ -1363,7 +1646,7 @@ const RES: Array<[string, string, number, number]> = [['of Tzteosh', 'S1', 46, 4
 const COLD: Array<[string, string, number, number]> = [['of Ephij', 'S1', 46, 48], ['of the Polar Bear', 'S2', 42, 45], ['of the Ice', 'S3', 36, 41], ['of the Tundra', 'S4', 30, 35]]
 const CHAOS: Array<[string, string, number, number]> = [['of Bameth', 'S1', 31, 35], ['of Exile', 'S2', 26, 30], ['of Expulsion', 'S3', 21, 25]]
 
-async function richListings (page: Page) {
+async function richListings (page: Page, seller = (n: number) => `sellerr${n}`) {
   await page.route('**/api/trade/search/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: LIMITS,
@@ -1400,7 +1683,7 @@ async function richListings (page: Page) {
             indexed: new Date(Date.now() - n * 7 * 60_000).toISOString(),
             fee: 1,
             price: { amount, currency: 'chaos' },
-            account: { name: `seller${id}`, lastCharacterName: `char${id}` }
+            account: { name: seller(n), lastCharacterName: `char${id}` }
           }
         }
       })
@@ -1522,40 +1805,35 @@ test.describe('clips', () => {
     await backdrop(overlay, 'frames/hideout.jpg')
     const page = overlay.page
     // Open it once to learn its size with results, then start empty.
-    const { panel, box, palette } = await searchFor(overlay, 'headhunter', /Headhunter/)
-    await panel.getByRole('button', { name: /Headhunter/ }).first().hover()
-    const tip = page.getByRole('tooltip')
-    await expect(tip).toBeVisible()
-    const view = around([await palette.boundingBox(), await tip.boundingBox()], 1000, 30)
+    const { panel, box, palette } = await searchFor(overlay, 'craicic vassal', /Craicic Vassal/)
+    const view = around([await palette.boundingBox()], 1000, 30)
     await box.fill('')
     const pb = (await box.boundingBox())!
-    const rest: [number, number] = [pb.x + pb.width + 60, pb.y + 220]
+    const rest: [number, number] = [pb.x + pb.width * 0.6, pb.y + pb.height / 2]
     await page.mouse.move(...rest)
     await page.waitForTimeout(400)
     await allflameLabel(palette)
     const clip = await Clip.start(page, 'clip-search', rest, view)
     await clip.hold(700)
-    const show = async (query: string, expected: RegExp, pause = 1400) => {
+    // Three kinds of answer: a beast's Blood Altar recipes, a unique's
+    // price and mods, and every unique with a mod word.
+    const show = async (query: string, expected: RegExp, pause = 2200) => {
       await box.focus()
       await clip.type(query, 95)
       await expect(panel.getByRole('button', { name: expected }).first()).toBeVisible({ timeout: 10_000 })
+      await page.waitForTimeout(300)
       await allflameLabel(palette)
       await clip.hold(pause)
     }
-    await show('divine', /Divine Orb/)
+    await show('craicic', /Craicic Vassal/)
     await box.fill('')
     await clip.hold(250)
-    await show('filter', /Loot filter editor/)
+    await show('headhunter', /Headhunter/)
     await box.fill('')
     await clip.hold(250)
-    await show('headhunter', /Headhunter/, 500)
-    const hb = (await panel.getByRole('button', { name: /Headhunter/ }).first().boundingBox())!
-    await clip.moveTo(hb.x + 120, hb.y + hb.height / 2, 600)
-    await expect(tip).toBeVisible()
-    await allflameLabel(palette)
+    await show('rarity', /Kingmaker/, 600)
     await clip.poster()
-    await clip.hold(2000)
-    await clip.moveTo(...rest, 600)
+    await clip.hold(1800)
     await box.fill('')
     await clip.hold(600)
     await clip.save()
@@ -1564,34 +1842,40 @@ test.describe('clips', () => {
   test('clip: filter, re-tier an item from the ground', async ({ overlay, fakeApp }) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
     try {
-      fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
-      await overlay.boot({ widgets: [lootFilter(folder)] })
+      await liveNinja(overlay.page)
+      await overlay.boot({ widgets: [ownFilter(folder)] })
       await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
       await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
-      // The boots' label on the ground, and where the card opens beside it.
-      const label = { x: 160, y: 450, width: 365, height: 85 }
-      const card = { x: 665, y: 85, width: 432, height: 911 }
-      const top = around([label, { ...card, height: 540 }], 1040, 60)
+      // The belt's label on the ground (the card's own label, cloned there),
+      // and where the card opens beside it.
+      const label = { x: 150, y: 448, width: 385, height: 88 }
+      const cardBox = { x: 665, y: 85, width: 432, height: 700 }
+      const top = around([label, { ...cardBox, height: 860 }], 1040, 30)
       const rest: [number, number] = [640, 760]
       const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
+      // Show the label before recording: open the card once, copy its label, close it.
+      await overlay.copyItem(STUDDED, 'Alt + F')
+      const card = overlay.page.locator('[data-currency-card="Studded Belt"]')
+      await expect(card).toContainText('Ryslatha', { timeout: 15_000 })
+      await labelOnGround(overlay, label)
+      const panel = overlay.page.locator('[data-w-panel]').filter({ has: card })
+      await panel.locator('button:has(i.fa-times)').last().click()
+      await expect(panel).toBeHidden()
+      overlay.app.focusGame(true)
+      await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
       const clip = await Clip.start(overlay.page, 'clip-filter', rest, top)
       await clip.hold(600)
       await clip.moveTo(label.x + 190, label.y + 45, 650, 'game', game)
-      await clip.keys(['Alt', 'F'], label.x + 110, label.y + 120, () => overlay.copyItem(BOOTS, 'Alt + F'))
-      const panel = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByText('Filter rule for this item') })
+      await clip.keys(['Alt', 'F'], label.x + 110, label.y + 120, () => overlay.copyItem(STUDDED, 'Alt + F'))
       await expect(panel).toBeVisible()
-      await clip.hold(700)
-      const go = async (name: string | RegExp, ms = 600) => {
-        const b = (await panel.getByRole('button', { name }).first().boundingBox())!
-        await clip.moveTo(b.x + Math.min(b.width / 2, 50), b.y + b.height / 2, ms)
-        await clip.click()
-      }
-      // Rare gear moves by its rank in NeverSink's gear table.
-      await go(/^Rank 3$/)
-      await clip.hold(500)
+      await clip.hold(1400)
+      // Every unique it can be, with its chance and price: point at one.
+      const coil = (await panel.getByText("Ryslatha's Coil").first().boundingBox())!
+      await clip.moveTo(coil.x + coil.width / 2, coil.y + coil.height / 2, 800)
+      await expect(overlay.page.getByRole('tooltip').first()).toBeVisible()
+      await clip.hold(400)
       await clip.poster()
-      await clip.hold(800)
-      // Close the card: back to the ground, as the clip began.
+      await clip.hold(1200)
       const close = (await panel.locator('button:has(i.fa-times)').last().boundingBox())!
       await clip.moveTo(close.x + close.width / 2, close.y + close.height / 2, 700)
       await clip.click()

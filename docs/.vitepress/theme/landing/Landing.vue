@@ -3,11 +3,33 @@
 // per highlight, built from the game's own frame art, with name plates to step
 // through its slides and a strip of their pictures under the shot, then a plain
 // list of everything else. A slide with a `clip` plays it over its still.
-import { reactive, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { reactive, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { withBase } from 'vitepress'
 import { MODULES } from '../../../../renderer/src/web/woke/modules.ts'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
-import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS } from './content.js'
+import { REPO, DOWNLOAD, DISCORD, HIGHLIGHTS, HERO } from './content.js'
+
+// The hero's demo: its scenes take turns every few seconds until one is
+// picked; with motion off it stays on the picked still.
+const scene = ref(0)
+let sceneTimer = null
+const ROTATE_MS = 12000
+function pickScene (i, byHand = false) {
+  scene.value = i
+  if (byHand && sceneTimer) { clearInterval(sceneTimer); sceneTimer = null }
+}
+// Only the scene on show plays, from its start, and only while the hero is on
+// screen: the other clips stay unloaded (preload none) until picked.
+const heroOnScreen = ref(true)
+function playScene () {
+  document.querySelectorAll('.landing .hero-demo video').forEach((v) => {
+    const want = Number(v.dataset.scene) === scene.value && heroOnScreen.value
+    if (want && v.paused) v.play().catch(() => {})
+    else if (!want && !v.paused) { v.pause(); v.currentTime = 0 }
+  })
+}
+watch([scene, heroOnScreen], () => nextTick(playScene))
+let heroWatcher = null
 
 const shot = (name) => withBase(`/shots/${name}.webp`)
 // Made by docs/scripts/phone-shots.mjs: the shot at 1280px wide, and the 4:5
@@ -36,11 +58,16 @@ const thumbOf = (h, i) => h.slides[i].folder ? h.slides[i].folder[innerAt(`${h.i
 // off, who get the still. Only the clip on show in a highlight that is on
 // screen plays; it starts over each time its slide is picked.
 const motion = ref(false)
-const onScreen = new Set()
+// Section id -> how many pixels of it show, for sections 15% or more on screen.
+const onScreen = new Map()
 let watcher = null
 function playClips () {
+  // Only the section that shows most plays, so two clips never run at once.
+  let top = null
+  for (const [id, px] of onScreen) if (!top || px > onScreen.get(top)) top = id
   for (const v of document.querySelectorAll('.landing .stage video')) {
-    const want = v.classList.contains('on') && onScreen.has(v.closest('section')?.id)
+    // One clip at a time: the hero's demo, while it is on screen, comes first.
+    const want = !heroOnScreen.value && v.classList.contains('on') && v.closest('section')?.id === top
     if (want && v.paused) v.play().catch(() => {})
     else if (!want && !v.paused) v.pause()
   }
@@ -112,15 +139,22 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeTip)
   document.addEventListener('keydown', onKey)
   motion.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (motion.value) sceneTimer = setInterval(() => { if (heroOnScreen.value) scene.value = (scene.value + 1) % HERO.scenes.length }, ROTATE_MS)
+  // The demo counts as on screen while a quarter of it shows (a small phone
+  // shows under half of it at the top).
+  heroWatcher = new IntersectionObserver(([e]) => { heroOnScreen.value = e.isIntersecting && e.intersectionRatio >= 0.25; playClips() }, { threshold: [0, 0.25] })
+  const hero = document.querySelector('.landing .hero-demo') ?? document.querySelector('.landing .hero')
+  if (hero) heroWatcher.observe(hero)
+  nextTick(playScene)
   watcher = new IntersectionObserver((entries) => {
     for (const e of entries) {
       // On screen: 15% of it or more. A 900px-tall window shows only 31% of
       // the first section under the hero at load.
-      if (e.isIntersecting && e.intersectionRatio >= 0.15) onScreen.add(e.target.id)
+      if (e.isIntersecting && e.intersectionRatio >= 0.15) onScreen.set(e.target.id, e.intersectionRect.height)
       else onScreen.delete(e.target.id)
     }
     playClips()
-  }, { threshold: [0, 0.15] })
+  }, { threshold: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1] })
   for (const el of document.querySelectorAll('.landing section.highlight[id]')) watcher.observe(el)
   nextTick(playClips)
   nextTick(openShot)
@@ -131,6 +165,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   window.removeEventListener('hashchange', openShot)
   watcher?.disconnect()
+  if (sceneTimer) clearInterval(sceneTimer)
+  heroWatcher?.disconnect()
 })
 
 // Phones show a crop: "Whole screen" opens the full shot over the page.
@@ -169,8 +205,8 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
       <img class="hero-art" :src="shot('hero-plaza')" alt="" width="1720" height="617">
       <div class="hero-text">
         <h1>Woke PoE Trade</h1>
-        <p class="lead">trade macro with extra chromosomes</p>
-        <p class="facts">An overlay for Path of Exile 1. Free, for Windows 10 and up.</p>
+        <p class="tagline">{{ HERO.tagline }}</p>
+        <p class="facts">Path of Exile 1 and 2 · Free · Windows 10 and up</p>
         <p class="actions">
           <a class="btn" :href="DOWNLOAD"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3V3zM4 15h2v4h12v-4h2v6H4v-6z"/></svg>Download on GitHub</a>
           <a class="btn btn-quiet" :href="REPO"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Open source on GitHub</a>
@@ -179,16 +215,32 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
         <p class="unsigned-note">Windows SmartScreen may warn on first run: click More info &gt; Run anyway.</p>
         <p class="phone-note">On a phone? Open this page on your PC to install.</p>
       </div>
+      <div class="hero-demo">
+        <div class="demo-chips" role="tablist" aria-label="See it answer">
+          <button v-for="(s, i) in HERO.scenes" :key="s.label" type="button" role="tab" class="demo-chip"
+            :aria-selected="i === scene" @click="pickScene(i, true)">{{ s.label }}</button>
+        </div>
+        <div class="demo-screen">
+          <template v-for="(s, i) in HERO.scenes" :key="s.label">
+            <video v-if="s.clip && motion" v-show="i === scene" class="demo-media" :poster="sized(s.shot)"
+              :data-scene="i" muted loop playsinline :preload="i === 0 ? 'auto' : 'none'" :aria-label="s.say">
+              <source :src="clipFile(s.clip, 'webm')" type="video/webm">
+              <source :src="clipFile(s.clip, 'mp4')" type="video/mp4">
+            </video>
+            <img v-else v-show="i === scene" class="demo-media" :src="sized(s.shot)" :alt="s.say" loading="lazy">
+          </template>
+        </div>
+        <p class="demo-say"><a :href="withBase('/demo/')" target="_self">Try it in your browser ›</a></p>
+      </div>
     </header>
 
     <main>
       <section v-for="h in HIGHLIGHTS" :id="h.id" :key="h.id" class="highlight" :aria-labelledby="`${h.id}-title`">
-        <div class="item" :class="{ 'with-tray': open(h).folder, 'with-strip': h.slides.length > 1, 'with-flow': h.flow }">
+        <div class="item" :class="{ 'with-tray': open(h).folder, 'with-strip': h.slides.length > 1 }">
           <div class="head">
             <i aria-hidden="true"></i>
             <div>
               <h2 :id="`${h.id}-title`">{{ h.name }}</h2>
-              <p>{{ h.tag }}</p>
             </div>
             <i aria-hidden="true"></i>
           </div>
@@ -205,7 +257,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             </template>
           </div>
           <!-- A story section: one line on how its steps add up. -->
-          <p v-if="h.flow" class="flow">{{ h.flow }}</p>
           <div v-if="open(h).folder" class="plates sub" role="group" :aria-label="open(h).label">
             <button v-for="(s, j) in open(h).folder" :key="s.label" type="button" class="plate"
               :aria-pressed="j === innerAt(folderKey(h))" @click="go(h, current(h), j)">
@@ -215,7 +266,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             </button>
           </div>
           <div class="sep" aria-hidden="true"></div>
-          <p class="say" aria-live="polite">{{ slide(h).text }}<button v-if="slide(h).more" type="button" class="say-more" :class="{ open: tip === h.id }" :aria-label="slide(h).more" :aria-expanded="tip === h.id" @click.stop="tip = tip === h.id ? null : h.id">?<span class="say-card" aria-hidden="true">{{ slide(h).more }}</span></button></p>
           <div class="stage" @touchstart.passive="touchStart" @touchend.passive="touchEnd(h, $event)">
             <template v-for="s in pictures(h)" :key="s.shot">
               <picture :class="{ on: s === slide(h) }" :aria-hidden="s !== slide(h)">
@@ -255,10 +305,9 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
             <i aria-hidden="true"></i>
           </div>
           <ul class="more">
-            <li v-for="m in more" :key="m.id"><b>{{ m.name }}</b>{{ m.description }}</li>
+            <li v-for="m in more" :key="m.id">{{ m.name }}</li>
           </ul>
           <div class="sep" aria-hidden="true"></div>
-          <p class="end">Switch off any tool and it doesn't load, take hotkeys or poll.</p>
           <p class="end"><a class="btn" :href="DOWNLOAD">Download on GitHub</a></p>
           <p class="end phone-note">On a phone? Open this page on your PC to install.</p>
         </div>
@@ -355,7 +404,7 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .hero-text {
   z-index: 1;
   position: absolute;
-  inset: 0;
+  inset: 0 50% 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -364,8 +413,27 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
   padding: 24px;
   text-align: center;
 }
-.hero h1 { font: 92px/1 var(--caps); color: var(--title); text-shadow: 0 2px 18px #000; }
-.lead { font-size: 26px; font-style: italic; color: var(--text); text-shadow: 0 1px 8px #000; }
+.hero h1 { font: 40px/1 var(--caps); color: var(--title); text-shadow: 0 2px 18px #000; }
+.tagline { font: 58px/1.05 var(--caps); color: #fff3cf; text-shadow: 0 2px 18px #000; max-width: 640px; }
+.lead { font-size: 22px; color: var(--text); text-shadow: 0 1px 8px #000; max-width: 560px; }
+/* The demo: chips to pick a scene, then the scene. */
+.hero-demo { z-index: 1; position: absolute; top: 50%; right: 3vw; width: min(46vw, 860px); transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+.demo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-chip { padding: 6px 14px; border: 1px solid #5a3f1c; border-radius: 3px; background: rgba(7, 6, 5, 0.75); color: var(--dim); font: 16px/1.2 var(--caps); cursor: pointer; }
+.demo-chip:hover { color: var(--text); }
+.demo-chip[aria-selected='true'] { border-color: #c28a3b; color: #fff3cf; background: rgba(60, 38, 14, 0.85); }
+@media (max-width: 640px) { .demo-chips { display: grid; grid-template-columns: 1fr 1fr; } .demo-chip { font-size: 14px; padding: 8px 6px; } }
+.demo-screen { position: relative; aspect-ratio: 16 / 9; border: 1px solid #5a3f1c; background: #000; box-shadow: 0 8px 40px #000; overflow: hidden; }
+.demo-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.demo-say { color: var(--text); font-size: 15px; text-shadow: 0 1px 8px #000; }
+.demo-say a { color: var(--link); white-space: nowrap; }
+/* Narrow screens: the text, then the demo under it, over the same art. */
+@media (max-width: 1300px) {
+  .hero-art { position: absolute; inset: 0; height: 100%; }
+  .hero-text { position: relative; inset: auto; padding: 56px 16px 20px; }
+  .hero-demo { position: relative; top: auto; right: auto; width: auto; max-width: 860px; margin: 0 auto 36px; padding: 0 16px; transform: none; }
+  .tagline { font-size: 44px; }
+}
 .facts { color: var(--text); text-shadow: 0 1px 8px #000; margin-bottom: 8px; }
 .unsigned-note { color: var(--dim); font-size: 14px; text-shadow: 0 1px 8px #000; margin-top: 10px; }
 
@@ -436,11 +504,9 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .plate[aria-pressed='true'] .folder-count { color: var(--unique); }
 /* Its row: smaller plates in a tray hung from the row above, like an open
    stash folder. */
-/* A story section (`steps`): each plate numbered, an arrow to the next, and
-   the `flow` line saying how they add up. */
+/* A story section (`steps`): each plate numbered, an arrow to the next. */
 .step-num { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; margin: 0 6px 0 1px; border: 1.5px solid currentColor; border-radius: 50%; font: 12px/1 var(--caps); }
 .step-arrow { align-self: center; padding: 0 3px; color: var(--edge); font: 20px/1 var(--caps); }
-.flow { flex: none; margin: 4px 14px 0; padding: 2px 8px; border-block: 1px solid #3a2814; color: var(--dim); font: 15px/22px var(--caps); text-align: center; }
 .item.with-flow { --flow: 30px; }
 .plates.sub { margin: 4px 14px 2px; padding: 5px 6px 4px; border: 1px solid #4a3218; border-top-color: var(--unique); background: linear-gradient(rgba(175, 96, 37, 0.12), transparent 70%); }
 .plates.sub .plate { height: 28px; font-size: 14.5px; }
@@ -449,14 +515,6 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 
 .sep { flex: none; height: 8px; background: url('../../../../renderer/public/images/item-frame/separator-unique.png') center no-repeat; }
 
-.say { position: relative; flex: none; min-height: 30px; padding: 2px 12px; color: var(--magic); font-size: 17px; line-height: 26px; text-align: center; }
-@media (max-width: 860px), (max-height: 680px) { .say { min-height: 56px; } }
-@media (max-width: 480px) { .say { min-height: 82px; } }
-.say-more { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 8px; vertical-align: 1px; padding: 0; background: none; border: 1px solid currentColor; border-radius: 50%; color: var(--dim); font-size: 12px; line-height: 1; cursor: help; }
-.say-more:hover, .say-more:focus-visible { color: var(--title); outline: none; }
-.say-card { display: none; position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: min(300px, 76vw); padding: 8px 10px; background: var(--ground); border: 1px solid var(--unique); color: var(--text); font-size: 14px; line-height: 1.45; text-align: left; }
-.say-more.open .say-card, .say-more:focus-visible .say-card { display: block; }
-@media (hover: hover) { .say-more:hover .say-card { display: block; } }
 
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-top: 1px solid #3a2412; background: #000; }
 .stage picture { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 250ms ease; }
@@ -521,15 +579,14 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
 .foot-links .ico { width: 15px; height: 15px; }
 
 @media (max-width: 860px) {
-  .hero h1 { font-size: 54px; }
-  .hero-art { height: 480px; }
+  .hero h1 { font-size: 32px; }
   .more { columns: 1; }
 }
 /* Phones held upright. Landscape phones are wide enough for the layout above. */
 @media (max-width: 600px) {
-  .hero-art { height: 430px; }
-  .hero h1 { font-size: 46px; }
-  .lead { font-size: 21px; }
+  .hero h1 { font-size: 28px; }
+  .tagline { font-size: 34px; }
+  .lead { font-size: 18px; }
   /* Plates: one row that slides sideways, like the stash's tab row, faded at the
      edge so it shows there's more. Thumb-sized. */
   .plates { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 12px 2px; }

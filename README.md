@@ -18,11 +18,11 @@ Every listing beside yours, stat by stat, and each listing's tiers and rolls on 
 </p>
 
 ### Loot filter
-Alt+F on an item goes to its rule. Edit any tier in the game and it reloads.
+Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop opens its rule beside it, with every unique an unidentified base can be.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/#shot-hl-filter-item"><img src="docs/public/shots/hl-filter-item.webp" width="49%" alt="Rare boots on the ground beside their filter rule card"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/#shot-tour-filter-rules"><img src="docs/public/shots/tour-filter-rules.webp" width="49%" alt="Loot filter editor with game-styled tiers"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/#shot-hl-filter-altf"><img src="docs/public/shots/hl-filter-altf.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card, with the uniques it can be"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/#shot-hl-filter-loot"><img src="docs/public/shots/hl-filter-loot.webp" width="49%" alt="The Loot tab of the filter editor with one Strictness slider"></a>
 </p>
 
 ### Path of Building
@@ -85,7 +85,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
 | Mapping | Death recap | Where you died, and the mods of maps you checked |
 | Mapping | Essence scan | Reads essence monoliths and flags MEDS |
-| Mapping | Loot filter editor | Edit the NeverSink rule for a sampled item |
+| Mapping | Loot filter editor | Your own filter priced daily; Alt+F on a drop opens its rule |
 | Mapping | Atlas strategies | Atlas tree, Threads and regex per strategy |
 | Mapping | League mechanics | Prices and picks for each league mechanic |
 | Campaign & lab | Campaign | Next steps for the act you are in |
