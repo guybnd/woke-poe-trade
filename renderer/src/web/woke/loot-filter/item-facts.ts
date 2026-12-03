@@ -7,6 +7,7 @@
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
 import { BASE_FACTS } from './base-facts'
+import { clusterNodeOf, clusterSizeOfBase } from './cluster-node-text'
 import { isFated, isFoulborn, isReplica, unfatedBase } from '../shared/item-identity'
 
 export type FilterRarity = 'Normal' | 'Magic' | 'Rare' | 'Unique'
@@ -151,8 +152,14 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
   for (const e of enchantments) {
     const added = /^Adds (\d+) Passive Skills?/.exec(e)
     if (added) enchantmentPassiveNum = Number(added[1])
+    // The filter tests the passive type's name ("Lightning Damage"), not the
+    // line the item shows ("12% increased Lightning Damage"). A two-line type
+    // (Axe and Sword Damage) counts once.
     const grant = /^Added Small Passive Skills grant: (.*)$/.exec(e)
-    if (grant) enchantPassiveNodes.push(grant[1])
+    if (grant) {
+      const node = clusterNodeOf(grant[1], clusterSizeOfBase(baseType)) ?? grant[1]
+      if (!enchantPassiveNodes.includes(node)) enchantPassiveNodes.push(node)
+    }
   }
 
   const name = nameLines.join(' ')
