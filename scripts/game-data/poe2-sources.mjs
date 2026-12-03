@@ -43,7 +43,11 @@ export async function poe2Sources (game, statFiles) {
     let text
     try { text = await game.text(`data/statdescriptions/${n}.csd`) } catch (e) { if (e?.name === 'NoFileInfoError') continue; throw e }
     // A gem_quality wording is a gem's quality line only: no stat line takes it.
-    translations[n] = parseStatDescriptions(text).map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
+    const parsed = parseStatDescriptions(text)
+    const entries = parsed.map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
+    // Keep the file's no_description list (wordings() reads it across files).
+    Object.defineProperty(entries, 'hidden', { value: parsed.hidden, enumerable: false })
+    translations[n] = entries
   }
   if (!translations.stat_descriptions?.length) throw new Error('PoE 2 game files have no stat_descriptions')
 
@@ -112,6 +116,9 @@ export async function poe2Sources (game, statFiles) {
     const values = Object.fromEntries(ids.map((id, i) => [id, s.StatsValues[i]]))
     augments[base.Id].categories[cat.Id] = { stats: ids.map(id => ({ id })), stat_text: text.lines(values) }
   }
+
+  // Waystone mods are found by these names: a patch that renumbers them must stop the build, not drop them quietly.
+  if (!Object.entries(outMods).some(([id, m]) => id.startsWith('Map') && m.domain === 'area' && m.generation_type === 'prefix')) throw new Error('PoE 2 game files: no area prefix mods (Mods.Domain/GenerationType renumbered?): map them in poe2-sources.mjs')
 
   // Kinds of item in name order, as RePoE lists them (the lines' order in items.ndjson).
   for (const a of Object.values(augments)) a.categories = Object.fromEntries(Object.entries(a.categories).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
