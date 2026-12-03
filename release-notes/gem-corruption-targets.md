@@ -1,0 +1,1 @@
+- Price check: a gem poe.ninja prices now gets the quick card by the item, as currency does, with its price and, for a clean gem, its corruption targets (what a Vaal Orb's extra level or top quality sells for, such as "21/20 9 div · 20/23 4 div"). Space opens the full check with listings. In PoE 2, lineage supports get the card, without targets.

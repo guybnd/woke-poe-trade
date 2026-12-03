@@ -42,6 +42,20 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "chart-patch-marks.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/shared/patch-marks.ts",
+   "renderer/src/web/woke/shared/use-patch-marks.ts",
+   "renderer/src/web/woke/shared/game-version.ts",
+   "renderer/src/web/woke/shared/zone.ts",
+   "renderer/src/web/woke/ui/WSpark.vue",
+   "renderer/src/web/woke/ui/spark-geo.ts",
+   "renderer/src/assets/data/patches.json"
+  ],
   "chip-settings-layout.spec.ts": [
    "renderer/src/web/woke/session-story/"
   ],
@@ -100,6 +114,11 @@
   "forbidden-pair.spec.ts": [
    "renderer/src/web/woke/forbidden/",
    "renderer/src/web/woke/search/"
+  ],
+  "gem-instant-card.spec.ts": [
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/gem-versions/",
+   "renderer/src/web/woke/price-insight/"
   ],
   "gem-versions.spec.ts": [
    "renderer/src/parser/",
@@ -704,6 +723,8 @@
    "renderer/src/web/woke/trade-searches/"
   ],
   "poe2-search-instill.spec.ts": [
+   "renderer/src/web/woke/search/LookupDetail.vue",
+   "renderer/src/web/woke/search/lookups/anoint-list.ts",
    "renderer/src/web/woke/search/poe2/instill.ts",
    "renderer/src/assets/data/poe2/passive-tree.ts"
   ],

@@ -30,6 +30,7 @@ export const SEARCH_GROUPS: readonly GroupInfo[] = [
   { id: 'Where to get gems', name: 'Where to get gems', mode: 'folded' },
   { id: 'Vaal it?', name: 'Vaal it?', mode: 'folded' },
   { id: 'Passive tree', name: 'Passive tree', mode: 'folded' },
+  { id: 'Amulet anoints', name: 'Amulet anoints', mode: 'folded', note: 'oil cost, cheapest first' },
   { id: 'Ring anoints', name: 'Ring anoints', mode: 'folded' },
   { id: 'Megalomaniac', name: 'Megalomaniac', mode: 'folded' },
   { id: 'Forbidden pairs', name: 'Forbidden pairs', mode: 'folded' },

@@ -1,0 +1,25 @@
+{
+  "about": "Game patches for the chart marks (shared/patch-marks.ts). Read by hand from GGG's patch notes forums (PoE 1: /forum/view-forum/patch-notes, PoE 2: /forum/view-forum/2212): each version's first post, with its thread title. GGG's terms (7.3, 7.6) forbid automated reading of the site, so add new patches by hand. Times are UTC; the forum shows Auckland time. Times ending :00 are as the forum shows them (GGG schedules those posts; re-read by hand on 2026-12-03, e.g. 3.29.3b's post says 3:30:00 AM), not estimates. 3.30.0 is the league launch (NEXT_LEAGUE.startsAt in search/lookups/answers.ts), not its notes three days before: the only time here not from the forum.",
+  "poe1": [
+    { "v": "3.29.3", "at": "2026-08-12T20:30:00Z", "title": "3.29.3 Patch Notes" },
+    { "v": "3.29.3b", "at": "2026-09-04T15:30:00Z", "title": "3.29.3b Patch Notes" },
+    { "v": "3.29.3c", "at": "2026-11-05T23:32:39Z", "title": "3.29.3c Patch Notes" },
+    { "v": "3.29.3d", "at": "2026-11-10T21:30:00Z", "title": "3.29.3d Patch Notes" },
+    { "v": "3.30.0", "at": "2026-11-13T19:00:00Z", "title": "Content Update 3.30.0 — Path of Exile: Covens of Umbra" },
+    { "v": "3.30.0b", "at": "2026-11-14T22:48:31Z", "title": "3.30.0b Patch Notes (restartless)" },
+    { "v": "3.30.0c", "at": "2026-11-18T19:33:40Z", "title": "3.30.0c Patch Notes" },
+    { "v": "3.30.0d", "at": "2026-11-19T19:32:37Z", "title": "3.30.0d Patch Notes" },
+    { "v": "3.30.0e", "at": "2026-11-29T21:27:23Z", "title": "3.30.0e Patch Notes" }
+  ],
+  "poe2": [
+    { "v": "0.5.4e", "at": "2026-07-30T01:41:03Z", "title": "0.5.4e Patch Notes (restartless)" },
+    { "v": "0.5.4f", "at": "2026-08-12T20:30:00Z", "title": "0.5.4f Patch Notes" },
+    { "v": "0.5.5", "at": "2026-09-02T20:36:00Z", "title": "0.5.5 Patch Notes" },
+    { "v": "0.5.5b", "at": "2026-09-10T23:39:22Z", "title": "0.5.5b Patch Notes" },
+    { "v": "0.5.5c", "at": "2026-09-17T20:30:00Z", "title": "0.5.5c Patch Notes" },
+    { "v": "0.5.5d", "at": "2026-09-27T21:33:43Z", "title": "0.5.5d Patch Notes" },
+    { "v": "0.5.5e", "at": "2026-10-05T21:32:07Z", "title": "0.5.5e Patch Notes" },
+    { "v": "0.5.5f", "at": "2026-11-05T23:32:07Z", "title": "0.5.5f Patch Notes" },
+    { "v": "0.5.5h", "at": "2026-11-17T21:23:33Z", "title": "0.5.5h Patch Notes" }
+  ]
+}

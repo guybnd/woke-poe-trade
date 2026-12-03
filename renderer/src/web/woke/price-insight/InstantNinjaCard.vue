@@ -29,6 +29,13 @@
         <!-- How sure poe.ninja's price is: Net worth's fake-price checks (ninja-trust.ts, WOKEPOET-534). -->
         <div v-if="doubtLine" :class="$style.doubt" data-testid="instant-ninja-doubt" :data-doubt="doubt?.kind"><w-price-text :text="doubtLine" /></div>
       </section>
+      <!-- A clean gem: what a Vaal Orb's good results sell for, from poe.ninja's corrupted
+           rows (Guy's pick A, WOKEPOET-916). PoE 1 only (gem-versions/targets.ts). -->
+      <section v-if="targets.length" :class="$style.block" data-testid="instant-ninja-gem-targets" data-goto-spot="gem-targets">
+        <div :class="$style.targets">
+          <span v-for="t in targets" :key="t.id" :class="$style.target" :title="targetTitle(t)" data-testid="instant-ninja-gem-target" :data-target="t.id">{{ t.label }} <b>{{ formatChaos(t.chaos, xchgRate) }}</b></span>
+        </div>
+      </section>
       <!-- PoE 2: what it trades at in each pair of the in-game Currency Exchange, and a
            flip when the pairs disagree enough (poe.ninja's detail page, exchange-read.ts). -->
       <section v-if="exchange" :class="$style.block" data-testid="instant-ninja-exchange">
@@ -103,6 +110,9 @@ import { savedPriceSeries } from '../market/db'
 import { typeForSlug } from '../market/types'
 import { ninjaRange, savedRange } from '../market/ranges'
 import type { CardPair } from '../search/poe2/exchange-flips'
+import { itemGemTargets, type GemTarget } from '../gem-versions/targets'
+import type { NinjaGemRow } from '../gem-versions/versions'
+import { formatChaos } from '../ui/format'
 
 const DAY_MS = 24 * 3600 * 1000
 // One point every 4 hours.
@@ -141,7 +151,7 @@ const RIGHT_GAP = 40
 const LEFT_GAP = 16
 const ABOVE = 12
 
-const { findPriceByQuery, xchgRate, updatedAt, exaltRate } = usePoeninja()
+const { findPriceByQuery, findPricesByName, xchgRate, updatedAt, exaltRate } = usePoeninja()
 // A Chaos Orb's line is the Divine Orb's, turned over (chaosOrbRow).
 const DIVINE_QUERY = { ns: 'ITEM', name: 'Divine Orb', variant: undefined }
 const divineRow = computed(() => props.item.info.refName === 'Chaos Orb' && xchgRate.value ? findPriceByQuery(DIVINE_QUERY) : null)
@@ -156,6 +166,15 @@ const info = computed(() => {
 const badgeTip = computed(() => isChaos.value
   ? "This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."
   : `This is used to provide instant pricing without any delay. For live data, press${props.againKeys ? ' the price check key again' : ''}:`)
+
+// A clean gem's corruption targets (none in PoE 2, nor for a corrupted gem).
+const targets = computed<GemTarget[]>(() => info.value && props.item.category === ItemCategory.Gem
+  ? itemGemTargets(props.item, (ns, name) => findPricesByName(ns, name) as NinjaGemRow[])
+  : [])
+function targetTitle (t: GemTarget): string {
+  const what = t.id === 'level' ? 'adds a level' : 'adds quality'
+  return `A corrupted ${t.label} on poe.ninja: what a Vaal Orb that ${what} makes it worth`
+}
 
 const isCard = computed(() => props.item.category === ItemCategory.DivinationCard)
 const isBeast = computed(() => props.item.info.namespace === 'CAPTURED_BEAST')
@@ -195,10 +214,14 @@ function sideName (of: RateSide['of']): string {
   return of === 'c' ? 'Chaos Orb' : of === 'div' ? 'Divine Orb' : of === 'ex' ? 'Exalted Orb' : props.item.info.refName
 }
 // The game's header art for the item's kind; a card, like the game, has its own colour.
-const frame = computed(() => props.item.category === ItemCategory.DivinationCard ? 'divcard' : props.item.info.namespace === 'ITEM' ? 'currency' : 'normal')
+const frame = computed(() => props.item.category === ItemCategory.DivinationCard ? 'divcard'
+  : props.item.info.namespace === 'ITEM' ? 'currency'
+    : props.item.category === ItemCategory.Gem ? 'gem' : 'normal')
 const headArt = computed(() => {
   if (frame.value === 'divcard') return undefined
-  const file = (side: string) => `url(/images/item-frame/header-${frame.value}-${side}.png)`
+  // A gem: the normal header art, in the gem's colour.
+  const art = frame.value === 'gem' ? 'normal' : frame.value
+  const file = (side: string) => `url(/images/item-frame/header-${art}-${side}.png)`
   return { backgroundImage: `${file('left')}, ${file('right')}, ${file('middle')}` }
 })
 const doubt = useNinjaDoubt(info)
@@ -511,6 +534,7 @@ onUnmounted(() => {
 }
 .normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; --sep: url(/images/item-frame/separator-normal.png); }
 .currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; --sep: url(/images/item-frame/separator-currency.png); }
+.gem { --tip: var(--w-r-gem); --tip-rgb: 27, 162, 155; --sep: url(/images/item-frame/separator-normal.png); }
 .divcard { --tip: var(--w-r-divination); --tip-rgb: 127, 181, 214; }
 /* As GameTooltip's header: the game's art, ends fixed and the middle repeated; a card gets a colour band. */
 .head {
@@ -544,6 +568,10 @@ onUnmounted(() => {
 .pair { display: inline-flex; align-items: center; gap: 4px; color: #fff; font-family: var(--w-num); font-size: calc(15px * var(--w-text-scale, 1)); }
 .thin { color: var(--w-dim); font-family: var(--w-head); font-size: var(--w-fs-xs); }
 .flip { color: var(--w-r-magic, #8888ff); font-size: calc(15px * var(--w-text-scale, 1)); margin-top: 2px; }
+/* The gem's corruption targets: one chip each, the price bold in orange (the mock's look). */
+.targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.target { padding: 1px 7px; border: 1px solid #4a3d29; background: #110e0a; color: var(--w-dim); font-family: var(--w-num); font-size: calc(14px * var(--w-text-scale, 1)); white-space: nowrap; }
+.target b { color: #f5a04a; font-weight: 600; }
 .doubt { color: var(--w-warn, #e0a03c); max-width: 18rem; }
 .fg { color: var(--w-r-magic, #8888ff); }
 /* The graph box and, for a divine, its parts in chaos: side by side under the card. */
