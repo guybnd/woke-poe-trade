@@ -111,7 +111,7 @@ function run (table: HTMLElement, what: TableKeyAction, e: KeyboardEvent) {
     if (box) { box.focus(); box.select(); return }
     // No box yet: the table shows one (useTableSearch).
     table.dispatchEvent(new CustomEvent('table-search'))
-    void nextTick(() => searchOf(table)?.focus())
+    nextTick(() => searchOf(table)?.focus()).catch(() => {})
     return
   }
   if (what === 'earlier' || what === 'later') {
