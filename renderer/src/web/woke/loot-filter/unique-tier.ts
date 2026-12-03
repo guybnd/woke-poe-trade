@@ -1,6 +1,6 @@
 // The price check's side list: which tier your loot filter puts a checked
 // unique in, drawn in that tier's look. NeverSink tiers uniques by base, so
-// a plain unique's tier is its base's: the dearest unique on it is shown too.
+// a plain unique's tier is its base's: the priciest unique on it is shown too.
 import { ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import type { LootFilterStore } from './store'
@@ -31,8 +31,8 @@ export interface UniqueTier {
   byBase: 'plain' | 'foulborn' | 'replica' | null
   // The safety net shows what the filter would hide.
   safety: boolean
-  // A plain tier's dearest unique on the base, and whether a price move says it set the tier.
-  dearest: { name: string, chaos: number | null, setsTier: boolean } | null
+  // A plain tier's priciest unique on the base, and whether a price move says it set the tier.
+  priciest: { name: string, chaos: number | null, setsTier: boolean } | null
 }
 
 const UNIQUES = ECONOMY_GROUPS.find(g => g.unique)!
@@ -76,11 +76,11 @@ export function uniqueTier (store: LootFilterStore | null, item: ParsedItem | nu
     base,
     byBase,
     safety,
-    dearest: byBase === 'plain' ? dearestOn(store, base) : null
+    priciest: byBase === 'plain' ? priciestOn(store, base) : null
   }
 }
 
-function dearestOn (store: LootFilterStore, base: string): UniqueTier['dearest'] {
+function priciestOn (store: LootFilterStore, base: string): UniqueTier['priciest'] {
   const list = store.prices.breakdown.value(UNIQUES, base)
   let top: { name: string, chaos: number | null } | null = null
   for (const u of list) if (u.chaos != null && (!top || u.chaos > (top.chaos ?? -1))) top = u

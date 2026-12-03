@@ -169,7 +169,7 @@ onBeforeUnmount(onSharedDataChange(() => { vaultTable.value = null; readVaults()
 const bigTab = shallowRef<'frags' | 'vaults'>('frags')
 const TYPICAL_TIP = '~ = the estimated typical pick: the best of four offers, no weights are published.'
 const priceOf = (name: string, variant?: string) => px.value.price(name, variant)
-// The hover card: the vault's reward options with art and prices, dearest
+// The hover card: the vault's reward options with art and prices, priciest
 // first (Guy, 2026-11-21).
 const hovered = shallowRef<{ id: string, rect: DOMRect } | null>(null)
 function hoverVault (v: { id: string } | null, e: MouseEvent) {
@@ -246,7 +246,7 @@ const cols = computed(() => results.value.map(r => {
   }
 }))
 
-// Dearest fragment first.
+// Priciest fragment first.
 const fragRows = computed(() => UBER_FRAGMENTS
   .map(name => ({
     name,

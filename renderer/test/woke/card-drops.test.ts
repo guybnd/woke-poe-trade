@@ -73,7 +73,7 @@ describe('cards in a map', () => {
     expect(mapsMatching(DATA, 'the')).toEqual(["The Coward's Trial"])
     expect(mapsMatching(DATA, 'cha')).toEqual([])
   })
-  it("the map's tooltip lists its cards, dearest first", () => {
+  it("the map's tooltip lists its cards, priciest first", () => {
     const tip = mapTip(DATA, 'Burial Chambers Map', n => PRICES[n] ?? null, c => `${c} c`)
     expect(tip.model.base).toBe('Map Tier 6')
     expect(tip.model.sections[1].map(l => l[0].text)).toEqual(['The Doctor', 'The Summoner', 'The Incantation'])

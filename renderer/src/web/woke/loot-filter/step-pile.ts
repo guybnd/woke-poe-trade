@@ -102,8 +102,8 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
   return out
 }
 
-// A few drops per step, the same ones for the same seed. Cheap and dear
-// candidates are tried in turn, so the dear steps fill without trying all.
+// A few drops per step, the same ones for the same seed. Cheap and pricey
+// candidates are tried in turn, so the pricey steps fill without trying all.
 export function stepPile (doc: FilterDoc, area: number, seed: number, items: readonly CurrencyItem[], quota: readonly number[] = STEP_QUOTA): Drop[] {
   const r = rng(seed * 104729 + area)
   const cands = [

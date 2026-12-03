@@ -226,7 +226,7 @@ async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, marke
     await loadFile('drops')
     const uniques = withDrops(listed, pack.drops)
     usePoeninja().queuePricesFetch()
-    // The dearest one in full (restricted or not), then the list, random drops first.
+    // The priciest one in full (restricted or not), then the list, random drops first.
     // With no prices yet there's no telling which is best, so just the list.
     const header = { name: ref.name, base: `${uniques.length} uniques on this base`, frame: 'unique' as const, sections: [] }
     if (listed[0].chaos == null && listed.length > 1) return { model: header, market: null, uniques }
@@ -332,7 +332,7 @@ async function withEssence (model: TipModel, name: string): Promise<TipModel> {
   }
 }
 
-// A map by name: its tier and the cards that drop there, dearest first, as
+// A map by name: its tier and the cards that drop there, priciest first, as
 // Map history and Card drops show it (Guy's pick I8). Without the drop data
 // the tooltip shows as it was.
 async function withMapCards (model: TipModel | null, map: string): Promise<TipModel | null> {

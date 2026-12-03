@@ -168,7 +168,7 @@ export function bestiaryLookup (data: BestiaryData | null): Lookup {
       else if (matches([...own, ...words(rec.b.join(' '))], q)) byBeast.push(rec)
     }
     // What a recipe makes first, then recipes that only name a matching beast,
-    // dearest beasts first: "farr" puts Farrul's own recipes before Farric ones.
+    // priciest beasts first: "farr" puts Farrul's own recipes before Farric ones.
     const worth = (rec: BeastRecipe) => rec.b.reduce((sum, b) => sum + (ctx.price(b) ?? 0), 0)
     byBeast.sort((a, b) => worth(b) - worth(a))
     return [...titled, ...byBeast].slice(0, MAX_CARDS).map(rec => card(data, rec, ctx))

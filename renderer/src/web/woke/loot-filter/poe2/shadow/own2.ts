@@ -268,7 +268,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
     if (level <= tune.breachLowUpTo) out.push({ vis: 'Show', type: 'exoticbases', tier: 'commonexoticbases', conds: ['Rarity Normal Magic', `BaseType == ${q(xr.breach)}`], look: LOOKS.breachLow })
   }
 
-  // Uniques by their dearest unique on the base. Never hidden: an unpriced
+  // Uniques by their priciest unique on the base. Never hidden: an unpriced
   // unique might be the one you want.
   const bases = [...lists.uniquesOn.keys()].sort()
   const top: string[] = []

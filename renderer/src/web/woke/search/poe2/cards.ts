@@ -535,7 +535,7 @@ export function gemSource (name: string, gem: Poe2Gem | undefined, price?: (name
   if (!gem?.tier) return null
   const kind = uncutKindFor(gem.class, gem.tier)
   const uncut = UNCUT[kind].name
-  // The uncut gem of its tier, and a dearer level's only when it's cheaper
+  // The uncut gem of its tier, and a pricier level's only when it's cheaper
   // (poe.ninja's prices can run that way).
   const lowest = uncutName(kind, gem.tier)
   const cheapest = price ? cheapestUncut(kind, gem.tier, price) : null
@@ -562,7 +562,7 @@ export function gemSource (name: string, gem: Poe2Gem | undefined, price?: (name
   }
 }
 
-// Entries with a line that matched (`hit`: it, else nothing), dearest first,
+// Entries with a line that matched (`hit`: it, else nothing), priciest first,
 // the line under the name.
 function modHits (index: Poe2Index, deps: Poe2Deps, shown: ReadonlySet<string>, group: string, hit: (e: Poe2Entry) => string | undefined): LookupCard[] {
   const out: Array<{ entry: Poe2Entry, line: string, chaos: number | null }> = []

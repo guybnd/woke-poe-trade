@@ -79,7 +79,7 @@ describe('related family', () => {
     expect(fam('Orb of Alchemy')).toBeNull()
   })
 
-  it('sorts dearest first, unpriced last', () => {
+  it('sorts priciest first, unpriced last', () => {
     const f = fam('Shuddering Fossil')!
     const price: Record<string, number> = { 'Hollow Fossil': 159, 'Shuddering Fossil': 27, 'Dense Fossil': 11 }
     const rows = familyRows(f, 'Shuddering Fossil', ref => price[ref] ?? null)

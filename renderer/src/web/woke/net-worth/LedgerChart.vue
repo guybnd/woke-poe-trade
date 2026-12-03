@@ -279,7 +279,7 @@ const mapCols = computed(() => {
 })
 const bestMap = computed(() => mapCols.value.find(m => m.best) ?? null)
 const shownMap = computed(() => shown.value && props.maps?.length && props.mode === 'total' ? mapOf(props.maps, shown.value.p.at) : null)
-// The card names this many sales, dearest first, then "+N more sold".
+// The card names this many sales, priciest first, then "+N more sold".
 const SOLD_LIST = 6
 const shownSales = computed(() => {
   const p = shown.value?.p

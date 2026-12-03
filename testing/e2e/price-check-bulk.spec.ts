@@ -98,9 +98,9 @@ test('Search bulk: one search, Bulk on, more pages loaded right away', async ({ 
 })
 
 // Guy's pick 2B (WOKEPOET-523): the trade site hands back the cheapest 100 at most.
-// Pricier searches again from the dearest listing loaded and adds what it finds, on the
+// Pricier searches again from the priciest listing loaded and adds what it finds, on the
 // click only; a listing already shown isn't added twice.
-test('Pricier searches again from the dearest loaded listing and adds the new ones', async ({ overlay }) => {
+test('Pricier searches again from the priciest loaded listing and adds the new ones', async ({ overlay }) => {
   const bodies: Array<{ query: { filters?: { trade_filters?: { filters?: { price?: { min?: number } } } } } }> = []
   const fetches: string[][] = []
   await overlay.page.route('**/api/trade/search/**', (route) => {

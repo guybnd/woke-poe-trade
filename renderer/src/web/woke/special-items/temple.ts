@@ -51,7 +51,7 @@ function median (values: number[]): number | null {
 }
 
 /**
- * The rooms worth listing, dearest first: every Tier 3 room and the Apex,
+ * The rooms worth listing, priciest first: every Tier 3 room and the Apex,
  * and a lower room only when poe.ninja prices it at twice the usual
  * Chronicle or more (`allPrices`: every room on poe.ninja's page, whose
  * median is what any Chronicle sells for).
@@ -71,14 +71,14 @@ export interface StripRoom<F extends RoomFilter = RoomFilter> extends PricedRoom
   /** Its search filter: ticked, the price check's search asks for it. None for a room the
    * search leaves out (atzoatl-rules.ts removes it: Temple Nexus, Shrine of Unmaking). */
   filter: F | null
-  /** Worth listing on its own (pricedRooms' rule: Tier 3, the Apex, a dear lower room): My temple ticks these. */
+  /** Worth listing on its own (pricedRooms' rule: Tier 3, the Apex, a pricey lower room): My temple ticks these. */
   important: boolean
 }
 
 /**
  * The strip's rows (Guy, 2026-12-03: pick several rooms and price that exact temple):
  * the rooms worth listing (pricedRooms) and every other open room the search ticks by
- * default or shows as a row, dearest first. Each carries the price check's own filter
+ * default or shows as a row, priciest first. Each carries the price check's own filter
  * for it (`filters`: every room filter, folded ones too), so a tick there is the main
  * search's tick. A folded room (`hidden`) shows only when it's worth listing.
  */

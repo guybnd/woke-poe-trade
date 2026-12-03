@@ -69,7 +69,7 @@
           <div class="w-row w-row--head" :class="$style.rangeGrid">
             <span>{{ capitalize(family.noun) }}</span><span class="text-right">Price</span>
             <span class="text-right" :title="`What ${method.inputs} of this cost`">Cost of {{ method.inputs }}</span>
-            <span class="text-right" title="The cheapest and dearest result one recipe can give, after your sell discount">Gives back</span>
+            <span class="text-right" title="The cheapest and priciest result one recipe can give, after your sell discount">Gives back</span>
           </div>
           <div v-for="r in flip.rows" :key="r.name" class="w-row" :class="$style.rangeGrid" @contextmenu="rowMenu($event, r.name)">
             <FlipName :name="r.name" :item="r.name" :type="family.ninjaType" />
@@ -443,7 +443,7 @@ const rareCheap = computed(() => pool.value ? rareCheapList(pool.value) : [])
 const odds = computed(() => pool.value ? flipOdds(pool.value) : null)
 // What the family's opener is worth used: the average result, after the sell discount.
 const openerValue = computed(() => family.value.opener && odds.value && odds.value.saleValue > 0 ? odds.value.saleValue : null)
-// Unmeasured odds: the cheapest and dearest result over the whole pool.
+// Unmeasured odds: the cheapest and priciest result over the whole pool.
 const rangeSpan = computed(() => {
   if (flip.value?.kind !== 'range' || !flip.value.rows.length) return null
   const rows = flip.value.rows

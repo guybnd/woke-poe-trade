@@ -53,10 +53,10 @@ describe('Harvest rerolls', () => {
     const m = flipModel(quotes({ A: 1000, B: 1 }), { sellDiscount: 0, reroll: true }, recipe)
     // worth = 1000 - 1000 = 0 is below B's 1c, so B sells instead: no reroll pays.
     expect(m.recipeValue).toBeCloseTo((1000 + 999) / 1000, 8)
-    const dear = flipModel(quotes({ A: 100000, B: 1 }), { sellDiscount: 0, reroll: true }, recipe)
+    const pricey = flipModel(quotes({ A: 100000, B: 1 }), { sellDiscount: 0, reroll: true }, recipe)
     // Worth rerolling now: worth = 100000 - 1000 = 99000 as an input, plus the 1c.
-    expect(dear.buyUnder).toBeCloseTo(99000, 6)
-    expect(dear.recipeValue).toBeCloseTo(99001, 6)
+    expect(pricey.buyUnder).toBeCloseTo(99000, 6)
+    expect(pricey.recipeValue).toBeCloseTo(99001, 6)
   })
 
   it('reads a typed lifeforce cost: blank, zero or negative mean the listed cost', () => {
@@ -172,7 +172,7 @@ describe('priceFlip', () => {
     expect(flip.cost).toBeCloseTo(0.9, 8)
   })
 
-  it('leaves the corruption-only essences out, however dear they are', () => {
+  it('leaves the corruption-only essences out, however pricey they are', () => {
     const specials = CORRUPTION_ONLY.map(type => item('Essence', `Essence of ${type}`, 5000))
     const reroll = priceFlip(essences, essences.methods[0], items, new Map(), PLAIN, 30)
     const withSpecials = priceFlip(essences, essences.methods[0], [...items, ...specials], new Map(), PLAIN, 30)

@@ -189,7 +189,7 @@ export function flipModel (quotes: Map<string, Quote>, options: FlipOptions, rec
 
 // What an item is worth as an input when results are flipped again whenever
 // that pays: solves worth = (average result - cost) / inputs, where each result
-// is worth the more of its price and `worth`. Results are kept from the dearest
+// is worth the more of its price and `worth`. Results are kept from the priciest
 // down, so the answer is the first cut-off that agrees with itself.
 function rerollWorth (prices: Array<{ weight: number, chaos: number }>, total: number, inputs: number, cost: number): number {
   const sorted = [...prices].sort((a, b) => b.chaos - a.chaos)
@@ -396,13 +396,13 @@ export function flipOdds (model: FlipModel): Odds {
 }
 
 // A recipe with no measured odds: no average, only what the inputs cost
-// against the cheapest and dearest result one could give.
+// against the cheapest and priciest result one could give.
 export interface RangeRow {
   name: string
   chaos: number
   // The items one recipe takes, at this price, plus any lifeforce.
   cost: number
-  // The cheapest and dearest result, after the sell discount.
+  // The cheapest and priciest result, after the sell discount.
   low: { name: string, chaos: number }
   high: { name: string, chaos: number }
   tradedChaos: number | null

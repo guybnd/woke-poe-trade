@@ -129,7 +129,7 @@ test('the art names the unique: its unid price on a click, and Change picks anot
   }
 })
 
-test('no art to read: the picker, dearest first, no poe.ninja price for rolled jewels', async ({ overlay, fakeApp }) => {
+test('no art to read: the picker, priciest first, no poe.ninja price for rolled jewels', async ({ overlay, fakeApp }) => {
   const saved = fakeApp.game.cursor
   try {
     await overlay.boot()

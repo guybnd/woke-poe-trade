@@ -15,7 +15,7 @@ Make sure to check the [logs](/faq) first.
   For example, APT cannot press mouse buttons.
 - Maybe you've non-ALT key bound for "Advanced Descriptions"
   but the PoE configuration file is in an unusual location.
-- Maybe you won't find any clues there at all, simply because
+- Maybe you won't find any clues there at all, because
   it's a key conflict with another running application on your PC.
 
 Anyway, you need to make PoE copy the item with mods when the `Ctrl + Highlight + C`{:.whitespace-nowrap} is pressed.

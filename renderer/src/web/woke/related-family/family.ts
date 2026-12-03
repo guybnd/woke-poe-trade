@@ -172,7 +172,7 @@ export interface FamilyRow {
   own: boolean
 }
 
-// Dearest first; no poe.ninja price goes last, by name.
+// Priciest first; no poe.ninja price goes last, by name.
 export function familyRows (fam: Family, own: string, priceOf: (refName: string) => number | null): FamilyRow[] {
   return fam.members
     .map(info => ({ info, chaos: priceOf(info.refName), own: info.refName === own }))

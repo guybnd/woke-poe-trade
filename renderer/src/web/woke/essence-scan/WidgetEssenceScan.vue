@@ -170,7 +170,7 @@ function rate (lines: string[]): PricedMonolith | null {
 
 function estimateTitle (r: PricedMonolith) {
   const e = r.estimate!
-  return 'Best case: every essence goes up a tier, or one Misery, Envy, Dread or Scorn becomes the dearest corruption-only essence. ' +
+  return 'Best case: every essence goes up a tier, or one Misery, Envy, Dread or Scorn becomes the priciest corruption-only essence. ' +
     'The odds aren\'t published, so this is what it can reach, not what to expect.' +
     (e.complete ? '' : ' Some prices are missing, so this is a rough figure.')
 }

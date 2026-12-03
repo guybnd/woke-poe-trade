@@ -472,7 +472,7 @@ const groups = computed(() => CATS.value.map(cat => {
 }).filter(g => g.rows.length))
 
 type Row = (typeof rows.value)[number]
-// Guy's D1 (2026-11-30): rows run dearest first, so a line goes above the
+// Guy's D1 (2026-11-30): rows run priciest first, so a line goes above the
 // first row where one of an item no longer reaches a step, with that step and
 // the price it starts at. Rows a rule decides (a step by hand, a set step)
 // don't count. Uniques get no price: slots and the size cut make one number wrong.

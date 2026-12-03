@@ -25,7 +25,7 @@ describe('PoE 2 Currency Exchange helper', () => {
     const f = bestFlip(items[0], values)!
     expect([f.buy.id, f.sell.id]).toEqual(['exalted', 'divine'])
     expect(f.gain).toBeCloseTo(0.2, 5)
-    // The thin chaos pair (0.2 div traded) doesn't count, though it reads dearest.
+    // The thin chaos pair (0.2 div traded) doesn't count, though it reads priciest.
     expect(bestFlip(items[2], values)).toBeNull()
   })
   it('writes ratios as the exchange window does', () => {

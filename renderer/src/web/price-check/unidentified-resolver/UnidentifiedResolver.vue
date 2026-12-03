@@ -81,7 +81,7 @@ function artCells (list: BaseType[], poe2: boolean): { w: number, h: number } | 
 }
 
 // 'unsure': the art was read but named no unique clearly (a chat link, art
-// half off the slot): the picker, dearest first, with no best match.
+// half off the slot): the picker, priciest first, with no best match.
 type Guess = { state: 'reading' } | { state: 'none' } | { state: 'unsure' } | { state: 'ranked', order: string[] }
 
 export default defineComponent({
@@ -224,7 +224,7 @@ export default defineComponent({
       return { chaos: ninja, text: priceText(ninja) }
     }
 
-    // Best match first when the art was read, else the dearest first.
+    // Best match first when the art was read, else the priciest first.
     const rows = computed(() => {
       const g = guess.value
       // Ruled out by influence: still in the Change list, last.

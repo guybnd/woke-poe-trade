@@ -72,7 +72,7 @@ const TABLE: DropEntry[] = [
   { name: 'Deafening Essence of Hatred', cls: C, w: 1, h: 1, drop: 75, weight: 0.4 },
   { name: 'Clear Oil', cls: C, w: 1, h: 1, drop: 60, weight: 1.5 },
   { name: 'Golden Oil', cls: C, w: 1, h: 1, drop: 68, weight: 0.1 },
-  // Divination cards, cheap to dear.
+  // Divination cards, cheap to pricey.
   { name: 'Rain of Chaos', cls: DIV, w: 1, h: 1, drop: 1, weight: 2 },
   { name: 'Her Mask', cls: DIV, w: 1, h: 1, drop: 30, weight: 1.5 },
   { name: 'The Gambler', cls: DIV, w: 1, h: 1, drop: 1, weight: 1.5 },

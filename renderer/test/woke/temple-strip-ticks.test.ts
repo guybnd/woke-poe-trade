@@ -101,7 +101,7 @@ describe('Chronicle rooms strip ticks', () => {
     expect(asked).toEqual(expect.arrayContaining([...breach.tradeId, ...rows.find(r => r.name === 'Apex of Atzoatl')!.filter!.tradeId]))
     for (const id of doryani.tradeId) expect(asked).not.toContain(id)
   })
-  it('My temple ticks every important room (Tier 3, the Apex, a dear lower room) in one click; again clears them', () => {
+  it('My temple ticks every important room (Tier 3, the Apex, a pricey lower room) in one click; again clears them', () => {
     const { item, filters, stats } = chronicle()
     const rows = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
     expect(rows.filter(r => r.important).map(r => r.name)).toEqual([
@@ -144,7 +144,7 @@ describe('Chronicle rooms strip ticks', () => {
     expect(asked).toEqual(expect.arrayContaining(storm.filter!.tradeId))
   })
 
-  it('My temple, on, ticks a dear room that poe.ninja prices list after the click', () => {
+  it('My temple, on, ticks a pricey room that poe.ninja prices list after the click', () => {
     const { item, stats } = chronicle()
     // Clicked before prices load: Tier 3 rooms and the Apex.
     const before = stripRooms(openRooms(item), () => null, [], stats)

@@ -27,7 +27,7 @@ export interface PriceLayout {
 
 // Part of each stretch that stays even, so steps with the same price still show.
 const EVEN = 0.2
-// Prices closer than this from cheapest to dearest: even stretches say it better.
+// Prices closer than this from cheapest to priciest: even stretches say it better.
 const MIN_SPREAD = 2
 
 // `prices`: each step's price, worst step first (null: unpriced).
@@ -36,7 +36,7 @@ export function priceLayout (prices: ReadonlyArray<number | null>): PriceLayout 
   const known = prices.map((p, i) => p != null && p > 0 ? i : -1).filter(i => i >= 0)
   if (n < 2 || known.length < 2) return null
   // Fill the gaps: an unpriced step sits between its priced neighbours, or a
-  // doubling past the end. Then never dearer to the left (NeverSink's order wins).
+  // doubling past the end. Then never pricier to the left (NeverSink's order wins).
   const filled: number[] = new Array(n)
   for (let i = 0; i < n; i++) {
     const p = prices[i]

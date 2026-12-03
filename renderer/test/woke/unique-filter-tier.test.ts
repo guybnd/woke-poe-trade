@@ -85,15 +85,15 @@ describe('unique filter tier', () => {
     expect(t.base).toBe('Glorious Plate')
     expect(t.rule).toEqual({ type: 'uniques', tier: 't2' })
     expect(t.actions.some(a => a.key === 'SetBackgroundColor')).toBe(true)
-    expect(t.dearest).toEqual({ name: "Kaom's Heart", chaos: 500, setsTier: false })
+    expect(t.priciest).toEqual({ name: "Kaom's Heart", chaos: 500, setsTier: false })
   })
 
   it('says a price move set the tier only when it names that unique', () => {
     const prices = [{ name: "Kaom's Heart", chaos: 500, thin: false }]
     const set = uniqueTier(fakeStore(SMALL, prices, [{ type: 'uniques', base: 'Glorious Plate', note: "Kaom's Heart" }]), item('unique-kaoms-heart.txt'))!
-    expect(set.dearest?.setsTier).toBe(true)
+    expect(set.priciest?.setsTier).toBe(true)
     const other = uniqueTier(fakeStore(SMALL, prices, [{ type: 'uniques', base: 'Glorious Plate', note: 'Someone else, 1 of 2' }]), item('unique-kaoms-heart.txt'))!
-    expect(other.dearest?.setsTier).toBe(false)
+    expect(other.priciest?.setsTier).toBe(false)
   })
 
   it('a special tier is not called a base tier', () => {
@@ -101,7 +101,7 @@ describe('unique filter tier', () => {
     const t = uniqueTier(fakeStore(six, [{ name: "Kaom's Heart", chaos: 500, thin: false }]), item('unique-kaoms-heart.txt'))!
     expect(t.short).toBe('Special 6 link')
     expect(t.byBase).toBeNull()
-    expect(t.dearest).toBeNull()
+    expect(t.priciest).toBeNull()
   })
 
   it('reads the real NeverSink filter', () => {
@@ -116,7 +116,7 @@ describe('unique filter tier', () => {
     expect(t.where).toBe('Uniques › Foulborn › Tier 3')
     expect(t.byBase).toBe('foulborn')
     // A plain unique's price doesn't say what a Foulborn tier is.
-    expect(t.dearest).toBeNull()
+    expect(t.priciest).toBeNull()
   })
 
   it('an own rule and the safety net read as such, and keep Go to rule', () => {

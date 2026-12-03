@@ -44,7 +44,7 @@ describe('PoE 2 omen guide', () => {
     expect(rows.every(r => r.item?.name === r.label)).toBe(true)
     expect(card.sections.find(s => s.label === 'Exalted Orb omens')!.rows![0].label).toBe('Omen of Dextral Exaltation')
   })
-  it('a craft word gives its omens, dearest first, with what each does', () => {
+  it('a craft word gives its omens, priciest first, with what each does', () => {
     const [card] = look('exalt', ctx)
     expect(card.name).toBe('Omens for Exalted Orb')
     expect(card.sections[0].rows!.map(r => r.label).slice(0, 2)).toEqual(['Omen of Dextral Exaltation', 'Omen of Sinistral Exaltation'])

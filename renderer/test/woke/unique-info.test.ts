@@ -110,7 +110,7 @@ describe('unique info', () => {
     })
   })
 
-  it('versions: one row per poe.ninja variant, linked ones out, the base dropped, own marked, dearest first', () => {
+  it('versions: one row per poe.ninja variant, linked ones out, the base dropped, own marked, priciest first', () => {
     const rows = [
       { variant: 'Fire, Onyx Amulet', chaos: 50 },
       { variant: 'Chaos, Onyx Amulet', chaos: 300 },
