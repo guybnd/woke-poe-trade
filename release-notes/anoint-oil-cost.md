@@ -1,0 +1,1 @@
+- Search: "anoint life" (or any stat or notable name after "anoint") lists the amulet notables that do it with their three oils' total cost at poe.ninja prices, cheapest first, each oil with its own price and item tooltip. PoE 2's instilling list shows each Distilled Emotion's price the same way.

@@ -70,17 +70,27 @@ describe('notable anoint oils', () => {
     const [card] = treeLookup(list)("sione's ambition", priced)
     const anoint = card.sections.find(s => s.label === 'Anoint')!
     expect(anoint.rows!.map(r => [r.label, r.chaos])).toEqual([
-      ['Prismatic Oil', 0.5], ['Azure Oil', 2], ['Black Oil', 5], ['Total', 7.5]
+      // Lowest tier first: Prismatic Oil is the top tier, after Golden.
+      ['Azure Oil', 2], ['Black Oil', 5], ['Prismatic Oil', 0.5], ['Total', 7.5]
     ])
     // A missing price leaves the total blank rather than short.
     const partial = { price: (n: string) => n === 'Black Oil' ? 5 : null } as unknown as LookupContext
     const rows = treeLookup(list)("sione's ambition", partial)[0].sections.find(s => s.label === 'Anoint')!.rows!
     expect(rows.at(-1)).toMatchObject({ label: 'Total', chaos: null })
   })
-  it('only notables on the tree get oils', () => {
+  it('only notables on the tree, and the one anointable keystone, get oils', () => {
     const list = withOils(passives, n => notableOils(n, statByRef))
-    expect(list.filter(p => p.oils).every(p => p.kind === 'Notable')).toBe(true)
+    expect(list.filter(p => p.oils).every(p => p.kind === 'Notable' || p.kind === 'Keystone')).toBe(true)
+    expect(list.filter(p => p.oils && p.kind === 'Keystone').map(p => p.name)).toEqual(['Worship the Blightheart'])
     expect(list.filter(p => p.oils).length).toBeGreaterThan(300)
     expect(treeLookup(list)('resolute', ctx)[0].sections.some(s => s.label === 'Anoint')).toBe(false)
+    // The keystone's own card shows its anoint: three Prismatic Oils.
+    const [blight] = treeLookup(list)('worship the blightheart', { price: () => null } as unknown as LookupContext)
+    expect(blight.sub).toBe('Keystone')
+    expect(blight.sections.find(s => s.label === 'Anoint')!.rows!.filter(r => r.item).map(r => r.label)).toEqual(['Prismatic Oil', 'Prismatic Oil', 'Prismatic Oil'])
+  })
+  it('orders oils by tier, Prismatic Oil last; the price check keeps its old order', () => {
+    expect(oilNames('0,10,6')).toEqual(['Azure Oil', 'Black Oil', 'Prismatic Oil'])
+    expect(oilNames('13,0,1')).toEqual(['Clear Oil', 'Golden Oil', 'Prismatic Oil'])
   })
 })

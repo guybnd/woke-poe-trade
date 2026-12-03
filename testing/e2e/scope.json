@@ -717,6 +717,8 @@
    "renderer/src/web/woke/trade-searches/"
   ],
   "poe2-search-instill.spec.ts": [
+   "renderer/src/web/woke/search/LookupDetail.vue",
+   "renderer/src/web/woke/search/lookups/anoint-list.ts",
    "renderer/src/web/woke/search/poe2/instill.ts",
    "renderer/src/assets/data/poe2/passive-tree.ts"
   ],

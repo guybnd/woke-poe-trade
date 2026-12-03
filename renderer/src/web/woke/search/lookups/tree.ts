@@ -120,10 +120,11 @@ export function keystoneUniques (
   return out
 }
 
-// Notables that can be anointed get their oils, from the game's recipes.
+// Notables (and the one keystone, Worship the Blightheart) that can be
+// anointed get their oils, from the game's recipes.
 export function withOils (list: Passive[], oilsOf: (name: string) => string[] | undefined): Passive[] {
   return list.map(p => {
-    if (p.kind !== 'Notable') return p
+    if (p.kind !== 'Notable' && p.kind !== 'Keystone') return p
     const oils = oilsOf(p.name)
     return oils ? { ...p, oils } : p
   })

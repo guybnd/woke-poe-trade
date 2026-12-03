@@ -33,16 +33,22 @@ export function decodeOils (calc: StatCalculated): string[] | undefined {
   }
   if (!encoded) return
 
-  return oilNames(encoded).reverse() // [Golden Oil ... Clear Oil]
+  // By the data's index, highest first: [Golden Oil ... Clear Oil], Prismatic
+  // Oil (index 0) last, as the price check's anoint rule has always read it.
+  return encoded.split(',').map(Number).sort((a, b) => b - a).map(idx => OILS[idx])
 }
 
-// The oils of an encoded recipe ("1,8,10"), lowest tier first. Undefined when
-// an index isn't a known oil.
+// The game's tier of an oil index: Clear (1) to Golden (13), then Prismatic
+// (index 0), the top tier.
+const oilTier = (idx: number) => idx === 0 ? OILS.length : idx
+
+// The oils of an encoded recipe ("1,8,10"), lowest tier first: Prismatic Oil
+// comes after Golden Oil. Undefined when an index isn't a known oil.
 export function oilNames (encoded: string): string[] {
   return encoded
     .split(',')
     .map(Number)
-    .sort((a, b) => a - b)
+    .sort((a, b) => oilTier(a) - oilTier(b))
     .map(idx => OILS[idx])
 }
 
