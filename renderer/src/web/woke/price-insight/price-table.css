@@ -404,3 +404,4 @@
 .w-pc-rune-full, .w-pc-rune-empty { width: 9px; height: 9px; border-radius: 50%; margin: 0 3px; }
 .w-pc-rune-full { background: var(--w-dim); }
 .w-pc-rune-empty { box-shadow: inset 0 0 0 1px var(--w-dim); }
+.w-pc-keep-hint > td { color: var(--w-warn); }
