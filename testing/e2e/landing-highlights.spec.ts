@@ -1361,6 +1361,28 @@ const STUDDED = 'Item Class: Belts\nRarity: Unique\nStudded Belt\n--------\nItem
 
 // The card's own label for the item, drawn on the ground where the backdrop's
 // label was, as the filter would show it there.
+// A 20/20 Haste: the Vaal it? card. Inline, as the fixtures/items folder feeds
+// golden tests that list every item in it.
+const HASTE = `Item Class: Skill Gems
+Rarity: Gem
+Haste
+--------
+Aura, Buff, AoE, Vaal
+Level: 20 (Max)
+Reservation: 50% Mana
+Cooldown Time: 1.20 sec
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Dex: 111
+--------
+Casts an aura that increases the movement speed, attack speed and cast speed of you and your allies.
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
+
 async function labelOnGround (overlay: Overlay, at: Rect) {
   await overlay.page.evaluate(({ x, y, width, height }) => {
     const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
@@ -1465,7 +1487,7 @@ test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) =
   await liveNinja(overlay.page)
   await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
   await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/gem-haste-vaal.txt')
+  await overlay.copyItem(HASTE)
   const panel = overlay.widget('price-check')
   const chip = panel.locator('[data-vaal-chip]')
   await expect(chip).toBeVisible({ timeout: 15_000 })
