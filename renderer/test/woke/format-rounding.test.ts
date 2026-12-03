@@ -16,3 +16,16 @@ describe('rounding at a unit boundary', () => {
     expect(oneInText(999_400)).toBe('1 in 999k')
   })
 })
+
+// A Mirror at 90000c read "90000" in Market Prices: big numbers get separators,
+// like the rest of the app (Guy, Dec 3). The plain text still parses as a number.
+describe('thousands separators', () => {
+  it('groups 4+ digit amounts for display only', async () => {
+    const { formatAmount, groupAmount } = await import('@/web/woke/ui/format')
+    expect(groupAmount(formatAmount(90000))).toBe('90,000')
+    expect(groupAmount(formatAmount(-12345.6))).toBe('-12,346')
+    expect(groupAmount(formatAmount(999))).toBe('999')
+    expect(groupAmount(formatAmount(1.5))).toBe('1.5')
+    expect(+formatAmount(90000)).toBe(90000)
+  })
+})

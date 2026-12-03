@@ -57,6 +57,9 @@
   --w-mod-pseudo: #5ec8c0; /* teal: apart from fractured gold (Guy, 2026-11-14) */
   --w-mod-corrupted: #d23a2a;
   --w-tip-bg: rgba(6, 5, 4, 0.96);
+  /* Hover cards (title-tip.ts, HelpCard.vue): a neutral line here, the bronze frame in the game look (game-look.css). */
+  --w-tip-line: var(--w-line-strong);
+  --w-tip-shadow: var(--w-shadow);
   --w-gem-r: #ea6f5f;       /* gem names as text: brighter than the socket dots */
   --w-gem-g: #72cf64;
   --w-gem-b: #7fa8f2;

@@ -80,8 +80,8 @@ onUnmounted(() => {
 .card {
   position: fixed; z-index: 1002;
   width: 300px; padding: 8px 10px; pointer-events: none;
-  background: var(--w-tip-bg); border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm);
-  box-shadow: var(--w-shadow); color: var(--w-fg);
+  background: var(--w-tip-bg); border: 1px solid var(--w-tip-line); border-radius: var(--w-r-sm);
+  box-shadow: var(--w-tip-shadow); color: var(--w-fg);
   font-size: var(--w-fs-sm); font-weight: 400; line-height: 1.45; white-space: normal; text-align: left;
 }
 .card p { margin: 0; }
@@ -100,4 +100,18 @@ onUnmounted(() => {
   background: var(--w-accent); transform: rotate(45deg); opacity: 0.8;
 }
 .card :global(kbd) { vertical-align: 1px; }
+/* The game look's lit corner marks, as .w-corners draws them (game-look.css).
+   Here rather than that class on the card: startup JS has no room for it. */
+:global(:root[data-woke-look="game"]) .card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  --c: linear-gradient(var(--w-frame-hi), var(--w-frame-hi));
+  background: var(--c), var(--c), var(--c), var(--c), var(--c), var(--c), var(--c), var(--c);
+  background-repeat: no-repeat;
+  background-size: 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+}
 </style>

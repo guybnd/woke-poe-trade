@@ -24,15 +24,36 @@ export function clientVersion (line: string, game: Game): string | null {
   if (!line.includes('User agent: PoE ')) return null
   const m = UA_RE.exec(line)
   if (!m) return null
+  // A PoE 2 branch is never PoE 1's patch (a Client.txt both games wrote to).
+  // The other way round isn't decided by the branch (see above): fitsGame does it.
+  if (game === 'poe1' && line.includes('poe2_production/')) return null
   // PoE 2's 0.x patches were tagged 4.x until 0.5.5h.
   const major = game === 'poe2' && m[1] === '4' ? '0' : m[1]
-  return `${major}.${m[2]}`
+  const v = `${major}.${m[2]}`
+  return fitsGame(v, game) ? v : null
+}
+
+// PoE 1's versions are 3.x (4.x one day); PoE 2's are 0.x, 1.x from 1.0
+// (its old 4.x tags already read as 0.x). A version of the other game (a log
+// read for the wrong game, or a Client.txt both games wrote to) is never this
+// game's patch mark.
+export function fitsGame (v: string, game: Game): boolean {
+  const major = Number(v.split('.')[0])
+  return game === 'poe1' ? major >= 3 : major < 3
+}
+
+// Saved for PoE 1 before PoE 2 lines were turned away: PoE 2's old 4.1-4.5
+// tags. PoE 1 4.0 (not out yet) would start at 4.0, so that stays.
+function oldPoe2Tag (v: string): boolean {
+  const [major, minor] = v.split('.').map(Number)
+  return major === 4 && minor >= 1 && minor <= 5
 }
 
 export function readSeen (game: Game): SeenVersion[] {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return Array.isArray(all[game]) ? all[game] : []
+    // Versions saved before fitsGame existed may be the other game's.
+    return Array.isArray(all[game]) ? all[game].filter((s: SeenVersion) => typeof s?.v === 'string' && fitsGame(s.v, game) && !(game === 'poe1' && oldPoe2Tag(s.v))) : []
   } catch { return [] }
 }
 
