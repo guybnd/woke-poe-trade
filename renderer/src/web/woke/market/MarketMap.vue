@@ -30,14 +30,15 @@
     <div v-if="pickedItem" :class="$style.history">
       <div :class="$style.head">
         <span v-item-tip="pickedItem" class="w-trunc" :class="rarityClass(pickedItem.type)">{{ pickedItem.name }}<span v-if="pickedItem.variant" class="w-dim ml-1">{{ pickedItem.variant }}</span></span>
-        <WPrice :chaos="pickedItem.chaos" :divine="divine" :exalt="exaltFor(pickedItem.name)" />
+        <WPrice :chaos="pickedItem.chaos" :divine="divine" :exalt="exaltFor(pickedItem.name)" :unit="pickedItem.name === 'Divine Orb' ? 'chaos' : 'auto'" />
         <WDelta :value="pickedItem.change == null ? null : pickedItem.change / 100" title="Change over the last 24 hours" />
         <span class="flex-1" />
         <span class="w-faint text-xs">{{ pickedItem.basis === 'listed' ? 'Listed' : 'Traded a day' }}
           <WPrice :chaos="pickedItem.traded" :divine="divine" :exalt="exalt" /></span>
-        <button type="button" class="w-icon-btn" title="Close price history" @click="picked = null"><i class="fas fa-times" /></button>
+        <button type="button" class="w-icon-btn" title="Close price history" aria-label="Close price history" @click="picked = null"><i class="fas fa-times" /></button>
       </div>
-      <PriceHistoryChart :ranges="historyRanges" :series="series" :divine="divine ?? undefined" :loading="historyLoading" />
+      <!-- The Divine Orb's own line in chaos. -->
+      <PriceHistoryChart :ranges="historyRanges" :series="series" :divine="pickedItem.name === 'Divine Orb' ? undefined : divine ?? undefined" :loading="historyLoading" />
     </div>
   </div>
 </template>
