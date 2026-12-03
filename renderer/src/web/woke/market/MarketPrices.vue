@@ -47,7 +47,7 @@
             </span>
             <span :class="$style.trend">
               <template v-if="r.change != null">
-                <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" />
+                <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" :span="sparkSpan" :marks="patchMarks" />
                 <WDelta :value="r.change / 100" :class="$style.delta" />
               </template>
               <span v-else-if="savedLoading" class="w-faint text-xs">…</span>
@@ -90,6 +90,7 @@ import type { MarketTrackerWidget } from './widget'
 import { isCorrupted, isThin, namespaceForType } from './types'
 import type { CorruptedFilter } from './types'
 import { PRICE_RANGES, rangeInfo, rowRange } from './ranges'
+import { usePatchMarks } from '../shared/use-patch-marks'
 import type { PriceRange } from './ranges'
 import { savedPriceSeries } from './db'
 import { useCollectorState } from './collector'
@@ -202,6 +203,14 @@ const rows = computed<MarketRow[]>(() => {
   if (savedLoading.value && rangeInfo(r).local) return parsed.value.map(row => ({ ...row, trend: [], change: null }))
   return parsed.value.map(row => ({ ...row, ...rowRange(row, r, own) }))
 })
+// The lines end now and reach back over the range (poe.ninja's 7 days are 7
+// daily prices: 6 days back). Game patches inside it get a thin mark.
+const sparkSpan = computed((): [number, number] => {
+  void rows.value
+  const now = Date.now()
+  return [now - (range.value === '7d' ? 6 * 24 * 3600e3 : rangeInfo(range.value).ms), now]
+})
+const patchMarks = usePatchMarks(() => sparkSpan.value)
 const divine = computed(() => chunks.value ? poeninja.xchgRate.value || null : null)
 // PoE 2: prices in Exalted Orbs (its everyday unit), an Exalted Orb's in chaos.
 const exalt = computed(() => chunks.value && isPoe2Data()

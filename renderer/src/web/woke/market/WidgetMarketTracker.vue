@@ -22,7 +22,7 @@
       </template>
       <template #tabs>
         <WTabs v-model="config.view" :options="[
-          { value: 'prices', label: 'Prices' },
+          { value: 'prices', label: GOTO_TARGETS['woke-market-tracker'].prices },
           { value: 'movers', label: 'Movers' },
           { value: 'watchlist', label: 'Watchlist', count: state.watchlist.length }
         ]" />
@@ -116,7 +116,7 @@
             <button class="w-icon-btn ml-1" :class="{ 'w-icon-btn--on': hasAlert(w.item) }" :title="alertTitle(w.item)"
               @click="alertKey = alertKey === key(w.item) ? null : key(w.item)"><i class="fas fa-bell text-xs" /></button>
           </span>
-          <WSpark :values="w.history" />
+          <WSpark :values="w.history" :span="w.span" :marks="watchMarks" />
           <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="w.thin && thinTitle({ gaps: w.gaps })" />
           <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
           <div v-if="alertKey === key(w.item)" class="flex flex-wrap gap-2 items-center py-1" style="grid-column: 2 / -1;">
@@ -164,6 +164,9 @@ import { isPoe2Data } from '@/assets/data'
 import type { WatchedItem } from './widget'
 import DockItem from '../dock/DockItem.vue'
 import MarketPrices from './MarketPrices.vue'
+import { usePatchMarks } from '../shared/use-patch-marks'
+import { useGoto } from '../tab-bar/goto'
+import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
 
@@ -198,7 +201,12 @@ const league = computed(() => leagues.selectedId.value)
 const latest = shallowRef<Snapshot | null>(null)
 const movers = shallowRef<Mover[]>([])
 const moversNote = shallowRef('')
-const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], thin: boolean, gaps?: number }>>([])
+const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], span: [number, number] | null, thin: boolean, gaps?: number }>>([])
+// Game patches inside the watch lines' days get a thin mark on each line.
+const watchMarks = usePatchMarks(() => {
+  const spans = watchRows.value.flatMap(w => w.span ? [w.span] : [])
+  return spans.length ? [Math.min(...spans.map(s => s[0])), Math.max(...spans.map(s => s[1]))] : null
+})
 const divMove = shallowRef<number | null>(null)
 const alertKey = shallowRef<string | null>(null)
 
@@ -213,6 +221,10 @@ const corrupted = computed({
 
 // ---- search: every saved price, whatever the filters ----
 const query = shallowRef('')
+// What's new's Show me: the Prices tab (its lines carry the patch marks).
+useGoto(props.config, 'woke-market-tracker', {
+  prices: () => { query.value = ''; props.config.view = 'prices' }
+})
 const searching = computed(() => query.value.trim().length >= 2)
 const searchGroups = computed(() => searching.value
   ? searchPrices(latest.value?.items ?? [], query.value, { corrupted: corrupted.value })
@@ -371,14 +383,16 @@ async function loadWatchlist () {
     const nowUnit = nowPrice == null ? null : ownUnit ? nowPrice : nowPrice / exNow!
     const prevRow = history.find(r => r.date === yesterday)
     const prev = prevRow ? (ownUnit ? prevRow.chaos : inUnit(prevRow.chaos, prevRow.date)) : null
+    const shown = history.flatMap(r => {
+      const v = ownUnit ? r.chaos : inUnit(r.chaos, r.date)
+      return v != null ? [{ v, ts: r.ts }] : []
+    })
     return {
       item,
       now: nowPrice,
       change: (nowUnit != null && prev) ? nowUnit / prev - 1 : null,
-      history: history.flatMap(r => {
-        const v = ownUnit ? r.chaos : inUnit(r.chaos, r.date)
-        return v != null ? [v] : []
-      }),
+      history: shown.map(r => r.v),
+      span: shown.length >= 2 ? [shown[0].ts, shown[shown.length - 1].ts] as [number, number] : null,
       thin: live ? isThin(live) : false,
       gaps: live?.gaps
     }

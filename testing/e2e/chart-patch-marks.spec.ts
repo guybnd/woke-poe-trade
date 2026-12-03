@@ -1,0 +1,103 @@
+// Game patches as thin marks on the price charts: the Market's Prices lines
+// and the price check's Price history. A version
+// Client.txt shows that the shipped list doesn't know is marked "seen <version>"
+// at the game start that first ran it.
+import { test, expect } from './harness'
+import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
+
+// "2026/12/01 02:40:10" in local time, as the game writes it.
+function logTime (ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+// A game start two days ago on a version no list knows, the line as the game writes it.
+function gameStart (tag: string): string[] {
+  const t = logTime(Date.now() - 2 * 86400_000)
+  return [
+    `${t} ***** LOG FILE OPENING *****`,
+    `${t} 1285490468 f9543648 [INFO Client 70924] [HTTP2] User agent: PoE ${tag} Windows x64`
+  ]
+}
+
+test('PoE 1: the Prices lines carry a thin mark at a game patch, named on hover', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot({
+    overlayActive: true,
+    logBefore: gameStart('release/tags/3.30.9'),
+    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
+  })
+  const panel = overlay.widget('woke-market-tracker')
+  const row = panel.locator('.w-row', { hasText: 'Divine Orb' }).first()
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  const mark = row.locator('[data-patch="seen 3.30.9"]')
+  await expect(mark).toHaveCount(1)
+  await expect(mark.locator('title')).toHaveText(/^Patch 3\.30\.9, seen /)
+  // Inside the line: between its two ends.
+  const box = await mark.boundingBox()
+  const spark = await row.locator('svg').first().boundingBox()
+  expect(box!.x).toBeGreaterThan(spark!.x)
+  expect(box!.x + box!.width / 2).toBeLessThan(spark!.x + spark!.width)
+  await row.scrollIntoViewIfNeeded()
+  await overlay.snap('prices line patch mark')
+
+  // 3 hours back: the game start two days ago is out of range.
+  await panel.getByRole('button', { name: '3d', exact: true }).click()
+  await expect(row.locator('[data-patch="seen 3.30.9"]')).toHaveCount(1)
+  await panel.getByRole('button', { name: '24h', exact: true }).click()
+  await expect(row.locator('[data-patch="seen 3.30.9"]')).toHaveCount(0)
+  expect(overlay.errors).toEqual([])
+})
+
+test("PoE 1: the price check's Price history marks a game patch, the version beside the line", async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot({ logBefore: gameStart('release/tags/3.30.9') })
+  await overlay.copyItem('items/unique-will-of-uul-netol.txt')
+  const check = overlay.widget('price-check')
+  // poe.ninja's price first: the trade search may wait for a click.
+  const live = check.getByTestId('ninja-verdict-live')
+  await expect(live.or(check.getByText(/^Matched:/)).first()).toBeVisible({ timeout: 20_000 })
+  if (await live.isVisible()) await live.click()
+  await expect(check).toContainText('Matched:')
+  const more = check.getByTitle('Show more detail and what drives the price')
+  if (await more.count()) await more.first().click()
+  await check.getByTitle(/^Show price history/).first().click()
+  const chart = check.getByRole('img', { name: /^Price history/ })
+  await expect(chart).toBeVisible()
+  const mark = chart.locator('[data-patch="seen 3.30.9"]')
+  await expect(mark).toHaveCount(1)
+  await expect(mark.locator('text')).toHaveText('seen 3.30.9')
+  await expect(mark.locator('title')).toHaveText(/^Patch 3\.30\.9, seen /)
+  await chart.scrollIntoViewIfNeeded()
+  await overlay.snap('price history patch mark')
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await routePoe2(overlay)
+  // The app's own record of PoE 2 prices (one a day): six past days, so
+  // Divine Orb's row has a 7-day line (a fresh profile has today only).
+  await overlay.page.addInitScript((league) => {
+    const days = [6, 5, 4, 3, 2, 1].map(n => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10))
+    try { localStorage.setItem('woke.poe2.priceDays.' + league, JSON.stringify({ days, prices: { 'Currency|Divine Orb|': [380, 390, 385, 400, 410, 405] } })) } catch {}
+  }, POE2_LEAGUE)
+  await overlay.boot({
+    game: 'poe2',
+    overlayActive: true,
+    // PoE 2 wrote 4.x for its 0.x patches: 4.5.9 is 0.5.9.
+    logBefore: [...gameStart('release/tags/3.30.9'), ...gameStart('poe2_production/tags/4.5.9')],
+    patch: poe2League,
+    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
+  })
+  const panel = overlay.widget('woke-market-tracker')
+  const row = panel.locator('.w-row', { hasText: 'Divine Orb' }).first()
+  await expect(row.locator('svg')).toHaveCount(1, { timeout: 20_000 })
+  const marked = row.locator('[data-patch="seen 0.5.9"]')
+  await expect(marked).toBeAttached({ timeout: 20_000 })
+  await expect(panel.locator('[data-patch="seen 3.30.9"]')).toHaveCount(0)
+  await marked.scrollIntoViewIfNeeded()
+  await overlay.snap('poe2 prices line patch mark')
+  expect(overlay.errors).toEqual([])
+})

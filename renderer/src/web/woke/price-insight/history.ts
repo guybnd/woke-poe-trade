@@ -77,6 +77,15 @@ export interface ChartGeometry {
   dots: Array<{ x: number, y: number, chaos: number, ts: number }>
   yTicks: Array<{ y: number, chaos: number }>
   xTicks: Array<{ x: number, label: string }>
+  // The plot box and the times at its left and right edges (for patch marks).
+  plot: { left: number, right: number, top: number, bottom: number, t0: number, t1: number }
+}
+
+/** Where a time falls on the chart, or null outside its range. */
+export function timeX (geo: ChartGeometry, ts: number): number | null {
+  const { left, right, t0, t1 } = geo.plot
+  if (!(t1 > t0) || ts <= t0 || ts > t1) return null
+  return left + (ts - t0) / (t1 - t0) * (right - left)
 }
 
 /** Lays points out on a width × height box with room for axis labels on the left and bottom. */
@@ -113,5 +122,5 @@ export function chartGeometry (points: HistoryPoint[], width: number, height: nu
     { x: dots[0].x, label: fmt(minTs) },
     { x: dots[dots.length - 1].x, label: fmt(maxTs) }
   ]
-  return { path, area, dots, yTicks, xTicks }
+  return { path, area, dots, yTicks, xTicks, plot: { left, right: left + w, top, bottom: top + h, t0: minTs, t1: maxTs } }
 }
