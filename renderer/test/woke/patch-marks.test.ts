@@ -219,6 +219,27 @@ describe('Price history labels', () => {
     // Far enough apart, a flipped label shows.
     expect(placeLabels([{ x: 200, label: '3.30.0e' }, { x: 390, label: 'seen 3.30.9' }], 34, 394).map(m => m.showLabel)).toEqual([true, true])
   })
+  // How far a label's box (from placeLabels' baseline) is from a polyline.
+  type Pts = Array<[number, number]>
+  const boxOf = (m: { x: number, y: number, flip: boolean, label: string }, charPx = 6, h = 13) => {
+    const w = m.label.length * charPx
+    const x1 = m.flip ? m.x - 3 - w : m.x + 3
+    const y1 = m.y - h * 0.78
+    return { x1, x2: x1 + w, y1, y2: y1 + h }
+  }
+  const gapTo = (b: { x1: number, x2: number, y1: number, y2: number }, line: Pts) => {
+    let best = Infinity
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1]
+      const [bx, by] = line[i]
+      for (let s = 0; s <= 200; s++) {
+        const x = ax + (bx - ax) * s / 200
+        const y = ay + (by - ay) * s / 200
+        best = Math.min(best, Math.hypot(Math.max(b.x1 - x, 0, x - b.x2), Math.max(b.y1 - y, 0, y - b.y2)))
+      }
+    }
+    return best
+  }
   // The Doctor's League chart: its price peaks right at a patch (3.30.0c).
   // The label used to sit on the line's top; now it goes along the bottom edge.
   const peak = (game: 'poe1' | 'poe2', v: string) => {
@@ -228,22 +249,70 @@ describe('Price history labels', () => {
     const prices = [40, 48, 70, 125, 130, 128, 90, 60, 55]
     const g = chartGeometry(prices.map((chaos, i) => ({ ts: t0 + i * 86400_000, chaos })), 400, 88, 40, 16)!
     const x = timeX(g, mark.at)!
-    const room = { top: g.plot.top, bottom: g.plot.bottom, lines: [pathPoints(g.path)] }
-    return { g, x, room, label: mark.label }
+    return { g, x, price: pathPoints(g.path), label: mark.label }
   }
   for (const [game, v] of [['poe1', '3.30.0c'], ['poe2', '0.5.5c']] as const) {
     it(`${game}: a label over a price peak moves to the bottom edge, clear of the line`, () => {
       const p = peak(game, v)
       // Without the line it would be at the top (where the peak is).
-      expect(placeLabels([{ x: p.x, label: p.label }], p.g.plot.left, p.g.plot.right)[0].row).toBe('top')
-      const [m] = placeLabels([{ x: p.x, label: p.label }], p.g.plot.left, p.g.plot.right, 4, p.room)
-      expect([m.showLabel, m.row]).toEqual([true, 'bottom'])
+      const [old] = placeLabels([{ x: p.x, label: p.label }], p.g.plot.left, p.g.plot.right)
+      expect(gapTo(boxOf({ ...old, y: p.g.plot.top + 13 * 0.78 }), p.price)).toBe(0)
+      const [m] = placeLabels([{ x: p.x, label: p.label }], p.g.plot.left, p.g.plot.right, 4, { top: p.g.plot.top, bottom: p.g.plot.bottom, price: p.price })
+      expect(m.showLabel).toBe(true)
+      const b = boxOf(m)
+      expect(b.y2).toBeCloseTo(p.g.plot.bottom, 5)
+      expect(gapTo(b, p.price)).toBeGreaterThanOrEqual(3)
     })
   }
-  it('a label with no clear spot (line along both edges) is left to the hover', () => {
-    const line: Array<[number, number]> = [[40, 7], [200, 7], [200, 70], [394, 70]]
-    const room = { top: 6, bottom: 72, lines: [line, line.map(([x, y]) => [x, y === 7 ? 70 : 7] as [number, number])] }
-    expect(placeLabels([{ x: 200, label: '3.30.0c' }], 40, 394, 4, room)[0].showLabel).toBe(false)
+  it('League range: price line low, last league high, the label sits between them', () => {
+    // The common League chart: this league's line flat near the bottom, last league's near the top.
+    const price: Pts = [[40, 62], [394, 62]]
+    const last: Pts = [[40, 12], [394, 12]]
+    const room = { top: 6, bottom: 72, price, soft: [last] }
+    const placed = placeLabels([{ x: 100, label: '3.30.0c' }, { x: 200, label: '3.30.0d' }, { x: 300, label: 'seen 3.30.9' }], 40, 394, 4, room)
+    expect(placed.map(m => m.showLabel)).toEqual([true, true, true])
+    for (const m of placed) {
+      const b = boxOf(m)
+      expect(gapTo(b, price)).toBeGreaterThanOrEqual(3)
+      expect(gapTo(b, last)).toBeGreaterThanOrEqual(3)
+      // Centred in the band between the two lines.
+      expect((b.y1 + b.y2) / 2).toBeCloseTo(37, 0)
+    }
+  })
+  it("no room clear of both lines: last league's line gives way, the price line never does", () => {
+    // Last league's line swings top to bottom across the label; the price line sits low.
+    const last: Pts = [[40, 6], [120, 72], [200, 6], [280, 72], [394, 6]]
+    const price: Pts = [[40, 66], [394, 66]]
+    const [m] = placeLabels([{ x: 150, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price, soft: [last] })
+    expect(m.showLabel).toBe(true)
+    expect(gapTo(boxOf(m), price)).toBeGreaterThanOrEqual(3)
+    // A price line through every spot: hover only.
+    const zigzag: Pts = Array.from({ length: 72 }, (_, i) => [40 + i * 5, i % 2 ? 72 : 6])
+    expect(placeLabels([{ x: 200, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price: zigzag })[0].showLabel).toBe(false)
+  })
+  it('a price line with a dip at the mark: the label sits in the dip at the top', () => {
+    const price: Pts = [[40, 10], [150, 10], [155, 66], [260, 66], [265, 10], [394, 10]]
+    const [m] = placeLabels([{ x: 160, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price })
+    expect(m.showLabel).toBe(true)
+    expect(boxOf(m).y1).toBe(6)
+    expect(gapTo(boxOf(m), price)).toBeGreaterThanOrEqual(3)
+  })
+  it('a narrow dip at the mark: the label goes below the line rather than on it', () => {
+    const price: Pts = [[40, 10], [155, 10], [160, 40], [165, 10], [394, 10]]
+    const [m] = placeLabels([{ x: 160, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price })
+    expect(m.showLabel).toBe(true)
+    expect(gapTo(boxOf(m), price)).toBeGreaterThanOrEqual(3)
+  })
+  it('sized by the measured text: at Text size 130% the box is taller and wider', () => {
+    const price: Pts = [[40, 10], [394, 10]]
+    const size = { charPx: 6 * 1.3, height: 13 * 1.3 }
+    const [m] = placeLabels([{ x: 100, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price, ...size })
+    const b = boxOf(m, size.charPx, size.height)
+    expect(b.y2).toBeCloseTo(72, 5)
+    expect(b.x2 - b.x1).toBeCloseTo(7 * 6 * 1.3, 5)
+    // Near the right edge the wider label flips left sooner.
+    expect(placeLabels([{ x: 340, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price, ...size })[0].flip).toBe(true)
+    expect(placeLabels([{ x: 340, label: '3.30.0c' }], 40, 394, 4, { top: 6, bottom: 72, price })[0].flip).toBe(false)
   })
   it('pathPoints reads the chart path', () => {
     expect(pathPoints('M40.0,6.5 L120.2,30.0 L394.0,72.1')).toEqual([[40, 6.5], [120.2, 30], [394, 72.1]])

@@ -20,7 +20,7 @@
       <path :d="geo.path" :class="$style.line" />
       <g v-for="m in shownMarks" :key="'p' + m.at" :class="[$style.patch, { [$style.seen]: m.seen }]" data-patch-mark :data-patch="m.label">
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchLine" />
-        <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="m.row === 'top' ? geo.plot.top + 8 : geo.plot.bottom - 2" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
+        <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="m.y" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit"><title>{{ m.title }}</title></line>
       </g>
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
@@ -81,9 +81,10 @@ const change = computed(() => seriesChange(points.value))
 const marks = usePatchMarks(() => geo.value ? [geo.value.plot.t0, geo.value.plot.t1] : null)
 // Labels: the version at the top right of its line, at the left of it when it
 // would run past the right edge. When the price line (or last league's line)
-// runs through that spot, along the bottom edge or on the other side instead.
-// A label with no clear spot, or that would touch one already placed, is left
-// to the hover.
+// runs through that spot: along the bottom edge, between the lines, or on the
+// other side instead (last league's line gives way when nothing is clear).
+// A label that would cross the price line anywhere, or touch one already
+// placed, is left to the hover. Sized by the label text as drawn (Text size).
 const shownMarks = computed(() => {
   const g = geo.value
   if (!g) return []
@@ -93,7 +94,9 @@ const shownMarks = computed(() => {
   }), g.plot.left, g.plot.right, 4, {
     top: g.plot.top,
     bottom: g.plot.bottom,
-    lines: [pathPoints(g.path), pathPoints(lastLine.value)].filter(l => l.length > 1)
+    price: pathPoints(g.path),
+    soft: [pathPoints(lastLine.value)].filter(l => l.length > 1),
+    ...labelSize.value
   })
 })
 
@@ -115,6 +118,9 @@ const AXIS_GAP = 4
 const AXIS_EDGE = 2
 const svgEl = shallowRef<SVGSVGElement | null>(null)
 const measured = shallowRef<number | null>(null)
+// The patch labels' text size: a character's width and the line height, in
+// chart units (the text grows with Text size; the chart doesn't).
+const labelSize = shallowRef<{ charPx: number, height: number } | null>(null)
 const yLabels = computed(() => {
   const g = chartGeometry(points.value, W, H, 34, 16, lastPoints.value)
   return g ? g.yTicks.map(t => fmt(t.chaos)) : []
@@ -133,11 +139,30 @@ async function measure () {
   } catch { return }
   // 0 while the window is hidden (nothing laid out): back to the guess.
   measured.value = widest > 0 ? widest : null
+  measureLabels()
+}
+function measureLabels () {
+  const svg = svgEl.value
+  const yLab = svg?.querySelector<SVGTextElement>('[data-y-label]')
+  if (!svg || !yLab) return
+  const fs = parseFloat(getComputedStyle(yLab).fontSize)
+  if (!(fs > 0)) return
+  // A drawn patch label gives the real width; before one shows, Inter's average.
+  let charPx = fs * 0.55
+  const lab = svg.querySelector<SVGTextElement>('[data-patch-mark] text')
+  try {
+    const b = lab?.getBBox()
+    if (b && b.width > 0 && lab!.textContent) charPx = b.width / lab!.textContent.length
+  } catch {}
+  const next = { charPx, height: fs * 1.2 }
+  const was = labelSize.value
+  if (!was || Math.abs(was.charPx - next.charPx) > 0.05 || Math.abs(was.height - next.height) > 0.05) labelSize.value = next
 }
 watch(yLabels, measure, { immediate: true, flush: 'post' })
 // Laid out again when the price check window shows (and the UI size may have changed).
 const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => true))
 watch(windowShown, (on) => { if (on) measure().catch(() => {}) })
+watch(() => shownMarks.value.some(m => m.showLabel), (on) => { if (on) measureLabels() }, { flush: 'post' })
 
 const emptyText = computed(() => {
   if (props.loading) return 'Reading saved prices…'

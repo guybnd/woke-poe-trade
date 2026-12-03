@@ -66,7 +66,8 @@ function seedDaily (userData: string, prices: number[]) {
 /**
  * Every patch label drawn on the chart, with how close the chart's lines
  * (the price line and last league's line; not the filled area) come to it,
- * in chart units. Read from the page: the label's box and points along each line.
+ * in chart units: from the label's box to the line's edge (its middle less
+ * half its stroke width). Read from the page: the label's box and points along each line.
  */
 async function labelGaps (chart: Locator): Promise<Array<{ label: string, gap: number }>> {
   return await chart.evaluate((svg) => {
@@ -76,12 +77,13 @@ async function labelGaps (chart: Locator): Promise<Array<{ label: string, gap: n
       const b = t.getBBox()
       let gap = Infinity
       for (const p of lines) {
+        const half = parseFloat(getComputedStyle(p).strokeWidth) / 2 || 0
         const len = p.getTotalLength()
         for (let s = 0; s <= len; s += 0.5) {
           const pt = p.getPointAtLength(s)
           const dx = Math.max(b.x - pt.x, 0, pt.x - (b.x + b.width))
           const dy = Math.max(b.y - pt.y, 0, pt.y - (b.y + b.height))
-          gap = Math.min(gap, Math.hypot(dx, dy))
+          gap = Math.min(gap, Math.hypot(dx, dy) - half)
         }
       }
       return { label: t.textContent ?? '', gap }
@@ -89,32 +91,42 @@ async function labelGaps (chart: Locator): Promise<Array<{ label: string, gap: n
   })
 }
 
-test('PoE 1: a price peak at a patch, the label sits clear of the price line', async ({ overlay, fakeApp }) => {
-  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
-  seedDaily(fakeApp.opts.userData, [40, 45, 50, 120, 125, 122, 124, 60, 55])
-  await routeLeagues(overlay.page)
-  await routeNinja(overlay.page, 50)
-  await overlay.boot({ patch: inLeague, logBefore: gameStart('release/tags/3.30.9', 4) })
-  await overlay.copyItem('items/unique-headhunter.txt')
-  const panel = overlay.widget('price-check')
-  await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
-  await panel.getByTitle('Show more detail and what drives the price').click()
-  await panel.getByTitle(/Show price history/).click()
-  await panel.getByText('League', { exact: true }).click()
-  const chart = panel.locator('svg[aria-label="Price history, League"]')
-  await expect(chart).toBeVisible({ timeout: 15_000 })
-  const mark = chart.locator('[data-patch="seen 3.30.9"]')
-  await expect(mark).toHaveCount(1)
-  // The label still shows (not just left to the hover)...
-  await expect(mark.locator('text')).toHaveText('seen 3.30.9')
-  // ...and no label touches a line.
-  const gaps = await labelGaps(chart)
-  expect(gaps.map(g => g.label)).toContain('seen 3.30.9')
-  for (const g of gaps) expect(g.gap, `${g.label} is ${g.gap.toFixed(1)} from a line`).toBeGreaterThan(1)
-  await chart.scrollIntoViewIfNeeded()
-  await overlay.snap('patch label clear of a price peak')
-  expect(overlay.errors).toEqual([])
-})
+for (const scale of [100, 130]) {
+  test(`PoE 1: a price peak at a patch, the label sits clear of the price line (Text size ${scale}%)`, async ({ overlay, fakeApp }) => {
+    await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+    // Text size grows the label inside the chart (the chart itself doesn't grow).
+    if (scale !== 100) await overlay.page.addInitScript(v => { try { localStorage.setItem('woke.textScale', v) } catch {} }, String(scale))
+    seedDaily(fakeApp.opts.userData, [40, 45, 50, 120, 125, 122, 124, 60, 55])
+    await routeLeagues(overlay.page)
+    await routeNinja(overlay.page, 50)
+    await overlay.boot({ patch: inLeague, logBefore: gameStart('release/tags/3.30.9', 4) })
+    await overlay.copyItem('items/unique-headhunter.txt')
+    const panel = overlay.widget('price-check')
+    await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
+    await panel.getByTitle('Show more detail and what drives the price').click()
+    await panel.getByTitle(/Show price history/).click()
+    await panel.getByText('League', { exact: true }).click()
+    const chart = panel.locator('svg[aria-label="Price history, League"]')
+    await expect(chart).toBeVisible({ timeout: 15_000 })
+    const mark = chart.locator('[data-patch="seen 3.30.9"]')
+    await expect(mark).toHaveCount(1)
+    // The label still shows (not just left to the hover)...
+    await expect(mark.locator('text')).toHaveText('seen 3.30.9')
+    // ...and no label touches a line, nor runs out of the chart.
+    const gaps = await labelGaps(chart)
+    expect(gaps.map(g => g.label)).toContain('seen 3.30.9')
+    for (const g of gaps) expect(g.gap, `${g.label} is ${g.gap.toFixed(1)} from a line`).toBeGreaterThan(1)
+    const inside = await chart.evaluate(svg => Array.from(svg.querySelectorAll<SVGTextElement>('[data-patch-mark] text')).every(t => {
+      const b = t.getBBox()
+      const vb = (svg as SVGSVGElement).viewBox.baseVal
+      return b.x >= 0 && b.y >= 0 && b.x + b.width <= vb.width && b.y + b.height <= vb.height
+    }))
+    expect(inside).toBe(true)
+    await chart.scrollIntoViewIfNeeded()
+    await overlay.snap(`patch label clear of a price peak ${scale}`)
+    expect(overlay.errors).toEqual([])
+  })
+}
 
 test('PoE 2: a price peak at a patch on the 7 days chart, the label sits clear of the line', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
