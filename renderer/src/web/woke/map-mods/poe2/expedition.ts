@@ -65,6 +65,15 @@ export function sagaLine (refName: string): string | null {
 // two mods can share a first line ("50% increased number of Rare Monsters").
 export const remnantKey = (m: { lines: string[] }) => m.lines.join('\n')
 
+// Remnant mods the data words differently now (by remnantKey), since it was
+// built from the game's own tables: the game says "a random Curse" where
+// poe2db said "1 random Curse". Map mods moves a saved rating once
+// (poe2State, remnantRenamedV); raise REMNANT_RENAMED_VERSION with new entries.
+export const REMNANT_RENAMED_VERSION = 1
+export const RENAMED_REMNANT_KEYS: Record<string, string[]> = {
+  'Runic Monsters apply 1 random Curse on Hit': ['Runic Monsters apply a random Curse on Hit']
+}
+
 // A fresh profile rates no remnant mods (Guy's pick B, 2026-12-01): which
 // ones hurt depends on the build, so the player marks them.
 export function defaultRemnantRatings (): Record<string, ModRating> {

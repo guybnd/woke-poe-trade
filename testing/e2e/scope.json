@@ -355,6 +355,12 @@
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/woke/ui/tooltip/"
   ],
+  "net-worth-basket.spec.ts": [
+   "main/src/woke/market-series.ts",
+   "main/src/woke/market-store.ts",
+   "renderer/src/web/woke/market/db.ts",
+   "renderer/src/web/woke/net-worth/"
+  ],
   "net-worth.spec.ts": [
    "main/src/woke/personal/",
    "main/src/woke/stash-digits-data.ts",

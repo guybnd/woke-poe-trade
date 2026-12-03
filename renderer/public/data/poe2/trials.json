@@ -1,6 +1,6 @@
 {
- "source": "poe2db.tw/us/The_Trial_of_Chaos (Modifiers) and /Trial_of_the_Sekhemas (Affliction), read by scripts/build-poe2-trials.mjs",
- "fetched": "2026-12-01",
+ "source": "the game's tables (0.5.5.10): UltimatumModifiers and SanctumPersistentEffects",
+ "fetched": "2026-12-03",
  "chaos": [
   {
    "name": "Reduced Recovery",
@@ -737,209 +737,49 @@
  ],
  "afflictions": [
   {
-   "name": "Corrosive Concoction",
+   "name": "Honed Claws",
+   "major": false,
+   "text": "Monsters deal 30% more Damage"
+  },
+  {
+   "name": "Deadly Snare",
    "major": true,
-   "text": "You have no Armour, Evasion and Energy Shield"
+   "text": "Traps deal Triple Damage"
   },
   {
-   "name": "Shattered Shield",
+   "name": "Dark Pit",
    "major": false,
-   "text": "You have 50% less Energy Shield"
+   "text": "Traps deal 100% increased Damage"
   },
   {
-   "name": "Sharpened Arrowhead",
+   "name": "Low Rivers",
    "major": false,
-   "text": "You have no Armour"
+   "text": "50% less Sacred Water found"
   },
   {
-   "name": "Iron Manacles",
+   "name": "Blunt Sword",
    "major": false,
-   "text": "You have no Evasion"
+   "text": "You and your Minions deal 40% less Damage"
   },
   {
-   "name": "Glass Shard",
-   "major": true,
-   "text": "The next Boon you gain is converted into a random Minor Affliction"
-  },
-  {
-   "name": "Chiselled Stone",
-   "major": true,
-   "text": "Monsters Petrify on Hit"
-  },
-  {
-   "name": "Tradition's Demand",
+   "name": "Rapid Quicksand",
    "major": false,
-   "text": "The Merchant only offers one choice"
+   "text": "Traps are faster"
   },
   {
-   "name": "Orb of Negation",
-   "major": true,
-   "text": "Non-Unique Relics have no Effect"
-  },
-  {
-   "name": "Worn Sandals",
+   "name": "Leaking Waterskin",
    "major": false,
-   "text": "30% reduced Movement Speed if you've been Hit by an Enemy Recently"
+   "text": "Lose 20 Sacred Water when you take Damage from an Enemy Hit"
   },
   {
-   "name": "Fiendish Wings",
+   "name": "Gate Toll",
    "major": false,
-   "text": "Monsters' Action Speed cannot be slowed below base\nMonsters have 25% increased Attack, Cast and Movement Speed"
-  },
-  {
-   "name": "Weakened Flesh",
-   "major": false,
-   "text": "25% less Maximum Honour"
-  },
-  {
-   "name": "Rusted Mallet",
-   "major": false,
-   "text": "Monsters always Knockback\nMonsters have increased Knockback Distance"
-  },
-  {
-   "name": "Untouchable",
-   "major": false,
-   "text": "You are Cursed with Enfeeble"
-  },
-  {
-   "name": "Chains of Binding",
-   "major": false,
-   "text": "Monsters inflict Binding Chains on Hit"
-  },
-  {
-   "name": "Costly Aid",
-   "major": false,
-   "text": "Gain a random Minor Affliction when you venerate a Maraketh Shrine"
-  },
-  {
-   "name": "Myriad Aspersions",
-   "major": false,
-   "text": "When you gain an Affliction, gain an additional random Minor Affliction"
-  },
-  {
-   "name": "Season of Famine",
-   "major": false,
-   "text": "The Merchant offers 50% fewer choices"
-  },
-  {
-   "name": "Forgotten Traditions",
-   "major": false,
-   "text": "50% reduced Effect of your Non-Unique Relics"
-  },
-  {
-   "name": "Haemorrhage",
-   "major": false,
-   "text": "You cannot restore Honour (removed after killing the next Boss)"
-  },
-  {
-   "name": "Deceptive Mirror",
-   "major": false,
-   "text": "You are not always taken to the room you select"
-  },
-  {
-   "name": "Dishonoured Tattoo",
-   "major": false,
-   "text": "100% increased Damage Taken while on Low Life"
-  },
-  {
-   "name": "Unquenched Thirst",
-   "major": true,
-   "text": "You cannot gain Sacred Water"
-  },
-  {
-   "name": "Tattered Blindfold",
-   "major": false,
-   "text": "90% reduced Light Radius\nMinimap is hidden"
-  },
-  {
-   "name": "Spiked Exit",
-   "major": false,
-   "text": "Take # Physical Damage on Room Completion"
-  },
-  {
-   "name": "Unassuming Brick",
-   "major": true,
-   "text": "You cannot gain any more Boons"
-  },
-  {
-   "name": "Ghastly Scythe",
-   "major": true,
-   "text": "Losing Honour ends the Trial\n(removed after 1 room)"
-  },
-  {
-   "name": "Ghastly Scythe",
-   "major": true,
-   "text": "Losing Honour ends the Trial\n(removed after 2 rooms)"
-  },
-  {
-   "name": "Ghastly Scythe",
-   "major": true,
-   "text": "Losing Honour ends the Trial\n(removed after 3 rooms)"
-  },
-  {
-   "name": "Purple Smoke",
-   "major": false,
-   "text": "Afflictions are unknown on the Trial Map"
-  },
-  {
-   "name": "Golden Smoke",
-   "major": false,
-   "text": "Rewards are unknown on the Trial Map"
-  },
-  {
-   "name": "Red Smoke",
-   "major": false,
-   "text": "Room types are unknown on the Trial Map"
-  },
-  {
-   "name": "Veiled Sight",
-   "major": true,
-   "text": "Rooms are unknown on the Trial Map"
-  },
-  {
-   "name": "Winter Drought",
-   "major": false,
-   "text": "Lose all Sacred Water on floor completion"
-  },
-  {
-   "name": "Trade Tariff",
-   "major": false,
-   "text": "50% increased Merchant prices"
-  },
-  {
-   "name": "Black Smoke",
-   "major": false,
-   "text": "You can see one fewer room ahead on the Trial Map"
-  },
-  {
-   "name": "Suspected Sympathiser",
-   "major": false,
-   "text": "50% reduced Honour restored"
-  },
-  {
-   "name": "Branded Balbalakh",
-   "major": true,
-   "text": "Cannot restore Honour"
-  },
-  {
-   "name": "Hungry Fangs",
-   "major": false,
-   "text": "Monsters remove 5% of your Life, Mana and Energy Shield on Hit"
-  },
-  {
-   "name": "Spiked Shell",
-   "major": false,
-   "text": "Monsters have 50% increased Maximum Life"
-  },
-  {
-   "name": "Exhausted Wells",
-   "major": false,
-   "text": "Chests no longer grant Sacred Water"
+   "text": "Lose 30 Sacred Water on room completion"
   },
   {
    "name": "Death Toll",
    "major": true,
-   "text": "Take # Physical Damage after completing the next Room"
+   "text": "Monsters no longer drop Sacred Water"
   },
   {
    "name": "Death Toll",
@@ -949,47 +789,207 @@
   {
    "name": "Death Toll",
    "major": true,
-   "text": "Monsters no longer drop Sacred Water"
+   "text": "Take # Physical Damage after completing the next Room"
   },
   {
-   "name": "Gate Toll",
+   "name": "Exhausted Wells",
    "major": false,
-   "text": "Lose 30 Sacred Water on room completion"
+   "text": "Chests no longer grant Sacred Water"
   },
   {
-   "name": "Leaking Waterskin",
+   "name": "Spiked Shell",
    "major": false,
-   "text": "Lose 20 Sacred Water when you take Damage from an Enemy Hit"
+   "text": "Monsters have 50% increased Maximum Life"
   },
   {
-   "name": "Rapid Quicksand",
+   "name": "Hungry Fangs",
    "major": false,
-   "text": "Traps are faster"
+   "text": "Monsters remove 5% of your Life, Mana and Energy Shield on Hit"
   },
   {
-   "name": "Blunt Sword",
-   "major": false,
-   "text": "You and your Minions deal 40% less Damage"
-  },
-  {
-   "name": "Low Rivers",
-   "major": false,
-   "text": "50% less Sacred Water found"
-  },
-  {
-   "name": "Dark Pit",
-   "major": false,
-   "text": "Traps deal 100% increased Damage"
-  },
-  {
-   "name": "Deadly Snare",
+   "name": "Branded Balbalakh",
    "major": true,
-   "text": "Traps deal Triple Damage"
+   "text": "Cannot restore Honour"
   },
   {
-   "name": "Honed Claws",
+   "name": "Suspected Sympathiser",
    "major": false,
-   "text": "Monsters deal 30% more Damage"
+   "text": "50% reduced Honour restored"
+  },
+  {
+   "name": "Black Smoke",
+   "major": false,
+   "text": "You can see one fewer room ahead on the Trial Map"
+  },
+  {
+   "name": "Trade Tariff",
+   "major": false,
+   "text": "50% increased Merchant prices"
+  },
+  {
+   "name": "Winter Drought",
+   "major": false,
+   "text": "Lose all Sacred Water on floor completion"
+  },
+  {
+   "name": "Veiled Sight",
+   "major": true,
+   "text": "Rooms are unknown on the Trial Map"
+  },
+  {
+   "name": "Red Smoke",
+   "major": false,
+   "text": "Room types are unknown on the Trial Map"
+  },
+  {
+   "name": "Golden Smoke",
+   "major": false,
+   "text": "Rewards are unknown on the Trial Map"
+  },
+  {
+   "name": "Purple Smoke",
+   "major": false,
+   "text": "Afflictions are unknown on the Trial Map"
+  },
+  {
+   "name": "Ghastly Scythe",
+   "major": true,
+   "text": "Losing Honour ends the Trial\n(removed after 3 rooms)"
+  },
+  {
+   "name": "Ghastly Scythe",
+   "major": true,
+   "text": "Losing Honour ends the Trial\n(removed after 2 rooms)"
+  },
+  {
+   "name": "Ghastly Scythe",
+   "major": true,
+   "text": "Losing Honour ends the Trial\n(removed after 1 room)"
+  },
+  {
+   "name": "Unassuming Brick",
+   "major": true,
+   "text": "You cannot gain any more Boons"
+  },
+  {
+   "name": "Spiked Exit",
+   "major": false,
+   "text": "Take # Physical Damage on Room Completion"
+  },
+  {
+   "name": "Tattered Blindfold",
+   "major": false,
+   "text": "90% reduced Light Radius\nMinimap is hidden"
+  },
+  {
+   "name": "Unquenched Thirst",
+   "major": true,
+   "text": "You cannot gain Sacred Water"
+  },
+  {
+   "name": "Dishonoured Tattoo",
+   "major": false,
+   "text": "100% increased Damage Taken while on Low Life"
+  },
+  {
+   "name": "Deceptive Mirror",
+   "major": false,
+   "text": "You are not always taken to the room you select"
+  },
+  {
+   "name": "Haemorrhage",
+   "major": false,
+   "text": "You cannot restore Honour (removed after killing the next Boss)"
+  },
+  {
+   "name": "Forgotten Traditions",
+   "major": false,
+   "text": "50% reduced Effect of your Non-Unique Relics"
+  },
+  {
+   "name": "Season of Famine",
+   "major": false,
+   "text": "The Merchant offers 50% fewer choices"
+  },
+  {
+   "name": "Myriad Aspersions",
+   "major": false,
+   "text": "When you gain an Affliction, gain an additional random Minor Affliction"
+  },
+  {
+   "name": "Costly Aid",
+   "major": false,
+   "text": "Gain a random Minor Affliction when you venerate a Maraketh Shrine"
+  },
+  {
+   "name": "Chains of Binding",
+   "major": false,
+   "text": "Monsters inflict Binding Chains on Hit"
+  },
+  {
+   "name": "Untouchable",
+   "major": false,
+   "text": "You are Cursed with Enfeeble"
+  },
+  {
+   "name": "Rusted Mallet",
+   "major": false,
+   "text": "Monsters always Knockback\nMonsters have increased Knockback Distance"
+  },
+  {
+   "name": "Weakened Flesh",
+   "major": false,
+   "text": "25% less Maximum Honour"
+  },
+  {
+   "name": "Fiendish Wings",
+   "major": false,
+   "text": "Monsters' Action Speed cannot be slowed below base\nMonsters have 25% increased Attack, Cast and Movement Speed"
+  },
+  {
+   "name": "Worn Sandals",
+   "major": false,
+   "text": "30% reduced Movement Speed if you've been Hit by an Enemy Recently"
+  },
+  {
+   "name": "Orb of Negation",
+   "major": true,
+   "text": "Non-Unique Relics have no Effect"
+  },
+  {
+   "name": "Tradition's Demand",
+   "major": false,
+   "text": "The Merchant only offers one choice"
+  },
+  {
+   "name": "Chiselled Stone",
+   "major": true,
+   "text": "Monsters Petrify on Hit"
+  },
+  {
+   "name": "Glass Shard",
+   "major": true,
+   "text": "The next Boon you gain is converted into a random Minor Affliction"
+  },
+  {
+   "name": "Iron Manacles",
+   "major": false,
+   "text": "You have no Evasion"
+  },
+  {
+   "name": "Sharpened Arrowhead",
+   "major": false,
+   "text": "You have no Armour"
+  },
+  {
+   "name": "Shattered Shield",
+   "major": false,
+   "text": "You have 50% less Energy Shield"
+  },
+  {
+   "name": "Corrosive Concoction",
+   "major": true,
+   "text": "You have no Armour, Evasion and Energy Shield"
   }
  ]
 }
