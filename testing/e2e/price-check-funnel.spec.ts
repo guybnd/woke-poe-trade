@@ -256,7 +256,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     if (f.keyRight != null) expect(f.keyRight).toBeLessThanOrEqual(0.5)
     // The listings stay one line of their own: the row may wrap, the listings never split.
     const h = (await panel.getByTestId('price-listings').boundingBox())!.height
-    expect(h).toBeLessThan(16 * 1.3 + 4)
+    expect(h).toBeLessThan(30) // one line at 130% is about 26px, two would be over 40
     await overlay.snap(`${game} band key at 130 percent`)
   })
 }
