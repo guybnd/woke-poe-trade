@@ -94,7 +94,7 @@ const emptyText = computed(() => {
 .grid { stroke: var(--w-line-soft, var(--w-line)); stroke-width: 1; }
 .lab { fill: var(--w-faint); font-family: var(--w-num); font-size: var(--w-fs-xs); }
 .lastLeague { fill: none; stroke: #6a6256; stroke-width: 2; stroke-dasharray: 4 3; stroke-linejoin: round; }
-.dayLab { fill: var(--w-dim, #a0978a); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: 10px; }
+.dayLab { fill: var(--w-dim, #a0978a); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: var(--w-fs-xs); }
 .area { fill: var(--w-accent); opacity: 0.12; }
 .line { fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linejoin: round; }
 .pt { fill: var(--w-accent); }
