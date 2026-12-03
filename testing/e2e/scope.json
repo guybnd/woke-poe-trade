@@ -42,6 +42,19 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "chart-patch-marks.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/shared/patch-marks.ts",
+   "renderer/src/web/woke/shared/use-patch-marks.ts",
+   "renderer/src/web/woke/shared/game-version.ts",
+   "renderer/src/web/woke/shared/zone.ts",
+   "renderer/src/web/woke/ui/WSpark.vue",
+   "renderer/src/assets/data/patches.json"
+  ],
   "chip-settings-layout.spec.ts": [
    "renderer/src/web/woke/session-story/"
   ],
