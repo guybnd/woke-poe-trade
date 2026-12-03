@@ -17,7 +17,7 @@ describe('the spec map', () => {
 
   it('has every spec that copies items list the parser and price check', () => {
     const copies = /Ctrl \+ D|Alt \+ D|Alt \+ M|Alt \+ F'|'Alt \+ F|items\/|hoverItem|priceCheck\(/
-    const missing = SPECS.filter(s => !s.startsWith('landing-') && !s.startsWith('demo-'))
+    const missing = SPECS.filter(s => !s.startsWith('landing-'))
       .filter(s => copies.test(fs.readFileSync(path.join(ROOT, 'testing/e2e', s), 'utf8')))
       .filter(s => !DOC.specs[s].includes('renderer/src/parser/'))
     expect(missing).toEqual([])

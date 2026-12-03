@@ -21,7 +21,7 @@ export const SCANS = [
 ]
 
 // Changes no test can see (docs, .gitignore files). README.md is read by readme.test.ts.
-const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/,/(^|\/)\.gitignore$/]
+const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /(^|\/)\.gitignore$/]
 
 export function scope (files, scopeDoc = SCOPE, baseDoc = null) {
   files = files.map(f => f.trim().replace(/\\/g, '/')).filter(f => f && !IGNORED.some(r => r.test(f)))

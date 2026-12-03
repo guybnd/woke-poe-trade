@@ -1,5 +1,5 @@
 {
-  "_note": "Sample poe.ninja prices the demo adds to testing/fixtures/http's (build-demo.mjs merges them), so its boss drops and sessions have prices. Made up, rounded.",
+  "_note": "Sample poe.ninja prices the landing page shots add to testing/fixtures/http's (withDemoPrices in testing/e2e/landing-shots.spec.ts), so boss drops and sessions have prices. Made up, rounded.",
   "Fragment": [
     { "name": "Mortal Hope", "chaos": 95 }, { "name": "Mortal Grief", "chaos": 40 },
     { "name": "Mortal Rage", "chaos": 55 }, { "name": "Mortal Ignorance", "chaos": 70 },

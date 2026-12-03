@@ -89,8 +89,9 @@ try {
     }
     await page.click(`#${strip.id} .strip .thumb:nth-child(1)`)
 
-    // The first highlight's clip plays once it is on screen; clips elsewhere wait.
-    const clipped = HIGHLIGHTS.filter(h => h.slides[0].clip)
+    // A section's clip (not the rotating panel's) plays once it is on screen;
+    // clips elsewhere wait.
+    const clipped = HIGHLIGHTS.filter(h => !h.rotate && h.slides[0].clip)
     if (clipped.length) {
       await page.$eval(`#${clipped[0].id}`, el => el.scrollIntoView({ block: 'center' }))
       await page.waitForFunction((id) => {

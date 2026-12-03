@@ -60,16 +60,28 @@ const clipAt = (s) => {
 // The clip shows once it plays, fading over its still, so a slow load or its
 // first frame never flashes a blank stage.
 const playing = reactive({})
-// A clip that fails to decode (a browser without that codec, or one that
-// chokes on it) tries the other file once. A failed source is never retried
-// by the browser itself.
-function clipFailed (e, s) {
-  const v = e.target
-  if (v.dataset.retried) return
+// Keyed by the video, not the clip: At a Glance shows the same clips as the
+// sections below, and one playing must not show the other before it loads.
+const playKey = (h, s) => `${h.id}/${s.clip}`
+// A clip that fails after it began loading (a decode error partway, as some
+// Chrome builds hit, or a dropped connection) tries the other file once: the
+// browser only moves on to the next <source> while picking one. A clip that
+// can't play at all (both files fail) lets a rotating highlight move on.
+function clipFailed (e, h, s) {
+  const v = e.target.closest('video')
+  if (v.dataset.retried || e.target !== v) { clipGaveUp(h); return }
   v.dataset.retried = '1'
   v.src = clipFile(s.clip, v.currentSrc.endsWith('.webm') ? 'mp4' : 'webm')
   v.load()
   playClips()
+}
+// Moves on, but stops after a whole round of failures, so a page whose clips
+// all fail shows a still instead of flicking through them.
+const failed = {}
+function clipGaveUp (h) {
+  if (!h.rotate) return
+  failed[h.id] = (failed[h.id] ?? 0) + 1
+  if (failed[h.id] < h.slides.filter(s => s.clip).length) nextClip(h)
 }
 // A rotating highlight (`rotate`) moves to its next clip when one ends, until
 // a plate is picked by hand; from then the picked clip loops.
@@ -245,13 +257,14 @@ const more = MODULES.filter(m => !withSlide.has(m.id))
                   sizes="(max-width: 1312px) calc(100vw - 34px), 1280px" :alt="s.alt"
                   width="2560" height="1440" loading="lazy">
               </picture>
-              <video v-if="motion && s.clip" :class="{ on: s === slide(h), playing: playing[s.clip] }" :style="{ objectPosition: clipAt(s) }"
+              <video v-if="motion && s.clip" :class="{ on: s === slide(h), playing: playing[playKey(h, s)] }" :style="{ objectPosition: clipAt(s) }"
                 muted :loop="!h.rotate || byHand[h.id]" playsinline disablepictureinpicture preload="none" aria-hidden="true"
-                @playing="playing[s.clip] = true" @ended="nextClip(h)" @error="clipFailed($event, s)">
+                @playing="playing[playKey(h, s)] = true" @ended="nextClip(h)" @error="clipFailed($event, h, s)">
                 <!-- MP4 first: the WebM files fail to decode in some Chrome builds
-                     (PIPELINE_ERROR_DECODE), and a failed first source isn't retried. -->
+                     (PIPELINE_ERROR_DECODE), which the browser doesn't retry once
+                     playing. The last source failing means neither file plays. -->
                 <source :src="clipFile(s.clip, 'mp4')" type="video/mp4">
-                <source :src="clipFile(s.clip, 'webm')" type="video/webm">
+                <source :src="clipFile(s.clip, 'webm')" type="video/webm" @error="clipFailed($event, h, s)">
               </video>
             </template>
             <button type="button" class="whole" @click="view(slide(h))">

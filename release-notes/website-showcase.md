@@ -1,1 +1,1 @@
-- Website: the in-browser demo is gone; the page now opens with an At a Glance panel that plays the price check, loot filter, Vaal it? and search clips in turn, and every section's clip falls back to the other video format if the browser can't play the first.
+- Website: the in-browser demo is gone; the page now opens with an At a Glance panel that plays the price check, loot filter, Vaal it? and search clips in turn, and a clip that stops with a decode error tries the other video format.
