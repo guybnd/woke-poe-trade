@@ -44,6 +44,9 @@
     <woke-gem-versions v-if="isGem && tradeAPI === 'trade'" :item="item" :filters="itemFilters" class="mb-2" />
     <!-- woke: 3.30 Wickerman module, Viscera versions and drop sources (remove with the league). -->
     <woke-viscera-strip v-if="isViscera" :item="item" class="mb-2" />
+    <!-- woke: PoE 1's Inscribed Ultimatum deal and a Chronicle's rooms (special-items, its own chunk). -->
+    <woke-ultimatum-strip v-if="special === 'ultimatum'" :item="item" class="mb-2" />
+    <woke-temple-strip v-if="special === 'temple'" :item="item" :filters="itemFilters" class="mb-2" />
     <!-- woke: where a divination card drops (Divcord). -->
     <woke-card-drops v-if="isDivCard" :name="item.info.refName" compact class="mb-2" />
     <!-- woke: a Nightmare Map goes into any of the five T17 maps; boss fragment value of each (Boss runs module). -->
@@ -174,6 +177,7 @@ import { WTabs } from '@/web/woke/ui'
 import { CATEGORY_TO_TRADE_ID, createTradeRequest } from './trade/pathofexile-trade'
 import { forActiveGame, tradeSitePath } from './trade/poe2-trade'
 import { isPoe2Data } from '@/assets/data'
+import { specialPanel } from '@/web/woke/special-items/panel'
 import { rawClone } from '@/web/woke/raw-clone'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 // woke: loaded with the first search, not at startup (the startup JS budget).
@@ -207,6 +211,8 @@ export default defineComponent({
     WokeGemVersions: defineAsyncComponent(() => import('@/web/woke/gem-versions/GemVersions.vue')),
     WokeVaalChip: defineAsyncComponent(() => import('@/web/woke/gem-versions/VaalChip.vue')),
     WokeVisceraStrip: defineAsyncComponent(() => import('@/web/woke/wickerman/VisceraStrip.vue')),
+    WokeUltimatumStrip: defineAsyncComponent(() => import('@/web/woke/special-items/UltimatumStrip.vue')),
+    WokeTempleStrip: defineAsyncComponent(() => import('@/web/woke/special-items/TempleStrip.vue')),
     WokeCardDrops: defineAsyncComponent(() => import('@/web/woke/card-drops/CardDrops.vue')),
     WokeNightmareStrip: defineAsyncComponent(() => import('@/web/woke/boss-runs/NightmareStrip.vue')),
     // The poe.ninja verdict before an exchange search (WOKEPOET-479).
@@ -668,6 +674,7 @@ export default defineComponent({
       wokeVerdictShown,
       isGem: computed(() => props.item.category === ItemCategory.Gem),
       isViscera: computed(() => props.item.category === ItemCategory.Viscera),
+      special: computed(() => specialPanel(props.item.info.refName, isPoe2)),
       isDivCard: computed(() => props.item.category === ItemCategory.DivinationCard),
       // Net worth's type, written out: its widget module stays out of startup.
       listedBarOn: computed(() => isWidgetTypeOn(AppConfig(), 'woke-net-worth')),

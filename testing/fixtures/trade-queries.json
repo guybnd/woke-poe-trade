@@ -461,6 +461,198 @@
    }
   }
  },
+ "chronicle-atzoatl.txt": {
+  "opened": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": [
+      {
+       "id": "pseudo.pseudo_temple_corruption_room_3",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_apex",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_gem_room_3",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_sacrifice_room_2",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_breach_room_2",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_boss_fire_2",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_cartography_room_1",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_banquet_hall",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_currency_vault_3",
+       "value": {
+        "option": 2
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_tombs",
+       "value": {
+        "option": 2
+       },
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Chronicle of Atzoatl"
+  },
+  "allTicked": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": [
+      {
+       "id": "pseudo.pseudo_temple_corruption_room_3",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_apex",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_gem_room_3",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_sacrifice_room_2",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_breach_room_2",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_boss_fire_2",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_cartography_room_1",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_banquet_hall",
+       "value": {
+        "option": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_currency_vault_3",
+       "value": {
+        "option": 2
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_temple_tombs",
+       "value": {
+        "option": 2
+       },
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Chronicle of Atzoatl"
+  }
+ },
  "currency-chaos.txt": {
   "opened": {
    "status": {
@@ -5629,6 +5821,156 @@
      }
     }
    }
+  }
+ },
+ "ultimatum-cards.txt": {
+  "opened": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": []
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Inscribed Ultimatum"
+  },
+  "allTicked": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": []
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Inscribed Ultimatum"
+  }
+ },
+ "ultimatum-currency.txt": {
+  "opened": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": []
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Inscribed Ultimatum"
+  },
+  "allTicked": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": []
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Inscribed Ultimatum"
+  }
+ },
+ "ultimatum-unique.txt": {
+  "opened": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": []
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Inscribed Ultimatum"
+  },
+  "allTicked": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": []
+    }
+   ],
+   "filters": {
+    "trade_filters": {
+     "filters": {
+      "price": {
+       "option": "chaos_divine"
+      },
+      "collapse": {
+       "option": "true"
+      }
+     }
+    }
+   },
+   "type": "Inscribed Ultimatum"
   }
  },
  "unique-baleful-dominion.txt": {
