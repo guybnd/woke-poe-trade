@@ -162,10 +162,11 @@ describe('PoE 2 item search', () => {
     expect(supports.map(r => r.label)).toContain('Controlled Destruction')
     expect(supports.every(r => r.item?.name === r.label)).toBe(true)
     expect(card.sections.find(s => s.label === 'At 20% quality')?.text).toEqual(['+10% chance to fire 2 additional Projectiles'])
-    // Quality numbers through the game's display handlers.
-    expect(file.gems['Frostflame Nova'].quality).toBe('+1 metres to wave radius')
+    // Quality numbers through the game's display handlers, worded for 20% quality
+    // ("+1 metre", the game file's "{0:+d}% more").
+    expect(file.gems['Frostflame Nova'].quality).toBe('+1 metre to wave radius')
     expect(file.gems['Eternal Rage'].quality).toBe('Regenerate +0.5 Rage per second')
-    expect(file.gems.Barrage.quality).toBe('Repeats deal 5% more Damage')
+    expect(file.gems.Barrage.quality).toBe('Repeats deal +5% more Damage')
     expect(file.gems['Raging Spirits'].quality).toBe('Limit +2 Summoned Raging Spirits')
     // The support, not an ascendancy's or a unique's copy of the name.
     expect(JSON.stringify(file.gems.Unleash)).not.toMatch(/Empowered Skill's cast time/)

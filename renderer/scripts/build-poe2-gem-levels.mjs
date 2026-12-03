@@ -1,14 +1,15 @@
 // Builds public/data/poe2/gem-levels.json: each PoE 2 gem's numbers at levels
 // 1, 5, 10, 15 and 20 (cost, cooldown, reservation, what it deals or does),
 // its lines that never change, its quality line, and the supports GGG
-// recommends for it. From RePoE's PoE 2 export of the game data
+// recommends for it. From the game's own files (scripts/game-data/poe2-gems.mjs),
+// or with --repoe from RePoE's PoE 2 export of them
 // (https://repoe-fork.github.io/poe2/skill_gems.min.json and skills.min.json).
 // Ctrl+Space's gem cards (search/poe2/cards.ts) show it, as PoE 1's gem
 // tooltips show their levels.
 //
-//   node scripts/build-poe2-gem-levels.mjs
+//   node scripts/build-poe2-gem-levels.mjs [--repoe]
 //
-// The export is cached in .poe2-repoe-cache/; delete it to read it again.
+// RePoE's export is cached in .poe2-repoe-cache/; delete it to read it again.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -82,6 +83,8 @@ export function qualityLine (q) {
   return line
 }
 
+// "ManaPercent": a share of the pool, "1% Mana".
+const amount = (v, k) => /Percent$/.test(k) ? `${v}% ${k.replace(/Percent$/, '')}` : `${v} ${k}`
 // "ManaPerMinute": shown per second, as the game does. Ward costs are left
 // out: unchecked in game.
 export function costText (costs) {
@@ -90,8 +93,8 @@ export function costText (costs) {
     const per = /^(\w+?)PerMinute$/.exec(k)
     if (per) {
       if (per[1] === 'Ward') continue
-      out.push(`${Math.round(v / 60 * 10) / 10} ${per[1]} per second`)
-    } else if (k !== 'Ward') out.push(`${v} ${k}`)
+      out.push(`${amount(Math.round(v / 60 * 10) / 10, per[1])} per second`)
+    } else if (k !== 'Ward') out.push(amount(v, k))
   }
   return out.join(', ')
 }
@@ -184,11 +187,21 @@ export function readGems (gems, skills, known) {
 
 async function main () {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => i.name))
-  const gems = readGems(await cached('skill_gems.min.json'), await cached('skills.min.json'), known)
+  const repoe = process.argv.includes('--repoe')
+  let src
+  if (repoe) src = { gems: await cached('skill_gems.min.json'), skills: await cached('skills.min.json') }
+  else {
+    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+    const { poe2Gems } = await import('../../scripts/game-data/poe2-gems.mjs')
+    const game = await openGame('poe2')
+    src = { ...await poe2Gems(game, LEVELS), version: game.version }
+  }
+  const gems = readGems(src.gems, src.skills, known)
   const n = Object.keys(gems).length
-  if (n < 300) throw new Error(`only ${n} gems read: has the export changed?`)
+  if (n < 300) throw new Error(`only ${n} gems read: has the ${repoe ? 'export' : 'game data'} changed?`)
+  const source = repoe ? `${BASE}skill_gems.min.json + skills.min.json` : `the game's skill gem tables (${src.version})`
   const body = Object.entries(gems).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n    ')
-  writeFileSync(OUT, `{\n  "source": "${BASE}skill_gems.min.json + skills.min.json",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "levels": ${JSON.stringify(LEVELS)},\n  "gems": {\n    ${body}\n  }\n}\n`)
+  writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "levels": ${JSON.stringify(LEVELS)},\n  "gems": {\n    ${body}\n  }\n}\n`)
   console.log(`${n} gems, ${Object.values(gems).filter(g => g.levels).length} with levels, ${Object.values(gems).filter(g => g.supports).length} with supports -> ${OUT}`)
 }
 

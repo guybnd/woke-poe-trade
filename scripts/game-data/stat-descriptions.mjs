@@ -81,9 +81,10 @@ export function parseStatDescriptions (text) {
       if (q1 < 0 || q2 <= q1) continue
       // "gem_quality" after the conditions: a wording only a gem's quality line uses.
       const words = line.slice(0, q1).trim().split(/\s+/)
-      const conds = words.filter(w => w !== 'gem_quality').slice(0, count).map(condition)
+      // "table_only" (PoE 2): a short "Label@value" wording for a skill's stat table, not its tooltip.
+      const conds = words.filter(w => w !== 'gem_quality' && w !== 'table_only').slice(0, count).map(condition)
       const { string, format } = wording(line.slice(q1 + 1, q2), count)
-      English.push({ condition: conds, format, index_handlers: handlers(line.slice(q2 + 1), count), string, ...(words.includes('gem_quality') ? { gem_quality: true } : {}) })
+      English.push({ condition: conds, format, index_handlers: handlers(line.slice(q2 + 1), count), string, ...(words.includes('gem_quality') ? { gem_quality: true } : {}), ...(words.includes('table_only') ? { table_only: true } : {}) })
     }
     if (English.length) out.push({ ids, English })
   }

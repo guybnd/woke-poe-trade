@@ -14,7 +14,7 @@
 //                         `latest` (the guide's last commit), `pinned` keeps the
 //                         commit in build-poe2-route.mjs
 //   --repoe <dir|download>  build from RePoE instead of the game's own files (data,
-//                         areas, route, corruption; data reads <dir> as a folder
+//                         areas, route, corruption, gem-levels; data reads <dir> as a folder
 //                         of its files, the others always download)
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
@@ -37,7 +37,7 @@
 //   waystone    waystone-mods.json from poe2db
 //   maps        maps.json (endgame maps and their bosses) from poe2db
 //   corruption  corruption.json and base-drops.json from RePoE's mods and base items
-//   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from RePoE
+//   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from the game's gem tables
 //   trials      trials.json from poe2db
 //   expedition  expedition-mods.json from poe2db
 //   ninja       poe.ninja's live PoE 2 replies against the fixtures' shapes (writes nothing)
@@ -195,7 +195,7 @@ const STEPS = [
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs') } },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
   { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); const r = arg('--repoe') ? ['--repoe'] : []; node('scripts/build-poe2-corruption.mjs', r); node('scripts/build-poe2-base-drops.mjs', r) } },
-  { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs') } },
+  { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs', arg('--repoe') ? ['--repoe'] : []) } },
   { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs') } },
   { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs') } },
   { id: 'ninja', files: [], run: (notes, problems) => ninjaCheck(notes, problems) },

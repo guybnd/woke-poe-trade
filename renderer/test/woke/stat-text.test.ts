@@ -77,6 +77,23 @@ describe('wordings', () => {
     expect(w.lines({ base_skill_effect_duration: 4000, number_of_chains: 2 }, { fileOrder: true })).toEqual(['Chains +2 Times', 'Base duration is 4.00 seconds'])
   })
 
+  it('names the stats each line words, when asked', () => {
+    expect(w.lines({ spell_minimum_base_lightning_damage: 6, spell_maximum_base_lightning_damage: 32 }, { withIds: true }))
+      .toEqual([[['spell_minimum_base_lightning_damage', 'spell_maximum_base_lightning_damage'], 'Deals 6 to 32 Lightning Damage']])
+  })
+
+  it('writes a template of stat ids and handlers, the sign only for numbers 0 or above', () => {
+    expect(w.lines({ base_skill_effect_duration: 100 }, { template: true, quality: true })).toEqual(['+{base_skill_effect_duration/milliseconds_to_seconds_2dp} seconds to Base duration'])
+    expect(w.lines({ base_skill_effect_duration: -100 }, { template: true, quality: true })).toEqual(['{base_skill_effect_duration/milliseconds_to_seconds_2dp} seconds to Base duration'])
+    expect(w.lines({ 'damage_+%': -10 }, { template: true })).toEqual(['{damage_+%/negate}% reduced Damage'])
+  })
+
+  it("never uses a skill table's short table_only wording", () => {
+    const table = file(['	1 number_of_chains', '	2', '		# table_only "Chains@{0}"', '		# "Chains {0} more times"'])
+    expect(table[0].English.map((e: any) => [e.condition, e.table_only])).toEqual([[[{}], true], [[{}], undefined]])
+    expect(wordings([GENERAL, table]).lines({ number_of_chains: 2 })).toEqual(['Chains 2 more times'])
+  })
+
   it('stops on a handler it does not know', () => {
     expect(() => w.lines({ strange_stat: 1 })).toThrow(/no_such_handler/)
   })
