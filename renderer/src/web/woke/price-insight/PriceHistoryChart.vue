@@ -15,13 +15,13 @@
       <line v-for="t in geo.yTicks" :key="'g' + t.y" :x1="34" :x2="W - 6" :y1="t.y" :y2="t.y" :class="$style.grid" />
       <text v-for="t in geo.yTicks" :key="'y' + t.y" x="30" :y="t.y + 3" text-anchor="end" :class="$style.lab">{{ fmt(t.chaos) }}</text>
       <text v-for="(t, i) in geo.xTicks" :key="'x' + i" :x="t.x" :y="H - 3" :text-anchor="i ? 'end' : 'start'" :class="$style.lab">{{ t.label }}</text>
+      <path :d="geo.area" :class="$style.area" />
+      <path :d="geo.path" :class="$style.line" />
       <g v-for="m in shownMarks" :key="'p' + m.at" :class="[$style.patch, { [$style.seen]: m.seen }]" data-patch-mark :data-patch="m.label">
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchLine" />
         <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="geo.plot.top + 8" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit"><title>{{ m.title }}</title></line>
       </g>
-      <path :d="geo.area" :class="$style.area" />
-      <path :d="geo.path" :class="$style.line" />
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
         <title>{{ fmt(d.chaos) }} · {{ new Date(d.ts).toLocaleString() }}</title>
       </circle>
@@ -34,7 +34,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import { WSegmented } from '../ui'
 import { formatChaos } from '../ui/format'
-import { chartGeometry, HistoryPoint, HistoryRange, RANGE_LABEL, seriesChange, timeX } from './history'
+import { chartGeometry, HistoryPoint, HistoryRange, placeLabels, RANGE_LABEL, seriesChange, timeX } from './history'
 import { usePatchMarks } from '../shared/use-patch-marks'
 
 const props = defineProps<{
@@ -64,21 +64,18 @@ const geo = computed(() => chartGeometry(points.value, W, H))
 const change = computed(() => seriesChange(points.value))
 // A thin line at each game patch inside the range; hover names it.
 const marks = usePatchMarks(() => geo.value ? [geo.value.plot.t0, geo.value.plot.t1] : null)
-// Labels: the version at the top right of its line (left near the right
-// edge); one too close to the last labelled one leaves its label to the hover.
-const LABEL_GAP = 46
+// Labels: the version at the top right of its line, at the left of it when it
+// would run past the right edge. A label that would touch one already placed
+// is left to the hover.
 const shownMarks = computed(() => {
   const g = geo.value
   if (!g) return []
-  let lastLabel = -Infinity
-  return marks.value.flatMap(m => {
+  return placeLabels(marks.value.flatMap(m => {
     const x = timeX(g, m.at)
-    if (x == null) return []
-    const showLabel = x - lastLabel >= LABEL_GAP
-    if (showLabel) lastLabel = x
-    return [{ ...m, x, showLabel, flip: x > g.plot.right - LABEL_GAP }]
-  })
+    return x == null ? [] : [{ ...m, x }]
+  }), g.plot.left, g.plot.right)
 })
+
 // Dots only where they mean single readings (your checks) or a short series.
 const shownDots = computed(() => {
   const d = geo.value?.dots ?? []
@@ -102,10 +99,10 @@ const emptyText = computed(() => {
 .box { display: flex; flex-direction: column; gap: 4px; padding: 6px 1rem 8px; border-top: 1px solid var(--w-line-soft); }
 .head { display: flex; align-items: center; gap: 6px; }
 .chart { display: block; width: 100%; height: auto; }
-.grid { stroke: var(--w-line-soft, var(--w-line)); stroke-width: 1; }
+.grid { stroke: var(--w-line-soft, var(--w-line)); stroke-width: 1; pointer-events: none; }
 .lab { fill: var(--w-faint); font-family: var(--w-num); font-size: var(--w-fs-xs); }
-.area { fill: var(--w-accent); opacity: 0.12; }
-.line { fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linejoin: round; }
+.area { fill: var(--w-accent); opacity: 0.12; pointer-events: none; }
+.line { fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linejoin: round; pointer-events: none; }
 .pt { fill: var(--w-accent); }
 /* Patch marks (Guy's pick A): a light blue dashed line, the version beside it. */
 .patch { --patch: #7fb5d6; }

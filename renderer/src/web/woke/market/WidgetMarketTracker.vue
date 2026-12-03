@@ -116,7 +116,7 @@
             <button class="w-icon-btn ml-1" :class="{ 'w-icon-btn--on': hasAlert(w.item) }" :title="alertTitle(w.item)"
               @click="alertKey = alertKey === key(w.item) ? null : key(w.item)"><i class="fas fa-bell text-xs" /></button>
           </span>
-          <WSpark :values="w.history" :span="w.span" :marks="watchMarks" />
+          <WSpark :values="w.history" :times="w.times" :marks="watchMarks" />
           <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="w.thin && thinTitle({ gaps: w.gaps })" />
           <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
           <div v-if="alertKey === key(w.item)" class="flex flex-wrap gap-2 items-center py-1" style="grid-column: 2 / -1;">
@@ -201,11 +201,11 @@ const league = computed(() => leagues.selectedId.value)
 const latest = shallowRef<Snapshot | null>(null)
 const movers = shallowRef<Mover[]>([])
 const moversNote = shallowRef('')
-const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], span: [number, number] | null, thin: boolean, gaps?: number }>>([])
+const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], times: number[], thin: boolean, gaps?: number }>>([])
 // Game patches inside the watch lines' days get a thin mark on each line.
 const watchMarks = usePatchMarks(() => {
-  const spans = watchRows.value.flatMap(w => w.span ? [w.span] : [])
-  return spans.length ? [Math.min(...spans.map(s => s[0])), Math.max(...spans.map(s => s[1]))] : null
+  const times = watchRows.value.flatMap(w => w.times.length >= 2 ? [w.times[0], w.times[w.times.length - 1]] : [])
+  return times.length ? [Math.min(...times), Math.max(...times)] : null
 })
 const divMove = shallowRef<number | null>(null)
 const alertKey = shallowRef<string | null>(null)
@@ -392,7 +392,7 @@ async function loadWatchlist () {
       now: nowPrice,
       change: (nowUnit != null && prev) ? nowUnit / prev - 1 : null,
       history: shown.map(r => r.v),
-      span: shown.length >= 2 ? [shown[0].ts, shown[shown.length - 1].ts] as [number, number] : null,
+      times: shown.map(r => r.ts),
       thin: live ? isThin(live) : false,
       gaps: live?.gaps
     }

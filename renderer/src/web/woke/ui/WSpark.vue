@@ -13,36 +13,25 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { sparkCoords, sparkMarks } from './spark-geo'
 
 const props = withDefaults(defineProps<{
   values: number[]
   width?: number
   height?: number
-  // Times (ms) at the line's first and last value, for `marks`.
-  span?: [number, number] | null
-  // Thin lines at these times (game patches); hover shows `title`.
+  // When each value was (ms, one per value): points and `marks` go by time.
+  times?: number[] | null
+  // Thin lines at these times (game patches); hover shows `title`. Drawn
+  // only with `times`.
   marks?: ReadonlyArray<{ at: number, label: string, title: string, seen?: boolean }>
-}>(), { width: 62, height: 18, span: null, marks: () => [] })
+}>(), { width: 62, height: 18, times: null, marks: () => [] })
 
 const pad = 2
-const coords = computed(() => {
-  const v = props.values
-  if (v.length < 2) return []
-  const min = Math.min(...v)
-  const span = (Math.max(...v) - min) || 1
-  return v.map((n, i) => [
-    pad + i * (props.width - pad * 2) / (v.length - 1),
-    props.height - 3 - (n - min) / span * (props.height - 6)
-  ])
-})
+const coords = computed(() => sparkCoords(props.values, props.times, props.width, props.height, pad))
 const pts = computed(() => coords.value.map(p => p.map(n => n.toFixed(1)).join(',')).join(' '))
 const last = computed(() => coords.value[coords.value.length - 1] ?? [0, 0])
-const markXs = computed(() => {
-  const s = props.span
-  if (!s || !(s[1] > s[0]) || !pts.value) return []
-  return props.marks.filter(m => m.at > s[0] && m.at <= s[1])
-    .map(m => ({ ...m, x: (pad + (m.at - s[0]) / (s[1] - s[0]) * (props.width - pad * 2)).toFixed(1) }))
-})
+const markXs = computed(() => sparkMarks(props.values, props.times, props.marks, props.width, pad)
+  .map(m => ({ ...m, x: m.x.toFixed(1) })))
 const color = computed(() => {
   const v = props.values
   return v.length < 2 || v[v.length - 1] >= v[0] ? 'var(--w-up)' : 'var(--w-down)'

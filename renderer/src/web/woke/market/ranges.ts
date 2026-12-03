@@ -74,3 +74,40 @@ export function rowRange (
   const days = NINJA_DAYS[range]
   return days ? ninjaRange(row.chaos, row.graph, days) : { trend: [], change: null }
 }
+
+const DAY = 24 * HOUR
+const lineValue = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && 1 + v / 100 > 0
+
+// When each value of a poe.ninja graph's last `count` days that makes a line
+// was: a day apart, today (`now`) last. Days without a price are left out,
+// as trendLine and ninjaRange leave them out.
+export function graphTimes (graph: unknown, count: number, now: number): number[] {
+  if (!Array.isArray(graph)) return []
+  const tail = graph.slice(-count)
+  return tail.flatMap((v, i) => lineValue(v) ? [now - (tail.length - 1 - i) * DAY] : [])
+}
+
+// The time of each value of rowRange's line (for patch marks), or null when
+// they can't be told apart.
+export function rowRangeTimes (
+  row: MarketRow & { graph?: unknown },
+  range: PriceRange,
+  saved: { times: number[], rows: Record<string, Array<number | null>> } | null,
+  now: number
+): number[] | null {
+  const { trend } = rowRange(row, range, saved?.rows ?? null)
+  let times: number[] = []
+  const info = rangeInfo(range)
+  const line = saved?.rows[row.key]
+  if (range === '7d') {
+    times = graphTimes(row.graph, 7, now)
+  } else if (info.local && line && savedRange(row.chaos, line)) {
+    if (saved.times.length !== line.length) return null
+    times = line.flatMap((v, i) => v != null && v > 0 ? [saved.times[i]] : [])
+    times.push(now)
+  } else {
+    const days = NINJA_DAYS[range]
+    times = days ? graphTimes(row.graph, days + 1, now) : []
+  }
+  return times.length === trend.length && trend.length >= 2 ? times : null
+}

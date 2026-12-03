@@ -124,3 +124,26 @@ export function chartGeometry (points: HistoryPoint[], width: number, height: nu
   ]
   return { path, area, dots, yTicks, xTicks, plot: { left, right: left + w, top, bottom: top + h, t0: minTs, t1: maxTs } }
 }
+
+// A chart label's rough width at the axis label size (Inter, about 6 px a
+// character), and the room between a label and its line.
+const CHAR_PX = 6
+const LABEL_PAD = 3
+
+/**
+ * Which marks get their label, and on which side of the line. A label goes at
+ * the right of its line, or the left when it would pass `right`; one that
+ * would overlap a label already placed (or pass `left`) is left to the hover.
+ */
+export function placeLabels<M extends { x: number, label: string }> (marks: M[], left: number, right: number, gap = 4): Array<M & { showLabel: boolean, flip: boolean }> {
+  const taken: Array<[number, number]> = []
+  return [...marks].sort((a, b) => a.x - b.x).map(m => {
+    const w = m.label.length * CHAR_PX
+    const flip = m.x + LABEL_PAD + w > right
+    const from = flip ? m.x - LABEL_PAD - w : m.x + LABEL_PAD
+    const to = from + w
+    const showLabel = from >= left && taken.every(([a, b]) => to + gap <= a || from >= b + gap)
+    if (showLabel) taken.push([from, to])
+    return { ...m, showLabel, flip }
+  })
+}

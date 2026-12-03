@@ -47,7 +47,7 @@
             </span>
             <span :class="$style.trend">
               <template v-if="r.change != null">
-                <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" :span="sparkSpan" :marks="patchMarks" />
+                <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" :times="r.times" :marks="patchMarks" />
                 <WDelta :value="r.change / 100" :class="$style.delta" />
               </template>
               <span v-else-if="savedLoading" class="w-faint text-xs">…</span>
@@ -89,7 +89,7 @@ import { marketState } from './widget'
 import type { MarketTrackerWidget } from './widget'
 import { isCorrupted, isThin, namespaceForType } from './types'
 import type { CorruptedFilter } from './types'
-import { PRICE_RANGES, rangeInfo, rowRange } from './ranges'
+import { PRICE_RANGES, rangeInfo, rowRange, rowRangeTimes } from './ranges'
 import { usePatchMarks } from '../shared/use-patch-marks'
 import type { PriceRange } from './ranges'
 import { savedPriceSeries } from './db'
@@ -164,6 +164,8 @@ const noDataTitle = computed(() => rangeInfo(range.value).local
 
 const collector = useCollectorState()
 const saved = shallowRef<Record<string, Array<number | null>> | null>(null)
+// The snapshot time of each slot of `saved`'s lines.
+let savedTimes: number[] = []
 const savedLoading = shallowRef(false)
 let savedSeq = 0
 let savedFor = ''
@@ -187,7 +189,7 @@ watch([isOpen, leagueId, () => category.value?.type, range, collector.revision],
   }
   try {
     const got = await savedPriceSeries(league, type, info.ms)
-    if (mine === savedSeq) saved.value = got.rows
+    if (mine === savedSeq) { savedTimes = got.times; saved.value = got.rows }
   } catch {
     if (mine === savedSeq) saved.value = null
   } finally {
@@ -197,20 +199,20 @@ watch([isOpen, leagueId, () => category.value?.type, range, collector.revision],
 
 const rows = computed<MarketRow[]>(() => {
   const r = range.value
-  if (r === '7d') return parsed.value
+  // When each line's values were, for the patch marks (ranges.ts rowRangeTimes).
+  const now = Date.now()
   const own = saved.value
+  const withTimes = (row: MarketRow) => ({ ...row, times: rowRangeTimes(row, r, own ? { times: savedTimes, rows: own } : null, now) })
+  if (r === '7d') return parsed.value.map(withTimes)
   // While saved prices load, show "…" rather than poe.ninja's numbers first.
   if (savedLoading.value && rangeInfo(r).local) return parsed.value.map(row => ({ ...row, trend: [], change: null }))
-  return parsed.value.map(row => ({ ...row, ...rowRange(row, r, own) }))
+  return parsed.value.map(row => withTimes({ ...row, ...rowRange(row, r, own) }))
 })
-// The lines end now and reach back over the range (poe.ninja's 7 days are 7
-// daily prices: 6 days back). Game patches inside it get a thin mark.
-const sparkSpan = computed((): [number, number] => {
-  // Re-read with each new set of rows, so "now" moves with the prices.
+// Game patches over the last 8 days; each line keeps those inside its own times.
+const patchMarks = usePatchMarks(() => {
   const now = rows.value.length >= 0 ? Date.now() : 0
-  return [now - (range.value === '7d' ? 6 * 24 * 3600e3 : rangeInfo(range.value).ms), now]
+  return [now - 8 * 24 * 3600e3, now]
 })
-const patchMarks = usePatchMarks(() => sparkSpan.value)
 const divine = computed(() => chunks.value ? poeninja.xchgRate.value || null : null)
 // PoE 2: prices in Exalted Orbs (its everyday unit), an Exalted Orb's in chaos.
 const exalt = computed(() => chunks.value && isPoe2Data()

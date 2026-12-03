@@ -21,6 +21,25 @@ function gameStart (tag: string): string[] {
   ]
 }
 
+// Hovers the middle of a mark and returns the patch label of what the mouse
+// is over there (its hover text comes from that element's <title>), or null
+// when something else (the price line's area) is on top.
+async function hoverMark (overlay: { page: import('@playwright/test').Page }, mark: import('@playwright/test').Locator): Promise<string | null> {
+  // The mark's hover line (the group's box also holds its label).
+  const box = (await mark.locator('line').last().boundingBox())!
+  const x = box.x + box.width / 2
+  // Low in the chart: under the price line, where its filled area is.
+  const y = box.y + box.height * 0.85
+  await overlay.page.mouse.move(x, y)
+  const over = await overlay.page.evaluate(([px, py]) => {
+    const el = document.elementFromPoint(px, py)
+    const g = el?.closest('[data-patch]')
+    return g && el?.querySelector('title') ? g.getAttribute('data-patch') : null
+  }, [x, y])
+  await overlay.page.mouse.move(5, 5)
+  return over
+}
+
 test('PoE 1: the Prices lines carry a thin mark at a game patch, named on hover', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({
@@ -34,6 +53,8 @@ test('PoE 1: the Prices lines carry a thin mark at a game patch, named on hover'
   const mark = row.locator('[data-patch="seen 3.30.9"]')
   await expect(mark).toHaveCount(1)
   await expect(mark.locator('title')).toHaveText(/^Patch 3\.30\.9, seen /)
+  // The hover reaches the mark, also low down where the price line's area is.
+  expect(await hoverMark(overlay, mark)).toBe('seen 3.30.9')
   // Inside the line: between its two ends.
   const box = await mark.boundingBox()
   const spark = await row.locator('svg').first().boundingBox()
@@ -69,6 +90,8 @@ test("PoE 1: the price check's Price history marks a game patch, the version bes
   await expect(mark).toHaveCount(1)
   await expect(mark.locator('text')).toHaveText('seen 3.30.9')
   await expect(mark.locator('title')).toHaveText(/^Patch 3\.30\.9, seen /)
+  // The hover reaches the mark, also low down where the price line's area is.
+  expect(await hoverMark(overlay, mark)).toBe('seen 3.30.9')
   await chart.scrollIntoViewIfNeeded()
   await overlay.snap('price history patch mark')
   expect(overlay.errors).toEqual([])
@@ -81,13 +104,17 @@ test('PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows', 
   // Divine Orb's row has a 7-day line (a fresh profile has today only).
   await overlay.page.addInitScript((league) => {
     const days = [6, 5, 4, 3, 2, 1].map(n => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10))
-    try { localStorage.setItem('woke.poe2.priceDays.' + league, JSON.stringify({ days, prices: { 'Currency|Divine Orb|': [380, 390, 385, 400, 410, 405] } })) } catch {}
+    try {
+      localStorage.setItem('woke.poe2.priceDays.' + league, JSON.stringify({ days, prices: { 'Currency|Divine Orb|': [14.5, 15, 14.8, 15.3, 15.6, 15.4] } }))
+      // PoE 1 once saw 3.30.8: never a mark in PoE 2.
+      localStorage.setItem('woke.seenVersions', JSON.stringify({ poe1: [{ v: '3.30.8', at: Date.now() - 2 * 86400_000 }] }))
+    } catch {}
   }, POE2_LEAGUE)
   await overlay.boot({
     game: 'poe2',
     overlayActive: true,
     // PoE 2 wrote 4.x for its 0.x patches: 4.5.9 is 0.5.9.
-    logBefore: [...gameStart('release/tags/3.30.9'), ...gameStart('poe2_production/tags/4.5.9')],
+    logBefore: gameStart('poe2_production/tags/4.5.9'),
     patch: poe2League,
     widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
   })
@@ -96,7 +123,8 @@ test('PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows', 
   await expect(row.locator('svg')).toHaveCount(1, { timeout: 20_000 })
   const marked = row.locator('[data-patch="seen 0.5.9"]')
   await expect(marked).toBeAttached({ timeout: 20_000 })
-  await expect(panel.locator('[data-patch="seen 3.30.9"]')).toHaveCount(0)
+  await expect(panel.locator('[data-patch="seen 3.30.8"]')).toHaveCount(0)
+  expect(await hoverMark(overlay, marked)).toBe('seen 0.5.9')
   await marked.scrollIntoViewIfNeeded()
   await overlay.snap('poe2 prices line patch mark')
   expect(overlay.errors).toEqual([])

@@ -53,6 +53,7 @@
    "renderer/src/web/woke/shared/game-version.ts",
    "renderer/src/web/woke/shared/zone.ts",
    "renderer/src/web/woke/ui/WSpark.vue",
+   "renderer/src/web/woke/ui/spark-geo.ts",
    "renderer/src/assets/data/patches.json"
   ],
   "chip-settings-layout.spec.ts": [
