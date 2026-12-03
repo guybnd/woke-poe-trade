@@ -1,12 +1,11 @@
 // PoE 1 special-item panels on the price check: an Inscribed Ultimatum's deal
 // (WOKEPOET-907) and a Chronicle of Atzoatl's rooms (WOKEPOET-908). The
-// Ultimatum copies are rebuilt from live PoE 1 trade listings' properties, in
-// the game's own wording (ClientStrings UltimatumItemisedTrial*); no real
-// Ctrl+C of one was on hand. PoE 2's Inscribed Ultimatum (a real copy) has no
+// Ultimatum copies are real PoE 1 items from the trade site (2026-12-03), in
+// the game's copy layout. PoE 2's Inscribed Ultimatum (a real copy) has no
 // deal and never gets either panel.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, parseItem, fixture } from '../helpers/game-data'
-import { readUltimatum, valueDeal } from '@/web/woke/special-items/ultimatum'
+import { readUltimatum, unitPrice, valueDeal } from '@/web/woke/special-items/ultimatum'
 import type { DealPart } from '@/web/woke/special-items/ultimatum'
 import { openRooms, pricedRooms } from '@/web/woke/special-items/temple'
 import { specialPanel } from '@/web/woke/special-items/panel'
@@ -25,6 +24,7 @@ describe('Inscribed Ultimatum (PoE 1)', () => {
   it('doubled currency: sacrifice 5, reward 10 of the same', () => {
     const item = parseItem(fixture('items/ultimatum-currency.txt'))
     expect(item.info.refName).toBe('Inscribed Ultimatum')
+    expect(item.rawText).toContain('Rarity: Currency')
     const deal = readUltimatum(item.rawText)!
     expect(deal).toMatchObject({
       challenge: 'Defeat waves of enemies',
@@ -56,6 +56,23 @@ describe('Inscribed Ultimatum (PoE 1)', () => {
   it('an unknown price shows what is known and gives no verdict', () => {
     const deal = readUltimatum(parseItem(fixture('items/ultimatum-unique.txt')).rawText)!
     expect(valueDeal(deal, p => p.name === 'Eclipse Solaris' ? 9 : null, null)).toEqual({ reward: null, sacrifice: 9, profit: null, verdict: null })
+  })
+
+  it('doubled Chaos Orbs price at 1c each though poe.ninja has no Chaos Orb row', () => {
+    const text = fixture('items/ultimatum-currency.txt').replace("Requires Sacrifice: Gemcutter's Prism x5", 'Requires Sacrifice: Chaos Orb x20')
+    const deal = readUltimatum(text)!
+    expect(deal.sacrifice).toMatchObject({ name: 'Chaos Orb', count: 20, ns: 'ITEM' })
+    const ninja = (_ns: string, name: string) => PRICES[name] ?? null
+    expect(valueDeal(deal, p => unitPrice(p, ninja), null)).toEqual({ reward: 40, sacrifice: 20, profit: 20, verdict: 'run' })
+  })
+
+  it('looks a unique up in every namespace, a stack only in its own', () => {
+    const seen: string[] = []
+    const ninja = (ns: string, name: string) => { seen.push(ns); return ns === 'UNIQUE' && name === 'Eclipse Solaris' ? 9 : null }
+    expect(unitPrice({ name: 'Eclipse Solaris', count: 1, ns: null }, ninja)).toBe(9)
+    seen.length = 0
+    expect(unitPrice({ name: 'The Mayor', count: 3, ns: 'DIVINATION_CARD' }, ninja)).toBeNull()
+    expect(seen).toEqual(['DIVINATION_CARD'])
   })
 
   it('a mirrored rare is never priced', () => {

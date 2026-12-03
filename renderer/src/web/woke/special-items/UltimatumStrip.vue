@@ -8,7 +8,10 @@
         <span v-if="deal.reward.unpriced">{{ deal.reward.name }}</span>
         <span v-else v-item-tip="{ name: deal.reward.name }">{{ deal.reward.name }}</span>
       </span>
-      <WPrice v-if="!deal.reward.unpriced" :chaos="value.reward" :divine="divine" :none="`No poe.ninja price for ${deal.reward.name}`" />
+      <template v-if="!deal.reward.unpriced">
+        <WPrice v-if="loaded" :chaos="value.reward" :divine="divine" :none="`No poe.ninja price for ${deal.reward.name}`" />
+        <span v-else class="w-faint" title="Loading poe.ninja prices" data-ultimatum-loading>…</span>
+      </template>
     </div>
     <div :class="$style.row" data-ultimatum-sacrifice>
       <span :class="$style.label">Sacrifice</span>
@@ -17,7 +20,10 @@
         <span v-if="deal.sacrifice.unpriced">{{ deal.sacrifice.name }}</span>
         <span v-else v-item-tip="{ name: deal.sacrifice.name }">{{ deal.sacrifice.name }}</span>
       </span>
-      <WPrice v-if="!deal.sacrifice.unpriced" :chaos="value.sacrifice" :divine="divine" :none="`No poe.ninja price for ${deal.sacrifice.name}`" />
+      <template v-if="!deal.sacrifice.unpriced">
+        <WPrice v-if="loaded" :chaos="value.sacrifice" :divine="divine" :none="`No poe.ninja price for ${deal.sacrifice.name}`" />
+        <span v-else class="w-faint" title="Loading poe.ninja prices" data-ultimatum-loading>…</span>
+      </template>
     </div>
     <div v-if="value.verdict" :class="[$style.row, $style.net]" :title="verdictTitle">
       <b :class="value.verdict === 'run' ? 'w-up' : 'w-down'" data-ultimatum-verdict>{{ value.verdict === 'run' ? 'Worth running' : 'Not worth it' }}</b>
@@ -36,7 +42,7 @@ import WPrice from '../ui/WPrice.vue'
 import WPriceText from '../ui/WPriceText.vue'
 import { formatChaos, formatSigned } from '../ui/format'
 import { vItemTip } from '../ui/tooltip/item-tip'
-import { readUltimatum, valueDeal } from './ultimatum'
+import { readUltimatum, unitPrice, valueDeal } from './ultimatum'
 import type { DealPart, PriceNs } from './ultimatum'
 
 const props = defineProps<{ item: ParsedItem }>()
@@ -53,24 +59,13 @@ function cheapest (ns: PriceNs, name: string): number | null {
   return ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ?? null
 }
 
-const ALL_NS: PriceNs[] = ['UNIQUE', 'DIVINATION_CARD', 'ITEM']
-function unit (part: DealPart): number | null {
-  for (const ns of part.ns ? [part.ns] : ALL_NS) {
-    const chaos = cheapest(ns, part.name)
-    if (chaos != null) return chaos
-  }
-  return null
-}
+const unit = (part: DealPart) => unitPrice(part, cheapest)
+// Prices load in the background: nothing reads as unpriced until they have.
+const loaded = computed(() => ninja.updatedAt.value != null)
 
-const own = computed(() => {
-  // Prices load in the background: read again when they arrive.
-  return ninja.updatedAt.value == null ? null : cheapest('ITEM', 'Inscribed Ultimatum')
-})
+const own = computed(() => loaded.value ? cheapest('ITEM', 'Inscribed Ultimatum') : null)
 
-const value = computed(() => {
-  const loaded = ninja.updatedAt.value != null
-  return valueDeal(deal.value!, loaded ? unit : () => null, own.value)
-})
+const value = computed(() => valueDeal(deal.value!, loaded.value ? unit : () => null, own.value))
 
 const signed = (chaos: number) => formatSigned(chaos, x => formatChaos(x, divine.value))
 

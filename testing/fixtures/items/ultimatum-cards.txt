@@ -1,5 +1,5 @@
 Item Class: Misc Map Items
-Rarity: Normal
+Rarity: Currency
 Inscribed Ultimatum
 --------
 Challenge: Stand in the Stone Circles
@@ -10,5 +10,10 @@ Reward: Doubles sacrificed Divination Cards
 Blistering Cold
 Stalking Ruin III
 Razor Dance III
+Ruin II
+Escalating Damage Taken
+Escalating Monster Speed
+20% increased Monster Damage
+70% more Monster Life
 --------
 Can be used in a personal map device to open portals to the Trialmaster's Domain and attempt his challenge. Portals will close once the challenge begins. While viewing your Atlas, Right-click this item to pinpoint its location.

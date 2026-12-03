@@ -57,7 +57,7 @@ Right-click to add this to your bestiary.
 
 // PoE 1 Inscribed Ultimatum and Chronicle of Atzoatl copies (testing/fixtures/items).
 const ULTIMATUM_ITEM = `Item Class: Misc Map Items
-Rarity: Normal
+Rarity: Currency
 Inscribed Ultimatum
 --------
 Challenge: Protect the Altar

@@ -79,6 +79,22 @@ export function readUltimatum (rawText: string): UltimatumDeal | null {
   }
 }
 
+const ALL_NS: PriceNs[] = ['UNIQUE', 'DIVINATION_CARD', 'ITEM']
+
+/**
+ * One copy's chaos price: `lookup` asks poe.ninja in one namespace. A Chaos
+ * Orb is 1c by definition and has no poe.ninja row (as in net-worth/prices.ts).
+ */
+export function unitPrice (part: DealPart, lookup: (ns: PriceNs, name: string) => number | null): number | null {
+  if (part.unpriced) return null
+  if (part.name === 'Chaos Orb') return 1
+  for (const ns of part.ns ? [part.ns] : ALL_NS) {
+    const chaos = lookup(ns, part.name)
+    if (chaos != null) return chaos
+  }
+  return null
+}
+
 export type Verdict = 'run' | 'skip'
 
 export interface DealValue {

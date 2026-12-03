@@ -1,5 +1,5 @@
 Item Class: Misc Map Items
-Rarity: Normal
+Rarity: Currency
 Inscribed Ultimatum
 --------
 Challenge: Protect the Altar

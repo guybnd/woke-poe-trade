@@ -8625,8 +8625,8 @@
    "refName": "Inscribed Ultimatum",
    "tradeTag": null
   },
-  "category": null,
-  "rarity": "Normal",
+  "category": "Currency",
+  "rarity": null,
   "itemLevel": null,
   "mapTier": null,
   "mods": [],
@@ -8670,8 +8670,8 @@
    "refName": "Inscribed Ultimatum",
    "tradeTag": null
   },
-  "category": null,
-  "rarity": "Normal",
+  "category": "Currency",
+  "rarity": null,
   "itemLevel": null,
   "mapTier": null,
   "mods": [],
@@ -8715,8 +8715,8 @@
    "refName": "Inscribed Ultimatum",
    "tradeTag": null
   },
-  "category": null,
-  "rarity": "Normal",
+  "category": "Currency",
+  "rarity": null,
   "itemLevel": null,
   "mapTier": null,
   "mods": [],

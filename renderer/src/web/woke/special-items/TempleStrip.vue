@@ -5,7 +5,8 @@
     title="Open rooms: poe.ninja's price for a Chronicle with the room">
     <div v-for="r in rooms" :key="r.ref" :class="$style.room" :data-temple-room="r.name">
       <span v-item-tip="{ name: r.name, type: 'IncursionTemple', variant: 'Temple' }" :class="$style.name">{{ shortName(r.name) }}</span>
-      <WPrice :chaos="r.chaos" :divine="divine" none="No poe.ninja price for this room" />
+      <WPrice v-if="loaded" :chaos="r.chaos" :divine="divine" none="No poe.ninja price for this room" />
+      <span v-else class="w-faint" title="Loading poe.ninja prices" data-temple-loading>…</span>
       <button v-if="r.tradeIds.length" type="button" class="w-btn w-btn--sm" :class="$style.search"
         :title="`Open the trade search for a Chronicle with ${r.name} open`" data-temple-trade
         @click="openTrade(r)">Search</button>
@@ -42,9 +43,10 @@ const shortName = (name: string) => name.replace(/ \(Tier 3\)$/, '')
 
 const roomPrice = (name: string) => ninja.findPriceByQuery({ ns: 'ITEM', name, variant: 'Temple' })?.chaos ?? null
 
+// Prices load in the background: nothing reads as unpriced until they have.
+const loaded = computed(() => ninja.updatedAt.value != null)
 const rooms = computed(() => {
-  // Prices load in the background: read again when they arrive.
-  if (ninja.updatedAt.value == null) return pricedRooms(openRooms(props.item), () => null, [])
+  if (!loaded.value) return pricedRooms(openRooms(props.item), () => null, [])
   const all = TEMPLE_ROOMS.map(roomPrice).filter((c): c is number => c != null)
   return pricedRooms(openRooms(props.item), roomPrice, all)
 })
