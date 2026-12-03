@@ -9,7 +9,7 @@ import { POE2_READER } from '@/parser/poe2/steps'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 import { gemTargets, itemGemTargets } from '@/web/woke/gem-versions/targets'
 import { listVersions, type NinjaGemRow } from '@/web/woke/gem-versions/versions'
-import { instantCardKind } from '@/web/woke/price-insight/ninja-first'
+import { instantCardKind, gemRowIsOwn } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from '@/web/price-check/trends/getDetailsId'
 
 const row = (name: string, variant: string, chaos: number): NinjaGemRow => ({ name, variant, chaos })
@@ -54,6 +54,53 @@ const ENLIGHTEN_ROWS = [
   row('Enlighten Support', '1', 2), row('Enlighten Support', '3', 1100), row('Enlighten Support', '3c', 1000),
   row('Enlighten Support', '4c', 9000)
 ]
+// Gem copies in the game's format: a 15/20 Multistrike and a 5/20 (its top level) Awakened Multistrike.
+const MULTISTRIKE_15 = `Item Class: Support Gems
+Rarity: Gem
+Multistrike Support
+--------
+Attack, Melee, Support
+Level: 15
+Cost & Reservation Multiplier: 140%
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 59
+Str: 99
+--------
+Supports melee attack skills, making them repeat two additional times when used.
+--------
+Experience: 1/1
+--------
+This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.`
+const AWAKENED_MULTISTRIKE_5 = `Item Class: Support Gems
+Rarity: Gem
+Awakened Multistrike Support
+--------
+Attack, Melee, Support
+Level: 5 (Max)
+Cost & Reservation Multiplier: 150%
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 80
+Str: 154
+--------
+Supports melee attack skills, making them repeat two additional times when used.
+--------
+Experience: 1/1
+--------
+This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.`
+const MULTISTRIKE_ROWS = [
+  row('Multistrike Support', '1/20', 5), row('Multistrike Support', '1/23c', 8), row('Multistrike Support', '20/20', 20),
+  row('Multistrike Support', '21/20c', 60)
+]
+// Awakened Multistrike's "5/20c" at 300c is in the recorded poe.ninja overview (testing/fixtures/http/poe.ninja).
+const AWAKENED_ROWS = [
+  row('Awakened Multistrike Support', '1/20', 10), row('Awakened Multistrike Support', '1/23c', 12),
+  row('Awakened Multistrike Support', '5/20', 200), row('Awakened Multistrike Support', '5/20c', 300),
+  row('Awakened Multistrike Support', '6/20c', 1500)
+]
 const rowsFrom = (rows: NinjaGemRow[]) => (ns: string, name: string) => ns === 'GEM' ? rows.filter(r => r.name === name) : []
 
 describe('corruption targets', () => {
@@ -90,7 +137,7 @@ describe('PoE 1 gems', () => {
 
   it('a clean 20/20 skill gem gets the card and its targets', () => {
     const item = parseItem(EYE_OF_WINTER)
-    expect(instantCardKind(item)).toBe(true)
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(true)
     expect(exactDetailsId(item)).toMatchObject({ ns: 'GEM', variant: '20/20' })
     expect(itemGemTargets(item, rowsFrom(EYE_ROWS)).map(t => `${t.label} ${t.chaos}`)).toEqual(['21/20 90', '20/23 60'])
   })
@@ -103,15 +150,43 @@ describe('PoE 1 gems', () => {
 
   it('an exceptional support at its top level: the level over it (real Enlighten copy)', () => {
     const item = parseItem(fixture('items/gem-enlighten.txt'))
-    expect(instantCardKind(item)).toBe(true)
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(true)
     expect(exactDetailsId(item)?.variant).toBe('3')
     expect(itemGemTargets(item, rowsFrom(ENLIGHTEN_ROWS)).map(t => `${t.label} ${t.chaos}`)).toEqual(['Lv 4 9000'])
   })
 
   it('a level 1 transfigured gem: the card, no targets poe.ninja prices', () => {
     const item = parseItem(fixture('items/gem-transfigured.txt'))
-    expect(instantCardKind(item)).toBe(true)
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(true)
     expect(itemGemTargets(item, rowsFrom([row('Ice Nova of Frostbolts', '1', 30)]))).toEqual([])
+  })
+
+  // Review of the first build: poe.ninja prices a gem under 20 as its level 1 row
+  // ("1/20"), so a 15/20 or a 5/20 Awakened Multistrike got the card at the level 1
+  // price and an impossible "1/23" target. They keep the window, as on master.
+  it('a 15/20 gem gets the window, not its level 1 row, and no targets', () => {
+    const item = parseItem(MULTISTRIKE_15)
+    expect(exactDetailsId(item)?.variant).toBe('1/20')
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(false)
+    expect(itemGemTargets(item, rowsFrom(MULTISTRIKE_ROWS))).toEqual([])
+  })
+
+  it('a 5/20 Awakened Multistrike (top level 5, not an Empower/Enlighten/Enhance) gets the window and no targets', () => {
+    const item = parseItem(AWAKENED_MULTISTRIKE_5)
+    expect(item.gemLevel).toBe(5)
+    expect(exactDetailsId(item)?.variant).toBe('1/20')
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(false)
+    expect(itemGemTargets(item, rowsFrom(AWAKENED_ROWS))).toEqual([])
+  })
+
+  it("poe.ninja's row is the gem's own only at the gem's level", () => {
+    expect(gemRowIsOwn(20, '20/20')).toBe(true)
+    expect(gemRowIsOwn(21, '21/20c')).toBe(true)
+    expect(gemRowIsOwn(3, '3')).toBe(true)
+    expect(gemRowIsOwn(1, '1')).toBe(true)
+    expect(gemRowIsOwn(15, '1/20')).toBe(false)
+    expect(gemRowIsOwn(5, '1/20')).toBe(false)
+    expect(gemRowIsOwn(20, undefined)).toBe(false)
   })
 
   it('other items keep their own rule', () => {
@@ -130,7 +205,7 @@ describe('PoE 2 gems', () => {
 
   it('a lineage support gets the card by name, with no corruption targets', () => {
     const item = parseItem(fixture('poe2/LineageSupportGem.txt'))
-    expect(instantCardKind(item)).toBe(true)
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(true)
     expect(exactDetailsId(item)).toEqual({ ns: 'GEM', name: "Ahn's Citadel", variant: undefined })
     // Even with level rows to read, PoE 2 shows none (poe.ninja has no gem versions there).
     expect(itemGemTargets(item, rowsFrom([row("Ahn's Citadel", '1', 40), row("Ahn's Citadel", '2c', 400)]))).toEqual([])

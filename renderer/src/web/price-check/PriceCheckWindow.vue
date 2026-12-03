@@ -285,8 +285,8 @@ export default defineComponent({
     function instantCheck (it: ParsedItem): boolean {
       const cfg = props.config
       if (cfg.wokeNinjaFirst === false || cfg.wokeNinjaInstant === false) return false
-      if (!instantCardKind(it) || !leagues.selectedId.value) return false
       const q = exactDetailsId(it)
+      if (!instantCardKind(it, q?.variant) || !leagues.selectedId.value) return false
       if (chaosOrbRow(it, poeninja.xchgRate.value) ?? (q && (poeninja.findPriceByQuery(q)?.chaos ?? 0) > 0)) return true
       // A divination card poe.ninja doesn't price yet (a new league) still gets the
       // card, for what its set gives; a search waits for Space (Guy, 2026-11-28).

@@ -1,4 +1,4 @@
-// A clean gem's corruption targets on its instant card (Divine Toll idea,
+// A clean gem's corruption targets on its instant card (a market tracker idea,
 // Guy's pick A, WOKEPOET-916): what a Vaal Orb's good results would be worth,
 // "21/20 9 div · 20/23 4 div", from poe.ninja's corrupted rows. Only results a
 // Vaal Orb can give: a level over the gem's own (an exceptional or awakened
@@ -68,7 +68,8 @@ export function itemGemTargets (item: ParsedItem, rowsOf: (ns: string, name: str
   // The version poe.ninja prices it as: "20/20" for a 20/17, "3" for an Enlighten.
   const own = parseVariant(exactDetailsId(item)?.variant)
   const forms = gemForms(item)
-  if (!own || !forms) return []
+  // Priced as another level (a 15/20 as its "1/20" row): its targets would be that one's.
+  if (!own || !forms || own.level !== (item.gemLevel ?? 1)) return []
   const versions = listVersions(rowsOf('GEM', forms.base.refName), [], { vaal: false, ...own })
   return gemTargets(versions, { ...own, vaal: !!item.info.gem?.vaal })
 }

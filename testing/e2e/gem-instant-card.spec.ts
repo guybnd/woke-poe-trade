@@ -37,13 +37,15 @@ const VERSIONS: Array<[string, number]> = [
   ['21/23c', 155], ['21/20c', 90], ['21c', 30], ['20/20', 25], ['20/20c', 20], ['20/23c', 60], ['1/20', 10], ['1', 3]
 ]
 
-async function fakeMarket (page: Page) {
+async function fakeMarket (page: Page, extra: Array<[string, string, number]> = []) {
   const searches: string[] = []
   await page.route('**/dense/overviews**', (route) => {
     const data = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'))
     const gems = data.itemOverviews.find((o: { type: string }) => o.type === 'SkillGem')
-    gems.lines.push(...VERSIONS.map(([variant, chaos]) =>
-      ({ name: 'Eye of Winter of Transience', variant, chaos, graph: [chaos, chaos, chaos, chaos, chaos, chaos, chaos] })))
+    const rows: Array<[string, string, number]> = [...VERSIONS.map(([variant, chaos]) => ['Eye of Winter of Transience', variant, chaos] as [string, string, number]), ...extra]
+    gems.lines = gems.lines.filter((l: { name: string }) => !extra.some(([name]) => name === l.name))
+    gems.lines.push(...rows.map(([name, variant, chaos]) =>
+      ({ name, variant, chaos, graph: [chaos, chaos, chaos, chaos, chaos, chaos, chaos] })))
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
   })
   await page.route('**/api/trade/search/**', (route) => {
@@ -87,6 +89,39 @@ test('PoE 1: a clean gem shows its price and corruption targets on the instant c
   await expect(overlay.page.locator('#price-window')).toBeVisible()
   await expect.poll(() => searches.length, { timeout: 20_000 }).toBeGreaterThan(0)
   await overlay.snap('gem window after space')
+})
+
+// poe.ninja prices a gem under 20 as its level 1 row ("1/20"): a 15/20 is no
+// card at that price, but the window and its search, as before.
+const MULTISTRIKE_15 = `Item Class: Support Gems
+Rarity: Gem
+Multistrike Support
+--------
+Attack, Melee, Support
+Level: 15
+Cost & Reservation Multiplier: 140%
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 59
+Str: 99
+--------
+Supports melee attack skills, making them repeat two additional times when used.
+--------
+Experience: 1/1
+--------
+This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.`
+
+test('PoE 1: a 15/20 gem gets the window and its search, not the level 1 row on a card', async ({ overlay }) => {
+  const searches = await fakeMarket(overlay.page, [
+    ['Multistrike Support', '1/20', 5], ['Multistrike Support', '1/23c', 8], ['Multistrike Support', '20/20', 20]
+  ])
+  await overlay.boot()
+  await overlay.copyItem(MULTISTRIKE_15)
+  await expect(overlay.page.locator('#price-window')).toBeVisible()
+  await expect.poll(() => searches.length, { timeout: 20_000 }).toBeGreaterThan(0)
+  await expect(overlay.page.getByTestId('instant-ninja-card')).toHaveCount(0)
+  await overlay.snap('gem 15-20 window')
 })
 
 test('PoE 1: a corrupted gem shows its own price and no targets', async ({ overlay }) => {
