@@ -162,26 +162,27 @@ test('PoE 2: no last-league line and nothing asked of poe.ninja for it', async (
   await overlay.copyItem(poe2Item('UniqueMageblood'))
   const panel = overlay.widget('price-check')
   await expect(panel).toContainText('Mageblood', { timeout: 20_000 })
-  const more = panel.getByTitle('Show more detail and what drives the price')
-  if (await more.isVisible({ timeout: 10_000 }).catch(() => false)) {
-    await more.click()
-    const spark = panel.getByTitle(/Show price history/)
-    if (await spark.isVisible().catch(() => false)) {
-      await spark.click()
-      const league = panel.getByText('League', { exact: true })
-      if (await league.isVisible().catch(() => false)) await league.click()
-    }
-  }
-  await overlay.page.waitForTimeout(1000)
-  // Hovering PoE 2's chart (when it has one) shows no last-league card and breaks nothing.
+  // Its chart is drawn (poe.ninja's week for a PoE 2 unique): hovering it shows
+  // no last-league card, no guide, and breaks nothing.
+  await panel.getByTitle('Show more detail and what drives the price').click({ timeout: 10_000 })
+  await panel.getByTitle(/Show price history/).click()
   const chart = panel.locator('svg[aria-label^="Price history"]')
-  if (await chart.isVisible().catch(() => false)) {
+  await expect(chart).toBeVisible()
+  const hoverChart = async () => {
     const b = (await chart.boundingBox())!
     await overlay.page.mouse.move(b.x + 3, b.y + b.height / 2)
     await overlay.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await overlay.page.waitForTimeout(700)
     await expect(overlay.page.locator('[role="tooltip"]', { hasText: /last league/i })).toHaveCount(0)
     await expect(panel.locator('[data-chart-guide]')).toHaveCount(0)
+    await overlay.page.mouse.move(0, 0)
+  }
+  await hoverChart()
+  // The League range too, when PoE 2 offers it: still no last league.
+  const league = panel.getByText('League', { exact: true })
+  if (await league.isVisible()) {
+    await league.click()
+    if (await chart.isVisible()) await hoverChart()
   }
   expect(overlay.errors).toEqual([])
   await expect(panel.locator('[data-last-league]')).toHaveCount(0)

@@ -25,7 +25,7 @@
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit"><title>{{ m.title }}</title></line>
       </g>
       <circle v-if="hover && hover.y != null" :cx="hover.x" :cy="hover.y" r="3" :class="$style.hoverPt" data-hover-dot />
-      <circle v-if="hover && hover.lastY != null" :cx="hover.x" :cy="hover.lastY" r="2.6" :class="$style.lastPt" data-hover-last-dot />
+      <circle v-if="hover && hover.lastY != null" :cx="hover.lastX" :cy="hover.lastY" r="2.6" :class="$style.lastPt" data-hover-last-dot />
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="[$style.pt, { [$style.quiet]: readout }]">
         <title>{{ fmt(d.chaos) }} · {{ new Date(d.ts).toLocaleString() }}</title>
       </circle>
@@ -39,7 +39,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { WSegmented } from '../ui'
-import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
+import { dayLabelAt, leagueDayOf, sameDayExtend, sameDayPath, sameDayPoint, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
 import { chartGeometry, HistoryPoint, HistoryRange, pathPoints, placeLabels, RANGE_LABEL, seriesChange, timeX } from './history'
@@ -175,7 +175,7 @@ watch(() => shownMarks.value.some(m => m.showLabel), (on) => { if (on) measureLa
 const DAY = 86_400_000
 const tipOwner = {}
 const readout = computed(() => range.value === 'league' && Boolean(lastLine.value && props.lastLeague))
-const hover = shallowRef<{ x: number, y: number | null, lastY: number | null } | null>(null)
+const hover = shallowRef<{ x: number, y: number | null, lastX: number, lastY: number | null } | null>(null)
 function nearest (list: HistoryPoint[], ts: number): HistoryPoint | undefined {
   let best: HistoryPoint | undefined
   for (const p of list) if (!best || Math.abs(p.ts - ts) < Math.abs(best.ts - ts)) best = p
@@ -204,12 +204,14 @@ function onHover (e: MouseEvent) {
   // league runs on past today) last league's day nearest the pointer.
   const own = nearest(points.value, ts)!
   const past = ts > points.value[points.value.length - 1].ts + DAY / 2
-  const ghost = nearest(lastPoints.value, past ? ts : own.ts)
-  const at = past ? ghost?.ts ?? ts : own.ts
-  const near = (p: HistoryPoint | undefined) => p && Math.abs(p.ts - at) <= DAY * 1.5 ? p : undefined
-  const was = near(nearest(ll.points, at))
-  const drawn = near(ghost)
+  const at = past ? nearest(lastPoints.value, ts)?.ts ?? ts : own.ts
+  // Last league's point on the same league day, by day number.
+  const day = leagueDayOf(ll.start, at)
+  const key = `${day}|${past}`
+  if (hover.value && hoverKey === key) return
+  const was = sameDayPoint(ll.points, ll.start, at)
   if (past && !was) { offHover(); return }
+  hoverKey = key
   // One unit for both prices on the card.
   const shown = [past ? null : own.chaos, was?.chaos ?? null].filter((v): v is number => v != null)
   const div = Boolean(props.divine && (unitDiv.value || shown.some(v => v >= props.divine!)))
@@ -219,20 +221,26 @@ function onHover (e: MouseEvent) {
   if (!past) rows.push(`- **${ll.thisLeague ?? 'This league'}** ${date(own.ts)}: ${price(own.chaos)}`)
   if (was) rows.push(`- **${ll.league}** (last league) ${date(was.ts - (ll.shift ?? 0))}: ${price(was.chaos)}`)
   const ownDot = g.dots.find(d => d.ts === own.ts)
+  // Last league's dot on its own point of the dashed line, at its price; off
+  // the chart (its line runs along the edge there) no dot.
+  const drawn = was && sameDayPoint(lastPoints.value, ll.start, at)
   const wasY = was && drawn ? yAt(was.chaos) : null
   hover.value = {
     x: past ? xAt(at) : ownDot?.x ?? xAt(at),
     y: past ? null : ownDot?.y ?? null,
-    // At last league's own price; off the chart (its line runs along the edge there) no dot.
+    lastX: drawn ? xAt(drawn.ts) : 0,
     lastY: wasY != null && wasY >= top - 0.5 && wasY <= bottom + 0.5 ? wasY : null
   }
-  showHelp(tipOwner, svg as unknown as HTMLElement, `League day ${Math.floor((at - ll.start) / DAY) + 1}\n\n${rows.join('\n')}`)
+  showHelp(tipOwner, svg as unknown as HTMLElement, `League day ${day}\n\n${rows.join('\n')}`)
 }
+let hoverKey = ''
 function offHover () {
   hover.value = null
+  hoverKey = ''
   hideHelp(tipOwner)
 }
-watch(range, offHover)
+// Closed when the range, the item or last league's line changes.
+watch([range, points, () => props.lastLeague], offHover)
 onBeforeUnmount(offHover)
 
 const emptyText = computed(() => {
