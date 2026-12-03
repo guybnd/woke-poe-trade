@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-908
 title: 'Price check: Chronicle of Atzoatl by room (room prices + trade search)'
-status: Todo
+status: Done
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -36,7 +36,33 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-03T02:45:32.615Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T04:12:27.909Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t04-12-27-909z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1415. The PoE 1 Chronicle of Atzoatl check lists open rooms
+      by poe.ninja value (Tier 3, Apex, dear lower rooms), each with a Search
+      button that opens the trade site for that room. PoE 2 is hidden.
+    date: '2026-12-03T04:12:33.754Z'
+    completionComment: true
+    id: c-2026-12-03t04-12-33-754z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-03T04:12:33.754Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-03T04:12:39.412Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1415'
+reviewState: null
 ---
 On a Chronicle of Atzoatl price check, show its rooms' usual prices and a trade search button per room. PoE 1.
 
