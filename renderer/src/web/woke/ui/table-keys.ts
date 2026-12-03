@@ -159,6 +159,7 @@ function onTableKey (e: KeyboardEvent) {
   const t = e.currentTarget as HTMLElement
   if (pickTable(e.target as Node, false, [...tables], null, shown) === t) handle(e, t)
 }
+
 // Keys with focus nowhere: the table the last click was in, if any.
 function onKey (e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
@@ -168,6 +169,10 @@ function onKey (e: KeyboardEvent) {
 function onPointer (e: PointerEvent) {
   const t = e.target as Element | null
   last = [...tables].filter(tb => tb.contains(t)).find(tb => t?.closest('[data-table-keys]') === tb) ?? null
+  // A press outside that takes no focus (a title bar, a tab, another window's
+  // chip) would leave it in the table, and the keys with it: let it go.
+  const active = document.activeElement as HTMLElement | null
+  if (!last && active && active.closest('[data-table-keys]')) active.blur()
   // The clicked row is where the arrows go on from.
   const row = last && t?.closest<HTMLElement>(ROWS)
   if (last && row && own(last, row)) {

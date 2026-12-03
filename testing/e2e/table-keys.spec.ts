@@ -79,15 +79,28 @@ async function pricesKeys (overlay: Overlay, row: string, filter: string) {
   await page.keyboard.press('ArrowDown')
   await expect(rows.nth(0)).toHaveAttribute('data-table-sel', '')
 
-  // A click anywhere else (another window, the page): the keys aren't the
-  // table's any more, so ↓, / and Shift + ← leave it alone.
-  await page.mouse.click(1800, 1000)
+  // A click anywhere else (here the window's title bar, which takes no focus,
+  // so the row keeps it; the same as another window's blank space): the keys
+  // aren't the table's any more, so ↓, / and Shift + ← leave it alone.
+  await panel.locator('[data-widget-drag]').first().click({ position: { x: 40, y: 10 } })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Shift+ArrowLeft')
   await page.keyboard.press('/')
   await expect(rows.nth(1)).not.toHaveAttribute('data-table-sel', '')
   await expect(trendHead).toHaveText('Last 7 days')
   expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('INPUT')
+
+  // The Map tab (tiles, not a table) has no table keys; back on Prices they work.
+  await panel.getByRole('tab', { name: 'Map' }).click()
+  await expect(panel.locator('[data-table-keys]')).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.press('/')
+  await panel.getByRole('tab', { name: 'Prices' }).click()
+  await expect(trendHead).toHaveText('Last 7 days')
+  await hint.click()
+  await page.keyboard.press('ArrowDown')
+  await expect(panel.locator('.w-row:not(.w-row--head)').first()).toHaveAttribute('data-table-sel', '')
   expect(overlay.errors).toEqual([])
 }
 
