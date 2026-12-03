@@ -21,7 +21,7 @@
       <g v-for="m in shownMarks" :key="'p' + m.at" :class="[$style.patch, { [$style.seen]: m.seen }]" data-patch-mark :data-patch="m.label">
         <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchLine" />
         <text v-if="m.showLabel" :x="m.flip ? m.x - 3 : m.x + 3" :y="m.y" :text-anchor="m.flip ? 'end' : 'start'" :class="$style.patchLab">{{ m.label }}</text>
-        <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit" data-tip-now><title>{{ m.title }}</title></line>
+        <line :x1="m.x" :x2="m.x" :y1="geo.plot.top" :y2="geo.plot.bottom" :class="$style.patchHit"><title>{{ m.title }}</title></line>
       </g>
       <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="$style.pt">
         <title>{{ fmt(d.chaos) }} · {{ new Date(d.ts).toLocaleString() }}</title>

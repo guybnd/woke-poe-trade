@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip" ref="el" data-w-popup class="w-corners" :class="[$style.card, { [$style.keysOnly]: !paragraphs.length }]" :style="pos" role="tooltip">
+    <div v-if="tip" ref="el" data-w-popup :class="[$style.card, { [$style.keysOnly]: !paragraphs.length }]" :style="pos" role="tooltip">
       <template v-if="tip.lines">
         <p v-for="(p, i) in paragraphs" :key="i" :class="[$style.lines, { [$style.more]: i > 0 }]">{{ p }}</p>
       </template>
@@ -76,6 +76,20 @@ onUnmounted(() => {
 </script>
 
 <style module>
+/* The game look's lit corner marks, as .w-corners draws them (game-look.css).
+   Here rather than that class on the card: startup JS has no room for it. */
+:global(:root[data-woke-look="game"]) .card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  --c: linear-gradient(var(--w-frame-hi), var(--w-frame-hi));
+  background: var(--c), var(--c), var(--c), var(--c), var(--c), var(--c), var(--c), var(--c);
+  background-repeat: no-repeat;
+  background-size: 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+}
 .lines { white-space: pre-line; }
 .card {
   position: fixed; z-index: 1002;

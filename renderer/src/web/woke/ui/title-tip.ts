@@ -222,6 +222,10 @@ export function installTitleTips (doc: Document = document): () => void {
         text = svgTitle.textContent
         svgTitle.remove()
         svgWatch.observe(svgTitle, { childList: true, characterData: true, subtree: true })
+        // A chart inside an item row (a Market line's patch mark): the item
+        // tooltip skips a `data-tip-now` part (item-tip.ts), and this listener
+        // runs first (capture), so the mark's own card shows, not the item's.
+        held.setAttribute('data-tip-now', '')
       } else {
         text = held.getAttribute('title')
         take(held)
