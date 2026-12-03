@@ -104,6 +104,23 @@ test('Chronicle of Atzoatl: open rooms priced, a room opens its own trade search
   expect(q.query.type).toBe('Chronicle of Atzoatl')
   const stats = q.query.stats.flatMap((g: { filters: unknown[] }) => g.filters)
   expect(stats).toEqual([expect.objectContaining({ id: 'pseudo.pseudo_temple_gem_room_3', value: { option: 1 } })])
+  // Each line ends with two icons only: search (the room alone) and bulk search, no text button.
+  await expect(rooms.nth(1).locator('button')).toHaveCount(2)
+  await expect(rooms.nth(1).locator('button')).toHaveText(['', ''])
+  await expect(rooms.nth(1).locator('[data-temple-trade] .fa-search')).toHaveCount(1)
+  await expect(rooms.nth(1).locator('[data-temple-trade]')).toHaveAttribute('title', /Doryani's Institute open/)
+  // Bulk search: Breach (unticked) with every ticked room (Locus, Doryani's, the Apex), one link.
+  const bulk = rooms.nth(3).locator('[data-temple-bulk]')
+  await expect(bulk.locator('.fa-layer-group')).toHaveCount(1)
+  await expect(bulk).toHaveAttribute('title', /Breach Containment Chamber \(Tier 2\) and the other ticked rooms \(4 rooms\)/)
+  await bulk.click()
+  const all = await opened()
+  expect(all).toHaveLength(2)
+  const bq = JSON.parse(decodeURIComponent(all[1].split('?q=')[1]))
+  const bulkIds = bq.query.stats.flatMap((g: { filters: Array<{ id: string }> }) => g.filters).map((f: { id: string }) => f.id)
+  expect(bulkIds[0]).toContain('breach')
+  expect(bulkIds).toHaveLength(4)
+  expect(bulkIds).toEqual(expect.arrayContaining(['pseudo.pseudo_temple_gem_room_3', 'pseudo.pseudo_temple_corruption_room_3']))
   // Opening a link isn't a search in the app.
   expect(searches).toHaveLength(before)
   expect(overlay.errors).toEqual([])

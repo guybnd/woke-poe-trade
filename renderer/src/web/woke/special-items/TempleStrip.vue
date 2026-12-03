@@ -18,9 +18,13 @@
       <span v-item-tip="{ name: r.name, type: 'IncursionTemple', variant: 'Temple' }" :class="$style.name">{{ shortName(r.name) }}</span>
       <WPrice v-if="loaded" :chaos="r.chaos" :divine="divine" none="No poe.ninja price for this room" />
       <span v-else class="w-faint" title="Loading poe.ninja prices" data-temple-loading>…</span>
-      <button v-if="r.tradeIds.length" type="button" class="w-btn w-btn--sm" :class="$style.search"
-        :title="`Open the trade search for a Chronicle with ${r.name} open`" data-temple-trade
-        @click="openTrade(r)">Search</button>
+      <template v-if="r.tradeIds.length">
+        <button type="button" :class="$style.ico" data-temple-trade
+          :title="`Trade search: a Chronicle with ${shortName(r.name)} open`" :aria-label="`Trade search for ${r.name}`"
+          @click="openTrade([r])"><i class="fas fa-search" aria-hidden="true" /></button>
+        <button type="button" :class="$style.ico" data-temple-bulk :title="bulkTitle(r)" :aria-label="`Trade search for ${r.name} with the ticked rooms`"
+          @click="openTrade(withTicked(rooms, r))"><i class="fas fa-layer-group" aria-hidden="true" /></button>
+      </template>
     </div>
     <div v-if="tickable" :class="$style.sum" data-temple-sum>{{ summary }}</div>
   </div>
@@ -30,8 +34,6 @@
 import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { ParsedItem } from '@/parser'
-import { IncursionRoom } from '@/parser/ParsedItem'
-import { ModifierType } from '@/parser/modifiers'
 import { usePoeninja } from '@/web/background/Prices'
 import { Host } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'
@@ -43,7 +45,7 @@ import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade
 import { TEMPLE_ROOMS } from '../loot-filter/league-classes'
 import WPrice from '../ui/WPrice.vue'
 import { vItemTip } from '../ui/tooltip/item-tip'
-import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple } from './temple'
+import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, roomStat, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple, withTicked } from './temple'
 import type { StripRoom, TempleRoom } from './temple'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[] }>()
@@ -106,23 +108,24 @@ watch(() => rooms.value.filter(r => r.important && r.filter).map(r => r.ref).joi
   if (mineOn.value && tickMyTemple(rooms.value)) searchSoon()
 })
 
-// This Chronicle's search (league, online, area level) by this one room.
-function roomLink (r: TempleRoom): string {
-  const room: StatFilter = {
-    tradeId: r.tradeIds,
-    statRef: r.ref,
-    text: r.name,
-    tag: ModifierType.Pseudo,
-    sources: [],
-    option: { value: IncursionRoom.Open },
-    disabled: false
-  }
-  const query = forActiveGame(createTradeRequest(props.filters, [room]))
+// Guy (2026-12-03): each room ends with a search icon (that room alone) and a bulk search
+// icon. A Chronicle has no bulk exchange, so bulk is this room with every ticked room: the
+// exact temple, on the trade site.
+function bulkTitle (r: StripRoom): string {
+  const n = withTicked(rooms.value, r).length
+  return n > 1
+    ? `Trade search: a Chronicle with ${shortName(r.name)} and the other ticked rooms (${n} rooms)`
+    : `Trade search: a Chronicle with ${shortName(r.name)} and the ticked rooms (none ticked yet)`
+}
+
+// This Chronicle's search (league, online, area level) by these rooms.
+function roomsLink (rs: TempleRoom[]): string {
+  const query = forActiveGame(createTradeRequest(props.filters, rs.map(roomStat)))
   return `https://${getTradeEndpoint()}${tradeSitePath('search', props.filters.trade.league)}?q=${JSON.stringify(query)}`
 }
 
-function openTrade (r: TempleRoom) {
-  const link = roomLink(r)
+function openTrade (rs: TempleRoom[]) {
+  const link = roomsLink(rs)
   const builtin = Host.isElectron && (AppConfig('price-check') as PriceCheckWidget).builtinBrowser
   if (builtin && showBrowser) showBrowser(link)
   else window.open(link)
@@ -152,5 +155,6 @@ function openTrade (r: TempleRoom) {
 .off .name { color: var(--w-dim); }
 .sum { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--w-line-strong); color: var(--w-dim); }
 .name { flex: 1; min-width: 0; cursor: default; }
-.search { flex: none; color: var(--w-gold); font-family: var(--w-caps-face); }
+.ico { flex: none; width: 22px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--w-r-sm); color: var(--w-gold); font-size: 11px; }
+.ico:hover { background: var(--w-hover, rgba(255, 255, 255, .08)); }
 </style>

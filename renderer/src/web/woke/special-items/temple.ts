@@ -4,6 +4,8 @@
 // opens its trade search only when clicked.
 import { IncursionRoom } from '@/parser/ParsedItem'
 import type { ParsedItem } from '@/parser'
+import { ModifierType } from '@/parser/modifiers'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
 
 export interface TempleRoom {
   /** As the copy shows it (3.30's new names: "Cradle of Creation (Tier 3)"). */
@@ -143,3 +145,13 @@ export function debounce (fn: () => void, ms: number): { (): void, cancel: () =>
 
 /** How long the strip waits after a tick before it searches. */
 export const TICK_SEARCH_MS = 600
+
+/** A room as its own search filter: the room open. */
+export function roomStat (r: TempleRoom): StatFilter {
+  return { tradeId: r.tradeIds, statRef: r.ref, text: r.name, tag: ModifierType.Pseudo, sources: [], option: { value: IncursionRoom.Open }, disabled: false }
+}
+
+/** A row's bulk search icon: that room with every ticked room (the exact temple), the row first. */
+export function withTicked<R extends StripRoom> (rows: R[], r: R): R[] {
+  return [r, ...rows.filter(o => o !== r && o.filter && !o.filter.disabled)]
+}

@@ -6,7 +6,7 @@ import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { TICK_SEARCH_MS, debounce, isStripRoomFilter, myTempleState, openRooms, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple } from '@/web/woke/special-items/temple'
+import { TICK_SEARCH_MS, debounce, isStripRoomFilter, myTempleState, openRooms, stripRoomIds, stripRooms, tickMyTemple, toggleMyTemple, roomStat, withTicked } from '@/web/woke/special-items/temple'
 
 // vi.mock is hoisted above the imports.
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -152,6 +152,26 @@ describe('Chronicle rooms strip ticks', () => {
     expect(tickMyTemple(after)).toBe(true)
     expect(myTempleState(after)).toBe('on')
     expect(tickMyTemple(after)).toBe(false)
+  })
+
+  it("a line's two icons: search asks for that room alone, bulk search for it with every ticked room", () => {
+    const { item, filters, stats } = chronicle()
+    const rows = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
+    const ids = (rs: typeof rows) => (createTradeRequest(filters, rs.map(roomStat)).query.stats ?? [])
+      .flatMap(g => g.filters).map(f => [f.id, f.value?.option, !!f.disabled])
+    const breach = rows.find(r => r.name === 'Breach Containment Chamber (Tier 2)')!
+    // Search: Breach alone, open.
+    expect(ids([breach])).toEqual([[breach.tradeIds[0], 1, false]])
+    // Bulk: Breach first, then the ticked rooms (Locus, Doryani's, the Apex); not twice when ticked.
+    expect(withTicked(rows, breach).map(r => r.name)).toEqual([
+      'Breach Containment Chamber (Tier 2)', 'Locus of Corruption (Tier 3)', "Doryani's Institute (Tier 3)", 'Apex of Atzoatl'
+    ])
+    expect(ids(withTicked(rows, breach))).toEqual(withTicked(rows, breach).map(r => [r.tradeIds[0], 1, false]))
+    const locus = rows[0]
+    expect(withTicked(rows, locus).filter(r => r === locus)).toHaveLength(1)
+    // Nothing ticked: bulk is the room alone.
+    for (const r of rows) r.filter!.disabled = true
+    expect(withTicked(rows, breach)).toEqual([breach])
   })
 
   describe('ticks in a row', () => {
