@@ -58,12 +58,16 @@ const thumbOf = (h, i) => h.slides[i].folder ? h.slides[i].folder[innerAt(`${h.i
 // off, who get the still. Only the clip on show in a highlight that is on
 // screen plays; it starts over each time its slide is picked.
 const motion = ref(false)
-const onScreen = new Set()
+// Section id -> how many pixels of it show, for sections 15% or more on screen.
+const onScreen = new Map()
 let watcher = null
 function playClips () {
+  // Only the section that shows most plays, so two clips never run at once.
+  let top = null
+  for (const [id, px] of onScreen) if (!top || px > onScreen.get(top)) top = id
   for (const v of document.querySelectorAll('.landing .stage video')) {
     // One clip at a time: the hero's demo, while it is on screen, comes first.
-    const want = !heroOnScreen.value && v.classList.contains('on') && onScreen.has(v.closest('section')?.id)
+    const want = !heroOnScreen.value && v.classList.contains('on') && v.closest('section')?.id === top
     if (want && v.paused) v.play().catch(() => {})
     else if (!want && !v.paused) v.pause()
   }
@@ -146,11 +150,11 @@ onMounted(() => {
     for (const e of entries) {
       // On screen: 15% of it or more. A 900px-tall window shows only 31% of
       // the first section under the hero at load.
-      if (e.isIntersecting && e.intersectionRatio >= 0.15) onScreen.add(e.target.id)
+      if (e.isIntersecting && e.intersectionRatio >= 0.15) onScreen.set(e.target.id, e.intersectionRect.height)
       else onScreen.delete(e.target.id)
     }
     playClips()
-  }, { threshold: [0, 0.15] })
+  }, { threshold: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1] })
   for (const el of document.querySelectorAll('.landing section.highlight[id]')) watcher.observe(el)
   nextTick(playClips)
   nextTick(openShot)
