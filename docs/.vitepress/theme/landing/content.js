@@ -27,7 +27,7 @@ export const HIGHLIGHTS = [
       { label: 'Enhanced price check', shot: 'clip-price-check', clip: 'clip-price-check', focus: [900, 0, 1152], alt: 'Price check of a body armour: the mouse moves down the listings, each compared stat by stat to yours, and the tooltip of each opens with its mod tiers' },
       { label: 'Real time loot filtering', shot: 'clip-filter', clip: 'clip-filter', focus: [1100, 0, 1152], alt: 'An unidentified Iron Ring on the ground: Alt+F shows every unique it can be is worth a few chaos at most, Show it goes to Always hide, Save + reload, and the label pops off the ground' },
       { label: 'Contextual info', shot: 'clip-context', clip: 'clip-context', focus: [880, 0, 1152], alt: 'Price check of a 20/20 Haste gem: the mouse moves to its Vaal chip and the Vaal it? card opens with every corruption outcome, its chance and price' },
-      { label: 'Search anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], alt: 'Search palette: typing craicic brings up the beast with its Blood Altar recipes, then headhunter its price and mods, then rarity every unique with an item rarity mod' }
+      { label: 'Search anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], alt: 'Search palette: typing craicic brings up the beast with its Blood Altar recipes, then headhunter its price and mods, then rarity every unique with an item rarity mod, then rarity vestigial just the Vestigial uniques with it' }
     ]
   },
   {
@@ -79,7 +79,7 @@ export const HIGHLIGHTS = [
     id: 'quick-search',
     name: 'Quick Search',
     slides: [
-      { label: 'Type anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], alt: 'Search palette: typing craicic brings up the beast with its Blood Altar recipes, then headhunter its price and mods, then rarity every unique with an item rarity mod' },
+      { label: 'Type anything', shot: 'clip-search', clip: 'clip-search', focus: [300, 0, 1152], alt: 'Search palette: typing craicic brings up the beast with its Blood Altar recipes, then headhunter its price and mods, then rarity every unique with an item rarity mod, then rarity vestigial just the Vestigial uniques with it' },
       { label: 'Any price', shot: 'hl-search-price', focus: [180, 130, 900], alt: 'Search palette on Mageblood: each variant\'s price now, 24 hours ago and 7 days ago, with buttons for the wiki, poedb and the trade site' },
       { label: 'Compare', shot: 'hl-search-compare', focus: [190, 140, 900], alt: 'Search palette with Divine Orb, Headhunter and Mirror of Kalandra pinned along the top' },
       { label: 'Lookups', shot: 'hl-search-lookups', focus: [1320, 180, 1000], alt: 'Search palette for arc tower chains: the Blight ring anoint with Amber and Golden Oil priced' },
