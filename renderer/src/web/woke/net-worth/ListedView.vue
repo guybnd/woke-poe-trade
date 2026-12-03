@@ -1,5 +1,5 @@
 <template>
-  <div :class="$style.body" data-listed>
+  <div v-table-keys :class="$style.body" data-listed @table-search="search.onAsk">
     <!-- The quiet refresh, said where it acts (Guy: "should be clear on the page"). -->
     <section :class="$style.autoLine">
       <WToggle :model-value="auto" title="One trade search on your account when you enter your hideout, at most every 30 min, after your first Refresh. Never while AFK." @update:model-value="emit('auto', $event)">
@@ -31,6 +31,10 @@
       <WChip v-if="over" clickable :active="filter === 'over'" title="Asking 10% or more over poe.ninja's price" @click="toggle('over')">Overpriced {{ over }}</WChip>
       <WChip v-for="t in types" :key="t.id" clickable :active="filter === t.id" :data-listed-type="t.id" @click="toggle(t.id)"><img v-if="t.icon" :src="t.icon" alt="" class="w-game-icon" :class="$style.chipIcon">{{ t.label }} {{ t.count }}</WChip>
       <WChip v-if="outCount" clickable :active="filter === 'changed'" title="Only the listings you left out of the total" data-listed-changed @click="toggle('changed')">Changed {{ outCount }}</WChip>
+    </section>
+    <!-- No box of its own: "/" shows one (table-keys.ts). -->
+    <section v-if="rows.length && (search.open.value || search.query.value)" :class="$style.chips">
+      <WSearchField v-model="search.query.value" things="listings" data-listed-search />
     </section>
     <WEmpty v-if="!rows.length" icon="fas fa-check">Nothing listed that hasn't sold.</WEmpty>
     <div v-else :class="$style.scroll">
@@ -73,10 +77,12 @@
             </td>
             <td class="w-num" :class="r.stale && !isOut(r) ? 'w-warn' : 'w-dim'" :title="new Date(r.firstAt).toLocaleString()">{{ ageText(r.ageMs) }}<WLineActs :name="saleName(r.item)" :out="isOut(r)" :entries="entriesOf(r)" :head="e => itemMenuHead(saleMenuRef(r.item), e)" @out="leaveOut(r, $event)" /></td>
           </tr>
+          <tr v-if="!shown.length && search.query.value.trim()"><td colspan="6" :class="$style.left"><WNoMatch :query="search.query.value" @clear="search.query.value = ''" /></td></tr>
           <tr v-if="shown.length > limit"><td colspan="6" :class="$style.left"><WButton size="sm" variant="ghost" @click="limit += 100">{{ shown.length - limit }} more</WButton></td></tr>
         </tbody>
       </table>
     </div>
+    <WTableKeys v-if="rows.length" />
     <div v-if="doc.more" class="w-dim text-xs" :class="$style.note">Shows your newest 100 listings.</div>
   </template>
   </div>
@@ -87,6 +93,10 @@
 // price against poe.ninja, and how long it has sat.
 import { computed, shallowRef, watch } from 'vue'
 import WThin from '../ui/WThin.vue'
+import WSearchField from '../ui/WSearchField.vue'
+import WNoMatch from '../ui/WNoMatch.vue'
+import WTableKeys from '../ui/WTableKeys.vue'
+import { useTableSearch, vTableKeys } from '../ui/table-keys'
 import { WButton, WChip, WEmpty, WLineActs, WPrice, WPriceText, WToggle, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
@@ -176,14 +186,18 @@ watch(() => hasListedAsk(props.wmId), has => {
   const f = takeListedAsk(props.wmId)
   if (f === 'stale' && sum.value.stale) { filter.value = f; limit.value = 100 }
 }, { immediate: true })
-const shown = computed(() => {
+// The rows the chip picks; the search box ("/", table-keys.ts) narrows them
+// for the table only, never the head's numbers or the chip.
+const chipped = computed(() => {
   const f = filter.value
   if (!f) return sorted.value
   return sorted.value.filter(r => f === 'changed' ? isOut(r) : f === 'stale' ? r.stale && !isOut(r) : f === 'over' ? isOver(r) : f === 'undercut' ? isUndercut(r) : f === 'reprice' ? targetOf(r) != null : saleType(r.item) === f)
 })
+const search = useTableSearch()
+const shown = computed(() => search.query.value.trim() ? chipped.value.filter(r => search.matches(saleName(r.item))) : chipped.value)
 // The head's numbers: the rows the chip picked, or all of them.
 // Changed: what the left-out ones ask; any other chip, the counted ones.
-const head = computed(() => filter.value === 'changed' ? pendingTotals(shown.value) : filter.value ? pendingTotals(shown.value.filter(r => !isOut(r))) : sum.value)
+const head = computed(() => filter.value === 'changed' ? pendingTotals(chipped.value) : filter.value ? pendingTotals(chipped.value.filter(r => !isOut(r))) : sum.value)
 const filterLabel = computed(() => {
   const f = filter.value
   if (!f) return ''
@@ -193,7 +207,7 @@ const headTitle = computed(() => filter.value
   ? `Asking ${inChaos(head.value.askChaos)} for the picked chip (all ${sum.value.count}: ${inChaos(sum.value.askChaos)}). Click the chip again for all`
   : `Asking ${inChaos(sum.value.askChaos)}`)
 // A filter that has nothing left drops.
-watch(shown, (list) => { if (filter.value && !list.length) filter.value = null })
+watch(chipped, (list) => { if (filter.value && !list.length) filter.value = null })
 
 const fmt = (n: number) => formatAmount(n)
 const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`

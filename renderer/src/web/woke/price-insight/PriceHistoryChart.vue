@@ -10,11 +10,11 @@
         {{ change >= 0 ? '+' : '' }}{{ Math.round(change * 100) }}%
       </span>
     </div>
-    <svg v-if="geo" :viewBox="`0 0 ${W} ${H}`" :class="$style.chart" role="img"
+    <svg v-if="geo" ref="svgEl" :viewBox="`0 0 ${W} ${H}`" :class="$style.chart" role="img"
       :aria-label="`Price history, ${RANGE_LABEL[range]}`">
       <path v-if="lastLine" :d="lastLine" :class="$style.lastLeague" data-last-league><title>{{ lastTitle }}</title></path>
-      <line v-for="t in geo.yTicks" :key="'g' + t.y" :x1="34" :x2="W - 6" :y1="t.y" :y2="t.y" :class="$style.grid" />
-      <text v-for="t in geo.yTicks" :key="'y' + t.y" x="30" :y="t.y + 3" text-anchor="end" :class="$style.lab">{{ fmt(t.chaos) }}</text>
+      <line v-for="t in geo.yTicks" :key="'g' + t.y" :x1="axisLeft" :x2="W - 6" :y1="t.y" :y2="t.y" :class="$style.grid" />
+      <text v-for="t in geo.yTicks" :key="'y' + t.y" :x="axisLeft - AXIS_GAP" :y="t.y + 3" text-anchor="end" :class="$style.lab" data-y-label>{{ fmt(t.chaos) }}</text>
       <text v-for="(t, i) in xTicks" :key="'x' + i" :x="t.x" :y="H - 3" :text-anchor="i ? 'end' : 'start'" :class="$style.lab">{{ t.label }}</text>
       <path :d="geo.area" :class="$style.area" />
       <path :d="geo.path" :class="$style.line" />
@@ -33,7 +33,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, shallowRef, watch } from 'vue'
+import type { Ref } from 'vue'
 import { WSegmented } from '../ui'
 import { dayLabelAt, sameDayExtend, sameDayPath, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
@@ -73,7 +74,8 @@ const lastLine = computed(() => geo.value && lastPoints.value.length ? sameDayPa
 const dayLabel = computed(() => geo.value ? dayLabelAt(geo.value, W) : null)
 const xTicks = computed(() => geo.value && lastLine.value && props.lastLeague ? sameDayTicks(geo.value, lastPoints.value, props.lastLeague.start, W) : geo.value?.xTicks ?? [])
 const lastTitle = computed(() => props.lastLeague ? `Grey dashed line: ${props.lastLeague.league} (last league) on the same league day, from poe.ninja. Today is day ${props.lastLeague.day} of this league.` : '')
-const geo = computed(() => chartGeometry(points.value, W, H, 34, 16, lastPoints.value))
+const geo = computed(() => chartGeometry(points.value, W, H, axisLeft.value, 16, lastPoints.value))
+
 const change = computed(() => seriesChange(points.value))
 // A thin line at each game patch inside the range; hover names it.
 const marks = usePatchMarks(() => geo.value ? [geo.value.plot.t0, geo.value.plot.t1] : null)
@@ -99,6 +101,37 @@ const unitDiv = computed(() => Boolean(props.divine && points.value.some(p => p.
 function fmt (chaos: number) {
   return formatChaos(chaos, props.divine, unitDiv.value ? 'div' : 'chaos')
 }
+
+// Room on the left for the widest y label ("6.5 div", "1,250c", "120 ex"):
+// a guess from its length first, then its measured width once drawn, so no
+// digit is cut off at any UI size or unit.
+const AXIS_GAP = 4
+const AXIS_EDGE = 2
+const svgEl = shallowRef<SVGSVGElement | null>(null)
+const measured = shallowRef<number | null>(null)
+const yLabels = computed(() => {
+  const g = chartGeometry(points.value, W, H, 34, 16, lastPoints.value)
+  return g ? g.yTicks.map(t => fmt(t.chaos)) : []
+})
+const axisLeft = computed(() => {
+  const widest = measured.value ?? Math.max(0, ...yLabels.value.map(l => l.length)) * 6.5
+  return Math.max(34, Math.ceil(widest) + AXIS_GAP + AXIS_EDGE)
+})
+async function measure () {
+  await nextTick()
+  const texts = svgEl.value?.querySelectorAll<SVGTextElement>('[data-y-label]')
+  if (!texts?.length) return
+  let widest = 0
+  try {
+    for (const t of texts) widest = Math.max(widest, t.getBBox().width)
+  } catch { return }
+  // 0 while the window is hidden (nothing laid out): back to the guess.
+  measured.value = widest > 0 ? widest : null
+}
+watch(yLabels, measure, { immediate: true, flush: 'post' })
+// Laid out again when the price check window shows (and the UI size may have changed).
+const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => true))
+watch(windowShown, (on) => { if (on) measure().catch(() => {}) })
 
 const emptyText = computed(() => {
   if (props.loading) return 'Reading saved prices…'

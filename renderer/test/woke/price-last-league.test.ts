@@ -21,6 +21,8 @@ const ALLFLAME = Date.parse('2026-07-24T18:00:00Z')
 const COVENS = Date.parse('2026-11-13T19:00:00Z')
 const HH = JSON.parse(fixture('ninja-history/allflame-headhunter-leather-belt.json'))
 const DOCTOR = JSON.parse(fixture('ninja-history/allflame-the-doctor.json'))
+const ALLFLAME_DIVINE = JSON.parse(fixture('ninja-history/allflame-divine-orb.json'))
+const allflameDivine = new Map<string, number>(ALLFLAME_DIVINE.pairs[0].history.map((h: { timestamp: string, rate: number }) => [h.timestamp.slice(0, 10), h.rate]))
 
 function answer (body: unknown, status = 200) {
   return { ok: status === 200, status, json: async () => body }
@@ -85,11 +87,13 @@ describe("poe.ninja's past-league answers", () => {
     expect(pts[pts.length - 1]).toEqual({ ts: Date.parse('2026-11-11T00:00:00Z'), chaos: 9589 })
   })
 
-  it('reads the exchange answer from its chaos pair, oldest first', () => {
-    const pts = ninjaDetailsPoints(DOCTOR)
-    expect(pts).toHaveLength(109)
-    expect(pts[0]).toEqual({ ts: Date.parse('2026-07-26T00:00:00Z'), chaos: 230 })
-    expect(pts[pts.length - 1].chaos).toBe(367)
+  it("reads the exchange answer from its busiest pair, at each day's Divine Orb price", () => {
+    // The Doctor traded in divines (27.8M volume vs 0.8M on chaos): the chaos
+    // pair said 367c on Allflame's last day, the divine pair 1.48 div at 497.1c.
+    const pts = ninjaDetailsPoints(DOCTOR, { divineByDate: allflameDivine })
+    expect(pts).toHaveLength(110)
+    expect(pts[0].ts).toBe(Date.parse('2026-07-25T00:00:00Z'))
+    expect(pts[pts.length - 1].chaos).toBeCloseTo(1.48 * 497.1, 1)
   })
 
   it('reads nothing from an error or an odd answer', () => {
@@ -244,9 +248,14 @@ describe('real items from each game', () => {
   })
 
   it('PoE 1 card: tries the other endpoint after a 404', async () => {
-    proxy.mockImplementation(async (url: string) => url.includes('/exchange/') ? answer(DOCTOR) : answer({}, 404))
+    proxy.mockImplementation(async (url: string) => !url.includes('/exchange/') ? answer({}, 404) : answer(url.includes('id=divine-orb') ? ALLFLAME_DIVINE : DOCTOR))
     const line = await sameDayLastLeague({ game: 'poe1', league: 'Covens', startedAt: COVENS, type: 'Coffin', url: 'https://poe.ninja/poe1/economy/covens/coffins/the-doctor', now: COVENS + 4 * DAY })
-    expect(proxy).toHaveBeenCalledTimes(2)
+    // Stash (404), exchange, then Allflame's Divine Orb days for its divine pair.
+    expect(proxy.mock.calls.map(c => c[0].replace(/.*economy\//, ''))).toEqual([
+      'stash/current/item/details?league=Allflame&type=Coffin&id=the-doctor',
+      'exchange/current/details?league=Allflame&type=Coffin&id=the-doctor',
+      'exchange/current/details?league=Allflame&type=Currency&id=divine-orb'
+    ])
     expect(line?.points.length).toBeGreaterThan(2)
   })
 

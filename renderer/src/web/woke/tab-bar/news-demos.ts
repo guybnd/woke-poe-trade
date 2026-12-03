@@ -119,6 +119,8 @@ A mind unfettered, a body freed of shackles.
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
+  // The same many sellers: the line under the verdict, used of fetched and the range.
+  'price-check-listing-funnel': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'funnel' },
   // A divination card: its full set's reward on the quick price card.
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A gem: its price and corruption targets on the quick price card.
@@ -156,8 +158,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-trials-poe2': { search: 'trial of chaos' },
   // A kind word filters: the heading says Vestigial.
   'search-mod-filter-words': { search: 'rarity vestigial' },
-  // Notables and keystones by their stats, under Passive tree.
-  'search-tree-by-stat': { search: 'onslaught' },
   // The amulet notables with life, cheapest oils first.
   'search-anoint-oil-cost': { search: 'anoint life' },
   // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).

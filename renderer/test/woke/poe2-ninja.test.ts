@@ -92,7 +92,7 @@ describe('PoE 2 unique and item prices', () => {
         { name: 'Foo', baseType: 'Bow', primaryValue: 1, listingCount: 50 }
       ]
     })
-    expect(rows).toEqual([{ name: 'Foo', variant: 'Bow', chaos: 8 }])
+    expect(rows).toEqual([{ name: 'Foo', variant: 'Bow', chaos: 8, list: 50 }])
   })
 
   it('names every item category with a slug and a namespace', () => {

@@ -59,7 +59,8 @@
         :league="filters.trade.league"
         :blank-search="blankSearch"
         :skips-top-mods="skipsTop"
-        :ninja-fits="ninjaFits" />
+        :ninja-fits="ninjaFits"
+        :narrowed="narrowedCount" />
       <price-drivers v-if="list"
         :key="list.id"
         :item="item"
@@ -650,6 +651,8 @@ export default defineComponent({
     const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing)
     const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size)
     const fitResults = computed(() => filtering.value ? groupedResults.value.filter(fits) : groupedResults.value)
+    // woke: the funnel under the verdict counts what these filters hid (WOKEPOET-902).
+    const narrowedCount = computed(() => groupedResults.value.length - fitResults.value.length)
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
     const fitCount = computed(() => filtering.value ? fetchResults.value.filter(r => r != null && fits(r)).length : loadedCount.value)
     const valdoHiddenCount = computed(() => valdoSkips.value?.size ? fetchResults.value.filter(r => r != null && valdoSkipped(r)).length : 0)
@@ -955,12 +958,22 @@ export default defineComponent({
     // Rows filtered here leave their room, so the window doesn't shrink and grow while you type.
     // The verdict above the mods too: its text changes with what fits, and the mods mustn't move.
     let heldForNarrow = false
+    // The listings' height as last drawn. The window above puts its "search again" bar in
+    // before this hold runs; in a window as tall as the screen that bar squeezes the list
+    // first, so its height right now is already short by the bar.
+    let lastScrollHeight = 0
+    const scrollSize = typeof ResizeObserver === 'undefined' ? null
+      // Not while stale either: the toolbar is swapped for the window's bar then, and the list squeezed.
+      : new ResizeObserver(([e]) => { if (!heldForNarrow && !props.stale) lastScrollHeight = (e.target as HTMLElement).offsetHeight })
+    watch(scrollEl, (el, old) => { if (old) scrollSize?.unobserve(old); if (el) scrollSize?.observe(el) }, { immediate: true })
+    onUnmounted(() => { scrollSize?.disconnect() })
     function holdTableHeight (hold: boolean) {
       // Only undo our own hold: a new search holds the verdict's height itself.
       if (hold === heldForNarrow) return
       heldForNarrow = hold
       for (const el of [scrollEl.value, verdictSlot.value]) {
-        if (el) el.style.minHeight = hold ? `${el.offsetHeight}px` : ''
+        const h = el === scrollEl.value ? Math.max(el?.offsetHeight ?? 0, lastScrollHeight) : el?.offsetHeight
+        if (el) el.style.minHeight = hold ? `${h}px` : ''
       }
     }
     watch(() => props.narrow != null, (on) => { holdTableHeight(on) }, { flush: 'pre' })
@@ -1005,6 +1018,7 @@ export default defineComponent({
       improved,
       blankSearch,
       verdictInsight,
+      narrowedCount,
       skipsTop: computed(() => skipsTopMods(props.item, props.stats)),
       ninjaFits: computed(() => ninjaFitsSearch(props.item, props.stats, props.filters.corrupted?.search, socketColoursOn(props.filters), props.filters.addedMods)),
       verdictSlot,

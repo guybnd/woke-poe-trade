@@ -48,6 +48,11 @@ const NINJA_THIN_GAPS = 2
 const NINJA_GAP_NOTE = 0.25
 const POEPRICES_WEIGHT = 0.6
 const MINE_MAX_DAYS = 14
+
+/** Missing days when the blend counts poe.ninja lightly or not at all (thin): the verdict shows its "!" then too. */
+export function blendNinjaThin (ninja: { gaps?: number } | null | undefined): number | null {
+  return ninja && (ninja.gaps ?? 0) >= NINJA_THIN_GAPS ? ninja.gaps! : null
+}
 const MIN_LISTINGS_FOR_FLOOR = 3
 const DAY_MS = 24 * 60 * 60 * 1000
 

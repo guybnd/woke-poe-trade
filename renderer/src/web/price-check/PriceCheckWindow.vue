@@ -365,6 +365,8 @@ export default defineComponent({
     }
     // woke: a panel prices a version of the item it doesn't hold (a Viscera tier).
     provide<(other: ParsedItem) => void>('price-check-replace-item', (other) => { item.value = ok(other) })
+    // woke: lets the price history fetch only while the window is on screen (WOKEPOET-922).
+    provide('price-check-shown', computed(() => props.config.wmWants === 'show'))
 
     MainProcess.onEvent('MAIN->OVERLAY::hide-exclusive-widget', () => {
       wm.hide(props.config.wmId)

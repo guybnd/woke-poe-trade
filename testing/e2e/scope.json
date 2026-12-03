@@ -349,9 +349,20 @@
   "map-toast-resize.spec.ts": [
    "renderer/src/web/woke/session-story/"
   ],
+  "table-keys.spec.ts": [
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/ui/table-keys.ts",
+   "renderer/src/web/woke/ui/WTableKeys.vue"
+  ],
   "market-browser.spec.ts": [
    "main/src/woke/market-store.ts",
    "renderer/src/web/woke/market/"
+  ],
+  "market-map.spec.ts": [
+   "main/src/woke/market-store.ts",
+   "renderer/src/web/background/poe2/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/price-insight/"
   ],
   "mechanics-poe2.spec.ts": [
    "renderer/src/web/woke/mechanics/",
@@ -499,6 +510,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-funnel.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/market/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/shared/thin-market.ts"
+  ],
   "price-check-local-filter.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -515,6 +534,15 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
+  ],
+  "league-range-ninja-fallback.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/background/ninja-id.ts",
+   "renderer/src/web/background/poe2/ninja.ts",
+   "testing/fixtures/ninja-history/"
   ],
   "price-history-last-league.spec.ts": [
    "renderer/src/parser/",

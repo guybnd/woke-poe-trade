@@ -7,6 +7,7 @@ import { CLUSTER_TYPES } from '../cluster-type/types'
 import type { ClusterSize } from '../cluster-type/types'
 import type { FilterBlock, FilterDoc } from './parse'
 import { numberChecks } from './numbers'
+import { clusterNodeOf } from './cluster-node-text'
 
 export const CLUSTER_PRICE_TYPE = 'jewels->clustereco'
 
@@ -56,8 +57,10 @@ const NODE_OF_TEXT: Map<string, { size: ClusterSize, node: string }> = (() => {
   for (const size of Object.keys(CLUSTER_TYPES) as ClusterSize[]) {
     for (const t of CLUSTER_TYPES[size]) {
       const lines = t.enchants.map(e => e.replace(PREFIX, ''))
-      m.set(`${size}|${lines.join(', ')}`, { size, node: t.name })
-      m.set(`${size}|${[...lines].reverse().join(', ')}`, { size, node: t.name })
+      // The game's own name: the tree's "Aura Effect (Legacy)" is "Aura Effect" to a filter.
+      const node = clusterNodeOf(lines[0], size) ?? t.name
+      m.set(`${size}|${lines.join(', ')}`, { size, node })
+      m.set(`${size}|${[...lines].reverse().join(', ')}`, { size, node })
     }
   }
   return m

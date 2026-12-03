@@ -7,6 +7,7 @@
 // Pure: no Vue or IO.
 import { HOLD_RATIO } from '../shared/price-trust'
 import type { NinjaDoubt } from '../shared/price-trust'
+import { thinText } from '../shared/thin-market'
 
 // The checks themselves live in shared/price-trust.ts.
 export { ninjaDoubt, categoryOfType } from '../shared/price-trust'
@@ -33,10 +34,7 @@ export function dailySeries (rows: Array<{ date: string, chaos: number }>, today
   return out
 }
 
-/** A PoE 2 traded volume in divines: "0.03 div", "0 div". */
-export function volText (vol: number): string {
-  return `${vol > 0 ? Number(vol.toPrecision(2)) : 0} div`
-}
+export { volText } from '../shared/thin-market'
 
 /** The line under the price, in the app's words. `price` formats chaos. */
 export function doubtText (d: NinjaDoubt, price: (chaos: number) => string): string {
@@ -47,8 +45,7 @@ export function doubtText (d: NinjaDoubt, price: (chaos: number) => string): str
       ? `Usually ${price(d.usual)}. poe.ninja priced it today only, which has been fake before.`
       : 'poe.ninja priced it today only, with no earlier price to check. Prices like this have been fake.'
   }
-  if (d.vol != null) return `Thin market: only ${volText(d.vol)} traded on poe.ninja, so one listing can set it.`
-  return `Thin market: poe.ninja had no price on ${d.gaps} of the last 7 days, so one listing can set it.`
+  return thinText(d)
 }
 
 /**

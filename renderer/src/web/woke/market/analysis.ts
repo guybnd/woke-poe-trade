@@ -1,5 +1,6 @@
 import { findDivinePrice } from './parse'
-import { isCorrupted, isThin, itemKey } from './types'
+import { isCorrupted, itemKey } from './types'
+import { thinMark } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem } from './types'
 
 export interface Mover {
@@ -10,6 +11,8 @@ export interface Mover {
   then: number
   change: number // fraction, 0.25 = +25%, in the unit asked for
   gaps?: number
+  // PoE 2: what poe.ninja saw traded, in divines (shared/thin-market.ts).
+  vol?: number
 }
 
 export type MoveUnit = 'chaos' | 'div'
@@ -45,7 +48,7 @@ export function computeMovers (
     const prev = before.get(itemKey(item))
     if (prev == null || prev <= 0) continue
     if (item.chaos < opts.minChaos) continue
-    if (opts.hideThin && isThin(item)) continue
+    if (opts.hideThin && thinMark(item)) continue
     if (opts.corrupted === 'only' && !isCorrupted(item)) continue
     if (opts.corrupted === 'hide' && isCorrupted(item)) continue
     if (inDiv && item.type === 'Currency' && item.name === (opts.unitItem ?? 'Divine Orb') && !item.variant) continue
@@ -56,7 +59,8 @@ export function computeMovers (
       now: item.chaos,
       then: prev,
       change: (item.chaos / prev) * ratio - 1,
-      gaps: item.gaps
+      gaps: item.gaps,
+      ...(item.vol != null ? { vol: item.vol } : {})
     })
   }
   out.sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
