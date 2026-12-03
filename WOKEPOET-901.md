@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-901
 title: 'Price check: unique premiums line (6L/5L/corrupted/foil/foulborn multipliers)'
-status: Todo
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -36,7 +36,37 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-03T02:45:29.981Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-03T04:18:38.970Z'
+    comment: Updated implementation link.
+    id: a-2026-12-03t04-18-38-970z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1417. A unique's price check shows a chip for each version:
+      PoE 1 has 6-link, 5-link, corrupted, foil and Foulborn; PoE 2 has
+      corrupted and sockets. Each chip shows the real price, then a dim ×N.
+      Clicking a chip reruns the check for that version (unticking the item's
+      mods and property filters), and clicking it again restores the search.
+      Reads are saved only from clean searches. Tests: unique-premiums (PoE 1
+      13, PoE 2 6), unique-premiums.spec (3).
+    date: '2026-12-03T04:18:43.545Z'
+    completionComment: true
+    id: c-2026-12-03t04-18-43-545z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-03T04:18:43.545Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-03T04:18:47.968Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1417'
+reviewState: null
 ---
 On a unique price check, one line showing what each property is worth as a multiplier vs the plain item: 6-link, 5-link, corrupted, foil, foulborn (PoE 1); PoE 2: corrupted and sockets only. Source: poe.ninja variants plus our own trade reads. Idea from divinetoll.com (rebuild only, no code/numbers copied).
 
