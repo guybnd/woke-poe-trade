@@ -25,6 +25,8 @@ export interface Funnel {
   used: number
   /** Listings fetched: used + every one left out. */
   seen: number
+  /** Of the used ones, instant buyouts (anyone can buy them now); the rest are whisper listings. */
+  instant: number
   /** Most left out first. */
   reasons: FunnelReason[]
 }
@@ -83,7 +85,7 @@ export function listingFunnel (ins: Pick<Insight, 'kept' | 'dropped' | 'prices'>
     asks: (by.get(key) ?? []).sort((a, b) => a - b)
   })).sort((a, b) => b.count - a.count)
   const left = reasons.reduce((n, r) => n + r.count, 0)
-  return { used: ins.kept.length, seen: ins.kept.length + left, reasons }
+  return { used: ins.kept.length, seen: ins.kept.length + left, instant: ins.kept.filter(k => k.instant).length, reasons }
 }
 
 /** How many reasons the line names before "+N more". */
@@ -109,10 +111,20 @@ export function funnelText (f: Funnel): string {
   return p.left ? `${p.used} · ${p.left} left out` : p.used
 }
 
+/** "4 instant buyouts, 3 whisper listings" for the listings used; null when none is an instant buyout. */
+export function instantSplit (f: Pick<Funnel, 'used' | 'instant'>): string | null {
+  if (!f.instant) return null
+  const whisper = f.used - f.instant
+  const a = `${f.instant} instant ${f.instant === 1 ? 'buyout' : 'buyouts'}`
+  return whisper > 0 ? `${a}, ${whisper} whisper ${whisper === 1 ? 'listing' : 'listings'}` : a
+}
+
 /** The hover: every reason with its count and the asks it left out. `price` formats chaos. */
 export function funnelTitle (f: Funnel, price: (chaos: number) => string, maxAsks = 8): string {
-  if (!f.reasons.length) return 'Every fetched listing was used'
-  return f.reasons.map(r => {
+  const split = instantSplit(f)
+  const used = split ? `Used: ${split}\n` : ''
+  if (!f.reasons.length) return `${used}Every fetched listing was used`
+  return used + f.reasons.map(r => {
     const asks = r.asks.length
       ? `\n    ${r.asks.slice(0, maxAsks).map(price).join(', ')}${r.asks.length > maxAsks ? `, +${r.asks.length - maxAsks} more` : ''}`
       : ''
