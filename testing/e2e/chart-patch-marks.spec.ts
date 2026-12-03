@@ -129,3 +129,44 @@ test('PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows', 
   await overlay.snap('poe2 prices line patch mark')
   expect(overlay.errors).toEqual([])
 })
+
+// A mark's hover is the app's card (title-tip.ts reads the SVG <title>), not the
+// browser's grey box (Guy, Dec 3), in both games; its text is back once the pointer leaves.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a patch mark's hover shows in the app's framed card`, async ({ overlay }) => {
+    await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+    const poe2 = game === 'poe2'
+    if (poe2) {
+      await routePoe2(overlay)
+      await overlay.page.addInitScript((league) => {
+        const days = [6, 5, 4, 3, 2, 1].map(n => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10))
+        try { localStorage.setItem('woke.poe2.priceDays.' + league, JSON.stringify({ days, prices: { 'Currency|Divine Orb|': [14.5, 15, 14.8, 15.3, 15.6, 15.4] } })) } catch {}
+      }, POE2_LEAGUE)
+    }
+    await overlay.boot({
+      overlayActive: true,
+      titleTips: true,
+      logBefore: gameStart(poe2 ? 'poe2_production/tags/4.5.9' : 'release/tags/3.30.9'),
+      ...(poe2 ? { game, patch: poe2League } : {}),
+      widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
+    })
+    const label = poe2 ? 'seen 0.5.9' : 'seen 3.30.9'
+    const row = overlay.widget('woke-market-tracker').locator('.w-row', { hasText: 'Divine Orb' }).first()
+    const mark = row.locator(`[data-patch="${label}"]`)
+    await expect(mark).toBeAttached({ timeout: 20_000 })
+    await mark.scrollIntoViewIfNeeded()
+    const box = (await mark.locator('line').last().boundingBox())!
+    await overlay.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const card = overlay.page.getByRole('tooltip')
+    await expect(card).toHaveText(/^Patch \d+\.\d+\.\d+, seen /)
+    await expect(card).toHaveClass(/w-tip-card/)
+    expect(await card.evaluate(el => { const cs = getComputedStyle(el); return cs.borderImageSource !== 'none' || cs.borderTopColor === 'rgb(107, 86, 54)' })).toBe(true)
+    // The browser's box has nothing to draw while the card is up.
+    await expect(mark.locator('title')).toHaveCount(0)
+    await overlay.snap(`${game} patch mark hover card`)
+    await overlay.page.mouse.move(5, 5)
+    await expect(card).toHaveCount(0)
+    await expect(mark.locator('title')).toHaveText(/^Patch \d+\.\d+\.\d+, seen /)
+    expect(overlay.errors).toEqual([])
+  })
+}

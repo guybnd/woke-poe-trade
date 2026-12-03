@@ -1,8 +1,31 @@
 // A plain `title` hover shows in the app's own card (title-tip.ts), not the
 // browser's grey tooltip, and the title is back on the element once it's done.
 import { test, expect } from './harness'
+import { poe2League } from './poe2-world'
 
 const RELOAD = 'Load the league list again'
+// --w-frame in the game look (theme.css): the bronze line every panel wears.
+const FRAME = 'rgb(107, 86, 54)'
+
+// The card wears the panels' frame in the game look (Hybrid, the default), in
+// both games: bronze line, lit corner marks. In the plain look, a neutral line.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the title card wears the game look's bronze frame`, async ({ overlay }) => {
+    await overlay.boot({ overlayActive: true, widgets: [], titleTips: true, ...(game === 'poe2' ? { game, patch: poe2League } : {}) })
+    await overlay.widget('menu').locator('.fa-cog').click()
+    const page = overlay.page
+    expect(await page.evaluate(() => document.documentElement.dataset.wokeLook)).toBe('game')
+    await page.getByTitle(RELOAD).hover()
+    const card = page.getByRole('tooltip')
+    await expect(card).toHaveText(RELOAD)
+    await expect(card).toHaveClass(/w-tip-card/)
+    // The game art's frame, or (no art) the bronze line.
+    expect(await card.evaluate((el, frame) => { const cs = getComputedStyle(el); return cs.borderImageSource !== 'none' || cs.borderTopColor === frame }, FRAME)).toBe(true)
+    // Lit corner marks (game-look.css .w-corners).
+    expect(await card.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none')
+    await overlay.snap(`title card framed ${game}`)
+  })
+}
 
 test('a title hover shows the app card under the pointer and puts the title back', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
@@ -137,4 +160,52 @@ test('a title card in Settings is as big as Settings at a bigger Size', async ({
   const view = page.viewportSize()!
   expect(box.x + box.width).toBeLessThanOrEqual(view.width)
   expect(box.y + box.height).toBeLessThanOrEqual(view.height)
+})
+
+// A chart shape's SVG <title> (patch marks, last league's line): the card shows
+// it and follows what the page writes to it while hovered, as Vue patches it,
+// an empty title too, which then stays empty after (Guy, Dec 3; review of PR 1426).
+// data-native-title on a parent keeps the browser's own tooltip, for SVG too.
+async function svgShape (page: import('@playwright/test').Page, id: string, native: boolean) {
+  await page.evaluate(([id, native]) => {
+    const box = document.createElement('div')
+    if (native) box.setAttribute('data-native-title', '')
+    box.style.cssText = 'position:fixed;left:900px;top:400px;z-index:5000'
+    box.innerHTML = `<svg width="120" height="60"><rect id="${id}" width="120" height="60" fill="#444"><title>Patch 3.30.9</title></rect></svg>`
+    document.body.append(box)
+  }, [id, native] as const)
+  return page.locator(`#${id}`)
+}
+
+test('an SVG title shows in the card, follows its text and comes back as the page left it', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  const page = overlay.page
+  const shape = await svgShape(page, 'svg-tip', false)
+  // The page's own reference to the node, as Vue keeps one.
+  await page.evaluate(() => { (window as any).__t = document.querySelector('#svg-tip title') })
+  await shape.hover()
+  const card = page.getByRole('tooltip')
+  await expect(card).toHaveText('Patch 3.30.9')
+  // Out of the shape while the card is up: the browser has nothing to draw.
+  await expect(shape.locator('title')).toHaveCount(0)
+  // New text while hovered: the card follows.
+  await page.evaluate(() => { (window as any).__t.textContent = 'Patch 3.30.10' })
+  await expect(card).toHaveText('Patch 3.30.10')
+  // Emptied while hovered: no card, and empty it stays once the pointer leaves.
+  await page.evaluate(() => { (window as any).__t.textContent = '' })
+  await expect(card).toHaveCount(0)
+  await page.mouse.move(5, 5)
+  await expect(shape.locator('title')).toHaveCount(1)
+  expect(await shape.locator('title').textContent()).toBe('')
+  expect(overlay.errors).toEqual([])
+})
+
+test('data-native-title on a parent keeps an SVG title on the browser', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  const page = overlay.page
+  const shape = await svgShape(page, 'svg-native', true)
+  await shape.hover()
+  await page.waitForTimeout(800)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await expect(shape.locator('title')).toHaveText('Patch 3.30.9')
 })

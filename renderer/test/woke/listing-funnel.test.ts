@@ -26,14 +26,20 @@ vi.mock('@/web/Config', () => ({
 import { requestResults } from '@/web/price-check/trade/pathofexile-trade'
 import type { PricingResult } from '@/web/price-check/trade/pathofexile-trade'
 import { buildInsight } from '@/web/woke/price-insight/insight'
-import { listingFunnel, funnelText, funnelParts, funnelTitle, percentile, priceBand, BAND_MIN } from '@/web/woke/price-insight/listing-funnel'
+import { listingFunnel, funnelText, funnelParts, funnelTitle, instantSplit, percentile, priceBand, BAND_MIN } from '@/web/woke/price-insight/listing-funnel'
 import { fewListings, fewFlag, drawsBandBox, THIN_LISTINGS } from '@/web/woke/price-insight/price-band'
 /* eslint-enable import-x/first */
 
 // One row per listing, as the price check groups them (groupListings sets listedTimes).
-async function listings (game: 'poe1' | 'poe2'): Promise<Array<PricingResult & { listedTimes: number }>> {
+// `instant`: indexes of listings turned into instant buyouts the way the trade site sends them (a fee and a hideout token).
+async function listings (game: 'poe1' | 'poe2', instant: number[] = []): Promise<Array<PricingResult & { listedTimes: number }>> {
   Data.useGameData(game)
   reply = FETCH[game]
+  if (instant.length) {
+    const body = JSON.parse(reply) as { result: Array<{ listing: Record<string, unknown> }> }
+    for (const i of instant) Object.assign(body.result[i].listing, { fee: 120, method: 'psapi', hideout_token: `token${i}` })
+    reply = JSON.stringify(body)
+  }
   const ids = (JSON.parse(reply) as { result: Array<{ id: string }> }).result.map(r => r.id)
   const rows = await requestResults(`Q-${game}-${Math.random()}`, ids, { accountName: 'exile3#1003', fresh: true })
   return rows.map(r => ({ ...r, listedTimes: 1 }))
@@ -198,5 +204,41 @@ describe('few listings flag', () => {
     expect(drawsBandBox(ins, true)).toBe(false)
     expect(drawsBandBox(ins, false)).toBe(true)
     expect(drawsBandBox({ kept: [], range: null }, false)).toBe(false)
+  })
+})
+
+// Instant buyouts against whisper listings, for the ticks on the band bar and its key (Guy, Dec 3).
+describe('instant buyouts and whisper listings', () => {
+  afterAll(() => { Data.useGameData('poe1') })
+
+  it('PoE 1: counts the instant buyouts among the listings used; whisper-only shows no split', async () => {
+    const plain = listingFunnel(buildInsight(await listings('poe1'), { divine: 200, now: NOW }))
+    expect(plain.instant).toBe(0)
+    expect(instantSplit(plain)).toBeNull()
+
+    const rows = await listings('poe1', [0, 3, 5, 7])
+    expect(rows.filter(r => r.hasFee)).toHaveLength(4)
+    // A stale-looking instant buyout (offline, weeks old) still counts: anyone can buy it now.
+    rows[7] = { ...rows[7], accountStatus: 'offline', indexedAt: '2026-10-01T12:00:00Z' }
+    rows[9] = { ...rows[9], accountStatus: 'offline', indexedAt: '2026-10-02T12:00:00Z' }
+    const ins = buildInsight(rows, { divine: 200, now: NOW })
+    expect(ins.kept.filter(k => k.instant).map(k => k.id).sort()).toEqual([rows[0].id, rows[3].id, rows[5].id, rows[7].id].sort())
+    const f = listingFunnel(ins)
+    expect(f).toMatchObject({ used: 9, seen: 10, instant: 4 })
+    expect(instantSplit(f)).toBe('4 instant buyouts, 5 whisper listings')
+    expect(funnelTitle(f, price)).toMatch(/^Used: 4 instant buyouts, 5 whisper listings\n1 × seller offline/)
+  })
+
+  it('PoE 2: a real trade2 fetch is all instant buyouts (each has its gold fee)', async () => {
+    const rows = await listings('poe2')
+    expect(rows.every(r => r.hasFee)).toBe(true)
+    const f = listingFunnel(buildInsight(rows, { divine: 400, otherRates: { transmute: 0.02, aug: 0.04, regal: 0.6 }, now: NOW }))
+    expect(f.instant).toBe(f.used)
+    expect(instantSplit(f)).toBe(`${f.used} instant buyouts`)
+  })
+
+  it('one of each reads in the singular', () => {
+    expect(instantSplit({ used: 2, instant: 1 })).toBe('1 instant buyout, 1 whisper listing')
+    expect(instantSplit({ used: 1, instant: 1 })).toBe('1 instant buyout')
   })
 })

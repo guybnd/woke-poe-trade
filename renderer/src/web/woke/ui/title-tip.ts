@@ -18,6 +18,9 @@
 // Tailwind's `truncate` do) and no title of its own shows its whole text the
 // same way, so a cut name or mod can always be read.
 //
+// An SVG shape's <title> child (a chart's patch mark, its last-league line, a
+// point) shows in the same card, not the browser's grey box.
+//
 // Opt out with `data-native-title` on the element or a parent. The e2e harness
 // turns it off (window.__wokeNativeTitles) so getByTitle finds hovered elements.
 import { watch } from 'vue'
@@ -27,14 +30,15 @@ import { hotkeyParts } from './key-label'
 import { tipZoom } from './popup-zoom'
 
 const COLD_MS = 450
+const SVG_NS = 'http://www.w3.org/2000/svg'
 // Moving from one title straight to the next shows it at once, like the system tooltip.
 const WARM_MS = 600
 
 const CARD_STYLE = [
   'position:fixed', 'z-index:1002', 'left:0', 'top:0',
   'width:max-content', 'max-width:300px', 'padding:8px 10px', 'pointer-events:none',
-  'background:var(--w-tip-bg)', 'border:1px solid var(--w-line-strong)', 'border-radius:var(--w-r-sm)',
-  'box-shadow:var(--w-shadow)', 'color:var(--w-fg)', 'font-size:var(--w-fs-sm)', 'font-weight:400',
+  'background:var(--w-tip-bg)', 'border:1px solid var(--w-tip-line)', 'border-radius:var(--w-r-sm)',
+  'box-shadow:var(--w-tip-shadow)', 'color:var(--w-fg)', 'font-size:var(--w-fs-sm)', 'font-weight:400',
   'line-height:1.45', 'white-space:pre-line', 'text-align:left', 'overflow-wrap:anywhere'
 ].join(';')
 const KEYS_STYLE = 'display:flex;gap:3px;margin-top:5px'
@@ -63,7 +67,7 @@ export function installTitleTips (doc: Document = document): () => void {
   const win = doc.defaultView
   if (!win || (win as unknown as { __wokeNativeTitles?: boolean }).__wokeNativeTitles) return () => {}
   let card: HTMLElement | null = null
-  let held: HTMLElement | null = null
+  let held: Element | null = null
   // The title taken off `held`; null once Vue cleared it, so it isn't put back.
   let text: string | null = null
   let at = { x: 0, y: 0 }
@@ -73,6 +77,18 @@ export function installTitleTips (doc: Document = document): () => void {
   let muted = false
   // `held` is cut-off text with no title: nothing to take off or put back.
   let cut = false
+  // `held` is an SVG shape titled by a <title> child (a chart's patch mark, a
+  // line): the <title> is taken out of the shape while held, so the browser has
+  // nothing to draw, and put back when the pointer leaves. Vue keeps the node and
+  // patches it out there (svgWatch follows), so what goes back is Vue's latest,
+  // an empty title too.
+  let svgTitle: Element | null = null
+  const svgWatch = new MutationObserver(() => {
+    if (!svgTitle) return
+    text = svgTitle.textContent || null
+    if (!text?.trim()) hide()
+    else if (card) show()
+  })
 
   const observer = new MutationObserver(() => {
     if (!held) return
@@ -83,7 +99,7 @@ export function installTitleTips (doc: Document = document): () => void {
     else if (card) show()
   })
 
-  function take (el: HTMLElement) {
+  function take (el: Element) {
     el.removeAttribute('title')
     observer.takeRecords()
   }
@@ -97,6 +113,8 @@ export function installTitleTips (doc: Document = document): () => void {
       card = doc.createElement('div')
       card.setAttribute('role', 'tooltip')
       card.setAttribute('data-w-popup', '')
+      // The game look frames it like a panel: bronze line and lit corners (game-look.css).
+      card.className = 'w-tip-card w-corners'
       card.setAttribute('style', CARD_STYLE + ';visibility:hidden')
       doc.body.appendChild(card)
     }
@@ -126,18 +144,37 @@ export function installTitleTips (doc: Document = document): () => void {
     hide()
     if (!held) return
     observer.disconnect()
-    if (!cut && text != null && !held.hasAttribute('title')) held.setAttribute('title', text)
+    if (svgTitle) {
+      svgWatch.disconnect()
+      if (held.isConnected && !svgTitle.parentNode) held.append(svgTitle)
+    } else if (!cut && text != null && !held.hasAttribute('title')) held.setAttribute('title', text)
+    svgTitle = null
     cut = false
     held = null
     text = null
     muted = false
   }
 
-  // The element whose title the browser would show for this target.
-  function titled (target: EventTarget | null): HTMLElement | null {
+  // An SVG element's own <title> child, which the browser shows as its tooltip.
+  function svgTitleOf (node: Element): Element | null {
+    if (node.namespaceURI !== SVG_NS) return null
+    for (const c of node.children) if (c.localName === 'title' && c.namespaceURI === SVG_NS) return c
+    return null
+  }
+
+  // The element whose title the browser would show for this target, unless it
+  // or a parent opts out with `data-native-title`.
+  function titled (target: EventTarget | null): Element | null {
+    const found = titledNode(target)
+    return found?.closest('[data-native-title]') ? null : found
+  }
+  function titledNode (target: EventTarget | null): Element | null {
     let node = target instanceof Element ? target : null
     while (node && node !== doc.documentElement) {
       if (node.hasAttribute('data-native-title')) return null
+      // The held SVG shape: its <title> is out while held, but it's still the one.
+      if (node === held && svgTitle) return node
+      if (svgTitleOf(node)?.textContent?.trim()) return node
       const t = node.getAttribute('title')
       if (t?.trim()) return node instanceof HTMLElement && !(node instanceof HTMLIFrameElement) ? node : null
       // title="" (WInfo) silences any title further up, as in the browser.
@@ -181,6 +218,14 @@ export function installTitleTips (doc: Document = document): () => void {
       if (short) {
         cut = true
         text = short.textContent!.replace(/\s+/g, ' ')
+      } else if ((svgTitle = svgTitleOf(held))) {
+        text = svgTitle.textContent
+        svgTitle.remove()
+        svgWatch.observe(svgTitle, { childList: true, characterData: true, subtree: true })
+        // A chart inside an item row (a Market line's patch mark): the item
+        // tooltip skips a `data-tip-now` part (item-tip.ts), and this listener
+        // runs first (capture), so the mark's own card shows, not the item's.
+        held.setAttribute('data-tip-now', '')
       } else {
         text = held.getAttribute('title')
         take(held)

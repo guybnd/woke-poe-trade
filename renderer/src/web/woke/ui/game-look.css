@@ -77,6 +77,16 @@
   color: var(--w-gold-hi);
 }
 
+/* Hover cards (every title hover, WInfo): framed like the panels, not a grey box
+ * (Guy, Dec 3: "doesn't fit our protocol"). Near-black ground like the game's tooltip. */
+:root[data-woke-look="game"] {
+  --w-tip-line: var(--w-frame);
+  --w-tip-shadow: var(--w-frame-shadow);
+}
+:root[data-woke-look="game"]:not([data-woke-theme="native"]) {
+  --w-tip-bg: rgba(10, 8, 6, 0.97);
+}
+
 /* Lit corner marks on a framed window that isn't a WPanel (Settings). */
 :root[data-woke-look="game"] .w-corners::after {
   content: "";
