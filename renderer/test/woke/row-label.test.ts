@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n'
 import { rowLabel } from '@/web/price-check/filters/row-label'
 
 function i18n (locale: string) {
-  return createI18n({
+  const g = createI18n({
     legacy: false,
     locale,
     fallbackLocale: 'en',
@@ -16,6 +16,7 @@ function i18n (locale: string) {
       ko: { item: { pseudo_count: '하나' } }
     }
   }).global
+  return { t: (key: string, list: unknown[]) => g.t(key, list), te: (key: string, loc?: string) => g.te(key, loc as 'en' | 'ko' | undefined) }
 }
 
 describe('row labels', () => {
