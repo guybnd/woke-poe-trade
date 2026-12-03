@@ -122,7 +122,8 @@ const smart = useSmartPrice(toRef(props, 'item'), toRef(props, 'insight'), toRef
 onUnmounted(smart.stop)
 const { ninjaInfo, blend, headline, ranges, series, leagueLoading, lastLeague, openOn } = smart
 // Opening the card reads the last 24 hours of saved prices, for the chart's 24h view.
-watch(verdictExpanded, (on) => { if (on) smart.loadDay().catch(() => {}) }, { immediate: true })
+// Again when the item's poe.ninja row turns up after the card was opened.
+watch([verdictExpanded, smart.dayKey], ([on]) => { if (on) smart.loadDay().catch(() => {}) }, { immediate: true })
 
 const { updatedAt, isLoading: ninjaLoading, exaltRate } = usePoeninja()
 const age = computed(() => dataAge(props.divine, updatedAt.value, nowMinute.value, ninjaLoading.value, exaltRate.value))
@@ -162,7 +163,8 @@ const chartShown = computed(() => Boolean(expanded.value && ranges.value.length)
 const chartReady = shallowRef(false)
 watch(chartShown, on => { if (!on) chartReady.value = false })
 // The chip's line: poe.ninja's 7 days, else this search's own checks.
-const sparkSeries = computed(() => series(ranges.value.includes('week') ? 'week' : ranges.value.includes('mine') ? 'mine' : ranges.value[0] ?? 'mine'))
+const sparkRange = computed<HistoryRange>(() => ranges.value.includes('week') ? 'week' : ranges.value.includes('mine') ? 'mine' : ranges.value[0] ?? 'mine')
+const sparkSeries = computed(() => series(sparkRange.value))
 const sparkValues = computed(() => sparkSeries.value.map(p => p.chaos))
 const sparkChange = computed(() => seriesChange(sparkSeries.value))
 
@@ -172,8 +174,9 @@ const chipTitle = computed(() => {
   const ch = sparkChange.value
   const change = ch != null ? `${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}%` : ''
   if (!n) return `My checks of this search${change ? `: ${change} since the first one` : ''}. Click for the chart.`
-  const lines = [`poe.ninja${age.value ? ' · ' + age.value.text.replace(/^.*poe.ninja ?/, '') : ''} · typical rolls`,
-    `${formatChaos(n.chaos, props.divine)}${change ? `, ${change} in 7 days` : ''}`]
+  const over = sparkRange.value === 'week' ? ' in 7 days' : sparkRange.value === 'day' ? ' in 24 hours' : sparkRange.value === 'mine' ? ' since your first check' : ''
+  const lines = ['poe.ninja · typical rolls',
+    `${formatChaos(n.chaos, props.divine)}${change ? `, ${change}${over}` : ''}`]
   const gap = ninjaGap.value
   if (gap != null) {
     const pct = Math.round(Math.abs(gap) * 100)
@@ -181,7 +184,7 @@ const chipTitle = computed(() => {
   }
   if (ninjaNotCounted.value) lines.push('Not counted in the price: it does not fit this search')
   if (typeof ninjaThin.value === 'string') lines.push(ninjaThin.value)
-  if (age.value) lines.push(age.value.text.split(' · ')[0])
+  if (age.value) lines.push(age.value.text)
   lines.push(verdictExpanded.value ? 'Click to close the chart' : 'Click for the chart')
   return lines.join('\n')
 })

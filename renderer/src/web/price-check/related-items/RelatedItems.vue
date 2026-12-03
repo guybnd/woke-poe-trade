@@ -37,7 +37,8 @@
            gives up, priced, against a plain copy. Hover: the Foulborn copy's
            tooltip. Click: the trade site's search for that kind. Folded to the
            first few kinds, one line per mod, until "N more" (WOKEPOET-933). -->
-      <div v-if="sec.foul" :class="[$style.list, { [$style.short]: !expanded.has(sec.key) }]" data-goto-spot="foulborn">
+      <template v-if="sec.foul">
+      <div :class="[$style.list, { [$style.short]: !expanded.has(sec.key) }]" data-goto-spot="foulborn">
         <button v-for="(k, i) in shownFoul(sec)" :key="i" type="button" v-item-tip="foulTip(k)" data-foul-kind :data-own="k.own ? 'true' : undefined"
           :class="[$style.row, $style.foulRow, $style.click, { [$style.me]: k.own }]" @click="openFoul(k)">
           <span :class="$style.foulLines">
@@ -55,8 +56,9 @@
           </span>
         </button>
       </div>
-      <button v-if="sec.foul && shownFoul(sec).length < sec.foul.length" type="button" :class="$style.more" data-foul-more
+      <button v-if="shownFoul(sec).length < sec.foul.length" type="button" :class="$style.more" data-foul-more
         @click="expanded = new Set([...expanded, sec.key])">{{ sec.foul.length - shownFoul(sec).length }} more</button>
+      </template>
       <!-- woke: the unique's versions, priced: the lines each one has alone.
            Click: a price check of that version. -->
       <div v-else-if="sec.versions" :class="$style.list">

@@ -33,8 +33,8 @@ test('PoE 1: the verdict says how many listings it used, why the rest were left 
   await expect(panel.getByTestId('price-band-high')).not.toBeEmpty()
   await expect(panel.getByTestId('price-band-mark')).toBeVisible()
   await expect(panel.getByTestId('price-few')).toHaveText('!7')
-  // One row: the listings sit beside poe.ninja's chip, not under the price.
-  const chip = (await panel.getByTestId('price-ninja-chip').boundingBox())!
+  // One row: the listings sit beside the row's chevron, not under the price.
+  const chip = (await panel.getByTitle('Show more detail and what drives the price').boundingBox())!
   const listings = (await panel.getByTestId('price-listings').boundingBox())!
   expect(Math.abs((chip.y + chip.height / 2) - (listings.y + listings.height / 2))).toBeLessThan(6)
   await overlay.snap('poe1 listing funnel')

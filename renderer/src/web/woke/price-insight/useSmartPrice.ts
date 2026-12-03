@@ -14,7 +14,8 @@ import { useLeagues } from '@/web/background/Leagues'
 import { isPoe2Data } from '@/assets/data'
 import type { SameDayLine } from './last-league'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 /** Everything the improved verdict shows beyond the listings themselves. */
 export function useSmartPrice (
@@ -174,22 +175,33 @@ export function useSmartPrice (
 
   // ---- the last 24 hours, from the prices this app saved (Market module snapshots) ----
   // poe.ninja has one price a day, so 24h only exists when the app was running.
+  // Keyed by the item (and league), not the poe.ninja object: a price refresh
+  // keeps the line; a new item, or one with no poe.ninja row, clears it at once.
   const dayRows = shallowRef<HistoryPoint[]>([])
-  let dayFor: unknown = null
+  const dayKey = computed(() => ninjaInfo.value ? `${league.value}\u0000${ninjaInfo.value.name}\u0000${ninjaInfo.value.variant ?? ''}` : '')
+  let dayFor = ''
+  watch(dayKey, (k) => { if (k !== dayFor) { dayFor = ''; dayRows.value = [] } })
   async function loadDay () {
     const n = ninjaInfo.value
-    if (!n || dayFor === n) return
-    dayFor = n
+    const want = dayKey.value
+    if (!n || !want || dayFor === want) return
+    dayFor = want
     dayRows.value = []
     let slug = ''
     try { slug = new URL(n.url).pathname.split('/')[4] ?? '' } catch {}
     const type = typeForSlug(slug)
     if (!type) return
     const key = `${n.name}\u0000${n.variant ?? ''}`
+    // On the league's first day the saved prices start at its launch: ask from there.
+    const start = leagueStart.value
+    const age = start != null ? Date.now() - start : Infinity
+    const span = Math.max(HOUR_MS, Math.min(DAY_MS, age - HOUR_MS / 2))
     try {
-      const got = await savedPriceSeries(league.value, type, DAY_MS, [n.name], 13, 8000)
-      if (dayFor === n) dayRows.value = savedSeries(got.times, got.rows[key])
-    } catch {}
+      const got = await savedPriceSeries(league.value, type, span, [n.name], 13, 8000)
+      if (dayFor === want) dayRows.value = savedSeries(got.times, got.rows[key])
+    } catch {
+      if (dayFor === want) dayFor = ''
+    }
   }
   const threeDays = computed(() => lastDays(week.value, 3, now.value))
 
@@ -224,6 +236,7 @@ export function useSmartPrice (
     series,
     loadLeague,
     loadDay,
+    dayKey,
     openOn,
     leagueLoading,
     lastLeague,

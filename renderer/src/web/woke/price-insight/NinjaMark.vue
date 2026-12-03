@@ -1,7 +1,7 @@
 <template>
   <!-- woke: poe.ninja's mark on the price check (WOKEPOET-933, Guy's pick A): the source
        is named once, by this icon; its hover says the name. -->
-  <span :class="$style.mark" aria-label="poe.ninja">n</span>
+  <span :class="$style.mark" role="img" aria-label="poe.ninja" title="poe.ninja">n</span>
 </template>
 
 <style module>
