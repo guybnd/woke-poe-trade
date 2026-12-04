@@ -23,7 +23,7 @@
       <span v-if="showFunnel" :class="$style.listings" data-goto-spot="funnel">
         <listing-funnel :insight="insight" :divine="divine" :narrowed="narrowed" :account-missing="accountMissing"
           :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue"
-          :confidence="insight.confidence" :confidence-text="`${CONFIDENCE_LABEL[insight.confidence]}: ${CONFIDENCE_HINT[insight.confidence]}`" />
+          :confidence="insight.confidence" @histogram="histogramDrawn = $event" :confidence-text="`${CONFIDENCE_LABEL[insight.confidence]}: ${CONFIDENCE_HINT[insight.confidence]}`" />
       </span>
       <button v-if="hasWarning" type="button" :class="[$style.warn, { [$style.warnHigh]: insight.range && insight.risk === 'high' }]" :title="warningTitle"
         @click="verdictExpanded = true">⚑<template v-if="riskLabel"> {{ riskLabel }}</template></button>
@@ -134,9 +134,10 @@ const age = computed(() => dataAge(props.divine, updatedAt.value, nowMinute.valu
 // With divine listings left out, what's left may not be the real price: no advice on it.
 const missingDivines = computed(() => props.insight.signals.some(s => s.kind === 'norate'))
 
-// ListingFunnel draws its histogram (3+ listings, not all asking the same): the badge steps aside.
-const drawsHistogram = computed(() => showFunnel.value && !lowValue.value && props.insight.kept.length >= 3 &&
-  props.insight.kept.some(k => k.chaos !== props.insight.kept[0].chaos))
+// ListingFunnel says when its histogram is drawn: the badge steps aside only then
+// (not while its chunk loads, nor when it falls back to the cheapest + "N used").
+const histogramDrawn = shallowRef(false)
+const drawsHistogram = computed(() => showFunnel.value && histogramDrawn.value)
 const lowValue = computed(() => !props.skipsTopMods && !missingDivines.value && (headline.value?.chaos ?? props.insight.range?.fair ?? 0) < LOW_VALUE)
 
 // A flag on the row, only for what changes what the price means. The text opens with the chevron.

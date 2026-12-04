@@ -10,7 +10,7 @@
     <template v-if="hist">
       <span class="w-num" :class="$style.end" data-testid="price-band-low" :title="hover" tabindex="0">{{ hist.low }}</span>
       <span :class="[$style.hist, { [$style.faint]: thin }]" data-testid="price-band" :data-low="hist.low" :data-high="hist.high"
-        :data-confidence="confidence" :data-used="funnel.used" :data-seen="funnel.seen" :title="hover">
+        :data-confidence="confidence" :data-used="funnel.used" :data-seen="funnel.seen" :title="hover" tabindex="0">
         <i v-for="(c, i) in hist.cols" :key="i" :class="[$style.col, { [$style.me]: c.me, [$style.empty]: !c.count }]"
           :style="{ height: c.h + '%' }" :title="c.text" data-col :data-count="c.count" :data-me="c.me ? '' : undefined" />
       </span>
@@ -25,10 +25,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import type { Insight } from './insight'
 import { funnelParts, funnelShort, funnelText, funnelTitle, listingFunnel } from './listing-funnel'
 import { listingHistogram, binText } from './listing-histogram'
+import { priceBand } from './price-band'
 import { formatAmount, formatChaos, worthADivine } from '../ui/format'
 import { exaltChaos } from '../ui/small-unit'
 import { coinSrc } from '../ui/coins'
@@ -56,10 +57,9 @@ const short = computed(() => funnelShort(funnel.value))
 // the small unit (exalts in PoE 2).
 const hist = computed(() => {
   if (props.lowValue) return null
-  const h = listingHistogram(props.insight.kept, props.price)
+  const h = listingHistogram(props.insight.kept, props.price, undefined, priceBand(props.insight))
   if (!h) return null
-  const top = h.bins[h.bins.length - 1].to
-  const div = props.divine ? worthADivine(top, props.divine) : false
+  const div = props.divine ? worthADivine(h.bins[h.bins.length - 1].to, props.divine) : false
   const ex = exaltChaos.value
   const at = (c: number) => formatAmount(div ? c / props.divine! : ex ? c / ex : c)
   const unit = div ? 'div' : ex ? 'ex' : 'chaos'
@@ -72,8 +72,16 @@ const hist = computed(() => {
     h: b.count ? 25 + 75 * b.count / Math.max(3, h.peak) : 8,
     text: binText(b, money, i === h.at)
   }))
-  return { low: at(h.bins[0].from), high: at(top), cols, coin: coinSrc(unit), alt: unit === 'chaos' ? 'c' : unit }
+  // The ends are the cheapest and priciest listings used (the end columns hold them).
+  const low = at(h.bins[0].from)
+  const high = at(h.bins[h.bins.length - 1].to)
+  // Both ends the same once rounded: nothing to draw between them.
+  if (low === high) return null
+  return { low, high, cols, coin: coinSrc(unit), alt: unit === 'chaos' ? 'c' : unit }
 })
+// PriceVerdict hides its badge only while the histogram is really drawn (it stands in for it).
+const emit = defineEmits<{ histogram: [drawn: boolean] }>()
+watchEffect(() => emit('histogram', hist.value != null))
 const thin = computed(() => props.confidence === 'low')
 const hover = computed(() => [
   ...(props.confidenceText ? [props.confidenceText] : []),
@@ -91,6 +99,7 @@ const cheapest = computed(() => !props.lowValue && props.insight.range ? formatC
 .end { color: var(--w-fg); font-weight: 600; cursor: help; }
 .end:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 /* Pick G: dim bronze columns on the text's baseline, the price's column pale gold with a glow. */
+.hist:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .hist { display: inline-flex; align-items: flex-end; gap: 1px; flex: none; height: calc(14px * var(--w-text-scale, 1)); padding: 0 1px; cursor: help; }
 .col { display: block; width: calc(5px * var(--w-text-scale, 1)); min-height: 1px; background: #6b5232; border-radius: 1px 1px 0 0; }
 .col.empty { background: var(--w-line); }

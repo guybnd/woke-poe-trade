@@ -49,4 +49,16 @@ describe('listing histogram', () => {
     expect(binText({ from: 1, to: 2, count: 2, instant: 2 }, money, false)).toBe('2 listings at 1c to 2c, all instant buyouts')
     expect(binText({ from: 1, to: 2, count: 0, instant: 0 }, money, false)).toBe('No listings at 1c to 2c')
   })
+  it('keeps one far-off listing from squeezing the rest into one column', () => {
+    const asks = [100, 102, 104, 106, 108, 110, 112, 5000]
+    const h = listingHistogram(asks.map(c => k(c)), 104, undefined, { low: 100, high: 112 })!
+    expect(h.bins.filter(b => b.count > 0).length).toBeGreaterThan(3)
+    expect(h.bins[h.bins.length - 1].to).toBe(5000)
+    expect(h.bins.reduce((n, b) => n + b.count, 0)).toBe(8)
+  })
+
+  it('skips asks that are not numbers', () => {
+    expect(listingHistogram([k(1), k(NaN), k(2)], 1)).toBeNull()
+    expect(listingHistogram([k(1), k(Infinity), k(2), k(3)], 1)!.bins.reduce((n, b) => n + b.count, 0)).toBe(3)
+  })
 })

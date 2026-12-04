@@ -114,8 +114,9 @@ test('PoE 2: the funnel and range read trade2 listings in exalts', async ({ over
   await expect(panel.getByTestId('price-band-low')).toHaveAttribute('title', /\nUsed 5 of 6 · 1 price-fixer left out/)
   await expect(panel.getByTestId('price-band-low')).toHaveText('300')
   await expect(panel.getByTestId('price-band-high')).toHaveText('400')
-  // Each column's hover reads in exalts (a listing on a slice edge goes to the higher slice).
-  await expect(band.locator('[data-col]').first()).toHaveAttribute('title', /^1 listing at 300 ex to 320 ex/)
+  // Each column's hover reads in exalts. The slices cover the band (p10 to p90), so the
+  // cheapest listing joins the first column, whose words still reach down to it.
+  await expect(band.locator('[data-col]').first()).toHaveAttribute('title', /^2 listings at 300 ex to 32\d ex/)
   await expect(panel.locator('[data-testid="price-band-coin"][alt="ex"]')).toBeVisible()
   await overlay.snap('poe2 listing funnel')
 })
