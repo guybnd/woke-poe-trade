@@ -73,6 +73,15 @@ history:
       Guy still dislikes the top row, so I made a pick page with options A-D for
       what replaces it: https://claude.ai/artifact/3xPDySmzMso3EdYtHXLWB7
     id: a-2026-12-04t08-01-59-359z
+  - type: activity
+    user: Agent
+    date: '2026-12-04T08:15:30.554Z'
+    comment: >-
+      Guy: drop the price row and every price guess, and redesign the whole top.
+      The new pick page has layouts A/B/C and a poe.ninja mark question N1/N2:
+      https://claude.ai/artifact/7p4ex7rhbJCt1UrLPkkT6i. It replaces the earlier
+      pick page 3xPDySmzMso3EdYtHXLWB7.
+    id: a-2026-12-04t08-15-30-554z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1437'
 needsAction: null
 reviewState: null
