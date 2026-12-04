@@ -14,6 +14,24 @@ const LEAGUE = 'Patch Peak'
 const inLeague = (c: any) => { c.leagueId = LEAGUE } // eslint-disable-line @typescript-eslint/no-explicit-any
 const STARTED = Date.now() - 8.5 * DAY
 
+// The real patch list draws its own marks on this chart, and a mark too close to the
+// test's one hides its label. So the test's patch goes on the peak (2.5 to 5.5 days ago)
+// where it is farthest from any real patch, whatever today's date.
+const PATCHES = new URL('../../renderer/public/data/league/patches.json', import.meta.url)
+function clearOfRealPatches (): number {
+  const list = JSON.parse(fs.readFileSync(PATCHES, 'utf8'))
+  const real: number[] = (Array.isArray(list) ? list : Object.values(list).flat())
+    .map((p: { at?: string }) => Date.parse(p.at ?? '')).filter(Number.isFinite)
+  let best = 4
+  let bestGap = -1
+  for (let d = 2.75; d <= 5.25; d += 0.25) {
+    const at = Date.now() - d * DAY
+    const gap = Math.min(Infinity, ...real.map(t => Math.abs(t - at)))
+    if (gap > bestGap) { bestGap = gap; best = d }
+  }
+  return best
+}
+
 // "2026/12/01 02:40:10" in local time, as the game writes it.
 function logTime (ms: number): string {
   const d = new Date(ms)
@@ -99,7 +117,7 @@ for (const scale of [100, 130]) {
     seedDaily(fakeApp.opts.userData, [40, 45, 50, 120, 125, 122, 124, 60, 55])
     await routeLeagues(overlay.page)
     await routeNinja(overlay.page, 50)
-    await overlay.boot({ patch: inLeague, logBefore: gameStart('release/tags/3.30.9', 4) })
+    await overlay.boot({ patch: inLeague, logBefore: gameStart('release/tags/3.30.9', clearOfRealPatches()) })
     await overlay.copyItem('items/unique-headhunter.txt')
     const panel = overlay.widget('price-check')
     await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })

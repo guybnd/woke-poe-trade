@@ -13,15 +13,17 @@
       <template v-else>
         <span v-if="lowValue" :class="$style.priceText" :title="priceTitle">Not worth listing</span>
         <w-price v-else :class="$style.price" :title="priceTitle" :chaos="headline?.chaos ?? insight.range.fair" :divine="divine" />
-        <span :class="$style.badge" :title="CONFIDENCE_HINT[insight.confidence]">{{ CONFIDENCE_LABEL[insight.confidence] }}</span>
+        <!-- The histogram stands in for the badge (a thin market draws it faded; Guy's pick B, Dec 4). -->
+        <span v-if="!drawsHistogram" :class="$style.badge" :title="CONFIDENCE_HINT[insight.confidence]">{{ CONFIDENCE_LABEL[insight.confidence] }}</span>
         <!-- woke: thin listings lead with the cheapest instant buyout (veteran critique, pick B1). -->
         <i v-if="!lowValue && headline?.from === 'buyout'" class="fas fa-bolt" :class="$style.bolt" data-instant-lead
           title="The cheapest trusted instant buyout: listings are few, so it leads over a blend" />
       </template>
-      <!-- The listings: band, thin "!", "N used" (WOKEPOET-902/906); What's new's spot. -->
+      <!-- The listings: ends and mini histogram, or the cheapest + "N used" (WOKEPOET-902/906); What's new's spot. -->
       <span v-if="showFunnel" :class="$style.listings" data-goto-spot="funnel">
         <listing-funnel :insight="insight" :divine="divine" :narrowed="narrowed" :account-missing="accountMissing"
-          :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue" />
+          :price="headline?.chaos ?? insight.range?.fair ?? null" :low-value="lowValue"
+          :confidence="insight.confidence" @histogram="histogramDrawn = $event" :confidence-text="`${CONFIDENCE_LABEL[insight.confidence]}: ${CONFIDENCE_HINT[insight.confidence]}`" />
       </span>
       <button v-if="hasWarning" type="button" :class="[$style.warn, { [$style.warnHigh]: insight.range && insight.risk === 'high' }]" :title="warningTitle"
         @click="verdictExpanded = true">⚑<template v-if="riskLabel"> {{ riskLabel }}</template></button>
@@ -132,6 +134,10 @@ const age = computed(() => dataAge(props.divine, updatedAt.value, nowMinute.valu
 // With divine listings left out, what's left may not be the real price: no advice on it.
 const missingDivines = computed(() => props.insight.signals.some(s => s.kind === 'norate'))
 
+// ListingFunnel says when its histogram is drawn: the badge steps aside only then
+// (not while its chunk loads, nor when it falls back to the cheapest + "N used").
+const histogramDrawn = shallowRef(false)
+const drawsHistogram = computed(() => showFunnel.value && histogramDrawn.value)
 const lowValue = computed(() => !props.skipsTopMods && !missingDivines.value && (headline.value?.chaos ?? props.insight.range?.fair ?? 0) < LOW_VALUE)
 
 // A flag on the row, only for what changes what the price means. The text opens with the chevron.

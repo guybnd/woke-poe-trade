@@ -1,0 +1,1 @@
+- Price check: the top row is calmer. Between the cheapest and priciest listing a small histogram shows where the listings bunch up, with the price's column lit; hover a column for how many listings ask that much. The Thin badge, "!" and counts moved into hovers (a thin market draws the histogram faded).
