@@ -50,6 +50,13 @@ history:
       poe.ninja price), not the app. Fixed in PR 1439 (merged): own Headhunter
       listings + band guard, shot retaken.
     id: a-2026-12-03t14-56-33-916z
+  - type: activity
+    user: Agent
+    date: '2026-12-04T05:10:53.154Z'
+    comment: >-
+      Guy: top row too busy. Pick page (A range text / B band only / C answer
+      only): https://claude.ai/artifact/AHGgSgdEgKeDiSLnC6qgXw
+    id: a-2026-12-04t05-10-53-154z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1437'
 needsAction: null
 reviewState: null
