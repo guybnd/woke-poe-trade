@@ -57,6 +57,15 @@ history:
       Guy: top row too busy. Pick page (A range text / B band only / C answer
       only): https://claude.ai/artifact/AHGgSgdEgKeDiSLnC6qgXw
     id: a-2026-12-04t05-10-53-154z
+  - type: activity
+    user: Agent
+    date: '2026-12-04T06:05:51.537Z'
+    comment: >-
+      Follow-up merged: https://github.com/guybnd/woke-poe-trade/pull/1442. The
+      top row is now price, then a mini histogram (Guy's picks B + G), then the
+      poe.ninja chip. The badge, "!", "N used" and the key moved into the hover.
+      The same PR fixes patch-label-placement.spec, which failed by date.
+    id: a-2026-12-04t06-05-51-537z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1437'
 needsAction: null
 reviewState: null
