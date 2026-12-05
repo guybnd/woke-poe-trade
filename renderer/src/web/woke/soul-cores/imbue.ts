@@ -136,3 +136,36 @@ export function readImbuedLines (lines: NinjaImbuedLine[]): ImbuedPrices {
   }
   return out
 }
+
+export interface SkillRow {
+  skill: string
+  colour: GemColour
+  // The clean level 20 gem's price; null when poe.ninja has none.
+  clean: number | null
+  result: CoreResult
+}
+
+/**
+ * Every skill one core can imbue, best average profit first. A skill with no
+ * clean gem price, or a core with no price, has no profit and goes last
+ * (by average).
+ */
+export function rankSkills (
+  base: Omit<ImbueInput, 'skill' | 'cleanGem'>,
+  coreId: CoreId,
+  clean: (skill: string) => number | null
+): SkillRow[] {
+  const core = CORES.find(c => c.id === coreId)!
+  const rows: SkillRow[] = []
+  for (const [skill, entry] of Object.entries(base.data.skills)) {
+    const price = clean(skill)
+    const result = coreResult({ ...base, skill, cleanGem: price ?? 0 }, core)
+    if (!result) continue
+    if (price == null) { result.profit = null; result.profitChance = null }
+    rows.push({ skill, colour: entry.c, clean: price, result })
+  }
+  return rows.sort((a, b) =>
+    (b.result.profit ?? -Infinity) - (a.result.profit ?? -Infinity) ||
+    b.result.average - a.result.average ||
+    a.skill.localeCompare(b.skill))
+}

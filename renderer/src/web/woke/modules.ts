@@ -72,6 +72,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'market', name: 'Market', description: 'Every poe.ninja price by category, plus movers and a watchlist', group: 'economy', widgetTypes: ['woke-market-tracker'], icon: { fa: 'fas fa-chart-line', currency: 'divine' }, needs: ['poll'], games: ['poe1', 'poe2'] },
   { id: 'scarab-flip', name: 'Flips', description: 'Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more', group: 'economy', widgetTypes: ['woke-scarab-flip'], icon: { fa: 'fas fa-recycle', item: 'Harvest Scarab' }, needs: ['poll', 'network'], games: ['poe1', 'poe2'] },
   { id: 'disenchant', name: 'Disenchant', description: 'Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant', group: 'economy', widgetTypes: ['woke-disenchant'], icon: { fa: 'fas fa-hammer', currency: 'dust' }, needs: ['prices'] },
+  { id: 'soul-cores', name: 'Soul cores', description: 'Which skill gems pay most when imbued with each Soul Core, and the odds', group: 'economy', widgetTypes: ['woke-soul-cores'], icon: { fa: 'fas fa-gem', item: 'Soul Core of Instability' }, needs: ['prices', 'network'] },
   { id: 'drop-counter', name: 'Drop counter', description: 'A tally of the drops you choose, and maps run', group: 'economy', widgetTypes: ['woke-drop-counter'], icon: { fa: 'fas fa-hashtag', item: 'Expedition Logbook' }, needs: ['log', 'prices', 'hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'stacked-decks', name: 'Stacked decks', description: 'Cards from the Stacked Decks you open: profit, big hits and luck', group: 'economy', widgetTypes: ['woke-stacked-decks'], icon: { fa: 'fas fa-layer-group', item: 'Stacked Deck' }, needs: ['log', 'prices'] },
   { id: 'session-analytics', name: 'Session analytics', description: 'Profit per map, strategy and hour over time', group: 'economy', widgetTypes: ['woke-session-analytics'], icon: { fa: 'fas fa-chart-bar', item: 'Chronicle of Atzoatl' }, needs: ['prices'], games: ['poe1', 'poe2'] },
@@ -140,7 +141,7 @@ export const PRESETS: Preset[] = [
   { id: 'everything', label: 'Everything', on: 'all', games: ['poe1', 'poe2'] },
   { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye', 'scrying'], games: ['poe1', 'poe2'] },
   { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo', 'forbidden'], games: ['poe1', 'poe2'] },
-  { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye'], games: ['poe1', 'poe2'] },
+  { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'soul-cores', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye'], games: ['poe1', 'poe2'] },
   { id: 'price-check-only', label: 'Price check only', on: [], games: ['poe1', 'poe2'] }
 ]
 

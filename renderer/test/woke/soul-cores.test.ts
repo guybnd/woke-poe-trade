@@ -2,7 +2,7 @@
 // game's files), the odds, and the average against real poe.ninja prices.
 import { describe, expect, it } from 'vitest'
 import data from '@/web/woke/soul-cores/soul-cores.json'
-import { coreResult, CORES, imbueResults, MIN_LISTINGS, readImbuedLines, type SoulCoreData } from '@/web/woke/soul-cores/imbue'
+import { coreResult, CORES, imbueResults, MIN_LISTINGS, rankSkills, readImbuedLines, type SoulCoreData } from '@/web/woke/soul-cores/imbue'
 import { cleanLevel20 } from '@/web/woke/soul-cores/clean-price'
 import { matchTypes, supports, NEVER_DROP } from '../../scripts/build-soul-cores.mjs'
 import gemSources from '@/web/woke/pob-builds/gem-sources.json'
@@ -122,5 +122,23 @@ describe('imbue odds and prices', () => {
     expect(cleanLevel20(rows, 15)).toBe(70)
     expect(cleanLevel20(rows, 23)).toBe(127)
     expect(cleanLevel20([v(1, 0, 1)], 20)).toBeNull()
+  })
+
+  it('ranks skills for one core: priced ones by profit, a skill with no clean price last', () => {
+    const clean = (skill: string) => skill === 'Cyclone' ? 127 : skill === 'Clarity' ? null : 1
+    const rows = rankSkills({ data: DATA, prices: PRICES, corePrices: CORE_PRICES }, 'instability', clean)
+    // Only Cyclone has imbued prices in the fixture: it pays, the rest average 0 and lose.
+    expect(rows[0].skill).toBe('Cyclone')
+    expect(rows[0].result.profit!).toBeGreaterThan(0)
+    expect(rows[0].result.profit).toBeCloseTo(coreResult(input, core('instability'))!.profit!)
+    const clarity = rows.find(r => r.skill === 'Clarity')!
+    expect(clarity.clean).toBeNull()
+    expect(clarity.result.profit).toBeNull()
+    expect(rows.indexOf(clarity)).toBeGreaterThan(rows.findLastIndex(r => r.result.profit != null))
+    expect(rows.length).toBe(Object.keys(DATA.skills).length)
+    // Might rolls only red supports: a blue skill with no red support that fits drops out.
+    const might = rankSkills({ data: DATA, prices: PRICES, corePrices: CORE_PRICES }, 'might', clean)
+    expect(might.length).toBeLessThanOrEqual(rows.length)
+    expect(might.every(r => r.result.core === 'might')).toBe(true)
   })
 })

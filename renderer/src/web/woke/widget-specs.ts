@@ -12,6 +12,7 @@ import { CHALLENGES_TYPE } from './challenges/widget'
 import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './death-recap/widget'
 import { SESSION_STORY_TYPE, initSessionStoryWidget } from './session-story/widget'
 import { DISENCHANT_TYPE } from './disenchant/widget'
+import { SOUL_CORES_TYPE } from './soul-cores/widget'
 import { WICKERMAN_TYPE } from './wickerman/widget'
 import { DROP_COUNTER_TYPE } from './drop-counter/drop-counter'
 import { ESSENCE_SCAN_TYPE } from './essence-scan/widget'
@@ -192,6 +193,12 @@ export const widgetDisenchantSpec = {
   type: DISENCHANT_TYPE,
   instances: 'multi',
   trNameKey: 'Disenchant'
+} satisfies WidgetSpec
+
+export const widgetSoulCoresSpec = {
+  type: SOUL_CORES_TYPE,
+  instances: 'multi',
+  trNameKey: 'Soul cores'
 } satisfies WidgetSpec
 
 // 3.30 league module: remove with the league.

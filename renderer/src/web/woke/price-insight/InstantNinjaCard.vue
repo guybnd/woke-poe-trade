@@ -36,6 +36,9 @@
           <span v-for="t in targets" :key="t.id" :class="$style.target" :title="targetTitle(t)" data-testid="instant-ninja-gem-target" :data-target="t.id">{{ t.label }} <b><w-price :chaos="t.chaos" :divine="xchgRate" /></b></span>
         </div>
       </section>
+      <!-- A clean skill gem: which Soul Core pays on it, the cores and best rolls on
+           hover (Guy's picks C + H3, WOKEPOET-939). PoE 1 only: PoE 2 has no imbuing. -->
+      <section v-if="imbueOk" :class="[$style.block, $style.imbue]" data-goto-spot="imbue"><ImbueChip :item="item" :league="imbueLeague" /></section>
       <!-- PoE 2: what it trades at in each pair of the in-game Currency Exchange, and a
            flip when the pairs disagree enough (poe.ninja's detail page, exchange-read.ts). -->
       <section v-if="exchange" :class="$style.block" data-testid="instant-ninja-exchange">
@@ -122,6 +125,7 @@ import { wheelStep } from '../dock/wheel'
 
 const CardDrops = defineAsyncComponent(() => import('../card-drops/CardDrops.vue'))
 const CardSetLine = defineAsyncComponent(() => import('./CardSetLine.vue'))
+const ImbueChip = defineAsyncComponent(() => import('../soul-cores/ImbueChip.vue'))
 
 const props = defineProps<{
   item: ParsedItem
@@ -176,6 +180,9 @@ function targetTitle (t: GemTarget): string {
 }
 
 const isCard = computed(() => props.item.category === ItemCategory.DivinationCard)
+const imbueOk = computed(() => !isPoe2Data() && props.item.category === ItemCategory.Gem && !props.item.isCorrupted && !!info.value)
+// The chip renders nothing for a gem it has no data for (a support): the section hides then.
+const imbueLeague = computed(() => leagues.selectedId.value ?? '')
 const isBeast = computed(() => props.item.info.namespace === 'CAPTURED_BEAST')
 const isDivine = computed(() => props.item.info.refName === 'Divine Orb')
 // A corpse's spectre, read only for a corpse.
@@ -568,6 +575,8 @@ onUnmounted(() => {
 .thin { color: var(--w-dim); font-family: var(--w-head); font-size: var(--w-fs-xs); }
 .flip { color: var(--w-r-magic, #8888ff); font-size: calc(15px * var(--w-text-scale, 1)); margin-top: 2px; }
 /* The gem's corruption targets: one chip each (the app's chip look), the price in gold with its currency icon. */
+.imbue { display: flex; justify-content: center; }
+.imbue:empty { display: none; }
 .targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .target { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--w-chip-line); background: var(--w-chip-ground); color: var(--w-dim); font-family: var(--w-num); font-size: calc(14px * var(--w-text-scale, 1)); white-space: nowrap; }
 .target b { color: var(--w-gold); font-weight: 600; }

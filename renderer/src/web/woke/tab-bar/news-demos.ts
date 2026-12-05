@@ -28,6 +28,29 @@ Item Level: 84
 { Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance }
 +47(46-48)% to Fire Resistance`
 
+// A clean 20/20 Cyclone as the game copies it: the Soul Core chip.
+const CYCLONE_GEM = `Item Class: Skill Gems
+Rarity: Gem
+Cyclone
+--------
+Attack, AoE, Movement, Melee, Channelling, Physical
+Level: 20 (Max)
+Cost: 7 Mana
+Attack Speed: 400% of base
+Attack Damage: 77% of base
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Str: 98
+Dex: 155
+--------
+Channel this skill to move towards a targeted location while spinning, building up stages while attacking enemies in an area around you.
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
+
 // A corpse as the game copies it.
 export const CORPSE_ITEM = `Item Class: Corpses
 Rarity: Currency
@@ -128,6 +151,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
   // A gem: its price and corruption targets on the quick price card.
   'price-check-gem-targets': { check: { name: 'Enlighten Support', text: ENLIGHTEN_GEM }, spot: 'gem-targets' },
+  // A clean skill gem: which Soul Core pays on it, on the quick price card.
+  'price-check-imbue': { check: { name: 'Cyclone', text: CYCLONE_GEM }, spot: 'imbue' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
   'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
   // A beast with the keep mod: its chance on the Blood Altar panel.
@@ -198,7 +223,7 @@ const WINDOWLESS = new Set(['price-check'])
 const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
-export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2'])
+export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool'])
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client

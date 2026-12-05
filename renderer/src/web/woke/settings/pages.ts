@@ -193,9 +193,9 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     sub: 'Trade & prices',
     icon: modulePageIcon('market'),
     description: 'Movers, watchlist, flips and dust from poe.ninja.',
-    modules: ['market', 'scarab-flip', 'disenchant'],
-    widgets: ['woke-market-tracker', 'woke-scarab-flip', 'woke-disenchant'],
-    find: ['Market', 'Watchlist', 'Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Stash outlines', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Net worth']
+    modules: ['market', 'scarab-flip', 'disenchant', 'soul-cores'],
+    widgets: ['woke-market-tracker', 'woke-scarab-flip', 'woke-disenchant', 'woke-soul-cores'],
+    find: ['Market', 'Watchlist', 'Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Stash outlines', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Net worth', 'Soul cores', 'Imbue', 'Soul Core']
   },
   {
     id: 'campaign',
