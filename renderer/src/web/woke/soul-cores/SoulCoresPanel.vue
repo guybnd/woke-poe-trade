@@ -2,12 +2,14 @@
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <WPanel :title="config.wmTitle || 'Soul cores'" :updated="pricesTs" :fresh-min="70" :stale-min="180" width="44rem" resizable>
       <template #toolbar>
+        <div :class="$style.bar">
         <WSegmented :model-value="core" :options="coreOptions" @update:model-value="pickCore" />
         <WField v-model="text" type="search" placeholder="Skill gem" icon="fas fa-search" style="width: 9rem;" />
         <WChip clickable :active="config.paysOnly" title="Only skills whose average result sells for more than the core and the clean gem" data-soul-pays-only @click="config.paysOnly = !config.paysOnly">
           <i class="fas fa-coins" /> Pays only
         </WChip>
         <WInfo class="ml-auto" :text="INFO" />
+        </div>
       </template>
 
       <div v-if="imbuedError && !prices" class="w-down" :class="$style.note">Couldn't load imbued gem prices: {{ imbuedError }}</div>
@@ -207,5 +209,7 @@ const tone = (d: number | null) => d == null ? 'w-faint' : d > 0 ? 'w-up' : d < 
 .c_g { color: var(--w-gem-g); }
 .c_b { color: var(--w-gem-b); }
 .c_w { color: var(--w-gem-w); }
+/* One line: the panel is wide enough, and a centred row never reads as wrapped. */
+.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 .note { padding: 6px var(--w-pad); }
 </style>
