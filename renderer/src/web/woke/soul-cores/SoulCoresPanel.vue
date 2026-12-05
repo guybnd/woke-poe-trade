@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <WPanel :title="config.wmTitle || 'Soul cores'" :updated="pricesTs" :fresh-min="70" :stale-min="180" width="40rem" resizable>
+    <WPanel :title="config.wmTitle || 'Soul cores'" :updated="pricesTs" :fresh-min="70" :stale-min="180" width="44rem" resizable>
       <template #toolbar>
         <WSegmented :model-value="core" :options="coreOptions" @update:model-value="pickCore" />
         <WField v-model="text" type="search" placeholder="Skill gem" icon="fas fa-search" style="width: 9rem;" />
