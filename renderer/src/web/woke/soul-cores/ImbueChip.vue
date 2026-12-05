@@ -9,7 +9,7 @@
       data-no-item-tip="the support names sit inside this hover card, which can't take a second tooltip">
       <div :class="$style.top">
         <span :class="$style.title">Imbue it?</span>
-        <span class="w-dim">a clean level 20 {{ skill }}, <w-price :chaos="cleanGem" :divine="divine" /></span>
+        <span class="w-dim">a clean level 20 {{ skill }}, <w-price v-if="cleanGem != null" :chaos="cleanGem" :divine="divine" /><template v-else>no poe.ninja price</template></span>
       </div>
       <table :class="$style.outs">
         <thead><tr><th>Soul Core</th><th>Core</th><th>Bad roll</th><th>Profit chance</th><th>Average</th><th>vs cost</th></tr></thead>
@@ -55,26 +55,42 @@ import { useGemVersions } from '../gem-versions/useVersions'
 import { imbueResults, MIN_LISTINGS, type CoreId } from './imbue'
 import { loadImbuedPrices, loadSoulCoreData, pricesFor, soulCoreData, useCorePrices } from './useImbue'
 import { cleanLevel20 } from './clean-price'
+import { useLeagues } from '@/web/background/Leagues'
 
-const props = defineProps<{ item: ParsedItem, league: string }>()
+const props = defineProps<{ item: ParsedItem }>()
 
 const skill = computed(() => props.item.info.refName)
+// Soul Cores imbue a level 20 gem. Prices are poe.ninja's for the league
+// picked in settings, as the core and clean gem prices are, never the trade
+// filter's league.
+const leagues = useLeagues()
+const league = computed(() => leagues.selectedId.value ?? '')
 const eligible = computed(() => {
   const it = props.item
-  return it.category === ItemCategory.Gem && !it.isCorrupted && !it.imbuedGem && !it.info.gem?.vaal
+  return it.category === ItemCategory.Gem && !it.isCorrupted && !it.imbuedGem && !it.info.gem?.vaal && (it.gemLevel ?? 0) >= 20
 })
-watch(eligible, (ok) => { if (ok) { void loadSoulCoreData(); void loadImbuedPrices(props.league) } }, { immediate: true })
-watch(() => props.league, (l) => { if (eligible.value) void loadImbuedPrices(l) })
+// Each check asks again (an hour's prices are kept, so it's free), and only
+// for a skill the data knows: a support gem asks for nothing.
+function ask () {
+  if (!eligible.value) return
+  const name = skill.value
+  loadSoulCoreData().then(() => { if (soulCoreData.value?.skills[name]) return loadImbuedPrices(league.value) }).catch(() => {})
+}
+watch([eligible, league, () => props.item], ask, { immediate: true })
 
-const { versions, divine } = useGemVersions(() => props.item, () => props.league)
+const { versions, divine } = useGemVersions(() => props.item, () => league.value)
 const corePrices = useCorePrices()
 const cleanGem = computed(() => cleanLevel20(versions.value, props.item.quality ?? 0))
 
 const results = computed(() => {
   const data = soulCoreData.value
-  const prices = pricesFor(props.league)
+  const prices = pricesFor(league.value)
   if (!eligible.value || !data || !prices || !data.skills[skill.value]) return []
-  return imbueResults({ skill: skill.value, data, prices, corePrices: corePrices.value, cleanGem: cleanGem.value ?? 0 })
+  const clean = cleanGem.value
+  const out = imbueResults({ skill: skill.value, data, prices, corePrices: corePrices.value, cleanGem: clean ?? 0 })
+  // No clean gem price (yet): no profit, rather than one that leaves the gem out.
+  if (clean == null) for (const r of out) { r.profit = null; r.profitChance = null }
+  return out
 })
 const best = computed(() => results.value[0] ?? null)
 const topRolls = computed(() => (best.value?.outcomes ?? []).filter(o => !o.bad).slice(0, 5))

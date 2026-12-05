@@ -10,7 +10,10 @@ import { CORES, readImbuedLines, type CoreId, type ImbuedPrices, type SoulCoreDa
 export const soulCoreData = shallowRef<SoulCoreData | null>(null)
 let dataJob: Promise<void> | null = null
 export function loadSoulCoreData (): Promise<void> {
-  dataJob ??= import('./soul-cores.json').then(m => { soulCoreData.value = (m.default ?? m) as SoulCoreData })
+  // A failed chunk load (an update swapped the files) tries again next time.
+  dataJob ??= import('./soul-cores.json')
+    .then(m => { soulCoreData.value = (m.default ?? m) as SoulCoreData })
+    .catch((err) => { dataJob = null; throw err })
   return dataJob
 }
 

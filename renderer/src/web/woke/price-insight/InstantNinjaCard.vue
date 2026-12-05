@@ -38,7 +38,7 @@
       </section>
       <!-- A clean skill gem: which Soul Core pays on it, the cores and best rolls on
            hover (Guy's picks C + H3, WOKEPOET-939). PoE 1 only: PoE 2 has no imbuing. -->
-      <section v-if="imbueOk" :class="[$style.block, $style.imbue]" data-goto-spot="imbue"><ImbueChip :item="item" :league="imbueLeague" /></section>
+      <section v-if="imbueOk" :class="[$style.block, $style.imbue]" data-goto-spot="imbue"><ImbueChip :item="item" /></section>
       <!-- PoE 2: what it trades at in each pair of the in-game Currency Exchange, and a
            flip when the pairs disagree enough (poe.ninja's detail page, exchange-read.ts). -->
       <section v-if="exchange" :class="$style.block" data-testid="instant-ninja-exchange">
@@ -180,9 +180,8 @@ function targetTitle (t: GemTarget): string {
 }
 
 const isCard = computed(() => props.item.category === ItemCategory.DivinationCard)
-const imbueOk = computed(() => !isPoe2Data() && props.item.category === ItemCategory.Gem && !props.item.isCorrupted && !!info.value)
 // The chip renders nothing for a gem it has no data for (a support): the section hides then.
-const imbueLeague = computed(() => leagues.selectedId.value ?? '')
+const imbueOk = computed(() => !isPoe2Data() && props.item.category === ItemCategory.Gem && !props.item.isCorrupted && !!info.value)
 const isBeast = computed(() => props.item.info.namespace === 'CAPTURED_BEAST')
 const isDivine = computed(() => props.item.info.refName === 'Divine Orb')
 // A corpse's spectre, read only for a corpse.

@@ -26,7 +26,7 @@
         <template v-for="r in shown" :key="r.skill">
           <div class="w-row" :class="[$style.grid, $style.click, { [$style.open]: opened === r.skill }]" :data-soul-row="r.skill"
             @click="toggle(r.skill)">
-            <span class="w-trunc"><i class="fas fa-fw" :class="opened === r.skill ? 'fa-caret-down' : 'fa-caret-right'" /> <span v-item-tip="{ name: r.skill }" :class="$style[`c_${r.colour}`]">{{ r.skill }}</span></span>
+            <span class="w-trunc"><WFoldCaret :open="opened === r.skill" /> <span v-item-tip="{ name: r.skill }" :class="$style[`c_${r.colour}`]">{{ r.skill }}</span></span>
             <WPrice v-if="r.clean != null" :chaos="r.clean" :divine="divine" class="text-right" />
             <span v-else class="text-right w-faint">none</span>
             <span class="text-right w-num w-dim">{{ pct(r.result.badChance) }}</span>
@@ -69,12 +69,13 @@ import Widget from '@/web/overlay/Widget.vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { WButton, WChip, WEmpty, WField, WInfo, WPanel, WPrice, WSegmented, WSkeleton, vItemTip } from '../ui'
+import WFoldCaret from '../ui/WFoldCaret.vue'
 import { formatChaos, formatSigned } from '../ui/format'
 import { popupAnchor } from '../ui/window-anchor'
 import { divineRate } from '../shared/price-row'
 import { listVersions, type NinjaGemRow } from '../gem-versions/versions'
 import { CORES, MIN_LISTINGS, rankSkills, type CoreId } from './imbue'
-import { imbuedError, loadImbuedPrices, loadSoulCoreData, pricesFor, soulCoreData, useCorePrices } from './useImbue'
+import { imbuedError, imbuedPrices, loadImbuedPrices, loadSoulCoreData, pricesFor, soulCoreData, useCorePrices } from './useImbue'
 import { cleanLevel20 } from './clean-price'
 import { initSoulCores } from './widget'
 import type { SoulCoresWidget } from './widget'
@@ -105,14 +106,18 @@ const ninja = usePoeninja()
 ninja.queuePricesFetch()
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
-void loadSoulCoreData()
-watch(league, (l) => { void loadImbuedPrices(l) }, { immediate: true })
+loadSoulCoreData().catch(() => {})
+// Again on each poe.ninja update: an hour's imbued prices are kept, so it's free.
+watch([league, () => ninja.updatedAt.value], ([l]) => { loadImbuedPrices(l).catch(() => {}) }, { immediate: true })
 
 const data = soulCoreData
 const prices = computed(() => pricesFor(league.value))
 const corePrices = useCorePrices()
 const divine = computed(() => divineRate(ninja.xchgRate.value, null))
-const pricesTs = computed(() => ninja.updatedAt.value)
+const pricesTs = computed(() => {
+  const p = imbuedPrices.value
+  return p && p.league === league.value ? p.ts : null
+})
 
 const core = computed<CoreId>(() => props.config.core ?? 'instability')
 function pickCore (v: string) { props.config.core = v as CoreId; opened.value = null }
@@ -122,18 +127,25 @@ const coreOptions = computed(() => CORES.map(c => {
   return { value: c.id, label: SHORT[c.id], title: `${c.name}${p != null ? `: ${formatChaos(p, divine.value)}` : ', no poe.ninja price'}`, attrs: { 'data-soul-core': c.id } }
 }))
 
-// A clean 20/20 gem's price from the app's poe.ninja download.
-function clean (skill: string): number | null {
-  const rows = ninja.findPricesByName('GEM', skill) as NinjaGemRow[]
-  if (!rows.length) return null
-  return cleanLevel20(listVersions(rows, [], { vaal: false, level: 20, quality: 20, corrupted: false }), 20)
-}
+// Clean 20/20 gem prices from the app's poe.ninja download, read once per
+// download (each lookup scans the gem list), not on each core switch.
+const cleanPrices = computed(() => {
+  const d = data.value
+  const out = new Map<string, number | null>()
+  if (!d || ninja.updatedAt.value == null) return out
+  for (const skill of Object.keys(d.skills)) {
+    const rows = ninja.findPricesByName('GEM', skill) as NinjaGemRow[]
+    out.set(skill, rows.length ? cleanLevel20(listVersions(rows, [], { vaal: false, level: 20, quality: 20, corrupted: false }), 20) : null)
+  }
+  return out
+})
 
 const ranked = computed(() => {
   const d = data.value
   const p = prices.value
   if (!d || !p || ninja.updatedAt.value == null) return []
-  return rankSkills({ data: d, prices: p, corePrices: corePrices.value }, core.value, clean)
+  const clean = cleanPrices.value
+  return rankSkills({ data: d, prices: p, corePrices: corePrices.value }, core.value, s => clean.get(s) ?? null)
 })
 
 const text = shallowRef('')

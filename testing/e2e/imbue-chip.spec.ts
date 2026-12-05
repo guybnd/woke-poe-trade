@@ -39,14 +39,15 @@ const windowOnly = (config: any) => { // eslint-disable-line @typescript-eslint/
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
 }
 
-async function fakeNinja (page: Page) {
+async function fakeNinja (page: Page, { cleanGem = true } = {}) {
   const asked = { imbued: 0 }
   await page.route('**/dense/overviews**', (route) => {
     const data = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'))
     const currency = data.currencyOverviews.find((o: { type: string }) => o.type === 'Currency')
     currency.lines.push(...CORES.map(([name, chaos]) => ({ name, chaos, graph: [0, 0, 0, 0, 0, 0, 0] })))
     const gems = data.itemOverviews.find((o: { type: string }) => o.type === 'SkillGem')
-    gems.lines.push({ name: 'Cyclone', variant: '20/20', chaos: 127, graph: [0, 0, 0, 0, 0, 0, 0] })
+    gems.lines = gems.lines.filter((l: { name: string }) => l.name !== 'Cyclone')
+    if (cleanGem) gems.lines.push({ name: 'Cyclone', variant: '20/20', chaos: 127, graph: [0, 0, 0, 0, 0, 0, 0] })
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
   })
   await page.route('**/poe.ninja/poe1/api/economy/stash/current/item/overview?*type=ImbuedGem*', (route) => {
@@ -141,4 +142,23 @@ test('Soul cores: skill gems ranked by what each core pays, rolls on a click', a
   await expect(rows).toHaveCount(0)
   await expect(panel).toContainText('No skill gem matches')
   expect(asked.imbued).toBe(1)
+})
+
+test('with no clean gem price the chip shows no profit, never one that leaves the gem out', async ({ overlay }) => {
+  await fakeNinja(overlay.page, { cleanGem: false })
+  await overlay.boot({ patch: windowOnly })
+  await overlay.copyItem(CYCLONE)
+  const chip = overlay.widget('price-check').locator('[data-imbue-chip]')
+  await expect(chip).toContainText('Imbue Instability ?')
+  await expect(chip).not.toContainText('%')
+})
+
+test('a gem under level 20 has no imbue chip and asks for nothing', async ({ overlay }) => {
+  const asked = await fakeNinja(overlay.page)
+  await overlay.boot({ patch: windowOnly })
+  await overlay.copyItem(CYCLONE.replace('Level: 20 (Max)', 'Level: 12'))
+  await expect(overlay.widget('price-check')).toContainText('Cyclone')
+  await overlay.page.waitForTimeout(1000)
+  await expect(overlay.widget('price-check').locator('[data-imbue-chip]')).toHaveCount(0)
+  expect(asked.imbued).toBe(0)
 })
