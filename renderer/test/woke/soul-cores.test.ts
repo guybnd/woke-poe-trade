@@ -87,7 +87,7 @@ describe('imbue odds and prices', () => {
     const by = Object.fromEntries(inst.outcomes.map(o => [o.support, o]))
     expect(by.Fortify.chaos).toBe(26374)
     // Endurance Charge on Melee Stun: 2 listings at 78,408c, a joke ask.
-    expect(ninja.lines.find(l => l.name === 'Cyclone' && l.variant === 'Endurance Charge on Melee Stun')!.listingCount).toBeLessThan(MIN_LISTINGS)
+    expect((ninja.lines.find((l: { name: string, variant: string }) => l.name === 'Cyclone' && l.variant === 'Endurance Charge on Melee Stun') as { listingCount: number }).listingCount).toBeLessThan(MIN_LISTINGS)
     expect(PRICES.has('Cyclone|Endurance Charge on Melee Stun')).toBe(false)
     expect(by['Endurance Charge on Melee Stun'].chaos).toBeNull()
     expect(inst.outcomes[0].support).toBe('Fortify')
