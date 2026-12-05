@@ -158,6 +158,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "imbue-chip.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/gem-versions/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/soul-cores/"
+  ],
   "in-game.spec.ts": [
    "main/src/woke/trade-log.ts",
    "renderer/src/web/woke/boss-runs/",

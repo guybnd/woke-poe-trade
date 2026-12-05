@@ -29,6 +29,8 @@
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
       <woke-vaal-chip v-if="isGem && tradeAPI === 'trade'" :item="item" :league="itemFilters.trade.league" />
+      <!-- woke: Imbue it? which Soul Core pays on this gem (PoE 1 only: PoE 2 has no imbuing). -->
+      <woke-imbue-chip v-if="isGem && !isPoe2 && tradeAPI === 'trade'" :item="item" />
       <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
       <!-- woke: the poe.ninja price folded onto the name row; its chevron opens the card below. -->
@@ -217,6 +219,7 @@ export default defineComponent({
     WokeSwapFlip: defineAsyncComponent(() => import('@/web/woke/harvest-swap/SwapFlip.vue')),
     WokeGemVersions: defineAsyncComponent(() => import('@/web/woke/gem-versions/GemVersions.vue')),
     WokeVaalChip: defineAsyncComponent(() => import('@/web/woke/gem-versions/VaalChip.vue')),
+    WokeImbueChip: defineAsyncComponent(() => import('@/web/woke/soul-cores/ImbueChip.vue')),
     WokeVisceraStrip: defineAsyncComponent(() => import('@/web/woke/wickerman/VisceraStrip.vue')),
     WokeUltimatumStrip: defineAsyncComponent(() => import('@/web/woke/special-items/UltimatumStrip.vue')),
     WokeTempleStrip: defineAsyncComponent(() => import('@/web/woke/special-items/TempleStrip.vue')),
