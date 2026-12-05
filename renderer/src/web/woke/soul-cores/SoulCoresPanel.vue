@@ -14,7 +14,7 @@
       <WSkeleton v-if="!data || (!prices && !imbuedError)" :rows="8" />
       <WEmpty v-else-if="!prices" icon="fas fa-gem">No imbued gem prices from poe.ninja for {{ league }}.</WEmpty>
       <WEmpty v-else-if="!shown.length" icon="fas fa-gem">No skill gem matches.</WEmpty>
-      <template v-else>
+      <template v-else-if="showing">
         <div class="w-row w-row--head" :class="$style.grid">
           <span>Skill gem</span>
           <span class="text-right" title="A clean level 20/20 copy on poe.ninja: what you give up by imbuing it">Clean</span>
@@ -35,14 +35,14 @@
             <span class="text-right w-num" :class="tone(r.result.profit)">{{ r.result.profit == null ? 'no price' : signed(r.result.profit) }}</span>
           </div>
           <div v-if="opened === r.skill" :class="$style.rolls" data-soul-rolls>
-            <div v-for="o in r.result.outcomes.filter(x => !x.bad).slice(0, ROLLS)" :key="o.support" :class="$style.roll" :data-soul-roll="o.support">
+            <div v-for="o in openRolls.filter(x => !x.bad).slice(0, ROLLS)" :key="o.support" :class="$style.roll" :data-soul-roll="o.support">
               <span v-item-tip="{ name: `${o.support} Support` }" class="w-trunc" :class="$style[`c_${o.colour}`]">{{ o.support }}</span>
               <span class="text-right w-num w-dim">{{ chance(o.chance) }}</span>
               <WPrice v-if="o.chaos != null" :chaos="o.chaos" :divine="divine" class="text-right" />
               <span v-else class="text-right w-faint" :title="`Under ${MIN_LISTINGS} poe.ninja listings: counted as 0`">few listed</span>
             </div>
             <div class="w-faint text-xs">
-              <template v-if="r.result.good > ROLLS">{{ r.result.good - ROLLS }} more supports, then </template>{{ r.result.bad }} bad rolls: {{ r.result.outcomes.filter(x => x.bad).map(x => x.support).join(', ') }}
+              <template v-if="r.result.good > ROLLS">{{ r.result.good - ROLLS }} more supports, then </template>{{ r.result.bad }} bad rolls: {{ openRolls.filter(x => x.bad).map(x => x.support).join(', ') }}
             </div>
           </div>
         </template>
@@ -74,7 +74,7 @@ import { formatChaos, formatSigned } from '../ui/format'
 import { popupAnchor } from '../ui/window-anchor'
 import { divineRate } from '../shared/price-row'
 import { listVersions, type NinjaGemRow } from '../gem-versions/versions'
-import { CORES, MIN_LISTINGS, rankSkills, type CoreId } from './imbue'
+import { CORES, MIN_LISTINGS, coreResult, rankSkills, type CoreId } from './imbue'
 import { imbuedError, imbuedPrices, loadImbuedPrices, loadSoulCoreData, pricesFor, soulCoreData, useCorePrices } from './useImbue'
 import { cleanLevel20 } from './clean-price'
 import { initSoulCores } from './widget'
@@ -103,12 +103,21 @@ const INFO = 'Skill gems ranked by what imbuing a clean level 20/20 copy with a 
   '- Profit chance: how often the result sells for more than the core and the clean gem.'
 
 const ninja = usePoeninja()
-ninja.queuePricesFetch()
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
-loadSoulCoreData().catch(() => {})
+// Only while it shows: a placed but hidden panel (every tool after setup's
+// Everything) loads no data, asks poe.ninja for nothing and draws no rows.
+const showing = computed(() => !!wm.active.value && props.config.wmWants === 'show')
+// Once shown, the ranking is kept (cheap to hold, 504 gem lookups to redo).
+const seen = shallowRef(false)
+watch(showing, (on) => { if (on) seen.value = true }, { immediate: true })
 // Again on each poe.ninja update: an hour's imbued prices are kept, so it's free.
-watch([league, () => ninja.updatedAt.value], ([l]) => { loadImbuedPrices(l).catch(() => {}) }, { immediate: true })
+watch([showing, league, () => ninja.updatedAt.value], ([on, l]) => {
+  if (!on) return
+  ninja.queuePricesFetch()
+  loadSoulCoreData().catch(() => {})
+  loadImbuedPrices(l).catch(() => {})
+}, { immediate: true })
 
 const data = soulCoreData
 const prices = computed(() => pricesFor(league.value))
@@ -130,6 +139,7 @@ const coreOptions = computed(() => CORES.map(c => {
 // Clean 20/20 gem prices from the app's poe.ninja download, read once per
 // download (each lookup scans the gem list), not on each core switch.
 const cleanPrices = computed(() => {
+  if (!seen.value) return new Map<string, number | null>()
   const d = data.value
   const out = new Map<string, number | null>()
   if (!d || ninja.updatedAt.value == null) return out
@@ -141,6 +151,7 @@ const cleanPrices = computed(() => {
 })
 
 const ranked = computed(() => {
+  if (!seen.value) return []
   const d = data.value
   const p = prices.value
   if (!d || !p || ninja.updatedAt.value == null) return []
@@ -160,6 +171,15 @@ const filtered = computed(() => {
 const shown = computed(() => filtered.value.slice(0, limit.value))
 watch([text, core, () => props.config.paysOnly, league], () => { limit.value = PAGE })
 function toggle (skill: string) { opened.value = opened.value === skill ? null : skill }
+// The opened gem's rolls, worked out for that one gem.
+const openRolls = computed(() => {
+  const d = data.value
+  const p = prices.value
+  const skill = opened.value
+  if (!d || !p || !skill) return []
+  const core0 = CORES.find(c => c.id === core.value)!
+  return coreResult({ skill, data: d, prices: p, corePrices: corePrices.value, cleanGem: cleanPrices.value.get(skill) ?? 0 }, core0)?.outcomes ?? []
+})
 
 const footer = computed(() => {
   if (!ranked.value.length) return 'Waiting for poe.ninja prices.'

@@ -33,9 +33,10 @@ export const CORES: Array<{ id: CoreId, name: string, colour: GemColour | null }
 
 export const MIN_LISTINGS = 3
 
-export interface ImbuedPrice { chaos: number, listings: number }
-// poe.ninja's imbued gem rows by `${skill}|${support without " Support"}`.
-export type ImbuedPrices = Map<string, ImbuedPrice>
+// poe.ninja's imbued gem prices in chaos by `${skill}|${support without
+// " Support"}`, only rows with MIN_LISTINGS: the rest count as 0 anyway, and
+// leaving them out halves what the list holds.
+export type ImbuedPrices = Map<string, number>
 
 export const priceKey = (skill: string, support: string) => `${skill}|${support.replace(/ Support$/, '')}`
 
@@ -87,13 +88,12 @@ export function coreResult (input: ImbueInput, core: typeof CORES[number]): Core
   if (!good) return null
   const chance = 1 / pool.length
   const outcomes: ImbueOutcome[] = pool.map(s => {
-    const p = input.prices.get(priceKey(input.skill, s.name))
     return {
       support: s.name.replace(/ Support$/, ''),
       colour: s.colour,
       bad: !!s.bad,
       chance,
-      chaos: p && p.listings >= MIN_LISTINGS ? p.chaos : null
+      chaos: input.prices.get(priceKey(input.skill, s.name)) ?? null
     }
   })
   outcomes.sort((a, b) => Number(a.bad) - Number(b.bad) || (b.chaos ?? -1) - (a.chaos ?? -1) || a.support.localeCompare(b.support))
@@ -125,15 +125,17 @@ interface NinjaImbuedLine { name?: unknown, variant?: unknown, chaosValue?: unkn
 
 /** poe.ninja's ImbuedGem overview lines, by skill and support. */
 export function readImbuedLines (lines: NinjaImbuedLine[]): ImbuedPrices {
-  const out: ImbuedPrices = new Map()
+  const best = new Map<string, { chaos: number, listings: number }>()
   for (const l of lines) {
     if (typeof l.name !== 'string' || typeof l.variant !== 'string' || typeof l.chaosValue !== 'number') continue
     const listings = typeof l.listingCount === 'number' ? l.listingCount : 0
     const key = priceKey(l.name, l.variant)
-    const had = out.get(key)
+    const had = best.get(key)
     // Two rows for one gem: keep the one with more listings.
-    if (!had || listings > had.listings) out.set(key, { chaos: l.chaosValue, listings })
+    if (!had || listings > had.listings) best.set(key, { chaos: l.chaosValue, listings })
   }
+  const out: ImbuedPrices = new Map()
+  for (const [key, p] of best) if (p.listings >= MIN_LISTINGS) out.set(key, p.chaos)
   return out
 }
 
@@ -142,7 +144,9 @@ export interface SkillRow {
   colour: GemColour
   // The clean level 20 gem's price; null when poe.ninja has none.
   clean: number | null
-  result: CoreResult
+  // Without the outcome list: 504 of those add megabytes. coreResult gives
+  // one gem's outcomes when it's opened.
+  result: Omit<CoreResult, 'outcomes'>
 }
 
 /**
@@ -161,8 +165,10 @@ export function rankSkills (
     const price = clean(skill)
     const result = coreResult({ ...base, skill, cleanGem: price ?? 0 }, core)
     if (!result) continue
-    if (price == null) { result.profit = null; result.profitChance = null }
-    rows.push({ skill, colour: entry.c, clean: price, result })
+    const summary: Omit<CoreResult, 'outcomes'> & { outcomes?: unknown } = result
+    delete summary.outcomes
+    if (price == null) { summary.profit = null; summary.profitChance = null }
+    rows.push({ skill, colour: entry.c, clean: price, result: summary })
   }
   return rows.sort((a, b) =>
     (b.result.profit ?? -Infinity) - (a.result.profit ?? -Infinity) ||
