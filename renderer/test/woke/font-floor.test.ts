@@ -9,7 +9,6 @@ import path from 'path'
 const ROOT = path.resolve(__dirname, '../../src/web')
 
 const ALLOWED: Record<string, string> = {
-  'price-check/trends/PriceTrend.vue|.chev': 'chevron icon',
   'price-check/filters/FilterName.vue|font-size: calc(10px': 'swap icon beside the name',
   'woke/ui/controls.css|font: 600 calc(9px': 'ON/OFF inside the switch track',
   'woke/ui/controls.css|font: calc(10px': 'ON/OFF inside the PoE-art switch track',

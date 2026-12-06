@@ -62,7 +62,7 @@ function seedDaily (userData: string, prices: number[]) {
 }
 
 async function openLeagueChart (panel: Locator) {
-  await panel.getByTitle('Show more detail and what drives the price').click()
+  await panel.getByTestId('price-ninja-chip').click()
   await panel.getByText('League', { exact: true }).click()
 }
 
@@ -108,31 +108,29 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (Dec 3): "why have the same graph twice in small and big". The poe.ninja chip's
-// small line is the chart's 7 days; it shows while the chart is shut and hides while it is open.
-// poe.ninja's chip on the verdict row opens and shuts the chart (WOKEPOET-933).
+// poe.ninja's mark on the name line, icon only (WOKEPOET-933, Guy's pick N1): no price, line
+// or change beside it; those are in its hover, and a click opens and shuts the chart under the name.
 async function sparkOnlyWhenShut (panel: Locator) {
   const chip = panel.getByTestId('price-ninja-chip')
-  const spark = panel.locator('[data-verdict-spark]')
-  await expect(spark).toHaveCount(1)
-  // One row: the listings and the chip share it, no wrap.
+  await expect(chip).toBeVisible()
+  await expect(chip).toHaveText('n')
+  await expect(chip).toHaveAttribute('title', /^poe\.ninja · typical rolls\n.+, (up|down) \d+% in 7 days\n/)
+  // It sits on the name's line.
   const mid = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2 }
-  await expect(panel.getByTestId('price-listings')).toBeVisible()
-  expect(Math.abs(await mid(chip) - await mid(panel.getByTestId('price-listings')))).toBeLessThan(6)
+  expect(Math.abs(await mid(chip) - await mid(panel.locator('.filter-name-title')))).toBeLessThan(8)
   await chip.click()
-  await expect(panel.locator('svg[aria-label^="Price history"]')).toBeVisible({ timeout: 15_000 })
-  await expect(spark).toHaveCount(0)
-  // The chip keeps its mark and price, and its hover names the source.
-  await expect(chip.locator('[aria-label="poe.ninja"]')).toBeVisible()
-  await expect(chip).toHaveAttribute('title', /^poe\.ninja/)
+  const chart = panel.locator('svg[aria-label^="Price history"]')
+  await expect(chart).toBeVisible({ timeout: 15_000 })
+  // The chart opens under the name, not above it: the name stays where it was clicked.
+  expect((await chart.boundingBox())!.y).toBeGreaterThan((await panel.locator('.filter-name-title').boundingBox())!.y)
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
   await chip.click()
-  await expect(panel.locator('svg[aria-label^="Price history"]')).toHaveCount(0)
-  await expect(spark).toHaveCount(1)
+  await expect(chart).toHaveCount(0)
   await chip.click()
-  await expect(panel.locator('svg[aria-label^="Price history"]')).toBeVisible()
+  await expect(chart).toBeVisible()
 }
 
-test("PoE 1: the chip's small line hides while the big chart is open", async ({ overlay }) => {
+test("PoE 1: poe.ninja's mark is icon only on the name line, and opens the chart under it", async ({ overlay }) => {
   await routeLeagues(overlay.page)
   await routeNinja(overlay.page)
   await routeDetails(overlay.page, { [LEAGUE]: fixture('covens-headhunter-leather-belt') })
@@ -190,7 +188,7 @@ async function poe2Mageblood (overlay: any) { // eslint-disable-line @typescript
   await overlay.copyItem(poe2Item('UniqueMageblood'))
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
-  await panel.getByTitle('Show more detail and what drives the price').click()
+  await panel.getByTestId('price-ninja-chip').click()
   // The chart opens on the view for the league's age: pick 7 days.
   const days7 = panel.getByText('7 days', { exact: true })
   if (await days7.isVisible({ timeout: 5_000 }).catch(() => false)) await days7.click()
@@ -224,7 +222,7 @@ test("PoE 2: a cheap Mageblood's chart reads in ex, and those labels fit too", a
   expect(overlay.errors).toEqual([])
 })
 
-test("PoE 2: the chip's small line hides while the big chart is open", async ({ overlay }) => {
+test("PoE 2: poe.ninja's mark is icon only on the name line, and opens the chart under it", async ({ overlay }) => {
   await routePoe2(overlay)
   await routeMageblood(overlay.page, 244.5)
   await routeDetails(overlay.page, {})

@@ -103,7 +103,7 @@ test('a raised min filters the loaded listings here; a lowered one asks for a ne
 
   // Lower than the search went: those listings were never loaded.
   await lifeMin.fill('100')
-  await expect(panel.locator('.w-pc-results-stale').first()).toBeVisible()
+  await expect(panel.locator('.w-pc-results-stale').filter({ visible: true }).first()).toBeVisible()
   await expect(status).toHaveCount(0)
   await expect(listings).toHaveCount(20)
   await expect(search).toHaveClass(/w-pc-glow/)

@@ -81,7 +81,7 @@ test("PoE 1: the price check's Price history marks a game patch, the version bes
   await expect(live.or(check.getByText(/^Matched:/)).first()).toBeVisible({ timeout: 20_000 })
   if (await live.isVisible()) await live.click()
   await expect(check).toContainText('Matched:')
-  const more = check.getByTitle('Show more detail and what drives the price')
+  const more = check.getByTestId('price-ninja-chip')
   if (await more.count()) await more.first().click()
   const chart = check.getByRole('img', { name: /^Price history/ })
   await expect(chart).toBeVisible()
