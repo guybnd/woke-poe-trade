@@ -250,7 +250,8 @@ export function initUiModFilters (
 // mod, the fractured one too, and so does the number a player reads: a +47%
 // fractured fire res with 41% from the rest reads 88% total, not 41%. Each
 // total made from the other mods swaps to its twin made from all of them,
-// keeping the first one's ticked and hidden state.
+// keeping the first one's ticked state. Hidden comes from the twin: two
+// attribute totals level without the fractured mod may not be with it.
 function countFracInTotals (ctx: FiltersCreationContext, totals: StatFilter[], allStats: StatCalculated[]) {
   const full: FiltersCreationContext = { ...ctx, filters: [], groups: [], statsByType: allStats }
   filterPseudo(full)
@@ -260,7 +261,7 @@ function countFracInTotals (ctx: FiltersCreationContext, totals: StatFilter[], a
     if (!twin || twin.roll!.value === f.roll.value) continue
     const at = ctx.filters.indexOf(f)
     if (at < 0) continue
-    ctx.filters[at] = { ...twin, disabled: f.disabled, hidden: f.hidden }
+    ctx.filters[at] = { ...twin, disabled: f.disabled }
   }
 }
 
@@ -442,7 +443,9 @@ export function calculatedStatToFilter (
     } else if (
       item.rarity === ItemRarity.Unique ||
       (item.rarity === ItemRarity.Magic && item.category === ItemCategory.Jewel) ||
-      calc.sources.some(({ modifier }) => modifier.info.tier === 1 && modifier.info.type === ModifierType.Fractured)
+      // A total with a T1 fractured mod in it is still a total: normal range.
+      (calc.type !== ModifierType.Pseudo &&
+        calc.sources.some(({ modifier }) => modifier.info.tier === 1 && modifier.info.type === ModifierType.Fractured))
     ) {
       const perfectRoll = (
         (calc.stat.better === StatBetter.PositiveRoll && roll.value >= roll.max) ||

@@ -69,6 +69,32 @@ describe('PoE 1: fractured res counts in the total res', () => {
     const col = pickStatColumns(preset.stats).find(c => c.source.kind === 'total')!
     expect(col.yours).toBe(88)
   })
+
+  it('a perfect total keeps a range below it, though its fractured mod is a perfect T1', () => {
+    const text = fixture('items/rare-body-fractured-fire-res.txt').replace('+47(46-48)% to Fire Resistance', '+48(46-48)% to Fire Resistance')
+    const { stats } = check(text)
+    const total = stats.find(isTotal)!
+    expect(total.roll?.value).toBe(89)
+    expect(total.roll!.min).toBeLessThan(89)
+    // The fractured row itself, a perfect T1, still asks for its exact roll.
+    expect(stats.find(f => f.fracLead)!.roll!.min).toBe(48)
+  })
+
+  it('an attribute total the fractured mod lifts out of a tie is no longer hidden', () => {
+    // Without the fractured +40 Dex, Dex and Int tie at 10 and both hide; with
+    // it, Dex is 50 and only Int, the smallest, hides.
+    const text = fixture('items/rare-body-fractured-fire-res.txt')
+      .replace('Fractured Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance', 'Fractured Suffix Modifier "of the Wind" (Tier: 3) — Attribute')
+      .replace('+47(46-48)% to Fire Resistance', '+40(38-42) to Dexterity')
+      .replace('Suffix Modifier "of the Ice" (Tier: 3) — Elemental, Cold, Resistance', 'Suffix Modifier "of the Gorilla" (Tier: 1) — Attribute')
+      .replace('+41(36-41)% to Cold Resistance', '+50(46-50) to Strength')
+      .replace('+54(51-55) to Intelligence', '+10(8-12) to Intelligence')
+      .replace('+121(120-129) to maximum Life', '+10(8-12) to Dexterity')
+    const { stats } = check(text)
+    const dex = stats.find(f => f.statRef === '+# total to Dexterity')!
+    expect(dex.roll?.value).toBe(50)
+    expect(dex.hidden).toBeFalsy()
+  })
 })
 
 describe('PoE 2: fractured res counts in the total res', () => {
