@@ -1,0 +1,28 @@
+Item Class: Body Armours
+Rarity: Rare
+Gale Coat
+Vile Robe
+--------
+Energy Shield: 312 (augmented)
+--------
+Requires: Level 65, 121 Int
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Fecund" (Tier: 3) — Life }
++130(120-149) to maximum Life
+
+{ Prefix Modifier "Unassailable" (Tier: 3) — Defences, Energy Shield }
+68(65-78)% increased Energy Shield
+
+{ Suffix Modifier "of the Magma" (Tier: 2) — Elemental, Fire, Resistance }
++38(36-40)% to Fire Resistance (fractured)
+
+{ Suffix Modifier "of the Ice" (Tier: 4) — Elemental, Cold, Resistance }
++27(26-30)% to Cold Resistance
+
+{ Suffix Modifier "of the Squall" (Tier: 6) — Elemental, Lightning, Resistance }
++16(16-20)% to Lightning Resistance
+
+--------
+Fractured Item

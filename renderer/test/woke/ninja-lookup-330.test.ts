@@ -121,7 +121,8 @@ describe('stat columns on a fractured item', () => {
     const item = parseItem(fixture('items/rare-shield-fractured-res.txt'))
     const stats = initUiModFilters(item, { searchStatRange: 10 })
     const total = stats.find((s): s is StatFilter => !s.group && s.statRef === '+#% total Elemental Resistance')!
-    expect(total.fracShare).toBe(18)
+    // The total counts the fractured +18% to cold, like a listing's does.
+    expect(total.roll?.value).toBe(33)
     total.disabled = false
     const col = pickStatColumns(stats).find(c => c.source.kind === 'total')!
     expect(col.yours).toBe(33)
