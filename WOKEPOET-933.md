@@ -82,7 +82,33 @@ history:
       https://claude.ai/artifact/7p4ex7rhbJCt1UrLPkkT6i. It replaces the earlier
       pick page 3xPDySmzMso3EdYtHXLWB7.
     id: a-2026-12-04t08-15-30-554z
-implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1437'
+  - type: activity
+    user: Agent
+    date: '2026-12-06T05:01:33.672Z'
+    comment: Updated implementation link.
+    id: a-2026-12-06t05-01-33-672z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped PR 1445: price row and prediction gone; header is three lines
+      (name + poe.ninja mark, chips + tiles, facts); poe.ninja icon-only with
+      price/change in hover, click opens chart under the name; listing warnings
+      under the table. Tested PoE 1 + PoE 2 (price-check-top-lines spec, 10
+      tests).
+    date: '2026-12-06T05:01:39.720Z'
+    completionComment: true
+    id: c-2026-12-06t05-01-39-720z
+  - type: status_change
+    from: Done
+    to: Ready
+    user: Agent
+    date: '2026-12-06T05:01:39.720Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-06T05:01:42.781Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1445'
 needsAction: null
 reviewState: null
 ---
