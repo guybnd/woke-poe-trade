@@ -146,13 +146,13 @@ Item Level: 84
     expect(tierBound(dex)).toBe(30)
   })
 
-  it('totals on a fractured item leave its fractured mod out', () => {
+  it('totals on a fractured item count its fractured mod, but split without it (it has its own row)', () => {
     const item = parseItem(fixture('items/rare-ring-fractured.txt').replace(
       '{ Suffix Modifier "of the Volcano" (Tier: 3)',
       '{ Fractured Suffix Modifier "of the Volcano" (Tier: 3)'))
     const stats: FilterOrGroup[] = initUiModFilters(item, { searchStatRange: 10 })
     const total = stats.find((s): s is StatFilter => !s.group && s.statRef === '+#% total Elemental Resistance')!
-    expect(total.sources.some(s => s.modifier.info.type === 'fractured')).toBe(false)
+    expect(total.sources.some(s => s.modifier.info.type === 'fractured')).toBe(true)
     expect(splitFilters(total, stats, item, 10).some(p => p.statRef === '+#% to Fire Resistance' && p.roll?.value === 38)).toBe(false)
   })
 })
