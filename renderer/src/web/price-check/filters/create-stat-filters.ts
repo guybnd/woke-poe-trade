@@ -199,16 +199,18 @@ export function initUiModFilters (
   // On a rare or base it starts unticked: its defence number already counts the base.
   filterBasePercentile(ctx, item.rarity !== ItemRarity.Unique)
   filterMemoryStrands(ctx, 'hide_memory_strands')
-  // woke: a fractured item's fractured mod is what it's worth: no total takes it
-  // in (the totals are made of the other mods), and it gets its own row,
-  // searched as fractured (promoteFractured).
+  // woke: a fractured item's fractured mod is what it's worth: it gets its own
+  // row, searched as fractured (promoteFractured). The totals are first made of
+  // the other mods, so the fractured mod makes no total of its own (a chaos
+  // total that's only the fractured line would repeat its row); then each total
+  // that's there counts the fractured mod too, like the trade site's does.
   const fracCalcs = item.isFractured ? ctx.statsByType.filter(isFracturedCalc) : []
   const allStats = ctx.statsByType
   ctx.statsByType = ctx.statsByType.filter(c => !fracCalcs.includes(c))
   if (item.info.refName !== 'Split Personality') {
     const pseudoFrom = ctx.filters.length
     filterPseudo(ctx)
-    if (fracCalcs.length) addFracShares(ctx, ctx.filters.slice(pseudoFrom), allStats)
+    if (fracCalcs.length) countFracInTotals(ctx, ctx.filters.slice(pseudoFrom), allStats)
   }
   ctx.statsByType.push(...fracCalcs)
   if (item.uniqueBase?.refName === 'Timeless Jewel') {
@@ -244,17 +246,21 @@ export function initUiModFilters (
   return [...ctx.filters, ...ctx.groups]
 }
 
-// woke: the trade site's pseudo totals add up every mod, the fractured one too,
-// while a fractured item's totals here leave it out. Each total keeps the
-// fractured mod's share, which the search adds back (pathofexile-trade.ts).
-function addFracShares (ctx: FiltersCreationContext, totals: StatFilter[], allStats: StatCalculated[]) {
+// woke (bug report, 2026-12-06): the trade site's pseudo totals add up every
+// mod, the fractured one too, and so does the number a player reads: a +47%
+// fractured fire res with 41% from the rest reads 88% total, not 41%. Each
+// total made from the other mods swaps to its twin made from all of them,
+// keeping the first one's ticked and hidden state.
+function countFracInTotals (ctx: FiltersCreationContext, totals: StatFilter[], allStats: StatCalculated[]) {
   const full: FiltersCreationContext = { ...ctx, filters: [], groups: [], statsByType: allStats }
   filterPseudo(full)
   for (const f of totals) {
     if (f.tag !== FilterTag.Pseudo || !f.roll) continue
     const twin = full.filters.find(g => g.statRef === f.statRef && g.roll)
-    const share = twin ? twin.roll!.value - f.roll.value : 0
-    if (share) f.fracShare = share
+    if (!twin || twin.roll!.value === f.roll.value) continue
+    const at = ctx.filters.indexOf(f)
+    if (at < 0) continue
+    ctx.filters[at] = { ...twin, disabled: f.disabled, hidden: f.hidden }
   }
 }
 

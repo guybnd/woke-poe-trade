@@ -217,9 +217,6 @@ export interface StatFilter {
   inTotal?: true
   // woke: a fractured item's fractured mod row, leading the list.
   fracLead?: true
-  // woke: on a fractured item's total, the fractured mod's part, left out of the
-  // shown number; the search adds it back, since the trade site counts it.
-  fracShare?: number
   // woke: a Harvest swap pick (harvest-swap/useSwap.ts): the row searches the mod
   // as these keys' mods too. `tradeId` and `roll` are the row's own, to put back.
   swapPick?: {

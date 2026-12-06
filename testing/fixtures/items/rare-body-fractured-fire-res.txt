@@ -1,0 +1,27 @@
+Item Class: Body Armours
+Rarity: Rare
+Dusk Shell
+Twilight Regalia
+--------
+Energy Shield: 412 (augmented)
+--------
+Requirements:
+Level: 84
+Int: 293
+--------
+Sockets: B-B-B-G-R-B 
+--------
+Item Level: 86
+--------
+{ Prefix Modifier "Prime" (Tier: 1) — Life }
++121(120-129) to maximum Life
+{ Prefix Modifier "Seraphim's" (Tier: 3) — Defences, Energy Shield }
++45(39-49)% increased Energy Shield
+{ Fractured Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance }
++47(46-48)% to Fire Resistance
+{ Suffix Modifier "of the Polar Bear" (Tier: 5) — Elemental, Cold, Resistance }
++23(18-23)% to Cold Resistance
+{ Suffix Modifier "of the Squall" (Tier: 6) — Elemental, Lightning, Resistance }
++18(18-23)% to Lightning Resistance
+--------
+Fractured Item

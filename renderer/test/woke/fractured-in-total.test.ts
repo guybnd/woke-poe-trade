@@ -1,5 +1,7 @@
-// Guy's pick (2026-11-14): on a fractured item the fractured mod leads. No total
-// takes it in, and its own row sits at the top, ticked, searching fractured.
+// Guy's pick (2026-11-14): on a fractured item the fractured mod leads: its own
+// row sits at the top, ticked, searching fractured. It makes no total of its
+// own, but the totals the other mods make count it, like the trade site's do
+// (bug report 2026-12-06: a +47% fractured fire res read as a 41% total).
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
@@ -39,13 +41,13 @@ describe('fractured mod first', () => {
     expect(list[firstMod]).toBe(frac[0])
   })
 
-  it('leaves it out of every total', () => {
+  it('counts it in the totals the other mods make, and makes none of its own', () => {
     const list = rows(fixture(SHIELD))
-    for (const f of list.filter(f => f.tag === 'pseudo')) {
-      expect(f.sources.some(s => s.modifier.info.type === 'fractured')).toBe(false)
-    }
-    // Only the +5% all-res line is left: 5 to each of three.
-    expect(list.find(f => f.statRef === '+#% total Elemental Resistance')?.roll?.value).toBe(15)
+    // +5% to each of three, and the fractured +18% to cold: 33, as the trade site counts.
+    const ele = list.find(f => f.statRef === '+#% total Elemental Resistance')!
+    expect(ele.roll?.value).toBe(33)
+    expect(ele.sources.some(s => s.modifier.info.type === 'fractured')).toBe(true)
+    // A chaos total would be the fractured line alone: its own row already says it.
     expect(list.some(f => f.statRef === '+#% total to Chaos Resistance')).toBe(false)
   })
 
@@ -67,7 +69,7 @@ describe('fractured mod first', () => {
     const frac = list.filter(f => f.tradeId[0]?.startsWith('fractured.'))
     expect(frac.map(f => [f.statRef, f.roll?.value])).toEqual([['+# to maximum Life', 80]])
     const life = list.find(f => f.statRef === '+# total maximum Life')
-    expect(life?.roll?.value).toBe(20)
+    expect(life?.roll?.value).toBe(100)
   })
 
   it('a corrupted fractured item leads with it too', () => {
@@ -83,19 +85,19 @@ describe('fractured mod first', () => {
     expect(list.find(f => f.statRef === '+#% total to Chaos Resistance')?.roll?.value).toBe(18)
   })
 
-  it('the search adds the fractured share back onto a total', () => {
+  it('the search sends the total as shown, the fractured share in it', () => {
     const item = parseItem(fixture(SHIELD))
     const presets = createPresets(item, OPTS)
     const preset = presets.presets.find(p => p.id === presets.active)!
     const total = preset.stats.find((f): f is StatFilter => !f.group && f.statRef === '+#% total Elemental Resistance')!
-    expect(total.fracShare).toBe(18)
+    expect(total.roll!.value).toBe(33)
     total.disabled = false
-    total.roll!.min = 15
+    total.roll!.min = 30
     total.roll!.max = ''
     const body = createTradeRequest(preset.filters, preset.stats)
     const q = body.query.stats.flatMap(g => g.filters).find(f => f.id === 'pseudo.pseudo_total_elemental_resistance')
-    // The site's total counts the fractured +18% too.
-    expect(q?.value?.min).toBe(33)
+    // The site's total counts the fractured +18% too, as the row does.
+    expect(q?.value?.min).toBe(30)
     expect(q?.value?.max).toBeUndefined()
   })
 

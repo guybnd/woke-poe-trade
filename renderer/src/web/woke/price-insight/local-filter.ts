@@ -104,13 +104,11 @@ export function compareToSearched (
     // Newly ticked: if the search ignores its number ({empty} ids), only having the stat counts.
     const numberSent = !old.disabled ||
       query(filters, stats.map((r, j) => j === i ? { ...row, roll: { ...row.roll!, min: undefined, max: undefined } } : r)) !== live
-    // The search adds a fractured mod's share back onto a total's numbers.
-    const share = row.fracShare ?? 0
     checks.push({
       row,
       column,
-      min: min == null || !numberSent ? null : min + share,
-      max: max == null || !numberSent ? null : max + share,
+      min: min == null || !numberSent ? null : min,
+      max: max == null || !numberSent ? null : max,
       required: old.disabled
     })
   }
