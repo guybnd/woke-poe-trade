@@ -19,9 +19,9 @@ Item Level: 86
 +45(39-49)% increased Energy Shield
 { Fractured Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance }
 +47(46-48)% to Fire Resistance
-{ Suffix Modifier "of the Polar Bear" (Tier: 5) — Elemental, Cold, Resistance }
-+23(18-23)% to Cold Resistance
-{ Suffix Modifier "of the Squall" (Tier: 6) — Elemental, Lightning, Resistance }
-+18(18-23)% to Lightning Resistance
+{ Suffix Modifier "of the Ice" (Tier: 3) — Elemental, Cold, Resistance }
++41(36-41)% to Cold Resistance
+{ Suffix Modifier "of the Genius" (Tier: 1) — Attribute }
++54(51-55) to Intelligence
 --------
 Fractured Item
