@@ -51,20 +51,20 @@
     @click="handleClick">
     <span :class="$style.label">{{ label }}</span>
     <div :class="$style.values">
-    <input :class="$style.input" step="any" type="number"
+    <input :class="$style.input" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
       @input="showClamped"
       @focus="inputFocus"
       @blur="inputMinBlur"
-      :style="{ width: `${1.2 + Math.max(String(inputMin).length, 2)}ch` }"
+      :style="{ width: `${0.8 + Math.max(String(inputMin).length, 1)}ch` }"
     >
     <template v-if="'max' in filter">
       <span>–</span>
-      <input :class="$style.input" step="any" type="number" data-bound="max"
+      <input :class="$style.input" step="any" type="number" data-bound="max" :aria-label="`${label} max`"
         v-model.number="inputMax"
         @input="showClamped"
         @focus="inputFocus"
-        :style="{ width: `${1.2 + Math.max(String(inputMax).length, 2)}ch` }"
+        :style="{ width: `${0.8 + Math.max(String(inputMax).length, 1)}ch` }"
         placeholder="…"
       >
     </template>
@@ -287,15 +287,14 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
+/* woke: a small inline chip, "iLvl 86", on the switches' line (WOKEPOET-933, Guy's pick A). */
 .tile {
   display: flex;
   flex: none;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-width: calc(46px * var(--w-text-scale, 1));
-  min-height: calc(50px * var(--w-text-scale, 1));
-  padding: 2px 6px;
+  gap: 4px;
+  height: calc(24px * var(--w-text-scale, 1));
+  padding: 0 4px 0 7px;
   border: 1px solid var(--w-line-soft);
   border-radius: var(--w-radius-sm);
   color: var(--w-faint);
@@ -319,7 +318,6 @@ export default defineComponent({
 
 .label {
   font-size: calc(12px * var(--w-text-scale, 1));
-  line-height: calc(16px * var(--w-text-scale, 1));
   white-space: nowrap;
 }
 
@@ -328,8 +326,9 @@ export default defineComponent({
 .values {
   display: flex;
   align-items: center;
-  font-size: calc(17px * var(--w-text-scale, 1));
-  line-height: calc(24px * var(--w-text-scale, 1));
+  font-size: calc(13px * var(--w-text-scale, 1));
+  font-weight: 600;
+  line-height: calc(20px * var(--w-text-scale, 1));
 }
 
 .active .values { color: var(--w-fg); }

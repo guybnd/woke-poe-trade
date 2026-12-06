@@ -4,7 +4,6 @@
 // time maths: the same for PoE 1 and PoE 2 leagues.
 import { describe, it, expect } from 'vitest'
 import { lastDays, openingRange, orderRanges, rangeForLeagueAge, savedSeries, RANGE_LABEL } from '@/web/woke/price-insight/history'
-import { funnelShort } from '@/web/woke/price-insight/listing-funnel'
 
 const DAY = 24 * 60 * 60 * 1000
 const START = Date.UTC(2026, 11, 11, 19) // PoE 2 1.0 launch hour, any start works
@@ -59,12 +58,5 @@ describe('savedSeries', () => {
   it('drops missing and zero prices', () => {
     expect(savedSeries([1, 2, 3, 4], [5, null, 0, 7])).toEqual([{ ts: 1, chaos: 5 }, { ts: 4, chaos: 7 }])
     expect(savedSeries([1, 2], undefined)).toEqual([])
-  })
-})
-
-describe('funnelShort', () => {
-  it('says how many listings the price used, and of how many when some were left out', () => {
-    expect(funnelShort({ used: 20, seen: 20 } as Parameters<typeof funnelShort>[0])).toBe('20 used')
-    expect(funnelShort({ used: 7, seen: 10 } as Parameters<typeof funnelShort>[0])).toBe('7 of 10 used')
   })
 })

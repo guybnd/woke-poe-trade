@@ -85,7 +85,7 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   // Old results stay on screen, marked as out of date, until you search again.
   const firstRow = panel.locator('.w-pc-table tbody tr').nth(1)
   await expect(firstRow).toBeVisible()
-  await expect(panel.locator('.w-pc-results-stale').first()).toBeVisible()
+  await expect(panel.locator('.w-pc-results-stale').filter({ visible: true }).first()).toBeVisible()
   expect(await top(firstRow)).toBe(before.firstRow)
 
   // Dimmed results still scroll and show their tooltips.
@@ -98,7 +98,7 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   await overlay.page.mouse.move(search.x + search.width / 2, search.y + search.height / 2)
   await overlay.page.mouse.move(search.x + search.width / 2, search.y + search.height + 40)
   await overlay.page.waitForTimeout(300)
-  await expect(panel.locator('.w-pc-results-stale').first()).toBeVisible()
+  await expect(panel.locator('.w-pc-results-stale').filter({ visible: true }).first()).toBeVisible()
 
   // Coming from the filters and stopping on Search does.
   await stun.hover()

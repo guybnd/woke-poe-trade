@@ -291,7 +291,7 @@ test('a price check right after closing the window draws no broken chart', async
   // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
   await panel.getByTestId('ninja-verdict-live').click()
   // The poe.ninja card starts folded onto the name row; open it to draw the chart.
-  await panel.getByTitle(/^poe\.ninja price/).click()
+  await panel.getByTestId('price-trend-mark').click()
   await expect(chart).toBeVisible()
   await overlay.page.waitForTimeout(300)
   fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::hide-exclusive-widget', payload: undefined })
@@ -559,11 +559,11 @@ test('the poe.ninja card folds onto the name row and stays as left', async ({ ov
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.widget('price-check')
-  const chip = panel.getByTitle(/^poe\.ninja price/)
+  const chip = panel.getByTestId('price-trend-mark')
   const fold = panel.getByTitle('Fold onto the name row')
-  // Before a search the poe.ninja verdict shows the price; the chip is for after it.
+  // Before a search the poe.ninja verdict shows the price; the mark opens its 7-day card.
   await panel.getByTestId('ninja-verdict-live').click()
-  // Folded by default: the price sits on the name row, the same height as the title.
+  // Folded by default: poe.ninja's mark, icon only, sits on the name row (WOKEPOET-933, pick N1).
   await expect(chip).toBeVisible()
   await expect(fold).toHaveCount(0)
   // Polled: the exchange's verdict lands above both a moment later (no blank room is held for it now).
@@ -591,7 +591,7 @@ test('a rare shows no poe.ninja chip: poe.ninja only prices its base', async ({ 
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   await expect(panel).toContainText('Body Armour')
-  await expect(panel.getByTitle(/^poe\.ninja price/)).toHaveCount(0)
+  await expect(panel.getByTestId('price-trend-mark')).toHaveCount(0)
 })
 
 // What Settings > Price check > Listings does, without opening Settings.

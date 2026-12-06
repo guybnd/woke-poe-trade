@@ -1620,15 +1620,11 @@ test('answers: today\'s price against the same day last league', async ({ overla
   await overlay.copyItem('items/unique-headhunter.txt')
   const panel = overlay.widget('price-check')
   await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
-  await panel.getByTitle('Show more detail and what drives the price').click()
+  await panel.getByTestId('price-ninja-chip').click()
   await panel.getByText('League', { exact: true }).click()
   await expect(panel.getByText(/day 9/).first()).toBeAttached({ timeout: 15_000 })
-  // The listings agree with poe.ninja's 50 div: the band reads in divines, near 50.
-  for (const id of ['price-band-low', 'price-band-high']) {
-    const n = Number((await panel.getByTestId(id).textContent())!.trim())
-    expect(n, id).toBeGreaterThanOrEqual(40)
-    expect(n, id).toBeLessThanOrEqual(65)
-  }
+  // The listings agree with poe.ninja's 50 div: the mark's hover says they sit close to it.
+  await expect(panel.getByTestId('price-ninja-chip')).toHaveAttribute('title', /Listings ask (about the same|\d% (under|over) it|[12]\d% (under|over) it)/)
   await page.mouse.move(1900, 1060)
   await saveAround(overlay, 'hl-ans-league', [panel.getByText('League', { exact: true }).first(), panel.getByText('Headhunter').first()], 1000)
 })

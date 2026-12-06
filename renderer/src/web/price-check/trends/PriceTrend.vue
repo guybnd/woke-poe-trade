@@ -2,16 +2,10 @@
   <!-- woke: only for items poe.ninja prices exactly and has a 7-day line for. Rares (where it
        prices just the base) and maps show nothing. -->
   <template v-if="!exact || !trend?.change" />
-  <!-- Folded: a chip on the name row, costing no height. It holds its place while the
-       price "loads", so the chips around it don't move. -->
-  <button v-else-if="inline" type="button" :class="[$style.chip, { invisible: !slowdown.isReady.value }]"
-    title="poe.ninja price and its 7-day change. Click for the chart." @click="ninjaCardOpen = true">
-    <w-spark :values="sparkValues" :width="32" :height="14" />
-    <span :class="$style.chipValue">{{ priceText }}</span>
-    <img :class="$style.chipCoin" :src="priceCoin(trend.price.currency)" :alt="trend.price.currency">
-    <span v-if="weekChange != null" :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}%</span>
-    <i class="fas fa-chevron-down" :class="$style.chev" />
-  </button>
+  <!-- Folded: poe.ninja's mark on the name line, icon only (WOKEPOET-933, pick N1): the price and
+       change in its hover, a click opens the card. It holds its place while the price "loads". -->
+  <ninja-mark-button v-else-if="inline" :class="{ invisible: !slowdown.isReady.value }" :on="ninjaCardOpen"
+    :title="chipTitle" data-testid="price-trend-mark" @click="ninjaCardOpen = !ninjaCardOpen" />
   <div v-else :class="$style.card">
     <div v-if="!slowdown.isReady.value" class="flex flex-1 items-center">
       <div><i class="fas fa-dna fa-spin text-gray-600"></i></div>
@@ -75,7 +69,7 @@ import { artificialSlowdown } from '../trade/artificial-slowdown'
 import { ItemFilters } from '../filters/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { ninjaCardOpen } from '@/web/woke/price-insight/view'
-import { WSpark } from '@/web/woke/ui'
+import NinjaMarkButton from '@/web/woke/price-insight/NinjaMarkButton.vue'
 import { ItemCategory } from '@/parser'
 
 const slowdown = artificialSlowdown(800)
@@ -83,7 +77,7 @@ const slowdown = artificialSlowdown(800)
 export default defineComponent({
   components: {
     VueApexcharts,
-    WSpark
+    NinjaMarkButton
   },
   props: {
     item: {
@@ -132,29 +126,40 @@ export default defineComponent({
       }
     })
 
+    const priceText = computed(() => {
+      const price = trend.value?.price
+      if (!price) return ''
+      const fraction = props.filters.stackSize != null
+      return (price.min === price.max)
+        ? displayRounding(price.min, fraction)
+        : `${displayRounding(price.min, fraction)} ~ ${displayRounding(price.max, fraction)}`
+    })
+    // poe.ninja's line is the % change since the first day, so its last point is the week's change.
+    const weekChange = computed(() => {
+      const points = (trend.value?.graph ?? []).filter((p): p is number => p != null)
+      return points.length ? Math.round(points[points.length - 1]) : null
+    })
+
     return {
       priceCoin,
       t,
       trend,
-      priceText: computed(() => {
-        const price = trend.value?.price
-        if (!price) return ''
-        const fraction = props.filters.stackSize != null
-        return (price.min === price.max)
-          ? displayRounding(price.min, fraction)
-          : `${displayRounding(price.min, fraction)} ~ ${displayRounding(price.max, fraction)}`
+      priceText,
+      // The mark's hover: poe.ninja's price and its week, said once.
+      chipTitle: computed(() => {
+        const t = trend.value
+        if (!t) return ''
+        const ch = weekChange.value
+        const coin = t.price.currency === 'chaos' ? 'c' : ` ${t.price.currency}`
+        return ['poe.ninja', `${priceText.value}${coin}${ch != null ? `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(ch)}% in 7 days` : ''}`,
+          ninjaCardOpen.value ? 'Click to close the chart' : 'Click for the chart'].join('\n')
       }),
       openNinja () {
         window.open(trend.value!.url)
       },
       // poe.ninja prices this exact item, not just its base (rares) or a map tier.
       exact: computed(() => !isValuableBasetype(props.item) && props.item.category !== ItemCategory.Map),
-      sparkValues: computed(() => (trend.value?.graph ?? []).filter((p): p is number => p != null)),
-      // poe.ninja's line is the % change since the first day, so its last point is the week's change.
-      weekChange: computed(() => {
-        const points = (trend.value?.graph ?? []).filter((p): p is number => p != null)
-        return points.length ? Math.round(points[points.length - 1]) : null
-      }),
+      weekChange,
       isValuableBasetype: computed(() => {
         return isValuableBasetype(props.item)
       }),
@@ -225,22 +230,4 @@ function deltaFromGraph (graphPoints: Array<number | null>) {
 .chart { height: 48px; }
 .ninjaLink { color: var(--w-ninja); }
 .ninjaLink:hover { text-decoration: underline; }
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  min-height: calc(24px * var(--w-text-scale, 1));
-  padding: 0 6px;
-  border: 1px solid var(--w-line-soft);
-  border-radius: var(--w-radius-sm);
-  font-size: calc(12px * var(--w-text-scale, 1));
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-
-  &:hover { border-color: var(--w-line); background: var(--w-panel-3); }
-}
-.chipValue { font-size: calc(13px * var(--w-text-scale, 1)); font-weight: 600; color: var(--w-fg); }
-.chipCoin { width: calc(14px * var(--w-text-scale, 1)); height: calc(14px * var(--w-text-scale, 1)); object-fit: contain; }
-.chev { font-size: calc(9px * var(--w-text-scale, 1)); color: var(--w-dim); }
 </style>

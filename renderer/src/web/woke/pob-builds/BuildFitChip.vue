@@ -3,7 +3,7 @@
     <i class="fas fa-user-check" :class="$style.icon" />
     {{ f.label }}
   </span>
-  <!-- A small icon, top right of the price check header (poe-mode.css). -->
+  <!-- A small icon among the price check's item facts (the line under the switches). -->
   <span v-if="swap" :class="$style.swap" class="w-swap-icon" role="button" tabindex="0" data-swap-chip
     :aria-label="`Compare to your ${swap.label}`"
     @mouseenter="enter" @mouseleave="leave" @focus="enter" @blur="leave">

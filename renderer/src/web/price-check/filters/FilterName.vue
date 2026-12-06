@@ -1,7 +1,8 @@
 <template>
-  <!-- woke: PoE mode puts the same parts in a 2x2 grid: name | poe.ninja, scope and chips | numbers. -->
+  <!-- woke: three lines, one job each (WOKEPOET-933, Guy's pick A): the name and poe.ninja's mark,
+       the search's switches and numbers, then quiet facts about the item (only when there are some). -->
   <div class="filter-name" :class="{ 'w-poe-head': poe }">
-    <div class="filter-name-main">
+    <div class="filter-name-line1">
       <div class="filter-name-title" data-no-item-tip="the price check's own item, which the player is already hovering in game">
         <!-- woke: with a Generic/Base choice, clicking the name switches it: the category, or this base type. -->
         <!-- woke: a cluster jewel's title picks another size and type (WOKEPOET-366). -->
@@ -12,6 +13,9 @@
         <span v-else class="filter-name-label" :data-rarity="item.rarity" :title="label">{{ label }}</span>
         <span v-if="baseName" class="filter-name-base">{{ baseName }}</span>
       </div>
+      <span class="filter-name-ninja"><slot name="ninja" /></span>
+    </div>
+    <div class="filter-name-line2">
       <div class="filter-name-chips">
         <!-- The title's scope switch, moved here while the title picks the type. -->
         <button v-if="clusterSize && stats && filters.searchRelaxed" type="button" data-cluster-scope
@@ -59,11 +63,7 @@
           :filter="filters.notCatalysed" :text="t('item.not_catalysed')" />
         <filter-btn-logical v-if="filters.split && !filters.split.hidden" active
           :filter="filters.split" :text="t(filters.split.disabled ? 'item.not_split' : 'item.split')" />
-        <slot name="meta" />
-        <slot v-if="!poe" />
       </div>
-      <div v-if="poe" class="w-poe-head-aside"><slot /></div>
-    </div>
     <div class="filter-name-tiles">
       <!-- woke: right-click Links to show or hide the socket colour tiles. -->
       <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile
@@ -99,6 +99,8 @@
       <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
         :filter="filters.quality" :name="t('item.quality')" />
     </div>
+    </div>
+    <div class="filter-name-facts"><slot name="meta" /><slot /></div>
   </div>
 </template>
 
@@ -247,19 +249,37 @@ export default defineComponent({
 <style lang="postcss">
 .filter-name {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  gap: 6px;
   margin-bottom: 0.5rem;
 }
-/* woke: the name and its chips share one row, and wrap only when they don't fit. */
-.filter-name-main {
+/* Line 1: the name, and poe.ninja's mark at the far right. */
+.filter-name-line1 {
   display: flex;
-  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.filter-name-ninja { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.filter-name-ninja:not(:has(> :not(span:empty))) { display: none; }
+/* Line 2: what the search asks for. Switches on the left, numbers on the right. */
+.filter-name-line2 {
+  display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px 12px;
   min-width: 0;
 }
+.filter-name-line2:not(:has(> :not(:empty))) { display: none; }
+/* Line 3: facts about the item, small and quiet; gone when there are none. */
+.filter-name-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.filter-name-facts:empty { display: none; }
 .filter-name-title {
   display: flex;
   flex: 0 1 auto;
@@ -293,7 +313,7 @@ export default defineComponent({
 /* Takes what the title leaves and wraps inside, so the first chips stay beside the title. */
 .filter-name-chips {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
@@ -339,11 +359,13 @@ export default defineComponent({
 #price-window.w-poe .filter-name-scol.w .w-poe-nlab { color: #ece8de; }
 .filter-name-tiles {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  max-width: 60%;
+  margin-left: auto;
+  min-width: 0;
 }
 .filter-name-tiles:empty { display: none; }
 

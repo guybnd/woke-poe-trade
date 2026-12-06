@@ -1,24 +1,25 @@
 <template>
   <!-- woke: in PoE mode the rows wait for its code (one chunk), so they never redraw from Standard. -->
   <div v-if="show && (!poeMode || poeOn)" class="p-4 layout-column min-h-0">
-    <!-- woke: TradeListing puts the improved verdict here, the first thing in the window. -->
-    <!-- The verdict's height from the start and through errors, so the mods don't move for either. -->
-    <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed, 'w-pc-verdict-held': verdictHeld }">
+    <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card, or the bulk
+         card (TradeBulk puts it here). No price row for single items: people price check anyway
+         (WOKEPOET-933, Guy, Dec 5). -->
+    <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed }">
       <woke-ninja-verdict v-if="ninjaVerdictShown" :item="item" :filters="itemFilters" :api="tradeAPI" />
-      <template v-else-if="verdictHeld && !searched">
-        <!-- The listings sit on the verdict's one row now (WOKEPOET-933): no room to hold below. -->
-        <div class="w-pc-verdict-wait">Search for listing prices</div>
-      </template>
     </div>
-    <!-- woke: a unique, under the verdict: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
-         copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-    <woke-unique-premiums v-if="item.rarity === 'Unique'" :item="item" :league="itemFilters.trade.league" :searched="searched"
-      :filters="itemFilters" :stats="itemStats" class="mb-2" @search="searchAfterPreset" />
     <filter-name
       ref="nameComponent"
       :filters="itemFilters"
       :stats="itemStats"
       :item="item">
+      <!-- woke: poe.ninja's mark, icon only (pick N1): the price and change in its hover, a click opens
+           the chart. Before a search it's PriceTrend's; after, PriceVerdict's (teleported in here). -->
+      <template #ninja>
+        <price-trend v-if="showTrendCard" inline
+          :item="item"
+          :filters="itemFilters" />
+        <span ref="ninjaSlot" class="w-pc-ninja-slot" />
+      </template>
       <template #meta>
         <woke-dust-chip v-if="item.dustEquivalent" :amount="item.dustEquivalent" />
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
@@ -33,12 +34,23 @@
       <woke-imbue-chip v-if="isGem && !isPoe2 && tradeAPI === 'trade'" :item="item" />
       <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
-      <!-- woke: the poe.ninja price folded onto the name row; its chevron opens the card below. -->
-      <price-trend v-if="showTrendCard && !ninjaCardOpen" inline
-        :item="item"
-        :filters="itemFilters" />
+      <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
+           copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
+      <woke-unique-premiums v-if="item.rarity === 'Unique'" :item="item" :league="itemFilters.trade.league" :searched="searched"
+        :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
+    <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
+    <div ref="chartSlot" class="w-pc-chart-slot" :class="{ 'w-pc-results-stale': resultsDimmed }" />
+    <!-- woke: before a search, the same mark opens poe.ninja's 7-day card here. poeprices' guess shows
+         only with its setting on (off by default). -->
+    <template v-if="!wokeVerdictShown">
+      <price-prediction v-if="showPredictedPrice" class="mb-4"
+        :item="item" />
+      <price-trend v-else-if="ninjaCardOpen && !ninjaVerdictShown"
+        :item="item"
+        :filters="itemFilters" />
+    </template>
     <woke-map-strip v-if="!isPoe2" :item="item" :stats="itemStats" :filters="itemFilters" :worth="isNightmareMap" :add-mods="!presets.some(p => p.active && p.id === 'filters.preset_bulk')" class="mb-2">
       <!-- woke: a Nightmare Map's worth sits under the map section (Guy's pick A, 2026-11-21). -->
       <template v-if="isNightmareMap" #worth><woke-nightmare-strip :item="item" /></template>
@@ -60,14 +72,6 @@
     <woke-card-drops v-if="isDivCard" :name="item.info.refName" compact class="mb-2" />
     <!-- woke: a Nightmare Map goes into any of the five T17 maps; boss fragment value of each (Boss runs module). -->
     <woke-nightmare-strip v-if="isNightmareMap && !stripProps" :item="item" class="mb-2" />
-    <!-- woke: the improved verdict below shows poeprices and poe.ninja once listings load. -->
-    <template v-if="!wokeVerdictShown">
-      <price-prediction v-if="showPredictedPrice" class="mb-4"
-        :item="item" />
-      <price-trend v-else-if="ninjaCardOpen && !ninjaVerdictShown"
-        :item="item"
-        :filters="itemFilters" />
-    </template>
     <filters-block
       ref="filtersComponent"
       :filters="itemFilters"
@@ -273,6 +277,11 @@ export default defineComponent({
 
     const verdictSlot = shallowRef<HTMLElement | null>(null)
     provide('price-verdict-slot', verdictSlot)
+    // poe.ninja's mark on the name line: PriceVerdict puts its own there after a search.
+    const ninjaSlot = shallowRef<HTMLElement | null>(null)
+    provide('price-ninja-slot', ninjaSlot)
+    const chartSlot = shallowRef<HTMLElement | null>(null)
+    provide('price-chart-slot', chartSlot)
     const searchStatusSlot = shallowRef<HTMLElement | null>(null)
     provide('price-search-status-slot', searchStatusSlot)
     provide('price-check-search', () => { nextTick(() => { doSearch.value = true }) })
@@ -682,6 +691,8 @@ export default defineComponent({
       swap,
       showFlipTab,
       verdictSlot,
+      ninjaSlot,
+      chartSlot,
       wokeVerdictShown,
       isGem: computed(() => props.item.category === ItemCategory.Gem),
       isViscera: computed(() => props.item.category === ItemCategory.Viscera),
@@ -693,7 +704,6 @@ export default defineComponent({
       ninjaCardOpen,
       ninjaVerdictShown,
       showTrendCard: computed(() => !wokeVerdictShown.value && !ninjaVerdictShown.value && !showPredictedPrice.value),
-      verdictHeld: computed(() => priceView.value === 'improved' && tradeAPI.value === 'trade' && !exchangeView.value),
       t,
       itemFilters,
       itemStats,

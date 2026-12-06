@@ -54,28 +54,14 @@
         :get-link="makeTradeLink" :suggest-name="suggestName" />
     </div>
     <teleport v-if="improved && verdictSlot" :to="verdictSlot">
+      <!-- poe.ninja's mark (on the name line) and its chart; no price row (WOKEPOET-933). -->
       <price-verdict
         :item="item"
         :insight="verdictInsight"
         :divine="divine"
-        :loading="!list || tableLoading"
-        :total="list ? list.total : null"
         :log-key="filtering ? null : logKey"
         :league="filters.trade.league"
-        :blank-search="blankSearch"
-        :skips-top-mods="skipsTop"
-        :ninja-fits="ninjaFits"
-        :narrowed="narrowedCount" />
-      <price-drivers v-if="list"
-        :key="list.id"
-        :item="item"
-        :filters="filters"
-        :stats="stats"
-        :insight="verdictInsight"
-        :options="insightOptions"
-        :divine="divine"
-        :ready="slowdownReady"
-        :stale="stale" />
+        :ninja-fits="ninjaFits" />
     </teleport>
     <div ref="scrollEl" class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
       <table class="w-pc-table table-stripped w-full" :data-tour="improved ? 'listings' : undefined">
@@ -240,6 +226,11 @@
                 <span v-if="!allLoaded" class="w-pc-local-go">Search for these filters ↑</span>
               </td>
             </tr>
+            <!-- woke: what changes what these listings mean: bait, walls, one seller, no divine rate, a
+                 rare searched with no mods. They sat under the price row's flag before it went (WOKEPOET-933). -->
+            <tr v-if="improved && list && listSettled && listWarnings.length" class="w-pc-local-hint" data-listing-warnings>
+              <td colspan="100" class="px-2"><div v-for="w of listWarnings" :key="w"><span class="w-warn">⚑</span> {{ w }}</div></td>
+            </tr>
           </template>
         </tbody>
       </table>
@@ -261,7 +252,7 @@
 
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
-import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
+import { defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
@@ -303,12 +294,9 @@ import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
 import { useCheckLog } from '@/web/woke/price-insight/useCheckLog'
 import { travelState, travelToHideout, travelNote } from '@/web/woke/hideout-travel/travel'
-import { isBlankRareSearch, ninjaFitsSearch, skipsTopMods, socketColoursOn } from '@/web/woke/price-insight/search-scope'
+import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
 import type { ListingMark } from '@/web/woke/valdo/skips'
-
-// woke: the drivers load with the first price check, not at startup; results take longer.
-const loadDrivers = () => import('@/web/woke/price-insight/PriceDrivers.vue')
 
 const SIX_SOCKETS = new Set<string>([ItemCategory.BodyArmour, ItemCategory.Bow, ItemCategory.Staff, ItemCategory.Warstaff, ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword])
 
@@ -575,7 +563,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 }
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, PriceDrivers: defineAsyncComponent(loadDrivers) },
+  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict },
   emits: ['reset', 'glow'],
   props: {
     filters: {
@@ -609,7 +597,6 @@ export default defineComponent({
   setup (props, ctx) {
     const widget = computed(() => AppConfig<PriceCheckWidget>('price-check')!)
 
-    loadDrivers().catch(() => {})
     watch(() => props.item, (item) => {
       slowdown.reset(item)
     }, { immediate: true })
@@ -668,8 +655,7 @@ export default defineComponent({
     const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing) && !keepMissing(listing)
     const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size || (keepOnly.value && isBeast.value))
     const fitResults = computed(() => filtering.value ? groupedResults.value.filter(fits) : groupedResults.value)
-    // woke: the funnel under the verdict counts what these filters hid (WOKEPOET-902).
-    const narrowedCount = computed(() => groupedResults.value.length - fitResults.value.length)
+    // woke: what these filters hid here (WOKEPOET-902).
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
     const fitCount = computed(() => filtering.value ? fetchResults.value.filter(r => r != null && fits(r)).length : loadedCount.value)
     // The hint's own count: loaded listings with the keep mod, whatever else filters them.
@@ -714,12 +700,18 @@ export default defineComponent({
     // woke: listings found without a rare's mods say nothing about its price.
     const blankSearch = computed(() => isBlankRareSearch(props.item, props.filters, props.stats))
     const verdictInsight = computed(() => blankSearch.value ? buildInsight([], insightOptions.value) : insight.value)
+    // Under the listings: each warning once. The foot already says when they're all old.
+    const listWarnings = computed(() => blankSearch.value
+      ? ['No mods are ticked, so these listings can’t price this rare. Tick the mods that matter, then search.']
+      : verdictInsight.value.signals.filter(sg => sg.kind !== 'old').map(sg => sg.text))
 
     // A verdict from listings filtered here isn't the search's: it isn't logged under it.
     const logKey = useCheckLog(props, searchResult, verdictInsight, slowdown.isReady, computed(() => filtering.value))
 
     const showBrowser = inject<(url: string) => void>('builtin-browser')!
     const verdictSlot = inject<ShallowRef<HTMLElement | null>>('price-verdict-slot', shallowRef(null))
+    // poe.ninja's chart under the name line (CheckedItem): held with the verdict's place.
+    const chartSlot = inject<ShallowRef<HTMLElement | null>>('price-chart-slot', shallowRef(null))
 
     function makeTradeLink () {
       return (searchResult.value)
@@ -981,11 +973,14 @@ export default defineComponent({
     // A new search empties the verdict for a moment. Holding its height keeps the
     // filters under it from jumping up and back down.
     function holdVerdictHeight () {
-      const slot = verdictSlot.value
-      if (slot) slot.style.minHeight = `${slot.offsetHeight}px`
+      for (const slot of [verdictSlot.value, chartSlot.value]) {
+        if (slot) slot.style.minHeight = `${slot.offsetHeight}px`
+      }
     }
     function releaseVerdictHeight () {
-      if (verdictSlot.value) verdictSlot.value.style.minHeight = ''
+      for (const slot of [verdictSlot.value, chartSlot.value]) {
+        if (slot) slot.style.minHeight = ''
+      }
     }
     watch(listSettled, (settled) => { if (settled) releaseVerdictHeight() })
     // An error has nothing to keep on screen, and its Retry would use the old filters.
@@ -1007,7 +1002,7 @@ export default defineComponent({
       // Only undo our own hold: a new search holds the verdict's height itself.
       if (hold === heldForNarrow) return
       heldForNarrow = hold
-      for (const el of [scrollEl.value, verdictSlot.value]) {
+      for (const el of [scrollEl.value, verdictSlot.value, chartSlot.value]) {
         const h = el === scrollEl.value ? Math.max(el?.offsetHeight ?? 0, lastScrollHeight) : el?.offsetHeight
         if (el) el.style.minHeight = hold ? `${h}px` : ''
       }
@@ -1053,9 +1048,8 @@ export default defineComponent({
       list: searchResult,
       improved,
       blankSearch,
+      listWarnings,
       verdictInsight,
-      narrowedCount,
-      skipsTop: computed(() => skipsTopMods(props.item, props.stats)),
       ninjaFits: computed(() => ninjaFitsSearch(props.item, props.stats, props.filters.corrupted?.search, socketColoursOn(props.filters), props.filters.addedMods)),
       verdictSlot,
       insight,
@@ -1147,7 +1141,6 @@ export default defineComponent({
           : 'Only sellers with 2 or more copies at one price.'),
       tableLoading,
       listSettled,
-      slowdownReady: slowdown.isReady,
       // bulk: Search bulk was clicked. (Retry passes its click event, which isn't true.)
       execSearch: (bulk?: unknown) => {
         bulkNext = bulk === true
