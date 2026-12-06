@@ -378,3 +378,6 @@
 .w-pc-rune-full { background: var(--w-dim); }
 .w-pc-rune-empty { box-shadow: inset 0 0 0 1px var(--w-dim); }
 .w-pc-keep-hint > td { color: var(--w-warn); }
+
+/* The listings' warnings, under the table (WOKEPOET-933). */
+.w-pc-warnings { padding: 4px 0.5rem 0; font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); color: var(--w-dim); }

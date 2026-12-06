@@ -226,14 +226,14 @@
                 <span v-if="!allLoaded" class="w-pc-local-go">Search for these filters ↑</span>
               </td>
             </tr>
-            <!-- woke: what changes what these listings mean: bait, walls, one seller, no divine rate, a
-                 rare searched with no mods. They sat under the price row's flag before it went (WOKEPOET-933). -->
-            <tr v-if="improved && list && listSettled && listWarnings.length" class="w-pc-local-hint" data-listing-warnings>
-              <td colspan="100" class="px-2"><div v-for="w of listWarnings" :key="w"><span class="w-warn">⚑</span> {{ w }}</div></td>
-            </tr>
           </template>
         </tbody>
       </table>
+    </div>
+    <!-- woke: what changes what these listings mean: bait, walls, one seller, no divine rate, a rare
+         searched with no mods. They sat under the price row's flag before it went (WOKEPOET-933). -->
+    <div v-if="improved && list && listSettled && listWarnings.length" class="w-pc-warnings" data-listing-warnings>
+      <div v-for="w of listWarnings" :key="w"><span class="w-warn">⚑</span> {{ w }}</div>
     </div>
     <div v-if="improved || bulk || currency !== 'all'" class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
       title="Prices come from the cheapest listings the trade site returned"><template v-if="list && narrow"><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template>{{ fitCount }} of {{ loadedCount }} loaded listings fit · the search found {{ list.total }}{{ list.inexact ? '+' : '' }}</template><template v-else-if="list"><span v-if="allStale" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }} · </span><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template><template v-if="bulk">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }} in </template>{{ shownCount }} of {{ list.total }}{{ list.inexact ? '+' : '' }} listings<template v-if="valdoHiddenCount"> · {{ valdoHiddenCount }} hidden by your Valdo Has / Not</template><template v-if="keepHiddenCount"> · {{ keepHiddenCount }} without the keep mod hidden</template></template><template v-else>&nbsp;</template></div>
