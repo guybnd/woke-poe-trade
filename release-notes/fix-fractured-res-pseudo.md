@@ -1,1 +1,0 @@
-- Fixed: on a fractured item, price check's total resistance (and every other total) now counts the fractured mod, like the trade site does. A fractured +47% fire res with 41% from the rest now reads 88% total, not 41%. The search already counted it; only the shown number was off.
