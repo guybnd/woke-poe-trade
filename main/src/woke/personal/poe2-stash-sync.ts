@@ -336,9 +336,8 @@ export class Poe2StashSync {
   // starts before then, and one under way stops at its next call.
   private pauseEnd = 0
   pause (until: number) {
+    // call() checks pausedUntil itself, so the off switch's cancel is left alone.
     this.pauseEnd = until
-    if (until > this.deps.now()) this.cancelled = true
-    else this.cancelled = false
   }
   get pausedUntil (): number | null { return this.pauseEnd > this.deps.now() ? this.pauseEnd : null }
 

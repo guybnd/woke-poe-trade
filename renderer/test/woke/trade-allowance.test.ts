@@ -79,6 +79,11 @@ describe('the card, PoE 1', () => {
     expect(lockWhy(a)).toEqual({ line: '16 searches in 1 min (limit 15): 15 price checks, 1 other.', sync: 0 })
     expect(cardFor(a, 'search', {}, NOW, false)!.blockedFor).toBe(58_000)
   })
+  it('counts reads by the tool that read them, not as price checks', () => {
+    const a = poe1Allowance()
+    a.fetch!.blockedUntil = NOW + 30_000
+    expect(lockWhy(a)).toEqual({ line: '64 reads in 5 min (limit 100): 46 by price check, 8 other.', sync: 0 })
+  })
 })
 
 describe('words', () => {

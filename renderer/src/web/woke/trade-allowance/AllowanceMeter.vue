@@ -3,13 +3,13 @@
     :data-allowance="variant" v-bind="$attrs" @mouseleave="hideSoon">
     <template v-if="variant === 'meter'">
       <div v-for="k in KINDS" :key="k" :class="$style.mrow" tabindex="0" :data-allowance-kind="k"
-        @mouseenter="show(k, $event)" @focus="onFocus(k, $event)" @blur="hideSoon">
+        @mouseenter="show(k, $event)" @focus="onFocus(k, $event)" @blur="onBlur">
         <span :class="$style.mlabel">{{ KIND_LABEL[k] }}</span>
         <span :class="$style.track"><i :class="levelClass(k)" :style="{ width: widthOf(k) }" /></span>
         <span class="w-num" :class="[$style.mnum, textClass(k)]">{{ lineOf(k) }}</span>
       </div>
     </template>
-    <div v-else :class="$style.brow" tabindex="0" :data-allowance-kind="worst" @mouseenter="show(worst!, $event)" @focus="onFocus(worst!, $event)" @blur="hideSoon">
+    <div v-else :class="$style.brow" tabindex="0" :data-allowance-kind="worst" @mouseenter="show(worst!, $event)" @focus="onFocus(worst!, $event)" @blur="onBlur">
       <span :class="$style.blabel">Trade allowance</span>
       <span :class="$style.track"><i :class="levelClass(worst!)" :style="{ width: widthOf(worst!) }" /></span>
       <span class="w-num" :class="[$style.bnum, textClass(worst!)]">{{ barText }}</span>
@@ -87,6 +87,12 @@ async function show (k: AllowanceKind, e: Event) {
 }
 function onFocus (k: AllowanceKind, e: FocusEvent) {
   if ((e.target as HTMLElement).matches(':focus-visible')) show(k, e).catch(() => {})
+}
+// Focus moving into the card (its buttons), or the mouse on it, keeps it.
+function onBlur (e: FocusEvent) {
+  const to = e.relatedTarget as Node | null
+  if ((to && cardEl.value?.contains(to)) || cardEl.value?.matches(':hover')) return
+  hideSoon()
 }
 function cancelHide () { clearTimeout(hideTimer); hideTimer = undefined }
 // A moment's grace, so the mouse can reach the card's buttons.

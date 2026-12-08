@@ -599,6 +599,19 @@ describe('pause', () => {
     expect(s.sync.pausedUntil).toBeNull()
     expect(await s.sync.begin(LEAGUE, ACCOUNT, 'manual')).not.toBeNull()
   })
+
+  it('Resume leaves the off switch as it was', async () => {
+    const s = setup(makeSite(250))
+    const run = await s.sync.begin(LEAGUE, ACCOUNT, 'manual')
+    // Turned off, then paused and resumed: the sync still stops as turned off.
+    s.sync.cancel()
+    s.sync.pause(s.now() + 60 * 60_000)
+    s.sync.pause(0)
+    const r = await run!.done
+    expect(r.error).toBeTruthy()
+    expect(r.error?.message).not.toMatch(/paused/)
+    expect(r.items.length).toBeLessThan(250)
+  })
 })
 
 // The overlay's X-Woke-Trade header (renderer trade-allowance/type-label.ts).

@@ -144,7 +144,10 @@ export function lockWhy (a: WokeTradeAllowance | null): { line: string, sync: nu
     const n = count(u?.byTool?.[tool], kind)
     if (!n) continue
     if (tool === 'stash-sync') sync = n
-    parts.push(tool === 'price-check' ? `${n} price ${n === 1 ? 'check' : 'checks'}` : tool === 'stash-sync' ? `${n} stash sync` : `${n} other`)
+    // Searches by price check ("12 price checks"); reads by what read them.
+    parts.push(tool === 'price-check'
+      ? (kind === 'search' ? `${n} price ${n === 1 ? 'check' : 'checks'}` : `${n} by price check`)
+      : tool === 'stash-sync' ? `${n} stash sync` : `${n} other`)
   }
   const head = `${w.hits} ${unit(kind, w.hits)} in ${periodLabel(w.period)} (limit ${w.max})`
   return { line: parts.length ? `${head}: ${parts.join(', ')}.` : `${head}.`, sync }

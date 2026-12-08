@@ -5,6 +5,8 @@ import { onMounted, onUnmounted, shallowRef } from 'vue'
 import type { WokeTradeAllowance } from '@ipc/woke-ops'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
+import { isPoe2Data } from '@/assets/data'
+import { askPoe2StashOn } from '../net-worth/poe2-stash-store'
 
 export const allowance = shallowRef<WokeTradeAllowance | null>(null)
 export const now = shallowRef(Date.now())
@@ -33,6 +35,9 @@ export function useAllowance () {
     if (users++ === 0) {
       loadAllowance().catch(() => {})
       readSyncPause().catch(() => {})
+      // Whether the PoE 2 stash sync is on (no Exclude or Pause without it),
+      // even before Net worth or Settings asked.
+      if (isPoe2Data()) askPoe2StashOn().catch(() => {})
       timer = setInterval(() => { loadAllowance().catch(() => {}) }, 5000)
     }
   })

@@ -23,7 +23,7 @@
         <span v-else class="w-trunc" :class="[$style.nm, colourOf(t)]" data-no-item-tip="an item type, not an item">{{ t.label }}</span>
         <span :class="$style.bar"><i :class="t.tool === 'stash-sync' ? $style.sync : $style.pc" :style="{ width: pct(t.n, typeMax) }" /></span>
         <span class="w-num" :class="$style.n">{{ t.n }}</span>
-        <button v-if="t.canExclude && syncOn" type="button" class="w-btn" :class="$style.ex" :title="`Stop the stash sync reading ${t.label.toLowerCase()}. Undo under Settings or with Include.`" data-allowance-exclude @click="exclude(t.key).catch(() => {})">Exclude</button>
+        <button v-if="t.canExclude && syncOn" type="button" class="w-btn" :class="$style.ex" :title="`Leave ${t.label.toLowerCase()} out of the stash sync from its next read. Undo in Settings.`" data-allowance-exclude @click="exclude(t.key).catch(() => {})">Exclude</button>
         <span v-else class="w-dim" :class="$style.why">{{ t.tool === 'price-check' ? 'price check' : t.excluded ? 'left out' : '' }}</span>
       </div>
     </template>
