@@ -18,6 +18,8 @@ export interface AppPrefs {
   experimental: boolean
   // The player turned the stash reader on (personal/index.ts). Off by default.
   stashReader: boolean
+  // PoE 2 stash sync (personal/poe2-stash-sync.ts), inside the stash reader. Off by default.
+  poe2StashSync: boolean
   // The Claude link (claude-link/index.ts) listens on 127.0.0.1. Off by default.
   claudeLink: boolean
   // Draw the overlay with the graphics card (needs a restart). On by default
@@ -46,7 +48,7 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 

@@ -1,0 +1,1 @@
+- PoE 2 Net worth can value your stash (experimental, off by default): turn on "PoE 2 stash sync" under Settings › All modules › Economy. It reads your public tabs from the trade site, between maps at most once an hour or with Sync now (15 minutes apart), using at most a third of the trade site allowance and waiting while price checks run. Private tabs aren't counted.

@@ -170,16 +170,19 @@ export function parseSale (e: unknown): Sale | null {
   const currency = str(price?.currency)
   const id = str(r.item_id) || str(item?.id)
   if (!item || !id || !Number.isFinite(at) || amount == null || !(amount > 0) || !currency) return null
-  const sale: Sale = {
-    id,
-    at,
+  return { id, at, ...itemFields(item), price: { amount, currency } }
+}
+
+// What a sale (or a PoE 2 stash listing, poe2-stash-sync.ts) keeps of its item.
+export type ItemFields = Omit<Sale, 'id' | 'at' | 'price'>
+export function itemFields (item: Raw): ItemFields {
+  const sale: ItemFields = {
     name: tagless(str(item.name)),
     typeLine: tagless(str(item.typeLine)),
     baseType: tagless(str(item.baseType) || str(item.typeLine)),
     frameType: num(item.frameType) ?? 0,
     icon: str(item.icon),
-    stack: Math.max(1, num(item.stackSize) ?? 1),
-    price: { amount, currency }
+    stack: Math.max(1, num(item.stackSize) ?? 1)
   }
   const ilvl = num(item.ilvl)
   if (ilvl) sale.ilvl = ilvl

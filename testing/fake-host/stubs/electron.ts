@@ -116,6 +116,8 @@ export const net = {
     let aborted = false
     const req = Object.assign(new EventEmitter(), {
       abort () { aborted = true },
+      // A POST's body (the PoE 2 trade search): the reply doesn't read it.
+      write () {},
       end () {
         setImmediate(() => {
           if (aborted) return

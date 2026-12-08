@@ -293,6 +293,9 @@ export interface WokeOps {
   'worn-items': Op<{ character?: string }, Json>
   'character-sync': Op<{ character?: string, auto?: boolean, read?: 'now' }, Json>
   'trade-history': Op<{ league?: string, read?: 'manual' | 'auto' | 'none' }, Json>
+  // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
+  'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
+  'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
 
   // Claude link (Settings › Experimental) and its Suggestions card
   'claude-link-state': Op<NoArgs, ClaudeLinkState>

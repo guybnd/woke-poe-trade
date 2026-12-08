@@ -20,6 +20,7 @@
       </div>
       <template v-if="showStatus && isElectron && group.id === 'economy'">
         <stash-reader-row />
+        <poe2-stash-sync-row v-if="personalOn && activeGame === 'poe2'" />
         <experimental-rows v-if="experimentalUnlocked" />
       </template>
     </template>
@@ -33,10 +34,13 @@ import {
 } from '../modules'
 import type { ModuleDef, ModuleGroup, ModuleNeed, WokeModulesConfig } from '../modules'
 import { Host } from '@/web/background/IPC'
-import { experimentalUnlocked } from '../personal'
+import { experimentalUnlocked, personalOn } from '../personal'
+import { activeGame } from '../game'
 
 // Settings only: kept out of the overlay's startup code.
 const StashReaderRow = defineAsyncComponent(() => import('./StashReaderRow.vue'))
+// PoE 2 only, once the stash reader is on (its ops live with the reader).
+const Poe2StashSyncRow = defineAsyncComponent(() => import('./Poe2StashSyncRow.vue'))
 // Only once unlocked: no cost for everyone else.
 const ExperimentalRows = defineAsyncComponent(() => import('./ExperimentalRows.vue'))
 const isElectron = Host.isElectron

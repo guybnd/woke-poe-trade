@@ -19,6 +19,9 @@ import { WornReader } from './worn-items'
 import { TradeHistory } from './trade-history'
 import type { SalesReadMode } from './trade-history'
 import { CharacterSync, fileStore } from './character-sync'
+import { Poe2StashSync, entersHubArea } from './poe2-stash-sync'
+import { tradeTraffic } from '../trade-traffic'
+import { activeGame } from '../game'
 import type { WokeHandler } from '../../../../ipc/woke-ops'
 
 export const PERSONAL_FLAG = 'personal.flag'
@@ -35,6 +38,8 @@ export function personalFlagOn (dir = app.getPath('userData')): boolean {
 export interface PersonalPrefs {
   experimental: boolean
   stashReader: boolean
+  // PoE 2 stash sync (poe2-stash-sync.ts); left out: off.
+  poe2StashSync?: boolean
 }
 
 export interface PersonalContext {
@@ -67,7 +72,7 @@ export const READER_OPS = [
   'stash-auth-status', 'stash-sign-in', 'stash-sign-out', 'stash-reader-config',
   'stash-reader-status', 'stash-reader-read', 'stash-cache',
   'stash-tab-list', 'stash-tab-choice', 'stash-tab-set-save', 'stash-tab-set-delete',
-  'worn-items', 'character-sync', 'trade-history'
+  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-sync-set'
 ] as const
 export type ReaderOp = typeof READER_OPS[number]
 
@@ -103,6 +108,35 @@ export const sessionFetch: Fetcher = (url) => new Promise<HttpReply>((resolve, r
     res.on('error', (e: Error) => { clearTimeout(timer); reject(e) })
   })
   req.on('error', (e) => { clearTimeout(timer); reject(e) })
+  req.end()
+})
+
+// POST a JSON body with the same session (the PoE 2 trade search).
+export const sessionPost = (url: string, body: string) => new Promise<HttpReply>((resolve, reject) => {
+  const req = net.request({
+    url,
+    method: 'POST',
+    useSessionCookies: true,
+    redirect: 'manual',
+    headers: { 'user-agent': app.userAgentFallback, accept: 'application/json', 'content-type': 'application/json' }
+  })
+  const timer = setTimeout(() => { req.abort(); reject(new Error('pathofexile.com did not answer.')) }, TIMEOUT_MS)
+  req.on('redirect', (status, _method, _url, headers) => {
+    clearTimeout(timer)
+    req.abort()
+    resolve({ status, headers: headers as HttpReply['headers'], body: '' })
+  })
+  req.on('response', (res) => {
+    const chunks: Buffer[] = []
+    res.on('data', (c: Buffer) => chunks.push(c))
+    res.on('end', () => {
+      clearTimeout(timer)
+      resolve({ status: res.statusCode, headers: res.headers as HttpReply['headers'], body: Buffer.concat(chunks).toString('utf8') })
+    })
+    res.on('error', (e: Error) => { clearTimeout(timer); reject(e) })
+  })
+  req.on('error', (e) => { clearTimeout(timer); reject(e) })
+  req.write(body)
   req.end()
 })
 
@@ -182,7 +216,7 @@ function openSignIn (onAccount: (account: string) => void): Promise<string | nul
 }
 
 // Registers the reader's handlers and the game log hook. Returns the undo.
-function startReader (ctx: PersonalContext): () => void {
+function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, set: (patch: Partial<PersonalPrefs>) => void }): () => void {
   let live = true
   const reader = new StashReader({
     fetch: sessionFetch,
@@ -249,6 +283,28 @@ function startReader (ctx: PersonalContext): () => void {
     }
     return { signedIn: !!reader.account, account: reader.account }
   }
+
+  // PoE 2 stash sync (experimental, its own switch): public tabs read through
+  // the PoE 2 trade site (poe2-stash-sync.ts). Gives way to price checks.
+  const poe2Stash = new Poe2StashSync({
+    get: sessionFetch,
+    post: sessionPost,
+    now: () => Date.now(),
+    sleep: async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) },
+    busyFor: () => tradeTraffic.busyFor(),
+    onStatus: (r) => { if (live) ctx.broadcast('poe2-stash', r) },
+    log: (line) => ctx.logger.write(line),
+    signedOut: () => {
+      if (!live || !reader.account) return
+      reader.signedOut()
+      saveAccount(null).catch(() => {})
+    }
+  })
+  const unlistenTrade = tradeTraffic.listen((kind, status, headers) => { poe2Stash.onTrade(kind, status, headers) })
+  const poe2StashOn = () => prefs.get().poe2StashSync === true
+  // The league the overlay last asked the PoE 2 stash for.
+  let poe2StashLeague: string | null = null
+  const poe2Account = () => reader.account ?? reader.fallbackAccount
 
   // The league the overlay last asked sales for. PoE 2 has no Net worth to
   // set the reader's league, so its hideout reads follow the sales view's.
@@ -330,6 +386,25 @@ function startReader (ctx: PersonalContext): () => void {
       const mode: SalesReadMode = args?.read === 'manual' || args?.read === 'auto' ? args.read : 'none'
       return await sales.read(league, mode)
     },
+    // The PoE 2 stash: the file, or a sync (Sync now). Off: nothing.
+    'poe2-stash': async (args) => {
+      if (!poe2StashOn()) return { off: true }
+      const league = typeof args?.league === 'string' && args.league ? args.league : poe2StashLeague
+      if (!league) return null
+      poe2StashLeague = league
+      const read = args?.read === 'manual' ? 'manual' : 'none'
+      // A sync takes minutes: answered now, its progress and end come as events.
+      if (read === 'manual' && !poe2Stash.busy) {
+        poe2Stash.read(league, poe2Account(), 'manual').catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
+      }
+      return await poe2Stash.read(league, poe2Account(), 'none')
+    },
+    'poe2-stash-sync-set': async (args) => {
+      const on = args?.on === true
+      prefs.set({ poe2StashSync: on })
+      if (!on) poe2Stash.cancel()
+      return { on }
+    },
     // The synced character. read: 'now' reads (at most every 30 s); auto turns
     // the read on entering an area on or off; character names the one in play.
     'character-sync': async (args) => {
@@ -344,6 +419,10 @@ function startReader (ctx: PersonalContext): () => void {
   // Quiet read on entering the hideout, from the log watcher that already runs.
   const onLines = (lines: string[]) => {
     if (entersArea(lines)) character.read('area').catch(() => {})
+    // PoE 2 stash sync between maps, at most every hour (poe2-stash-sync.ts).
+    if (poe2StashOn() && activeGame() === 'poe2' && poe2StashLeague && entersHubArea(lines)) {
+      poe2Stash.read(poe2StashLeague, poe2Account(), 'auto').catch(() => {})
+    }
     if (!entersHideout(lines)) return
     // New sales tell the overlay; a skipped read (too soon) says nothing.
     const league = reader.league ?? salesLeague
@@ -367,6 +446,8 @@ function startReader (ctx: PersonalContext): () => void {
     reader.stop()
     character.stop()
     sales.stop()
+    poe2Stash.stop()
+    unlistenTrade()
   }
 }
 
@@ -381,7 +462,7 @@ export function initPersonal (ctx: PersonalContext): PersonalControl {
 
   const turnOn = () => {
     if (stop) return
-    stop = startReader(ctx)
+    stop = startReader(ctx, prefs)
     ctx.logger.write(`info [personal] stash reader on${forced ? ' (personal.flag)' : ''}.`)
   }
   // Off: no handlers, no hook, and the pathofexile.com login is removed.
