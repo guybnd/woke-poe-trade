@@ -6,7 +6,20 @@
 
 export type TradeKind = 'search' | 'fetch' | 'other'
 type Headers = Record<string, string | string[] | undefined>
-type Listener = (kind: TradeKind, status: number, headers: Headers) => void
+// Who in the overlay made a call, as its X-Woke-Trade header said
+// ("price-check;<item type>" or "other"); the proxy takes the header off.
+export interface TradeTag { tool: 'price-check' | 'other', type: string | null }
+type Listener = (kind: TradeKind, status: number, headers: Headers, tag: TradeTag) => void
+
+export const TRADE_TAG_HEADER = 'x-woke-trade'
+export function parseTradeTag (raw: string | string[] | undefined): TradeTag {
+  const v = Array.isArray(raw) ? raw[0] : raw
+  if (!v) return { tool: 'other', type: null }
+  const [tool, type] = v.split(';')
+  let label: string | null = null
+  try { label = type ? decodeURIComponent(type).slice(0, 60) : null } catch {}
+  return { tool: tool === 'price-check' ? 'price-check' : 'other', type: label }
+}
 
 // /api/trade/search/<league>, /api/trade2/search/poe2/<league>, .../fetch/<ids>, .../exchange/...
 const TRADE_PATH = /^\/api\/trade2?\/(search|fetch|exchange)\//
@@ -42,11 +55,11 @@ export class TradeTraffic {
     else this.starts = this.starts.filter(s => s.token !== token)
   }
 
-  ended (kind: TradeKind, status: number, headers: Headers, token?: number) {
+  ended (kind: TradeKind, status: number, headers: Headers, token?: number, tag: TradeTag = { tool: 'other', type: null }) {
     this.drop(token)
     this.lastEnd = this.now()
     for (const fn of this.listeners) {
-      try { fn(kind, status, headers) } catch {}
+      try { fn(kind, status, headers, tag) } catch {}
     }
   }
 

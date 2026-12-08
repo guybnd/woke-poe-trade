@@ -134,7 +134,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
 
   // The trade allowance from the site's own replies (trade-allowance.ts):
   // price checks through the proxy and the PoE 2 stash sync, both games.
-  tradeTraffic.listen((kind, status, headers) => { tradeAllowance.record(kind, status, headers) })
+  tradeTraffic.listen((kind, status, headers, tag) => { tradeAllowance.record(kind, status, headers, { source: 'overlay', tool: tag.tool, category: tag.type }) })
   tradeAllowance.listen((data) => {
     server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'trade-allowance', data } })
   })

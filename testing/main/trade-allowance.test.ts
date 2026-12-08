@@ -117,3 +117,31 @@ describe('trade allowance', () => {
     expect(a.snapshot().usage.every(w => w.bySource.overlay.searches === 0 && w.bySource['stash-sync'].fetches === 0)).toBe(true)
   })
 })
+
+// Who used the allowance (WOKEPOET-942): by tool and by item type, inside each
+// window length. Price checks name their item type through the proxy's tag.
+describe('trade allowance by tool and item type', () => {
+  it('counts price checks, the stash sync and other tools apart, per window', () => {
+    const { a, advance } = setup()
+    a.record('search', 200, SEARCH, { source: 'overlay', tool: 'price-check', category: 'Rare belts' })
+    for (let i = 0; i < 4; i++) a.record('fetch', 200, FETCH, { source: 'overlay', tool: 'price-check', category: 'Rare belts' })
+    a.record('search', 200, SEARCH, { source: 'stash-sync', category: 'all' })
+    for (let i = 0; i < 3; i++) a.record('fetch', 200, FETCH, { source: 'stash-sync', category: 'gem' })
+    a.record('fetch', 200, FETCH, { source: 'stash-sync', category: 'currency' })
+    a.record('fetch', 200, FETCH, { source: 'overlay', tool: 'other' })
+    const five = a.snapshot().usage.find(u => u.period === 300)!
+    expect(five.byTool['price-check']).toEqual({ searches: 1, fetches: 4 })
+    expect(five.byTool['stash-sync']).toEqual({ searches: 1, fetches: 4 })
+    expect(five.byTool.other).toEqual({ searches: 0, fetches: 1 })
+    // Most first; the sync's search over everything and untagged calls aren't types.
+    expect(five.byType.map(t => `${t.tool}:${t.key}:${t.fetches}`)).toEqual(['price-check:Rare belts:4', 'stash-sync:gem:3', 'stash-sync:currency:1'])
+    // byCategory stays the sync's own, as PR 1447 left it.
+    expect(five.byCategory.gem).toEqual({ searches: 0, fetches: 3 })
+    // Ten seconds on, the 4 s windows hold none of it; 5 minutes still does.
+    advance(10_000)
+    a.record('fetch', 200, FETCH, { source: 'overlay', tool: 'price-check', category: '=Mageblood' })
+    const usage = a.snapshot().usage
+    expect(usage.find(u => u.period === 4)!.byType).toEqual([{ tool: 'price-check', key: '=Mageblood', searches: 0, fetches: 1 }])
+    expect(usage.find(u => u.period === 300)!.byTool['price-check'].fetches).toBe(5)
+  })
+})

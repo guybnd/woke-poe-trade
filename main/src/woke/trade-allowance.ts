@@ -14,7 +14,10 @@ import type { TradeKind } from './trade-traffic'
 import type { WokeTradeAllowance, WokeTradeAllowanceKind, WokeTradeAllowanceWindow, WokeTradeCalls, WokeTradeUsage } from '../../../ipc/woke-ops'
 
 export type TradeSource = 'overlay' | 'stash-sync'
-export interface CallInfo { source: TradeSource, category?: string | null }
+// tool: which overlay tool (the stash sync is its own); category: the stash
+// sync's trade category, or the price check's item type ("Rare belts").
+export interface CallInfo { source: TradeSource, tool?: 'price-check' | 'other', category?: string | null }
+type Tool = 'price-check' | 'other' | 'stash-sync'
 // The longest window the site has (3 hours) and some slack; calls older drop.
 const KEEP_MS = 3 * 60 * 60 * 1000 + 60_000
 const MAX_CALLS = 20_000
@@ -41,7 +44,7 @@ function header (headers: Headers, name: string): string | undefined {
 
 export class TradeAllowance {
   private kinds: Partial<Record<Kind, Stored>> = {}
-  private calls: Array<{ at: number, kind: Kind, source: TradeSource, category: string | null }> = []
+  private calls: Array<{ at: number, kind: Kind, source: TradeSource, tool: Tool, category: string | null }> = []
   private listeners = new Set<Listener>()
 
   constructor (private now: () => number = Date.now) {}
@@ -51,7 +54,7 @@ export class TradeAllowance {
     if (kind !== 'search' && kind !== 'fetch') return
     const rules = parseRateHeaders(headers).filter(r => r.windows.length)
     const now = this.now()
-    this.calls.push({ at: now, kind, source: info.source, category: info.category ?? null })
+    this.calls.push({ at: now, kind, source: info.source, tool: info.source === 'stash-sync' ? 'stash-sync' : info.tool ?? 'other', category: info.category ?? null })
     if (this.calls.length > MAX_CALLS || (this.calls[0] && now - this.calls[0].at > KEEP_MS)) this.calls = this.calls.filter(c => now - c.at <= KEEP_MS).slice(-MAX_CALLS)
     const old = this.kinds[kind]
     let blockedUntil = old && old.blockedUntil > now ? old.blockedUntil : 0
@@ -94,12 +97,27 @@ export class TradeAllowance {
     const periods = [...new Set(kinds.flatMap(k => k?.windows.map(w => w.period) ?? []))].sort((a, b) => a - b)
     const add = (to: WokeTradeCalls, kind: Kind) => { if (kind === 'search') to.searches++; else to.fetches++ }
     return periods.map(period => {
-      const u: WokeTradeUsage = { period, bySource: { overlay: { searches: 0, fetches: 0 }, 'stash-sync': { searches: 0, fetches: 0 } }, byCategory: {} }
+      const u: WokeTradeUsage = {
+        period,
+        bySource: { overlay: { searches: 0, fetches: 0 }, 'stash-sync': { searches: 0, fetches: 0 } },
+        byCategory: {},
+        byTool: { 'price-check': { searches: 0, fetches: 0 }, 'stash-sync': { searches: 0, fetches: 0 }, other: { searches: 0, fetches: 0 } },
+        byType: []
+      }
+      const types = new Map<string, WokeTradeUsage['byType'][number]>()
       for (const c of this.calls) {
         if (now - c.at >= period * 1000) continue
         add(u.bySource[c.source], c.kind)
+        add(u.byTool[c.tool], c.kind)
         if (c.source === 'stash-sync') add(u.byCategory[c.category ?? 'all'] ??= { searches: 0, fetches: 0 }, c.kind)
+        // Item types: the sync's categories and the price check's items.
+        if (c.tool === 'other' || !c.category || (c.tool === 'stash-sync' && c.category === 'all')) continue
+        const id = `${c.tool}:${c.category}`
+        let t = types.get(id)
+        if (!t) { t = { tool: c.tool, key: c.category, searches: 0, fetches: 0 }; types.set(id, t) }
+        add(t, c.kind)
       }
+      u.byType = [...types.values()].sort((a, b) => (b.searches + b.fetches) - (a.searches + a.fetches))
       return u
     })
   }
@@ -113,6 +131,12 @@ export class TradeAllowance {
     }))
     const fullest = windows.reduce<WokeTradeAllowanceWindow | null>((a, w) => !a || w.share > a.share || (w.share === a.share && w.period > a.period) ? w : a, null)
     return { policy: s.policy, readAt: s.at, windows, fullest, blockedUntil: s.blockedUntil > now ? s.blockedUntil : null }
+  }
+
+  // Forgets every reply and call (the fake-game specs share one app).
+  clear (): void {
+    this.kinds = {}
+    this.calls = []
   }
 
   listen (fn: Listener): () => void {

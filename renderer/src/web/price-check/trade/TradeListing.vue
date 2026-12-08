@@ -241,6 +241,7 @@
   <ui-error-box v-else>
     <template #name>{{ t(':error') }}</template>
     <p v-if="rateLimited">The trade site is limiting requests. Searching again too soon makes the wait longer.</p>
+    <AllowanceWhy v-if="rateLimited" />
     <p v-else-if="error.includes('JSON')">{{ t('app.leagues_failed_help') }}</p>
     <p v-else>Error: {{ error }}</p>
     <template #actions>
@@ -252,7 +253,7 @@
 
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
-import { defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
+import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
@@ -276,6 +277,7 @@ import { socketSummary, socketDots, ownSocketDots, runeSlots } from '@/web/woke/
 import { beastKeepChance } from '@/web/woke/shared/beast-keep'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
+import { priceCheckTag, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
 import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
 import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
@@ -331,7 +333,7 @@ const WIDTH_TRAVEL_LABEL = 44
 const WIDTH_TRAVEL_LABEL_BY_COUNT = 12
 
 // sameStats: a seller's listings only count as one when their stat columns match.
-function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean) {
+function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean, tagOf: () => TradeCallTag) {
   let searchId = 0
   let collapseMerchant = false
   const error = shallowRef<string | null>(null)
@@ -386,7 +388,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
     const ids = _searchResult.result.slice(fetched, fetched + 10)
     fetched += 10
-    return requestResults(_searchResult.id, ids, { accountName: AppConfig().accountName })
+    return requestResults(_searchResult.id, ids, { accountName: AppConfig().accountName, tag: tagOf() })
       .then(
         results => { if (_searchId === searchId) into.push(...results) },
         // A failed page can be asked for again.
@@ -414,7 +416,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       fetched = 0
 
       const request = createTradeRequest(filters, stats)
-      const _searchResult = await requestTradeResultList(request, filters.trade.league)
+      const _searchResult = await requestTradeResultList(request, filters.trade.league, false, false, tagOf())
       if (_searchId !== searchId) {
         return
       }
@@ -427,11 +429,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       // first two req are parallel, then sequential on demand
       {
         const r1 = (_searchResult.result.length > 0)
-          ? requestResults(_searchResult.id, _searchResult.result.slice(0, 10), { accountName: AppConfig().accountName })
+          ? requestResults(_searchResult.id, _searchResult.result.slice(0, 10), { accountName: AppConfig().accountName, tag: tagOf() })
               .then(results => { _fetchResults.push(...results) })
           : Promise.resolve()
         const r2 = (_searchResult.result.length > 10)
-          ? requestResults(_searchResult.id, _searchResult.result.slice(10, 20), { accountName: AppConfig().accountName })
+          ? requestResults(_searchResult.id, _searchResult.result.slice(10, 20), { accountName: AppConfig().accountName, tag: tagOf() })
               .then(results => r1
                 .then(() => { _fetchResults.push(...results) }))
           : Promise.resolve()
@@ -530,7 +532,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         const price = (request.query.filters.trade_filters ??= { filters: {} }).filters
         // The price currency the search asked for stays: only the floor is new.
         price.price = { ...price.price, min } as typeof price.price
-        const found = await requestTradeResultList(request, filters.trade.league)
+        const found = await requestTradeResultList(request, filters.trade.league, false, false, tagOf())
         if (_searchId !== searchId) return null
         const shown = new Set(into.map(r => r.id))
         const src: SearchResult = { ...found, result: found.result.filter(id => !shown.has(id)) }
@@ -563,7 +565,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 }
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict },
+  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
   emits: ['reset', 'glow'],
   props: {
     filters: {
@@ -609,7 +611,8 @@ export default defineComponent({
     const { error, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
-      allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)))
+      allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
+    () => priceCheckTag(props.item))
     const { retryIn, rateLimited } = useRetryCountdown(error)
     const refreshNote = shallowRef('')
     // A tooltip must not outlive the listings it came from.

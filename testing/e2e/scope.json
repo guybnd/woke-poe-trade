@@ -888,6 +888,16 @@
    "renderer/src/web/woke/market/",
    "renderer/src/web/woke/mechanics/"
   ],
+  "trade-allowance.spec.ts": [
+   "main/src/woke/trade-allowance.ts",
+   "main/src/woke/trade-traffic.ts",
+   "main/src/woke/personal/",
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/net-worth/",
+   "renderer/src/web/woke/trade-allowance/",
+   "testing/e2e/poe2-world.ts"
+  ],
   "trade-searches.spec.ts": [
    "main/src/woke/trade-log.ts",
    "renderer/src/parser/",

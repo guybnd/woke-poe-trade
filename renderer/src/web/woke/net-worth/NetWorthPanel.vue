@@ -284,6 +284,7 @@
       </WTipLine>
       <WTableKeys v-if="tableLines.length" data-goto-spot="table-keys" :time="detailsOpen && anyDetails && shown.chart && !fold.chart" />
 
+      <AllowanceMeter variant="meter" data-goto-spot="trade-allowance" />
       <div class="w-dim text-xs" :class="$style.foot">
         <span>
           {{ status?.listed ? `${status.chosen} of ${status.listed}` : sum?.tabs }} tabs
@@ -377,6 +378,7 @@ import { countLabel } from './runs'
 import { saleTip } from './sale-tip'
 import { inRange, marketText, saleBaseName, saleChaos, saleColour, saleFact, saleName, salesInWindow, totals, withoutSold } from './sales'
 import type { Sale } from './sales'
+import AllowanceMeter from '../trade-allowance/AllowanceMeter.vue'
 import { loadSales, marketOf, ninjaPriced, rates as saleRates, sales, salesFailed, salesReading, salesReply } from './sales-store'
 
 const TabPicker = defineAsyncComponent(() => import('./TabPicker.vue'))

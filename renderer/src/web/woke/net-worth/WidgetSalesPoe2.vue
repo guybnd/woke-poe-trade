@@ -33,6 +33,7 @@
             <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or exalts" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </SalesView>
+        <AllowanceMeter v-if="league" variant="meter" :league="league" data-goto-spot="trade-allowance" />
         <div class="w-dim text-xs" :class="$style.foot">
           <template v-if="view === 'stash'">
             <span data-poe2-stash-read>{{ stashReadLine }}</span>
@@ -88,6 +89,7 @@ import { useSaleLines } from './sale-lines'
 import { useGoto } from '../tab-bar/goto'
 import { loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 import Poe2StashView from './Poe2StashView.vue'
+import AllowanceMeter from '../trade-allowance/AllowanceMeter.vue'
 import { syncNowLabel } from './poe2-stash'
 import type { NetWorthWidget } from './widget'
 
@@ -172,7 +174,7 @@ useGoto(props.config, 'woke-net-worth', {
   sales: () => { props.config.poe2View = 'sales' },
   listed: () => {},
   runs: () => {},
-  spots: { 'per-hour': () => {}, 'inflation': () => {}, 'faustus-box': () => {}, 'worth-selling': () => {}, 'still-cheapest': () => {}, 'stale': () => {}, 'past-runs': () => {}, 'table-keys': () => {} }
+  spots: { 'per-hour': () => {}, 'inflation': () => {}, 'faustus-box': () => {}, 'worth-selling': () => {}, 'still-cheapest': () => {}, 'stale': () => {}, 'past-runs': () => {}, 'table-keys': () => {}, 'trade-allowance': () => {} }
 })
 
 const salesError = computed(() => {

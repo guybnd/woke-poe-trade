@@ -75,6 +75,8 @@
             <span class="bg-gray-400 text-gray-900 rounded px-1">{{ overlayKey }}</span>
           </i18n-t>
         </div>
+        <!-- woke: the trade allowance, only once past half (placement B). -->
+        <allowance-meter v-if="item?.isOk()" variant="bar" />
       </div>
       <template v-if="!isBrowserShown">
         <span :class="$style.edgeX" @mousedown.stop="startResize($event, true, false)" />
@@ -195,6 +197,8 @@ export default defineComponent({
     BackgroundInfo,
     RelatedItems,
     RateLimiterState,
+    // Loaded on the first price check, not at startup (startup JS budget).
+    AllowanceMeter: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
     CheckPositionCircle,
     ItemQuickPrice,
     UiErrorBox,
