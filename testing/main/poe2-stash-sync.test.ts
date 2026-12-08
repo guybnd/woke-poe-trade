@@ -396,7 +396,7 @@ describe("Sync now's 15-minute cooldown (enforced in main)", () => {
     expect(s2.posts).toHaveLength(0)
   })
 
-  it('auto syncs at most once an hour (from the last one's start)', async () => {
+  it('auto syncs at most once an hour (counted from the last one starting)', async () => {
     const s = setup(makeSite(30))
     const t0 = s.now()
     await s.sync.read(LEAGUE, ACCOUNT, 'auto')
@@ -414,10 +414,14 @@ describe('the shared allowance', () => {
   it("reports each of the sync's own replies", async () => {
     const s = setup(makeSite(30))
     const seen: string[] = []
-    ;(s.sync as unknown as { deps: { report: (k: string) => void } }).deps.report = (k) => { seen.push(k) } // the deps object setup() made
+    const cats: Array<string | undefined> = []
+    ;(s.sync as unknown as { deps: { report: (k: string, st: number, h: unknown, c?: string) => void } }).deps.report = (k, _st, _h, c) => { seen.push(k); cats.push(c) } // the deps object setup() made
     await s.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(seen.filter(k => k === 'search')).toHaveLength(s.posts.length)
     expect(seen.filter(k => k === 'fetch')).toHaveLength(s.gets.length)
+    // The first search is over everything; the rest name their item type.
+    expect(cats[0]).toBeUndefined()
+    expect(cats.slice(1).every(c => c && ['weapon', 'armour', 'accessory', 'gem', 'jewel', 'flask', 'map', 'card', 'sanctum.relic', 'currency'].includes(c))).toBe(true)
   })
 })
 

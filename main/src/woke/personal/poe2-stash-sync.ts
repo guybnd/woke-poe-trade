@@ -105,7 +105,7 @@ export interface SyncDeps {
   // Top categories (CATEGORIES) the player left out.
   exclude?: () => string[]
   // Each of the sync's own replies, for the shared allowance (trade-allowance.ts).
-  report?: (kind: TradeKind, status: number, headers: HttpReply['headers']) => void
+  report?: (kind: TradeKind, status: number, headers: HttpReply['headers'], category?: string) => void
 }
 
 // Quiet syncs (between maps) at most this often: about 13% of the 3-hour
@@ -445,7 +445,7 @@ export class Poe2StashSync {
   get busy () { return this.running != null || this.starting }
 
   // Waits for the limiter and for the overlay's trade calls, then asks.
-  private async call (limiter: RateLimiter, send: () => Promise<HttpReply>): Promise<HttpReply> {
+  private async call (limiter: RateLimiter, send: () => Promise<HttpReply>, category?: string): Promise<HttpReply> {
     let busySince: number | null = null
     for (;;) {
       if (this.stopped || this.cancelled) throw new Stop(OFF)
@@ -464,7 +464,7 @@ export class Poe2StashSync {
     limiter.record(this.deps.now())
     const r = await send()
     limiter.update(r.status, r.headers, this.deps.now())
-    this.deps.report?.(limiter === this.search ? 'search' : 'fetch', r.status, r.headers)
+    this.deps.report?.(limiter === this.search ? 'search' : 'fetch', r.status, r.headers, category)
     if (this.stopped) throw new Stop(OFF)
     if (r.status === 429) throw new Stop({ ...SLOW, retryAt: limiter.blockedUntil || undefined })
     if (r.status === 401 || (r.status >= 300 && r.status < 400)) throw new Stop(SIGNED_OUT)
@@ -530,7 +530,7 @@ export class Poe2StashSync {
         if (fetches >= MAX_FETCHES) return
         const group = ids.slice(i, i + FETCH_IDS)
         const url = `${POE_SITE}/api/trade2/fetch/${group.join(',')}?query=${encodeURIComponent(query)}&realm=poe2`
-        const r = await this.call(this.fetchLimit, async () => await this.deps.get(url))
+        const r = await this.call(this.fetchLimit, async () => await this.deps.get(url), cat)
         fetches++
         count(cat, 'fetches')
         const items = parseFetch(r.body, this.deps.now())
@@ -542,9 +542,9 @@ export class Poe2StashSync {
 
     const visit = async (b: Bucket, parentTotal: number | null = null): Promise<number> => {
       if (searches >= MAX_SEARCHES) { complete = false; return 0 }
-      const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, b)))
-      searches++
       const cat = topCategory(b)
+      const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, b)), cat)
+      searches++
       count(cat, 'searches')
       const s = parseSearch(r.body)
       if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })

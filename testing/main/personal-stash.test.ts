@@ -482,3 +482,23 @@ describe('review fixes', () => {
     expect(s.error?.kind).toBe('signed-out')
   })
 })
+
+describe('PoE 2 stash sync ops', () => {
+  it('poe2-sync-exclusions reads, sets all, and sets or clears one type', async () => {
+    const { handlers, ctx, prefs } = fakeContext({ experimental: false, stashReader: true })
+    const control = initPersonal(ctx)
+    const op = handlers.get('poe2-sync-exclusions') as (a: unknown) => Promise<{ excluded: string[], options: Array<{ key: string, label: string }> }>
+    const first = await op({})
+    expect(first.excluded).toEqual([])
+    expect(first.options.find(o => o.key === 'gem')?.label).toBe('Gems')
+    expect((await op({ category: 'gem', excluded: true })).excluded).toEqual(['gem'])
+    expect((await op({ category: 'currency', excluded: true })).excluded).toEqual(['gem', 'currency'])
+    // Twice is once; unknown types are ignored.
+    expect((await op({ category: 'gem', excluded: true })).excluded).toEqual(['currency', 'gem'])
+    expect((await op({ category: 'nope', excluded: true })).excluded).toEqual(['currency', 'gem'])
+    expect((await op({ category: 'gem', excluded: false })).excluded).toEqual(['currency'])
+    expect((await op({ exclude: ['map', 'bad'] })).excluded).toEqual(['map'])
+    expect(prefs.poe2StashExclude).toEqual(['map'])
+    await control.setOn(false)
+  })
+})

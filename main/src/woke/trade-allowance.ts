@@ -11,7 +11,13 @@
 // doesn't say how its hits spread inside the window, so nothing finer).
 import { parseRateHeaders, parseRetryAfter } from './personal/rate-limit'
 import type { TradeKind } from './trade-traffic'
-import type { WokeTradeAllowance, WokeTradeAllowanceKind, WokeTradeAllowanceWindow } from '../../../ipc/woke-ops'
+import type { WokeTradeAllowance, WokeTradeAllowanceKind, WokeTradeAllowanceWindow, WokeTradeCalls, WokeTradeUsage } from '../../../ipc/woke-ops'
+
+export type TradeSource = 'overlay' | 'stash-sync'
+export interface CallInfo { source: TradeSource, category?: string | null }
+// The longest window the site has (3 hours) and some slack; calls older drop.
+const KEEP_MS = 3 * 60 * 60 * 1000 + 60_000
+const MAX_CALLS = 20_000
 
 type Headers = Record<string, string | string[] | undefined>
 type Kind = 'search' | 'fetch'
@@ -35,15 +41,18 @@ function header (headers: Headers, name: string): string | undefined {
 
 export class TradeAllowance {
   private kinds: Partial<Record<Kind, Stored>> = {}
+  private calls: Array<{ at: number, kind: Kind, source: TradeSource, category: string | null }> = []
   private listeners = new Set<Listener>()
 
   constructor (private now: () => number = Date.now) {}
 
   // One trade reply. Replies without rate headers (or exchange calls) change nothing.
-  record (kind: TradeKind, status: number, headers: Headers): void {
+  record (kind: TradeKind, status: number, headers: Headers, info: CallInfo = { source: 'overlay' }): void {
     if (kind !== 'search' && kind !== 'fetch') return
     const rules = parseRateHeaders(headers).filter(r => r.windows.length)
     const now = this.now()
+    this.calls.push({ at: now, kind, source: info.source, category: info.category ?? null })
+    if (this.calls.length > MAX_CALLS || (this.calls[0] && now - this.calls[0].at > KEEP_MS)) this.calls = this.calls.filter(c => now - c.at <= KEEP_MS).slice(-MAX_CALLS)
     const old = this.kinds[kind]
     let blockedUntil = old && old.blockedUntil > now ? old.blockedUntil : 0
     if (!rules.length && status !== 429) return
@@ -75,7 +84,24 @@ export class TradeAllowance {
 
   snapshot (): WokeTradeAllowance {
     const now = this.now()
-    return { at: now, search: this.kindAt('search', now), fetch: this.kindAt('fetch', now) }
+    const search = this.kindAt('search', now)
+    const fetch = this.kindAt('fetch', now)
+    return { at: now, search, fetch, usage: this.usage(now, [search, fetch]) }
+  }
+
+  // Our calls over each window length the site announced.
+  private usage (now: number, kinds: Array<WokeTradeAllowanceKind | null>): WokeTradeUsage[] {
+    const periods = [...new Set(kinds.flatMap(k => k?.windows.map(w => w.period) ?? []))].sort((a, b) => a - b)
+    const add = (to: WokeTradeCalls, kind: Kind) => { if (kind === 'search') to.searches++; else to.fetches++ }
+    return periods.map(period => {
+      const u: WokeTradeUsage = { period, bySource: { overlay: { searches: 0, fetches: 0 }, 'stash-sync': { searches: 0, fetches: 0 } }, byCategory: {} }
+      for (const c of this.calls) {
+        if (now - c.at >= period * 1000) continue
+        add(u.bySource[c.source], c.kind)
+        if (c.source === 'stash-sync') add(u.byCategory[c.category ?? 'all'] ??= { searches: 0, fetches: 0 }, c.kind)
+      }
+      return u
+    })
   }
 
   private kindAt (kind: Kind, now: number): WokeTradeAllowanceKind | null {

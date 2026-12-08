@@ -138,11 +138,24 @@ export interface WokeTradeAllowanceKind {
   // A 429 or an active penalty: no calls until then.
   blockedUntil: number | null
 }
+// Calls this app made inside one window length, counted by who made them and,
+// for the stash sync, by item type (its top trade category).
+export interface WokeTradeCalls { searches: number, fetches: number }
+export interface WokeTradeUsage {
+  // Seconds: each window length the site announces (both kinds together).
+  period: number
+  // 'overlay': price checks and trade searches; 'stash-sync': PoE 2 stash sync.
+  bySource: Record<'overlay' | 'stash-sync', WokeTradeCalls>
+  // Stash sync calls by category ('all': its first search over everything).
+  byCategory: Record<string, WokeTradeCalls>
+}
 export interface WokeTradeAllowance {
   at: number
   // Null until a reply of that kind came this run.
   search: WokeTradeAllowanceKind | null
   fetch: WokeTradeAllowanceKind | null
+  // Our own calls over each current window, shortest first.
+  usage: WokeTradeUsage[]
 }
 
 export interface WokeOps {
@@ -329,7 +342,8 @@ export interface WokeOps {
   'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
   'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
   // PoE 2 stash sync's left-out trade categories: no args reads, exclude sets.
-  'poe2-sync-exclusions': Op<{ exclude?: string[] } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
+  // Set all ({ exclude }), or one type on or off ({ category, excluded }).
+  'poe2-sync-exclusions': Op<{ exclude?: string[], category?: string, excluded?: boolean } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
   'trade-allowance': Op<NoArgs, WokeTradeAllowance>
 
   // Claude link (Settings › Experimental) and its Suggestions card

@@ -91,4 +91,29 @@ describe('trade allowance', () => {
     a.record('fetch', 200, { 'X-Rate-Limit-Rules': 'Ip', 'X-Rate-Limit-Ip': '12:4:10,16:12:300', 'X-Rate-Limit-Ip-State': '6:4:0,6:12:0' })
     expect(a.snapshot().fetch!.fullest).toMatchObject({ max: 12, hits: 6, period: 4 })
   })
+
+  it('counts our own calls over each current window, by who made them and by item type', () => {
+    const { a, advance } = setup()
+    a.record('search', 200, SEARCH)
+    a.record('fetch', 200, FETCH)
+    a.record('search', 200, SEARCH, { source: 'stash-sync', category: 'gem' })
+    a.record('fetch', 200, FETCH, { source: 'stash-sync', category: 'gem' })
+    a.record('fetch', 200, FETCH, { source: 'stash-sync', category: 'currency' })
+    advance(6000)
+    a.record('search', 200, SEARCH, { source: 'stash-sync' })
+    const u = a.snapshot().usage
+    // Every window length either kind announced, shortest first.
+    expect(u.map(w => w.period)).toEqual([4, 5, 10, 12, 60, 300, 10800])
+    const five = u.find(w => w.period === 5)!
+    // Only the last search is inside 5 s.
+    expect(five.bySource).toEqual({ overlay: { searches: 0, fetches: 0 }, 'stash-sync': { searches: 1, fetches: 0 } })
+    expect(five.byCategory).toEqual({ all: { searches: 1, fetches: 0 } })
+    const hour = u.find(w => w.period === 300)!
+    expect(hour.bySource.overlay).toEqual({ searches: 1, fetches: 1 })
+    expect(hour.bySource['stash-sync']).toEqual({ searches: 2, fetches: 2 })
+    expect(hour.byCategory).toEqual({ gem: { searches: 1, fetches: 1 }, currency: { searches: 0, fetches: 1 }, all: { searches: 1, fetches: 0 } })
+    // Three hours on, all gone.
+    advance(3 * 60 * 60 * 1000)
+    expect(a.snapshot().usage.every(w => w.bySource.overlay.searches === 0 && w.bySource['stash-sync'].fetches === 0)).toBe(true)
+  })
 })

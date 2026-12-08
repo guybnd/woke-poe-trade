@@ -294,7 +294,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
     now: () => Date.now(),
     sleep: async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) },
     busyFor: () => tradeTraffic.busyFor(),
-    report: (kind, status, headers) => { tradeAllowance.record(kind, status, headers) },
+    report: (kind, status, headers, category) => { tradeAllowance.record(kind, status, headers, { source: 'stash-sync', category }) },
     exclude: () => prefs.get().poe2StashExclude ?? [],
     onStatus: (r) => { if (live) ctx.broadcast('poe2-stash', r) },
     log: (line) => ctx.logger.write(line),
@@ -408,6 +408,10 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
     // Categories the sync leaves out: read (no args) or set (exclude).
     'poe2-sync-exclusions': async (args) => {
       if (Array.isArray(args?.exclude)) prefs.set({ poe2StashExclude: cleanExclusions(args.exclude) })
+      else if (typeof args?.category === 'string' && typeof args.excluded === 'boolean') {
+        const now = cleanExclusions(prefs.get().poe2StashExclude).filter(k => k !== args.category)
+        prefs.set({ poe2StashExclude: cleanExclusions(args.excluded ? [...now, args.category] : now) })
+      }
       const excluded = cleanExclusions(prefs.get().poe2StashExclude)
       return { excluded, options: CATEGORIES.map(key => ({ key, label: CATEGORY_LABELS[key] ?? key })) }
     },
