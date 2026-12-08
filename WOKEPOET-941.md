@@ -1,30 +1,78 @@
 ---
 id: WOKEPOET-941
 title: PoE 2 stash value without a stash API
-status: Grooming
+status: In Progress
 priority: None
-effort: None
+effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 parentId: WOKEPOET-661
 history:
   - type: activity
     user: Agent
     date: '2026-12-08T05:50:27.243Z'
+    comment: Created ticket.
+    id: a-2026-12-08t05-50-27-243z
+  - type: activity
+    user: Agent
+    date: '2026-12-08T05:50:27.243Z'
     comment: Created as subtask of WOKEPOET-661.
+    id: a-2026-12-08t05-50-27-243z
+  - type: activity
+    user: Agent
+    date: '2026-12-08T06:02:20.594Z'
+    comment: Updated description. Changed effort to L.
+    id: a-2026-12-08t06-02-20-594z
+  - type: activity
+    user: Agent
+    date: '2026-12-08T06:02:34.661Z'
+    comment: Updated description.
+    id: a-2026-12-08t06-02-34-661z
+  - type: status_change
+    from: Grooming
+    to: Todo
+    user: Agent
+    date: '2026-12-08T06:02:38.250Z'
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-08T06:02:40.708Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-08t06-02-40-708z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-08T06:02:40.708Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-08T06:02:40.708Z'
+  expiresAt: '2026-12-08T06:32:40.708Z'
 ---
-> **TL;DR:** GGG gives no PoE 2 stash API. The app's pathofexile.com sign-in can't read PoE 2 characters or stashes, but the PoE 2 trade search by account finds every item in public (priced) tabs, with tab name, x/y and price. Guy picks the approach on the pick page.
-
-Pick page: https://claude.ai/artifact/Brb5nHFPhzsnVigvvFutLh
+> **TL;DR:** GGG gives no PoE 2 stash API. Guy picked A (public tabs via trade2 search by account) on https://claude.ai/artifact/Brb5nHFPhzsnVigvvFutLh. Build as an experimental, off-by-default "PoE 2 stash sync" in Net worth.
 
 ## Spike 2026-12-08 (through the dev build's /proxy, app session + UA)
-- /my-account: signed in.
-- /api/trade2/data/leagues: only Standard + Hardcore (poe2) right now.
-- character-window get-characters / get-stash-items with realm=poe2: realm ignored, returns PoE 1 data.
-- /api/stash/poe2/Standard 404; /api/character/poe2 403 (OAuth only).
+- character-window get-characters / get-stash-items with realm=poe2: realm ignored, returns PoE 1 data. /api/stash/poe2 404.
 - trade2 search status any + account filter, Standard: 1588 results, 100 ids per search. Fetch: item + listing.stash {name,x,y} + price + indexed date.
-- Limits: search account 3/5s, IP 8/10s 15/60s 60/300s 600/3h; fetch (10 items) account 6/4s, IP 12/4s 16/12s 100/300s 1000/3h.
-- Open: unpriced/private tabs not visible (all fetched items priced); full read needs query splitting past 100 ids.
+- Limits: search account 3/5s, IP 8/10s 15/60s 60/300s 600/3h; fetch account 6/4s, IP 12/4s 16/12s 100/300s 1000/3h.
+
+## Design
+- Switch "PoE 2 stash sync (experimental)" beside the stash reader row, PoE 2 only, one-time warning on turning on (public tabs only, trade allowance shared, experimental).
+- Main reader: category + price-band split searches (each under 100), fetch only new ids, drop unlisted ids; a third of every rate window; pause while a price check/trade search runs; stop on 429/errors; at most 100 fetches per sync.
+- Sync between maps (hideout/town) at most every 30 min, plus Sync now, with progress.
+- Net worth PoE 2: tabs with value (poe.ninja PoE 2 prices), items with tooltips, footer "Read N min ago from the trade site".
+
+## Acceptance criteria
+- [ ] Off by default; PoE 1 Net worth unchanged (its tests pass unchanged)
+- [ ] Split search lists every listed item; incremental resync fetches only new ids
+- [ ] Rate share is a third of each window, backs off on 429, pauses for price checks
+- [ ] PoE 2 Net worth shows tabs + value + item tooltips; fake-game spec with real PoE 2 rows
+- [ ] Unit tests with real sanitised trade2 replies
+
+## Test plan
+- testing/main: parse of real trade2 fetch replies, split logic (buckets over 100 split, totals), incremental resync, rate share + 429 + price-check pause, per-sync fetch cap.
+- renderer: tab grouping/valuation with PoE 2 prices.
+- e2e fake-game spec (poe2) showing the stash rows with tooltips; PoE 1 Net worth specs unchanged.
