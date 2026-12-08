@@ -13,7 +13,7 @@
 // under way, stop on any 429, and fetch at most MAX_FETCHES per sync (the
 // rest comes on the next one).
 import path from 'path'
-import { gameDataDir, leagueName, readJson, writeAtomic, writeQueue } from '../data-files'
+import { gameDataDir, leagueName, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
 import { RateLimiter } from './rate-limit'
 import type { LimiterOptions } from './rate-limit'
 import { POE_SITE } from './stash-reader'
@@ -71,6 +71,13 @@ export interface Poe2StashReply extends Poe2StashCache, Poe2SyncStatus {
 }
 
 
+// While a sync runs: no items (they change only at its end).
+export interface Poe2StashProgress extends Poe2SyncStatus {
+  league: string
+  statusOnly: true
+  nextSyncAt: number | null
+}
+
 export type SyncMode = 'manual' | 'auto' | 'none'
 
 export interface SyncDeps {
@@ -80,7 +87,8 @@ export interface SyncDeps {
   sleep: (ms: number) => Promise<void>
   // ms until the overlay's own trade calls leave room (trade-traffic.ts).
   busyFor?: () => number
-  onStatus?: (r: Poe2StashReply) => void
+  // The whole reply when a sync ends; its status only while it runs.
+  onStatus?: (r: Poe2StashReply | Poe2StashProgress) => void
   dir?: () => string
   log?: (line: string) => void
   signedOut?: () => void
@@ -179,23 +187,22 @@ export function searchBody (account: string, b: Bucket): string {
 const round = (n: number) => Math.round(n * 100) / 100
 
 // The buckets a bucket of more than PAGE items splits into; none: it can't
-// split further (its first PAGE ids are all it shows).
+// split further (its first PAGE ids are all it shows). Kinds first (category,
+// sale type, sub-category, rarity), then price bands for buyouts: the site's
+// price filter includes both ends, so a round price sits in two bands, and
+// visit() stops a band that didn't shrink.
 export function splitBucket (b: Bucket): Bucket[] {
   if (!b.category) return CATEGORIES.map(category => ({ category }))
   if (!b.sale) return (['buyout', 'priced_with_info', 'unpriced'] as const).map(sale => ({ ...b, sale }))
-  if (b.sale === 'buyout' && !b.price) {
-    return PRICE_CUTS.map((min, i) => ({ ...b, price: i + 1 < PRICE_CUTS.length ? { min, max: PRICE_CUTS[i + 1] } : { min } }))
-  }
-  if (b.price) {
-    const { min, max } = b.price
-    const mid = round(max == null ? Math.max(1, min) * 4 : min > 0 ? Math.sqrt(min * max) : max / 2)
-    // Narrow enough: many items at one price. Split by kind instead.
-    const narrow = max != null && (max - min < 0.02 || mid <= min || mid >= max)
-    if (!narrow) return [{ ...b, price: { min, max: mid } }, { ...b, price: max == null ? { min: mid } : { min: mid, max } }]
-  }
-  if (!b.sub && b.category && SUB_CATEGORIES[b.category]) return SUB_CATEGORIES[b.category].map(category => ({ ...b, category, sub: true }))
-  if (!b.rarity && b.category !== 'currency' && !b.category?.startsWith('currency.')) return RARITIES.map(rarity => ({ ...b, rarity }))
-  return []
+  if (!b.sub && SUB_CATEGORIES[b.category]) return SUB_CATEGORIES[b.category].map(category => ({ ...b, category, sub: true }))
+  if (!b.rarity && b.category !== 'currency' && !b.category.startsWith('currency.')) return RARITIES.map(rarity => ({ ...b, rarity }))
+  if (b.sale !== 'buyout') return []
+  if (!b.price) return PRICE_CUTS.map((min, i) => ({ ...b, price: i + 1 < PRICE_CUTS.length ? { min, max: PRICE_CUTS[i + 1] } : { min } }))
+  const { min, max } = b.price
+  const mid = round(max == null ? Math.max(1, min) * 4 : min > 0 ? Math.sqrt(min * max) : max / 2)
+  // Narrow enough: many items at one price.
+  if (max != null && (max - min < 0.02 || mid <= min || mid >= max)) return []
+  return [{ ...b, price: { min, max: mid } }, { ...b, price: max == null ? { min: mid } : { min: mid, max } }]
 }
 
 export function describeBucket (b: Bucket): string {
@@ -275,9 +282,10 @@ export class Poe2StashSync {
   private runningLeague: string | null = null
   private status: Poe2SyncStatus = { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null }
   private statusLeague: string | null = null
-  private lastTry = 0
   private lastAuto = 0
   private stopped = false
+  // Set while begin() checks the files: a second Sync now in that moment is turned down.
+  private starting = false
 
   constructor (private deps: SyncDeps) {
     this.search = deps.searchLimiter ?? new RateLimiter(SEARCH_LIMITS)
@@ -286,8 +294,10 @@ export class Poe2StashSync {
 
   stop () { this.stopped = true }
 
-  // The switch turned off: a sync under way ends at its next call.
+  // The switch turned off: a sync under way ends at its next call. Back on
+  // before that: it carries on.
   cancel () { this.cancelled = true }
+  resume () { this.cancelled = false }
   private cancelled = false
 
   // The overlay's own trade calls tell the limiters what the site counts.
@@ -297,8 +307,27 @@ export class Poe2StashSync {
     else if (kind === 'fetch') this.fetchLimit.update(status, headers, now)
   }
 
+  private dir () { return (this.deps.dir ?? defaultDir)() }
   private file (league: string) {
-    return path.join((this.deps.dir ?? defaultDir)(), `${leagueName(league)}.json`)
+    return path.join(this.dir(), `${leagueName(league)}.json`)
+  }
+
+  // Every league and account's last sync and the site's last "slow down", in
+  // one file: the site counts per account and address, not per league, and a
+  // restart keeps both.
+  private gateFile () { return path.join(this.dir(), '_last-sync.json') }
+  private gate: { at: number, retryAt: number } | null = null
+  private async readGate (): Promise<{ at: number, retryAt: number }> {
+    if (!this.gate) {
+      const g = await readJson<{ at?: unknown, retryAt?: unknown }>(this.gateFile())
+      this.gate = { at: typeof g?.at === 'number' ? g.at : 0, retryAt: typeof g?.retryAt === 'number' ? g.retryAt : 0 }
+    }
+    return this.gate
+  }
+  private async writeGate (patch: Partial<{ at: number, retryAt: number }>) {
+    this.gate = { ...await this.readGate(), ...patch }
+    const g = this.gate
+    await queued(async () => { await writeAtomic(this.gateFile(), JSON.stringify(g)) }).catch(() => {})
   }
 
   async cache (league: string, account: string | null): Promise<Poe2StashCache | null> {
@@ -314,47 +343,68 @@ export class Poe2StashSync {
     const e = status.error
     const now = this.deps.now()
     const over = e?.kind === 'rate-limited' && e.retryAt != null && e.retryAt <= now
-    const next = this.nextSync(c)
-    return { ...c, ...status, error: over ? null : e, nextSyncAt: next > now ? next : null }
+    return { ...c, ...status, error: over ? null : e, nextSyncAt: this.nextSyncAt(c, await this.readGate(), now) }
   }
 
-  // Sync now's cooldown: MANUAL_GAP_MS after the last sync started or ended.
-  private nextSync (c: Poe2StashCache | null) {
-    return Math.max(this.lastTry, c?.readAt ?? 0) + MANUAL_GAP_MS
+  // Sync now's cooldown: MANUAL_GAP_MS after the last sync of any league
+  // started or ended, and not before the site's "slow down" ends.
+  private nextSync (c: Poe2StashCache | null, g: { at: number, retryAt: number }) {
+    return Math.max(Math.max(g.at, c?.readAt ?? 0) + MANUAL_GAP_MS, g.retryAt)
+  }
+  private nextSyncAt (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {
+    const next = this.nextSync(c, g)
+    return next > now ? next : null
   }
 
-  private set (league: string, patch: Partial<Poe2SyncStatus>, cache?: Poe2StashCache) {
+  private set (league: string, patch: Partial<Poe2SyncStatus>) {
     this.status = { ...(this.statusLeague === league ? this.status : { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null }), ...patch }
     this.statusLeague = league
-    if (cache) {
-      const next = this.nextSync(cache)
-      this.deps.onStatus?.({ ...cache, ...this.status, nextSyncAt: next > this.deps.now() ? next : null })
+  }
+
+  // Progress while a sync runs: the status only (the items change at its end).
+  private progress (league: string, patch: Partial<Poe2SyncStatus>) {
+    this.set(league, patch)
+    this.deps.onStatus?.({ league, statusOnly: true, ...this.status, nextSyncAt: this.gate ? this.nextSyncAt(null, this.gate, this.deps.now()) : null })
+  }
+
+  // Starts a sync when it's due, and says so at once (before it calls the
+  // site); null: not due. 'auto' when the last quiet one is AUTO_EVERY_MS
+  // old; 'manual' after the cooldown (enforced here, not only in the UI).
+  async begin (league: string, account: string | null, mode: 'manual' | 'auto'): Promise<Promise<Poe2StashReply> | null> {
+    if (this.stopped || !account || this.running || this.starting) return null
+    if (mode === 'auto' && this.deps.now() - this.lastAuto < AUTO_EVERY_MS) return null
+    this.starting = true
+    try {
+      const [c, g] = await Promise.all([this.cache(league, account), this.readGate()])
+      const now = this.deps.now()
+      if (this.stopped || this.running) return null
+      if (now < g.retryAt) return null
+      if (mode === 'manual' && now < this.nextSync(c, g)) return null
+      this.lastAuto = now
+      this.cancelled = false
+      this.runningLeague = league
+      this.gate = { ...g, at: now }
+      this.set(league, { running: true, phase: 'listing', progress: null, waiting: 0, unseen: 0, error: null })
+      this.running = this.run(league, account).finally(() => { this.running = null; this.runningLeague = null })
+      this.writeGate({ at: now }).catch(() => {})
+      this.progress(league, {})
+      return this.running
+    } finally {
+      this.starting = false
     }
   }
 
-  // 'none' answers from the file; 'auto' syncs when the last quiet one is
-  // AUTO_EVERY_MS old; 'manual' when the last sync of any kind started and
-  // ended MANUAL_GAP_MS ago (the cooldown, enforced here, not only in the UI).
-  // A sync can take many minutes: this answers when it ends.
-  // 'none' answers at once, a sync under way included (its status says so).
+  // 'none' answers from the file at once, a sync under way included (its
+  // status says so); 'manual'/'auto' start one when due and answer when it ends.
   async read (league: string, account: string | null, mode: SyncMode): Promise<Poe2StashReply> {
-    if (mode === 'none' || this.stopped || !account) return await this.reply(league, account)
-    if (this.running) return this.runningLeague === league ? await this.running : await this.reply(league, account)
-    const now = this.deps.now()
-    if (mode === 'auto' && now - this.lastAuto < AUTO_EVERY_MS) return await this.reply(league, account)
-    if (mode === 'manual' && now < this.nextSync(await this.cache(league, account))) return await this.reply(league, account)
-    const e = this.statusLeague === league ? this.status.error : null
-    if (mode === 'auto' && e?.retryAt != null && e.retryAt > now) return await this.reply(league, account)
-    this.lastTry = now
-    this.lastAuto = now
-    this.cancelled = false
-    this.runningLeague = league
-    this.set(league, { running: true, phase: 'listing', progress: null, error: null })
-    this.running = this.run(league, account).finally(() => { this.running = null; this.runningLeague = null })
-    return await this.running
+    if (mode !== 'none') {
+      const p = this.running && this.runningLeague === league ? this.running : await this.begin(league, account, mode)
+      if (p) return await p
+    }
+    return await this.reply(league, account)
   }
 
-  get busy () { return this.running != null }
+  get busy () { return this.running != null || this.starting }
 
   // Waits for the limiter and for the overlay's trade calls, then asks.
   private async call (limiter: RateLimiter, send: () => Promise<HttpReply>): Promise<HttpReply> {
@@ -388,7 +438,21 @@ export class Poe2StashSync {
   }
 
   private async run (league: string, account: string): Promise<Poe2StashReply> {
-    const old = await this.cache(league, account)
+    // A file that can't be read now (locked, half written) stops the sync
+    // rather than start from nothing and write that over it.
+    let old: Poe2StashCache | null
+    try {
+      const raw = await readJsonStrict<Poe2StashCache | null>(this.file(league), null)
+      old = raw && raw.version === 1 && Array.isArray(raw.items) && raw.account === account ? raw : null
+    } catch (e) {
+      this.deps.log?.(`warn [poe2-stash] couldn't read the stash file: ${String(e)}`)
+      const error: Poe2SyncError = { kind: 'failed', message: "Couldn't read the stash file. Try again in a moment." }
+      this.set(league, { running: false, phase: null, progress: null, error })
+      const c = await this.cache(league, account) ?? emptyCache(league, account)
+      const done = { ...c, ...this.status, nextSyncAt: this.nextSyncAt(c, await this.readGate(), this.deps.now()) }
+      this.deps.onStatus?.(done)
+      return done
+    }
     const known = new Map((old?.items ?? []).map(i => [i.id, i]))
     const cache: Poe2StashCache = old ? { ...old, items: [...old.items] } : emptyCache(league, account)
     // Ids the site lists now, and the search each came from (a fetch names it).
@@ -426,22 +490,24 @@ export class Poe2StashSync {
         const items = parseFetch(r.body, this.deps.now())
         if (!items) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't items." })
         for (const it of items) fresh.set(it.id, it)
-        this.set(league, { phase: 'reading', progress: { done: fresh.size, total: fresh.size + waiting() } }, cache)
+        this.progress(league, { phase: 'reading', progress: { done: fresh.size, total: fresh.size + waiting() } })
       }
     }
 
-    const visit = async (b: Bucket): Promise<void> => {
+    const visit = async (b: Bucket, parentTotal: number | null = null): Promise<void> => {
       if (searches >= MAX_SEARCHES) { complete = false; return }
       const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, b)))
       searches++
       const s = parseSearch(r.body)
       if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })
       if (rootTotal == null) rootTotal = s.total
-      this.set(league, { phase: 'listing', progress: { done: searches, total: Math.max(searches, 1 + CATEGORIES.length) } }, cache)
+      this.progress(league, { phase: 'listing', progress: { done: searches, total: Math.max(searches, 1 + CATEGORIES.length) } })
       if (s.total > s.result.length) {
-        const parts = splitBucket(b)
+        // A price band as full as the one it came from: one price holds them all.
+        const stuck = b.price != null && parentTotal != null && s.total >= parentTotal
+        const parts = stuck ? [] : splitBucket(b)
         if (parts.length) {
-          for (const p of parts) await visit(p)
+          for (const p of parts) await visit(p, s.total)
           return
         }
         unseen += s.total - s.result.length
@@ -452,7 +518,6 @@ export class Poe2StashSync {
       await readIds(s.result.filter(id => !known.has(id) && !fresh.has(id)), s.id)
     }
 
-    this.set(league, { running: true, phase: 'listing', progress: null, waiting: 0, unseen: 0, error: null }, cache)
     let error: Poe2SyncError | null = null
     try {
       await visit({})
@@ -478,9 +543,15 @@ export class Poe2StashSync {
       error ??= { kind: 'failed', message: "Couldn't save the stash file. Try again in a moment." }
     }
     // Items the site counts that no bucket showed (too many alike, no category).
-    if (complete && rootTotal != null) unseen = Math.max(unseen, rootTotal - seen.size)
-    this.set(league, { running: false, phase: null, progress: null, waiting: waiting(), unseen, error }, cache)
-    return { ...cache, ...this.status, nextSyncAt: this.nextSync(cache) > this.deps.now() ? this.nextSync(cache) : null }
+    // Overlapping price bands count some twice: the site's own total is exact.
+    if (rootTotal != null) unseen = Math.max(0, complete ? rootTotal - seen.size : Math.min(unseen, rootTotal - seen.size))
+    const end = this.deps.now()
+    if (error?.kind === 'rate-limited') await this.writeGate({ at: end, retryAt: error.retryAt ?? end + 60 * 60 * 1000 })
+    else await this.writeGate({ at: end })
+    this.set(league, { running: false, phase: null, progress: null, waiting: waiting(), unseen, error })
+    const done = { ...cache, ...this.status, nextSyncAt: this.nextSyncAt(cache, await this.readGate(), end) }
+    this.deps.onStatus?.(done)
+    return done
   }
 }
 

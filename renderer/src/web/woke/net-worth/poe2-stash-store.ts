@@ -42,7 +42,16 @@ export async function askPoe2StashOn (): Promise<boolean | null> {
   return on.value
 }
 
+// The whole reply when a sync ends; while it runs, its status only (kept
+// with the items already shown).
 MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
-  if (topic !== 'poe2-stash' || !ok(data)) return
-  if (data.league === loadedFor) reply.value = data
+  if (topic !== 'poe2-stash' || !data || typeof data !== 'object') return
+  const d = data as Partial<Poe2StashReply> & { statusOnly?: boolean }
+  if (d.league !== loadedFor) return
+  if (d.statusOnly) {
+    const { statusOnly: _s, ...status } = d
+    if (reply.value) reply.value = { ...reply.value, ...status, nextSyncAt: status.nextSyncAt ?? reply.value.nextSyncAt }
+    return
+  }
+  if (ok(d)) reply.value = d
 })

@@ -11,7 +11,7 @@ import {
   AUTO_EVERY_MS, CATEGORIES, FETCH_LIMITS, MANUAL_GAP_MS, MAX_FETCHES, Poe2StashSync, SEARCH_LIMITS,
   entersHubArea, mergeItems, parseFetch, parseSearch, searchBody, splitBucket
 } from '../../main/src/woke/personal/poe2-stash-sync'
-import type { Bucket, Poe2StashItem, Poe2StashReply } from '../../main/src/woke/personal/poe2-stash-sync'
+import type { Bucket, Poe2StashItem, Poe2StashProgress, Poe2StashReply } from '../../main/src/woke/personal/poe2-stash-sync'
 import { RateLimiter } from '../../main/src/woke/personal/rate-limit'
 import { tradeKind, TradeTraffic } from '../../main/src/woke/trade-traffic'
 import type { HttpReply } from '../../main/src/woke/personal/stash-reader'
@@ -64,28 +64,31 @@ describe('searches', () => {
     expect(buy.query.filters.type_filters.filters.category).toEqual({ option: 'gem' })
   })
 
-  it('splits by category, sale type, price band, sub-category, then rarity', () => {
+  it('splits by category, sale type, sub-category, rarity, then price bands for buyouts', () => {
     expect(splitBucket({}).map(b => b.category)).toEqual(CATEGORIES)
     expect(splitBucket({ category: 'gem' }).map(b => b.sale)).toEqual(['buyout', 'priced_with_info', 'unpriced'])
-    const bands = splitBucket({ category: 'gem', sale: 'buyout' })
+    const subs = splitBucket({ category: 'gem', sale: 'unpriced' })
+    expect(subs.map(b => b.category)).toEqual(['gem.activegem', 'gem.supportgem', 'gem.metagem'])
+    expect(splitBucket(subs[0]).map(b => b.rarity)).toEqual(['normal', 'magic', 'rare', 'unique'])
+    // Unpriced: nothing left to split by.
+    expect(splitBucket({ ...subs[0], rarity: 'normal' })).toEqual([])
+    const buy = { category: 'gem.activegem', sub: true, sale: 'buyout' as const, rarity: 'normal' }
+    const bands = splitBucket(buy)
     expect(bands[0].price).toEqual({ min: 0, max: 1 })
     expect(bands.at(-1)!.price).toEqual({ min: 5000 })
-    expect(splitBucket({ category: 'gem', sale: 'buyout', price: { min: 1, max: 9 } }).map(b => b.price)).toEqual([{ min: 1, max: 3 }, { min: 3, max: 9 }])
-    const unpriced = splitBucket({ category: 'gem', sale: 'unpriced' })
-    expect(unpriced.map(b => b.category)).toEqual(['gem.activegem', 'gem.supportgem', 'gem.metagem'])
-    expect(splitBucket(unpriced[0]).map(b => b.rarity)).toEqual(['normal', 'magic', 'rare', 'unique'])
-    expect(splitBucket({ ...unpriced[0], rarity: 'normal' })).toEqual([])
-    // Currency has no rarity to split by.
+    expect(splitBucket({ ...buy, price: { min: 1, max: 9 } }).map(b => b.price)).toEqual([{ min: 1, max: 3 }, { min: 3, max: 9 }])
+    // Many items at one price: no further.
+    expect(splitBucket({ ...buy, price: { min: 1, max: 1.01 } })).toEqual([])
+    // Currency has no rarity: straight to price bands.
+    expect(splitBucket({ category: 'currency.omen', sub: true, sale: 'buyout' })[0].price).toEqual({ min: 0, max: 1 })
     expect(splitBucket({ category: 'currency.omen', sub: true, sale: 'unpriced' })).toEqual([])
-    // Many items at one price: by kind instead.
-    expect(splitBucket({ category: 'gem', sale: 'buyout', price: { min: 1, max: 1.01 } })[0].category).toBe('gem.activegem')
   })
 })
 
 // A fake trade site: a stash of `count` unpriced or priced-with-info
 // accessories over 3 sub-categories and 4 rarities, search replies honouring
 // the filters, fetch replies built from a real item.
-interface SiteItem { id: string, sub: string, rarity: string, sale: string, tab: string }
+interface SiteItem { id: string, sub: string, rarity: string, sale: string, tab: string, price?: number }
 interface Site { items: SiteItem[] }
 const SUBS = ['accessory.ring', 'accessory.amulet', 'accessory.belt']
 const RARITY = ['normal', 'magic', 'rare', 'unique']
@@ -105,7 +108,7 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
   const postTimes: number[] = []
   const gets: string[] = []
   let calls = 0
-  const statuses: Poe2StashReply[] = []
+  const statuses: Array<Poe2StashReply | Poe2StashProgress> = []
   const reply = (status: number, body: string): HttpReply => ({ status, headers: HEADERS, body })
   const sync = new Poe2StashSync({
     post: async (_url, body) => {
@@ -115,14 +118,16 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
       const b: Bucket = {
         category: q.query.filters.type_filters?.filters.category?.option,
         sale: q.query.filters.trade_filters.filters.sale_type?.option,
-        rarity: q.query.filters.type_filters?.filters.rarity?.option
+        rarity: q.query.filters.type_filters?.filters.rarity?.option,
+        price: q.query.filters.trade_filters.filters.price
       }
       posts.push(b)
       postTimes.push(t)
-      // No sale_type: buyout or fixed price, which none of these items are.
+      // No sale_type: buyout or fixed price. The price filter includes both ends.
       const match = site.items.filter(i => {
         if (b.category && !(b.category === 'accessory' || b.category === i.sub)) return false
-        if (!b.sale || (b.sale !== 'any' && b.sale !== i.sale)) return false
+        if (!b.sale ? i.sale !== 'buyout' : b.sale !== 'any' && b.sale !== i.sale) return false
+        if (b.price && (i.price == null || i.price < b.price.min || (b.price.max != null && i.price > b.price.max))) return false
         if (b.rarity && b.rarity !== i.rarity) return false
         return true
       })
@@ -145,7 +150,7 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
     dir: () => dir,
     onStatus: (r) => { statuses.push(r) }
   })
-  return { sync, posts, postTimes, gets, statuses, dir, advance: (ms: number) => { t += ms }, now: () => t }
+  return { sync, posts, postTimes, gets, statuses, calls: () => calls, dir, advance: (ms: number) => { t += ms }, now: () => t }
 }
 
 const LEAGUE = 'Rise of the Abyssal'
@@ -169,7 +174,9 @@ describe('a sync', () => {
     expect(s.gets.length).toBeLessThanOrEqual(30)
     // Root, categories, accessory's sale types, then its sub-categories.
     expect(s.posts.some(b => b.category === 'accessory.ring' && b.sale === 'unpriced')).toBe(true)
-    expect(s.statuses.some(x => x.running && x.phase === 'reading')).toBe(true)
+    // Progress events carry no items; the last one is the whole reply.
+    expect(s.statuses.some(x => x.running && x.phase === 'reading' && 'statusOnly' in x && !('items' in x))).toBe(true)
+    expect((s.statuses.at(-1) as Poe2StashReply).items).toHaveLength(250)
   })
 
   it('reads only new items on the next sync and drops ones no longer listed', async () => {
@@ -210,6 +217,55 @@ describe('a sync', () => {
     expect(r.listedAt).toBeNull()
   })
 
+  it('lists many buyouts at one round price without running out of searches', async () => {
+    const site = makeSite(0)
+    // 150 waystone-like buyouts all at exactly 1 ex, 40 at 3 ex, 20 at 0.5.
+    const at = (n: number, price: number, tag: string) => Array.from({ length: n }, (_, i) => ({ ...item(`${tag}${i}`, 0), sale: 'buyout', price }))
+    site.items = [...at(150, 1, 'one'), ...at(40, 3, 'three'), ...at(20, 0.5, 'half')]
+    const s1 = setup(site)
+    const r = await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error).toBeNull()
+    expect(s1.posts.length).toBeLessThan(40)
+    // The 0.5s and the 3s are all read; the 1s show their first 100.
+    expect(r.items.filter(i => i.id.startsWith('half'))).toHaveLength(20)
+    expect(r.items.filter(i => i.id.startsWith('three'))).toHaveLength(40)
+    expect(r.unseen).toBe(50)
+  })
+
+  it('two Sync nows at once start one sync', async () => {
+    const s1 = setup(makeSite(30))
+    const [a, b] = await Promise.all([s1.sync.begin(LEAGUE, ACCOUNT, 'manual'), s1.sync.begin(LEAGUE, ACCOUNT, 'manual')])
+    expect([a, b].filter(Boolean)).toHaveLength(1)
+    await (a ?? b)
+    // One listing: the root search once.
+    expect(s1.posts.filter(p => !p.category)).toHaveLength(1)
+  })
+
+  it("a stash file that can't be read now (locked) stops the sync and writes nothing over it", async () => {
+    const s1 = setup(makeSite(30))
+    await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const file = fs.readdirSync(s1.dir).find(f => !f.startsWith('_'))!
+    const s2 = setup(makeSite(30))
+    // A path that can't be read as a file stands in for a locked one.
+    fs.mkdirSync(path.join(s2.dir, file))
+    const r = await s2.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error?.kind).toBe('failed')
+    expect(s2.posts).toHaveLength(0)
+    expect(fs.statSync(path.join(s2.dir, file)).isDirectory()).toBe(true)
+  })
+
+  it('switched off and back on during a sync: it carries on', async () => {
+    let flip: (() => void) | null = null
+    const s1 = setup(makeSite(30), { busy: () => { flip?.(); flip = null; return 0 } })
+    flip = () => { s1.sync.cancel(); s1.sync.resume() }
+    const r = await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error).toBeNull()
+    expect(r.items).toHaveLength(30)
+    const s2 = setup(makeSite(30), { busy: () => { flip?.(); flip = null; return 0 } })
+    flip = () => { s2.sync.cancel() }
+    expect((await s2.sync.read(LEAGUE, ACCOUNT, 'manual')).error?.message).toMatch(/off/)
+  })
+
   it('stops on a 429 and keeps what it read', async () => {
     const hit = setup(makeSite(250), { failAt: 20 })
     const r = await hit.sync.read(LEAGUE, ACCOUNT, 'manual')
@@ -217,6 +273,18 @@ describe('a sync', () => {
     expect(r.items.length).toBeGreaterThan(0)
     expect(r.items.length).toBeLessThan(250)
     expect(r.listedAt).toBeNull()
+  })
+
+  it("keeps the site's slow-down over a restart: no sync before it ends", async () => {
+    const hit = setup(makeSite(250), { failAt: 3 })
+    const r = await hit.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error?.kind).toBe('rate-limited')
+    const again = setup(makeSite(250))
+    fs.cpSync(hit.dir, again.dir, { recursive: true })
+    again.advance(hit.now() - again.now() + MANUAL_GAP_MS + 1)
+    const r2 = await again.sync.read(LEAGUE, ACCOUNT, 'auto')
+    expect(again.posts).toHaveLength(0)
+    expect(r2.nextSyncAt).toBeGreaterThan(again.now())
   })
 
   it('stops when signed out', async () => {
@@ -282,6 +350,16 @@ describe("Sync now's 15-minute cooldown (enforced in main)", () => {
     expect(r.nextSyncAt).not.toBeNull()
   })
 
+  it('holds across leagues: the site counts per account, not per league', async () => {
+    const s = setup(makeSite(30))
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const s2 = setup(makeSite(30))
+    fs.cpSync(s.dir, s2.dir, { recursive: true })
+    s2.advance(s.now() - s2.now() + 60_000)
+    await s2.sync.read('Standard', ACCOUNT, 'manual')
+    expect(s2.posts).toHaveLength(0)
+  })
+
   it('auto syncs at most once an hour', async () => {
     const s = setup(makeSite(30))
     await s.sync.read(LEAGUE, ACCOUNT, 'auto')
@@ -299,7 +377,7 @@ describe('the shared allowance', () => {
   it("reports each of the sync's own replies", async () => {
     const s = setup(makeSite(30))
     const seen: string[] = []
-    ;(s.sync as unknown as { deps: { report: (k: string) => void } }).deps.report = (k) => { seen.push(k) }
+    ;(s.sync as unknown as { deps: { report: (k: string) => void } }).deps.report = (k) => { seen.push(k) } // the deps object setup() made
     await s.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(seen.filter(k => k === 'search')).toHaveLength(s.posts.length)
     expect(seen.filter(k => k === 'fetch')).toHaveLength(s.gets.length)
@@ -363,6 +441,19 @@ describe('trade traffic (the overlay\'s own trade calls)', () => {
     tt.ended('search', 200, {})
     expect(tt.busyFor()).toBeGreaterThan(0)
     now += 60_000
+    expect(tt.busyFor()).toBe(0)
+  })
+
+  it("a call that never ends stops counting after a minute, and doesn't hold later ones", () => {
+    let now = 100_000
+    const tt = new TradeTraffic(() => now)
+    tt.started()
+    now += 61_000
+    expect(tt.busyFor()).toBe(0)
+    tt.started()
+    now += 1000
+    tt.ended('fetch', 200, {})
+    now += 9000
     expect(tt.busyFor()).toBe(0)
   })
 })

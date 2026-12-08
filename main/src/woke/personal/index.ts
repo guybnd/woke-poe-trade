@@ -396,15 +396,18 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
       poe2StashLeague = league
       const read = args?.read === 'manual' ? 'manual' : 'none'
       // A sync takes minutes: answered now, its progress and end come as events.
-      if (read === 'manual' && !poe2Stash.busy) {
-        poe2Stash.read(league, poe2Account(), 'manual').catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
+      // Started (or turned down) before the answer, so the answer says running.
+      if (read === 'manual') {
+        const run = await poe2Stash.begin(league, poe2Account(), 'manual')
+        run?.catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
       }
       return await poe2Stash.read(league, poe2Account(), 'none')
     },
     'poe2-stash-sync-set': async (args) => {
       const on = args?.on === true
       prefs.set({ poe2StashSync: on })
-      if (!on) poe2Stash.cancel()
+      if (on) poe2Stash.resume()
+      else poe2Stash.cancel()
       return { on }
     },
     // The synced character. read: 'now' reads (at most every 30 s); auto turns

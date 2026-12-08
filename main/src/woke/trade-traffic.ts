@@ -23,21 +23,19 @@ export const QUIET_MS = 8000
 const STUCK_MS = 60_000
 
 export class TradeTraffic {
-  private inFlight = 0
+  // When each call under way started (oldest first).
+  private starts: number[] = []
   private lastEnd = -Infinity
   private listeners = new Set<Listener>()
 
   constructor (private now: () => number = Date.now) {}
 
-  private lastStart = 0
-
   started () {
-    this.inFlight++
-    this.lastStart = this.now()
+    this.starts.push(this.now())
   }
 
   ended (kind: TradeKind, status: number, headers: Headers) {
-    this.inFlight = Math.max(0, this.inFlight - 1)
+    this.starts.shift()
     this.lastEnd = this.now()
     for (const fn of this.listeners) {
       try { fn(kind, status, headers) } catch {}
@@ -46,14 +44,16 @@ export class TradeTraffic {
 
   // A call that failed before any reply.
   failed () {
-    this.inFlight = Math.max(0, this.inFlight - 1)
+    this.starts.shift()
     this.lastEnd = this.now()
   }
 
   // How long until the overlay's trade calls leave room (0 = now).
   busyFor (): number {
     // A call that never ended (dropped somewhere) stops counting after a minute.
-    if (this.inFlight > 0 && this.now() - this.lastStart < STUCK_MS) return QUIET_MS
+    const now = this.now()
+    this.starts = this.starts.filter(t => now - t < STUCK_MS)
+    if (this.starts.length) return QUIET_MS
     return Math.max(0, this.lastEnd + QUIET_MS - this.now())
   }
 
