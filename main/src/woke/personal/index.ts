@@ -74,7 +74,7 @@ export const READER_OPS = [
   'stash-auth-status', 'stash-sign-in', 'stash-sign-out', 'stash-reader-config',
   'stash-reader-status', 'stash-reader-read', 'stash-cache',
   'stash-tab-list', 'stash-tab-choice', 'stash-tab-set-save', 'stash-tab-set-delete',
-  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-sync-set', 'poe2-sync-exclusions'
+  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-sync-set', 'poe2-sync-exclusions', 'poe2-stash-sync-pause'
 ] as const
 export type ReaderOp = typeof READER_OPS[number]
 
@@ -414,6 +414,13 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
       }
       const excluded = cleanExclusions(prefs.get().poe2StashExclude)
       return { excluded, options: CATEGORIES.map(key => ({ key, label: CATEGORY_LABELS[key] ?? key })) }
+    },
+    // Pause sync for a while (the trade allowance card's button): minutes > 0
+    // pauses (a sync under way stops at its next call), 0 resumes, none reads.
+    'poe2-stash-sync-pause': async (args) => {
+      const minutes = typeof args?.minutes === 'number' && Number.isFinite(args.minutes) ? Math.min(Math.max(args.minutes, 0), 24 * 60) : null
+      if (minutes != null) poe2Stash.pause(minutes > 0 ? Date.now() + minutes * 60_000 : 0)
+      return { pausedUntil: poe2Stash.pausedUntil }
     },
     'poe2-stash-sync-set': async (args) => {
       const on = args?.on === true

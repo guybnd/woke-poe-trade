@@ -26,6 +26,7 @@ import type { IpcEvent } from '../../ipc/types'
 import type { AppUpdater } from '../../main/src/AppUpdater'
 import { decodePng } from './png'
 import { OcrWorker } from '../../main/src/vision/link-main'
+import { tradeAllowance } from '../../main/src/woke/trade-allowance'
 
 const fakeHook = (nodeGypBuild as unknown as { fakeHook: { emit: (e: unknown) => void } }).fakeHook
 
@@ -62,6 +63,9 @@ export class FakeApp {
   readonly logLines: string[] = []
   // pathofexile.com for main's own requests (the stash reader); see stubs/electron.ts.
   readonly site = site
+  // The trade allowance store: specs feed it replies (the fixture proxy stands
+  // in for main's own, which records them).
+  readonly tradeAllowance = tradeAllowance
   readonly game = game
   readonly shellCalls = shellCalls
   clientLogPath: string

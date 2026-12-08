@@ -13,7 +13,7 @@ import {
 } from '../../main/src/woke/personal/poe2-stash-sync'
 import type { Bucket, Poe2StashItem, Poe2StashProgress, Poe2StashReply } from '../../main/src/woke/personal/poe2-stash-sync'
 import { RateLimiter } from '../../main/src/woke/personal/rate-limit'
-import { tradeKind, TradeTraffic } from '../../main/src/woke/trade-traffic'
+import { parseTradeTag, tradeKind, TradeTraffic } from '../../main/src/woke/trade-traffic'
 import type { HttpReply } from '../../main/src/woke/personal/stash-reader'
 
 const FIX = path.join(__dirname, '../fixtures/poe2-trade2')
@@ -566,5 +566,58 @@ describe('trade traffic (the overlay\'s own trade calls)', () => {
     tt.ended('fetch', 200, {})
     now += 9000
     expect(tt.busyFor()).toBe(0)
+  })
+})
+
+// Pause sync 1 h (the trade allowance card's button, WOKEPOET-942).
+describe('pause', () => {
+  it('starts no sync while paused, stops one under way, and runs again once over', async () => {
+    const s = setup(makeSite(250))
+    s.sync.pause(s.now() + 60 * 60_000)
+    expect(s.sync.pausedUntil).toBe(s.now() + 60 * 60_000)
+    expect(await s.sync.begin(LEAGUE, ACCOUNT, 'manual')).toBeNull()
+    expect(s.calls()).toBe(0)
+    s.advance(60 * 60_000 + 1)
+    expect(s.sync.pausedUntil).toBeNull()
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.items).toHaveLength(250)
+  })
+
+  it('a pause during a sync ends it at its next call with its own message', async () => {
+    const s = setup(makeSite(250))
+    const run = await s.sync.begin(LEAGUE, ACCOUNT, 'manual')
+    s.sync.pause(s.now() + 60 * 60_000)
+    const r = await run!.done
+    expect(r.error?.message).toMatch(/paused/)
+    expect(r.items.length).toBeLessThan(250)
+  })
+
+  it('pause(0) resumes at once', async () => {
+    const s = setup(makeSite(250))
+    s.sync.pause(s.now() + 60 * 60_000)
+    s.sync.pause(0)
+    expect(s.sync.pausedUntil).toBeNull()
+    expect(await s.sync.begin(LEAGUE, ACCOUNT, 'manual')).not.toBeNull()
+  })
+})
+
+// The overlay's X-Woke-Trade header (renderer trade-allowance/type-label.ts).
+describe('trade call tag', () => {
+  it('reads the tool and the item type, and defaults to other tools', () => {
+    expect(parseTradeTag('price-check;Rare%20belts')).toEqual({ tool: 'price-check', type: 'Rare belts' })
+    expect(parseTradeTag('price-check;%3DThe%20Eternal%20Spark')).toEqual({ tool: 'price-check', type: '=The Eternal Spark' })
+    expect(parseTradeTag(undefined)).toEqual({ tool: 'other', type: null })
+    expect(parseTradeTag('anything')).toEqual({ tool: 'other', type: null })
+    // A broken escape is dropped, not thrown.
+    expect(parseTradeTag('price-check;%E0%A4%A')).toEqual({ tool: 'price-check', type: null })
+  })
+
+  it('passes the tag to listeners', () => {
+    const t = new TradeTraffic(() => 0)
+    const seen: unknown[] = []
+    t.listen((_k, _s, _h, tag) => seen.push(tag))
+    t.ended('fetch', 200, {}, t.started(), { tool: 'price-check', type: 'Skill gems' })
+    t.ended('search', 200, {}, t.started())
+    expect(seen).toEqual([{ tool: 'price-check', type: 'Skill gems' }, { tool: 'other', type: null }])
   })
 })

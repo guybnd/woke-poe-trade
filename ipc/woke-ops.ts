@@ -149,6 +149,12 @@ export interface WokeTradeUsage {
   // Stash sync calls by category ('all': its first search over everything;
   // 'other': items of a kind outside the trade site's categories).
   byCategory: Record<string, WokeTradeCalls>
+  // By tool: price checks, the stash sync, anything else (Net worth's
+  // Faustus read, Forbidden jewels, harvest swaps, the Claude link...).
+  byTool: Record<'price-check' | 'stash-sync' | 'other', WokeTradeCalls>
+  // By item type, most calls first: the stash sync's category key
+  // ('gem', 'currency'...) or the price check's item type ("Rare belts").
+  byType: Array<WokeTradeCalls & { tool: 'price-check' | 'stash-sync', key: string }>
 }
 export interface WokeTradeAllowance {
   at: number
@@ -342,6 +348,8 @@ export interface WokeOps {
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
   'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
   'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
+  // Pause the sync: minutes > 0 pauses that long, 0 resumes, none reads.
+  'poe2-stash-sync-pause': Op<{ minutes?: number } | NoArgs, { pausedUntil: number | null }>
   // PoE 2 stash sync's left-out trade categories: no args reads, exclude sets.
   // Set all ({ exclude }), or one type on or off ({ category, excluded }).
   'poe2-sync-exclusions': Op<{ exclude?: string[], category?: string, excluded?: boolean } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>

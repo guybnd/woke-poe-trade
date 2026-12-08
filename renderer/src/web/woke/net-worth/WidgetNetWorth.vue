@@ -101,6 +101,7 @@ useGoto(props.config, 'woke-net-worth', {
     'still-cheapest': () => {},
     // The table keys' hint line under the item table.
     'table-keys': () => {},
+    'trade-allowance': () => {},
     // Listed with its Stale chip picked.
     'stale': () => { askListed(props.config.wmId, 'stale') }
   }

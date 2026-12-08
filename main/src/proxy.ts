@@ -2,7 +2,7 @@ import type { EventEmitter } from 'events'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { app, net, session } from 'electron'
 import type { Logger } from './RemoteLogger'
-import { tradeKind, tradeTraffic } from './woke/trade-traffic'
+import { parseTradeTag, TRADE_TAG_HEADER, tradeKind, tradeTraffic } from './woke/trade-traffic'
 
 const PROXY_HOSTS = [
   { host: 'www.pathofexile.com', official: true },
@@ -25,6 +25,10 @@ export class HttpProxy {
 
       const official = PROXY_HOSTS.find(entry => entry.host === host)?.official
       if (official === undefined) return req.destroy()
+
+      // woke: which tool made a trade call (trade-traffic.ts); never sent on.
+      const tag = parseTradeTag(req.headers[TRADE_TAG_HEADER])
+      delete req.headers[TRADE_TAG_HEADER]
 
       for (const key in req.headers) {
         if (key.startsWith('sec-') || key === 'host' || key === 'origin' || key === 'content-length') {
@@ -56,7 +60,7 @@ export class HttpProxy {
       const token = trade ? tradeTraffic.started() : undefined
       let tradeOpen = trade != null
       proxyReq.addListener('response', (proxyRes) => {
-        if (tradeOpen) { tradeOpen = false; tradeTraffic.ended(trade!, proxyRes.statusCode, proxyRes.headers, token) }
+        if (tradeOpen) { tradeOpen = false; tradeTraffic.ended(trade!, proxyRes.statusCode, proxyRes.headers, token, tag) }
         const resHeaders = { ...proxyRes.headers }
         // `net.request` returns an already decoded body
         // and the upstream length counts the encoded bytes (api.poeplanner.com

@@ -300,6 +300,7 @@ class Stop extends Error {
 const SIGNED_OUT: Poe2SyncError = { kind: 'signed-out', message: 'Signed out of pathofexile.com. Sign in again in Settings › Game & league.' }
 const SLOW: Poe2SyncError = { kind: 'rate-limited', message: 'The trade site asked to slow down. The rest is read on the next sync.' }
 const OFF: Poe2SyncError = { kind: 'failed', message: 'PoE 2 stash sync is off.' }
+const PAUSED: Poe2SyncError = { kind: 'busy', message: 'Stash sync is paused, so price checks get the trade allowance. The rest is read on the next sync.' }
 
 const defaultDir = () => path.join(gameDataDir('woke-personal'), 'poe2-stash')
 const queued = writeQueue()
@@ -330,6 +331,16 @@ export class Poe2StashSync {
   cancel () { this.cancelled = true }
   resume () { this.cancelled = false }
   private cancelled = false
+
+  // Paused for a while (the trade allowance card's Pause sync): no sync
+  // starts before then, and one under way stops at its next call.
+  private pauseEnd = 0
+  pause (until: number) {
+    this.pauseEnd = until
+    if (until > this.deps.now()) this.cancelled = true
+    else this.cancelled = false
+  }
+  get pausedUntil (): number | null { return this.pauseEnd > this.deps.now() ? this.pauseEnd : null }
 
   // The overlay's own trade calls tell the limiters what the site counts.
   onTrade (kind: TradeKind, status: number, headers: HttpReply['headers']) {
@@ -415,6 +426,7 @@ export class Poe2StashSync {
   // The run comes wrapped: an async function's answer can't be a promise itself.
   async begin (league: string, account: string | null, mode: 'manual' | 'auto'): Promise<{ done: Promise<Poe2StashReply> } | null> {
     if (this.stopped || !account || this.running || this.starting) return null
+    if (this.pausedUntil != null) return null
     if (mode === 'auto' && this.deps.now() - this.lastAuto < AUTO_EVERY_MS) return null
     this.starting = true
     try {
@@ -454,6 +466,7 @@ export class Poe2StashSync {
   private async call (limiter: RateLimiter, send: () => Promise<HttpReply>, category?: string): Promise<HttpReply> {
     let busySince: number | null = null
     for (;;) {
+      if (this.pausedUntil != null) throw new Stop(PAUSED)
       if (this.stopped || this.cancelled) throw new Stop(OFF)
       const now = this.deps.now()
       const limit = limiter.delay(now)

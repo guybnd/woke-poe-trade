@@ -1,4 +1,5 @@
 import { ItemInfluence, ItemCategory } from '@/parser'
+import { tagHeader, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
 import type { VisceraSlot } from '@/parser/ParsedItem'
 import { ItemFilters, StatFilter, FilterOrGroup, INTERNAL_TRADE_IDS, InternalTradeId, FilterTag, AddedMod } from '../filters/interfaces'
 import { setProperty as propSet } from 'dot-prop'
@@ -890,7 +891,8 @@ export function lastTradeSearchAt (): number { return lastSearchAt }
 
 // woke: `fresh` skips the cache (Net worth's Faustus read: your listings change).
 // asIs: the body is already in this game's own layout (the Claude link's searches).
-export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false): Promise<SearchResult> {
+// tag: which tool asks, for the trade allowance card (woke/trade-allowance).
+export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false, tag?: TradeCallTag): Promise<SearchResult> {
   let data = fresh ? undefined : cache.get<SearchResult>([body, leagueId])
 
   if (!data) {
@@ -909,7 +911,8 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
       method: 'POST',
       headers: {
         'Accept': 'application/json',
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        ...tagHeader(tag)
       },
       body: JSON.stringify(asIs ? body : forActiveGame(body))
     })
@@ -932,7 +935,7 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
 export async function requestResults (
   queryId: string,
   resultIds: string[],
-  opts: { accountName: string, fresh?: boolean }
+  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag }
 ): Promise<PricingResult[]> {
   let data = opts.fresh ? undefined : cache.get<FetchResult[]>(resultIds)
 
@@ -942,7 +945,7 @@ export async function requestResults (
     // A penalty can start while this request waits for its slot.
     throwIfRestricted(RATE_LIMIT_RULES.FETCH)
 
-    const response = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('fetch')}/${resultIds.join(',')}?query=${queryId}`)
+    const response = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('fetch')}/${resultIds.join(',')}?query=${queryId}`, { headers: tagHeader(opts.tag) })
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, response.headers)
     throwIfRateLimited(RATE_LIMIT_RULES.FETCH, response)
 

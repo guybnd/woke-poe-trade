@@ -75,6 +75,8 @@
             <span class="bg-gray-400 text-gray-900 rounded px-1">{{ overlayKey }}</span>
           </i18n-t>
         </div>
+        <!-- woke: the trade allowance, only once past half (placement B). -->
+        <allowance-meter v-if="item?.isOk()" variant="bar" />
       </div>
       <template v-if="!isBrowserShown">
         <span :class="$style.edgeX" @mousedown.stop="startResize($event, true, false)" />
@@ -121,6 +123,7 @@ import { AppConfig, rootFontPx } from '@/web/Config'
 import { ItemCategory, ItemRarity, parseClipboard, ParsedItem } from '@/parser'
 import RelatedItems from './related-items/RelatedItems.vue'
 import RateLimiterState from './trade/RateLimiterState.vue'
+import AllowanceMeter from '@/web/woke/trade-allowance/AllowanceMeter.vue'
 import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
 import { newItemQuery } from '@/web/woke/new-item/query'
@@ -195,6 +198,7 @@ export default defineComponent({
     BackgroundInfo,
     RelatedItems,
     RateLimiterState,
+    AllowanceMeter,
     CheckPositionCircle,
     ItemQuickPrice,
     UiErrorBox,
