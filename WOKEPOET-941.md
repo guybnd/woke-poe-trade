@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-941
 title: PoE 2 stash value without a stash API
-status: In Progress
+status: Done
 priority: None
 effort: L
 assignee: unassigned
@@ -101,11 +101,36 @@ history:
       PR open: https://github.com/guybnd/woke-poe-trade/pull/1447 (CI running).
       Local checks, main tests and the PoE 2 fake-game spec pass.
     id: a-2026-12-08t07-24-30-268z
+  - type: activity
+    user: Agent
+    date: '2026-12-08T07:33:57.483Z'
+    comment: Updated implementation link.
+    id: a-2026-12-08t07-33-57-483z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1447 (merged): PoE 2 stash sync (experimental, off by
+      default). Public tabs are read from the trade2 site with a third of the
+      allowance, a pause during price checks and a stop on 429. Syncs run hourly
+      between maps; Sync now has a 15-min cooldown. There are item-type
+      exclusions, and the trade allowance store/op 'trade-allowance' has no UI
+      yet. Delivered: https://claude.ai/artifact/1uMU8TztNzqRAP2uLCNyPW
+    date: '2026-12-08T07:34:05.210Z'
+    completionComment: true
+    id: c-2026-12-08t07-34-05-210z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-08T07:34:05.210Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-08T07:34:09.206Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-08T07:24:25.928Z'
-  expiresAt: '2026-12-08T07:54:25.928Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1447'
+reviewState: null
 ---
 > **TL;DR:** GGG gives no PoE 2 stash API. Guy picked A (public tabs via trade2 search by account) on https://claude.ai/artifact/Brb5nHFPhzsnVigvvFutLh. Build as an experimental, off-by-default "PoE 2 stash sync" in Net worth.
 
