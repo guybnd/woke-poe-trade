@@ -226,11 +226,35 @@ describe('a sync', () => {
     const s1 = setup(site)
     const r = await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(r.error).toBeNull()
-    expect(s1.posts.length).toBeLessThan(40)
+    // Well under the per-sync cap (80), with every category asked.
+    expect(s1.posts.length).toBeLessThan(60)
     // The 0.5s and the 3s are all read; the 1s show their first 100.
     expect(r.items.filter(i => i.id.startsWith('half'))).toHaveLength(20)
     expect(r.items.filter(i => i.id.startsWith('three'))).toHaveLength(40)
     expect(r.unseen).toBe(50)
+  })
+
+  it("reads every buyout when a band holds all its parent's items but at many prices", async () => {
+    const site = makeSite(0)
+    // 300 rare rings from 1.1 to 2.9 ex: all in the 1-3 band.
+    site.items = Array.from({ length: 300 }, (_, i) => ({ ...item(`r${i}`, 0), sub: 'accessory.ring', rarity: 'rare', sale: 'buyout', price: Math.round((1.1 + 1.8 * i / 299) * 100) / 100 }))
+    const s1 = setup(site)
+    const r = await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error).toBeNull()
+    expect(r.unseen).toBe(0)
+    expect(r.items).toHaveLength(300)
+    expect(r.listedAt).not.toBeNull()
+  })
+
+  it("reads a small stash's items of a kind outside the categories from its first search", async () => {
+    const site = makeSite(10)
+    site.items.push({ ...item('odd', 0), sub: 'odd.kind' })
+    const s1 = setup(site)
+    const r = await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.items.map(i => i.id)).toContain('odd')
+    expect(r.items.find(i => i.id === 'odd')!.category).toBeUndefined()
+    expect(r.listedAt).not.toBeNull()
+    expect(r.requests.other.fetches).toBe(1)
   })
 
   it('two Sync nows at once start one sync', async () => {
@@ -242,6 +266,17 @@ describe('a sync', () => {
     await (a ?? b)!.done
     // One listing: the root search once.
     expect(s1.posts.filter(p => !p.category)).toHaveLength(1)
+  })
+
+  it("a stash file that can't be read now holds no cooldown (nothing was asked of the site)", async () => {
+    const s1 = setup(makeSite(30))
+    await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const file = fs.readdirSync(s1.dir).find(f => !f.startsWith('_'))!
+    const s2 = setup(makeSite(30))
+    fs.mkdirSync(path.join(s2.dir, file))
+    const r = await s2.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error?.kind).toBe('failed')
+    expect(r.nextSyncAt).toBeNull()
   })
 
   it("a stash file that can't be read now (locked) stops the sync and writes nothing over it", async () => {
@@ -321,7 +356,7 @@ describe('a sync', () => {
 })
 
 describe('left-out categories', () => {
-  it('never searches or reads them, drops their items from the answer, and still drops what was sold', async () => {
+  it('never searches or reads them and drops their items from the answer (the file keeps them)', async () => {
     let exclude: string[] = []
     const site = makeSite(60)
     // 20 gems besides the 60 accessories.
@@ -348,10 +383,31 @@ describe('left-out categories', () => {
     expect(asked.some(b => b.category?.startsWith('accessory'))).toBe(false)
     expect(r.requests.accessory).toBeUndefined()
     expect(r.requests.gem.searches).toBeGreaterThan(0)
-    // The listing of the rest was whole: the left-out items left the file too.
     expect(r.listedAt).not.toBeNull()
+    expect(r.items.every(i => i.category === 'gem')).toBe(true)
     const file = fs.readdirSync(s.dir).find(f => !f.startsWith('_'))!
-    expect((JSON.parse(fs.readFileSync(path.join(s.dir, file), 'utf8')) as { items: Poe2StashItem[] }).items.every(i => i.category !== 'accessory')).toBe(true)
+    expect((JSON.parse(fs.readFileSync(path.join(s.dir, file), 'utf8')) as { items: Poe2StashItem[] }).items.filter(i => i.category === 'accessory')).toHaveLength(60)
+  })
+})
+
+describe('left-out categories, counted again', () => {
+  it('keeps their items in the file, so counting them again reads nothing new', async () => {
+    let exclude: string[] = []
+    const site = makeSite(30)
+    for (let i = 0; i < 20; i++) site.items.push({ ...item(`gem${i}`, i), sub: 'gem.activegem' })
+    const s = setup(site, { exclude: () => exclude })
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    exclude = ['gem']
+    s.advance(MANUAL_GAP_MS + 60 * 60 * 1000)
+    const out = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(out.items.some(i => i.category === 'gem')).toBe(false)
+    exclude = []
+    const back = await s.sync.read(LEAGUE, ACCOUNT, 'none')
+    expect(back.items.filter(i => i.category === 'gem')).toHaveLength(20)
+    s.advance(MANUAL_GAP_MS + 60 * 60 * 1000)
+    const gets = s.gets.length
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(s.gets.length).toBe(gets)
   })
 })
 
@@ -485,6 +541,18 @@ describe('trade traffic (the overlay\'s own trade calls)', () => {
     expect(tt.busyFor()).toBeGreaterThan(0)
     now += 60_000
     expect(tt.busyFor()).toBe(0)
+  })
+
+  it("a stuck call's late end doesn't forget a newer call under way", () => {
+    let now = 100_000
+    const tt = new TradeTraffic(() => now)
+    const old = tt.started()
+    now += 61_000
+    tt.started()
+    tt.ended('search', 200, {}, old)
+    now += 20_000
+    // The newer one is still under way.
+    expect(tt.busyFor()).toBeGreaterThan(0)
   })
 
   it("a call that never ends stops counting after a minute, and doesn't hold later ones", () => {

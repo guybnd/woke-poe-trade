@@ -146,7 +146,8 @@ export interface WokeTradeUsage {
   period: number
   // 'overlay': price checks and trade searches; 'stash-sync': PoE 2 stash sync.
   bySource: Record<'overlay' | 'stash-sync', WokeTradeCalls>
-  // Stash sync calls by category ('all': its first search over everything).
+  // Stash sync calls by category ('all': its first search over everything;
+  // 'other': items of a kind outside the trade site's categories).
   byCategory: Record<string, WokeTradeCalls>
 }
 export interface WokeTradeAllowance {

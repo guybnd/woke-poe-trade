@@ -348,6 +348,8 @@ export class Poe2StashSync {
   // restart keeps both.
   private gateFile () { return path.join(this.dir(), '_last-sync.json') }
   private gate: { at: number, retryAt: number } | null = null
+  // The last sync's time before the one under way (put back when it can't start).
+  private gateBefore = 0
   private async readGate (): Promise<{ at: number, retryAt: number }> {
     if (!this.gate) {
       const g = await readJson<{ at?: unknown, retryAt?: unknown }>(this.gateFile())
@@ -369,8 +371,10 @@ export class Poe2StashSync {
   }
 
   private async reply (league: string, account: string | null): Promise<Poe2StashReply> {
-    const c = await this.cache(league, account) ?? emptyCache(league, account ?? '')
+    // The status first: a sync ending during the file read then shows as
+    // still running, never as old items marked done.
     const status = this.statusLeague === league ? this.status : { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null, requests: {} }
+    const c = await this.cache(league, account) ?? emptyCache(league, account ?? '')
     const e = status.error
     const now = this.deps.now()
     const over = e?.kind === 'rate-limited' && e.retryAt != null && e.retryAt <= now
@@ -422,6 +426,7 @@ export class Poe2StashSync {
       this.lastAuto = now
       this.cancelled = false
       this.runningLeague = league
+      this.gateBefore = g.at
       this.gate = { ...g, at: now }
       this.set(league, { running: true, phase: 'listing', progress: null, waiting: 0, unseen: 0, error: null, requests: {} })
       this.running = this.run(league, account).finally(() => { this.running = null; this.runningLeague = null })
@@ -487,6 +492,8 @@ export class Poe2StashSync {
       this.deps.log?.(`warn [poe2-stash] couldn't read the stash file: ${String(e)}`)
       const error: Poe2SyncError = { kind: 'failed', message: "Couldn't read the stash file. Try again in a moment." }
       this.set(league, { running: false, phase: null, progress: null, error })
+      // Nothing was asked of the site: no cooldown from this one.
+      await this.writeGate({ at: this.gateBefore })
       const c = await this.cache(league, account) ?? emptyCache(league, account)
       const done = this.shown({ ...c, ...this.status, nextSyncAt: this.nextSyncAt(c, await this.readGate(), this.deps.now()) })
       this.deps.onStatus?.(done)
@@ -496,6 +503,8 @@ export class Poe2StashSync {
     const cache: Poe2StashCache = old ? { ...old, items: [...old.items] } : emptyCache(league, account)
     // Ids the site lists now, and the search each came from (a fetch names it).
     const seen = new Map<string, string>()
+    // The top category each listed id came under (undefined: only the first search).
+    const catOf = new Map<string, string | undefined>()
     const fresh = new Map<string, Poe2StashItem>()
     let searches = 0
     let fetches = 0
@@ -507,7 +516,7 @@ export class Poe2StashSync {
     const excluded = cleanExclusions(this.deps.exclude?.())
     const requests: Record<string, { searches: number, fetches: number }> = {}
     const count = (cat: string | undefined, kind: 'searches' | 'fetches') => {
-      const key = cat ?? 'all'
+      const key = cat ?? 'other'
       requests[key] ??= { searches: 0, fetches: 0 }
       requests[key][kind]++
     }
@@ -517,7 +526,13 @@ export class Poe2StashSync {
       saved = true
       // Dropped only when every item the site counts was seen.
       const whole = complete && rootTotal != null && seen.size >= rootTotal
-      cache.items = mergeItems(cache.items, fresh, whole ? seen : null)
+      // Items read before categories were kept get theirs from this listing.
+      cache.items = cache.items.map(i => !i.category && catOf.get(i.id) ? { ...i, category: catOf.get(i.id) } : i)
+      // Left-out categories weren't listed: their items stay in the file, so
+      // counting them again needs no new reads.
+      const keep = whole ? new Map<string, unknown>(seen) : null
+      if (keep) for (const i of cache.items) if (i.category && excluded.includes(i.category)) keep.set(i.id, true)
+      cache.items = mergeItems(cache.items, fresh, keep)
       if (whole) cache.listedAt = this.deps.now()
       if (rootTotal != null && complete) cache.listed = rootTotal
       cache.readAt = this.deps.now()
@@ -541,12 +556,12 @@ export class Poe2StashSync {
       }
     }
 
-    const visit = async (b: Bucket, parentTotal: number | null = null): Promise<number> => {
+    const visit = async (b: Bucket, parentTotal: number | null = null, flat = 0): Promise<number> => {
       if (searches >= MAX_SEARCHES) { complete = false; return 0 }
       const cat = topCategory(b)
       const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, b)), cat)
       searches++
-      count(cat, 'searches')
+      count(cat ?? 'all', 'searches')
       const s = parseSearch(r.body)
       if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })
       if (!b.category) rootTotal = s.total
@@ -555,17 +570,27 @@ export class Poe2StashSync {
       // every item is read under its category (left-out categories, request
       // counts by item type).
       if (s.total > s.result.length || (!b.category && s.total > 0)) {
-        // A price band as full as the one it came from: one price holds them all.
-        const stuck = b.price != null && parentTotal != null && s.total >= parentTotal
-        const parts = stuck ? [] : splitBucket(b).filter(p => !p.category || !excluded.includes(p.category))
+        // Price bands that kept every item three halvings running: they sit
+        // at one price (a round ask in two bands). The narrow check in
+        // splitBucket ends it too; this only saves searches.
+        const same = b.price != null && parentTotal != null && s.total >= parentTotal
+        const flatNow = same ? flat + 1 : 0
+        const parts = flatNow >= 3 ? [] : splitBucket(b).filter(p => !p.category || !excluded.includes(p.category))
         if (parts.length) {
-          for (const p of parts) await visit(p, s.total)
+          for (const p of parts) await visit(p, s.total, flatNow)
+          // A small stash's first search lists every id: any no category
+          // showed (a kind not in CATEGORIES) is read from it.
+          if (!b.category && s.total <= s.result.length && !excluded.length) {
+            const left = s.result.filter(id => !seen.has(id))
+            for (const id of left) { seen.set(id, s.id); catOf.set(id, undefined) }
+            await readIds(left.filter(id => !known.has(id) && !fresh.has(id)), s.id, undefined)
+          }
           return s.total
         }
         unseen += s.total - s.result.length
         this.deps.log?.(`info [poe2-stash] ${describeBucket(b)}: ${s.total} items, ${s.result.length} seen`)
       }
-      for (const id of s.result) if (!seen.has(id)) seen.set(id, s.id)
+      for (const id of s.result) if (!seen.has(id)) { seen.set(id, s.id); catOf.set(id, cat) }
       // Read this bucket's new items now, while its search is fresh.
       await readIds(s.result.filter(id => !known.has(id) && !fresh.has(id)), s.id, cat)
       return s.total
@@ -590,7 +615,7 @@ export class Poe2StashSync {
         const q = seen.get(i.id)!
         byQuery.set(q, [...byQuery.get(q) ?? [], i.id])
       }
-      for (const [q, ids] of byQuery) await readIds(ids, q, known.get(ids[0])?.category)
+      for (const [q, ids] of byQuery) await readIds(ids, q, catOf.get(ids[0]) ?? known.get(ids[0])?.category)
     } catch (e) {
       complete = false
       error = e instanceof Stop ? e.error : { kind: 'failed', message: e instanceof Error ? e.message : String(e) }

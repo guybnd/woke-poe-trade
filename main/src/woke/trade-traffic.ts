@@ -24,18 +24,26 @@ const STUCK_MS = 60_000
 
 export class TradeTraffic {
   // When each call under way started (oldest first).
-  private starts: number[] = []
+  private starts: Array<{ token: number, at: number }> = []
   private lastEnd = -Infinity
   private listeners = new Set<Listener>()
 
   constructor (private now: () => number = Date.now) {}
 
-  started () {
-    this.starts.push(this.now())
+  // Returns the call's token for ended()/failed().
+  started (): number {
+    const token = ++this.last
+    this.starts.push({ token, at: this.now() })
+    return token
+  }
+  private last = 0
+  private drop (token?: number) {
+    if (token == null) this.starts.shift()
+    else this.starts = this.starts.filter(s => s.token !== token)
   }
 
-  ended (kind: TradeKind, status: number, headers: Headers) {
-    this.starts.shift()
+  ended (kind: TradeKind, status: number, headers: Headers, token?: number) {
+    this.drop(token)
     this.lastEnd = this.now()
     for (const fn of this.listeners) {
       try { fn(kind, status, headers) } catch {}
@@ -43,8 +51,8 @@ export class TradeTraffic {
   }
 
   // A call that failed before any reply.
-  failed () {
-    this.starts.shift()
+  failed (token?: number) {
+    this.drop(token)
     this.lastEnd = this.now()
   }
 
@@ -52,7 +60,7 @@ export class TradeTraffic {
   busyFor (): number {
     // A call that never ended (dropped somewhere) stops counting after a minute.
     const now = this.now()
-    this.starts = this.starts.filter(t => now - t < STUCK_MS)
+    this.starts = this.starts.filter(s => now - s.at < STUCK_MS)
     if (this.starts.length) return QUIET_MS
     return Math.max(0, this.lastEnd + QUIET_MS - this.now())
   }
