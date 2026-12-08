@@ -97,7 +97,8 @@ export class Tray {}
 // no network, as before. Redirects aren't followed, like sessionFetch asks.
 export interface SiteReply { status: number, headers?: Record<string, string>, body: string | Uint8Array }
 export const site = {
-  reply: null as null | ((url: string) => SiteReply | null),
+  // body: a POST's body (the PoE 2 trade search), asked once it's sent.
+  reply: null as null | ((url: string, body?: string) => SiteReply | null),
   requests: [] as string[]
 }
 export const net = {
@@ -108,17 +109,27 @@ export const net = {
     site.requests.push(url)
     return new Response(typeof r.body === 'string' ? r.body : Buffer.from(r.body), { status: r.status, headers: r.headers })
   },
-  request (opts: { url: string } | string) {
+  request (opts: { url: string, method?: string } | string) {
     const url = typeof opts === 'string' ? opts : opts.url
-    const r = site.reply?.(url) ?? null
-    if (!r) throw new Error('No network in the fake app')
-    site.requests.push(url)
+    const post = typeof opts !== 'string' && opts.method === 'POST'
+    // A POST is answered once its body is in (the reply may read it).
+    let r = post ? null : site.reply?.(url) ?? null
+    if (!post && !r) throw new Error('No network in the fake app')
+    if (!post) site.requests.push(url)
     let aborted = false
+    let body = ''
     const req = Object.assign(new EventEmitter(), {
       abort () { aborted = true },
+      write (chunk: string | Buffer) { body += String(chunk) },
       end () {
         setImmediate(() => {
           if (aborted) return
+          if (post) {
+            r = site.reply?.(url, body) ?? null
+            if (!r) { req.emit('error', new Error('No network in the fake app')); return }
+            site.requests.push(url)
+          }
+          if (!r) return
           if (r.status >= 300 && r.status < 400) {
             req.emit('redirect', r.status, 'GET', r.headers?.location ?? '', r.headers ?? {})
             return

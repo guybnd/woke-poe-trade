@@ -11,24 +11,37 @@
     </DockItem>
 
     <WPanel v-if="started" size-key="net-worth" :title="config.wmTitle || 'Net worth'" icon="divine" width="40rem" max-height="85vh"
-      :hotkey="config.hotkey" :busy="salesReading" :stale="!!salesError">
+      :hotkey="config.hotkey" :busy="salesReading || stashRunning" :stale="!!shownError">
       <template #actions>
-        <WButton size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
+        <WSegmented v-if="stashOn" :model-value="view" :options="VIEWS" title="Your public tabs or your sales" data-poe2-view @update:model-value="config.poe2View = $event as 'stash' | 'sales'" />
+        <WButton v-if="view === 'stash'" size="sm" icon="fas fa-sync-alt" :disabled="stashRunning || coolingDown || !league" :title="coolingDown ? 'Sync now waits 15 minutes after the last sync, to go easy on the trade site' : 'Read your public tabs from the trade site now'" data-poe2-stash-sync @click="syncNow">{{ syncLabel }}</WButton>
+        <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
       </template>
-      <template v-if="salesError" #banner>
-        <WBanner :tone="salesError.kind === 'rate-limited' ? 'warn' : 'error'">{{ errorLine }}</WBanner>
+      <template v-if="shownError" #banner>
+        <WBanner :tone="shownError.kind === 'rate-limited' || shownError.kind === 'busy' ? 'warn' : 'error'">{{ view === 'stash' ? stashErrorLine : errorLine }}</WBanner>
       </template>
       <div :class="$style.body">
         <WEmpty v-if="!league" icon="fas fa-coins">Pick a league under Settings › Game & league.</WEmpty>
         <WEmpty v-else-if="signedIn === false && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
+        <Poe2StashView v-else-if="view === 'stash'" :divine="divine">
+          <template #head>
+            <WSegmented :model-value="unit" :options="UNITS" title="Show values in divines or exalts" @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
+          </template>
+        </Poe2StashView>
         <SalesView v-else :divine="divine" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event">
           <template #head>
             <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or exalts" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </SalesView>
         <div class="w-dim text-xs" :class="$style.foot">
-          <span>pathofexile.com sends your last 100 sales; older ones stay here once read</span>
-          <span><template v-if="readLine">Sales {{ readLine }} · </template>poe.ninja · {{ ninjaAge }}</span>
+          <template v-if="view === 'stash'">
+            <span data-poe2-stash-read>{{ stashReadLine }}</span>
+            <span>poe.ninja · {{ ninjaAge }}</span>
+          </template>
+          <template v-else>
+            <span>pathofexile.com sends your last 100 sales; older ones stay here once read</span>
+            <span><template v-if="readLine">Sales {{ readLine }} · </template>poe.ninja · {{ ninjaAge }}</span>
+          </template>
         </div>
       </div>
     </WPanel>
@@ -72,6 +85,10 @@ import { inRange, totals } from './sales'
 import { loadSales, rates, sales, salesFailed, salesReading, salesReply } from './sales-store'
 import { parseHotkeyTarget } from './widget'
 import { useSaleLines } from './sale-lines'
+import { useGoto } from '../tab-bar/goto'
+import { loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
+import Poe2StashView from './Poe2StashView.vue'
+import { syncNowLabel } from './poe2-stash'
 import type { NetWorthWidget } from './widget'
 
 const props = defineProps<{ config: NetWorthWidget }>()
@@ -123,10 +140,46 @@ const amount = (chaos: number) => {
 const { isOut } = useSaleLines()
 const today = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), rates.value))
 
+// Stash sync (experimental, Settings › Modules › Economy): Stash and Sales views.
+const stashOn = computed(() => poe2StashOn.value === true)
+const VIEWS = [{ value: 'stash', label: 'Stash' }, { value: 'sales', label: 'Sales' }]
+const view = computed(() => stashOn.value ? (props.config.poe2View ?? 'stash') : 'sales')
+const stashRunning = computed(() => poe2Stash.value?.running === true)
+// Asked again when the switch turns on (Settings), so the view fills.
+watch([started, league, stashOn], ([yes, id]) => { if (yes && Host.isElectron) loadPoe2Stash(id).catch(() => {}) }, { immediate: true })
+// Main enforces the 15-minute cooldown too; this only shows it.
+const coolingDown = computed(() => { const at = poe2Stash.value?.nextSyncAt; return at != null && at > Math.max(nowMinute.value, Date.now()) })
+const syncLabel = computed(() => syncNowLabel(poe2Stash.value?.nextSyncAt, Math.max(nowMinute.value, Date.now())))
+function syncNow () { loadPoe2Stash(league.value, 'manual').catch(() => {}) }
+const stashError = computed(() => {
+  const e = poe2Stash.value?.error
+  return e && !(e.kind === 'rate-limited' && e.retryAt != null && e.retryAt <= nowMinute.value) ? e : null
+})
+const stashErrorLine = computed(() => {
+  const e = stashError.value
+  if (!e) return ''
+  if (e.kind === 'rate-limited' && e.retryAt) return `The trade site asked to slow down. The next sync can start in ${Math.max(1, Math.ceil((e.retryAt - nowMinute.value) / 60_000))} min.`
+  return e.message
+})
+const stashReadLine = computed(() => {
+  const r = poe2Stash.value
+  if (r?.running) return 'Reading from the trade site…'
+  return r?.readAt ? `Read ${agoPhrase(r.readAt)} from the trade site` : 'Not read yet'
+})
+// What's new's Show me (tab-bar/goto.ts).
+useGoto(props.config, 'woke-net-worth', {
+  holdings: () => { props.config.poe2View = 'stash' },
+  sales: () => { props.config.poe2View = 'sales' },
+  listed: () => {},
+  runs: () => {},
+  spots: { 'per-hour': () => {}, 'inflation': () => {}, 'faustus-box': () => {}, 'worth-selling': () => {}, 'still-cheapest': () => {}, 'stale': () => {}, 'past-runs': () => {}, 'table-keys': () => {} }
+})
+
 const salesError = computed(() => {
   const e = salesReply.value?.error ?? salesFailed.value
   return e && !(e.kind === 'rate-limited' && e.retryAt != null && e.retryAt <= nowMinute.value) ? e : null
 })
+const shownError = computed(() => view.value === 'stash' ? stashError.value : salesError.value)
 const errorLine = computed(() => {
   const e = salesError.value
   if (!e) return ''

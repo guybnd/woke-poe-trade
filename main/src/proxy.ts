@@ -2,6 +2,7 @@ import type { EventEmitter } from 'events'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { app, net, session } from 'electron'
 import type { Logger } from './RemoteLogger'
+import { tradeKind, tradeTraffic } from './woke/trade-traffic'
 
 const PROXY_HOSTS = [
   { host: 'www.pathofexile.com', official: true },
@@ -50,7 +51,12 @@ export class HttpProxy {
         ...(siteHeaders.origin ? { origin: siteHeaders.origin } : {}),
         referrerPolicy: 'no-referrer-when-downgrade'
       })
+      // woke: the PoE 2 stash sync gives way to the overlay's trade calls.
+      const trade = official ? tradeKind(path) : null
+      const token = trade ? tradeTraffic.started() : undefined
+      let tradeOpen = trade != null
       proxyReq.addListener('response', (proxyRes) => {
+        if (tradeOpen) { tradeOpen = false; tradeTraffic.ended(trade!, proxyRes.statusCode, proxyRes.headers, token) }
         const resHeaders = { ...proxyRes.headers }
         // `net.request` returns an already decoded body
         // and the upstream length counts the encoded bytes (api.poeplanner.com
@@ -67,6 +73,7 @@ export class HttpProxy {
         ;(proxyRes as unknown as NodeJS.ReadableStream).pipe(res)
       })
       proxyReq.addListener('error', (err) => {
+        if (tradeOpen) { tradeOpen = false; tradeTraffic.failed(token) }
         logger.write(`error [cors-proxy] ${err.message} (${host})`)
         res.destroy(err)
       })

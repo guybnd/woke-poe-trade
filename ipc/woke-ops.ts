@@ -113,6 +113,52 @@ export interface WokeTimelessAsk {
   jewels: Array<{ mods: string[], nodes: Array<{ id: number, kind: 'small' | 'notable' | 'key', name: string }> }>
 }
 
+// The trade site's allowance from its own reply headers (main/src/woke/
+// trade-allowance.ts): op 'trade-allowance', woke-event topic 'trade-allowance'.
+export interface WokeTradeAllowanceWindow {
+  // The site's rule ("Ip", "Account").
+  rule: string
+  max: number
+  // Seconds.
+  period: number
+  penalty: number
+  // Used at the last reply; 0 once the window's period passed with no reply since.
+  hits: number
+  // hits / max.
+  share: number
+}
+export interface WokeTradeAllowanceKind {
+  // X-Rate-Limit-Policy, e.g. "trade-search-request-limit".
+  policy: string | null
+  // When the last reply came.
+  readAt: number
+  windows: WokeTradeAllowanceWindow[]
+  // The window most used (the longest of equals); null: no windows.
+  fullest: WokeTradeAllowanceWindow | null
+  // A 429 or an active penalty: no calls until then.
+  blockedUntil: number | null
+}
+// Calls this app made inside one window length, counted by who made them and,
+// for the stash sync, by item type (its top trade category).
+export interface WokeTradeCalls { searches: number, fetches: number }
+export interface WokeTradeUsage {
+  // Seconds: each window length the site announces (both kinds together).
+  period: number
+  // 'overlay': price checks and trade searches; 'stash-sync': PoE 2 stash sync.
+  bySource: Record<'overlay' | 'stash-sync', WokeTradeCalls>
+  // Stash sync calls by category ('all': its first search over everything;
+  // 'other': items of a kind outside the trade site's categories).
+  byCategory: Record<string, WokeTradeCalls>
+}
+export interface WokeTradeAllowance {
+  at: number
+  // Null until a reply of that kind came this run.
+  search: WokeTradeAllowanceKind | null
+  fetch: WokeTradeAllowanceKind | null
+  // Our own calls over each current window, shortest first.
+  usage: WokeTradeUsage[]
+}
+
 export interface WokeOps {
   // PoB builds
   'pob-list': Op<{ dir?: string }, { dir: string, builds: Json[] }>
@@ -293,6 +339,13 @@ export interface WokeOps {
   'worn-items': Op<{ character?: string }, Json>
   'character-sync': Op<{ character?: string, auto?: boolean, read?: 'now' }, Json>
   'trade-history': Op<{ league?: string, read?: 'manual' | 'auto' | 'none' }, Json>
+  // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
+  'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
+  'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
+  // PoE 2 stash sync's left-out trade categories: no args reads, exclude sets.
+  // Set all ({ exclude }), or one type on or off ({ category, excluded }).
+  'poe2-sync-exclusions': Op<{ exclude?: string[], category?: string, excluded?: boolean } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
+  'trade-allowance': Op<NoArgs, WokeTradeAllowance>
 
   // Claude link (Settings › Experimental) and its Suggestions card
   'claude-link-state': Op<NoArgs, ClaudeLinkState>

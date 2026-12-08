@@ -417,6 +417,13 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/net-worth/"
   ],
+  "poe2-stash-sync.spec.ts": [
+   "main/src/woke/personal/",
+   "main/src/woke/trade-allowance.ts",
+   "main/src/woke/trade-traffic.ts",
+   "renderer/src/web/woke/net-worth/",
+   "renderer/src/web/woke/switchboard/"
+  ],
   "new-league.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

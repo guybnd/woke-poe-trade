@@ -1,0 +1,613 @@
+{
+ "result": [
+  {
+   "id": "d4420e3c3cf9addd1d0fb2a90cdd7d618ade54acb65004d0abea0599cb14767f",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-15T21:01:38Z",
+    "stash": {
+     "name": "4Q",
+     "x": 0,
+     "y": 7
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9VbHRpbWF0dW1UcmlhbEl0ZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ca16daf7d4/UltimatumTrialItem.png",
+    "league": "Standard",
+    "id": "d4420e3c3cf9addd1d0fb2a90cdd7d618ade54acb65004d0abea0599cb14767f",
+    "name": "",
+    "typeLine": "Inscribed Ultimatum",
+    "baseType": "Inscribed Ultimatum",
+    "ilvl": 64,
+    "identified": true,
+    "properties": [
+     {
+      "name": "Area Level",
+      "values": [
+       [
+        "64",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 34
+     },
+     {
+      "name": "Number of Trials",
+      "values": [
+       [
+        "7",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 27
+     }
+    ],
+    "descrText": "Take this item to The Temple of Chaos to participate in a Trial of Chaos.",
+    "flavourText": [
+     "Mortals spend their lives wondering which\r",
+     "fate shall be theirs. Chaos takes amusement\r",
+     "in knowing the answer: all of them."
+    ],
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "dadd5dcdc3ac03b4320dbe6e42f66099fbb841db0417ec0c8479424d0c8939c2",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-20T17:28:16Z",
+    "stash": {
+     "name": "gem",
+     "x": 66,
+     "y": 1
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFN1cHBvcnRHZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9cb67faf4c/UncutSupportGem.png",
+    "iconTierText": "I",
+    "league": "Standard",
+    "id": "dadd5dcdc3ac03b4320dbe6e42f66099fbb841db0417ec0c8479424d0c8939c2",
+    "name": "",
+    "typeLine": "Uncut Support Gem (Level 1)",
+    "baseType": "Uncut Support Gem (Level 1)",
+    "ilvl": 0,
+    "identified": true,
+    "explicitMods": [
+     {
+      "description": "Creates a Support Gem"
+     }
+    ],
+    "descrText": "Right Click to engrave a Support Gem.",
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "7fef127b1395d62cef8cb743b4371b4cce7bb50e67235764d90bb1f6100240c7",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2025-01-17T14:31:43Z",
+    "stash": {
+     "name": "gem",
+     "x": 108,
+     "y": 1
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFN1cHBvcnRHZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9cb67faf4c/UncutSupportGem.png",
+    "iconTierText": "I",
+    "league": "Standard",
+    "id": "7fef127b1395d62cef8cb743b4371b4cce7bb50e67235764d90bb1f6100240c7",
+    "name": "",
+    "typeLine": "Uncut Support Gem (Level 1)",
+    "baseType": "Uncut Support Gem (Level 1)",
+    "ilvl": 0,
+    "identified": true,
+    "explicitMods": [
+     {
+      "description": "Creates a Support Gem"
+     }
+    ],
+    "descrText": "Right Click to engrave a Support Gem.",
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "7d1fe30d3df2632ece7662083fe65b82fd045fe3ef7991e1a4a4938a97bd44ee",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-13T16:04:04Z",
+    "stash": {
+     "name": "4Q",
+     "x": 13,
+     "y": 13
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL1NhcHBoaXJlUmluZyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/14608c24b1/SapphireRing.png",
+    "league": "Standard",
+    "id": "7d1fe30d3df2632ece7662083fe65b82fd045fe3ef7991e1a4a4938a97bd44ee",
+    "name": "Phoenix Turn",
+    "typeLine": "Sapphire Ring",
+    "baseType": "Sapphire Ring",
+    "rarity": "Rare",
+    "ilvl": 60,
+    "identified": true,
+    "properties": [
+     {
+      "name": "Ring",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     }
+    ],
+    "requirements": [
+     {
+      "name": "Level",
+      "values": [
+       [
+        "36",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 62
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "+29% to [Resistances|Cold Resistance]",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_4220027924",
+      "mods": [
+       {
+        "level": 15,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "30"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Adds 7 to 9 [Physical|Physical] Damage to [Attack|Attacks]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3032590688",
+      "mods": [
+       {
+        "name": "Gleaming",
+        "tier": "P5",
+        "level": 46,
+        "magnitudes": [
+         {
+          "min": "5",
+          "max": "7"
+         },
+         {
+          "min": "9",
+          "max": "13"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+21 to [Dexterity|Dexterity]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3261801346",
+      "mods": [
+       {
+        "name": "of the Panther",
+        "tier": "S4",
+        "level": 44,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "22% increased Mana Regeneration Rate",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_789117908",
+      "mods": [
+       {
+        "name": "of Joy",
+        "tier": "S5",
+        "level": 18,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "29"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "frameType": 2,
+    "frameTypeId": "Rare",
+    "extended": {
+     "hashes": {
+      "explicit": [
+       [
+        "explicit.stat_3032590688",
+        [
+         0
+        ]
+       ],
+       [
+        "explicit.stat_3261801346",
+        [
+         1
+        ]
+       ],
+       [
+        "explicit.stat_789117908",
+        [
+         2
+        ]
+       ]
+      ],
+      "implicit": [
+       [
+        "implicit.stat_4220027924",
+        [
+         0
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "73a53bcd64e1994b0a70539416f8505f69e1c00778b345e1169e7e22a515f614",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-12T22:27:46Z",
+    "stash": {
+     "name": "gem",
+     "x": 86,
+     "y": 1
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFNraWxsR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5c78b17b3c/UncutSkillGem.png",
+    "iconTierText": "XIV",
+    "league": "Standard",
+    "id": "73a53bcd64e1994b0a70539416f8505f69e1c00778b345e1169e7e22a515f614",
+    "name": "",
+    "typeLine": "Uncut Skill Gem (Level 14)",
+    "baseType": "Uncut Skill Gem (Level 14)",
+    "ilvl": 0,
+    "identified": true,
+    "explicitMods": [
+     {
+      "description": "Creates a Skill Gem or Level an existing gem to level 14"
+     }
+    ],
+    "descrText": "Right Click to engrave a Skill Gem.",
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "69cf814ad6966b36e101170021e6304d0aa89dd015bcdbb084346f5d28e867b0",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-08T19:05:37Z",
+    "stash": {
+     "name": "gem",
+     "x": 37,
+     "y": 0
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFNraWxsR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5c78b17b3c/UncutSkillGem.png",
+    "iconTierText": "XIII",
+    "league": "Standard",
+    "id": "69cf814ad6966b36e101170021e6304d0aa89dd015bcdbb084346f5d28e867b0",
+    "name": "",
+    "typeLine": "Uncut Skill Gem (Level 13)",
+    "baseType": "Uncut Skill Gem (Level 13)",
+    "ilvl": 0,
+    "identified": true,
+    "explicitMods": [
+     {
+      "description": "Creates a Skill Gem or Level an existing gem to level 13"
+     }
+    ],
+    "descrText": "Right Click to engrave a Skill Gem.",
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "23157eceb0f1af4958eae14b94bd3ea9cbead809cd6e735295c767b317549c34",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2025-12-12T14:03:34Z",
+    "stash": {
+     "name": "chance",
+     "x": 0,
+     "y": 8
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL1RvcGF6UmluZyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/83315d9397/TopazRing.png",
+    "league": "Standard",
+    "id": "23157eceb0f1af4958eae14b94bd3ea9cbead809cd6e735295c767b317549c34",
+    "name": "",
+    "typeLine": "Topaz Ring",
+    "baseType": "Topaz Ring",
+    "rarity": "Normal",
+    "ilvl": 81,
+    "identified": true,
+    "properties": [
+     {
+      "name": "Ring",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     }
+    ],
+    "requirements": [
+     {
+      "name": "Level",
+      "values": [
+       [
+        "16",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 62
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "+24% to [Resistances|Lightning Resistance]",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_1671376347",
+      "mods": [
+       {
+        "level": 20,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "30"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "frameType": 0,
+    "frameTypeId": "Normal",
+    "extended": {
+     "hashes": {
+      "implicit": [
+       [
+        "implicit.stat_1671376347",
+        [
+         0
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "cd8328a21188bb76f2bc8a812c3107c643258689667a96bfc5d8190aed1548dc",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-20T19:16:53Z",
+    "stash": {
+     "name": "gem",
+     "x": 222,
+     "y": 1
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFNraWxsR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5c78b17b3c/UncutSkillGem.png",
+    "iconTierText": "VII",
+    "league": "Standard",
+    "id": "cd8328a21188bb76f2bc8a812c3107c643258689667a96bfc5d8190aed1548dc",
+    "name": "",
+    "typeLine": "Uncut Skill Gem (Level 7)",
+    "baseType": "Uncut Skill Gem (Level 7)",
+    "ilvl": 0,
+    "identified": true,
+    "explicitMods": [
+     {
+      "description": "Creates a Skill Gem or Level an existing gem to level 7"
+     }
+    ],
+    "descrText": "Right Click to engrave a Skill Gem.",
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "0a3e09dfef1ebd164de937cc707dd4a152c17f04e277c2f1504d692432eb20d7",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-20T23:17:38Z",
+    "stash": {
+     "name": "gem",
+     "x": 242,
+     "y": 0
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9VbmN1dFNraWxsR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/5c78b17b3c/UncutSkillGem.png",
+    "iconTierText": "XIII",
+    "league": "Standard",
+    "id": "0a3e09dfef1ebd164de937cc707dd4a152c17f04e277c2f1504d692432eb20d7",
+    "name": "",
+    "typeLine": "Uncut Skill Gem (Level 13)",
+    "baseType": "Uncut Skill Gem (Level 13)",
+    "ilvl": 0,
+    "identified": true,
+    "explicitMods": [
+     {
+      "description": "Creates a Skill Gem or Level an existing gem to level 13"
+     }
+    ],
+    "descrText": "Right Click to engrave a Skill Gem.",
+    "frameType": 5,
+    "frameTypeId": "Currency",
+    "extended": []
+   }
+  },
+  {
+   "id": "cbed299302892e21a19fdbbb08facdeadadd36d2b9e6e0d39ad7447f47379ea5",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2024-12-13T15:27:07Z",
+    "stash": {
+     "name": "4Q",
+     "x": 0,
+     "y": 13
+    },
+    "price": null,
+    "account": {
+     "name": "exile0#1000",
+     "online": null,
+     "realm": "poe2"
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 1,
+    "h": 1,
+    "icon": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9FbmRnYW1lTWFwcy9FbmRnYW1lTWFwMSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/d36b6409e3/EndgameMap1.png",
+    "iconTierText": "I",
+    "league": "Standard",
+    "id": "cbed299302892e21a19fdbbb08facdeadadd36d2b9e6e0d39ad7447f47379ea5",
+    "name": "",
+    "typeLine": "Waystone (Tier 1)",
+    "baseType": "Waystone (Tier 1)",
+    "rarity": "Magic",
+    "ilvl": 66,
+    "identified": false,
+    "descrText": "Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.",
+    "frameType": 1,
+    "frameTypeId": "Magic",
+    "extended": {
+     "hashes": {}
+    }
+   }
+  }
+ ]
+}

@@ -34,6 +34,8 @@ import { initPersonal } from './personal'
 import { guessUnidArt } from './unid-art'
 import { initClaudeLink } from './claude-link'
 import { userIssue } from './crash-reports'
+import { tradeTraffic } from './trade-traffic'
+import { tradeAllowance } from './trade-allowance'
 import type { WokeHandler, WokeHandlers, WokeOp } from '../../../ipc/woke-ops'
 
 // Typed by ipc/woke-ops.ts. Partial: some are added later (setup window,
@@ -129,6 +131,14 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     return res
   })
   registerWokeHandler('stash-watch-stop', async () => { stashWatch.stop(); return null })
+
+  // The trade allowance from the site's own replies (trade-allowance.ts):
+  // price checks through the proxy and the PoE 2 stash sync, both games.
+  tradeTraffic.listen((kind, status, headers) => { tradeAllowance.record(kind, status, headers) })
+  tradeAllowance.listen((data) => {
+    server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'trade-allowance', data } })
+  })
+  registerWokeHandler('trade-allowance', async () => tradeAllowance.snapshot())
 
   const treeOverlay = new TreeOverlay(poeWindow, (data) => {
     server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'tree-overlay', data } })

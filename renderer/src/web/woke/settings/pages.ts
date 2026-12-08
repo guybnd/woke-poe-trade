@@ -137,7 +137,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     icon: { fa: 'fas fa-th-large' },
     description: 'Switch modules on and off, pick a preset, and see what runs in the background.',
     parts: [ModulesSettings],
-    find: ['Modules', 'Presets', 'Shared services', 'Run setup again', 'Hide all toolkit panels', 'Net worth (stash reader)'],
+    find: ['Modules', 'Presets', 'Shared services', 'Run setup again', 'Hide all toolkit panels', 'Net worth (stash reader)', 'PoE 2 stash sync (experimental)'],
     aliases: ['Modules']
   },
   {
