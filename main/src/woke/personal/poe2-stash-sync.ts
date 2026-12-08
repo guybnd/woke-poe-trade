@@ -86,6 +86,8 @@ export interface SyncDeps {
   signedOut?: () => void
   searchLimiter?: RateLimiter
   fetchLimiter?: RateLimiter
+  // Each of the sync's own replies, for the shared allowance (trade-allowance.ts).
+  report?: (kind: TradeKind, status: number, headers: HttpReply['headers']) => void
 }
 
 // Quiet syncs (between maps) at most this often: about 13% of the 3-hour
@@ -374,6 +376,7 @@ export class Poe2StashSync {
     limiter.record(this.deps.now())
     const r = await send()
     limiter.update(r.status, r.headers, this.deps.now())
+    this.deps.report?.(limiter === this.search ? 'search' : 'fetch', r.status, r.headers)
     if (this.stopped) throw new Stop(OFF)
     if (r.status === 429) throw new Stop({ ...SLOW, retryAt: limiter.blockedUntil || undefined })
     if (r.status === 401 || (r.status >= 300 && r.status < 400)) throw new Stop(SIGNED_OUT)

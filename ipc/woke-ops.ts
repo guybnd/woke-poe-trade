@@ -113,6 +113,38 @@ export interface WokeTimelessAsk {
   jewels: Array<{ mods: string[], nodes: Array<{ id: number, kind: 'small' | 'notable' | 'key', name: string }> }>
 }
 
+// The trade site's allowance from its own reply headers (main/src/woke/
+// trade-allowance.ts): op 'trade-allowance', woke-event topic 'trade-allowance'.
+export interface WokeTradeAllowanceWindow {
+  // The site's rule ("Ip", "Account").
+  rule: string
+  max: number
+  // Seconds.
+  period: number
+  penalty: number
+  // Used at the last reply; 0 once the window's period passed with no reply since.
+  hits: number
+  // hits / max.
+  share: number
+}
+export interface WokeTradeAllowanceKind {
+  // X-Rate-Limit-Policy, e.g. "trade-search-request-limit".
+  policy: string | null
+  // When the last reply came.
+  readAt: number
+  windows: WokeTradeAllowanceWindow[]
+  // The window most used (the longest of equals); null: no windows.
+  fullest: WokeTradeAllowanceWindow | null
+  // A 429 or an active penalty: no calls until then.
+  blockedUntil: number | null
+}
+export interface WokeTradeAllowance {
+  at: number
+  // Null until a reply of that kind came this run.
+  search: WokeTradeAllowanceKind | null
+  fetch: WokeTradeAllowanceKind | null
+}
+
 export interface WokeOps {
   // PoB builds
   'pob-list': Op<{ dir?: string }, { dir: string, builds: Json[] }>
@@ -296,6 +328,7 @@ export interface WokeOps {
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
   'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
   'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
+  'trade-allowance': Op<NoArgs, WokeTradeAllowance>
 
   // Claude link (Settings › Experimental) and its Suggestions card
   'claude-link-state': Op<NoArgs, ClaudeLinkState>

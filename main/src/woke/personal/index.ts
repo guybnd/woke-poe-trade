@@ -21,6 +21,7 @@ import type { SalesReadMode } from './trade-history'
 import { CharacterSync, fileStore } from './character-sync'
 import { Poe2StashSync, entersHubArea } from './poe2-stash-sync'
 import { tradeTraffic } from '../trade-traffic'
+import { tradeAllowance } from '../trade-allowance'
 import { activeGame } from '../game'
 import type { WokeHandler } from '../../../../ipc/woke-ops'
 
@@ -292,6 +293,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
     now: () => Date.now(),
     sleep: async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) },
     busyFor: () => tradeTraffic.busyFor(),
+    report: (kind, status, headers) => { tradeAllowance.record(kind, status, headers) },
     onStatus: (r) => { if (live) ctx.broadcast('poe2-stash', r) },
     log: (line) => ctx.logger.write(line),
     signedOut: () => {

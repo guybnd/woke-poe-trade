@@ -295,6 +295,17 @@ describe("Sync now's 15-minute cooldown (enforced in main)", () => {
   })
 })
 
+describe('the shared allowance', () => {
+  it("reports each of the sync's own replies", async () => {
+    const s = setup(makeSite(30))
+    const seen: string[] = []
+    ;(s.sync as unknown as { deps: { report: (k: string) => void } }).deps.report = (k) => { seen.push(k) }
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(seen.filter(k => k === 'search')).toHaveLength(s.posts.length)
+    expect(seen.filter(k => k === 'fetch')).toHaveLength(s.gets.length)
+  })
+})
+
 describe('rate-limit share', () => {
   it("a sync's searches keep to a third of the site's windows", async () => {
     const s = setup(makeSite(250))
