@@ -123,7 +123,6 @@ import { AppConfig, rootFontPx } from '@/web/Config'
 import { ItemCategory, ItemRarity, parseClipboard, ParsedItem } from '@/parser'
 import RelatedItems from './related-items/RelatedItems.vue'
 import RateLimiterState from './trade/RateLimiterState.vue'
-import AllowanceMeter from '@/web/woke/trade-allowance/AllowanceMeter.vue'
 import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
 import { newItemQuery } from '@/web/woke/new-item/query'
@@ -198,7 +197,8 @@ export default defineComponent({
     BackgroundInfo,
     RelatedItems,
     RateLimiterState,
-    AllowanceMeter,
+    // Loaded on the first price check, not at startup (startup JS budget).
+    AllowanceMeter: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
     CheckPositionCircle,
     ItemQuickPrice,
     UiErrorBox,

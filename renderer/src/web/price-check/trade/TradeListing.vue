@@ -253,7 +253,7 @@
 
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
-import { defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
+import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
@@ -277,7 +277,6 @@ import { socketSummary, socketDots, ownSocketDots, runeSlots } from '@/web/woke/
 import { beastKeepChance } from '@/web/woke/shared/beast-keep'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
-import AllowanceWhy from '@/web/woke/trade-allowance/AllowanceWhy.vue'
 import { priceCheckTag, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
 import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
@@ -566,7 +565,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 }
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy },
+  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
   emits: ['reset', 'glow'],
   props: {
     filters: {
