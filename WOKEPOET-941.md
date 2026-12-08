@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-941
 title: PoE 2 stash value without a stash API
-status: In Progress
+status: Todo
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -74,11 +74,17 @@ history:
       https://claude.ai/artifact/9pby2na2DsGGrkAKdQ6urj); this PR ships its
       store main/src/woke/trade-allowance.ts.
     id: a-2026-12-08t06-33-37-495z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-08T07:04:32.748Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-08t07-04-32-748z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-08T07:04:32.758Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-08T06:33:31.513Z'
-  expiresAt: '2026-12-08T07:03:31.513Z'
 ---
 > **TL;DR:** GGG gives no PoE 2 stash API. Guy picked A (public tabs via trade2 search by account) on https://claude.ai/artifact/Brb5nHFPhzsnVigvvFutLh. Build as an experimental, off-by-default "PoE 2 stash sync" in Net worth.
 
