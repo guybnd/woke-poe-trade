@@ -86,7 +86,7 @@ async function set (value: boolean) {
   border-bottom: 1px solid var(--w-line-soft);
 }
 .name { font-weight: 500; color: var(--w-fg); }
-.tag { font-size: var(--w-fs-xs, 0.7rem); color: var(--w-warn); border: 1px solid color-mix(in srgb, var(--w-warn) 55%, transparent); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+.tag { font-size: var(--w-fs-xs); color: var(--w-warn); border: 1px solid color-mix(in srgb, var(--w-warn) 55%, transparent); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
 .desc { font-size: var(--w-fs-sm); color: var(--w-dim); }
 .confirm {
   margin: 6px var(--w-pad);

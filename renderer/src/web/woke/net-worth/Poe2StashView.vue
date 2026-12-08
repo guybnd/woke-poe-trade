@@ -110,7 +110,7 @@ function more (name: string) {
 <style module>
 .body { display: flex; flex-direction: column; min-height: 0; }
 .head { display: flex; align-items: baseline; gap: var(--w-s2); padding: 8px var(--w-pad); flex-wrap: wrap; }
-.total { font-size: var(--w-fs-xl, 1.4rem); font-weight: 600; color: var(--w-fg); }
+.total { font-size: var(--w-fs-xl); font-weight: 600; color: var(--w-fg); }
 .progress { padding: 0 var(--w-pad) 6px; color: var(--w-accent); }
 .scroll { overflow: auto; max-height: 60vh; padding: 0 var(--w-pad); }
 .tab {
@@ -119,7 +119,7 @@ function more (name: string) {
   background: var(--w-panel-2); border: 1px solid var(--w-line-soft); border-radius: var(--w-r-sm, 3px); color: var(--w-fg);
 }
 .tab:hover { border-color: var(--w-line); }
-.chev { font-size: 10px; color: var(--w-dim); }
+.chev { font-size: var(--w-fs-xs); color: var(--w-dim); }
 .tabName { font-family: var(--w-head); }
 .pub { color: var(--w-up, #7fc08a); }
 .tabValue { text-align: right; }
