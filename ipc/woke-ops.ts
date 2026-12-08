@@ -328,6 +328,8 @@ export interface WokeOps {
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
   'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
   'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
+  // PoE 2 stash sync's left-out trade categories: no args reads, exclude sets.
+  'poe2-sync-exclusions': Op<{ exclude?: string[] } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
   'trade-allowance': Op<NoArgs, WokeTradeAllowance>
 
   // Claude link (Settings › Experimental) and its Suggestions card

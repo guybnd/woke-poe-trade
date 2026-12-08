@@ -11,6 +11,7 @@ export interface Poe2StashItem extends Omit<Sale, 'at' | 'price' | 'tab'> {
   ask: { amount: number, currency: string } | null
   indexed: number
   readAt: number
+  category?: string
 }
 
 export interface Poe2StashReply {
@@ -27,6 +28,18 @@ export interface Poe2StashReply {
   error: { kind: 'signed-out' | 'rate-limited' | 'failed' | 'busy', message: string, retryAt?: number } | null
   // When Sync now is allowed again (main's 15-minute cooldown); null: now.
   nextSyncAt?: number | null
+  // Trade categories left out (Settings); their items aren't in items.
+  excluded?: string[]
+  // The last sync's calls by top category ('all': the first search).
+  requests?: Record<string, { searches: number, fetches: number }>
+}
+
+// The note under the tabs for left-out categories: "Gems and Currency not counted".
+export function excludedLine (excluded: string[] | undefined, labels: Record<string, string>): string {
+  const names = (excluded ?? []).map(k => labels[k] ?? k)
+  if (!names.length) return ''
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  return `${list} not counted (left out in Settings)`
 }
 
 // Sync now's label: "Sync now", or "Sync now in 12 min" while cooling down.

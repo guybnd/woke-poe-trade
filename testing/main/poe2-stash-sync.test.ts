@@ -101,7 +101,7 @@ function makeSite (count: number): Site {
 
 const HEADERS = {}
 
-function setup (site: Site, opts: { busy?: () => number, failAt?: number, status?: number } = {}) {
+function setup (site: Site, opts: { busy?: () => number, failAt?: number, status?: number, exclude?: () => string[] } = {}) {
   let t = Date.parse('2026-12-08T06:00:00Z')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-poe2-stash-'))
   const posts: Bucket[] = []
@@ -125,7 +125,7 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
       postTimes.push(t)
       // No sale_type: buyout or fixed price. The price filter includes both ends.
       const match = site.items.filter(i => {
-        if (b.category && !(b.category === 'accessory' || b.category === i.sub)) return false
+        if (b.category && !(b.category === i.sub || i.sub.startsWith(`${b.category}.`))) return false
         if (!b.sale ? i.sale !== 'buyout' : b.sale !== 'any' && b.sale !== i.sale) return false
         if (b.price && (i.price == null || i.price < b.price.min || (b.price.max != null && i.price > b.price.max))) return false
         if (b.rarity && b.rarity !== i.rarity) return false
@@ -147,6 +147,7 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
     now: () => t,
     sleep: async (ms) => { t += ms },
     busyFor: opts.busy,
+    exclude: opts.exclude,
     dir: () => dir,
     onStatus: (r) => { statuses.push(r) }
   })
@@ -317,6 +318,41 @@ describe('a sync', () => {
   })
 })
 
+describe('left-out categories', () => {
+  it('never searches or reads them, drops their items from the answer, and still drops what was sold', async () => {
+    let exclude: string[] = []
+    const site = makeSite(60)
+    // 20 gems besides the 60 accessories.
+    for (let i = 0; i < 20; i++) site.items.push({ ...item(`gem${i}`, i), sub: 'gem.activegem' })
+    const s = setup(site, { exclude: () => exclude })
+    const first = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(first.items.filter(i => i.category === 'gem')).toHaveLength(20)
+    expect(first.excluded).toEqual([])
+    expect(first.requests.accessory.fetches).toBeGreaterThan(0)
+    expect(first.requests.all.searches).toBe(1)
+
+    exclude = ['accessory', 'nonsense']
+    // At once: the answer drops them, before any sync.
+    const shown = await s.sync.read(LEAGUE, ACCOUNT, 'none')
+    expect(shown.excluded).toEqual(['accessory'])
+    expect(shown.items).toHaveLength(20)
+    expect(shown.items.every(i => i.category === 'gem')).toBe(true)
+
+    s.advance(MANUAL_GAP_MS + 60 * 60 * 1000)
+    const before = s.posts.length
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const asked = s.posts.slice(before)
+    expect(asked.some(b => !b.category)).toBe(false)
+    expect(asked.some(b => b.category?.startsWith('accessory'))).toBe(false)
+    expect(r.requests.accessory).toBeUndefined()
+    expect(r.requests.gem.searches).toBeGreaterThan(0)
+    // The listing of the rest was whole: the left-out items left the file too.
+    expect(r.listedAt).not.toBeNull()
+    const file = fs.readdirSync(s.dir).find(f => !f.startsWith('_'))!
+    expect((JSON.parse(fs.readFileSync(path.join(s.dir, file), 'utf8')) as { items: Poe2StashItem[] }).items.every(i => i.category !== 'accessory')).toBe(true)
+  })
+})
+
 describe("Sync now's 15-minute cooldown (enforced in main)", () => {
   it('turns down Sync now within 15 minutes of the last sync, and says when it is allowed', async () => {
     expect(MANUAL_GAP_MS).toBe(15 * 60 * 1000)
@@ -360,11 +396,12 @@ describe("Sync now's 15-minute cooldown (enforced in main)", () => {
     expect(s2.posts).toHaveLength(0)
   })
 
-  it('auto syncs at most once an hour', async () => {
+  it('auto syncs at most once an hour (from the last one's start)', async () => {
     const s = setup(makeSite(30))
+    const t0 = s.now()
     await s.sync.read(LEAGUE, ACCOUNT, 'auto')
     const calls = s.posts.length
-    s.advance(AUTO_EVERY_MS - 60_000)
+    s.advance(t0 + AUTO_EVERY_MS - 60_000 - s.now())
     await s.sync.read(LEAGUE, ACCOUNT, 'auto')
     expect(s.posts).toHaveLength(calls)
     s.advance(120_000)

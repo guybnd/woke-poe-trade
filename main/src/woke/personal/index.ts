@@ -19,7 +19,7 @@ import { WornReader } from './worn-items'
 import { TradeHistory } from './trade-history'
 import type { SalesReadMode } from './trade-history'
 import { CharacterSync, fileStore } from './character-sync'
-import { Poe2StashSync, entersHubArea } from './poe2-stash-sync'
+import { CATEGORIES, CATEGORY_LABELS, Poe2StashSync, cleanExclusions, entersHubArea } from './poe2-stash-sync'
 import { tradeTraffic } from '../trade-traffic'
 import { tradeAllowance } from '../trade-allowance'
 import { activeGame } from '../game'
@@ -41,6 +41,7 @@ export interface PersonalPrefs {
   stashReader: boolean
   // PoE 2 stash sync (poe2-stash-sync.ts); left out: off.
   poe2StashSync?: boolean
+  poe2StashExclude?: string[]
 }
 
 export interface PersonalContext {
@@ -73,7 +74,7 @@ export const READER_OPS = [
   'stash-auth-status', 'stash-sign-in', 'stash-sign-out', 'stash-reader-config',
   'stash-reader-status', 'stash-reader-read', 'stash-cache',
   'stash-tab-list', 'stash-tab-choice', 'stash-tab-set-save', 'stash-tab-set-delete',
-  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-sync-set'
+  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-sync-set', 'poe2-sync-exclusions'
 ] as const
 export type ReaderOp = typeof READER_OPS[number]
 
@@ -294,6 +295,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
     sleep: async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) },
     busyFor: () => tradeTraffic.busyFor(),
     report: (kind, status, headers) => { tradeAllowance.record(kind, status, headers) },
+    exclude: () => prefs.get().poe2StashExclude ?? [],
     onStatus: (r) => { if (live) ctx.broadcast('poe2-stash', r) },
     log: (line) => ctx.logger.write(line),
     signedOut: () => {
@@ -402,6 +404,12 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
         run?.catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
       }
       return await poe2Stash.read(league, poe2Account(), 'none')
+    },
+    // Categories the sync leaves out: read (no args) or set (exclude).
+    'poe2-sync-exclusions': async (args) => {
+      if (Array.isArray(args?.exclude)) prefs.set({ poe2StashExclude: cleanExclusions(args.exclude) })
+      const excluded = cleanExclusions(prefs.get().poe2StashExclude)
+      return { excluded, options: CATEGORIES.map(key => ({ key, label: CATEGORY_LABELS[key] ?? key })) }
     },
     'poe2-stash-sync-set': async (args) => {
       const on = args?.on === true

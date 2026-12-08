@@ -36,6 +36,7 @@
 
     <div class="w-dim text-xs" :class="$style.note" data-poe2-stash-note>
       Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.
+      <template v-if="excludedNote"><br><span data-poe2-stash-excluded>{{ excludedNote }}</span></template>
       <template v-if="rest"><br>{{ rest }}</template>
     </div>
   </div>
@@ -45,7 +46,7 @@
 // PoE 2 Net worth's stash (stash sync, experimental): your public tabs as the
 // trade site lists them, each with its value at poe.ninja's PoE 2 prices, and
 // its items (with their tooltips) when unfolded.
-import { computed, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { WEmpty, vItemTip } from '../ui'
 import { formatAmount } from '../ui/format'
 import { exaltChaos, toSmall } from '../ui/small-unit'
@@ -53,9 +54,9 @@ import Coin from './Coin.vue'
 import { saleName } from './sales'
 import { saleTip } from './sale-tip'
 import { ninjaEach } from './sales-store'
-import { asSale, groupTabs, restLine, syncLine } from './poe2-stash'
+import { asSale, excludedLine, groupTabs, restLine, syncLine } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
-import { poe2Stash } from './poe2-stash-store'
+import { loadPoe2Exclusions, poe2ExclusionLabels, poe2Stash } from './poe2-stash-store'
 
 const props = defineProps<{ divine: number | null }>()
 
@@ -63,6 +64,8 @@ const items = computed(() => poe2Stash.value?.items ?? [])
 const running = computed(() => poe2Stash.value?.running === true)
 const progress = computed(() => poe2Stash.value ? syncLine(poe2Stash.value) : '')
 const rest = computed(() => poe2Stash.value && !running.value ? restLine(poe2Stash.value) : '')
+const excludedNote = computed(() => excludedLine(poe2Stash.value?.excluded, poe2ExclusionLabels.value))
+onMounted(() => { loadPoe2Exclusions().catch(() => {}) })
 
 // Sale-shaped copies for the tooltip and poe.ninja lookups, made once per item.
 const sales = new WeakMap<Poe2StashItem, ReturnType<typeof asSale>>()

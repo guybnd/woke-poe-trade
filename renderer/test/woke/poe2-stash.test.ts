@@ -1,7 +1,7 @@
 // PoE 2 Net worth's stash view (net-worth/poe2-stash.ts): tabs and their value
 // at poe.ninja prices, the progress lines, Sync now's cooldown label.
 import { describe, expect, it } from 'vitest'
-import { asSale, groupTabs, restLine, syncLine, syncNowLabel } from '@/web/woke/net-worth/poe2-stash'
+import { asSale, excludedLine, groupTabs, restLine, syncLine, syncNowLabel } from '@/web/woke/net-worth/poe2-stash'
 import type { Poe2StashItem } from '@/web/woke/net-worth/poe2-stash'
 
 const item = (id: string, tab: string, typeLine: string, stack = 1, x = 0, y = 0): Poe2StashItem => ({
@@ -58,5 +58,12 @@ describe('lines', () => {
     expect(syncNowLabel(now + 12 * 60_000, now)).toBe('Sync now in 12 min')
     expect(syncNowLabel(now + 11 * 60_000 + 5_000, now)).toBe('Sync now in 12 min')
     expect(syncNowLabel(now + 10_000, now)).toBe('Sync now in 1 min')
+  })
+
+  it('names the left-out categories', () => {
+    const labels = { gem: 'Gems', currency: 'Currency', map: 'Waystones and fragments' }
+    expect(excludedLine([], labels)).toBe('')
+    expect(excludedLine(['gem'], labels)).toBe('Gems not counted (left out in Settings)')
+    expect(excludedLine(['gem', 'currency', 'map'], labels)).toBe('Gems, Currency and Waystones and fragments not counted (left out in Settings)')
   })
 })

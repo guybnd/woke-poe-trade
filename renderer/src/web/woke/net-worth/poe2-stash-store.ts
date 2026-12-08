@@ -28,6 +28,21 @@ export async function loadPoe2Stash (league: string | null, read: 'none' | 'manu
   if (ok(r) && r.league === league) { on.value = true; reply.value = r }
 }
 
+// The categories the sync leaves out, and what each is called.
+export const poe2Exclusions = shallowRef<{ excluded: string[], options: Array<{ key: string, label: string }> } | null>(null)
+export const poe2ExclusionLabels = computed(() => Object.fromEntries((poe2Exclusions.value?.options ?? []).map(o => [o.key, o.label])))
+
+export async function loadPoe2Exclusions () {
+  poe2Exclusions.value = await hostRequest('poe2-sync-exclusions', {}, 15_000).catch(() => poe2Exclusions.value)
+}
+
+// Takes effect at once on what's shown (main drops those items from its
+// answer); the next sync no longer asks for them.
+export async function setPoe2Exclusions (exclude: string[]) {
+  poe2Exclusions.value = await hostRequest('poe2-sync-exclusions', { exclude }, 15_000)
+  if (loadedFor) await loadPoe2Stash(loadedFor)
+}
+
 export async function setPoe2StashOn (value: boolean): Promise<void> {
   const r = await hostRequest('poe2-stash-sync-set', { on: value }, 15_000)
   on.value = r?.on === true

@@ -33,6 +33,9 @@ export interface Poe2StashItem extends ItemFields {
   ask: { amount: number, currency: string } | null
   indexed: number
   readAt: number
+  // The trade site's top category it was listed under (CATEGORIES); missing
+  // on items read before exclusions came in.
+  category?: string
 }
 
 export interface Poe2StashCache {
@@ -63,11 +66,16 @@ export interface Poe2SyncStatus {
   // The last listing couldn't split a bucket under 100: this many not seen.
   unseen: number
   error: Poe2SyncError | null
+  // The last (or current) sync's calls by top category ('all': the first
+  // search over everything).
+  requests: Record<string, { searches: number, fetches: number }>
 }
 
 export interface Poe2StashReply extends Poe2StashCache, Poe2SyncStatus {
   // When Sync now is allowed again; null: now.
   nextSyncAt: number | null
+  // Categories left out (never searched or read, not in items or totals).
+  excluded: string[]
 }
 
 
@@ -94,6 +102,8 @@ export interface SyncDeps {
   signedOut?: () => void
   searchLimiter?: RateLimiter
   fetchLimiter?: RateLimiter
+  // Top categories (CATEGORIES) the player left out.
+  exclude?: () => string[]
   // Each of the sync's own replies, for the shared allowance (trade-allowance.ts).
   report?: (kind: TradeKind, status: number, headers: HttpReply['headers']) => void
 }
@@ -146,14 +156,29 @@ export const FETCH_LIMITS: LimiterOptions = {
 
 // The PoE 2 trade site's item categories (its /api/trade2/data/filters).
 export const CATEGORIES = ['weapon', 'armour', 'accessory', 'gem', 'jewel', 'flask', 'map', 'card', 'sanctum.relic', 'currency']
+// What each top category is called (the exclusion picker).
+export const CATEGORY_LABELS: Record<string, string> = {
+  weapon: 'Weapons',
+  armour: 'Armour',
+  accessory: 'Jewellery',
+  gem: 'Gems',
+  jewel: 'Jewels',
+  flask: 'Flasks and charms',
+  map: 'Waystones and fragments',
+  card: 'Cards',
+  'sanctum.relic': 'Relics',
+  currency: 'Currency'
+}
+export const cleanExclusions = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && CATEGORIES.includes(x)))] : []
+// Currency has none: its plain orbs aren't in any sub-category, so splitting
+// by them would lose those.
 export const SUB_CATEGORIES: Record<string, string[]> = {
   weapon: ['weapon.onemelee', 'weapon.unarmed', 'weapon.twomelee', 'weapon.ranged', 'weapon.caster', 'weapon.talisman'],
   armour: ['armour.helmet', 'armour.chest', 'armour.gloves', 'armour.boots', 'armour.quiver', 'armour.shield', 'armour.focus', 'armour.buckler'],
   accessory: ['accessory.amulet', 'accessory.belt', 'accessory.ring'],
   gem: ['gem.activegem', 'gem.supportgem', 'gem.metagem'],
   flask: ['flask.life', 'flask.mana', 'flask.charm'],
-  map: ['map.waystone', 'map.fragment', 'map.logbook', 'map.breachstone', 'map.barya', 'map.bosskey', 'map.ultimatum', 'map.tablet'],
-  currency: ['currency.omen', 'currency.socketable', 'currency.rune', 'currency.soulcore', 'currency.idol']
+  map: ['map.waystone', 'map.fragment', 'map.logbook', 'map.breachstone', 'map.barya', 'map.bosskey', 'map.ultimatum', 'map.tablet']
 }
 const RARITIES = ['normal', 'magic', 'rare', 'unique']
 // Price bands, in exalted orb equivalent (the site's default unit).
@@ -203,6 +228,12 @@ export function splitBucket (b: Bucket): Bucket[] {
   // Narrow enough: many items at one price.
   if (max != null && (max - min < 0.02 || mid <= min || mid >= max)) return []
   return [{ ...b, price: { min, max: mid } }, { ...b, price: max == null ? { min: mid } : { min: mid, max } }]
+}
+
+// The top category a bucket is under; undefined: everything.
+export function topCategory (b: Bucket): string | undefined {
+  if (!b.category) return undefined
+  return CATEGORIES.find(c => b.category === c || b.category!.startsWith(`${c}.`)) ?? b.category
 }
 
 export function describeBucket (b: Bucket): string {
@@ -280,7 +311,7 @@ export class Poe2StashSync {
   readonly fetchLimit: RateLimiter
   private running: Promise<Poe2StashReply> | null = null
   private runningLeague: string | null = null
-  private status: Poe2SyncStatus = { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null }
+  private status: Poe2SyncStatus = { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null, requests: {} }
   private statusLeague: string | null = null
   private lastAuto = 0
   private stopped = false
@@ -339,11 +370,18 @@ export class Poe2StashSync {
 
   private async reply (league: string, account: string | null): Promise<Poe2StashReply> {
     const c = await this.cache(league, account) ?? emptyCache(league, account ?? '')
-    const status = this.statusLeague === league ? this.status : { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null }
+    const status = this.statusLeague === league ? this.status : { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null, requests: {} }
     const e = status.error
     const now = this.deps.now()
     const over = e?.kind === 'rate-limited' && e.retryAt != null && e.retryAt <= now
-    return { ...c, ...status, error: over ? null : e, nextSyncAt: this.nextSyncAt(c, await this.readGate(), now) }
+    return this.shown({ ...c, ...status, error: over ? null : e, nextSyncAt: this.nextSyncAt(c, await this.readGate(), now) })
+  }
+
+  // Items of left-out categories never reach the overlay.
+  private shown (r: Omit<Poe2StashReply, 'excluded'>): Poe2StashReply {
+    const excluded = cleanExclusions(this.deps.exclude?.())
+    if (!excluded.length) return { ...r, excluded }
+    return { ...r, items: r.items.filter(i => !i.category || !excluded.includes(i.category)), excluded }
   }
 
   // Sync now's cooldown: MANUAL_GAP_MS after the last sync of any league
@@ -357,7 +395,7 @@ export class Poe2StashSync {
   }
 
   private set (league: string, patch: Partial<Poe2SyncStatus>) {
-    this.status = { ...(this.statusLeague === league ? this.status : { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null }), ...patch }
+    this.status = { ...(this.statusLeague === league ? this.status : { running: false, phase: null, progress: null, waiting: 0, unseen: 0, error: null, requests: {} }), ...patch }
     this.statusLeague = league
   }
 
@@ -384,7 +422,7 @@ export class Poe2StashSync {
       this.cancelled = false
       this.runningLeague = league
       this.gate = { ...g, at: now }
-      this.set(league, { running: true, phase: 'listing', progress: null, waiting: 0, unseen: 0, error: null })
+      this.set(league, { running: true, phase: 'listing', progress: null, waiting: 0, unseen: 0, error: null, requests: {} })
       this.running = this.run(league, account).finally(() => { this.running = null; this.runningLeague = null })
       this.writeGate({ at: now }).catch(() => {})
       this.progress(league, {})
@@ -449,7 +487,7 @@ export class Poe2StashSync {
       const error: Poe2SyncError = { kind: 'failed', message: "Couldn't read the stash file. Try again in a moment." }
       this.set(league, { running: false, phase: null, progress: null, error })
       const c = await this.cache(league, account) ?? emptyCache(league, account)
-      const done = { ...c, ...this.status, nextSyncAt: this.nextSyncAt(c, await this.readGate(), this.deps.now()) }
+      const done = this.shown({ ...c, ...this.status, nextSyncAt: this.nextSyncAt(c, await this.readGate(), this.deps.now()) })
       this.deps.onStatus?.(done)
       return done
     }
@@ -465,6 +503,13 @@ export class Poe2StashSync {
     let complete = true as boolean
     let saved = false
     const searchUrl = `${POE_SITE}/api/trade2/search/poe2/${encodeURIComponent(league)}`
+    const excluded = cleanExclusions(this.deps.exclude?.())
+    const requests: Record<string, { searches: number, fetches: number }> = {}
+    const count = (cat: string | undefined, kind: 'searches' | 'fetches') => {
+      const key = cat ?? 'all'
+      requests[key] ??= { searches: 0, fetches: 0 }
+      requests[key][kind]++
+    }
 
     const save = async () => {
       if (saved || this.stopped) return
@@ -480,47 +525,61 @@ export class Poe2StashSync {
     const waiting = () => [...seen.keys()].filter(id => !known.has(id) && !fresh.has(id)).length
 
     // Reads ids not read before, 10 a call, while the sync has calls left.
-    const readIds = async (ids: string[], query: string) => {
+    const readIds = async (ids: string[], query: string, cat: string | undefined) => {
       for (let i = 0; i < ids.length; i += FETCH_IDS) {
         if (fetches >= MAX_FETCHES) return
         const group = ids.slice(i, i + FETCH_IDS)
         const url = `${POE_SITE}/api/trade2/fetch/${group.join(',')}?query=${encodeURIComponent(query)}&realm=poe2`
         const r = await this.call(this.fetchLimit, async () => await this.deps.get(url))
         fetches++
+        count(cat, 'fetches')
         const items = parseFetch(r.body, this.deps.now())
         if (!items) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't items." })
-        for (const it of items) fresh.set(it.id, it)
-        this.progress(league, { phase: 'reading', progress: { done: fresh.size, total: fresh.size + waiting() } })
+        for (const it of items) fresh.set(it.id, cat ? { ...it, category: cat } : it)
+        this.progress(league, { phase: 'reading', progress: { done: fresh.size, total: fresh.size + waiting() }, requests })
       }
     }
 
-    const visit = async (b: Bucket, parentTotal: number | null = null): Promise<void> => {
-      if (searches >= MAX_SEARCHES) { complete = false; return }
+    const visit = async (b: Bucket, parentTotal: number | null = null): Promise<number> => {
+      if (searches >= MAX_SEARCHES) { complete = false; return 0 }
       const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, b)))
       searches++
+      const cat = topCategory(b)
+      count(cat, 'searches')
       const s = parseSearch(r.body)
       if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })
-      if (rootTotal == null) rootTotal = s.total
-      this.progress(league, { phase: 'listing', progress: { done: searches, total: Math.max(searches, 1 + CATEGORIES.length) } })
-      if (s.total > s.result.length) {
+      if (!b.category) rootTotal = s.total
+      this.progress(league, { phase: 'listing', progress: { done: searches, total: Math.max(searches, 1 + CATEGORIES.length) }, requests })
+      // The first search is always split by category, small stashes too, so
+      // every item is read under its category (left-out categories, request
+      // counts by item type).
+      if (s.total > s.result.length || (!b.category && s.total > 0)) {
         // A price band as full as the one it came from: one price holds them all.
         const stuck = b.price != null && parentTotal != null && s.total >= parentTotal
-        const parts = stuck ? [] : splitBucket(b)
+        const parts = stuck ? [] : splitBucket(b).filter(p => !p.category || !excluded.includes(p.category))
         if (parts.length) {
           for (const p of parts) await visit(p, s.total)
-          return
+          return s.total
         }
         unseen += s.total - s.result.length
         this.deps.log?.(`info [poe2-stash] ${describeBucket(b)}: ${s.total} items, ${s.result.length} seen`)
       }
       for (const id of s.result) if (!seen.has(id)) seen.set(id, s.id)
       // Read this bucket's new items now, while its search is fresh.
-      await readIds(s.result.filter(id => !known.has(id) && !fresh.has(id)), s.id)
+      await readIds(s.result.filter(id => !known.has(id) && !fresh.has(id)), s.id, cat)
+      return s.total
     }
 
     let error: Poe2SyncError | null = null
     try {
-      await visit({})
+      if (!excluded.length) await visit({})
+      else {
+        // Left-out categories are never asked for: the rest one by one, and
+        // their own totals (exact, apart) stand for the whole.
+        let total = 0
+        for (const category of CATEGORIES) if (!excluded.includes(category)) total += await visit({ category })
+        rootTotal = complete ? total : null
+      }
       // Calls left: read again what was read longest ago, a day or more back.
       const now = this.deps.now()
       const stale = [...seen.keys()].map(id => known.get(id)).filter((i): i is Poe2StashItem => !!i && now - i.readAt > REFRESH_MS && !fresh.has(i.id))
@@ -530,7 +589,7 @@ export class Poe2StashSync {
         const q = seen.get(i.id)!
         byQuery.set(q, [...byQuery.get(q) ?? [], i.id])
       }
-      for (const [q, ids] of byQuery) await readIds(ids, q)
+      for (const [q, ids] of byQuery) await readIds(ids, q, known.get(ids[0])?.category)
     } catch (e) {
       complete = false
       error = e instanceof Stop ? e.error : { kind: 'failed', message: e instanceof Error ? e.message : String(e) }
@@ -548,8 +607,8 @@ export class Poe2StashSync {
     const end = this.deps.now()
     if (error?.kind === 'rate-limited') await this.writeGate({ at: end, retryAt: error.retryAt ?? end + 60 * 60 * 1000 })
     else await this.writeGate({ at: end })
-    this.set(league, { running: false, phase: null, progress: null, waiting: waiting(), unseen, error })
-    const done = { ...cache, ...this.status, nextSyncAt: this.nextSyncAt(cache, await this.readGate(), end) }
+    this.set(league, { running: false, phase: null, progress: null, waiting: waiting(), unseen, error, requests })
+    const done = this.shown({ ...cache, ...this.status, nextSyncAt: this.nextSyncAt(cache, await this.readGate(), end) })
     this.deps.onStatus?.(done)
     return done
   }
