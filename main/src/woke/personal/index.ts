@@ -401,7 +401,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
       // Started (or turned down) before the answer, so the answer says running.
       if (read === 'manual') {
         const run = await poe2Stash.begin(league, poe2Account(), 'manual')
-        run?.catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
+        run?.done.catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
       }
       return await poe2Stash.read(league, poe2Account(), 'none')
     },

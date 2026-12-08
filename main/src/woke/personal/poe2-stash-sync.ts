@@ -408,7 +408,8 @@ export class Poe2StashSync {
   // Starts a sync when it's due, and says so at once (before it calls the
   // site); null: not due. 'auto' when the last quiet one is AUTO_EVERY_MS
   // old; 'manual' after the cooldown (enforced here, not only in the UI).
-  async begin (league: string, account: string | null, mode: 'manual' | 'auto'): Promise<Promise<Poe2StashReply> | null> {
+  // The run comes wrapped: an async function's answer can't be a promise itself.
+  async begin (league: string, account: string | null, mode: 'manual' | 'auto'): Promise<{ done: Promise<Poe2StashReply> } | null> {
     if (this.stopped || !account || this.running || this.starting) return null
     if (mode === 'auto' && this.deps.now() - this.lastAuto < AUTO_EVERY_MS) return null
     this.starting = true
@@ -426,7 +427,7 @@ export class Poe2StashSync {
       this.running = this.run(league, account).finally(() => { this.running = null; this.runningLeague = null })
       this.writeGate({ at: now }).catch(() => {})
       this.progress(league, {})
-      return this.running
+      return { done: this.running }
     } finally {
       this.starting = false
     }
@@ -436,7 +437,7 @@ export class Poe2StashSync {
   // status says so); 'manual'/'auto' start one when due and answer when it ends.
   async read (league: string, account: string | null, mode: SyncMode): Promise<Poe2StashReply> {
     if (mode !== 'none') {
-      const p = this.running && this.runningLeague === league ? this.running : await this.begin(league, account, mode)
+      const p = this.running && this.runningLeague === league ? this.running : (await this.begin(league, account, mode))?.done
       if (p) return await p
     }
     return await this.reply(league, account)

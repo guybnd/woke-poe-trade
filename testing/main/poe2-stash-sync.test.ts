@@ -237,7 +237,9 @@ describe('a sync', () => {
     const s1 = setup(makeSite(30))
     const [a, b] = await Promise.all([s1.sync.begin(LEAGUE, ACCOUNT, 'manual'), s1.sync.begin(LEAGUE, ACCOUNT, 'manual')])
     expect([a, b].filter(Boolean)).toHaveLength(1)
-    await (a ?? b)
+    // Answered as soon as it starts, before any call to the site.
+    expect(s1.posts).toHaveLength(0)
+    await (a ?? b)!.done
     // One listing: the root search once.
     expect(s1.posts.filter(p => !p.category)).toHaveLength(1)
   })

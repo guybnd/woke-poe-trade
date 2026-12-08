@@ -64,7 +64,8 @@ MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
   const d = data as Partial<Poe2StashReply> & { statusOnly?: boolean }
   if (d.league !== loadedFor) return
   if (d.statusOnly) {
-    const { statusOnly: _s, ...status } = d
+    const status: Partial<Poe2StashReply> & { statusOnly?: boolean } = { ...d }
+    delete status.statusOnly
     if (reply.value) reply.value = { ...reply.value, ...status, nextSyncAt: status.nextSyncAt ?? reply.value.nextSyncAt }
     return
   }
