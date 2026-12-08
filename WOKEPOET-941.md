@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -46,11 +46,39 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-08T06:02:40.708Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-08T06:33:02.571Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-08t06-33-02-571z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-08T06:33:02.576Z'
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-08T06:33:31.513Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-08t06-33-31-513z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-08T06:33:31.513Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-08T06:33:37.495Z'
+    comment: >-
+      Trade allowance meter split out to WOKEPOET-942 (design
+      https://claude.ai/artifact/9pby2na2DsGGrkAKdQ6urj); this PR ships its
+      store main/src/woke/trade-allowance.ts.
+    id: a-2026-12-08t06-33-37-495z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
-  claimedAt: '2026-12-08T06:02:40.708Z'
-  expiresAt: '2026-12-08T06:32:40.708Z'
+  claimedAt: '2026-12-08T06:33:31.513Z'
+  expiresAt: '2026-12-08T07:03:31.513Z'
 ---
 > **TL;DR:** GGG gives no PoE 2 stash API. Guy picked A (public tabs via trade2 search by account) on https://claude.ai/artifact/Brb5nHFPhzsnVigvvFutLh. Build as an experimental, off-by-default "PoE 2 stash sync" in Net worth.
 
