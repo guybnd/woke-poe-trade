@@ -3,6 +3,7 @@
 // (Guy's pick A: they apply to both), judged beside NeverSink's as loaded in
 // the Loot filter tool. NeverSink stays the filter the game reads; nothing
 // here writes a file.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { computed, onUnmounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { hostRequest } from '../../../shared/host'
@@ -29,6 +30,7 @@ import type { Judged, ShadowState } from './log'
 import { liveKey } from './keys'
 
 let lists: Lists2 | null = null
+onSharedDataChange(() => { lists = null })
 function readLists (): Lists2 | null {
   if (!lists) {
     const got = readLists2(ITEMS_ITERATOR('"namespace":"') as Iterable<Poe2DataItem>)

@@ -8,7 +8,7 @@
 //
 // Data: public/data/poe2/expedition-mods.json (scripts/build-poe2-expedition-mods.mjs).
 import { shallowRef } from 'vue'
-import { dataFileUrl } from '../../app/live-data'
+import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import type { ModRating } from '../rules'
 
 export interface RemnantMod {
@@ -98,6 +98,7 @@ export function islandBosses (data: ExpeditionData): IslandMod[] {
 
 export const expeditionData = shallowRef<ExpeditionData | null>(null)
 let job: Promise<ExpeditionData | null> | null = null
+onSharedDataChange(() => { job = null })
 
 export function loadExpeditionData (): Promise<ExpeditionData | null> {
   if (!job) {

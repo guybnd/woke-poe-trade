@@ -7,6 +7,7 @@
 // PoE 1. Import this module dynamically, like the PoE 2 item reader, so PoE 1's
 // startup JS doesn't carry it. The 1.0 swap (WOKEPOET-736) only rebuilds the
 // JSON file.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { isPoe2Data } from '../index'
 
 export type Poe2AreaKind =
@@ -67,13 +68,14 @@ export class Poe2Areas {
 }
 
 let loading: Promise<Poe2Areas> | null = null
+onSharedDataChange(() => { loading = null })
 
 // The area table, fetched once. Rejects in PoE 1, and on a failed fetch (the
 // next call tries again).
 export function loadPoe2Areas (): Promise<Poe2Areas> {
   if (!isPoe2Data()) return Promise.reject(new Error('PoE 2 areas are only loaded in PoE 2'))
   if (!loading) {
-    loading = fetch(`${import.meta.env.BASE_URL}data/poe2/areas.json`)
+    loading = fetch(dataFileUrl('poe2/areas.json'))
       .then(r => {
         if (!r.ok) throw new Error(`areas.json: HTTP ${r.status}`)
         return r.json() as Promise<Poe2AreaFile>

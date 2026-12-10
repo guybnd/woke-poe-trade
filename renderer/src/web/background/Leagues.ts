@@ -5,7 +5,7 @@ import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
 import { leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
 import { isPoe2Data } from '@/assets/data'
-import { poe2Leagues, poe2FirstLeague } from '@/web/price-check/trade/poe2-trade'
+import { POE2_FIRST_LEAGUE, POE2_FIRST_LEAGUE_AT, poe2Leagues, poe2FirstLeague } from '@/web/price-check/trade/poe2-trade'
 
 // pc-ggg, pc-garena
 export const PERMANENT_SC = ['Standard', '標準模式']
@@ -97,7 +97,7 @@ export const useLeagues = createGlobalState(() => {
       if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
       const leagues: ApiLeague[] = isPoe2Data() ? [] : await response.json()
       const listed = isPoe2Data()
-        ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true }))
+        ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true, ...(id === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
         : poe1Listed(leagues)
       // woke: an empty answer would leave no league at all.
       if (!listed.length) throw new Error('The league list came back empty')

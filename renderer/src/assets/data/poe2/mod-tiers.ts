@@ -7,6 +7,7 @@
 // PoE 2 only: the file is fetched the first time a PoE 2 tool asks, never in
 // PoE 1. Import this module dynamically, like the PoE 2 item reader, so PoE 1's
 // startup JS doesn't carry it.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { isPoe2Data } from '../index'
 
 type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 1]
@@ -205,13 +206,14 @@ export function itemLineWording (line: string) {
 }
 
 let loading: Promise<Poe2ModTiers> | null = null
+onSharedDataChange(() => { loading = null })
 
 // The table, fetched once. Rejects in PoE 1, and on a failed fetch (the next
 // call tries again).
 export function loadPoe2ModTiers (): Promise<Poe2ModTiers> {
   if (!isPoe2Data()) return Promise.reject(new Error('PoE 2 mod tiers are only loaded in PoE 2'))
   if (!loading) {
-    loading = fetch(`${import.meta.env.BASE_URL}data/poe2/mod-tiers.json`)
+    loading = fetch(dataFileUrl('poe2/mod-tiers.json'))
       .then(r => {
         if (!r.ok) throw new Error(`mod-tiers.json: HTTP ${r.status}`)
         return r.json() as Promise<Poe2ModTierFile>

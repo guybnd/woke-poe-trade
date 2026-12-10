@@ -1,5 +1,6 @@
 // The Drop counter in PoE 2, live: PoE 2's item data, poe.ninja's PoE 2
 // prices and the area table. Loaded only in PoE 2, as its own chunk.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { usePoeninja } from '@/web/background/Prices'
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
@@ -20,7 +21,14 @@ export function loadPoe2Drops (): Poe2Drops {
   const ninja = usePoeninja()
   ninja.queuePricesFetch()
   let areas: Poe2Areas | null = null
-  loadPoe2Areas().then(a => { areas = a }).catch(() => {})
+  const readAreas = () => {
+    const read = loadPoe2Areas()
+    latest = read
+    read.then(a => { if (latest === read) areas = a }).catch(() => {})
+  }
+  let latest: Promise<Poe2Areas> | null = null
+  readAreas()
+  onSharedDataChange(readAreas)
   // poe.ninja files gems' rows (uncut, lineage supports) as items, so a name
   // not found in its own namespace is looked up there too. Looks read the whole
   // price blob: one per name until the prices change.

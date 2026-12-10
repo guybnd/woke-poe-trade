@@ -1,7 +1,7 @@
-// Which downloaded files each game reads (app/live-data.ts). PoE 2 runs on its
-// own item data, so from the live data it takes only the files both games use
-// (the patch list), from main's 'all-games' folder: never PoE 1's items,
-// stats, vaults, viscera or ninja icons, even when a PoE 1 download is there.
+// Which downloaded files each game reads (app/live-data.ts). PoE 2 reads its
+// own items, stats and tables and the patch list, from main's 'poe2' folder:
+// never PoE 1's items, stats, vaults, viscera or ninja icons, even when a
+// PoE 1 download is there.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ poe2: false, asked: [] as Array<{ name: string, args: any }>, version: 7 as number | null }))
@@ -13,8 +13,11 @@ vi.mock('@/web/woke/shared/host', () => ({
 }))
 
 const files: Record<string, unknown> = {
-  '/data/data-version.json': { version: 5, shared: {}, files: { en: { items: 'own-items', stats: 'own-stats' } } },
-  '/live-data/all-games/shared.json': ['league/patches.json'],
+  '/data/data-version.json': { version: 5, shared: {}, files: { en: { items: 'own-items', stats: 'own-stats' }, 'poe2/en': { items: 'own-items2', stats: 'own-stats2' } } },
+  '/live-data/poe2/shared.json': ['league/patches.json', 'poe2/areas.json'],
+  '/live-data/poe2/files.json': { items: 'h2' },
+  '/live-data/poe2/items.ndjson': 'new PoE 2 items',
+  '/data/poe2/en/stats.ndjson': 'own PoE 2 stats',
   '/live-data/en/shared.json': ['league/patches.json', 'league/vaults.json', 'league/viscera.json', 'league/ninja-icons.json'],
   '/live-data/en/items.ndjson': '',
   '/live-data/en/stats.ndjson': ''
@@ -32,20 +35,45 @@ const { useLiveData } = await import('@/assets/data')
 beforeEach(() => { state.asked = []; state.version = 7; vi.mocked(useLiveData).mockClear(); delete files['/live-data/en/files.json'] })
 
 describe('live data per game', () => {
-  it('PoE 2: only the patch list comes from the download; items, stats and PoE 1 league files stay the app\'s own', async () => {
+  it('PoE 2: its items and tables come from its own download; PoE 1 files stay the app\'s own', async () => {
     state.poe2 = true
     let changed = 0
     const stop = onSharedDataChange(() => { changed++ })
     await useDownloadedData('en')
     stop()
     expect(state.asked).toEqual([{ name: 'live-data-cached', args: { language: 'en', bundled: 5, game: 'poe2' } }])
-    expect(dataFileUrl('league/patches.json')).toBe('/live-data/all-games/league/patches.json')
+    expect(dataFileUrl('league/patches.json')).toBe('/live-data/poe2/league/patches.json')
+    expect(dataFileUrl('poe2/areas.json')).toBe('/live-data/poe2/poe2/areas.json')
+    expect(dataFileUrl('poe2/maps.json')).toBe('/data/poe2/maps.json')
     for (const file of ['league/vaults.json', 'league/viscera.json', 'league/ninja-icons.json', 'tips/uniques.json']) {
       expect(dataFileUrl(file)).toBe(`/data/${file}`)
     }
-    expect(useLiveData).not.toHaveBeenCalled()
+    // The file the download doesn't have is the app's own PoE 2 one.
+    expect(vi.mocked(useLiveData).mock.calls).toEqual([['en', 'new PoE 2 items', 'own PoE 2 stats']])
     // A chart that opened before the download hears about it.
     expect(changed).toBe(1)
+  })
+
+  it.each([true, false])('new items alone are told to the lists made from them (PoE 2: %s)', async (poe2) => {
+    state.poe2 = poe2
+    const dir = poe2 ? 'poe2' : 'en'
+    const shared = files[`/live-data/${dir}/shared.json`]
+    files[`/live-data/${dir}/shared.json`] = []
+    files[`/live-data/${dir}/files.json`] = { items: 'h3' }
+    files['/data/en/stats.ndjson'] = ''
+    state.version = null
+    await useDownloadedData('en')
+    let changed = 0
+    const stop = onSharedDataChange(() => { changed++ })
+    state.version = 7
+    try {
+      await useDownloadedData('en')
+      expect(changed).toBe(1)
+    } finally {
+      stop()
+      files[`/live-data/${dir}/shared.json`] = shared
+      files['/live-data/poe2/files.json'] = { items: 'h2' }
+    }
   })
 
   it('PoE 1: the patch list comes with its other shared files and items', async () => {

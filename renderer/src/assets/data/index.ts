@@ -282,9 +282,18 @@ export function useLiveData (lang: string, items: string, stats: string) {
   useItems(items, itemIndexes.names, itemIndexes.refNames)
   useStats(stats, statIndexes.refs, statIndexes.matchers)
   try {
-    validateStats([...CHECKED_STATS, ...DELAYED_STAT_VALIDATION], lang)
-    // The price check relies on this one being there.
-    if (!ITEM_BY_REF('ITEM', 'Map')?.length) throw new Error('Cannot find item: Map')
+    if (DATA_GAME === 'poe2') {
+      // PoE 2 lacks many of these (see init), and a patch can reword some: it's
+      // the wrong or a broken file when most of those it had are gone.
+      const had = [...CHECKED_STATS].filter(text => before.STAT_BY_REF_V2(text))
+      if (had.filter(text => STAT_BY_REF_V2(text)).length < had.length / 2) throw new Error('Most stats are missing')
+      if (!ITEM_BY_REF('ITEM', 'Divine Orb')?.length) throw new Error('Cannot find item: Divine Orb')
+      if (ITEM_BY_REF('ITEM', 'Map')?.length) throw new Error('This is PoE 1 data')
+    } else {
+      validateStats([...CHECKED_STATS, ...DELAYED_STAT_VALIDATION], lang)
+      // The price check relies on this one being there.
+      if (!ITEM_BY_REF('ITEM', 'Map')?.length) throw new Error('Cannot find item: Map')
+    }
   } catch (e) {
     ;({
       ITEM_BY_TRANSLATED, ITEM_BY_REF, ITEMS_ITERATOR, ALTQ_GEM_NAMES, REPLICA_UNIQUE_NAMES,

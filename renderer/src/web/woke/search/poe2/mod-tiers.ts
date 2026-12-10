@@ -2,6 +2,7 @@
 // cold res") and get its tier table, as the price check's tier hover shows it
 // (data/poe2/mod-tiers.json, from the game files). A Ctrl+Space provider (registry.ts);
 // the data loads the first time the palette searches in PoE 2.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { loadPoe2ModTiers, template as modTemplate, type Poe2Gen, type Poe2Mod, type Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { modQueryWords, normText, startsWords, wordsOf } from '../mod-words'
@@ -176,12 +177,15 @@ export function poe2ModTierLookup (data: Poe2ModTiers): Lookup {
 
 const table = shallowRef<Poe2ModTiers | null>(null)
 let started = false
+let generation = 0
+onSharedDataChange(() => { generation++; started = false; table.value = null })
 function lookup (): Lookup {
   if (!table.value) {
     if (!started) {
       started = true
-      loadPoe2ModTiers().then(t => { table.value = t }, (e) => {
-        started = false
+      const mine = generation
+      loadPoe2ModTiers().then(t => { if (mine === generation) table.value = t }, (e) => {
+        if (mine === generation) started = false
         console.warn('[search] PoE 2 mod tiers did not load', e)
       })
     }

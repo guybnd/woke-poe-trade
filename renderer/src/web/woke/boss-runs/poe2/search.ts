@@ -2,6 +2,7 @@
 // search/poe2/registry.ts; the table loads the first time the palette searches
 // in PoE 2.
 import { shallowRef } from 'vue'
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { usePoeninja } from '@/web/background/Prices'
 import type { Lookup } from '../../search/lookups/types'
 import type { Poe2SearchProvider } from '../../search/poe2/registry'
@@ -11,12 +12,15 @@ import { loadPoe2BossRuns, poe2Prices } from './runtime'
 
 const table = shallowRef<Boss[] | null>(null)
 let started = false
+let generation = 0
+onSharedDataChange(() => { generation++; started = false; table.value = null })
 function lookup (): Lookup {
   if (!table.value) {
     if (!started) {
       started = true
-      loadPoe2BossRuns().then(t => { table.value = t.bosses }, (e) => {
-        started = false
+      const mine = generation
+      loadPoe2BossRuns().then(t => { if (mine === generation) table.value = t.bosses }, (e) => {
+        if (mine === generation) started = false
         console.warn('[search] PoE 2 bosses did not load', e)
       })
     }

@@ -6,6 +6,7 @@
 // Wraps is Killjoy, since Blessed Bonds is gone. The item data also has
 // "INCOMPLETE" placeholder rows (unreleased spears), which are no unique.
 // PoE 2 only: loaded with import().
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 
 export interface Poe2UnidRules {
@@ -30,6 +31,7 @@ export function rulesFrom (wiki: { get: (name: string) => { removed?: true, noDr
 }
 
 let loading: Promise<Poe2UnidRules> | null = null
+onSharedDataChange(() => { loading = null })
 
 /** The rules. Rejects when the wiki pack does not load (offline): the next call tries again. */
 export function loadPoe2UnidRules (): Promise<Poe2UnidRules> {

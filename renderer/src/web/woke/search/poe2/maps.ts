@@ -2,6 +2,7 @@
 // by scripts/build-poe2-maps.mjs from poe2db) on the first search, and the
 // maps Session story saved (once per 5 minutes) for your runs of each. The
 // answers are map-cards.ts.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig } from '@/web/Config'
@@ -16,12 +17,13 @@ import type { Poe2SearchProvider } from './registry'
 
 const file = shallowRef<MapsFile | null>(null)
 let fileAskedAt = 0
+onSharedDataChange(() => { file.value = null; fileAskedAt = 0 })
 function loadFile () {
   if (file.value || Date.now() - fileAskedAt < 60_000) return
-  fileAskedAt = Date.now()
-  fetch(`${import.meta.env.BASE_URL}data/poe2/maps.json`)
+  const mine = fileAskedAt = Date.now()
+  fetch(dataFileUrl('poe2/maps.json'))
     .then(r => { if (!r.ok) throw new Error(`maps.json: HTTP ${r.status}`); return r.json() as Promise<MapsFile> })
-    .then(f => { file.value = f })
+    .then(f => { if (fileAskedAt === mine) file.value = f })
     .catch(e => { console.warn('[search] PoE 2 maps', e) })
 }
 

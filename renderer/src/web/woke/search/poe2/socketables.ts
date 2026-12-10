@@ -6,6 +6,7 @@
 //   "runes", "soul cores", "idols", "socketables": that kind, priciest first.
 //   "boots runes", "runes for boots": what each gives in boots.
 //   "boots life", "helmet mana": the ones with that in boots, what it gives.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR } from '@/assets/data'
 import { augmentLine, splitAugments } from './cards'
@@ -193,6 +194,7 @@ export function socketableLookup (list: readonly Socketable[]): Lookup {
 
 // Read from the item data on the first search.
 const list = shallowRef<Socketable[] | null>(null)
+onSharedDataChange(() => { list.value = null })
 let cached: { list: Socketable[], lookup: Lookup } | null = null
 export const provider: Poe2SearchProvider = {
   id: 'socketables',

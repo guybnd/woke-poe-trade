@@ -4,6 +4,7 @@
 // ("max res", "movement speed") with "vaal" or "corrupt" give the slots that
 // roll it. From data/poe2/corruption.json (the game's corrupted mods, built by
 // scripts/build-poe2-corruption.mjs). A provider of registry.ts.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import type { Lookup, LookupCard, LookupContext, LookupSection } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
@@ -192,12 +193,13 @@ export function corruptionLookup (list: readonly Enchant[]): Lookup {
 
 const file = shallowRef<CorruptionFile | null>(null)
 let askedAt = 0
+onSharedDataChange(() => { file.value = null; askedAt = 0 })
 function load () {
   if (file.value || Date.now() - askedAt < 60_000) return
-  askedAt = Date.now()
-  fetch(`${import.meta.env.BASE_URL}data/poe2/corruption.json`)
+  const mine = askedAt = Date.now()
+  fetch(dataFileUrl('poe2/corruption.json'))
     .then(r => { if (!r.ok) throw new Error(`corruption.json: HTTP ${r.status}`); return r.json() as Promise<CorruptionFile> })
-    .then(f => { file.value = f })
+    .then(f => { if (askedAt === mine) file.value = f })
     .catch(e => { console.warn('[search] PoE 2 Vaal Orb outcomes', e) })
 }
 

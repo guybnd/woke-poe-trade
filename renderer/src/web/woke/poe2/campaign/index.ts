@@ -6,6 +6,7 @@
 // Its own chunk: loaded only in PoE 2 (campaign/campaign-game.ts). The route
 // itself is data (public/data/poe2/campaign-route.json), fetched on first use,
 // so it isn't JS at all.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { parseRoute } from '../../campaign/route-parse'
 import type { AreaRow, Route, RouteData, RouteOptions } from '../../campaign/route-parse'
@@ -42,10 +43,11 @@ export function usePoe2Route (f: Poe2RouteFile) {
 }
 
 let loading: Promise<CampaignGame> | null = null
+onSharedDataChange(() => { loading = null })
 // The route file, fetched once (again after a failed fetch).
 export function loadPoe2Campaign (): Promise<CampaignGame> {
   if (!loading) {
-    loading = fetch(`${import.meta.env.BASE_URL}data/poe2/campaign-route.json`)
+    loading = fetch(dataFileUrl('poe2/campaign-route.json'))
       .then(r => {
         if (!r.ok) throw new Error(`campaign-route.json: HTTP ${r.status}`)
         return r.json() as Promise<Poe2RouteFile>
