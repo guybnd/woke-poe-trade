@@ -9,7 +9,7 @@ import { droppedNames, filterNames, keepGameNames, readFilterNames } from '@/web
 import type { FilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import { applyEdits2, defaultPoe2Loot, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { poe2NameCheck } from '@/web/woke/loot-filter/poe2/names2'
-import { buildFilterNames } from '../../../scripts/build-poe2-filter-names.mjs'
+import { buildFilterNames, neverSinkNames } from '../../../scripts/build-poe2-filter-names.mjs'
 
 const DIR = path.join(__dirname, '../../../../testing/fixtures/filters/neversink2')
 const texts = fs.readdirSync(DIR).filter(f => f.endsWith('.gz')).map(f => zlib.gunzipSync(fs.readFileSync(path.join(DIR, f))).toString('utf8'))
@@ -52,6 +52,21 @@ const small: FilterNames = {
 afterEach(() => { filterNames.value = null })
 
 describe('PoE 2 filter names', () => {
+  // scripts/poe2-base-ids.json: the base table as last read from the game.
+  it("a base NeverSink spells with other capitals than the game's table stays in its filters", () => {
+    const ids = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../scripts/poe2-base-ids.json'), 'utf8')) as Record<string, string>
+    const table = Object.entries(ids).map(([Id, Name]) => ({ Id, Name }))
+    const used = neverSinkNames()
+    const classes = [...used.Class].map(n => ({ Id: n, Name: n }))
+    const { file } = buildFilterNames('0.5.5.10', table, classes, {}, {}, used.BaseType)
+    // The game spells it Fist Of Kalguur.
+    expect(file.bases).toContain('Fist of Kalguur')
+    const inGame = new Set(Object.values(ids).map(n => n.toLowerCase()))
+    for (const text of texts) {
+      expect(droppedNames(parseFilter(text), readFilterNames(file)).split('|').filter(n => inGame.has(n.toLowerCase()))).toEqual([])
+    }
+  })
+
   it('changes nothing with no list, or with the game NeverSink was made for', () => {
     for (const text of texts) {
       for (const names of [null, today(text)]) {
