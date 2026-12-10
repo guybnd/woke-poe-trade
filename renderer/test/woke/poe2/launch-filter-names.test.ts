@@ -52,15 +52,21 @@ const small: FilterNames = {
 afterEach(() => { filterNames.value = null })
 
 describe('PoE 2 filter names', () => {
+  it('lists a base in the capitals filters use, and never swaps to a placeholder', () => {
+    const t = (o: Record<string, string>) => Object.entries(o).map(([Id, Name]) => ({ Id, Name }))
+    const was = { a: 'Fist Of Kalguur', b: 'Round Spear', c: 'Shared Ring', d: 'Shared Ring' }
+    const { file } = buildFilterNames('1.0', t({ a: 'Hand Of Kalguur', b: '[UNUSED] Round Spear', c: 'New Ring', d: '[DNT] Shared Ring', e: 'Blade Of The Dawn' }), [], was)
+    expect(file.bases).toEqual(expect.arrayContaining(['Blade Of The Dawn', 'Blade of the Dawn', 'Hand of Kalguur']))
+    expect(file.renamed).toEqual({ 'Fist Of Kalguur': 'Hand Of Kalguur', 'Fist of Kalguur': 'Hand Of Kalguur', 'Shared Ring': 'New Ring' })
+  })
+
   // scripts/poe2-base-ids.json: the base table as last read from the game.
   it("a base NeverSink spells with other capitals than the game's table stays in its filters", () => {
     const ids = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../scripts/poe2-base-ids.json'), 'utf8')) as Record<string, string>
     const table = Object.entries(ids).map(([Id, Name]) => ({ Id, Name }))
     const used = neverSinkNames()
     const classes = [...used.Class].map(n => ({ Id: n, Name: n }))
-    const { file } = buildFilterNames('0.5.5.10', table, classes, {}, {}, used.BaseType)
-    // The game spells it Fist Of Kalguur.
-    expect(file.bases).toContain('Fist of Kalguur')
+    const { file } = buildFilterNames('x', table, classes, {}, {}, used.BaseType)
     const inGame = new Set(Object.values(ids).map(n => n.toLowerCase()))
     for (const text of texts) {
       expect(droppedNames(parseFilter(text), readFilterNames(file)).split('|').filter(n => inGame.has(n.toLowerCase()))).toEqual([])

@@ -18,14 +18,18 @@ const IDS = path.join(HERE, 'poe2-base-ids.json')
 const NEVERSINK = path.join(HERE, '../../testing/fixtures/filters/neversink2')
 
 const clean = s => String(s ?? '').trim()
+// A base that isn't in play: never what an old name becomes.
+const isPlaceholder = name => /\[(DNT|UNUSED)|^\[/i.test(name)
+// The game takes any capitals in a filter, the app's list only its own. Where
+// the table has "Fist Of Kalguur", NeverSink writes "Fist of Kalguur".
+const plainCase = name => name.replace(/(?<=\S )(Of|The|And|To|In|On|For|From|With|A|An)(?= )/g, w => w.toLowerCase())
 
 /**
  * @param {Array<{ Id: string, Name: string }>} bases BaseItemTypes
  * @param {Array<{ Id: string, Name: string }>} classes ItemClasses
  * @param {Record<string, string>} lastIds base id -> name, as of the last run
  * @param {Record<string, string>} lastRenamed renames found before
- * @param {Iterable<string>} used base names a filter that loads uses: the game takes
- *   any capitals ("Fist of Kalguur" for its Fist Of Kalguur), the app's list only its own
+ * @param {Iterable<string>} used base names a filter that loads uses, for their capitals
  */
 export function buildFilterNames (version, bases, classes, lastIds = {}, lastRenamed = {}, used = []) {
   /** @type {Record<string, string>} */
@@ -35,7 +39,7 @@ export function buildFilterNames (version, bases, classes, lastIds = {}, lastRen
   /** @type {Record<string, string>} */
   const renamed = { ...lastRenamed }
   for (const [id, was] of Object.entries(lastIds)) {
-    if (ids[id] && ids[id] !== was && !names.has(was)) renamed[was] = ids[id]
+    if (ids[id] && ids[id] !== was && !names.has(was) && !isPlaceholder(ids[id])) renamed[was] = ids[id]
   }
   // A name renamed twice, or given back to a base.
   for (const [from, to] of Object.entries(renamed)) {
@@ -43,7 +47,11 @@ export function buildFilterNames (version, bases, classes, lastIds = {}, lastRen
     else if (!names.has(to) && renamed[to]) renamed[from] = renamed[to]
   }
   const lower = new Set([...names].map(n => n.toLowerCase()))
-  const spelled = [...used].filter(n => !names.has(n) && lower.has(n.toLowerCase()))
+  const spelled = [...used, ...[...names].map(plainCase)].filter(n => !names.has(n) && lower.has(n.toLowerCase()))
+  for (const [from, to] of Object.entries(renamed)) {
+    const plain = plainCase(from)
+    if (!lower.has(plain.toLowerCase())) renamed[plain] ??= to
+  }
   const sort = list => [...list].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
   return {
     file: { version, bases: sort([...names, ...new Set(spelled)]), classes: sort(new Set(classes.map(c => clean(c.Name)).filter(Boolean))), renamed: /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(renamed).sort())) },
