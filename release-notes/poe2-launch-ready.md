@@ -1,1 +1,0 @@
-- **PoE 2 1.0:** League start mode and the launch countdown know the Conquerors of Wraeclast league and its start (11 December, 19:00 UTC). The run timer times Acts 5 and 6; Early Access runs stay in your history but no longer count for your best times.

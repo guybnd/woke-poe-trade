@@ -33,6 +33,12 @@ you played), and the setup window lets you pick one. Tools that only work in PoE
 Flips, Essence scan and others) are hidden while you play PoE 2, so All tools lists only what runs there. Price check
 searches the PoE 2 trade site, which has fewer "pseudo" totals (life, mana and resistances).
 
+#### Path of Exile 2 1.0
+
+Version 1.330.29 and up is ready for the 1.0 launch (11 December, 19:00 UTC). It knows the Conquerors of Wraeclast
+league, times all six acts, and offers the new league when it opens. Items, uniques and mod tiers that are new in 1.0
+can't be priced until their data is in. The app then downloads it by itself, so you don't need another update.
+
 ### How price check works
 
 When you press the price check key, the app makes Path of Exile copy the item's text, reads it, and searches
