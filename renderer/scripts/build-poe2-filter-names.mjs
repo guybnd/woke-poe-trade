@@ -18,14 +18,20 @@ const IDS = path.join(HERE, 'poe2-base-ids.json')
 const NEVERSINK = path.join(HERE, '../../testing/fixtures/filters/neversink2')
 
 const clean = s => String(s ?? '').trim()
+// A base that isn't in play: never what an old name becomes.
+const isPlaceholder = name => /\[(DNT|UNUSED)|^\[/i.test(name)
+// The game takes any capitals in a filter, the app's list only its own. Where
+// the table has "Fist Of Kalguur", NeverSink writes "Fist of Kalguur".
+const plainCase = name => name.replace(/(?<=\S )(Of|The|And|To|In|On|For|From|With|A|An)(?= )/g, w => w.toLowerCase())
 
 /**
  * @param {Array<{ Id: string, Name: string }>} bases BaseItemTypes
  * @param {Array<{ Id: string, Name: string }>} classes ItemClasses
  * @param {Record<string, string>} lastIds base id -> name, as of the last run
  * @param {Record<string, string>} lastRenamed renames found before
+ * @param {Iterable<string>} used base names a filter that loads uses, for their capitals
  */
-export function buildFilterNames (version, bases, classes, lastIds = {}, lastRenamed = {}) {
+export function buildFilterNames (version, bases, classes, lastIds = {}, lastRenamed = {}, used = []) {
   /** @type {Record<string, string>} */
   const ids = {}
   for (const b of bases) if (clean(b.Name)) ids[b.Id] = clean(b.Name)
@@ -33,18 +39,36 @@ export function buildFilterNames (version, bases, classes, lastIds = {}, lastRen
   /** @type {Record<string, string>} */
   const renamed = { ...lastRenamed }
   for (const [id, was] of Object.entries(lastIds)) {
-    if (ids[id] && ids[id] !== was && !names.has(was)) renamed[was] = ids[id]
+    if (ids[id] && ids[id] !== was && !names.has(was) && !isPlaceholder(ids[id])) renamed[was] = ids[id]
   }
   // A name renamed twice, or given back to a base.
   for (const [from, to] of Object.entries(renamed)) {
     if (names.has(from)) delete renamed[from]
     else if (!names.has(to) && renamed[to]) renamed[from] = renamed[to]
   }
+  const lower = new Set([...names].map(n => n.toLowerCase()))
+  const spelled = [...used, ...[...names].map(plainCase)].filter(n => !names.has(n) && lower.has(n.toLowerCase()))
+  for (const [from, to] of Object.entries(renamed)) {
+    const plain = plainCase(from)
+    if (!lower.has(plain.toLowerCase())) renamed[plain] ??= to
+  }
   const sort = list => [...list].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
   return {
-    file: { version, bases: sort(names), classes: sort(new Set(classes.map(c => clean(c.Name)).filter(Boolean))), renamed: /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(renamed).sort())) },
+    file: { version, bases: sort([...names, ...new Set(spelled)]), classes: sort(new Set(classes.map(c => clean(c.Name)).filter(Boolean))), renamed: /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(renamed).sort())) },
     ids
   }
+}
+
+// Every base and class NeverSink's saved filters name.
+export function neverSinkNames () {
+  const out = { BaseType: new Set(), Class: new Set() }
+  for (const f of fs.readdirSync(NEVERSINK).filter(f => f.endsWith('.gz'))) {
+    for (const line of zlib.gunzipSync(fs.readFileSync(path.join(NEVERSINK, f))).toString('utf8').split(/\r?\n/)) {
+      const m = /^\s+(BaseType|Class) == (.*)$/.exec(line)
+      if (m) for (const [, v] of m[2].matchAll(/"([^"]+)"/g)) out[m[1]].add(v)
+    }
+  }
+  return out
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
@@ -52,7 +76,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const game = await openGame('poe2')
   const [bases, classes] = await Promise.all([game.table('BaseItemTypes', ['Id', 'Name']), game.table('ItemClasses', ['Id', 'Name'])])
   const read = (f, or) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : or
-  const { file, ids } = buildFilterNames(game.version, bases, classes, read(IDS, {}), read(OUT, {}).renamed)
+  const used = neverSinkNames()
+  const { file, ids } = buildFilterNames(game.version, bases, classes, read(IDS, {}), read(OUT, {}).renamed, used.BaseType)
   if (file.bases.length < 500 || file.classes.length < 20) throw new Error(`only ${file.bases.length} bases and ${file.classes.length} classes: not writing`)
   fs.writeFileSync(OUT, JSON.stringify(file, null, 1) + '\n')
   fs.writeFileSync(IDS, JSON.stringify(Object.fromEntries(Object.entries(ids).sort()), null, 1) + '\n')
@@ -60,14 +85,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   console.log(`renamed: ${Object.entries(file.renamed).map(([a, b]) => `${a} -> ${b}`).join(' | ') || 'none'}`)
   // NeverSink's saved filter loads in the game it was made for, so a name of its
   // missing here is either the patch's doing or a table read wrong: read these.
-  const missing = new Set()
-  for (const f of fs.readdirSync(NEVERSINK).filter(f => f.endsWith('.gz'))) {
-    for (const line of zlib.gunzipSync(fs.readFileSync(path.join(NEVERSINK, f))).toString('utf8').split(/\r?\n/)) {
-      const m = /^\s+(BaseType|Class) == (.*)$/.exec(line)
-      if (!m) continue
-      for (const [, v] of m[2].matchAll(/"([^"]+)"/g)) if (!(m[1] === 'Class' ? file.classes : file.bases).includes(v)) missing.add(`${m[1]} ${v}`)
-    }
-  }
-  console.log(`in NeverSink's filter but not the game's tables (${missing.size}): ${[...missing].join(' | ')}`)
+  const missing = [...[...used.BaseType].filter(v => !file.bases.includes(v)).map(v => `BaseType ${v}`), ...[...used.Class].filter(v => !file.classes.includes(v)).map(v => `Class ${v}`)]
+  console.log(`in NeverSink's filter but not the game's tables (${missing.length}): ${missing.join(' | ')}`)
   console.log(`classes: ${file.classes.join(' | ')}`)
 }
