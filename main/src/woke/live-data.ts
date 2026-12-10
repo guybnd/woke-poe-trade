@@ -126,6 +126,21 @@ function isManifest (value: Manifest | null, lang: string): value is Manifest {
     FILES.every(name => typeof value.files?.[lang]?.[name] === 'string')
 }
 
+// Windows refuses to move a folder while antivirus reads the files just written
+// in it, usually for well under a second.
+async function move (from: string, to: string) {
+  for (let wait = 50; ; wait *= 2) {
+    try {
+      await fs.rename(from, to)
+      return
+    } catch (e) {
+      const { code } = e as NodeJS.ErrnoException
+      if (wait > 800 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw e
+      await new Promise(resolve => { setTimeout(resolve, wait) })
+    }
+  }
+}
+
 // Into place by renames: anything failing, even a file antivirus has open, leaves
 // the old set whole.
 async function moveIntoPlace (fresh: string, target: string) {
@@ -133,15 +148,15 @@ async function moveIntoPlace (fresh: string, target: string) {
   await fs.rm(old, { recursive: true, force: true }).catch(() => {})
   let hadOld = true
   try {
-    await fs.rename(target, old)
+    await move(target, old)
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
     hadOld = false
   }
   try {
-    await fs.rename(fresh, target)
+    await move(fresh, target)
   } catch (e) {
-    if (hadOld) await fs.rename(old, target).catch(() => {})
+    if (hadOld) await move(old, target).catch(() => {})
     throw e
   }
   await fs.rm(old, { recursive: true, force: true }).catch(() => {})
