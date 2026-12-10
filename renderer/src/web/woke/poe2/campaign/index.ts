@@ -8,7 +8,9 @@
 // so it isn't JS at all.
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
-import { parseRoute } from '../../campaign/route-parse'
+import { loadPoe2Areas } from '@/assets/data/poe2/areas'
+import { withZoneActs } from './zone-list'
+import { DEFAULT_ROUTE_OPTIONS, parseRoute } from '../../campaign/route-parse'
 import type { AreaRow, Route, RouteData, RouteOptions } from '../../campaign/route-parse'
 import type { CampaignGame, LevelPill } from '../../campaign/campaign-game'
 
@@ -20,6 +22,8 @@ export interface Poe2RouteFile {
   // Exile-UI's suggested character levels per zone: [lowest, highest].
   recommend: Record<string, [number, number]>
   route: string
+  // Acts past 4 are a plain zone list (zone-list.ts), not the guide's steps.
+  listed?: boolean
 }
 
 const EMPTY: Poe2RouteFile = { source: '', commit: '', start: ['G1_1', 'G1_town'], areas: {}, recommend: {}, route: '' }
@@ -28,6 +32,8 @@ export const poe2RouteData: RouteData = { areas: {}, quests: {}, killWaypoints: 
 let byLower = new Map<string, string>()
 // Set once the file is in: Ctrl+Space's zone cards follow it.
 export const poe2RouteLoaded = shallowRef(false)
+// Raised with each route put in use, so one already shown follows new data.
+const routeRev = shallowRef(0)
 
 // Puts the route file in use (loadPoe2Campaign, tests).
 export function usePoe2Route (f: Poe2RouteFile) {
@@ -40,20 +46,27 @@ export function usePoe2Route (f: Poe2RouteFile) {
   cache.clear()
   POE2_CAMPAIGN.firstArea = f.start[0]
   poe2RouteLoaded.value = true
+  routeRev.value++
 }
 
 let loading: Promise<CampaignGame> | null = null
-onSharedDataChange(() => { loading = null })
+onSharedDataChange(() => {
+  loading = null
+  if (poe2RouteLoaded.value) loadPoe2Campaign().catch(() => {})
+})
 // The route file, fetched once (again after a failed fetch).
 export function loadPoe2Campaign (): Promise<CampaignGame> {
   if (!loading) {
-    loading = fetch(dataFileUrl('poe2/campaign-route.json'))
+    const mine: Promise<CampaignGame> = loading = fetch(dataFileUrl('poe2/campaign-route.json'))
       .then(r => {
         if (!r.ok) throw new Error(`campaign-route.json: HTTP ${r.status}`)
         return r.json() as Promise<Poe2RouteFile>
       })
-      .then(f => { usePoe2Route(f); return POE2_CAMPAIGN })
-      .catch(e => { loading = null; throw e })
+      // Without the area table: the guide as it is.
+      .then(async f => await loadPoe2Areas().then(a => withZoneActs(f, a.file.areas)).catch(() => f))
+      // Newer data since: that read is the one to use.
+      .then(f => { if (loading === mine || !poe2RouteLoaded.value) usePoe2Route(f); return POE2_CAMPAIGN })
+      .catch(e => { if (loading === mine) loading = null; throw e })
   }
   return loading
 }
@@ -110,7 +123,8 @@ export function poe2LevelPill (charLevel: number, areaLevel: number, areaId: str
 
 const cache = new Map<string, Route>()
 function poe2Route (opts: RouteOptions): Route {
-  const key = String(opts.leagueStart)
+  // With the revision, so what shows the route is worked out again when it changes.
+  const key = `${opts.leagueStart}|${routeRev.value}`
   let route = cache.get(key)
   if (!route) {
     route = parseRoute([file.route], poe2RouteData, opts)
@@ -132,6 +146,10 @@ export const POE2_CAMPAIGN: CampaignGame = {
   asleepAfter: poe2AsleepAfter,
   levelPill: poe2LevelPill,
   areaId: poe2AreaId,
+  lateActs: () => {
+    const { actStarts } = poe2Route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart: true })
+    return actStarts.has(5) ? (file.listed ? 'list' : 'guide') : ''
+  },
   source: { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI' },
   options: ['leagueStart']
 }

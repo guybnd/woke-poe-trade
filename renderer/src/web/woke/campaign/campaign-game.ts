@@ -34,6 +34,9 @@ export interface CampaignGame {
   levelPill?: (charLevel: number, areaLevel: number, areaId: string, nextZone: boolean) => LevelPill | null
   // The route's own spelling of an area id from Client.txt (PoE 2: any case).
   areaId?: (logId: string) => string
+  // PoE 2: what its acts past 4 are made of ('', a zone list or the guide).
+  // A change moves the steps there, so saved places are found again.
+  lateActs?: () => string
   // Credit line in Settings.
   source: { name: string, url: string }
   // Route options Settings offers (PoE 1's bandits, library and league start).

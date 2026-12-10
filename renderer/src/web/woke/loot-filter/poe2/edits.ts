@@ -22,6 +22,7 @@ import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
 import { poe2NameCheck } from './names2'
+import { baseNow, keepGameNames } from './filter-names'
 import { normalizeBuild2 } from './build-rules2'
 import type { Build2Switches } from './build-rules2'
 
@@ -67,6 +68,8 @@ export interface Poe2LootState {
   // when last saved ('' when none were written).
   buildRules: Build2Switches
   savedBuildSig: string
+  // The names the safety pass took out of that file (filter-names.ts).
+  savedNames?: string
   // The last no-app copy written (../noapp.ts), to know it when the game uses it.
   noApp?: { name: string, at: number, level: number }
 }
@@ -109,6 +112,7 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
     buildRules: normalizeBuild2(r.buildRules),
     savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : '',
+    ...(typeof r.savedNames === 'string' ? { savedNames: r.savedNames } : {}),
     ...(r.noApp && typeof r.noApp.name === 'string' && typeof r.noApp.at === 'number' && typeof r.noApp.level === 'number'
       ? { noApp: { name: r.noApp.name, at: r.noApp.at, level: r.noApp.level } }
       : {})
@@ -207,10 +211,13 @@ export function knownBasesOnly (blocks: FilterBlock[], known: NameCheck): Filter
 // (the PoB build's rules), as in PoE 1, where your rules win over everything.
 export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
   const doc = cloneDoc(source)
-  const known = poe2NameCheck(source)
+  // First, so nothing below counts on a name the game has dropped.
+  keepGameNames(doc)
+  const known = poe2NameCheck(doc)
   // The Gear page's ranks, before the moves and looks that act on steps.
-  applyGearRanks(doc, s.gearRanks, isJewellery)
-  for (const m of s.moves) {
+  applyGearRanks(doc, s.gearRanks && Object.fromEntries(Object.entries(s.gearRanks).map(([b, r]) => [baseNow(b), r])), isJewellery)
+  for (const move of s.moves) {
+    const m = { ...move, base: baseNow(move.base) }
     // A base the game doesn't know (from a share code, or renamed in a
     // patch) would fail the whole file: it stays out, like a move with no
     // step to take it.
@@ -266,6 +273,8 @@ export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] =
     insertBuildBlocks(doc, charmBlocks(s.charms, charmLook(doc), (n: string) => check('BaseType', n)))
   }
   if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
+  // Again, for what your changes added.
+  keepGameNames(doc)
   // The whole filter's look last, so your rules follow it too (as in PoE 1).
   if (s.look) applyLook(doc, s.look)
   return doc

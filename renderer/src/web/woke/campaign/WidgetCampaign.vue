@@ -87,7 +87,7 @@ import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
-import { actProgress, advanceOnEnter, advanceOnKill, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, upcoming, xpState } from './route-parse'
+import { actProgress, advanceOnEnter, advanceOnKill, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
@@ -161,6 +161,22 @@ watch(() => `${P().route.leagueStart}|${P().route.library}|${P().route.bandit}`,
   if (step > 0) P().step = step
   remember()
 })
+
+// PoE 2's Acts 5 and 6 came on the route, or their guide did: places saved
+// past Act 4 are numbered for the old one.
+watch(() => game.value?.lateActs?.(), (now) => {
+  const p = P()
+  if (now == null || now === (p.lateActs ?? '')) return
+  p.lateActs = now
+  if (!now) return
+  for (const c of [p, ...Object.values(p.chars ?? {})]) {
+    const step = stepInLateActs(route.value, c.step, c.state.areaId)
+    if (step === c.step) continue
+    c.step = step
+    c.state.stepStarts = {}
+  }
+  lastOwn.charName = ''
+}, { immediate: true })
 
 const current = computed<RouteStep | undefined>(() => route.value.steps[P().step])
 const shown = computed(() => upcoming(route.value, P().step, Math.max(1, props.config.cardSteps)))

@@ -1,5 +1,5 @@
-// woke: which league to offer when a new one opens. The list is read once at
-// launch (Leagues.ts); the leagues seen on earlier launches tell a new one apart.
+// woke: which league to offer when a new one opens. The list is read at launch
+// and now and then after (Leagues.ts); the leagues seen on earlier launches tell a new one apart.
 
 const PERMANENT = ['Standard', 'Hardcore', 'Early Access Standard', '標準模式', '專家模式']
 
@@ -27,6 +27,22 @@ export function rememberLeagues (list: string[], known: string[] | undefined): s
   const out = [...list]
   for (const id of known ?? []) if (!out.includes(id)) out.push(id)
   return out.slice(0, 40)
+}
+
+// The wait before the list is read again while the app runs: half an hour. When
+// a league known to open then (`opensAt`) isn't listed yet, just after it opens,
+// and every 5 minutes for its first 3 hours. Up to 2 minutes are added, so
+// the apps open at a launch don't all ask at once.
+const CHECK_MS = 30 * 60_000
+const OPENING_CHECK_MS = 5 * 60_000
+const OPENING_MS = 3 * 60 * 60_000
+export function leagueCheckDelay (opensAt: number | null, now = Date.now(), spread = Math.random()): number {
+  let wait = CHECK_MS
+  if (opensAt != null) {
+    if (now < opensAt) wait = Math.min(CHECK_MS, opensAt - now)
+    else if (now - opensAt < OPENING_MS) wait = OPENING_CHECK_MS
+  }
+  return wait + Math.round(spread * 120_000)
 }
 
 // Waits before trying the launch read again, after 1, 2, 3 failures and on.

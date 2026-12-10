@@ -581,5 +581,12 @@
     "levels: array",
     "levels[]: number",
     "source: string"
+  ],
+  "renderer/public/data/poe2/filter-names.json": [
+    ".: object",
+    "bases: array",
+    "classes: array",
+    "renamed: object",
+    "version: null"
   ]
 }
