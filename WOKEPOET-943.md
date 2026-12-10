@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-943
 title: 'PoE 2 1.0 launch readiness: league name and hour, Acts 5 and 6, maps build'
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -29,6 +29,39 @@ history:
     date: '2026-12-10T01:13:59.068Z'
     selfAttested: true
     id: c-2026-12-10t01-13-59-068z
+  - type: activity
+    user: Agent
+    date: '2026-12-10T01:30:50.022Z'
+    comment: Updated implementation link.
+    id: a-2026-12-10t01-30-50-022z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged in PR 1450: 1.0 league name and hour, six-act run timer, Act 6
+      areas, poe2db maps and mod weights steps, shield classes from launch. Open
+      picks: https://claude.ai/artifact/WypWbmnTYApazAMzyPgsXy
+    date: '2026-12-10T01:30:53.604Z'
+    completionComment: true
+    id: c-2026-12-10t01-30-53-604z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-10T01:30:53.604Z'
+  - type: comment
+    user: Agent
+    comment: Merged (83c43359).
+    date: '2026-12-10T01:30:58.152Z'
+    completionComment: true
+    id: c-2026-12-10t01-30-58-152z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-10T01:30:58.152Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1450'
+needsAction: null
+reviewState: null
 ---
 Launch blockers found against GGG's 1.0.0 patch notes (pathofexile2.com/news/683) and launch FAQ (news/93):
 
