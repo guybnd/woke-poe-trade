@@ -111,6 +111,8 @@ These the command can't judge:
    Targes. If `items.ndjson` gets new `craftable.category` values, map them to Shield
    in `CATEGORY_NAMES` (`parser/poe2/steps.ts`), add them to the rune slots in
    `poe2-item-build.mjs` and `lists2.ts`, and check the trade site's category list.
+   If the item class itself splits, `modtiers` stops with "no bases for Shields_...":
+   give `KINDS` in `build-poe2-mod-tiers.mjs` the new classes.
 8. **The league.** Its trade site id must be exactly "Conquerors of Wraeclast"
    (`POE2_LEAGUE_STARTS`, `POE2_FIRST_LEAGUE`). The app reads PoE 2's leagues from `api/trade2/data/leagues`
    (`background/Leagues.ts`), so the new league appears on its own; check the

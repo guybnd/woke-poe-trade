@@ -95,6 +95,20 @@ describe('PoE 2 run timer', () => {
     expect(splitRows(now.run!, ea.run!, [], 0).map(r => r.act)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
+  it('a run given up in Early Access sets no best chapters', () => {
+    const ea = widget()
+    const nov = Date.UTC(2026, 10, 20)
+    enter(ea, 'G1_1', nov)
+    enter(ea, 'G2_1', nov + MIN)
+    enter(ea, 'G3_1', nov + 2 * MIN)
+    endRun(ea, nov + 3 * MIN)
+    const now = widget()
+    play(now, CHAPTERS as number[], [10, 20, 30, 40, 50, 60], Date.UTC(2026, 11, 11, 19))
+    expect(ea.history[0].splits.length).toBe(2)
+    expect(sumOfBest([ea.history[0], now.run!])).toBe(210 * MIN)
+    expect(personalBest([now.run!])).toBe(now.run)
+  })
+
   it('keeps the best Early Access run and the PB past the history limit', () => {
     const ea = widget()
     play(ea, EA, [1, 2, 3, 4, 1, 1, 1])

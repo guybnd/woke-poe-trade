@@ -369,8 +369,8 @@ export function compare (before, after) {
   return report
 }
 
-// How many tiers have a spawn weight.
-export const weighted = file => Object.values(file.classes).reduce((n, c) => n + c.mods.filter(m => m[5] > 0).length, 0)
+// How many tiers have a spawn weight of poe2db's own (not borrowed).
+export const weighted = file => Object.values(file.classes).reduce((n, c) => n + c.mods.filter(m => m[5] > 0 && !m[8]).length, 0)
 
 async function main () {
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')

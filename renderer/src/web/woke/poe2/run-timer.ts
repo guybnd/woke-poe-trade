@@ -70,6 +70,9 @@ export function splitAt (run: CampaignRun, ch: number) {
 // An Early Access run: it went into an interlude.
 const EARLY_ACCESS: readonly number[] = [1, 2, 3, 4, 21, 22, 23]
 const isEarlyAccess = (run: CampaignRun) => isInterlude(run.act) || run.splits.some(s => isInterlude(s.act))
+// When Early Access ran, for a run given up before its interludes.
+const EARLY_ACCESS_FROM = Date.UTC(2024, 11, 6)
+const EARLY_ACCESS_TO = Date.UTC(2026, 11, 11, 19)
 const chaptersOf = (run: CampaignRun | null) => run && isEarlyAccess(run) ? EARLY_ACCESS : CHAPTERS
 
 // The chapters not split yet, current one included.
@@ -111,7 +114,7 @@ const STATS = runStats({
     const open = openChapters(run)
     return open.length === 1 && open[0] === run.act
   },
-  canBePb: run => !isEarlyAccess(run),
+  canBePb: run => !isEarlyAccess(run) && !(run.startedAt >= EARLY_ACCESS_FROM && run.startedAt < EARLY_ACCESS_TO),
   currentStartMs: run => run.splits[run.splits.length - 1]?.totalMs ?? 0,
   rowOrder: chapterOrder
 })
