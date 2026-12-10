@@ -9,9 +9,9 @@ import { openEditor } from './loot-filter-kit'
 
 const VERSION = '0.10.4'
 const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
-const LEAGUE = 'Forbidden Rites'
+const LEAGUE = 'Conquerors of Wraeclast'
 // A day after 1.0's start (POE2_LEAGUE_STARTS): two days left.
-const NOW = new Date(Date.UTC(2026, 11, 12, 21, 30))
+const NOW = new Date(Date.UTC(2026, 11, 12, 19, 30))
 
 function seedNeverSink2 (userData: string) {
   const text = fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8')

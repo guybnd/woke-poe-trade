@@ -3,11 +3,15 @@
 // history and split rows come from campaign/run-timer.ts's runStats, shared
 // with PoE 1; this file has what PoE 2's campaign does differently.
 //
-// PoE 2's campaign: acts 1-4 (area ids G1_... to G4_...), then interludes 1-3
-// (P1_... to P3_...), then the endgame town, The Ziggurat Refuge
-// (G_Endgame_Town), which ends the run. A new character starts on The
-// Riverbank (G1_1). Interludes are numbered 21-23 here, as in the Campaign
-// tool's PoE 2 route, so they never pass for an act.
+// PoE 2's campaign since 1.0: acts 1-6 (area ids G1_... to G6_...), then the
+// endgame town, The Ziggurat Refuge (G_Endgame_Town), which ends the run. A new
+// character starts on The Riverbank (G1_1). Acts 5 and 6 read by the id shape
+// of the first four; 1.0's own ids weren't out when this was written.
+//
+// Early Access had acts 1-4, then interludes 1-3 (P1_... to P3_...), numbered
+// 21-23 here as in the Campaign tool's PoE 2 route. A run from then still
+// reads as a finished campaign in the history, but it's never the PB: that
+// campaign was a different length.
 //
 // A chapter's split is the first entry into the next chapter. Acts come in
 // order, so a jump of more than one act is another character (as in PoE 1).
@@ -24,10 +28,11 @@ import type { TimelineRules } from '../campaign/run-timeline'
 
 export const START_AREA_ID = 'G1_1' // The Riverbank
 export const END_AREA_ID = 'G_Endgame_Town' // The Ziggurat Refuge
-export const LAST_ACT = 4
+export const LAST_ACT = 6
+const INTERLUDES_AFTER = 4 // Early Access played them after act 4
 export const INTERLUDE = 20 // interlude n is chapter 20 + n
-// Every chapter, in the order the campaign usually plays them.
-export const CHAPTERS: readonly number[] = [1, 2, 3, 4, 21, 22, 23]
+// Every chapter, in the order the campaign plays them.
+export const CHAPTERS: readonly number[] = [1, 2, 3, 4, 5, 6]
 
 export const isInterlude = (ch: number) => ch > INTERLUDE
 
@@ -62,8 +67,13 @@ export function splitAt (run: CampaignRun, ch: number) {
   return run.splits.find(s => s.act === ch)
 }
 
+// An Early Access run: it went into an interlude.
+const EARLY_ACCESS: readonly number[] = [1, 2, 3, 4, 21, 22, 23]
+const isEarlyAccess = (run: CampaignRun) => isInterlude(run.act) || run.splits.some(s => isInterlude(s.act))
+const chaptersOf = (run: CampaignRun | null) => run && isEarlyAccess(run) ? EARLY_ACCESS : CHAPTERS
+
 // The chapters not split yet, current one included.
-const openChapters = (run: CampaignRun) => CHAPTERS.filter(ch => !splitAt(run, ch))
+const openChapters = (run: CampaignRun) => chaptersOf(run).filter(ch => !splitAt(run, ch))
 
 // Rows in the order this run played its chapters, then the rest in the
 // comparison run's order, then the usual order.
@@ -72,8 +82,11 @@ function chapterOrder (run: CampaignRun | null, cmp: CampaignRun | null): number
   const add = (ch: number) => { if (!out.includes(ch)) out.push(ch) }
   for (const s of run?.splits ?? []) add(s.act)
   if (run && !run.finished) add(run.act)
-  for (const s of cmp?.splits ?? []) add(s.act)
-  CHAPTERS.forEach(add)
+  const all = chaptersOf(run ?? cmp)
+  // A picked Early Access run has no row for acts 5 and 6, nor a 1.0 run for
+  // the interludes.
+  for (const s of cmp?.splits ?? []) if (all.includes(s.act)) add(s.act)
+  all.forEach(add)
   return out
 }
 
@@ -83,7 +96,7 @@ const STATS = runStats({
   // Reached The Ziggurat Refuge (or ended by hand in the last chapter).
   runTotal: run => {
     if (!run.finished) return null
-    if (!CHAPTERS.every(ch => splitAt(run, ch))) return null
+    if (!chaptersOf(run).every(ch => splitAt(run, ch))) return null
     return run.splits[run.splits.length - 1].totalMs
   },
   // Time spent in one chapter: from the split before it, in the run's order.
@@ -98,6 +111,7 @@ const STATS = runStats({
     const open = openChapters(run)
     return open.length === 1 && open[0] === run.act
   },
+  canBePb: run => !isEarlyAccess(run),
   currentStartMs: run => run.splits[run.splits.length - 1]?.totalMs ?? 0,
   rowOrder: chapterOrder
 })
@@ -109,11 +123,11 @@ export const {
 const saveToHistory = STATS.saveToHistory
 
 // Whether entering chapter `ch` moves the run on from the one it's in. Acts
-// one at a time; an interlude only once act 4 is reached; never back.
+// one at a time; an Early Access interlude only from act 4; never back.
 function isNext (run: CampaignRun, ch: number): boolean {
   if (ch === run.act || splitAt(run, ch)) return false
   if (!isInterlude(ch)) return !isInterlude(run.act) && ch === run.act + 1
-  return run.act === LAST_ACT || isInterlude(run.act)
+  return run.act === INTERLUDES_AFTER || isInterlude(run.act)
 }
 
 // One Client.txt event. Returns true when anything changed.
@@ -171,7 +185,7 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
       // In an interlude while the run is still on an act: acts up to 4 were
       // missed, then the interlude was entered.
       const at = runElapsed(run, now)
-      for (let a = run.act; a <= LAST_ACT; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
+      for (let a = run.act; a <= INTERLUDES_AFTER; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
       run.act = here
     }
     return true
@@ -201,7 +215,7 @@ export const POE2_RUN_RULES: RunRules = {
   game: 'poe2',
   label: chapterLabel,
   startZone: 'The Riverbank',
-  endTitle: 'End run (in the last act or interlude left, this counts as finished)',
+  endTitle: 'End run (in the last act, this counts as finished)',
   timeline: POE2_TIMELINE,
   segmentMs,
   subSplits: SUB_SPLITS,

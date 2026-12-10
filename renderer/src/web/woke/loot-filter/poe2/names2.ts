@@ -25,8 +25,10 @@ export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   // Real item copies
   'Expedition Logbooks', 'Flails', 'Inscribed Ultimatums', 'Relics', 'Trial Coins',
   'Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems',
-  // In the item data, not dropping yet
-  'Claws', 'Daggers', 'One Hand Axes', 'One Hand Swords', 'Two Hand Axes', 'Two Hand Swords', 'Traps'
+  // In the item data, not dropping yet (swords and daggers drop from 1.0)
+  'Claws', 'Daggers', 'One Hand Axes', 'One Hand Swords', 'Two Hand Axes', 'Two Hand Swords', 'Traps',
+  // 1.0 splits Shields into these (GGG's 1.0.0 patch notes)
+  'Tower Shields', 'Crest Shields', 'Targes'
 ])
 
 export function poe2NameCheck (doc: FilterDoc | null): NameCheck {

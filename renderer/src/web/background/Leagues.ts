@@ -105,7 +105,7 @@ export const useLeagues = createGlobalState(() => {
       failures = 0
 
       const leagueIsAlive = tradeLeagues.value.some(league => league.id === selectedId.value)
-      // woke: a fresh PoE 2 profile starts on Runes of Aldur (poe2-trade.ts).
+      // woke: a fresh PoE 2 profile starts on the challenge league (poe2-trade.ts).
       const firstPoe2 = isPoe2Data() && !savedLeagueId() ? poe2FirstLeague(tradeLeagues.value.map(l => l.id)) : undefined
       if (firstPoe2) {
         selectedId.value = firstPoe2

@@ -26,7 +26,9 @@ const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/d
 const UNUSED = /^\[DNT/
 
 // The act number WorldAreas gives interludes (P1_*, P2_*, P3_*) and endgame areas.
+// Acts 5 and 6 (1.0) may use 5 and 6 too, so an interlude is told by its P id.
 const INTERLUDE_ACT = 6
+const LAST_ACT = 6
 const ENDGAME_ACT = 10
 
 export function kindOf (a) {
@@ -46,7 +48,7 @@ export function kindOf (a) {
   // Trial of Chaos, Trial of the Ancestors), so they're never 'act'.
   if (/^Sanctum_|^G2_13$|^G3_10(_|$)|^G4_4_3$/.test(id)) return 'trial'
   if (/^Map[A-Z]/.test(id) && tags.includes('map')) return 'map'
-  if (/^G\d+_(?!town|WorldMap)/.test(id) && a.act >= 1 && a.act <= 5) return 'act'
+  if (/^G\d+_(?!town|WorldMap)/.test(id) && a.act >= 1 && a.act <= LAST_ACT) return 'act'
   if (/^P\d+_(?!Town)/.test(id) && a.act === INTERLUDE_ACT) return 'interlude'
   // League areas: Expedition logbooks and their islands, Simulacrum, Abyss
   // depths, Breach's hive, Incursion's temple, Precursor vaults. Some sit in the
@@ -80,7 +82,7 @@ export function buildAreas (worldAreas, version, source = SOURCE_REPOE) {
     if (!kind) continue
     const tags = [...(a.tags ?? []), ...(a.area_type_tags ?? [])]
     const row = { name, kind, level: a.area_level }
-    if (kind === 'act' || ((kind === 'town' || kind === 'league' || kind === 'trial') && a.act >= 1 && a.act <= 5)) row.act = a.act
+    if (kind === 'act' || ((kind === 'town' || kind === 'league' || kind === 'trial') && a.act >= 1 && a.act <= LAST_ACT && !/^P\d+_/.test(a.id))) row.act = a.act
     if (kind === 'interlude' || (kind === 'town' && a.act === INTERLUDE_ACT)) {
       const m = /^P(\d+)_/.exec(a.id)
       if (m) row.interlude = Number(m[1])

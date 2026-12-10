@@ -117,10 +117,10 @@ export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeReq
   return poe2 ? toPoe2Request(req) : req
 }
 
-// PoE 2's league for a fresh profile (Guy's pick P11 A, 2026-12-01): Runes of
-// Aldur when the list has it; else none, and the usual rule (the second
+// PoE 2's league for a fresh profile (Guy's pick P11 A, 2026-12-01): the current
+// challenge league (1.0's, GGG's launch FAQ) when the list has it; else none, and the usual rule (the second
 // listed) picks.
-export const POE2_FIRST_LEAGUE = 'Runes of Aldur'
+export const POE2_FIRST_LEAGUE = 'Conquerors of Wraeclast'
 export function poe2FirstLeague (ids: readonly string[]): string | undefined {
   return ids.includes(POE2_FIRST_LEAGUE) ? POE2_FIRST_LEAGUE : undefined
 }

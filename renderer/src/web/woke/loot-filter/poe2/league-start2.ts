@@ -24,10 +24,10 @@ import type { PriceDays } from '@/web/background/poe2/price-days'
 export { START_CAP, START_DAYS }
 export type { LeagueStart }
 
-// When each PoE 2 league opened (ms, UTC). Forbidden Rites is 1.0 (GGG: 11
-// December 2026; the hour is GGG's usual 1 pm Pacific, unconfirmed).
+// When each PoE 2 league opened (ms, UTC). Conquerors of Wraeclast is 1.0's
+// league: 11 December 2026, 11 am Pacific (GGG's launch FAQ, pathofexile2.com/news/93).
 export const POE2_LEAGUE_STARTS: Record<string, number> = {
-  'Forbidden Rites': Date.UTC(2026, 11, 11, 21)
+  'Conquerors of Wraeclast': Date.UTC(2026, 11, 11, 19)
 }
 
 export function poe2LeagueStart (league: string | null | undefined, table = POE2_LEAGUE_STARTS): number | null {

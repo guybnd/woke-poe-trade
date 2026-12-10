@@ -422,6 +422,8 @@ export interface RunShape {
   segmentMs: (run: CampaignRun, ch: number) => number | null
   // Whether ending the run by hand finishes its current chapter.
   endFinishesChapter: (run: CampaignRun) => boolean
+  // Whether a complete run counts for the PB (default: yes).
+  canBePb?: (run: CampaignRun) => boolean
   // Run time the current chapter started at.
   currentStartMs: (run: CampaignRun) => number
   // Split rows in order (default: `chapters`).
@@ -443,7 +445,7 @@ export function runStats (shape: RunShape) {
   function personalBest (history: CampaignRun[]): CampaignRun | null {
     let best: CampaignRun | null = null
     for (const run of history) {
-      if (!isCleanRun(run)) continue
+      if (!isCleanRun(run) || shape.canBePb?.(run) === false) continue
       const total = runTotal(run)
       if (total != null && (best == null || total < runTotal(best)!)) best = run
     }

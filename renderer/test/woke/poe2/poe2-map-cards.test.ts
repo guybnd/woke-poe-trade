@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mapCard, mapLookup, runsByMap, runsOf } from '@/web/woke/search/poe2/map-cards'
+import { idsByName, parseMaps } from '../../../scripts/build-poe2-maps.mjs'
 import type { MapsFile } from '@/web/woke/search/poe2/map-cards'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -68,5 +69,26 @@ describe('PoE 2 map cards', () => {
     // Not read: no runs section at all; read but never run: says so.
     expect(mapCard(file.maps[0], null).sections.some(s => s.label === 'This league')).toBe(false)
     expect(mapCard(file.maps[0], undefined).sections.find(s => s.label === 'This league')!.rows![0].value).toBe('Not run yet')
+  })
+})
+
+describe('build-poe2-maps', () => {
+  const link = (ref: string, name: string, rest: string) => `<a class="WorldAreas" data-hover="?s=${ref}" href="x">${name}</a>${rest}`
+  const boss = (n: string) => `<div>Boss Fights: <a href="y">${n}</a></div>`
+
+  it('reads a map by its id, or by its name when the link hides it (poe2db, December 2026)', () => {
+    const idOf = idsByName(areas, file.maps)
+    const maps = parseMaps(
+      link('Data%5CWorldAreas%2FMapAugury', 'Augury', boss('Gressor-Kul, the Apex')) +
+      link('LZ4ujEwczHgdoxYCIX5uOaSwAi1lsCxGvkZGroaPA%3D%3D', 'Burial Bog', boss('Grudgelash, Vile Thorn')) +
+      link('LZ4ujEwczHgdoxYCIX5uOaSwAi1lsCxG', 'The Ziggurat Refuge', ''), idOf)
+    expect(maps).toEqual([
+      { id: 'MapAugury', name: 'Augury', bosses: ['Gressor-Kul, the Apex'] },
+      { id: 'MapBurialBog', name: 'Burial Bog', bosses: ['Grudgelash, Vile Thorn'] }
+    ])
+  })
+  it('gives the areas sharing a name one each, then none', () => {
+    const idOf = idsByName({ MapTowerA: { name: 'Tower' }, MapTowerB: { name: 'Tower' }, G1_1: { name: 'Beach' } }, [{ id: 'MapTowerB', name: 'Tower' }])
+    expect([idOf('Tower'), idOf('Tower'), idOf('Tower'), idOf('Beach')]).toEqual(['MapTowerB', 'MapTowerA', undefined, undefined])
   })
 })
