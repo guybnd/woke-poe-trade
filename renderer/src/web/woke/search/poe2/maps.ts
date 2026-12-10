@@ -20,10 +20,10 @@ let fileAskedAt = 0
 onSharedDataChange(() => { file.value = null; fileAskedAt = 0 })
 function loadFile () {
   if (file.value || Date.now() - fileAskedAt < 60_000) return
-  fileAskedAt = Date.now()
+  const mine = fileAskedAt = Date.now()
   fetch(dataFileUrl('poe2/maps.json'))
     .then(r => { if (!r.ok) throw new Error(`maps.json: HTTP ${r.status}`); return r.json() as Promise<MapsFile> })
-    .then(f => { file.value = f })
+    .then(f => { if (fileAskedAt === mine) file.value = f })
     .catch(e => { console.warn('[search] PoE 2 maps', e) })
 }
 

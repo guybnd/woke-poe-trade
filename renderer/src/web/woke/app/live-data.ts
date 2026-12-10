@@ -12,13 +12,16 @@ const LEAGUE_START_DAYS = 14
 const FIRST_CHECK_AFTER_MS = 60 * 1000
 
 export function checkDelay (leagueStartedAt: number | null, now = Date.now()): number {
-  if (leagueStartedAt == null || leagueStartedAt > now) return CHECK_EVERY_MS
+  if (leagueStartedAt == null) return CHECK_EVERY_MS
+  // Not open yet: a check as it opens, and the 30 minutes run from there.
+  if (leagueStartedAt > now) return Math.min(CHECK_EVERY_MS, Math.max(60_000, leagueStartedAt - now))
   return (now - leagueStartedAt) < LEAGUE_START_DAYS * 24 * 3600e3 ? LEAGUE_START_CHECK_MS : CHECK_EVERY_MS
 }
 
 // Tooltips and the tree, when a download has newer ones than the app's own.
 // `language` is the download's folder: a language, or 'poe2' in PoE 2.
-let sharedInUse: { language: string, version: number, files: Set<string> } | null = null
+// `items`: the download's items and stats hashes, '' for the app's own.
+let sharedInUse: { language: string, version: number, files: Set<string>, items: string } | null = null
 // PoE 2 has its own items, stats and tables, in one language: a folder of its
 // own (main's POE2_DIR), never PoE 1's files.
 const dirOf = (language: string) => isPoe2Data() ? 'poe2' : language
@@ -32,7 +35,8 @@ export function dataFileUrl (file: string): string {
     : `${import.meta.env.BASE_URL}data/${file}`
 }
 
-// For loaders that keep a file once read: drop it when the data changes.
+// For loaders that keep a file once read, or a list made from the item data:
+// drop it when the data changes.
 export function onSharedDataChange (fn: () => void): () => void {
   changeListeners.add(fn)
   return () => { changeListeners.delete(fn) }
@@ -40,7 +44,7 @@ export function onSharedDataChange (fn: () => void): () => void {
 
 // A newer download can change a file under the same name, so the version
 // counts too.
-const sharedKey = (s: typeof sharedInUse) => s && s.files.size ? `${s.language}@${s.version}:${[...s.files].join()}` : ''
+const sharedKey = (s: typeof sharedInUse) => s && (s.files.size || s.items) ? `${s.language}@${s.version}:${[...s.files].join()}:${s.items}` : ''
 
 function setShared (next: typeof sharedInUse) {
   const before = sharedKey(sharedInUse)
@@ -141,7 +145,7 @@ async function apply (appLanguage: string, version: number) {
   }
   if (mine !== latestRequest) return
   inUse = { language, version }
-  setShared({ language, version, files: new Set(shared) })
+  setShared({ language, version, files: new Set(shared), items: itemsInUse })
 }
 
 // Data downloaded on an earlier run. Before anything needs it, at startup and

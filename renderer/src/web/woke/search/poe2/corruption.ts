@@ -196,10 +196,10 @@ let askedAt = 0
 onSharedDataChange(() => { file.value = null; askedAt = 0 })
 function load () {
   if (file.value || Date.now() - askedAt < 60_000) return
-  askedAt = Date.now()
+  const mine = askedAt = Date.now()
   fetch(dataFileUrl('poe2/corruption.json'))
     .then(r => { if (!r.ok) throw new Error(`corruption.json: HTTP ${r.status}`); return r.json() as Promise<CorruptionFile> })
-    .then(f => { file.value = f })
+    .then(f => { if (askedAt === mine) file.value = f })
     .catch(e => { console.warn('[search] PoE 2 Vaal Orb outcomes', e) })
 }
 

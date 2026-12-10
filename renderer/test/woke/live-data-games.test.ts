@@ -54,6 +54,28 @@ describe('live data per game', () => {
     expect(changed).toBe(1)
   })
 
+  it.each([true, false])('new items alone are told to the lists made from them (PoE 2: %s)', async (poe2) => {
+    state.poe2 = poe2
+    const dir = poe2 ? 'poe2' : 'en'
+    const shared = files[`/live-data/${dir}/shared.json`]
+    files[`/live-data/${dir}/shared.json`] = []
+    files[`/live-data/${dir}/files.json`] = { items: 'h3' }
+    files['/data/en/stats.ndjson'] = ''
+    state.version = null
+    await useDownloadedData('en')
+    let changed = 0
+    const stop = onSharedDataChange(() => { changed++ })
+    state.version = 7
+    try {
+      await useDownloadedData('en')
+      expect(changed).toBe(1)
+    } finally {
+      stop()
+      files[`/live-data/${dir}/shared.json`] = shared
+      files['/live-data/poe2/files.json'] = { items: 'h2' }
+    }
+  })
+
   it('PoE 1: the patch list comes with its other shared files and items', async () => {
     state.poe2 = false
     await useDownloadedData('en')

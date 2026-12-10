@@ -18,6 +18,7 @@ import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
 let index: Poe2Index | null = null
+onSharedDataChange(() => { index = null })
 export function readIndex (): Poe2Index | null {
   if (!index) {
     const built = buildPoe2Index(ITEMS_ITERATOR('"namespace":"') as Iterable<Poe2Item>)
@@ -31,11 +32,14 @@ export function readIndex (): Poe2Index | null {
 // failed load is tried again a minute later.
 const wiki = shallowRef<Poe2Deps['wiki'] | null>(null)
 let wikiAskedAt = 0
+onSharedDataChange(() => { wiki.value = null; wikiAskedAt = 0 })
 function askForWiki () {
   if (wiki.value || Date.now() - wikiAskedAt < 60_000) return
-  wikiAskedAt = Date.now()
+  const mine = wikiAskedAt = Date.now()
   Promise.all([loadPoe2Uniques(), loadPoe2ItemText()])
     .then(([uniques, text]) => {
+      // The data changed, or it was asked again, while this one loaded.
+      if (wikiAskedAt !== mine) return
       wiki.value = { unique: n => uniques.get(n), gem: n => text.gem(n), stackable: n => text.stackable(n) }
     })
     .catch(e => { console.warn('[search] PoE 2 wiki data', e) })
@@ -45,11 +49,13 @@ function askForWiki () {
 // failed load.
 const baseMods = shallowRef<Poe2Deps['baseMods'] | null>(null)
 let tiersAskedAt = 0
+onSharedDataChange(() => { baseMods.value = null; tiersAskedAt = 0 })
 function askForTiers () {
   if (baseMods.value || Date.now() - tiersAskedAt < 60_000) return
-  tiersAskedAt = Date.now()
+  const mine = tiersAskedAt = Date.now()
   loadPoe2ModTiers()
     .then(tiers => {
+      if (tiersAskedAt !== mine) return
       baseMods.value = (base) => {
         const kind = tiers.kindOf({ name: base.name, category: base.craftable?.category ?? '', tags: base.tags })
         return kind ? tiers.mods(kind) : []
@@ -65,10 +71,10 @@ let dropsAskedAt = 0
 onSharedDataChange(() => { dropLevel.value = null; dropsAskedAt = 0 })
 function askForDrops () {
   if (dropLevel.value || Date.now() - dropsAskedAt < 60_000) return
-  dropsAskedAt = Date.now()
+  const mine = dropsAskedAt = Date.now()
   fetch(dataFileUrl('poe2/base-drops.json'))
     .then(r => { if (!r.ok) throw new Error(`base-drops.json: HTTP ${r.status}`); return r.json() as Promise<{ drops: Record<string, number> }> })
-    .then(f => { dropLevel.value = (name) => Object.prototype.hasOwnProperty.call(f.drops, name) ? f.drops[name] : undefined })
+    .then(f => { if (dropsAskedAt === mine) dropLevel.value = (name) => Object.prototype.hasOwnProperty.call(f.drops, name) ? f.drops[name] : undefined })
     .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
 }
 
@@ -79,10 +85,10 @@ let gemsAskedAt = 0
 onSharedDataChange(() => { gemLevels.value = null; gemsAskedAt = 0 })
 function askForGemLevels () {
   if (gemLevels.value || Date.now() - gemsAskedAt < 60_000) return
-  gemsAskedAt = Date.now()
+  const mine = gemsAskedAt = Date.now()
   fetch(dataFileUrl('poe2/gem-levels.json'))
     .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels> }> })
-    .then(f => { gemLevels.value = (name) => Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined })
+    .then(f => { if (gemsAskedAt === mine) gemLevels.value = (name) => Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined })
     .catch(e => { console.warn('[search] PoE 2 gem levels', e) })
 }
 

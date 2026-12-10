@@ -91,7 +91,8 @@ Until a source has its 1.0 data, leave its step for later
 When the report is clean, run `node src/assets/bump-data-version.mjs` in `renderer/` and
 merge: PoE 2 apps from this version on download the items, stats and tables in
 `public/data/poe2` by themselves, every 30 minutes in the league's first two weeks.
-New items and stats work at once; some open tools read a new table after a restart.
+New items and stats work at once, in the price check, Ctrl+Space and the loot filter's lists.
+A tool left open can keep its old table until it's opened again or the app restarts.
 `client_strings.js` and code still need a release. When the new data needs new code to
 read it, raise `FORMATS.poe2` (`bump-data-version.mjs`) and `POE2_FORMAT`
 (`main/src/woke/live-data.ts`) in the same pull request: older apps then keep the data

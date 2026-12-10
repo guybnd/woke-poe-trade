@@ -1,7 +1,7 @@
 // New PoE 2 items downloaded while the app runs (assets/data useLiveData): a
 // base 1.0 renamed is unknown to the price check, then reads once the data has
 // it. Data that is broken, or PoE 1's, is refused and nothing changes.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import * as Data from '@/assets/data'
@@ -9,6 +9,14 @@ import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { fixture, parseItem } from '../../helpers/game-data'
 
+const listeners = vi.hoisted(() => new Set<() => void>())
+vi.mock('@/web/background/IPC', () => ({ MainProcess: { onEvent: () => {}, sendEvent: () => {}, connected: true }, Host: {} }))
+vi.mock('@/web/woke/app/live-data', () => ({
+  dataFileUrl: (file: string) => `/data/${file}`,
+  onSharedDataChange: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
+}))
+
+vi.stubGlobal('document', { documentElement: { style: { setProperty () {} }, dataset: {}, setAttribute () {} }, addEventListener () {} })
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, '../../../public/data', f), 'utf8')
 const items = read('poe2/en/items.ndjson')
 const stats = read('poe2/en/stats.ndjson')
@@ -30,6 +38,19 @@ describe('PoE 2 data downloaded while the app runs', () => {
     expect(parseItem(copy).info.refName).toBe('Conqueror Crown')
     Data.useLiveData('en', items, stats)
     expect(parseItem(fixture('poe2/NormalItem.txt')).info.refName).toBe('Divine Crown')
+  })
+
+  it("Ctrl+Space's list (the Drop counter's too) and the loot filter's follow without a restart", async () => {
+    const { readIndex } = await import('@/web/woke/search/poe2/items')
+    const { poe2Samples } = await import('@/web/woke/loot-filter/poe2/data2')
+    const has = (name: string) => [readIndex()!.byName.has(name), JSON.stringify(poe2Samples()).includes(`"${name}"`)]
+    expect(has('Divine Crown')).toEqual([true, true])
+    Data.useLiveData('en', renamed, stats)
+    for (const fn of listeners) fn()
+    expect(has('Conqueror Crown')).toEqual([true, true])
+    expect(has('Divine Crown')).toEqual([false, false])
+    Data.useLiveData('en', items, stats)
+    for (const fn of listeners) fn()
   })
 
   it("refuses PoE 1's data, broken data and data without its stats, and keeps what it had", () => {

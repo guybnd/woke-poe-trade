@@ -5,6 +5,7 @@
 //
 //   "instill", "anoint": the cheapest anoints, and every emotion's price.
 //   "anoint life", "instill fire": the notables that do it, cheapest first.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { loadPoe2PassiveTreeFile } from '@/assets/data/poe2/passive-tree'
 import { poe2Passives } from '../lookups/tree'
@@ -63,11 +64,12 @@ export function instillLookup (anoints: readonly Anoint[]): Lookup {
 
 const anoints = shallowRef<Anoint[] | null>(null)
 let askedAt = 0
+onSharedDataChange(() => { anoints.value = null; askedAt = 0 })
 function load () {
   if (anoints.value || Date.now() - askedAt < 60_000) return
-  askedAt = Date.now()
+  const mine = askedAt = Date.now()
   loadPoe2PassiveTreeFile()
-    .then(file => { anoints.value = readAnoints(poe2Passives(file)) })
+    .then(file => { if (askedAt === mine) anoints.value = readAnoints(poe2Passives(file)) })
     .catch(e => { console.warn('[search] PoE 2 instilling', e) })
 }
 

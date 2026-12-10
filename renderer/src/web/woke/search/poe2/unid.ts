@@ -1,6 +1,7 @@
 // "unid <base>" in PoE 2's Ctrl+Space: every unique an unidentified one on
 // that base can be, with prices, the ones that can't drop last and dim (Guy's
 // pick B: the base list only). A provider of registry.ts.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR } from '@/assets/data'
 import { matchRank } from '../search'
@@ -50,6 +51,8 @@ export function poe2UnidLookup (bases: readonly UnidBase[], rules: Poe2UnidRules
 }
 
 let bases: UnidBase[] | null = null
+let generation = 0
+onSharedDataChange(() => { generation++; bases = null; asked = false; rules.value = null })
 function readBases (): UnidBase[] {
   if (bases) return bases
   const by = new Map<string, Map<string, string>>()
@@ -71,9 +74,10 @@ let asked = false
 function askForRules () {
   if (asked) return
   asked = true
+  const mine = generation
   import('@/web/price-check/unidentified-resolver/poe2/rules')
     .then(m => m.loadPoe2UnidRules())
-    .then(r => { rules.value = r }, e => { asked = false; console.warn('[search] PoE 2 unid rules', e) })
+    .then(r => { if (mine === generation) rules.value = r }, e => { if (mine === generation) asked = false; console.warn('[search] PoE 2 unid rules', e) })
 }
 
 export const provider: Poe2SearchProvider = {

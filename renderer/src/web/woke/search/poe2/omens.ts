@@ -5,6 +5,7 @@
 //
 // Effects are poe2wiki's item text (data/poe2/item-text.json); the omens the
 // wiki pack has no text for yet take poe2db's wording from MISSING below.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR } from '@/assets/data'
 import { loadPoe2ItemText } from '@/assets/data/poe2/wiki'
@@ -170,11 +171,13 @@ export function omenLookup (omens: readonly Omen[]): Lookup {
 // The item text loads on the first search; no answers until it's in.
 const omens = shallowRef<Omen[] | null>(null)
 let askedAt = 0
+onSharedDataChange(() => { omens.value = null; askedAt = 0 })
 function load () {
   if (omens.value || Date.now() - askedAt < 60_000) return
-  askedAt = Date.now()
+  const mine = askedAt = Date.now()
   loadPoe2ItemText()
     .then(text => {
+      if (askedAt !== mine) return
       const list = readOmens(ITEMS_ITERATOR('"craftable":{"category":"Omen"') as Iterable<Omen & { craftable?: { category: string } }>, n => text.stackable(n)?.text)
       if (list.length) omens.value = list
       else askedAt = 0

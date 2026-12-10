@@ -1,6 +1,7 @@
 // PoE 2's passive tree answers (WOKEPOET-801), a Ctrl+Space provider
 // (registry.ts): keystones, notables and ascendancy notables from PoE 2's own
 // tree, by name or by what they do, with their anoints and granted skills.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { loadPoe2PassiveTreeFile } from '@/assets/data/poe2/passive-tree'
 import { poe2Passives, treeLookup } from '../lookups/tree'
@@ -10,15 +11,18 @@ import type { Poe2SearchProvider } from './registry'
 
 const passives = shallowRef<Passive[] | null>(null)
 let loading = false
+let generation = 0
+onSharedDataChange(() => { generation++; loading = false; passives.value = null })
 
 function load () {
   loading = true
+  const mine = generation
   loadPoe2PassiveTreeFile()
     .then(file => {
-      passives.value = poe2Passives(file)
+      if (mine === generation) passives.value = poe2Passives(file)
     })
     // The next search tries again.
-    .catch(e => { loading = false; console.warn('[search] PoE 2 passive tree did not load', e) })
+    .catch(e => { if (mine === generation) loading = false; console.warn('[search] PoE 2 passive tree did not load', e) })
 }
 
 function makeLookup (): Lookup {

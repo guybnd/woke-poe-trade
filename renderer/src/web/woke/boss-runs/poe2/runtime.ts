@@ -1,6 +1,7 @@
 // What Boss runs needs in PoE 2, as one chunk the widget loads with import():
 // the boss table built from poe2wiki's uniques, the arenas by area id, and
 // prices from poe.ninja's PoE 2 rows (PoE 2 has no saved price snapshots).
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Boss } from '../bosses'
 import type { Prices } from '../calc'
@@ -13,6 +14,7 @@ export interface Poe2BossRuns {
 }
 
 let loading: Promise<Poe2BossRuns> | null = null
+onSharedDataChange(() => { loading = null })
 export function loadPoe2BossRuns (): Promise<Poe2BossRuns> {
   if (!loading) {
     loading = loadPoe2Uniques()

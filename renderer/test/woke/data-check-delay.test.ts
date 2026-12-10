@@ -19,6 +19,10 @@ describe('checkDelay', () => {
     expect(checkDelay(null, NOW)).toBe(6 * 3600e3)
     expect(checkDelay(NOW + DAY, NOW)).toBe(6 * 3600e3)
   })
+  it('checks as a listed league opens, not up to 6 hours after', () => {
+    expect(checkDelay(NOW + 25 * 60e3, NOW)).toBe(25 * 60e3)
+    expect(checkDelay(NOW + 5, NOW)).toBe(60e3)
+  })
   it('reads the app\'s own files until a download has newer ones', () => {
     expect(dataFileUrl('tree/passive-tree.json')).toMatch(/data\/tree\/passive-tree\.json$/)
   })

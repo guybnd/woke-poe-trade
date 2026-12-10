@@ -96,16 +96,26 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
 // At start in PoE 2. Without the table (a failed fetch), the id shapes still work.
 // Read again when newer data is downloaded: that comes after this at start.
 let watching = false
+let reads = 0
+let haveTable = false
 export async function usePoe2AreaRules (): Promise<void> {
   if (!watching) {
     watching = true
     onSharedDataChange(() => { usePoe2AreaRules().catch(() => {}) })
   }
+  const mine = ++reads
   let areas: Poe2Areas | null = null
   try {
     areas = await loadPoe2Areas()
   } catch (e) {
+    // Read again for newer data: the table already in use stays.
+    if (haveTable) {
+      console.warn('[game] PoE 2 area table did not load again', e)
+      return
+    }
     console.warn('[game] PoE 2 area table did not load; reading area ids by shape', e)
   }
+  if (mine !== reads) return
+  haveTable = !!areas
   useAreaRules(poe2AreaRules(areas))
 }

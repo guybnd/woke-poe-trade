@@ -5,6 +5,7 @@
 //
 // The mods are each essence's item text (poe2wiki, data/poe2/item-text.json):
 // "Belt, Body Armour, Helmet or Shield: +(85-99) to maximum Life Amulet, ...".
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2ItemText } from '@/assets/data/poe2/wiki'
@@ -218,11 +219,13 @@ export function readEssences (stackables: Record<string, { text?: string }>): Es
 
 const essences = shallowRef<Essence[] | null>(null)
 let askedAt = 0
+onSharedDataChange(() => { essences.value = null; askedAt = 0 })
 function load () {
   if (essences.value || Date.now() - askedAt < 60_000) return
-  askedAt = Date.now()
+  const mine = askedAt = Date.now()
   loadPoe2ItemText()
     .then(text => {
+      if (askedAt !== mine) return
       // None read: the minute's wait still holds, so it isn't parsed per key.
       const list = readEssences(text.file.stackables)
       if (list.length) essences.value = list
