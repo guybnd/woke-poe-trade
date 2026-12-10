@@ -14,7 +14,21 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-10T01:05:12.047Z'
+    comment: Created ticket.
+    id: a-2026-12-10t01-05-12-047z
+  - type: activity
+    user: Agent
+    date: '2026-12-10T01:05:12.047Z'
     comment: Created as subtask of WOKEPOET-661.
+    id: a-2026-12-10t01-05-12-047z
+  - type: comment
+    user: Agent
+    comment: >-
+      PoE 2 1.0 readiness page with nine picks for Guy:
+      https://claude.ai/artifact/WypWbmnTYApazAMzyPgsXy. Launch fixes: PR 1450.
+    date: '2026-12-10T01:13:59.068Z'
+    selfAttested: true
+    id: c-2026-12-10t01-13-59-068z
 ---
 Launch blockers found against GGG's 1.0.0 patch notes (pathofexile2.com/news/683) and launch FAQ (news/93):
 
