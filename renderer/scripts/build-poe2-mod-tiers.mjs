@@ -295,7 +295,8 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     // The game files decide where a mod rolls: a weight poe2db gives as 0 (or
     // can't give) counts as unknown, not as "doesn't roll".
     for (const m of mods) {
-      const known = w?.get(ids.get(m)) ?? w?.get(`${words.list[m[4]]}|${m[2]}`)
+      const alt = `${words.list[m[4]]}|${m[2]}`
+      const known = w?.get(ids.get(m)) ?? w?.get(`${alt}|${words.list[m[1]]}`) ?? w?.get(alt)
       m.splice(5, 0, known > 0 ? known : -1)
     }
     const weighted = mods.some(m => m[5] > 0)
@@ -319,20 +320,19 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   return { texts: texts.list, words: words.list, classes, guessed, missing }
 }
 
-// poe2db's weights for one kind: its page's mods by id, and by "name|level"
-// for a mod poe2db files under another id. null: no page.
+// poe2db's weights for one kind: its page's mods by id (where the link still
+// says it: since December 2026 it doesn't), by "name|level|family", and by
+// "name|level" for a mod poe2db files under another id. null: no page.
 export function pageWeights (html) {
   const view = html && modsView(html)
   if (!view || !Array.isArray(view.normal)) return null
   const out = new Map()
   for (const m of view.normal) {
-    const id = modId(m.hover)
-    if (!id) continue
     const w = weightOf(m.DropChance)
-    // A mod listed twice keeps a real weight over an unknown one.
-    if (!(out.get(id) > 0)) out.set(id, w)
     const alt = `${plain(m.Name)}|${Number(m.Level) || 1}`
-    if (!(out.get(alt) > 0)) out.set(alt, w)
+    const keys = [modId(m.hover), ...(m.ModFamilyList ?? []).map(f => `${alt}|${f}`), alt].filter(Boolean)
+    // A mod listed twice keeps a real weight over an unknown one.
+    for (const key of keys) if (!(out.get(key) > 0)) out.set(key, w)
   }
   return out
 }
@@ -369,6 +369,9 @@ export function compare (before, after) {
   return report
 }
 
+// How many tiers have a spawn weight.
+export const weighted = file => Object.values(file.classes).reduce((n, c) => n + c.mods.filter(m => m[5] > 0).length, 0)
+
 async function main () {
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')
   const { poe2Mods } = await import('../../scripts/game-data/poe2-mods.mjs')
@@ -404,6 +407,8 @@ async function main () {
       process.exit(1)
     }
   }
+  // poe2db changing its pages reads as every weight unknown, not as an error.
+  if (previous && weighted(file) < weighted(previous) / 2) throw new Error(`only ${weighted(file)} tiers have a weight, ${weighted(previous)} before: have poe2db's pages changed?`)
   const rows = Object.values(file.classes).reduce((n, c) => n + c.mods.length, 0)
   if (rows < 5000) throw new Error(`only ${rows} tiers: has the game data changed shape?`)
   const out = JSON.stringify(file)
