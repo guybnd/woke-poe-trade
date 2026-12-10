@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { ITEM_BY_REF, STAT_BY_REF_V2, stat, useLiveData } from '@/assets/data'
 import { buildItemIndexes, buildStatIndexes } from '@/assets/data/build-indexes'
-import { currentHashes, sharedHashes, SHARED } from '@/assets/bump-data-version.mjs'
+import { currentHashes, sharedHashes, POE2, SHARED } from '@/assets/bump-data-version.mjs'
 import { loadGameData } from '../helpers/game-data'
 
 const DATA = path.resolve(__dirname, '../../public/data')
@@ -17,7 +17,7 @@ const bin = (lang: string, name: string) => {
 beforeAll(loadGameData)
 
 describe('downloaded data\'s lookup tables', () => {
-  it.each(['en', 'ru', 'cmn-Hant', 'ko'])('are the same as the build\'s for %s', (lang) => {
+  it.each(['en', 'ru', 'cmn-Hant', 'ko', 'poe2/en'])('are the same as the build\'s for %s', (lang) => {
     const items = buildItemIndexes(read(lang, 'items.ndjson'))
     expect(items.names).toEqual(bin(lang, 'items-name.index.bin'))
     expect(items.refNames).toEqual(bin(lang, 'items-ref.index.bin'))
@@ -80,5 +80,9 @@ describe('data-version.json', () => {
     const main = fs.readFileSync(path.resolve(__dirname, '../../../main/src/woke/live-data.ts'), 'utf8')
     const listed = /SHARED_FILES = (\[[^\]]*\])/.exec(main)![1].replace(/'/g, '"')
     expect(JSON.parse(listed)).toEqual(SHARED)
+    const poe2 = /POE2_FILES = (\[[^\]]*\])/.exec(main)![1].replace(/'/g, '"')
+    expect(JSON.parse(poe2)).toEqual(POE2)
+    // A new PoE 2 table joins both lists, or it only reaches players in a release.
+    expect(POE2.filter(f => f.startsWith('poe2/')).sort()).toEqual(fs.readdirSync(path.join(DATA, 'poe2')).filter(f => f.endsWith('.json')).map(f => `poe2/${f}`).sort())
   })
 })

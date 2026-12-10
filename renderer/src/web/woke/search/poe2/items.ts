@@ -1,5 +1,6 @@
 // PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
 // reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
@@ -61,10 +62,11 @@ function askForTiers () {
 // minute after a failed load.
 const dropLevel = shallowRef<Poe2Deps['dropLevel'] | null>(null)
 let dropsAskedAt = 0
+onSharedDataChange(() => { dropLevel.value = null; dropsAskedAt = 0 })
 function askForDrops () {
   if (dropLevel.value || Date.now() - dropsAskedAt < 60_000) return
   dropsAskedAt = Date.now()
-  fetch(`${import.meta.env.BASE_URL}data/poe2/base-drops.json`)
+  fetch(dataFileUrl('poe2/base-drops.json'))
     .then(r => { if (!r.ok) throw new Error(`base-drops.json: HTTP ${r.status}`); return r.json() as Promise<{ drops: Record<string, number> }> })
     .then(f => { dropLevel.value = (name) => Object.prototype.hasOwnProperty.call(f.drops, name) ? f.drops[name] : undefined })
     .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
@@ -74,10 +76,11 @@ function askForDrops () {
 // (scripts/build-poe2-gem-levels.mjs). Tried again a minute after a failed load.
 const gemLevels = shallowRef<Poe2Deps['gemLevels'] | null>(null)
 let gemsAskedAt = 0
+onSharedDataChange(() => { gemLevels.value = null; gemsAskedAt = 0 })
 function askForGemLevels () {
   if (gemLevels.value || Date.now() - gemsAskedAt < 60_000) return
   gemsAskedAt = Date.now()
-  fetch(`${import.meta.env.BASE_URL}data/poe2/gem-levels.json`)
+  fetch(dataFileUrl('poe2/gem-levels.json'))
     .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels> }> })
     .then(f => { gemLevels.value = (name) => Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined })
     .catch(e => { console.warn('[search] PoE 2 gem levels', e) })

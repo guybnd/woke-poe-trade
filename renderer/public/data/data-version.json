@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 48,
+  "version": 49,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -17,6 +17,10 @@
     "ko": {
       "items": "c731b297de939be63ce6ecd0020a7dfacb9961e75c9f10968ebe039a816bac93",
       "stats": "3c2a4833b0e33c2845e10a1d79d36a54577f71ccc9c166f1f5421c6c292d9dd7"
+    },
+    "poe2/en": {
+      "items": "835a014ba0cf855df85790d0fef6f33b193ebc091f499a49363ce82369588f63",
+      "stats": "54b830ed56aa0f9f2c3dd3d6f83efe5a91614b8ba1ad17260373893ad03c39de"
     }
   },
   "shared": {
@@ -37,6 +41,23 @@
     "league/ninja-icons.json": "556bf6fb65d7a17b6f54af14cbd2adeb8b7c375440a1331c1669bd24917d7976",
     "league/vaults.json": "7caa59205b0d7eb0a4d5712acffb2879819679156376b4c28ffe4d2b6e17b665",
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
-    "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab"
+    "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab",
+    "poe2/areas.json": "1ee643fe475fc79d73574662bb22f50ad94a7b3b3059b8badabb2c428caa3689",
+    "poe2/base-drops.json": "5471dd2b32c70b2281fc4fc12dd097dc29232e186638a573be6e7d96e054707e",
+    "poe2/bosses.json": "2174475ed00163c431ab95b69ba6cf6d1b9506eed7717329148f573b6b98a706",
+    "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
+    "poe2/corruption.json": "b0c907abafa375cb4e03adaca92d1a5e46c827fe68a3191f35fbfebc14d2e102",
+    "poe2/expedition-mods.json": "4e05f0b9afa1e9366187e9a9c4807f727118ec59b6dd65c7bee6e01f4918f39a",
+    "poe2/gem-levels.json": "564a837c29a6ddfdba01b8cc1cee95e32ec4b110e30da4c126ae9621a971a6fe",
+    "poe2/item-text.json": "df0cc2837b444bcc02ed14b71587eb421ca5da1965eda422b5d13d1a2731eed1",
+    "poe2/maps.json": "81393a3b8da09ef7ba3b3a506052a94618c46f56d10ba6364bf251e373872aac",
+    "poe2/mod-tiers.json": "3cdcdab84cacc43e75cea46802cb0cf8c66416039e62c68efe0bc0e61fa58d3f",
+    "poe2/passive-tree.json": "f6b5dca6f4f95509db36ae8239c84b8107c012514fe04e9ab0df37a947e161ed",
+    "poe2/trials.json": "cf55f0248aa77f57ecb7b040c21178cd235f7a5cc9c225d5c6e106d0977c5ec9",
+    "poe2/uniques.json": "8bbd5a162c6b2ce7dad20fb404a29bf729dc138d9a3df57ab5e35dd47c82c5a4",
+    "poe2/waystone-mods.json": "ed61390fc57f45ad221bda31aa8eab249a41eed9b3f8f3bb8ae2d3622e4a13e2"
+  },
+  "formats": {
+    "poe2": 1
   }
 }

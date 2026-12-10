@@ -17,11 +17,12 @@ export function checkDelay (leagueStartedAt: number | null, now = Date.now()): n
 }
 
 // Tooltips and the tree, when a download has newer ones than the app's own.
-// `language` is the download's folder: a language, or BOTH_GAMES_DIR in PoE 2.
+// `language` is the download's folder: a language, or 'poe2' in PoE 2.
 let sharedInUse: { language: string, version: number, files: Set<string> } | null = null
-// PoE 2 takes only the files both games use (main's BOTH_GAMES_FILES), from
-// a folder of its own: never PoE 1's items, stats or league files.
-const BOTH_GAMES_DIR = 'all-games'
+// PoE 2 has its own items, stats and tables, in one language: a folder of its
+// own (main's POE2_DIR), never PoE 1's files.
+const dirOf = (language: string) => isPoe2Data() ? 'poe2' : language
+const ownLang = (language: string) => isPoe2Data() ? 'poe2/en' : language
 const changeListeners = new Set<() => void>()
 
 // Where to read a file of public/data from: the download, or the app's own.
@@ -101,19 +102,11 @@ async function sharedList (language: string): Promise<string[]> {
   }
 }
 
-async function applyBothGames (version: number) {
-  const mine = ++latestRequest
-  const shared = await sharedList(BOTH_GAMES_DIR)
-  if (mine !== latestRequest) return
-  inUse = { language: BOTH_GAMES_DIR, version }
-  setShared({ language: BOTH_GAMES_DIR, version, files: new Set(shared) })
-}
-
-async function apply (language: string, version: number) {
-  if (isPoe2Data()) { await applyBothGames(version); return }
+async function apply (appLanguage: string, version: number) {
+  const language = dirOf(appLanguage)
   const mine = ++latestRequest
   const [files, shared] = await Promise.all([itemList(language), sharedList(language)])
-  const own = (name: typeof ITEM_FILES[number]) => `${import.meta.env.BASE_URL}data/${language}/${name}.ndjson`
+  const own = (name: typeof ITEM_FILES[number]) => `${import.meta.env.BASE_URL}data/${ownLang(appLanguage)}/${name}.ndjson`
   const read = async (url: string, name: string) => {
     const res = await fetch(url)
     if (!res.ok) throw new Error(`Couldn't read ${name}: ${res.status}`)
@@ -126,7 +119,7 @@ async function apply (language: string, version: number) {
       const get = async (name: typeof ITEM_FILES[number]) => await read(files[name] ? `/live-data/${language}/${name}.ndjson` : own(name), name)
       const [items, stats] = await Promise.all([get('items'), get('stats')])
       if (mine !== latestRequest) return
-      useLiveData(language, items, stats)
+      useLiveData(appLanguage, items, stats)
       itemsInUse = key
     }
   } else {
@@ -142,7 +135,7 @@ async function apply (language: string, version: number) {
     if (mine !== latestRequest) return
     const key = live.length ? JSON.stringify(Object.fromEntries(live.sort().map(name => [name, `v${version}`]))) : ''
     if (key !== itemsInUse) {
-      useLiveData(language, items, stats)
+      useLiveData(appLanguage, items, stats)
       itemsInUse = key
     }
   }
@@ -161,8 +154,7 @@ export async function useDownloadedData (language: string) {
   setShared(null)
   latestRequest++
   try {
-    // Short: the overlay waits for this at startup. PoE 2's item data ships
-    // with the app only (WOKEPOET-731): it takes the both-games files alone.
+    // Short: the overlay waits for this at startup.
     const version = await hostRequest('live-data-cached', { language, bundled: await bundledVersion(), ...gameArg() }, 3000)
     if (version != null) await apply(language, version)
   } catch (e) {
@@ -176,11 +168,11 @@ async function check (getLanguage: () => string) {
   const language = getLanguage()
   try {
     const bundled = await bundledManifest()
-    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {}, bundledFiles: bundled.files?.[language] ?? {}, ...gameArg() }, 120_000)
+    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {}, bundledFiles: bundled.files?.[ownLang(language)] ?? {}, ...gameArg() }, 120_000)
     if (version == null || language !== getLanguage()) return
-    if (inUse?.language === (isPoe2Data() ? BOTH_GAMES_DIR : language) && inUse.version === version) return
+    if (inUse?.language === dirOf(language) && inUse.version === version) return
     await apply(language, version)
-    console.info(isPoe2Data() ? `[live data] Shared files (patch list) are now version ${version}` : `[live data] Data is now version ${version}`)
+    console.info(`[live data] Data is now version ${version}`)
   } catch (e) {
     console.warn('[live data] Update failed', e)
   }

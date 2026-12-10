@@ -121,6 +121,8 @@ export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeReq
 // challenge league (1.0's, GGG's launch FAQ) when the list has it; else none, and the usual rule (the second
 // listed) picks.
 export const POE2_FIRST_LEAGUE = 'Conquerors of Wraeclast'
+// When it opened: 11 December 2026, 11 am Pacific (GGG's launch FAQ, pathofexile2.com/news/93).
+export const POE2_FIRST_LEAGUE_AT = Date.UTC(2026, 11, 11, 19)
 export function poe2FirstLeague (ids: readonly string[]): string | undefined {
   return ids.includes(POE2_FIRST_LEAGUE) ? POE2_FIRST_LEAGUE : undefined
 }

@@ -12,6 +12,7 @@
 // All keyed by English name. PoE 2 only: each file is fetched the first time
 // a PoE 2 tool asks, never in PoE 1. Import this module dynamically so PoE 1's
 // startup JS doesn't carry it.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { isPoe2Data } from '../index'
 
 export interface Poe2UniqueInfo {
@@ -120,10 +121,11 @@ export class Poe2Bosses {
 
 function loader<F, T> (file: string, wrap: (f: F) => T): () => Promise<T> {
   let loading: Promise<T> | null = null
+  onSharedDataChange(() => { loading = null })
   return () => {
     if (!isPoe2Data()) return Promise.reject(new Error(`${file} is only loaded in PoE 2`))
     if (!loading) {
-      loading = fetch(`${import.meta.env.BASE_URL}data/poe2/${file}`)
+      loading = fetch(dataFileUrl(`poe2/${file}`))
         .then(r => {
           if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`)
           return r.json() as Promise<F>

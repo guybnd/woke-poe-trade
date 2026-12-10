@@ -5,6 +5,7 @@
 // PoE 2 only: the file is fetched the first time a PoE 2 tool asks, never in
 // PoE 1. Import this module dynamically so PoE 1's startup JS doesn't carry it.
 // A new patch only rebuilds the JSON file.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { isPoe2Data } from '../index'
 
 export type Poe2NodeKind = 'small' | 'notable' | 'keystone' | 'jewel' | 'mastery' | 'start' | 'ascstart'
@@ -181,6 +182,7 @@ export class Poe2PassiveTree {
 }
 
 let loading: Promise<Poe2TreeFile> | null = null
+onSharedDataChange(() => { loading = null })
 
 // The tree's file, fetched once. Rejects in PoE 1, and on a failed fetch (the
 // next call tries again). Ctrl+Space reads the file alone, so the bundle
@@ -188,7 +190,7 @@ let loading: Promise<Poe2TreeFile> | null = null
 export function loadPoe2PassiveTreeFile (): Promise<Poe2TreeFile> {
   if (!isPoe2Data()) return Promise.reject(new Error('The PoE 2 passive tree is only loaded in PoE 2'))
   if (!loading) {
-    loading = fetch(`${import.meta.env.BASE_URL}data/poe2/passive-tree.json`)
+    loading = fetch(dataFileUrl('poe2/passive-tree.json'))
       .then(r => {
         if (!r.ok) throw new Error(`passive-tree.json: HTTP ${r.status}`)
         return r.json() as Promise<Poe2TreeFile>

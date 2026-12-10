@@ -1,7 +1,7 @@
 // PoE 2 Map mods: its saved settings (on the Map mods window, beside PoE 1's
 // profiles, which it never touches) and the mod list it loads.
 import { shallowRef } from 'vue'
-import { dataFileUrl } from '../../app/live-data'
+import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import type { ModRating } from '../rules'
 import { REMNANT_RENAMED_VERSION, RENAMED_REMNANT_KEYS, defaultRemnantRatings } from './expedition'
 import { RENAMED_KEYS, RENAMED_VERSION, defaultWaystoneRatings, moveRenamedRatings } from './waystone-rules'
@@ -91,6 +91,7 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
 
 export const waystoneData = shallowRef<WaystoneData | null>(null)
 let job: Promise<WaystoneData | null> | null = null
+onSharedDataChange(() => { job = null })
 
 export function loadWaystoneData (): Promise<WaystoneData | null> {
   if (!job) {

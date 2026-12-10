@@ -1,6 +1,7 @@
 Path of Exile 2 item and stat data (en/items.ndjson, en/stats.ndjson,
 en/client_strings.js), built by our own scripts from the game's exports and the
-trade site's lists (WOKEPOET-885). English only. Loaded only when the overlay
+trade site's lists (WOKEPOET-885). English only. Installed apps download
+changes here once `node src/assets/bump-data-version.mjs` has run. Loaded only when the overlay
 runs for PoE 2 (web/woke/game.ts). The .index.bin files are built from these
 (src/assets/make-index-files.mjs).
 Built from: RePoE (https://repoe-fork.github.io/poe2) and the trade site's lists, 2026-12-02.

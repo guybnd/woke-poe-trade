@@ -1,0 +1,1 @@
+- **PoE 2 item data updates by itself:** new items, mods and areas reach the app without an update, as they already do in PoE 1.
