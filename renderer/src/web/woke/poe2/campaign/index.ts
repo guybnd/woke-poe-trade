@@ -76,7 +76,7 @@ export function poe2Recommend (areaId: string): [number, number] | null {
 
 const isPoe2Town = (areaId: string) => /_town$/i.test(areaId)
 
-// Acts are 1-4, interludes 21-23 (20 + the interlude).
+// Acts are 1-6, Early Access interludes 21-23 (20 + the interlude).
 export function poe2ActLabel (act: number | null): string {
   if (act == null) return ''
   return act > 20 ? `Interlude ${act - 20}` : `Act ${act}`

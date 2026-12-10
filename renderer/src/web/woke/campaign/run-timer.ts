@@ -422,6 +422,8 @@ export interface RunShape {
   segmentMs: (run: CampaignRun, ch: number) => number | null
   // Whether ending the run by hand finishes its current chapter.
   endFinishesChapter: (run: CampaignRun) => boolean
+  // Whether a complete run counts for the PB and best chapters (default: yes).
+  canBePb?: (run: CampaignRun) => boolean
   // Run time the current chapter started at.
   currentStartMs: (run: CampaignRun) => number
   // Split rows in order (default: `chapters`).
@@ -440,10 +442,13 @@ export function runStats (shape: RunShape) {
   const isCleanRun = (run: CampaignRun): boolean =>
     run.splits.every(s => (segmentMs(run, s.act) ?? MIN_ACT_MS) >= MIN_ACT_MS)
 
-  function personalBest (history: CampaignRun[]): CampaignRun | null {
+  const counts = (run: CampaignRun) => isCleanRun(run) && shape.canBePb?.(run) !== false
+
+  const personalBest = (history: CampaignRun[]) => fastest(history.filter(counts))
+
+  function fastest (runs: CampaignRun[]): CampaignRun | null {
     let best: CampaignRun | null = null
-    for (const run of history) {
-      if (!isCleanRun(run)) continue
+    for (const run of runs) {
       const total = runTotal(run)
       if (total != null && (best == null || total < runTotal(best)!)) best = run
     }
@@ -464,7 +469,7 @@ export function runStats (shape: RunShape) {
   function bestSegments (runs: CampaignRun[]): Map<number, number> {
     const best = new Map<number, number>()
     for (const run of runs) {
-      if (!isCleanRun(run)) continue
+      if (!counts(run)) continue
       for (const s of run.splits) {
         const seg = segmentMs(run, s.act)
         if (seg == null) continue
@@ -487,12 +492,14 @@ export function runStats (shape: RunShape) {
     return total
   }
 
-  // The oldest runs drop off, but never the personal best.
+  // The oldest runs drop off, but never the personal best, nor the best of the
+  // runs that can't be it (PoE 2's Early Access).
   function saveToHistory (w: Pick<RunTimerWidget, 'history'> & { timelineTrash?: number[] }, run: CampaignRun) {
     const all = [run, ...w.history.filter(r => r.id !== run.id)]
+    const keep = [personalBest(all), fastest(all.filter(r => isCleanRun(r) && !counts(r)))]
     const kept = all.slice(0, HISTORY_LIMIT)
-    const pb = personalBest(all)
-    if (pb && !kept.includes(pb)) kept[kept.length - 1] = pb
+    const late = keep.filter((r): r is CampaignRun => r != null && !kept.includes(r))
+    for (let i = kept.length - 1; i > 0 && late.length; i--) if (!keep.includes(kept[i])) kept[i] = late.shift()!
     trashTimelines(w, all.filter(r => !kept.includes(r)).map(r => r.id))
     w.history = kept
   }

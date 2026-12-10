@@ -7,7 +7,7 @@
       <w-info v-else :text="HELP_POE1" />
     </div>
     <w-toggle v-model="autoStart">Start a new run when a character enters {{ poe2 ? 'The Riverbank' : 'The Twilight Strand' }}</w-toggle>
-    <w-toggle v-if="poe2" v-model="subSplits">Sub-splits for each act's and interlude's last boss (Count Geonor, Jamanra, Doryani…), timed when you enter their area</w-toggle>
+    <w-toggle v-if="poe2" v-model="subSplits">Sub-splits for each act's last boss (Count Geonor, Jamanra, Doryani…), timed when you enter their area</w-toggle>
     <w-toggle v-else v-model="subSplits">Sub-splits for key bosses (Brutus, Merveil, Dominus, Kitava…), timed when they first speak, or when you enter their area</w-toggle>
     <div class="grid gap-2 items-center" style="grid-template-columns: auto 1fr;">
       <span>Hotkey: pause/resume</span>
@@ -43,7 +43,7 @@ import type { RunTimerWidget } from './run-timer'
 import { followChar, setFollowChar } from './follow-char'
 
 const HELP_POE1 = 'Times your campaign from Client.txt (set its path in Settings).\n- A run splits when you first enter each act and ends at the Epilogue after Kitava.\n- The strip\'s buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
-const HELP_POE2 = 'Times your PoE 2 campaign from Client.txt (set its path in Settings).\n- A run splits when you first enter each act and interlude, and ends at The Ziggurat Refuge.\n- PoE 2 runs and PB are kept apart from PoE 1\'s.\n- The strip\'s buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
+const HELP_POE2 = 'Times your PoE 2 campaign from Client.txt (set its path in Settings).\n- A run splits when you first enter each act, and ends at The Ziggurat Refuge.\n- PoE 2 runs and PB are kept apart from PoE 1\'s.\n- The strip\'s buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits.'
 
 export default defineComponent({
   name: 'Run timer',

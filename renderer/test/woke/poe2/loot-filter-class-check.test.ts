@@ -2,7 +2,7 @@
 // as an unknown base does (the game refuses the whole filter over either).
 // The known set must never hold back a real class: every class NeverSink's
 // PoE 2 filters name and every real item copy's "Item Class:" passes.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
@@ -31,6 +31,8 @@ beforeAll(async () => {
 })
 
 describe('PoE 2 item classes', () => {
+  afterEach(() => { vi.useRealTimers() })
+
   it("passes every class NeverSink's PoE 2 filters name, at every strictness", () => {
     expect(ns2Texts.length).toBeGreaterThanOrEqual(7)
     const classes = new Set<string>()
@@ -56,6 +58,16 @@ describe('PoE 2 item classes', () => {
     for (const c of ['Flails', 'Uncut Skill Gems', 'Expedition Logbooks', 'Charms', 'Waystones', 'Tablet']) {
       expect(KNOWN_CLASSES2.has(c)).toBe(true)
     }
+  })
+
+  it("holds back 1.0's shield classes until it launches", () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const check = poe2NameCheck(NS2)
+    const shields = ['Tower Shields', 'Crest Shields', 'Targes']
+    vi.setSystemTime(Date.UTC(2026, 11, 11, 18, 59))
+    expect(shields.filter(v => check('Class', v))).toEqual([])
+    vi.setSystemTime(Date.UTC(2026, 11, 11, 19))
+    expect(shields.filter(v => check('Class', v))).toEqual(shields)
   })
 
   it('holds back a rule with a class PoE 2 does not have, with the base warning', () => {

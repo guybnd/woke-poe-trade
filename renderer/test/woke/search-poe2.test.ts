@@ -275,8 +275,8 @@ describe('what a PoE 2 base can roll', () => {
 describe('PoE 2 answers', () => {
   const DAY = 86400e3
   const ctx = (over: Partial<LookupContext> = {}): LookupContext => ({ price: () => null, items: [], tools: new Set(), divine: null, now: 10 * DAY, league: { name: 'Rise of the Abyssal', startedAt: 7.5 * DAY }, ...over })
-  it('explains the Reforging Bench for recipes', () => {
-    expect(poe2Answers('vendor recipe', ctx()).find(c => c.group === 'Vendor recipes')!.name).toBe('Reforging Bench: three items into one')
+  it('explains the bench recipe (renamed in 1.0)', () => {
+    expect(poe2Answers('vendor recipe', ctx()).find(c => c.group === 'Vendor recipes')!.name).toBe("Forgemaster's Bench: three items into one")
     expect(poe2Answers('reforge', ctx()).some(c => c.id === 'poe2:reforge')).toBe(true)
   })
 })
@@ -298,11 +298,11 @@ describe('where to get PoE 2 gems', () => {
 })
 
 describe('PoE 2 launch countdown', () => {
-  it('counts calendar days on your clock to 1.0', () => {
-    const at = (y: number, m: number, d: number, h: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now: new Date(y, m, d, h).getTime(), league: null }).find(c => c.id === 'poe2:next-league')
-    expect(at(2026, 10, 30, 23)!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
-    expect(at(2026, 11, 10, 1)!.name).toBe('Path of Exile 2 1.0 launches in 1 day')
-    expect(at(2026, 11, 11, 23)!.name).toBe('Path of Exile 2 1.0 launches today')
-    expect(at(2026, 11, 12, 0)).toBeUndefined()
+  it('counts down to 1.0\'s hour (11 December 19:00 UTC)', () => {
+    const at = (y: number, m: number, d: number, h: number) => poe2Answers('countdown', { price: () => null, items: [], tools: new Set(), divine: null, now: Date.UTC(y, m, d, h), league: null }).find(c => c.id === 'poe2:next-league')
+    expect(at(2026, 10, 30, 19)!.name).toBe('Path of Exile 2 1.0 launches in 11 days')
+    expect(at(2026, 11, 10, 1)!.name).toBe('Path of Exile 2 1.0 launches in 42 hours')
+    expect(at(2026, 11, 11, 18)!.name).toBe('Path of Exile 2 1.0 launches in 1 hour')
+    expect(at(2026, 11, 11, 19)).toBeUndefined()
   })
 })

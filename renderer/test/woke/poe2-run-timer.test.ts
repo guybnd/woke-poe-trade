@@ -1,12 +1,12 @@
-// PoE 2's run timer: acts 1-4, interludes in any order, the Ziggurat Refuge
-// ends the run, and PoE 2's runs kept apart from PoE 1's.
+// PoE 2's run timer: acts 1-6, the Ziggurat Refuge ends the run (Early Access:
+// acts 1-4, then interludes in any order), and PoE 2's runs kept apart from PoE 1's.
 import { describe, it, expect, afterEach } from 'vitest'
 import { parsePoe2Line } from '@/web/woke/poe2/client-log'
 import type { LogEvent } from '@/web/woke/campaign/log-parse'
 import {
   CHAPTERS, POE2_RUN_RULES, applyRunEvent, chapterLabel, chapterOf, endRun, isComplete, personalBest, runTotal, segmentMs, splitRows, sumOfBest
 } from '@/web/woke/poe2/run-timer'
-import { POE1_RUN_RULES, newRun, runRules, timerStore, useRunRules } from '@/web/woke/campaign/run-timer'
+import { HISTORY_LIMIT, POE1_RUN_RULES, newRun, runRules, timerStore, useRunRules } from '@/web/woke/campaign/run-timer'
 import type { CampaignRun, RunTimerWidget } from '@/web/woke/campaign/run-timer'
 import { matchesRunTimer, runTimerCard } from '@/web/woke/search/poe2/run-timer-card'
 
@@ -26,7 +26,7 @@ function enter (w: W, id: string, at: number) {
 function play (w: W, order: number[], min: number[], start = 0) {
   enter(w, 'G1_1', start)
   let t = start
-  const first: Record<number, string> = { 1: 'G1_2', 2: 'G2_1', 3: 'G3_1', 4: 'G4_town', 21: 'P1_Town', 22: 'P2_Town', 23: 'P3_Town' }
+  const first: Record<number, string> = { 1: 'G1_2', 2: 'G2_1', 3: 'G3_1', 4: 'G4_town', 5: 'G5_1', 6: 'G6_1', 21: 'P1_Town', 22: 'P2_Town', 23: 'P3_Town' }
   order.forEach((ch, i) => {
     if (i > 0) enter(w, first[ch], t)
     t += min[i] * MIN
@@ -40,6 +40,7 @@ describe('PoE 2 chapters', () => {
     expect(chapterOf('G1_1')).toBe(1)
     expect(chapterOf('G2_4_1')).toBe(2)
     expect(chapterOf('G4_town')).toBe(4)
+    expect(chapterOf('G6_town')).toBe(6)
     expect(chapterOf('P1_Town')).toBe(21)
     expect(chapterOf('P3_7')).toBe(23)
     expect(chapterOf('G_Endgame_Town')).toBeNull()
@@ -50,10 +51,80 @@ describe('PoE 2 chapters', () => {
   })
 })
 
+const EA = [1, 2, 3, 4, 21, 22, 23]
+
 describe('PoE 2 run timer', () => {
-  it('starts on The Riverbank, splits each act and interlude, ends at The Ziggurat Refuge', () => {
+  it('1.0: splits acts 1 to 6, ends at The Ziggurat Refuge', () => {
     const w = widget()
-    const end = play(w, CHAPTERS as number[], [10, 20, 30, 40, 5, 6, 7])
+    const end = play(w, CHAPTERS as number[], [10, 20, 30, 40, 50, 60])
+    const run = w.run!
+    expect(run.finished).toBe(true)
+    expect(run.splits.map(s => s.act)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(segmentMs(run, 5)).toBe(50 * MIN)
+    expect(runTotal(run)).toBe(end)
+    expect(personalBest(w.history)).toBe(run)
+    expect(splitRows(run, null, [], end).map(r => r.act)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('1.0: the endgame town before act 6 is another character', () => {
+    const w = widget()
+    play(w, [1, 2, 3, 4, 5], [10, 10, 10, 10, 10])
+    expect(w.run!.finished).toBe(false)
+    expect(w.run!.act).toBe(5)
+  })
+
+  it('1.0: ending by hand in act 6 finishes the campaign', () => {
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    for (const [id, t] of [['G2_1', 10], ['G3_1', 20], ['G4_town', 30], ['G5_1', 40], ['G6_1', 50]] as const) enter(w, id, t * MIN)
+    endRun(w, 60 * MIN)
+    expect(runTotal(w.history[0])).toBe(60 * MIN)
+  })
+
+  it('an Early Access run stays a finished campaign but is never the PB', () => {
+    const ea = widget()
+    play(ea, EA, [1, 2, 3, 4, 1, 1, 1])
+    const now = widget()
+    play(now, CHAPTERS as number[], [10, 20, 30, 40, 50, 60], 1000)
+    expect(isComplete(ea.run!)).toBe(true)
+    expect(personalBest([ea.run!])).toBeNull()
+    expect(personalBest([ea.run!, now.run!])).toBe(now.run)
+    // Nor do its acts count as best chapters.
+    expect(sumOfBest([ea.run!, now.run!])).toBe(210 * MIN)
+    // Raced by hand, its interludes add no rows to a 1.0 run.
+    expect(splitRows(now.run!, ea.run!, [], 0).map(r => r.act)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('a run given up in Early Access sets no best chapters', () => {
+    const ea = widget()
+    const nov = Date.UTC(2026, 10, 20)
+    enter(ea, 'G1_1', nov)
+    enter(ea, 'G2_1', nov + MIN)
+    enter(ea, 'G3_1', nov + 2 * MIN)
+    endRun(ea, nov + 3 * MIN)
+    const now = widget()
+    play(now, CHAPTERS as number[], [10, 20, 30, 40, 50, 60], Date.UTC(2026, 11, 11, 19))
+    expect(ea.history[0].splits.length).toBe(2)
+    expect(sumOfBest([ea.history[0], now.run!])).toBe(210 * MIN)
+    expect(personalBest([now.run!])).toBe(now.run)
+  })
+
+  it('keeps the best Early Access run and the PB past the history limit', () => {
+    const ea = widget()
+    play(ea, EA, [1, 2, 3, 4, 1, 1, 1])
+    const pb = widget()
+    play(pb, CHAPTERS as number[], [1, 1, 1, 1, 1, 1], 1000 * MIN)
+    const w = widget()
+    w.history = [pb.run!, ea.run!]
+    for (let i = 0; i < 35; i++) play(w, CHAPTERS as number[], [9, 9, 9, 9, 9, 9], (2000 + i * 1000) * MIN)
+    expect(w.history.length).toBe(HISTORY_LIMIT)
+    expect(w.history.map(r => r.id)).toEqual(expect.arrayContaining([pb.run!.id, ea.run!.id]))
+    expect(new Set(w.history.map(r => r.id)).size).toBe(HISTORY_LIMIT)
+  })
+
+  it('Early Access: splits each act and interlude, ends at The Ziggurat Refuge', () => {
+    const w = widget()
+    const end = play(w, EA, [10, 20, 30, 40, 5, 6, 7])
     const run = w.run!
     expect(run.finished).toBe(true)
     expect(run.splits.map(s => s.act)).toEqual([1, 2, 3, 4, 21, 22, 23])
@@ -133,9 +204,9 @@ describe('PoE 2 run timer', () => {
 
   it('PB, sum of best, and an unfinished campaign is not a PB', () => {
     const a = widget()
-    play(a, CHAPTERS as number[], [10, 20, 30, 40, 5, 6, 7])
+    play(a, CHAPTERS as number[], [10, 20, 30, 40, 5, 6])
     const b = widget()
-    play(b, CHAPTERS as number[], [12, 18, 30, 40, 5, 6, 8], 1000)
+    play(b, CHAPTERS as number[], [12, 18, 30, 40, 5, 7], 1000)
     const quit = widget()
     enter(quit, 'G1_1', 2000)
     enter(quit, 'G2_1', 2000 + 5 * MIN)
@@ -143,7 +214,7 @@ describe('PoE 2 run timer', () => {
     const history: CampaignRun[] = [a.run!, b.run!, quit.run!]
     expect(personalBest(history)).toBe(a.run)
     // The quit run's 5 minute act 1 counts: it finished that act.
-    expect(sumOfBest(history)).toBe((5 + 18 + 30 + 40 + 5 + 6 + 7) * MIN)
+    expect(sumOfBest(history)).toBe((5 + 18 + 30 + 40 + 5 + 6) * MIN)
     expect(isComplete(quit.run!)).toBe(false)
   })
 
@@ -204,14 +275,14 @@ describe('PoE 2 runs kept apart', () => {
     const w = { run: null, history: [], compareTo: null, lastLogAt: 0, autoStart: true, charName: '', subSplits: true } as unknown as RunTimerWidget
     const st = timerStore(w, true)
     const h = { run: null as CampaignRun | null, history: st.history, autoStart: true, charName: '', subSplits: true }
-    play(h, CHAPTERS as number[], [10, 20, 30, 40, 5, 6, 7])
+    play(h, CHAPTERS as number[], [10, 20, 30, 40, 5, 13])
     st.history = h.history
     expect(matchesRunTimer('tim')).toBe(true)
     expect(matchesRunTimer('pb')).toBe(true)
     expect(matchesRunTimer('rune')).toBe(false)
     const card = runTimerCard(w, 0)!
     expect(card.sub).toBe('PB 1:58:00')
-    expect(card.sections[1].table!.rows.map(r => r.cells[0])).toEqual(['Act 1', 'Act 2', 'Act 3', 'Act 4', 'Interlude 1', 'Interlude 2', 'Interlude 3'])
+    expect(card.sections[1].table!.rows.map(r => r.cells[0])).toEqual(['Act 1', 'Act 2', 'Act 3', 'Act 4', 'Act 5', 'Act 6'])
   })
 })
 

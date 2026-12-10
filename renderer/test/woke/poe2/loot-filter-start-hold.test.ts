@@ -23,24 +23,24 @@ const poe2Item = (file: string) => itemFacts2(fs.readFileSync(path.join(FIX, 'po
 const currency = (name: string, cls = 'Stackable Currency') => ({ ...itemFacts2([`Item Class: ${cls}`, 'Rarity: Currency', name, '--------', 'Stack Size: 1/20'].join('\n'), null), areaLevel: 80 })
 
 const DAY = 86400e3
-const T0 = Date.UTC(2026, 11, 11, 21)
+const T0 = Date.UTC(2026, 11, 11, 19)
 const ON = { cap: START_CAP, until: T0 + 3 * DAY }
 
 describe('PoE 2 league start mode', () => {
   it('has 1.0\'s start date, for its hardcore league too', () => {
-    expect(poe2LeagueStart('Forbidden Rites')).toBe(T0)
-    expect(poe2LeagueStart('HC Forbidden Rites')).toBe(T0)
+    expect(poe2LeagueStart('Conquerors of Wraeclast')).toBe(T0)
+    expect(poe2LeagueStart('HC Conquerors of Wraeclast')).toBe(T0)
     expect(poe2LeagueStart('Runes of Aldur')).toBeNull()
     expect(poe2LeagueStart(null)).toBeNull()
   })
 
   it('is on for the first 3 days only, never in Standard, off when turned off or settled', () => {
     const at = (now: number, extra: Partial<Parameters<typeof leagueStartMode2>[0]> = {}) =>
-      leagueStartMode2({ league: 'Forbidden Rites', startedAt: T0, settled: false, now, ...extra })
+      leagueStartMode2({ league: 'Conquerors of Wraeclast', startedAt: T0, settled: false, now, ...extra })
     expect(at(T0 - 1)).toBeNull()
     expect(at(T0 + DAY)).toEqual(ON)
     expect(at(T0 + 3 * DAY)).toBeNull()
-    expect(at(T0 + DAY, { offIn: 'Forbidden Rites' })).toBeNull()
+    expect(at(T0 + DAY, { offIn: 'Conquerors of Wraeclast' })).toBeNull()
     expect(at(T0 + DAY, { offIn: 'Runes of Aldur' })).toEqual(ON)
     expect(at(T0 + DAY, { settled: true })).toBeNull()
     expect(at(T0 + DAY, { league: 'Standard' })).toBeNull()
@@ -176,7 +176,7 @@ describe('our own PoE 2 filter: league start and sticky steps', () => {
 
   const steps = (_: string, c: number) => stepOf2(c, DIV, 0)
   const run = (live: number, hold: ReturnType<typeof holdPrices2>['next'] | null, now: number) =>
-    holdPrices2(new Map([['Omen of Light', live]]), steps, hold, 'Forbidden Rites', now)
+    holdPrices2(new Map([['Omen of Light', live]]), steps, hold, 'Conquerors of Wraeclast', now)
 
   it('takes a new price within the same step at once', () => {
     const r0 = run(30, null, T0)
@@ -203,7 +203,7 @@ describe('our own PoE 2 filter: league start and sticky steps', () => {
     const r0 = run(21, null, T0)
     const r1 = run(10, r0.next, T0 + 1000)
     expect(holdPrices2(new Map([['Omen of Light', 10]]), steps, r1.next, 'Standard', T0).price.get('Omen of Light')).toBe(10)
-    const gone = holdPrices2(new Map(), steps, r1.next, 'Forbidden Rites', T0 + 5000)
+    const gone = holdPrices2(new Map(), steps, r1.next, 'Conquerors of Wraeclast', T0 + 5000)
     expect(gone.next.p['Omen of Light']).toBe(21)
     expect(gone.next.s['Omen of Light']).toBe(-(T0 + 1000))
     expect(normalizeHold2(JSON.parse(JSON.stringify(gone.next)))).toEqual(gone.next)

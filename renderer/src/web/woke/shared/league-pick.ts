@@ -1,7 +1,7 @@
 // woke: which league to offer when a new one opens. The list is read once at
 // launch (Leagues.ts); the leagues seen on earlier launches tell a new one apart.
 
-const PERMANENT = ['Standard', 'Hardcore', '標準模式', '專家模式']
+const PERMANENT = ['Standard', 'Hardcore', 'Early Access Standard', '標準模式', '專家模式']
 
 function isHardcore (id: string) {
   return id === 'Hardcore' || id === '專家模式' || id.startsWith('Hardcore ')

@@ -1,12 +1,14 @@
-// A fresh PoE 2 profile starts on Runes of Aldur (Guy's pick P11 A,
+// A fresh PoE 2 profile starts on the challenge league (Guy's pick P11 A,
 // 2026-12-01); a league picked before is never moved.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
+import { newLeagueOffer } from '@/web/woke/shared/league-pick'
 import { poe2FirstLeague, poe2Leagues } from '@/web/price-check/trade/poe2-trade'
 
-// trade2's league list, 2026-12-01.
+// trade2's league list as it read on 2026-12-01, with 1.0's league (its name
+// from GGG's launch FAQ).
 const TRADE2 = {
-  result: ['Forbidden Rites', 'HC Forbidden Rites', 'Runes of Aldur', 'HC Runes of Aldur', 'Standard', 'Hardcore']
+  result: ['Early Access Standard', 'Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore']
     .map(id => ({ id, realm: 'poe2', text: id }))
 }
 
@@ -31,21 +33,34 @@ beforeEach(() => { config = { realm: 'pc-ggg', woke: { setupDone: true, off: [] 
 afterAll(() => Data.useGameData('poe1'))
 
 describe('PoE 2 league at first start', () => {
-  it('names Runes of Aldur when listed', () => {
-    expect(poe2FirstLeague(poe2Leagues(TRADE2))).toBe('Runes of Aldur')
+  it('names Conquerors of Wraeclast when listed', () => {
+    expect(poe2FirstLeague(poe2Leagues(TRADE2))).toBe('Conquerors of Wraeclast')
     expect(poe2FirstLeague(['Standard', 'Forbidden Rites'])).toBeUndefined()
   })
 
   it('picks it on a fresh profile', async () => {
     const leagues = await freshLeagues()
     await leagues.load()
-    expect(config.woke.poe2?.leagueId).toBe('Runes of Aldur')
+    expect(config.woke.poe2?.leagueId).toBe('Conquerors of Wraeclast')
+  })
+
+  it('moves a league that ended to the challenge league, not Early Access Standard', async () => {
+    config.woke.poe2 = { leagueId: 'Runes of Aldur' }
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.woke.poe2?.leagueId).toBe('Conquerors of Wraeclast')
+  })
+
+  it('offers the challenge league to a Standard player, never Early Access Standard', () => {
+    const list = poe2Leagues(TRADE2)
+    expect(newLeagueOffer(list, ['Standard'], 'Standard')).toBe('Conquerors of Wraeclast')
+    expect(newLeagueOffer(list, ['Standard', 'Conquerors of Wraeclast'], 'Standard')).toBeNull()
   })
 
   it('keeps a league picked before', async () => {
-    config.woke.poe2 = { leagueId: 'Forbidden Rites' }
+    config.woke.poe2 = { leagueId: 'Early Access Standard' }
     const leagues = await freshLeagues()
     await leagues.load()
-    expect(config.woke.poe2?.leagueId).toBe('Forbidden Rites')
+    expect(config.woke.poe2?.leagueId).toBe('Early Access Standard')
   })
 })

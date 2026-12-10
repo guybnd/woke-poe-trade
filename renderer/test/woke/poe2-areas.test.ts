@@ -53,6 +53,9 @@ describe('build-poe2-areas', () => {
     expect(kindOf(row('G1_town', { is_town: true }))).toBe('town')
     expect(kindOf(row('G1_WorldMap'))).toBe(null)
     expect(kindOf(row('P2_3', { act: 6 }))).toBe('interlude')
+    // 1.0's last two acts (id shape as acts 1-4).
+    expect(kindOf(row('G5_3', { act: 5 }))).toBe('act')
+    expect(kindOf(row('G6_3', { act: 6 }))).toBe('act')
     expect(kindOf(row('HideoutCave'))).toBe('hideout')
     expect(kindOf(row('MapAugury', { act: 10, tags: ['map'] }))).toBe('map')
     expect(kindOf(row('MapUberBoss_Ritual', { act: 10, tags: ['map'], area_type_tags: ['map', 'pinnacle_boss'] }))).toBe('pinnacle')
@@ -70,5 +73,18 @@ describe('build-poe2-areas', () => {
     expect(out.areas).toEqual({ P2_3: { name: 'Sel Khari Sanctuary', kind: 'interlude', level: 1, interlude: 2, waypoint: true } })
     expect(out.version).toBe('0.5')
     expect(out.skipped).toEqual([])
+  })
+
+  it('gives act 6 its act, an interlude town its interlude', () => {
+    const { areas } = buildAreas([
+      row('G6_town', { act: 6, is_town: true }),
+      row('G6_2', { act: 6 }),
+      row('P1_Town', { act: 6, is_town: true })
+    ], '1.0')
+    expect(areas).toEqual({
+      G6_town: { name: 'X', kind: 'town', level: 1, act: 6 },
+      G6_2: { name: 'X', kind: 'act', level: 1, act: 6 },
+      P1_Town: { name: 'X', kind: 'town', level: 1, interlude: 1 }
+    })
   })
 })

@@ -2,15 +2,20 @@
 
 One command rebuilds every PoE 2 data file from its source, says what changed,
 and stops on anything a reader might not survive. This page is what to run,
-what to look at by eye, and which tests guard each file. It names no 1.0
-content on purpose: everything new comes from the sources on the day.
+what to look at by eye, and which tests guard each file.
+
+1.0 opens 11 December 2026 19:00 UTC; the realms close 12 hours before (GGG's
+launch FAQ, https://pathofexile2.com/news/93). Its league is Conquerors of
+Wraeclast. Patch notes: https://pathofexile2.com/news/683.
 
 ## 1. Run it
 
 From `renderer/` in a fresh worktree off master (PoE closed: the last step runs
-the PoE 2 unit tests locally):
+the PoE 2 unit tests locally). The game file reader has its own packages: a
+worktree without them fails every game step.
 
 ```
+(cd ../scripts/game-data && npm ci)
 npm run poe2-refresh
 ```
 
@@ -52,10 +57,10 @@ the report's Sources part shows each one's version.
 | `wiki` | poe2wiki.net Cargo tables (uniques, bosses; item-text too with `--wiki-item-text`) | the wiki fills in over the first days | |
 | `item-text` | the game's gem and currency tables (`scripts/game-data/poe2-item-text.mjs`); stat, augment and outcome lines the tables lack stay from the last file. Once the wiki has the new items, run `--only wiki,item-text --wiki-item-text` to bring their lines in | at launch, as `data` | the game version |
 | `waystone` | the game's mod tables (`scripts/game-data/poe2-waystone.mjs`): waystone, desecrated and tablet mods and their rewards; poe2db.tw with `--repoe` | at launch, as `data`. The build lists first lines no longer in the file: add each to `RENAMED_KEYS` (`map-mods/poe2/waystone-rules.ts`) so saved ratings follow | the game version |
-| `modtiers` | poe2db.tw | poe2db updates from the patch files, usually on launch day | |
+| `modtiers` | the game's mod tables; spawn weights from poe2db.tw | poe2db updates from the patch files, usually on launch day | More than 20 tiers gone stops the step, and 1.0 reworks many: read the list, then run `npm run poe2-mod-tiers -- --accept`. It also stops when half the weights vanish: poe2db changed its pages |
 | `trials` | the game's tables (`scripts/game-data/poe2-trials.mjs`): UltimatumModifiers (Trial of Chaos) and SanctumPersistentEffects (Sekhemas afflictions); poe2db.tw with `--repoe` | at launch, as `data` | the game version |
 | `expedition` | the game's mod tables (`scripts/game-data/poe2-expedition.mjs`): remnant mods (domain 29) and Logbook island mods; poe2db.tw with `--repoe`. The build lists remnant mods whose lines left the file: add each to `RENAMED_REMNANT_KEYS` (`map-mods/poe2/expedition.ts`) and raise `REMNANT_RENAMED_VERSION` so saved ratings follow | at launch, as `data` | the game version |
-| `ninja` | poe.ninja | the new league shows indexed (today it lists "Forbidden Rites" as not indexed yet) | rows per category, new or gone reply fields |
+| `ninja` | poe.ninja | the new league shows indexed ("Conquerors of Wraeclast"; on 10 December it listed only Standard and Hardcore, not indexed) | rows per category, new or gone reply fields |
 
 Until a source has its 1.0 data, leave its step for later
 (`--skip data`), or run it and expect "no change".
@@ -90,9 +95,10 @@ These the command can't judge:
    pages isn't in them: compare the site's menu with the lists.
 2. **Areas left out.** `build-poe2-areas.mjs` prints "left out (N)": a new kind of
    area a tool needs (a new act's towns, a new league hub) needs a rule there.
-3. **Acts.** The run timer, Timeline and Campaign know acts 1-4 and interludes
-   21-23 (`campaign/run-timeline.ts`, `poe2/campaign/index.ts`). If 1.0 adds an
-   act, `areas.json` gets its zones but those rules need it added.
+3. **Acts.** The run timer, Timeline and Campaign know acts 1-6 by the id shape
+   `G<act>_` (Early Access's interludes, `P1_`-`P3_`, only for old runs). Check that
+   acts 5 and 6 use it, that the endgame town is still `G_Endgame_Town`
+   (`poe2/run-timer.ts`), and add their last bosses to `SUB_SPLITS`.
 4. **Waystone tiers.** Tiers 1-16 are area levels 65-80 in `poe2/area-rules.ts`,
    `death-recap/poe2/rules.ts`, `loot-filter/poe2/ladder2.ts` and
    `search/poe2/atlas-progress.ts`. A changed map level range needs all four.
@@ -101,10 +107,20 @@ These the command can't judge:
 6. **New item texts.** Copy a few new items in game (Ctrl+Alt+C) into
    `testing/fixtures/poe2/` and add them to the reader tests: a new mod type or
    line the reader doesn't know shows up there first.
-7. **The league.** The app reads PoE 2's leagues from `api/trade2/data/leagues`
+7. **Shields.** 1.0 splits the Shield class into Tower Shields, Crest Shields and
+   Targes. If `items.ndjson` gets new `craftable.category` values, map them to Shield
+   in `CATEGORY_NAMES` (`parser/poe2/steps.ts`), add them to the rune slots in
+   `poe2-item-build.mjs` and `lists2.ts`, and check the trade site's category list.
+   If the item class itself splits, `modtiers` stops with "no bases for Shields_...":
+   give `KINDS` in `build-poe2-mod-tiers.mjs` the new classes.
+8. **The league.** Its trade site id must be exactly "Conquerors of Wraeclast"
+   (`POE2_LEAGUE_STARTS`, `POE2_FIRST_LEAGUE`). The app reads PoE 2's leagues from `api/trade2/data/leagues`
    (`background/Leagues.ts`), so the new league appears on its own; check the
    picker in Settings once it's live.
-8. **Trade option ids.** `poe2-trade-sync.mjs probe` checks the option stats
+9. **PoB builds.** `pob-builds/build-model.ts` has act start levels and quest passive
+   points for acts 1-4 only (`POE2_ACT_START_LEVEL`, `POE2_QUEST_POINTS`): add acts 5
+   and 6 from the first real 1.0 log.
+10. **Trade option ids.** `poe2-trade-sync.mjs probe` checks the option stats
    (`POE2_OPTION_BY_ID`) by searching each both ways. Run it once after `trade`.
 
 ## 5. Tests that guard each file

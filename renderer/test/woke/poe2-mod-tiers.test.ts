@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Poe2ModTiers, template, itemLineWording, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
-import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate, buildPoe2ModTiers, pageWeights, compare } from '../../scripts/build-poe2-mod-tiers.mjs'
+import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate, buildPoe2ModTiers, pageWeights, weighted, compare } from '../../scripts/build-poe2-mod-tiers.mjs'
 
 const file = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8')) as Poe2ModTierFile
 const data = new Poe2ModTiers(file)
@@ -210,6 +210,17 @@ describe('buildPoe2ModTiers', () => {
   it('places mods by their spawn tags, tiers them and words them', () => {
     // Life1 has no weight on poe2db: it borrows its ladder's, flagged.
     expect(rows('Rings')).toEqual([['Hale', '+(10-19) to maximum Life', 800, 2, 2, 1], ['Healthy', '+(20-29) to maximum Life', 800, 1, 2]])
+  })
+
+  it("reads weights by name, level and family when poe2db's link hides the mod id (December 2026)", () => {
+    const hidden = '<script>new ModsView({"normal":[' +
+      '{"hover":"?s=LZ4ujEwczH6dppHQ5f","DropChance":"800","Name":"Healthy","Level":"20","ModFamilyList":["IncreasedLife"]},' +
+      '{"hover":"?s=LZ4ujEwczH6dppHQ5g","DropChance":"1000","Name":"Healthy","Level":"20","ModFamilyList":["Other"]},' +
+      '{"hover":"?s=LZ4ujEwczH6dppHQ5h","DropChance":"600","Name":"Hale","Level":"1","ModFamilyList":["IncreasedLife"]}]})</script>'
+    const b = buildPoe2ModTiers(raw, (kind: string) => kind === 'Rings' ? pageWeights(hidden) : null)
+    expect(b.classes.Rings.mods.map((r: number[]) => [b.words[r[4]], r[5]])).toEqual([['Hale', 600], ['Healthy', 800]])
+    expect(weighted(b)).toBe(2)
+    expect(weighted(buildPoe2ModTiers(raw))).toBe(0)
   })
 
   it('adds the radius wording to Time-Lost jewel mods', () => {

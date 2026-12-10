@@ -42,16 +42,36 @@ export function plain (html) {
 // "[DNT-UNUSED] Dog Trader": the game's placeholders, never met.
 const realBoss = (name) => !/^\[/.test(name)
 
+// The area ids a map name goes with, for a page that doesn't give the id
+// (poe2db's links since December 2026). A name with several areas (the
+// Precursor Towers) gives them one by one, in the last built file's order.
+export function idsByName (areas, prevMaps = []) {
+  const left = new Map()
+  const add = (name, id) => {
+    const ids = left.get(name) ?? []
+    if (!ids.includes(id)) left.set(name, [...ids, id])
+  }
+  for (const m of prevMaps) for (const id of [m.id, ...m.alt ?? []]) if (areas[id]?.name === m.name) add(m.name, id)
+  // Hideouts you can claim are on the page too: no map card.
+  for (const [id, a] of Object.entries(areas)) if (/^Map/.test(id) && a.kind !== 'hideout') add(a.name, id)
+  return name => {
+    const [id, ...rest] = left.get(name) ?? []
+    if (id) left.set(name, rest)
+    return id
+  }
+}
+
 // One map per WorldAreas link: the divs after it up to its flavour line.
-export function parseMaps (html) {
+export function parseMaps (html, idOf = () => undefined) {
   const out = []
   // Each map's block runs to the next map's link: a map with no flavour line
   // mustn't take its neighbour's.
-  const re = /<a class="WorldAreas" data-hover="\?s=Data%5CWorldAreas%2F([^"]+)" href="[^"]*">([^<]+)<\/a>(.*?)(?=<a class="WorldAreas"|$)/gs
+  const re = /<a class="WorldAreas" data-hover="\?s=([^"]+)" href="[^"]*">([^<]+)<\/a>(.*?)(?=<a class="WorldAreas"|$)/gs
   for (const m of html.matchAll(re)) {
-    const id = decodeURIComponent(m[1])
+    // The id, where the link has it ("Data\\WorldAreas/MapAugury"); else by name.
+    const id = /^Data%5CWorldAreas%2F(.+)$/.test(m[1]) ? decodeURIComponent(m[1]).replace(/^.*\//, '') : idOf(plain(m[2]))
     // The endgame town and the like are on the page too.
-    if (!/^Map/.test(id)) continue
+    if (!id || !/^Map/.test(id)) continue
     const map = { id, name: plain(m[2]) }
     const bosses = []
     const rules = []
@@ -99,11 +119,12 @@ export function mergeByName (list) {
 
 async function main () {
   const html = await page('Waystones')
-  const maps = parseMaps(html)
+  const areas = JSON.parse(readFileSync(AREAS, 'utf8')).areas
+  const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')).maps : []
+  const maps = parseMaps(html, idsByName(areas, prev))
   const seen = new Set()
   const list = maps.filter(m => !seen.has(m.id) && seen.add(m.id))
   if (list.length < 80) throw new Error(`only ${list.length} maps read: has the page changed?`)
-  const areas = JSON.parse(readFileSync(AREAS, 'utf8')).areas
   // Maps in the area table the Waystones page leaves out: each from its own
   // page ("Boss Fights: Akthi, the Final Sting , Anundr, the Sandworm").
   for (const [id, a] of Object.entries(areas)) {
