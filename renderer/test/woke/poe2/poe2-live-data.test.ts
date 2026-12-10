@@ -11,12 +11,16 @@ import { fixture, parseItem } from '../../helpers/game-data'
 
 const listeners = vi.hoisted(() => new Set<() => void>())
 vi.mock('@/web/background/IPC', () => ({ MainProcess: { onEvent: () => {}, sendEvent: () => {}, connected: true }, Host: {} }))
+// What the palette's other parts need from the app; its item list needs none of it.
+vi.mock('@/web/Config', () => ({ poeWebApi: () => '', AppConfig: () => ({}) }))
+vi.mock('@/web/background/Prices', () => ({ usePoeninja: () => ({}) }))
+vi.mock('@/web/background/Leagues', () => ({ useLeagues: () => ({}) }))
+vi.mock('@/web/woke/ui/tooltip/item-price-check', () => ({ canPriceCheck: () => true }))
 vi.mock('@/web/woke/app/live-data', () => ({
   dataFileUrl: (file: string) => `/data/${file}`,
   onSharedDataChange: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 }))
 
-vi.stubGlobal('document', { documentElement: { style: { setProperty () {} }, dataset: {}, setAttribute () {} }, addEventListener () {} })
 const read = (f: string) => fs.readFileSync(path.resolve(__dirname, '../../../public/data', f), 'utf8')
 const items = read('poe2/en/items.ndjson')
 const stats = read('poe2/en/stats.ndjson')
