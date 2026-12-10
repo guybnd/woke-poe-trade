@@ -115,7 +115,10 @@ These the command can't judge:
    (`POE2_LEAGUE_STARTS`, `POE2_FIRST_LEAGUE`). The app reads PoE 2's leagues from `api/trade2/data/leagues`
    (`background/Leagues.ts`), so the new league appears on its own; check the
    picker in Settings once it's live.
-9. **Trade option ids.** `poe2-trade-sync.mjs probe` checks the option stats
+9. **PoB builds.** `pob-builds/build-model.ts` has act start levels and quest passive
+   points for acts 1-4 only (`POE2_ACT_START_LEVEL`, `POE2_QUEST_POINTS`): add acts 5
+   and 6 from the first real 1.0 log.
+10. **Trade option ids.** `poe2-trade-sync.mjs probe` checks the option stats
    (`POE2_OPTION_BY_ID`) by searching each both ways. Run it once after `trade`.
 
 ## 5. Tests that guard each file

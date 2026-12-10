@@ -2,6 +2,7 @@
 // 2026-12-01); a league picked before is never moved.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
+import { newLeagueOffer } from '@/web/woke/shared/league-pick'
 import { poe2FirstLeague, poe2Leagues } from '@/web/price-check/trade/poe2-trade'
 
 // trade2's league list as it read on 2026-12-01, with 1.0's league (its name
@@ -41,6 +42,19 @@ describe('PoE 2 league at first start', () => {
     const leagues = await freshLeagues()
     await leagues.load()
     expect(config.woke.poe2?.leagueId).toBe('Conquerors of Wraeclast')
+  })
+
+  it('moves a league that ended to the challenge league, not Early Access Standard', async () => {
+    config.woke.poe2 = { leagueId: 'Runes of Aldur' }
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.woke.poe2?.leagueId).toBe('Conquerors of Wraeclast')
+  })
+
+  it('offers the challenge league to a Standard player, never Early Access Standard', () => {
+    const list = poe2Leagues(TRADE2)
+    expect(newLeagueOffer(list, ['Standard'], 'Standard')).toBe('Conquerors of Wraeclast')
+    expect(newLeagueOffer(list, ['Standard', 'Conquerors of Wraeclast'], 'Standard')).toBeNull()
   })
 
   it('keeps a league picked before', async () => {

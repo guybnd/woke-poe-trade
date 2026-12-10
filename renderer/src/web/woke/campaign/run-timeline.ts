@@ -41,7 +41,7 @@ export interface RunTimeline {
 // What differs between the games' timelines: PoE 1's in run-timer.ts, PoE 2's
 // in poe2/run-timer.ts (RunRules.timeline).
 export interface TimelineRules {
-  // The act (PoE 1) or chapter (PoE 2: 1-4, interludes 21-23) an area is in.
+  // The act (PoE 1) or chapter (PoE 2: 1-6, Early Access interludes 21-23) an area is in.
   chapterOf: (areaId: string) => number | null
   // The area whose entry ends the campaign (PoE 1's Epilogue, PoE 2's
   // Ziggurat Refuge): never counted toward a chapter.

@@ -6,7 +6,7 @@ import type { LogEvent } from '@/web/woke/campaign/log-parse'
 import {
   CHAPTERS, POE2_RUN_RULES, applyRunEvent, chapterLabel, chapterOf, endRun, isComplete, personalBest, runTotal, segmentMs, splitRows, sumOfBest
 } from '@/web/woke/poe2/run-timer'
-import { POE1_RUN_RULES, newRun, runRules, timerStore, useRunRules } from '@/web/woke/campaign/run-timer'
+import { HISTORY_LIMIT, POE1_RUN_RULES, newRun, runRules, timerStore, useRunRules } from '@/web/woke/campaign/run-timer'
 import type { CampaignRun, RunTimerWidget } from '@/web/woke/campaign/run-timer'
 import { matchesRunTimer, runTimerCard } from '@/web/woke/search/poe2/run-timer-card'
 
@@ -89,8 +89,23 @@ describe('PoE 2 run timer', () => {
     expect(isComplete(ea.run!)).toBe(true)
     expect(personalBest([ea.run!])).toBeNull()
     expect(personalBest([ea.run!, now.run!])).toBe(now.run)
+    // Nor do its acts count as best chapters.
+    expect(sumOfBest([ea.run!, now.run!])).toBe(210 * MIN)
     // Raced by hand, its interludes add no rows to a 1.0 run.
     expect(splitRows(now.run!, ea.run!, [], 0).map(r => r.act)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('keeps the best Early Access run and the PB past the history limit', () => {
+    const ea = widget()
+    play(ea, EA, [1, 2, 3, 4, 1, 1, 1])
+    const pb = widget()
+    play(pb, CHAPTERS as number[], [1, 1, 1, 1, 1, 1], 1000 * MIN)
+    const w = widget()
+    w.history = [pb.run!, ea.run!]
+    for (let i = 0; i < 35; i++) play(w, CHAPTERS as number[], [9, 9, 9, 9, 9, 9], (2000 + i * 1000) * MIN)
+    expect(w.history.length).toBe(HISTORY_LIMIT)
+    expect(w.history.map(r => r.id)).toEqual(expect.arrayContaining([pb.run!.id, ea.run!.id]))
+    expect(new Set(w.history.map(r => r.id)).size).toBe(HISTORY_LIMIT)
   })
 
   it('Early Access: splits each act and interlude, ends at The Ziggurat Refuge', () => {

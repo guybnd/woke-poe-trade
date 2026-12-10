@@ -126,12 +126,14 @@ export function poe2FirstLeague (ids: readonly string[]): string | undefined {
 }
 
 // /api/trade2/data/leagues: { result: [{ id, realm, text }] }. PoE 2's softcore
-// trade leagues, Standard first, the way PoE 1's list reads.
+// trade leagues, Standard first, then the challenge league, the way PoE 1's
+// list reads: a saved league that's gone falls back to the second.
+const rank = (id: string) => id === 'Standard' ? 0 : id === POE2_FIRST_LEAGUE ? 1 : 2
 export function poe2Leagues (json: unknown): string[] {
   const result = (json as { result?: Array<{ id?: unknown, realm?: unknown }> } | null)?.result ?? []
   return result
     .filter(l => typeof l.id === 'string' && l.realm === 'poe2')
     .map(l => l.id as string)
     .filter(id => !/hardcore|\bHC\b|SSF/i.test(id))
-    .sort((a, b) => Number(b === 'Standard') - Number(a === 'Standard'))
+    .sort((a, b) => rank(a) - rank(b))
 }

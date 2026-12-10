@@ -7,6 +7,7 @@ import { ITEM_BY_REF } from '@/assets/data'
 import type { FilterDoc } from '../parse'
 import { knownValues } from '../rules'
 import type { NameCheck } from '../rules'
+import { POE2_LEAGUE_STARTS } from './league-start2'
 
 // PoE 2's item classes, as a rule's `Class ==` names them: every class
 // NeverSink's PoE 2 filters name (all strictness levels), and the "Item
@@ -26,10 +27,12 @@ export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   'Expedition Logbooks', 'Flails', 'Inscribed Ultimatums', 'Relics', 'Trial Coins',
   'Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems',
   // In the item data, not dropping yet (swords and daggers drop from 1.0)
-  'Claws', 'Daggers', 'One Hand Axes', 'One Hand Swords', 'Two Hand Axes', 'Two Hand Swords', 'Traps',
-  // 1.0 splits Shields into these (GGG's 1.0.0 patch notes)
-  'Tower Shields', 'Crest Shields', 'Targes'
+  'Claws', 'Daggers', 'One Hand Axes', 'One Hand Swords', 'Two Hand Axes', 'Two Hand Swords', 'Traps'
 ])
+
+// 1.0 splits Shields into these (GGG's 1.0.0 patch notes). The game before it
+// doesn't know them, so they pass only from its launch.
+const CLASSES_1_0: ReadonlySet<string> = new Set(['Tower Shields', 'Crest Shields', 'Targes'])
 
 export function poe2NameCheck (doc: FilterDoc | null): NameCheck {
   // The filter's own classes, less the blocks the app added (own rules): a
@@ -39,7 +42,7 @@ export function poe2NameCheck (doc: FilterDoc | null): NameCheck {
   const dataLoaded = Boolean(ITEM_BY_REF('ITEM', 'Divine Orb')?.length)
   const check: NameCheck = (key, value) => {
     if (listed[key].has(value)) return true
-    if (key === 'Class') return KNOWN_CLASSES2.has(value)
+    if (key === 'Class') return KNOWN_CLASSES2.has(value) || (CLASSES_1_0.has(value) && Date.now() >= POE2_LEAGUE_STARTS['Conquerors of Wraeclast'])
     if (value === 'Gold' || /^Waystone \(Tier \d+\)$/.test(value)) return true
     return !dataLoaded || (['ITEM', 'GEM'] as const).some(ns => ITEM_BY_REF(ns, value)?.length)
   }
