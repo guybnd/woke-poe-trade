@@ -75,5 +75,6 @@ subtasks:
   - WOKEPOET-942
   - WOKEPOET-943
   - WOKEPOET-944
+  - WOKEPOET-945
 ---
 Epic: PoE2 support in the same app with a game switch. Guy picked option A: same repo, a PoE2 core beside PoE1, copied from Exiled Exchange 2 (MIT, credited). Subtasks are in build order.
