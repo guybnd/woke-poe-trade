@@ -5,9 +5,9 @@ import path from 'path'
 import zlib from 'zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
-import { filterNames, keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
+import { droppedNames, filterNames, keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import type { FilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import { applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
+import { applyEdits2, defaultPoe2Loot, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { poe2NameCheck } from '@/web/woke/loot-filter/poe2/names2'
 import { buildFilterNames } from '../../../scripts/build-poe2-filter-names.mjs'
 
@@ -118,6 +118,40 @@ describe('PoE 2 filter names', () => {
     // NeverSink's own copy isn't touched.
     expect(serializeFilter(source)).toBe(text)
     expect(poe2NameCheck(source)('Class', 'Targes')).toBe(true)
+  })
+})
+
+describe('your own changes on top', () => {
+  const text = texts[1]
+  it('put no dropped name back, and follow a rename', () => {
+    filterNames.value = launch(text)
+    const source = parseFilter(text)
+    const s = defaultPoe2Loot()
+    const rule = (id: number, key: string, value: string) => ({ id, name: 'r', on: true, visibility: 'Show' as const, patch: {}, conditions: [{ key, op: '==', count: null, values: [value] }] })
+    s.gearRanks = { 'Sword Spear': 1 }
+    s.moves = [{ type: 'rr', base: 'Sword Spear', to: 't1_top' }]
+    s.rules = [rule(1, 'Class', 'Shields'), rule(2, 'BaseType', 'Sword Spear'), rule(3, 'BaseType', 'Never Was')]
+    const doc = applyEdits2(source, s)
+    const out = serializeFilter(doc)
+    const live = namesOf(out)
+    expect([live.classes.has('Shields'), live.bases.has('Sword Spear'), live.bases.has('Never Was')]).toEqual([false, false, false])
+    // Two rules kept, in today's names.
+    const mine = doc.blocks.filter(b => b.added && !b.disabled).map(b => b.conditions[0].values)
+    expect(mine).toEqual([['Tower Shields', 'Crest Shields', 'Targes'], ['Bladed Spear']])
+    expect(s.rules[0].conditions[0].values).toEqual(['Shields'])
+  })
+
+  it('a rule NeverSink has switched off vouches for nothing', () => {
+    filterNames.value = launch(text)
+    const off = parseFilter(text.replace(/^Show/gm, '#Show'))
+    expect(poe2NameCheck(off)('BaseType', 'Never Was')).toBe(false)
+    expect(poe2NameCheck(parseFilter('#Show\n#\tBaseType == "Never Was"\n'))('BaseType', 'Never Was')).toBe(false)
+  })
+
+  it('says which names a saved filter lost', () => {
+    expect(droppedNames(parseFilter(text))).toBe('')
+    expect(droppedNames(parseFilter(text), launch(text))).toBe('Shields')
+    expect(normalizePoe2Loot({ ...defaultPoe2Loot(), savedNames: 'Shields' }).savedNames).toBe('Shields')
   })
 })
 

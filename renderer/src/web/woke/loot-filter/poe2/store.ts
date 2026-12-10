@@ -5,11 +5,11 @@ import { computed, onUnmounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
-import { cloneDoc, parseFilter, serializeFilter } from '../parse'
+import { parseFilter, serializeFilter } from '../parse'
 import { buildRuleBlocks2 } from './build-rules2'
 import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
-import { filterNames, keepGameNames, loadFilterNames } from './filter-names'
+import { droppedNames, loadFilterNames } from './filter-names'
 import { applyEdits2, clampPatch, editCount, editsSig, header2 } from './edits'
 import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from '../edits'
 import type { StylePatch } from '../edits'
@@ -71,6 +71,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value) return null
     return applyEdits2(source.value, { ...state(), vis: withStart(state().vis) }, buildBlocks.value.map(b => ({ ...b })))
   })
+  const namesSig = computed(() => source.value ? droppedNames(source.value) : '')
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
   const editsKey = computed(() => editsSig(state()))
   const dirty = computed(() => editsKey.value !== state().savedSig || buildSig.value !== state().savedBuildSig)
@@ -226,6 +227,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       // runs stays unsaved.
       const sig = editsSig(s)
       const bsig = buildSig.value
+      const nsig = namesSig.value
       const out = doc.value
       // The Custom sounds style names NeverSink's sound files: the game looks
       // for them beside the filter (dir '' is the game's own filter folder).
@@ -235,6 +237,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(out, header2(s.ns)) })
       s.savedSig = sig
       s.savedBuildSig = bsig
+      if (nsig || s.savedNames) s.savedNames = nsig
       nsUnsaved.value = false
       if (res.created) newFile.value = true
       pendingReload.value = true
@@ -433,10 +436,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   loadFilterNames().catch(() => {})
-  // A patch's names arriving can change the file: yours in the game then
-  // needs a save, when it names something the game no longer has.
-  watch(filterNames, () => {
-    if (source.value && state().savedSig != null && keepGameNames(cloneDoc(source.value))) nsUnsaved.value = true
+  // A patch can drop names the file in the game still has: it needs a save.
+  watch(namesSig, (sig) => {
+    if (sig && state().savedSig != null && sig !== (state().savedNames ?? '')) nsUnsaved.value = true
   })
 
   // League start mode turning on or off changes the file: read it again and,

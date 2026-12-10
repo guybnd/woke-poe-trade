@@ -17,6 +17,9 @@ function beforeInterludes (route: string): string {
   const kept = lines.slice(0, cut)
   // "#ifdef" right above the cut had only interlude steps under it.
   while (kept.length && /^#ifn?def\b/.test(kept[kept.length - 1])) kept.pop()
+  // The step before them that only says how to do them.
+  const step = kept.findLastIndex(l => !l.startsWith('#'))
+  if (kept.slice(step).some(l => /interlude/i.test(l))) kept.splice(step)
   let open = 0
   for (const l of kept) {
     if (/^#ifn?def\b/.test(l)) open++
@@ -27,7 +30,8 @@ function beforeInterludes (route: string): string {
 }
 
 export function withZoneActs (file: Poe2RouteFile, areas: Record<string, Poe2Area>): Poe2RouteFile {
-  const inGuide = new Set(Object.values(file.areas).map(row => row[1]))
+  // By its steps: the guide's area list can come before its steps do.
+  const inGuide = new Set([...file.route.matchAll(/^#section\s+Act\s+(\d+)/gm)].map(m => Number(m[1])))
   const acts = new Map<number, Array<[string, Poe2Area]>>()
   const towns = new Map<number, [string, Poe2Area]>()
   for (const [id, a] of Object.entries(areas)) {
@@ -57,5 +61,6 @@ export function withZoneActs (file: Poe2RouteFile, areas: Record<string, Poe2Are
     route += lines.join('\n') + '\n'
   }
   out.route = route
+  out.listed = true
   return out
 }

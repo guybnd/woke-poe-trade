@@ -9,7 +9,7 @@
 import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
-import type { FilterCondition, FilterDoc } from '../parse'
+import type { FilterBlock, FilterCondition, FilterDoc } from '../parse'
 
 export interface FilterNamesFile {
   // The game version the names were read from; null before any were.
@@ -79,64 +79,83 @@ function lowerNames (set: ReadonlySet<string>): string[] {
   return out
 }
 
-function fixValues (c: FilterCondition, names: FilterNames): string[] {
-  const set = c.key === 'Class' ? names.classes : names.bases
+const isExact = (op: string) => op === '==' || op === '!='
+function has (key: string, op: string, v: string, names: FilterNames): boolean {
+  const set = key === 'Class' ? names.classes : names.bases
   // "==" names one exactly; anything else finds names that contain the text.
-  const exact = c.op === '==' || c.op === '!='
-  const known = (v: string) => SPECIAL(v) || (exact ? set.has(v) : lowerNames(set).some(n => n.includes(v.toLowerCase())))
-  const out: string[] = []
-  for (const v of c.values) {
-    const to = known(v)
-      ? [v]
-      : c.key === 'Class'
-        ? (SPLIT_CLASSES[v] ?? []).filter(known)
-        : [names.renamed[v]].filter(n => n != null && known(n))
-    for (const n of to) if (!out.includes(n)) out.push(n)
-  }
-  return out
+  return SPECIAL(v) || (isExact(op) ? set.has(v) : lowerNames(set).some(n => n.includes(v.toLowerCase())))
 }
+
+// What to write for a name: itself, its new names, or nothing.
+function namesNow (key: string, op: string, v: string, names: FilterNames): string[] {
+  if (has(key, op, v, names)) return [v]
+  const to = key === 'Class' ? SPLIT_CLASSES[v] ?? [] : v in names.renamed ? [names.renamed[v]] : []
+  return to.filter(n => has(key, op, n, names))
+}
+
+// Whether the written filter can carry this exact name (as it is, or swapped);
+// null when there's no list to say.
+export function gameHasName (key: 'BaseType' | 'Class', value: string, names: FilterNames | null = filterNames.value): boolean | null {
+  return names ? namesNow(key, '==', value, names).length > 0 : null
+}
+
+// A base's name today, for an edit saved under an older one.
+export const baseNow = (base: string, names: FilterNames | null = filterNames.value): string =>
+  (names && namesNow('BaseType', '==', base, names)[0]) || base
 
 // Too much gone is a bad list, not a patch: the filter is then left alone.
 const MAX_GONE = 0.25
 
-// The doc's live rules with only names the game has. Changes `doc`; returns
-// how many rules it changed.
-export function keepGameNames (doc: FilterDoc, names: FilterNames | null = filterNames.value): number {
-  if (!names) return 0
-  const fixes: Array<() => void> = []
+interface Fix { block: FilterBlock, conditions: FilterCondition[], off: boolean }
+
+function plan (doc: FilterDoc, names: FilterNames | null): { fixes: Fix[], gone: string[] } {
+  if (!names) return { fixes: [], gone: [] }
+  const fixes: Fix[] = []
   const all = { BaseType: new Set<string>(), Class: new Set<string>() }
   const gone = { BaseType: new Set<string>(), Class: new Set<string>() }
-  for (const b of doc.blocks) {
-    if (b.disabled) continue
-    const next: Array<[FilterCondition, string[]]> = []
-    for (const c of b.conditions) {
-      if (c.key !== 'BaseType' && c.key !== 'Class') continue
-      const values = fixValues(c, names)
+  for (const block of doc.blocks) {
+    if (block.disabled) continue
+    let changed = false
+    let off = false
+    const conditions: FilterCondition[] = []
+    for (const c of block.conditions) {
+      if (c.key !== 'BaseType' && c.key !== 'Class') { conditions.push(c); continue }
+      const values: string[] = []
       for (const v of c.values) {
+        const now = namesNow(c.key, c.op, v, names)
         all[c.key].add(v)
-        if (!values.includes(v)) gone[c.key].add(v)
+        if (!now.includes(v)) gone[c.key].add(v)
+        for (const n of now) if (!values.includes(n)) values.push(n)
       }
-      if (values.length !== c.values.length || values.some((v, i) => v !== c.values[i])) next.push([c, values])
+      if (values.length === c.values.length && values.every((v, i) => v === c.values[i])) { conditions.push(c); continue }
+      changed = true
+      if (values.length) conditions.push({ ...c, values })
+      // Nothing left to match: the rule can never take an item. A "not" list
+      // with nothing in it is always true instead.
+      else if (!c.op.startsWith('!')) { off = true; conditions.push(c) }
     }
-    if (!next.length) continue
-    fixes.push(() => {
-      b.dirty = true
-      for (const [c, values] of next) {
-        c.values = values
-        if (values.length) continue
-        // Nothing left to match: the rule can never take an item. A "not"
-        // list with nothing in it is always true instead.
-        if (c.op.startsWith('!')) b.conditions = b.conditions.filter(x => x !== c)
-        else b.disabled = true
-      }
-    })
+    if (changed) fixes.push({ block, conditions, off })
   }
   for (const key of ['BaseType', 'Class'] as const) {
     if (gone[key].size > all[key].size * MAX_GONE) {
       console.warn(`[loot filter] ${gone[key].size} of ${all[key].size} ${key} names aren't in the game's list: left alone`)
-      return 0
+      return { fixes: [], gone: [] }
     }
   }
-  for (const fix of fixes) fix()
+  return { fixes, gone: [...gone.BaseType, ...gone.Class].sort() }
+}
+
+// The doc's live rules with only names the game has. Changes the doc's blocks
+// (never their conditions, which can be shared); returns how many.
+export function keepGameNames (doc: FilterDoc, names: FilterNames | null = filterNames.value): number {
+  const { fixes } = plan(doc, names)
+  for (const { block, conditions, off } of fixes) {
+    block.dirty = true
+    if (off) block.disabled = true
+    else block.conditions = conditions
+  }
   return fixes.length
 }
+
+// The names the pass takes out of this doc, as one text ('' for none).
+export const droppedNames = (doc: FilterDoc, names: FilterNames | null = filterNames.value): string => plan(doc, names).gone.join('|')

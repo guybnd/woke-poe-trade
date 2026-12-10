@@ -5,7 +5,7 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { withZoneActs } from '@/web/woke/poe2/campaign/zone-list'
 import { POE2_CAMPAIGN, usePoe2Route } from '@/web/woke/poe2/campaign'
-import { DEFAULT_ROUTE_OPTIONS, advanceOnEnter } from '@/web/woke/campaign/route-parse'
+import { DEFAULT_ROUTE_OPTIONS, advanceOnEnter, stepInLateActs } from '@/web/woke/campaign/route-parse'
 import type { Poe2Area } from '@/assets/data/poe2/areas'
 
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2', f), 'utf8'))
@@ -30,7 +30,7 @@ describe('PoE 2 acts with no guide yet', () => {
 
   it.each([true, false])('drops the interludes and lists the new acts in order (league start: %s)', (leagueStart) => {
     const f = withZoneActs(old, launch)
-    expect(f.route).not.toMatch(/\{\w+\|P\d_/)
+    expect(f.route).not.toMatch(/\{\w+\|P\d_|interlude|ogham/i)
     usePoe2Route(f)
     const route = POE2_CAMPAIGN.route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart })
     expect([...route.actStarts.keys()]).toEqual([1, 2, 3, 4, 5, 6])
@@ -44,8 +44,26 @@ describe('PoE 2 acts with no guide yet', () => {
     expect(route.steps.filter(s => s.act < 4)).toEqual((usePoe2Route(old), POE2_CAMPAIGN.route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart })).steps.filter(s => s.act < 4))
   })
 
+  it('finds places saved past Act 4 again', () => {
+    usePoe2Route(old)
+    expect(POE2_CAMPAIGN.lateActs?.()).toBe('')
+    usePoe2Route(withZoneActs(old, launch))
+    expect(POE2_CAMPAIGN.lateActs?.()).toBe('list')
+    const route = POE2_CAMPAIGN.route(DEFAULT_ROUTE_OPTIONS)
+    const act5 = route.actStarts.get(5)!
+    expect(stepInLateActs(route, 50, 'G2_1')).toBe(50)
+    // In the second interlude as the app updated.
+    expect(stepInLateActs(route, act5 + 12, 'P2_3')).toBe(act5)
+    expect(stepInLateActs(route, act5 + 40, 'G6_1')).toBe(route.steps.length)
+  })
+
+  it('lists an act whose areas the guide has, but no steps yet', () => {
+    const f = withZoneActs({ ...old, areas: { ...old.areas, G5_2: ['Second Field', 5, 55, false, true, null, []] } }, launch)
+    expect(f.route).toContain('#section Act 5\nEnter {enter|G5_2}')
+  })
+
   it('keeps a guide\'s own Act 5 and lists only what it lacks', () => {
-    const newer = { ...old, areas: { ...old.areas, G5_2: ['Second Field', 5, 55, false, true, null, []] }, route: old.route + '#section Act 5\nKill {kill|Someone}\n' }
+    const newer = { ...old, route: old.route + '#section Act 5\nKill {kill|Someone}\n' }
     const f = withZoneActs(newer, launch)
     expect(f.route.startsWith(newer.route)).toBe(true)
     expect(f.route.slice(newer.route.length)).toBe('#section Act 6\nEnter {enter|G6_1}\n#sub Area level 60\n')

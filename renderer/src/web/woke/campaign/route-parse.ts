@@ -405,6 +405,14 @@ export function resyncTo (route: Route, areaId: string): number {
   return i >= 0 ? i + 1 : 0
 }
 
+// A saved step from before Acts 5 and 6 were on the route, or were laid out
+// another way: past Act 4 it's the last zone's step, else Act 5's first.
+export function stepInLateActs (route: Route, step: number, areaId: string): number {
+  const from = route.actStarts.get(5)
+  if (from == null || step <= from) return step
+  return Math.max(from, resyncTo(route, areaId))
+}
+
 export function actOfArea (areaId: string, data: RouteData): number | null {
   return data.areas[areaId]?.[1] ?? null
 }

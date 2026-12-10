@@ -10,7 +10,7 @@ import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import { withZoneActs } from './zone-list'
-import { parseRoute } from '../../campaign/route-parse'
+import { DEFAULT_ROUTE_OPTIONS, parseRoute } from '../../campaign/route-parse'
 import type { AreaRow, Route, RouteData, RouteOptions } from '../../campaign/route-parse'
 import type { CampaignGame, LevelPill } from '../../campaign/campaign-game'
 
@@ -22,6 +22,8 @@ export interface Poe2RouteFile {
   // Exile-UI's suggested character levels per zone: [lowest, highest].
   recommend: Record<string, [number, number]>
   route: string
+  // Acts past 4 are a plain zone list (zone-list.ts), not the guide's steps.
+  listed?: boolean
 }
 
 const EMPTY: Poe2RouteFile = { source: '', commit: '', start: ['G1_1', 'G1_town'], areas: {}, recommend: {}, route: '' }
@@ -144,6 +146,10 @@ export const POE2_CAMPAIGN: CampaignGame = {
   asleepAfter: poe2AsleepAfter,
   levelPill: poe2LevelPill,
   areaId: poe2AreaId,
+  lateActs: () => {
+    const { actStarts } = poe2Route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart: true })
+    return actStarts.has(5) ? (file.listed ? 'list' : 'guide') : ''
+  },
   source: { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI' },
   options: ['leagueStart']
 }
