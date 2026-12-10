@@ -1,0 +1,1 @@
+- **PoE 2 1.0 launch:** a league that opens while Woke is running is offered without a restart (PoE 1 too). The Campaign guide lists the zones of Acts 5 and 6 once their data is in, and drops the interludes. When the loot filter saves, item and class names the new patch no longer has are swapped or left out, so the game still loads the filter.

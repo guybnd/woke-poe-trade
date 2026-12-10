@@ -3,7 +3,7 @@ import { createGlobalState } from '@vueuse/core'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
-import { leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
+import { leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
 import { isPoe2Data } from '@/assets/data'
 import { POE2_FIRST_LEAGUE, POE2_FIRST_LEAGUE_AT, poe2Leagues, poe2FirstLeague } from '@/web/price-check/trade/poe2-trade'
 
@@ -77,8 +77,46 @@ export const useLeagues = createGlobalState(() => {
   // woke: when the picked league opened, for the item data checks.
   const startedAt = computed(() => tradeLeagues.value.find(league => league.id === selectedId.value)?.startAt ?? null)
 
-  // woke: read once at launch. Only a failed read is tried again, after 1, 2,
-  // then every 5 minutes, and that stops at the first answer.
+  async function readList (): Promise<League[]> {
+    // woke: PoE 2's leagues come from its trade site.
+    const response = await Host.proxy(isPoe2Data() ? `${poeWebApi()}/api/trade2/data/leagues` : `${poeWebApi()}/api/leagues?type=main&realm=pc`)
+    if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
+    const leagues: ApiLeague[] = isPoe2Data() ? [] : await response.json()
+    const listed = isPoe2Data()
+      ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true, ...(id === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
+      : poe1Listed(leagues)
+    // woke: an empty answer would leave no league at all.
+    if (!listed.length) throw new Error('The league list came back empty')
+    return listed
+  }
+
+  // woke: the list is read again now and then, so a league that opens while
+  // the app runs is listed and offered. It never moves your pick, and a failed
+  // read waits for the next one.
+  let checkTimer: ReturnType<typeof setTimeout> | undefined
+  function scheduleCheck () {
+    clearTimeout(checkTimer)
+    const opensAt = isPoe2Data() && !tradeLeagues.value.some(l => l.id === POE2_FIRST_LEAGUE) ? POE2_FIRST_LEAGUE_AT : null
+    checkTimer = setTimeout(() => { check().catch(() => {}) }, leagueCheckDelay(opensAt))
+  }
+  async function check () {
+    const poe2 = isPoe2Data()
+    const realm = AppConfig().realm
+    try {
+      // A launch read that failed is being tried again already.
+      if (isLoading.value || error.value) return
+      const listed = await readList()
+      if (isLoading.value || poe2 !== isPoe2Data() || realm !== AppConfig().realm) return
+      tradeLeagues.value = listed
+      rememberList()
+    } catch {
+    } finally {
+      scheduleCheck()
+    }
+  }
+
+  // woke: read at launch. A failed read is tried again, after 1, 2, then every
+  // 5 minutes, and that stops at the first answer.
   async function load () {
     clearTimeout(retryTimer)
     retryTimer = undefined
@@ -92,16 +130,7 @@ export const useLeagues = createGlobalState(() => {
     error.value = null
 
     try {
-      // woke: PoE 2's leagues come from its trade site.
-      const response = await Host.proxy(isPoe2Data() ? `${poeWebApi()}/api/trade2/data/leagues` : `${poeWebApi()}/api/leagues?type=main&realm=pc`)
-      if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
-      const leagues: ApiLeague[] = isPoe2Data() ? [] : await response.json()
-      const listed = isPoe2Data()
-        ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true, ...(id === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
-        : poe1Listed(leagues)
-      // woke: an empty answer would leave no league at all.
-      if (!listed.length) throw new Error('The league list came back empty')
-      tradeLeagues.value = listed
+      tradeLeagues.value = await readList()
       failures = 0
 
       const leagueIsAlive = tradeLeagues.value.some(league => league.id === selectedId.value)
@@ -125,6 +154,7 @@ export const useLeagues = createGlobalState(() => {
       retryTimer = setTimeout(() => { load().catch(() => {}) }, leagueRetryDelay(failures))
     } finally {
       isLoading.value = false
+      scheduleCheck()
     }
   }
 

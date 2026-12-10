@@ -5,10 +5,11 @@ import { computed, onUnmounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
-import { parseFilter, serializeFilter } from '../parse'
+import { cloneDoc, parseFilter, serializeFilter } from '../parse'
 import { buildRuleBlocks2 } from './build-rules2'
 import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
+import { filterNames, keepGameNames, loadFilterNames } from './filter-names'
 import { applyEdits2, clampPatch, editCount, editsSig, header2 } from './edits'
 import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, readStyle } from '../edits'
 import type { StylePatch } from '../edits'
@@ -219,6 +220,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     saving.value = true
     error.value = null
     try {
+      await loadFilterNames()
       const s = state()
       // What this file holds, taken before the write: a change made while it
       // runs stays unsaved.
@@ -254,6 +256,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!source.value || exportingNoApp.value || loading.value) return null
     exportingNoApp.value = true
     try {
+      await loadFilterNames()
       const s = state()
       // Your own Strictness, without league start mode: the copy outlives it.
       const from = s.ns.level
@@ -428,6 +431,13 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   function setLook (look: Look): void {
     state().look = { ...look }
   }
+
+  loadFilterNames().catch(() => {})
+  // A patch's names arriving can change the file: yours in the game then
+  // needs a save, when it names something the game no longer has.
+  watch(filterNames, () => {
+    if (source.value && state().savedSig != null && keepGameNames(cloneDoc(source.value))) nsUnsaved.value = true
+  })
 
   // League start mode turning on or off changes the file: read it again and,
   // when the game has one with nothing of yours unsaved, write it (the reload

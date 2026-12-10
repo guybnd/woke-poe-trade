@@ -1,7 +1,7 @@
-// The league list is read once at launch. A failed read keeps last launch's
+// The league list is read at launch, then now and then. A failed read keeps last launch's
 // list and tries again; a league that opened since then is offered, once.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
+import { leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
 
 const API = (ids: string[]) => ids.map(id => ({ id, rules: [] as Array<{ id: string }> }))
 
@@ -65,8 +65,8 @@ describe('reading the list at launch', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(proxy).toHaveBeenCalledTimes(2)
     expect(leagues.error.value).toBeNull()
-    // Answered: no more reads.
-    await vi.advanceTimersByTimeAsync(60 * 60_000)
+    // Answered: no more until the half-hourly look.
+    await vi.advanceTimersByTimeAsync(29 * 60_000)
     expect(proxy).toHaveBeenCalledTimes(2)
   })
 
@@ -102,5 +102,57 @@ describe('reading the list at launch', () => {
     await leagues.load()
     expect(leagues.offer.value).toBeNull()
     expect(config.woke.leagues).toEqual({ list: ['Standard', 'Allflame'], known: ['Standard', 'Allflame'] })
+  })
+})
+
+describe('a league that opens while the app runs', () => {
+  const MAX_WAIT = 33 * 60_000
+
+  it('is listed and offered without a restart, and the pick stays', async () => {
+    config.woke = { setupDone: true, off: [], leagues: { list: ['Standard', 'Allflame'], known: ['Standard', 'Allflame'] } }
+    proxy.mockResolvedValue(ok(['Standard', 'Allflame']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(leagues.offer.value).toBeNull()
+    proxy.mockResolvedValue(ok(['Standard', 'Veilborn', 'Allflame']))
+    await vi.advanceTimersByTimeAsync(MAX_WAIT)
+    expect(leagues.list.value.map(l => l.id)).toContain('Veilborn')
+    expect(leagues.offer.value).toBe('Veilborn')
+    expect(leagues.selectedId.value).toBe('Allflame')
+    leagues.settleOffer(false)
+    await vi.advanceTimersByTimeAsync(MAX_WAIT)
+    expect(leagues.offer.value).toBeNull()
+  })
+
+  it('keeps the pick when its league leaves the list', async () => {
+    proxy.mockResolvedValue(ok(['Standard', 'Allflame']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    proxy.mockResolvedValue(ok(['Standard', 'Veilborn']))
+    await vi.advanceTimersByTimeAsync(MAX_WAIT)
+    expect(config.leagueId).toBe('Allflame')
+  })
+
+  it('a failed look shows no error, and the next one comes', async () => {
+    proxy.mockResolvedValue(ok(['Standard', 'Allflame']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    proxy.mockRejectedValue(new Error('down'))
+    await vi.advanceTimersByTimeAsync(MAX_WAIT)
+    expect(proxy).toHaveBeenCalledTimes(2)
+    expect(leagues.error.value).toBeNull()
+    expect(leagues.list.value).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(MAX_WAIT)
+    expect(proxy).toHaveBeenCalledTimes(3)
+  })
+
+  it('looks as a known league opens, then every 5 minutes while it is missing', () => {
+    const at = Date.UTC(2026, 11, 11, 19)
+    const min = 60_000
+    expect(leagueCheckDelay(null, at, 0)).toBe(30 * min)
+    expect(leagueCheckDelay(at, at - 24 * 60 * min, 0)).toBe(30 * min)
+    expect(leagueCheckDelay(at, at - 10 * min, 0)).toBe(10 * min)
+    expect(leagueCheckDelay(at, at + min, 1)).toBe(7 * min)
+    expect(leagueCheckDelay(at, at + 4 * 60 * min, 0)).toBe(30 * min)
   })
 })

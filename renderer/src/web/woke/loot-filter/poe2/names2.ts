@@ -7,6 +7,7 @@ import { ITEM_BY_REF } from '@/assets/data'
 import type { FilterDoc } from '../parse'
 import { knownValues } from '../rules'
 import type { NameCheck } from '../rules'
+import { filterNames } from './filter-names'
 import { POE2_LEAGUE_STARTS } from './league-start2'
 
 // PoE 2's item classes, as a rule's `Class ==` names them: every class
@@ -42,6 +43,10 @@ export function poe2NameCheck (doc: FilterDoc | null): NameCheck {
   const dataLoaded = Boolean(ITEM_BY_REF('ITEM', 'Divine Orb')?.length)
   const check: NameCheck = (key, value) => {
     if (listed[key].has(value)) return true
+    // The game's own list, once the app has it.
+    const game = filterNames.value
+    if (key === 'Class' && game) return game.classes.has(value)
+    if (key === 'BaseType' && game?.bases.has(value)) return true
     if (key === 'Class') return KNOWN_CLASSES2.has(value) || (CLASSES_1_0.has(value) && Date.now() >= POE2_LEAGUE_STARTS['Conquerors of Wraeclast'])
     if (value === 'Gold' || /^Waystone \(Tier \d+\)$/.test(value)) return true
     return !dataLoaded || (['ITEM', 'GEM'] as const).some(ns => ITEM_BY_REF(ns, value)?.length)

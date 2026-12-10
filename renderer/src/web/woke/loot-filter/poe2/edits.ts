@@ -22,6 +22,7 @@ import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
 import { poe2NameCheck } from './names2'
+import { keepGameNames } from './filter-names'
 import { normalizeBuild2 } from './build-rules2'
 import type { Build2Switches } from './build-rules2'
 
@@ -207,7 +208,9 @@ export function knownBasesOnly (blocks: FilterBlock[], known: NameCheck): Filter
 // (the PoB build's rules), as in PoE 1, where your rules win over everything.
 export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
   const doc = cloneDoc(source)
-  const known = poe2NameCheck(source)
+  // First, so nothing below counts on a name the game has dropped.
+  keepGameNames(doc)
+  const known = poe2NameCheck(doc)
   // The Gear page's ranks, before the moves and looks that act on steps.
   applyGearRanks(doc, s.gearRanks, isJewellery)
   for (const m of s.moves) {
