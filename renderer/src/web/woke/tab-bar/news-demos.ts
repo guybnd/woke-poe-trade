@@ -196,6 +196,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-vaal-outcomes-poe2': { search: 'vaal boots' },
   'search-waystone-dangers-poe2': { search: 'dangerous waystone mods' },
   'search-poe2-league-day': { search: 'league' },
+  // Boss runs' new PoE 2 bosses, as Ctrl+Space's boss card shows them.
+  'boss-runs-poe2-more-bosses': { search: 'atziri' },
   'search-things-to-try-poe2': { search: '?' },
   // A base with no saved price: its Price check button leads.
   // A rare: the roll strip's Base step prices it as its base.

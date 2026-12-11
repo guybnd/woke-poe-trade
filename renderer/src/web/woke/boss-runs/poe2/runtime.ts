@@ -5,12 +5,15 @@ import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Boss } from '../bosses'
 import type { Prices } from '../calc'
-import { buildPoe2Bosses, poe2ArenaIndex } from './bosses'
+import { buildPoe2Bosses, poe2ArenaIndex, poe2BossesHere } from './bosses'
 
 export interface Poe2BossRuns {
   bosses: Boss[]
   // Boss ids by Client.txt area id.
   arenas: Map<string, string[]>
+  // The boss ids for the arena card: by area id and the area level, since
+  // some arenas are campaign or league areas at lower levels.
+  here: (areaId: string, areaLevel: number | null) => string[]
 }
 
 let loading: Promise<Poe2BossRuns> | null = null
@@ -18,7 +21,7 @@ onSharedDataChange(() => { loading = null })
 export function loadPoe2BossRuns (): Promise<Poe2BossRuns> {
   if (!loading) {
     loading = loadPoe2Uniques()
-      .then(u => ({ bosses: buildPoe2Bosses(u), arenas: poe2ArenaIndex() }))
+      .then(u => ({ bosses: buildPoe2Bosses(u), arenas: poe2ArenaIndex(), here: poe2BossesHere }))
       .catch(e => { loading = null; throw e })
   }
   return loading

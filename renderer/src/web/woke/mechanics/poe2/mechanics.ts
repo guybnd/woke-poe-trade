@@ -9,6 +9,30 @@ import type { Mechanic } from '../data'
 import type { MechanicGuide } from '../guide'
 
 export const POE2_MECHANICS: Mechanic[] = [
+  // 1.0's league, Conquerors of Wraeclast: castles, strongholds and points of
+  // interest, every one a Conquerors_* area id (data/poe2/areas.json; the same
+  // test as poe2/area-rules.ts isLeagueRun, which counts them as runs). First
+  // in the list: two of its areas have "Ritual" in their id. Its items are
+  // named from the game's own item text (item-text.json); poe.ninja listed
+  // none of them at launch (12 Dec 2026), so the groups name no category and
+  // fill from whichever one poe.ninja files them under.
+  {
+    id: 'conquerors',
+    label: 'Conquerors',
+    short: 'CNQ',
+    icon: 'fas fa-chess-rook',
+    groups: [
+      { label: 'Forgemark metals, hides and gold', match: /^(Crimson|Sanguine|Sovereign) Iron$|^Crimson (Copper|Leather|Silver)$|^(Scarlet|Incurable|Undying) Hide$|^(Vermilion|Auric|Eternal) Gold$|^Raw Bloodstone$/, limit: 16 },
+      { label: 'Bloodvials', match: /^Bloodvial of / },
+      { label: 'Castles', match: /^Mark of Silas$/ }
+    ],
+    tips: [
+      'Forgemarks swap a modifier you pick; Crimson Copper, Leather and Silver mark one whose tier the Reforging Bench can then raise.',
+      'A Mark of Silas puts a Bloodmoon on a castle, draining its garrison power over time.'
+    ],
+    zone: /^Conquerors_/,
+    notDefault: true
+  },
   {
     id: 'breach',
     label: 'Breach',
@@ -111,6 +135,12 @@ export const POE2_NPC_MECHANIC: Record<string, string> = {
 
 // Settings' guide for each PoE 2 mechanic.
 export const POE2_GUIDE: Record<string, MechanicGuide> = {
+  conquerors: {
+    kind: 'zone',
+    gets: 'Forgemark metals, hides and gold, Bloodvials and the Mark of Silas, by price.',
+    when: ['You enter a Conquerors area: a castle, a stronghold or a point of interest, in the acts or on the Atlas'],
+    gap: 'poe.ninja had no prices for the league\'s items at launch: the rows fill in once it lists them.'
+  },
   breach: {
     kind: 'zone',
     gets: 'Catalysts ranked by price, plus Breach Splinters, Breachstones and the Xesht key.',

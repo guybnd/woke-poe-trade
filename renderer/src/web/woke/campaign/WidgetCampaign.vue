@@ -87,7 +87,7 @@ import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
-import { actProgress, advanceOnEnter, advanceOnKill, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
+import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
@@ -150,13 +150,14 @@ if (gameId === 'poe1') migrateFoldedCrafts(props.config, old => stepFromOld(rout
 watch(() => `${P().route.leagueStart}|${P().route.library}|${P().route.bandit}`, () => {
   // Saved characters' step times are numbered for the old route too. Their
   // step stays: their own area isn't known (the log names no character).
-  for (const c of Object.values(P().chars ?? {})) c.state.stepStarts = {}
+  for (const c of Object.values(P().chars ?? {})) { c.state.stepStarts = {}; c.state.listDone = [] }
   // The last-level-up snapshot is in old step numbers: no rollback from it.
   lastOwn.charName = ''
   // Asleep, or somewhere the route never goes (a map, a hideout): keep the place.
   if (P().state.asleep || !P().state.areaId) return
   // Step numbers mean other steps now, so their times are gone.
   P().state.stepStarts = {}
+  P().state.listDone = []
   const step = resyncTo(route.value, P().state.areaId)
   if (step > 0) P().step = step
   remember()
@@ -168,6 +169,8 @@ watch(() => game.value?.lateActs?.(), (now) => {
   const p = P()
   if (now == null || now === (p.lateActs ?? '')) return
   p.lateActs = now
+  // Ticks are step numbers of the list that was: gone with it, every character's.
+  for (const c of [p, ...Object.values(p.chars ?? {})]) c.state.listDone = []
   if (!now) return
   for (const c of [p, ...Object.values(p.chars ?? {})]) {
     const step = stepInLateActs(route.value, c.step, c.state.areaId)
@@ -179,7 +182,9 @@ watch(() => game.value?.lateActs?.(), (now) => {
 }, { immediate: true })
 
 const current = computed<RouteStep | undefined>(() => route.value.steps[P().step])
-const shown = computed(() => upcoming(route.value, P().step, Math.max(1, props.config.cardSteps)))
+// Ticked zones count only while the route has listed acts.
+const ticked = computed(() => (game.value?.listedActs?.().length ? s.value.listDone ?? [] : []))
+const shown = computed(() => upcoming(route.value, P().step, Math.max(1, props.config.cardSteps), ticked.value))
 // The current step's chip: recipes of the zone you're in, and its own.
 const nowCrafts = computed(() => {
   const own = current.value?.crafts ?? []
@@ -212,7 +217,13 @@ function setStep (step: number, at: number) {
 function move (by: number) {
   // PoE 2's route not loaded (yet): an empty route would reset the step to 0.
   if (!game.value) return
-  const step = Math.min(route.value.steps.length, Math.max(0, P().step + by))
+  let step = Math.min(route.value.steps.length, Math.max(0, P().step + by))
+  // Forward past zones already ticked out of order (PoE 2's plain lists).
+  if (by > 0 && ticked.value.length) {
+    const past = skipTicked(step, ticked.value)
+    step = Math.min(route.value.steps.length, past.step)
+    P().state.listDone = past.done
+  }
   if (step !== P().step) {
     setStep(step, Date.now())
     setTimeout(peekStep, 0)
@@ -439,6 +450,7 @@ function apply (ev: LogEvent, at: number): boolean {
     }
     if (ev.areaId === g.firstArea) {
       state.stepStarts = {}
+      state.listDone = []
       // A character's start: its quest points are counted from here.
       if (state.questPoints == null) state.questPoints = 0
     }
@@ -453,7 +465,10 @@ function apply (ev: LogEvent, at: number): boolean {
     state.asleep = g.asleepAfter(state.asleep ?? false, ev.areaId)
     // A character past the campaign doesn't walk the route by using towns.
     if (!state.asleep) {
-      const step = advanceOnEnter(route.value, P().step, ev.areaId, g.data)
+      // PoE 2's plain zone lists tick only the zone entered.
+      const listed = enterListedZone(route.value, P().step, ev.areaId, g.data, g.listedActs?.() ?? [], state.listDone ?? [])
+      if (listed) state.listDone = listed.done
+      const step = listed ? listed.step : advanceOnEnter(route.value, P().step, ev.areaId, g.data)
       if (step !== P().step) stepChanged(step, at)
     }
   } else if (ev.kind === 'zone') {
@@ -475,6 +490,7 @@ function apply (ev: LogEvent, at: number): boolean {
         if (lastOwn.charName === state.charName) {
           P().step = lastOwn.step
           state.stepStarts = lastOwn.stepStarts
+          state.listDone = lastOwn.listDone
         }
         takeOver(ev, at)
         return true
@@ -530,10 +546,10 @@ let streakName = ''
 let followedLevelAt = P().state.updatedAt || 0
 
 // The followed character's place at its last level-up: surely its own.
-let lastOwn = { charName: '', step: 0, stepStarts: {} as Record<string, number> }
+let lastOwn = { charName: '', step: 0, stepStarts: {} as Record<string, number>, listDone: [] as number[] }
 function remember () {
   const st = P().state
-  lastOwn = { charName: st.charName, step: P().step, stepStarts: { ...(st.stepStarts ?? {}) } }
+  lastOwn = { charName: st.charName, step: P().step, stepStarts: { ...(st.stepStarts ?? {}) }, listDone: [...(st.listDone ?? [])] }
 }
 remember()
 
