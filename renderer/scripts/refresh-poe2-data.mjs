@@ -28,6 +28,13 @@
 //
 // --check builds and compares without writing anything.
 //
+// Before a patch's trade site opens (it serves the old game's lists until then):
+// --offline --launch-notes adds the items in GGG's published list for the patch
+// (scripts/poe2-1.0-filter-notes.json: new items and the new names of renamed
+// ones) to the saved item list, so new bases and gems get their lines at once;
+// --items-only writes items.ndjson alone (stats stay as they are until the
+// trade site's 1.0 stats are out).
+//
 // Then `npx vitest run test/woke/poe2-` and read every new copy in
 // testing/fixtures/poe2 (test/woke/poe2-data-parity.test.ts holds every
 // fixture's reading, each base's mod tier page and every rune's lines: a
@@ -124,6 +131,35 @@ export function areaStatIds (mods, known) {
     for (const s of m.stats) out.add(s.id)
   }
   return out
+}
+
+/**
+ * The saved trade item list plus a patch's new item names (each as the trade site
+ * would list a base), for a build before the patch's trade site is open. Names
+ * already listed are left as they are.
+ * @param {Array<[string, string | null, string, unknown]>} items
+ * @param {Iterable<string>} names
+ * @param {(name: string) => boolean} isGem a skill or support gem (the gem group)
+ */
+export function withLaunchNotes (items, names, isGem) {
+  const listed = new Set(items.filter(i => !i[1]).map(i => i[2]))
+  const out = [...items]
+  for (const name of names) {
+    if (listed.has(name)) continue
+    listed.add(name)
+    out.push([isGem(name) ? 'gem' : 'launch', null, name, null])
+  }
+  return out
+}
+
+/**
+ * The old item lines, each unchanged, plus the built lines whose item they lack,
+ * in the build's order (namespace, then name).
+ */
+export function addNewItems (old, built) {
+  const have = new Set(old.map(itemKey))
+  const order = (a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0
+  return [...old, ...built.filter(i => !have.has(itemKey(i)))].sort(order)
 }
 
 /** Everything the build reads, built into the two files' lines. */
@@ -231,12 +267,26 @@ async function main () {
   const src = process.argv.includes('--repoe') ? await readRepoe(repoeDir?.startsWith('--') ? undefined : repoeDir) : await readGame()
   console.log(`game data: ${src.source}`)
   const trade = await readTrade()
-  const { stats, items } = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
+  if (process.argv.includes('--launch-notes')) {
+    const notes = JSON.parse(fs.readFileSync(path.join(HERE, 'poe2-1.0-filter-notes.json'), 'utf8'))
+    // Renames found by base id (filter-names.json, built from the same tables) too: GGG's
+    // post misses some (Elemental Armament III is Elemental Confluence by its id).
+    const byId = JSON.parse(fs.readFileSync(path.join(DATA, 'poe2/filter-names.json'), 'utf8')).renamed ?? {}
+    const names = [...Object.values(notes.newItems).flat(), ...Object.values(notes.renamed), ...Object.values(byId)]
+    const gems = new Set(Object.values(src.baseItems).filter(b => b.tags?.includes('gem') && !/^Uncut /.test(b.name)).map(b => b.name))
+    trade.items = withLaunchNotes(trade.items, names, n => gems.has(n))
+  }
+  const itemsOnly = process.argv.includes('--items-only')
+  const built = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
+  const { stats } = built
+  // Before the trade site opens: every line of the file stays as it is (old names
+  // too, for copies of them), and only the patch's new names are added.
+  const items = process.argv.includes('--launch-notes') ? addNewItems(readLines(before.items), built.items) : built.items
 
   // Build everything before writing anything, so a failure leaves the files as they were.
   const after = { stats: toNdjson(stats), items: toNdjson(items) }
   let shrunk = false
-  for (const [file, keysOf] of [['stats', statKeys], ['items', itemKey]]) {
+  for (const [file, keysOf] of itemsOnly ? [['items', itemKey]] : [['stats', statKeys], ['items', itemKey]]) {
     const d = diffData(before[file], after[file], o => [].concat(keysOf(o)))
     const n = (t) => t.split('\n').length - 1
     console.log(`${file}.ndjson: ${n(before[file])} -> ${n(after[file])} lines`)
@@ -249,7 +299,7 @@ async function main () {
   // count the lines the game's descriptions matched (they have its stat id).
   const described = text => readLines(text).filter(s => s.id && s.matchers?.length).length
   console.log(`stats with the game's wording: ${described(before.stats)} -> ${described(after.stats)}`)
-  if (described(after.stats) < described(before.stats) * 0.9) shrunk = true
+  if (!itemsOnly && described(after.stats) < described(before.stats) * 0.9) shrunk = true
   // No export has art for an item the old file didn't: it shows no icon until
   // someone adds one (the trade site's bulk list gives currency theirs).
   list('items with no art', items.filter(i => i.icon === '%NOT_FOUND%').map(i => `${i.namespace}:${i.name}`))
@@ -257,8 +307,9 @@ async function main () {
   if (check) return
   if (shrunk) throw new Error('a list lost more than a tenth of its lines or game wordings: not writing (read the lines above)')
 
-  fs.writeFileSync(path.join(OUT, 'stats.ndjson'), after.stats)
   fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
+  if (itemsOnly) { console.log('written: items.ndjson'); return }
+  fs.writeFileSync(path.join(OUT, 'stats.ndjson'), after.stats)
   fs.writeFileSync(path.join(OUT, 'client_strings.js'), sheet)
   const readme = path.join(DATA, 'poe2/README.md')
   const today = new Date().toISOString().slice(0, 10)
