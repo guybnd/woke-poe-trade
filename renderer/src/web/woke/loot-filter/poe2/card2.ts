@@ -5,7 +5,11 @@
 import type { MatchResult } from '../match'
 import type { LevelGridRow, LevelState } from '../item-panel'
 import { LEVEL_NAMES } from './levels'
-import type { Section2 } from './sections'
+import { canTakeItems } from './sections'
+import type { Section2, Step2 } from './sections'
+import type { ItemFacts2 } from './match'
+import type { FilterCondition, Visibility } from '../parse'
+import type { StylePatch } from '../edits'
 import { RULE_TYPE, ruleFor } from '../rules'
 import type { OwnRule } from '../rules'
 import { BUILD_RULE_TYPE } from '../build-rules'
@@ -59,4 +63,43 @@ export interface CanBe2 {
 export function canBe2 (uniques: string[], price: (name: string) => number | null): CanBe2[] {
   return uniques.map(name => ({ name, chaos: price(name) }))
     .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.name.localeCompare(b.name))
+}
+
+// ---- quick keys and "its own rule" ----
+
+const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique']
+
+// What an own rule for just this item asks: its class, its base and (for
+// gear) its rarity, so hiding a unique belt never hides the rare ones.
+export function itemConditions2 (facts: Pick<ItemFacts2, 'itemClass' | 'rarity'>, base: string): FilterCondition[] {
+  const out: FilterCondition[] = []
+  if (facts.itemClass) out.push({ key: 'Class', op: '==', count: null, values: [facts.itemClass] })
+  out.push({ key: 'BaseType', op: '==', count: null, values: [base] })
+  if (facts.rarity && RARITIES.includes(facts.rarity)) out.push({ key: 'Rarity', op: '==', count: null, values: [facts.rarity] })
+  return out
+}
+
+const sameConds = (a: FilterCondition[], b: FilterCondition[]) => JSON.stringify(a.map(c => [c.key, c.op, c.values])) === JSON.stringify(b.map(c => [c.key, c.op, c.values]))
+
+// Your rules with one for this item: the one already there for it (made by
+// an earlier key) is changed in place, never a second copy. New ones go
+// first, as the Your rules page adds them. Returns the rule's id too.
+export function withItemRule2 (rules: OwnRule[], nextId: number, facts: Pick<ItemFacts2, 'itemClass' | 'rarity'>, base: string, visibility: Visibility, patch: StylePatch): { rules: OwnRule[], id: number } {
+  const conditions = itemConditions2(facts, base)
+  const had = rules.find(r => sameConds(r.conditions, conditions))
+  const name = `${base}${facts.rarity && RARITIES.includes(facts.rarity) && facts.rarity !== 'Normal' ? ` (${facts.rarity.toLowerCase()})` : ''}`
+  if (had) return { rules: rules.map(r => r === had ? { ...r, on: true, visibility, patch: JSON.parse(JSON.stringify(patch)) } : r), id: had.id }
+  return { rules: [{ id: nextId, name, on: true, conditions, visibility, patch: JSON.parse(JSON.stringify(patch)) }, ...rules], id: nextId }
+}
+
+// The steps a move can take the base to, one up (better) and one down, in
+// NeverSink's order (best first). Only live steps that list bases.
+export function stepNeighbours2 (sec: Section2, tier: string): { higher: Step2 | null, lower: Step2 | null } {
+  const at = sec.steps.findIndex(s => s.tier === tier)
+  if (at < 0) return { higher: null, lower: null }
+  const ok = (s: Step2) => !s.disabled && canTakeItems(s)
+  return {
+    higher: sec.steps.slice(0, at).reverse().find(ok) ?? null,
+    lower: sec.steps.slice(at + 1).find(ok) ?? null
+  }
 }

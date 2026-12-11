@@ -11,7 +11,15 @@ import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { evalBlock2, itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
 import { readSections } from '@/web/woke/loot-filter/poe2/sections'
-import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2 } from '@/web/woke/loot-filter/poe2/card2'
+import { canBe2, gearRank2, hiddenFrom, itemConditions2, itemLevelRow, placeOf2, stepNeighbours2, withItemRule2 } from '@/web/woke/loot-filter/poe2/card2'
+import { applyEdits2, defaultPoe2Loot, editsSig } from '@/web/woke/loot-filter/poe2/edits'
+import type { Poe2LootState } from '@/web/woke/loot-filter/poe2/edits'
+import { changes2, snap2 } from '@/web/woke/loot-filter/poe2/history2'
+import type { Snap2 } from '@/web/woke/loot-filter/poe2/history2'
+import { useCardUndo } from '@/web/woke/loot-filter/card-undo'
+import type { CardUndoHost } from '@/web/woke/loot-filter/card-undo'
+import { RULE_TYPE } from '@/web/woke/loot-filter/rules'
+import { computed, effectScope, nextTick, reactive } from 'vue'
 import { nsRanks } from '@/web/woke/loot-filter/poe2/gear2'
 import { conditionText, tri, unknownKeys } from '@/web/woke/loot-filter/rule-conds'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -133,5 +141,68 @@ describe('PoE 1: the conditions read as before', () => {
     const m = matchItem(doc, facts)
     const lines = m.final!.conditions.map(c => `${tri(c.result).icon} ${conditionText(c.condition, 'Chaos Orb')}`)
     expect(lines).toEqual(['✓ Class: Stackable Currency', '✓ Item: Chaos Orb and 3 more'])
+  })
+})
+
+describe('quick keys and its own rule (stage 3)', () => {
+  it('an item\'s own rule asks for its class, base and gear rarity, and is changed in place by a later key', () => {
+    const belt = item('UnidentifiedUnique')
+    const first = withItemRule2([], 7, belt, 'Utility Belt', 'Hide', {})
+    expect(first.id).toBe(7)
+    expect(first.rules[0]).toMatchObject({ id: 7, name: 'Utility Belt (unique)', on: true, visibility: 'Hide' })
+    expect(first.rules[0].conditions.map(c => `${c.key} ${c.op} ${c.values.join(',')}`)).toEqual(['Class == Belts', 'BaseType == Utility Belt', 'Rarity == Unique'])
+    const again = withItemRule2(first.rules, 8, belt, 'Utility Belt', 'Show', { fontSize: 45 })
+    expect(again.id).toBe(7)
+    expect(again.rules).toHaveLength(1)
+    expect(again.rules[0]).toMatchObject({ visibility: 'Show', patch: { fontSize: 45 } })
+    // Currency is Normal to the game's filter too.
+    expect(itemConditions2(DIVINE, 'Divine Orb').map(c => `${c.key} ${c.values.join(',')}`)).toEqual(['Class Stackable Currency', 'BaseType Divine Orb', 'Rarity Normal'])
+    expect(withItemRule2([], 1, DIVINE, 'Divine Orb', 'Show', {}).rules[0].name).toBe('Divine Orb')
+  })
+
+  it('the rule it makes takes the item first, above NeverSink\'s', () => {
+    const belt = item('UnidentifiedUnique')
+    const { rules } = withItemRule2([], 1, belt, 'Utility Belt', 'Hide', {})
+    const doc = applyEdits2(NS2, { ...defaultPoe2Loot(), rules }, [])
+    const m = matchItem2(doc, belt)
+    expect(m.final?.block.type).toBe(RULE_TYPE)
+    expect(m.visibility).toBe('Hide')
+    // Not a rare Utility Belt.
+    expect(matchItem2(doc, { ...belt, rarity: 'Rare' }).final?.block.type).not.toBe(RULE_TYPE)
+  })
+
+  it('Lower and Raise walk the live steps that list items', () => {
+    const cur = sections.find(s => s.type === 'currency')!
+    const d = cur.steps.find(s => s.tier === 'd')!
+    const { higher, lower } = stepNeighbours2(cur, d.tier)
+    expect(higher?.tier).toBe('c')
+    expect(lower?.tier).toBe('e')
+    expect(stepNeighbours2(cur, 's').higher).toBeNull()
+  })
+
+  it('card Undo (PoE 1\'s card-undo.ts) takes back only the card\'s PoE 2 changes', async () => {
+    const state = reactive({ ...defaultPoe2Loot() }) as Poe2LootState
+    state.vis = { 'currency|e': 'Hide' } // a change from before the card opened
+    const key = computed(() => editsSig(state))
+    const host: CardUndoHost<Snap2> = {
+      settleSteps: () => {},
+      settingsNow: () => snap2(state),
+      timeline: key,
+      settingsRev: key,
+      restoreSettings: (to) => { const c = snap2(to); state.vis = c.vis; state.moves = c.moves; state.rules = c.rules },
+      describeChange: (a, b) => changes2(a, b, k => k).map(c => `${c.where}: ${c.what}`).join('; ')
+    }
+    const scope = effectScope()
+    const undo = scope.run(() => useCardUndo(host, () => 'Regal Orb'))!
+    expect(undo.canUndo.value).toBe(false)
+    state.moves = [{ type: 'currency', base: 'Regal Orb', to: 'c' }]
+    await nextTick()
+    expect(undo.last.value).toBe('Regal Orb: moved to currency|c')
+    undo.undo()
+    expect(state.moves).toEqual([])
+    // The change from before the card stays.
+    expect(state.vis).toEqual({ 'currency|e': 'Hide' })
+    expect(undo.canUndo.value).toBe(false)
+    scope.stop()
   })
 })

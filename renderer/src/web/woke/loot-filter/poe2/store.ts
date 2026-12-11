@@ -32,7 +32,8 @@ import { isClaimable } from '../../poe2/area-rules'
 import { isMapArea } from '../../shared/map-areas'
 import { LEVEL_NAMES, ladderTarget, levelForArea, pushArea } from '../strictness'
 import { toast } from '../../ui/layer'
-import { HISTORY2_DOC, HISTORY2_SIZE, emptyHistory2, normalizeHistory2, record2, snap2, snapAt } from './history2'
+import { HISTORY2_DOC, HISTORY2_SIZE, changes2, emptyHistory2, normalizeHistory2, record2, snap2, snapAt } from './history2'
+import type { CardUndoHost } from '../card-undo'
 import type { History2, Snap2 } from './history2'
 import { applyShared2 } from './share2'
 import type { SharePart2, Shared2 } from './share2'
@@ -608,6 +609,33 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   const undoStep = () => goToStep(history.value.at - 1)
+
+  // Alt+F's card Undo (card-undo.ts, PoE 1's): your edits as History keeps
+  // them, put back as a step of their own, and named in History's words.
+  const stepLabel = (key: string) => {
+    const [type, tier] = key.split('|')
+    const sec = sections.value.find(s => s.type === type)
+    return `${sec?.name ?? type} › ${sec?.steps.find(s => s.tier === tier)?.name ?? tier}`
+  }
+  const cardUndoHost: CardUndoHost<Snap2> = {
+    settleSteps: () => {},
+    settingsNow: () => snap2(state()),
+    timeline: editsKey,
+    settingsRev: editsKey,
+    restoreSettings: (to) => {
+      const c = snap2(to)
+      const s = state()
+      s.vis = c.vis
+      s.moves = c.moves
+      s.rules = c.rules
+      s.looks = c.looks ?? {}
+      s.look = c.look ?? defaultLook()
+      s.charms = c.charms ?? defaultCharms2()
+      s.gearRanks = c.gearRanks ?? {}
+      s.weights = c.weights ?? defaultWeights2()
+    },
+    describeChange: (a, b) => changes2(a, b, stepLabel).map(c => `${c.where}: ${c.what}`).join('; ') || 'Change'
+  }
   const redoStep = () => goToStep(history.value.at + 1)
 
   // A share code's ticked parts in place of yours: one History step for the
@@ -717,6 +745,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     history,
     goToStep,
     undoStep,
+    cardUndoHost,
     redoStep,
     flushHistory,
     importShared

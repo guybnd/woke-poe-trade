@@ -223,7 +223,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse; a NeverSink update needs a new release.
-const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-ns-auto'])
+const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool'])

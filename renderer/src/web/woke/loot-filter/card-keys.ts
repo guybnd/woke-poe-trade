@@ -1,0 +1,56 @@
+// An Alt+F card's one-key fixes (1-5, G): keys reach the overlay only while
+// it has focus, so they never drink a flask. Game-neutral: PoE 1's card
+// (SampleCard.vue) and PoE 2's (poe2/Loot2Card.vue) both use it.
+import { onMounted, onUnmounted, ref } from 'vue'
+
+export interface CardKey {
+  key: string
+  label: string
+  title: string
+  disabled: boolean
+  run: () => void
+}
+
+// `el`: the card. `onKey`: a plain key pressed on the card; true when it was
+// the card's (it then never falls through to typing a search).
+export function useCardKeys (el: () => HTMLElement | null | undefined, onKey: (key: string) => boolean) {
+  const focused = ref(document.hasFocus())
+  const onFocus = () => { focused.value = true }
+  // The last click landed in another overlay window: keys are for that one now.
+  let clickedAway = false
+  // A chip's menu (StateChip) is drawn outside the card but belongs to it.
+  const onPointer = (e: PointerEvent) => { clickedAway = !el()?.contains(e.target as Node) && !(e.target as Element | null)?.closest?.('[data-state-chip-menu]') }
+  const onBlur = () => { focused.value = false }
+
+  function onKeyDown (e: KeyboardEvent) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+    const t = e.target as HTMLElement | null
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+    // Only for this card: a key pressed in another overlay window mustn't edit
+    // and save the filter for an item you looked at earlier.
+    if (clickedAway || (t && t !== document.body && t !== document.documentElement && !el()?.contains(t))) return
+    if (onKey(e.key)) e.preventDefault()
+  }
+  onMounted(() => {
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('pointerdown', onPointer, true)
+  })
+  onUnmounted(() => {
+    window.removeEventListener('keydown', onKeyDown)
+    window.removeEventListener('focus', onFocus)
+    window.removeEventListener('blur', onBlur)
+    window.removeEventListener('pointerdown', onPointer, true)
+  })
+  return { focused }
+}
+
+// A key from the card's list: run it unless greyed out. A greyed-out key is
+// still the card's: true either way.
+export function runCardKey (keys: CardKey[], key: string): boolean {
+  const q = keys.find(x => x.key === key)
+  if (!q) return false
+  if (!q.disabled) q.run()
+  return true
+}

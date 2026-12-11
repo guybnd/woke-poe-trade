@@ -1,7 +1,7 @@
 <template>
   <!-- Alt+F in PoE 2: the item's label as the filter shows it, the rule that
        takes it, and its group's ruler with that step open. -->
-  <WPanel title="Filter rule for this item" icon="wisdom" width="26rem" max-height="85vh" :resizable="false" data-loot2-card>
+  <WPanel ref="panel" :keys="windowKeys.help" title="Filter rule for this item" icon="wisdom" width="26rem" max-height="85vh" :resizable="false" data-loot2-card>
     <!-- The first Alt+F's cards (altf-tour.ts), as PoE 1's. -->
     <TourCard v-if="tourOn" :steps="POE2_ALTF_TOUR_STEPS" :tour="POE2_ALTF_TOUR" label="Alt+F tour" scope="[data-loot2-card] " need-first data-altf-tour @end="tourOn = false" />
     <div :class="$style.body">
@@ -43,6 +43,12 @@
         {{ match.uncertain.length }} rule{{ match.uncertain.length === 1 ? '' : 's' }} above might take it instead: the item text doesn't say {{ unsureKeys }}.
       </div>
 
+      <!-- PoE 1's quick fixes 1-5 (card-keys.ts): hide, lower, raise, its own rule, always show. -->
+      <template v-if="store.doc.value && base">
+        <CardKeyBar :keys="quick" :focused="focused" data-loot2-keys />
+        <div v-if="!focused" class="text-xs w-faint" style="margin-top: -4px;">Move the mouse onto this card, then press 1-5.</div>
+      </template>
+
       <!-- A rare's rank on the Gear page (PoE 1's gear rank strip). -->
       <div v-if="rank" :class="$style.strip" data-loot2-rank>
         <div class="flex items-center gap-2">
@@ -80,6 +86,8 @@
     <template #footer>
       <WButton size="sm" variant="ghost" @click="emit('open-editor', block?.type && block.tier ? { type: block.type, tier: block.tier } : undefined)">Open editor</WButton>
       <span class="grow" />
+      <!-- Undo takes back only this card's changes for this item (card-undo.ts). -->
+      <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${cardUndo.last.value}`" data-loot2-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
       <WButton v-if="store.dirty.value && state.savedSig != null" size="sm" variant="primary" data-loot2-save @click="saveAndReload">Save and reload</WButton>
       <WButton size="sm" variant="ghost" @click="emit('close')">Close</WButton>
     </template>
@@ -88,7 +96,15 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, reactive, ref, shallowRef, watch } from 'vue'
-import { WButton, WPanel, WPrice, WSkeleton, openMenu } from '../../ui'
+import { WButton, WKbd, WPanel, WPrice, WSkeleton, openMenu, toast } from '../../ui'
+import { useWindowKeys } from '../../ui/window-keys'
+import { useCardUndo } from '../card-undo'
+import { runCardKey, useCardKeys } from '../card-keys'
+import type { CardKey } from '../card-keys'
+import CardKeyBar from '../CardKeyBar.vue'
+import { readStyle } from '../edits'
+import { ownActions } from '../look'
+import { SAFETY_LOOK } from '../safety'
 import WFoldHead from '../../ui/WFoldHead.vue'
 import { useFold } from '../../ui/fold'
 import { ITEM_BY_REF } from '@/assets/data'
@@ -105,7 +121,7 @@ import { matchItem2 } from './match'
 import { LEVEL_NAMES } from './levels'
 import { RANKS, nsRanks, rankName } from './gear2'
 import { poe2Lists } from './data2'
-import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2 } from './card2'
+import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, stepNeighbours2, withItemRule2 } from './card2'
 import { hintsOff, isHintDone } from '../../shared/hints'
 import { POE2_ALTF_TOUR, POE2_ALTF_TOUR_STEPS } from './altf-tour'
 import LabelPreview from '../LabelPreview.vue'
@@ -115,7 +131,7 @@ import type { Loot2Store } from './store'
 import type { Poe2LootState } from './edits'
 import { BUILD_RULE_TYPE } from '../build-rules'
 import type { ItemFacts2 } from './match'
-import { RULE_TYPE, ruleFor } from '../rules'
+import { RULE_TYPE, ruleFor, ruleTier } from '../rules'
 
 const props = defineProps<{
   store: Loot2Store
@@ -220,6 +236,86 @@ function moveMenu (e: MouseEvent) {
     .map(s => ({ label: `${s.name}${s.visibility === 'Hide' ? ' (hidden)' : ''}`, action: () => props.store.moveItem(sec.type, base.value, s.tier) }))
   openMenu(e, entries)
 }
+
+// ---- quick keys 1-5, as PoE 1's card ----
+const shownNow = computed(() => match.value?.visibility !== 'Hide')
+const name = computed(() => base.value || props.facts.name)
+// The look it has now, for its own rule (own rules sit above NeverSink's, so
+// a Show rule with no look would drop it).
+const lookNow = () => block.value && block.value.visibility !== 'Hide' ? readStyle(ownActions(block.value)) : {}
+const near = computed(() => canMove.value && section.value && block.value?.tier ? stepNeighbours2(section.value, block.value.tier) : { higher: null, lower: null })
+function putOwnRule (visibility: 'Show' | 'Hide', patch: object): number {
+  const got = withItemRule2(props.state.rules, props.store.nextRuleId(), props.facts, base.value, visibility, patch)
+  props.state.rules = got.rules
+  return got.id
+}
+// A key's change is saved (and reloaded) at once, as PoE 1's: Undo on the
+// toast, or Ctrl + Z, takes it back.
+function afterFix (text: string) {
+  toast(text, { undo: () => { cardUndo.undo(); if (props.state.savedSig != null) saveAndReload().catch(() => {}) } })
+  if (props.state.savedSig != null) saveAndReload().catch(() => {})
+}
+const quick = computed<CardKey[]>(() => {
+  const b = base.value
+  const sec = section.value
+  const { higher, lower } = near.value
+  const mine = ownRule.value
+  return [
+    {
+      key: '1',
+      label: shownNow.value ? 'Hide' : 'Hidden',
+      title: `Hide ${name.value} from now on (its own rule, at every strictness)`,
+      disabled: !b || !shownNow.value,
+      run: () => { putOwnRule('Hide', {}); afterFix(`Hid ${name.value}`) }
+    },
+    {
+      key: '2',
+      label: 'Lower',
+      title: lower ? `Move ${b} to ${sec?.name} › ${lower.name}` : (canMove.value ? 'Already in the lowest step' : 'Its rule doesn\'t list items by name: give it its own rule (4)'),
+      disabled: !lower,
+      run: () => { if (lower && sec) { const was = step.value?.name; props.store.moveItem(sec.type, b, lower.tier); afterFix(`${b}: ${was} → ${lower.name}`) } }
+    },
+    {
+      key: '3',
+      label: 'Raise',
+      title: higher ? `Move ${b} to ${sec?.name} › ${higher.name}` : (canMove.value ? 'Already in the top step' : 'Its rule doesn\'t list items by name: give it its own rule (4)'),
+      disabled: !higher,
+      run: () => { if (higher && sec) { const was = step.value?.name; props.store.moveItem(sec.type, b, higher.tier); afterFix(`${b}: ${was} → ${higher.name}`) } }
+    },
+    {
+      key: '4',
+      label: 'Own rule',
+      title: `Give ${name.value} its own rule with the look it has now, and open it in Your rules`,
+      disabled: !b || !!mine,
+      run: () => {
+        const id = putOwnRule(shownNow.value ? 'Show' : 'Hide', lookNow())
+        const r = props.state.rules.find(x => x.id === id)
+        emit('open-editor', { type: RULE_TYPE, tier: r ? ruleTier(r) : `r${id}` })
+      }
+    },
+    {
+      key: '5',
+      label: 'Always show',
+      title: 'Its own rule that shows this item at every strictness and after NeverSink updates',
+      disabled: !b || (!!mine && mine.visibility !== 'Hide'),
+      run: () => { putOwnRule('Show', shownNow.value ? lookNow() : SAFETY_LOOK); afterFix(`${name.value} always shows`) }
+    }
+  ]
+})
+
+// ---- Undo, Ctrl + Z ----
+const panel = ref<InstanceType<typeof WPanel> | null>(null)
+// Only what was changed on this card, for this item (card-undo.ts, PoE 1's).
+const cardUndo = useCardUndo(props.store.cardUndoHost, () => props.facts)
+const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
+const windowKeys = useWindowKeys(() => panel.value?.el, {
+  undo: cardUndo.undo,
+  redo: cardUndo.redo,
+  save (repeat) {
+    if (!repeat && props.store.dirty.value && !props.store.saving.value && props.state.savedSig != null) saveAndReload().catch(() => {})
+  }
+})
+const { focused } = useCardKeys(() => panel.value?.el, key => runCardKey(quick.value, key))
 
 async function saveAndReload () {
   const res = await props.store.save()

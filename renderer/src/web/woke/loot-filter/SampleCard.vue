@@ -59,13 +59,7 @@
         :tier="plainMap ? 'mapfloor' : match.final?.block.tier ?? null" :note="match.final?.block.comment ?? null"
         @open-tab="(cat, name) => emit('open-editor', { type: CURRENCY_TYPE, tier: `cat:${cat}:${name}` })"
         @open-rule="tier => emit('open-editor', { type: CURRENCY_TYPE, tier })" @place="p => lootPlace = p" @uniques="v => cardUniques = v" @row="v => cardRow = v" />
-      <div v-if="match.final && !isCurrency" :class="$style.keys" role="toolbar" aria-label="Quick fixes">
-        <button v-for="q in quick" :key="q.key" type="button" class="w-focusable" :class="[$style.key, { [$style.keyOff]: q.disabled }]"
-          :disabled="q.disabled" :title="q.title" @click="q.run()">
-          <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">{{ q.key }}</span>
-          <span>{{ q.label }}</span>
-        </button>
-      </div>
+      <CardKeyBar v-if="match.final && !isCurrency" :keys="quick" :focused="focused" />
       <div v-if="match.final && !focused && !isCurrency" class="text-xs w-faint" style="margin-top: -8px;">Move the mouse onto this card, then press 1-5.</div>
 
       <WeightRankStrip :store="store" :config="config" :facts="facts" />
@@ -181,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { CSTEP_NAMES, CURRENCY_TYPE } from './currency-settings'
 import { OWN_REST_TYPE } from './own-base'
 import { useFold } from '../ui/fold'
@@ -189,6 +183,8 @@ import WFoldHead from '../ui/WFoldHead.vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { useCardUndo } from './card-undo'
+import { runCardKey, useCardKeys } from './card-keys'
+import CardKeyBar from './CardKeyBar.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WSegmented, WChip, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
@@ -622,13 +618,6 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }
 })
-const focused = ref(document.hasFocus())
-const onFocus = () => { focused.value = true }
-// The last click landed in another overlay window: keys are for that one now.
-let clickedAway = false
-// A chip's menu (StateChip) is drawn outside the card but belongs to it.
-const onPointer = (e: PointerEvent) => { clickedAway = !panel.value?.el?.contains(e.target as Node) && !(e.target as Element | null)?.closest?.('[data-state-chip-menu]') }
-const onBlur = () => { focused.value = false }
 
 // The rule that decided the item, in the editor: the Drop tiers tab for the
 // table's own rules, the rule itself for anything else.
@@ -656,37 +645,15 @@ function goToRule () {
   emit('open-editor', { type: b.type, tier: b.tier })
 }
 
-// Keys reach the overlay only while it has focus, so they never drink a flask.
-function onKey (e: KeyboardEvent) {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  const t = e.target as HTMLElement | null
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
-  // Only for this card: a key pressed in another overlay window mustn't edit
-  // and save the filter for an item you looked at earlier.
-  if (clickedAway || (t && t !== document.body && t !== document.documentElement && !panel.value?.el?.contains(t))) return
-  // A card key is the card's even when it can't act now (greyed out): it
-  // mustn't fall through to typing a search (TabBar's type-to-search).
-  if (e.key === 'g' || e.key === 'G') {
-    e.preventDefault()
+// Keys reach the overlay only while it has focus (card-keys.ts).
+// A card key is the card's even when it can't act now (greyed out): it
+// mustn't fall through to typing a search (TabBar's type-to-search).
+const { focused } = useCardKeys(() => panel.value?.el, (key) => {
+  if (key === 'g' || key === 'G') {
     if (canGoTo.value) goToRule()
-    return
+    return true
   }
-  const q = quick.value.find(x => x.key === e.key)
-  if (!q) return
-  e.preventDefault()
-  if (!q.disabled) q.run()
-}
-onMounted(() => {
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('focus', onFocus)
-  window.addEventListener('blur', onBlur)
-  window.addEventListener('pointerdown', onPointer, true)
-})
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKey)
-  window.removeEventListener('focus', onFocus)
-  window.removeEventListener('blur', onBlur)
-  window.removeEventListener('pointerdown', onPointer, true)
+  return runCardKey(quick.value, key)
 })
 
 </script>
@@ -773,31 +740,6 @@ onUnmounted(() => {
   color: var(--w-faint);
   font-size: var(--w-fs-xs);
   line-height: 1.15;
-}
-.keys {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-.key {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 2px;
-  border: 1px solid var(--w-line);
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel-2);
-  color: var(--w-fg);
-  font-size: var(--w-fs-xs);
-  cursor: pointer;
-}
-.key:hover:not(:disabled) {
-  border-color: var(--w-accent);
-}
-.keyOff {
-  opacity: 0.4;
-  cursor: default;
 }
 .goTo {
   display: inline-flex;

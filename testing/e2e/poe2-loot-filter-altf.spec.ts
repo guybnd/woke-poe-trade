@@ -108,6 +108,44 @@ test('PoE 2 Alt+F on a rare: its gear rank, which the card changes', async ({ ov
   await expect(rank).not.toContainText('Yours')
 })
 
+test('PoE 2 Alt+F quick keys: 3 raises a step, Ctrl + Z takes back only the card’s change, 4 gives it its own rule', async ({ overlay, fakeApp }) => {
+  seedNeverSink2(fakeApp.opts.userData)
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
+  await overlay.copyItem(REGAL, 'Alt + F')
+  const page = overlay.page
+  const card = page.locator('[data-loot2-card]')
+  const rule = card.locator('[data-loot2-rule]')
+  await expect(rule).toContainText('Currency › D', SLOW)
+  const keys = card.locator('[data-loot2-keys]')
+  await expect(keys.locator('[data-card-key]')).toHaveCount(5)
+  await expect(keys.locator('[data-card-key="2"]')).toBeEnabled()
+
+  // Keys go to the card once the mouse is on it.
+  await card.locator('[data-loot2-rule]').click()
+  await page.keyboard.press('3')
+  await expect(rule).toContainText('Currency › C', SLOW)
+  await expect(page.getByText('Regal Orb: D → C')).toBeVisible()
+  const undo = card.locator('[data-loot2-undo]')
+  await expect(undo).toBeVisible()
+  await expect(undo).toHaveAttribute('title', /Regal Orb: moved to Currency › C/)
+  await overlay.snap('poe2 alt f card, quick keys and undo')
+  await shot(card, 'keys-undo')
+  await page.keyboard.press('Control+z')
+  await expect(rule).toContainText('Currency › D', SLOW)
+  await expect(undo).toHaveCount(0)
+
+  // 4: its own rule, with the look it has, opened in Your rules.
+  await card.locator('[data-loot2-rule]').click()
+  await page.keyboard.press('4')
+  const own = page.locator('[data-loot2-own]')
+  await expect(own.locator('[data-loot2-rule-row]')).toHaveCount(1, SLOW)
+  await expect(own.locator('[data-loot2-rule-row]')).toContainText('Regal Orb')
+  await shot(page.locator('[data-loot2-editor]'), 'own-rule')
+})
+
 test('PoE 2 Alt+F on an unidentified unique: what it can be, priced', async ({ overlay, fakeApp }) => {
   seedNeverSink2(fakeApp.opts.userData)
   await routePoe2(overlay)
