@@ -10,7 +10,8 @@ import type { MechanicGuide } from '../guide'
 
 export const POE2_MECHANICS: Mechanic[] = [
   // 1.0's league, Conquerors of Wraeclast: castles, strongholds and points of
-  // interest, every one a Conquerors_* area id (data/poe2/areas.json). First
+  // interest, every one a Conquerors_* area id (data/poe2/areas.json; the same
+  // test as poe2/area-rules.ts isLeagueRun, which counts them as runs). First
   // in the list: two of its areas have "Ritual" in their id. Its items are
   // named from the game's own item text (item-text.json); poe.ninja listed
   // none of them at launch (12 Dec 2026), so the groups name no category and
