@@ -59,7 +59,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, shallowRef } from 'vue'
+import { computed, defineComponent, shallowRef } from 'vue'
 import DndContainer from 'vuedraggable'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
@@ -67,6 +67,7 @@ import { configProp, configModelValue } from '@/web/settings/utils'
 import { GAME_PATCH, MAX_SEARCH_LENGTH, canNegate, effectiveText, emptyEntry, exportEntries, parseImport } from './widget'
 import type { RegexEntry, RegexLibraryWidget } from './widget'
 import { parseTags } from '../shared/library'
+import { gameList, gameListRead } from './game-list'
 
 export default defineComponent({
   name: 'Regex library',
@@ -76,6 +77,10 @@ export default defineComponent({
     const ioMode = shallowRef<'import' | 'export' | null>(null)
     const ioText = shallowRef('')
     const ioError = shallowRef('')
+    // This game's list (game-list.ts): PoE 2 edits its own. Reading never
+    // makes PoE 2's; the first change does.
+    const list = () => gameListRead(props.configWidget)
+    const listToWrite = () => gameList(props.configWidget)
 
     return {
       MAX_SEARCH_LENGTH,
@@ -84,15 +89,16 @@ export default defineComponent({
       canNegate,
       effectiveText,
       title: configModelValue(() => props.configWidget, 'wmTitle'),
-      entries: configModelValue(() => props.configWidget, 'entries'),
+      entries: computed<RegexEntry[]>({ get: () => list().entries, set: (v) => { listToWrite().entries = v } }),
       ioMode,
       ioText,
       ioError,
       removeEntry (id: number) {
-        props.configWidget.entries = props.configWidget.entries.filter(e => e.id !== id)
+        listToWrite().entries = list().entries.filter(e => e.id !== id)
       },
       addEntry () {
-        props.configWidget.entries.push(emptyEntry(props.configWidget.entries))
+        const to = listToWrite()
+        to.entries.push(emptyEntry(to.entries))
       },
       setTags (entry: RegexEntry, e: Event) {
         entry.tags = parseTags((e.target as HTMLInputElement).value)
@@ -100,7 +106,7 @@ export default defineComponent({
       openExport () {
         ioMode.value = 'export'
         ioError.value = ''
-        ioText.value = exportEntries(props.configWidget.entries)
+        ioText.value = exportEntries(list().entries)
       },
       openImport () {
         ioMode.value = 'import'
@@ -109,8 +115,9 @@ export default defineComponent({
       },
       doImport () {
         try {
-          const added = parseImport(ioText.value, props.configWidget.entries)
-          props.configWidget.entries.push(...added)
+          const to = listToWrite()
+          const added = parseImport(ioText.value, to.entries)
+          to.entries.push(...added)
           ioError.value = `Added ${added.length} entries`
           ioText.value = ''
         } catch (err) {

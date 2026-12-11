@@ -18,6 +18,8 @@ import { SESSION_STORY_TYPE } from '../session-story/widget'
 import type { SessionStoryWidget } from '../session-story/widget'
 import { placedHere } from './merge-live'
 import { gameListRead } from '../trade-searches/game-list'
+import { gameListRead as regexListRead } from '../regex-library/game-list'
+import type { RegexLibraryWidget } from '../regex-library/widget'
 import type { TradeSearchesWidget } from '../trade-searches/widget'
 
 type W = Widget & Record<string, unknown>
@@ -206,7 +208,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
       const story = w as unknown as SessionStoryWidget
       out.push({ id: `${w.wmId}-chipKey`, label: 'Sessions: close the map chip', group, page: 'farming', off: off || story.chipPlace === 'off', ...field(w, 'chipKey') })
     } else if (w.wmType === 'woke-regex-library') {
-      for (const e of (w.entries as Array<{ id: number, name: string, text: string, hotkey: string | null }>) ?? []) {
+      for (const e of regexListRead(w as unknown as RegexLibraryWidget).entries ?? []) {
         out.push({
           id: `${w.wmId}-${e.id}`,
           label: `Regex: ${e.name || e.text}`,

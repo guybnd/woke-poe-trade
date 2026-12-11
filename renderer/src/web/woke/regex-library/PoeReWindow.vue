@@ -1,9 +1,9 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false" readonly :removable="false">
-    <WPanel ref="panel" size-key="site" title="poe.re" :scroll="false" max-height="none" width="60vw" height="80vh">
+    <WPanel ref="panel" size-key="site" :title="site" :scroll="false" max-height="none" width="60vw" height="80vh">
       <template #actions>
         <WButton size="sm" variant="primary" icon="fas fa-download" class="mr-1" data-qa="poe-re-save"
-          title="Save the string poe.re has built to your Regex library" @click="startSave">Save to library</WButton>
+          :title="`Save the string ${site} has built to your Regex library`" @click="startSave">Save to library</WButton>
         <button class="w-icon-btn mr-1" title="Reload" @click="reload"><i class="fas fa-sync-alt" /></button>
         <button class="w-icon-btn" title="Open in your browser" @click="openExternal"><i class="fas fa-external-link-alt" /></button>
       </template>
@@ -15,7 +15,7 @@
         <WButton size="sm" variant="primary" data-qa="poe-re-confirm" @click="confirmSave">Save</WButton>
         <WButton size="sm" variant="ghost" @click="pending = null">Cancel</WButton>
       </form>
-      <webview v-if="started" ref="siteEl" :src="POE_RE_URL" class="pointer-events-auto w-full flex-1 min-h-0 flex" />
+      <webview v-if="started" ref="siteEl" :src="siteUrl" class="pointer-events-auto w-full flex-1 min-h-0 flex" />
       </div>
     </WPanel>
   </Widget>
@@ -27,7 +27,9 @@ import { computed, inject, ref, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WButton, WField, toast } from '../ui'
-import { POE_RE_URL, READ_RESULT_JS, asResult, categoryFor, clipboardSearch, suggestName } from './poe-re-widget'
+import { asResult, categoryFor, clipboardSearch, poeReUrl, readResultJs, suggestName } from './poe-re-widget'
+import { isPoe2Data } from '@/assets/data'
+import { poeReSite } from './game-list'
 import type { PoeReWidget } from './poe-re'
 import { SAVE_MESSAGE, saveToRegexLibrary } from './save'
 import { MAX_SEARCH_LENGTH } from './widget'
@@ -44,6 +46,11 @@ type WebviewEl = HTMLElement & {
 
 const wm = inject<WidgetManager>('wm')!
 
+// poe.re in PoE 1, poe2.re in PoE 2: same result box, the game's own pages.
+const poe2 = isPoe2Data()
+const site = poeReSite(poe2)
+const siteUrl = poeReUrl(poe2)
+
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const siteEl = shallowRef<WebviewEl | null>(null)
 // The site loads the first time the window is on screen, not at launch.
@@ -59,7 +66,7 @@ function currentUrl (): string {
     const at = siteEl.value?.getURL()
     if (at && /^https:\/\//i.test(at)) return at
   } catch { /* Not attached yet. */ }
-  return POE_RE_URL
+  return siteUrl
 }
 
 function reload () {
@@ -78,7 +85,7 @@ function note (text: string) {
 // is gone does it take what its Copy button just put on the clipboard.
 async function startSave () {
   let read = asResult(null)
-  try { read = asResult(await siteEl.value?.executeJavaScript(READ_RESULT_JS)) } catch { /* Not loaded yet. */ }
+  try { read = asResult(await siteEl.value?.executeJavaScript(readResultJs(poe2))) } catch { /* Not loaded yet. */ }
   let path = read.path
   if (!path) {
     try { path = new URL(currentUrl()).pathname } catch { path = '/' }
@@ -88,10 +95,10 @@ async function startSave () {
     try { text = clipboardSearch(await navigator.clipboard.readText(), MAX_SEARCH_LENGTH) } catch { text = '' }
   }
   if (!text) {
-    note('Pick something on poe.re first: its search string is empty')
+    note(`Pick something on ${site} first: its search string is empty`)
     return
   }
-  pending.value = { text, name: suggestName(read.page, path), category: categoryFor(path) }
+  pending.value = { text, name: suggestName(read.page, path, poe2), category: categoryFor(path, poe2) }
 }
 
 function confirmSave () {

@@ -17,12 +17,14 @@ export const GOTO_TARGETS = {
   // With no run going, Show me opens Past runs (their timelines).
   'woke-run-timer': { timeline: 'Timeline' },
   // Only the tabs a What's new line opens.
-  'woke-market-tracker': { prices: 'Prices', map: 'Map' }
+  'woke-market-tracker': { prices: 'Prices', map: 'Map' },
+  // No tabs (NO_TABS): its one place is the list.
+  'woke-regex-library': { list: 'List' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,
 // so a line on one also needs a spot, or Show me shows nothing new.
-export const NO_TABS: readonly string[] = ['woke-atlas-strategies', 'woke-pob-builds', 'woke-loot-filter']
+export const NO_TABS: readonly string[] = ['woke-atlas-strategies', 'woke-pob-builds', 'woke-loot-filter', 'woke-regex-library']
 
 // A spot: one thing on a tab that Show me scrolls to and flashes, for a
 // feature that isn't a whole tab. Each names the tab it's on. The tool's
@@ -33,12 +35,14 @@ export const GOTO_SPOTS = {
   'woke-net-worth': { 'per-hour': 'holdings', 'inflation': 'holdings', 'faustus-box': 'holdings', 'worth-selling': 'holdings', 'still-cheapest': 'listed', 'stale': 'listed', 'past-runs': 'runs', 'table-keys': 'holdings', 'trade-allowance': 'holdings' },
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
   'woke-pob-builds': { 'import': 'builds', 'uncut-gems': 'builds', 'weapon-sets': 'builds' },
+  'woke-regex-library': { generate: 'list' },
   'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'poe2-pages': 'editor', 'poe2-tiers': 'editor', 'poe2-preview': 'editor', 'poe2-charms': 'editor', 'poe2-gear': 'editor', 'noapp-copy': 'editor' }
 } as const satisfies { [T in keyof typeof GOTO_TARGETS]?: Record<string, keyof typeof GOTO_TARGETS[T]> }
 
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
 // not on the line: NEWS loads at startup, this only with the dock's card.
 export const NEWS_SPOTS: Record<string, string> = {
+  'regex-library-poe2-list': 'generate',
   'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',
   'net-worth-inflation': 'inflation',

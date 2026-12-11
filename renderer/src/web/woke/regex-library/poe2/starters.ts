@@ -1,7 +1,7 @@
 // PoE 2's starter search strings: waystones, rares and runes, in a "PoE 2"
-// folder of the library. Loaded only in PoE 2 (WidgetRegexLibrary imports it).
+// folder of PoE 2's own list (game-list.ts). Loaded only in PoE 2 (WidgetRegexLibrary imports it).
 // No "+" in the strings, as a sign or a repeat: "." stands for the sign.
-import type { RegexEntry, RegexLibraryWidget } from '../widget'
+import type { RegexEntry, RegexList } from '../widget'
 import { emptyEntry } from '../widget'
 
 export const POE2_FOLDER = 'PoE 2'
@@ -32,19 +32,20 @@ export const POE2_STARTERS: readonly Starter[] = [
   { name: 'Lesser', text: '"lesser [a-z]* rune"', category: U, tags: ['vendor'], notes: 'Lesser runes, to vendor or combine.' }
 ]
 
-// Adds the starters the library doesn't hold yet (same string anywhere counts),
-// once: after that, ones you delete stay deleted. With several library
-// windows (`all`), only the first to get them does. Returns whether it changed.
-export function addPoe2Starters (lib: RegexLibraryWidget, all: readonly RegexLibraryWidget[] = [lib]): boolean {
-  if (lib.poe2Starters || all.some(l => l.poe2Starters)) return false
-  if (!Array.isArray(lib.entries)) lib.entries = []
-  const have = new Set(lib.entries.map(e => e.text.trim()))
+// Adds the starters PoE 2's list (game-list.ts) doesn't hold yet (same string
+// anywhere counts), once: after that, ones you delete stay deleted. With
+// several library windows (`others`: their PoE 2 lists), only the first to
+// get them does. Returns whether it changed.
+export function addPoe2Starters (list: RegexList, others: readonly RegexList[] = []): boolean {
+  if (list.starters || others.some(l => l !== list && l.starters)) return false
+  if (!Array.isArray(list.entries)) list.entries = []
+  const have = new Set(list.entries.map(e => e.text.trim()))
   const added: RegexEntry[] = []
   for (const s of POE2_STARTERS) {
     if (have.has(s.text)) continue
-    added.push({ ...emptyEntry([...lib.entries, ...added]), ...s, tags: [...s.tags] })
+    added.push({ ...emptyEntry([...list.entries, ...added]), ...s, tags: [...s.tags] })
   }
-  lib.entries = [...lib.entries, ...added]
-  lib.poe2Starters = true
+  list.entries = [...list.entries, ...added]
+  list.starters = true
   return true
 }

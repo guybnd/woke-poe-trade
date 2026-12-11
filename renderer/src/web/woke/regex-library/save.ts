@@ -5,6 +5,7 @@ import { isModuleOn } from '../modules'
 import { REGEX_LIBRARY_TYPE, starterEntries, GAME_PATCH } from './widget'
 import type { RegexEntry, RegexLibraryWidget } from './widget'
 import { popupAnchor } from '../ui/window-anchor'
+import { gameList, gameListRead } from './game-list'
 
 export type SaveResult = 'saved' | 'exists' | 'module-off'
 
@@ -29,10 +30,12 @@ export function saveToRegexLibrary (entry: { name: string, text: string, categor
     } as RegexLibraryWidget)
     lib = config.widgets[config.widgets.length - 1] as RegexLibraryWidget
   }
-  if (!Array.isArray(lib.entries)) lib.entries = []
-  if (lib.entries.some(e => e.text.trim() === text)) return 'exists'
+  // Into this game's list (game-list.ts): PoE 2's own in PoE 2.
+  const list = gameList(lib, undefined, config.widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[])
+  if (!Array.isArray(list.entries)) list.entries = []
+  if (list.entries.some(e => e.text.trim() === text)) return 'exists'
   const next: RegexEntry = {
-    id: Math.max(0, ...lib.entries.map(e => e.id)) + 1,
+    id: Math.max(0, ...list.entries.map(e => e.id)) + 1,
     name: entry.name,
     text,
     category: entry.category,
@@ -41,7 +44,7 @@ export function saveToRegexLibrary (entry: { name: string, text: string, categor
     hotkey: null,
     patch: GAME_PATCH
   }
-  lib.entries = [...lib.entries, next]
+  list.entries = [...list.entries, next]
   saveConfig()
   pushHostConfig()
   return 'saved'
@@ -53,7 +56,7 @@ function libraryEntryFor (text: string): RegexEntry | undefined {
   const clean = text.trim()
   for (const w of config.widgets) {
     if (w.wmType !== REGEX_LIBRARY_TYPE) continue
-    const hit = (w as RegexLibraryWidget).entries?.find(e => e.text.trim() === clean)
+    const hit = gameListRead(w as RegexLibraryWidget).entries?.find(e => e.text.trim() === clean)
     if (hit) return hit
   }
   return undefined

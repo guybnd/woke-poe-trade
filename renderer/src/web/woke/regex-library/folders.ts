@@ -4,14 +4,21 @@
 import { AppConfig, pushHostConfig, saveConfig } from '@/web/Config'
 import { isModuleOn } from '../modules'
 import { GAME_PATCH, REGEX_LIBRARY_TYPE, emptyEntry } from './widget'
-import type { RegexEntry, RegexLibraryWidget } from './widget'
+import type { RegexEntry, RegexLibraryWidget, RegexList } from './widget'
 import { saveToRegexLibrary } from './save'
 import type { SaveResult } from './save'
 import { joinFolder } from './folder-names'
+import { gameList, gameListRead } from './game-list'
 export { ATLAS_FOLDER, POB_FOLDER, joinFolder, strategyRegexFolder, buildRegexFolder } from './folder-names'
 
 function libraries (): RegexLibraryWidget[] {
   return AppConfig().widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[]
+}
+
+// Each library window's list for this game (game-list.ts): PoE 2's own in PoE 2.
+function lists (): RegexList[] {
+  const all = libraries()
+  return all.map(l => gameList(l, undefined, all))
 }
 
 export function libraryOn (): boolean {
@@ -25,7 +32,7 @@ function norm (category: string): string {
 // The entries filed right in this folder, from every library window.
 export function regexesIn (folder: string): RegexEntry[] {
   const want = norm(folder)
-  return libraries().flatMap(l => (l.entries ?? []).filter(e => norm(e.category) === want))
+  return libraries().flatMap(l => (gameListRead(l).entries ?? []).filter(e => norm(e.category) === want))
 }
 
 // Files a regex in this folder. The same text elsewhere in the library doesn't
@@ -33,7 +40,7 @@ export function regexesIn (folder: string): RegexEntry[] {
 export function addRegex (folder: string, name: string, text: string): SaveResult {
   const category = norm(folder)
   const clean = text.trim()
-  const lib = libraries()[0]
+  const lib = lists()[0]
   // No library window yet: the plain save makes one.
   if (!lib || !libraryOn()) return saveToRegexLibrary({ name, text: clean, category })
   if (regexesIn(category).some(e => e.text.trim() === clean)) return 'exists'
@@ -51,7 +58,7 @@ export function moveRegexCategory (from: string, to: string): number {
   const b = norm(to)
   if (!a || a === b) return 0
   let moved = 0
-  for (const l of libraries()) {
+  for (const l of lists()) {
     if (!(l.entries ?? []).some(e => norm(e.category) === a)) continue
     l.entries = l.entries.map(e => {
       if (norm(e.category) !== a) return e
@@ -68,7 +75,7 @@ export function moveRegexCategory (from: string, to: string): number {
 
 // Takes one entry out; returns what puts it back.
 export function removeRegex (id: number, folder: string): () => void {
-  for (const l of libraries()) {
+  for (const l of lists()) {
     const at = (l.entries ?? []).findIndex(e => e.id === id && norm(e.category) === norm(folder))
     if (at < 0) continue
     const gone = l.entries[at]
@@ -91,7 +98,7 @@ export function moveRegexFolder (from: string, to: string): number {
   const b = norm(to)
   if (!a || a === b) return 0
   let moved = 0
-  for (const l of libraries()) {
+  for (const l of lists()) {
     if (!(l.entries ?? []).some(e => { const c = norm(e.category); return c === a || c.startsWith(a + '/') })) continue
     l.entries = l.entries.map(e => {
       const c = norm(e.category)

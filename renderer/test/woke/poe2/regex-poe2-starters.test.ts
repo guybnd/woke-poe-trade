@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { POE2_STARTERS, addPoe2Starters } from '@/web/woke/regex-library/poe2/starters'
 import { regexLint, MAX_SEARCH_LENGTH } from '@/web/woke/regex-library/widget'
-import type { RegexLibraryWidget } from '@/web/woke/regex-library/widget'
+import type { RegexList } from '@/web/woke/regex-library/widget'
 
-const fixture = (name: string) => readFileSync(join(__dirname, '../../../testing/fixtures/poe2', name), 'utf8')
+const fixture = (name: string) => readFileSync(join(__dirname, '../../../../testing/fixtures/poe2', name), 'utf8')
 
 // The game's search: terms (quoted or single words) must all match, case
 // blind; a "!" at a term's start means "doesn't match".
@@ -93,7 +93,7 @@ describe('PoE 2 regex starters', () => {
   })
 
   it('adds them once, skipping strings already there', () => {
-    const lib = { entries: [{ id: 7, name: 'mine', text: '"tier 1[56]"', category: '', tags: [], notes: '', hotkey: null }] } as unknown as RegexLibraryWidget
+    const lib: RegexList = { entries: [{ id: 7, name: 'mine', text: '"tier 1[56]"', category: '', tags: [], notes: '', hotkey: null }] }
     expect(addPoe2Starters(lib)).toBe(true)
     expect(lib.entries).toHaveLength(POE2_STARTERS.length)
     expect(new Set(lib.entries.map(e => e.id)).size).toBe(lib.entries.length)
@@ -101,7 +101,7 @@ describe('PoE 2 regex starters', () => {
     expect(addPoe2Starters(lib)).toBe(false)
     expect(lib.entries).toHaveLength(2)
     // A second library window doesn't get a copy.
-    const other = { entries: [] } as unknown as RegexLibraryWidget
+    const other: RegexList = { entries: [] }
     expect(addPoe2Starters(other, [lib, other])).toBe(false)
     expect(other.entries).toHaveLength(0)
   })

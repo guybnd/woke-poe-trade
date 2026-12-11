@@ -5,6 +5,12 @@ import { popupAnchor } from '../ui/window-anchor'
 
 export const POE_RE_TYPE = 'woke-poe-re'
 export const POE_RE_URL = 'https://poe.re/'
+// PoE 2's site, by the same author: same result box, PoE 2 pages.
+export const POE2_RE_URL = 'https://poe2.re/'
+
+export function poeReUrl (poe2: boolean): string {
+  return poe2 ? POE2_RE_URL : POE_RE_URL
+}
 
 export type PoeReWidget = Widget & {
   anchor: Anchor
@@ -31,6 +37,21 @@ export const READ_RESULT_JS = `(() => {
   const h = document.querySelector('h1.page-header')
   return { found: !!t, text: t ? t.textContent : '', page: h ? h.textContent : '', path: location.pathname }
 })()`
+
+// poe2.re's result box is poe.re's (.rrb-result-text, heading "Waystone
+// Regex"), but while a page works out its string the box holds a spinner
+// ("Loading…") beside the string in a hidden span: read just that span then.
+export const POE2_READ_RESULT_JS = `(() => {
+  const t = document.querySelector('.rrb-result-text')
+  const busy = t && t.classList.contains('rrb-result-loading') ? t.querySelector('.rrb-result-hidden') : null
+  const h = document.querySelector('h1.page-header')
+  const text = busy ? busy.textContent : (t ? t.textContent : '')
+  return { found: !!t, text: text || '', page: h ? h.textContent : '', path: location.pathname }
+})()`
+
+export function readResultJs (poe2: boolean): string {
+  return poe2 ? POE2_READ_RESULT_JS : READ_RESULT_JS
+}
 
 export interface PoeReResult {
   // poe.re's result box is on the page (empty when nothing is picked yet).
@@ -61,15 +82,25 @@ const CATEGORIES: Record<string, string> = {
   scarab: 'Scarab'
 }
 
-export function categoryFor (path: string): string {
+// poe2.re's pages, filed with PoE 2's starters (poe2/starters.ts folders).
+const POE2_CATEGORIES: Record<string, string> = {
+  waystone: 'PoE 2/Waystones',
+  tablet: 'PoE 2/Tablets',
+  relic: 'PoE 2/Relics',
+  vendor: 'PoE 2/Vendor',
+  item: 'PoE 2/Items'
+}
+
+export function categoryFor (path: string, poe2 = false): string {
   const seg = path.replace(/^\/+/, '').split(/[/?#]/)[0].toLowerCase()
+  if (poe2) return POE2_CATEGORIES[seg] ?? 'PoE 2'
   return CATEGORIES[seg] ?? 'poe.re'
 }
 
 // A name to start from: the page's heading without the "Regex" on the end.
-export function suggestName (page: string, path: string): string {
+export function suggestName (page: string, path: string, poe2 = false): string {
   const name = page.replace(/\s*regex\s*$/i, '').trim()
-  return name || categoryFor(path)
+  return name || categoryFor(path, poe2).split('/').pop()!
 }
 
 export function isDefaultAnchor (a: Anchor | undefined): boolean {

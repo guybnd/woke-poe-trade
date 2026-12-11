@@ -1,0 +1,1 @@
+- Path of Exile 2 Regex library: PoE 2 keeps a list of its own, with the PoE 2 waystone, rare and rune strings and none of PoE 1's ("No reflect", "Chaos recipe"); strings you saved in PoE 2 before come over, and PoE 1's list is unchanged. "Generate on poe.re" opens poe2.re in PoE 2, and Save to library reads its result.

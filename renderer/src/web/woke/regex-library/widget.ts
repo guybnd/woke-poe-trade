@@ -21,9 +21,10 @@ export interface RegexEntry {
   patch?: string
 }
 
-export interface RegexLibraryWidget extends Widget {
-  anchor: Anchor
-  enableHotkeys: boolean
+// One game's saved strings and how its list is shown. PoE 1's is the widget
+// itself; PoE 2 keeps its own under `poe2` (game-list.ts), so the two games'
+// strings never mix.
+export interface RegexList {
   entries: RegexEntry[]
   // The list's folders (shared/use-saved-tree): kept while empty, their
   // order, and the folded ones.
@@ -32,8 +33,20 @@ export interface RegexLibraryWidget extends Widget {
   closedFolders?: string[]
   // The list's order (WSortButton); unset is My order.
   sortBy?: 'manual' | 'name' | 'hotkey'
-  // PoE 2's starters were added (poe2/starters.ts): they don't come back once deleted.
+  // PoE 2's list only: its starters (poe2/starters.ts) were added, so ones
+  // you delete don't come back.
+  starters?: boolean
+}
+
+export interface RegexLibraryWidget extends Widget, RegexList {
+  anchor: Anchor
+  enableHotkeys: boolean
+  // Before PoE 2 had a list of its own, its starters were added to this one
+  // (PoE 1's). Set means the player has opened the library in PoE 2: their
+  // PoE 2 list starts from this one's own strings (game-list.ts).
   poe2Starters?: boolean
+  // PoE 2's own list (game-list.ts gameList); PoE 1 never reads it.
+  poe2?: RegexList
 }
 
 export function emptyEntry (entries: RegexEntry[]): RegexEntry {
