@@ -141,17 +141,26 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 // The list this game uses (game-list.ts): PoE 1's is the widget itself, PoE 2
 // has its own, so neither game sees the other's strings.
 const libraries = () => AppConfig().widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[]
-const lib = computed(() => gameList(props.config, undefined, libraries()))
+// PoE 2's list is made here, before anything reads it.
+if (isPoe2Data()) gameList(props.config, true, AppConfig().widgets)
+const lib = computed(() => gameList(props.config, undefined, AppConfig().widgets))
 // The site that builds strings for this game: poe2.re in PoE 2.
 const site = poeReSite()
 
 // PoE 2's starters (waystones, rares, runes) go into its list once, in a
-// "PoE 2" folder. Their own chunk: PoE 1 never loads it.
-if (isPoe2Data() && !gameList(props.config, true, libraries()).starters) {
+// "PoE 2" folder; a player whose PoE 2 starters went into PoE 1's list before
+// has the untouched ones taken out of it, once. Their own chunk: PoE 1 never
+// loads it.
+if (isPoe2Data() && (!lib.value.starters || (props.config.poe2Starters && !props.config.poe2StartersMoved))) {
   import('./poe2/starters')
     .then(m => {
       const others = libraries().filter(l => l.poe2).map(l => l.poe2!)
-      if (m.addPoe2Starters(gameList(props.config, true, libraries()), others)) saveConfig()
+      const added = m.addPoe2Starters(gameList(props.config, true, AppConfig().widgets), others)
+      const dropped = m.dropOldPoe2Starters(props.config)
+      if (added || dropped) {
+        saveConfig()
+        pushHostConfig()
+      }
     })
     .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
 }

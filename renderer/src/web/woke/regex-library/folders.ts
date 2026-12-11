@@ -17,8 +17,8 @@ function libraries (): RegexLibraryWidget[] {
 
 // Each library window's list for this game (game-list.ts): PoE 2's own in PoE 2.
 function lists (): RegexList[] {
-  const all = libraries()
-  return all.map(l => gameList(l, undefined, all))
+  const widgets = AppConfig().widgets
+  return libraries().map(l => gameList(l, undefined, widgets))
 }
 
 export function libraryOn (): boolean {

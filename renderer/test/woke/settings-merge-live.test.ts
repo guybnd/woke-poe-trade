@@ -9,6 +9,22 @@ const config = (widgets: Array<ReturnType<typeof widget>>) =>
   ({ overlayKey: 'Shift + Space', widgets }) as unknown as Config
 
 describe('mergeConfigs', () => {
+  it('a PoE 2 list made in this window and live meanwhile keeps both sides\' entries', () => {
+    const e = (id: number, name: string) => ({ id, name, text: name, category: '', tags: [], notes: '', hotkey: null })
+    const since = config([widget(1, 'woke-regex-library', { entries: [e(1, 'No reflect')] })])
+    // Live: the library window made PoE 2's list with its starters.
+    const live = config([widget(1, 'woke-regex-library', { entries: [e(1, 'No reflect')], poe2: { entries: [e(1, 'Tier 15-16'), e(2, 'All runes')], starters: true } })])
+    // This window: Settings' Add made PoE 2's list from nothing.
+    const next = config([widget(1, 'woke-regex-library', { entries: [e(1, 'No reflect')], poe2: { entries: [e(1, 'Mine')] } })])
+    const out = mergeConfigs(next, since, live).widgets[0] as unknown as { entries: Array<{ name: string }>, poe2: { entries: Array<{ id: number, name: string }>, starters: boolean } }
+    expect(out.poe2.entries.map(x => [x.id, x.name])).toEqual([[1, 'Tier 15-16'], [2, 'All runes'], [3, 'Mine']])
+    expect(out.poe2.starters).toBe(true)
+    expect(out.entries.map(x => x.name)).toEqual(['No reflect'])
+    // An empty list made here adds nothing over live's.
+    const empty = config([widget(1, 'woke-regex-library', { entries: [e(1, 'No reflect')], poe2: { entries: [] } })])
+    expect((mergeConfigs(empty, since, live).widgets[0] as unknown as { poe2: { entries: unknown[] } }).poe2.entries).toHaveLength(2)
+  })
+
   it('keeps a widget this window placed (setting Alt+M before Map mods exists)', () => {
     const since = config([widget(1, 'price-check')])
     const live = config([widget(1, 'price-check')])

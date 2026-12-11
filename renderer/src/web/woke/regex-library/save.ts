@@ -31,7 +31,7 @@ export function saveToRegexLibrary (entry: { name: string, text: string, categor
     lib = config.widgets[config.widgets.length - 1] as RegexLibraryWidget
   }
   // Into this game's list (game-list.ts): PoE 2's own in PoE 2.
-  const list = gameList(lib, undefined, config.widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[])
+  const list = gameList(lib, undefined, config.widgets)
   if (!Array.isArray(list.entries)) list.entries = []
   if (list.entries.some(e => e.text.trim() === text)) return 'exists'
   const next: RegexEntry = {

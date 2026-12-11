@@ -1,7 +1,7 @@
 // PoE 2's starter search strings: waystones, rares and runes, in a "PoE 2"
 // folder of PoE 2's own list (game-list.ts). Loaded only in PoE 2 (WidgetRegexLibrary imports it).
 // No "+" in the strings, as a sign or a repeat: "." stands for the sign.
-import type { RegexEntry, RegexList } from '../widget'
+import type { RegexEntry, RegexLibraryWidget, RegexList } from '../widget'
 import { emptyEntry } from '../widget'
 
 export const POE2_FOLDER = 'PoE 2'
@@ -47,5 +47,25 @@ export function addPoe2Starters (list: RegexList, others: readonly RegexList[] =
   }
   list.entries = [...list.entries, ...added]
   list.starters = true
+  return true
+}
+
+// Before PoE 2 had a list of its own, its starters went into PoE 1's (the
+// shared list). They come over to PoE 2's (game-list.ts newPoe2List); this
+// takes the untouched ones (same string, folder and name, no hotkey) out of
+// PoE 1's list, once. A starter you changed stays. Returns whether it changed.
+export function dropOldPoe2Starters (lib: RegexLibraryWidget): boolean {
+  if (!lib.poe2Starters || lib.poe2StartersMoved) return false
+  // Only once the PoE 2 list holds what PoE 1's had.
+  if (!lib.poe2 || !Array.isArray(lib.poe2.entries)) return false
+  const shipped = new Set(POE2_STARTERS.map(s => `${s.category}
+${s.name}
+${s.text}`))
+  const before = Array.isArray(lib.entries) ? lib.entries : []
+  const kept = before.filter(e => !(e.hotkey == null && shipped.has(`${e.category}
+${e.name}
+${e.text}`)))
+  if (kept.length !== before.length) lib.entries = kept
+  lib.poe2StartersMoved = true
   return true
 }

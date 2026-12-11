@@ -45,6 +45,9 @@ export interface RegexLibraryWidget extends Widget, RegexList {
   // (PoE 1's). Set means the player has opened the library in PoE 2: their
   // PoE 2 list starts from this one's own strings (game-list.ts).
   poe2Starters?: boolean
+  // The untouched PoE 2 starters were taken out of this (PoE 1's) list, once,
+  // after they came over to PoE 2's (poe2/starters.ts dropOldPoe2Starters).
+  poe2StartersMoved?: boolean
   // PoE 2's own list (game-list.ts gameList); PoE 1 never reads it.
   poe2?: RegexList
 }

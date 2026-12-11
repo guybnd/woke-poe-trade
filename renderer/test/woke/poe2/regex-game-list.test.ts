@@ -4,8 +4,10 @@
 // Also poe2.re for "Generate on poe.re" in PoE 2.
 import { describe, it, expect } from 'vitest'
 import { computed, reactive } from 'vue'
-import { SHARED_STARTER_TEXTS, gameList, gameListRead, isPoe1Starter, newPoe2List, poeReSite } from '@/web/woke/regex-library/game-list'
-import { POE2_STARTERS, addPoe2Starters } from '@/web/woke/regex-library/poe2/starters'
+import { SHARED_STARTER_TEXTS, gameList, gameListRead, isPoe1OnlyFolder, isPoe1Starter, newPoe2List, pobFoldersByGame, poeReSite } from '@/web/woke/regex-library/game-list'
+import { gameList as tradeList, gameListRead as tradeListRead } from '@/web/woke/trade-searches/game-list'
+import type { TradeSearchesWidget } from '@/web/woke/trade-searches/widget'
+import { POE2_STARTERS, addPoe2Starters, dropOldPoe2Starters } from '@/web/woke/regex-library/poe2/starters'
 import { starterEntries } from '@/web/woke/regex-library/widget'
 import type { RegexEntry, RegexLibraryWidget } from '@/web/woke/regex-library/widget'
 import { POE2_READ_RESULT_JS, POE2_RE_URL, POE_RE_URL, READ_RESULT_JS, asResult, categoryFor, poeReUrl, readResultJs, suggestName } from '@/web/woke/regex-library/poe-re-widget'
@@ -123,6 +125,85 @@ describe('Regex library per game', () => {
     expect(isPoe1Starter({ text: '"tier 1[56]"' })).toBe(false)
     const w = library({ poe2Starters: true, entries: [own(1, 'Quantity 80%+', '"tity: \\+([89]\\d|\\d{3})%"', 'Maps')] })
     expect(newPoe2List(w).entries).toEqual([])
+  })
+
+  it('PoE 1-only folders stay out: Atlas strategies, PoE 1\'s PoB builds, Heist, Charts, poe.re pages', () => {
+    const pob = { wmId: 9, wmType: 'woke-pob-builds', fieldsGame: 'poe2', buildOrder: ['Monk.xml'], byGame: { poe1: { buildOrder: ['RF Jugg.xml', 'Shared.xml'], pinned: ['Old/Cyclone.xml'] } }, myNotes: { 'Shared.xml': 'x' } }
+    const w = library({
+      poe2Starters: true,
+      folders: ['Atlas strategies/Juicing', 'Logbooks'],
+      entries: [
+        ...starterEntries(),
+        own(1, 'Breach threads', '"breach"', 'Atlas strategies/Juicing/Breach'),
+        own(2, 'Jugg gear', '"life"', 'PoB builds/RF Jugg'),
+        own(3, 'Cyclone', '"attack speed"', 'PoB builds/Old/Cyclone'),
+        own(4, 'Monk gear', '"spirit"', 'PoB builds/Monk'),
+        own(5, 'Both games', '"res"', 'PoB builds/Shared'),
+        own(6, 'Unknown build', '"evasion"', 'PoB builds/Somewhere'),
+        own(7, 'Heist', '"lockpick"', 'Heist'),
+        own(8, 'Chart', '"chart"', 'Charts'),
+        own(9, 'Beast', '"wild"', 'Bestiary'),
+        own(10, 'Kalguuran logbooks', '"kalguur"', 'Logbooks'),
+        own(11, 'Old reflect', 'Reflect', 'Maps'),
+        own(12, 'Old leech', '"Cannot Leech"', 'Maps'),
+        own(13, 'My maps', '"tier 1[56]"', 'Maps')
+      ]
+    })
+    const list = newPoe2List(w, [w, pob as never])
+    expect(list.entries.map(e => e.name)).toEqual(['Unidentified', 'Monk gear', 'Both games', 'Unknown build', 'Kalguuran logbooks', 'My maps'])
+    expect(list.folders).toEqual(['Logbooks'])
+    const by = pobFoldersByGame([pob as never])
+    expect([...by.poe2]).toEqual(['PoB builds/Monk', 'PoB builds/Shared'])
+    expect(isPoe1OnlyFolder('PoB builds/RF Jugg', by)).toBe(true)
+    expect(isPoe1OnlyFolder('PoB builds/Shared', by)).toBe(false)
+    expect(isPoe1OnlyFolder('Atlas strategies', by)).toBe(true)
+    expect(isPoe1OnlyFolder('PoE 2/Waystones', by)).toBe(false)
+  })
+
+  it('the first PoE 1 starters (4 Nov) are starters too', () => {
+    for (const t of ['Reflect', '"Cannot Leech"', 'Currency', '"Divination Card"', '"Map Tier"', '"Pack Size: +3"']) expect(isPoe1Starter({ text: t }), t).toBe(true)
+  })
+
+  it('a computed that read the list before it was made sees it (Settings: Add with the list not made yet)', () => {
+    const w = reactive(library())
+    const seen = computed(() => gameListRead(w, true).entries.map(e => e.name))
+    expect(seen.value).toEqual([])
+    gameList(w, true).entries.push(own(1, 'Added in Settings', '"x"', ''))
+    expect(seen.value).toEqual(['Added in Settings'])
+    // Trade searches had the same gap.
+    const t = reactive({ wmId: 5, wmType: 'woke-trade-searches', entries: [] }) as unknown as TradeSearchesWidget
+    const tSeen = computed(() => tradeListRead(t, true).entries.length)
+    expect(tSeen.value).toBe(0)
+    tradeList(t, true).entries.push({ id: 1, name: 'x', url: '', category: '' } as never)
+    expect(tSeen.value).toBe(1)
+  })
+
+  it('takes the untouched old PoE 2 starters out of PoE 1\'s list once they are in PoE 2\'s, once', () => {
+    const w = oldPoe2Player()
+    // A starter the player renamed, and one they gave a hotkey: theirs now, kept.
+    const renamed = w.entries.find(e => e.name === 'All runes')!
+    renamed.name = 'Every rune'
+    const keyed = w.entries.find(e => e.name === 'Spirit')!
+    keyed.hotkey = 'Ctrl + 5'
+    // Not before PoE 2's list exists.
+    expect(dropOldPoe2Starters(w)).toBe(false)
+    const list = gameList(w, true)
+    expect(dropOldPoe2Starters(w)).toBe(true)
+    const left = w.entries.map(e => e.name)
+    expect(left).toContain('Every rune')
+    expect(left).toContain('Spirit')
+    expect(left).not.toContain('Tier 15-16')
+    expect(left).toContain('No reflect')
+    expect(left).toContain('Kalguuran logbooks')
+    expect(w.entries.filter(e => e.category.startsWith('PoE 2/'))).toHaveLength(2)
+    // PoE 2's list still has every one.
+    for (const s of POE2_STARTERS.filter(s => s.name !== 'All runes')) expect(list.entries.map(e => e.name)).toContain(s.name)
+    // Once only: a starter put back in PoE 1 stays.
+    w.entries.push({ ...list.entries.find(e => e.name === 'Tier 15-16')! })
+    expect(dropOldPoe2Starters(w)).toBe(false)
+    expect(w.entries.map(e => e.name)).toContain('Tier 15-16')
+    // A new player (never had them in PoE 1's list): nothing to do.
+    expect(dropOldPoe2Starters(library())).toBe(false)
   })
 
   it('is made once, from the raw widget, so a computed reading it stays clean', () => {
