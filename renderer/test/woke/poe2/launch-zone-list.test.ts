@@ -5,7 +5,8 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { withZoneActs } from '@/web/woke/poe2/campaign/zone-list'
 import { POE2_CAMPAIGN, usePoe2Route } from '@/web/woke/poe2/campaign'
-import { DEFAULT_ROUTE_OPTIONS, advanceOnEnter, stepInLateActs } from '@/web/woke/campaign/route-parse'
+import { DEFAULT_ROUTE_OPTIONS, advanceOnEnter, enterListedZone, stepInLateActs, upcoming } from '@/web/woke/campaign/route-parse'
+import { parseLogLine } from '@/web/woke/campaign/log-parse'
 import type { Poe2Area } from '@/assets/data/poe2/areas'
 
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2', f), 'utf8'))
@@ -67,5 +68,58 @@ describe('PoE 2 acts with no guide yet', () => {
     const f = withZoneActs(newer, launch)
     expect(f.route.startsWith(newer.route)).toBe(true)
     expect(f.route.slice(newer.route.length)).toBe('#section Act 6\nEnter {enter|G6_1}\n#sub Area level 60\n')
+  })
+
+  // The pick page's example: Tavakai's Dream entered before Asala's Dream
+  // (both level 61) used to tick Asala's off unplayed. Lines in the format
+  // PoE 2's Client.txt writes (2026-12-08 copy); 1.0's Act 6 ids from the
+  // shipped area table.
+  it('ticks only the zone entered on the plain list, nothing in between', () => {
+    const all = read('areas.json').areas as Record<string, Poe2Area>
+    usePoe2Route(withZoneActs(old, all))
+    expect(POE2_CAMPAIGN.listedActs?.()).toEqual([5, 6])
+    const route = POE2_CAMPAIGN.route(DEFAULT_ROUTE_OPTIONS)
+    const data = POE2_CAMPAIGN.data
+    const enter = (line: string) => {
+      const ev = parseLogLine(line)
+      if (ev?.kind !== 'area') throw new Error(line)
+      return ev.areaId
+    }
+    const stepOf = (id: string) => route.steps.findIndex(s => s.areaAfter === id)
+    const act6 = route.actStarts.get(6)!
+    expect(route.steps.slice(act6, act6 + 4).map(s => s.areaAfter)).toEqual(['G6_1', 'G6_2', 'G6_3', 'G6_4'])
+    let step = act6 + 1 // Corrupted Expanse done: Asala's Dream is next
+    let done: number[] = []
+    const go = (line: string) => {
+      const r = enterListedZone(route, step, enter(line), data, POE2_CAMPAIGN.listedActs!(), done)
+      if (!r) throw new Error(`not listed: ${line}`)
+      step = r.step
+      done = r.done
+    }
+    go('2026/12/12 09:14:02 31276390 3ef23348 [DEBUG Client 32156] Generating level 61 area "G6_4" with seed 2042305363')
+    expect(step).toBe(stepOf('G6_2'))
+    expect(done).toEqual([stepOf('G6_4')])
+    // On master the guide jumped here: past Asala's and Doryani's Dreams.
+    expect(advanceOnEnter(route, act6 + 1, 'G6_4', data)).toBe(stepOf('G6_4') + 1)
+    // The card leaves the ticked zone out of what's next.
+    expect(upcoming(route, step, 3, done).map(s => s.areaAfter)).toEqual(['G6_2', 'G6_3', 'G6_5'])
+    go('2026/12/12 09:31:40 32837703 3ef23348 [DEBUG Client 32156] Generating level 61 area "G6_2" with seed 313563772')
+    expect(step).toBe(stepOf('G6_3'))
+    go('2026/12/12 09:48:11 33911020 3ef23348 [DEBUG Client 32156] Generating level 61 area "G6_3" with seed 1306292732')
+    // Doryani's Dream was the gap: the route moves past Tavakai's too.
+    expect(step).toBe(stepOf('G6_5'))
+    expect(done).toEqual([])
+    // The town and a zone already behind change nothing here.
+    expect(enterListedZone(route, step, 'G6_town', data, [5, 6], done)).toBeNull()
+    expect(enterListedZone(route, step, 'G6_2', data, [5, 6], done)).toEqual({ step, done: [] })
+    // Acts the guide has keep its own rules.
+    expect(enterListedZone(route, 10, 'G1_3', data, [5, 6], [])).toBeNull()
+    // From Act 4's end, entering Act 5's second zone first: Act 5 starts, its
+    // first zone stays to do.
+    const act5 = route.actStarts.get(5)!
+    const second = route.steps[act5 + 1].areaAfter
+    expect(enterListedZone(route, act5 - 1, second, data, [5, 6], [])).toEqual({ step: act5, done: [act5 + 1] })
+    // PoE 1 and a guided PoE 2 have no listed acts.
+    expect(enterListedZone(route, act5, second, data, [], [])).toBeNull()
   })
 })

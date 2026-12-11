@@ -24,6 +24,8 @@ export interface Poe2RouteFile {
   route: string
   // Acts past 4 are a plain zone list (zone-list.ts), not the guide's steps.
   listed?: boolean
+  // Which acts the list is (zone-list.ts).
+  listedActs?: number[]
 }
 
 const EMPTY: Poe2RouteFile = { source: '', commit: '', start: ['G1_1', 'G1_town'], areas: {}, recommend: {}, route: '' }
@@ -150,6 +152,7 @@ export const POE2_CAMPAIGN: CampaignGame = {
     const { actStarts } = poe2Route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart: true })
     return actStarts.has(5) ? (file.listed ? 'list' : 'guide') : ''
   },
+  listedActs: () => file.listedActs ?? [],
   source: { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI' },
   options: ['leagueStart']
 }

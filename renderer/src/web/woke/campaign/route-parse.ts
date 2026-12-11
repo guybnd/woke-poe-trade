@@ -340,6 +340,37 @@ export function advanceOnEnter (route: Route, current: number, areaId: string, d
   return current
 }
 
+// PoE 2's acts that are a plain zone list (no guide steps yet: Acts 5 and 6
+// at 1.0's launch). Their zones can be played in any order, so entering one
+// ticks that zone's step only (Guy's pick): `done` keeps it, and the route
+// moves on only when it was the current step, then past steps ticked before.
+// LOOKAHEAD isn't used here. null: not a zone of a listed act (a town, or a
+// guided act), for advanceOnEnter.
+export function enterListedZone (route: Route, current: number, areaId: string, data: RouteData, listedActs: readonly number[], done: readonly number[]): { step: number, done: number[] } | null {
+  if (!listedActs.length) return null
+  const row = data.areas[areaId]
+  if (!row || row[3] || !listedActs.includes(row[1])) return null
+  const steps = route.steps
+  // One zone with two ids (a story change) is one step: by name too.
+  const i = steps.findIndex(s => listedActs.includes(s.act) && s.areaBefore !== s.areaAfter &&
+    (s.areaAfter === areaId || (s.act === row[1] && data.areas[s.areaAfter]?.[0] === row[0])))
+  if (i < 0) return null
+  if (i < current) return { step: current, done: [...done] }
+  // From a guided act before it (the end of Act 4), the route comes to the
+  // list's act first, as entering it in order would.
+  let step = current
+  const actStart = route.actStarts.get(steps[i].act) ?? i
+  const curAct = steps[current]?.act
+  if (current < actStart && (curAct == null || !listedActs.includes(curAct))) {
+    if (curAct != null && curAct < steps[i].act - 1) return null
+    step = actStart
+  }
+  const marks = new Set(done.filter(d => d >= step))
+  marks.add(i)
+  while (marks.has(step)) marks.delete(step++)
+  return { step, done: [...marks].sort((a, b) => a - b) }
+}
+
 // Izaro's trial-finished line while in `areaId`: the step past the
 // "Complete Trial of Ascendancy" coming up in that area, or `current` when
 // there is none (already ticked, trials left out of the route, or the trial
@@ -417,9 +448,15 @@ export function actOfArea (areaId: string, data: RouteData): number | null {
   return data.areas[areaId]?.[1] ?? null
 }
 
-// The steps to show: the current one and the next `count - 1`.
-export function upcoming (route: Route, current: number, count: number): RouteStep[] {
-  return route.steps.slice(current, current + count)
+// The steps to show: the current one and the next `count - 1`, leaving out
+// steps already ticked ahead of it (a listed zone entered early).
+export function upcoming (route: Route, current: number, count: number, ticked: readonly number[] = []): RouteStep[] {
+  if (!ticked.length) return route.steps.slice(current, current + count)
+  const out: RouteStep[] = []
+  for (let i = current; i < route.steps.length && out.length < count; i++) {
+    if (!ticked.includes(i)) out.push(route.steps[i])
+  }
+  return out
 }
 
 // The last `count` finished steps, oldest first.

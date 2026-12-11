@@ -197,6 +197,12 @@ useGoto(props.config, 'woke-mechanics', {
     if (hiddenOf(props.config).includes('breach')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'breach'))
     props.config.tab = 'breach'
     props.config.expanded = true
+  },
+  // PoE 2's league, Conquerors of Wraeclast.
+  conquerors: () => {
+    if (hiddenOf(props.config).includes('conquerors')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'conquerors'))
+    props.config.tab = 'conquerors'
+    props.config.expanded = true
   }
 })
 

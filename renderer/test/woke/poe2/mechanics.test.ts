@@ -1,5 +1,7 @@
 // League mechanics in PoE 2 (mechanics/poe2/mechanics.ts): its zones and NPCs
 // from a real PoE 2 Client.txt, its price groups on poe.ninja's PoE 2 names.
+import fs from 'fs'
+import path from 'path'
 import { describe, expect, it, vi } from 'vitest'
 import { POE2_GUIDE, POE2_MECHANICS, POE2_NPC_MECHANIC } from '@/web/woke/mechanics/poe2/mechanics'
 import { mechanicCard } from '@/web/woke/mechanics/poe2/search'
@@ -28,6 +30,34 @@ const ITEMS: PriceItem[] = [
 ]
 
 describe('PoE 2 league mechanics', () => {
+  it('knows every Conquerors area of the game table, and its items by their game names', () => {
+    const areas = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/areas.json'), 'utf8')).areas as Record<string, unknown>
+    const ids = Object.keys(areas).filter(id => id.startsWith('Conquerors_'))
+    expect(ids.length).toBeGreaterThan(50)
+    const conq = POE2_MECHANICS.find(m => m.id === 'conquerors')!
+    try {
+      gameMechanics.value = POE2_MECHANICS
+      for (const id of ids) expect(mechanicForZone(id)?.id, id).toBe('conquerors')
+      // A real 1.0 line's area, not the league's.
+      expect(mechanicForZone('G5_1')).toBeUndefined()
+    } finally {
+      gameMechanics.value = MECHANICS
+    }
+    // Every row a group can show is a real item of the game's own text.
+    const text = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/item-text.json'), 'utf8')).stackables as Record<string, unknown>
+    const names = Object.keys(text)
+    for (const g of conq.groups) {
+      const hits = names.filter(n => g.match!.test(n))
+      expect(hits.length, g.label).toBeGreaterThan(0)
+    }
+    expect(names.filter(n => conq.groups[0].match!.test(n))).toHaveLength(13)
+    expect(names.filter(n => conq.groups[1].match!.test(n))).toHaveLength(4)
+    // No poe.ninja rows yet: nothing to show. Once listed, in any category, they price.
+    expect(priceGroup(conq.groups[0], ITEMS)).toEqual([])
+    const later = [...ITEMS, item('Currency', 'Sovereign Iron', 90), item('Currency', 'Crimson Iron', 2)]
+    expect(priceGroup(conq.groups[0], later).map(r => r.item.name)).toEqual(['Sovereign Iron', 'Crimson Iron'])
+  })
+
   it('knows each mechanic by the area ids PoE 2 logs', () => {
     try {
       gameMechanics.value = POE2_MECHANICS
@@ -39,7 +69,13 @@ describe('PoE 2 league mechanics', () => {
         ExpeditionLogBook_Tundra: 'expedition',
         Abyss_Hub: 'abyss',
         MapAbyss_NoBoss: 'abyss',
-        Sanctum_1_Foyer_1: 'ultimatum'
+        Sanctum_1_Foyer_1: 'ultimatum',
+        // Conquerors of Wraeclast (1.0): acts, Atlas castles, and the two
+        // with "Ritual" in their id.
+        Conquerors_ForestCamp: 'conquerors',
+        Conquerors_Castle_Ezomyte: 'conquerors',
+        Conquerors_LostMen_Ritual: 'conquerors',
+        Conquerors_Picts_Ritual_Endgame: 'conquerors'
       }
       for (const [area, id] of Object.entries(byArea)) expect(mechanicForZone(area)?.id, area).toBe(id)
       expect(mechanicForZone('MapHideoutFelled_Claimable')).toBeUndefined()
@@ -67,7 +103,8 @@ describe('PoE 2 league mechanics', () => {
 
   it('prices every group from poe.ninja\'s PoE 2 names', () => {
     for (const m of POE2_MECHANICS) {
-      for (const g of m.groups) expect(priceGroup(g, ITEMS).length, `${m.id}: ${g.label}`).toBeGreaterThan(0)
+      // Conquerors' items weren't on poe.ninja at launch: their own test below.
+      if (m.id !== 'conquerors') for (const g of m.groups) expect(priceGroup(g, ITEMS).length, `${m.id}: ${g.label}`).toBeGreaterThan(0)
       expect(POE2_GUIDE[m.id], m.id).toBeDefined()
     }
     expect(item('Fragments', 'Simulacrum', 1).type).toBe('Fragment')

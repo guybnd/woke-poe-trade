@@ -99,6 +99,45 @@ test('Boss runs panel: PoE 2\'s pinnacle bosses, unknown entries under Needs dat
   await overlay.snap('poe2 boss runs panel')
 })
 
+test("Boss runs: Atziri at map level, not in the campaign's Atziri's Temple; a citadel boss", async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-boss-runs' }] })
+  const icon = overlay.dockIcon('boss-runs')
+  // Act 3's visit (level 44 in a real Client.txt): no boss card.
+  await overlay.log([...HIDEOUT(), ...enter('IncursionTemple', "Atziri's Temple", 44, 2)])
+  await overlay.log(HIDEOUT())
+  await expect(icon).toBeHidden(SLOW)
+  await overlay.log(enter('IncursionTemple', "Atziri's Temple", 80, 3))
+  await expect(icon).toBeVisible(SLOW)
+  await expect(async () => {
+    await overlay.hoverDockIcon('boss-runs')
+    await expect(icon.getByText('Atziri, the Red Queen')).toBeVisible({ timeout: 1500 })
+  }).toPass(SLOW)
+  await overlay.snap('poe2 boss runs atziri card')
+  await overlay.moveMouse(960, 540)
+  // A citadel: the boss with no drop list yet.
+  await overlay.log([...HIDEOUT(), ...enter('MapUberBoss_StoneCitadel', 'The Stone Citadel', 79, 4)])
+  await expect(async () => {
+    await overlay.hoverDockIcon('boss-runs')
+    await expect(icon.getByText('Doryani, Royal Thaumaturge')).toBeVisible({ timeout: 1500 })
+    await expect(icon.getByText('No drop list for this boss yet.')).toBeVisible({ timeout: 1500 })
+  }).toPass(SLOW)
+})
+
+test("Boss runs panel: PoE 2's new bosses and the four entries now known", async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [{ wmType: 'woke-boss-runs', wmWants: 'show' }] })
+  const panel = overlay.widget('woke-boss-runs')
+  await expect(panel.getByText('Needs data')).toBeVisible(SLOW)
+  for (const boss of ['Atziri, the Red Queen', 'Zarokh, the Eternal', 'Olroth, Origin of the Fall', 'The Trialmaster', 'Count Geonor', 'Jamanra, the Abomination', 'Tasgul, Swallower of Light', 'Vandroth, Blackblooded Enslaver']) {
+    await expect(panel.getByText(boss, { exact: true }).first()).toBeVisible()
+  }
+  await overlay.snap('poe2 boss runs panel new bosses')
+  await panel.getByText('The Bodach', { exact: true }).first().click()
+  await expect(panel.getByText('Call of the Shadows').first()).toBeVisible(SLOW)
+  await overlay.snap('poe2 boss runs bodach entry')
+})
+
 test('Session story: a PoE 2 waystone map gets the after-map toast with its name and tier', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({

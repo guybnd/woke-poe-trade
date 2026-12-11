@@ -26,6 +26,12 @@ export interface Poe2PinnacleSpec {
   extra?: string[]
   // false: the wiki doesn't place the boss in this arena (matched by hand).
   wikiArena?: false
+  // false: poe2wiki's boss table has no row for it yet (named as poe2db or
+  // the wiki's unique drop lists name it).
+  wikiBoss?: false
+  // The arena is also a campaign or league area below this level: the boss
+  // is only there from this area level up.
+  minLevel?: number
 }
 
 export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
@@ -59,13 +65,49 @@ export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
     entry: [{ name: "Kulemak's Invitation", qty: 1 }],
     runSeconds: 240
   },
-  { id: 'poe2-arbiter-of-divinity', name: 'The Arbiter of Divinity', areas: ['MapUberBoss_Divinity'], entry: null, runSeconds: 240 },
-  { id: 'poe2-aberration', name: 'The Aberration', areas: ['MapUberBoss_FallenStar'], entry: null, runSeconds: 240 },
-  { id: 'poe2-bodach', name: 'The Bodach', areas: ['MapUberBoss_Ritual'], entry: null, runSeconds: 240 },
+  // Entries below are from the game's own item text (data/poe2/item-text.json):
+  // "Bring to the apex of the Tower of Origins", "Travel to the Ruins of
+  // Kingsmarch ... the Fallen Star where this item can be used", "Attach five
+  // of this item to the effigy in Caer Tarth", "Bring this to the Mirror in the
+  // Withered Willow".
+  { id: 'poe2-arbiter-of-divinity', name: 'The Arbiter of Divinity', areas: ['MapUberBoss_Divinity'], entry: [{ name: 'Origin Core', qty: 1 }], runSeconds: 240 },
+  { id: 'poe2-aberration', name: 'The Aberration', areas: ['MapUberBoss_FallenStar'], entry: [{ name: 'The Triskelion Reforged', qty: 1 }], runSeconds: 240 },
+  { id: 'poe2-bodach', name: 'The Bodach', areas: ['MapUberBoss_Ritual'], entry: [{ name: 'Call of the Shadows', qty: 5 }], runSeconds: 240 },
   // The Delirium pinnacle, The Withered Willow. The wiki gives the boss no
   // area id ("The Withered Hollow"), so the arena is matched by hand: the
   // Delirium uniques it drops (Split Personality and the rest).
-  { id: 'poe2-raven-trickster', name: 'The Raven Trickster', areas: ['MapUberBoss_Delirium'], entry: null, runSeconds: 240, wikiArena: false }
+  { id: 'poe2-raven-trickster', name: 'The Raven Trickster', areas: ['MapUberBoss_Delirium'], entry: [{ name: "Raven's Reflection", qty: 1 }], runSeconds: 240, wikiArena: false },
+  // Atziri's Temple is also a campaign zone (Act 3, level 44-46 in Client.txt)
+  // and a temple run's area: the card comes up from map level only. How the
+  // fight is entered isn't published.
+  { id: 'poe2-atziri', name: 'Atziri, the Red Queen', areas: ['IncursionTemple'], minLevel: 65, entry: null, runSeconds: 240 },
+  // Fought at the end of the Trial of Chaos: a Fate in the door ("Can be placed
+  // in the door at the end of the Trial of Chaos to challenge the
+  // Trialmaster"). Any of three Fates does it, so no one entry. The Trial of
+  // Chaos is Act 3's too (level 38): the card comes up from map level only.
+  { id: 'poe2-trialmaster', name: 'The Trialmaster', areas: ['G3_10'], minLevel: 65, entry: null, runSeconds: 600, extra: ["The Trialmaster's Reliquary Key"] },
+  // Olroth's Saga: "your next Logbook guarantees an Olroth encounter", on
+  // the Obscure Island (Client.txt: ExpeditionSubArea_OlrothBoss, level 79).
+  {
+    id: 'poe2-olroth',
+    name: 'Olroth, Origin of the Fall',
+    areas: ['ExpeditionSubArea_OlrothBoss'],
+    entry: [{ name: 'Expedition Logbook', qty: 1 }, { name: "Olroth's Saga", qty: 1 }],
+    runSeconds: 600,
+    extra: ["Olroth's Reliquary Key"]
+  },
+  // Zarokh, the Eternal: poe2wiki lists his uniques but no arena or entry yet.
+  { id: 'poe2-zarokh', name: 'Zarokh, the Eternal', areas: [], entry: null, runSeconds: 600, wikiBoss: false },
+  // Citadels: found on the Atlas and run with a waystone (tier 15, the Jade
+  // Isles tier 6), which poe.ninja doesn't price. The wiki lists no uniques
+  // from them: kills you log fill the list.
+  { id: 'poe2-geonor', name: 'Count Geonor', areas: ['MapUberBoss_IronCitadel'], entry: null, runSeconds: 300 },
+  { id: 'poe2-jamanra', name: 'Jamanra, the Abomination', areas: ['MapUberBoss_CopperCitadel'], entry: null, runSeconds: 300, wikiBoss: false, wikiArena: false },
+  { id: 'poe2-doryani', name: 'Doryani, Royal Thaumaturge', areas: ['MapUberBoss_StoneCitadel'], entry: null, runSeconds: 300 },
+  { id: 'poe2-manoki', name: 'Manoki, the Chosen', areas: ['MapUberBoss_JadeCitadel'], entry: null, runSeconds: 300 },
+  // The Abyss bosses, in their own arenas. No entry or uniques published.
+  { id: 'poe2-tasgul', name: 'Tasgul, Swallower of Light', areas: ['Abyss_Boss1'], entry: null, runSeconds: 240 },
+  { id: 'poe2-vandroth', name: 'Vandroth, Blackblooded Enslaver', areas: ['Abyss_Boss2'], entry: null, runSeconds: 240 }
 ]
 
 export const POE2_ESTIMATE_LABEL = 'one unique a kill, split evenly over its list (a guess: no public rates)'
@@ -106,6 +148,11 @@ export function buildPoe2Bosses (uniques: Poe2Uniques): Boss[] {
       ...(names.length ? { estimates, estimateSource: { label: POE2_ESTIMATE_LABEL, url: wikiUrl(spec.name) } } : {})
     }
   })
+}
+
+// The bosses that can be in this area at this level (the arena card).
+export function poe2BossesHere (areaId: string, areaLevel: number | null, specs = POE2_PINNACLES): string[] {
+  return specs.filter(s => s.areas.includes(areaId) && (s.minLevel == null || (areaLevel ?? 0) >= s.minLevel)).map(s => s.id)
 }
 
 // Boss ids by arena area id.
