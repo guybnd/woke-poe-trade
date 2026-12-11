@@ -16,7 +16,7 @@
       <!-- woke: a map whose numbers and mods all sit on the strip has no rows here: just the presets. -->
       <button v-if="!(onStrip && !stats.length)" type="button" :class="$style.statBtn" :aria-expanded="!statsVisibility.disabled"
         @click="statsVisibility.disabled = !statsVisibility.disabled">
-        <span>{{ (totalSelectedMods > 0)
+        <span>{{ stats.length
           ? t((presets.length > 1) ? 'filters.selected_some_short' : 'filters.selected_some', [totalSelectedMods, stats.length])
           : t('filters.selected_none') }}</span>
         <i class="pl-1 text-xs" :class="statsVisibility.disabled ? 'fas fa-chevron-down' : 'fas fa-chevron-up'" />

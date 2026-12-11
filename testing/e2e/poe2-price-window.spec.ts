@@ -30,6 +30,9 @@ test('Stone of Lazhwar in Conquerors: short title, every mod read', async ({ ove
   await expect(title).toHaveAttribute('title', LEAGUE)
   await expect(panel.getByText('Stone of Lazhwar').first()).toBeVisible()
   await expect(panel.getByText('Not recognized modifier')).toHaveCount(0)
+  // Mods header counts the mods, also when none are searched (pick C).
+  await expect(panel.getByText(/^Mods \d+ of 5$/)).toBeVisible()
+  await expect(panel.getByText('Stats ignored')).toHaveCount(0)
   await expect.poll(() => trade.searches.length).toBeGreaterThan(0)
   await overlay.snap('poe2 lazhwar conquerors')
   if (process.env.WOKE_PANEL_SHOT) await panel.screenshot({ path: process.env.WOKE_PANEL_SHOT })

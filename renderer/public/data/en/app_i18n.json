@@ -176,9 +176,9 @@
     "armour_buckler": "Buckler"
   },
   "filters": {
-    "selected_some": "Stats {0} of {1}",
+    "selected_some": "Mods {0} of {1}",
     "selected_some_short": "{0} of {1}",
-    "selected_none": "Stats ignored",
+    "selected_none": "No mods",
     "hidden_toggle": "Hidden filters",
     "collapse": "Collapse",
     "mods_toggle": "Mod details",
