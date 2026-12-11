@@ -11,7 +11,7 @@ import { loadPoe2Overviews, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES, type DaysStore
 import { day1Applies2, day1Rows, DAY1_DAYS2, type Day1Table2 } from '@/web/background/poe2/day1'
 import { POE2_LEAGUE_STARTS, poe2LeagueStart } from '@/web/background/poe2/league-dates'
 import { poe2LeagueStart as fromFilter } from '@/web/woke/loot-filter/poe2/league-start2'
-import { splitJsonBlob } from '@/web/background/Prices'
+import { splitJsonBlob } from '@/web/background/price-blob'
 import { ninjaDoubt } from '@/web/woke/shared/price-trust'
 import { doubtText } from '@/web/woke/price-insight/ninja-trust'
 import type { PriceDays } from '@/web/background/poe2/price-days'
@@ -111,7 +111,7 @@ describe('day-one rows in the PoE 2 price download', () => {
   it('outside the first week, nothing changes: no table read, nothing loads still throws', async () => {
     const blob = await loadPoe2Overviews('Standard', server({ Currency: 'Currency' }), memoryStore(), START + DAY)
     expect(blob).not.toContain('"est"')
-    await expect(loadPoe2Overviews('Standard', async () => new Response('', { status: 500 }), memoryStore(), START + DAY)).rejects.toThrow()
+    await expect(loadPoe2Overviews('Hardcore', async () => new Response('', { status: 500 }), memoryStore(), START + DAY)).rejects.toThrow()
   })
 
   it('day1Rows leaves out what poe.ninja prices', () => {
@@ -161,7 +161,7 @@ describe('the generator script', () => {
     const text = zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink2/2-SEMI-STRICT.filter.gz'))).toString('utf8')
     const groups = neverSinkTiers(text) as Map<string, Set<string>>
     expect([...groups.keys()].some(k => k.startsWith('currency'))).toBe(true)
-    expect([...groups.keys()].some(k => k.includes('leveling') || k.startsWith('uniques'))).toBe(false)
+    expect([...groups.keys()].some(k => /leveling|supply/.test(k) || k.startsWith('uniques'))).toBe(false)
     const g = new Map([['currency|t1', new Set(['A', 'B', 'C', 'New'])], ['currency|t9', new Set(['D', 'Lonely'])]])
     const priced = new Map([['A', { type: 'Currency', divines: 1 }], ['B', { type: 'Currency', divines: 3 }], ['C', { type: 'Fragments', divines: 2 }], ['D', { type: 'Currency', divines: 1 }]])
     const est = tierEstimates(g, priced) as Map<string, { type: string, divines: number }>

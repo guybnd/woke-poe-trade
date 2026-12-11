@@ -109,15 +109,15 @@ export function uniqueVariant (type, line) {
 
 const round = v => v >= 100 ? Math.round(v) : Number(v.toPrecision(3))
 
-// NeverSink 2's stackable tiers: `type|tier` -> base names. Leveling and
-// gear groups are left out (their names aren't poe.ninja's).
+// NeverSink 2's stackable tiers: `type|tier` -> base names. Leveling, supply
+// and gear groups are left out (their names aren't poe.ninja's).
 const TIER_TYPES = /^(currency|fragments|sockets|gems->lineage|verisium|miscmapitemsextra)/
 export function neverSinkTiers (text) {
   const groups = new Map()
   let key = null
   for (const line of text.split(/\r?\n/)) {
     const head = /^(?:Show|Hide|Minimal)\b.*\$type->(\S+)\s+\$tier->(\S+)/.exec(line)
-    if (head) { key = TIER_TYPES.test(head[1]) && !head[1].includes('leveling') ? `${head[1]}|${head[2]}` : null; continue }
+    if (head) { key = TIER_TYPES.test(head[1]) && !/leveling|supply/.test(`${head[1]}|${head[2]}`) ? `${head[1]}|${head[2]}` : null; continue }
     if (/^(Show|Hide|Minimal)\b/.test(line)) { key = null; continue }
     if (!key) continue
     const bt = /^\s*BaseType\s*==\s*(.*)$/.exec(line)
