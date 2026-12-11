@@ -10,7 +10,7 @@
 //
 // --league: the poe.ninja league (default: the first indexed non-Standard
 // softcore league). --check: print what would change, write nothing.
-// The app fills the rest as it goes too: web/woke/ui/listed-art.ts learns
+// The app fills the rest as it goes too: web/woke/ui/poe2/listed-art.ts learns
 // art from the poe.ninja rows and trade listings it loads.
 import fs from 'fs'
 import path from 'path'

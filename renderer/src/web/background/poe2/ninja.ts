@@ -9,7 +9,7 @@
 import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-days'
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
-import { learnArt } from '@/web/woke/ui/listed-art'
+import { learnArt } from '@/web/woke/ui/poe2/listed-art'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
@@ -47,7 +47,7 @@ interface ItemReply {
   lines?: Array<{ name?: string, baseType?: string, variant?: string, primaryValue?: number, listingCount?: number, icon?: string }>
 }
 
-// Pictures for items the data has none for yet (ui/listed-art.ts): an exchange
+// Pictures for items the data has none for yet (ui/poe2/listed-art.ts): an exchange
 // item's image (a base, currency or gem of that name), a unique row's icon.
 export function learnNinjaArt (kind: 'exchange' | 'item', reply: unknown): void {
   if (kind === 'exchange') {

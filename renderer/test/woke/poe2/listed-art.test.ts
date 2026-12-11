@@ -1,7 +1,7 @@
 // PoE 2 items with no art in the data ('%NOT_FOUND%': 1.0's new items, traps,
 // gems) take the picture poe.ninja or a trade listing shows for them: in the
 // data build (scripts/build-poe2-item-art.mjs) and while the app runs
-// (web/woke/ui/listed-art.ts, fed by background/poe2/ninja.ts and the price
+// (web/woke/ui/poe2/listed-art.ts, fed by background/poe2/ninja.ts and the price
 // check's listings). GGG's urls hold a hash only GGG makes, so only a listed
 // url is ever used.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -9,9 +9,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as Data from '@/assets/data'
 import { ITEM_BY_REF } from '@/assets/data'
-import { learnArt, learnListingArt, listedArt, poe2IconUrl, startListedArt } from '@/web/woke/ui/listed-art'
+import { learnArt, learnListingArt, listedArt, poe2IconUrl, startListedArt } from '@/web/woke/ui/poe2/listed-art'
 import { learnNinjaArt } from '@/web/background/poe2/ninja'
 import { gameIcon } from '@/web/woke/ui/game-icons'
+import { poe2ListingSeen, usePoe2ListingSeen } from '@/web/price-check/filters/poe2-hooks'
 import { fillListedArt, listedArt as buildListedArt, poe2IconUrl as buildIconUrl } from '../../../scripts/poe2-item-build.mjs'
 
 const ROOT = path.join(__dirname, '../../../..')
@@ -88,7 +89,12 @@ describe('PoE 2 item art build (build-poe2-item-art.mjs)', () => {
 
 describe('PoE 2 art learned while the app runs', () => {
   const saved = new Map<string, string>()
+  const ALCH = 'https://web.poecdn.com' + ALCH_PATH
+  // Another item with no art, kept from an earlier start.
+  const KEPT = items.find(i => i.namespace === 'ITEM' && i.icon === '%NOT_FOUND%' && i.refName !== BASE.refName && items.filter(j => j.namespace === 'ITEM' && j.refName === i.refName).every(j => j.icon === '%NOT_FOUND%'))!
   beforeAll(async () => {
+    // From an earlier start: an item the data now has art for, and one it still lacks.
+    saved.set('woke.poe2.listedArt', JSON.stringify({ 'ITEM|Orb of Alchemy': GOLD_RING, [`ITEM|${KEPT.refName}`]: ALCH }))
     vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) })
     Data.useGameData('poe2')
     await Data.init('en')
@@ -96,13 +102,20 @@ describe('PoE 2 art learned while the app runs', () => {
   })
   afterAll(() => {
     Data.useArtFallback(null)
+    usePoe2ListingSeen(null)
     vi.unstubAllGlobals()
   })
 
-  it('an item with no art takes a listing\'s picture: every lookup and item row shows it, and it is kept', () => {
+  it('drops a kept picture once the data has art for that item, keeps the others', () => {
+    expect(ITEM_BY_REF('ITEM', 'Orb of Alchemy')![0].icon).not.toBe(GOLD_RING)
+    expect(ITEM_BY_REF('ITEM', KEPT.refName)![0].icon).toBe(ALCH)
+    expect(Object.keys(JSON.parse(saved.get('woke.poe2.listedArt')!))).toEqual([`ITEM|${KEPT.refName}`])
+  })
+
+  it('a price check listing teaches a picture (poe2ListingSeen hook): every lookup and item row shows it, and it is kept', () => {
     expect(BASE && GEM && UNIQUE).toBeTruthy()
     expect(gameIcon(BASE.refName)).toBe('%NOT_FOUND%')
-    learnListingArt({ frameType: 2, name: 'Doom Grasp', baseType: BASE.refName, typeLine: BASE.refName, icon: GOLD_RING, identified: true })
+    poe2ListingSeen()!({ frameType: 2, name: 'Doom Grasp', baseType: BASE.refName, typeLine: BASE.refName, icon: GOLD_RING, identified: true })
     expect(ITEM_BY_REF('ITEM', BASE.refName)!.every(l => l.icon === GOLD_RING)).toBe(true)
     expect(gameIcon(BASE.refName)).toBe(GOLD_RING)
     expect(JSON.parse(saved.get('woke.poe2.listedArt')!)[`ITEM|${BASE.refName}`]).toBe(GOLD_RING)
@@ -114,6 +127,19 @@ describe('PoE 2 art learned while the app runs', () => {
     expect(listedArt('UNIQUE', UNIQUE.refName)).toBeUndefined()
   })
 
+  it('never flips between two pictures: a second one marks the name, and it gets none', () => {
+    expect(listedArt('GEM', GEM.refName)).toBe(GOLD_RING)
+    learnArt('GEM', GEM.refName, GOLD_RING)
+    expect(listedArt('GEM', GEM.refName)).toBe(GOLD_RING)
+    learnArt('GEM', GEM.refName, ALCH)
+    expect(listedArt('GEM', GEM.refName)).toBeUndefined()
+    expect(ITEM_BY_REF('GEM', GEM.refName)![0].icon).toBe('%NOT_FOUND%')
+    // Neither picture is taken again.
+    learnArt('GEM', GEM.refName, GOLD_RING)
+    learnArt('GEM', GEM.refName, ALCH)
+    expect(listedArt('GEM', GEM.refName)).toBeUndefined()
+  })
+
   it('poe.ninja rows teach unique art; real art and PoE 1 urls are never taken', () => {
     learnNinjaArt('item', { lines: [{ name: UNIQUE.refName, baseType: UNIQUE.unique.base, icon: GOLD_RING }] })
     expect(ITEM_BY_REF('UNIQUE', UNIQUE.refName)![0].icon).toBe(GOLD_RING)
@@ -121,20 +147,31 @@ describe('PoE 2 art learned while the app runs', () => {
     learnNinjaArt('exchange', { items: [{ name: 'Orb of Alchemy', image: GOLD_RING }] })
     expect(listedArt('ITEM', 'Orb of Alchemy')).toBeUndefined()
     expect(ITEM_BY_REF('ITEM', 'Orb of Alchemy')![0].icon).not.toBe(GOLD_RING)
-    const other = items.find(i => i.namespace === 'ITEM' && i.icon === '%NOT_FOUND%' && i.refName !== BASE.refName)!
+    const other = items.find(i => i.namespace === 'ITEM' && i.icon === '%NOT_FOUND%' && i.refName !== BASE.refName && i.refName !== KEPT.refName)!
     learnArt('ITEM', other.refName, POE1_BESTIARY)
     expect(listedArt('ITEM', other.refName)).toBeUndefined()
   })
 
-  it('learns nothing in PoE 1', () => {
+  it('PoE 1: with the hooks in place, lookups on its real data are unchanged and nothing is learned', async () => {
     Data.useGameData('poe1')
-    try {
-      const other = items.find(i => i.namespace === 'ITEM' && i.icon === '%NOT_FOUND%' && i.refName !== BASE.refName)!
-      learnArt('ITEM', other.refName, GOLD_RING)
-      learnListingArt({ frameType: 0, baseType: other.refName, icon: GOLD_RING })
-      expect(listedArt('ITEM', other.refName)).toBeUndefined()
-    } finally {
-      Data.useGameData('poe2')
+    await Data.init('en')
+    expect(poe2ListingSeen()).toBeNull()
+    const p1 = fs.readFileSync(path.join(ROOT, 'renderer/public/data/en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
+    const noArt1 = p1.map(l => JSON.parse(l)).filter(i => i.icon === '%NOT_FOUND%')
+    expect(noArt1.length).toBeGreaterThan(0)
+    // Every PoE 1 item with no art still reads exactly as its line, and every 50th item too.
+    for (const line of [...noArt1.map(i => JSON.stringify(i)), ...p1.filter((_, n) => n % 50 === 0)]) {
+      const i = JSON.parse(line)
+      const found = ITEM_BY_REF(i.namespace, i.refName)!.find(r => JSON.stringify(r) === JSON.stringify(i))
+      expect(found, i.refName).toBeTruthy()
     }
+    const name = noArt1.find(i => i.namespace === 'ITEM')!.refName
+    learnArt('ITEM', name, GOLD_RING)
+    learnListingArt({ frameType: 0, baseType: name, icon: GOLD_RING })
+    expect(listedArt('ITEM', name)).toBeUndefined()
+    expect(ITEM_BY_REF('ITEM', name)![0].icon).toBe('%NOT_FOUND%')
+    expect(gameIcon(name)).toBe('%NOT_FOUND%')
+    // A PoE 2 picture learned before isn't shown in PoE 1 either.
+    expect(listedArt('ITEM', BASE.refName)).toBeUndefined()
   })
 })

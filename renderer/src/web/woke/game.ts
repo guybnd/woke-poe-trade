@@ -73,7 +73,7 @@ export async function loadGame (): Promise<void> {
     }
     // Pictures for items its data has none for yet, learned from poe.ninja and listings.
     try {
-      const { startListedArt } = await import('./ui/listed-art')
+      const { startListedArt } = await import('./ui/poe2/listed-art')
       startListedArt()
     } catch (e) {
       console.warn('[game] could not load the PoE 2 listed art', e)

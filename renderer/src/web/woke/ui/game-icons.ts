@@ -16,7 +16,7 @@ const cache = new Map<string, string | null>()
 export function gameIcon (name: string, ns: Ns = 'ITEM'): string | null {
   const key = `${ns}:${name}`
   let icon = cache.get(key)
-  // PoE 2: an item with no art yet is looked up again (ui/listed-art.ts may have learned it).
+  // PoE 2: an item with no art yet is looked up again (ui/poe2/listed-art.ts may have learned it).
   if (icon === undefined || (icon === '%NOT_FOUND%' && isPoe2Data())) {
     icon = ITEM_BY_REF(ns, name)?.[0]?.icon || null
     cache.set(key, icon)

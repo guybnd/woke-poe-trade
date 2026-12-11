@@ -13,7 +13,7 @@ export function useGameData (game: 'poe1' | 'poe2') { DATA_GAME = game }
 export const isPoe2Data = () => DATA_GAME === 'poe2'
 
 // woke: art for an item the data has none for ('%NOT_FOUND%'), learned while
-// the app runs (PoE 2: web/woke/ui/listed-art.ts). Every item lookup fills it in.
+// the app runs (PoE 2: web/woke/ui/poe2/listed-art.ts). Every item lookup fills it in.
 let ART_FALLBACK: ((ns: BaseType['namespace'], refName: string) => string | undefined) | null = null
 export function useArtFallback (fn: typeof ART_FALLBACK) { ART_FALLBACK = fn }
 function withArt (record: BaseType): BaseType {

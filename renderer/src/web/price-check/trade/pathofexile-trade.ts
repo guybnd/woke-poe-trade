@@ -15,8 +15,7 @@ import { Cache } from './Cache'
 import { listingTipItem, ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
 import { forActiveGame, tradeApiPath } from './poe2-trade'
-import { poe2PriceRows } from '../filters/poe2-hooks'
-import { learnListingArt } from '@/web/woke/ui/listed-art'
+import { poe2ListingSeen, poe2PriceRows } from '../filters/poe2-hooks'
 
 export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Map, 'map'],
@@ -973,8 +972,9 @@ export async function requestResults (
     cache.set<FetchResult[]>(resultIds, data, Cache.deriveTtl(...RATE_LIMIT_RULES.SEARCH, ...RATE_LIMIT_RULES.FETCH))
   }
 
-  // PoE 2: a picture for an item the data has none for yet (ui/listed-art.ts).
-  for (const result of data) learnListingArt(result.item)
+  // PoE 2: a picture for an item the data has none for yet (ui/poe2/listed-art.ts).
+  const seen = poe2ListingSeen()
+  if (seen) for (const result of data) seen(result.item)
 
   return data.map<PricingResult>(result => {
     return {
