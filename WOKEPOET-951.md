@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-951
 title: 'Bug hunt after PoE 2 1.0 port, then release'
-status: Ready
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -36,7 +36,21 @@ history:
     to: Ready
     user: Agent
     date: '2026-12-11T19:30:17.188Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Released 1.330.32. Overview with decisions:
+      https://claude.ai/artifact/NQ4neFod6Mst2MXpKBRSAy
+    date: '2026-12-11T19:39:26.694Z'
+    completionComment: true
+    id: c-2026-12-11t19-39-26-694z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-11T19:39:26.694Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1477'
 needsAction: null
+reviewState: null
 ---
 Guy (11 Dec): when porting is finished, big bug hunt, then release without asking; morning overview. Whole app, both games, weighted to PRs 1463-1476. Also: League mechanics tab labels clipped; Divine Orb price labels overlap on Alt+F card. Branch hunt-1211.
