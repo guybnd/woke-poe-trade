@@ -21,7 +21,7 @@
 //   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
 //   --wiki-item-text      the wiki step also rebuilds item-text.json from the wiki,
-//                         so the item-text step keeps its stat and augment lines
+//                         so the item-text step keeps its stat and outcome lines
 //                         for new items (a release day)
 //   --accept-shapes       after reading the report and fixing the readers: take
 //                         the new shapes as the expected ones
@@ -37,7 +37,7 @@
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
 //   wiki        uniques.json, bosses.json from poe2wiki.net (item-text.json too with --wiki-item-text)
-//   item-text   item-text.json (Ctrl+Space gem and currency text) from the game's tables
+//   item-text   item-text.json (Ctrl+Space gem and currency text, rune lines, trap skills) from the game's tables
 //   modtiers    mod-tiers.json from poe2db
 //   waystone    waystone-mods.json from the game's mod tables (poe2db's with --repoe)
 //   maps        maps.json (endgame maps and their bosses) from poe2db

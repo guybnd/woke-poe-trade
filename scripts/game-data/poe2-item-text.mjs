@@ -7,9 +7,23 @@
 //   stackables['Exalted Orb'] -> { class: 'StackableCurrency',
 //     text: 'Augments a Rare item ...', help: 'Right click this item ...' }
 //
-// What the game's tables don't hold (a tablet's stat lines, a rune's augment
-// lines, an essence's outcomes after its description) the build carries over
-// from the file it replaces: see mergeItemText.
+//   stackables['Legacy of Bluetongue'] -> { class: 'SoulCore', augment: { type: 'Rune',
+//     stats: ['One Hand Swords: 75% increased Damage while on Low Mana'],
+//     bonded: ['One Hand Swords: 5% increased maximum Mana'], limit: '1 Aldur's Legacy' } }
+//   stackables['Urn Trap'] -> { class: 'TrapTool', stats: ['Grants Skill: Release Toxins'],
+//     text: 'Releases a cloud of Poisonous gas ...' }
+//
+// A rune, soul core or abyssal eye's lines per slot come from the game's
+// SoulCores tables (SoulCoreStats, worded by the stat descriptions), as the
+// game's tooltip lists them: "Slot: line", more lines of the same slot after
+// it bare. A trap's text is the skill it grants (ItemInherentSkills); most
+// traps grant none and have no text.
+//
+// What the game's tables don't hold (a tablet's stat lines, an essence's
+// outcomes after its description) the build carries over from the file it
+// replaces: see mergeItemText.
+
+import { statText } from './stat-text.mjs'
 
 const GEM_CLASS = { 'Active Skill Gem': 'active', 'Support Skill Gem': 'support', 'Meta Skill Gem': 'meta' }
 const ATTR = { 1: 'strength', 2: 'dexterity', 3: 'intelligence' }
@@ -36,19 +50,49 @@ export function plain (s) {
 const sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
 const hidden = (name) => !name || /^\[/.test(name)
 
-/** @param game openGame('poe2') */
-export async function poe2ItemText (game) {
+/**
+ * @param game openGame('poe2')
+ * @param {{ words?: { lines: (values: Record<string, number>) => string[] } }} [opts]
+ *   words: the stat wording (stat-text.mjs's statText of stat_descriptions); read from the game if not given.
+ */
+// SoulCoreStatCategories ids whose label the game words less clearly than the
+// rest: its "Shields" also means Bucklers and Targes, "Parrying Shields" and
+// "Other Shields" are no item class, and "Sword" is the one singular class name.
+export const SLOT_NAMES = {
+  Shield: 'Shields and Bucklers',
+  'Shield or Buckler': 'Shields and Bucklers',
+  'Buckler or Targe': 'Bucklers and Targes',
+  'Non-parrying Shields': 'Tower and Crest Shields',
+  Sword: 'Swords'
+}
+
+export async function poe2ItemText (game, opts = {}) {
   if (game.game !== 'poe2') throw new Error('poe2ItemText: PoE 2 only')
-  const [skillGems, gemEffects, gemTags, effects, active, bases, classes, currency] = await Promise.all([
+  const [skillGems, gemEffects, gemTags, effects, active, bases, classes, currency, inherent, cores, coreStats, coreCats, coreTypes, coreLimits, stats] = await Promise.all([
     game.table('SkillGems', ['BaseItemType', 'GemEffects', 'GemType', 'GemColour', 'CraftingLevel', 'MinLevelReq']),
     game.table('GemEffects', ['GrantedEffect', 'SupportText', 'GemTags']),
     game.table('GemTags', ['Name']),
     game.table('GrantedEffects', ['ActiveSkill', 'IsSupport']),
     game.table('ActiveSkills', ['Description']),
     game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass']),
-    game.table('ItemClasses', ['Id']),
-    game.table('CurrencyItems', ['BaseItemType', 'Description', 'Directions'])
+    game.table('ItemClasses', ['Id', 'Name']),
+    game.table('CurrencyItems', ['BaseItemType', 'Description', 'Directions']),
+    game.table('ItemInherentSkills', ['BaseItemType', 'SkillsGranted']),
+    game.table('SoulCores', ['BaseItemType', 'Limit', 'Type']),
+    game.table('SoulCoreStats', ['SoulCore', 'StatCategory', 'Stats', 'StatsValues', 'BondedStats', 'BondedStatsValues']),
+    game.table('SoulCoreStatCategories', ['Id', 'TargetItemClasses', 'Display']),
+    game.table('SoulCoreTypes', ['Name']),
+    game.table('SoulCoreLimits', ['Limit', 'Text']),
+    game.table('Stats', ['Id'])
   ])
+  const words = opts.words ?? await statText(game, 'stat_descriptions')
+
+  // What a gem does: a support's text, or its skill's description.
+  const gemText = (g) => {
+    const effect = gemEffects[g.GemEffects?.[0]]
+    const granted = effects[effect?.GrantedEffect]
+    return plain(granted?.IsSupport ? effect.SupportText : active[granted?.ActiveSkill]?.Description)
+  }
 
   const gems = {}
   // Item-granted copies of a gem (a unique's own skill) share its name: the
@@ -59,7 +103,6 @@ export async function poe2ItemText (game) {
     const cls = GEM_CLASS[classes[base?.ItemClass]?.Id]
     if (!cls || hidden(base.Name)) continue
     const effect = gemEffects[g.GemEffects?.[0]]
-    const granted = effects[effect?.GrantedEffect]
     const row = { class: cls }
     const tags = (effect?.GemTags ?? []).map(t => plain(gemTags[t]?.Name)).filter(Boolean)
     if (tags.length) row.tags = tags
@@ -68,7 +111,7 @@ export async function poe2ItemText (game) {
     // A support (a lineage one at 65) needs its level to equip; a skill gem
     // asks for none at level 1.
     row.level = g.GemType === 1 && g.MinLevelReq > 0 ? g.MinLevelReq : 1
-    const text = plain(granted?.IsSupport ? effect.SupportText : active[granted?.ActiveSkill]?.Description)
+    const text = gemText(g)
     if (text) row.text = text
     if (gems[base.Name] && score(gems[base.Name]) >= score(row)) continue
     gems[base.Name] = row
@@ -76,6 +119,39 @@ export async function poe2ItemText (game) {
 
   const stackable = new Set(STACKABLE_CLASSES)
   const currencyOf = new Map(currency.map(c => [c.BaseItemType, c]))
+  const inherentOf = new Map(inherent.map(i => [i.BaseItemType, i]))
+  const coreOf = new Map(cores.map(c => [c.BaseItemType, c]))
+  const statsOf = new Map()
+  for (const s of coreStats) statsOf.set(s.SoulCore, [...statsOf.get(s.SoulCore) ?? [], s])
+  // Stats the game gives a rune that no wording covers (a hidden flag is
+  // fine; a real line lost is not): listed for the build to print.
+  const unworded = []
+  // A slot's name as the tooltip has it: its own ("Martial Weapon", "Wand or
+  // Staff"), else its item classes' ("One Hand Swords", "Body Armours"). A
+  // few of the game's own names hide which items they mean, so those name the
+  // classes (SLOT_NAMES).
+  const slotOf = (cat) => SLOT_NAMES[cat?.Id] || plain(cat?.Display) || (cat?.TargetItemClasses ?? []).map(i => plain(classes[i]?.Name)).filter(Boolean).join(', ')
+  const linesOf = (name, label, keys, values) => {
+    const v = Object.fromEntries((keys ?? []).map((k, i) => [stats[k]?.Id, values?.[i] ?? 0]))
+    const lines = words.lines(v).flatMap(l => l.split('\n')).map(plain).filter(Boolean)
+    if ((keys ?? []).length && !lines.length) unworded.push(`${name} (${label}): ${Object.keys(v).join(', ')}`)
+    return lines.map((l, i) => i || !label ? l : `${label}: ${l}`)
+  }
+  const augmentOf = (name, core) => {
+    const st = []
+    const bonded = []
+    for (const s of statsOf.get(core._index) ?? []) {
+      const label = slotOf(coreCats[s.StatCategory])
+      st.push(...linesOf(name, label, s.Stats, s.StatsValues))
+      bonded.push(...linesOf(name, label, s.BondedStats, s.BondedStatsValues))
+    }
+    if (!st.length && !bonded.length) return null
+    const out = { type: plain(coreTypes[core.Type]?.Name) || 'Rune', stats: st }
+    if (bonded.length) out.bonded = bonded
+    const limit = coreLimits[core.Limit]
+    if (limit) out.limit = plain(String(limit.Text ?? '').replace('{0}', String(limit.Limit))) || String(limit.Limit)
+    return out
+  }
   const stackables = {}
   for (const b of bases) {
     const cls = classes[b.ItemClass]?.Id
@@ -86,18 +162,31 @@ export async function poe2ItemText (game) {
     const directions = plain(c?.Directions)
     // A rune or soul core's description is how it's used ("Place into an
     // empty Augment Socket..."), as the wiki keeps it.
-    if (cls === 'SoulCore') { if (description) row.help = description } else {
+    if (cls === 'SoulCore') {
+      const core = coreOf.get(b._index)
+      const augment = core && augmentOf(b.Name, core)
+      if (augment) row.augment = augment
+      if (description) row.help = description
+    } else {
       if (description) row.text = description
       if (directions) row.help = directions
     }
+    // A trap: the skill it grants, as its tooltip names it, and what it does.
+    const granted = (inherentOf.get(b._index)?.SkillsGranted ?? []).map(i => skillGems[i]).filter(Boolean)
+    if (cls === 'TrapTool' && granted.length) {
+      row.stats = granted.map(g => `Grants Skill: ${plain(bases[g.BaseItemType]?.Name)}`)
+      const text = granted.map(gemText).filter(Boolean).join(' ')
+      if (text) row.text = text
+    }
     stackables[b.Name] = row
   }
-  return { gems: sortKeys(gems), stackables: sortKeys(stackables) }
+  return { gems: sortKeys(gems), stackables: sortKeys(stackables), unworded }
 }
 
 /**
  * The game's rows, with what only the old file has kept: fields the game
- * doesn't give (stats, augment, help), and a text that is the game's text
+ * doesn't give (stats, help, augment lines for a rune the game's tables
+ * have none for), and a text that is the game's text
  * with more after it (an essence's outcomes).
  *
  * The game's tables still hold PoE 1 items PoE 2 never drops (Fossils,

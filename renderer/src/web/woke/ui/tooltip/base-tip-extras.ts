@@ -41,9 +41,15 @@ const KEY_FAMILIES: Record<string, string> = {
 export function topTierLine (data: TierData, key: string): TipLine | null {
   const rows = data.classes[key]
   if (!rows) return null
+  return topTierLineOf(rows.map(([, family, , level]) => ({ family, level })), KEY_FAMILIES)
+}
+
+/** The same line from a kind of gear's mods (PoE 2's mod tiers), with the
+ *  families to name. */
+export function topTierLineOf (mods: Iterable<{ family: string, level: number }>, families: Record<string, string>): TipLine | null {
   const top = new Map<string, number>()
-  for (const [, family, , level] of rows) {
-    const name = KEY_FAMILIES[family]
+  for (const { family, level } of mods) {
+    const name = families[family]
     if (name) top.set(name, Math.max(top.get(name) ?? 0, level))
   }
   const byLevel = new Map<number, string[]>()
