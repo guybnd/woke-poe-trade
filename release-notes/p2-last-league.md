@@ -1,0 +1,1 @@
+- Path of Exile 2 price check: the League price chart shows what the item cost on the same day of the last league (Forbidden Rites for Conquerors of Wraeclast) as a faint dashed line, for currency-type items poe.ninja kept history for (not uniques).

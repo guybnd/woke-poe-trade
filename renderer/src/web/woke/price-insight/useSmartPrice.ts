@@ -153,7 +153,7 @@ export function useSmartPrice (
   // Opened while hidden (or the window came back): ask once it's on screen.
   watch(shown, (on) => { if (on && ninjaAsk) askNinja() })
 
-  // Same day, last league (WOKEPOET-912): PoE 1 only, its code loaded here on demand.
+  // Same day, last league (WOKEPOET-912): its code loaded here on demand.
   const lastLeague = shallowRef<SameDayLine | null>(null)
   // GGG's start date for the league this check searches (not the picked one's).
   const leagueStart = computed(() => useLeagues().list.value.find(l => l.id === league.value)?.startAt ?? null)
@@ -161,10 +161,11 @@ export function useSmartPrice (
   function loadLastLeague (n: { url: string }, type: string) {
     lastLeague.value = null
     lastAsk = { n, type }
-    if (isPoe2Data()) return
     const asked = leagueFor
+    // PoE 2: exchange items only, drawn at this league's chaos per divine (the chart's unit).
+    const game = isPoe2Data() ? 'poe2' : 'poe1'
     import('./last-league')
-      .then(m => m.sameDayLastLeague({ game: 'poe1', league: league.value, startedAt: leagueStart.value, type, url: n.url }))
+      .then(m => m.sameDayLastLeague({ game, league: league.value, startedAt: leagueStart.value, type, url: n.url, chaosPerDivine: divine.value }))
       .then(line => { if (leagueFor === asked) lastLeague.value = line })
       .catch(() => {})
   }
