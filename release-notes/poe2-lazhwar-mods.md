@@ -1,0 +1,1 @@
+- PoE 2 price check: mods the 1.0 trade site added after launch now read and search (Stone of Lazhwar's "+5% to Block chance per 10% of maximum Mana" and "Lose 10% of your maximum Mana when you Block", and about 220 more), along with 19 new uniques. The title bar shows the league's short name ("Conquerors"); hover it for the full name.

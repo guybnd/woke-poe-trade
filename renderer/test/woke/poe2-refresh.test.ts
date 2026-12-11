@@ -42,6 +42,25 @@ describe('PoE 2 data build', () => {
     expect(desc(e).matchers.map(m => m.string)).toEqual(['#% increased Skill Effect Duration'])
   })
 
+  it('keeps the plain reading when a negated wording prints the same text', () => {
+    // 1.0's Stone of Lazhwar line: the "max -1" branch is negated but shows the
+    // same "+5%" text, so it took the line and read +5 as -5.
+    const e = { ids: ['additional_block_%_per_10%_current_mana'], English: [
+      { condition: [{ min: 1 }], format: ['+#'], index_handlers: [[]], string: '{0}% to [Block] chance per 10% of maximum Mana you have' },
+      { condition: [{ max: -1 }], format: ['+#'], index_handlers: [['negate']], string: '{0}% to [Block] chance per 10% of maximum Mana you have' }
+    ] }
+    expect(desc(e).matchers).toEqual([{ string: '#% to Block chance per 10% of maximum Mana you have' }])
+    // Different texts still keep both: "Lose" reads negated.
+    const mana = { ids: ['mana_%_gained_on_block'], English: [
+      { condition: [{ min: 1 }], format: ['#'], index_handlers: [[]], string: 'Recover {0}% of your maximum Mana when you [Block]' },
+      { condition: [{ max: -1 }], format: ['#'], index_handlers: [['negate']], string: 'Lose {0}% of your maximum Mana when you [Block]' }
+    ] }
+    expect(desc(mana).matchers).toEqual([
+      { string: 'Recover #% of your maximum Mana when you Block' },
+      { string: 'Lose #% of your maximum Mana when you Block', negate: true }
+    ])
+  })
+
   it('marks a stat shown in hundredths as decimal', () => {
     expect(desc(entry(['life_regeneration_rate_per_minute'], 'Regenerate {0} Life per second', ['per_minute_to_per_second'])).dp).toBe(true)
     expect(desc(entry(['y'], '{0}% increased Damage')).dp).toBeUndefined()

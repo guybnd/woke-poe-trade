@@ -415,6 +415,9 @@
      "explicit": [
       "explicit.stat_55876295"
      ],
+     "implicit": [
+      "implicit.stat_55876295"
+     ],
      "fractured": [
       "fractured.stat_55876295"
      ],
@@ -7436,6 +7439,196 @@
        }
       }
      }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "StoneOfLazhwar.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Stone of Lazhwar",
+   "refName": "Stone of Lazhwar",
+   "tradeTag": null
+  },
+  "category": "Amulet",
+  "rarity": "Unique",
+  "itemLevel": 79,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "# to Intelligence",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_328541901"
+     ],
+     "implicit": [
+      "implicit.stat_328541901"
+     ],
+     "fractured": [
+      "fractured.stat_328541901"
+     ],
+     "enchant": [
+      "enchant.stat_328541901"
+     ],
+     "rune": [
+      "rune.stat_328541901"
+     ],
+     "desecrated": [
+      "desecrated.stat_328541901"
+     ],
+     "crafted": [
+      "crafted.stat_328541901"
+     ]
+    },
+    "values": [
+     13
+    ]
+   },
+   {
+    "ref": "# to maximum Mana",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1050105434"
+     ],
+     "implicit": [
+      "implicit.stat_1050105434"
+     ],
+     "fractured": [
+      "fractured.stat_1050105434"
+     ],
+     "enchant": [
+      "enchant.stat_1050105434"
+     ],
+     "rune": [
+      "rune.stat_1050105434"
+     ],
+     "desecrated": [
+      "desecrated.stat_1050105434"
+     ],
+     "crafted": [
+      "crafted.stat_1050105434"
+     ]
+    },
+    "values": [
+     84
+    ]
+   },
+   {
+    "ref": "#% increased Cast Speed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2891184298"
+     ],
+     "implicit": [
+      "implicit.stat_2891184298"
+     ],
+     "fractured": [
+      "fractured.stat_2891184298"
+     ],
+     "enchant": [
+      "enchant.stat_2891184298"
+     ],
+     "rune": [
+      "rune.stat_2891184298"
+     ],
+     "desecrated": [
+      "desecrated.stat_2891184298"
+     ],
+     "crafted": [
+      "crafted.stat_2891184298"
+     ]
+    },
+    "values": [
+     18
+    ]
+   },
+   {
+    "ref": "#% to Block chance per 10% of maximum Mana you have",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_400688688"
+     ]
+    },
+    "values": [
+     5
+    ]
+   },
+   {
+    "ref": "Recover #% of your maximum Mana when you Block",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3041288981"
+     ]
+    },
+    "values": [
+     -10
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "implicit.stat_328541901",
+         "value": {
+          "min": 12
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1050105434",
+         "value": {
+          "min": 79
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2891184298",
+         "value": {
+          "min": 17
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_400688688",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3041288981",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Stone of Lazhwar",
+     "type": "Lapis Amulet"
     },
     "sort": {
      "price": "asc"

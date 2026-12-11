@@ -2,7 +2,7 @@
 // game's own exports and the trade site, so a game patch (1.0 on Dec 11,
 // WOKEPOET-736) is just a rerun and waits on no other tool (WOKEPOET-885):
 //
-//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--repoe [<dir>]] [--no-trade-sync]
+//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--repoe [<dir>]] [--stats-only] [--no-trade-sync]
 //
 // 1. Reads the game's stat descriptions, base items, item classes and runes
 //    from the game's own files (scripts/game-data/poe2-sources.mjs: GGG's patch
@@ -168,7 +168,7 @@ export function addNewItems (old, built) {
 }
 
 /** Everything the build reads, built into the two files' lines. */
-export function buildAll (src) {
+export function buildAll (src, opts = {}) {
   const files = STAT_FILES.filter(n => src.statFiles[n]).map(n => [n, src.statFiles[n]])
   const descs = descriptions(files)
   const advanced = {}
@@ -181,6 +181,7 @@ export function buildAll (src) {
     factions: keep.factions,
     grantedSkills: keep.grantedSkills
   })
+  if (opts.statsOnly) return { stats, items: null }
   // Every game stat id to its line's trade hash, for runes' stats: a line
   // merged from several descriptions keeps one id, but each id's hash is there.
   const statHashes = new Map()
@@ -208,13 +209,17 @@ const readLines = text => text.split(/\r?\n/).filter(Boolean).map(l => JSON.pars
 const toNdjson = lines => lines.map(l => JSON.stringify(l)).join('\n') + '\n'
 
 /** The same files as RePoE's, from the game itself (scripts/game-data). */
-async function readGame () {
+async function readGame (statsOnly) {
   // Loaded here, not at the top: the tests import this file without the
   // game reader's packages (npm ci --prefix scripts/game-data).
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')
-  const { poe2Sources } = await import('../../scripts/game-data/poe2-sources.mjs')
+  const { poe2Sources, poe2StatFiles } = await import('../../scripts/game-data/poe2-sources.mjs')
   const game = await openGame('poe2')
-  return { ...await poe2Sources(game, STAT_FILES), source: `the game's files (${game.version})` }
+  const source = `the game's files (${game.version})`
+  // Only the stat description files (text, no dat tables): the waystone mod
+  // stats come from the file being replaced.
+  if (statsOnly) return { statFiles: await poe2StatFiles(game, STAT_FILES), mods: {}, source }
+  return { ...await poe2Sources(game, STAT_FILES), source }
 }
 
 async function readRepoe (dir) {
@@ -287,7 +292,15 @@ async function main () {
     items: fs.readFileSync(path.join(OUT, 'items.ndjson'), 'utf8')
   }
   const repoeDir = arg('--repoe')
-  const src = process.argv.includes('--repoe') ? await readRepoe(repoeDir?.startsWith('--') ? undefined : repoeDir) : await readGame()
+  // --stats-only: stats.ndjson alone, from the game's stat descriptions (text
+  // files). For a patch day when the community dat-schema doesn't read a
+  // changed table yet (1.0: BaseItemTypes), so items can't be built, but the
+  // trade site lists new stats: without this they read only by the trade
+  // site's wording, never a negated one ("Lose #% of your maximum Mana when
+  // you Block" is "Recover #% ..." negated).
+  const statsOnly = process.argv.includes('--stats-only')
+  if (statsOnly && (process.argv.includes('--repoe') || process.argv.includes('--items-only') || process.argv.includes('--launch-notes'))) throw new Error('--stats-only reads the game files alone, without --repoe, --items-only or --launch-notes')
+  const src = process.argv.includes('--repoe') ? await readRepoe(repoeDir?.startsWith('--') ? undefined : repoeDir) : await readGame(statsOnly)
   console.log(`game data: ${src.source}`)
   const trade = await readTrade()
   if (process.argv.includes('--launch-notes')) {
@@ -300,7 +313,7 @@ async function main () {
     trade.items = withLaunchNotes(trade.items, names, n => gems.has(n))
   }
   const itemsOnly = process.argv.includes('--items-only')
-  const built = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
+  const built = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) }, { statsOnly })
   const { stats } = built
   // Before the trade site opens (--offline): every line of the file stays as it
   // is (old names too, for copies of them), and only the patch's new names are
@@ -308,7 +321,7 @@ async function main () {
   // daggers, many new gems), every line is built afresh from the site's lists
   // plus the patch's names, and a line the build lacks is kept as it was.
   const notes = process.argv.includes('--launch-notes')
-  const items = finishItems(!notes ? built.items : process.argv.includes('--offline') ? addNewItems(readLines(before.items), built.items) : addNewItems(built.items, readLines(before.items)), finishSources())
+  const items = statsOnly ? readLines(before.items) : finishItems(!notes ? built.items : process.argv.includes('--offline') ? addNewItems(readLines(before.items), built.items) : addNewItems(built.items, readLines(before.items)), finishSources())
 
   // Build everything before writing anything, so a failure leaves the files as they were.
   const after = { stats: toNdjson(stats), items: toNdjson(items) }
@@ -335,14 +348,14 @@ async function main () {
   if (check) return
   if (shrunk) throw new Error('a list lost more than a tenth of its lines or game wordings: not writing (read the lines above)')
 
-  fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
+  if (!statsOnly) fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
   if (itemsOnly) { console.log('written: items.ndjson'); return }
   fs.writeFileSync(path.join(OUT, 'stats.ndjson'), after.stats)
   fs.writeFileSync(path.join(OUT, 'client_strings.js'), sheet)
   const readme = path.join(DATA, 'poe2/README.md')
   const today = new Date().toISOString().slice(0, 10)
   fs.writeFileSync(readme, setSource(fs.readFileSync(readme, 'utf8'), `${src.source} and the trade site's lists, ${today}.`))
-  console.log('written: stats.ndjson, items.ndjson, client_strings.js, README.md')
+  console.log(`written: stats.ndjson, ${statsOnly ? '' : 'items.ndjson, '}client_strings.js, README.md`)
 
   if (process.argv.includes('--no-trade-sync')) return
   const sync = path.join(ROOT, 'scripts/poe2-trade-sync.mjs')

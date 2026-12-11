@@ -1,0 +1,23 @@
+Item Class: Amulets
+Rarity: Unique
+Stone of Lazhwar
+Lapis Amulet
+--------
+Requires: Level 8
+--------
+Item Level: 79
+--------
+{ Implicit Modifier — Attribute }
++13(10-15) to Intelligence
+--------
+{ Unique Modifier — Mana }
++84(50-100) to maximum Mana
+{ Unique Modifier — Caster, Speed }
+18(15-25)% increased Cast Speed
+{ Unique Modifier — Block }
++5% to Block chance per 10% of maximum Mana you have
+{ Unique Modifier — Block, Mana }
+Lose 10% of your maximum Mana when you Block
+--------
+You are slow, foolish and ignorant.
+I am not.

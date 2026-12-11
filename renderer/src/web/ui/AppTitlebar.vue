@@ -1,7 +1,7 @@
 <template>
   <div :class="$style.titlebar" data-price-title>
     <slot />
-    <button @click="emit('click')" class="truncate" data-price-title-text>{{ title }}</button>
+    <button @click="emit('click')" class="truncate" data-price-title-text :title="hint">{{ title }}</button>
     <slot name="end" />
     <button @click.stop="emit('close')" tabindex="-1" data-price-close
       :class="[$style.button, $style.close]" title="Close"><i class="fas fa-window-close"></i></button>
@@ -11,6 +11,8 @@
 <script setup lang="ts">
 defineProps<{
   title?: string
+  // Hover text: the full league name when the title shows it shortened.
+  hint?: string
 }>()
 
 const emit = defineEmits<{

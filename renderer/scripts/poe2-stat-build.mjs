@@ -215,6 +215,12 @@ export function describe (entry) {
     const override = placeholders.length && !ALWAYS_POSITIVE.has(hash) && p === '#|-1'
     if (negate || override) m.negate = hash !== H.MONSTER_EFFECTIVENESS
     if (dp === undefined && (/divide_by_one_hundred/.test(handlers) || (/per_minute_to_per_second/.test(handlers) && !string.includes('%')))) dp = true
+    // Two wordings with the same text: the plain reading wins. A copy shows its
+    // sign ("+5%"), so the negated twin would read a positive roll as negative
+    // (1.0's "+#% to Block chance per 10% of maximum Mana you have" has a
+    // negated twin for values below 0 that prints the same text).
+    const same = matchers.find(x => x.string === string)
+    if (same && !same.negate && m.negate && same.value === m.value) continue
     matchers = matchers.filter(x => x.string !== string)
     matchers.push(m)
   }

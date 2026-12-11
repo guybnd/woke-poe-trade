@@ -24,7 +24,7 @@
     <div id="price-window" ref="windowEl" data-w-window-sized class="layout-column shrink-0 text-gray-200 pointer-events-auto relative"
       :class="{ [$style.movable]: !isBrowserShown, 'w-poe': poeOn }" :style="windowStyle" @mousedown="startMove"
       v-on="poeOn ? { keydown: onEsc } : {}">
-      <AppTitleBar :class="$style.zoomed" @close="closePriceCheck" @click="openLeagueSelection" :title="title">
+      <AppTitleBar :class="$style.zoomed" @close="closePriceCheck" @click="openLeagueSelection" :title="title" :hint="titleHint">
         <button v-if="floating" data-testid="price-window-dock" title="Back to the side of the screen" @click="dock">
           <i class="fas fa-columns" />
         </button>
@@ -127,6 +127,7 @@ import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
 import { newItemQuery } from '@/web/woke/new-item/query'
 import AppTitleBar from '@/web/ui/AppTitlebar.vue'
+import { shortLeagueName } from '@/web/background/league-name'
 import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
 import ItemQuickPrice from '@/web/ui/ItemQuickPrice.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
@@ -383,7 +384,9 @@ export default defineComponent({
     })
 
     const leagues = useLeagues()
-    const title = computed(() => leagues.selectedId.value || 'Awakened PoE Trade')
+    // woke: the league's short name ("Conquerors"), the full one on hover.
+    const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')
+    const titleHint = computed(() => leagues.selectedId.value && title.value !== leagues.selectedId.value ? leagues.selectedId.value : undefined)
     const stableOrbCost = computed(() => (xchgRate.value) ? Math.round(xchgRate.value) : null)
     // woke: PoE 2 only (exaltRate is unset in PoE 1): a divine in exalts.
     const divInExalts = computed(() => xchgRate.value && exaltRate.value ? Math.round(xchgRate.value / exaltRate.value) : null)
@@ -578,6 +581,7 @@ export default defineComponent({
       dock,
       closePriceCheck,
       title,
+      titleHint,
       stableOrbCost,
       divInExalts,
       xchgRateLoading,

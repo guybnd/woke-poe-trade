@@ -4,7 +4,7 @@ trade site's lists (WOKEPOET-885). English only. Installed apps download
 changes here once `node src/assets/bump-data-version.mjs` has run. Loaded only when the overlay
 runs for PoE 2 (web/woke/game.ts). The .index.bin files are built from these
 (src/assets/make-index-files.mjs).
-Built from: the game's files (1.0.0.2) and the trade site's lists, 2026-12-11.
+Built from: the game's files (1.0.0.2; stats rebuilt from the 1.0 Steam install's stat descriptions with --stats-only) and the trade site's lists, 2026-12-12.
 
 Rebuild en/ with `node scripts/refresh-poe2-data.mjs` in renderer/ (`--check`
 to compare without writing; needs `npm ci --prefix scripts/game-data` once). It
