@@ -149,6 +149,67 @@ export function buildItems (src) {
     })
 }
 
+const byNamespaceName = (a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0
+
+/**
+ * The last pass over the built lines, in the build's order:
+ * - A line that repeats another exactly goes. Placeholders ("INCOMPLETE"
+ *   uniques, "[DNT]" items) stay: the trade site lists them and the trade sync
+ *   checks the file against it; player-facing lists leave them out.
+ * - A base or gem a patch renamed takes its old name's art while it has none:
+ *   no export carries art, and the old name's is the same picture. A new name
+ *   that several old ones with different art became gets none.
+ * - Uniques the wiki lists as in the game, on a base we have, that the trade
+ *   site doesn't list yet (1.0 brought back Kaom's Roots, Windripper...): a
+ *   line so a copy reads, with its base's tags and size; no art yet.
+ * @param items the built lines
+ * @param opts { renamed: old name -> new name (filter-names.json), wikiUniques: uniques.json's uniques }
+ */
+export function finishItems (items, { renamed = {}, wikiUniques = {} } = {}) {
+  const seenLines = new Set()
+  const out = []
+  for (const i of items) {
+    const line = JSON.stringify(i)
+    if (seenLines.has(line)) continue
+    seenLines.add(line)
+    out.push(i)
+  }
+
+  const art = (i) => i.icon && i.icon !== '%NOT_FOUND%' ? i.icon : null
+  const oldArt = new Map()
+  for (const i of out) {
+    const to = renamed[i.name]
+    if (to == null || i.namespace === 'UNIQUE' || !art(i)) continue
+    const key = `${i.namespace}|${to}`
+    if (!oldArt.has(key)) oldArt.set(key, new Set())
+    oldArt.get(key).add(art(i))
+  }
+  const filled = out.map(i => {
+    const icons = oldArt.get(`${i.namespace}|${i.name}`)
+    return !art(i) && icons?.size === 1 ? { ...i, icon: [...icons][0] } : i
+  })
+
+  const uniques = new Set(filled.filter(i => i.namespace === 'UNIQUE').map(i => i.refName))
+  const bases = new Map()
+  for (const i of filled) if (i.namespace === 'ITEM') bases.set(i.refName, [...bases.get(i.refName) ?? [], i])
+  const added = []
+  for (const [name, u] of Object.entries(wikiUniques)) {
+    const lines = bases.get(u.base)
+    if (u.removed || uniques.has(name) || !lines) continue
+    added.push({
+      name,
+      refName: name,
+      namespace: 'UNIQUE',
+      unique: { base: u.base },
+      icon: '%NOT_FOUND%',
+      tags: [...new Set(lines.flatMap(l => l.tags ?? []))],
+      w: lines[0].w ?? 1,
+      h: lines[0].h ?? 1
+    })
+  }
+  return added.length ? [...filled, ...added].sort(byNamespaceName) : filled
+}
+
 /** A rune, soul core or talisman's lines, by the item classes they apply to. */
 export function augmentOf (aug, stats, statHashes) {
   if (!aug) return []

@@ -113,6 +113,10 @@ import type { CampaignGame } from './campaign-game'
 import { activeGame } from '../game'
 import { followChar, setFollowChar } from './follow-char'
 
+// PoE 2's acts for personal notes: 1.0 has Acts 1-6 and no interludes (the
+// run timer's chapters, poe2/run-timer.ts CHAPTERS).
+export const POE2_NOTE_ACTS: readonly number[] = [1, 2, 3, 4, 5, 6]
+
 export default defineComponent({
   name: 'Campaign',
   components: { WToggle, WSelect, WHotkeyCell, WInfo },
@@ -146,7 +150,7 @@ export default defineComponent({
         const pins = props.configWidget.pins
         props.configWidget.pins = pins.includes(id) ? pins.filter(p => p !== id) : [...pins, id]
       },
-      acts: gameId === 'poe2' ? [1, 2, 3, 4, 21, 22, 23] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      acts: gameId === 'poe2' ? POE2_NOTE_ACTS : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       total: computed(() => game.value?.route(progress().route).steps.length ?? 0),
       title: configModelValue(() => props.configWidget, 'wmTitle'),
       // This game's (follow-char.ts): PoE 2 keeps its own.

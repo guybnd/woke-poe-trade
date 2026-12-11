@@ -35,6 +35,10 @@
 // --items-only writes items.ndjson alone (stats stay as they are until the
 // trade site's 1.0 stats are out).
 //
+// Every build ends with finishItems (poe2-item-build.mjs): placeholder and
+// repeated lines out, a renamed item's old art, the wiki's uniques the trade
+// site doesn't list yet. --finish-only runs that pass alone on items.ndjson.
+//
 // Then `npx vitest run test/woke/poe2-` and read every new copy in
 // testing/fixtures/poe2 (test/woke/poe2-data-parity.test.ts holds every
 // fixture's reading, each base's mod tier page and every rune's lines: a
@@ -46,7 +50,7 @@ import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { buildSheet } from './build-poe2-client-strings.mjs'
 import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
-import { buildItems } from './poe2-item-build.mjs'
+import { buildItems, finishItems } from './poe2-item-build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const DATA = path.join(HERE, '../public/data')
@@ -193,6 +197,12 @@ export function buildAll (src) {
   return { stats, items }
 }
 
+/** What finishItems reads besides the build: renames (filter-names.json) and the wiki's uniques. */
+export function finishSources () {
+  const read = f => JSON.parse(fs.readFileSync(path.join(DATA, 'poe2', f), 'utf8'))
+  return { renamed: read('filter-names.json').renamed ?? {}, wikiUniques: read('uniques.json').uniques ?? {} }
+}
+
 const readLines = text => text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
 const toNdjson = lines => lines.map(l => JSON.stringify(l)).join('\n') + '\n'
 
@@ -259,6 +269,18 @@ function list (label, keys) {
 
 async function main () {
   const check = process.argv.includes('--check')
+  if (process.argv.includes('--finish-only')) {
+    const file = path.join(OUT, 'items.ndjson')
+    const text = fs.readFileSync(file, 'utf8')
+    const after = toNdjson(finishItems(readLines(text), finishSources()))
+    const d = diffData(text, after, o => [itemKey(o)])
+    console.log(`items.ndjson: ${readLines(text).length} -> ${readLines(after).length} lines`)
+    list('added', d.added)
+    list('dropped', d.dropped)
+    list('changed', d.changed)
+    if (!check) fs.writeFileSync(file, after)
+    return
+  }
   const before = {
     stats: fs.readFileSync(path.join(OUT, 'stats.ndjson'), 'utf8'),
     items: fs.readFileSync(path.join(OUT, 'items.ndjson'), 'utf8')
@@ -281,7 +303,7 @@ async function main () {
   const { stats } = built
   // Before the trade site opens: every line of the file stays as it is (old names
   // too, for copies of them), and only the patch's new names are added.
-  const items = process.argv.includes('--launch-notes') ? addNewItems(readLines(before.items), built.items) : built.items
+  const items = finishItems(process.argv.includes('--launch-notes') ? addNewItems(readLines(before.items), built.items) : built.items, finishSources())
 
   // Build everything before writing anything, so a failure leaves the files as they were.
   const after = { stats: toNdjson(stats), items: toNdjson(items) }

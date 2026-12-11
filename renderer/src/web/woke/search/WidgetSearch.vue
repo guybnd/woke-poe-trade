@@ -1,6 +1,41 @@
 <template>
   <!-- Drags by its search bar (data-widget-drag) and keeps the spot, as other windows do. -->
   <Widget :config="config" move-handles="corners" :removable="false" :inline-edit="false" :readonly="true">
+    <!-- An item's poe.ninja rows (Now, 24h, 7d, pin and watch), for a price
+         row and for a PoE 2 item card alike. -->
+    <DefinePriceRows v-slot="{ group }">
+      <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right">24h ago</span><span class="text-right">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
+      <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && v.variant === shownVariant, [$style.gridExtra]: extraRange }]" data-search-price-row>
+        <span class="w-trunc">{{ v.variant || group.name }}
+          <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
+          <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
+        <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
+        <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" />
+        <WPrice bulk :chaos="v.d1" :divine="divine" class="text-right w-dim" />
+        <WPrice bulk :chaos="v.d7" :divine="divine" class="text-right w-dim" />
+        <WDelta v-if="extraRange" :value="changeSince(v.chaos, extraThen(v))" class="text-right" />
+        <WDelta :value="changeSince(v.chaos, v.d1)" class="text-right" />
+        <WDelta :value="changeSince(v.chaos, v.d7)" class="text-right" />
+        <span :class="$style.rowBtns">
+          <button class="w-icon-btn" :class="{ 'w-icon-btn--on': pinnedIn(lists(), v) }" title="Pin to compare" aria-label="Pin to compare" @click="togglePin(v)"><i class="fas fa-thumbtack" /></button>
+          <button v-if="tracker" class="w-icon-btn" :class="{ 'w-icon-btn--on': isWatched(v) }" :title="isWatched(v) ? 'Stop watching' : 'Watch price'" :aria-label="isWatched(v) ? 'Stop watching' : 'Watch price'" @click="toggleWatch(v)"><i :class="isWatched(v) ? 'fas fa-star' : 'far fa-star'" /></button>
+        </span>
+      </div>
+    </DefinePriceRows>
+    <!-- A currency's worth in the small unit (chaos, or exalts in PoE 2) and in divines. -->
+    <DefineConv v-slot="{ group }">
+      <template v-for="conv in [convOf(group)]" :key="group.name">
+        <div v-if="conv" :class="$style.convBox" :style="{ '--conv-cols': convCols(conv) }" data-search-conv>
+          <div :class="[$style.conv, $style.gridHead]"><span v-item-tip="{ name: group.name, type: group.type }">{{ group.name }}</span><span v-if="conv.rows[0].chaos != null" class="text-right">{{ exaltChaos ? 'Exalts' : 'Chaos' }}</span><span v-if="conv.rows[0].div != null" class="text-right">Divines</span></div>
+          <div v-for="r in conv.rows" :key="r.amount" :class="[$style.conv, $style.row]">
+            <span class="w-num">{{ convNumber(r.amount) }}</span>
+            <WPriceText v-if="r.chaos != null" class="w-num text-right" :text="exaltChaos ? `${convNumber(r.chaos)} ex` : `${convNumber(r.chaos)}c`" />
+            <WPriceText v-if="r.div != null" class="w-num text-right" :text="`${convNumber(r.div)} div`" />
+          </div>
+          <div v-if="conv.perDivine" class="w-dim" :class="$style.small">1 Divine Orb buys {{ convNumber(conv.perDivine) }}</div>
+        </div>
+      </template>
+    </DefineConv>
     <WPanel v-if="open" width="66rem" max-height="72vh" :scroll="false" :min-width="576" :min-height="288">
       <div :class="$style.root" data-search-palette @click="keepTyping" @keydown="onHotkey" @keyup="onHotkeyUp" @pointerdown="forgetHeld" @input="forgetHeld">
         <div v-if="pins.length" :class="$style.pins">
@@ -17,7 +52,8 @@
             :placeholder="placeholder" @keydown="onKey" @paste="onPaste" @input="noteTyped">
           <button class="w-icon-btn" :class="{ 'w-icon-btn--on': helpOpen }" title="What can I search for?" aria-label="What can I search for?" @click="toggleHelp"><i class="fas fa-question" /></button>
           <button class="w-icon-btn" :class="{ 'w-icon-btn--on': groupsOpen }" title="What search shows" aria-label="What search shows" data-search-groups-btn @click="toggleGroups"><i class="fas fa-cog" /></button>
-          <WCorruptedFilter v-model="corrupted" />
+          <!-- It filters the price list, which PoE 2 leaves to its item cards. -->
+          <WCorruptedFilter v-if="!poe2()" v-model="corrupted" />
           <WKbd keys="Esc" />
         </div>
         <div v-if="chips.length && !groupsOpen" :class="$style.chips" data-search-chips>
@@ -72,23 +108,7 @@
                 <span :class="rarityClass(selected.group.type)">{{ selected.group.name }}</span>
                 <span class="w-dim" :class="$style.small">{{ kindLabel(selected.group.type, selected.group.name) }}</span>
               </div>
-              <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right">24h ago</span><span class="text-right">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
-              <div v-for="v in selected.group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && v.variant === shownVariant, [$style.gridExtra]: extraRange }]">
-                <span class="w-trunc">{{ v.variant || selected.group.name }}
-                  <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
-                  <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
-                <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
-                <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" />
-                <WPrice bulk :chaos="v.d1" :divine="divine" class="text-right w-dim" />
-                <WPrice bulk :chaos="v.d7" :divine="divine" class="text-right w-dim" />
-                <WDelta v-if="extraRange" :value="changeSince(v.chaos, extraThen(v))" class="text-right" />
-                <WDelta :value="changeSince(v.chaos, v.d1)" class="text-right" />
-                <WDelta :value="changeSince(v.chaos, v.d7)" class="text-right" />
-                <span :class="$style.rowBtns">
-                  <button class="w-icon-btn" :class="{ 'w-icon-btn--on': pinnedIn(config, v) }" title="Pin to compare" aria-label="Pin to compare" @click="togglePin(v)"><i class="fas fa-thumbtack" /></button>
-                  <button v-if="tracker" class="w-icon-btn" :class="{ 'w-icon-btn--on': isWatched(v) }" :title="isWatched(v) ? 'Stop watching' : 'Watch price'" :aria-label="isWatched(v) ? 'Stop watching' : 'Watch price'" @click="toggleWatch(v)"><i :class="isWatched(v) ? 'fas fa-star' : 'far fa-star'" /></button>
-                </span>
-              </div>
+              <ReusePriceRows :group="selected.group" />
               <!-- Rolled uniques drop unidentified: poe.ninja's row stands for that; a click checks real listings. -->
               <div v-if="unidName" :class="[$style.grid, $style.row, { [$style.gridExtra]: extraRange }]" :title="unidTitle">
                 <span class="w-trunc">Unidentified on trade<span v-if="unidQuote?.at" class="w-dim"> · {{ agoPhrase(unidQuote.at) }}</span></span>
@@ -101,15 +121,7 @@
               <BaseUniques v-if="baseUniques" v-bind="baseUniques" :divine="divine" @pick="pickUnique" />
               <BeastRecipes v-if="beastBox" v-bind="beastBox" :price="beastPrice" :divine="divine" @recipe="openRecipe" @beast="openBeast" @trade="tradeBeast" />
               <CardDrops v-if="cardDropName" :name="cardDropName" />
-              <div v-if="conv" :class="$style.convBox" :style="{ '--conv-cols': convCols }">
-                <div :class="[$style.conv, $style.gridHead]"><span v-item-tip="{ name: selected.group.name, type: selected.group.type }">{{ selected.group.name }}</span><span v-if="conv.rows[0].chaos != null" class="text-right">{{ exaltChaos ? 'Exalts' : 'Chaos' }}</span><span v-if="conv.rows[0].div != null" class="text-right">Divines</span></div>
-                <div v-for="r in conv.rows" :key="r.amount" :class="[$style.conv, $style.row]">
-                  <span class="w-num">{{ convNumber(r.amount) }}</span>
-                  <WPriceText v-if="r.chaos != null" class="w-num text-right" :text="exaltChaos ? `${convNumber(r.chaos)} ex` : `${convNumber(r.chaos)}c`" />
-                  <WPriceText v-if="r.div != null" class="w-num text-right" :text="`${convNumber(r.div)} div`" />
-                </div>
-                <div v-if="conv.perDivine" class="w-dim" :class="$style.small">1 Divine Orb buys {{ convNumber(conv.perDivine) }}</div>
-              </div>
+              <ReuseConv :group="selected.group" />
               <ItemActions :name="selected.name" :lookups="!!infoFor(selected)" :can-price="canPriceCheck(selected)" :market="!!tracker"
                 @trade="openTrade(selected)" @price="priceCheck(selected, cursorPoint($event))" @wiki="openLookup(selected, 'wiki')" @poedb="openLookup(selected, 'poedb')"
                 @stash="findInStash(selected.name)" @copy="copyName(selected.name)" @market="openInMarket(selected.group.name)" />
@@ -117,7 +129,7 @@
             <template v-else-if="selected?.kind === 'item'">
               <div v-item-tip="{ name: selected.info.refName }" :class="$style.title"><WIcon :src="selected.info.icon" size="lg" /><span>{{ selected.name }}</span></div>
               <p class="w-dim">{{ noPriceNote(selected) }}</p>
-              <BaseUniques v-if="baseUniques" v-bind="baseUniques" :divine="divine" :no-price="snapshot ? undefined : 'No saved prices yet'" @pick="pickUnique" />
+              <BaseUniques v-if="baseUniques" v-bind="baseUniques" :divine="divine" :no-price="snapshot ? undefined : noPricesText" @pick="pickUnique" />
               <UniqueDetails v-if="details" v-model:variant="pickedVariant" v-model:foul="pickedFoul" v-bind="details" :divine="divine" :lit="selected.mod?.line" />
               <BeastRecipes v-if="beastBox" v-bind="beastBox" :price="beastPrice" :divine="divine" @recipe="openRecipe" @beast="openBeast" @trade="tradeBeast" />
               <CardDrops v-if="cardDropName" :name="cardDropName" />
@@ -125,7 +137,13 @@
                 @trade="openTrade(selected)" @price="priceCheck(selected, cursorPoint($event))" @wiki="openLookup(selected, 'wiki')" @poedb="openLookup(selected, 'poedb')"
                 @stash="findInStash(selected.name)" @copy="copyName(selected.name)" />
             </template>
-            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" @act="act" />
+            <!-- woke: a PoE 2 item card shows its poe.ninja rows as PoE 1's price rows do (cardGroup). -->
+            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" @act="act">
+              <template v-if="cardGroup">
+                <ReusePriceRows :group="cardGroup" />
+                <ReuseConv :group="cardGroup" />
+              </template>
+            </LookupDetail>
             <template v-else-if="selected">
               <div v-item-tip="tipOf(selected)" :class="$style.title"><i :class="selected.icon" /><span>{{ selected.name }}</span></div>
               <p class="w-dim">{{ selected.about }}</p>
@@ -138,7 +156,7 @@
           <span><WKbd keys="Enter" /> {{ enterHint }}</span>
           <span v-if="(itemEntry() && canPriceCheck(itemEntry()!)) || cardItem()"><WKbd keys="Alt + Enter" /> trade site</span>
           <span v-if="itemEntry() || cardItem()"><WKbd keys="Ctrl + F" /> find in stash</span>
-          <span><WKbd keys="Ctrl + P" /> pin to compare</span>
+          <span v-if="!poe2() || pinTarget()"><WKbd keys="Ctrl + P" /> pin to compare</span>
           <span v-if="selected?.line && !queryOk"><WKbd keys="Delete" /> remove</span>
           <span><WKbd keys="Esc" /> back to game</span>
           <span v-if="typedHint.show.value && config.hotkey" :class="$style.peek" data-hint="search-from-game">Next time: <WKbd :keys="config.hotkey" /> from the game<button type="button" :class="$style.peekX" title="Don't show this again" aria-label="Close tip" @click="typedHint.retire()">×</button></span>
@@ -157,6 +175,7 @@ export default { widget: widgetSearchSpec }
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { createReusableTemplate } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import type { Widget as WidgetT } from '@/web/overlay/widgets'
@@ -171,12 +190,13 @@ import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
 import { WPanel, WButton, WPrice, WPriceText, WDelta, WIcon, WKbd, itemRefFromName, ninjaIcon, nowMinute, toast, vItemTip, agoPhrase } from '../ui'
-import { NO_PRICE } from '../ui/format'
+import { NO_PRICE, formatChaos } from '../ui/format'
 import { exaltChaos, toSmall } from '../ui/small-unit'
 import { ninjaArt } from '../market/ninja-icons'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
 import { copyText } from '../ui/copy'
 import { convNumber, currencyConversions } from './conversions'
+import type { Conversions } from './conversions'
 import { MODULES, isModuleOn, isWidgetTypeOn } from '../modules'
 import { pressedKeys, sortKeys, isHotkeyTail, isModifierCode } from '../loot-filter/hotkey-match'
 import { whenIdle } from '../shared/perf'
@@ -196,7 +216,6 @@ import type { HeldPrice } from '../shared/price-trust'
 import { rangeInfo } from '../market/ranges'
 import { savedPriceSeries } from '../market/db'
 import type { CorruptedFilter, PriceItem } from '../market/types'
-import { pickRow } from '../shared/price-row'
 import { usePriceText } from '../shared/price'
 import { lookupRequest } from '../item-lookup/lookup'
 import { refForNamespace, tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
@@ -322,17 +341,40 @@ import { onSharedDataChange } from '../app/live-data'
 import { openDiscord, openReportDialog } from '../app/report'
 import { dropOf } from '../ui/tooltip/tip-content'
 import type { TipItem, TipPack } from '../ui/tooltip/tip-content'
-import { SEARCH_TARGET, EARLY_PRESS_MS, earlySearchPress, searchRequest, addQuery, RECENT_MAX, sameLine, dropLine, saveLine, unsaveLine, isPinned as pinnedIn, togglePin as togglePinLine } from './widget'
+import { SEARCH_TARGET, EARLY_PRESS_MS, earlySearchPress, searchRequest, addQuery, RECENT_MAX, sameLine, dropLine, saveLine, unsaveLine, isPinned as pinnedIn, togglePin as togglePinLine, searchLists, searchListsRead } from './widget'
+import { NO_LEAGUE_PRICES, loadedSnapshot, namesInPriceList, poe2ItemSub, poe2Prices, snapshotPrice } from './game-snapshot'
+import { usePoeninja } from '@/web/background/Prices'
 import { VARIABLE_ITEMS, useTradePrices } from '../shared/unid-prices'
 import { poeWebApi, saveConfig } from '@/web/Config'
 import type { SearchWidget, SearchLine } from './widget'
 
 const props = defineProps<{ config: SearchWidget }>()
+// The price rows and a currency's conversions, each written once in the template.
+const [DefinePriceRows, ReusePriceRows] = createReusableTemplate<{ group: PriceGroup }>()
+const [DefineConv, ReuseConv] = createReusableTemplate<{ group: PriceGroup }>()
 const wm = inject<WidgetManager>('wm')!
 const { t } = useI18n()
 const leagues = useLeagues()
 const tradePrices = useTradePrices()
-const snapshot = useSearchSnapshot()
+const ninja = usePoeninja()
+const savedSnapshot = useSearchSnapshot()
+// woke: PoE 2's prices are the ones loaded this session (game-snapshot.ts):
+// the saved snapshots are PoE 1's. Reads updatedAt to follow each load.
+const snapshot = computed(() => isPoe2Data() ? (ninja.updatedAt.value != null ? loadedSnapshot(undefined, leagues.selectedId.value) : null) : savedSnapshot.value)
+const poe2 = isPoe2Data
+// woke: PoE 2 on a new league's first days has only stand-ins (no snapshot).
+const poe2PriceState = computed(() => poe2Prices(snapshot.value != null, ninja.updatedAt.value != null))
+const noPricesText = computed(() => poe2() ? (poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : 'Prices loading') : 'No saved prices yet')
+// An item row with no price row: in PoE 2 (its item cards still loading, or
+// failed) its loaded price, a stand-in marked as an estimate.
+function itemSub (info: { namespace: string, refName: string }): string {
+  if (!poe2()) return snapshot.value ? NO_PRICE : 'No saved prices yet'
+  const row = ninja.findPriceByQuery({ ns: info.namespace, name: info.refName, variant: undefined })
+  return poe2ItemSub(row, poe2PriceState.value, c => formatChaos(c, divine.value))
+}
+// This game's Recent, typed searches, Saved and pins (widget.ts searchLists).
+const lists = () => searchListsRead(props.config, poe2())
+const listsToWrite = () => searchLists(props.config, poe2())
 
 // `line`: a row of the empty box's Saved or Recent, with its save and remove buttons.
 // `mod`: a mod search's hit, the line it matched in pieces with the typed words lit.
@@ -369,12 +411,12 @@ const { divine } = usePriceText(snapshot)
 // Pins follow the latest prices, and go if the item isn't in them (a new league).
 const priceByKey = computed(() => new Map((snapshot.value?.items ?? []).map(i => [itemKey(i), i])))
 // Saved with the window (config.pins), so they're there after a restart.
-const pins = computed(() => (props.config.pins ?? [])
+const pins = computed(() => (lists().pins ?? [])
   .map(p => priceByKey.value.get(itemKey(p)))
   .filter((p): p is PriceItem => !!p)
   .sort((a, b) => b.chaos - a.chaos))
 // Names with any price at all, whatever the filter or the list's limit.
-const pricedNames = computed(() => new Set((snapshot.value?.items ?? []).map(i => baseUniqueName(i.name))))
+const pricedNames = computed(() => namesInPriceList(snapshot.value?.items ?? [], poe2()))
 const open = computed(() => props.config.wmWants === 'show')
 const queryOk = computed(() => query.value.trim().length >= 2)
 const key = itemKey
@@ -694,21 +736,14 @@ function settingEntries (q: string): ActionEntry[] {
 
 // ---- lookups: answers, facts and the web ----
 const lookupContext = computed<LookupContext>(() => {
-  // Each name's rows: an exact variant, else the row every window takes
-  // (shared/price-row pickRow: plain, a currency's first, else the cheapest).
-  const rows = new Map<string, PriceItem[]>()
-  for (const i of snapshot.value?.items ?? []) {
-    const list = rows.get(i.name)
-    if (list) list.push(i)
-    else rows.set(i.name, [i])
-  }
   const league = leagues.selectedId.value
+  // woke: PoE 2's day-one stand-ins (poe2/ninja.ts) aren't in the snapshot:
+  // a name it lacks is read from the loaded prices directly.
+  const loose = poe2()
+    ? (name: string) => ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
+    : () => null
   return {
-    price: (name, variant) => name === 'Chaos Orb'
-      ? 1
-      : variant != null
-        ? rows.get(name)?.find(i => i.variant === variant)?.chaos ?? null
-        : pickRow(rows.get(name) ?? [])?.chaos ?? null,
+    price: snapshotPrice(snapshot.value?.items ?? [], loose),
     tools: new Set<string>(),
     items: snapshot.value?.items ?? [],
     divine: divine.value,
@@ -1104,12 +1139,13 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const items = snapshot.value?.items ?? []
   // Nothing typed yet: your recent lookups, then things to try.
   if (!queryOk.value) {
-    const savedList = props.config.saved ?? []
+    const mine = lists()
+    const savedList = mine.saved ?? []
     const isSaved = (l: SearchLine) => savedList.some(s => sameLine(s, l))
     const saved = savedList.map(l => lineEntry(l, items, true)).filter((e): e is Entry => e != null)
     const recent = [
-      ...(props.config.queries ?? []).map(q => ({ q })),
-      ...(props.config.recent ?? [])
+      ...(mine.queries ?? []).map(q => ({ q })),
+      ...(mine.recent ?? [])
     ].filter(l => !isSaved(l)).map(l => lineEntry(l, items, false)).filter((e): e is Entry => e != null)
     return [
       ...(saved.length ? [{ label: 'Saved', entries: saved }] : []),
@@ -1118,15 +1154,18 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
     ]
   }
   const q = query.value
-  const groups = searchPrices(items, q, { corrupted: corrupted.value })
+  // woke: in PoE 2 its item cards (poe2/cards.ts) are the item rows, each with
+  // its price block (cardGroup), so the price list doesn't list them twice.
+  const priceRows = poe2() ? [] : items
+  const groups = searchPrices(priceRows, q, { corrupted: corrupted.value })
   const priced = pricedNames.value
   // woke: PoE 2's item cards list every item, with more than this list says.
   const other = isPoe2Data() && poe2Search.value?.poe2ItemsListed() ? [] : searchNamed(gameItems().filter(i => !priced.has(i.refName)), q, i => i.name, 8)
-    .map((info): ItemEntry => ({ kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: snapshot.value ? NO_PRICE : 'No saved prices yet', info }))
+    .map((info): ItemEntry => ({ kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: itemSub(info), info }))
   // A base brings its uniques: "shagreen" lists Three-step Assault.
   const bases = basesWithUniques(q)
   const listed = new Set(groups.map(groupKey))
-  const onBase = uniquePrices(items, new Set(bases.flatMap(b => uniquesOnBase(b.refName))), { corrupted: corrupted.value })
+  const onBase = uniquePrices(priceRows, new Set(bases.flatMap(b => uniquesOnBase(b.refName))), { corrupted: corrupted.value })
     .filter(g => !listed.has(groupKey(g)))
   const shownBases = new Set(bases.map(b => b.refName))
   const cards = lookupCards(q)
@@ -1280,11 +1319,21 @@ function lookUpUnid () {
   tradePrices.ask(league, divine.value, name)
 }
 // A currency's round amounts in chaos and divines, under its prices.
-const conv = computed(() => {
+function convOf (group: PriceGroup): Conversions | null {
+  if (group.type !== 'Currency') return null
+  const each = group.variants[0]?.chaos
+  return each == null ? null : currencyConversions(group.name, each, divine.value, exaltChaos.value)
+}
+const convCols = (c: Conversions) => (c.rows[0].chaos != null ? 1 : 0) + (c.rows[0].div != null ? 1 : 0)
+// woke: a PoE 2 item card's poe.ninja rows (a unique's one per base), for its
+// price block: the same rows PoE 1's price list shows.
+const cardGroup = computed<PriceGroup | null>(() => {
   const e = selected.value
-  if (e?.kind !== 'price' || e.group.type !== 'Currency') return null
-  const each = e.group.variants[0]?.chaos
-  return each == null ? null : currencyConversions(e.group.name, each, divine.value, exaltChaos.value)
+  const item = e?.kind === 'lookup' && poe2() ? e.card.item : undefined
+  if (!item) return null
+  const unique = item.namespace === 'UNIQUE'
+  const rows = (snapshot.value?.items ?? []).filter(i => i.name === item.name && /^Unique/.test(i.type) === unique)
+  return searchPrices(rows, item.name, { limit: 1 })[0] ?? null
 })
 // Every unique on a selected base, priced ones priciest first, then the rest by name.
 // A base with no price, or one poe.ninja prices as a base type (Spine Bow).
@@ -1376,7 +1425,6 @@ const details = computed(() => {
       sel.group.variants.some(v => v.variant === shownVariant.value)
   }
 })
-const convCols = computed(() => conv.value ? (conv.value.rows[0].chaos != null ? 1 : 0) + (conv.value.rows[0].div != null ? 1 : 0) : 1)
 // Each new query picks the top result, so Enter does what the first row says.
 // After picking an example, its answer card is what it was picked for.
 let showAnswer = false
@@ -1483,7 +1531,8 @@ function onKey (e: KeyboardEvent) {
     close()
   } else if (e.key.toLowerCase() === 'p' && e.ctrlKey) {
     e.preventDefault()
-    if (selected.value?.kind === 'price') togglePin(selected.value.group.variants[0])
+    const pin = pinTarget()
+    if (pin) togglePin(pin)
   }
 }
 
@@ -1496,6 +1545,12 @@ function itemEntry (): PriceEntry | ItemEntry | null {
 function cardItem () {
   const e = selected.value
   return e?.kind === 'lookup' ? e.card.item ?? null : null
+}
+// What Ctrl+P pins: a price row's first row, or a PoE 2 item card's.
+function pinTarget (): PriceItem | null {
+  const e = selected.value
+  if (e?.kind === 'price') return e.group.variants[0] ?? null
+  return cardGroup.value?.variants[0] ?? null
 }
 
 // From the keyboard there's no pointer: near the top of the window, as a paste opens it.
@@ -1587,20 +1642,26 @@ function tradeBeast (name: string) {
 // prices (gone while prices load, or when it has none this league).
 function lineEntry (line: SearchLine, items: readonly PriceItem[], saved: boolean): Entry | null {
   if ('q' in line) return { ...againEntry(line.q), line, saved }
+  // woke: a PoE 2 item line is its item card (`type`: the card's namespace).
+  if (poe2()) {
+    const card = poe2Search.value ? lookupCards(line.name).find(c => c.item?.name === line.name && c.item.namespace === line.type) : undefined
+    if (card) return { kind: 'lookup', id: `l:${card.id}`, name: card.name, sub: card.sub, icon: card.icon, card, line, saved }
+    return saved ? { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, line, saved } : null
+  }
   const group = searchPrices(items.filter(i => i.type === line.type && i.name === line.name), line.name, { limit: 1 })[0]
   if (group) return { ...priceEntry(group), line, saved }
   // A saved item with no price yet (prices loading, none this league) stays
   // listed, so it can still be searched or removed.
   if (!saved) return null
-  return { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, sub: snapshot.value ? 'No price right now' : 'Prices loading', line, saved }
+  return { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, sub: snapshot.value ? 'No price right now' : poe2() && poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : 'Prices loading', line, saved }
 }
 // The row under the pointer after one of these buttons acts is another line,
 // its buttons already showing: a double-click's second click mustn't act on it.
 function lineActOk (ev: MouseEvent) { return ev.detail < 2 }
 function toggleSaved (e: Entry) {
   if (!e.line) return
-  if (e.saved) unsaveLine(props.config, e.line)
-  else saveLine(props.config, e.line)
+  if (e.saved) unsaveLine(listsToWrite(), e.line)
+  else saveLine(listsToWrite(), e.line)
   focusInput()
 }
 // Removes the row and picks the one that takes its place.
@@ -1609,20 +1670,25 @@ function removeLine (e: Entry) {
   const list = entries.value
   const at = list.indexOf(e)
   const next = at >= 0 ? (list[at + 1] ?? list[at - 1] ?? null) : null
-  dropLine(props.config, e.line)
+  dropLine(listsToWrite(), e.line)
   if (selected.value === e && next) wantEntry = x => x.id === next.id
   focusInput()
 }
 // Whether the list changed.
 function remember (entry: Entry | null): boolean {
-  if (entry?.kind !== 'price') return false
-  const { type, name } = entry.group
+  // woke: a PoE 2 item card counts as an item, by its namespace and name.
+  const item = entry?.kind === 'price'
+    ? { type: entry.group.type, name: entry.group.name }
+    : entry?.kind === 'lookup' && entry.card.item && poe2() ? { type: entry.card.item.namespace, name: entry.card.item.name } : null
+  if (!item) return false
+  const { type, name } = item
+  const mine = lists()
   // A saved item stays under Saved: listing it in Recent too would only take a slot.
-  if (props.config.saved?.some(s => sameLine(s, { type, name }))) return false
-  const head = props.config.recent?.[0]
+  if (mine.saved?.some(s => sameLine(s, { type, name }))) return false
+  const head = mine.recent?.[0]
   if (head?.type === type && head.name === name) return false
-  const rest = (props.config.recent ?? []).filter(r => r.type !== type || r.name !== name)
-  props.config.recent = [{ type, name }, ...rest].slice(0, RECENT_MAX)
+  const rest = (mine.recent ?? []).filter(r => r.type !== type || r.name !== name)
+  listsToWrite().recent = [{ type, name }, ...rest].slice(0, RECENT_MAX)
   return true
 }
 // What you typed yourself: not a jump, an example or a What's new sample.
@@ -1641,9 +1707,10 @@ function onDouble (e: Entry) {
 }
 // What was typed, opened or not: a quick look is a search too.
 function rememberQuery (text: string): boolean {
-  const saved = (props.config.saved ?? []).flatMap(s => 'q' in s ? [s.q] : [])
-  const list = addQuery(props.config.queries, text, [HELP_QUERY, ...saved])
-  if (list) props.config.queries = list
+  const mine = lists()
+  const saved = (mine.saved ?? []).flatMap(s => 'q' in s ? [s.q] : [])
+  const list = addQuery(mine.queries, text, [HELP_QUERY, ...saved])
+  if (list) listsToWrite().queries = list
   return list != null
 }
 function againEntry (q: string): ActionEntry {
@@ -1661,11 +1728,11 @@ function againEntry (q: string): ActionEntry {
 
 // ---- pins ----
 function togglePin (item: PriceItem) {
-  togglePinLine(props.config, item)
+  togglePinLine(listsToWrite(), item)
   saveConfig()
 }
 function clearPins () {
-  props.config.pins = undefined
+  listsToWrite().pins = undefined
   saveConfig()
 }
 
@@ -1676,7 +1743,8 @@ const tracker = computed(() => wm.widgets.value.find(w => w.wmType === MARKET_TR
 // doesn't already show (24h and 7d) and the app saved prices for it.
 const extraRange = computed(() => {
   const r = rangeInfo(tracker.value?.priceRange)
-  return r.local && r.id !== '24h' ? r : null
+  // woke: the saved series are PoE 1's (market/price-index.ts).
+  return r.local && r.id !== '24h' && !poe2() ? r : null
 })
 const extraTitle = computed(() => extraRange.value ? `${extraRange.value.long}, from the prices this app saves about every 30 minutes (the Market window's range)` : undefined)
 const extraPrices = shallowRef<Record<string, number>>({})
@@ -1741,7 +1809,7 @@ function visceraOf (entry: PriceEntry | ItemEntry) {
 }
 // Why an item row has no saved price, and what Enter does about it.
 function noPriceNote (entry: ItemEntry) {
-  const why = snapshot.value ? 'poe.ninja has no saved price for this.' : 'No saved prices yet.'
+  const why = snapshot.value ? 'poe.ninja has no saved price for this.' : `${noPricesText.value}.`
   return canPriceCheck(entry) ? `${why} Price check looks up live listings.` : `${why} Trade site lists it.`
 }
 function canPriceCheck (entry: PriceEntry | ItemEntry) {
@@ -1984,7 +2052,7 @@ watch(open, (now) => {
 
 const dataNote = computed(() => {
   const snap = snapshot.value
-  if (!snap) return 'No saved prices yet'
+  if (!snap) return noPricesText.value
   return `poe.ninja · ${snap.league} · ${agoPhrase(snap.ts)}`
 })
 </script>

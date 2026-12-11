@@ -18,7 +18,7 @@ export const POE2_EXAMPLES: Example[] = [
   { query: 'breach', shows: 'What its panel prices, best first', icon: 'fas fa-circle-notch' },
   { query: 'atlas', shows: 'Your maps, towers and highest tier this league', icon: 'fas fa-globe', tool: 'woke-session-story' },
   { query: 'death', shows: 'Your last death and the waystone\'s mods', icon: 'fas fa-skull-crossbones', tool: 'woke-death-recap' },
-  { query: 'countdown', shows: 'Time to the 1.0 launch', icon: 'fas fa-hourglass-half' },
+  { query: 'league', shows: 'Which day of the league it is', icon: 'fas fa-calendar-day' },
   { query: 'keys', shows: 'Every hotkey you have set and every mouse trick', icon: 'fas fa-keyboard' },
   { query: 'a saved name or folder', shows: 'Your regexes, trade searches and PoB builds', icon: 'fas fa-bookmark', hint: true, title: 'Find your saved items' },
   { query: 'any words', shows: 'poe2wiki and poe2db search', icon: 'fas fa-book', hint: true }

@@ -121,8 +121,6 @@ import SavedTree from '../shared/SavedTree.vue'
 import { nextId } from '../shared/library'
 import { Host, MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfig } from '@/web/Config'
-import { POB_BUILDS_TYPE } from '../pob-builds/widget'
-import type { PobBuildsWidget } from '../pob-builds/widget'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import WSortButton from '../ui/WSortButton.vue'
@@ -137,7 +135,7 @@ import { hideWhilePlaying, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
 import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
 import { gameLeagueOf, gameList, gameWithLeague } from './game-list'
-import { isPoe2Data } from '@/assets/data'
+import { moveBuildFolderLinks } from './build-links'
 import type { OpenTarget, SearchSort, TradeSearchEntry } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
 
@@ -323,14 +321,8 @@ const tree = useSavedTree<TradeSearchEntry>({
   onFolderMoved (from, to) {
     // Folder records (icons) go with their folders.
     searchList.value.folders = (searchList.value.folders ?? []).map(f => isUnder(f.name, from) ? { ...f, name: movedPath(f.name, from, to) } : f)
-    // Build links point at PoE 1's folders (PoB builds is PoE 1 only).
-    for (const w of isPoe2Data() ? [] : AppConfig().widgets) {
-      if (w.wmType !== POB_BUILDS_TYPE) continue
-      const links = (w as PobBuildsWidget).tradeFolders
-      if (links && Object.values(links).some(f => isUnder(f, from))) {
-        (w as PobBuildsWidget).tradeFolders = Object.fromEntries(Object.entries(links).map(([rel, f]) => [rel, movedPath(f, from, to)]))
-      }
-    }
+    // Build links (PoB builds' Trades tab) follow, in either game: both hold this game's.
+    moveBuildFolderLinks(AppConfig().widgets, from, to)
     if (searchList.value.lastFolder && isUnder(searchList.value.lastFolder, from)) searchList.value.lastFolder = movedPath(searchList.value.lastFolder, from, to)
     pickingIcon.value = null
     saveConfig()

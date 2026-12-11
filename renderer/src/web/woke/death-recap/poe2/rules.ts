@@ -11,7 +11,7 @@
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
 import type { AreaRules, CheckMatch, MapCheck } from '../death-log'
-import { POE2_SIDE_AREA, isClaimable } from '../../poe2/area-rules'
+import { POE2_SIDE_AREA, isClaimable, isLeagueRun } from '../../poe2/area-rules'
 
 // A check older than this is too likely to be another waystone of that tier.
 const CHECK_MAX_AGE_MS = 30 * 60 * 1000
@@ -25,7 +25,9 @@ export function waystoneFits (tier: number, level: number): boolean {
 }
 
 // The newest waystone checked in the last 30 minutes whose tier fits the map's level.
-export function matchWaystone (checks: MapCheck[], map: { level: number, at: number }): CheckMatch | null {
+// A league area (a castle, a point of interest) takes none: no match.
+export function matchWaystone (checks: MapCheck[], map: { key?: string, level: number, at: number }): CheckMatch | null {
+  if (map.key && isLeagueRun(map.key)) return null
   const fits = checks.filter(c =>
     c.at <= map.at + 1000 &&
     map.at - c.at <= CHECK_MAX_AGE_MS &&

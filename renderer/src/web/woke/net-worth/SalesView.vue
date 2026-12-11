@@ -46,7 +46,7 @@
             <td :class="$style.left">
               <span :class="$style.name"><img v-if="s.icon" :src="s.icon" alt="" :class="$style.icon"><span v-item-tip="saleTip(s)" class="w-trunc w-line-name" :style="{ color: colourOf(s.frameType) }">{{ saleName(s) }}</span><span v-if="isOut(s)" class="w-line-tag">left out</span></span>
             </td>
-            <td class="w-num w-dim">{{ fmt(s.price.amount) }} {{ s.price.currency }}</td>
+            <td class="w-num w-dim">{{ fmt(s.price.amount) }} {{ saleUnit(s.price.currency) }}</td>
             <td class="w-num" :class="[$style.sale, { [$style.struck]: isOut(s) }]">{{ chaosOf(s) == null ? '—' : div(chaosOf(s)!) }}</td>
             <td class="w-num" :class="marketTone(s)">{{ marketText(marketOf(s)) || '—' }}</td>
             <td class="w-num w-dim" :title="new Date(s.at).toLocaleString()">{{ when(s.at) }}<WLineActs :name="saleName(s)" :out="isOut(s)" :entries="entriesOf(s)" :head="e => headOf(s, e)" @out="leaveOut(s, $event)" /></td>
@@ -78,7 +78,7 @@ import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { byType, inRange, marketText, nextSaleSort, saleChaos, saleName, saleSortOf, saleType, sortSales, totals, SALE_TYPES } from './sales'
 import type { Sale, SaleRange, SaleSort, SaleSortKey, SaleType, TypeRow } from './sales'
-import { marketOf, rates, sales, salesReading } from './sales-store'
+import { marketOf, rates, saleUnit, sales, salesReading } from './sales-store'
 
 const props = defineProps<{ divine: number | null, range?: SaleRange, sort?: SaleSort }>()
 const emit = defineEmits<{ range: [r: SaleRange], sort: [s: SaleSort] }>()

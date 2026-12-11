@@ -49,12 +49,16 @@ describe('PoE 2 item classes', () => {
   })
 
   it("passes every real PoE 2 item copy's Item Class", () => {
+    // From 1.0's launch: NormalShield.txt carries its 1.0 class, Targes.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.UTC(2026, 11, 11, 19))
     const check = poe2NameCheck(null)
     const classes = fixtureFiles('poe2', '.txt')
       .map(f => /^Item Class: (.+)$/m.exec(fixture(`poe2/${f}`))?.[1])
       .filter((c): c is string => Boolean(c))
     expect(classes.length).toBeGreaterThan(40)
     expect(classes.filter(c => !check('Class', c))).toEqual([])
+    vi.useRealTimers()
     for (const c of ['Flails', 'Uncut Skill Gems', 'Expedition Logbooks', 'Charms', 'Waystones', 'Tablet']) {
       expect(KNOWN_CLASSES2.has(c)).toBe(true)
     }

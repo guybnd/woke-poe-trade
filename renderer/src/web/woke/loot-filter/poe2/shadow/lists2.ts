@@ -6,6 +6,8 @@
 export interface Poe2DataItem {
   name: string
   namespace: string
+  // The game's base tags: they tell a shield's 1.0 class.
+  tags?: string[]
   craftable?: { category?: string }
   unique?: { base: string }
   map?: { tier: number }
@@ -40,7 +42,6 @@ const GEAR_CLASS: Record<string, string> = {
   'Boots': 'Boots',
   'Gloves': 'Gloves',
   'Helmet': 'Helmets',
-  'Shield': 'Shields',
   'Buckler': 'Bucklers',
   'Focus': 'Foci',
   'Quiver': 'Quivers',
@@ -59,13 +60,33 @@ const GEAR_CLASS: Record<string, string> = {
   'Two Hand Mace': 'Two Hand Maces',
   // The game's copy says "Item Class: Flails" (RareFlail.txt).
   'Flail': 'Flails',
+  // Drop from 1.0 (new 1.0 bases in the game files: Ancestral Sword, Arcane Dirk...).
+  'Dagger': 'Daggers',
+  'One Hand Sword': 'One Hand Swords',
+  'Two Hand Sword': 'Two Hand Swords',
+  'One Hand Axe': 'One Hand Axes',
+  'Two Hand Axe': 'Two Hand Axes',
+  'TrapTool': 'Traps',
   'Charm': 'Charms'
+}
+
+// 1.0 split Shields into three classes (filter-names.json has no "Shields"):
+// the base's attribute tag says which. The data files every shield under one
+// "Shield" category.
+const SHIELD_CLASS: Record<string, string> = {
+  str_shield: 'Tower Shields',
+  str_dex_shield: 'Targes',
+  str_int_shield: 'Crest Shields'
 }
 
 export const JEWELLERY = ['Amulets', 'Rings', 'Belts']
 
-export function gearClassOf (category: string | undefined, name: string): string | null {
+export function gearClassOf (category: string | undefined, name: string, tags: readonly string[] = []): string | null {
   if (!category) return null
+  if (category === 'Shield') {
+    for (const t of tags) if (SHIELD_CLASS[t]) return SHIELD_CLASS[t]
+    return null
+  }
   if (category === 'Flask') return /Mana Flask$/.test(name) ? 'Mana Flasks' : /Life Flask$/.test(name) ? 'Life Flasks' : null
   return GEAR_CLASS[category] ?? null
 }
@@ -138,7 +159,7 @@ export function readLists2 (items: Iterable<Poe2DataItem>): Lists2 {
         if (it.map?.tier && !out.waystoneTiers.includes(it.map.tier)) out.waystoneTiers.push(it.map.tier)
         continue
     }
-    const cls = gearClassOf(cat, it.name)
+    const cls = gearClassOf(cat, it.name, it.tags)
     if (!cls) continue
     const list = out.gear.get(cls) ?? []
     if (!list.includes(it.name)) list.push(it.name)

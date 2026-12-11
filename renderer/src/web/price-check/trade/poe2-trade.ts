@@ -127,15 +127,19 @@ export function poe2FirstLeague (ids: readonly string[]): string | undefined {
   return ids.includes(POE2_FIRST_LEAGUE) ? POE2_FIRST_LEAGUE : undefined
 }
 
-// /api/trade2/data/leagues: { result: [{ id, realm, text }] }. PoE 2's softcore
-// trade leagues, Standard first, then the challenge league, the way PoE 1's
-// list reads: a saved league that's gone falls back to the second.
-const rank = (id: string) => id === 'Standard' ? 0 : id === POE2_FIRST_LEAGUE ? 1 : 2
+// /api/trade2/data/leagues: { result: [{ id, realm, text }] }. PoE 2's trade
+// leagues, Standard first, then the challenge league, the way PoE 1's list
+// reads: a saved league that's gone falls back to the second. A challenge
+// league's hardcore twin ("HC Conquerors of Wraeclast") is listed after the
+// softcore ones, as PoE 1 lists its challenge hardcore league; permanent
+// Hardcore and SSF leagues are left out, as in PoE 1.
+const isChallengeHc = (id: string) => id.startsWith('HC ')
+const rank = (id: string) => isChallengeHc(id) ? 3 : id === 'Standard' ? 0 : id === POE2_FIRST_LEAGUE ? 1 : 2
 export function poe2Leagues (json: unknown): string[] {
   const result = (json as { result?: Array<{ id?: unknown, realm?: unknown }> } | null)?.result ?? []
   return result
     .filter(l => typeof l.id === 'string' && l.realm === 'poe2')
     .map(l => l.id as string)
-    .filter(id => !/hardcore|\bHC\b|SSF/i.test(id))
+    .filter(id => !/SSF|solo self/i.test(id) && (isChallengeHc(id) || !/hardcore|\bHC\b/i.test(id)))
     .sort((a, b) => rank(a) - rank(b))
 }

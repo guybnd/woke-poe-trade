@@ -22,7 +22,7 @@
         <WButton v-if="state.looks[open.key]" size="sm" variant="ghost" icon="fas fa-undo" title="Back to NeverSink's look for this step" data-loot2-look-reset @click="store.resetStepLook(open.key)">NeverSink's look</WButton>
       </div>
       <StyleEditor v-if="styling" :look="ownLook(open)" visibility="Show" :preview-text="sampleText(open)" :source="store.sourceLook(open)"
-        :copy-from="copyFrom" look-only game-sounds data-loot2-style-editor data-no-item-tip="the look's sample label: the item has its tooltip on the label above" @patch="p => store.setStepLook(open!, p)" />
+        :copy-from="copyFrom" look-only own-folder data-loot2-style-editor data-no-item-tip="the look's sample label: the item has its tooltip on the label above" @patch="p => store.setStepLook(open!, p)" />
       <div v-if="open.when" class="w-faint text-xs" :class="$style.when" :title="open.when">{{ open.when }}</div>
       <div v-if="items.length" :class="$style.items">
         <button v-for="base in items" :key="base" type="button" :class="[$style.item, { [$style.moved]: movedHere(base) }]" v-item-tip="{ name: base }"

@@ -546,6 +546,12 @@
       },
       "equipment_filters": {
        "filters": {
+        "dps": {
+         "min": 549
+        },
+        "edps": {
+         "min": 79
+        },
         "pdps": {
          "min": 469
         },
@@ -937,6 +943,19 @@
          "id": "pseudo.pseudo_total_life",
          "value": {
           "min": 120
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
@@ -2701,8 +2720,21 @@
         }
        }
       },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "true"
+        }
+       }
+      },
       "equipment_filters": {
        "filters": {
+        "dps": {
+         "min": 500
+        },
+        "edps": {
+         "min": 240
+        },
         "pdps": {
          "min": 268
         },
@@ -3040,6 +3072,12 @@
       },
       "equipment_filters": {
        "filters": {
+        "dps": {
+         "min": 105
+        },
+        "edps": {
+         "min": 28
+        },
         "pdps": {
          "min": 77
         },
@@ -5665,6 +5703,19 @@
          "disabled": false
         }
        ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
       }
      ],
      "filters": {
@@ -8136,6 +8187,19 @@
          "id": "explicit.stat_915769802",
          "value": {
           "min": 84
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }

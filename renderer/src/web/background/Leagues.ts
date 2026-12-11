@@ -3,7 +3,7 @@ import { createGlobalState } from '@vueuse/core'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
-import { leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
+import { fallbackLeague, leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
 import { isPoe2Data } from '@/assets/data'
 import { POE2_FIRST_LEAGUE, POE2_FIRST_LEAGUE_AT, poe2Leagues, poe2FirstLeague } from '@/web/price-check/trade/poe2-trade'
 
@@ -139,13 +139,8 @@ export const useLeagues = createGlobalState(() => {
       if (firstPoe2) {
         selectedId.value = firstPoe2
       } else if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? '')) {
-        if (tradeLeagues.value.length > 1) {
-          const TMP_CHALLENGE = 1
-          selectedId.value = tradeLeagues.value[TMP_CHALLENGE].id
-        } else {
-          const STANDARD = 0
-          selectedId.value = tradeLeagues.value[STANDARD].id
-        }
+        // woke: the challenge league (second listed), never a hardcore one for a softcore player.
+        selectedId.value = fallbackLeague(tradeLeagues.value.map(l => l.id), selectedId.value)
       }
       rememberList()
     } catch (e) {

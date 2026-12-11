@@ -182,6 +182,14 @@ describe('claude link in PoE 2', () => {
     expect(tools().find(t => t.name === 'trade_search')!.description).toMatch(/PoE 2 trade site/)
   })
 
+  it('tells Claude what the app has for PoE 2 now, and what it reads', () => {
+    // PoE 2 has sales, a stash sync, PoB builds and a loot filter editor: none of it is "not here".
+    expect(POE2_INSTRUCTIONS).not.toMatch(/There is no stash/)
+    expect(POE2_INSTRUCTIONS).toMatch(/sales, a public stash tab sync, Path of Building builds and a loot filter editor/)
+    expect(POE2_INSTRUCTIONS).toMatch(/can't read them yet/)
+    expect(POE2_INSTRUCTIONS).toMatch(/poe\.ninja prices it saved, the PoE 2 trade searches saved in it and its settings/)
+  })
+
   it('reads only PoE 2 price checks of the PoE 2 league', async () => {
     expect((await run('price_checks')).checks.map((c: any) => c.label)).toEqual(['Expert Bow'])
     expect((await run('price_checks', { league: 'Standard' })).checks.map((c: any) => c.label)).toEqual(['PoE 2 Standard'])

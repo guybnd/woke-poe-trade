@@ -112,10 +112,10 @@ function tip (e: MouseEvent, text: string) {
 function untip () { hideHelp(tipOwner) }
 onUnmounted(untip)
 
-function tier (level: number): string {
+function tier (level: number, name?: string): string {
   // PoE 2's waystone tiers (shared/area-rules.ts); PoE 1 as it was.
   const r = areaRules()
-  if (r) return r.tierText(level)
+  if (r) return r.tierText(level, name)
   return level >= 68 && level <= 83 ? `T${level - 67}` : `level ${level}`
 }
 function partTitle (p: StripPart): string {
@@ -124,7 +124,7 @@ function partTitle (p: StripPart): string {
   if (p.map == null) return `Out of maps · ${formatClock(p.ms)}`
   const m = props.story.maps[p.map]
   const deaths = m.deaths ? ` · ${m.deaths} ${m.deaths === 1 ? 'death' : 'deaths'}` : ''
-  return `${m.name} ${tier(m.level)} · ${formatClock(m.mapMs)} in the map${deaths}`
+  return `${m.name} ${tier(m.level, m.name)} · ${formatClock(m.mapMs)} in the map${deaths}`
 }
 // The same clock as Map history's rows.
 const clock = clockTime

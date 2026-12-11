@@ -9,7 +9,7 @@
       <template v-if="map">
         <template v-if="on.map">
           <span :class="$style.name" data-glance-map>{{ map.name }}</span>
-          <span class="w-dim">{{ tierText(map.areaLevel) }}</span>
+          <span class="w-dim">{{ tierText(map.areaLevel, map.name) }}</span>
         </template>
         <span v-if="on.time" :class="{ 'w-warn': slow }" data-glance-time
           :title="pace != null ? `Your average for it: ${formatClock(pace)}` : undefined">{{ formatClock(elapsed) }}</span>

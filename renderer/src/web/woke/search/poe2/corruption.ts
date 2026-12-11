@@ -22,7 +22,7 @@ export const SLOTS: Slot[] = [
   { id: 'body_armour', label: 'Body Armour', words: ['body armour', 'body', 'chest'], classes: ['Body Armour'] },
   { id: 'gloves', label: 'Gloves', words: ['gloves', 'glove'], classes: ['Gloves'] },
   { id: 'boots', label: 'Boots', words: ['boots', 'boot'], classes: ['Boots'] },
-  { id: 'shield', label: 'Shield', words: ['shield'], classes: ['Shield'] },
+  { id: 'shield', label: 'Shield', words: ['shield', 'tower shield', 'crest shield', 'targe'], classes: ['Shield'] },
   { id: 'buckler', label: 'Buckler', words: ['buckler'], classes: ['Buckler'] },
   { id: 'focus', label: 'Focus', words: ['focus'], classes: ['Focus'] },
   { id: 'amulet', label: 'Amulet', words: ['amulet', 'ammy', 'amu'], classes: ['Amulet'] },
@@ -42,7 +42,8 @@ export const SLOTS: Slot[] = [
   { id: 'dagger', label: 'Dagger', words: ['dagger'], classes: ['Dagger'] },
   { id: 'spear', label: 'Spear', words: ['spear'], classes: ['Spear'] },
   { id: 'claw', label: 'Claw', words: ['claw'], classes: ['Claw'] },
-  { id: 'talisman', label: 'Talisman', words: ['talisman'], classes: ['Talisman'] }
+  { id: 'talisman', label: 'Talisman', words: ['talisman'], classes: ['Talisman'] },
+  { id: 'trap', label: 'Trap', words: ['trap'], classes: ['TrapTool'] }
 ]
 
 // The bases a tag picks out within a class.

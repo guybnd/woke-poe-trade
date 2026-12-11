@@ -11,12 +11,34 @@ import { overCardCap } from './valuation'
 import { DIVINE_ON, NINJA_CURRENCY, divineOnFrom, saleChaos, versusMarket } from './sales'
 import { divineDays } from './divine-days'
 import type { Rates, Sale, SalesReply } from './sales'
+import { isPoe2Data } from '@/assets/data'
 
 const reply = shallowRef<SalesReply | null>(null)
 const reading = shallowRef(false)
 // The last ask main couldn't answer (the stash reader off).
 const failed = shallowRef<SalesReply['error']>(null)
 let loadedFor: string | null = null
+
+// PoE 2's trade site prices in its own tags too (greater-exalted-orb,
+// artificers...): their item names and short units, from the PoE 2 trade
+// reader, loaded in PoE 2 only (on the first loadSales). Without them a sale
+// in such an orb had no rate and counted 0.
+const poe2Tags = shallowRef<{ names: Record<string, string>, unit: (name: string) => string } | null>(null)
+let poe2TagsLoading: Promise<void> | null = null
+export function loadPoe2SaleTags (): Promise<void> {
+  if (poe2Tags.value || !isPoe2Data()) return Promise.resolve()
+  poe2TagsLoading ??= import('../trade/poe2/trade-lines')
+    .then(m => { poe2Tags.value = { names: m.POE2_CURRENCY_TAGS, unit: m.poe2Unit } })
+    .catch(() => { poe2TagsLoading = null })
+  return poe2TagsLoading
+}
+
+// A sale's price unit as the player reads it: PoE 1's trade tag as is; in
+// PoE 2 "ex", "div", "c" or the orb's name ("Greater Exalted Orb").
+export function saleUnit (currency: string): string {
+  const tags = poe2Tags.value
+  return tags ? tags.unit(tags.names[currency] ?? currency) : currency
+}
 
 const ninja = usePoeninja()
 
@@ -35,7 +57,10 @@ export const rates = computed<Rates>(() => {
   const r: Rates = { chaos: 1, ...(saved.league != null && saved.league === loadedFor ? { [DIVINE_ON]: divineOnFrom(saved.days) } : {}) }
   const div = ninja.xchgRate.value
   if (div) r.divine = div
-  for (const [id, name] of Object.entries(NINJA_CURRENCY)) {
+  // PoE 2's own tags as well (Chaos and Divine have theirs above).
+  const names = poe2Tags.value ? { ...NINJA_CURRENCY, ...poe2Tags.value.names } : NINJA_CURRENCY
+  for (const [id, name] of Object.entries(names)) {
+    if (id === 'chaos' || id === 'divine') continue
     const found = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
     if (found && found.chaos > 0) r[id] = found.chaos
   }
@@ -66,6 +91,7 @@ const ok = (r: unknown): r is SalesReply => !!r && typeof r === 'object' && Arra
 
 // 'none' reads the file only; 'manual' asks pathofexile.com (main paces it).
 export async function loadSales (league: string | null, read: 'none' | 'manual' = 'none') {
+  loadPoe2SaleTags().catch(() => {})
   if (!league) { reply.value = null; loadedFor = null; return }
   if (read === 'none' && loadedFor === league && reply.value) return
   // Another league's sales are never this one's, even if this read fails.

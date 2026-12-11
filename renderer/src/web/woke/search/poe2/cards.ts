@@ -40,7 +40,9 @@ export interface Poe2Item {
 
 // Gear: a base with these classes is a base type, with its uniques (the
 // martial weapons and armour join below).
-const GEAR = new Set(['Amulet', 'Ring', 'Belt', 'Quiver', 'Staff', 'Wand', 'Sceptre', 'Flask', 'Charm', 'Jewel', 'Relic'])
+// Traps (TrapTool) are two-handed weapons with their own mods, but not martial
+// weapons: a rune's "Martial weapons" list doesn't name them (slotLabel).
+const GEAR = new Set(['Amulet', 'Ring', 'Belt', 'Quiver', 'Staff', 'Wand', 'Sceptre', 'Flask', 'Charm', 'Jewel', 'Relic', 'TrapTool'])
 const CATEGORY_LABEL: Record<string, string> = {
   'SoulCore': 'Socketable',
   'MapFragment': 'Fragment',
@@ -52,6 +54,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   'BrequelFruit': 'Brequel fruit',
   'ExpeditionLogbook': 'Logbook',
   'QuestItem': 'Quest item',
+  'TrapTool': 'Trap',
   'MetaSkillGem': 'Meta gem',
   'Active Skill Gem': 'Skill gem',
   'Support Skill Gem': 'Support gem'
@@ -99,6 +102,8 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
   for (const item of items) {
     if (!item.name || (item.namespace !== 'UNIQUE' && item.namespace !== 'GEM' && item.namespace !== 'ITEM')) continue
     if (item.craftable?.category === 'QuestItem') continue
+    // The trade site's placeholders, never dropped: "INCOMPLETE" uniques, "[DNT]" items.
+    if (item.name === 'INCOMPLETE' || item.name.startsWith('[DNT]')) continue
     const key = `${item.namespace}|${item.name}`
     let entry = byKey.get(key)
     if (!entry) {
@@ -172,7 +177,8 @@ const PLURAL: Record<string, string> = {
   'Staff': 'Staves',
   'Warstaff': 'Warstaves',
   'Focus': 'Foci',
-  'Talisman': 'Talismans'
+  'Talisman': 'Talismans',
+  'TrapTool': 'Traps'
 }
 function plural (category: string): string {
   return PLURAL[category] ?? `${category}s`

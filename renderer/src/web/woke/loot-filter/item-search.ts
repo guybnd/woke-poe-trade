@@ -94,6 +94,17 @@ export function classOfBase (b: Pick<BaseType, 'name' | 'craftable' | 'icon'>): 
 
 const SHOWN = ['ITEM', 'UNIQUE', 'GEM', 'DIVINATION_CARD'] as const
 
+// Rows the trade site lists but the game never drops: PoE 2's "INCOMPLETE"
+// uniques (unreleased spears) and "[DNT]" items.
+export const isPlaceholderName = (name: string) => name === 'INCOMPLETE' || name.startsWith('[DNT]')
+
+// PoE 2's gem data files each gem by kind ("Abiding Hex" is a support gem
+// with no "Support" in its name); PoE 1's has no kind, so goes by the name.
+function isSupportGem (b: BaseType): boolean {
+  const cat = b.craftable?.category as string | undefined
+  return cat ? cat === 'Support Skill Gem' : / Support$/.test(b.refName)
+}
+
 // Every item once by name, from the game data. `lines` is for tests.
 export function buildCatalog (lines?: Iterable<BaseType>): SearchItem[] {
   const all: BaseType[] = lines ? [...lines] : SHOWN.flatMap(ns => [...ITEMS_ITERATOR(`"namespace":"${ns}"`)])
@@ -102,7 +113,7 @@ export function buildCatalog (lines?: Iterable<BaseType>): SearchItem[] {
   const out: SearchItem[] = []
   const seen = new Set<string>()
   for (const b of all) {
-    if (!(SHOWN as readonly string[]).includes(b.namespace)) continue
+    if (!(SHOWN as readonly string[]).includes(b.namespace) || isPlaceholderName(b.refName)) continue
     const key = `${b.namespace}|${b.refName}`
     if (seen.has(key)) continue
     seen.add(key)
@@ -116,7 +127,7 @@ export function buildCatalog (lines?: Iterable<BaseType>): SearchItem[] {
     } else if (b.namespace === 'GEM') {
       const transfigured = Boolean(b.gem?.transfigured)
       const filterBase = transfigured ? b.gem?.normalVariant : undefined
-      out.push({ name: b.refName, kind: 'Gem', baseType: b.refName, itemClass: / Support$/.test(b.refName) ? 'Support Gems' : 'Skill Gems', gear: false, transfigured, ...(filterBase ? { filterBase } : {}), w: 1, h: 1 })
+      out.push({ name: b.refName, kind: 'Gem', baseType: b.refName, itemClass: isSupportGem(b) ? 'Support Gems' : 'Skill Gems', gear: false, transfigured, ...(filterBase ? { filterBase } : {}), w: 1, h: 1 })
     } else if (b.namespace === 'DIVINATION_CARD') {
       out.push({ name: b.refName, kind: 'Card', baseType: b.refName, itemClass: 'Divination Cards', gear: false, w: 1, h: 1 })
     } else {

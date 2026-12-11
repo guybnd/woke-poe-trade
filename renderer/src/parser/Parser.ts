@@ -824,6 +824,14 @@ function parseWeapon (section: string[], item: ParsedItem) {
 
       isParsed = 'SECTION_PARSED'; continue
     }
+    // woke: PoE 2 writes one line per element ("Fire Damage: 47-92 (fire)")
+    // where PoE 1 has one "Elemental Damage:" line; they add up the same.
+    const element = [_$.FIRE_DAMAGE, _$.COLD_DAMAGE, _$.LIGHTNING_DAMAGE].find(s => s && line.startsWith(s))
+    if (element) {
+      item.weaponELEMENTAL = (item.weaponELEMENTAL ?? 0) +
+        getRollOrMinmaxAvg(line.slice(element.length).split('-').map(parseNum))
+      isParsed = 'SECTION_PARSED'; continue
+    }
   }
 
   if (isParsed === 'SECTION_PARSED') {

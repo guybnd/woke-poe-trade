@@ -6,6 +6,7 @@ import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
 import { parseFilter, serializeFilter } from '../parse'
+import { describeProblem, validateFilter } from '../validate'
 import { buildRuleBlocks2 } from './build-rules2'
 import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
@@ -229,6 +230,11 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const bsig = buildSig.value
       const nsig = namesSig.value
       const out = doc.value
+      // As PoE 1: the game refuses a whole filter over one bad line and keeps
+      // the old one, so a rule of yours it can't read (a share code's map
+      // icon colour, say) is named here instead of written.
+      const problems = validateFilter(out)
+      if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`)
       // The Custom sounds style names NeverSink's sound files: the game looks
       // for them beside the filter (dir '' is the game's own filter folder).
       await installPackSounds(customSoundsIn(out), '').catch(() => {
@@ -269,6 +275,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const name = noAppName(s.output)
       const at = Date.now()
       const head = noAppHeader({ at, league: null, level: LEVEL_NAMES[level], from: level !== from ? LEVEL_NAMES[from] : null, pricesAt: null })
+      const problems = validateFilter(out)
+      if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}`)
       await installPackSounds(customSoundsIn(out), '').catch(() => {})
       const res = await hostRequest('filter-write', { name, text: serializeFilter(out, head) })
       s.noApp = { name, at, level }

@@ -158,6 +158,18 @@ describe('Ctrl+Space mod tiers in PoE 2', () => {
     expect(grenade.actions[0]).toMatchObject({ url: expect.stringMatching(/\/Crossbows#/) })
   })
 
+  it("says when 1.0's weights aren't known instead of a chance", () => {
+    // Wands' "+# to Level of all Spell Skills" has no weight on poe2db yet (1.0).
+    const spells = lookup('wand level of all spell skills', ctx).find(c => c.name === '+# to Level of all Spell Skills' && /Wands/.test(c.sub))!
+    const text = spells.sections.flatMap(s => s.text ?? []).join(' ')
+    expect(text).toMatch(/weights not known for 1\.0 yet/i)
+    // A weighted Wands line in the same pool: its chances are flagged as reading high.
+    const card = lookup('wand cast speed', ctx).find(c => /Wands/.test(c.sub) && c.sections[0].table!.head.includes('Chance at 82'))!
+    expect(card.sections.flatMap(s => s.text ?? []).join(' ')).toMatch(/Weights not known for 1\.0 yet for \d+ suffixes here: these chances read high/)
+    // No blank chance cell: a tier without a weight says so.
+    expect(card.sections[0].table!.rows.every(r => r.cells[4] !== '')).toBe(true)
+  })
+
   it('stays quiet on short or slot-only queries', () => {
     expect(lookup('li', ctx)).toEqual([])
     expect(lookup('ring', ctx)).toEqual([])
