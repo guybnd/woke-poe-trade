@@ -150,6 +150,12 @@ describe("PoE 2's full gem tooltip", () => {
     expect(bv[bv.indexOf('Blades: Blades disintegrate 65% slower against') + 1]).toBe('Normal and Magic monsters')
     // Siphon Elements: three stats, each one sentence, "; " only between them.
     expect(gems['Siphon Elements'].quality).toBe('+2% chance per Power to spawn a Cold Remnant on Freezing a target; +2% chance to spawn a Fire Remnant on Igniting a non-Ignited target; +2% chance to spawn a Lightning Remnant on Shocking a non-Shocked target')
+    // A stat's second sentence is not a wrap: it keeps its label.
+    const frag = gems['Fragmentation Rounds'].static!
+    expect(frag).toContain('Freeze Consumption: Secondary explosions cannot Consume Freeze')
+    expect(frag).not.toContain('Secondary explosions cannot Consume Freeze')
+    expect(gems['Gathering Storm'].static).toContain('Tempest Shockwave: Shocked Ground radius is 3.2 metres')
+    expect(gems['Gathering Storm'].static).not.toContain('Shocked Ground radius is 3.2 metres')
     // Two stats stay two: Charged Slash.
     expect(gems['Charged Slash'].quality).toBe('25% increased Magnitude of Shock inflicted; Chains +2 times')
   })

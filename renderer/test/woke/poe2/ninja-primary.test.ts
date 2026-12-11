@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fixture } from '../../helpers/game-data'
 import { exchangeRows, itemRows } from '@/web/background/poe2/ninja'
 import { chaosPerOrb, divinesPerOrb } from '@/web/background/ninja-units'
-import { pairValues } from '@/web/woke/search/poe2/exchange-flips'
+import { MIN_VOLUME, divPerPrimary, pairValues, readPairs } from '@/web/woke/search/poe2/exchange-flips'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: vi.fn() } }))
 const { ninjaDetailsPoints } = await import('@/web/woke/price-insight/ninja-daily')
@@ -89,7 +89,17 @@ describe('Currency Exchange flips: pair values in any unit', () => {
       const v = pairValues(c.rates, c.primary)!
       for (const id of ['divine', 'exalted', 'chaos']) expect(v[id], id).toBeCloseTo(divine[id], 9)
     })
+    it(`a ${unit} reply's pair volume counts in divines against MIN_VOLUME`, () => {
+      const c = reprice({ core }, unit).core
+      // 10 of the primary orb traded a day: well under 10 div unless the primary is divine.
+      const pairs = readPairs({ pairs: [{ id: 'exalted', rate: 2, volumePrimaryValue: MIN_VOLUME }] }, divPerPrimary({ core: c }))
+      expect(pairs[0].volume).toBeLessThan(MIN_VOLUME)
+      expect(pairs[0].volume).toBeCloseTo(MIN_VOLUME * divine[unit], 9)
+    })
   }
+  it('a divine reply keeps its volume', () => {
+    expect(readPairs({ pairs: [{ id: 'exalted', rate: 2, volumePrimaryValue: 12 }] }, divPerPrimary({ core }))[0].volume).toBe(12)
+  })
 })
 
 describe('League chart (poe.ninja details) in any unit', () => {

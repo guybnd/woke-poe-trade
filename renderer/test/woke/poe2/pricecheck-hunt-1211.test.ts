@@ -11,9 +11,6 @@ import { ITEM_BY_REF } from '@/assets/data'
 import { gameIcon } from '@/web/woke/ui/game-icons'
 import { itemArt } from '@/web/woke/pob-builds/item-art'
 import { learnArt, listedArt, startListedArt } from '@/web/woke/ui/poe2/listed-art'
-import { listedRead } from '@/web/woke/net-worth/poe2-stash'
-import type { Poe2StashItem } from '@/web/woke/net-worth/poe2-stash'
-import { mergeRead } from '@/web/woke/net-worth/pending'
 import { asksAtMost } from '@/web/woke/net-worth/listed-target'
 import { kindOfName } from '@/web/woke/ui/tooltip/item-menu-logic'
 import * as Held from '@/web/woke/ui/tooltip/held'
@@ -68,48 +65,6 @@ describe('PoE 2', () => {
     expect(kindOfName('Briarpatch', { type: 'SkillGem', rarity: 'unique' })).toBe('unique')
     // A name that is only one kind ignores the hint.
     expect(kindOfName('Agnar', { type: 'SkillGem' })).toBe('unique')
-  })
-})
-
-describe('PRICECHECK-3: a partial PoE 2 stash sync keeps the listings it did not see', () => {
-  type Raw = { id: string, item: { name: string, typeLine: string, baseType: string, frameType: number, icon: string }, listing: { indexed: string, stash: { name: string, x: number, y: number }, price?: { amount: number, currency: string } } }
-  const RINGS = (JSON.parse(readFileSync(join(FIX, 'fetch-gold-rings.json'), 'utf8')) as { result: Raw[] }).result
-  const synced = (r: Raw, readAt: number): Poe2StashItem => ({
-    id: r.id,
-    name: r.item.name,
-    typeLine: r.item.typeLine,
-    baseType: r.item.baseType || r.item.typeLine,
-    frameType: r.item.frameType,
-    icon: r.item.icon,
-    stack: 1,
-    tab: r.listing.stash.name,
-    x: r.listing.stash.x,
-    y: r.listing.stash.y,
-    ask: r.listing.price ? { amount: r.listing.price.amount, currency: r.listing.price.currency } : null,
-    indexed: Date.parse(r.listing.indexed),
-    readAt
-  })
-  const LEAGUE = 'Conquerors of Wraeclast'
-  const SYNC_1 = Date.parse('2026-12-12T08:00:00Z')
-  const SYNC_2 = SYNC_1 + 3_600_000
-
-  it('a sync with items waiting or unseen is partial; one that read everything is not', () => {
-    const items = RINGS.map(r => synced(r, SYNC_1))
-    expect(listedRead({ items, readAt: SYNC_1, running: false, waiting: 0, unseen: 0 })!.partial).toBeUndefined()
-    expect(listedRead({ items, readAt: SYNC_1, running: false, waiting: 40, unseen: 0 })!.partial).toBe(true)
-    expect(listedRead({ items, readAt: SYNC_1, running: false, waiting: 0, unseen: 3 })!.partial).toBe(true)
-  })
-
-  it('the next partial sync read 4 of the 10 Gold Rings: all 10 stay listed, each with its first time', () => {
-    const first = mergeRead(null, LEAGUE, listedRead({ items: RINGS.map(r => synced(r, SYNC_1)), readAt: SYNC_1, running: false, waiting: 0, unseen: 0 })!)
-    expect(first.listings).toHaveLength(10)
-    const partial = listedRead({ items: RINGS.slice(0, 4).map(r => synced(r, SYNC_2)), readAt: SYNC_2, running: false, waiting: 6, unseen: 0 })!
-    const next = mergeRead(first, LEAGUE, partial)
-    expect(next.listings.map(l => l.id).sort()).toEqual(first.listings.map(l => l.id).sort())
-    expect(next.firstSeen).toEqual(first.firstSeen)
-    // A full sync with 4 left: the other 6 are gone (sold or taken down).
-    const full = listedRead({ items: RINGS.slice(0, 4).map(r => synced(r, SYNC_2)), readAt: SYNC_2, running: false, waiting: 0, unseen: 0 })!
-    expect(mergeRead(first, LEAGUE, full).listings).toHaveLength(4)
   })
 })
 

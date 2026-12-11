@@ -13,6 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { wrapsOnto } from '../../scripts/game-data/poe2-gems.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/gem-levels.json')
@@ -111,8 +112,11 @@ export function mainSkill (gem, skills) {
 }
 
 // A set's lines; a second or third set's lines carry its label ("Explosion:"),
-// once per stat: a stat's text wrapped over two lines labels only the first
-// ("Explosion: Ignites as though dealing 30% of" / "Overkill damage as ...").
+// once per sentence: a sentence the game wrapped over two lines labels only
+// the first ("Explosion: Ignites as though dealing 30% of" / "Overkill damage
+// as ..."), while a stat's second sentence keeps it ("Freeze Consumption:
+// Secondary explosions cannot Consume Freeze"). A line left out as a repeat
+// passes the label on to the next line shown.
 function setLines (skill, pick) {
   const out = []
   const sets = skill.stat_sets ?? []
@@ -123,10 +127,13 @@ function setLines (skill, pick) {
     const label = i > 0 && typeof set.label?.[0] === 'string' ? set.label[0].replace(/([a-z])([A-Z])/g, '$1 $2') : ''
     const seen = new Set()
     for (const text of Object.values(t)) {
-      cleanLines(text).forEach((line, j) => {
-        if (seen.has(line)) return
+      let shown = false
+      cleanLines(text).forEach((line, j, all) => {
+        const wrap = j > 0 && shown && wrapsOnto(all[j - 1], line)
+        shown = !seen.has(line)
+        if (!shown) return
         seen.add(line)
-        out.push(label && j === 0 ? `${label}: ${line}` : line)
+        out.push(label && !wrap ? `${label}: ${line}` : line)
       })
     }
   })

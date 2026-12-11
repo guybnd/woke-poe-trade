@@ -210,8 +210,16 @@ export function busiest (o: Overview, n = BUSIEST): Array<{ name: string, detail
     .slice(0, n)
 }
 
-export function readPairs (d: Details): Pair[] {
+// Volume comes in the reply's primary orb: divPerPrimary turns it into the
+// divines MIN_VOLUME counts in (1 when poe.ninja quotes in divines).
+export function readPairs (d: Details, divPerPrimary = 1): Pair[] {
   return (d.pairs ?? [])
     .filter(p => p.id && typeof p.rate === 'number' && p.rate > 0)
-    .map(p => ({ id: p.id!, rate: p.rate!, volume: p.volumePrimaryValue ?? 0 }))
+    .map(p => ({ id: p.id!, rate: p.rate!, volume: (p.volumePrimaryValue ?? 0) * divPerPrimary }))
+}
+
+// Divines per one of the overview's primary orb, for readPairs.
+export function divPerPrimary (o: Overview | null | undefined): number {
+  const primary = o?.core?.primary ?? 'divine'
+  return primary === 'divine' ? 1 : divinesPerOrb(o?.core, primary) ?? 1
 }
