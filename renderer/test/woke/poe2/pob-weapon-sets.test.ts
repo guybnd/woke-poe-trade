@@ -96,6 +96,8 @@ describe("PoE 2's full gem tooltip", () => {
     // A real level 20 Spark: "Requires: Level 90, 155 Int" (testing/fixtures/poe2/SkillGemSockets.txt).
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '20' }))).toContain('Requires Level 90')
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '10' }))).toContain('Requires Level 36')
+    // A corrupted 21 needs what 20 does (the table ends at 20).
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '21c' }))).toContain('Requires Level 90')
     // Level 1 needs no level.
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '1' })).some(l => l.startsWith('Requires'))).toBe(false)
   })

@@ -143,9 +143,9 @@ describe('poe2Gems', async () => {
     const out = readGems(gems, skills, new Set(['Spark Bolt', 'Faster I']))
     expect(out['Spark Bolt'].requires).toEqual([0, 0, 3, 6])
     // A one-level support needs none.
-    expect(out['Faster I']?.requires).toBeUndefined()
+    expect(out['Faster I'].requires).toEqual([0, 0])
     const hoisted = build.hoistRequires({ a: { requires: [0, 0, 3] }, b: { requires: [0, 0, 3], cast: 1 }, c: { requires: [0, 5] } })
-    expect(hoisted).toEqual({ requires: [0, 0, 3], gems: { b: { cast: 1 }, c: { requires: [0, 5] } } })
+    expect(hoisted).toEqual({ requires: [0, 0, 3], gems: { a: {}, b: { cast: 1 }, c: { requires: [0, 5] } } })
   })
 })
 

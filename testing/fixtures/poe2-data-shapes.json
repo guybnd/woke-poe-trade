@@ -568,6 +568,8 @@
     "gems.*.levels.*: object",
     "gems.*.levels: object",
     "gems.*.quality: string",
+    "gems.*.requires: array",
+    "gems.*.requires[]: number",
     "gems.*.static: array",
     "gems.*.static[]: string",
     "gems.*.supports: array",

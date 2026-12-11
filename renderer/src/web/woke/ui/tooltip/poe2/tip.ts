@@ -46,9 +46,10 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   const have = Object.keys(L?.levels ?? {}).map(Number).sort((a, b) => a - b)
   const at = have.length ? (have.filter(l => l <= (shownLevel ?? 1)).pop() ?? have[0]) : null
   const row = at != null ? L?.levels?.[String(at)] : undefined
-  // The game's level table for the level shown; with no level asked, the gem's
+  // The game's level table for the level shown (a corrupted 21 needs what 20 does,
+  // the table's last); with no level asked, the gem's
   // own (lowest) requirement.
-  const req = shownLevel != null && g.class !== 'support' && L?.requires ? (L.requires[shownLevel] ?? 0) : g.level
+  const req = shownLevel != null && g.class !== 'support' && L?.requires ? (L.requires[Math.min(shownLevel, L.requires.length - 1)] ?? 0) : g.level
   const figures: TipLine[] = []
   if (shownLevel != null) figures.push(pair('Level', String(shownLevel)))
   if (row?.reserve) figures.push(pair('Reservation', row.reserve))
@@ -138,7 +139,7 @@ export async function loadPoe2Tip (name: string, kind: TipKind, variant?: string
   const levels = text?.gem(name) ? await loadGemLevels() : null
   const gems = levels?.gems
   const own = (n: string) => gems && Object.prototype.hasOwnProperty.call(gems, n) ? gems[n] : undefined
-  // A gem without its own level requirements takes the file's shared table.
-  const withRequires = (n: string) => { const g = own(n); return levels?.requires && !g?.requires ? { ...g, requires: levels.requires } : g }
+  // A gem the file lists without its own level requirements uses the shared table.
+  const withRequires = (n: string) => { const g = own(n); return g && levels?.requires && !g.requires ? { ...g, requires: levels.requires } : g }
   return poe2Tip(name, kind, uniques, text, { levels: withRequires, variant })
 }

@@ -149,7 +149,7 @@ describe('PoE 2 item search', () => {
     expect(Object.keys(file.gems).filter(n => !gems.has(n))).toEqual([])
     expect(Object.values(file.gems).flatMap(g => g.supports ?? []).filter(n => !gems.has(n))).toEqual([])
     // No game markup or unread numbers left.
-    expect(JSON.stringify(file.gems)).not.toMatch(/\[\w|\{\w/)
+    expect(JSON.stringify(file.gems, (k, v) => k === 'requires' ? undefined : v)).not.toMatch(/\[\w|\{\w/)
     const fireball = file.gems.Fireball
     // 1.0's numbers (0.5: 224 to 336 for all three; the 1.0 table layout reads the same for all three).
     expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 266 to 399 Fire Damage', 'Explosion: Deals 266 to 399 Fire Damage', 'Firebolts: Deals 266 to 399 Fire Damage'] })

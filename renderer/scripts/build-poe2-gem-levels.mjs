@@ -180,8 +180,10 @@ export function readGems (gems, skills, known) {
       const rows = Object.values(levels).map(r => JSON.stringify(r))
       if (rows.length > 1 && new Set(rows).size > 1) entry.levels = levels
     }
-    // The character level each gem level needs (index = gem level), when any does.
-    if ((g.required_levels ?? []).some(v => v > 1)) entry.requires = g.required_levels
+    // The character level each gem level needs (index = gem level). Every gem
+    // gets one ([] or zeros: none), so after hoistRequires a gem with none is
+    // known to use the shared table.
+    if (g.required_levels) entry.requires = g.required_levels
     if (Object.keys(entry).length) out[name] = entry
   }
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
@@ -189,17 +191,20 @@ export function readGems (gems, skills, known) {
 
 /**
  * Most gems share one level requirement table: it goes to the file's top
- * (requires), and a gem keeps its own only when it differs.
+ * (requires), and a gem keeps its own only when it differs (so a gem entry
+ * without requires uses the top one; one with none at all keeps its zeros).
  */
 export function hoistRequires (gems) {
   const count = new Map()
-  for (const g of Object.values(gems)) if (g.requires) { const k = JSON.stringify(g.requires); count.set(k, (count.get(k) ?? 0) + 1) }
+  for (const g of Object.values(gems)) if (g.requires?.some(v => v > 1)) { const k = JSON.stringify(g.requires); count.set(k, (count.get(k) ?? 0) + 1) }
   const top = [...count].sort((a, b) => b[1] - a[1])[0]?.[0]
   const out = {}
   for (const [name, g] of Object.entries(gems)) {
     const { requires, ...rest } = g
     const own = requires && JSON.stringify(requires) !== top ? { ...rest, requires } : rest
-    if (Object.keys(own).length) out[name] = own
+    // A gem on the shared table stays listed (even with nothing else), so it
+    // is told apart from a gem the file doesn't have.
+    out[name] = own
   }
   return { requires: top ? JSON.parse(top) : undefined, gems: out }
 }
