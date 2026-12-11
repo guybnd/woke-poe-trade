@@ -72,7 +72,8 @@ describe('PoE 2 mod tiers', () => {
     expect(data.chance('Life_Flasks', data.mods('Life_Flasks')[0], 82)).toBeNull()
     expect(data.mods('Claws').every(m => m.weight === 0)).toBe(true)
     // A top tier without a weight borrows its ladder's, flagged.
-    expect(data.find('Bows', 'of the Vampire')).toMatchObject({ weight: 1000, guessed: true })
+    // (1.0: Galvanising, the belt's tier 2 mana flask recovery, borrows its ladder's 800.)
+    expect(data.find('Belts', 'Galvanising')).toMatchObject({ weight: 800, guessed: true })
   })
 
   it('names the essences for a mod, once each', () => {
@@ -146,21 +147,24 @@ describe('PoE 2 mod tiers from the game files', () => {
     expect(data.mods('Mana_Flasks').some(m => /Life Recovery to Minions/.test(m.text))).toBe(false)
   })
 
-  it('gives the cannon and the str/dex buckler their own mods', () => {
+  it('gives the cannon its own mods, and files 1.0 shields by their tags', () => {
     expect(data.kindOf(base('Trarthan Cannon', 'Crossbow', ['cannon', 'crossbow', 'ranged', 'two_hand_weapon', 'twohand', 'weapon']))).toBe('Cannons')
     expect(data.kindOf(base('Tense Crossbow', 'Crossbow', ['crossbow', 'ranged', 'two_hand_weapon', 'twohand', 'weapon']))).toBe('Crossbows')
     expect(data.mods('Cannons').some(m => /^Grenade Skills/.test(m.text))).toBe(true)
-    expect(data.mods('Crossbows').some(m => /^Grenade Skills/.test(m.text))).toBe(false)
-    expect(data.kindOf(base('Runemastered Venerable Defender', 'Buckler', ['str_dex_armour', 'str_dex_shield', 'buckler']))).toBe('Bucklers_str_dex')
+    // 1.0 lets any crossbow roll the grenade cooldown use suffixes; the extra grenade
+    // projectiles stay the cannon's own.
+    expect(data.mods('Crossbows').some(m => /^Grenade Skills Fire/.test(m.text))).toBe(false)
+    expect(data.mods('Cannons').some(m => /^Grenade Skills Fire/.test(m.text))).toBe(true)
+    expect(data.mods('Cannons').some(m => m.weight > 0)).toBe(true)
+    // 1.0 split shields into Tower Shields, Targes and Crest Shields, and made the
+    // Venerable Defender (0.5's one str/dex buckler) a Targe: the app files them all as
+    // Shield, told apart by their tags, so it rolls the str/dex shields' mods.
+    expect(data.kindOf(base('Runemastered Venerable Defender', 'Shield', ['str_dex_armour', 'str_dex_shield']))).toBe('Shields_str_dex')
+    expect(data.kindOf(base('Blazon Crest Shield', 'Shield', ['str_int_armour', 'str_int_shield']))).toBe('Shields_str_int')
+    expect(data.kindOf(base('Splintered Tower Shield', 'Shield', ['str_armour', 'str_shield']))).toBe('Shields_str')
     expect(data.kindOf(base('Leather Buckler', 'Buckler', ['dex_armour', 'dex_shield', 'buckler']))).toBe('Bucklers')
     expect(data.mods('Bucklers').some(m => /to Strength$/.test(m.text))).toBe(false)
-    expect(data.mods('Bucklers_str_dex').some(m => /to Strength$/.test(m.text))).toBe(true)
-    // Weights from the kind poe2db has a page for: the crossbows', and the
-    // str/dex shields' (the same mods), every one known.
-    expect(data.mods('Cannons').some(m => m.weight > 0)).toBe(true)
-    expect(data.mods('Bucklers_str_dex').filter(m => !(m.weight > 0))).toEqual([])
-    const dex = (kind: string) => data.mods(kind).find(m => m.name === 'of the Mongoose')!.weight
-    expect(dex('Bucklers_str_dex')).toBe(dex('Shields_str_dex'))
+    expect(data.file.classes.Bucklers_str_dex).toBeUndefined()
   })
 
   it('words Time-Lost jewel mods as the game does', () => {

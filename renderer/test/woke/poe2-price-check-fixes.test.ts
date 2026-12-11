@@ -96,7 +96,7 @@ describe('PoE 2 item tooltip', () => {
     const tip = poe2Tip('Mageblood', 'unique', uniques, text)!
     expect(tip.base).toBe('Utility Belt')
     expect(tip.frame).toBe('unique')
-    expect(lines(tip)).toContain('Has (1-3) Charm Slots')
+    expect(lines(tip)).toContain('Has (1-2) Charm Slots') // (1-3) up to 0.5
     expect(lines(tip).join('\n')).not.toMatch(/Magic Utility Flask/)
   })
 

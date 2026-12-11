@@ -18,7 +18,10 @@ describe('PoE 2 areas', () => {
     expect(areas.version).toMatch(/^\d+\.\d+/)
     expect(areas.get('G1_1')).toMatchObject({ name: 'The Riverbank', kind: 'act', act: 1, level: 1 })
     expect(areas.get('G1_town')).toMatchObject({ kind: 'town', act: 1 })
-    expect(areas.get('P1_1')).toMatchObject({ kind: 'interlude', interlude: 1 })
+    // 1.0 turned 0.5's interludes (P1-P3) into Acts 5 and 6.
+    expect(areas.get('P1_1')).toBeUndefined()
+    expect(areas.get('G5_1')).toMatchObject({ name: 'Oriath Harbour', kind: 'act', act: 5 })
+    expect(areas.get('G6_town')).toMatchObject({ kind: 'town', act: 6 })
     expect(areas.isTownOrHideout('G_Endgame_Town')).toBe(true)
     expect(areas.isHideout('MapHideoutFelled_Claimable')).toBe(true)
     expect(areas.isMap('MapAugury')).toBe(true)

@@ -3,7 +3,6 @@
     ".: object",
     "areas.*.act: number",
     "areas.*.endgame: boolean",
-    "areas.*.interlude: number",
     "areas.*.kind: string",
     "areas.*.level: number",
     "areas.*.name: string",
@@ -522,7 +521,6 @@
     "enchants[].on.Boots: string",
     "enchants[].on.Bow: null",
     "enchants[].on.Buckler: null",
-    "enchants[].on.Buckler: string",
     "enchants[].on.Crossbow: null",
     "enchants[].on.Dagger: null",
     "enchants[].on.Flail: null",
@@ -537,8 +535,6 @@
     "enchants[].on.Quiver: null",
     "enchants[].on.Ring: null",
     "enchants[].on.Sceptre: null",
-    "enchants[].on.Shield: null",
-    "enchants[].on.Shield: string",
     "enchants[].on.Spear: null",
     "enchants[].on.Staff: null",
     "enchants[].on.Talisman: null",
@@ -585,9 +581,12 @@
   "renderer/public/data/poe2/filter-names.json": [
     ".: object",
     "bases: array",
+    "bases[]: string",
     "classes: array",
+    "classes[]: string",
+    "renamed.*: string",
     "renamed: object",
-    "version: null"
+    "version: string"
   ],
   "renderer/public/data/poe2/day1-prices.json": [
     ".: object",

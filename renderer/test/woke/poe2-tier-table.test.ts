@@ -80,7 +80,7 @@ describe('PoE 2 price check tiers', () => {
     expect(data.keyOf!(belt.item)).toBe('Belts')
     const life = rowLadder(data, belt.item, row(belt.stats, '# to maximum Life'))!
     expect(life.mine).toBe(1)
-    expect(life.steps[0]).toMatchObject({ min: 150, max: 174 })
+    expect(life.steps[0]).toMatchObject({ min: 160, max: 179 }) // 150-174 up to 0.5
   })
 
   it('charms and sceptres read their pages', () => {
@@ -92,10 +92,10 @@ describe('PoE 2 price check tiers', () => {
 
   it('an Adds # to # pair reads both numbers', () => {
     const { item, stats } = rows('HighDamageRareItem.txt')
-    const ladder = rowLadder(data, item, row(stats, 'Adds # to # Physical Damage'))!
-    expect(ladder.mine).toBe(1)
-    expect(ladder.steps[0]).toMatchObject({ text: '37–55 to 63–94', min: 50, max: 74.5, level: 75 })
-    expect(ladder.steps[1].text).toBe('29–44 to 50–75')
+    // The copy is 0.5's: its desecrated 37-55 to 63-94 is no tier 1.0 rolls, so no ladder
+    // rather than a wrong one. 1.0's crossbow ladder tops out at 34-51 to 58-86.
+    expect(rowLadder(data, item, row(stats, 'Adds # to # Physical Damage'))).toBeNull()
+    // TODO(1.0 copies): bring back the pair check with a 1.0 copy once one is saved.
   })
 
   it('a waystone shows its mod tiers and rolls from the copy, with no gear table', () => {

@@ -188,7 +188,8 @@ describe('the names file build', () => {
   })
   it("GGG's 1.0 list: every rename lands, by id or from the notes, and the check reads clean", () => {
     const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../scripts', f), 'utf8'))
-    const lastIds: Record<string, string> = read('poe2-base-ids.json')
+    // 0.5.5.10's base table, kept as it was before the 1.0 run moved scripts/poe2-base-ids.json on.
+    const lastIds: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/base-ids-0.5.5.10.json'), 'utf8'))
     const notes = read('poe2-1.0-filter-notes.json')
     expect(Object.keys(notes.renamed).length).toBe(54)
     // 1.0's tables as the notes describe them: half the renames keep their id,
@@ -217,5 +218,21 @@ describe('the names file build', () => {
     expect(text).toContain('"Bladed Spear"')
     expect(text).not.toContain('Marching Mace')
     expect(text).not.toContain('"Shields"')
+  })
+
+  it("1.0's real names file takes every rename GGG published", () => {
+    const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8'))
+    const file = read('../../../public/data/poe2/filter-names.json')
+    const notes = read('../../../scripts/poe2-1.0-filter-notes.json')
+    expect(file.version).toMatch(/^1\./)
+    // Where the base's id says otherwise, the id wins: GGG's post has Elemental Armament III
+    // become Elemental Conflux, the table gives its id Elemental Confluence (both gems exist).
+    const BY_ID: Record<string, string> = { 'Elemental Armament III': 'Elemental Confluence' }
+    for (const [from, to] of Object.entries(notes.renamed as Record<string, string>)) {
+      expect(file.bases, to).toContain(to)
+      expect(file.renamed[from], from).toBe(BY_ID[from] ?? to)
+    }
+    expect(file.classes).toEqual(expect.arrayContaining(['Tower Shields', 'Crest Shields', 'Targes', 'Bucklers']))
+    expect(file.classes).not.toContain('Shields')
   })
 })
