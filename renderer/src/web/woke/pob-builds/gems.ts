@@ -8,6 +8,8 @@ import { shallowRef } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
 import type { PobDetails } from './widget'
 import { activeGame } from '../game'
+import { UNCUT_NAME } from './uncut'
+import type { Poe2Uncut, Poe2UncutKind } from './uncut'
 
 export type GemSource = [number, string, string, string, string]
 type Source = GemSource
@@ -33,22 +35,8 @@ export const gemsReady: Promise<void> = import('./gem-sources.json').then(m => {
 // data, never PoE 1's table (many names are in both, some with other colours).
 export interface Poe2GemInfo { colour: GemColour, support: boolean, text?: string, uncut?: Poe2Uncut }
 
-// PoE 2 has no gem vendors: gems are cut from Uncut Skill, Spirit and Support
-// Gems, and an uncut gem of level N cuts any gem of tier N or lower. Lineage
-// supports drop from bosses; skills with no tier come from an item, an
-// ascendancy or a passive.
-export type Poe2UncutKind = 'skill' | 'spirit' | 'support'
-export type Poe2Uncut = { kind: Poe2UncutKind, level: number } | { kind: 'lineage' } | { kind: 'granted' }
-
-export const UNCUT_NAME: Record<Poe2UncutKind, string> = { skill: 'Uncut Skill Gem', spirit: 'Uncut Spirit Gem', support: 'Uncut Support Gem' }
-
-// One line for a gem's tooltip.
-export function uncutLine (u: Poe2Uncut | undefined): string | undefined {
-  if (!u) return undefined
-  if (u.kind === 'lineage') return 'Lineage support: no uncut gem makes it. It drops from bosses, or trade for it'
-  if (u.kind === 'granted') return 'No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list'
-  return `Cut from an ${UNCUT_NAME[u.kind]} of level ${u.level} or higher`
-}
+export { UNCUT_NAME, uncutLine } from './uncut'
+export type { Poe2Uncut, Poe2UncutKind } from './uncut'
 
 export interface UncutGroup {
   key: Poe2UncutKind | 'none'

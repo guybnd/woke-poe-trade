@@ -430,6 +430,18 @@ watch(selected, (relPath) => {
 })
 
 let latestRead = 0
+// What's new "Show me" for weapon sets: once the build is read, open its
+// tree on the first loadout with weapon set passives (else the last).
+const treeForSets = shallowRef(false)
+function openTreeForSets () {
+  const trees = details.value?.trees
+  if (!treeForSets.value || !trees?.length) return
+  treeForSets.value = false
+  const t = trees.find(x => x.weaponSets && Object.keys(x.weaponSets).length) ?? trees[trees.length - 1]
+  treeAt.value = { title: t.title }
+}
+watch(details, () => { openTreeForSets() })
+
 async function loadDetails (relPath: string | null) {
   const read = ++latestRead
   detailsError.value = ''
@@ -689,7 +701,8 @@ useGoto(props.config, 'woke-pob-builds', {
       const rel = props.config.activeBuild
       const pick = rel && builds.value.some(b => b.relPath === rel) ? rel : builds.value[0]?.relPath
       if (pick) selected.value = pick
-      nextTick(() => { treeAt.value = { title: '' } }).catch(() => {})
+      treeForSets.value = true
+      openTreeForSets()
     }
   }
 })

@@ -10,6 +10,7 @@ import type { TipKind, TipLine, TipModel, TipTone, TipFrame } from '../tip-conte
 import { parseGemVariant } from '../tip-content'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { uncutLine, uncutOf } from '../../../pob-builds/uncut'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -54,7 +55,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   if (L?.crit) figures.push(pair('Critical Hit Chance', `${L.crit}%`))
   if (quality) figures.push(pair('Quality', `+${quality}%`))
   const lines = [...(L?.static ?? []), ...(row?.lines ?? [])]
-  const between = at != null && row?.lines?.length && shownLevel != null && at !== shownLevel
+  // No level asked (a sale, Ctrl+Space): the numbers are level 1's, and say so.
+  const between = at != null && (row?.lines?.length || row?.cost) && at !== shownLevel
   return {
     name,
     base: g.tags?.length ? g.tags.join(', ') : undefined,
@@ -64,9 +66,11 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
       g.level && g.level > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${g.level}`, tone: 'value' }]] : [],
       g.text ? [line(g.text, 'gem')] : [],
       lines.map(t => line(t, 'mod')),
-      between ? [line(`Numbers at level ${at}: the game data has levels ${have.join(', ')}`, 'dim')] : [],
+      between ? [line(shownLevel == null ? `Numbers at level ${at}` : `Numbers at level ${at}: the game data has levels ${have.join(', ')}`, 'dim')] : [],
       L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
-      L?.supports?.length ? [line('Recommended supports:', 'label'), line(L.supports.join(', '), 'dim')] : []
+      L?.supports?.length ? [line('Recommended supports:', 'label'), line(L.supports.join(', '), 'dim')] : [],
+      // PoE 2 has no gem vendors: the uncut gem that makes it.
+      [line(uncutLine(uncutOf(g))!, 'dim')]
     ])
   }
 }
@@ -115,7 +119,7 @@ function loadGemLevels (): Promise<GemLevelsFile | null> {
   gemAskedAt = Date.now()
   const asked = fetch(dataFileUrl('poe2/gem-levels.json'))
     .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<GemLevelsFile> })
-    .catch((e) => { console.warn('[tip] PoE 2 gem levels', e); gemFile = null; return null })
+    .catch((e) => { console.warn('[tip] PoE 2 gem levels', e); if (gemFile === asked) gemFile = null; return null })
   gemFile = asked
   return asked
 }
@@ -123,11 +127,12 @@ function loadGemLevels (): Promise<GemLevelsFile | null> {
 // Loads the pack (once) and builds the tooltip. A file that fails to load
 // gives null, like a name the pack lacks.
 export async function loadPoe2Tip (name: string, kind: TipKind, variant?: string): Promise<TipModel | null> {
-  const [uniques, text, levels] = await Promise.all([
+  const [uniques, text] = await Promise.all([
     kind === 'unique' ? loadPoe2Uniques().catch(() => null) : Promise.resolve(null),
-    kind === 'unique' ? Promise.resolve(null) : loadPoe2ItemText().catch(() => null),
-    kind === 'unique' ? Promise.resolve(null) : loadGemLevels()
+    kind === 'unique' ? Promise.resolve(null) : loadPoe2ItemText().catch(() => null)
   ])
+  // Only a gem needs its levels.
+  const levels = text?.gem(name) ? await loadGemLevels() : null
   const gems = levels?.gems
   return poe2Tip(name, kind, uniques, text, { levels: n => gems && Object.prototype.hasOwnProperty.call(gems, n) ? gems[n] : undefined, variant })
 }

@@ -63,6 +63,8 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).toContain('Deals 120 to 181 Fire Damage')
     expect(all).toContain('10 maximum Stages')
     expect(all).toContain('20% more Cast Speed')
+    // Every PoE 2 gem tooltip names the uncut gem that makes it.
+    expect(all).toContain('Cut from an Uncut Skill Gem of level 13 or higher')
     expect(all.join('\n')).toMatch(/Recommended supports:\n.*Overchannel/)
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
   })
@@ -72,6 +74,13 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).toContain('Level: 13')
     expect(all).toContain('Deals 56 to 84 Fire Damage')
     expect(all).toContain('Numbers at level 10: the game data has levels 1, 5, 10, 15, 20')
+  })
+
+  it("with no level asked, says the numbers are level 1's", () => {
+    const all = lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast }))
+    expect(all.some(l => l.startsWith('Level:'))).toBe(false)
+    expect(all).toContain('Deals 7 to 11 Fire Damage')
+    expect(all).toContain('Numbers at level 1')
   })
 
   it("shows a Spirit gem's reservation and cooldown", () => {

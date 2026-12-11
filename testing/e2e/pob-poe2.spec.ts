@@ -115,8 +115,12 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   await tree.getByRole('button', { name: 'Totals' }).click()
   await expect(tree).toContainText('Intelligence')
   await expect(tree).toContainText('Weapon set passives: set I only.')
+  const totalsOf = async () => (await tree.innerText()).replace(/set I+ only/, '')
+  const setOne = await totalsOf()
   await setChips.getByRole('button', { name: 'Weapon set II', exact: true }).click()
   await expect(tree).toContainText('Weapon set passives: set II only.')
+  // Set II's passives give other stats than set I's.
+  expect(await totalsOf()).not.toBe(setOne)
   await overlay.page.waitForTimeout(300)
   await overlay.snap('poe2 tree totals')
 })
