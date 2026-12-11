@@ -99,30 +99,37 @@ function integer (type) {
 
 /**
  * Tables a patch grew before the dat-schema caught up: [schema bytes, game bytes, the column
- * the new bytes sit before (null: the end of the row)]. Each entry was located by hand
+ * the new bytes sit before (null: the end of the row), or { column: bytes } where they sit in more than one place]. Each entry was located by hand
  * (scratch gap test: read the patch's rows with the gap at every column and compare each
  * column's values with the patch before). Only this exact pair is let through, so a later
  * patch or a schema update falls back to the strict check. Drop entries once the schema has them.
  */
+// The end of the row, in a GROWN gaps object.
+const END = Symbol('end')
 export const GROWN = {
   poe1: {},
   poe2: {
-  // PoE 2 1.0.0.1 (11 Dec 2026)
-  BaseItemTypes: [360, 365, null],
-  ActiveSkills: [338, 348, null],
-  EssenceMods: [104, 105, null],
-  CurrencyItems: [209, 225, null],
-  GemEffects: [142, 146, null],
-  GrantedEffects: [297, 298, 'AddedActiveSkillTypes']
+    // PoE 2 1.0.0.1 (11 Dec 2026)
+    BaseItemTypes: [360, 365, null],
+    ActiveSkills: [338, 348, null],
+    EssenceMods: [104, 105, null],
+    CurrencyItems: [209, 225, null],
+    GemEffects: [142, 146, null],
+    GrantedEffects: [297, 298, 'AddedActiveSkillTypes'],
+    GrantedEffectStatSets: [101, 125, { BaseEffectiveness: 20, [END]: 4 }],
+    // Shrank: the two unnamed columns (a bool and an i32) before AdditionalFlags are gone.
+    GrantedEffectStatSetsPerLevel: [185, 180, { AdditionalFlags: -5 }],
+    GrantedEffectsPerLevel: [116, 120, null]
   }
 }
 
 function headersOf (spec, datFile, game) {
-  const build = (gap, before) => {
+  // gaps: { column: bytes } before each named column
+  const build = (gaps = {}) => {
     const headers = []
     let offset = 0
     for (const column of spec.columns) {
-      if (gap && before != null && column.name === before) offset += gap
+      if (column.name && gaps[column.name]) offset += gaps[column.name]
       const header = {
         name: column.name || '',
         offset,
@@ -141,15 +148,18 @@ function headersOf (spec, datFile, game) {
     }
     return { headers, offset }
   }
-  const { headers, offset } = build(0)
+  const { headers, offset } = build()
   // The schema's columns must fill the row exactly: when a patch adds or
   // widens a column before the schema knows, every later column would read garbage.
   if (offset === datFile.rowLength) return headers
   const grown = GROWN[game]?.[spec.name]
   if (grown && grown[0] === offset && grown[1] === datFile.rowLength) {
-    console.warn(`${spec.name}: the game's rows grew from ${offset} to ${datFile.rowLength} bytes ${grown[2] ? 'before ' + grown[2] : 'at the end'}; reading around them`)
-    if (grown[2] && !spec.columns.some(c => c.name === grown[2])) throw new Error(`${spec.name}: no column ${grown[2]} to put the new bytes before`)
-    return build(grown[1] - grown[0], grown[2]).headers
+    const gaps = grown[2] == null ? {} : typeof grown[2] === 'string' ? { [grown[2]]: grown[1] - grown[0] } : grown[2]
+    const placed = Object.values(gaps).reduce((a, b) => a + b, 0) + (gaps[END] ?? 0)
+    console.warn(`${spec.name}: the game's rows grew from ${offset} to ${datFile.rowLength} bytes; reading around them`)
+    for (const c of Object.keys(gaps)) if (!spec.columns.some(col => col.name === c)) throw new Error(`${spec.name}: no column ${c} to put the new bytes before`)
+    if (grown[2] != null && typeof grown[2] !== 'string' && placed !== grown[1] - grown[0]) throw new Error(`${spec.name}: GROWN's gaps don't add up to ${grown[1] - grown[0]} bytes`)
+    return build(gaps).headers
   }
   throw new Error(`dat-schema doesn't match ${spec.name}: its columns take ${offset} bytes, the game's rows ${datFile.rowLength}. Wait for a schema update.`)
 }

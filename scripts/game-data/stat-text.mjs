@@ -63,7 +63,9 @@ const HANDLERS = {
   deciseconds_to_seconds: v => v / 10,
   locations_to_metres: v => v / 10,
   old_leech_percent: v => v / 5,
-  old_leech_permyriad: v => v / 50
+  old_leech_permyriad: v => v / 50,
+  // 1.0's: a turn rate shown as the seconds one full turn takes ("Blades orbit you every {0} seconds", 540 -> 0.67).
+  degrees_per_second_to_degrees_2dp_if_required: v => v ? roundTo(360 / v, 2) : 0
 }
 // Handlers that turn a number into a name (a gem, a passive, an item class):
 // the number is kept, as nothing the app shows uses them.

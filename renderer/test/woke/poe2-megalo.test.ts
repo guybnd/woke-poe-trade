@@ -17,7 +17,7 @@ const allocates = readFileSync(join(DATA, 'en/stats.ndjson'), 'utf8').split('\n'
 // number, which the 1.0 trade site reads as the 1.0 notable, so the search is right;
 // only the names in the old lists disagree. The launch rebuild of the lists ends this.
 const ARMED_FORCE = tree.nodes.find(n => n.name === 'Armed Force')
-const TRADE_LISTS_BEHIND = ARMED_FORCE != null && !allocates.matchers.some(m => m.value === ARMED_FORCE.hash && /Armed Force$/.test(String((m as { string?: string }).string)))
+const TRADE_LISTS_BEHIND = ARMED_FORCE != null && !allocates.matchers.some(m => m.value === ARMED_FORCE.id && /Armed Force$/.test(String((m as { string?: string }).string)))
 const options = new Set(allocates.matchers.map(m => m.value).filter((v): v is number => typeof v === 'number'))
 const TAG_SET = { list: POE2_TAGS, byId: POE2_TAG_BY_ID, minion: POE2_MINION_LINE, defence: POE2_DEFENCE_LINE, minionBuildAt: 2 }
 const tagsOf = (...stats: string[]) => [...notableTags({ name: 'x', stats }, TAG_SET).keys()]

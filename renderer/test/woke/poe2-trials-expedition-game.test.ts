@@ -79,6 +79,8 @@ describe('poe2Expedition', async () => {
   const TABLES: Record<string, unknown[]> = {
     Stats: rows(STATS.map(Id => ({ Id }))),
     Mods: rows([
+      // The mod the build finds the remnant domain by (an implicit: not read as a remnant mod).
+      mod('ExpeditionRelicDownsideAvoidDamage', 29, 3, 1, [], []),
       mod('ExpeditionRelicUpsidePackSize', 29, 2, 1, [['expedition_relic_pack_size_+%', 20, 20]], [1]),
       mod('ExpeditionRelicUpsidePackSizeAgain', 29, 2, 1, [['expedition_relic_pack_size_+%', 20, 20]], [1]),
       mod('ExpeditionRelicDownsideElitesRandomCurseOnHit', 29, 1, 1, [['expedition_relic_elites_curse_on_hit', 1, 1]], [1]),
