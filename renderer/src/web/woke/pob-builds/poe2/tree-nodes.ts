@@ -27,7 +27,8 @@ export function toTreeNodes (tree: Poe2PassiveTree): Map<number, TreeNode> {
       group: n.group,
       radius: 0,
       angle: 0,
-      ...(n.asc ? { asc: n.asc } : {})
+      ...(n.asc ? { asc: n.asc } : {}),
+      ...(n.choiceOf != null ? { option: true as const } : {})
     })
   }
   return out

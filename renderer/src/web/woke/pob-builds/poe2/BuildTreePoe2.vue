@@ -173,7 +173,7 @@ function draw () {
   for (const link of d.file.links) {
     const a = t.get(link[0])
     const b = t.get(link[1])
-    if (!a || !b || a.kind === 'mastery' || b.kind === 'mastery') continue
+    if (!a || !b || a.kind === 'mastery' || b.kind === 'mastery' || a.option || b.option) continue
     // Only links on one side of the tree: main tree, or this ascendancy
     // (the others aren't drawn, nor their links).
     if ((a.asc != null) !== (b.asc != null)) continue
