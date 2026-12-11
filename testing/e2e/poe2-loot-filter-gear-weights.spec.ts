@@ -48,6 +48,17 @@ test('PoE 2 editor: Gear ranks and Weights with test drops', async ({ overlay, f
   await expect(gear.locator(`[data-loot2-gear-row="${base}"]`)).toBeVisible()
   await overlay.snap('poe2 loot filter, gear ranks')
 
+  // 1.0's new bases NeverSink 0.10.4a doesn't rank: the estimate, marked.
+  await gear.locator('[data-loot2-gear-mine]').click()
+  await gear.locator('[data-loot2-gear-class="Helmets"]').click()
+  await gear.locator('[data-loot2-gear-search] input, input[type="search"]').first().fill('Crown')
+  const est = gear.locator('[data-loot2-gear-est="Archon Crown"]')
+  await expect(est).toHaveText('T3 est.')
+  await expect(est).toHaveAttribute('title', /Inquisitor Crown/)
+  await expect(gear.locator('[data-loot2-gear-est="Inquisitor Crown"]')).toHaveCount(0)
+  await overlay.snap('poe2 loot filter, gear ranks, 1.0 estimates')
+  await gear.locator('[data-loot2-gear-search] input, input[type="search"]').first().fill('')
+
   // Weights: off until switched on; test drops on the ground.
   await editor.locator('[data-loot2-class="weights"]').click()
   const weights = editor.locator('[data-loot2-weights]')
