@@ -57,7 +57,16 @@ export function mergeRead (prev: PendingDoc | null, league: string, read: Faustu
     const was = old?.firstSeen[l.id]
     firstSeen[l.id] = was != null && was < l.at ? was : l.at
   }
-  return { league, readAt: read.at, listings: read.listings, firstSeen, ...(read.more ? { more: true } : {}) }
+  // A partial read (PoE 2 sync with items left over): a listing it didn't
+  // see isn't gone, it stays with its first time.
+  let listings = read.listings
+  if (read.partial && old) {
+    const seen = new Set(read.listings.map(l => l.id))
+    const missed = old.listings.filter(l => !seen.has(l.id))
+    for (const l of missed) firstSeen[l.id] = old.firstSeen[l.id] ?? l.at
+    listings = [...read.listings, ...missed]
+  }
+  return { league, readAt: read.at, listings, firstSeen, ...(read.more ? { more: true } : {}) }
 }
 
 // Uniques whose worth swings with their rolls or mods: poe.ninja's price for

@@ -199,8 +199,9 @@ const LINK_SITES = {
   poe2: 'pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin, rentry'
 }
 
-// In PoE 2 only PoE 2's PoB builds (<PathOfBuilding2>): PoE 2's PoB can't
-// open a PoE 1 build.
+// Each game takes only its own PoB's builds: PoE 2's PoB can't open a PoE 1
+// build (<PathOfBuilding>), nor PoE 1's a PoE 2 one (<PathOfBuilding2>), whose
+// tree and gem ids PoE 1's data doesn't know.
 export function decodePobCode (code: string, game = activeGame()): string {
   const clean = code.trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/')
   const notABuild = 'That code is not a Path of Building build'
@@ -208,7 +209,9 @@ export function decodePobCode (code: string, game = activeGame()): string {
   // zlib's own message ("incorrect header check") means nothing to a player.
   try { xml = zlib.inflateSync(Buffer.from(clean, 'base64')).toString('utf8') } catch { throw new Error(notABuild) }
   if (!/<PathOfBuilding/.test(xml)) throw new Error(notABuild)
-  if (game === 'poe2' && !rootTagRe(pobFlavour('poe2')).test(xml)) throw new Error("That's a Path of Exile 1 build: PoE 2's Path of Building can't open it")
+  const isPoe2 = rootTagRe(pobFlavour('poe2')).test(xml)
+  if (game === 'poe2' && !isPoe2) throw new Error("That's a Path of Exile 1 build: PoE 2's Path of Building can't open it")
+  if (game !== 'poe2' && isPoe2) throw new Error("That's a PoE 2 build: switch to PoE 2 to import it, as PoE 1's Path of Building can't open it")
   return xml
 }
 

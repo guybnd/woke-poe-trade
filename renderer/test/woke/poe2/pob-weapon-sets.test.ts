@@ -1,9 +1,13 @@
 // PoE 2 weapon set passives (which count while you hold a set) and PoE 2's
 // full gem tooltip from the 1.0 game files (data/poe2/gem-levels.json).
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { heldIds, weaponSetAdded, weaponSetsIn } from '@/web/woke/pob-builds/poe2/weapon-sets'
+import { heldIds, passiveIds, weaponSetAdded, weaponSetText, weaponSetsIn } from '@/web/woke/pob-builds/poe2/weapon-sets'
+import { treeDiff } from '@/web/woke/pob-builds/passive-tree'
+import { treeAhead, useQuestPoints } from '@/web/woke/pob-builds/build-model'
+import { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
+import { toTreeNodes } from '@/web/woke/pob-builds/poe2/tree-nodes'
 import { poe2GemTip, poe2Tip } from '@/web/woke/ui/tooltip/poe2/tip'
 import { Poe2ItemText } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '@/web/woke/search/poe2/cards'
@@ -47,6 +51,69 @@ describe('PoE 2 weapon set passives', () => {
   })
 })
 
+describe('PoE 2 weapon set passives are not passive points (bug hunt POB-2)', () => {
+  afterEach(() => { useQuestPoints(() => null) })
+
+  it("passiveIds leaves out the real Gemling build's 48 weapon set passives", () => {
+    const { nodes, sets } = realTree()
+    expect(nodes.length).toBe(155)
+    expect(passiveIds({ nodes, weaponSets: sets }).length).toBe(107)
+    // PoE 1 trees (no weapon sets): every node, unchanged.
+    expect(passiveIds({ nodes: [1, 2, 3] })).toEqual([1, 2, 3])
+    expect(passiveIds(null)).toEqual([])
+  })
+
+  it('the Next "+N" counts what the tree window does: passive points only', () => {
+    const { nodes, sets } = realTree()
+    const data = toTreeNodes(new Poe2PassiveTree(JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'passive-tree.json'), 'utf8'))))
+    const all = treeDiff(data, [], nodes)
+    const bySet = weaponSetAdded(nodes, [], sets)
+    // The tree window's count: all adds less the weapon set ones.
+    const windowCount = all.added - bySet.reduce((a, b) => a + b, 0)
+    expect(treeDiff(data, [], passiveIds({ nodes, weaponSets: sets })).added).toBe(windowCount)
+  })
+
+  it('a level 96 character moves on past the Gemling tree', () => {
+    const { nodes, sets } = realTree()
+    const t = (title: string, ids: number[], weaponSets?: Record<number, number>) => ({ title, url: '', isActive: false, nodes: ids, weaponSets })
+    const list = [t('Level 90', nodes, sets), t('Endgame', [...nodes, 1, 2])]
+    // 95 level points + 24 quest points = 119: enough for 106 passives
+    // (107 less the class start), not for 154 with the weapon set ones.
+    useQuestPoints(() => 24)
+    expect(treeAhead(list, list[0], 96, 6).title).toBe('Endgame')
+  })
+})
+
+describe('the weapon set count names its sets (bug hunt POB-7)', () => {
+  it('says which set, never "0 + 3"', () => {
+    expect(weaponSetText([0, 3], '+')).toBe('+3 on set II')
+    expect(weaponSetText([2, 3])).toBe('2 on set I, 3 on set II')
+    expect(weaponSetText([0, 0, 2], '+')).toBe('+2 on set III')
+    expect(weaponSetText([])).toBe('')
+    expect(weaponSetText([0, 0])).toBe('')
+  })
+  it('reads the real Gemling build', () => {
+    const { nodes, sets } = realTree()
+    expect(weaponSetText(weaponSetAdded(nodes, [], sets))).toBe('24 on set I, 24 on set II')
+  })
+})
+
+describe('PoE 2 choice ascendancy options are free (bug hunt POB-1)', () => {
+  it('the real level 96 Gemling spends 8 ascendancy points, not 9', () => {
+    const { nodes } = realTree()
+    const file = JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'passive-tree.json'), 'utf8'))
+    const data = toTreeNodes(new Poe2PassiveTree(file))
+    // Implanted Gems (a choice) and its picked option Neurological Implants.
+    expect(nodes).toContain(60287)
+    expect(nodes).toContain(37397)
+    expect(data.get(37397)!.option).toBe(true)
+    const d = treeDiff(data, [], nodes)
+    expect(d.addedAscendancy).toBe(8)
+    // The option isn't a passive point either.
+    expect(treeDiff(data, [], [37397]).added).toBe(0)
+  })
+})
+
 describe("PoE 2's full gem tooltip", () => {
   const text = new Poe2ItemText(JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'item-text.json'), 'utf8')))
   const gems = (JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { gems: Record<string, Poe2GemLevels> }).gems
@@ -67,6 +134,23 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).toContain('Cut from an Uncut Skill Gem of level 13 or higher')
     expect(all.join('\n')).toMatch(/Recommended supports:\n.*Overchannel/)
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
+  })
+
+  it('labels a wrapped stat once, and joins a wrapped quality sentence with a space (bug hunt POB-4, POB-5)', () => {
+    // Herald of Ash: the game wraps its Explosion stat over two lines.
+    expect(gems['Herald of Ash'].levels!['20'].lines).toEqual(['Explosion: Ignites as though dealing 49% of', 'Overkill damage as unscalable Fire damage'])
+    expect(gems['Herald of Ash'].quality).toBe('Ignites as though dealing +5% of Overkill damage as unscalable Fire damage')
+    const all = lines(poe2GemTip('Herald of Ash', text.gem('Herald of Ash')!, { levels: gems['Herald of Ash'], variant: '20' }))
+    expect(all).toContain('Overkill damage as unscalable Fire damage')
+    expect(all).not.toContain('Explosion: Overkill damage as unscalable Fire damage')
+    expect(all.join('\n')).not.toMatch(/\+5% of;/)
+    // Blade Vortex: "Blades: ... against" then "Normal and Magic monsters", unlabelled.
+    const bv = gems['Blade Vortex'].static!
+    expect(bv[bv.indexOf('Blades: Blades disintegrate 65% slower against') + 1]).toBe('Normal and Magic monsters')
+    // Siphon Elements: three stats, each one sentence, "; " only between them.
+    expect(gems['Siphon Elements'].quality).toBe('+2% chance per Power to spawn a Cold Remnant on Freezing a target; +2% chance to spawn a Fire Remnant on Igniting a non-Ignited target; +2% chance to spawn a Lightning Remnant on Shocking a non-Shocked target')
+    // Two stats stay two: Charged Slash.
+    expect(gems['Charged Slash'].quality).toBe('25% increased Magnitude of Shock inflicted; Chains +2 times')
   })
 
   it('says so when the level sits between the data levels', () => {

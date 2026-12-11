@@ -46,6 +46,7 @@ import SocketDots from './SocketDots.vue'
 import { useActiveBuild } from './active'
 import { linkColours, linkGroups, loadoutOf, orderedGems, realSets, shortNumber, statLine, treeStep } from './build-model'
 import { loadPassiveTree, treeDiff } from './passive-tree'
+import { passiveIds } from './poe2/weapon-sets'
 import { toggleBuildTree, treeOn, treeOverlaySeen } from './tree-toggle'
 import { treeHotkeyOf } from './widget'
 import { WKbd } from '../ui'
@@ -76,7 +77,7 @@ const nextTree = computed(() => step.value.to)
 watch(nextTree, (t) => {
   if (t) loadPassiveTree().then(data => { treeData.value = data }, () => {})
 }, { immediate: true })
-const nextDiff = computed(() => treeDiff(treeData.value, step.value.from?.nodes ?? [], nextTree.value?.nodes ?? []))
+const nextDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value)))
 
 // PoB's ids run the words together: "TheBrineKing".
 function godName (id: string) {

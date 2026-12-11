@@ -54,7 +54,7 @@ function rawLookup (ns: Ns, name: string): BaseType[] | undefined {
 // The data has no art for this name.
 function dataLacksArt (ns: Ns, name: string): boolean {
   const lines = rawLookup(ns, name)
-  return !!lines?.length && lines.every(l => l.icon === '%NOT_FOUND%')
+  return !!lines?.length && lines.every(l => l.icon === '%NOT_FOUND%' || l.artFromBase)
 }
 
 function store (): Record<string, string> {

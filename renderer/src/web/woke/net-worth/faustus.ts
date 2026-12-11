@@ -25,6 +25,9 @@ export interface FaustusRead {
   listings: Listing[]
   // The search had more listings since the start than one read fetches.
   more?: boolean
+  // The read missed some listings (a PoE 2 stash sync that left items for
+  // the next sync or couldn't list them all): ones it didn't see are kept.
+  partial?: boolean
 }
 
 // Your override on a sale: from before the run or not (left out: the run

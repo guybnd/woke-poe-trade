@@ -21,6 +21,12 @@ function withArt (record: BaseType): BaseType {
     const icon = ART_FALLBACK(record.namespace, record.refName)
     if (icon) record.icon = icon
   }
+  // A unique with no art of its own yet (PoE 2 1.0's Agnar) looks like its
+  // base until a listing teaches its own; artFromBase keeps it marked as artless.
+  if (record.icon === '%NOT_FOUND%' && record.namespace === 'UNIQUE' && record.unique?.base) {
+    const base = ITEM_BY_REF('ITEM', record.unique.base)?.find(b => b.icon !== '%NOT_FOUND%')?.icon
+    if (base) { record.icon = base; record.artFromBase = true }
+  }
   return record
 }
 const langDir = (language: string) => DATA_GAME === 'poe2' ? 'poe2/en' : language

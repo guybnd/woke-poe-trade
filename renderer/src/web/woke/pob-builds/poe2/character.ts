@@ -17,6 +17,7 @@ import { loadoutOf, orderedGems } from '../build-model'
 import { CHARACTER_TREE, gearDiff, gemDiff, jewelDiff, poe2CharacterTree } from '../character'
 import type { CharacterDiff, CharacterGemGroup } from '../character'
 import { loadPassiveTree, treeDiff } from '../passive-tree'
+import { passiveIds } from './weapon-sets'
 import type { TreeNode } from '../passive-tree'
 
 export interface Poe2Character {
@@ -123,7 +124,7 @@ export function poe2CharacterDiff (c: Poe2Character, d: PobDetails, nodes: Map<n
     gearOff: gear.filter(r => r.state === 'differs' || r.state === 'missing').length,
     gems,
     gemsMissing: gems.reduce((n, g) => n + g.gems.filter(x => !x.have).length, 0),
-    tree: treeSpec?.nodes && mine.tree?.nodes ? treeDiff(nodes, mine.tree.nodes, treeSpec.nodes) : null,
+    tree: treeSpec?.nodes && mine.tree?.nodes ? treeDiff(nodes, passiveIds(mine.tree), passiveIds(treeSpec)) : null,
     treeTitle: treeSpec?.title ?? null,
     jewels: jewelDiff(treeSpec?.sockets ?? [], sockets.map(s => ({ x: at.get(s.node)!, item: s.item })), slots, nodes, treeSpec?.nodes)
   }

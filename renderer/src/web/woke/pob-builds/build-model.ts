@@ -5,6 +5,7 @@
 import { baseClass, CLASS_NAMES, gemData } from './gems'
 import type { GemColour, GemSource } from './gems'
 import type { LoadoutPick, PobDetails, PobGem, PobItem, PobItemSet, PobSkillGroup, PobSkillSet, PobStats, PobTreeSpec } from './widget'
+import { passiveIds } from './poe2/weapon-sets'
 
 // ---- stages: "Act 2", "Level 12-28", "lvl 40", "Endgame" ----
 
@@ -14,9 +15,10 @@ export interface Stage { kind: 'act' | 'level' | 'end', at: number }
 // Rough character level when each act starts, to compare "Act N" titles
 // with "Level N" titles. PoE 2's (active.ts sets it through useActStarts):
 // each act's first area level in the real log, the interludes counting as
-// act 4 (they come after it).
+// act 4 (they come after it). 1.0's acts 5 and 6: their first area's level
+// in the game's WorldAreas (data/poe2/areas.json, G5_1 54, G6_1 61).
 const ACT_START_LEVEL = [0, 1, 13, 23, 33, 40, 45, 50, 55, 61, 64]
-export const POE2_ACT_START_LEVEL = [0, 1, 16, 33, 53]
+export const POE2_ACT_START_LEVEL = [0, 1, 16, 33, 53, 54, 61]
 let actStarts: () => readonly number[] | null = () => null
 export function useActStarts (fn: () => readonly number[] | null) { actStarts = fn }
 
@@ -154,8 +156,10 @@ export function loadoutOf (d: PobDetails, level: number | null, act: number | nu
 const QUEST_POINTS = [0, 0, 2, 3, 5, 6, 8, 11, 14, 17, 19, 22]
 // PoE 2's, from Guy's log (every recent character): 4 before act 2, 8 before
 // act 3, 12 before act 4 (16 to 20 by the interludes, counted here as act 4).
-// Used for a character whose points weren't counted from its start.
-export const POE2_QUEST_POINTS = [0, 0, 4, 8, 12]
+// Used for a character whose points weren't counted from its start. Acts 5
+// and 6 (1.0) keep act 4's 12 until a real 1.0 log says what they give: on
+// the low side, so a tree never moves on early.
+export const POE2_QUEST_POINTS = [0, 0, 4, 8, 12, 12, 12]
 
 // Quest passive points counted from the game's own lines, when it writes
 // them (PoE 2: "You have received 2 Passive Skill Points."). Set by active.ts;
@@ -187,7 +191,8 @@ export function treeAhead (trees: PobTreeSpec[], tree: PobTreeSpec, level: numbe
     // passed once you have as many as it takes.
     const have = Math.max(live.have, pointsBy(level, act) ?? 0)
     const passed = new Set<PobTreeSpec>()
-    while (tree.nodes?.length && live.points(tree.nodes) <= have) {
+    // PoE 2 weapon set passives are paid with their own points: left out.
+    while (tree.nodes?.length && live.points(passiveIds(tree)) <= have) {
       const next = treeAfter(trees, tree, passed)
       if (!next) break
       passed.add(tree)
@@ -200,7 +205,8 @@ export function treeAhead (trees: PobTreeSpec[], tree: PobTreeSpec, level: numbe
   const passed = new Set<PobTreeSpec>()
   // Its nodes less the class start. Ascendancy nodes count too, as the tree
   // data isn't to hand: on the safe side, a tree moves on late, never early.
-  while (tree.nodes?.length && tree.nodes.length - 1 <= have) {
+  // PoE 2 weapon set passives are paid with their own points: left out.
+  while (tree.nodes?.length && passiveIds(tree).length - 1 <= have) {
     const next = treeAfter(trees, tree, passed)
     if (!next) break
     passed.add(tree)

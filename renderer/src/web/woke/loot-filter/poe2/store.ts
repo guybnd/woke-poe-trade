@@ -733,7 +733,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (!src) return null
     try {
       const d = await src
-      return matchItem2(applyEdits2(d, { ...state(), vis: startVis(d, state().vis, leagueStart.value) }, buildBlocks.value.map(b => ({ ...b }))), facts)
+      // With the safety net, as `doc` writes the level in use.
+      return matchItem2(applyEdits2(d, { ...state(), vis: startVis(d, state().vis, leagueStart.value) }, buildBlocks.value.map(b => ({ ...b })), net.value), facts)
     } catch { return null }
   }
 

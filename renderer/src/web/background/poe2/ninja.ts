@@ -10,6 +10,7 @@ import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-d
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
+import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from './ninja-units'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
@@ -68,34 +69,29 @@ export function learnNinjaArt (kind: 'exchange' | 'item', reply: unknown): void 
 export interface Row { name: string, variant?: string, chaos: number, vol?: number, list?: number, est?: Est }
 interface Category { type: string, rows: Row[] }
 
-const toChaos = (divines: number, chaosPerDivine: number) => Number((divines * chaosPerDivine).toPrecision(6))
-
-function chaosRate (reply: { core?: { rates?: Record<string, number>, primary?: string } }): number | null {
-  const rate = reply.core?.rates?.chaos
-  return rate && rate > 0 && reply.core?.primary === 'divine' ? rate : null
-}
+// A value in the reply's unit (its `primary`, divines so far) as chaos.
+const toChaos = (value: number, chaosPerUnit: number) => Number((value * chaosPerUnit).toPrecision(6))
 
 // One exchange category's rows. Rows without a name or a price are left out.
 export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null {
-  const chaosPerDivine = chaosRate(reply)
-  if (!chaosPerDivine) return null
+  // Chaos per one of the reply's unit, whichever orb poe.ninja priced it in.
+  const perUnit = chaosPerPrimary(reply.core)
+  if (!perUnit) return null
+  // vol is kept in divines (thin-market checks); dropped if the reply can't say.
+  const divPerUnit = divinesPerOrb(reply.core, reply.core!.primary!)
   const names = new Map((reply.items ?? []).map(i => [i.id, i.name]))
   const rows: Row[] = []
   for (const line of reply.lines ?? []) {
     const name = names.get(line.id)
     if (!name || typeof line.primaryValue !== 'number' || !(line.primaryValue > 0)) continue
     const vol = line.volumePrimaryValue
-    rows.push(typeof vol === 'number' && vol >= 0 ? { name, chaos: toChaos(line.primaryValue, chaosPerDivine), vol: Number(vol.toPrecision(4)) } : { name, chaos: toChaos(line.primaryValue, chaosPerDivine) })
+    rows.push(typeof vol === 'number' && vol >= 0 && divPerUnit ? { name, chaos: toChaos(line.primaryValue, perUnit), vol: Number((vol * divPerUnit).toPrecision(4)) } : { name, chaos: toChaos(line.primaryValue, perUnit) })
   }
-  // The Divine Orb is the unit; give it a row when the reply has none.
-  if (type === 'Currency' && !rows.some(r => r.name === 'Divine Orb')) {
-    rows.push({ name: 'Divine Orb', chaos: chaosPerDivine })
-  }
-  // So is the Exalted Orb (PoE 2's everyday price unit, the Market's): from
-  // the reply's own rate when its row is missing.
-  const exaltsPerDivine = reply.core?.rates?.exalted
-  if (type === 'Currency' && exaltsPerDivine && exaltsPerDivine > 0 && !rows.some(r => r.name === 'Exalted Orb')) {
-    rows.push({ name: 'Exalted Orb', chaos: toChaos(1 / exaltsPerDivine, chaosPerDivine) })
+  // The Divine Orb and the Exalted Orb (PoE 2's everyday price unit, the
+  // Market's) get a row from the reply's own rates when it has none.
+  for (const [orb, name] of [['divine', 'Divine Orb'], ['exalted', 'Exalted Orb']]) {
+    const chaos = chaosPerOrb(reply.core, orb)
+    if (type === 'Currency' && chaos && !rows.some(r => r.name === name)) rows.push({ name, chaos: Number(chaos.toPrecision(6)) })
   }
   return rows.length ? rows : null
 }
@@ -109,8 +105,8 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
 const MIN_LISTINGS = 3
 
 export function itemRows (type: string, reply: ItemReply): Row[] | null {
-  const chaosPerDivine = chaosRate(reply)
-  if (!chaosPerDivine) return null
+  const perUnit = chaosPerPrimary(reply.core)
+  if (!perUnit) return null
   const rows: Row[] = []
   const seen = new Set<string>()
   for (const line of reply.lines ?? []) {
@@ -125,7 +121,7 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
     if (seen.has(key)) continue
     seen.add(key)
     const list = typeof line.listingCount === 'number' && line.listingCount >= 0 ? { list: line.listingCount } : {}
-    rows.push(variant ? { name, variant, chaos: toChaos(line.primaryValue, chaosPerDivine), ...list } : { name, chaos: toChaos(line.primaryValue, chaosPerDivine), ...list })
+    rows.push(variant ? { name, variant, chaos: toChaos(line.primaryValue, perUnit), ...list } : { name, chaos: toChaos(line.primaryValue, perUnit), ...list })
   }
   return rows.length ? rows : null
 }

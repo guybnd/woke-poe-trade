@@ -17,16 +17,18 @@
     </div>
     <div ref="barEl" :class="[$style.track, { [$style.drag]: drag }]" v-bind="barAttrs">
       <div :class="$style.lane">
-        <i v-for="s in segs" :key="s.key" :class="[$style.stretch, { [$style.cur]: s.cur }]" :style="{ left: `${s.a}%`, width: `${Math.max(0, s.b - s.a)}%`, ...stretchCss(s) }" :data-ruler-step="s.key" v-bind="s.stretchAttrs" />
+        <i v-for="s in segs" :key="s.key" :class="[$style.stretch, { [$style.cur]: s.cur }]" :style="{ left: `${s.a}%`, width: `${Math.max(0, s.b - s.a)}%`, ...stretchCss(s) }" :title="droppedTitle(s, joins, joinShown)" :data-ruler-step="s.key" v-bind="s.stretchAttrs" />
       </div>
       <i v-if="ghost != null" :class="$style.ghost" :style="{ left: `${ghost}%` }" aria-hidden="true" data-ruler-ghost />
       <i v-for="(n, i) in needles" :key="i" :class="[$style.needle, { [$style.dim]: n.dim, [$style.grab]: drag }]" :style="{ left: `${n.x}%` }" aria-hidden="true" :data-ruler-needle="n.dim ? 'dim' : 'main'" />
       <slot />
     </div>
-    <div v-if="joins.length" :class="$style.joins">
-      <span v-for="(j, i) in joins" :key="i" :class="[$style.join, { [$style.struck]: j.struck, [$style.cur]: j.cur, [$style.dim]: j.dim }, $style[edge(j.x)]]" :style="{ left: `${j.x}%` }" :title="j.title" :data-ruler-price="j.key">
-        <slot name="join" :join="j" :index="i">{{ j.text }}</slot><small v-if="j.sub">{{ j.sub }}</small>
-      </span>
+    <div v-if="joins.length" ref="joinsEl" :class="$style.joins">
+      <template v-for="(j, i) in joins" :key="i">
+        <span v-if="joinShown[i]" :class="[$style.join, { [$style.struck]: j.struck, [$style.cur]: j.cur, [$style.dim]: j.dim }, $style[edge(j.x)]]" :style="{ left: `${j.x}%` }" :title="j.title" :data-ruler-price="j.key">
+          <slot name="join" :join="j" :index="i">{{ j.text }}</slot><small v-if="j.sub">{{ j.sub }}</small>
+        </span>
+      </template>
     </div>
     <div v-if="needles.length" :class="$style.ntags" aria-hidden="true">
       <span v-for="(n, i) in needles" :key="i" :class="[$style.ntag, { [$style.dim]: n.dim }]" :style="{ left: `${ntagLeft[i]}px` }" :data-ruler-needle-tag="n.dim ? 'dim' : 'main'">
@@ -41,10 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { WIcon } from '../ui'
 import type { RulerSeg } from './price-scale'
+import { droppedTitle, joinEdge, thinJoins } from './ruler-joins'
 
 // A needle: a spot on the track, with a plain label, or (Alt+F) the item's
 // icon and count, then the chaos icon and the price.
@@ -164,8 +167,28 @@ const ntagLeft = computed(() => {
   return out
 })
 
-// A tag near an edge hangs inward, so it never runs off the bar.
-const edge = (x: number) => x < 6 ? 'left' : x > 94 ? 'right' : 'mid'
+// A price near an edge hangs inward, so it never runs off the bar.
+const edge = joinEdge
+
+// Prices that would run into a neighbour are left out, their price in the
+// stretch's hover (ruler-joins.ts); the current step's stay. Prices you click
+// and type (a #join slot: StepRuler, GearScoreRuler) all stay.
+const slots = useSlots()
+const joinsEl = ref<HTMLElement | null>(null)
+function joinPx (t: string): number {
+  if (!ctx && typeof document !== 'undefined') ctx = document.createElement('canvas').getContext('2d')
+  const el = joinsEl.value ?? root.value
+  if (ctx && el) {
+    const cs = getComputedStyle(el)
+    ctx.font = `${cs.fontSize} ${cs.fontFamily}`
+    return ctx.measureText(t).width
+  }
+  return t.length * 6.5
+}
+const joinShown = computed(() => {
+  if (fontsIn.value < 0 || slots.join) return props.joins.map(() => true)
+  return thinJoins(props.joins, props.segs, width.value || 500, joinPx)
+})
 </script>
 
 <style module>

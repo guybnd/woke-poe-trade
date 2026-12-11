@@ -49,3 +49,14 @@ export async function heldCount (name: string): Promise<number | null> {
   }
   return (await cache.counts).get(name) || null
 }
+
+// The tooltip's line: "You have 34 · 1.2 div". PoE 2 counts only what stash
+// sync sees, so it says so: "You have 3 in public tabs".
+export function heldParts (n: number, worth: string | null, poe2: boolean): Array<{ text: string, tone: 'label' | 'value' }> {
+  return [
+    { text: 'You have ', tone: 'label' },
+    { text: n.toLocaleString('en-US'), tone: 'value' },
+    ...(poe2 ? [{ text: ' in public tabs', tone: 'label' as const }] : []),
+    ...(worth ? [{ text: ` · ${worth}`, tone: 'label' as const }] : [])
+  ]
+}

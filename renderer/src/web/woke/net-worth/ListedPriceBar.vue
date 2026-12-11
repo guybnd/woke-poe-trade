@@ -142,8 +142,8 @@ const suggest = computed(() => {
   return suggestions(a.chaos[0] * Math.max(1, l.stack), a.divine, a.cheapest, l.stack, exalt.value)
 })
 // Your listing already asks it (or less): no button for it.
-const showUnder = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.under, lastAsks.value?.divine ?? null, exaltRate.value))
-const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null, exaltRate.value))
+const showUnder = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.under, lastAsks.value?.divine ?? null, exaltRate.value, rates.value))
+const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null, exaltRate.value, rates.value))
 
 // The listings this check loaded rank your price: Listed's Cheapest? column
 // shows it (Guy, 2026-11-24: a search by name can't price rolls). Only for a

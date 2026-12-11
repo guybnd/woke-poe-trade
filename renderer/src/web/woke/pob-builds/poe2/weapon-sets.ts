@@ -31,3 +31,21 @@ export function weaponSetAdded (ids: readonly number[], before: readonly number[
   }
   return Array.from(bySet, n => n ?? 0)
 }
+
+// A tree's passives bought with passive points: its nodes less the weapon set
+// passives (paid with weapon set points). PoE 1 trees have none: all nodes.
+export function passiveIds (spec: { nodes?: readonly number[], weaponSets?: Record<number, number> } | null | undefined): number[] {
+  const nodes = spec?.nodes ?? []
+  const sets = spec?.weaponSets
+  return sets ? nodes.filter(id => !sets[id]) : [...nodes]
+}
+
+// Weapon set adds by set (weaponSetAdded) as words, naming each set that has
+// any: "3 on set II", "2 on set I, 3 on set II" ("+3 on set II" with sign
+// '+', as a step's adds). '' when none.
+export function weaponSetText (bySet: readonly number[], sign = ''): string {
+  return bySet
+    .map((n, i) => n ? `${sign}${n} on set ${WEAPON_SET_NAME[i + 1] ?? i + 1}` : '')
+    .filter(Boolean)
+    .join(', ')
+}

@@ -111,11 +111,14 @@ export function restLine (r: Pick<Poe2StashReply, 'items' | 'waiting' | 'unseen'
 // them: every item with a price note, listed since the trade site indexed it.
 // Null while a sync runs or before the first one ends. Sync runs at most
 // hourly, so a listing's age is rough (pending.ts keeps its first time).
-export function listedRead (r: Pick<Poe2StashReply, 'items' | 'readAt' | 'running'> | null): { at: number, listings: Sale[] } | null {
+// A sync that left items for the next one or couldn't list them all is
+// partial: listings it didn't see are kept, not taken as gone.
+export function listedRead (r: Pick<Poe2StashReply, 'items' | 'readAt' | 'running'> & Partial<Pick<Poe2StashReply, 'waiting' | 'unseen'>> | null): { at: number, listings: Sale[], partial?: true } | null {
   if (!r || r.running || r.readAt == null) return null
   const listings = r.items.filter(i => i.ask != null).map((i) => {
     const s = asSale(i)
     return i.indexed > 0 ? s : { ...s, at: i.readAt || r.readAt! }
   })
-  return { at: r.readAt, listings }
+  const partial = (r.waiting ?? 0) > 0 || (r.unseen ?? 0) > 0
+  return { at: r.readAt, listings, ...(partial ? { partial: true as const } : {}) }
 }

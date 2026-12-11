@@ -2,11 +2,13 @@
 // and tips, and Ctrl+Space's card for one.
 import { test, expect } from './harness'
 import { enter } from './poe2-world'
+import { expectTabsClearOfRail } from './mechanics-clear'
 
 const MECHANICS = {
   wmType: 'woke-mechanics',
   wmWants: 'show',
   wmFlags: ['invisible-on-blur'],
+  // The old default spot, under the tool rail: the config fix-up moves it.
   anchor: { pos: 'tl', x: 2, y: 8 },
   tab: 'breach',
   expanded: true,
@@ -28,10 +30,20 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await expect(rail.getByRole('tab', { name: /Delve|DLV/ })).toHaveCount(0)
   await expect(panel.getByText(/Refined catalysts are worth many times/)).toBeVisible()
   await expect(panel.getByText(/Written for 3\.29/)).toHaveCount(0)
+  // A saved panel on the old default spot moves clear of the tool rail.
+  await expectTabsClearOfRail(overlay)
   await overlay.snap('poe2 mechanics breach')
   await rail.getByRole('tab', { name: /Delirium|DLR/ }).click()
   await expect(panel.getByText(/Ancient and Potent emotions/)).toBeVisible()
   await overlay.snap('poe2 mechanics delirium')
+})
+
+test('A fresh PoE 2 League mechanics panel opens clear of the tool rail at 1920x1080', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-mechanics' }], overlayActive: true })
+  await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+  await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
+  await expectTabsClearOfRail(overlay)
 })
 
 test("A fresh PoE 2 window opens on Breach, not the league's Conquerors card", async ({ overlay }) => {

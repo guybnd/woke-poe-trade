@@ -14,6 +14,8 @@ import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import { ownFilter2Text } from '@/web/woke/loot-filter/poe2/shadow/own2'
 import { bandOf } from '@/web/woke/loot-filter/poe2/shadow/judge'
+import { readSections } from '@/web/woke/loot-filter/poe2/sections'
+import { placeOf2 } from '@/web/woke/loot-filter/poe2/card2'
 
 const FIX = path.join(__dirname, '../../../../testing/fixtures')
 const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
@@ -78,5 +80,17 @@ describe('NeverSink 2 1.0.0 beside our own PoE 2 filter', () => {
         if (band(ns10[l], it) !== 'hidden') expect(band(own[l], it), `${LEVELS[l]} ${base}`).not.toBe('hidden')
       }
     }
+  })
+
+  // Bug hunt 2026-12-12 LF-4: the Loot tab put them under Other as
+  // "Specialcurrency wombgifts"; Alt+F read "Shown by Specialcurrency wombgifts › A".
+  it('names wombgifts "Wombgifts" under currency on the Loot tab and Alt+F', () => {
+    const secs = readSections(ns10[1])
+    const sec = secs.find(s => s.type === 'specialcurrency->wombgifts')!
+    expect(sec.cls).toBe('currency')
+    expect(sec.name).toBe('Wombgifts')
+    const m = matchItem2(ns10[1], copy('Wombgifts', 'Normal', 'Revelatory Wombgift'))
+    expect(m.final?.block.type).toBe('specialcurrency->wombgifts')
+    expect(placeOf2(m, secs)).toMatch(/^Wombgifts › /)
   })
 })

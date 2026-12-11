@@ -178,7 +178,10 @@ export async function poe2Gems (game, levels) {
         let stat = ''
         for (const t of q.ApplyToStatSets?.length ? q.ApplyToStatSets : [0]) {
           const qw = t ? await wordingsOf(desc ? await sibling(desc, t) : desc, e.IsSupport) : w
-          stat = qw.lines(at20, { template: true, quality: true }).join('\n')
+          // One line per stat: a stat's own wrapped lines ("... +5% of\nOverkill
+          // damage ...") are one sentence, joined with a space, so the
+          // builder's "; " only goes between two stats.
+          stat = qw.lines(at20, { template: true, quality: true }).map(l => l.replace(/\s*\n\s*/g, ' ')).join('\n')
           if (stat) break
         }
         if (stat) out.static.quality_stats = [{ stat, stats: qs }]

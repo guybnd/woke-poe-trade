@@ -87,7 +87,7 @@
       <WButton size="sm" variant="ghost" @click="emit('open-editor', block?.type && block.tier ? { type: block.type, tier: block.tier } : undefined)">Open editor</WButton>
       <span class="grow" />
       <!-- Undo takes back only this card's changes for this item (card-undo.ts). -->
-      <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${cardUndo.last.value}`" data-loot2-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
+      <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${cardUndo.last.value}`" data-loot2-undo @click="undoCard()">Undo <WKbd keys="Ctrl + Z" /></WButton>
       <WButton v-if="store.dirty.value && state.savedSig != null" size="sm" variant="primary" data-loot2-save @click="saveAndReload">Save and reload</WButton>
       <WButton size="sm" variant="ghost" @click="emit('close')">Close</WButton>
     </template>
@@ -118,7 +118,7 @@ import CondList from '../CondList.vue'
 import LevelGrid from '../LevelGrid.vue'
 import { RANKS, nsRanks, rankName } from './gear2'
 import { poe2Lists } from './data2'
-import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, stepNeighbours2, undoItemRule2, withItemRule2 } from './card2'
+import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, savingCardUndo, stepNeighbours2, undoItemRule2, withItemRule2 } from './card2'
 import { useLevelGrid2 } from './level-grid2'
 import { hintsOff, isHintDone } from '../../shared/hints'
 import { POE2_ALTF_TOUR, POE2_ALTF_TOUR_STEPS } from './altf-tour'
@@ -301,10 +301,11 @@ const panel = ref<InstanceType<typeof WPanel> | null>(null)
 // Only what was changed on this card, for this item (card-undo.ts, PoE 1's).
 const cardUndo = useCardUndo(props.store.cardUndoHost, () => props.undoKey ?? props.facts)
 const shownNow2 = () => props.shown !== false
-const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
+// Saves and reloads after an undo when the filter was saved before (card2.ts).
+const { canUndo, undo: undoCard, redo: redoCard } = savingCardUndo(cardUndo, () => props.state.savedSig != null, () => { saveAndReload().catch(() => {}) })
 const windowKeys = useWindowKeys(() => panel.value?.el, {
-  undo: cardUndo.undo,
-  redo: cardUndo.redo,
+  undo: undoCard,
+  redo: redoCard,
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value && props.state.savedSig != null) saveAndReload().catch(() => {})
   }

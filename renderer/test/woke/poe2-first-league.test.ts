@@ -103,3 +103,39 @@ describe('PoE 2 league at first start', () => {
     expect(config.woke.poe2?.leagueId).toBe('Early Access Standard')
   })
 })
+
+// MONEY-2 (bug hunt 2026-12-12): only the exact "Conquerors of Wraeclast" had
+// a start date, so HC Conquerors players got no launch-week behaviour (item
+// data checked every 6 h, price chart opening on a week).
+describe('when the picked league opened', () => {
+  const LIVE = { result: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'].map(id => ({ id, realm: 'poe2', text: id })) }
+
+  it('HC Conquerors of Wraeclast opened with Conquerors; Standard has no date', async () => {
+    listed = LIVE
+    const start = Date.UTC(2026, 11, 11, 19)
+    for (const [leagueId, at] of [['Conquerors of Wraeclast', start], ['HC Conquerors of Wraeclast', start], ['Standard', null]] as const) {
+      config.woke.poe2 = { leagueId }
+      const leagues = await freshLeagues()
+      await leagues.load()
+      expect(leagues.startedAt.value, leagueId).toBe(at)
+    }
+  })
+
+  it('PoE 1 still takes it from GGG\'s list, HC league included', async () => {
+    listed = [
+      { id: 'Standard', rules: [] },
+      { id: 'Keepers', startAt: '2026-10-31T19:00:00Z', rules: [] },
+      { id: 'Hardcore Keepers', startAt: '2026-10-31T19:00:00Z', rules: [{ id: 'Hardcore' }] }
+    ]
+    for (const [leagueId, at] of [['Keepers', Date.parse('2026-10-31T19:00:00Z')], ['Hardcore Keepers', Date.parse('2026-10-31T19:00:00Z')], ['Standard', null]] as const) {
+      ;(config as unknown as { leagueId: string }).leagueId = leagueId
+      vi.resetModules()
+      const data = await import('@/assets/data')
+      data.useGameData('poe1')
+      const { useLeagues } = await import('@/web/background/Leagues')
+      const leagues = useLeagues()
+      await leagues.load()
+      expect(leagues.startedAt.value, leagueId).toBe(at)
+    }
+  })
+})

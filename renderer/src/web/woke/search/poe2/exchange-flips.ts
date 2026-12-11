@@ -11,6 +11,7 @@
 // (the busiest currencies only) and kept 15 minutes by exchange.ts, the
 // provider of registry.ts. Plain functions here, so they test without the app.
 import { formatAmount } from '../../ui/format'
+import { divinesPerOrb } from '@/web/background/poe2/ninja-units'
 import { matchRank } from '../search'
 import type { Lookup, LookupCard, LookupContext, LookupRow } from '../lookups/types'
 
@@ -33,13 +34,17 @@ export interface ExchangeItem {
 // Divines per one of each pair currency (divine 1).
 export type PairValues = Record<string, number>
 
-// poe.ninja's overview `core.rates` (exalted and chaos per divine) as divines each.
+// poe.ninja's overview `core.rates` as divines per one of each pair currency,
+// whichever orb the reply is priced in (poe2/ninja-units.ts).
 export function pairValues (rates: Record<string, number> | undefined, primary = 'divine'): PairValues | null {
-  if (primary !== 'divine') return null
-  const ex = rates?.exalted
-  const c = rates?.chaos
-  if (!ex || !c || ex <= 0 || c <= 0) return null
-  return { divine: 1, exalted: 1 / ex, chaos: 1 / c }
+  const core = { rates, primary }
+  const out: PairValues = {}
+  for (const id of Object.keys(PAIR_NAMES)) {
+    const v = divinesPerOrb(core, id)
+    if (!v) return null
+    out[id] = v
+  }
+  return out
 }
 
 // A pair counts with at least this much traded through it, in divines a day:

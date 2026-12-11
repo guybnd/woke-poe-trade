@@ -1,6 +1,7 @@
 // The League mechanics rail: short tags by default, a toggle at its foot
 // shows full names, and the choice is kept in the widget's config.
 import { test, expect } from './harness'
+import { expectTabsClearOfRail } from './mechanics-clear'
 
 test('rail toggle switches short tags and full names, buttons never clipped', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
@@ -26,4 +27,13 @@ test('rail toggle switches short tags and full names, buttons never clipped', as
 
   await widget.getByRole('button', { name: 'Short names' }).click()
   await expect(delve).toHaveText('DLV')
+})
+
+test('a fresh League mechanics panel opens clear of the tool rail at 1920x1080', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ widgets: [{ wmType: 'woke-mechanics' }], overlayActive: true })
+  await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+  await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
+  await expectTabsClearOfRail(overlay)
+  await overlay.snap('mechanics-clear-of-rail-1920')
 })

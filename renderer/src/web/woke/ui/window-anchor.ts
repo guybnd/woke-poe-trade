@@ -65,6 +65,18 @@ export function popupAnchor (): WidgetAnchor {
   return { pos: 'tl', x: 10, y: 12 }
 }
 
+// League mechanics opens higher, above the stash and inventory panels, at the
+// same x. At 2% it sat under the rail, which hid the start of its tab tags
+// ("CNQ" read "NQ" at 1920 wide). 10% clears the rail at every rail size.
+export function mechanicsAnchor (): WidgetAnchor {
+  return { ...popupAnchor(), y: 8 }
+}
+
+// Panels whose new spot isn't popupAnchor().
+const NEW_SPOT: Record<string, () => WidgetAnchor> = {
+  'woke-mechanics': mechanicsAnchor
+}
+
 // Where those panels used to open. A saved anchor can't say whether the panel
 // was ever dragged, but one still exactly on its old spot wasn't, so it follows
 // the new default. HUD-style widgets aren't listed and keep their own spots.
@@ -80,7 +92,8 @@ const OLD_POPUP_ANCHORS: Record<string, WidgetAnchor[]> = {
   'woke-pob-builds': [{ pos: 'tl', x: 25, y: 20 }],
   'woke-scarab-flip': [{ pos: 'tl', x: 45, y: 20 }],
   'woke-regex-library': [{ pos: 'tl', x: 30, y: 30 }, { pos: 'tl', x: 35, y: 30 }],
-  'woke-trade-searches': [{ pos: 'tl', x: 30, y: 25 }]
+  'woke-trade-searches': [{ pos: 'tl', x: 30, y: 25 }],
+  'woke-mechanics': [{ pos: 'tl', x: 2, y: 8 }]
 }
 
 // A minimized panel's anchor is where its title bar was pinned, so it is left alone.
@@ -89,6 +102,6 @@ export function movePopupsToNewSpot (widgets: Array<{ wmType: string, anchor?: W
     const { anchor } = w
     if (!anchor || w.wokeMinimized) continue
     const old = OLD_POPUP_ANCHORS[w.wmType]
-    if (old?.some(a => a.pos === anchor.pos && a.x === anchor.x && a.y === anchor.y)) w.anchor = popupAnchor()
+    if (old?.some(a => a.pos === anchor.pos && a.x === anchor.x && a.y === anchor.y)) w.anchor = (NEW_SPOT[w.wmType] ?? popupAnchor)()
   }
 }
