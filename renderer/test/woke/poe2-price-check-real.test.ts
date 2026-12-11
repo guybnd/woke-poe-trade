@@ -7,6 +7,8 @@
 // id. The fake-game specs (poe2-price-check.spec.ts) show the window on one item
 // of each kind; PoE 1's requests are checked in the PoE 1 price check tests.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import * as Data from '@/assets/data'
 import { fixture, fixtureFiles, parseItem } from '../helpers/game-data'
 
@@ -41,6 +43,8 @@ const OPTION_STATS = new Set([...STAT_IDS].filter(id => id.includes('|')).map(id
 const ITEMS = JSON.parse(fixture('poe2-trade2/items.json')) as Array<[string, string | null, string, string | null]>
 const TYPES = new Set(ITEMS.map(i => i[2]))
 const NAMES = new Set(ITEMS.map(i => i[1]).filter((n): n is string => !!n))
+// 1.0's renames by base id (old name -> new), from the game's tables.
+const RENAMED = (JSON.parse(readFileSync(path.join(__dirname, '../../public/data/poe2/filter-names.json'), 'utf8')) as { renamed?: Record<string, string> }).renamed ?? {}
 // Read off the item itself, not from the trade site's stat list.
 const ITEM_PROPS = /^(item|pseudo)\./
 const optionOf = (v: unknown) => typeof v === 'object' && v ? (v as { option?: string }).option : v as string | undefined
@@ -89,7 +93,9 @@ describe('PoE 2 price check on real items, against trade2', () => {
       const q = request(item).query
       const type = optionOf(q.type)
       const name = optionOf(q.name)
-      if (type && !TYPES.has(type)) unknown.push(`${f}: type ${type}`)
+      // A 0.5 copy of a gem 1.0 renamed (Mirage Archer is Projected Mirage): the
+      // game writes the new name on every copy now.
+      if (type && !TYPES.has(type) && !RENAMED[type]) unknown.push(`${f}: type ${type}`)
       if (name && !NAMES.has(name)) unknown.push(`${f}: name ${name}`)
     }
     expect(unknown).toEqual([])

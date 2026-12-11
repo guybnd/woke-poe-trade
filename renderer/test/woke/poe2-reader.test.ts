@@ -19,7 +19,9 @@ beforeAll(async () => {
 describe('PoE 2 copies', () => {
   // A pre-0.5 "Delirium Precursor Tablet": since 0.5 the base is "Delirium
   // Tablet" (the Tablet* copies are Expedition Tablets), so this base no longer drops.
-  const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
+  // A 0.5 charm: 1.0 words its "#% increased Charges" as "#% increased maximum
+  // Charges" (same stat), so the old line no longer reads.
+  const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt', 'CharmQuality.txt'])
 
   it('reads every copy but the known gaps, with no mod left unread', () => {
     for (const f of fixtureFiles('poe2', '.txt').filter(f => !KNOWN_GAPS.has(f))) {

@@ -29,7 +29,8 @@
 // --check builds and compares without writing anything.
 //
 // Before a patch's trade site opens (it serves the old game's lists until then):
-// --offline --launch-notes adds the items in GGG's published list for the patch
+// --launch-notes adds the items in GGG's published list for the patch (with
+// --offline, onto the saved lines; live, onto the trade site's launch-day lists)
 // (scripts/poe2-1.0-filter-notes.json: new items and the new names of renamed
 // ones) to the saved item list, so new bases and gems get their lines at once;
 // --items-only writes items.ndjson alone (stats stay as they are until the
@@ -301,9 +302,13 @@ async function main () {
   const itemsOnly = process.argv.includes('--items-only')
   const built = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) })
   const { stats } = built
-  // Before the trade site opens: every line of the file stays as it is (old names
-  // too, for copies of them), and only the patch's new names are added.
-  const items = finishItems(process.argv.includes('--launch-notes') ? addNewItems(readLines(before.items), built.items) : built.items, finishSources())
+  // Before the trade site opens (--offline): every line of the file stays as it
+  // is (old names too, for copies of them), and only the patch's new names are
+  // added. With the live site on launch day (its lists still lack some items:
+  // daggers, many new gems), every line is built afresh from the site's lists
+  // plus the patch's names, and a line the build lacks is kept as it was.
+  const notes = process.argv.includes('--launch-notes')
+  const items = finishItems(!notes ? built.items : process.argv.includes('--offline') ? addNewItems(readLines(before.items), built.items) : addNewItems(built.items, readLines(before.items)), finishSources())
 
   // Build everything before writing anything, so a failure leaves the files as they were.
   const after = { stats: toNdjson(stats), items: toNdjson(items) }

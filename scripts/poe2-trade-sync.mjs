@@ -262,8 +262,20 @@ export function readSnapshot () {
   }
 }
 
+/**
+ * A bulk exchange group the site lists empty keeps the saved entries: on 1.0's
+ * launch day Lineage Support Gems was an empty group, which would have taken
+ * the exchange tag (and so the bulk price) off every lineage gem.
+ */
+export function keepEmptyGroups (live, saved, liveGroups) {
+  const empty = new Set(liveGroups.filter(g => !g.entries?.length).map(g => g.id))
+  return [...live, ...saved.filter(r => empty.has(r[0]))]
+}
+
 export async function readLive () {
-  const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: compactStatic(await fetchList('static')) }
+  const staticGroups = await fetchList('static')
+  const saved = fs.existsSync(path.join(SNAPSHOT, 'static.json')) ? readSnapshot().static : []
+  const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: keepEmptyGroups(compactStatic(staticGroups), saved, staticGroups) }
   // A short or broken list would read as hundreds of dead ids.
   if (trade.stats.length < 5000 || trade.items.length < 2000) throw new Error(`The trade site's lists look short (${trade.stats.length} stats, ${trade.items.length} items): not trusting them`)
   return trade

@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { GAME_WORDINGS, addGameWordings, apply, applyStatic, compare, compareStatic, compactStatic, describe as describeReport, matcherText, problemCount, readOptionById, readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
+import { GAME_WORDINGS, addGameWordings, apply, applyStatic, compare, compareStatic, compactStatic, keepEmptyGroups, describe as describeReport, matcherText, problemCount, readOptionById, readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
 import { POE2_OPTION_BY_ID } from '@/web/price-check/trade/poe2-trade'
 
 const ROOT = path.join(__dirname, '../../..')
@@ -144,5 +144,14 @@ describe('game wordings', () => {
     expect(addGameWordings(lines)).toBe(1)
     expect(addGameWordings(lines)).toBe(0)
     expect(lines[0].matchers.map(m => m.string)).toEqual(['Monsters have #% Critical Damage Bonus', '#% to Monster Critical Damage Bonus'])
+  })
+})
+
+describe('keepEmptyGroups', () => {
+  it('keeps the saved entries of a group the site lists empty, and only those', () => {
+    const live = [['Currency', 'chaos', 'Chaos Orb']]
+    const saved = [['Currency', 'old', 'Old Orb'], ['LineageSupportGems', 'ahns-citadel', "Ahn's Citadel"]]
+    const groups = [{ id: 'Currency', entries: [{}] }, { id: 'LineageSupportGems', entries: [] }]
+    expect(keepEmptyGroups(live, saved, groups)).toEqual([live[0], saved[1]])
   })
 })

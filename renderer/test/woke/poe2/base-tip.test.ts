@@ -87,7 +87,7 @@ describe('PoE 2 base tooltip', () => {
       'Armour / Evasion Rating / Energy Shield: 136 / 124 / 38'
     ])
     // Two copies with the same defence: both numbers.
-    expect(lines(baseTip('Ornate Buckler'))[0]).toBe('Evasion Rating: 120 or 148')
+    expect(lines(baseTip('Ornate Buckler'))[0]).toBe('Evasion Rating: 124 or 148')
     // The Ctrl+Space card says the same.
     expect(cardFacts('Runemastered Grasping Mail').slice(0, 4)).toEqual([
       'Armour: 421',
@@ -95,7 +95,7 @@ describe('PoE 2 base tooltip', () => {
       'Energy Shield: 117',
       'Armour / Evasion / Energy Shield: 136 / 124 / 38'
     ])
-    expect(cardFacts('Ornate Buckler')[0]).toBe('Evasion: 120 or 148')
+    expect(cardFacts('Ornate Buckler')[0]).toBe('Evasion: 124 or 148')
     expect(cardFacts('Hunter Hood')[0]).toBe('Evasion: 158')
   })
 

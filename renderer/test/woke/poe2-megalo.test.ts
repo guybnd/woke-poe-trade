@@ -31,7 +31,8 @@ describe('PoE 2 Megalomaniac pool', () => {
   })
   it('lists the main tree notables the trade data knows, and counts the rest', () => {
     expect(got.pool.length).toBeGreaterThan(800)
-    expect(got.unknown).toBeLessThan(TRADE_LISTS_BEHIND ? 250 : 200)
+    // 1.0's tree on launch day: the trade site's list lacks 202 of its notables.
+    expect(got.unknown).toBeLessThan(TRADE_LISTS_BEHIND ? 250 : 210)
     expect(got.hash.get('Void')).toBe(3492)
     // Ascendancy notables and keystones are not in the pool.
     const asc = tree.nodes.find(n => n.kind === 'notable' && n.asc)!
