@@ -68,6 +68,9 @@ import { GAME_PATCH, MAX_SEARCH_LENGTH, canNegate, effectiveText, emptyEntry, ex
 import type { RegexEntry, RegexLibraryWidget } from './widget'
 import { parseTags } from '../shared/library'
 import { gameList, gameListRead } from './game-list'
+import { AppConfig } from '@/web/Config'
+import { isPoe2Data } from '@/assets/data'
+import { adoptLiveList } from '../settings/live-list'
 
 export default defineComponent({
   name: 'Regex library',
@@ -80,7 +83,28 @@ export default defineComponent({
     // This game's list (game-list.ts): PoE 2 edits its own. Reading never
     // makes PoE 2's; the first change does.
     const list = () => gameListRead(props.configWidget)
-    const listToWrite = () => gameList(props.configWidget)
+    // PoE 2's list, the first time: made on the live window (migration,
+    // PoE 1-only folders, other windows' marks: all config widgets) and
+    // copied here (settings/live-list.ts), so the two never each make one.
+    const adopt = () => adoptLiveList(props.configWidget, live => gameList(live, true, AppConfig().widgets), AppConfig().widgets)
+    const listToWrite = () => {
+      if (isPoe2Data()) adopt()
+      return gameList(props.configWidget, undefined, AppConfig().widgets)
+    }
+    // With the library window off, its starters come with the list.
+    if (isPoe2Data() && !Array.isArray(props.configWidget.poe2?.entries)) {
+      import('./poe2/starters')
+        .then(m => {
+          if (Array.isArray(props.configWidget.poe2?.entries)) return
+          const all = AppConfig().widgets
+          const live = all.find(w => w.wmId === props.configWidget.wmId) as RegexLibraryWidget | undefined
+          if (!live) return
+          const libs = all.filter(w => w.wmType === live.wmType && w !== live) as RegexLibraryWidget[]
+          m.addPoe2Starters(gameList(live, true, all), libs.filter(l => l.poe2).map(l => l.poe2!))
+          adopt()
+        })
+        .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
+    }
 
     return {
       MAX_SEARCH_LENGTH,

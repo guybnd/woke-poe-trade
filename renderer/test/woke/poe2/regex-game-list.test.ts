@@ -121,8 +121,11 @@ describe('Regex library per game', () => {
   })
 
   it('PoE 1\'s Maps starter from before 3.30 counts as a starter', () => {
-    expect(isPoe1Starter({ text: '"tity: \\+([89]\\d|\\d{3})%"' })).toBe(true)
-    expect(isPoe1Starter({ text: '"tier 1[56]"' })).toBe(false)
+    expect(isPoe1Starter({ category: 'Maps', text: '"tity: \\+([89]\\d|\\d{3})%"' })).toBe(true)
+    expect(isPoe1Starter({ category: 'Maps', text: '"tier 1[56]"' })).toBe(false)
+    // The same string in a folder of your own is yours.
+    expect(isPoe1Starter({ category: 'My maps', text: '"!eflec"' })).toBe(false)
+    expect(isPoe1Starter({ category: 'Maps', text: '"!eflec"' })).toBe(true)
     const w = library({ poe2Starters: true, entries: [own(1, 'Quantity 80%+', '"tity: \\+([89]\\d|\\d{3})%"', 'Maps')] })
     expect(newPoe2List(w).entries).toEqual([])
   })
@@ -161,7 +164,8 @@ describe('Regex library per game', () => {
   })
 
   it('the first PoE 1 starters (4 Nov) are starters too', () => {
-    for (const t of ['Reflect', '"Cannot Leech"', 'Currency', '"Divination Card"', '"Map Tier"', '"Pack Size: +3"']) expect(isPoe1Starter({ text: t }), t).toBe(true)
+    for (const t of ['Reflect', '"Cannot Leech"', '"Pack Size: +3"']) expect(isPoe1Starter({ category: 'Maps', text: t }), t).toBe(true)
+    for (const t of ['Currency', '"Divination Card"', '"Map Tier"']) expect(isPoe1Starter({ category: 'Dump sorting', text: t }), t).toBe(true)
   })
 
   it('a computed that read the list before it was made sees it (Settings: Add with the list not made yet)', () => {

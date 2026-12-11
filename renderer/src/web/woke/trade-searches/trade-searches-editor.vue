@@ -69,6 +69,8 @@ import { emptyEntry, exportEntries, isValidUrl, parseImport } from './widget'
 import type { TradeSearchEntry, TradeSearchesWidget } from './widget'
 import { POE2_URL_PLACEHOLDER, gameList, gameListRead } from './game-list'
 import { isPoe2Data } from '@/assets/data'
+import { adoptLiveList } from '../settings/live-list'
+import { AppConfig } from '@/web/Config'
 
 export default defineComponent({
   name: 'Trade searches',
@@ -78,7 +80,12 @@ export default defineComponent({
     // PoE 1's list, or PoE 2's own in PoE 2.
     // Reads never add PoE 2's list; only a change does.
     const list = () => gameListRead(props.configWidget)
-    const listToWrite = () => gameList(props.configWidget)
+    // PoE 2's list, the first time: made on the live window and copied here
+    // (settings/live-list.ts), so the two never each make one.
+    const listToWrite = () => {
+      if (isPoe2Data()) adoptLiveList(props.configWidget, live => gameList(live, true), AppConfig().widgets)
+      return gameList(props.configWidget)
+    }
     const ioMode = shallowRef<'import' | 'export' | null>(null)
     const ioText = shallowRef('')
     const ioError = shallowRef('')

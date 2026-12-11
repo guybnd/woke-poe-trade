@@ -78,6 +78,7 @@ import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
 import { mergeConfigs, placedHere } from './merge-live'
+import { onBasePatch } from './live-list'
 import { PAGES, PAGE_BY_ID, pageByName, pageForWidgetType } from './pages'
 import type { SettingsPage } from './pages'
 import ModulePage from './ModulePage.vue'
@@ -172,6 +173,18 @@ function close () { wm.hide(props.widget.wmId) }
 const applyBeforeQuit = () => { apply(true) }
 beforeQuitSave.add(applyBeforeQuit)
 onUnmounted(() => { beforeQuitSave.delete(applyBeforeQuit) })
+
+// A PoE 2 list Settings made on the live widget (live-list.ts) joins the
+// snapshot last committed too, so committing doesn't read it as our change.
+onBasePatch((wmId, key, value) => {
+  if (!lastApplied) return
+  const base = JSON.parse(lastApplied) as Config
+  const w = base.widgets.find(w => w.wmId === wmId) as unknown as Record<string, unknown> | undefined
+  if (!w) return
+  w[key] = value
+  lastApplied = JSON.stringify(base)
+})
+onUnmounted(() => { onBasePatch(null) })
 
 function quit () {
   Host.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'quit' } })

@@ -14,37 +14,15 @@ const copy = <T>(v: T): T => v === undefined ? v : JSON.parse(JSON.stringify(v))
 // is stale.
 function merge3 (mine: unknown, base: unknown, live: unknown): unknown {
   if (same(mine, base)) return copy(live)
-  // An object both made since the last commit (a tool's PoE 2 list, made in
-  // this window and live): merged key by key from nothing, not ours whole.
-  if (isObj(mine) && isObj(live) && (isObj(base) || base === undefined)) {
-    const from: Obj = isObj(base) ? base : {}
+  if (isObj(mine) && isObj(base) && isObj(live)) {
     const out: Obj = {}
     for (const k of new Set([...Object.keys(mine), ...Object.keys(live)])) {
-      const v = merge3(mine[k], from[k], live[k])
+      const v = merge3(mine[k], base[k], live[k])
       if (v !== undefined) out[k] = v
     }
     return out
   }
-  if (base === undefined && Array.isArray(mine) && Array.isArray(live)) return bothMade(mine, live)
   return mine
-}
-
-const hasId = (v: unknown): v is Obj & { id: number } => isObj(v) && typeof v.id === 'number'
-
-// A list both made since the last commit: live's, then ours that live lacks.
-// Entries with ids (saved strings, searches) are joined, ours renumbered past
-// live's where the id is taken; an empty list of ours adds nothing; any other
-// list stays ours.
-function bothMade (mine: unknown[], live: unknown[]): unknown[] {
-  if (!mine.length) return copy(live)
-  if (!mine.every(hasId) || !live.every(hasId)) return mine
-  const out = copy(live) as Array<Obj & { id: number }>
-  let top = Math.max(0, ...out.map(e => e.id))
-  for (const e of mine as Array<Obj & { id: number }>) {
-    if (out.some(l => same(l, e))) continue
-    out.push(out.some(l => l.id === e.id) ? { ...copy(e), id: ++top } : copy(e))
-  }
-  return out
 }
 
 // Widgets this settings window placed itself (setting the map check key before

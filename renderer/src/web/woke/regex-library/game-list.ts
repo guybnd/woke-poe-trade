@@ -16,16 +16,18 @@ import type { RegexEntry, RegexLibraryWidget, RegexList } from './widget'
 // overlap against poe2/starters.ts.)
 export const SHARED_STARTER_TEXTS: readonly string[] = ['unidentified']
 
-// PoE 1's own starter strings: today's, the Maps one as it read before 3.30
-// renamed Item Quantity (renameQuantityStarter), and the first ones (4 Nov).
-const POE1_STARTER_TEXTS = new Set([
-  ...starterEntries().map(e => e.text.trim()),
-  '"tity: \\+([89]\\d|\\d{3})%"',
-  'Reflect', '"Cannot Leech"', 'Currency', '"Divination Card"', '"Map Tier"', '"Pack Size: +3"'
-].filter(t => !SHARED_STARTER_TEXTS.includes(t)))
+// PoE 1's own starters, by folder and string: today's, the Maps one as it
+// read before 3.30 renamed Item Quantity (renameQuantityStarter), and the
+// first ones (4 Nov). The same string in a folder of your own is yours.
+const POE1_STARTERS = new Set([
+  ...starterEntries().map(e => [e.category, e.text.trim()]),
+  ['Maps', '"tity: \\+([89]\\d|\\d{3})%"'],
+  ['Maps', '"Pack Size: +3"'], ['Maps', 'Reflect'], ['Maps', '"Cannot Leech"'],
+  ['Dump sorting', 'Currency'], ['Dump sorting', '"Divination Card"'], ['Dump sorting', '"Map Tier"']
+].filter(([, t]) => !SHARED_STARTER_TEXTS.includes(t)).map(([c, t]) => `${c}\n${t}`))
 
-export function isPoe1Starter (entry: Pick<RegexEntry, 'text'>): boolean {
-  return POE1_STARTER_TEXTS.has(entry.text.trim())
+export function isPoe1Starter (entry: Pick<RegexEntry, 'text' | 'category'>): boolean {
+  return POE1_STARTERS.has(`${joinFolder(entry.category ?? '')}\n${entry.text.trim()}`)
 }
 
 // Folders only PoE 1's tools file into: Heist and Charts (Map regex builder),
