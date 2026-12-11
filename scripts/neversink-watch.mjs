@@ -10,14 +10,26 @@
 // also sets tag= (the newer version) and changed=true|false.
 import fs from 'node:fs'
 
-const REPO = 'NeverSinkDev/NeverSink-Filter'
-const FILE = "NeverSink's filter - 1-REGULAR.filter"
+// NS_GAME=poe2: his PoE 2 filter's repo instead (Guy 2026-12-11, for 1.0's new
+// bases and tiers). NS_HEAD=1: also compare what he has pushed since his last
+// release, as he updates his files before he tags one.
+const POE2 = process.env.NS_GAME === 'poe2'
+const REPO = POE2 ? 'NeverSinkDev/NeverSink-Filter-for-PoE2' : 'NeverSinkDev/NeverSink-Filter'
+const FILE = POE2 ? "NeverSink's filter 2 - 1-REGULAR.filter" : "NeverSink's filter - 1-REGULAR.filter"
 const HEADERS = { 'User-Agent': 'woke-poe-trade-neversink-watch', ...(process.env.GH_TOKEN ? { Authorization: `Bearer ${process.env.GH_TOKEN}` } : {}) }
 
 async function releases () {
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, { headers: { ...HEADERS, Accept: 'application/vnd.github+json' } })
   if (!res.ok) throw new Error(`releases: HTTP ${res.status}`)
-  return (await res.json()).filter(r => !r.draft && !r.prerelease).map(r => ({ tag: r.tag_name, url: r.html_url, body: r.body ?? '' }))
+  return (await res.json()).filter(r => !r.draft && !r.prerelease).map(r => ({ tag: r.tag_name, url: r.html_url, body: r.body ?? '', date: r.published_at ?? '' }))
+}
+
+// The newest commit on his default branch.
+async function headCommit () {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/commits?per_page=1`, { headers: { ...HEADERS, Accept: 'application/vnd.github+json' } })
+  if (!res.ok) throw new Error(`commits: HTTP ${res.status}`)
+  const [c] = await res.json()
+  return c ? { sha: c.sha, date: c.commit?.committer?.date ?? '', message: (c.commit?.message ?? '').slice(0, 2000) } : null
 }
 
 async function load (ref) {
@@ -98,6 +110,13 @@ async function main () {
     newRef = rel[0].tag
     oldRef = rel[1].tag
     notes = `${rel[0].url}\n\n${rel[0].body}`
+    const head = process.env.NS_HEAD === '1' ? await headCommit() : null
+    // Pushed since his last release: that against the release, by commit.
+    if (head && head.date > rel[0].date) {
+      oldRef = rel[0].tag
+      newRef = head.sha.slice(0, 7)
+      notes = `Not released yet: https://github.com/${REPO}/commit/${head.sha}\n\n${head.message}`
+    }
   }
   const [a, b] = [parse(await load(oldRef)), parse(await load(newRef))]
   const { md, changed } = report(oldRef, newRef, compare(a, b), notes)

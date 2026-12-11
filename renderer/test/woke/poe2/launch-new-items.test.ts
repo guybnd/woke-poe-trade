@@ -1,7 +1,7 @@
 // PoE 2 1.0's new items, from GGG's own list (scripts/poe2-1.0-filter-notes.json,
 // pathofexile2.com/news/1420): before anything knows a price for them, NeverSink 2's
-// pre-1.0 file and our own filter both show every new currency at every
-// Strictness, and a new shield class's rare shows in maps, once the safety pass
+// pre-1.0 file and our own filter both show every new currency, augment,
+// pinnacle key and coin at every Strictness, and a new shield class's rare shows in maps, once the safety pass
 // has 1.0's names. Also: a filter naming a removed base still matches.
 import fs from 'fs'
 import path from 'path'
@@ -51,26 +51,32 @@ const drop = (cls: string, rarity: string, base: string, areaLevel = 80, extra: 
 
 const levels = [...Array(7).keys()]
 const newCurrency = notes.newItems['Stackable Currency']
+// Everything new that stacks or socketed into gear: currency, augments (soul
+// cores, legacies), pinnacle keys, coins. Each with the class the game gives it.
+const STACKED = ['Stackable Currency', 'Augment', 'Pinnacle Keys', 'Coin']
+const newStacked = STACKED.flatMap(cls => (notes.newItems[cls] ?? []).map(name => ({ cls, name })))
+const hiddenIn = (doc: FilterDoc) => newStacked.filter(({ cls, name }) =>
+  matchItem2(doc, drop(cls, 'Currency', name, 80, ['Stack Size: 1/20'])).visibility !== 'Show').map(i => i.name)
 
 describe('PoE 2 1.0 new items on launch day, with no prices', () => {
-  it('GGG lists 18 new currencies', () => {
+  it('GGG lists 18 new currencies and 16 other new stackables and augments', () => {
     expect(newCurrency).toHaveLength(18)
     expect(newCurrency).toContain('Crimson Iron')
+    expect(newStacked).toHaveLength(34)
+    expect(newStacked.map(i => i.name)).toEqual(expect.arrayContaining(['Soul Core of Vizoma', 'Legacy of Greentusk', "Sevira's First Signet", "Prospero's Coin"]))
   })
 
-  it("NeverSink 2's file shows every new currency at every Strictness", () => {
+  it("NeverSink 2's file shows every new currency, augment, key and coin at every Strictness", () => {
     for (const lv of levels) {
       const doc = written(ns[lv])
-      const hidden = newCurrency.filter(n => matchItem2(doc, drop('Stackable Currency', 'Currency', n, 80, ['Stack Size: 1/20'])).visibility !== 'Show')
-      expect(hidden, files[lv]).toEqual([])
+      expect(hiddenIn(doc), files[lv]).toEqual([])
     }
   })
 
-  it('our own filter shows every new currency at every Strictness', () => {
+  it('our own filter shows every new currency, augment, key and coin at every Strictness', () => {
     for (const lv of levels) {
       const doc = written(own(lv))
-      const hidden = newCurrency.filter(n => matchItem2(doc, drop('Stackable Currency', 'Currency', n, 80, ['Stack Size: 1/20'])).visibility !== 'Show')
-      expect(hidden, `own level ${lv}`).toEqual([])
+      expect(hiddenIn(doc), `own level ${lv}`).toEqual([])
     }
   })
 
