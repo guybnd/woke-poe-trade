@@ -1,0 +1,1 @@
+- Path of Exile 2: data from today's 1.0.0.2 patch. Ignite, freeze and shock chance suffixes now only show for wands and staves, as in the game. Gem tooltips show the character level a gem's level needs. Fixed about 90 gems whose tooltips showed some damage or radius doubled (Fireball's Firebolts, Comet's Fire Infused).

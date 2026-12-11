@@ -39,7 +39,7 @@ export const SUFFIX = 2
 export async function poe2Mods (game) {
   if (game.game !== 'poe2') throw new Error('poe2Mods: PoE 2 only')
   const [mods, stats, tags, families, bases, classes, essences, essenceMods, essenceTargets, clientStrings, statText] = await Promise.all([
-    game.table('Mods', ['Id', 'Level', 'Domain', 'Name', 'GenerationType', 'Families', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'IsEssenceOnlyModifier', 'RadiusJewelType',
+    game.table('Mods', ['Id', 'Level', 'Domain', 'Name', 'GenerationType', 'Families', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'IsUnscalable', 'RadiusJewelType',
       ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
     game.table('Tags', ['Id']),
@@ -71,7 +71,8 @@ export async function poe2Mods (game) {
       families: (m.Families ?? []).map(k => families[k].Id),
       stats: modStats,
       spawn: (m.SpawnWeight_Tags ?? []).map((k, i) => ({ tag: tags[k].Id, weight: m.SpawnWeight_Values[i] })),
-      essenceOnly: Boolean(m.IsEssenceOnlyModifier),
+      // dat-schema called this IsEssenceOnlyModifier before 1.0 (the same column).
+      essenceOnly: Boolean(m.IsUnscalable),
       ...(RADIUS[m.RadiusJewelType] ? { radius: RADIUS[m.RadiusJewelType] } : {})
     }
   }

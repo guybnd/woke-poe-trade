@@ -151,8 +151,8 @@ describe('PoE 2 item search', () => {
     // No game markup or unread numbers left.
     expect(JSON.stringify(file.gems)).not.toMatch(/\[\w|\{\w/)
     const fireball = file.gems.Fireball
-    // 1.0's numbers (0.5: 224 to 336 for all three).
-    expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 266 to 399 Fire Damage', 'Explosion: Deals 266 to 399 Fire Damage', 'Firebolts: Deals 532 to 798 Fire Damage'] })
+    // 1.0's numbers (0.5: 224 to 336 for all three; the 1.0 table layout reads the same for all three).
+    expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 266 to 399 Fire Damage', 'Explosion: Deals 266 to 399 Fire Damage', 'Firebolts: Deals 266 to 399 Fire Damage'] })
     expect(fireball.quality).toBe('+10% chance to fire 2 additional Projectiles')
     const card = search('fireball', { gemLevels: n => file.gems[n] }).find(c => c.name === 'Fireball')!
     const table = card.sections.find(s => s.label === 'By level')!.table!

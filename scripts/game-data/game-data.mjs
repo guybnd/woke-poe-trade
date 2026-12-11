@@ -108,19 +108,9 @@ function integer (type) {
 const END = Symbol('end')
 export const GROWN = {
   poe1: {},
-  poe2: {
-    // PoE 2 1.0.0.1 (11 Dec 2026)
-    BaseItemTypes: [360, 365, null],
-    ActiveSkills: [338, 348, null],
-    EssenceMods: [104, 105, null],
-    CurrencyItems: [209, 225, null],
-    GemEffects: [142, 146, null],
-    GrantedEffects: [297, 298, 'AddedActiveSkillTypes'],
-    GrantedEffectStatSets: [101, 125, { BaseEffectiveness: 20, [END]: 4 }],
-    // Shrank: the two unnamed columns (a bool and an i32) before AdditionalFlags are gone.
-    GrantedEffectStatSetsPerLevel: [185, 180, { AdditionalFlags: -5 }],
-    GrantedEffectsPerLevel: [116, 120, null]
-  }
+  // The 1.0.0.1 entries went once dat-schema caught up with 1.0 (12 Dec 2026):
+  // its layout read some gem stat sets right where our guessed gaps doubled them.
+  poe2: {}
 }
 
 function headersOf (spec, datFile, game) {

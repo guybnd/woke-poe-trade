@@ -576,6 +576,8 @@
     "gems: object",
     "levels: array",
     "levels[]: number",
+    "requires: array",
+    "requires[]: number",
     "source: string"
   ],
   "renderer/public/data/poe2/filter-names.json": [

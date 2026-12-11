@@ -17,7 +17,12 @@ const desc = (...lines: string[]) => ['description', ...lines, ''].join('\n')
 const STATS = ['conv_%', 'radius', 'duration', 'knock_flag', 'min_fire', 'max_fire', 'only_main', 'steady_more_%', 'bolts', 'support_speed_+%']
 const TABLES: Record<string, unknown[]> = {
   Stats: rows(STATS.map(Id => ({ Id }))),
-  SkillGems: rows([{ BaseItemType: 0, GemEffects: [0] }, { BaseItemType: 1, GemEffects: [1] }]),
+  SkillGems: rows([{ BaseItemType: 0, GemEffects: [0], ItemExperienceType: 0 }, { BaseItemType: 1, GemEffects: [1], ItemExperienceType: 1 }]),
+  // Spark Bolt's levels need character levels 0, 3, 6; Faster I has one level.
+  ItemExperiencePerLevel: rows([
+    { ItemExperienceType: 0, ItemCurrentLevel: 1, Level: 0 }, { ItemExperienceType: 0, ItemCurrentLevel: 2, Level: 3 },
+    { ItemExperienceType: 0, ItemCurrentLevel: 3, Level: 6 }, { ItemExperienceType: 1, ItemCurrentLevel: 1, Level: 0 }
+  ]),
   GemEffects: rows([{ Id: 'Spark', GrantedEffect: 0, AdditionalGrantedEffects: [] }, { Id: 'Faster', GrantedEffect: 1, AdditionalGrantedEffects: [] }]),
   GrantedEffects: rows([
     { Id: 'SparkPlayer', IsSupport: false, CastTime: 700, ActiveSkill: 0, StatSet: 0, AdditionalStatSets: [1], CostTypes: [0, 1] },
@@ -78,7 +83,8 @@ describe('poe2Gems', async () => {
     expect(gems['Metadata/Items/Gem/SkillGemSpark']).toEqual({
       base_item: { id: 'Metadata/Items/Gem/SkillGemSpark', display_name: 'Spark Bolt', release_state: 'released' },
       grants_skills: ['SparkPlayer'],
-      recommended_supports: ['Metadata/Items/Gem/SupportGemFaster']
+      recommended_supports: ['Metadata/Items/Gem/SupportGemFaster'],
+      required_levels: [0, 0, 3, 6]
     })
   })
 
@@ -130,6 +136,16 @@ describe('poe2Gems', async () => {
     const out = readGems(gems, skills, new Set(['Spark Bolt', 'Faster I']))
     expect(out['Spark Bolt'].levels[1].cost).toBe('10 Mana, 6 Rage per second')
     expect(out['Spark Bolt'].supports).toEqual(['Faster I'])
+  })
+
+  it('reads the character level each gem level needs, shared table to the top', () => {
+    expect(gems['Metadata/Items/Gem/SupportGemFaster'].required_levels).toEqual([0, 0])
+    const out = readGems(gems, skills, new Set(['Spark Bolt', 'Faster I']))
+    expect(out['Spark Bolt'].requires).toEqual([0, 0, 3, 6])
+    // A one-level support needs none.
+    expect(out['Faster I']?.requires).toBeUndefined()
+    const hoisted = build.hoistRequires({ a: { requires: [0, 0, 3] }, b: { requires: [0, 0, 3], cast: 1 }, c: { requires: [0, 5] } })
+    expect(hoisted).toEqual({ requires: [0, 0, 3], gems: { b: { cast: 1 }, c: { requires: [0, 5] } } })
   })
 })
 
