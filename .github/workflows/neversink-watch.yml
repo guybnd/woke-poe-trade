@@ -56,7 +56,7 @@ jobs:
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
-    - name: Compare his last two releases
+    - name: Compare his last release with the one before, or with what he pushed since
       id: diff
       env:
         GH_TOKEN: ${{ github.token }}
@@ -64,7 +64,8 @@ jobs:
         NS_GAME: poe2
         NS_HEAD: '1'
       run: node scripts/neversink-watch.mjs
-    - name: Open an issue for a release we haven't seen
+    - name: Open an issue for a version we haven't seen
+      if: steps.diff.outputs.changed == 'true'
       env:
         GH_TOKEN: ${{ github.token }}
         TAG: ${{ steps.diff.outputs.tag }}
