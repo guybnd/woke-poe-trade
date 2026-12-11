@@ -13,6 +13,19 @@
 import { parseStatDescriptions } from './stat-descriptions.mjs'
 import { wordings } from './stat-text.mjs'
 
+// A stat's text over two lines is either one sentence the game wrapped
+// ("Ignites as though dealing 30% of" / "Overkill damage as ...") or two
+// sentences ("... at their location" / "Secondary explosions cannot Consume
+// Freeze"). It is a wrap when the next line starts in lower case (or with
+// "Converted"), or the line before ends on a word that needs more after it: a
+// function word, a verb waiting for its object, an adjective waiting for its
+// noun, a possessive or a comma. From every two-line stat in the 1.0 gem data
+// (218 wraps, 117 separate lines): the 3 wraps it misses ("... for every 0.57%
+// of enemy" / "Ailment Threshold ...") keep the label on both lines, as before.
+const WRAP_END = /(?:\b(?:of|a|an|the|to|for|with|by|and|or|as|per|if|from|at|in|on|than|that|into|during|against|upon|within|also|you|your|their|its|is|are|be|can|cannot|not|no|deal|deals|have|has|when|while|each|every|next|previous|additional|increased|reduced|more|less|maximum|total|elemental|corresponding|absorbed|inflict|trigger|consuming|hitting|supported|at least \d+)|\w's|,)$/i
+const plain = l => l.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1').replace(/\{[^}]*\}/g, '1').trim()
+export const wrapsOnto = (prev, next) => /^(?:[a-z]|Converted\b)/.test(plain(next)) || WRAP_END.test(plain(prev))
+
 /**
  * @param game openGame('poe2')
  * @param levels the gem levels to fill (all levels when left out)
@@ -178,7 +191,10 @@ export async function poe2Gems (game, levels) {
         let stat = ''
         for (const t of q.ApplyToStatSets?.length ? q.ApplyToStatSets : [0]) {
           const qw = t ? await wordingsOf(desc ? await sibling(desc, t) : desc, e.IsSupport) : w
-          stat = qw.lines(at20, { template: true, quality: true }).join('\n')
+          // One line per sentence: a stat's wrapped lines ("... +5% of\nOverkill
+          // damage ...") join with a space, so the builder's "; " only goes
+          // between two sentences (Plague Bearer's "... up to 65" / "Deals ...").
+          stat = qw.lines(at20, { template: true, quality: true }).map(l => l.split(/\s*\n\s*/).reduce((a, b) => a + (wrapsOnto(a.slice(a.lastIndexOf('\n') + 1), b) ? ' ' : '\n') + b)).join('\n')
           if (stat) break
         }
         if (stat) out.static.quality_stats = [{ stat, stats: qs }]

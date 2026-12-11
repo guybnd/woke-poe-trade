@@ -11,7 +11,7 @@ import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { evalBlock2, itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
 import { readSections } from '@/web/woke/loot-filter/poe2/sections'
-import { canBe2, gearRank2, hiddenFrom, itemConditions2, itemLevelRow, placeOf2, stepNeighbours2, withItemRule2 } from '@/web/woke/loot-filter/poe2/card2'
+import { canBe2, gearRank2, hiddenFrom, itemConditions2, itemLevelRow, placeOf2, savingCardUndo, stepNeighbours2, withItemRule2 } from '@/web/woke/loot-filter/poe2/card2'
 import { applyEdits2, defaultPoe2Loot, editsSig } from '@/web/woke/loot-filter/poe2/edits'
 import type { Poe2LootState } from '@/web/woke/loot-filter/poe2/edits'
 import { changes2, snap2 } from '@/web/woke/loot-filter/poe2/history2'
@@ -203,6 +203,66 @@ describe('quick keys and its own rule (stage 3)', () => {
     // The change from before the card stays.
     expect(state.vis).toEqual({ 'currency|e': 'Hide' })
     expect(undo.canUndo.value).toBe(false)
+    scope.stop()
+  })
+
+  // Bug hunt 2026-12-12 LF-3: with a filter saved before, a quick key saves at
+  // once, so "unsaved" turned false and hid the card's Undo; Ctrl + Z then put
+  // Regal Orb back in D on the card but never wrote the file.
+  it('with a saved filter, Undo stays after the key save, and Undo and Redo save again', async () => {
+    const state = reactive({ ...defaultPoe2Loot() }) as Poe2LootState
+    const key = computed(() => editsSig(state))
+    const host: CardUndoHost<Snap2> = {
+      settleSteps: () => {},
+      settingsNow: () => snap2(state),
+      timeline: key,
+      settingsRev: key,
+      restoreSettings: (to) => { const c = snap2(to); state.vis = c.vis; state.moves = c.moves; state.rules = c.rules },
+      describeChange: (a, b) => changes2(a, b, k => k).map(c => `${c.where}: ${c.what}`).join('; ')
+    }
+    const saves: string[] = []
+    // The store's save: the file now matches the settings.
+    const save = () => { state.savedSig = editsSig(state); saves.push(state.savedSig) }
+    state.savedSig = editsSig(state)
+    const scope = effectScope()
+    const card = scope.run(() => savingCardUndo(useCardUndo(host, () => 'Regal Orb'), () => state.savedSig != null, save))!
+    // Key 3, "D → C": the move, then afterFix saves at once.
+    state.moves = [{ type: 'currency', base: 'Regal Orb', to: 'c' }]
+    await nextTick()
+    save()
+    expect(card.canUndo.value).toBe(true)
+    card.undo()
+    expect(state.moves).toEqual([])
+    expect(saves.length).toBe(2)
+    expect(state.savedSig).toBe(editsSig(state))
+    card.redo()
+    expect(state.moves).toEqual([{ type: 'currency', base: 'Regal Orb', to: 'c' }])
+    expect(saves.length).toBe(3)
+    // Nothing left to take back: no save.
+    card.redo()
+    expect(saves.length).toBe(3)
+    scope.stop()
+  })
+
+  it('with a filter never saved, the card Undo writes nothing', async () => {
+    const state = reactive({ ...defaultPoe2Loot() }) as Poe2LootState
+    const key = computed(() => editsSig(state))
+    const host: CardUndoHost<Snap2> = {
+      settleSteps: () => {},
+      settingsNow: () => snap2(state),
+      timeline: key,
+      settingsRev: key,
+      restoreSettings: (to) => { const c = snap2(to); state.moves = c.moves },
+      describeChange: () => 'x'
+    }
+    let saves = 0
+    const scope = effectScope()
+    const card = scope.run(() => savingCardUndo(useCardUndo(host, () => 'Regal Orb'), () => state.savedSig != null, () => { saves++ }))!
+    state.moves = [{ type: 'currency', base: 'Regal Orb', to: 'c' }]
+    await nextTick()
+    card.undo()
+    expect(state.moves).toEqual([])
+    expect(saves).toBe(0)
     scope.stop()
   })
 })

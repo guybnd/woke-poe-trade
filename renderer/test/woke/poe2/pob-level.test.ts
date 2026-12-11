@@ -2,7 +2,7 @@
 // quest passive points come from PoE 2's own Client.txt line, not PoE 1's
 // table by act.
 import { afterEach, describe, expect, it } from 'vitest'
-import { POE2_ACT_START_LEVEL, loadoutOf, pickStage, pointsBy, treeAhead, useActStarts, useQuestPoints } from '@/web/woke/pob-builds/build-model'
+import { POE2_ACT_START_LEVEL, POE2_QUEST_POINTS, loadoutOf, pickStage, pointsBy, treeAhead, useActStarts, useQuestPoints } from '@/web/woke/pob-builds/build-model'
 import { questPointsIn } from '@/web/woke/campaign/log-parse'
 import { addQuestPoints, emptyState } from '@/web/woke/campaign/widget'
 
@@ -47,6 +47,28 @@ describe('PoE 2 quest passive points', () => {
     expect(pickStage(sets, 34, 3)?.item.title).toBe('Level 28')
     useActStarts(() => POE2_ACT_START_LEVEL)
     expect(pickStage(sets, 34, 3)?.item.title).toBe('Act 3')
+  })
+
+  it("sorts 1.0's Acts 5 and 6 by their own start levels (bug hunt POB-3)", () => {
+    // From the game's WorldAreas (data/poe2/areas.json): G5_1 is level 54, G6_1 61.
+    expect(POE2_ACT_START_LEVEL[5]).toBe(54)
+    expect(POE2_ACT_START_LEVEL[6]).toBe(61)
+    useActStarts(() => POE2_ACT_START_LEVEL)
+    const sets = [
+      { title: 'Act 4', isActive: true },
+      { title: 'Act 5', isActive: false },
+      { title: 'Level 58', isActive: false },
+      { title: 'Act 6', isActive: false }
+    ]
+    // Level 62 in act 6: Act 6 (61) is the furthest, past Level 58.
+    expect(pickStage(sets, 62, 6)?.item.title).toBe('Act 6')
+    // On Act 4, the Act 5 and 6 sets are still to come (their gems are "later").
+    const on4 = pickStage(sets, 53, 4)!
+    expect(on4.item.title).toBe('Act 4')
+    expect(on4.later.map(s => s.title)).toEqual(['Act 5', 'Level 58', 'Act 6'])
+    // Acts 5 and 6 add no quest points we know of yet: act 4's, on the low side.
+    expect(POE2_QUEST_POINTS[5]).toBe(12)
+    expect(POE2_QUEST_POINTS[6]).toBe(12)
   })
 
   it('points by level use the counted quest points instead of PoE 1\'s table', () => {

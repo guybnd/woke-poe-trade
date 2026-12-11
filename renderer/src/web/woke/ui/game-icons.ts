@@ -11,15 +11,25 @@ import { coinSrc } from './coins'
 type Ns = BaseType['namespace']
 
 const cache = new Map<string, string | null>()
+// Uniques drawn with their base's art for now (assets/data withArt).
+const fromBase = new Set<string>()
+// Names the data has no row for at all: not looked up again on this data.
+const noRow = new Map<string, unknown>()
 
 // Art for an item by its English name, or null if the data has none.
 export function gameIcon (name: string, ns: Ns = 'ITEM'): string | null {
   const key = `${ns}:${name}`
   let icon = cache.get(key)
-  // PoE 2: an item with no art yet is looked up again (ui/poe2/listed-art.ts may have learned it).
-  if (icon === undefined || (icon === '%NOT_FOUND%' && isPoe2Data())) {
-    icon = ITEM_BY_REF(ns, name)?.[0]?.icon || null
+  // PoE 2: an item with no art of its own yet is looked up again (ui/poe2/listed-art.ts may have learned it).
+  if (icon === undefined || ((icon === null || fromBase.has(key)) && noRow.get(key) !== ITEM_BY_REF && isPoe2Data())) {
+    const found = ITEM_BY_REF(ns, name)?.[0]
+    // Kept only until newer item data (live data) swaps ITEM_BY_REF in.
+    if (!found) noRow.set(key, ITEM_BY_REF)
+    // The data marks missing art '%NOT_FOUND%': that's no art, not a url.
+    icon = found?.icon && found.icon !== '%NOT_FOUND%' ? found.icon : null
     cache.set(key, icon)
+    if (found?.artFromBase) fromBase.add(key)
+    else fromBase.delete(key)
   }
   return icon
 }

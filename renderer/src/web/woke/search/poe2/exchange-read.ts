@@ -8,7 +8,7 @@
 import { Host } from '@/web/background/IPC'
 import { POE2_EXCHANGE_TYPES } from '@/web/background/poe2/ninja'
 import { slugForType } from '../../market/types'
-import { cardPairs, pairValues, readPairs } from './exchange-flips'
+import { cardPairs, divPerPrimary, pairValues, readPairs } from './exchange-flips'
 import type { CardPair, Details, ExchangeItem, Overview, PairValues } from './exchange-flips'
 
 export const KEEP_MS = 15 * 60_000
@@ -57,7 +57,7 @@ export async function pairsFor (league: string, slug: string | undefined, name: 
     const o = await overviewFor(league, type)
     const detailsId = o.items?.find(i => i.name === name)?.detailsId
     if (!detailsId) return null
-    const pairs = readPairs(await detailsFor(league, detailsId, type))
+    const pairs = readPairs(await detailsFor(league, detailsId, type), divPerPrimary(o))
     return pairs.length ? { item: { name, pairs }, values: pairValues(o.core?.rates, o.core?.primary) } : null
   } catch (e) {
     console.warn('[price-check] PoE 2 exchange pairs', e)

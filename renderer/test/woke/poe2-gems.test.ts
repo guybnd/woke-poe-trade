@@ -149,6 +149,43 @@ describe('poe2Gems', async () => {
   })
 })
 
+describe('a stat over two lines (bug hunt POB-4, POB-5)', () => {
+  const { wrapsOnto } = gemsModule as any
+  it('is one wrapped sentence only when the first line stops mid-sentence', () => {
+    expect(wrapsOnto('Ignites as though dealing 30% of', 'Overkill damage as unscalable Fire damage')).toBe(true)
+    expect(wrapsOnto('Blades disintegrate 65% slower against', 'Normal and Magic monsters')).toBe(true)
+    expect(wrapsOnto('100% of Explosion Physical Damage', 'Converted to Cold Damage')).toBe(true)
+    expect(wrapsOnto('trigger a secondary explosion at their location', 'Secondary explosions cannot Consume Freeze')).toBe(false)
+    expect(wrapsOnto('Shockwave radius is 3.2 metres', 'Shocked Ground radius is 3.2 metres')).toBe(false)
+    // Quality templates: "up to {stat}" then a new sentence.
+    expect(wrapsOnto('Stores {a}% of damage per second of [Poison|Poisons], up to {b}', 'Deals unscalable [Physical] damage')).toBe(false)
+    expect(wrapsOnto('[Exposure] lowers Total [ElementalDamage|Elemental]', '[Resistances] by an additional {c}%')).toBe(true)
+  })
+
+  it('labels each sentence, and the next line shown when the first is a repeat', () => {
+    const gems = { G: { base_item: { id: 'G', display_name: 'Gem', release_state: 'released' }, grants_skills: ['S'] } }
+    const skills = {
+      S: {
+        stat_sets: [{ static: {} }, {
+          label: ['Explosion'],
+          static: {
+            stat_text: {
+              a: 'Shockwave radius is 3 metres\nShocked Ground radius is 3 metres',
+              b: 'Shockwave radius is 3 metres\nIgnites as though dealing 30% of\nOverkill damage'
+            }
+          }
+        }]
+      }
+    }
+    expect(readGems(gems, skills, new Set(['Gem'])).Gem.static).toEqual([
+      'Explosion: Shockwave radius is 3 metres',
+      'Explosion: Shocked Ground radius is 3 metres',
+      'Explosion: Ignites as though dealing 30% of',
+      'Overkill damage'
+    ])
+  })
+})
+
 describe('costText', () => {
   it('writes a share of a pool as a percent', () => {
     expect(costText({ ManaPercentPerMinute: 60 })).toBe('1% Mana per second')

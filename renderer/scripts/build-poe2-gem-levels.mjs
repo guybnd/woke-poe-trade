@@ -13,6 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { wrapsOnto } from '../../scripts/game-data/poe2-gems.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/gem-levels.json')
@@ -74,6 +75,8 @@ export function qualityLine (q) {
     return String(Math.round(v * 100) / 100)
   })
   if (missing) return null
+  // One line per stat (the game-file reader joins a stat's own wrapped lines
+  // with a space), so "; " only goes between two stats ("Chains +2 times").
   const lines = cleanLines(text)
   if (!lines.length) return null
   const line = lines.join('; ')
@@ -108,7 +111,12 @@ export function mainSkill (gem, skills) {
   return (granted.find(x => !STUB.test(x.id) && !x.s.is_support) ?? granted.find(x => !STUB.test(x.id)) ?? granted[0])?.s
 }
 
-// A set's lines; a second or third set's lines carry its label ("Explosion:").
+// A set's lines; a second or third set's lines carry its label ("Explosion:"),
+// once per sentence: a sentence the game wrapped over two lines labels only
+// the first ("Explosion: Ignites as though dealing 30% of" / "Overkill damage
+// as ..."), while a stat's second sentence keeps it ("Freeze Consumption:
+// Secondary explosions cannot Consume Freeze"). A line left out as a repeat
+// passes the label on to the next line shown.
 function setLines (skill, pick) {
   const out = []
   const sets = skill.stat_sets ?? []
@@ -119,11 +127,14 @@ function setLines (skill, pick) {
     const label = i > 0 && typeof set.label?.[0] === 'string' ? set.label[0].replace(/([a-z])([A-Z])/g, '$1 $2') : ''
     const seen = new Set()
     for (const text of Object.values(t)) {
-      for (const line of cleanLines(text)) {
-        if (seen.has(line)) continue
+      let shown = false
+      cleanLines(text).forEach((line, j, all) => {
+        const wrap = j > 0 && shown && wrapsOnto(all[j - 1], line)
+        shown = !seen.has(line)
+        if (!shown) return
         seen.add(line)
-        out.push(label ? `${label}: ${line}` : line)
-      }
+        out.push(label && !wrap ? `${label}: ${line}` : line)
+      })
     }
   })
   return out

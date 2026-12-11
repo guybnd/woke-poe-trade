@@ -215,7 +215,7 @@ async function beastTip (ref: ItemTipRef): Promise<{ model: TipModel, market: Ti
 async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, market: TipMarket | null, uniques?: TipBaseUnique[], effects?: TipEffect[] }> {
   // woke: PoE 2's text comes from its wiki pack (poe2/tip.ts), never PoE 1's.
   if (isPoe2Data()) {
-    const kind: TipKind = ref.type?.startsWith('Unique') ? 'unique' : kindOfName(ref.name)
+    const kind: TipKind = ref.type?.startsWith('Unique') ? 'unique' : kindOfName(ref.name, { type: ref.type, rarity: ref.menu?.rarity })
     const { loadPoe2Tip, loadPoe2BaseTip } = await import('./poe2/tip')
     const market = marketFor(ref, kind)
     // A gear base: defences, drop level, best tiers and its uniques with their prices.
@@ -314,16 +314,12 @@ async function forbiddenNotable (name: string): Promise<{ cls: string, group: st
 // "You have 34 · 1.2 div" from Net worth's last stash read (Guy's pick I9).
 async function withHeld (model: TipModel, name: string, market: TipMarket | null): Promise<TipModel> {
   try {
-    const { heldCount } = await import('./held')
+    const { heldCount, heldParts } = await import('./held')
     const n = await heldCount(name)
     if (!n) return model
     price ??= usePrice()
     const worth = market && !market.range && !market.varies ? market.chaos * n : null
-    const line = [
-      { text: 'You have ', tone: 'label' as const },
-      { text: n.toLocaleString('en-US'), tone: 'value' as const },
-      ...(worth ? [{ text: ` · ${formatChaos(worth, price.divine.value)}`, tone: 'label' as const }] : [])
-    ]
+    const line = heldParts(n, worth ? formatChaos(worth, price.divine.value) : null, isPoe2Data())
     return { ...model, sections: [...model.sections, [line]] }
   } catch {
     return model

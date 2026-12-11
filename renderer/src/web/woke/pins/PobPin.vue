@@ -45,6 +45,7 @@ import type { GearRow } from '../pob-builds/build-model'
 import { findGroup } from '../pob-builds/build-pins'
 import { GEM_CLASS } from '../pob-builds/gems'
 import { loadPassiveTree, treeDiff } from '../pob-builds/passive-tree'
+import { passiveIds } from '../pob-builds/passive-ids'
 import type { TreeNode } from '../pob-builds/passive-tree'
 import { POB_BUILDS_TYPE, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
@@ -127,7 +128,7 @@ const treeData = shallowRef<Map<number, TreeNode> | null>(null)
 watch(nextTree, (t) => {
   if (t && piece.value === 'next') loadPassiveTree().then(data => { treeData.value = data }, () => {})
 }, { immediate: true })
-const nextTreeDiff = computed(() => treeDiff(treeData.value, step.value.from?.nodes ?? [], nextTree.value?.nodes ?? []))
+const nextTreeDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value)))
 const nextGems = computed(() => {
   const from = skillSet.value
   const to = details.value ? nextSet(skillSetsOf(details.value), from) : null

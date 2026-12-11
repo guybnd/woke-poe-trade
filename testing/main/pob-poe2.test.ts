@@ -30,13 +30,19 @@ describe('PoE 2 PoB', () => {
     expect(rootTagRe(pobFlavour('poe1')).test('<PathOfBuilding>')).toBe(true)
   })
 
-  it("takes only PoE 2 builds in PoE 2; PoE 1 takes any, as before", () => {
+  it('takes only PoE 2 builds in PoE 2, and only PoE 1 builds in PoE 1', () => {
     const poe1 = encode('<PathOfBuilding><Build/></PathOfBuilding>')
     const poe2 = encode('<PathOfBuilding2><Build/></PathOfBuilding2>')
     expect(decodePobCode(poe2, 'poe2')).toContain('<PathOfBuilding2>')
     expect(() => decodePobCode(poe1, 'poe2')).toThrow('Path of Exile 1 build')
     expect(decodePobCode(poe1, 'poe1')).toContain('<PathOfBuilding>')
-    expect(decodePobCode(poe2, 'poe1')).toContain('<PathOfBuilding2>')
+    expect(() => decodePobCode(poe2, 'poe1')).toThrow("That's a PoE 2 build")
+  })
+
+  it('PoE 1 turns down a real PoE 2 build (bug hunt POB-8)', () => {
+    const xml = fs.readFileSync(path.join(FIXTURES, 'Flameblast Gemling.xml'), 'utf8')
+    expect(() => decodePobCode(encode(xml), 'poe1')).toThrow("That's a PoE 2 build: switch to PoE 2")
+    expect(decodePobCode(encode(xml), 'poe2')).toContain('<PathOfBuilding2>')
   })
 
   it("points PoE 2's Settings.xml at a build, keeping its own root and the rest", () => {

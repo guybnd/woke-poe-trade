@@ -5,8 +5,10 @@ import { popupAnchor } from '../ui/window-anchor'
 
 export const POE_RE_TYPE = 'woke-poe-re'
 export const POE_RE_URL = 'https://poe.re/'
-// PoE 2's site, by the same author: same result box, PoE 2 pages.
-export const POE2_RE_URL = 'https://poe2.re/'
+// PoE 2's site, by the same author: same result box, PoE 2 pages. Its root
+// sends you to /favorites, empty for a new player, so open the waystone page
+// (poe.re's root lands on its /vendor generator).
+export const POE2_RE_URL = 'https://poe2.re/waystone'
 
 export function poeReUrl (poe2: boolean): string {
   return poe2 ? POE2_RE_URL : POE_RE_URL

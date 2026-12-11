@@ -71,6 +71,8 @@ export interface BaseType {
     | 'AREA'
     | 'MERCENARY_BUILD'
   icon: string
+  // woke: icon is the base's (a unique with no art of its own in the data).
+  artFromBase?: true
   w?: number
   h?: number
   tradeTag?: string

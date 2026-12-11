@@ -15,6 +15,20 @@ import type { OwnRule } from '../rules'
 import { BUILD_RULE_TYPE } from '../build-rules'
 import { REST, rankIn } from './gear2'
 
+// The card's Undo and Redo (card-undo.ts) on PoE 2's card. With a filter saved
+// before, a quick key saves and reloads at once, so the file is never left
+// unsaved: the Undo stays up after that save, and taking a change back (or
+// putting it back) saves and reloads too, as the toast's Undo does.
+export interface CardUndoLike { canUndo: { readonly value: boolean }, canRedo: { readonly value: boolean }, undo: () => void, redo: () => void }
+export function savingCardUndo (u: CardUndoLike, saved: () => boolean, save: () => void) {
+  const step = (can: { readonly value: boolean }, go: () => void) => () => {
+    if (!can.value) return
+    go()
+    if (saved()) save()
+  }
+  return { canUndo: u.canUndo, undo: step(u.canUndo, u.undo), redo: step(u.canRedo, u.redo) }
+}
+
 // The rule that takes the item, in the editor's words.
 export function placeOf2 (m: MatchResult | null, sections: Section2[], rules: OwnRule[] = []): string {
   const b = m?.final?.block

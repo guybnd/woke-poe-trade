@@ -114,7 +114,7 @@ describe('PoE 2 art learned while the app runs', () => {
 
   it('a price check listing teaches a picture (poe2ListingSeen hook): every lookup and item row shows it, and it is kept', () => {
     expect(BASE && GEM && UNIQUE).toBeTruthy()
-    expect(gameIcon(BASE.refName)).toBe('%NOT_FOUND%')
+    expect(gameIcon(BASE.refName)).toBeNull()
     poe2ListingSeen()!({ frameType: 2, name: 'Doom Grasp', baseType: BASE.refName, typeLine: BASE.refName, icon: GOLD_RING, identified: true })
     expect(ITEM_BY_REF('ITEM', BASE.refName)!.every(l => l.icon === GOLD_RING)).toBe(true)
     expect(gameIcon(BASE.refName)).toBe(GOLD_RING)
@@ -170,7 +170,7 @@ describe('PoE 2 art learned while the app runs', () => {
     learnListingArt({ frameType: 0, baseType: name, icon: GOLD_RING })
     expect(listedArt('ITEM', name)).toBeUndefined()
     expect(ITEM_BY_REF('ITEM', name)![0].icon).toBe('%NOT_FOUND%')
-    expect(gameIcon(name)).toBe('%NOT_FOUND%')
+    expect(gameIcon(name)).toBeNull()
     // A PoE 2 picture learned before isn't shown in PoE 1 either.
     expect(listedArt('ITEM', BASE.refName)).toBeUndefined()
   })

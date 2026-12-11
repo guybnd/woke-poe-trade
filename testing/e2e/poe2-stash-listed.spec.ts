@@ -123,11 +123,13 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   const searchButton = panel.getByRole('button', { name: 'Search', exact: true })
   if (await searchButton.isVisible()) await searchButton.click()
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
-  // The cheapest real ask is 4 exalted (the 3 ex one is bait): suggestions
-  // in exalts. Before, PoE 2's exalt asks had no rate, so only the 1 div one
-  // counted ("Set 1 div", "Set 364 ex").
-  await expect(bar.locator('[data-listed-bar-match]')).toHaveText('Set 4 ex (match)', SLOW)
-  await expect(bar.locator('[data-listed-bar-under]')).toHaveText('Set 3 ex (under)')
+  // The cheapest real ask is 4 exalted (the 3 ex one is bait). Your 1 regal
+  // already asks less than both, now that PoE 2's own orbs have a rate (bug
+  // hunt 11 Dec): no "Set 4 ex (match)" or "Set 3 ex (under)" button to lower
+  // it to. (Before, a regal had no rate and both showed.)
+  await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, SLOW)
+  await expect(bar.locator('[data-listed-bar-match]')).toHaveCount(0)
+  await expect(bar.locator('[data-listed-bar-under]')).toHaveCount(0)
   await expect(bar.getByLabel("Your price's currency")).toHaveValue('divine')
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, SLOW)
   await overlay.snap('poe2 price check listed bar')

@@ -32,13 +32,16 @@ function row (s: Sale, rates: Rates, now: number, unit: (currency: string) => st
 // `sales`: the league's kept sales, or null with Net worth or the stash reader off.
 // `out`: the ones you left out (line-out-store.ts): out of the totals, as in Net worth.
 // `unit`: how a price's currency tag reads (PoE 2's "ex" for exalted: sales-store saleUnit).
-export function salesLookup (sales: Sale[] | null, out: ReadonlySet<string> = new Set(), unit: (currency: string) => string = c => c): Lookup {
+// `names`: the currency tags to price, by item name (PoE 2 adds its own orbs:
+// sales-store saleCurrencyNames), read on each ask.
+export function salesLookup (sales: Sale[] | null, out: ReadonlySet<string> = new Set(), unit: (currency: string) => string = c => c, names: () => Record<string, string> = () => NINJA_CURRENCY): Lookup {
   return (query, ctx) => {
     if (!sales?.length) return []
     const rates: Rates = { chaos: 1 }
     if (ctx.divine) rates.divine = ctx.divine
     // The same currencies the Net worth window prices.
-    for (const [id, name] of Object.entries(NINJA_CURRENCY)) {
+    for (const [id, name] of Object.entries(names())) {
+      if (id === 'chaos' || id === 'divine') continue
       const c = ctx.price(name)
       if (c) rates[id] = c
     }

@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest'
 const store = vi.hoisted(() => ({ reply: null as unknown }))
 vi.mock('@/web/woke/net-worth/sales-store', async () => {
   const { computed } = await import('vue')
-  return { salesReply: computed(() => store.reply), saleUnit: (c: string) => c }
+  return { salesReply: computed(() => store.reply), saleUnit: (c: string) => c, saleCurrencyNames: () => [] }
 })
 vi.mock('@/web/woke/net-worth/line-out-store', async () => {
   const { computed } = await import('vue')

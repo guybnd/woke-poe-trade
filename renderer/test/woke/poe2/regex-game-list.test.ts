@@ -238,7 +238,7 @@ describe('Generate on poe.re: poe2.re in PoE 2', () => {
   it('opens the game\'s own site', () => {
     expect(poeReUrl(false)).toBe(POE_RE_URL)
     expect(poeReUrl(true)).toBe(POE2_RE_URL)
-    expect(POE2_RE_URL).toBe('https://poe2.re/')
+    expect(POE2_RE_URL).toBe('https://poe2.re/waystone')
     expect(poeReSite(false)).toBe('poe.re')
     expect(poeReSite(true)).toBe('poe2.re')
     expect(readResultJs(false)).toBe(READ_RESULT_JS)

@@ -12,9 +12,15 @@ import type { TipKind, TipUnique } from './tip-content'
 import { VARIABLE_ITEMS, uniqueBaseOf } from '../../shared/unid-prices'
 import { dataUniqueName, isFoulborn } from '../../shared/item-identity'
 
-export function kindOfName (name: string): TipKind {
-  if (isFoulborn(name) || ITEM_BY_REF('UNIQUE', name)?.length) return 'unique'
-  if (ITEM_BY_REF('GEM', name)?.length) return 'gem'
+// `hint`: what the screen knows of the item. A name that is both a unique and
+// a gem (PoE 2's Briarpatch) is the gem only when a gem row type says so and
+// no unique rarity does; else the unique, whatever order the data has.
+export function kindOfName (name: string, hint?: { rarity?: string, type?: string }): TipKind {
+  const unique = isFoulborn(name) || !!ITEM_BY_REF('UNIQUE', name)?.length
+  const gem = !!ITEM_BY_REF('GEM', name)?.length
+  if (unique && gem) return hint?.rarity !== 'unique' && hint?.type != null && /Gem/.test(hint.type) && !/^Unique/.test(hint.type) ? 'gem' : 'unique'
+  if (unique) return 'unique'
+  if (gem) return 'gem'
   if (ITEM_BY_REF('DIVINATION_CARD', name)?.length) return 'card'
   return 'item'
 }
