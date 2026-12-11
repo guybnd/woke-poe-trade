@@ -11,9 +11,17 @@ export interface CardKey {
   run: () => void
 }
 
+// The card is on screen: its widget wants it shown (`flag`) and it has a box.
+// A card hidden behind another window (an exclusive one, or the overlay's
+// hide UI: v-show keeps it mounted) takes no keys.
+export function cardShown (el: Element | null | undefined, flag = true): boolean {
+  return flag && !!el && el.getClientRects().length > 0
+}
+
 // `el`: the card. `onKey`: a plain key pressed on the card; true when it was
-// the card's (it then never falls through to typing a search).
-export function useCardKeys (el: () => HTMLElement | null | undefined, onKey: (key: string) => boolean) {
+// the card's (it then never falls through to typing a search). `shown`: the
+// widget wants the card on screen.
+export function useCardKeys (el: () => HTMLElement | null | undefined, onKey: (key: string) => boolean, shown: () => boolean = () => true) {
   const focused = ref(document.hasFocus())
   const onFocus = () => { focused.value = true }
   // The last click landed in another overlay window: keys are for that one now.
@@ -24,6 +32,7 @@ export function useCardKeys (el: () => HTMLElement | null | undefined, onKey: (k
 
   function onKeyDown (e: KeyboardEvent) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+    if (!cardShown(el(), shown())) return
     const t = e.target as HTMLElement | null
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
     // Only for this card: a key pressed in another overlay window mustn't edit

@@ -32,14 +32,14 @@
           </div>
           <!-- NeverSink's PoE 2 filter updated on its own (nsupdate pick B). -->
           <div v-if="nsDone" :class="$style.reload" data-loot2-dock-updated>
-            <div class="text-xs">Updated NeverSink's filter: {{ nsDone.from }} → {{ nsDone.to }}. Your own changes came along.</div>
+            <div class="text-xs">Updated NeverSink's filter: {{ nsDone.from }} → {{ nsDone.to }}.{{ nsDone.carried ? ' Your own changes came along.' : '' }}{{ store.pendingReload.value ? ' Reload when you like: it never reloads in game on its own.' : '' }}</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="ghost" @click="nsDone = null">Got it</WButton>
             </div>
           </div>
-          <!-- A newer one it couldn't take on its own (something of yours unsaved): the editor's Update, from the dock. -->
-          <div v-if="nsNotice" :class="$style.reload" data-loot2-dock-update>
-            <div class="text-xs">NeverSink {{ nsNotice }} is out (you have {{ state.ns.version }}). {{ store.error.value && !store.dirty.value ? store.error.value : 'You have unsaved changes, so it waits for you. Your own changes carry over.' }}</div>
+          <!-- A newer one it couldn't take on its own (something of yours unsaved, or the update failed): the editor's Update, from the dock. -->
+          <div v-if="nsNotice" :class="$style.reload" data-loot2-dock-update :data-failed="nsFailedNow ? '' : undefined">
+            <div class="text-xs">NeverSink {{ nsNotice }} is out (you have {{ state.ns.version }}). {{ nsFailedNow ? `It couldn't update on its own: ${nsFailedNow}` : 'You have unsaved changes, so it waits for you. Your own changes carry over.' }}</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="primary" icon="fas fa-download" :disabled="nsUpdating" :title="`Download NeverSink ${nsNotice}, keep your changes, save and reload`" data-loot2-dock-update-go @click="updateFromDock">Update</WButton>
               <WButton size="sm" variant="ghost" title="Hide this until the next NeverSink version. The editor keeps its Update button." @click="nsNotNow">Not now</WButton>
@@ -49,7 +49,7 @@
         </div>
       </template>
     </DockItem>
-    <Loot2Card v-if="mode === 'card' && sample" :store="store" :state="state" :facts="sampleWithArea" :item="sampleItem" @close="close" @open-editor="openEditorAt" />
+    <Loot2Card v-if="mode === 'card' && sample" :store="store" :state="state" :facts="sampleWithArea" :item="sampleItem" :undo-key="sample" :shown="config.wmWants === 'show'" @close="close" @open-editor="openEditorAt" />
     <Loot2Editor v-else :store="store" :state="state" :focus="focus" :page="page" />
   </Widget>
 </template>
@@ -93,6 +93,7 @@ import { activeShadow2 } from './shadow/active'
 import { normalizeShadow } from './shadow/log'
 import { useLeagueStart2 } from './league-start2'
 import Loot2StartChip from './Loot2StartChip.vue'
+import { runNsUpdate } from './ns-auto'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { localDaysStore } from '@/web/background/poe2/ninja'
@@ -307,28 +308,34 @@ watch(() => state.value.ns.level, (l, old) => {
 
 // ---- a newer NeverSink (nsupdate pick B, "Update by itself") ----
 // When a newer NeverSink PoE 2 filter is out and nothing of yours is unsaved,
-// it updates on its own (the editor's Update: your changes ride on top),
-// saves, reloads as a strictness press does, and says so on the dock. With
-// something unsaved, the dock asks instead, with an Update button. Only for a
-// filter you use (saved once).
+// it updates on its own (the editor's Update: your changes ride on top) and
+// saves, and the dock says so. It never reloads in game on its own: the
+// dock's Reload waits for you (ns-auto.ts). With something unsaved, or when
+// the update failed, the dock asks instead, with an Update button. Only for
+// a filter you use (saved once), and never while the PoB build is still being
+// read (a save then would leave its rules out).
 const NS_NOTICE = 'ns2-update'
 const unsavedNow = () => store.dirty.value || store.nsUnsaved.value
+// Its own try that failed, and why: for that version only.
+const nsFailed = ref<{ version: string, reason: string } | null>(null)
+const nsFailedNow = computed(() => nsFailed.value && nsFailed.value.version === state.value.ns.latest ? nsFailed.value.reason : null)
 const nsNotice = computed(() => {
   const ns = state.value.ns
-  if (!store.updateWaiting.value || state.value.savedSig == null || !ns.latest) return null
-  // Waiting on its own update, or a failed one (the error is on the editor).
-  if (!unsavedNow() && nsAutoTried.value !== ns.latest) return null
+  if (!store.updateWaiting.value || state.value.savedSig == null || !ns.latest || buildPending.value) return null
+  // Waiting on its own update.
+  if (!unsavedNow() && !nsFailedNow.value) return null
   return props.config.noticesSeen[NS_NOTICE] === ns.latest ? null : ns.latest
 })
 // What updated on its own this session, until Got it.
-const nsDone = ref<{ from: string, to: string } | null>(null)
-// Asked once a day (checkLatest's own limit), loaded or not: someone who
-// never opens the editor still gets it.
+const nsDone = ref<{ from: string, to: string, carried: boolean } | null>(null)
+// checkLatest asks GitHub at most once a day, loaded or not: someone who
+// never opens the editor still gets it. The timer only looks whether that
+// day is up, for an app left running.
 function checkNeverSink () {
   if (state.value.ns.version) store.checkLatest().catch(() => {})
 }
 checkNeverSink()
-const nsTimer = setInterval(checkNeverSink, 3 * 60 * 60 * 1000)
+const nsTimer = setInterval(checkNeverSink, 60 * 60 * 1000)
 onUnmounted(() => { clearInterval(nsTimer) })
 function nsNotNow () {
   const v = state.value.ns.latest
@@ -337,33 +344,33 @@ function nsNotNow () {
 const nsUpdating = ref(false)
 // One try per version on its own: a failed download doesn't loop.
 const nsAutoTried = ref<string | null>(null)
-watch(() => [store.updateWaiting.value, state.value.ns.latest, state.value.savedSig, store.dirty.value, store.nsUnsaved.value] as const, () => {
+watch(() => [store.updateWaiting.value, state.value.ns.latest, state.value.savedSig, store.dirty.value, store.nsUnsaved.value, buildPending.value] as const, () => {
   const latest = state.value.ns.latest
-  if (!store.updateWaiting.value || !latest || state.value.savedSig == null || unsavedNow() || nsUpdating.value || nsAutoTried.value === latest) return
+  if (!store.updateWaiting.value || !latest || state.value.savedSig == null || unsavedNow() || buildPending.value || nsUpdating.value || nsAutoTried.value === latest) return
   nsAutoTried.value = latest
   updateNeverSinkNow(true).catch(() => {})
 }, { immediate: true })
 
-// The editor's Update (store.updateNeverSink), then a save and reload. From
-// the dock's button with unsaved changes, those stay for the editor's Save.
+// From the dock's button (or on its own). With unsaved changes, those stay
+// for the editor's Save.
 async function updateNeverSinkNow (auto = false) {
   if (nsUpdating.value) return
   nsUpdating.value = true
-  const unsaved = unsavedNow()
-  const from = state.value.ns.version ?? ''
+  const latest = state.value.ns.latest
   try {
-    await store.updateNeverSink()
-    if (store.error.value) { if (!auto) toast(store.error.value); return }
-    const to = state.value.ns.version ?? ''
-    if (unsaved) {
-      toast(`NeverSink ${to} is in. You have unsaved changes: save them in the editor and the update goes with them.`, { ms: 8000 })
+    const got = await runNsUpdate(store, () => state.value, auto)
+    if (got.kind === 'failed') {
+      if (auto && latest) nsFailed.value = { version: latest, reason: got.reason }
+      else toast(got.reason)
       return
     }
-    const res = await store.save()
-    if (!res) { if (!auto) toast(store.error.value ?? `NeverSink ${to} is in: save it in the editor.`); return }
-    if (!res.created) store.reloadIfAllowed()
-    if (auto) nsDone.value = { from, to }
-    toast(`Loot filter updated: NeverSink ${from} → ${to}. Your changes came along.`, { ms: 8000 })
+    nsFailed.value = null
+    if (got.kind === 'unsaved') {
+      toast(`NeverSink ${got.to} is in. You have unsaved changes: save them in the editor and the update goes with them.`, { ms: 8000 })
+      return
+    }
+    if (auto) nsDone.value = { from: got.from, to: got.to, carried: got.carried }
+    toast(`Loot filter updated: NeverSink ${got.from} → ${got.to}.${got.carried ? ' Your changes came along.' : ''}${auto && !got.created ? ' Reload it from the dock when you like.' : ''}`, { ms: 8000 })
   } finally {
     nsUpdating.value = false
   }

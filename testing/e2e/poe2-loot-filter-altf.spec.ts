@@ -7,7 +7,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
-import { DIVINE, poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { DIVINE, enter, poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { openEditor } from './loot-filter-kit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -39,6 +39,9 @@ const widget = (ns: object = {}, extra: object = {}) => ({
 })
 
 const REGAL = DIVINE.replace(/Divine Orb/g, 'Regal Orb')
+// /itemfilter typed into game chat (a reload in game).
+const reloads = (fakeApp: { received: Array<{ name: string, payload: unknown }> }) => fakeApp.received.filter(e => e.name === 'CLIENT->MAIN::user-action' &&
+  (e.payload as { action?: string }).action === 'paste-in-chat' && /^\/itemfilter /.test((e.payload as { text?: string }).text ?? '')).length
 // WOKE_CARD_SHOTS=some/folder also saves each card on its own (for a PR's pictures).
 const SHOTS = process.env.WOKE_CARD_SHOTS
 async function shot (card: import('@playwright/test').Locator, name: string) {
@@ -146,6 +149,87 @@ test('PoE 2 Alt+F quick keys: 3 raises a step, Ctrl + Z takes back only the card
   await shot(page.locator('[data-loot2-editor]'), 'own-rule')
 })
 
+test('PoE 2 Alt+F: a key\'s toast Undo takes back that key\'s change only, after another change', async ({ overlay, fakeApp }) => {
+  seedNeverSink2(fakeApp.opts.userData)
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
+  await overlay.copyItem(poe2Item('RareItem'), 'Alt + F')
+  const page = overlay.page
+  const card = page.locator('[data-loot2-card]')
+  const rank = card.locator('[data-loot2-rank]')
+  await expect(rank).toBeVisible(SLOW)
+  await rank.getByText("NeverSink's").first().click()
+  // 1: hidden by its own rule. Then a rank of yours, with no toast.
+  await page.keyboard.press('1')
+  await expect(card.locator('[data-loot2-own-hit]')).toContainText('Hidden by your rule', SLOW)
+  const hid = page.locator('[role=status]', { hasText: /^Hid / })
+  await expect(hid).toBeVisible()
+  await rank.locator('[data-loot2-rank-pick="2"]').click()
+  await expect(rank).toContainText('Yours.')
+  // The Hide toast's Undo: the rule goes, your rank stays.
+  await hid.getByRole('button', { name: 'Undo' }).click()
+  await expect(card.locator('[data-loot2-own-hit]')).toHaveCount(0, SLOW)
+  await expect(rank).toContainText("Yours. NeverSink's: T5 (rest)")
+})
+
+test('PoE 2 Alt+F: a new zone keeps the card\'s Undo', async ({ overlay, fakeApp }) => {
+  seedNeverSink2(fakeApp.opts.userData)
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
+  await overlay.copyItem(REGAL, 'Alt + F')
+  const page = overlay.page
+  const card = page.locator('[data-loot2-card]')
+  const rule = card.locator('[data-loot2-rule]')
+  await expect(rule).toContainText('Currency › D', SLOW)
+  await rule.click()
+  await page.keyboard.press('3')
+  await expect(rule).toContainText('Currency › C', SLOW)
+  const undo = card.locator('[data-loot2-undo]')
+  await expect(undo).toBeVisible()
+  // A map's area line while the card is open: the item's area level moves.
+  await overlay.log(enter('MapCrypt', 'Crypt', 79, 11))
+  await page.waitForTimeout(1500)
+  await expect(undo).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(rule).toContainText('Currency › D', SLOW)
+})
+
+test('PoE 2 Alt+F: keys and Ctrl + Z do nothing while the card is hidden', async ({ overlay, fakeApp }) => {
+  seedNeverSink2(fakeApp.opts.userData)
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
+  await overlay.copyItem(REGAL, 'Alt + F')
+  const page = overlay.page
+  const card = page.locator('[data-loot2-card]')
+  const rule = card.locator('[data-loot2-rule]')
+  await expect(rule).toContainText('Currency › D', SLOW)
+  await rule.click()
+  await page.keyboard.press('3')
+  await expect(rule).toContainText('Currency › C', SLOW)
+  // The key's toast takes Ctrl + Z anywhere while it's up: let it go first.
+  await expect(page.locator('[role=status]')).toHaveCount(0, { timeout: 10_000 })
+  // Behind another window, as the overlay's v-show hides it (still mounted).
+  const win = page.locator('[data-wm-type="woke-loot-filter"]')
+  await win.evaluate(e => { (e as HTMLElement).style.display = 'none' })
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('2')
+  await page.keyboard.press('1')
+  await page.waitForTimeout(500)
+  await win.evaluate(e => { (e as HTMLElement).style.display = '' })
+  await expect(rule).toContainText('Currency › C')
+  await expect(card.locator('[data-loot2-own-hit]')).toHaveCount(0)
+  // On screen again, Ctrl + Z works.
+  await rule.click()
+  await page.keyboard.press('Control+z')
+  await expect(rule).toContainText('Currency › D', SLOW)
+})
+
 test('PoE 2 Alt+F on an unidentified unique: what it can be, priced', async ({ overlay, fakeApp }) => {
   seedNeverSink2(fakeApp.opts.userData)
   await routePoe2(overlay)
@@ -199,14 +283,22 @@ test('NeverSink PoE 2 update: asks on the dock while something is unsaved, updat
     const editor = overlay.page.locator('[data-loot2-editor]')
     await editor.locator('[data-loot2-save]').click()
     await expect.poll(() => asked.length, SLOW).toBeGreaterThan(0)
+    const reloadsBefore = reloads(fakeApp)
     await expect(editor.getByText(`NeverSink ${NEXT}`)).toBeVisible(SLOW)
     // It says so: a toast now, and the dock until Got it.
-    await expect(overlay.page.getByText(`Loot filter updated: NeverSink ${VERSION} → ${NEXT}. Your changes came along.`)).toBeVisible(SLOW)
+    // No changes of yours: none to come along.
+    await expect(overlay.page.getByText(`Loot filter updated: NeverSink ${VERSION} → ${NEXT}. Reload it from the dock when you like.`)).toBeVisible(SLOW)
+    // Never reloaded in game on its own (that types /itemfilter into chat,
+    // even mid-map): the dock's Reload waits for you.
+    await overlay.page.waitForTimeout(1000)
+    expect(reloads(fakeApp)).toBe(reloadsBefore)
     await expect(editor.locator('[data-loot2-save]')).toBeDisabled()
     await overlay.pressHotkey('Ctrl + Shift + Alt + Space')
     await overlay.hoverDockIcon('loot-filter')
     const done = overlay.page.locator('[data-loot2-dock-updated]')
     await expect(done).toContainText(`${VERSION} → ${NEXT}`, SLOW)
+    await expect(done).not.toContainText('came along')
+    await expect(overlay.page.getByRole('button', { name: 'Reload now' })).toBeVisible()
     await expect(notice).toHaveCount(0)
     await overlay.snap('poe2 loot filter dock, updated by itself')
     await shot(done, 'dock-updated')

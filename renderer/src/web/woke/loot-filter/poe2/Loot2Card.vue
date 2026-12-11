@@ -95,11 +95,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref } from 'vue'
 import { WButton, WKbd, WPanel, WPrice, WSkeleton, openMenu, toast } from '../../ui'
 import { useWindowKeys } from '../../ui/window-keys'
 import { useCardUndo } from '../card-undo'
-import { runCardKey, useCardKeys } from '../card-keys'
+import { cardShown, runCardKey, useCardKeys } from '../card-keys'
 import type { CardKey } from '../card-keys'
 import CardKeyBar from '../CardKeyBar.vue'
 import { readStyle } from '../edits'
@@ -116,12 +116,10 @@ import type { UniqueOnBaseRow } from '../../shared/UniquesOnBase.vue'
 import { uniquesOnBase } from '../../shared/uniques-on-base'
 import CondList from '../CondList.vue'
 import LevelGrid from '../LevelGrid.vue'
-import type { MatchResult } from '../match'
-import { matchItem2 } from './match'
-import { LEVEL_NAMES } from './levels'
 import { RANKS, nsRanks, rankName } from './gear2'
 import { poe2Lists } from './data2'
-import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, stepNeighbours2, withItemRule2 } from './card2'
+import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, stepNeighbours2, undoItemRule2, withItemRule2 } from './card2'
+import { useLevelGrid2 } from './level-grid2'
 import { hintsOff, isHintDone } from '../../shared/hints'
 import { POE2_ALTF_TOUR, POE2_ALTF_TOUR_STEPS } from './altf-tour'
 import LabelPreview from '../LabelPreview.vue'
@@ -139,6 +137,12 @@ const props = defineProps<{
   facts: ItemFacts2
   // The copied item, for its poe.ninja price.
   item?: ParsedItem | null
+  // What Undo's list is for: the Alt+F press, not its facts (a zone change
+  // gives facts a new area level, and must not wipe Undo).
+  undoKey?: unknown
+  // The card is on screen (not hidden behind another window, or by the
+  // overlay's hide UI): keys and Ctrl + Z are only for a card you can see.
+  shown?: boolean
 }>()
 const emit = defineEmits<{ 'close': [], 'open-editor': [at?: { type: string, tier: string }] }>()
 
@@ -174,22 +178,7 @@ const stackNote = computed(() => (props.facts.stackSize ?? 1) > 1 ? ', each' : '
 const open = reactive({ rule: useFold('alt-f2.rule', true), grid: useFold('alt-f2.grid', true) })
 const place = computed(() => placeOf2(match.value, props.store.sections.value, props.state.rules))
 
-const levelMatches = shallowRef<Array<MatchResult | null | undefined>>([])
-let gridRun = 0
-watch(() => [open.grid, props.facts, props.store.doc.value, props.store.editsKey.value, props.state.ns.version, props.state.ns.style, props.state.ns.level], async () => {
-  if (!open.grid || !props.store.doc.value || !props.state.ns.version) return
-  const run = ++gridRun
-  levelMatches.value = []
-  const facts = props.facts
-  const got = await Promise.all(LEVEL_NAMES.map(async (_, l): Promise<MatchResult | null> => {
-    // The level in use: the live match, with league start and all.
-    if (l === props.state.ns.level) return match.value
-    const src = props.store.levelSource(l)
-    if (!src) return null
-    try { return matchItem2(props.store.withMine(await src), facts) } catch { return null }
-  }))
-  if (run === gridRun) levelMatches.value = got
-}, { immediate: true })
+const levelMatches = useLevelGrid2(props.store, () => props.state, () => props.facts, () => open.grid)
 const gridRow = computed(() => itemLevelRow(levelMatches.value, props.store.sections.value, props.state.rules))
 const hideAt = computed(() => hiddenFrom(gridRow.value, props.state.ns.level))
 
@@ -244,15 +233,19 @@ const name = computed(() => base.value || props.facts.name)
 // a Show rule with no look would drop it).
 const lookNow = () => block.value && block.value.visibility !== 'Hide' ? readStyle(ownActions(block.value)) : {}
 const near = computed(() => canMove.value && section.value && block.value?.tier ? stepNeighbours2(section.value, block.value.tier) : { higher: null, lower: null })
-function putOwnRule (visibility: 'Show' | 'Hide', patch: object): number {
+// Its own rule, with an undo that takes back that rule only.
+function putOwnRule (visibility: 'Show' | 'Hide', patch: object): { id: number, undo: () => void } {
   const got = withItemRule2(props.state.rules, props.store.nextRuleId(), props.facts, base.value, visibility, patch)
+  const was = props.state.rules.find(r => r.id === got.id) ?? null
   props.state.rules = got.rules
-  return got.id
+  return { id: got.id, undo: () => { props.state.rules = undoItemRule2(props.state.rules, got.id, was) } }
 }
-// A key's change is saved (and reloaded) at once, as PoE 1's: Undo on the
-// toast, or Ctrl + Z, takes it back.
-function afterFix (text: string) {
-  toast(text, { undo: () => { cardUndo.undo(); if (props.state.savedSig != null) saveAndReload().catch(() => {}) } })
+// A key's change is saved (and reloaded) at once, when the filter was saved
+// before. The toast's Undo takes back that change and nothing else, even
+// after other changes or another Alt+F (PoE 1's editWithUndo does the same);
+// Ctrl + Z steps back through the card's own list.
+function afterFix (text: string, undo: () => void) {
+  toast(text, { undo: () => { undo(); if (props.state.savedSig != null) saveAndReload().catch(() => {}) } })
   if (props.state.savedSig != null) saveAndReload().catch(() => {})
 }
 const quick = computed<CardKey[]>(() => {
@@ -266,21 +259,21 @@ const quick = computed<CardKey[]>(() => {
       label: shownNow.value ? 'Hide' : 'Hidden',
       title: `Hide ${name.value} from now on (its own rule, at every strictness)`,
       disabled: !b || !shownNow.value,
-      run: () => { putOwnRule('Hide', {}); afterFix(`Hid ${name.value}`) }
+      run: () => { afterFix(`Hid ${name.value}`, putOwnRule('Hide', {}).undo) }
     },
     {
       key: '2',
       label: 'Lower',
       title: lower ? `Move ${b} to ${sec?.name} › ${lower.name}` : (canMove.value ? 'Already in the lowest step' : 'Its rule doesn\'t list items by name: give it its own rule (4)'),
       disabled: !lower,
-      run: () => { if (lower && sec) { const was = step.value?.name; props.store.moveItem(sec.type, b, lower.tier); afterFix(`${b}: ${was} → ${lower.name}`) } }
+      run: () => { if (lower && sec) { const was = step.value?.name; afterFix(`${b}: ${was} → ${lower.name}`, props.store.applyEdit({ kind: 'move', type: sec.type, base: b, to: lower.tier })) } }
     },
     {
       key: '3',
       label: 'Raise',
       title: higher ? `Move ${b} to ${sec?.name} › ${higher.name}` : (canMove.value ? 'Already in the top step' : 'Its rule doesn\'t list items by name: give it its own rule (4)'),
       disabled: !higher,
-      run: () => { if (higher && sec) { const was = step.value?.name; props.store.moveItem(sec.type, b, higher.tier); afterFix(`${b}: ${was} → ${higher.name}`) } }
+      run: () => { if (higher && sec) { const was = step.value?.name; afterFix(`${b}: ${was} → ${higher.name}`, props.store.applyEdit({ kind: 'move', type: sec.type, base: b, to: higher.tier })) } }
     },
     {
       key: '4',
@@ -288,7 +281,7 @@ const quick = computed<CardKey[]>(() => {
       title: `Give ${name.value} its own rule with the look it has now, and open it in Your rules`,
       disabled: !b || !!mine,
       run: () => {
-        const id = putOwnRule(shownNow.value ? 'Show' : 'Hide', lookNow())
+        const { id } = putOwnRule(shownNow.value ? 'Show' : 'Hide', lookNow())
         const r = props.state.rules.find(x => x.id === id)
         emit('open-editor', { type: RULE_TYPE, tier: r ? ruleTier(r) : `r${id}` })
       }
@@ -298,7 +291,7 @@ const quick = computed<CardKey[]>(() => {
       label: 'Always show',
       title: 'Its own rule that shows this item at every strictness and after NeverSink updates',
       disabled: !b || (!!mine && mine.visibility !== 'Hide'),
-      run: () => { putOwnRule('Show', shownNow.value ? lookNow() : SAFETY_LOOK); afterFix(`${name.value} always shows`) }
+      run: () => { afterFix(`${name.value} always shows`, putOwnRule('Show', shownNow.value ? lookNow() : SAFETY_LOOK).undo) }
     }
   ]
 })
@@ -306,7 +299,8 @@ const quick = computed<CardKey[]>(() => {
 // ---- Undo, Ctrl + Z ----
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
 // Only what was changed on this card, for this item (card-undo.ts, PoE 1's).
-const cardUndo = useCardUndo(props.store.cardUndoHost, () => props.facts)
+const cardUndo = useCardUndo(props.store.cardUndoHost, () => props.undoKey ?? props.facts)
+const shownNow2 = () => props.shown !== false
 const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
 const windowKeys = useWindowKeys(() => panel.value?.el, {
   undo: cardUndo.undo,
@@ -314,8 +308,8 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value && props.state.savedSig != null) saveAndReload().catch(() => {})
   }
-})
-const { focused } = useCardKeys(() => panel.value?.el, key => runCardKey(quick.value, key))
+}, { shown: () => cardShown(panel.value?.el, shownNow2()) })
+const { focused } = useCardKeys(() => panel.value?.el, key => runCardKey(quick.value, key), shownNow2)
 
 async function saveAndReload () {
   const res = await props.store.save()

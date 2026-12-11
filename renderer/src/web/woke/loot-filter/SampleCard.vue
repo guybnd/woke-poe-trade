@@ -183,7 +183,7 @@ import WFoldHead from '../ui/WFoldHead.vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { useCardUndo } from './card-undo'
-import { runCardKey, useCardKeys } from './card-keys'
+import { cardShown, runCardKey, useCardKeys } from './card-keys'
 import CardKeyBar from './CardKeyBar.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WSegmented, WChip, WKbd, openMenu, toast } from '../ui'
@@ -617,7 +617,7 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }
-})
+}, { shown: () => cardShown(panel.value?.el, props.config.wmWants === 'show') })
 
 // The rule that decided the item, in the editor: the Drop tiers tab for the
 // table's own rules, the rule itself for anything else.
@@ -654,7 +654,7 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
     return true
   }
   return runCardKey(quick.value, key)
-})
+}, () => props.config.wmWants === 'show')
 
 </script>
 

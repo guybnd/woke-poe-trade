@@ -92,6 +92,14 @@ export function withItemRule2 (rules: OwnRule[], nextId: number, facts: Pick<Ite
   return { rules: [{ id: nextId, name, on: true, conditions, visibility, patch: JSON.parse(JSON.stringify(patch)) }, ...rules], id: nextId }
 }
 
+// Takes back one withItemRule2, and only it: that rule as it was before (or
+// gone, when the key made it), every other rule as it is now. A rule you
+// deleted since stays deleted.
+export function undoItemRule2 (now: OwnRule[], id: number, was: OwnRule | null): OwnRule[] {
+  if (!now.some(r => r.id === id)) return now
+  return was ? now.map(r => r.id === id ? was : r) : now.filter(r => r.id !== id)
+}
+
 // The steps a move can take the base to, one up (better) and one down, in
 // NeverSink's order (best first). Only live steps that list bases.
 export function stepNeighbours2 (sec: Section2, tier: string): { higher: Step2 | null, lower: Step2 | null } {
