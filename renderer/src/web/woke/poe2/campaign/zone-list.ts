@@ -41,9 +41,19 @@ export function withZoneActs (file: Poe2RouteFile, areas: Record<string, Poe2Are
   }
   if (!acts.size) return file
 
-  const out: Poe2RouteFile = { ...file, areas: { ...file.areas } }
-  // Interludes went when Act 5 came: a guide that has Act 5 knows that.
+  // Interludes went when Act 5 came: a guide that has Act 5 knows that. Their
+  // zones too, once the game's table no longer has them: Ctrl+Space and the
+  // area names would still offer them.
+  const gone = (id: string, act: number) => !inGuide.has(5) && act > 20 && !Object.prototype.hasOwnProperty.call(areas, id)
+  const out: Poe2RouteFile = { ...file, areas: Object.fromEntries(Object.entries(file.areas).filter(([id, row]) => !gone(id, row[1]))) }
   let route = inGuide.has(5) ? file.route : beforeInterludes(file.route)
+  // Zones the game added to the guide's acts (Deshar, Library of Kamasa): an
+  // area with no steps, so Ctrl+Space finds them and Client.txt names them.
+  for (const [id, a] of Object.entries(areas)) {
+    if (a.kind !== 'act' || a.act == null || a.act >= 5 || out.areas[id]) continue
+    const town = `G${a.act}_town`
+    out.areas[id] = [a.name, a.act, a.level, false, a.waypoint === true, out.areas[town] ? town : null, []]
+  }
   if (route && !route.endsWith('\n')) route += '\n'
   for (const act of [...acts.keys()].sort((a, b) => a - b)) {
     const town = towns.get(act)

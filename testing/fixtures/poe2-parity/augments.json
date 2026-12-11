@@ -1987,6 +1987,11 @@
    "Helmet"
   ]
  },
+ "Legacy of Eyes of the Runefather": {
+  "Off-hand Hits inflict Runefather's Challenge": [
+   "Shield"
+  ]
+ },
  "Legacy of Ezomyte Peak": {
   "15% increased Area of Effect": [
    "Helmet"
@@ -2019,6 +2024,14 @@
   ],
   "Maim on Critical Hit": [
    "Two Hand Mace"
+  ]
+ },
+ "Legacy of Horns of Brynden": {
+  "Every Rage also grants 1% increased Armour": [
+   "Helmet"
+  ],
+  "Gain 1 Rage on Melee Hit": [
+   "Helmet"
   ]
  },
  "Legacy of Horns of Bynden": {
@@ -3333,6 +3346,30 @@
   ],
   "+10 to maximum Energy Shield": [
    "Body Armour"
+  ]
+ },
+ "Rune of Liberation": {
+  "0.3 metres to Dodge Roll distance": [
+   "Boots"
+  ],
+  "1 Charm Slots": [
+   "Bow",
+   "Claw",
+   "Crossbow",
+   "Dagger",
+   "Flail",
+   "One Hand Axe",
+   "One Hand Mace",
+   "One Hand Sword",
+   "Sceptre",
+   "Spear",
+   "Staff",
+   "Talisman",
+   "Two Hand Axe",
+   "Two Hand Mace",
+   "Two Hand Sword",
+   "Wand",
+   "Warstaff"
   ]
  },
  "Rune of Reach": {

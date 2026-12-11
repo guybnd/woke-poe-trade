@@ -15,17 +15,16 @@ export const DEFAULT_BUILD2: Build2Switches = { uniques: true, bases: false, hid
 export const LEVELLING_BELOW2 = 65
 
 // The weapon classes the hide rule may name: the ones NeverSink's PoE 2
-// filter names, and Flails (the game's own item copy says "Item Class:
-// Flails"). The game rejects a class it doesn't have, so a name nothing
-// proves stays out: PoE 1's list never goes in.
+// filter names, Flails (the game's own item copy says "Item Class: Flails"),
+// and the swords, daggers and axes that drop from 1.0 (new 1.0 bases in the
+// game files; all in its class list, filter-names.json). The game rejects a
+// class it doesn't have, so PoE 1's list never goes in.
 export const WEAPON_CLASSES2 = [
-  'Bows', 'Crossbows', 'Flails', 'One Hand Maces', 'Quarterstaves', 'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Maces', 'Wands'
+  'Bows', 'Crossbows', 'Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves',
+  'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands'
 ]
 
-// PoE 2 item data category -> filter class. Daggers, axes and swords are in
-// the data but don't drop yet: a build wielding one still counts as having a
-// weapon (so the rule hides the others), and its class is never written,
-// since the rule lists only the other classes above.
+// PoE 2 item data category -> filter class.
 const CATEGORY_CLASS2: Record<string, string> = {
   'Bow': 'Bows',
   'Crossbow': 'Crossbows',

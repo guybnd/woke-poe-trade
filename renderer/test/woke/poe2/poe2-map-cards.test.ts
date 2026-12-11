@@ -22,7 +22,9 @@ describe('PoE 2 map cards', () => {
   it('has every waystone map in the area table, with its boss', () => {
     const ids = new Set(file.maps.map(m => m.id))
     for (const m of file.maps) for (const id of m.alt ?? []) ids.add(id)
-    const missing = Object.entries(areas).filter(([id, a]) => a.kind === 'map' && !ids.has(id)).map(([id]) => id)
+    // Conquerors_* are the league's castles and points of interest: maps for run
+    // counting, but not waystone maps with a map card.
+    const missing = Object.entries(areas).filter(([id, a]) => a.kind === 'map' && !/^Conquerors_/.test(id) && !ids.has(id)).map(([id]) => id)
     expect(missing).toEqual([])
     expect(file.maps.find(m => m.id === 'MapBurialBog')?.bosses).toEqual(['Grudgelash, Vile Thorn'])
     expect(file.maps.filter(m => m.unique).length).toBeGreaterThanOrEqual(5)

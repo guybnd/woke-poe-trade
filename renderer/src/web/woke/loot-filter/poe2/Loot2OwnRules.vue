@@ -22,7 +22,8 @@
       </button>
     </div>
     <div :class="$style.side" class="w-scroll">
-      <RuleBuilder v-if="editing" :key="editing.id" :store="store" :rule="editing" poe2 :check-names="poe2NameCheck" @delete="deleteRule(editing)" />
+      <RuleBuilder v-if="editing" :key="editing.id" :store="store" :rule="editing" poe2 :check-names="poe2NameCheck"
+        :test-catches="testCatches" :test-at="`at area level ${CATCH_AREA_LEVEL2}`" @delete="deleteRule(editing)" />
       <WEmpty v-else icon="fas fa-sliders-h">Pick a rule to change it, or make a new one.</WEmpty>
     </div>
   </div>
@@ -36,6 +37,9 @@ import RuleBuilder from '../RuleBuilder.vue'
 import { POE2_CONDITION_KINDS, newRule, ruleProblem, ruleSummary } from '../rules'
 import type { OwnRule } from '../rules'
 import { poe2NameCheck } from './names2'
+import { poe2Samples } from './data2'
+import { CATCH_AREA_LEVEL2, ruleCatches2 } from './rule-catch2'
+import type { FilterDoc } from '../parse'
 import type { Loot2Store } from './store'
 import type { Poe2LootState } from './edits'
 
@@ -51,6 +55,13 @@ watch(() => props.focusId, (id) => { if (id != null) editingId.value = id })
 const editing = computed(() => props.state.rules.find(r => r.id === editingId.value) ?? null)
 const names = computed(() => poe2NameCheck(props.store.doc.value))
 const problemOf = (r: OwnRule) => ruleProblem(r, names.value, POE2_CONDITION_KINDS)
+// One of every item the data knows: none until the item data is in (read
+// again as the filter changes, which it does once loaded).
+const testCatches = computed(() => {
+  if (!props.store.doc.value) return undefined
+  const samples = poe2Samples()
+  return samples.length ? (doc: FilterDoc, tier: string) => ruleCatches2(doc, tier, samples) : undefined
+})
 
 function newOwnRule () {
   const rule = newRule(props.store.nextRuleId(), props.state.rules.length + 1)

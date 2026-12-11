@@ -51,7 +51,7 @@
           <div v-else class="w-row px-0" :class="[$style.grid, $style.mapRow, { [$style.sel]: isFocus(line.map) }]" data-map-row
             :data-map-at="line.map.enteredAt" v-item-tip="mapTip(line.map)" @click="emit('select', line.map.enteredAt)">
             <span class="w-dim w-num">{{ clockTime(line.map.enteredAt) }}</span>
-            <span class="w-trunc" :class="{ 'w-dim': skippedRow(line.map) }">{{ line.map.name }} <span class="w-dim">{{ skippedRow(line.map) ? 'not counted' : tierText(line.map.areaLevel) }}</span><span v-for="n in line.map.npcs" :key="n" :class="$style.mech" data-history-mech><WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" title="" size="sm" />{{ n }}</span><span v-if="line.map.levelsGained" :class="$style.mech" class="w-accent">+{{ line.map.levelsGained }} {{ line.map.levelsGained === 1 ? 'level' : 'levels' }}</span></span>
+            <span class="w-trunc" :class="{ 'w-dim': skippedRow(line.map) }">{{ line.map.name }} <span class="w-dim">{{ skippedRow(line.map) ? 'not counted' : tierText(line.map.areaLevel, line.map.name) }}</span><span v-for="n in line.map.npcs" :key="n" :class="$style.mech" data-history-mech><WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" title="" size="sm" />{{ n }}</span><span v-if="line.map.levelsGained" :class="$style.mech" class="w-accent">+{{ line.map.levelsGained }} {{ line.map.levelsGained === 1 ? 'level' : 'levels' }}</span></span>
             <!-- Deaths keep their own column, so the times stay lined up. -->
             <span class="text-right w-num w-down">{{ line.map.deaths ? `✕${line.map.deaths}` : '' }}</span>
             <span class="text-right w-num">{{ formatClock(line.map.mapMs) }}</span>
@@ -78,7 +78,7 @@ import { formatChaos, formatClock, formatSigned } from '../ui/format'
 import { inRange } from '../analytics/stats'
 import type { AnalyticsRange } from '../analytics/types'
 import { isWidgetTypeOn } from '../modules'
-import { runItemName, tierText } from './map-log'
+import { runIsItem, runItemName, tierText } from './map-log'
 import { incomeRows, interleave } from './income'
 import type { IncomeRow } from './income'
 import { clockTime, dayLabel, dayStart, openIndex, withDays } from './history-days'
@@ -280,7 +280,8 @@ function mapTip (m: MapRecord): ItemTipRef {
   ].join('\n')
   // Maps aren't their own items in the item data, so the card is the map's
   // name and run, with its poe.ninja price when it has one.
-  return skippedRow(m) ? { name: m.name, note: run, noPrice: true, noMenu: true } : { name: item, note: run, noMenu: true }
+  // A PoE 2 league castle is no item: its name and run, no price look-up.
+  return skippedRow(m) || !runIsItem(m) ? { name: m.name, note: run, noPrice: true, noMenu: true } : { name: item, note: run, noMenu: true }
 }
 function readTip (r: IncomeRow): string {
   if (r.sales != null) {

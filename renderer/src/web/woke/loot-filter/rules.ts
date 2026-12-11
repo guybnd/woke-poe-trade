@@ -59,7 +59,8 @@ export const CONDITION_KINDS: ConditionKind[] = [
 
 // PoE 2's filter conditions (NeverSink's PoE 2 filter and the game's filter
 // docs): no links, influence or fractured/synthesised items; waystones by
-// WaystoneTier; rune sockets count, up to 4 on gear.
+// WaystoneTier; rune sockets count, up to 4 on gear. Gem level, item tier,
+// twice corrupted, enchanted and explicit mods are all in NeverSink 2's file.
 export const POE2_CONDITION_KINDS: ConditionKind[] = [
   { key: 'Class', label: 'Item class', input: 'list' },
   { key: 'BaseType', label: 'Base type', input: 'list' },
@@ -71,11 +72,19 @@ export const POE2_CONDITION_KINDS: ConditionKind[] = [
   { key: 'Sockets', label: 'Rune sockets', input: 'number', min: 0, max: 6 },
   { key: 'StackSize', label: 'Stack size', input: 'number', min: 1, max: 5000 },
   { key: 'WaystoneTier', label: 'Waystone tier', input: 'number', min: 1, max: 16 },
+  // Uncut gems by level ("Uncut Skill Gem (Level 19)"), as NeverSink 2's rules.
+  { key: 'GemLevel', label: 'Gem level', input: 'number', min: 1, max: 21 },
+  // "Unidentified (Tier 4)" on a magic or rare drop.
+  { key: 'UnidentifiedItemTier', label: 'Item tier', input: 'number', min: 1, max: 5 },
   { key: 'Width', label: 'Width', input: 'number', min: 1, max: 2 },
   { key: 'Height', label: 'Height', input: 'number', min: 1, max: 4 },
   { key: 'Identified', label: 'Identified', input: 'bool' },
   { key: 'Corrupted', label: 'Corrupted', input: 'bool' },
-  { key: 'Mirrored', label: 'Mirrored', input: 'bool' }
+  { key: 'TwiceCorrupted', label: 'Twice corrupted', input: 'bool' },
+  { key: 'Mirrored', label: 'Mirrored', input: 'bool' },
+  { key: 'AnyEnchantment', label: 'Enchanted', input: 'bool' },
+  // A mod's name as the advanced copy shows it ("Merciless").
+  { key: 'HasExplicitMod', label: 'Explicit mod', input: 'list' }
 ]
 
 export const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique']

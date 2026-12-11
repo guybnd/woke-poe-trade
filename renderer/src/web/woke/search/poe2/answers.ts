@@ -1,9 +1,9 @@
 // Ctrl+Space's PoE 2 answers that aren't items (WOKEPOET-803), a provider
-// (registry.ts): the 1.0 launch countdown and PoE 2's recipe (the Reforging Bench, Forgemaster's
-// Bench from 1.0)
-// (the web search is item-lookup/poe2/search.ts); PoE 1's own stay PoE 1's. No
-// league-day count: PoE 2's league list has no start dates.
+// (registry.ts): the next launch's countdown, the league's day, and PoE 2's
+// recipe (the Reforging Bench, Forgemaster's Bench from 1.0). The web search
+// is item-lookup/poe2/search.ts; PoE 1's own answers stay PoE 1's.
 import { GAME_PROFILES } from '../../game-profile'
+import { poe2LeagueStart } from '@/web/background/poe2/league-dates'
 import type { Lookup, LookupCard } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
@@ -35,6 +35,28 @@ export const poe2Answers: Lookup = (query, ctx) => {
         icon: 'fas fa-flag-checkered',
         sections: [{ rows: [{ label: 'Launches', value: `${new Date(NEXT_POE2.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, your time` }] }],
         actions: [{ label: 'Launch FAQ', url: NEXT_POE2.source }]
+      })
+    }
+    // The league's age, as PoE 1's card. PoE 2's league list gives no start:
+    // it comes from our own table (background/poe2/league-dates.ts), which
+    // also knows an HC league's.
+    const league = ctx.league
+    const start = league ? league.startedAt ?? poe2LeagueStart(league.name) : null
+    if (league && start != null && start <= ctx.now && ctx.now - start < 200 * 86400e3) {
+      const day = Math.floor((ctx.now - start) / 86400e3) + 1
+      out.push({
+        id: 'poe2:league-day',
+        group: 'Countdowns',
+        name: `Day ${day} of ${league.name}`,
+        sub: 'League age',
+        icon: 'fas fa-calendar-day',
+        sections: [{
+          rows: [
+            { label: 'Started', value: new Date(start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) },
+            { label: 'Ends', value: 'Not announced yet. GGG usually says a few weeks ahead.', dim: true }
+          ]
+        }],
+        actions: [{ label: 'Announcements', url: 'https://pathofexile2.com/news' }]
       })
     }
   }

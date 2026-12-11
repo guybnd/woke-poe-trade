@@ -105,6 +105,28 @@ describe('reading the list at launch', () => {
   })
 })
 
+describe('a saved league that is gone', () => {
+  it('moves to the challenge league, as always', async () => {
+    proxy.mockResolvedValue(ok(['Standard', 'Mirage', 'Hardcore Mirage']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.leagueId).toBe('Mirage')
+  })
+  it('never moves a softcore player to a hardcore league: Standard instead', async () => {
+    proxy.mockResolvedValue(ok(['Standard', 'Hardcore Mirage']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.leagueId).toBe('Standard')
+  })
+  it('a hardcore player may land on the hardcore one', async () => {
+    config.leagueId = 'Hardcore Allflame'
+    proxy.mockResolvedValue(ok(['Standard', 'Hardcore Mirage']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.leagueId).toBe('Hardcore Mirage')
+  })
+})
+
 describe('a league that opens while the app runs', () => {
   const MAX_WAIT = 33 * 60_000
 

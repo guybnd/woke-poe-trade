@@ -41,10 +41,13 @@ test('PoE 2 editor: a step\'s look, the Style page and the Preview pile', async 
   await section.locator('[data-loot2-style-step]').click()
   const style = section.locator('[data-loot2-style-editor]')
   await expect(style).toBeVisible()
-  // PoE 2's sounds: the game's numbered ones, no PoE 1 sound pack.
+  // PoE 2's sounds: the game's numbered ones and NeverSink's sound pack (as
+  // PoE 1's step editor; copied into PoE 2's filter folder on pick), no Sh sounds.
   await style.getByRole('button', { name: /Sound/ }).first().click()
-  await expect(style.locator('optgroup[label^="NeverSink\'s sound pack"]')).toHaveCount(0)
+  await expect(style.locator('optgroup[label^="NeverSink\'s sound pack"]')).toHaveCount(1)
+  await expect(style.locator('select[aria-label="Alert sound"] option[value="6veryvaluable.mp3"]')).toHaveCount(1)
   await expect(style.locator('select[aria-label="Alert sound"] option[value="1"]')).toHaveCount(1)
+  await expect(style.locator('select[aria-label="Alert sound"] option[value^="Sh"]')).toHaveCount(0)
   const size = style.locator('input[type="range"]').first()
   await size.evaluate((el: HTMLInputElement) => { el.value = '20'; el.dispatchEvent(new Event('change', { bubbles: true })) })
   await expect(section.locator('[data-loot2-look-reset]')).toBeVisible()

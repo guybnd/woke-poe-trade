@@ -284,6 +284,12 @@ function isPdpsImportant (item: ParsedItem) {
     case ItemCategory.Crossbow:
     case ItemCategory.Spear:
       return true
+    // woke: PoE 2's maces, flails and talismans are its physical weapons.
+    case ItemCategory.OneHandedMace:
+    case ItemCategory.TwoHandedMace:
+    case ItemCategory.Flail:
+    case ItemCategory.Talisman:
+      return isPoe2Data()
     default:
       return false
   }

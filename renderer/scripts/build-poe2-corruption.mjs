@@ -20,7 +20,14 @@ const URL = 'https://repoe-fork.github.io/poe2/mods.min.json'
 const BASES = 'https://repoe-fork.github.io/poe2/base_items.min.json'
 const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
 // The item classes a Vaal Orb's enchantments go on.
-const GEAR = new Set(['One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe', 'One Hand Mace', 'Two Hand Mace', 'Spear', 'Dagger', 'Claw', 'Warstaff', 'Flail', 'Wand', 'Staff', 'Bow', 'Crossbow', 'Sceptre', 'Talisman', 'Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus', 'Quiver', 'Amulet', 'Ring', 'Belt'])
+const GEAR = new Set(['One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe', 'One Hand Mace', 'Two Hand Mace', 'Spear', 'Dagger', 'Claw', 'Warstaff', 'Flail', 'Wand', 'Staff', 'Bow', 'Crossbow', 'Sceptre', 'Talisman', 'TrapTool', 'Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus', 'Quiver', 'Amulet', 'Ring', 'Belt'])
+// 1.0 split Shield into three classes; the app keeps them one Shield (as the
+// item data's category does: poe2-item-build.mjs).
+export const CLASS_OF = { TowerShield: 'Shield', CrestShield: 'Shield', Targe: 'Shield' }
+export const gearClass = (itemClass) => {
+  const cls = CLASS_OF[itemClass] ?? itemClass
+  return GEAR.has(cls) ? cls : null
+}
 
 async function cached (url) {
   const file = join(CACHE, url.slice(url.lastIndexOf('/') + 1))
@@ -88,8 +95,9 @@ function gearBases (all) {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.name))
   const out = new Map()
   for (const b of Object.values(all)) {
-    if (b.domain !== 'item' || b.release_state !== 'released' || !known.has(b.name) || !GEAR.has(b.item_class)) continue
-    out.set(b.item_class, [...out.get(b.item_class) ?? [], b.tags])
+    const cls = gearClass(b.item_class)
+    if (b.domain !== 'item' || b.release_state !== 'released' || !known.has(b.name) || !cls) continue
+    out.set(cls, [...out.get(cls) ?? [], b.tags])
   }
   return out
 }

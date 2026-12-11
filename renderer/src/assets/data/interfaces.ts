@@ -283,6 +283,9 @@ export interface TranslationDict {
   WAYSTONE_MONSTER_RARITY?: string
   WAYSTONE_EFFECTIVENESS?: string
   RUNIC_WARD?: string
+  FIRE_DAMAGE?: string
+  COLD_DAMAGE?: string
+  LIGHTNING_DAMAGE?: string
   SANCTIFIED?: string
   TRIAL_COUNT?: string
 }

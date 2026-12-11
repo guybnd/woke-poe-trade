@@ -2,12 +2,16 @@
 // PoE 2 data behind them, with PoE 2's wording. Loaded with import() only
 // when the app starts for PoE 2; PoE 1's list (../tools.ts) is untouched.
 //
-// A tool joins PoE 2 by adding its name to POE2_TOOLS, once the app keeps
-// that tool's records for PoE 2. Left out for now, and why:
-//   stash, net_worth  PoE 2 has no stash reader
-//   pob_builds, pob_build, current_character  PoE 1's passive tree and PoB
+// A tool joins PoE 2 by adding its name to POE2_TOOLS, once it reads that
+// tool's PoE 2 records. Left out for now, and why:
+//   stash, net_worth  PoE 1's read your stash tabs; PoE 2's Net worth is your
+//     trade site sales and an experimental public-tab sync, in their own files
+//     (net-worth/poe2-stash-sync, trade-history), which no tool reads yet
+//   pob_builds, pob_build, current_character  read PoE 1's passive tree; PoE 2's
+//     PoB builds and Character tab keep their own
 //   atlas_strategies  no atlas strategies in PoE 2
-//   suggest_filter_change  the loot filter editor is PoE 1 only
+//   suggest_filter_change  edits PoE 1's filter rules; PoE 2's loot filter
+//     editor has its own
 import { listSettings, settingAllowed } from '../../../../../ipc/claude-link'
 import { outcome } from '../suggestions'
 import { has, iso, num, priceLog, round, shortCheck, str, type AppConfigLike, type LinkDeps, type PriceLogEntryLike } from '../tools'
@@ -27,8 +31,8 @@ export const POE2_TOOLS = [
 ] as const
 
 export const POE2_INSTRUCTIONS = [
-  'Woke PoE Trade is running for Path of Exile 2. These tools read its records on this PC: the last item copied in game and the price checks made in this league.',
-  'There is no stash, net worth, Path of Building or atlas data for PoE 2 here yet.',
+  'Woke PoE Trade is running for Path of Exile 2. These tools read its records on this PC: the last item copied in game, the price checks made in this league, the poe.ninja prices it saved, the PoE 2 trade searches saved in it and its settings.',
+  'The app also has PoE 2 sales, a public stash tab sync, Path of Building builds and a loot filter editor, but these tools can\'t read them yet: ask the player to look in the app for those. There are no atlas strategies in PoE 2.',
   'Prices are in chaos orbs unless a field says otherwise. In PoE 2 players price in Exalted Orbs: prices also gives each one in exalts.',
   'You cannot whisper or buy. trade_search shows what is listed on the PoE 2 trade site (prices only, rate limited, use it sparingly); suggest_trade_search hands the player a search to open.',
   'suggest_* tools only add a row to the app\'s Suggestions card. Nothing changes until the player presses Apply. Keep titles short and say why in one line.',
