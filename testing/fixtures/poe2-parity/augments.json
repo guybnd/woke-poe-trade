@@ -1854,6 +1854,11 @@
    "Body Armour"
   ]
  },
+ "Legacy of Bluetongue": {
+  "75% increased Damage while on Low Mana": [
+   "One Hand Sword"
+  ]
+ },
  "Legacy of Brain Rattler": {
   "All damage with this Weapon causes Electrocution buildup": [
    "Two Hand Mace"
@@ -2089,6 +2094,11 @@
    "Bow"
   ]
  },
+ "Legacy of Redbeak": {
+  "75% increased Damage while on Low Life": [
+   "One Hand Sword"
+  ]
+ },
  "Legacy of Rondel de Ezo": {
   "100% chance to Curse Enemies with Enfeeble on Block": [
    "Buckler"
@@ -2189,6 +2199,11 @@
   ],
   "Gain 1 Rage on Melee Hit": [
    "Helmet"
+  ]
+ },
+ "Legacy of Winter's Bite": {
+  "Treat Cold Damage as though it was Physical for determining Impale Magnitude": [
+   "Dagger"
   ]
  },
  "Legacy of Wulfsbane": {
