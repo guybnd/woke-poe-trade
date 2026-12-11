@@ -41,7 +41,7 @@ export interface NsNoticeInput {
   unsaved: boolean
   failed: { version: string, reason: string } | null
   // The version Not now was pressed for.
-  seen: string | undefined
+  seen: string | number | undefined
 }
 export interface NsNotice { version: string, failed: boolean, text: string }
 

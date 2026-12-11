@@ -24,6 +24,9 @@ const levelText = (l: number, version = VERSION) => TEXT
   .replace(/^# VERSION:.*$/m, `# VERSION:  ${version}`)
 
 function seedNeverSink2 (userData: string) {
+  // History is kept on disk, and userData is the worker's: another PoE 2
+  // filter test's steps would show up in this one's History.
+  fs.rmSync(path.join(userData, 'woke-docs', 'loot-filter', 'history-poe2.json'), { force: true })
   const dir = path.join(userData, 'woke', 'neversink-poe2', VERSION, 'DEFAULT')
   fs.mkdirSync(dir, { recursive: true })
   fs.mkdirSync(path.join(userData, 'Documents', 'My Games', 'Path of Exile 2'), { recursive: true })

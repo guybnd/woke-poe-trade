@@ -283,7 +283,7 @@ describe('By strictness grid', () => {
 })
 
 describe('a key\'s toast Undo', () => {
-  const facts = { itemClass: 'Stackable Currency', rarity: 'Currency' as const }
+  const facts = { itemClass: 'Stackable Currency', rarity: 'Normal' as const }
   it('takes back only its own rule, after other changes', () => {
     const first = withItemRule2([], 1, facts, 'Regal Orb', 'Hide', {})
     // Another rule made after it, by hand.
@@ -291,7 +291,7 @@ describe('a key\'s toast Undo', () => {
     expect(undoItemRule2(rules, first.id, null).map(r => r.id)).toEqual([7])
   })
   it('puts a rule an earlier key made back as it was', () => {
-    const made = withItemRule2([], 1, facts, 'Regal Orb', 'Show', { size: 45 })
+    const made = withItemRule2([], 1, facts, 'Regal Orb', 'Show', { fontSize: 45 })
     const was = made.rules[0]
     const hid = withItemRule2(made.rules, 2, facts, 'Regal Orb', 'Hide', {})
     expect(hid.id).toBe(1)
