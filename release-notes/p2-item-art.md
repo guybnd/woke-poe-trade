@@ -1,0 +1,1 @@
+- Path of Exile 2: items with no picture yet (1.0's new bases, traps, many gems) get theirs once it's listed: from the trade site's exchange list (27 new currency items now), poe.ninja's rows as the league fills, and any trade listing a price check loads, kept between starts.

@@ -72,7 +72,7 @@ import { useGoto } from '../../tab-bar/goto'
 import { GOTO_SPOTS } from '../../tab-bar/goto-targets'
 import { LEVEL_NAMES, LEVEL_SHORT } from './levels'
 import { tierBand } from './ladder2'
-import { useShadow2 } from './shadow/store'
+import { readLists, useShadow2 } from './shadow/store'
 import { activeShadow2 } from './shadow/active'
 import { normalizeShadow } from './shadow/log'
 import { useLeagueStart2 } from './league-start2'
@@ -122,7 +122,24 @@ function leagueStartOff () {
   const l = leagues.selectedId.value
   if (l) props.config.poe2StartOff = l
 }
-const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }), () => buildInput.value, () => buildPending.value, () => leagueStart.value, leagueStartOff)
+// Never hide value (safety2.ts): poe.ninja's prices, none while it has only
+// the first days' stand-ins (est rows) or no prices at all.
+ninja.queuePricesFetch()
+function netPrices () {
+  if (ninja.updatedAt.value == null || !ninja.xchgRate.value) return null
+  const lists = readLists()
+  if (!lists) return null
+  const real = (p: { chaos: number, est?: string } | null) => p && !p.est && p.chaos > 0 ? p.chaos : null
+  return {
+    lists,
+    prices: {
+      divine: ninja.xchgRate.value,
+      item: (name: string) => real(ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })),
+      unique: (name: string, base: string) => real(ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: 'Relic' }))
+    }
+  }
+}
+const store = useLoot2(() => props.config.poe2Loot!, () => ({ viaChat: props.config.reloadViaChat, whenSafe: props.config.reloadWhenSafe }), () => buildInput.value, () => buildPending.value, () => leagueStart.value, leagueStartOff, netPrices)
 activeLoot2.value = store
 onUnmounted(() => { if (activeLoot2.value === store) activeLoot2.value = null })
 const shadow = useShadow2(store, () => props.config.poe2Loot!, () => props.config.poe2Shadow!)
@@ -231,7 +248,8 @@ useGoto(props.config, 'woke-loot-filter', {
     'poe2-tiers': showPage('currency'),
     'poe2-preview': showPage('preview'),
     'poe2-charms': showPage('charms'),
-    'poe2-gear': showPage('gearranks')
+    'poe2-gear': showPage('gearranks'),
+    'poe2-safety': showPage('always')
   }
 })
 

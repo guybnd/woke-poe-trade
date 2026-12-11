@@ -397,7 +397,7 @@ function dropThin (d: { name: string, variant?: string, priceSource: string | nu
 const zone = useZone()
 const arenaBosses = computed(() => {
   if (poe2) {
-    const ids = poe2Data.value?.arenas.get(zone.areaId) ?? []
+    const ids = poe2Data.value?.here(zone.areaId, zone.areaLevel) ?? []
     return allBosses.value.filter(b => ids.includes(b.id)).map(b => poe2Ready(evaluateBoss(b, cfg.value, px.value)))
   }
   const ids = zone.kind === 'boss' ? arenaBossIds(zone.areaId, zone.name) : []

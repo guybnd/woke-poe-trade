@@ -21,7 +21,7 @@
 //   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
 //   --wiki-item-text      the wiki step also rebuilds item-text.json from the wiki,
-//                         so the item-text step keeps its stat and augment lines
+//                         so the item-text step keeps its stat and outcome lines
 //                         for new items (a release day)
 //   --accept-shapes       after reading the report and fixing the readers: take
 //                         the new shapes as the expected ones
@@ -32,11 +32,12 @@
 // Steps, in order (ids for --only/--skip):
 //   data        items.ndjson, stats.ndjson, client_strings.js, built from the game's files and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
+//   art         items.ndjson art for items with none, from poe.ninja's rows and the trade exchange list
 //   areas       areas.json from the game's WorldAreas (RePoE's with --repoe)
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
 //   wiki        uniques.json, bosses.json from poe2wiki.net (item-text.json too with --wiki-item-text)
-//   item-text   item-text.json (Ctrl+Space gem and currency text) from the game's tables
+//   item-text   item-text.json (Ctrl+Space gem and currency text, rune lines, trap skills) from the game's tables
 //   modtiers    mod-tiers.json from poe2db
 //   waystone    waystone-mods.json from the game's mod tables (poe2db's with --repoe)
 //   maps        maps.json (endgame maps and their bosses) from poe2db
@@ -130,6 +131,11 @@ const STEPS = [
       node('../scripts/poe2-trade-sync.mjs', ['apply'], ROOT)
       node('../scripts/poe2-trade-sync.mjs', ['snapshot'], ROOT)
     }
+  },
+  {
+    id: 'art',
+    files: [`${P2}/en/items.ndjson`],
+    run: () => node('scripts/build-poe2-item-art.mjs', arg('--league') ? ['--league', arg('--league')] : [])
   },
   {
     id: 'areas',

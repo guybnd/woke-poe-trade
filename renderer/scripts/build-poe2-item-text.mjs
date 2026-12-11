@@ -1,10 +1,11 @@
 // Builds public/data/poe2/item-text.json (Ctrl+Space's gem and stackable
 // text: gem tags, attribute, tier, level and description; what a currency,
-// omen, rune or tablet does and how it's used) from the game's own tables
+// omen, rune or tablet does and how it's used; a rune, soul core or abyssal
+// eye's lines per slot; the skill a trap grants) from the game's own tables
 // (scripts/game-data/poe2-item-text.mjs).
 //
-// What the tables don't hold (a tablet's stat lines, a rune's augment lines,
-// an essence's outcomes) is kept from the file this replaces, which the wiki
+// What the tables don't hold (a tablet's stat lines, an essence's outcomes)
+// is kept from the file this replaces, which the wiki
 // build first wrote (build-poe2-wiki-data.mjs --item-text): run that on a
 // release day to bring those in for new items, then this.
 //
@@ -30,15 +31,17 @@ async function main () {
   const game = await openGame('poe2')
   const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l).name))
-  const { gems, stackables, kept, reworded } = mergeItemText(await poe2ItemText(game), old, known)
+  const read = await poe2ItemText(game)
+  const { gems, stackables, kept, reworded } = mergeItemText(read, old, known)
   const n = Object.keys(gems).length
   if (n < 300) throw new Error(`only ${n} gems read: has the game data changed?`)
   const head = {
-    source: `the game's tables (${game.version}); stat, augment and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0`,
+    source: `the game's tables (${game.version}); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0`,
     built: new Date().toISOString().slice(0, 10)
   }
   writeFileSync(OUT, `{\n${writeKeyed(head, 'gems', gems)},\n${writeKeyed({}, 'stackables', stackables).replace(/^\n/, '')}\n}\n`)
   console.log(`${n} gems, ${Object.keys(stackables).length} stackables -> ${OUT}`)
+  if (read.unworded.length) console.log(`rune stats with no wording in stat_descriptions, lines left out (${read.unworded.length}): ${read.unworded.join('; ')}`)
   if (reworded.length) console.log(`reworded by the game, lines after the old text lost (run the wiki build with --item-text, then this) (${reworded.length}): ${reworded.join('; ')}`)
   if (kept.length) console.log(`not under that name in the game's tables, kept as they were (${kept.length}): ${kept.join('; ')}`)
 }

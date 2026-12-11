@@ -197,6 +197,12 @@ useGoto(props.config, 'woke-mechanics', {
     if (hiddenOf(props.config).includes('breach')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'breach'))
     props.config.tab = 'breach'
     props.config.expanded = true
+  },
+  // PoE 2's league, Conquerors of Wraeclast.
+  conquerors: () => {
+    if (hiddenOf(props.config).includes('conquerors')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'conquerors'))
+    props.config.tab = 'conquerors'
+    props.config.expanded = true
   }
 })
 
@@ -236,7 +242,9 @@ const PLACEHOLDER: Mechanic = { id: 'loading', label: 'League mechanics', short:
 const visible = computed(() => gameMechanics.value.filter(m => !hiddenOf(props.config).includes(m.id)))
 const mech = computed(() => {
   const m = mechanicById(props.config.tab)
-  return (m && !hiddenOf(props.config).includes(m.id)) ? m : (visible.value[0] ?? gameMechanics.value[0] ?? PLACEHOLDER)
+  // A fresh window (or a hidden pick) opens on the first mechanic that isn't
+  // the league's own: Breach in PoE 2, not Conquerors.
+  return (m && !hiddenOf(props.config).includes(m.id)) ? m : (visible.value.find(x => !x.notDefault) ?? visible.value[0] ?? gameMechanics.value[0] ?? PLACEHOLDER)
 })
 
 const zoneMech = shallowRef<string | null>(null)

@@ -31,7 +31,8 @@ import { liveKey } from './keys'
 
 let lists: Lists2 | null = null
 onSharedDataChange(() => { lists = null })
-function readLists (): Lists2 | null {
+// The PoE 2 item data's lists, read once (the safety net uses them too).
+export function readLists (): Lists2 | null {
   if (!lists) {
     const got = readLists2(ITEMS_ITERATOR('"namespace":"') as Iterable<Poe2DataItem>)
     // The data isn't in yet: try again next time.

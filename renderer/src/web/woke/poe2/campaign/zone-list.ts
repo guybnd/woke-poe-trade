@@ -72,5 +72,6 @@ export function withZoneActs (file: Poe2RouteFile, areas: Record<string, Poe2Are
   }
   out.route = route
   out.listed = true
+  out.listedActs = [...acts.keys()].sort((a, b) => a - b)
   return out
 }
