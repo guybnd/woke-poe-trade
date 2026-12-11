@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-951
 title: 'Bug hunt after PoE 2 1.0 port, then release'
-status: In Progress
+status: Ready
 priority: High
 effort: None
 assignee: unassigned
@@ -21,6 +21,22 @@ history:
     date: '2026-12-11T19:29:15.704Z'
     comment: Updated implementation link.
     id: a-2026-12-11t19-29-15-704z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1477 merged: 20 bug-hunt fixes across both games (mechanics tabs under
+      rail, Alt+F label overlap, PoE 2 Alt+F net/undo, wombgifts group, PoB
+      points/acts/gem text, HC league start, poe.ninja any primary, PoE 2 orb
+      rates, gameIcon null, base art). Release 1.330.32 building.
+    date: '2026-12-11T19:30:17.188Z'
+    completionComment: true
+    id: c-2026-12-11t19-30-17-188z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-11T19:30:17.188Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1477'
+needsAction: null
 ---
 Guy (11 Dec): when porting is finished, big bug hunt, then release without asking; morning overview. Whole app, both games, weighted to PRs 1463-1476. Also: League mechanics tab labels clipped; Divine Orb price labels overlap on Alt+F card. Branch hunt-1211.
