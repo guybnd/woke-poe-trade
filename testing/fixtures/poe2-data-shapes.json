@@ -588,5 +588,15 @@
     "classes: array",
     "renamed: object",
     "version: null"
+  ],
+  "renderer/public/data/poe2/day1-prices.json": [
+    ".: object",
+    "divineChaos: number",
+    "items: array",
+    "items[]: array",
+    "items[][]: number",
+    "items[][]: string",
+    "league: string",
+    "made: string"
   ]
 }

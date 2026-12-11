@@ -117,6 +117,8 @@ export const FILES = {
   [`${P2}/maps.json`]: { maps: [], ids: j => ({ 'endgame maps': byField(j.maps, o => `${o.name}: ${(o.bosses ?? []).join(', ')}`) }) },
   [`${P2}/corruption.json`]: { maps: [], ids: j => ({ 'vaal orb enchantments': byField(j.enchants, o => `${o.text} (${Object.keys(o.on).join(', ')})`) }) },
   [`${P2}/base-drops.json`]: { maps: ['drops'], ids: j => ({ 'base drop levels': Object.fromEntries(Object.entries(j.drops).map(([k, v]) => [k, String(v)])) }) },
+  // Day-one stand-in prices (scripts/gen-poe2-day1-prices.mjs), not built by the refresh.
+  [`${P2}/day1-prices.json`]: { maps: [], ids: j => ({ 'day-one prices': idList(j.items.map(r => [`${r[0]}: ${r[1]}${r[2] ? ` (${r[2]})` : ''}`, String(r[3])])) }), version: j => j.league },
   [`${P2}/gem-levels.json`]: { maps: ['gems'], ids: j => ({ 'gem levels': byKey(j.gems) }) },
   [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => `${o.name} (tier ${o.tier})`), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
   [`${P2}/expedition-mods.json`]: { maps: [], ids: j => ({ 'remnant mods': byField(j.remnant, o => o.id), 'logbook island mods': byField(j.island, joinLines) }) },

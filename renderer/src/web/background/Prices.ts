@@ -4,7 +4,7 @@ import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded } from '@/web/woke/market/hook'
-import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
+import { splitJsonBlob, type PriceDatabase } from './price-blob'
 import { exaltChaos, exaltRateRaw, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
@@ -16,10 +16,11 @@ interface NinjaDenseInfo {
   variant?: string
   // woke: PoE 2 exchange rows only, divines traded (poe2/ninja.ts).
   vol?: number
+  // woke: PoE 2, a new league's first week: a stand-in poe.ninja has no row
+  // for yet, the last league's day-one price or a NeverSink tier's (poe2/day1.ts).
+  est?: 'day1' | 'tier'
 }
 
-// `lookupOnly`: loaded so price checks can find its rows, kept out of the Market.
-type PriceDatabase = Array<{ ns: string, url: string, lines: string, lookupOnly?: boolean }>
 const RETRY_INTERVAL_MS = 4 * 60 * 1000
 const UPDATE_INTERVAL_MS = 31 * 60 * 1000
 const INTEREST_SPAN_MS = 20 * 60 * 1000
@@ -96,9 +97,12 @@ export const usePoeninja = createGlobalState(() => {
       // Replaced by a newer download, or the league changed to one without prices.
       if (downloadController !== controller || leagues.selected.value?.id !== league.id) return
 
+      // woke: PoE 2's day-one stand-ins with nothing new from poe.ninja
+      // (poe2/ninja.ts POE2_NOT_LIVE): used, but poe.ninja is asked again soon.
+      const standIns = jsonBlob.startsWith('{"live":false,')
       PRICES_DB = readOverviews(jsonBlob)
       // woke: the Market's history, each game's in its own folder (main gameDataDir).
-      emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
+      if (!standIns) emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
       const divine = findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined })
       lastUpdateTime = Date.now()
       // woke: any real divine price counts (Market reads it the same way). A
@@ -112,6 +116,10 @@ export const usePoeninja = createGlobalState(() => {
       }
       updatedAt.value = lastUpdateTime
       lastFailureTime = 0
+      if (standIns) {
+        lastUpdateTime = 0
+        lastFailureTime = Date.now()
+      }
     } catch (err) {
       if (downloadController !== controller) return
       // woke: the last good prices stay; the retry timer tries again.
@@ -283,57 +291,6 @@ function readOverviews (jsonBlob: string): PriceDatabase {
     throw new Error('No prices in the reply')
   }
   return database
-}
-
-function entryCount (lines: string): number {
-  let count = 0
-  for (let at = lines.indexOf('{"name":'); at !== -1; at = lines.indexOf('{"name":', at + 1)) count++
-  return count
-}
-
-function splitJsonBlob (jsonBlob: string): PriceDatabase {
-  const NINJA_OVERVIEW = '{"type":"'
-
-  const database: PriceDatabase = []
-  const unlisted: PriceDatabase = []
-  const lookupOnly: PriceDatabase = []
-  const seenBlocks = new Set<string>()
-  let startPos = jsonBlob.indexOf(NINJA_OVERVIEW)
-  if (startPos === -1) return []
-
-  while (true) {
-    const endPos = jsonBlob.indexOf(NINJA_OVERVIEW, startPos + 1)
-
-    const type = jsonBlob.slice(
-      startPos + NINJA_OVERVIEW.length,
-      jsonBlob.indexOf('"', startPos + NINJA_OVERVIEW.length)
-    )
-    const lines = jsonBlob.slice(startPos, (endPos === -1) ? jsonBlob.length : endPos)
-
-    // woke: every category, including one poe.ninja adds for a new league.
-    const isSupported = type ? { ns: namespaceForType(type), url: slugForType(type) } : undefined
-    // woke: poe.ninja sends Currency and Fragment twice, in currencyOverviews
-    // and in itemOverviews, so skip a copy of a block already kept. What follows
-    // the block's last bracket differs, so it isn't part of the comparison.
-    const block = lines.slice(0, lines.lastIndexOf(']}'))
-    if (isSupported && !seenBlocks.has(block)) {
-      seenBlocks.add(block)
-      // A category we don't list yet is searched after the ones we do, so it
-      // can't take over a name they share.
-      const kind = overviewKind(type, () => entryCount(lines))
-      if (kind === 'listed') {
-        database.push({ ns: isSupported.ns, url: isSupported.url, lines })
-      } else if (kind === 'lookup') {
-        lookupOnly.push({ ns: isSupported.ns, url: isSupported.url, lines, lookupOnly: true })
-      } else if (kind === 'unlisted') {
-        unlisted.push({ ns: isSupported.ns, url: isSupported.url, lines })
-      }
-    }
-
-    if (endPos === -1) break
-    startPos = endPos
-  }
-  return [...database, ...unlisted, ...lookupOnly]
 }
 
 export function displayRounding (value: number, fraction: boolean = false): string {

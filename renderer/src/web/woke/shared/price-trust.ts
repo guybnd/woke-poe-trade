@@ -116,6 +116,8 @@ export type NinjaDoubt =
   | { kind: 'drop-rate' }
   /** No price on 3+ of the last 7 days: one fake listing can set it. PoE 2: `vol`, under THIN_VOLUME_DIV traded. */
   | { kind: 'thin', gaps: number, vol?: number }
+  /** PoE 2, a new league's first week: no poe.ninja price yet, a stand-in (background/poe2/day1.ts). */
+  | { kind: 'estimate', from: 'day1' | 'tier' }
 
 export interface TrustInput {
   chaos: number
@@ -128,6 +130,8 @@ export interface TrustInput {
   category?: Category
   /** PoE 2: what poe.ninja saw traded, in divines (poe2/ninja.ts Row vol). */
   vol?: number
+  /** PoE 2: not poe.ninja's price but a day-one stand-in (poe2/ninja.ts Row est). */
+  est?: 'day1' | 'tier'
 }
 
 /** PoE 2: an exchange row traded under this many divines is thin straight away (Guy's pick P3 A, 2026-12-01). */
@@ -136,6 +140,7 @@ export { THIN_VOLUME_DIV }
 /** Why poe.ninja's price may be wrong, or null when nothing points that way. */
 export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
   if (!(p.chaos > 0)) return null
+  if (p.est) return { kind: 'estimate', from: p.est }
   // PoE 2's poe.ninja prices come with no 7-day line (background/poe2-ninja.ts),
   // so every one read as thin ("no price on 7 of the last 7 days"): only its
   // traded volume says a market is thin there.
