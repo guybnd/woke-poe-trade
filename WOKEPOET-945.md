@@ -62,6 +62,15 @@ history:
       gem levels), 10 new bases with estimated ranks in our filter.
       https://github.com/guybnd/woke-poe-trade/pull/1462
     id: a-2026-12-11t10-49-27-486z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T16:23:59.006Z'
+    comment: >-
+      PR 1466 merged: data rebuilt on patch 1.0.0.2 with the updated dat-schema
+      (91 gems' doubled numbers fixed, ignite/freeze/shock suffixes wand/staff
+      only), gem level requirements in tooltips.
+      https://github.com/guybnd/woke-poe-trade/pull/1466
+    id: a-2026-12-11t16-23-59-006z
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 
