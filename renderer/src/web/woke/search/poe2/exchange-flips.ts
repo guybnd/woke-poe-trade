@@ -218,8 +218,9 @@ export function readPairs (d: Details, divPerPrimary = 1): Pair[] {
     .map(p => ({ id: p.id!, rate: p.rate!, volume: (p.volumePrimaryValue ?? 0) * divPerPrimary }))
 }
 
-// Divines per one of the overview's primary orb, for readPairs.
+// Divines per one of the overview's primary orb, for readPairs: 0 (every pair
+// thin) when another orb's reply has no divine rate to convert with.
 export function divPerPrimary (o: Overview | null | undefined): number {
   const primary = o?.core?.primary ?? 'divine'
-  return primary === 'divine' ? 1 : divinesPerOrb(o?.core, primary) ?? 1
+  return primary === 'divine' ? 1 : divinesPerOrb(o?.core, primary) ?? 0
 }
