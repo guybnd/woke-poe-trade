@@ -4,20 +4,19 @@
 import { defineAsyncComponent, shallowReactive, type Component } from 'vue'
 import { CURRENCY_ICONS, MECHANIC_ICONS } from '../ui/game-icons'
 import { MODULES } from '../modules'
-
-import SettingsItemcheck from '@/web/item-check/settings-item-check.vue'
-import SettingsChat from '@/web/settings/chat.vue'
-import SettingsDebug from '@/web/settings/debug.vue'
-import PerfSettings from '../ui/PerfSettings.vue'
-import DisenchantVerdictSetting from '../disenchant/DisenchantVerdictSetting.vue'
-import ModulesSettings from '../switchboard/ModulesSettings.vue'
-import GamePage from './GamePage.vue'
-import HotkeysPage from './HotkeysPage.vue'
-import ScreenPage from './ScreenPage.vue'
-import AboutPage from './AboutPage.vue'
 import { CREDIT_NAMES } from './credits'
 
-// Loaded when its page opens, not at startup (startup JS budget).
+// Page parts load when their page opens, not at startup (startup JS budget).
+const SettingsItemcheck = defineAsyncComponent(() => import('@/web/item-check/settings-item-check.vue'))
+const SettingsChat = defineAsyncComponent(() => import('@/web/settings/chat.vue'))
+const SettingsDebug = defineAsyncComponent(() => import('@/web/settings/debug.vue'))
+const PerfSettings = defineAsyncComponent(() => import('../ui/PerfSettings.vue'))
+const DisenchantVerdictSetting = defineAsyncComponent(() => import('../disenchant/DisenchantVerdictSetting.vue'))
+const ModulesSettings = defineAsyncComponent(() => import('../switchboard/ModulesSettings.vue'))
+const GamePage = defineAsyncComponent(() => import('./GamePage.vue'))
+const HotkeysPage = defineAsyncComponent(() => import('./HotkeysPage.vue'))
+const ScreenPage = defineAsyncComponent(() => import('./ScreenPage.vue'))
+const AboutPage = defineAsyncComponent(() => import('./AboutPage.vue'))
 const SettingsPricecheck = defineAsyncComponent(() => import('@/web/price-check/settings-price-check.vue'))
 
 export type PageGroup = 'general' | 'modules' | 'app'
