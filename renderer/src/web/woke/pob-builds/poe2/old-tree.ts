@@ -9,16 +9,22 @@ export function treeVersionNumber (v: string | undefined): number | null {
   return m ? Number(m[1]) + Number(m[2]) / (m[2].length > 1 ? 100 : 10) : null
 }
 
+// [major, minor] compared as numbers, so "0_10" is newer than "0_5".
+function versionParts (v: string | undefined): [number, number] | null {
+  const m = /^(\d+)[._](\d+)/.exec(v ?? '')
+  return m ? [Number(m[1]), Number(m[2])] : null
+}
+
 // The line to show, or null when the build is on the tree Woke has (or
 // newer, or says no version).
 export function oldTreeNote (spec: Pick<PobTreeSpec, 'treeVersion' | 'nodes'> | null | undefined, tree: { version: string, nodes: ReadonlyArray<{ id: number }> }): string | null {
-  const theirs = treeVersionNumber(spec?.treeVersion)
-  const ours = treeVersionNumber(tree.version)
-  if (!spec || theirs == null || ours == null || theirs >= ours) return null
+  const theirs = versionParts(spec?.treeVersion)
+  const ours = versionParts(tree.version)
+  if (!spec || !theirs || !ours || theirs[0] > ours[0] || (theirs[0] === ours[0] && theirs[1] >= ours[1])) return null
   const ids = new Set(tree.nodes.map(n => n.id))
   const gone = (spec.nodes ?? []).filter(id => !ids.has(id)).length
   const was = spec.treeVersion!.replace('_', '.')
-  const now = `${Math.floor(ours)}.${Math.round((ours % 1) * 10)}`
+  const now = `${ours[0]}.${ours[1]}`
   const what = gone ? `${gone} ${gone === 1 ? 'passive isn\'t' : 'passives aren\'t'} on the ${now} tree` : `PoE 2 is on the ${now} tree now`
   return `Made on PoB's ${was} tree: ${what}. Open it in PoB to update it.`
 }

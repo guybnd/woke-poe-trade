@@ -63,7 +63,7 @@
         </WEmpty>
       </WPanel>
 
-      <BuildDetail v-if="selectedBuild" :config="config" :entry="selectedBuild" :details="details" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" @compare="comparing = { a: $event, b: '' }" />
+      <BuildDetail v-if="selectedBuild" ref="detailEl" :config="config" :entry="selectedBuild" :details="details" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" @compare="comparing = { a: $event, b: '' }" />
       <BuildCompare v-if="comparing" :config="config" :builds="comparePicks" :a="compareA" :b="compareB"
         @pick="(a, b) => { comparing = { a, b } }" @close="comparing = null" />
       <component :is="BuildTree" v-if="selectedBuild && details && treeAt != null" :specs="treeSpecs" :start="treeAt" :from="treeAt.from"
@@ -85,7 +85,7 @@ export default { widget: widgetPobBuildsSpec }
 <script setup lang="ts">
 import { savedListKeys } from '../shared/saved-list'
 import { popupAnchor } from '../ui/window-anchor'
-import { inject, computed, shallowRef, watch, defineAsyncComponent } from 'vue'
+import { inject, computed, shallowRef, watch, defineAsyncComponent, nextTick, useTemplateRef } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WField, WButton, WEmpty, WBanner, WSkeleton, openMenu, toast } from '../ui'
@@ -673,6 +673,7 @@ function togglePin (relPath: string) {
 
 // What's new's Show me: the import box, for the build link sites; PoE 2's
 // uncut gem list on the build in use (or the first build), on Leveling.
+const detailEl = useTemplateRef<InstanceType<typeof BuildDetail>>('detailEl')
 useGoto(props.config, 'woke-pob-builds', {
   builds: () => {},
   spots: {
@@ -681,6 +682,7 @@ useGoto(props.config, 'woke-pob-builds', {
       const rel = props.config.activeBuild
       const pick = rel && builds.value.some(b => b.relPath === rel) ? rel : builds.value[0]?.relPath
       if (pick) selected.value = pick
+      void nextTick(() => detailEl.value?.showLeveling())
     }
   }
 })

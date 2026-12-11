@@ -288,6 +288,8 @@ const tab = shallowRef<'leveling' | 'gear' | 'filter' | 'notes' | 'trades' | 'ch
 watch(personalOn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
+// What's new Show me for the uncut gem list: it sits on Leveling.
+defineExpose({ showLeveling: () => { tab.value = 'leveling' } })
 onBeforeUnmount(hideTip)
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },

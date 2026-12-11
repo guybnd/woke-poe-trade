@@ -90,6 +90,12 @@ describe('PoE 2 builds on an older tree', () => {
     expect(oldTreeNote({ treeVersion: '1_0', nodes: [1] }, tree)).toBeNull()
     expect(oldTreeNote({ nodes: [1] }, tree)).toBeNull()
   })
+
+  it('compares two-digit minor versions as numbers', () => {
+    const t = (version: string) => ({ version, nodes: [{ id: 1 }] })
+    expect(oldTreeNote({ treeVersion: '0_10', nodes: [1] }, t('0_5'))).toBeNull()
+    expect(oldTreeNote({ treeVersion: '0_5', nodes: [1] }, t('0_10'))).toBe("Made on PoB's 0.5 tree: PoE 2 is on the 0.10 tree now. Open it in PoB to update it.")
+  })
 })
 
 describe("PoE 2's third weapon set", () => {

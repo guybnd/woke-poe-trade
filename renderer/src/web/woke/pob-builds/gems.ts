@@ -46,7 +46,7 @@ export const UNCUT_NAME: Record<Poe2UncutKind, string> = { skill: 'Uncut Skill G
 export function uncutLine (u: Poe2Uncut | undefined): string | undefined {
   if (!u) return undefined
   if (u.kind === 'lineage') return 'Lineage support: no uncut gem makes it. It drops from bosses, or trade for it'
-  if (u.kind === 'granted') return 'No uncut gem makes it: it comes from an item, your ascendancy or a passive'
+  if (u.kind === 'granted') return 'No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list'
   return `Cut from an ${UNCUT_NAME[u.kind]} of level ${u.level} or higher`
 }
 
@@ -71,7 +71,7 @@ export function uncutGroups (names: string[], info: ReadonlyMap<string, Poe2GemI
   for (const name of new Set(names)) {
     const u = info.get(name)?.uncut
     if (!u) continue
-    if (u.kind === 'lineage' || u.kind === 'granted') byKey.get('none')!.rows.push({ name, level: null, note: u.kind === 'lineage' ? 'Lineage: bosses, trade' : 'Item, ascendancy or passive' })
+    if (u.kind === 'lineage' || u.kind === 'granted') byKey.get('none')!.rows.push({ name, level: null, note: u.kind === 'lineage' ? 'Lineage: bosses, trade' : 'Not on the uncut gem list' })
     else byKey.get(u.kind)!.rows.push({ name, level: u.level })
   }
   for (const g of groups) g.rows.sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name))
