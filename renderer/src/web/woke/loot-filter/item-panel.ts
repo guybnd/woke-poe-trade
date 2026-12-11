@@ -40,6 +40,16 @@ export function hideFromLabel (block: FilterBlock, level: number | null): string
 
 export type LevelState = 'shows' | 'hidden' | 'off'
 
+// One row of the Alt+F card's "By strictness" grid (LevelGrid.vue).
+export interface LevelGridRow {
+  key: string
+  label: string
+  current: boolean
+  states: LevelState[]
+  // Each cell's hover, when the row has more to say than shows/hidden.
+  titles?: string[]
+}
+
 // What a rule does at each of the seven strictness levels, worked out from
 // the loaded file and its tag (an %H rule hides, a %D rule is commented out
 // and its items fall through to later rules).

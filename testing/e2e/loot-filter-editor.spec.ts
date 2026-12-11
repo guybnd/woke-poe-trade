@@ -526,6 +526,31 @@ test('Alt + F: a card alone for the hovered item, a key hides it', async ({ over
   await expect.poll(() => fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '').toMatch(/Hide # \$type->woke->own [^\n]*\n(\t[^\n]*\n)*\tBaseType == "Divine Orb"/)
 })
 
+test('Alt + F: keys do nothing while the card is hidden behind another window', async ({ overlay, fakeApp }) => {
+  const folder = filterFolder()
+  await overlay.boot({ widgets: [lootFilter(folder)] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem('items/currency-divine.txt', 'Alt + F')
+  const page = overlay.page
+  const head = page.getByText('Filter rule for this item')
+  await expect(head).toBeVisible()
+  await head.click({ force: true })
+  const hide = page.getByRole('toolbar', { name: 'Quick fixes' }).getByRole('button', { name: /Hide/ })
+  await expect(hide).toBeEnabled()
+  // The overlay's v-show hides it, still mounted: 1 must not hide the item.
+  const win = page.locator('[data-wm-type="woke-loot-filter"]')
+  await win.evaluate(e => { (e as HTMLElement).style.display = 'none' })
+  await page.keyboard.press('1')
+  await page.waitForTimeout(500)
+  await win.evaluate(e => { (e as HTMLElement).style.display = '' })
+  const out = path.join(folder, 'NeverSink (woke).filter')
+  expect(fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '').not.toMatch(/BaseType == "Divine Orb"[^\n]*\n[^#]*woke->own/)
+  expect(fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '').not.toMatch(/Hide # \$type->woke->own/)
+  // On screen, it does.
+  await head.click({ force: true })
+  await page.keyboard.press('1')
+  await expect.poll(() => fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '').toMatch(/Hide # \$type->woke->own [^\n]*\n(\t[^\n]*\n)*\tBaseType == "Divine Orb"/)
+})
 
 test('Alt + F: Whole tier lists its items, picked ones move together, and the look rows switch on and off', async ({ overlay, fakeApp }) => {
   const folder = filterFolder()

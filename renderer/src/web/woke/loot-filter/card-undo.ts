@@ -3,27 +3,41 @@
 // list (Guy 2026-11-29: switching Show it away and back left an Undo that
 // stepped through the day before's rare weights). Each change is kept as the
 // settings from before it, so Undo puts back exactly that, whether the change
-// made a new step or itself undid or redid an older one.
+// made a new step or itself undid or redid an older one. Game-neutral: PoE 1's
+// store is the host as it is; PoE 2's store gives its own (poe2/store.ts
+// cardUndoHost), the edits it keeps and History's words for a change.
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
-import type { LootFilterStore } from './store'
-import type { Settings } from './timeline'
 
-interface Mark { before: Settings, beforeKey: string, after: Settings, label: string }
+// What the card needs from the editor it edits through.
+export interface CardUndoHost<S> {
+  // A change still being gathered into one step: take it now.
+  settleSteps: () => void
+  // The settings now, as a copy.
+  settingsNow: () => S
+  // Moves on every change that becomes a step.
+  timeline: { readonly value: unknown }
+  // Moves on every change, settled or not.
+  settingsRev: { readonly value: unknown }
+  restoreSettings: (to: S) => void
+  describeChange: (before: S, after: S) => string
+}
+
+interface Mark<S> { before: S, beforeKey: string, after: S, label: string }
 
 // Key order doesn't count: an item's own edit taken out and put back moves to
 // the end of its list, and it's still the same settings.
 const sorted = (_k: string, v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
   : v
-const key = (s: Settings) => JSON.stringify(s, sorted)
+const key = (s: unknown) => JSON.stringify(s, sorted)
 
 // `item` names what the card is for (the item, and the config it edits): when
 // it changes the list starts over, so a config swapped in from another window
 // is never written back over.
-export function useCardUndo (store: LootFilterStore, item: () => unknown) {
-  const done = shallowRef<Mark[]>([])
-  const undone = shallowRef<Mark[]>([])
-  let seen: Settings | null = null
+export function useCardUndo<S> (store: CardUndoHost<S>, item: () => unknown) {
+  const done = shallowRef<Array<Mark<S>>>([])
+  const undone = shallowRef<Array<Mark<S>>>([])
+  let seen: S | null = null
   let seenKey = ''
 
   function look () {

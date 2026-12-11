@@ -13,6 +13,9 @@ const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRI
 // NeverSink's PoE 2 filter at every strictness, as a download leaves it.
 function seedNeverSink2 (userData: string) {
   const text = fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8')
+  // History is kept on disk, and userData is the worker's: another PoE 2
+  // filter test's steps would show up in this one's History.
+  fs.rmSync(path.join(userData, 'woke-docs', 'loot-filter', 'history-poe2.json'), { force: true })
   const dir = path.join(userData, 'woke', 'neversink-poe2', VERSION, 'DEFAULT')
   fs.mkdirSync(dir, { recursive: true })
   // The game's own folder, where the filter goes (the game makes it).

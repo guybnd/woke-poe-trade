@@ -59,13 +59,7 @@
         :tier="plainMap ? 'mapfloor' : match.final?.block.tier ?? null" :note="match.final?.block.comment ?? null"
         @open-tab="(cat, name) => emit('open-editor', { type: CURRENCY_TYPE, tier: `cat:${cat}:${name}` })"
         @open-rule="tier => emit('open-editor', { type: CURRENCY_TYPE, tier })" @place="p => lootPlace = p" @uniques="v => cardUniques = v" @row="v => cardRow = v" />
-      <div v-if="match.final && !isCurrency" :class="$style.keys" role="toolbar" aria-label="Quick fixes">
-        <button v-for="q in quick" :key="q.key" type="button" class="w-focusable" :class="[$style.key, { [$style.keyOff]: q.disabled }]"
-          :disabled="q.disabled" :title="q.title" @click="q.run()">
-          <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">{{ q.key }}</span>
-          <span>{{ q.label }}</span>
-        </button>
-      </div>
+      <CardKeyBar v-if="match.final && !isCurrency" :keys="quick" :focused="focused" />
       <div v-if="match.final && !focused && !isCurrency" class="text-xs w-faint" style="margin-top: -8px;">Move the mouse onto this card, then press 1-5.</div>
 
       <WeightRankStrip :store="store" :config="config" :facts="facts" />
@@ -95,22 +89,7 @@
         <div v-if="ladderRows.length" :class="$style.fold">
           <WFoldHead fold="alt-f.grid" :class="$style.foldHead"><span>By strictness</span></WFoldHead>
           <template v-if="open.grid">
-            <table :class="$style.grid">
-              <thead>
-                <tr>
-                  <th />
-                  <th v-for="(s, l) in LEVEL_SHORT" :key="s" :class="{ [$style.now]: l === level }" :title="LEVEL_NAMES[l]">{{ s }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in gridRows" :key="r.tier" :class="{ [$style.gridCur]: r.current }">
-                  <td>{{ r.label }}<span v-if="r.current" class="w-accent"> ◂</span></td>
-                  <td v-for="(st, l) in r.states" :key="l" :class="{ [$style.now]: l === level }" :title="`${LEVEL_NAMES[l]}: ${st === 'shows' ? 'shows' : st === 'hidden' ? 'hidden' : 'rule off'}`">
-                    <span :class="[$style.dot, st === 'hidden' && $style.dotHidden, st === 'off' && $style.dotOff]" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <LevelGrid :rows="gridRows" :level="level" />
             <div class="text-xs w-faint">● shows · ○ hidden · – rule off at that level.{{ verdict.source === 'safety' ? ' Your safety net shows it at every level.' : '' }}</div>
           </template>
         </div>
@@ -137,12 +116,7 @@
             <span>Rule: {{ final.type?.startsWith('woke->') || isOwn ? placeOf(final) : `${groupName(final.type)} › ${currentLabel}` }}</span><span class="w-faint ml-auto">{{ final.added ? 'added' : `line ${final.line}` }}</span>
           </WFoldHead>
           <template v-if="open.rule">
-            <div :class="$style.conds">
-              <div v-for="(c, i) in ruleMatch.final!.conditions" :key="i" class="w-trunc">
-                <span :class="tri(c.result).cls">{{ tri(c.result).icon }}</span>
-                {{ conditionText(c.condition) }}
-              </div>
-            </div>
+            <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
             <div v-if="match.layers.length" class="text-xs w-dim">
               Also styled by: {{ match.layers.map(l => placeOf(l.block)).join(', ') }}
             </div>
@@ -201,8 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { conditionWords } from './ladder'
-import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { CSTEP_NAMES, CURRENCY_TYPE } from './currency-settings'
 import { OWN_REST_TYPE } from './own-base'
 import { useFold } from '../ui/fold'
@@ -210,6 +183,8 @@ import WFoldHead from '../ui/WFoldHead.vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { useCardUndo } from './card-undo'
+import { cardShown, runCardKey, useCardKeys } from './card-keys'
+import CardKeyBar from './CardKeyBar.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WSegmented, WChip, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
@@ -219,18 +194,20 @@ import { labelCss } from './label-style'
 import { SAFETY_LOOK, SAFETY_RULE_TYPE } from './safety'
 import { hasSpecialLabel, hideFromLabel, isPlainTier, levelStates, ladderLabel, levelOf, priceLadder, specialLabel, tierNeeds, verdictOf } from './item-panel'
 import LabelPreview from './LabelPreview.vue'
+import CondList from './CondList.vue'
+import LevelGrid from './LevelGrid.vue'
+import { unknownKeys } from './rule-conds'
 import DropUniques from './DropUniques.vue'
 import StyleEditor from './StyleEditor.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import { matchItem, sameRule } from './match'
-import type { BlockMatch, MatchResult, Tri } from './match'
-import { formatCondition, ruleLabel, tierName } from './parse'
+import type { MatchResult } from './match'
+import { ruleLabel, tierName } from './parse'
 import { tierLabel } from './names'
 import { useTierMove } from './tier-move'
-import type { FilterCondition, Visibility } from './parse'
-import { LEVEL_NAMES, LEVEL_SHORT } from './strictness'
+import type { Visibility } from './parse'
 import { OWN_RULE_TYPE, blocksOf, conditionSignature, moveTargets, readStyle } from './edits'
 import type { StylePatch } from './edits'
 import { ownActions } from './look'
@@ -421,7 +398,7 @@ const gridRows = computed(() => {
   return rows.map(r => {
     const all = blocksOf(doc, origin.value.type, r.tier)
     const first = all.find(b => !b.disabled) ?? all[0]
-    return { ...r, states: first ? levelStates(first, level.value) : [] }
+    return { ...r, key: r.tier, states: first ? levelStates(first, level.value) : [] }
   })
 })
 
@@ -640,14 +617,7 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
   save (repeat) {
     if (!repeat && props.store.dirty.value && !props.store.saving.value) props.store.save({ reloadNow: true }).catch(() => {})
   }
-})
-const focused = ref(document.hasFocus())
-const onFocus = () => { focused.value = true }
-// The last click landed in another overlay window: keys are for that one now.
-let clickedAway = false
-// A chip's menu (StateChip) is drawn outside the card but belongs to it.
-const onPointer = (e: PointerEvent) => { clickedAway = !panel.value?.el?.contains(e.target as Node) && !(e.target as Element | null)?.closest?.('[data-state-chip-menu]') }
-const onBlur = () => { focused.value = false }
+}, { shown: () => cardShown(panel.value?.el, props.config.wmWants === 'show') })
 
 // The rule that decided the item, in the editor: the Drop tiers tab for the
 // table's own rules, the rule itself for anything else.
@@ -675,57 +645,16 @@ function goToRule () {
   emit('open-editor', { type: b.type, tier: b.tier })
 }
 
-// Keys reach the overlay only while it has focus, so they never drink a flask.
-function onKey (e: KeyboardEvent) {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  const t = e.target as HTMLElement | null
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
-  // Only for this card: a key pressed in another overlay window mustn't edit
-  // and save the filter for an item you looked at earlier.
-  if (clickedAway || (t && t !== document.body && t !== document.documentElement && !panel.value?.el?.contains(t))) return
-  // A card key is the card's even when it can't act now (greyed out): it
-  // mustn't fall through to typing a search (TabBar's type-to-search).
-  if (e.key === 'g' || e.key === 'G') {
-    e.preventDefault()
+// Keys reach the overlay only while it has focus (card-keys.ts).
+// A card key is the card's even when it can't act now (greyed out): it
+// mustn't fall through to typing a search (TabBar's type-to-search).
+const { focused } = useCardKeys(() => panel.value?.el, (key) => {
+  if (key === 'g' || key === 'G') {
     if (canGoTo.value) goToRule()
-    return
+    return true
   }
-  const q = quick.value.find(x => x.key === e.key)
-  if (!q) return
-  e.preventDefault()
-  if (!q.disabled) q.run()
-}
-onMounted(() => {
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('focus', onFocus)
-  window.addEventListener('blur', onBlur)
-  window.addEventListener('pointerdown', onPointer, true)
-})
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKey)
-  window.removeEventListener('focus', onFocus)
-  window.removeEventListener('blur', onBlur)
-  window.removeEventListener('pointerdown', onPointer, true)
-})
-
-function tri (r: Tri) {
-  if (r === true) return { icon: '✓', cls: 'w-up' }
-  if (r === false) return { icon: '✗', cls: 'w-down' }
-  return { icon: '?', cls: 'w-faint' }
-}
-
-function conditionText (c: FilterCondition): string {
-  if (c.key === 'BaseType' && c.values.length > 3) {
-    const hit = c.values.find(v => v === base.value || base.value.includes(v))
-    return `Item: ${hit ? `${hit} and ` : ''}${hit ? c.values.length - 1 : c.values.length} more`
-  }
-  // Every mod name, so the card shows which of the item's mods hit.
-  return c.key === 'HasExplicitMod' ? formatCondition(c) : conditionWords(c)
-}
-
-function unknownKeys (m: BlockMatch): string[] {
-  return [...new Set(m.conditions.filter(c => c.result === null).map(c => c.condition.key))]
-}
+  return runCardKey(quick.value, key)
+}, () => props.config.wmWants === 'show')
 
 </script>
 
@@ -748,12 +677,6 @@ function unknownKeys (m: BlockMatch): string[] {
 }
 .label {
   padding: 0;
-}
-.conds {
-  font-family: var(--w-mono);
-  font-size: var(--w-fs-xs);
-  color: var(--w-dim);
-  line-height: 1.6;
 }
 .tierRow {
   display: flex;
@@ -817,76 +740,6 @@ function unknownKeys (m: BlockMatch): string[] {
   color: var(--w-faint);
   font-size: var(--w-fs-xs);
   line-height: 1.15;
-}
-.grid {
-  border-collapse: collapse;
-  font-size: var(--w-fs-xs);
-}
-.grid th {
-  font-weight: normal;
-  font-family: var(--w-mono);
-  color: var(--w-faint);
-  padding: 1px 0;
-}
-.grid td {
-  text-align: center;
-  padding: 3px 0;
-  border-top: 1px solid var(--w-line-soft);
-}
-.grid td:first-child {
-  text-align: left;
-  padding-right: 6px;
-  white-space: nowrap;
-  color: var(--w-fg);
-}
-.grid .now {
-  background: var(--w-accent-soft);
-  color: var(--w-accent);
-}
-.gridCur td {
-  background: var(--w-panel-2);
-}
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--w-up);
-}
-.dotHidden {
-  background: transparent;
-  border: 1px solid var(--w-faint);
-}
-.dotOff {
-  width: 8px;
-  height: 1px;
-  border-radius: 0;
-  background: var(--w-faint);
-}
-.keys {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-}
-.key {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 2px;
-  border: 1px solid var(--w-line);
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel-2);
-  color: var(--w-fg);
-  font-size: var(--w-fs-xs);
-  cursor: pointer;
-}
-.key:hover:not(:disabled) {
-  border-color: var(--w-accent);
-}
-.keyOff {
-  opacity: 0.4;
-  cursor: default;
 }
 .goTo {
   display: inline-flex;

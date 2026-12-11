@@ -26,13 +26,15 @@ import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
 import type { ItemFacts2 } from './match'
+import type { MatchResult } from '../match'
 import { LEVELS_COUNT } from './levels'
 import { noAppHeader, noAppName } from '../noapp'
 import { isClaimable } from '../../poe2/area-rules'
 import { isMapArea } from '../../shared/map-areas'
 import { LEVEL_NAMES, ladderTarget, levelForArea, pushArea } from '../strictness'
 import { toast } from '../../ui/layer'
-import { HISTORY2_DOC, HISTORY2_SIZE, emptyHistory2, normalizeHistory2, record2, snap2, snapAt } from './history2'
+import { HISTORY2_DOC, HISTORY2_SIZE, changes2, emptyHistory2, normalizeHistory2, record2, snap2, snapAt } from './history2'
+import type { CardUndoHost } from '../card-undo'
 import type { History2, Snap2 } from './history2'
 import { applyShared2 } from './share2'
 import type { SharePart2, Shared2 } from './share2'
@@ -197,20 +199,38 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     return !!ns.latest && !!ns.version && ns.latest !== ns.version
   })
 
-  async function updateNeverSink (): Promise<void> {
+  // True once the newer file is in. Half an update never sticks: the version
+  // moves only after its file reads, so a save can't write the old file under
+  // the new version's name, and a failed load puts the old version back.
+  async function updateNeverSink (): Promise<boolean> {
     const ns = state().ns
+    const prev = ns.version
+    let got: { version: string }
     try {
-      const got = await hostRequest('ns2-download', { style: ns.style }, 120_000)
-      ns.version = got.version
+      got = await hostRequest('ns2-download', { style: ns.style }, 120_000)
       ns.latest = got.version
       ns.checkedAt = Date.now()
-      nsUnsaved.value = true
+      // Readable before it's ours.
+      await hostRequest('ns2-read', { version: got.version, style: ns.style, level: fileLevel() })
     } catch (e) {
       error.value = `Couldn't download NeverSink's PoE 2 filter: ${e instanceof Error ? e.message : String(e)}`
-      return
+      return false
     }
-    hostRequest('ns2-prune', { keep: 3 }).catch(() => {})
+    ns.version = got.version
     await load()
+    // Judged by what was read, not by `error` (shared: a save failing meanwhile
+    // sets it too).
+    if (loadedKey !== wantKey()) {
+      const why = error.value ?? `Couldn't read NeverSink ${got.version}.`
+      ns.version = prev
+      // `source` back in step with the version it names.
+      await load()
+      error.value = why
+      return false
+    }
+    nsUnsaved.value = true
+    hostRequest('ns2-prune', { keep: 3 }).catch(() => {})
+    return true
   }
 
   async function setStyle (style: string): Promise<void> {
@@ -235,8 +255,25 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     if (opts.save && !buildPending() && state().ns.level === to && loadedKey === wantKey() && state().savedSig != null && !error.value) await save()
   }
 
-  async function save (): Promise<{ created: boolean } | null> {
-    if (!doc.value || saving.value) return null
+  // A save already running: this one waits for it, then saves (the NeverSink
+  // update's own save, say, never lost to an editor Save mid-write).
+  let saveRunning: Promise<unknown> | null = null
+  async function saveAfterRunning (): Promise<{ created: boolean } | null> {
+    for (let r = saveRunning; r; r = saveRunning) await r.catch(() => {})
+    return await save()
+  }
+
+  function save (): Promise<{ created: boolean } | null> {
+    // Mid-load (a strictness or NeverSink version on its way): `doc` is still
+    // the old file, and would go out under the new header. Saved once it's in.
+    if (running) return running.then(() => save())
+    if (!doc.value || saving.value) return Promise.resolve(null)
+    const run = saveNow()
+    saveRunning = run
+    return run.finally(() => { if (saveRunning === run) saveRunning = null })
+  }
+
+  async function saveNow (): Promise<{ created: boolean } | null> {
     saving.value = true
     error.value = null
     try {
@@ -249,6 +286,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const netsig = netSig.value
       const nsig = namesSig.value
       const out = doc.value
+      if (!out) throw new Error('NeverSink’s filter isn’t loaded.')
       // As PoE 1: the game refuses a whole filter over one bad line and keeps
       // the old one, so a rule of yours it can't read (a share code's map
       // icon colour, say) is named here instead of written.
@@ -608,6 +646,33 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   const undoStep = () => goToStep(history.value.at - 1)
+
+  // Alt+F's card Undo (card-undo.ts, PoE 1's): your edits as History keeps
+  // them, put back as a step of their own, and named in History's words.
+  const stepLabel = (key: string) => {
+    const [type, tier] = key.split('|')
+    const sec = sections.value.find(s => s.type === type)
+    return `${sec?.name ?? type} › ${sec?.steps.find(s => s.tier === tier)?.name ?? tier}`
+  }
+  const cardUndoHost: CardUndoHost<Snap2> = {
+    settleSteps: () => {},
+    settingsNow: () => snap2(state()),
+    timeline: editsKey,
+    settingsRev: editsKey,
+    restoreSettings: (to) => {
+      const c = snap2(to)
+      const s = state()
+      s.vis = c.vis
+      s.moves = c.moves
+      s.rules = c.rules
+      s.looks = c.looks ?? {}
+      s.look = c.look ?? defaultLook()
+      s.charms = c.charms ?? defaultCharms2()
+      s.gearRanks = c.gearRanks ?? {}
+      s.weights = c.weights ?? defaultWeights2()
+    },
+    describeChange: (a, b) => changes2(a, b, stepLabel).map(c => `${c.where}: ${c.what}`).join('; ') || 'Change'
+  }
   const redoStep = () => goToStep(history.value.at + 1)
 
   // A share code's ticked parts in place of yours: one History step for the
@@ -659,6 +724,19 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     return doc.value ? matchItem2(doc.value, facts) : null
   }
 
+  // The item at another strictness, as that level's file would be written
+  // now: your changes, build rules and league start mode's shown steps (the
+  // Alt+F card's By strictness grid). The level in use is the live match.
+  async function levelMatch (level: number, facts: ItemFacts2): Promise<MatchResult | null> {
+    if (level === state().ns.level) return match(facts)
+    const src = levelSource(level)
+    if (!src) return null
+    try {
+      const d = await src
+      return matchItem2(applyEdits2(d, { ...state(), vis: startVis(d, state().vis, leagueStart.value) }, buildBlocks.value.map(b => ({ ...b }))), facts)
+    } catch { return null }
+  }
+
   return {
     leagueStart,
     leagueStartOff: startOff,
@@ -685,6 +763,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     setStyle,
     setLevel,
     save,
+    saveAfterRunning,
     reloadInGame,
     reloadIfAllowed,
     setVis,
@@ -708,6 +787,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     withMine,
     setCharmQuality,
     match,
+    levelMatch,
     ladderPick,
     recentMaps,
     followLadder,
@@ -717,6 +797,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     history,
     goToStep,
     undoStep,
+    cardUndoHost,
     redoStep,
     flushHistory,
     importShared

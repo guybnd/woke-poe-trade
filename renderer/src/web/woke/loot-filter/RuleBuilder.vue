@@ -13,7 +13,7 @@
       <span :class="$style.condValue">
         <template v-if="kindOf(c) === 'list'">
           <span class="flex flex-wrap gap-1">
-            <WChip v-for="v in c.values" :key="v" clickable :title="`Remove ${v}`" @click="c.values = c.values.filter(x => x !== v)">{{ v }} <i class="fas fa-times w-faint" /></WChip>
+            <WChip v-for="v in c.values" :key="v" v-item-tip="c.key === 'BaseType' ? { name: v } : null" clickable :title="`Remove ${v}`" @click="c.values = c.values.filter(x => x !== v)">{{ v }} <i class="fas fa-times w-faint" /></WChip>
           </span>
           <input class="w-input" :class="$style.input" :list="`${uid}-${c.key}`" :placeholder="c.key === 'Class' ? 'Add a class…' : c.key === 'HasExplicitMod' ? 'Add a mod name…' : 'Add a base type…'" :aria-label="`Add ${kindAt(c.key)?.label}`"
             @change="addValue(c, $event)" @keydown.enter="addValue(c, $event)">
@@ -82,7 +82,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WChip, WField, WInfo, WSegmented, WToggle } from '../ui'
+import { WChip, WField, WInfo, WSegmented, WToggle, vItemTip } from '../ui'
 import StyleEditor from './StyleEditor.vue'
 import type { FilterCondition, FilterDoc } from './parse'
 import { readStyle } from './edits'
