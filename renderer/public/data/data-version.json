@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 53,
+  "version": 55,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -19,7 +19,7 @@
       "stats": "3c2a4833b0e33c2845e10a1d79d36a54577f71ccc9c166f1f5421c6c292d9dd7"
     },
     "poe2/en": {
-      "items": "835a014ba0cf855df85790d0fef6f33b193ebc091f499a49363ce82369588f63",
+      "items": "7ede63c6c7beec5fa7d74b6dfb0d5ff09f21ee9d6aabd5e48999f7e4168c7b23",
       "stats": "54b830ed56aa0f9f2c3dd3d6f83efe5a91614b8ba1ad17260373893ad03c39de"
     }
   },
@@ -43,14 +43,14 @@
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
     "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab",
     "poe2/areas.json": "4f5c82df914216e1a52ff42d4aa48b06cfa55de311c8f8c4025af9bb9f5dba37",
-    "poe2/base-drops.json": "5471dd2b32c70b2281fc4fc12dd097dc29232e186638a573be6e7d96e054707e",
+    "poe2/base-drops.json": "1996badd01d9486f9b5e8f452aabd60e9a1a03a06e6ff160a1add5f4333efb09",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
     "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
     "poe2/corruption.json": "8746916ad028c1031b940ccaa666291cee1881c09fe6634c5a70aae391c7be32",
     "poe2/expedition-mods.json": "13c3ef3d5374ebc0fc06772c08c4d700f4af501ce9a6f88d1a54f199ab587ee8",
     "poe2/filter-names.json": "65003cc38f4cee20e22c9dfbd5b021d8730db29e3d80735af91362560795a954",
-    "poe2/gem-levels.json": "faa8c9c13dcadf92978c0d8c6f90a13f30372337420a3e45bbd1b91e1295cd50",
-    "poe2/item-text.json": "18ae343a4a04456df58a8b40051ccbb194c1e09e0f0f02a13d9c9370354d185a",
+    "poe2/gem-levels.json": "04e2385f16b42a526bce6646bb39b59e6964022c86de3c750eec3e6129361b1e",
+    "poe2/item-text.json": "2442d3f2cf425ae91b7518a3b66c4b2db84e576ec8739d5b71d1d3abfea19245",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
     "poe2/mod-tiers.json": "9f21bf30ee1e6d8861604bee205bf6b551710e57e8e873f8a14c22e48abf3533",
     "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",

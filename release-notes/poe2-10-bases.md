@@ -1,0 +1,1 @@
+- Path of Exile 2 1.0: the new bases, gems and currency (Plumed Cap, Grand Targe, Blade Vortex, Crimson Iron and 430 more) have their item info, gem tooltips and gem levels from the game's files before the trade site opens. Our own filter gives 10 new top bases an estimated rank until NeverSink ranks them.
