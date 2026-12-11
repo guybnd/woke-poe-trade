@@ -1,12 +1,18 @@
 <template>
   <!-- Alt+F in PoE 2: the item's label as the filter shows it, the rule that
        takes it, and its group's ruler with that step open. -->
-  <WPanel title="Filter rule for this item" icon="wisdom" width="26rem" max-height="34rem" :resizable="false" data-loot2-card>
+  <WPanel title="Filter rule for this item" icon="wisdom" width="26rem" max-height="85vh" :resizable="false" data-loot2-card>
     <!-- The first Alt+F's cards (altf-tour.ts), as PoE 1's. -->
     <TourCard v-if="tourOn" :steps="POE2_ALTF_TOUR_STEPS" :tour="POE2_ALTF_TOUR" label="Alt+F tour" scope="[data-loot2-card] " need-first data-altf-tour @end="tourOn = false" />
     <div :class="$style.body">
       <div :class="$style.label" data-no-item-tip="the item's own label, its name is a sample">
         <LabelPreview :text="facts.name || facts.baseType || 'Item'" :actions="match?.actions ?? []" :visibility="match?.visibility ?? 'Show'" :scale="1.4" />
+      </div>
+      <!-- The item's own poe.ninja price (PoE 1's card has it in its rows). -->
+      <div v-if="chaos != null" class="flex items-center gap-2 text-sm" data-loot2-price>
+        <span class="w-dim">Worth</span>
+        <WPrice :chaos="chaos" :divine="ninja.xchgRate.value" />
+        <span class="w-faint text-xs">poe.ninja{{ stackNote }}</span>
       </div>
       <div v-if="!store.doc.value" class="text-xs w-dim">
         <WSkeleton v-if="store.loading.value" :rows="2" />
@@ -36,6 +42,40 @@
       <div v-if="match?.uncertain.length" class="text-xs w-dim" data-loot2-unsure>
         {{ match.uncertain.length }} rule{{ match.uncertain.length === 1 ? '' : 's' }} above might take it instead: the item text doesn't say {{ unsureKeys }}.
       </div>
+
+      <!-- A rare's rank on the Gear page (PoE 1's gear rank strip). -->
+      <div v-if="rank" :class="$style.strip" data-loot2-rank>
+        <div class="flex items-center gap-2">
+          <span class="w-group-label">Gear rank</span>
+          <span class="text-xs w-dim grow">{{ rank.mine ? `Yours. NeverSink's: ${rankName(rank.ns)}` : "NeverSink's" }}</span>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <button v-for="r in RANKS" :key="r" type="button" :class="[$style.lane, rank.rank === r && $style.laneOn]" :aria-pressed="rank.rank === r" :data-loot2-rank-pick="r"
+            :title="rank.rank === r ? `${base} is ${rankName(r)} now` : `Rank ${base} ${rankName(r)} on the Gear page, at every strictness${r === rank.ns ? ' (NeverSink\'s own)' : ''}`"
+            @click="setRank(r)">{{ rankName(r) }}</button>
+        </div>
+      </div>
+
+      <!-- An unidentified unique: what it can be (PoE 1's "Can be"). -->
+      <UniquesOnBase v-if="canBe.length" :rows="canBe" title="Can be" :divine="ninja.xchgRate.value ?? null" :limit="6" :reset-key="base" data-loot2-can-be />
+
+      <!-- Why: the rule's conditions, ticked and crossed (PoE 1's Rule fold). -->
+      <div v-if="match?.final" :class="$style.fold" data-loot2-conds>
+        <WFoldHead fold="alt-f2.rule" :start-open="true" :class="$style.foldHead">
+          <span class="w-trunc">Why: {{ place }}</span><span class="w-faint ml-auto">{{ match.final.block.added ? 'added' : `line ${match.final.block.line}` }}</span>
+        </WFoldHead>
+        <CondList v-if="open.rule" :conditions="match.final.conditions" :base="base" hover />
+      </div>
+
+      <!-- Where it lands at each strictness: each level's own file, with your changes. -->
+      <div v-if="match?.final && state.ns.version" :class="$style.fold" data-loot2-grid>
+        <WFoldHead fold="alt-f2.grid" :start-open="true" :class="$style.foldHead"><span>By strictness</span></WFoldHead>
+        <template v-if="open.grid">
+          <LevelGrid v-if="gridRow" :rows="[gridRow]" :level="state.ns.level" />
+          <WSkeleton v-else :rows="1" />
+          <div class="text-xs w-faint">● shows · ○ hidden{{ gridRow?.states.includes('off') ? " · – couldn't read that level" : '' }}.{{ hideAt ? ` Hidden from ${hideAt} up.` : '' }}</div>
+        </template>
+      </div>
     </div>
     <template #footer>
       <WButton size="sm" variant="ghost" @click="emit('open-editor', block?.type && block.tier ? { type: block.type, tier: block.tier } : undefined)">Open editor</WButton>
@@ -47,8 +87,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
-import { WButton, WPanel, WSkeleton, openMenu } from '../../ui'
+import { computed, defineAsyncComponent, reactive, ref, shallowRef, watch } from 'vue'
+import { WButton, WPanel, WPrice, WSkeleton, openMenu } from '../../ui'
+import WFoldHead from '../../ui/WFoldHead.vue'
+import { useFold } from '../../ui/fold'
+import { ITEM_BY_REF } from '@/assets/data'
+import type { ParsedItem } from '@/parser'
+import { usePoeninja } from '@/web/background/Prices'
+import { exactDetailsId } from '@/web/price-check/trends/getDetailsId'
+import UniquesOnBase from '../../shared/UniquesOnBase.vue'
+import type { UniqueOnBaseRow } from '../../shared/UniquesOnBase.vue'
+import { uniquesOnBase } from '../../shared/uniques-on-base'
+import CondList from '../CondList.vue'
+import LevelGrid from '../LevelGrid.vue'
+import type { MatchResult } from '../match'
+import { matchItem2 } from './match'
+import { LEVEL_NAMES } from './levels'
+import { RANKS, nsRanks, rankName } from './gear2'
+import { poe2Lists } from './data2'
+import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2 } from './card2'
 import { hintsOff, isHintDone } from '../../shared/hints'
 import { POE2_ALTF_TOUR, POE2_ALTF_TOUR_STEPS } from './altf-tour'
 import LabelPreview from '../LabelPreview.vue'
@@ -64,6 +121,8 @@ const props = defineProps<{
   store: Loot2Store
   state: Poe2LootState
   facts: ItemFacts2
+  // The copied item, for its poe.ninja price.
+  item?: ParsedItem | null
 }>()
 const emit = defineEmits<{ 'close': [], 'open-editor': [at?: { type: string, tier: string }] }>()
 
@@ -79,6 +138,78 @@ const ownRule = computed(() => block.value?.type === RULE_TYPE ? ruleFor(props.s
 const base = computed(() => props.facts.filterBase ?? props.facts.baseType ?? '')
 // Movable when its group lists it by name (currency, runes, uniques...).
 const canMove = computed(() => !!section.value && !!base.value && !!homeStepIn(section.value, base.value))
+// ---- the price ----
+const ninja = usePoeninja()
+ninja.queuePricesFetch()
+const chaos = computed(() => {
+  ninja.updatedAt.value?.toString()
+  const it = props.item
+  if (!it) return null
+  try {
+    const id = exactDetailsId(it)
+    const p = id ? ninja.findPriceByQuery(id)?.chaos ?? null : null
+    return p != null && p > 0 ? p : null
+  } catch { return null }
+})
+const stackNote = computed(() => (props.facts.stackSize ?? 1) > 1 ? ', each' : '')
+
+// ---- why, and by strictness ----
+// Open the first time (the card is thin without them); then as you left them.
+const open = reactive({ rule: useFold('alt-f2.rule', true), grid: useFold('alt-f2.grid', true) })
+const place = computed(() => placeOf2(match.value, props.store.sections.value, props.state.rules))
+
+const levelMatches = shallowRef<Array<MatchResult | null | undefined>>([])
+let gridRun = 0
+watch(() => [open.grid, props.facts, props.store.doc.value, props.store.editsKey.value, props.state.ns.version, props.state.ns.style, props.state.ns.level], async () => {
+  if (!open.grid || !props.store.doc.value || !props.state.ns.version) return
+  const run = ++gridRun
+  levelMatches.value = []
+  const facts = props.facts
+  const got = await Promise.all(LEVEL_NAMES.map(async (_, l): Promise<MatchResult | null> => {
+    // The level in use: the live match, with league start and all.
+    if (l === props.state.ns.level) return match.value
+    const src = props.store.levelSource(l)
+    if (!src) return null
+    try { return matchItem2(props.store.withMine(await src), facts) } catch { return null }
+  }))
+  if (run === gridRun) levelMatches.value = got
+}, { immediate: true })
+const gridRow = computed(() => itemLevelRow(levelMatches.value, props.store.sections.value, props.state.rules))
+const hideAt = computed(() => hiddenFrom(gridRow.value, props.state.ns.level))
+
+// ---- a rare's gear rank ----
+const NOT_GEAR = new Set(['Charms', 'Life Flasks', 'Mana Flasks'])
+const rank = computed(() => {
+  const b = base.value
+  const src = props.store.source.value
+  if (props.facts.rarity !== 'Rare' || !b || !src) return null
+  const lists = poe2Lists()
+  const isGear = lists != null && [...lists.gear.entries()].some(([cls, bases]) => !NOT_GEAR.has(cls) && bases.includes(b))
+  return isGear ? gearRank2(b, nsRanks(src), props.state.gearRanks) : null
+})
+function setRank (r: number) {
+  const now = rank.value
+  if (!now || now.rank === r) return
+  // NeverSink's own rank: no change of yours to keep.
+  props.store.setGearRank(base.value, r === now.ns ? null : r)
+}
+
+// ---- an unidentified unique: what it can be ----
+const canBe = computed<UniqueOnBaseRow[]>(() => {
+  ninja.updatedAt.value?.toString()
+  const b = props.facts.baseType
+  if (props.facts.rarity !== 'Unique' || props.facts.identified || !b) return []
+  return canBe2(uniquesOnBase(b), name => ninja.findPriceByName('UNIQUE', name)?.chaos ?? null).map(u => ({
+    key: u.name,
+    name: u.name,
+    refName: u.name,
+    price: u.chaos == null ? null : { low: u.chaos, high: u.chaos },
+    // A click price checks it, on this base.
+    check: true,
+    info: ITEM_BY_REF('UNIQUE', u.name)?.find(i => i.unique?.base === b)
+  }))
+})
+
 const unsureKeys = computed(() => [...new Set(match.value?.uncertain.flatMap(u => u.conditions.filter(c => c.result === null).map(c => c.condition.key)) ?? [])].join(', '))
 
 function moveMenu (e: MouseEvent) {
@@ -98,5 +229,12 @@ async function saveAndReload () {
 
 <style module>
 .body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.fold { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--w-line-soft); padding-top: 6px; }
+.foldHead { color: var(--w-dim); font-size: var(--w-fs-sm); }
+.foldHead:hover { color: var(--w-fg); }
+.strip { display: flex; flex-direction: column; gap: 5px; }
+.lane { padding: 2px 10px; font-size: var(--w-fs-xs); color: var(--w-dim); background: var(--w-panel-2); border: 1px solid var(--w-line-soft); border-radius: var(--w-r-sm); cursor: pointer; }
+.lane:hover { color: var(--w-fg); border-color: var(--w-line-strong); }
+.laneOn { background: var(--w-accent-soft); border-color: var(--w-accent); color: var(--w-fg); }
 .label { display: flex; justify-content: center; padding: 6px; border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 </style>

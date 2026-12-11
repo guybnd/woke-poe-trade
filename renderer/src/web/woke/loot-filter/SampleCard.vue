@@ -95,22 +95,7 @@
         <div v-if="ladderRows.length" :class="$style.fold">
           <WFoldHead fold="alt-f.grid" :class="$style.foldHead"><span>By strictness</span></WFoldHead>
           <template v-if="open.grid">
-            <table :class="$style.grid">
-              <thead>
-                <tr>
-                  <th />
-                  <th v-for="(s, l) in LEVEL_SHORT" :key="s" :class="{ [$style.now]: l === level }" :title="LEVEL_NAMES[l]">{{ s }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in gridRows" :key="r.tier" :class="{ [$style.gridCur]: r.current }">
-                  <td>{{ r.label }}<span v-if="r.current" class="w-accent"> ◂</span></td>
-                  <td v-for="(st, l) in r.states" :key="l" :class="{ [$style.now]: l === level }" :title="`${LEVEL_NAMES[l]}: ${st === 'shows' ? 'shows' : st === 'hidden' ? 'hidden' : 'rule off'}`">
-                    <span :class="[$style.dot, st === 'hidden' && $style.dotHidden, st === 'off' && $style.dotOff]" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <LevelGrid :rows="gridRows" :level="level" />
             <div class="text-xs w-faint">● shows · ○ hidden · – rule off at that level.{{ verdict.source === 'safety' ? ' Your safety net shows it at every level.' : '' }}</div>
           </template>
         </div>
@@ -137,12 +122,7 @@
             <span>Rule: {{ final.type?.startsWith('woke->') || isOwn ? placeOf(final) : `${groupName(final.type)} › ${currentLabel}` }}</span><span class="w-faint ml-auto">{{ final.added ? 'added' : `line ${final.line}` }}</span>
           </WFoldHead>
           <template v-if="open.rule">
-            <div :class="$style.conds">
-              <div v-for="(c, i) in ruleMatch.final!.conditions" :key="i" class="w-trunc">
-                <span :class="tri(c.result).cls">{{ tri(c.result).icon }}</span>
-                {{ conditionText(c.condition) }}
-              </div>
-            </div>
+            <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
             <div v-if="match.layers.length" class="text-xs w-dim">
               Also styled by: {{ match.layers.map(l => placeOf(l.block)).join(', ') }}
             </div>
@@ -201,7 +181,6 @@
 </template>
 
 <script setup lang="ts">
-import { conditionWords } from './ladder'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { CSTEP_NAMES, CURRENCY_TYPE } from './currency-settings'
 import { OWN_REST_TYPE } from './own-base'
@@ -219,18 +198,20 @@ import { labelCss } from './label-style'
 import { SAFETY_LOOK, SAFETY_RULE_TYPE } from './safety'
 import { hasSpecialLabel, hideFromLabel, isPlainTier, levelStates, ladderLabel, levelOf, priceLadder, specialLabel, tierNeeds, verdictOf } from './item-panel'
 import LabelPreview from './LabelPreview.vue'
+import CondList from './CondList.vue'
+import LevelGrid from './LevelGrid.vue'
+import { unknownKeys } from './rule-conds'
 import DropUniques from './DropUniques.vue'
 import StyleEditor from './StyleEditor.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import { matchItem, sameRule } from './match'
-import type { BlockMatch, MatchResult, Tri } from './match'
-import { formatCondition, ruleLabel, tierName } from './parse'
+import type { MatchResult } from './match'
+import { ruleLabel, tierName } from './parse'
 import { tierLabel } from './names'
 import { useTierMove } from './tier-move'
-import type { FilterCondition, Visibility } from './parse'
-import { LEVEL_NAMES, LEVEL_SHORT } from './strictness'
+import type { Visibility } from './parse'
 import { OWN_RULE_TYPE, blocksOf, conditionSignature, moveTargets, readStyle } from './edits'
 import type { StylePatch } from './edits'
 import { ownActions } from './look'
@@ -421,7 +402,7 @@ const gridRows = computed(() => {
   return rows.map(r => {
     const all = blocksOf(doc, origin.value.type, r.tier)
     const first = all.find(b => !b.disabled) ?? all[0]
-    return { ...r, states: first ? levelStates(first, level.value) : [] }
+    return { ...r, key: r.tier, states: first ? levelStates(first, level.value) : [] }
   })
 })
 
@@ -708,25 +689,6 @@ onUnmounted(() => {
   window.removeEventListener('pointerdown', onPointer, true)
 })
 
-function tri (r: Tri) {
-  if (r === true) return { icon: '✓', cls: 'w-up' }
-  if (r === false) return { icon: '✗', cls: 'w-down' }
-  return { icon: '?', cls: 'w-faint' }
-}
-
-function conditionText (c: FilterCondition): string {
-  if (c.key === 'BaseType' && c.values.length > 3) {
-    const hit = c.values.find(v => v === base.value || base.value.includes(v))
-    return `Item: ${hit ? `${hit} and ` : ''}${hit ? c.values.length - 1 : c.values.length} more`
-  }
-  // Every mod name, so the card shows which of the item's mods hit.
-  return c.key === 'HasExplicitMod' ? formatCondition(c) : conditionWords(c)
-}
-
-function unknownKeys (m: BlockMatch): string[] {
-  return [...new Set(m.conditions.filter(c => c.result === null).map(c => c.condition.key))]
-}
-
 </script>
 
 <style module>
@@ -748,12 +710,6 @@ function unknownKeys (m: BlockMatch): string[] {
 }
 .label {
   padding: 0;
-}
-.conds {
-  font-family: var(--w-mono);
-  font-size: var(--w-fs-xs);
-  color: var(--w-dim);
-  line-height: 1.6;
 }
 .tierRow {
   display: flex;
@@ -817,51 +773,6 @@ function unknownKeys (m: BlockMatch): string[] {
   color: var(--w-faint);
   font-size: var(--w-fs-xs);
   line-height: 1.15;
-}
-.grid {
-  border-collapse: collapse;
-  font-size: var(--w-fs-xs);
-}
-.grid th {
-  font-weight: normal;
-  font-family: var(--w-mono);
-  color: var(--w-faint);
-  padding: 1px 0;
-}
-.grid td {
-  text-align: center;
-  padding: 3px 0;
-  border-top: 1px solid var(--w-line-soft);
-}
-.grid td:first-child {
-  text-align: left;
-  padding-right: 6px;
-  white-space: nowrap;
-  color: var(--w-fg);
-}
-.grid .now {
-  background: var(--w-accent-soft);
-  color: var(--w-accent);
-}
-.gridCur td {
-  background: var(--w-panel-2);
-}
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--w-up);
-}
-.dotHidden {
-  background: transparent;
-  border: 1px solid var(--w-faint);
-}
-.dotOff {
-  width: 8px;
-  height: 1px;
-  border-radius: 0;
-  background: var(--w-faint);
 }
 .keys {
   display: grid;

@@ -4,7 +4,7 @@
   <Widget :config="mode === 'card' ? { ...config, anchor: cardAnchor } : config"
     :move-handles="mode === 'card' ? 'none' : 'corners'" :inline-edit="false" :readonly="true">
     <DockItem ref="dockRef" id="loot-filter" :art="dockArt" title="Loot filter" :show="dockShow" :menu="dockMenu"
-      :readouts="dockReadouts" :wm-id="config.wmId" card-width="24rem" @activate="openEditor">
+      :badge="nsNotice || nsDone ? 1 : null" :tone="nsNotice || nsDone ? 'accent' : undefined" :readouts="dockReadouts" :wm-id="config.wmId" card-width="24rem" @activate="openEditor">
       <template #card>
         <div :class="$style.dock">
           <div :class="$style.status">
@@ -30,11 +30,26 @@
               <span v-if="config.reloadHotkey" class="flex items-center gap-1 text-xs w-dim">or press <WKbd :keys="config.reloadHotkey" /></span>
             </div>
           </div>
+          <!-- NeverSink's PoE 2 filter updated on its own (nsupdate pick B). -->
+          <div v-if="nsDone" :class="$style.reload" data-loot2-dock-updated>
+            <div class="text-xs">Updated NeverSink's filter: {{ nsDone.from }} → {{ nsDone.to }}. Your own changes came along.</div>
+            <div class="flex items-center gap-2">
+              <WButton size="sm" variant="ghost" @click="nsDone = null">Got it</WButton>
+            </div>
+          </div>
+          <!-- A newer one it couldn't take on its own (something of yours unsaved): the editor's Update, from the dock. -->
+          <div v-if="nsNotice" :class="$style.reload" data-loot2-dock-update>
+            <div class="text-xs">NeverSink {{ nsNotice }} is out (you have {{ state.ns.version }}). {{ store.error.value && !store.dirty.value ? store.error.value : 'You have unsaved changes, so it waits for you. Your own changes carry over.' }}</div>
+            <div class="flex items-center gap-2">
+              <WButton size="sm" variant="primary" icon="fas fa-download" :disabled="nsUpdating" :title="`Download NeverSink ${nsNotice}, keep your changes, save and reload`" data-loot2-dock-update-go @click="updateFromDock">Update</WButton>
+              <WButton size="sm" variant="ghost" title="Hide this until the next NeverSink version. The editor keeps its Update button." @click="nsNotNow">Not now</WButton>
+            </div>
+          </div>
           <div v-if="config.sampleHotkey" class="w-faint text-xs" data-filter-sample-key><WKbd :keys="config.sampleHotkey" /> on an item: the rule that shows or hides it</div>
         </div>
       </template>
     </DockItem>
-    <Loot2Card v-if="mode === 'card' && sample" :store="store" :state="state" :facts="sampleWithArea" @close="close" @open-editor="openEditorAt" />
+    <Loot2Card v-if="mode === 'card' && sample" :store="store" :state="state" :facts="sampleWithArea" :item="sampleItem" @close="close" @open-editor="openEditorAt" />
     <Loot2Editor v-else :store="store" :state="state" :focus="focus" :page="page" />
   </Widget>
 </template>
@@ -49,6 +64,7 @@ export default { widget: widgetLootFilterSpec }
 import { computed, inject, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { parseClipboard } from '@/parser'
+import type { ParsedItem } from '@/parser'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WButton, WKbd, gameIcon, toast } from '../../ui'
@@ -149,6 +165,8 @@ watch(() => props.config.fallbackAreaLevel, (l) => { loot2FallbackArea.value = l
 const mode = ref<'card' | 'editor'>('editor')
 const focus = shallowRef<{ type: string, tier: string } | null>(null)
 const sample = shallowRef<ItemFacts2 | null>(null)
+// The copied item itself, for the card's poe.ninja price.
+const sampleItem = shallowRef<ParsedItem | null>(null)
 const samplePosition = ref({ x: 0, y: 0 })
 const sampleWithArea = computed(() => sample.value ? { ...sample.value, areaLevel: store.areaLevel.value ?? props.config.fallbackAreaLevel } : null!)
 
@@ -159,7 +177,9 @@ function ensureLoaded () {
 const itemEvents = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target !== LOOT_FILTER_SAMPLE_TARGET) return
   samplePosition.value = e.position
-  sample.value = itemFacts2(e.clipboard, parseClipboard(e.clipboard).unwrapOr(null))
+  const parsed = parseClipboard(e.clipboard).unwrapOr(null)
+  sampleItem.value = parsed
+  sample.value = itemFacts2(e.clipboard, parsed)
   mode.value = 'card'
   wm.show(props.config.wmId)
   ensureLoaded()
@@ -263,7 +283,7 @@ const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
 const dockArt = computed(() => gameIcon('Orb of Chance', 'ITEM'))
 const reloadWaiting = computed(() => store.pendingReload.value && !store.newFile.value)
 const dockReadouts = computed(() => reloadWaiting.value ? [{ id: 'reload', text: 'Reload', tone: 'up' as const }] : undefined)
-const dockShow = computed(() => reloadWaiting.value || (Boolean(store.doc.value) &&
+const dockShow = computed(() => reloadWaiting.value || nsNotice.value != null || nsDone.value != null || (Boolean(store.doc.value) &&
   (wm.active.value || isPinned(dockPinId('loot-filter')) || Boolean(dockRef.value?.pinned))))
 const dockMenu = computed<DockMenuAction[]>(() => [
   { label: 'Stricter', icon: 'fas fa-filter', action: () => { pickLevel(state.value.ns.level + 1) } },
@@ -284,6 +304,71 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 watch(() => state.value.ns.level, (l, old) => {
   if (old != null && l !== old) dockRef.value?.peek(LEVEL_NAMES[l])
 })
+
+// ---- a newer NeverSink (nsupdate pick B, "Update by itself") ----
+// When a newer NeverSink PoE 2 filter is out and nothing of yours is unsaved,
+// it updates on its own (the editor's Update: your changes ride on top),
+// saves, reloads as a strictness press does, and says so on the dock. With
+// something unsaved, the dock asks instead, with an Update button. Only for a
+// filter you use (saved once).
+const NS_NOTICE = 'ns2-update'
+const unsavedNow = () => store.dirty.value || store.nsUnsaved.value
+const nsNotice = computed(() => {
+  const ns = state.value.ns
+  if (!store.updateWaiting.value || state.value.savedSig == null || !ns.latest) return null
+  // Waiting on its own update, or a failed one (the error is on the editor).
+  if (!unsavedNow() && nsAutoTried.value !== ns.latest) return null
+  return props.config.noticesSeen[NS_NOTICE] === ns.latest ? null : ns.latest
+})
+// What updated on its own this session, until Got it.
+const nsDone = ref<{ from: string, to: string } | null>(null)
+// Asked once a day (checkLatest's own limit), loaded or not: someone who
+// never opens the editor still gets it.
+function checkNeverSink () {
+  if (state.value.ns.version) store.checkLatest().catch(() => {})
+}
+checkNeverSink()
+const nsTimer = setInterval(checkNeverSink, 3 * 60 * 60 * 1000)
+onUnmounted(() => { clearInterval(nsTimer) })
+function nsNotNow () {
+  const v = state.value.ns.latest
+  if (v) props.config.noticesSeen = { ...props.config.noticesSeen, [NS_NOTICE]: v }
+}
+const nsUpdating = ref(false)
+// One try per version on its own: a failed download doesn't loop.
+const nsAutoTried = ref<string | null>(null)
+watch(() => [store.updateWaiting.value, state.value.ns.latest, state.value.savedSig, store.dirty.value, store.nsUnsaved.value] as const, () => {
+  const latest = state.value.ns.latest
+  if (!store.updateWaiting.value || !latest || state.value.savedSig == null || unsavedNow() || nsUpdating.value || nsAutoTried.value === latest) return
+  nsAutoTried.value = latest
+  updateNeverSinkNow(true).catch(() => {})
+}, { immediate: true })
+
+// The editor's Update (store.updateNeverSink), then a save and reload. From
+// the dock's button with unsaved changes, those stay for the editor's Save.
+async function updateNeverSinkNow (auto = false) {
+  if (nsUpdating.value) return
+  nsUpdating.value = true
+  const unsaved = unsavedNow()
+  const from = state.value.ns.version ?? ''
+  try {
+    await store.updateNeverSink()
+    if (store.error.value) { if (!auto) toast(store.error.value); return }
+    const to = state.value.ns.version ?? ''
+    if (unsaved) {
+      toast(`NeverSink ${to} is in. You have unsaved changes: save them in the editor and the update goes with them.`, { ms: 8000 })
+      return
+    }
+    const res = await store.save()
+    if (!res) { if (!auto) toast(store.error.value ?? `NeverSink ${to} is in: save it in the editor.`); return }
+    if (!res.created) store.reloadIfAllowed()
+    if (auto) nsDone.value = { from, to }
+    toast(`Loot filter updated: NeverSink ${from} → ${to}. Your changes came along.`, { ms: 8000 })
+  } finally {
+    nsUpdating.value = false
+  }
+}
+const updateFromDock = () => { updateNeverSinkNow().catch(() => {}) }
 
 // Same placement as PoE 1's card: beside the stash or inventory panel.
 const cardAnchor = computed(() => {

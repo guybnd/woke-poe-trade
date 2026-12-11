@@ -302,6 +302,13 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "poe2-loot-filter-altf.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "poe2-loot-filter-pages.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "renderer/src/parser/",
