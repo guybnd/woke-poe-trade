@@ -22,8 +22,11 @@ import type { Look } from '../look'
 import type { StrictnessAuto } from '../strictness'
 import { defaultLadder2, normalizeAuto2 } from './ladder2'
 import { poe2NameCheck } from './names2'
-import { baseNow, keepGameNames } from './filter-names'
+import { baseNow, gameHasName, keepGameNames } from './filter-names'
 import { normalizeBuild2 } from './build-rules2'
+import { addNewWeaponClasses, knows1_0, launchRanks2 } from './launch-ranks2'
+import { DEFAULT_SAFETY2, normalizeSafety2, safetyBlocks2 } from './safety2'
+import type { Safety2, Safety2Input } from './safety2'
 import type { Build2Switches } from './build-rules2'
 
 export type Vis2 = 'Show' | 'Hide'
@@ -72,12 +75,14 @@ export interface Poe2LootState {
   savedNames?: string
   // The last no-app copy written (../noapp.ts), to know it when the game uses it.
   noApp?: { name: string, at: number, level: number }
+  // Never hide value (safety2.ts): on, and the line in divines.
+  safety: Safety2
 }
 
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
 
 export function defaultPoe2Loot (): Poe2LootState {
-  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), charms: defaultCharms2(), gearRanks: {}, weights: defaultWeights2(), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '' }
+  return { ns: { version: null, style: '', level: 1, latest: null, checkedAt: null }, vis: {}, moves: [], rules: [], looks: {}, look: normalizeLook(undefined), charms: defaultCharms2(), gearRanks: {}, weights: defaultWeights2(), auto: { on: true, paused: false, ladder: defaultLadder2() }, output: OUTPUT2, savedSig: null, buildRules: normalizeBuild2(null), savedBuildSig: '', safety: { ...DEFAULT_SAFETY2 } }
 }
 
 // Fills in anything missing or broken (an old or hand-edited config).
@@ -112,6 +117,7 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     savedSig: typeof r.savedSig === 'string' ? r.savedSig : null,
     buildRules: normalizeBuild2(r.buildRules),
     savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : '',
+    safety: normalizeSafety2(r.safety),
     ...(typeof r.savedNames === 'string' ? { savedNames: r.savedNames } : {}),
     ...(r.noApp && typeof r.noApp.name === 'string' && typeof r.noApp.at === 'number' && typeof r.noApp.level === 'number'
       ? { noApp: { name: r.noApp.name, at: r.noApp.at, level: r.noApp.level } }
@@ -209,13 +215,21 @@ export function knownBasesOnly (blocks: FilterBlock[], known: NameCheck): Filter
 // NeverSink's file with your changes on top. The source doc isn't touched.
 // `under`: blocks that go on top of NeverSink's but under your own rules
 // (the PoB build's rules), as in PoE 1, where your rules win over everything.
-export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = []): FilterDoc {
+// `net`: the safety net's prices (safety2.ts), on top of everything.
+export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = [], net: Safety2Input | null = null): FilterDoc {
   const doc = cloneDoc(source)
+  // Before 0.5's Shields become 1.0's three classes below.
+  const nsKnows1_0 = knows1_0(doc)
   // First, so nothing below counts on a name the game has dropped.
   keepGameNames(doc)
   const known = poe2NameCheck(doc)
-  // The Gear page's ranks, before the moves and looks that act on steps.
-  applyGearRanks(doc, s.gearRanks && Object.fromEntries(Object.entries(s.gearRanks).map(([b, r]) => [baseNow(b), r])), isJewellery)
+  // 1.0's weapon classes NeverSink doesn't name yet go beside maces.
+  addNewWeaponClasses(doc, c => gameHasName('Class', c) === true, nsKnows1_0)
+  // The Gear page's ranks, before the moves and looks that act on steps:
+  // 1.0's new bases at their estimated ranks, yours over them.
+  const estimates = Object.fromEntries([...launchRanks2(doc, nsKnows1_0)].map(([b, e]) => [b, e.rank]))
+  const mine = s.gearRanks ? Object.fromEntries(Object.entries(s.gearRanks).map(([b, r]) => [baseNow(b), r])) : {}
+  applyGearRanks(doc, { ...estimates, ...mine }, isJewellery)
   for (const move of s.moves) {
     const m = { ...move, base: baseNow(move.base) }
     // A base the game doesn't know (from a share code, or renamed in a
@@ -275,6 +289,8 @@ export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] =
   if (s.rules?.length) insertBuildBlocks(doc, ruleBlocks(s.rules, poe2NameCheck(doc), POE2_CONDITION_KINDS))
   // Again, for what your changes added.
   keepGameNames(doc)
+  // Never hide value: on top, listing only what the rest still hides.
+  if (net) insertBuildBlocks(doc, knownBasesOnly(safetyBlocks2(doc, net), poe2NameCheck(doc)))
   // The whole filter's look last, so your rules follow it too (as in PoE 1).
   if (s.look) applyLook(doc, s.look)
   return doc

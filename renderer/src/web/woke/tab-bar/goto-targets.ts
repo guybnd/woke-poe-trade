@@ -52,6 +52,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-filter-poe2-charms-always': 'poe2-charms',
   'loot-filter-poe2-league-start': 'poe2-tiers',
   'loot-filter-poe2-gear-weights': 'poe2-gear',
+  'loot-filter-poe2-new-bases': 'poe2-gear',
   'loot-filter-one-card': 'loot-kit',
   'loot-filter-normal-maps': 'map-normal-mode',
   'loot-filter-boss-tick-in': 'boss-world',

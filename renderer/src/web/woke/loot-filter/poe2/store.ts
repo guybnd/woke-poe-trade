@@ -39,6 +39,8 @@ import { TIER_1_LEVEL, tierOfLevel } from './ladder2'
 import { customSoundsIn, installPackSounds } from '../sounds'
 import { startVis } from './league-start2'
 import type { LeagueStart } from './league-start2'
+import type { Prices2, Safety2Input } from './safety2'
+import type { Lists2 } from './shadow/lists2'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -53,7 +55,7 @@ const stem = (name: string) => name.replace(/\.filter$/i, '')
 // held outside town and hideout.
 export interface ReloadPrefs { viaChat: boolean, whenSafe: boolean }
 
-export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false, start: () => LeagueStart | null = () => null, startOff: () => void = () => {}) {
+export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs = () => ({ viaChat: true, whenSafe: false }), build: () => BuildRuleInput | null = () => null, buildPending: () => boolean = () => false, start: () => LeagueStart | null = () => null, startOff: () => void = () => {}, prices: () => { lists: Lists2, prices: Prices2 } | null = () => null) {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -68,9 +70,15 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   const leagueStart = computed(() => start())
   const fileLevel = () => state().ns.level
   const withStart = (vis: Poe2LootState['vis']) => source.value ? startVis(source.value, vis, leagueStart.value) : vis
+  // Never hide value (safety2.ts): poe.ninja's prices and your line, when on.
+  const net = computed<Safety2Input | null>(() => {
+    const line = state().safety
+    const p = line?.on ? prices() : null
+    return p ? { ...p, line } : null
+  })
   const doc = computed<FilterDoc | null>(() => {
     if (!source.value) return null
-    return applyEdits2(source.value, { ...state(), vis: withStart(state().vis) }, buildBlocks.value.map(b => ({ ...b })))
+    return applyEdits2(source.value, { ...state(), vis: withStart(state().vis) }, buildBlocks.value.map(b => ({ ...b })), net.value)
   })
   const namesSig = computed(() => source.value ? droppedNames(source.value) : '')
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
@@ -350,7 +358,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       ? { vis: s.vis, moves: movesWith(edit.type, edit.base, edit.to), rules: s.rules, looks: s.looks, look: s.look, charms: s.charms, gearRanks: s.gearRanks, weights: s.weights }
       : { vis: visWith(edit.step, edit.vis), moves: s.moves, rules: s.rules, looks: s.looks, look: s.look, charms: s.charms, gearRanks: s.gearRanks, weights: s.weights }
     // Your rules and your build's go first here too: one of them may decide the item.
-    const d = applyEdits2(source.value, { ...next, vis: withStart(next.vis) }, buildBlocks.value.map(b => ({ ...b })))
+    const d = applyEdits2(source.value, { ...next, vis: withStart(next.vis) }, buildBlocks.value.map(b => ({ ...b })), net.value)
     return matchItem2(d, facts).visibility
   }
 
