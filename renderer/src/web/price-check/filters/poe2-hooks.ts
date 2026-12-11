@@ -18,3 +18,12 @@ export interface Poe2PriceRows {
 let rows: Poe2PriceRows | null = null
 export function usePoe2PriceRows (r: Poe2PriceRows | null) { rows = r }
 export const poe2PriceRows = (): Poe2PriceRows | null => isPoe2Data() ? rows : null
+
+/** A trade listing's item as the fetch reply has it: what PoE 2's listed art reads. */
+export interface SeenListing { name?: string, baseType?: string, typeLine?: string, icon?: string, frameType?: number, identified?: boolean }
+
+// PoE 2's listed art (web/woke/ui/poe2/listed-art.ts) learns pictures from
+// the listings a price check loads.
+let listingSeen: ((item: SeenListing) => void) | null = null
+export function usePoe2ListingSeen (fn: ((item: SeenListing) => void) | null) { listingSeen = fn }
+export const poe2ListingSeen = (): ((item: SeenListing) => void) | null => isPoe2Data() ? listingSeen : null

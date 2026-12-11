@@ -210,6 +210,83 @@ export function finishItems (items, { renamed = {}, wikiUniques = {} } = {}) {
   return added.length ? [...filled, ...added].sort(byNamespaceName) : filled
 }
 
+const CDN = 'https://web.poecdn.com'
+
+/**
+ * A PoE 2 picture's url on GGG's CDN, or null: the CDN's gen/image urls carry
+ * a base64 JSON part naming the game ("realm":"poe2") and a hash we can't
+ * work out, so only urls someone lists are usable. A path ("/gen/image/...",
+ * as the exchange lists give it) gets the host.
+ */
+export function poe2IconUrl (src) {
+  if (typeof src !== 'string') return null
+  const url = src.startsWith('/gen/image/') ? CDN + src : src
+  const m = /^https:\/\/web\.poecdn\.com\/gen\/image\/([\w-]+)\/[0-9a-f]+\/[\w.%-]+\.png$/.exec(url)
+  if (!m) return null
+  try {
+    const o = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'))?.[2]
+    return o?.realm === 'poe2' && typeof o.f === 'string' ? url : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Pictures from where PoE 2 items get listed: poe.ninja's exchange replies
+ * (each item's image), its unique replies (each row's icon, by name and base)
+ * and the trade site's bulk exchange list (data/static).
+ * @param src { exchange: poe.ninja exchange replies, items: its unique replies, tradeStatic: [[group, id, text, image?]] }
+ * @returns [{ name, base?, unique, url }]
+ */
+export function listedArt ({ exchange = [], items = [], tradeStatic = [] } = {}) {
+  const out = []
+  for (const reply of exchange) {
+    for (const i of [...reply?.core?.items ?? [], ...reply?.items ?? []]) {
+      const url = poe2IconUrl(i?.image)
+      if (i?.name && url) out.push({ name: i.name, unique: false, url })
+    }
+  }
+  for (const reply of items) {
+    for (const l of reply?.lines ?? []) {
+      const url = poe2IconUrl(l?.icon)
+      if (l?.name && url) out.push({ name: l.name, ...(l.baseType ? { base: l.baseType } : {}), unique: true, url })
+    }
+  }
+  for (const [, , text, image] of tradeStatic) {
+    const url = poe2IconUrl(image)
+    if (text && url) out.push({ name: text, unique: false, url })
+  }
+  return out
+}
+
+/**
+ * Lines with no art take a listed picture: a unique by its name (and base,
+ * when the row names one), a base, gem or currency by its name. Art a line
+ * has is never replaced. A name listed with two different pictures gets none.
+ * @returns { lines, filled: ["GEM|Name", ...] }
+ */
+export function fillListedArt (lines, art) {
+  const pick = new Map()
+  const add = (key, url) => pick.set(key, pick.has(key) && pick.get(key) !== url ? null : url)
+  for (const a of art) {
+    if (a.unique) {
+      add(`UNIQUE|${a.name}|${a.base ?? ''}`, a.url)
+      add(`UNIQUE|${a.name}|`, a.url)
+    } else add(`ITEM|${a.name}`, a.url)
+  }
+  const filled = []
+  const out = lines.map(i => {
+    if (i.icon && i.icon !== '%NOT_FOUND%') return i
+    const url = i.namespace === 'UNIQUE'
+      ? pick.get(`UNIQUE|${i.refName}|${i.unique?.base ?? ''}`) ?? pick.get(`UNIQUE|${i.name}|${i.unique?.base ?? ''}`) ?? pick.get(`UNIQUE|${i.refName}|`)
+      : pick.get(`ITEM|${i.refName}`)
+    if (!url) return i
+    filled.push(`${i.namespace}|${i.name}`)
+    return { ...i, icon: url }
+  })
+  return { lines: out, filled }
+}
+
 /** A rune, soul core or talisman's lines, by the item classes they apply to. */
 export function augmentOf (aug, stats, statHashes) {
   if (!aug) return []

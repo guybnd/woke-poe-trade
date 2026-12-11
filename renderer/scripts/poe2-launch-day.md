@@ -38,7 +38,7 @@ The report prints at the end and is saved to `renderer/.poe2-refresh-report.md`
   Usually `--report-only --accept-shapes` once the data is in place.
 - Options are exact: `--only=areas` or a misspelt option stops before anything runs.
 
-Steps (ids for `--only`): `data`, `trade`, `areas`, `route`, `tree`, `wiki`,
+Steps (ids for `--only`): `data`, `trade`, `art`, `areas`, `route`, `tree`, `wiki`,
 `item-text`, `modtiers`, `waystone`, `trials`, `expedition`, `ninja`, `tests`.
 
 ## 2. When each source is ready
@@ -50,6 +50,7 @@ the report's Sources part shows each one's version.
 |---|---|---|---|
 | `data` | the game's own files (base items, stat descriptions, runes, mods; `scripts/game-data`) and the trade2 lists | at launch: the patch is live, or the Steam install has updated (`GAME_DATA_SOURCE=steam`), and the dat-schema reads its tables; trade2 at launch. If a table won't read yet, `--repoe download` builds from RePoE once its index page shows 1.0 | the game version and the date |
 | `trade` | pathofexile.com trade2 lists | at launch | ids, stats and items new since the last snapshot |
+| `art` | poe.ninja's PoE 2 replies for the league and the trade2 exchange list | whenever: an item gets its picture once it's listed, so rerun it (`--only art`) as the league fills | items given art, and how many still have none |
 | `areas` | the game's `WorldAreas` table (`scripts/game-data`); RePoE's `poe2/world_areas.json` with `--repoe` | at launch, as `data` | the game version |
 | `gem-levels` | the game's skill gem tables and skill stat description files (`scripts/game-data/poe2-gems.mjs`); RePoE's `poe2/skill_gems` + `skills` with `--repoe` | at launch, as `data` | the game version |
 | `filter-names` | the game's `BaseItemTypes` and `ItemClasses` tables. The loot filter drops or swaps names that aren't in this list when it saves, so read what it prints: each name under "in NeverSink's filter but not the game's tables" must be one the patch dropped or renamed. The file ships empty, so its first run changes its shape: take it with `--accept-shapes` (and again on the first run that finds a rename). Undo it only together with `scripts/poe2-base-ids.json`. Renames are found against `scripts/poe2-base-ids.json`, saved from 0.5.5.10. GGG's own 1.0 list (`scripts/poe2-1.0-filter-notes.json`, from their item filter news post) fills in renames the ids miss, and the run prints a "patch notes:" line wherever the tables disagree with it: each one needs reading. Don't fill `filter-names.json` from a patch older than the live game: it would drop the new patch's classes | at launch, as `data` | the game version |
