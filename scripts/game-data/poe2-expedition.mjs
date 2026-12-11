@@ -15,11 +15,10 @@
 //   map_stat_descriptions. The ones a Logbook rolls have spawn weight; the
 //   rest of that kind are fixed parts of the biomes. The four boss lines have
 //   none either: a Saga picks the boss, and its area level is the mod's level.
-import { unmark, PREFIX, SUFFIX } from './poe2-mods.mjs'
+import { unmark, PREFIX, SUFFIX, domainOf } from './poe2-mods.mjs'
 import { statText } from './stat-text.mjs'
 
 const AREA = 6
-const REMNANT = 29
 const ISLAND = 23
 const BOSS = /^ExpeditionLogbookMapExpeditionSagaContainsBoss/
 
@@ -42,6 +41,8 @@ export async function poe2Expedition (game) {
     return text.lines(values, { fileOrder: true }).flatMap(l => clean(l).split('\n')).map(l => l.trim()).filter(Boolean)
   }
 
+  // Expedition relic (remnant) mods' domain: 29 up to 0.5, 31 from 1.0.
+  const REMNANT = domainOf(mods, 'ExpeditionRelicDownsideAvoidDamage', 29)
   const remnant = []
   const seen = new Set()
   for (const m of mods) {

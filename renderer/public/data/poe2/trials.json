@@ -1,6 +1,6 @@
 {
- "source": "the game's tables (0.5.5.10): UltimatumModifiers and SanctumPersistentEffects",
- "fetched": "2026-12-03",
+ "source": "the game's tables (1.0.0.1): UltimatumModifiers and SanctumPersistentEffects",
+ "fetched": "2026-12-11",
  "chaos": [
   {
    "name": "Reduced Recovery",

@@ -129,8 +129,16 @@ async function main () {
   // page ("Boss Fights: Akthi, the Final Sting , Anundr, the Sandworm").
   for (const [id, a] of Object.entries(areas)) {
     if (a.kind !== 'map' || seen.has(id)) continue
-    const html = await page(a.name.replace(/ /g, '_'))
     const map = { id, name: a.name }
+    let html
+    try { html = await page(a.name.replace(/ /g, '_')) } catch (e) {
+      // A map new in a patch has no poe2db page for a day or so: keep it, without bosses.
+      if (!/: 404$/.test(e.message)) throw e
+      console.warn(`${a.name}: no poe2db page yet; listed without bosses`)
+      seen.add(id)
+      list.push(map)
+      continue
+    }
     const links = /Boss Fights:(.*?)<\/(?:div|td|tr)>/s.exec(html)
     const bosses = links ? [...links[1].matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map(x => plain(x[1])).filter(realBoss) : []
     if (bosses.length) map.bosses = bosses

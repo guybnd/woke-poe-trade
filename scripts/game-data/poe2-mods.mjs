@@ -19,6 +19,15 @@ const RADIUS = { 1: 'small', 2: 'notable' }
 export const unmark = s => s.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1')
 
 // Mods.GenerationType numbers (the same as PoE 1's).
+/**
+ * A mod domain's number, read from a mod known to be in it: the numbers move when a patch adds
+ * domains (1.0 put two before Expedition relics, moving it from 29 to 31 and tablets from 34 to 36).
+ * @param mods rows with Id and Domain
+ */
+export function domainOf (mods, id, fallback) {
+  return mods.find(m => (m.Id ?? m.id) === id)?.Domain ?? mods.find(m => (m.Id ?? m.id) === id)?.domain ?? fallback
+}
+
 export const PREFIX = 1
 export const SUFFIX = 2
 

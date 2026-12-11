@@ -20,12 +20,11 @@
 // - Every waystone mod's fixed reward ("15% more Waystones found in Area")
 //   is a *_final_from_map stat. A desecrated mod's magic or rare pack stat is
 //   its Magic and Rare reward too: the game shows no line for it.
-import { unmark, PREFIX, SUFFIX } from './poe2-mods.mjs'
+import { unmark, PREFIX, SUFFIX, domainOf } from './poe2-mods.mjs'
 import { statText } from './stat-text.mjs'
 
 const AREA = 6
 const DESECRATED = 28
-const TABLET = 34
 const TIERS = ['map_key_low', 'map_key_medium', 'map_key_high', 'map_key_highest']
 
 // The reward each *_final_from_map stat stands for (the keys Map mods shows).
@@ -142,6 +141,8 @@ export async function poe2WaystoneMods (game, old = null) {
     if (fam.tiers.every(t => t.length === 0)) delete fam.tiers
   }
 
+  // Tablet mods' domain: 34 up to 0.5, 36 from 1.0.
+  const TABLET = domainOf(mods, 'TowerAddIrradiatedToMapsImplicit', 34)
   const tabletMods = new Map()
   for (const m of mods) {
     if (m.domain !== TABLET || (m.gen !== PREFIX && m.gen !== SUFFIX)) continue

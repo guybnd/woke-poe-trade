@@ -97,30 +97,58 @@ function integer (type) {
             : undefined
 }
 
+/**
+ * Tables a patch grew before the dat-schema caught up: [schema bytes, game bytes, the column
+ * the new bytes sit before (null: the end of the row)]. Each entry was located by hand
+ * (scratch gap test: read the patch's rows with the gap at every column and compare each
+ * column's values with the patch before). Only this exact pair is let through, so a later
+ * patch or a schema update falls back to the strict check. Drop entries once the schema has them.
+ */
+export const GROWN = {
+  // PoE 2 1.0.0.1 (11 Dec 2026)
+  BaseItemTypes: [360, 365, null],
+  ActiveSkills: [338, 348, null],
+  EssenceMods: [104, 105, 'OutcomeMods'],
+  CurrencyItems: [209, 225, null],
+  GemEffects: [142, 146, null],
+  GrantedEffects: [297, 298, 'AddedActiveSkillTypes']
+}
+
 function headersOf (spec, datFile) {
-  const headers = []
-  let offset = 0
-  for (const column of spec.columns) {
-    const header = {
-      name: column.name || '',
-      offset,
-      type: {
-        array: column.array,
-        interval: column.interval,
-        integer: integer(column.type),
-        decimal: column.type === 'f32' ? { size: 4 } : undefined,
-        string: column.type === 'string' ? {} : undefined,
-        boolean: column.type === 'bool' ? {} : undefined,
-        key: (column.type === 'row' || column.type === 'foreignrow') ? { foreign: column.type === 'foreignrow' } : undefined
+  const build = (gap, before) => {
+    const headers = []
+    let offset = 0
+    for (const column of spec.columns) {
+      if (gap && before != null && column.name === before) offset += gap
+      const header = {
+        name: column.name || '',
+        offset,
+        type: {
+          array: column.array,
+          interval: column.interval,
+          integer: integer(column.type),
+          decimal: column.type === 'f32' ? { size: 4 } : undefined,
+          string: column.type === 'string' ? {} : undefined,
+          boolean: column.type === 'bool' ? {} : undefined,
+          key: (column.type === 'row' || column.type === 'foreignrow') ? { foreign: column.type === 'foreignrow' } : undefined
+        }
       }
+      headers.push(header)
+      offset += getHeaderLength(header, datFile)
     }
-    headers.push(header)
-    offset += getHeaderLength(header, datFile)
+    return { headers, offset }
   }
+  const { headers, offset } = build(0)
   // The schema's columns must fill the row exactly: when a patch adds or
   // widens a column before the schema knows, every later column would read garbage.
-  if (offset !== datFile.rowLength) throw new Error(`dat-schema doesn't match ${spec.name}: its columns take ${offset} bytes, the game's rows ${datFile.rowLength}. Wait for a schema update.`)
-  return headers
+  if (offset === datFile.rowLength) return headers
+  const grown = GROWN[spec.name]
+  if (grown && grown[0] === offset && grown[1] === datFile.rowLength) {
+    console.warn(`${spec.name}: the game's rows grew from ${offset} to ${datFile.rowLength} bytes ${grown[2] ? 'before ' + grown[2] : 'at the end'}; reading around them`)
+    if (grown[2] && !spec.columns.some(c => c.name === grown[2])) throw new Error(`${spec.name}: no column ${grown[2]} to put the new bytes before`)
+    return build(grown[1] - grown[0], grown[2]).headers
+  }
+  throw new Error(`dat-schema doesn't match ${spec.name}: its columns take ${offset} bytes, the game's rows ${datFile.rowLength}. Wait for a schema update.`)
 }
 
 /**
@@ -145,7 +173,8 @@ export async function openGame (game, opts = {}) {
     steamDir = s.dir
     console.warn(`${game}: reading the Steam install ${s.dir} (patch ${version})`)
   } else {
-    version ??= await patchVersion(game)
+    // GAME_DATA_PATCH=live reads GGG's patch server first: on patch day it runs ahead of the published number.
+    version ??= process.env.GAME_DATA_VERSION || await patchVersion(game, { prefer: process.env.GAME_DATA_PATCH === 'live' ? 'live' : 'published' })
     if (versionGame(version) !== game) throw new Error(`${game}: patch ${version} is the other game's`)
     const dir = cacheDir(version)
     await fs.mkdir(dir, { recursive: true })
