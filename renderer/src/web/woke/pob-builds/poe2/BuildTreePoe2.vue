@@ -266,8 +266,7 @@ function showNodeTip (n: TreeNode | null) {
     name: shownNode.name || (n.kind === 'start' ? 'Class start' : n.kind === 'ascstart' ? 'Ascendancy start' : n.kind === 'asc' ? (raw?.name ?? 'Ascendancy passive') : 'Passive'),
     stats: shownNode.stats.length ? shownNode.stats : raw?.stats ?? [],
     frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' || (n.kind === 'asc' && n.name) ? 'rare' : 'normal',
-    note: [nodeNote(nodeState(n.id, fromSet.value, toSet.value)), weaponSetNote(n.id)].filter(Boolean).join('
-') || undefined
+    note: [nodeNote(nodeState(n.id, fromSet.value, toSet.value)), weaponSetNote(n.id)].filter(Boolean).join('\n') || undefined
   })
 }
 
