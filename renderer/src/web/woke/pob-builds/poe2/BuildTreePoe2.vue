@@ -31,7 +31,7 @@
             <span class="w-up">+{{ passivePoints }}</span><template v-if="diff.removed"> · <span class="w-down">-{{ diff.removed }} respec</span></template>
           </template>
           <template v-else>{{ passivePoints }} {{ passivePoints === 1 ? 'point' : 'points' }}</template>
-          <template v-if="weaponSetText"> · <span title="Weapon set points: each set's passives only count while you hold that set">{{ previous ? '+' : '' }}{{ weaponSetText }}</span></template>
+          <template v-if="weaponSetText"> · <span title="Weapon set points: each set's passives only count while you hold that set">{{ weaponSetText }}</span></template>
           <template v-if="diff.addedAscendancy"> · {{ diff.addedAscendancy }} ascendancy</template>
         </span>
         <WButton size="sm" :variant="sideOpen ? 'primary' : 'default'" icon="fas fa-list" :aria-pressed="sideOpen" @click="sideOpen = !sideOpen">Totals</WButton>
@@ -87,7 +87,7 @@ import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { ascendancyIn, nodeRadius, placedNodes, withAttributes } from './tree-view'
 import { oldTreeNote } from './old-tree'
-import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetsIn } from './weapon-sets'
+import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetText as setText, weaponSetsIn } from './weapon-sets'
 
 const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -134,10 +134,7 @@ watch(sets, (list) => { if (held.value == null || !list.includes(held.value)) he
 const setOf = (id: number) => toSet.value.has(id) ? shown.value?.weaponSets?.[id] : undefined
 const idle = (id: number) => { const set = setOf(id); return set != null && held.value != null && set !== held.value }
 const passivePoints = computed(() => Math.max(0, diff.value.added - weaponSetAdded.value.reduce((a, b) => a + (b ?? 0), 0)))
-const weaponSetText = computed(() => {
-  const parts = weaponSetAdded.value
-  return parts.some(n => n) ? `${parts.join(' + ')} weapon set` : ''
-})
+const weaponSetText = computed(() => setText(weaponSetAdded.value, previous.value ? '+' : ''))
 
 // A build saved on an older tree than this one (0.5 before 1.0).
 const oldTree = computed(() => data.value ? oldTreeNote(shown.value, data.value.file) : null)

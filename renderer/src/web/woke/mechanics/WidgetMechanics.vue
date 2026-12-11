@@ -161,6 +161,7 @@ import { DIVISIONS, MEMBERS, adviceFor, slotKey } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { AdviceKind } from './betrayal'
 import { useMechanicZone } from './zone'
+import { mechanicsAnchor } from '../ui/window-anchor'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
 
@@ -173,8 +174,9 @@ const wm = inject<WidgetManager>('wm')!
 if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.wmFlags = ['invisible-on-blur']
   props.config.wmTitle = 'League mechanics'
-  // Above the stash and inventory panels, so the glance never covers them.
-  props.config.anchor = { pos: 'tl', x: 2, y: 8 }
+  // Above the stash and inventory panels, so the glance never covers them,
+  // and clear of the tool rail.
+  props.config.anchor = mechanicsAnchor()
   props.config.posChecked = true
   props.config.tab = 'delve'
   props.config.expanded = false

@@ -152,13 +152,15 @@ export function treeDiff (nodes: Map<number, TreeNode> | null, from: number[], t
     .map(id => nodes?.get(id))
     .filter((n): n is TreeNode => n != null && n.name !== '' && NAMED.includes(n.kind))
   // Class and ascendancy starts cost nothing. Ids the data doesn't know are
-  // cluster jewel passives, which are points.
+  // cluster jewel passives, which are points. A PoE 2 choice notable's picked
+  // option comes free with the notable: never a point of either kind.
   const kindOf = (id: number) => nodes?.get(id)?.kind
-  const isPoint = (id: number) => !['asc', 'ascstart', 'start'].includes(kindOf(id) ?? '')
+  const isOption = (id: number) => nodes?.get(id)?.option === true
+  const isPoint = (id: number) => !isOption(id) && !['asc', 'ascstart', 'start'].includes(kindOf(id) ?? '')
   return {
     added: added.filter(isPoint).length,
     removed: removed.filter(isPoint).length,
-    addedAscendancy: added.filter(id => kindOf(id) === 'asc').length,
+    addedAscendancy: added.filter(id => kindOf(id) === 'asc' && !isOption(id)).length,
     addedNames: named(added),
     removedNames: named(removed)
   }

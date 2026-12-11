@@ -83,7 +83,8 @@ export const useLeagues = createGlobalState(() => {
     if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
     const leagues: ApiLeague[] = isPoe2Data() ? [] : await response.json()
     const listed = isPoe2Data()
-      ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true, ...(id === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
+      // "HC Conquerors" opens with Conquerors.
+      ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true, ...(id.replace(/^HC /, '') === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
       : poe1Listed(leagues)
     // woke: an empty answer would leave no league at all.
     if (!listed.length) throw new Error('The league list came back empty')

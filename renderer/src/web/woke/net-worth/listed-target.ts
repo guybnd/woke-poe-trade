@@ -124,9 +124,13 @@ export function sameCopies (rawText: string, matches: Listing[]): Listing[] {
 }
 
 // A suggestion your listing already asks (or already beats) isn't worth a button.
-export function asksAtMost (l: { price: { amount: number, currency: string } }, p: TradePrice, divine: number | null, exalt?: number | null): boolean {
+// `rates`: chaos per trade tag for any other currency (sales-store's rates:
+// PoE 2's greater-exalted-orb, artificers...).
+export function asksAtMost (l: { price: { amount: number, currency: string } }, p: TradePrice, divine: number | null, exalt?: number | null, rates?: Readonly<Record<string, unknown>>): boolean {
   if (l.price.currency === p.currency) return l.price.amount <= p.amount
-  const c = (x: { amount: number, currency: string }) => x.currency === 'chaos' ? x.amount : x.currency === 'divine' && divine ? x.amount * divine : x.currency === 'exalted' && exalt ? x.amount * exalt : null
+  const other = (cur: string) => { const r = rates?.[cur]; return typeof r === 'number' && r > 0 ? r : null }
+  const rate = (cur: string) => cur === 'chaos' ? 1 : cur === 'divine' && divine ? divine : cur === 'exalted' && exalt ? exalt : other(cur)
+  const c = (x: { amount: number, currency: string }) => { const r = rate(x.currency); return r != null ? x.amount * r : null }
   const a = c(l.price); const b = c(p)
   return a != null && b != null && a <= b
 }

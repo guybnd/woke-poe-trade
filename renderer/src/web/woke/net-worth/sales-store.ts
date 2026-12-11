@@ -40,6 +40,12 @@ export function saleUnit (currency: string): string {
   return tags ? tags.unit(tags.names[currency] ?? currency) : currency
 }
 
+// The currency tags a sale can be priced in, by item name: PoE 1's, plus
+// PoE 2's own once loaded. Net worth's rates and Ctrl+Space's use the same.
+export function saleCurrencyNames (): Record<string, string> {
+  return poe2Tags.value ? { ...NINJA_CURRENCY, ...poe2Tags.value.names } : NINJA_CURRENCY
+}
+
 const ninja = usePoeninja()
 
 export const salesReply = computed(() => reply.value)
@@ -58,8 +64,7 @@ export const rates = computed<Rates>(() => {
   const div = ninja.xchgRate.value
   if (div) r.divine = div
   // PoE 2's own tags as well (Chaos and Divine have theirs above).
-  const names = poe2Tags.value ? { ...NINJA_CURRENCY, ...poe2Tags.value.names } : NINJA_CURRENCY
-  for (const [id, name] of Object.entries(names)) {
+  for (const [id, name] of Object.entries(saleCurrencyNames())) {
     if (id === 'chaos' || id === 'divine') continue
     const found = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
     if (found && found.chaos > 0) r[id] = found.chaos

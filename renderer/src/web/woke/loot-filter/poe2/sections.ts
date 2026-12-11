@@ -42,6 +42,7 @@ const GROUPS: Array<[prefix: string, cls: string, name: string]> = [
   ['currency->omen', 'currency', 'Omens'],
   ['currency', 'currency', 'Currency'],
   ['xenotiering', 'currency', 'New league currency'],
+  ['specialcurrency->wombgifts', 'currency', 'Wombgifts'],
   ['verisium', 'currency', 'Verisium'],
   ['sockets', 'socketables', 'Runes and soul cores'],
   ['waystone->hiders', 'waystones', 'Waystone hiding'],

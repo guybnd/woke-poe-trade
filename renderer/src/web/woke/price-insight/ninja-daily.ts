@@ -20,6 +20,7 @@
 // pauses every request here, doubling each time (1 min to 1 h); a 5xx skips
 // just that item for the day.
 import { Host } from '@/web/background/IPC'
+import { chaosPerOrb, divinesPerOrb } from '@/web/background/ninja-units'
 import { DAY_MS } from '../shared/poe1-leagues'
 import type { HistoryPoint } from './history'
 
@@ -75,16 +76,15 @@ export function ninjaDetailsPoints (body: unknown, opts: { now?: number, game?: 
       // pair at that day's divines per orb (`pairByDate`; a day it lacks is
       // dropped, as the end rate can be 4x off early on). Without day rates
       // at all, at the rate the league ended on.
-      const perDivine = exchange.core?.primary === 'divine' ? rates[id ?? ''] : undefined
-      const end = perDivine && perDivine > 0 ? 1 / perDivine : undefined
+      const end = id ? divinesPerOrb(exchange.core, id) ?? undefined : undefined
       const days = opts.pairByDate
       per = id === 'divine' ? () => 1 : days ? ts => days.get(dateOf(ts)) : () => end
     } else if (game === 'poe2') {
-      // PoE 2's unit is divines times today's chaos per divine (poe2/ninja.ts).
-      const perDivine = exchange.core?.primary === 'divine' ? rates.chaos : undefined
-      if (!(typeof perDivine === 'number' && perDivine > 0)) return []
-      const exalts = rates.exalted
-      per = id === 'divine' ? () => perDivine : id === 'exalted' ? () => (exalts && exalts > 0 ? perDivine / exalts : undefined) : () => 1
+      // A divine or exalted pair at today's chaos per orb, from the answer's
+      // rates in whatever unit poe.ninja priced it (poe2/ninja-units.ts).
+      if (!chaosPerOrb(exchange.core, 'divine')) return []
+      const today = id === 'divine' || id === 'exalted' ? chaosPerOrb(exchange.core, id) ?? undefined : 1
+      per = () => today
     } else {
       // PoE 1: chaos is the primary; the answer's rate is divines per chaos.
       const today = exchange.core?.primary === 'chaos' && rates.divine && rates.divine > 0 ? 1 / rates.divine : undefined

@@ -24,7 +24,8 @@ vi.mock('@/web/background/Prices', () => ({
   })
 }))
 vi.mock('@/web/background/IPC', () => ({ MainProcess: { onEvent: () => {} }, Host: { isElectron: false } }))
-vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async () => null }))
+const host = vi.hoisted(() => ({ reply: null as unknown }))
+vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async () => host.reply }))
 vi.mock('@/web/woke/ui', () => ({ toast: () => {} }))
 vi.mock('@/web/woke/net-worth/prices', () => ({ ninjaPriceOf: () => () => null }))
 
@@ -68,5 +69,47 @@ describe('PoE 2 sale currencies', () => {
     expect(saleChaos({ price: { amount: 2, currency: 'greater-exalted-orb' } }, store.rates.value)).toBeNull()
     expect(saleChaos({ price: { amount: 5, currency: 'exalted' } }, store.rates.value)).toBeCloseTo(5 * chaosOf('Exalted Orb')!, 5)
     expect(store.saleUnit('exalted')).toBe('exalted')
+  })
+})
+
+// MONEY-3 (bug hunt 2026-12-12): Ctrl+Space's "sold" and sale rows priced only
+// PoE 1's tags, so a PoE 2 sale in a Greater Exalted Orb showed no value and
+// was left out of Today and Last 7 days, while Net worth counted it.
+describe('PoE 2 sales in Ctrl+Space', () => {
+  const NOW = Date.parse('2026-12-12T10:00:00Z')
+  const sale = (id: string, amount: number, currency: string) => ({
+    id, at: NOW - 3600e3, name: 'Honour Grasp', typeLine: 'Ornate Gauntlets', baseType: 'Ornate Gauntlets', frameType: 3, icon: '', stack: 1,
+    price: { amount, currency }
+  })
+  const ctx = (game: string) => ({
+    price: (name: string) => name === 'Chaos Orb' ? 1 : chaosOf(name),
+    items: [], tools: new Set(['woke-net-worth']), divine: table.divineChaos, now: NOW,
+    league: { name: game === 'poe2' ? 'Conquerors of Wraeclast' : 'Mirage', startedAt: null }
+  })
+  const todayRow = (cards: Array<{ sections: Array<{ rows: Array<{ label: string, chaos?: number }> }> }>) => cards[0].sections[0].rows[0]
+
+  it('values a sale in a Greater Exalted Orb, in the totals and on its row', async () => {
+    vi.resetModules()
+    ;(await import('@/assets/data')).useGameData('poe2')
+    host.reply = { league: 'Conquerors of Wraeclast', readAt: NOW, error: null, sales: [sale('a', 2, 'greater-exalted-orb'), sale('b', 4, 'exalted')] }
+    const store = await import('@/web/woke/net-worth/sales-store')
+    await store.loadSales('Conquerors of Wraeclast')
+    await store.loadPoe2SaleTags()
+    const { poe2SalesLookup } = await import('@/web/woke/search/poe2/sales')
+    const cards = poe2SalesLookup()('sold', ctx('poe2') as never) as never
+    expect(todayRow(cards).label).toBe('Today · 2')
+    expect(todayRow(cards).chaos).toBeCloseTo(2 * chaosOf('Greater Exalted Orb')! + 4 * chaosOf('Exalted Orb')!, 5)
+    const rows = (cards as Array<{ sections: Array<{ rows: Array<{ label: string, chaos?: number }> }> }>)[0].sections[1].rows
+    expect(rows[0].chaos).toBeCloseTo(2 * chaosOf('Greater Exalted Orb')!, 5)
+  })
+
+  it('PoE 1 sales as before: its tags only', async () => {
+    host.reply = null
+    vi.resetModules()
+    ;(await import('@/assets/data')).useGameData('poe1')
+    const { salesLookup } = await import('@/web/woke/search/lookups/sales')
+    const cards = salesLookup([sale('a', 2, 'greater-exalted-orb'), sale('b', 4, 'exalted')])('sold', ctx('poe1') as never) as never
+    // The PoE 2 tag has no rate in PoE 1: only the exalted sale counts.
+    expect(todayRow(cards).chaos).toBeCloseTo(4 * chaosOf('Exalted Orb')!, 5)
   })
 })

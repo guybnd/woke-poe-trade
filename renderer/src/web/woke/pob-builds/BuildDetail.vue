@@ -263,6 +263,7 @@ import {
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { vItemTip } from '../ui/tooltip/item-tip'
 import { loadPassiveTree, treeDiff } from './passive-tree'
+import { passiveIds } from './passive-ids'
 import type { TreeNode } from './passive-tree'
 import { pobApi } from './widget'
 import type { LoadoutPick, PobBuildEntry, PobBuildsWidget, PobDetails, PobItem, PobSkillGroup } from './widget'
@@ -612,7 +613,7 @@ const nextTree = computed(() => step.value.to)
 watch(nextTree, (t) => {
   if (t) loadPassiveTree().then(data => { treeData.value = data }, () => {})
 }, { immediate: true })
-const nextTreeDiff = computed(() => treeDiff(treeData.value, step.value.from?.nodes ?? [], nextTree.value?.nodes ?? []))
+const nextTreeDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value)))
 
 const nextGems_ = computed(() => {
   const from = shownSet.value

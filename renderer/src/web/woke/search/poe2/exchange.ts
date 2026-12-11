@@ -3,7 +3,7 @@
 // exchange-flips.ts.
 import { shallowRef } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
-import { EXCHANGE_GROUP, busiest, exchangeLookup, pairValues, readPairs } from './exchange-flips'
+import { EXCHANGE_GROUP, busiest, divPerPrimary, exchangeLookup, pairValues, readPairs } from './exchange-flips'
 import type { ExchangeItem, PairValues } from './exchange-flips'
 import { KEEP_MS, detailsFor, overviewFor } from './exchange-read'
 import type { Lookup } from '../lookups/types'
@@ -22,7 +22,7 @@ async function load (league: string) {
     // One at a time, so poe.ninja isn't asked 25 times at once.
     for (const c of busiest(o)) {
       try {
-        items.push({ name: c.name, pairs: readPairs(await detailsFor(league, c.detailsId)) })
+        items.push({ name: c.name, pairs: readPairs(await detailsFor(league, c.detailsId), divPerPrimary(o)) })
       } catch {}
     }
     const values = pairValues(o.core?.rates, o.core?.primary)

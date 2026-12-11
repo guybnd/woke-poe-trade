@@ -76,7 +76,7 @@ test('PoE 2: the library lists PoE 2\'s strings only, and Generate opens poe2.re
   expect(saved.entries.some(e => e.category.startsWith('PoE 2/'))).toBe(false)
   // Generate opens poe2.re.
   await gen.click()
-  await expectSite(overlay, 'poe2.re', 'https://poe2.re/')
+  await expectSite(overlay, 'poe2.re', 'https://poe2.re/waystone')
   await overlay.snap('poe2.re window')
 })
 

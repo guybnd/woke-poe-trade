@@ -102,8 +102,8 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   const tree = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Passive tree' }).filter({ has: overlay.page.locator('canvas') })
   await expect(tree).toBeVisible()
   await expect(tree).toContainText('points')
-  // Weapon set passives are counted apart, by set.
-  await expect(tree.getByText(/\d+ \+ \d+ weapon set/)).toBeVisible()
+  // Weapon set passives are counted apart, by set, each set named.
+  await expect(tree.getByText(/\d+ on set I, \d+ on set II/)).toBeVisible()
   await expect(tree).toContainText("Made on PoB's 0.5 tree")
   // Weapon set I is held first; its passives count in Totals, set II's fade.
   const setChips = tree.locator('[data-weapon-sets]')

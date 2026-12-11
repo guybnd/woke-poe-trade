@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { popupAnchor, movePopupsToNewSpot } from '@/web/woke/ui/window-anchor'
+import { popupAnchor, mechanicsAnchor, movePopupsToNewSpot } from '@/web/woke/ui/window-anchor'
 
 const widget = (wmType: string, pos: string, x: number, y: number) => ({ wmType, anchor: { pos, x, y } })
 
@@ -39,6 +39,27 @@ describe('popup spot', () => {
     expect(campaign.anchor).toEqual({ pos: 'tc', x: 50, y: 1 })
     expect(trade.anchor).toEqual({ pos: 'tr', x: 98, y: 15 })
     expect(swapped.anchor).toEqual({ pos: 'tl', x: 25, y: 20 })
+  })
+
+  it('opens League mechanics clear of the tool rail, keeping its higher y', () => {
+    // The rail is about 65px wide at 1920 (more at larger rail sizes); 2% (38px) sat under it.
+    expect(mechanicsAnchor()).toEqual({ pos: 'tl', x: popupAnchor().x, y: 8 })
+    expect(mechanicsAnchor().x / 100 * 1920).toBeGreaterThan(65 * 1.9)
+    const a = mechanicsAnchor()
+    a.x = 77
+    expect(mechanicsAnchor().x).not.toBe(77)
+  })
+
+  it('moves League mechanics off its old spot under the rail, to its own new spot', () => {
+    const old = widget('woke-mechanics', 'tl', 2, 8)
+    const moved = widget('woke-mechanics', 'tl', 2.5, 8)
+    movePopupsToNewSpot([old, moved])
+    expect(old.anchor).toEqual(mechanicsAnchor())
+    expect(moved.anchor).toEqual({ pos: 'tl', x: 2.5, y: 8 })
+    // Another panel's widget on the same spot is left alone.
+    const atlas = widget('woke-atlas-strategies', 'tl', 2, 8)
+    movePopupsToNewSpot([atlas])
+    expect(atlas.anchor).toEqual({ pos: 'tl', x: 2, y: 8 })
   })
 
   it('leaves minimized panels and widgets with no anchor alone', () => {
