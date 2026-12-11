@@ -77,7 +77,8 @@ describe('PoE 2 1.0 new bases and gems', () => {
   it('the shipped ranks list any estimates in a rank; NeverSink 1.0 ranks the new bases', () => {
     const r = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../src/web/woke/loot-filter/poe2/shadow/base-ranks2.json'), 'utf8'))
     for (const n of r.estimated ?? []) expect(['r1', 'r2', 'r3', 'r4'].some(k => r[k].includes(n)), n).toBe(true)
-    // Reseeded from NeverSink 2 1.0.0 (scripts/poe2-seed-base-ranks.mjs): his ranks, no estimates left.
+    // Reseeded from NeverSink 2 1.0.0 (scripts/poe2-seed-base-ranks.mjs): his ranks; 1.0's new
+    // bases stay listed as estimates, for an older NeverSink file that doesn't rank them.
     expect(r.from).toMatch(/NeverSink 2 1\.0\.0/)
     expect(r.r1).toContain('Ancestral Sword')
     expect(r.r3).toContain('Grand Targe')

@@ -48,6 +48,29 @@ test('PoE 2 editor: Gear ranks and Weights with test drops', async ({ overlay, f
   await expect(gear.locator(`[data-loot2-gear-row="${base}"]`)).toBeVisible()
   await overlay.snap('poe2 loot filter, gear ranks')
 
+  // 1.0's new bases NeverSink 0.10.4a doesn't rank: the estimate, marked.
+  await gear.locator('[data-loot2-gear-mine]').click()
+  await gear.locator('[data-loot2-gear-class="Helmets"]').click()
+  await gear.locator('[data-loot2-gear-search] input, input[type="search"]').first().fill('Crown')
+  const est = gear.locator('[data-loot2-gear-est="Archon Crown"]')
+  await expect(est).toHaveText('T3 est.')
+  await expect(est).toHaveAttribute('title', /NeverSink 2 1.0.0/)
+  await expect(gear.locator('[data-loot2-gear-est="Inquisitor Crown"]')).toHaveCount(0)
+  await overlay.snap('poe2 loot filter, gear ranks, 1.0 estimates')
+  await gear.locator('[data-loot2-gear-search] input, input[type="search"]').first().fill('')
+
+  // Never hide value: PoE 1's safety net control, on the Always on page.
+  await editor.locator('[data-loot2-class="always"]').click()
+  const net = editor.locator('[data-loot2-always] [data-safety-net]')
+  await expect(net).toContainText('Always show anything worth')
+  await expect(net.getByRole('spinbutton')).toHaveValue('0.1')
+  await net.getByRole('spinbutton').fill('0.5')
+  await net.getByRole('spinbutton').blur()
+  await expect(net.getByRole('spinbutton')).toHaveValue('0.5')
+  await overlay.snap('poe2 loot filter, always on, safety net')
+  await net.getByText('Always show anything worth').click()
+  await expect(net).toContainText('off')
+
   // Weights: off until switched on; test drops on the ground.
   await editor.locator('[data-loot2-class="weights"]').click()
   const weights = editor.locator('[data-loot2-weights]')

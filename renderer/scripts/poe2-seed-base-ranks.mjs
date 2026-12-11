@@ -13,6 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../src/web/woke/loot-filter/poe2/shadow/base-ranks2.json')
 const ITEMS = path.join(HERE, '../public/data/poe2/en/items.ndjson')
 const GAME_NAMES = path.join(HERE, '../public/data/poe2/filter-names.json')
+const BEFORE = path.join(HERE, '../../testing/fixtures/poe2/gear-bases-0.5.json')
 
 /** NeverSink's `type|tier` -> BaseType names, live and commented-out blocks alike. */
 export function nsLists (text) {
@@ -25,7 +26,12 @@ export function nsLists (text) {
   return lists
 }
 
-export function seedRanks (text, known, version, date) {
+/**
+ * @param before every gear base of the patch before (0.5); a ranked base not in it is new
+ *   and is listed under `estimated`, so an older NeverSink file still ranks it
+ *   (loot-filter/poe2/launch-ranks2.ts), with `estimatedFrom` naming this file.
+ */
+export function seedRanks (text, known, version, date, before = null) {
   const lists = nsLists(text)
   const L = k => { if (!lists[k]) throw new Error(`NeverSink file has no ${k}`); return lists[k] }
   const left = new Set()
@@ -44,6 +50,12 @@ export function seedRanks (text, known, version, date) {
     j3: uniq(L('rr->jewellery|t3')),
     j4: uniq(L('rr->jewellery|t4'))
   }
+  if (before) {
+    const was = new Set(before)
+    const from = `NeverSink 2 ${version}`
+    out.estimated = [...new Set([out.r1, out.r2, out.r3, out.r4].flat().filter(n => !was.has(n)))].sort()
+    out.estimatedFrom = Object.fromEntries(out.estimated.map(n => [n, from]))
+  }
   return { out, left: [...left].sort() }
 }
 
@@ -52,7 +64,7 @@ if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
   if (!file) throw new Error('usage: node scripts/poe2-seed-base-ranks.mjs <NeverSink 2 Strict filter> [version]')
   const known = new Set(fs.readFileSync(ITEMS, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l).name))
   for (const n of JSON.parse(fs.readFileSync(GAME_NAMES, 'utf8')).bases ?? []) known.add(n)
-  const { out, left } = seedRanks(fs.readFileSync(file, 'utf8'), known, version, new Date().toISOString().slice(0, 10))
+  const { out, left } = seedRanks(fs.readFileSync(file, 'utf8'), known, version, new Date().toISOString().slice(0, 10), JSON.parse(fs.readFileSync(BEFORE, 'utf8')).bases)
   // The file's own layout: one line per list.
   fs.writeFileSync(OUT, '{\n' + Object.entries(out).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v).replace(/","/g, '", "')}`).join(',\n') + '\n}\n')
   if (left.length) console.log(`not in PoE 2's item data or base list, left out: ${left.join(', ')}`)

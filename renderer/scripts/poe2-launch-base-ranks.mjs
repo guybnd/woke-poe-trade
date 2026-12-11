@@ -7,7 +7,12 @@
 // - A new gear base takes the rank of the ranked base it is closest to: the same
 //   item class and attribute tags, the nearest drop level (base-drops.json), ties
 //   to the worse rank. One with no such base stays unranked (rank 5).
-// - New ones are listed under "estimated", so NeverSink's ranks can replace them.
+// - New ones are listed under "estimated", so NeverSink's ranks can replace them,
+//   with the base each took its rank from under "estimatedFrom" (the Gear page
+//   says so). The written PoE 2 filter uses them too (loot-filter/poe2/launch-ranks2.ts).
+// - "New" is against 0.5's item data (testing/fixtures/poe2/gear-bases-0.5.json),
+//   not 0.5's game files: those already held most 1.0 bases (Archon Crown,
+//   Abyssal Cuirass), which never dropped in 0.5 and NeverSink never ranked.
 //
 // Jewellery (j1-j4) and the exotic lists (x1, x2, breach) only follow renames:
 // they are picks, not something a drop level says.
@@ -29,6 +34,7 @@ const ATTR = /^(str|dex|int|str_dex|str_int|dex_int|str_dex_int)_(armour|shield)
  * @param drops base name -> drop level
  * @param renamed old name -> new name
  * @param before every base name of the patch before (a base in it that no rank lists is rank 5 on purpose)
+ * @returns the ranks, with `estimated` (new bases ranked here) and `estimatedFrom` (base -> its peer)
  */
 export function launchRanks (ranks, items, drops, renamed, before) {
   const out = structuredClone(ranks)
@@ -55,6 +61,7 @@ export function launchRanks (ranks, items, drops, renamed, before) {
   const was = new Set(before)
   // Earlier estimates stay marked (a rerun must not lose them).
   const estimated = (ranks.estimated ?? []).map(n => renamed[n] ?? n).filter(n => known.has(n))
+  const from = Object.fromEntries(Object.entries(ranks.estimatedFrom ?? {}).map(([n, p]) => [renamed[n] ?? n, renamed[p] ?? p]).filter(([n]) => known.has(n)))
   for (const [name, i] of gear) {
     if (known.has(name) || was.has(name) || fresh.has(name) || drops[name] == null) continue
     const peers = (byShape.get(shape(i)) ?? []).filter(p => p.name !== name && !RUNE_VARIANT.test(p.name) && (rankOf.has(p.name) || was.has(p.name)))
@@ -64,9 +71,11 @@ export function launchRanks (ranks, items, drops, renamed, before) {
     if (rank > 4) continue
     out[`r${rank}`].push(name)
     estimated.push(name)
+    from[name] = peers[0].name
   }
   for (const k of GEAR_RANKS) out[k] = [...new Set(out[k])].sort()
   out.estimated = [...new Set(estimated)].sort()
+  out.estimatedFrom = Object.fromEntries(out.estimated.filter(n => from[n]).map(n => [n, from[n]]))
   return out
 }
 
@@ -75,7 +84,7 @@ if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
   const items = fs.readFileSync(path.join(P2, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
   const drops = JSON.parse(fs.readFileSync(path.join(P2, 'base-drops.json'), 'utf8')).drops
   const renamed = JSON.parse(fs.readFileSync(path.join(P2, 'filter-names.json'), 'utf8')).renamed ?? {}
-  const before = Object.values(JSON.parse(fs.readFileSync(path.join(HERE, '../../testing/fixtures/poe2/base-ids-0.5.5.10.json'), 'utf8')))
+  const before = JSON.parse(fs.readFileSync(path.join(HERE, '../../testing/fixtures/poe2/gear-bases-0.5.json'), 'utf8')).bases
   const out = launchRanks(ranks, items, drops, renamed, before)
   // The file's own layout: one line per list.
   const line = ([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v).replace(/","/g, '", "')}`
