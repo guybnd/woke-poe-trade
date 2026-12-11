@@ -671,10 +671,18 @@ function togglePin (relPath: string) {
     : [...props.config.pinned, relPath]
 }
 
-// What's new's Show me: the import box, for the build link sites.
+// What's new's Show me: the import box, for the build link sites; PoE 2's
+// uncut gem list on the build in use (or the first build), on Leveling.
 useGoto(props.config, 'woke-pob-builds', {
   builds: () => {},
-  spots: { import: () => { importOpen.value = true } }
+  spots: {
+    import: () => { importOpen.value = true },
+    'uncut-gems': () => {
+      const rel = props.config.activeBuild
+      const pick = rel && builds.value.some(b => b.relPath === rel) ? rel : builds.value[0]?.relPath
+      if (pick) selected.value = pick
+    }
+  }
 })
 </script>
 

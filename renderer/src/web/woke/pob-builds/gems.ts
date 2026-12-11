@@ -31,7 +31,58 @@ export const gemsReady: Promise<void> = import('./gem-sources.json').then(m => {
 
 // PoE 2's gems by name, once loaded (poe2/gems.ts): colour from PoE 2's own
 // data, never PoE 1's table (many names are in both, some with other colours).
-export interface Poe2GemInfo { colour: GemColour, support: boolean, text?: string }
+export interface Poe2GemInfo { colour: GemColour, support: boolean, text?: string, uncut?: Poe2Uncut }
+
+// PoE 2 has no gem vendors: gems are cut from Uncut Skill, Spirit and Support
+// Gems, and an uncut gem of level N cuts any gem of tier N or lower. Lineage
+// supports drop from bosses; skills with no tier come from an item, an
+// ascendancy or a passive.
+export type Poe2UncutKind = 'skill' | 'spirit' | 'support'
+export type Poe2Uncut = { kind: Poe2UncutKind, level: number } | { kind: 'lineage' | 'granted' }
+
+export const UNCUT_NAME: Record<Poe2UncutKind, string> = { skill: 'Uncut Skill Gem', spirit: 'Uncut Spirit Gem', support: 'Uncut Support Gem' }
+
+// One line for a gem's tooltip.
+export function uncutLine (u: Poe2Uncut | undefined): string | undefined {
+  if (!u) return undefined
+  if (u.kind === 'lineage') return 'Lineage support: no uncut gem makes it. It drops from bosses, or trade for it'
+  if (u.kind === 'granted') return 'No uncut gem makes it: it comes from an item, your ascendancy or a passive'
+  return `Cut from an ${UNCUT_NAME[u.kind]} of level ${u.level} or higher`
+}
+
+export interface UncutGroup {
+  key: Poe2UncutKind | 'none'
+  title: string
+  // level: the lowest uncut level that cuts it; null under 'none'.
+  rows: Array<{ name: string, level: number | null, note?: string }>
+}
+
+// A PoE 2 build's gems by the uncut gem that makes each (Skill, Spirit,
+// Support, lowest level first), then those no uncut gem makes. Gems the data
+// doesn't know are left out.
+export function uncutGroups (names: string[], info: ReadonlyMap<string, Poe2GemInfo>): UncutGroup[] {
+  const groups: UncutGroup[] = [
+    { key: 'skill', title: UNCUT_NAME.skill, rows: [] },
+    { key: 'spirit', title: UNCUT_NAME.spirit, rows: [] },
+    { key: 'support', title: UNCUT_NAME.support, rows: [] },
+    { key: 'none', title: 'No uncut gem makes these', rows: [] }
+  ]
+  const byKey = new Map(groups.map(g => [g.key, g]))
+  for (const name of new Set(names)) {
+    const u = info.get(name)?.uncut
+    if (!u) continue
+    if (u.kind === 'lineage' || u.kind === 'granted') byKey.get('none')!.rows.push({ name, level: null, note: u.kind === 'lineage' ? 'Lineage: bosses, trade' : 'Item, ascendancy or passive' })
+    else byKey.get(u.kind)!.rows.push({ name, level: u.level })
+  }
+  for (const g of groups) g.rows.sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name))
+  return groups.filter(g => g.rows.length)
+}
+
+// A PoE 2 gem's uncut gem, once PoE 2's gem data has loaded.
+export function poe2Uncut (name: string): Poe2Uncut | undefined {
+  usePoe2Gems()
+  return poe2Gems.value?.get(name)?.uncut
+}
 export const poe2Gems = shallowRef<ReadonlyMap<string, Poe2GemInfo> | null>(null)
 let poe2Asked = false
 export function usePoe2Gems () {

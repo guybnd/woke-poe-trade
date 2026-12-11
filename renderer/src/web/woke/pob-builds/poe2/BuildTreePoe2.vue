@@ -23,13 +23,17 @@
       <div :class="$style.tools">
         <span class="w-num text-xs w-dim whitespace-nowrap">
           <template v-if="previous">
-            <span class="w-up">+{{ diff.added }}</span><template v-if="diff.removed"> · <span class="w-down">-{{ diff.removed }} respec</span></template>
+            <span class="w-up">+{{ passivePoints }}</span><template v-if="diff.removed"> · <span class="w-down">-{{ diff.removed }} respec</span></template>
           </template>
-          <template v-else>{{ diff.added }} {{ diff.added === 1 ? 'point' : 'points' }}</template>
+          <template v-else>{{ passivePoints }} {{ passivePoints === 1 ? 'point' : 'points' }}</template>
+          <template v-if="weaponSetText"> · <span title="Weapon set points: each set's passives only count while you hold that set">{{ previous ? '+' : '' }}{{ weaponSetText }}</span></template>
           <template v-if="diff.addedAscendancy"> · {{ diff.addedAscendancy }} ascendancy</template>
         </span>
         <WButton size="sm" :variant="sideOpen ? 'primary' : 'default'" icon="fas fa-list" :aria-pressed="sideOpen" @click="sideOpen = !sideOpen">Totals</WButton>
       </div>
+    </template>
+    <template v-if="oldTree" #meta>
+      <span style="color: var(--w-warn);">{{ oldTree }}</span>
     </template>
     <WEmpty v-if="error" icon="fas fa-exclamation-triangle">{{ error }}</WEmpty>
     <WEmpty v-else-if="!tree" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
@@ -77,6 +81,7 @@ import type { Pin } from '../../pins/pins'
 import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { ascendancyIn, nodeRadius, placedNodes, withAttributes } from './tree-view'
+import { oldTreeNote } from './old-tree'
 
 const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -113,6 +118,26 @@ const fromIds = computed(() => previous.value?.nodes ?? [])
 const toSet = computed(() => new Set(toIds.value))
 const fromSet = computed(() => new Set(previous.value ? fromIds.value : toIds.value))
 const diff = computed(() => treeDiff(tree.value, previous.value ? fromIds.value : [], toIds.value))
+// Weapon set passives (PoB 2's <WeaponSet1/2/3>) are paid with weapon set
+// points, not passive points: counted apart, by set.
+const weaponSetAdded = computed(() => {
+  const ws = shown.value?.weaponSets ?? {}
+  const before = new Set(previous.value ? fromIds.value : [])
+  const bySet: number[] = []
+  for (const id of toIds.value) {
+    const set = ws[id]
+    if (set && !before.has(id)) bySet[set - 1] = (bySet[set - 1] ?? 0) + 1
+  }
+  return bySet
+})
+const passivePoints = computed(() => Math.max(0, diff.value.added - weaponSetAdded.value.reduce((a, b) => a + (b ?? 0), 0)))
+const weaponSetText = computed(() => {
+  const parts = Array.from(weaponSetAdded.value, n => n ?? 0)
+  return parts.some(n => n) ? `${parts.join(' + ')} weapon set` : ''
+})
+
+// A build saved on an older tree than this one (0.5 before 1.0).
+const oldTree = computed(() => data.value ? oldTreeNote(shown.value, data.value.file) : null)
 
 // ---- Totals ----
 const sideOpen = shallowRef(false)
@@ -241,8 +266,14 @@ function showNodeTip (n: TreeNode | null) {
     name: shownNode.name || (n.kind === 'start' ? 'Class start' : n.kind === 'ascstart' ? 'Ascendancy start' : n.kind === 'asc' ? (raw?.name ?? 'Ascendancy passive') : 'Passive'),
     stats: shownNode.stats.length ? shownNode.stats : raw?.stats ?? [],
     frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' || (n.kind === 'asc' && n.name) ? 'rare' : 'normal',
-    note: nodeNote(nodeState(n.id, fromSet.value, toSet.value))
+    note: [nodeNote(nodeState(n.id, fromSet.value, toSet.value)), weaponSetNote(n.id)].filter(Boolean).join('
+') || undefined
   })
+}
+
+function weaponSetNote (id: number): string | undefined {
+  const set = toSet.value.has(id) ? shown.value?.weaponSets?.[id] : undefined
+  return set ? `Weapon set ${set} only: bought with weapon set points` : undefined
 }
 
 const webUrl = computed(() => {

@@ -63,6 +63,9 @@ describe('PoE 2 PoB', () => {
     expect(raw('https://maxroll.gg/poe2/pob/abc12')).toBe('https://maxroll.gg/poe2/api/pob/abc12')
     expect(raw('https://poe2db.tw/pob/xyz')).toBe('https://poe2db.tw/pob/xyz/raw')
     expect(raw('https://pobb.in/abc')).toBe('https://pobb.in/pob/abc')
+    // Added in PoB 2 0.25 (pob.codes) and kept from PoE 1's list (rentry).
+    expect(raw('https://pob.codes/b/Ab_12-x')).toBe('https://api.pob.codes/Ab_12-x/raw')
+    expect(raw('https://rentry.co/ab12')).toBe('https://rentry.co/paste/ab12/raw')
     expect(raw('https://maxroll.gg/poe/pob/abc12')).toBeNull()
   })
 
@@ -77,5 +80,25 @@ describe('PoE 2 PoB', () => {
     expect(tree.ascendancy).toBe('Monk1')
     expect(Object.values(tree.attributes ?? {}).filter(a => a === 'str').length).toBe(19)
     expect(d.itemSets[0].slots.some(s => s.item.name === 'Mageblood')).toBe(true)
+    expect(tree.treeVersion).toBe('0_5')
+  })
+
+  it("reads which passives are weapon set ones (1.0's PoB 2 <WeaponSetN>)", () => {
+    const tree = parseBuild(fs.readFileSync(path.join(FIXTURES, 'Flameblast Gemling.xml'), 'utf8')).trees[0]
+    const sets = Object.values(tree.weaponSets ?? {})
+    expect(sets.filter(s => s === 1).length).toBeGreaterThan(0)
+    expect(sets.filter(s => s === 2).length).toBeGreaterThan(0)
+    // They are in the tree's nodes too, as PoB writes them.
+    for (const id of Object.keys(tree.weaponSets ?? {}).map(Number)) expect(tree.nodes).toContain(id)
+    // A third set (1.0) and a PoE 1 tree with none.
+    const three = parseBuild('<PathOfBuilding2><Tree activeSpec="1"><Spec nodes="1,2,3" treeVersion="1_0"><WeaponSet3 nodes="3"/></Spec></Tree></PathOfBuilding2>').trees[0]
+    expect(three.weaponSets).toEqual({ 3: 3 })
+    expect(three.treeVersion).toBe('1_0')
+    expect(parseBuild('<PathOfBuilding><Tree activeSpec="1"><Spec nodes="1,2,3"/></Tree></PathOfBuilding>').trees[0].weaponSets).toBeUndefined()
+  })
+
+  it('falls back to the 1.0 tree for a PoE 2 build with no PoB found', () => {
+    expect(pobFlavour('poe2').fallbackTree).toBe('1_0')
+    expect(pobFlavour('poe1').fallbackTree).toBe('3_29')
   })
 })

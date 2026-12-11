@@ -367,8 +367,14 @@ const SLOT_LABEL: Record<string, string> = {
   'Ring 1': 'Ring',
   'Ring 2': 'Ring 2',
   'Weapon 1 Swap': 'Weapon swap',
-  'Weapon 2 Swap': 'Offhand swap'
+  'Weapon 2 Swap': 'Offhand swap',
+  // PoE 2's third weapon set (1.0).
+  'Weapon 1 Set 3': 'Weapon set 3',
+  'Weapon 2 Set 3': 'Offhand set 3'
 }
+
+// A weapon in a set you swap to: PoE 1's and PoE 2's swap, PoE 2's set 3.
+const SWAP_SLOT = /Swap|Set \d/i
 
 export function slotLabel (slot: string): string {
   if (SLOT_LABEL[slot]) return SLOT_LABEL[slot]
@@ -386,7 +392,7 @@ export function gearOrder (slot: string): number {
 
 // Gear to look for: no weapon swap and no abyssal sockets.
 export function isGearSlot (slot: string): boolean {
-  return !/Swap|Abyssal|Socket|Graft/i.test(slot)
+  return !SWAP_SLOT.test(slot) && !/Abyssal|Socket|Graft/i.test(slot)
 }
 
 // A gem group as drawn on the Gear tab: socketed gems in link order, then the
@@ -446,7 +452,7 @@ export function gearLayout (slots: PobItemSet['slots'], groups: PobSkillGroup[])
     else rows.set(g.slot, { slot: g.slot, item: null, groups: [g] })
   }
   const all = [...rows.values()]
-    .filter(r => r.groups.length || !/Swap/i.test(r.slot))
+    .filter(r => r.groups.length || !SWAP_SLOT.test(r.slot))
     .sort((a, b) => gearOrder(a.slot) - gearOrder(b.slot))
   const main = all.find(r => mainGroup && r.groups.includes(mainGroup)) ?? null
   if (main && mainGroup) main.groups = [mainGroup, ...main.groups.filter(g => g !== mainGroup)]
