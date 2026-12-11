@@ -1,5 +1,5 @@
 {
-  "source": "the game's tables (1.0.0.1); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0",
+  "source": "the game's tables (1.0.0.2); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0",
   "built": "2026-12-11",
   "gems": {
     "Abiding Hex": {"class":"support","tags":["Support","Curse"],"attr":"intelligence","tier":2,"level":1,"text":"Supports Curse Skills you cast yourself. Supported Skills will consume a Power Charge on use, gaining significant Curse duration if they do. Cannot Support Skills which already consume Power Charges."},
