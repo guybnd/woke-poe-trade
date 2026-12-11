@@ -32,7 +32,7 @@ export const GOTO_SPOTS = {
   'woke-map-mods': { 'poe2-presets': 'maps' },
   'woke-net-worth': { 'per-hour': 'holdings', 'inflation': 'holdings', 'faustus-box': 'holdings', 'worth-selling': 'holdings', 'still-cheapest': 'listed', 'stale': 'listed', 'past-runs': 'runs', 'table-keys': 'holdings', 'trade-allowance': 'holdings' },
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
-  'woke-pob-builds': { 'import': 'builds', 'uncut-gems': 'builds' },
+  'woke-pob-builds': { 'import': 'builds', 'uncut-gems': 'builds', 'weapon-sets': 'builds' },
   'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'poe2-pages': 'editor', 'poe2-tiers': 'editor', 'poe2-preview': 'editor', 'poe2-charms': 'editor', 'poe2-gear': 'editor', 'noapp-copy': 'editor' }
 } as const satisfies { [T in keyof typeof GOTO_TARGETS]?: Record<string, keyof typeof GOTO_TARGETS[T]> }
 
@@ -84,6 +84,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'atlas-planner-links': 'import',
   'pob-import-all-sites': 'import',
   'pob-poe2-uncut-gems': 'uncut-gems',
+  'pob-poe2-weapon-sets': 'weapon-sets',
   'loot-filter-share-profile': 'profiles',
   'loot-filter-base-ranks-doll': 'gear-ranks',
   'loot-filter-valuable-exotics': 'gear-ranks',
