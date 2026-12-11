@@ -6,6 +6,8 @@
 //   data/poe2/item-text.json  gems (tags, attribute, tier, level, description)
 //     and stackables (currency, omens, runes and soul cores, fragments): what
 //     they do. For Ctrl+Space.
+//   data/poe2/base-drops.json the item level each gear base starts dropping
+//     at (the game's BaseItemTypes, scripts/build-poe2-base-drops.mjs).
 //   data/poe2/bosses.json     bosses (unique monsters) and, by the area id
 //     Client.txt logs, which bosses an area has. Same keys as areas.json.
 //
@@ -142,3 +144,4 @@ function loader<F, T> (file: string, wrap: (f: F) => T): () => Promise<T> {
 export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new Poe2Uniques(f))
 export const loadPoe2ItemText = loader('item-text.json', (f: Poe2ItemTextFile) => new Poe2ItemText(f))
 export const loadPoe2Bosses = loader('bosses.json', (f: Poe2BossFile) => new Poe2Bosses(f))
+export const loadPoe2BaseDrops = loader('base-drops.json', (f: { drops: Record<string, number> }) => (name: string): number | undefined => own(f.drops, name))

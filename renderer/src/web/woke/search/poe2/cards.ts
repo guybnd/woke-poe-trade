@@ -361,7 +361,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   const wiki = deps.wiki
   const unique = entry.kind === 'unique' ? wiki?.unique(entry.name) : undefined
   const gem = entry.kind === 'gem' ? wiki?.gem(entry.name) : undefined
-  const stack = entry.kind !== 'unique' && entry.kind !== 'gem' && entry.kind !== 'base' ? wiki?.stackable(entry.name) : undefined
+  // A trap is a base with a stackable's row: the skill it grants.
+  const stack = entry.kind !== 'unique' && entry.kind !== 'gem' ? wiki?.stackable(entry.name) : undefined
   if (unique?.level ?? gem?.level) facts.push({ label: 'Requires level', value: String(unique?.level ?? gem?.level) })
   if (gem) {
     if (gem.tags?.length) facts.push({ label: 'Tags', value: gem.tags.join(', ') })
@@ -385,7 +386,12 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   const levels = entry.kind === 'gem' ? deps.gemLevels?.(entry.name) : undefined
   if (levels) sections.push(...gemLevelSections(levels, n => deps.price(n, 'GEM') ?? deps.price(n, 'ITEM')))
   if (stack?.text) sections.push({ text: [stack.text] })
+  // No description, only how it's used (a signet, a key): that, unless it's
+  // a rune's "Place into an empty Augment Socket" (its slots say more).
+  else if (stack?.help && stack.class !== 'SoulCore') sections.push({ text: [stack.help] })
   if (stack?.stats?.length) sections.push({ text: stack.stats })
+  // Slot lines the item list doesn't have yet (a 1.0 rune): the game's, from item-text.json.
+  if (!entry.mods.length && stack?.augment?.stats.length) sections.push({ text: stack.augment.stats })
   if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
   if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
   if (entry.mods.length) {

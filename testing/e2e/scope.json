@@ -796,6 +796,12 @@
    "renderer/src/web/woke/scrying/",
    "renderer/src/web/woke/card-drops/"
   ],
+  "poe2-base-tips.spec.ts": [
+   "renderer/public/data/poe2/item-text.json",
+   "renderer/src/assets/data/poe2/wiki.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
   "poe2-search-socketables.spec.ts": [
    "renderer/src/web/woke/search/poe2/socketables.ts",
    "renderer/src/web/woke/search/poe2/cards.ts"
