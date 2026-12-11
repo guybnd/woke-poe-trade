@@ -45,6 +45,15 @@ history:
       then spaced to launch. 1.330.30 (day-one prices) built as draft, waiting
       on Guy's publish yes; PRs 1456/1457/1458 merged.
     id: a-2026-12-11t07-02-55-030z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T09:51:09.662Z'
+    comment: >-
+      PR 1460 merged (f2c0928): PoE 2 game-file data from 1.0.0.1 (GROWN per
+      game, domainOf, shield split, gem levels, tree from 1455). Left for after
+      launch: items/stats/base-drops from the 1.0 trade site, then gem levels
+      for new gems, route, ninja check, poe2db weights.
+    id: a-2026-12-11t09-51-09-662z
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 
