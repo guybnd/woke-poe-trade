@@ -1,5 +1,8 @@
 <template>
-  <div v-if="listing" :class="$style.bar" data-listed-bar>
+  <!-- PoE 2's place text is longer: there the item, the suggestions and
+       your own price each get a line (PoE 1: one row, its groups flat). -->
+  <div v-if="listing" :class="[$style.bar, poe2 && $style.lines]" data-listed-bar>
+    <div :class="poe2 ? $style.line : $style.flat">
     <span class="w-dim text-xs" data-listed-bar-where>{{ poe2 ? 'Listed in your public tab' : 'Listed at Faustus' }}</span>
     <span :class="$style.item" data-listed-bar-item>
       <img v-if="listing.icon" :src="listing.icon" alt="" :class="$style.icon">
@@ -12,13 +15,17 @@
     </template>
     <span v-else class="w-num" :class="$style.ask" data-listed-bar-ask>{{ label(listing.price) }}</span>
     <span v-if="target" class="w-warn text-xs" data-listed-bar-target>set {{ label(target) }}</span>
-    <span :class="$style.sep" />
+    </div>
+    <span v-if="!poe2" :class="$style.sep" />
+    <div :class="poe2 ? $style.line : $style.flat">
     <span v-if="suggest && !showUnder && !showMatch" class="w-dim text-xs" data-listed-bar-cheapest>Already the cheapest</span>
     <template v-if="suggest">
-      <WButton v-if="showUnder" size="sm" :title="`Saves ${label(suggest.under)}, one step under the cheapest other listing, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-under @click="save(suggest.under)">Set {{ label(suggest.under) }} (under cheapest)</WButton>
-      <WButton v-if="showMatch" size="sm" :title="`Saves ${label(suggest.match)}, the cheapest other listing here, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-match @click="save(suggest.match)">Set {{ label(suggest.match) }} (match cheapest)</WButton>
+      <WButton v-if="showUnder" size="sm" :title="`Saves ${label(suggest.under)}, one step under the cheapest other listing, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-under @click="save(suggest.under)">Set {{ label(suggest.under) }} {{ poe2 ? '(under)' : '(under cheapest)' }}</WButton>
+      <WButton v-if="showMatch" size="sm" :title="`Saves ${label(suggest.match)}, the cheapest other listing here, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-match @click="save(suggest.match)">Set {{ label(suggest.match) }} {{ poe2 ? '(match)' : '(match cheapest)' }}</WButton>
     </template>
     <span v-else class="w-dim text-xs">Search to get suggestions</span>
+    </div>
+    <div :class="poe2 ? [$style.line, $style.fields] : $style.flat">
     <input v-model.number="typed" type="number" min="0" step="any" :class="$style.input" aria-label="Your price" placeholder="Your price" @keydown.enter="saveTyped">
     <select v-model="typedCurrency" :class="$style.input" aria-label="Your price's currency">
       <option v-if="exalt" value="exalted">ex</option>
@@ -27,6 +34,7 @@
     </select>
     <WButton size="sm" :disabled="!((typed ?? 0) > 0)" title="Saves the price you typed as this listing's new price on Net worth › Listed" @click="saveTyped">Save</WButton>
     <WButton v-if="target" size="sm" variant="ghost" title="Clear the price you set" @click="clear">Clear</WButton>
+    </div>
   </div>
 </template>
 
@@ -187,6 +195,11 @@ function clear () {
 .item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 14em; }
 .icon { width: 18px; height: 18px; object-fit: contain; flex: none; }
 .sep { flex: 1; }
+.lines { flex-direction: column; align-items: stretch; }
+.line { display: flex; align-items: center; gap: var(--w-s2); flex-wrap: wrap; min-width: 0; }
+.flat { display: contents; }
+/* The field, its currency and Save the same height, so one line reads as one. */
+.fields { align-items: stretch; }
 .input { width: 6em; background: var(--w-panel-2); border: 1px solid var(--w-line); color: var(--w-fg); font: inherit; font-size: var(--w-fs-sm); padding: 1px 4px; }
 select.input { width: auto; }
 </style>

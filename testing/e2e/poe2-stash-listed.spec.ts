@@ -42,6 +42,10 @@ Adds 4(4-6) to 11(8-11) Physical Damage to Attacks
 +16(15-16)% to all Elemental Resistances
 `
 
+// Stash sync's state (on, left-out categories, its cooldown) stays in main
+// after this test: poe2-stash-sync.spec.ts must start without it.
+test.use({ ownApp: true })
+
 test('PoE 2: Listed shows your priced public-tab items, and the price check knows one is yours', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
   fakeApp.site.reply = (url, body) => {
@@ -122,8 +126,8 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   // The cheapest real ask is 4 exalted (the 3 ex one is bait): suggestions
   // in exalts. Before, PoE 2's exalt asks had no rate, so only the 1 div one
   // counted ("Set 1 div", "Set 364 ex").
-  await expect(bar.locator('[data-listed-bar-match]')).toHaveText('Set 4 ex (match cheapest)', SLOW)
-  await expect(bar.locator('[data-listed-bar-under]')).toHaveText('Set 3 ex (under cheapest)')
+  await expect(bar.locator('[data-listed-bar-match]')).toHaveText('Set 4 ex (match)', SLOW)
+  await expect(bar.locator('[data-listed-bar-under]')).toHaveText('Set 3 ex (under)')
   await expect(bar.getByLabel("Your price's currency")).toHaveValue('divine')
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, SLOW)
   await overlay.snap('poe2 price check listed bar')
