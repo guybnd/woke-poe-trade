@@ -53,7 +53,7 @@ export function busiestPair (body: unknown, game: Game = 'poe1'): string | null 
  * finished league's is read. `divineByDate`: chaos per divine on each day
  * (PoE 1), for an item read on its divine pair.
  */
-export function ninjaDetailsPoints (body: unknown, opts: { now?: number, game?: Game, divineByDate?: Map<string, number> } = {}): HistoryPoint[] {
+export function ninjaDetailsPoints (body: unknown, opts: { now?: number, game?: Game, divineByDate?: Map<string, number>, inDivines?: boolean, pairByDate?: Map<string, number> } = {}): HistoryPoint[] {
   const out: HistoryPoint[] = []
   const stash = body as StashBody
   const exchange = body as ExchangeBody
@@ -70,7 +70,16 @@ export function ninjaDetailsPoints (body: unknown, opts: { now?: number, game?: 
     const rates = exchange.core?.rates ?? {}
     // Chaos per one of the pair's currency, on a day (ts).
     let per: (ts: number) => number | undefined
-    if (game === 'poe2') {
+    if (game === 'poe2' && opts.inDivines) {
+      // Divines, for a finished league (last-league.ts): an exalted or chaos
+      // pair at that day's divines per orb (`pairByDate`; a day it lacks is
+      // dropped, as the end rate can be 4x off early on). Without day rates
+      // at all, at the rate the league ended on.
+      const perDivine = exchange.core?.primary === 'divine' ? rates[id ?? ''] : undefined
+      const end = perDivine && perDivine > 0 ? 1 / perDivine : undefined
+      const days = opts.pairByDate
+      per = id === 'divine' ? () => 1 : days ? ts => days.get(dateOf(ts)) : () => end
+    } else if (game === 'poe2') {
       // PoE 2's unit is divines times today's chaos per divine (poe2/ninja.ts).
       const perDivine = exchange.core?.primary === 'divine' ? rates.chaos : undefined
       if (!(typeof perDivine === 'number' && perDivine > 0)) return []
@@ -95,11 +104,21 @@ export function ninjaDetailsPoints (body: unknown, opts: { now?: number, game?: 
 const STASH_TYPES = /^(Unique|SkillGem|BaseType|Beast|Map|Blight|Incubator|Vial|Invitation|ClusterJewel|Coffin|Corpse)/
 const KINDS = ['stash/current/item', 'exchange/current'] as const
 
+// PoE 2's Fragments and Essences rows are filed under PoE 1's type names
+// (market/types.ts typeForSlug); poe.ninja's PoE 2 API wants its own.
+const POE2_NINJA_TYPES: Record<string, string> = { Fragment: 'Fragments', Essence: 'Essences' }
+
+/** poe.ninja's PoE 2 type for a row's type. */
+export function poe2NinjaType (type: string): string {
+  return POE2_NINJA_TYPES[type] ?? type
+}
+
 /**
  * The details URLs to try, in order ([] when poe.ninja has none for it).
  * PoE 2: only types in `poe2Exchange` (poe2/ninja.ts POE2_EXCHANGE_TYPES).
  */
 export function detailsUrls (league: string, type: string, id: string, game: Game = 'poe1', poe2Exchange: readonly string[] = []): string[] {
+  if (game === 'poe2') type = poe2NinjaType(type)
   const q = `league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`
   if (game === 'poe2') return poe2Exchange.includes(type) ? [`poe.ninja/poe2/api/economy/exchange/current/details?${q}`] : []
   const order = STASH_TYPES.test(type) ? KINDS : [KINDS[1], KINDS[0]]
@@ -159,7 +178,21 @@ function tooMany (now: number) {
   busy = { n: busy.n + 1, until: now + Math.min(PAUSE_MS * 2 ** busy.n, MAX_PAUSE_MS) }
 }
 
-interface Ask { game?: Game, league: string, type: string, id: string, store: string, max?: number, now?: number, running?: boolean, poe2Exchange?: readonly string[] }
+interface Ask {
+  game?: Game
+  league: string
+  type: string
+  id: string
+  store: string
+  max?: number
+  now?: number
+  running?: boolean
+  poe2Exchange?: readonly string[]
+  /** PoE 2: prices in divines (an exalted or chaos pair at each day's rate). */
+  inDivines?: boolean
+  /** Asking for a pair currency's own days: no further day rates (no loop). */
+  noDays?: boolean
+}
 
 /**
  * One item's daily prices in one league ([] when poe.ninja has none). Read
@@ -170,7 +203,7 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
   const game = x.game ?? 'poe1'
   const now = x.now ?? Date.now()
   const day = dayOf(now)
-  const keptKey = `${game === 'poe2' ? 'poe2|' : ''}${x.league}|${x.type}|${x.id}`
+  const keptKey = `${game === 'poe2' ? 'poe2|' : ''}${x.inDivines ? 'div|' : ''}${x.league}|${x.type}|${x.id}`
   const memKey = `${x.store}|${keptKey}|${day}`
   const mem = asked.get(memKey)
   if (mem) return mem
@@ -202,8 +235,16 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
       if (game === 'poe1' && busiestPair(body, game) === 'divine' && x.id !== 'divine-orb') {
         divineByDate = await divineDays({ ...x, game })
       }
+      // PoE 2 in divines, read on the exalted or chaos pair: that orb's own price each day.
+      let pairByDate: Map<string, number> | undefined
+      const pair = busiestPair(body, game)
+      if (game === 'poe2' && x.inDivines && !x.noDays && (pair === 'exalted' || pair === 'chaos')) {
+        pairByDate = await orbDays({ ...x, game }, `${pair}-orb`)
+        // No day rates (that orb's request failed): nothing kept, asked again next time.
+        if (!pairByDate.size) throw new NinjaBusy(`no ${pair} orb days from poe.ninja`)
+      }
       // A finished league's stash history is dated from its end, a running one's from today.
-      const points = ninjaDetailsPoints(body, { now: x.running ? now : undefined, game, divineByDate })
+      const points = ninjaDetailsPoints(body, { now: x.running ? now : undefined, game, divineByDate, inDivines: x.inDivines, pairByDate })
       keep(x.store, x.max ?? 300, keptKey, points, now)
       return points
     }
@@ -220,6 +261,17 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
 async function divineDays (x: Ask): Promise<Map<string, number>> {
   try {
     const points = await ninjaDailyPrices({ ...x, type: 'Currency', id: 'divine-orb' })
+    return new Map(points.map(p => [dateOf(p.ts), p.chaos]))
+  } catch {
+    return new Map()
+  }
+}
+
+/** PoE 2: divines per orb (`exalted-orb`, `chaos-orb`) on each day of a league (empty on failure). */
+async function orbDays (x: Ask, id: string): Promise<Map<string, number>> {
+  if (x.id === id) return new Map()
+  try {
+    const points = await ninjaDailyPrices({ ...x, type: 'Currency', id, noDays: true })
     return new Map(points.map(p => [dateOf(p.ts), p.chaos]))
   } catch {
     return new Map()

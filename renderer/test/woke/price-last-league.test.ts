@@ -274,9 +274,11 @@ describe('real items from each game', () => {
     }
   })
 
+  // A league with a last league and a divine rate: only the unique stops it (poe.ninja keeps
+  // no unique history for old PoE 2 leagues). Exchange items: test/woke/poe2/price-last-league.test.ts.
   it('PoE 2 Mageblood: no line and no request', async () => {
     expect(poe2Name).toBe('Mageblood')
-    const line = await sameDayLastLeague({ game: 'poe2', league: 'Rise of the Abyssal', startedAt: null, type: 'UniqueAccessory', url: 'https://poe.ninja/poe2/economy/abyss/unique-accessories/mageblood', now: COVENS + 4 * DAY })
+    const line = await sameDayLastLeague({ game: 'poe2', league: 'Conquerors of Wraeclast', startedAt: null, type: 'UniqueAccessory', url: 'https://poe.ninja/poe2/economy/conquerorsofwraeclast/unique-accessories/mageblood', now: Date.parse('2026-12-14T12:00:00Z'), chaosPerDivine: 14 })
     expect(line).toBeNull()
     expect(proxy).not.toHaveBeenCalled()
   })
