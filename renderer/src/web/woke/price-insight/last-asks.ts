@@ -1,6 +1,7 @@
 // The price check's loaded listings as asks: other sellers' prices in chaos
 // each, cheapest first. Net worth's Listed bar (ListedPriceBar.vue) suggests
 // a price from them, with no search of its own.
+import { exaltRateRaw } from '../ui/small-unit'
 import { shallowRef } from 'vue'
 
 export interface LastAsks {
@@ -30,8 +31,10 @@ export interface AskListing { id?: string, priceAmount: number, priceCurrency: s
 // them (Guy, 2026-12-02: a 15c bait under 15 div asks gave "Set 14c").
 const NOT_REAL = new Set(['fixer', 'underbuy', 'wall', 'dump', 'stale'])
 
-// `exalt`: PoE 2's Exalted Orb in chaos, so asks in exalts count (PoE 1: none).
-export function asksOf (list: readonly AskListing[], divine: number | null, item: unknown, total: number | null = null, all = false, loaded = list.length, dropped?: ReadonlyMap<string, string>, exalt?: number | null): LastAsks {
+// `exalt`: PoE 2's Exalted Orb in chaos (small-unit.ts), so asks in exalts count (PoE 1: none).
+export function asksOf (list: readonly AskListing[], divine: number | null, item: unknown, total: number | null = null, all = false, loaded = list.length, dropped?: ReadonlyMap<string, string>, exalt = exaltRateRaw.value): LastAsks {
+  // Chaos per unit of each currency an ask can be valued in.
+  const rate = new Map([['chaos', 1], ['divine', divine], ['exalted', exalt]])
   const chaos: number[] = []
   let mine = 0
   let cheapest: LastAsks['cheapest'] = null
@@ -41,7 +44,8 @@ export function asksOf (list: readonly AskListing[], divine: number | null, item
     if (r.isMine || !(r.priceAmount > 0)) continue
     const why = r.id != null ? dropped?.get(r.id) : undefined
     if (why && NOT_REAL.has(why)) continue
-    const c = r.priceCurrency === 'chaos' ? r.priceAmount : r.priceCurrency === 'divine' && divine ? r.priceAmount * divine : r.priceCurrency === 'exalted' && exalt ? r.priceAmount * exalt : null
+    const k = rate.get(r.priceCurrency)
+    const c = k ? r.priceAmount * k : null
     if (c == null) continue
     const stack = Math.max(1, r.stackSize ?? 1)
     chaos.push(c / stack)

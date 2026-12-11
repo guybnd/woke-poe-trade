@@ -15,7 +15,7 @@
     <span :class="$style.sep" />
     <span v-if="suggest && !showUnder && !showMatch" class="w-dim text-xs" data-listed-bar-cheapest>Already the cheapest</span>
     <template v-if="suggest">
-      <WButton v-if="showUnder" size="sm" :title="`Saves ${label(suggest.under)}, one step under the cheapest other listing here, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-under @click="save(suggest.under)">Set {{ label(suggest.under) }} (under cheapest)</WButton>
+      <WButton v-if="showUnder" size="sm" :title="`Saves ${label(suggest.under)}, one step under the cheapest other listing, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-under @click="save(suggest.under)">Set {{ label(suggest.under) }} (under cheapest)</WButton>
       <WButton v-if="showMatch" size="sm" :title="`Saves ${label(suggest.match)}, the cheapest other listing here, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-match @click="save(suggest.match)">Set {{ label(suggest.match) }} (match cheapest)</WButton>
     </template>
     <span v-else class="w-dim text-xs">Search to get suggestions</span>

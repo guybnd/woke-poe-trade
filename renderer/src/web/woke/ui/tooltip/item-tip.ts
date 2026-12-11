@@ -218,10 +218,7 @@ async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, marke
     const kind: TipKind = ref.type?.startsWith('Unique') ? 'unique' : kindOfName(ref.name)
     const { loadPoe2Tip } = await import('./poe2/tip')
     const market = marketFor(ref, kind)
-    let model = await loadPoe2Tip(ref.name, kind, ref.variant)
-    // "You have N" from stash sync's public tabs (pick "youhave").
-    if (model && (kind === 'item' || kind === 'card')) model = await withHeld(model, ref.name, market)
-    return { model, market }
+    return { model: await loadPoe2Tip(ref.name, kind, ref.variant, withHeld, market), market }
   }
   if (ref.type === 'Viscera') return visceraTip(ref)
   if (ref.type === 'Beast') return beastTip(ref)

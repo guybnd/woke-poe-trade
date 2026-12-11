@@ -139,8 +139,9 @@ function loadGemLevels (): Promise<GemLevelsFile | null> {
 }
 
 // Loads the pack (once) and builds the tooltip. A file that fails to load
-// gives null, like a name the pack lacks.
-export async function loadPoe2Tip (name: string, kind: TipKind, variant?: string): Promise<TipModel | null> {
+// gives null, like a name the pack lacks. `held`: adds "You have N" (stash
+// sync's public tabs, pick "youhave") to an item or card.
+export async function loadPoe2Tip<M> (name: string, kind: TipKind, variant?: string, held?: (m: TipModel, name: string, market: M) => Promise<TipModel>, market?: M): Promise<TipModel | null> {
   const [uniques, text] = await Promise.all([
     kind === 'unique' ? loadPoe2Uniques().catch(() => null) : Promise.resolve(null),
     kind === 'unique' ? Promise.resolve(null) : loadPoe2ItemText().catch(() => null)
@@ -151,5 +152,6 @@ export async function loadPoe2Tip (name: string, kind: TipKind, variant?: string
   const own = (n: string) => gems && Object.prototype.hasOwnProperty.call(gems, n) ? gems[n] : undefined
   // A gem the file lists without its own level requirements uses the shared table.
   const withRequires = (n: string) => { const g = own(n); return g && levels?.requires && !g.requires ? { ...g, requires: levels.requires } : g }
-  return poe2Tip(name, kind, uniques, text, { levels: withRequires, variant })
+  const model = poe2Tip(name, kind, uniques, text, { levels: withRequires, variant })
+  return model && held && (kind === 'item' || kind === 'card') ? await held(model, name, market!) : model
 }
