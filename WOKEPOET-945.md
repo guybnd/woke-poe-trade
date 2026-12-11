@@ -71,6 +71,15 @@ history:
       only), gem level requirements in tooltips.
       https://github.com/guybnd/woke-poe-trade/pull/1466
     id: a-2026-12-11t16-23-59-006z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T19:40:13.649Z'
+    comment: >-
+      PR 1478 merged: PoE 2 data from the live 1.0 trade site (trade sync,
+      items/stats, keep lines missing from the launch-day lists, empty exchange
+      groups keep saved entries). poe.ninja 1.0 still empty; ninja check and
+      in-game list next.
+    id: a-2026-12-11t19-40-13-649z
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 
