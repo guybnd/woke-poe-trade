@@ -699,6 +699,14 @@
    "renderer/src/web/background/poe2/ninja.ts",
    "renderer/src/web/woke/market/types.ts"
   ],
+  "poe2-price-window.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/background/league-name.ts",
+   "renderer/src/web/background/Leagues.ts",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/AppTitlebar.vue",
+   "testing/e2e/poe2-world.ts"
+  ],
   "poe2-price-check.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/background/poe2/",

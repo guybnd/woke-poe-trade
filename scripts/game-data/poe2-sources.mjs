@@ -37,19 +37,7 @@ export async function poe2Sources (game, statFiles) {
     game.table('SoulCoreStatCategories', ['Id'])
   ])
 
-  // Stat descriptions: every file asked for that the game has.
-  const translations = {}
-  for (const n of statFiles) {
-    let text
-    try { text = await game.text(`data/statdescriptions/${n}.csd`) } catch (e) { if (e?.name === 'NoFileInfoError') continue; throw e }
-    // A gem_quality wording is a gem's quality line only: no stat line takes it.
-    const parsed = parseStatDescriptions(text)
-    const entries = parsed.map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
-    // Keep the file's no_description list (wordings() reads it across files).
-    Object.defineProperty(entries, 'hidden', { value: parsed.hidden, enumerable: false })
-    translations[n] = entries
-  }
-  if (!translations.stat_descriptions?.length) throw new Error('PoE 2 game files have no stat_descriptions')
+  const translations = await poe2StatFiles(game, statFiles)
 
   // A mod's text as the item shows it, "(min-max)" for a roll range. A
   // wording the reader can't handle (a new handler) leaves the mod without
@@ -146,6 +134,27 @@ export async function poe2Sources (game, statFiles) {
   for (const a of Object.values(augments)) a.categories = Object.fromEntries(Object.entries(a.categories).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
 
   return { statFiles: translations, baseItems, itemClasses, augments, mods: outMods }
+}
+
+/**
+ * The stat description files asked for that the game has, parsed. These are
+ * text files, so they read even when the community dat-schema doesn't match
+ * a patched table yet (refresh-poe2-data.mjs --stats-only on launch day).
+ */
+export async function poe2StatFiles (game, statFiles) {
+  const translations = {}
+  for (const n of statFiles) {
+    let text
+    try { text = await game.text(`data/statdescriptions/${n}.csd`) } catch (e) { if (e?.name === 'NoFileInfoError') continue; throw e }
+    // A gem_quality wording is a gem's quality line only: no stat line takes it.
+    const parsed = parseStatDescriptions(text)
+    const entries = parsed.map(t => ({ ...t, English: t.English.filter(e => !e.gem_quality) }))
+    // Keep the file's no_description list (wordings() reads it across files).
+    Object.defineProperty(entries, 'hidden', { value: parsed.hidden, enumerable: false })
+    translations[n] = entries
+  }
+  if (!translations.stat_descriptions?.length) throw new Error('PoE 2 game files have no stat_descriptions')
+  return translations
 }
 
 /**

@@ -211,6 +211,17 @@
             <tr v-if="currency !== 'all' && !bulk && !narrow && !currencyCount && loadedCount && listSettled && list" class="w-pc-local-hint" data-currency-empty>
               <td colspan="100" class="px-2">No listings priced in {{ currencyWhat(currency) }} among the {{ loadedCount }} loaded.</td>
             </tr>
+            <!-- woke: the search found nothing. Merchant only on a new league's first days finds
+                 little (1.0: Stone of Lazhwar had none, in-person sellers had plenty): one click
+                 searches every online seller instead. -->
+            <tr v-if="list && listSettled && !stale && list.total === 0" class="w-pc-local-hint" data-no-listings>
+              <td colspan="100" class="px-2">
+                <span>No listings{{ merchantOnly ? ' from Merchant sellers' : '' }}.</span>
+                <button v-if="merchantOnly" type="button" class="w-pc-local-go w-pc-any-seller" data-search-everyone
+                  title="Turn Merchant only off and search again: every online seller, in person too."
+                  @click="searchEveryone">Search every online seller</button>
+              </td>
+            </tr>
             <!-- woke: Keep only filters what's loaded, never the search: say so. -->
             <tr v-if="keepOnly && isBeast && list && listSettled" class="w-pc-local-hint w-pc-keep-hint" data-keep-only-hint>
               <td colspan="100" class="px-2">The trade site can't search for this mod, so Keep only filters the listings already loaded: {{ keepCount || 'none' }} of the {{ loadedCount }} {{ allLoaded ? 'listings the search found' : 'loaded' }} {{ keepCount === 1 ? 'has' : 'have' }} it.{{ canPricier ? ' Pricier loads more.' : '' }}{{ keepNote ? ` ${keepNote}` : '' }}</td>
@@ -1145,6 +1156,13 @@ export default defineComponent({
       tableLoading,
       listSettled,
       // bulk: Search bulk was clicked. (Retry passes its click event, which isn't true.)
+      merchantOnly: computed(() => props.filters.trade.merchantOnly && !props.filters.trade.offline),
+      // The trade filters are the check's live filters: CheckedItem's watcher on
+      // them searches again, so searching here too would send two requests.
+      searchEveryone: () => {
+        holdVerdictHeight()
+        props.filters.trade.merchantOnly = false
+      },
       execSearch: (bulk?: unknown) => {
         bulkNext = bulk === true
         holdVerdictHeight()
