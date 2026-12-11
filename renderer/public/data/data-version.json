@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 50,
+  "version": 51,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -53,7 +53,7 @@
     "poe2/item-text.json": "df0cc2837b444bcc02ed14b71587eb421ca5da1965eda422b5d13d1a2731eed1",
     "poe2/maps.json": "81393a3b8da09ef7ba3b3a506052a94618c46f56d10ba6364bf251e373872aac",
     "poe2/mod-tiers.json": "3cdcdab84cacc43e75cea46802cb0cf8c66416039e62c68efe0bc0e61fa58d3f",
-    "poe2/passive-tree.json": "f6b5dca6f4f95509db36ae8239c84b8107c012514fe04e9ab0df37a947e161ed",
+    "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",
     "poe2/trials.json": "cf55f0248aa77f57ecb7b040c21178cd235f7a5cc9c225d5c6e106d0977c5ec9",
     "poe2/uniques.json": "8bbd5a162c6b2ce7dad20fb404a29bf729dc138d9a3df57ab5e35dd47c82c5a4",
     "poe2/waystone-mods.json": "ed61390fc57f45ad221bda31aa8eab249a41eed9b3f8f3bb8ae2d3622e4a13e2"

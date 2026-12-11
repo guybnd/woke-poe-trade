@@ -9,7 +9,7 @@ import { droppedNames, filterNames, keepGameNames, readFilterNames } from '@/web
 import type { FilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import { applyEdits2, defaultPoe2Loot, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
 import { poe2NameCheck } from '@/web/woke/loot-filter/poe2/names2'
-import { buildFilterNames, neverSinkNames } from '../../../scripts/build-poe2-filter-names.mjs'
+import { buildFilterNames, checkNotes, neverSinkNames } from '../../../scripts/build-poe2-filter-names.mjs'
 
 const DIR = path.join(__dirname, '../../../../testing/fixtures/filters/neversink2')
 const texts = fs.readdirSync(DIR).filter(f => f.endsWith('.gz')).map(f => zlib.gunzipSync(fs.readFileSync(path.join(DIR, f))).toString('utf8'))
@@ -185,5 +185,37 @@ describe('the names file build', () => {
     expect(next.file.renamed).toEqual({ 'Sword Spear': 'Bladed Spear' })
     const third = buildFilterNames('1.1', [{ Id: 's1', Name: 'Final Spear' }], cls, next.ids, next.file.renamed)
     expect(third.file.renamed).toEqual({ 'Bladed Spear': 'Final Spear', 'Sword Spear': 'Final Spear' })
+  })
+  it("GGG's 1.0 list: every rename lands, by id or from the notes, and the check reads clean", () => {
+    const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../scripts', f), 'utf8'))
+    const lastIds: Record<string, string> = read('poe2-base-ids.json')
+    const notes = read('poe2-1.0-filter-notes.json')
+    expect(Object.keys(notes.renamed).length).toBe(54)
+    // 1.0's tables as the notes describe them: half the renames keep their id,
+    // half come back under a new one (the ids can't find those).
+    const removed = new Set<string>(notes.removed)
+    const renames = Object.entries(notes.renamed as Record<string, string>)
+    const byId = new Map(renames.filter((_, i) => i % 2 === 0))
+    const moved = new Map(renames.filter((_, i) => i % 2 === 1))
+    const bases = Object.entries(lastIds)
+      .filter(([, name]) => !removed.has(name) && !moved.has(name))
+      .map(([Id, Name]) => ({ Id, Name: byId.get(Name) ?? Name }))
+    for (const name of moved.values()) bases.push({ Id: `new/${name}`, Name: name })
+    for (const list of Object.values(notes.newItems as Record<string, string[]>)) for (const name of list) bases.push({ Id: `new/${name}`, Name: name })
+    const classes = ['Tower Shields', 'Crest Shields', 'Targes', 'Bucklers', 'Rings', 'Amulets', 'Belts'].map(Name => ({ Id: Name, Name }))
+    const without = buildFilterNames('1.0', bases, classes, lastIds)
+    expect(checkNotes(without.file, notes).filter(l => l.includes('not in the renames'))).toHaveLength(moved.size)
+    const built = buildFilterNames('1.0', bases, classes, lastIds, {}, [], notes.renamed)
+    expect(built.file.renamed).toMatchObject(notes.renamed)
+    expect(checkNotes(built.file, notes)).toEqual([])
+    // A filter of today with a removed base and a renamed one loads in 1.0.
+    // (Mostly names that stay: a list that misses a quarter of a filter is left alone.)
+    const doc = parseFilter(['Show', '  BaseType == "Marching Mace" "Sword Spear" "Divine Orb" "Chaos Orb" "Exalted Orb" "Regal Orb" "Gold Amulet" "Azure Amulet" "Amber Amulet"',
+      '  Class == "Shields" "Rings" "Amulets" "Belts" "Bucklers"', ''].join(String.fromCharCode(10)))
+    keepGameNames(doc, { bases: new Set(built.file.bases), classes: new Set(built.file.classes), renamed: built.file.renamed })
+    const text = serializeFilter(doc)
+    expect(text).toContain('"Bladed Spear"')
+    expect(text).not.toContain('Marching Mace')
+    expect(text).not.toContain('"Shields"')
   })
 })
