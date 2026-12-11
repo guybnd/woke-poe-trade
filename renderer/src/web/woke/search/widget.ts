@@ -34,15 +34,24 @@ export type SearchLists = Pick<SearchWidget, 'recent' | 'queries' | 'saved' | 'p
 
 // The lines the current game keeps: the widget's own in PoE 1, its `poe2`
 // set in PoE 2 (made on the first write, so only reading changes nothing).
+// Before the set existed PoE 2 wrote its typed searches, and Saved searches,
+// into the shared lists: the set starts with those, so they aren't lost.
+// Item lines stay PoE 1's (theirs are poe.ninja types).
+function poe2Start (w: SearchWidget): SearchLists {
+  const saved = (w.saved ?? []).filter(l => 'q' in l)
+  return {
+    ...(w.queries?.length ? { queries: [...w.queries] } : {}),
+    ...(saved.length ? { saved } : {})
+  }
+}
 export function searchLists (w: SearchWidget, poe2: boolean): SearchLists {
   if (!poe2) return w
-  if (!w.poe2) w.poe2 = {}
+  if (!w.poe2) w.poe2 = poe2Start(w)
   return w.poe2
 }
-const NO_LINES: SearchLists = Object.freeze({})
 export function searchListsRead (w: SearchWidget, poe2: boolean): SearchLists {
   if (!poe2) return w
-  return w.poe2 ?? NO_LINES
+  return w.poe2 ?? poe2Start(w)
 }
 
 // A pinned item, as its poe.ninja row: type, name and variant.

@@ -18,8 +18,9 @@ export interface AreaRules {
   isEndgame: (areaId: string, areaLevel: number) => boolean
   // A map's name from its area id.
   mapName: (areaId: string) => string
-  // "T15", or "Level 82".
-  tierText: (areaLevel: number) => string
+  // "T15", or "Level 82". `name`: the map's, when known (PoE 2's league
+  // areas have a level of their own, not a waystone tier).
+  tierText: (areaLevel: number, name?: string) => string
   // The item a map run shows as (its icon).
   mapItem: (name: string, areaLevel?: number) => string
 }

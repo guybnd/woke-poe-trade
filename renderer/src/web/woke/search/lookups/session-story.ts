@@ -88,7 +88,7 @@ export function mapsLookup (all: readonly MapRecord[]): Lookup {
       icon: 'fas fa-map',
       sections: [{
         rows: last.map(m => ({
-          label: `${m.name} ${tierText(m.areaLevel)}`,
+          label: `${m.name} ${tierText(m.areaLevel, m.name)}`,
           item: { name: runItemName(m) },
           value: [formatClock(m.mapMs), m.deaths ? `${m.deaths} ${m.deaths === 1 ? 'death' : 'deaths'}` : '', m.npcs.join(', ')].filter(Boolean).join(' · '),
           // Opens Map history at that map's row.

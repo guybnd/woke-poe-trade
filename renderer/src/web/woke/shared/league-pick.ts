@@ -8,6 +8,16 @@ function isHardcore (id: string) {
   return id === 'Hardcore' || id === '專家模式' || id.startsWith('Hardcore ') || id.startsWith('HC ')
 }
 
+// Where a saved league that's gone moves to: the second listed (the challenge
+// league), or the only one. A hardcore league only for a hardcore player: a
+// softcore one whose pick would be hardcore (say only Standard and "HC <league>"
+// are listed) goes to Standard instead, or the first softcore league.
+export function fallbackLeague (ids: readonly string[], saved: string | undefined): string | undefined {
+  const pick = ids.length > 1 ? ids[1] : ids[0]
+  if (pick == null || !isHardcore(pick) || (saved != null && isHardcore(saved))) return pick
+  return ids.find(id => id === 'Standard' || id === '標準模式') ?? ids.find(id => !isHardcore(id)) ?? pick
+}
+
 // A new league in the list, of the same kind (softcore or hardcore) as the one
 // picked, that wasn't there on an earlier launch. Null before any launch was
 // remembered: a first run has nothing to compare with.

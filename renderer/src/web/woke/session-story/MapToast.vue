@@ -9,7 +9,7 @@
       @pointerdown="onPointerDown" @click="onDomClick">
       <!-- The title bar is its handle: drag it to move the toast (the spot is kept). -->
       <div :class="$style.title" data-map-toast-handle title="Drag to move" @pointerdown="startMove">
-        <span :class="$style.titleName">{{ chip.rec.name }}</span><small>{{ tierText(chip.rec.areaLevel) }}</small>
+        <span :class="$style.titleName">{{ chip.rec.name }}</span><small>{{ tierText(chip.rec.areaLevel, chip.rec.name) }}</small>
       </div>
       <div :class="$style.row">
         <div :class="$style.lead">

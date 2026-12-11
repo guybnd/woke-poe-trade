@@ -342,7 +342,7 @@ import { openDiscord, openReportDialog } from '../app/report'
 import { dropOf } from '../ui/tooltip/tip-content'
 import type { TipItem, TipPack } from '../ui/tooltip/tip-content'
 import { SEARCH_TARGET, EARLY_PRESS_MS, earlySearchPress, searchRequest, addQuery, RECENT_MAX, sameLine, dropLine, saveLine, unsaveLine, isPinned as pinnedIn, togglePin as togglePinLine, searchLists, searchListsRead } from './widget'
-import { loadedSnapshot, snapshotPrice } from './game-snapshot'
+import { loadedSnapshot, namesInPriceList, snapshotPrice } from './game-snapshot'
 import { usePoeninja } from '@/web/background/Prices'
 import { VARIABLE_ITEMS, useTradePrices } from '../shared/unid-prices'
 import { poeWebApi, saveConfig } from '@/web/Config'
@@ -360,7 +360,7 @@ const ninja = usePoeninja()
 const savedSnapshot = useSearchSnapshot()
 // woke: PoE 2's prices are the ones loaded this session (game-snapshot.ts):
 // the saved snapshots are PoE 1's. Reads updatedAt to follow each load.
-const snapshot = computed(() => isPoe2Data() ? (ninja.updatedAt.value != null ? loadedSnapshot() : null) : savedSnapshot.value)
+const snapshot = computed(() => isPoe2Data() ? (ninja.updatedAt.value != null ? loadedSnapshot(undefined, leagues.selectedId.value) : null) : savedSnapshot.value)
 const poe2 = isPoe2Data
 // This game's Recent, typed searches, Saved and pins (widget.ts searchLists).
 const lists = () => searchListsRead(props.config, poe2())
@@ -406,7 +406,7 @@ const pins = computed(() => (lists().pins ?? [])
   .filter((p): p is PriceItem => !!p)
   .sort((a, b) => b.chaos - a.chaos))
 // Names with any price at all, whatever the filter or the list's limit.
-const pricedNames = computed(() => new Set((snapshot.value?.items ?? []).map(i => baseUniqueName(i.name))))
+const pricedNames = computed(() => namesInPriceList(snapshot.value?.items ?? [], poe2()))
 const open = computed(() => props.config.wmWants === 'show')
 const queryOk = computed(() => query.value.trim().length >= 2)
 const key = itemKey

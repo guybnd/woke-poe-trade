@@ -37,6 +37,15 @@ export function isClaimable (areaId: string): boolean {
   return /^MapHideout\w*_Claimable$/i.test(areaId)
 }
 
+// 1.0's league areas (Conquerors of Wraeclast): its castles and points of
+// interest count as map runs, but a castle's level is its own (80), not a
+// waystone's, and whether the points of interest take a waystone isn't known.
+// So they show their area level and their own name, never a waystone tier or
+// a waystone's mods (death-recap/poe2/rules.ts).
+export function isLeagueRun (areaId: string): boolean {
+  return /^Conquerors_/.test(areaId)
+}
+
 // "MapAlpineRidge" -> "Alpine Ridge", "MapUniqueLake" -> "Lake".
 function nameFromId (areaId: string): string {
   const rest = areaId.replace(/^Map(Unique)?_?/i, '').replace(/_+$/, '').replace(/_/g, ' ')
@@ -45,6 +54,8 @@ function nameFromId (areaId: string): string {
 
 export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
   const kind = (id: string) => areas?.kind(id)
+  // Map runs know their name, not always their id: the league's areas by name.
+  const leagueNames = new Set(Object.entries(areas?.file.areas ?? {}).filter(([id]) => isLeagueRun(id)).map(([, a]) => a.name))
   const isSide = (id: string) => SIDE_RE.test(id)
   const isTownLike = (id: string) => {
     if (isClaimable(id)) return false
@@ -81,12 +92,14 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
       return level >= TIER_1_LEVEL
     },
     mapName: id => areas?.name(id) ?? nameFromId(id),
-    tierText (level) {
-      const t = poe2TierOf(level)
+    tierText (level, name) {
+      const t = name && leagueNames.has(name) ? null : poe2TierOf(level)
       return t != null ? `T${t}` : `Level ${level}`
     },
     // The waystone of its tier; out of the tier range, the top or first one.
-    mapItem (_name, level) {
+    // A league area (a castle) is no waystone: its own name.
+    mapItem (name, level) {
+      if (leagueNames.has(name)) return name
       const t = level == null ? 1 : poe2TierOf(level) ?? (level > TIER_1_LEVEL ? TOP_TIER : 1)
       return `Waystone (Tier ${t})`
     }

@@ -4,6 +4,7 @@
 // test without the app; atlas.ts is the provider.
 import type { Lookup, LookupCard, LookupSection } from '../lookups/types'
 import { isLogbookKey } from '../../session-story/logbook-runs'
+import { isLeagueRun } from '../../poe2/area-rules'
 
 export interface AtlasArea { name: string, kind: string, tower?: true }
 export interface AtlasMap { key: string, name: string, areaLevel: number, enteredAt: number, league?: string }
@@ -44,9 +45,12 @@ export function atlasProgress (maps: readonly AtlasMap[], league: string | null,
     const a = area(areaIdOf(m.key))
     if (a?.tower) { towers.add(a.name); towerRuns++ }
     if (a?.kind === 'unique-map') uniques.add(a.name)
-    const t = tierOf(m.areaLevel)
-    if (t != null) tiers.set(t, (tiers.get(t) ?? 0) + 1)
-    else if (m.areaLevel > 80) above++
+    // 1.0's league areas (castles at level 80) count as maps, in no waystone tier.
+    if (!isLeagueRun(areaIdOf(m.key))) {
+      const t = tierOf(m.areaLevel)
+      if (t != null) tiers.set(t, (tiers.get(t) ?? 0) + 1)
+      else if (m.areaLevel > 80) above++
+    }
     first = first == null ? m.enteredAt : Math.min(first, m.enteredAt)
     last = last == null ? m.enteredAt : Math.max(last, m.enteredAt)
   }

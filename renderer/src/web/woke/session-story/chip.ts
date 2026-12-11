@@ -44,7 +44,7 @@ function signedClock (diff: number, clock: (ms: number) => string): string {
 
 // The chip: "Fortress T16 · 1:51" then "1h avg 2:03 (4) ▼0:12 · Last 1:45 ▲0:06 · 1 death · Einhar".
 export function chipLines (rec: MapRecord, cmp: MapCompare, clock: (ms: number) => string): string[] {
-  const head = `${rec.name} ${tierText(rec.areaLevel)} · ${clock(rec.mapMs)}`
+  const head = `${rec.name} ${tierText(rec.areaLevel, rec.name)} · ${clock(rec.mapMs)}`
   const parts: string[] = []
   if (cmp.hourAvg != null) parts.push(`1h avg ${clock(cmp.hourAvg)} (${cmp.hourRuns}) ${signedClock(rec.mapMs - cmp.hourAvg, clock)}`)
   else if (cmp.usual != null) parts.push(`Usual ${clock(cmp.usual)} ${signedClock(rec.mapMs - cmp.usual, clock)}`)

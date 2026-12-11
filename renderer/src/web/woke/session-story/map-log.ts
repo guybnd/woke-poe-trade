@@ -75,9 +75,10 @@ export function npcOf (speaker: string): string | null {
 }
 
 // "T16" for area levels 68-83, else the level.
-export function tierText (areaLevel: number): string {
+// `name`: the map's, so PoE 2's league areas show their level, not a tier.
+export function tierText (areaLevel: number, name?: string): string {
   const r = areaRules()
-  if (r) return r.tierText(areaLevel)
+  if (r) return r.tierText(areaLevel, name)
   return areaLevel >= 68 && areaLevel <= 83 ? `T${areaLevel - 67}` : `Level ${areaLevel}`
 }
 

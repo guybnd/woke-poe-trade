@@ -14,10 +14,11 @@ import { isMapArea, mapNameFromArea } from '@/web/woke/shared/map-areas'
 import { useLogReader } from '@/web/woke/campaign/log-parse'
 import { NightTracker, isEndgameArea, summarize } from '@/web/woke/session-story/story'
 import type { NightDraft } from '@/web/woke/session-story/story'
-import { tierText } from '@/web/woke/session-story/map-log'
+import { mapItemName, runItemName, tierText } from '@/web/woke/session-story/map-log'
 import { DeathTracker } from '@/web/woke/death-recap/death-log'
-import type { DeathRecord, MapEntry } from '@/web/woke/death-recap/death-log'
-import { poe2AreaRules as poe2DeathRules } from '@/web/woke/death-recap/poe2/rules'
+import type { DeathRecord, MapCheck, MapEntry } from '@/web/woke/death-recap/death-log'
+import { matchWaystone, poe2AreaRules as poe2DeathRules } from '@/web/woke/death-recap/poe2/rules'
+import { atlasProgress } from '@/web/woke/search/poe2/atlas-progress'
 import { isPoe2Map } from '@/web/woke/drop-counter/poe2/drops-logic'
 import { buildAreas, kindOf } from '../../../scripts/build-poe2-areas.mjs'
 
@@ -90,6 +91,36 @@ describe('Conquerors of Wraeclast areas', () => {
     expect(maps.map(m => m.key)).toEqual(['Conquerors_Prison_Endgame:4242', 'Conquerors_Castle_Ezomyte:777'])
     expect(deaths).toHaveLength(1)
     expect(deaths[0]).toMatchObject({ name: 'Fortified Penitentiary', runKey: 'Conquerors_Prison_Endgame:4242', level: 70 })
+  })
+
+  it('a castle or point of interest shows its level and own name, never a waystone tier', () => {
+    useAreaRules(poe2AreaRules(AREAS))
+    // A castle is level 80 by itself: not a Tier 16 waystone.
+    expect(tierText(80, 'Rathmire Castle')).toBe('Level 80')
+    expect(mapItemName('Rathmire Castle', undefined, 80)).toBe('Rathmire Castle')
+    expect(runItemName({ key: 'Conquerors_Castle_Ezomyte:777', name: 'Rathmire Castle', areaLevel: 80 })).toBe('Rathmire Castle')
+    expect(tierText(70, 'Fortified Penitentiary')).toBe('Level 70')
+    // Waystone maps as before.
+    expect(tierText(80, 'Bluff')).toBe('T16')
+    expect(tierText(80)).toBe('T16')
+    expect(mapItemName('Bluff', undefined, 80)).toBe('Waystone (Tier 16)')
+  })
+
+  it('Death recap matches no waystone to a league area, a waystone map as before', () => {
+    const check: MapCheck = { at: 1_000, tier: 16, mods: [] } as unknown as MapCheck
+    expect(matchWaystone([check], { key: 'Conquerors_Castle_Ezomyte:777', level: 80, at: 2_000 })).toBeNull()
+    expect(matchWaystone([check], { key: 'Conquerors_Prison_Endgame:4242', level: 80, at: 2_000 })).toBeNull()
+    expect(matchWaystone([check], { key: 'MapBluff:13', level: 80, at: 2_000 })?.check).toBe(check)
+  })
+
+  it('Atlas progress counts a castle as a map in no tier', () => {
+    const p = atlasProgress([
+      { key: 'Conquerors_Castle_Ezomyte:777', name: 'Rathmire Castle', areaLevel: 80, enteredAt: 1 },
+      { key: 'MapBluff:13', name: 'Bluff', areaLevel: 70, enteredAt: 2 }
+    ], null, id => AREAS.get(id), [])
+    expect(p.maps).toBe(2)
+    expect(p.byTier).toEqual([{ tier: 6, maps: 1 }])
+    expect(p.topTier).toBe(6)
   })
 
   it('Drop counter counts them as map runs', () => {

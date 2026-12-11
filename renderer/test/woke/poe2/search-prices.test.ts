@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { loadPoe2Overviews, type DaysStore } from '@/web/background/poe2/ninja'
 import { namespaceForType, slugForType } from '@/web/woke/market/types'
 import type { DenseChunk } from '@/web/woke/market/parse'
-import { loadedSnapshot, snapshotPrice } from '@/web/woke/search/game-snapshot'
+import { loadedSnapshot, namesInPriceList, snapshotPrice } from '@/web/woke/search/game-snapshot'
 import { omenLookup, readOmens } from '@/web/woke/search/poe2/omens'
 import { essenceLookup, readEssences } from '@/web/woke/search/poe2/essences'
 import { currencyConversions } from '@/web/woke/search/conversions'
@@ -53,6 +53,20 @@ describe('PoE 2 Ctrl+Space prices', () => {
     expect(ctx.items.find(i => i.name === 'Omen of Dextral Exaltation')?.chaos).toBe(20)
   })
 
+  it('shows no prices from another league (a league of day-one stand-ins emits none)', async () => {
+    const blob = await loadPoe2Overviews('Standard', get, store, Date.UTC(2026, 11, 20), async () => null)
+    const last = { leagueId: 'Standard', chunks: chunksOf(blob), at: 0 }
+    expect(loadedSnapshot(last, 'Conquerors of Wraeclast')).toBeNull()
+    expect(loadedSnapshot(last, 'Standard')?.items.length).toBeGreaterThan(0)
+  })
+
+  it('a priced item still shows in the item list while the PoE 2 item cards load', async () => {
+    const ctx = await poe2Context()
+    expect(namesInPriceList(ctx.items, true).size).toBe(0)
+    // PoE 1 leaves out what its price list shows, as before.
+    expect(namesInPriceList(ctx.items, false).has('Omen of Dextral Exaltation')).toBe(true)
+  })
+
   it('an omen row shows its price', async () => {
     const ctx = await poe2Context()
     const look = omenLookup(readOmens(items, n => text[n]?.text))
@@ -87,5 +101,24 @@ describe('Ctrl+Space lists per game (CS-8)', () => {
     expect(w.poe2?.recent).toEqual([{ type: 'ITEM', name: 'Omen of Dextral Exaltation' }])
     expect(w.recent).toEqual([{ type: 'Currency', name: 'Mirror of Kalandra' }])
     expect(searchLists(w, false)).toBe(w)
+  })
+
+  it('PoE 2 keeps the typed and Saved searches it made before it had its own lists', () => {
+    const w = {
+      wmType: 'search',
+      queries: ['dextral', 'life boots'],
+      saved: [{ q: 'burial bog' }, { type: 'Currency', name: 'Mirror of Kalandra' }],
+      recent: [{ type: 'Currency', name: 'Divine Orb' }]
+    } as unknown as SearchWidget
+    expect(searchListsRead(w, true).queries).toEqual(['dextral', 'life boots'])
+    expect(searchListsRead(w, true).saved).toEqual([{ q: 'burial bog' }])
+    const mine = searchLists(w, true)
+    expect(mine.queries).toEqual(['dextral', 'life boots'])
+    expect(mine.saved).toEqual([{ q: 'burial bog' }])
+    // PoE 1's item lines stay PoE 1's, and its own lists are untouched.
+    expect(mine.recent).toBeUndefined()
+    mine.queries!.unshift('exalted')
+    expect(w.queries).toEqual(['dextral', 'life boots'])
+    expect(w.saved).toHaveLength(2)
   })
 })
