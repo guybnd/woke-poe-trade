@@ -95,13 +95,25 @@ export function readNode (n) {
 
 export function buildTree (data, meta) {
   const nodes = []
+  const variantLinks = []
   const startOf = new Map()
   const ascStart = new Map()
   for (const [key, n] of Object.entries(data.nodes)) {
     if (key === 'root') continue
     if (n.skill == null || String(n.skill) !== key) throw new Error(`Node ${key} has skill ${n.skill}`)
-    const node = readNode(n)
+    const node = readNode(n.variantEffects?.length ? { ...n, isMultipleChoice: true } : n)
     nodes.push(node)
+    // From 1.0 a choice notable lists its options as variants, each a skill
+    // override, where before each was a node of its own: read them back as
+    // option nodes on the notable's spot, so lists and builds find them.
+    for (const v of n.variantEffects ?? []) {
+      const o = data.skillOverrides?.[v.effect]
+      if (!o || data.nodes[v.effect]) throw new Error(`Choice ${v.effect} of ${key}: no override, or a node has its id`)
+      const stats = [...(o.stats ?? [])]
+      for (const st of v.stats ?? []) if (!stats.includes(st)) stats.push(st)
+      nodes.push(readNode({ ...o, skill: v.effect, stats, grantedSkill: o.grantedSkill ?? v.grantedSkill, x: n.x, y: n.y, group: n.group, orbit: n.orbit, orbitIndex: n.orbitIndex, ascendancyId: n.ascendancyId, multipleChoiceParent: n.skill }))
+      variantLinks.push([n.skill, v.effect])
+    }
     for (const i of n.classStartIndex ?? []) startOf.set(i, node.id)
     if (n.isAscendancyStart) ascStart.set(n.ascendancyId, node.id)
   }
@@ -150,13 +162,14 @@ export function buildTree (data, meta) {
 
   // Links, each once, as [from, to] or, drawn as an arc, [from, to, centre x, centre y].
   const links = []
-  for (const e of data.edges) {
+  for (const e of data.edges ?? edgesOf(data.nodes)) {
     if (e.from === 'root') continue
     if (!ids.has(e.from) || !ids.has(e.to)) throw new Error(`Link ${e.from} - ${e.to} to a missing node`)
     // GGG's data links one node to itself.
     if (e.from === e.to) continue
     links.push(e.orbitX != null ? [e.from, e.to, round(e.orbitX), round(e.orbitY)] : [e.from, e.to])
   }
+  links.push(...variantLinks)
 
   const overrides = {}
   for (const [k, o] of Object.entries(data.skillOverrides ?? {})) {
@@ -186,6 +199,21 @@ export function buildTree (data, meta) {
     links,
     overrides
   }
+}
+
+// From 1.0 the export lists each node's links on the node ("out"), with an
+// arc's centre under "connections"; before, as one "edges" list.
+function edgesOf (nodes) {
+  const edges = []
+  for (const [key, n] of Object.entries(nodes)) {
+    if (key === 'root') continue
+    const arcs = new Map((n.connections ?? []).map(c => [String(c.to), c]))
+    for (const to of n.out ?? []) {
+      const arc = arcs.get(String(to))
+      edges.push({ from: Number(key), to: Number(to), ...(arc?.orbitX != null ? { orbitX: arc.orbitX, orbitY: arc.orbitY } : {}) })
+    }
+  }
+  return edges
 }
 
 function gitVersion (dir) {

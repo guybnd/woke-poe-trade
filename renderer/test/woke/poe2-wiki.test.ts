@@ -20,7 +20,7 @@ describe('PoE 2 wiki data', () => {
     expect(u.get('Ab Aeterno')).toMatchObject({ base: 'Grand Cuisses', level: 65, restricted: true, from: ['The Arbiter of Ash'] })
     expect(u.get('Ab Aeterno')?.explicit).toContain('(15-30)% increased Movement Speed')
     const mageblood = u.get('Mageblood')
-    expect(mageblood?.implicit).toContain('Has (1-3) Charm Slots')
+    expect(mageblood?.implicit).toContain('Has (1-2) Charm Slots') // (1-3) up to 0.5
     // Angle-bracket mod text isn't an HTML tag.
     expect(mageblood?.explicit).toContain('<Random Mage\'s Legacy modifier>')
     expect(mageblood?.flavour?.length).toBeGreaterThan(1)

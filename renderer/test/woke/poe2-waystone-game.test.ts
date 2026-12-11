@@ -51,7 +51,9 @@ const TABLES: Record<string, unknown[]> = {
     mod('MapAbyssalOverrun', 28, 1, 'Abyssal', [['map_num_extra_abysses', 14, 18], ['map_overrun', 1, 1], ['map_number_of_magic_packs_+%', 40, 40], ['map_pack_size_+%_final_from_map', 10, 10]], [['map', 1]]),
     // Tablets: every type, and one type only.
     mod('TabletShrine', 34, 2, 'of the Devoted', [['map_additional_shrines', 1, 1]], [['default', 1]]),
-    mod('TabletBreachShrine', 34, 2, 'of Worship', [['map_additional_shrines', 1, 2]], [['tower_augment_breach', 1], ['default', 0]])
+    mod('TabletBreachShrine', 34, 2, 'of Worship', [['map_additional_shrines', 1, 2]], [['tower_augment_breach', 1], ['default', 0]]),
+    // The mod the build finds the tablet domain by (an implicit: not read as a tablet mod).
+    mod('TowerAddIrradiatedToMapsImplicit', 34, 3, '', [], [])
   ])
 }
 const FILES: Record<string, string> = {

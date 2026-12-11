@@ -1,0 +1,1 @@
+- Path of Exile 2 1.0: unique items, areas (Acts 5 and 6), bosses, maps, waystone, tablet and Expedition mods, mod tiers (Tower Shields, Targes and Crest Shields), gem levels, item text, loot filter names and the passive tree now come from 1.0's game files.

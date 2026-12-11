@@ -14,6 +14,9 @@ import { fileURLToPath } from 'url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../public/data/poe2/filter-names.json')
 const IDS = path.join(HERE, 'poe2-base-ids.json')
+// GGG's published list for 1.0 (renames, removed and new items): a rename the
+// ids miss still lands, and the run says where the tables disagree with it.
+const NOTES = path.join(HERE, 'poe2-1.0-filter-notes.json')
 
 const NEVERSINK = path.join(HERE, '../../testing/fixtures/filters/neversink2')
 
@@ -25,19 +28,43 @@ const isPlaceholder = name => /\[(DNT|UNUSED)|^\[/i.test(name)
 const plainCase = name => name.replace(/(?<=\S )(Of|The|And|To|In|On|For|From|With|A|An)(?= )/g, w => w.toLowerCase())
 
 /**
+ * Where the built list disagrees with GGG's published one: each a line to read.
+ * @param {{ bases: string[], classes: string[], renamed: Record<string, string> }} file
+ * @param {{ renamed: Record<string, string>, removed: string[], newItems: Record<string, string[]>, classSplit: Record<string, string[]> }} notes
+ */
+export function checkNotes (file, notes) {
+  const bases = new Set(file.bases)
+  const classes = new Set(file.classes)
+  const out = []
+  for (const [from, to] of Object.entries(notes.renamed)) {
+    if (!bases.has(to)) out.push(`renamed to "${to}", not in the tables`)
+    else if (file.renamed[from] !== to) out.push(`"${from}" -> "${to}" not in the renames (has ${file.renamed[from] ?? 'none'})`)
+  }
+  for (const name of notes.removed) if (bases.has(name)) out.push(`removed "${name}" still in the tables`)
+  for (const [cls, list] of Object.entries(notes.newItems)) for (const name of list) if (!bases.has(name)) out.push(`new ${cls} "${name}" not in the tables`)
+  for (const [was, now] of Object.entries(notes.classSplit)) {
+    if (classes.has(was)) out.push(`class "${was}" still in the tables`)
+    for (const c of now) if (!classes.has(c)) out.push(`class "${c}" not in the tables`)
+  }
+  return out
+}
+
+/**
  * @param {Array<{ Id: string, Name: string }>} bases BaseItemTypes
  * @param {Array<{ Id: string, Name: string }>} classes ItemClasses
  * @param {Record<string, string>} lastIds base id -> name, as of the last run
  * @param {Record<string, string>} lastRenamed renames found before
  * @param {Iterable<string>} used base names a filter that loads uses, for their capitals
+ * @param {Record<string, string>} published renames from GGG's patch notes, taken where the new name is in the tables
  */
-export function buildFilterNames (version, bases, classes, lastIds = {}, lastRenamed = {}, used = []) {
+export function buildFilterNames (version, bases, classes, lastIds = {}, lastRenamed = {}, used = [], published = {}) {
   /** @type {Record<string, string>} */
   const ids = {}
   for (const b of bases) if (clean(b.Name)) ids[b.Id] = clean(b.Name)
   const names = new Set(Object.values(ids))
   /** @type {Record<string, string>} */
   const renamed = { ...lastRenamed }
+  for (const [from, to] of Object.entries(published)) if (names.has(to) && !names.has(from)) renamed[from] ??= to
   for (const [id, was] of Object.entries(lastIds)) {
     if (ids[id] && ids[id] !== was && !names.has(was) && !isPlaceholder(ids[id])) renamed[was] = ids[id]
   }
@@ -77,7 +104,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const [bases, classes] = await Promise.all([game.table('BaseItemTypes', ['Id', 'Name']), game.table('ItemClasses', ['Id', 'Name'])])
   const read = (f, or) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : or
   const used = neverSinkNames()
-  const { file, ids } = buildFilterNames(game.version, bases, classes, read(IDS, {}), read(OUT, {}).renamed, used.BaseType)
+  const notes = read(NOTES, null)
+  const { file, ids } = buildFilterNames(game.version, bases, classes, read(IDS, {}), read(OUT, {}).renamed, used.BaseType, notes?.renamed)
   if (file.bases.length < 500 || file.classes.length < 20) throw new Error(`only ${file.bases.length} bases and ${file.classes.length} classes: not writing`)
   fs.writeFileSync(OUT, JSON.stringify(file, null, 1) + '\n')
   fs.writeFileSync(IDS, JSON.stringify(Object.fromEntries(Object.entries(ids).sort()), null, 1) + '\n')
@@ -88,4 +116,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const missing = [...[...used.BaseType].filter(v => !file.bases.includes(v)).map(v => `BaseType ${v}`), ...[...used.Class].filter(v => !file.classes.includes(v)).map(v => `Class ${v}`)]
   console.log(`in NeverSink's filter but not the game's tables (${missing.length}): ${missing.join(' | ')}`)
   console.log(`classes: ${file.classes.join(' | ')}`)
+  if (notes) for (const line of checkNotes(file, notes)) console.log(`patch notes: ${line}`)
 }

@@ -151,13 +151,14 @@ describe('PoE 2 item search', () => {
     // No game markup or unread numbers left.
     expect(JSON.stringify(file.gems)).not.toMatch(/\[\w|\{\w/)
     const fireball = file.gems.Fireball
-    expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 224 to 336 Fire Damage', 'Explosion: Deals 224 to 336 Fire Damage', 'Firebolts: Deals 224 to 336 Fire Damage'] })
+    // 1.0's numbers (0.5: 224 to 336 for all three).
+    expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 266 to 399 Fire Damage', 'Explosion: Deals 266 to 399 Fire Damage', 'Firebolts: Deals 532 to 798 Fire Damage'] })
     expect(fireball.quality).toBe('+10% chance to fire 2 additional Projectiles')
     const card = search('fireball', { gemLevels: n => file.gems[n] }).find(c => c.name === 'Fireball')!
     const table = card.sections.find(s => s.label === 'By level')!.table!
     expect(table.rows.map(r => r.cells[0])).toEqual(['1', '5', '10', '15', '20'])
     expect(table.rows[0].cells.slice(0, 2)).toEqual(['1', '10 Mana'])
-    expect(table.rows[0].cells[2]).toMatch(/^Deals 8 to 12 Fire Damage; Explosion: /)
+    expect(table.rows[0].cells[2]).toMatch(/^Deals 9 to 13 Fire Damage; Explosion: /)
     const supports = card.sections.find(s => s.label === 'Recommended supports')!.rows!
     expect(supports.map(r => r.label)).toContain('Controlled Destruction')
     expect(supports.every(r => r.item?.name === r.label)).toBe(true)

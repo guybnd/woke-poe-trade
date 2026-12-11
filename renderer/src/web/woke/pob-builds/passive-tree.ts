@@ -28,6 +28,9 @@ export interface TreeNode {
   // A moved copy of an ascendancy node, where the build window draws it
   // (asc-layout.ts). Only those are drawn: the rest sit off the tree.
   placed?: true
+  // PoE 2: one option of a choice notable. From 1.0 it sits on its notable's
+  // spot, so the build window draws the notable, not it.
+  option?: true
 }
 
 type Row = [number, number, number, NodeKind, string, string[], number[], string, number, number, number, string?]

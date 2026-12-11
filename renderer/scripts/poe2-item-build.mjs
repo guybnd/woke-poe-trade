@@ -69,7 +69,10 @@ export function buildItems (src) {
     if (!basesByName.has(b.name)) basesByName.set(b.name, [])
     basesByName.get(b.name).push(b)
   }
-  const categoryOf = cls => src.itemClasses[cls]?.category_id
+  // 1.0 gave Targes and Crest Shields their own categories; the app keeps all shields as Shield
+  // (their tags tell str, str/dex and str/int apart), as the trade site's armour.shield does.
+  const SHIELD_CATEGORIES = new Set(['Targe', 'CrestShield', 'TowerShield'])
+  const categoryOf = cls => { const c = src.itemClasses[cls]?.category_id; return SHIELD_CATEGORIES.has(c) ? 'Shield' : c }
 
   const prevKey = i => `${i.namespace}|${i.refName}|${i.unique?.base ?? ''}`
   const prev = new Map((src.prev ?? []).map(i => [prevKey(i), i]))

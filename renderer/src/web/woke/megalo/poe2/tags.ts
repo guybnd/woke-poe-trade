@@ -91,7 +91,6 @@ export const POE2_TAGS: readonly TagDef[] = [
   t('Hinder & slow', 'Buffs & debuffs', /hinder|maim|\bslow(s|ed|ing)?\b(?! (start|potency of debuffs on you))/),
   t('Pin & immobilise', 'Buffs & debuffs', /\bpin\b|pinned|immobili/),
   t('Infusions', 'Buffs & debuffs', /infusion/),
-  t('Volatility', 'Buffs & debuffs', /volatility/),
   // Charges
   t('Endurance charges', 'Charges', /endurance charge/),
   t('Frenzy charges', 'Charges', /frenzy charge/),

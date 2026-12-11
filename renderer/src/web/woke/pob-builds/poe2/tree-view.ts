@@ -58,6 +58,7 @@ export function placedNodes (tree: Poe2PassiveTree, asc: string | null): Map<num
 
 // Drawn size in tree units; 0: not drawn (other ascendancies, masteries).
 export function nodeRadius (n: TreeNode): number {
+  if (n.option) return 0
   if ((n.kind === 'asc' || n.kind === 'ascstart') && !n.placed) return 0
   if (n.kind === 'mastery') return 0
   if (n.kind === 'asc') return n.name ? 60 : 40

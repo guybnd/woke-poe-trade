@@ -15,7 +15,7 @@ const look = instillLookup(anoints)
 describe('PoE 2 instilling', () => {
   it('reads every anointable notable once, three emotions each', () => {
     expect(anoints.length).toBeGreaterThan(400)
-    expect(anoints.filter(a => a.name === 'Puppet Master chance')).toHaveLength(2)
+    expect(anoints.filter(a => a.name === 'Strike True')).toHaveLength(2)
     expect(anoints.every(a => a.emotions.length === 3)).toBe(true)
     expect(anoints.find(a => a.name === "Kaom's Blessing")?.anointOnly).toBe(true)
   })

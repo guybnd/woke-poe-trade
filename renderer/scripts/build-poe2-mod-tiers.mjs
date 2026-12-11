@@ -175,6 +175,7 @@ export function weightOf (dropChance) {
 // The app (assets/data/poe2/mod-tiers.ts kindOf) tries a class's tagged kinds
 // first, then its kind without a tag.
 const ARMOUR = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int']
+const SHIELD_CLASSES = ['Shield', 'TowerShield', 'Targe', 'CrestShield']
 export const KINDS = {
   Amulets: { cls: 'Amulet' },
   Belts: { cls: 'Belt' },
@@ -184,7 +185,8 @@ export const KINDS = {
   Bucklers: { cls: 'Buckler', without: 'str_dex_armour' },
   // Runemastered Venerable Defender: a str/dex buckler, which rolls str/dex armour mods.
   // Its mods are exactly the str/dex shields', so it takes their weights.
-  Bucklers_str_dex: { cls: 'Buckler', tag: 'str_dex_armour', weightsFrom: 'Shields_str_dex' },
+  // 1.0 has no str/dex buckler: the kind stays for 0.5's, optional.
+  Bucklers_str_dex: { cls: 'Buckler', tag: 'str_dex_armour', weightsFrom: 'Shields_str_dex', optional: true },
   // Trarthan Cannon: a crossbow that rolls grenade mods.
   Cannons: { cls: 'Crossbow', tag: 'cannon', weightsFrom: 'Crossbows' },
   Charms: { cls: 'UtilityFlask' },
@@ -204,7 +206,9 @@ export const KINDS = {
   Quivers: { cls: 'Quiver' },
   Rings: { cls: 'Ring' },
   Sceptres: { cls: 'Sceptre' },
-  ...Object.fromEntries(['str', 'str_dex', 'str_int'].map(a => [`Shields_${a}`, { cls: 'Shield', tag: `${a}_armour,${a}_shield` }])),
+  // 1.0 split Shield into the TowerShield, Targe and CrestShield classes (str, str/dex, str/int);
+  // the app still files them all as Shield, by their tags.
+  ...Object.fromEntries(['str', 'str_dex', 'str_int'].map(a => [`Shields_${a}`, { cls: 'Shield', classIds: SHIELD_CLASSES, tag: `${a}_armour,${a}_shield` }])),
   Spears: { cls: 'Spear' },
   Staves: { cls: 'Staff' },
   Talismans: { cls: 'Talisman' },
@@ -277,8 +281,8 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   const missing = []
   for (const [kind, def] of Object.entries(KINDS)) {
     const want = def.tag ? def.tag.split(',') : []
-    const kindBases = raw.bases.filter(b => b.cls === def.cls && (!def.base || b.name === def.base) && want.every(t => b.tags.includes(t)) && !(def.without && b.tags.includes(def.without)))
-    if (!kindBases.length) { missing.push(kind); continue }
+    const kindBases = raw.bases.filter(b => (def.classIds ? def.classIds.includes(b.cls) : b.cls === def.cls) && (!def.base || b.name === def.base) && want.every(t => b.tags.includes(t)) && !(def.without && b.tags.includes(def.without)))
+    if (!kindBases.length) { if (!def.optional) missing.push(kind); continue }
     const tagSets = []
     for (const b of kindBases) {
       const k = `${b.domain}|${[...b.tags].sort().join(',')}`
@@ -310,7 +314,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     // One row per essence and wording. The alloys share the table: only essences.
     const seen = new Set()
     const essence = raw.essences
-      .filter(e => e.classes.includes(def.cls) && raw.mods[e.mod] && /\bEssence\b/.test(e.essence))
+      .filter(e => (def.classIds ?? [def.cls]).some(c => e.classes.includes(c)) && raw.mods[e.mod] && /\bEssence\b/.test(e.essence))
       .map(e => row(raw.mods[e.mod], e.essence, e.text ?? lines(raw.mods[e.mod], raw.mods[e.display] ?? raw.mods[e.mod])))
       .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)

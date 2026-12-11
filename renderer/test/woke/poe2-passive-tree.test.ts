@@ -199,9 +199,9 @@ describe('PoE 2 passives in Ctrl+Space', () => {
     expect(passives.some(p => p.owner === 'Abyssal Lich' && p.name === 'Rupture the Flesh')).toBe(true)
     expect(passives.some(p => p.owner === 'Acolyte of Chayula' && p.name === 'Choice of Power')).toBe(true)
     // Two notables share a name: both listed, with their own card ids.
-    const puppet = find('puppet master chance', ctx).filter(c => c.name === 'Puppet Master chance')
-    expect(puppet.length).toBe(2)
-    expect(new Set(puppet.map(c => c.id)).size).toBe(2)
+    const twins = find('strike true', ctx).filter(c => c.name === 'Strike True')
+    expect(twins.length).toBe(2)
+    expect(new Set(twins.map(c => c.id)).size).toBe(2)
     // Huntress's Eagle Eye is the tree's own: one card.
     expect(find('eagle eye', ctx).filter(c => c.name === 'Eagle Eye').length).toBe(1)
     expect(find("kaom's blessing", ctx)[0].sub).toBe('Anoint-only notable')
