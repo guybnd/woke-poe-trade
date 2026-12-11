@@ -70,8 +70,9 @@ describe('PoE 2 step looks', () => {
     expect(readStyle(m.actions).fontSize).toBe(20)
     const ex = readStyle(matchItem2(out, currency('Exalted Orb')).actions).fontSize!
     expect(ex).toBeLessThan(readStyle(exalted.actions).fontSize!)
-    // Off: the file is NeverSink's as it is.
-    expect(serializeFilter(applyEdits2(doc, { vis: {}, moves: [], look: defaultLook() }))).toBe(serializeFilter(doc))
+    // Off: the look changes nothing (the file is NeverSink's with 1.0's
+    // estimated ranks and weapon classes, launch-ranks2.ts, either way).
+    expect(serializeFilter(applyEdits2(doc, { vis: {}, moves: [], look: defaultLook() }))).toBe(serializeFilter(applyEdits2(doc, { vis: {}, moves: [] })))
   })
 
   it('PoE 1 look strip still works on its own', () => {
