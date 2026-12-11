@@ -1,0 +1,41 @@
+---
+id: WOKEPOET-952
+title: 'PoE 2: port the whole PoE 1 loot filter (editor, Alt+F window, dock) as is'
+status: In Progress
+priority: High
+effort: XL
+assignee: unassigned
+tags:
+  - poe2
+  - loot-filter
+createdBy: Agent
+updatedBy: claude-code@guy-pc
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-11T23:52:13.951Z'
+    comment: Created ticket.
+    id: a-2026-12-11t23-52-13-951z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-11T23:52:18.004Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-11t23-52-18-004z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-11T23:52:18.004Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-11T23:52:18.004Z'
+  expiresAt: '2026-12-12T00:22:18.004Z'
+---
+Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
+
+Plan (thread "Port the PoE 1 loot filter to PoE 2"):
+- M1: PoE 1's WidgetLootFilter runs in PoE 2 (index.ts swap removed), own skeleton with PoE 2 classes, Loot tab sections from PoE 2 item data + poe.ninja PoE 2 prices, PoE 2 matcher for Alt+F, PoE 2 file syntax check.
+- M2: PoE 2-only pieces moved in: waystone-tier strictness ladder, charms, runes/soul cores, league start, PoB rules, carry-over of saved PoE 2 changes.
+- M3: parity check in both games, remove loot-filter/poe2.
+Parked first pass: branch poe2-own-filter (own2 as base, PoE 1 step names).
