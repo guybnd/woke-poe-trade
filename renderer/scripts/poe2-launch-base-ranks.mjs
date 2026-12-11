@@ -6,7 +6,7 @@
 // - A renamed base keeps its rank under its new name (filter-names.json renamed).
 // - A new gear base takes the rank of the ranked base it is closest to: the same
 //   item class and attribute tags, the nearest drop level (base-drops.json), ties
-//   to the better rank. One with no such base stays unranked (rank 5).
+//   to the worse rank. One with no such base stays unranked (rank 5).
 // - New ones are listed under "estimated", so NeverSink's ranks can replace them.
 //
 // Jewellery (j1-j4) and the exotic lists (x1, x2, breach) only follow renames:
@@ -19,6 +19,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const RANKS = path.join(HERE, '../src/web/woke/loot-filter/poe2/shadow/base-ranks2.json')
 const P2 = path.join(HERE, '../public/data/poe2')
 const GEAR_RANKS = ['r1', 'r2', 'r3', 'r4']
+// Runeforged/Runemastered copies of a base are not peers (they rank as their base).
+const RUNE_VARIANT = /^Rune(forged|mastered) /
 const ATTR = /^(str|dex|int|str_dex|str_int|dex_int|str_dex_int)_(armour|shield)$/
 
 /**
@@ -51,19 +53,20 @@ export function launchRanks (ranks, items, drops, renamed, before) {
   // Its peers are the bases of the patch before, ranked or not (unranked: rank 5).
   const fresh = new Set(Object.values(renamed))
   const was = new Set(before)
-  const estimated = []
+  // Earlier estimates stay marked (a rerun must not lose them).
+  const estimated = (ranks.estimated ?? []).map(n => renamed[n] ?? n).filter(n => known.has(n))
   for (const [name, i] of gear) {
     if (known.has(name) || was.has(name) || fresh.has(name) || drops[name] == null) continue
-    const peers = (byShape.get(shape(i)) ?? []).filter(p => p.name !== name && (rankOf.has(p.name) || was.has(p.name)))
+    const peers = (byShape.get(shape(i)) ?? []).filter(p => p.name !== name && !RUNE_VARIANT.test(p.name) && (rankOf.has(p.name) || was.has(p.name)))
     if (!peers.length) continue
-    peers.sort((a, b) => Math.abs(a.level - drops[name]) - Math.abs(b.level - drops[name]) || a.rank - b.rank)
+    peers.sort((a, b) => Math.abs(a.level - drops[name]) - Math.abs(b.level - drops[name]) || b.rank - a.rank)
     const rank = peers[0].rank
     if (rank > 4) continue
     out[`r${rank}`].push(name)
     estimated.push(name)
   }
   for (const k of GEAR_RANKS) out[k] = [...new Set(out[k])].sort()
-  out.estimated = estimated.sort()
+  out.estimated = [...new Set(estimated)].sort()
   return out
 }
 

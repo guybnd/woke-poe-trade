@@ -54,6 +54,20 @@ describe('PoE 2 1.0 new bases and gems', () => {
     expect(out.estimated).toEqual(['New High Cap'])
   })
 
+  it('a rerun keeps the earlier estimates marked, and a tie takes the worse rank', () => {
+    const ranks = { from: 'x', x1: [], x2: [], breach: [], r1: ['Top Cap', 'High Cap'], r2: [], r3: [], r4: [], j1: [], j2: [], j3: [], j4: [] }
+    const cap = (name: string) => ({ name, namespace: 'ITEM', tags: ['dex_armour', 'helmet'], craftable: { category: 'Helmet' } })
+    const drops = { 'Top Cap': 65, 'Plain Cap': 65, 'Runemastered Plain Cap': 80, 'New Cap': 65, 'Far Cap': 80, 'High Cap': 78 }
+    const names = ['Top Cap', 'Plain Cap', 'Runemastered Plain Cap', 'New Cap', 'Far Cap', 'High Cap']
+    // New Cap ties Top Cap (r1) and Plain Cap (unranked): it stays unranked.
+    // Far Cap's nearest is a Runemastered copy (not a peer), so High Cap (r1).
+    const once = launchRanks(ranks, names.map(cap), drops, {}, ['Top Cap', 'Plain Cap', 'Runemastered Plain Cap', 'High Cap'])
+    expect(once.estimated).toEqual(['Far Cap'])
+    const twice = launchRanks(once, names.map(cap), drops, {}, ['Top Cap', 'Plain Cap', 'Runemastered Plain Cap', 'High Cap'])
+    expect(twice.estimated).toEqual(['Far Cap'])
+    expect(twice.r1).toEqual(['Far Cap', 'High Cap', 'Top Cap'])
+  })
+
   it('a renamed base keeps its rank', () => {
     const ranks = { from: 'x', x1: [], x2: [], breach: [], r1: [], r2: ['Old Cap'], r3: [], r4: [], j1: [], j2: [], j3: [], j4: [] }
     const out = launchRanks(ranks, [], {}, { 'Old Cap': 'Renamed Cap' }, ['Old Cap'])
