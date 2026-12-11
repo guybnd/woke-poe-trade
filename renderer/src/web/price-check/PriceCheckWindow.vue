@@ -31,7 +31,7 @@
         <ui-popover v-if="stableOrbCost" trigger="click" boundary="#price-window" placement="bottom">
           <template #target>
             <!-- woke: PoE 2 reads a divine in exalts, its small unit (small-unit.ts, pick P1 A). -->
-            <button v-if="divInExalts" data-testid="price-window-div-rate" title="A Divine Orb in Exalted Orbs, from poe.ninja"><i class="fas fa-exchange-alt" /> 1 div ⇄ {{ divInExalts }} ex</button>
+            <button v-if="divInExalts" data-testid="price-window-div-rate" class="whitespace-nowrap" title="A Divine Orb in Exalted Orbs, from poe.ninja"><i class="fas fa-exchange-alt" /> 1 div ⇄ {{ divInExalts }} ex</button>
             <button v-else><i class="fas fa-exchange-alt" /> {{ stableOrbCost }}</button>
           </template>
           <template #content>

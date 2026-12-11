@@ -284,6 +284,8 @@
 }
 .w-pc-local-hint > td > * { margin-right: 8px; vertical-align: middle; }
 .w-pc-local-go { color: var(--w-accent); }
+.w-pc-any-seller { text-decoration: underline; text-underline-offset: 2px; }
+.w-pc-any-seller:hover { filter: brightness(1.2); }
 /* Only a new search can help: Search glows. */
 .btn.w-pc-glow { box-shadow: 0 0 0 1px var(--w-accent), 0 0 10px 2px color-mix(in srgb, var(--w-accent) 55%, transparent); }
 @media (prefers-reduced-motion: no-preference) {
