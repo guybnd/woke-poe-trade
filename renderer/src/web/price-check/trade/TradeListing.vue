@@ -1157,10 +1157,11 @@ export default defineComponent({
       listSettled,
       // bulk: Search bulk was clicked. (Retry passes its click event, which isn't true.)
       merchantOnly: computed(() => props.filters.trade.merchantOnly && !props.filters.trade.offline),
+      // The trade filters are the check's live filters: CheckedItem's watcher on
+      // them searches again, so searching here too would send two requests.
       searchEveryone: () => {
-        props.filters.trade.merchantOnly = false
         holdVerdictHeight()
-        search(props.filters, props.stats)
+        props.filters.trade.merchantOnly = false
       },
       execSearch: (bulk?: unknown) => {
         bulkNext = bulk === true

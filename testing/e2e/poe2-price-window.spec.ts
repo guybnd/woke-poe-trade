@@ -42,9 +42,13 @@ test('no Merchant listings: the window says so, and one click searches every onl
   await expect.poll(() => trade.searches.at(-1)?.body.query.status.option).toBe('securable')
   await overlay.snap('poe2 no merchant listings')
   if (process.env.WOKE_PANEL_SHOT) await panel.screenshot({ path: process.env.WOKE_PANEL_SHOT.replace('.png', '-empty.png') })
+  const before = trade.searches.length
   await empty.locator('[data-search-everyone]').click()
   await expect.poll(() => trade.searches.at(-1)?.body.query.status.option).toBe('available')
   await expect(empty).toContainText('No listings.')
+  // One click, one search (the trade site's search limit is tight).
+  await overlay.page.waitForTimeout(500)
+  expect(trade.searches.length - before).toBe(1)
   await expect(empty.locator('[data-search-everyone]')).toHaveCount(0)
 })
 
@@ -60,7 +64,10 @@ test('PoE 1: the same empty search line and its one click, on a unique belt', as
   await expect(panel.locator('[data-price-title-text]')).toHaveText('Testleague')
   const empty = panel.locator('[data-no-listings]')
   await expect(empty).toContainText('No listings from Merchant sellers')
+  const before = searches.length
   await empty.locator('[data-search-everyone]').click()
   await expect.poll(() => searches.at(-1)?.query.status.option).toBe('available')
   await expect(empty).toContainText('No listings.')
+  await overlay.page.waitForTimeout(500)
+  expect(searches.length - before).toBe(1)
 })
