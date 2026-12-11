@@ -23,6 +23,9 @@ export interface AreaRules {
   tierText: (areaLevel: number, name?: string) => string
   // The item a map run shows as (its icon).
   mapItem: (name: string, areaLevel?: number) => string
+  // A map run that is no item (PoE 2's league castles): its hover is its name
+  // and run, never an item's price.
+  notItem?: (name: string) => boolean
 }
 
 let rules: AreaRules | null = null

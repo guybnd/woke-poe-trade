@@ -47,3 +47,21 @@ export function snapshotPrice (items: readonly PriceItem[], loose: (name: string
 export function namesInPriceList (items: readonly PriceItem[], poe2: boolean): Set<string> {
   return poe2 ? new Set() : new Set(items.map(i => baseUniqueName(i.name)))
 }
+
+// What the palette has for prices in PoE 2: poe.ninja's (a snapshot), only
+// the new league's day-one stand-ins (poe2/ninja.ts: not emitted, so no
+// snapshot), or nothing loaded yet.
+export type Poe2Prices = 'live' | 'stand-ins' | 'loading'
+export function poe2Prices (snapshot: boolean, loaded: boolean): Poe2Prices {
+  return snapshot ? 'live' : loaded ? 'stand-ins' : 'loading'
+}
+export const NO_LEAGUE_PRICES = 'poe.ninja has no prices for this league yet'
+
+// A PoE 2 item row's line while it isn't an item card (the cards load, or
+// failed): its price when one is loaded, a stand-in marked as the price check
+// marks it (price-insight/ninja-trust.ts), else why there's none.
+export function poe2ItemSub (row: { chaos: number, est?: string } | null | undefined, prices: Poe2Prices, price: (chaos: number) => string): string {
+  if (row && row.chaos > 0) return row.est ? `Estimate: ${price(row.chaos)}` : price(row.chaos)
+  if (prices === 'loading') return 'Prices loading'
+  return prices === 'stand-ins' ? NO_LEAGUE_PRICES : 'No poe.ninja price yet'
+}

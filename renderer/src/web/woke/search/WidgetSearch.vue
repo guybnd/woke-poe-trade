@@ -129,7 +129,7 @@
             <template v-else-if="selected?.kind === 'item'">
               <div v-item-tip="{ name: selected.info.refName }" :class="$style.title"><WIcon :src="selected.info.icon" size="lg" /><span>{{ selected.name }}</span></div>
               <p class="w-dim">{{ noPriceNote(selected) }}</p>
-              <BaseUniques v-if="baseUniques" v-bind="baseUniques" :divine="divine" :no-price="snapshot ? undefined : 'No saved prices yet'" @pick="pickUnique" />
+              <BaseUniques v-if="baseUniques" v-bind="baseUniques" :divine="divine" :no-price="snapshot ? undefined : noPricesText" @pick="pickUnique" />
               <UniqueDetails v-if="details" v-model:variant="pickedVariant" v-model:foul="pickedFoul" v-bind="details" :divine="divine" :lit="selected.mod?.line" />
               <BeastRecipes v-if="beastBox" v-bind="beastBox" :price="beastPrice" :divine="divine" @recipe="openRecipe" @beast="openBeast" @trade="tradeBeast" />
               <CardDrops v-if="cardDropName" :name="cardDropName" />
@@ -190,7 +190,7 @@ import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
 import { WPanel, WButton, WPrice, WPriceText, WDelta, WIcon, WKbd, itemRefFromName, ninjaIcon, nowMinute, toast, vItemTip, agoPhrase } from '../ui'
-import { NO_PRICE } from '../ui/format'
+import { NO_PRICE, formatChaos } from '../ui/format'
 import { exaltChaos, toSmall } from '../ui/small-unit'
 import { ninjaArt } from '../market/ninja-icons'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
@@ -342,7 +342,7 @@ import { openDiscord, openReportDialog } from '../app/report'
 import { dropOf } from '../ui/tooltip/tip-content'
 import type { TipItem, TipPack } from '../ui/tooltip/tip-content'
 import { SEARCH_TARGET, EARLY_PRESS_MS, earlySearchPress, searchRequest, addQuery, RECENT_MAX, sameLine, dropLine, saveLine, unsaveLine, isPinned as pinnedIn, togglePin as togglePinLine, searchLists, searchListsRead } from './widget'
-import { loadedSnapshot, namesInPriceList, snapshotPrice } from './game-snapshot'
+import { NO_LEAGUE_PRICES, loadedSnapshot, namesInPriceList, poe2ItemSub, poe2Prices, snapshotPrice } from './game-snapshot'
 import { usePoeninja } from '@/web/background/Prices'
 import { VARIABLE_ITEMS, useTradePrices } from '../shared/unid-prices'
 import { poeWebApi, saveConfig } from '@/web/Config'
@@ -362,6 +362,16 @@ const savedSnapshot = useSearchSnapshot()
 // the saved snapshots are PoE 1's. Reads updatedAt to follow each load.
 const snapshot = computed(() => isPoe2Data() ? (ninja.updatedAt.value != null ? loadedSnapshot(undefined, leagues.selectedId.value) : null) : savedSnapshot.value)
 const poe2 = isPoe2Data
+// woke: PoE 2 on a new league's first days has only stand-ins (no snapshot).
+const poe2PriceState = computed(() => poe2Prices(snapshot.value != null, ninja.updatedAt.value != null))
+const noPricesText = computed(() => poe2() ? (poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : 'Prices loading') : 'No saved prices yet')
+// An item row with no price row: in PoE 2 (its item cards still loading, or
+// failed) its loaded price, a stand-in marked as an estimate.
+function itemSub (info: { namespace: string, refName: string }): string {
+  if (!poe2()) return snapshot.value ? NO_PRICE : 'No saved prices yet'
+  const row = ninja.findPriceByQuery({ ns: info.namespace, name: info.refName, variant: undefined })
+  return poe2ItemSub(row, poe2PriceState.value, c => formatChaos(c, divine.value))
+}
 // This game's Recent, typed searches, Saved and pins (widget.ts searchLists).
 const lists = () => searchListsRead(props.config, poe2())
 const listsToWrite = () => searchLists(props.config, poe2())
@@ -1151,7 +1161,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const priced = pricedNames.value
   // woke: PoE 2's item cards list every item, with more than this list says.
   const other = isPoe2Data() && poe2Search.value?.poe2ItemsListed() ? [] : searchNamed(gameItems().filter(i => !priced.has(i.refName)), q, i => i.name, 8)
-    .map((info): ItemEntry => ({ kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: snapshot.value ? NO_PRICE : 'No saved prices yet', info }))
+    .map((info): ItemEntry => ({ kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: itemSub(info), info }))
   // A base brings its uniques: "shagreen" lists Three-step Assault.
   const bases = basesWithUniques(q)
   const listed = new Set(groups.map(groupKey))
@@ -1643,7 +1653,7 @@ function lineEntry (line: SearchLine, items: readonly PriceItem[], saved: boolea
   // A saved item with no price yet (prices loading, none this league) stays
   // listed, so it can still be searched or removed.
   if (!saved) return null
-  return { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, sub: snapshot.value ? 'No price right now' : 'Prices loading', line, saved }
+  return { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, sub: snapshot.value ? 'No price right now' : poe2() && poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : 'Prices loading', line, saved }
 }
 // The row under the pointer after one of these buttons acts is another line,
 // its buttons already showing: a double-click's second click mustn't act on it.
@@ -1799,7 +1809,7 @@ function visceraOf (entry: PriceEntry | ItemEntry) {
 }
 // Why an item row has no saved price, and what Enter does about it.
 function noPriceNote (entry: ItemEntry) {
-  const why = snapshot.value ? 'poe.ninja has no saved price for this.' : 'No saved prices yet.'
+  const why = snapshot.value ? 'poe.ninja has no saved price for this.' : `${noPricesText.value}.`
   return canPriceCheck(entry) ? `${why} Price check looks up live listings.` : `${why} Trade site lists it.`
 }
 function canPriceCheck (entry: PriceEntry | ItemEntry) {
@@ -2042,7 +2052,7 @@ watch(open, (now) => {
 
 const dataNote = computed(() => {
   const snap = snapshot.value
-  if (!snap) return 'No saved prices yet'
+  if (!snap) return noPricesText.value
   return `poe.ninja · ${snap.league} · ${agoPhrase(snap.ts)}`
 })
 </script>

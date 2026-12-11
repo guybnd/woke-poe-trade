@@ -98,6 +98,7 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
     },
     // The waystone of its tier; out of the tier range, the top or first one.
     // A league area (a castle) is no waystone: its own name.
+    notItem: name => leagueNames.has(name),
     mapItem (name, level) {
       if (leagueNames.has(name)) return name
       const t = level == null ? 1 : poe2TierOf(level) ?? (level > TIER_1_LEVEL ? TOP_TIER : 1)

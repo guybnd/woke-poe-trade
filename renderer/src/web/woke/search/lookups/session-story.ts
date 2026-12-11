@@ -3,7 +3,7 @@ import { formatChaos, formatClock, formatDuration, formatSigned } from '../../ui
 import { ANALYTICS_TYPE } from '../../analytics/types'
 import { bestItem, outOfMapsRows } from '../../session-story/story'
 import type { NightStory } from '../../session-story/story'
-import { runItemName, tierText, usualMapMs } from '../../session-story/map-log'
+import { runIsItem, runItemName, tierText, usualMapMs } from '../../session-story/map-log'
 import type { MapRecord } from '../../shared/map-history'
 import type { Lookup, LookupRow } from './types'
 import { isSkippedArea } from '../../shared/skip-areas'
@@ -89,7 +89,8 @@ export function mapsLookup (all: readonly MapRecord[]): Lookup {
       sections: [{
         rows: last.map(m => ({
           label: `${m.name} ${tierText(m.areaLevel, m.name)}`,
-          item: { name: runItemName(m) },
+          // A PoE 2 league castle is no item: no item tooltip to price it.
+          ...(runIsItem(m) ? { item: { name: runItemName(m) } } : {}),
           value: [formatClock(m.mapMs), m.deaths ? `${m.deaths} ${m.deaths === 1 ? 'death' : 'deaths'}` : '', m.npcs.join(', ')].filter(Boolean).join(' · '),
           // Opens Map history at that map's row.
           ...(history ? { action: { label: 'Show', open: { tool: ANALYTICS_TYPE, id: `map:${m.enteredAt}` } } } : {})

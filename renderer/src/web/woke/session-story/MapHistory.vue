@@ -78,7 +78,7 @@ import { formatChaos, formatClock, formatSigned } from '../ui/format'
 import { inRange } from '../analytics/stats'
 import type { AnalyticsRange } from '../analytics/types'
 import { isWidgetTypeOn } from '../modules'
-import { runItemName, tierText } from './map-log'
+import { runIsItem, runItemName, tierText } from './map-log'
 import { incomeRows, interleave } from './income'
 import type { IncomeRow } from './income'
 import { clockTime, dayLabel, dayStart, openIndex, withDays } from './history-days'
@@ -280,7 +280,8 @@ function mapTip (m: MapRecord): ItemTipRef {
   ].join('\n')
   // Maps aren't their own items in the item data, so the card is the map's
   // name and run, with its poe.ninja price when it has one.
-  return skippedRow(m) ? { name: m.name, note: run, noPrice: true, noMenu: true } : { name: item, note: run, noMenu: true }
+  // A PoE 2 league castle is no item: its name and run, no price look-up.
+  return skippedRow(m) || !runIsItem(m) ? { name: m.name, note: run, noPrice: true, noMenu: true } : { name: item, note: run, noMenu: true }
 }
 function readTip (r: IncomeRow): string {
   if (r.sales != null) {
