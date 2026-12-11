@@ -37,6 +37,14 @@ history:
       the new export layout, GGG's renames/removals/new items checked in the
       filter names step. Merges with the data run.
     id: a-2026-12-11t03-32-38-292z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T07:02:55.030Z'
+    comment: >-
+      18:02: patch server and Steam install still 0.5.5.10; rechecking 18:47
+      then spaced to launch. 1.330.30 (day-one prices) built as draft, waiting
+      on Guy's publish yes; PRs 1456/1457/1458 merged.
+    id: a-2026-12-11t07-02-55-030z
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 
