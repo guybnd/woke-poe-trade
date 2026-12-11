@@ -2,13 +2,15 @@ name: NeverSink watch
 
 # We don't use NeverSink's filter any more, but his releases still tell us
 # about new bases, retiered items and new rules (Guy 2026-11-28: follow him,
-# never auto-apply, internal only). Every Tuesday, or by hand: when his
+# never auto-apply, internal only). Every day, or by hand: when his
 # latest release has no issue yet, compare it with the release before and
 # open an issue with what changed (scripts/neversink-watch.mjs). Nothing here
-# changes our filter.
+# changes our filter. The poe2 job does the same for his PoE 2 filter, and also
+# reads what he pushed since his last release (Guy 2026-12-11: PoE 2 1.0's new
+# bases and tiers).
 on:
   schedule:
-    - cron: '23 6 * * 2'
+    - cron: '23 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -41,6 +43,35 @@ jobs:
         REPORT: ${{ runner.temp }}/neversink.md
       run: |
         title="NeverSink $TAG: what changed upstream"
+        if gh issue list --state all --search "\"$title\" in:title" --json title --jq '.[].title' | grep -Fxq "$title"; then
+          echo "Already have: $title"; exit 0
+        fi
+        gh issue create --title "$title" --body-file "$REPORT"
+
+  watch-poe2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - name: Compare his last release with the one before, or with what he pushed since
+      id: diff
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPORT: ${{ runner.temp }}/neversink.md
+        NS_GAME: poe2
+        NS_HEAD: '1'
+      run: node scripts/neversink-watch.mjs
+    - name: Open an issue for a version we haven't seen
+      if: steps.diff.outputs.changed == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ steps.diff.outputs.tag }}
+        REPORT: ${{ runner.temp }}/neversink.md
+      run: |
+        title="NeverSink 2 (PoE 2) $TAG: what changed upstream"
         if gh issue list --state all --search "\"$title\" in:title" --json title --jq '.[].title' | grep -Fxq "$title"; then
           echo "Already have: $title"; exit 0
         fi
