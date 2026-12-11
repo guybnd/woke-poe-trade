@@ -253,6 +253,7 @@
 
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
+import { exaltRateRaw } from '@/web/woke/ui/small-unit'
 import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
@@ -696,7 +697,7 @@ export default defineComponent({
         const why = ins.dropped.get(r.id)
         if (why) for (const id of r.memberIds) dropped.set(id, why)
       }
-      lastAsks.value = asksOf(list, d ?? null, searchedItem, total, found != null && (filtering.value || loaded >= found.total), loaded, dropped)
+      lastAsks.value = asksOf(list, d ?? null, searchedItem, total, found != null && (filtering.value || loaded >= found.total), loaded, dropped, exaltRateRaw.value)
     }, { immediate: true })
     onUnmounted(() => { lastAsks.value = null })
 

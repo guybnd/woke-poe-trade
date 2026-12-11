@@ -1,27 +1,28 @@
 <template>
   <div v-if="listing" :class="$style.bar" data-listed-bar>
-    <span class="w-dim text-xs">Listed at Faustus</span>
+    <span class="w-dim text-xs" data-listed-bar-where>{{ poe2 ? 'Listed in your public tab' : 'Listed at Faustus' }}</span>
     <span :class="$style.item" data-listed-bar-item>
       <img v-if="listing.icon" :src="listing.icon" alt="" :class="$style.icon">
       <span v-item-tip="saleTip(listing)" class="w-trunc">{{ saleName(listing) }}</span>
     </span>
     <span v-if="listing.tab" class="w-dim text-xs" :title="tabTitle(listing)" data-listed-bar-tab>in {{ listing.tab.name }}<template v-if="listing.tab.x != null && listing.tab.y != null"> · col {{ listing.tab.x + 1 }}, row {{ listing.tab.y + 1 }}</template></span>
     <template v-if="matches.length > 1">
-      <WChip v-for="l in shownChips" :key="l.id" clickable :active="l.id === listing.id" :title="l.tab ? `In tab ${l.tab.name}${l.tab.x != null && l.tab.y != null ? `, col ${l.tab.x + 1}, row ${l.tab.y + 1}` : ''}` : undefined" @click="picked = l.id">{{ priceLabel(l.price) }}<template v-if="l.tab"> · {{ l.tab.name }}</template></WChip>
+      <WChip v-for="l in shownChips" :key="l.id" clickable :active="l.id === listing.id" :title="l.tab ? `In tab ${l.tab.name}${l.tab.x != null && l.tab.y != null ? `, col ${l.tab.x + 1}, row ${l.tab.y + 1}` : ''}` : undefined" @click="picked = l.id">{{ label(l.price) }}<template v-if="l.tab"> · {{ l.tab.name }}</template></WChip>
       <WChip v-if="moreChips" clickable :title="`${moreChips} more of your listings with this name. The price check can't tell which copy this is`" data-listed-bar-more @click="allChips = true">+{{ moreChips }} more</WChip>
     </template>
-    <span v-else class="w-num" :class="$style.ask">{{ priceLabel(listing.price) }}</span>
-    <span v-if="target" class="w-warn text-xs" data-listed-bar-target>set {{ priceLabel(target) }}</span>
+    <span v-else class="w-num" :class="$style.ask" data-listed-bar-ask>{{ label(listing.price) }}</span>
+    <span v-if="target" class="w-warn text-xs" data-listed-bar-target>set {{ label(target) }}</span>
     <span :class="$style.sep" />
     <span v-if="suggest && !showUnder && !showMatch" class="w-dim text-xs" data-listed-bar-cheapest>Already the cheapest</span>
     <template v-if="suggest">
-      <WButton v-if="showUnder" size="sm" :title="`Saves ${priceLabel(suggest.under)}, one step under the cheapest other listing here, as this listing's new price on Net worth › Listed. Change it at Faustus in game`" data-listed-bar-under @click="save(suggest.under)">Set {{ priceLabel(suggest.under) }} (under cheapest)</WButton>
-      <WButton v-if="showMatch" size="sm" :title="`Saves ${priceLabel(suggest.match)}, the cheapest other listing here, as this listing's new price on Net worth › Listed. Change it at Faustus in game`" data-listed-bar-match @click="save(suggest.match)">Set {{ priceLabel(suggest.match) }} (match cheapest)</WButton>
+      <WButton v-if="showUnder" size="sm" :title="`Saves ${label(suggest.under)}, one step under the cheapest other listing here, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-under @click="save(suggest.under)">Set {{ label(suggest.under) }} (under cheapest)</WButton>
+      <WButton v-if="showMatch" size="sm" :title="`Saves ${label(suggest.match)}, the cheapest other listing here, as this listing's new price on Net worth › Listed. ${changeIt}`" data-listed-bar-match @click="save(suggest.match)">Set {{ label(suggest.match) }} (match cheapest)</WButton>
     </template>
     <span v-else class="w-dim text-xs">Search to get suggestions</span>
     <input v-model.number="typed" type="number" min="0" step="any" :class="$style.input" aria-label="Your price" placeholder="Your price" @keydown.enter="saveTyped">
     <select v-model="typedCurrency" :class="$style.input" aria-label="Your price's currency">
-      <option value="chaos">chaos</option>
+      <option v-if="exalt" value="exalted">ex</option>
+      <option v-else value="chaos">chaos</option>
       <option value="divine">div</option>
     </select>
     <WButton size="sm" :disabled="!((typed ?? 0) > 0)" title="Saves the price you typed as this listing's new price on Net worth › Listed" @click="saveTyped">Save</WButton>
@@ -33,6 +34,8 @@
 // The price check's foot when the checked item is one you have listed at
 // Faustus (Guy's R1, 2026-11-24): set a new price from what the check found,
 // or your own. It lands on the Listed row as a to-do; reprice in game.
+// PoE 2: your listings are the public-tab items with a price note (stash
+// sync, poe2-stash-store.ts), and prices under a divine are in exalts.
 import { computed, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import type { ParsedItem } from '@/parser'
@@ -43,17 +46,32 @@ import type { Listing } from './faustus'
 import { lastAsks } from '../price-insight/last-asks'
 import { loadPending, pendingDoc } from './pending-store'
 import { soldIds } from './pending'
-import { sales } from './sales-store'
 import { cheapestDoc, loadCheapest, repricing, saveCheck, setTarget } from './cheapest-store'
 import { checkFromAsks } from './cheapest'
 import { saleChaos } from './sales'
 import { asksAtMost, listingsFor, namesOfText, priceLabel, sameCopies, suggestions, targetOpen } from './listed-target'
-import type { TargetPrice } from './listed-target'
+import type { TargetPrice, TradeCurrency } from './listed-target'
+import { isPoe2Data } from '@/assets/data'
+import { exaltChaos } from '../ui/small-unit'
+import { rates, saleUnit, sales } from './sales-store'
+import { loadPoe2Stash, poe2Stash } from './poe2-stash-store'
 
 const props = defineProps<{ item: ParsedItem }>()
 
-const league = computed(() => AppConfig().leagueId ?? '')
-watch(league, (l) => { if (l) { loadPending(l).catch(() => {}); loadCheapest(l) } }, { immediate: true })
+// PoE 2 keeps its own league pick (woke.poe2).
+const league = computed(() => (isPoe2Data() ? AppConfig().woke?.poe2?.leagueId : AppConfig().leagueId) ?? '')
+const poe2 = isPoe2Data()
+// PoE 2's small unit (exalts), unless the player shows chaos; PoE 1: none.
+const exalt = computed(() => poe2 ? exaltChaos.value ?? null : null)
+const label = (p: { amount: number, currency: string }) => priceLabel(p, saleUnit)
+const changeIt = poe2 ? 'Change its note in your public tab in game' : 'Change it at Faustus in game'
+watch(league, (l) => {
+  if (!l) return
+  loadPending(l).catch(() => {})
+  loadCheapest(l)
+  // The stash file (no site call): its finished sync feeds the listings.
+  if (poe2 && poe2Stash.value?.league !== l) loadPoe2Stash(l).catch(() => {})
+}, { immediate: true })
 
 const listings = computed(() => {
   const doc = pendingDoc.value
@@ -108,11 +126,11 @@ const suggest = computed(() => {
   const a = lastAsks.value
   const l = listing.value
   if (!a || a.for !== props.item || !l || !a.chaos.length) return null
-  return suggestions(a.chaos[0] * Math.max(1, l.stack), a.divine, a.cheapest, l.stack)
+  return suggestions(a.chaos[0] * Math.max(1, l.stack), a.divine, a.cheapest, l.stack, exalt.value)
 })
 // Your listing already asks it (or less): no button for it.
-const showUnder = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.under, lastAsks.value?.divine ?? null))
-const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null))
+const showUnder = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.under, lastAsks.value?.divine ?? null, exalt.value))
+const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null, exalt.value))
 
 // The listings this check loaded rank your price: Listed's Cheapest? column
 // shows it (Guy, 2026-11-24: a search by name can't price rolls). Only for a
@@ -124,7 +142,8 @@ watch([lastAsks, listing], ([a, l]) => {
   // Nothing loaded yet: no rank to give (a failed fetch would leave "1st").
   if (!a.loaded && !a.all) return
   if (!(repricedFor.value?.item === props.item || picked.value === l.id)) return
-  const mine = saleChaos(l, a.divine ? { divine: a.divine } : {})
+  // PoE 2 asks in exalts or other orbs: valued at today's rates (sales-store).
+  const mine = saleChaos(l, poe2 ? { ...rates.value, ...(a.divine ? { divine: a.divine } : {}) } : a.divine ? { divine: a.divine } : {})
   if (mine == null) return
   const key = JSON.stringify([l.id, l.price, a.total, a.all, a.mine, a.chaos])
   if (key === ranked) return
@@ -135,10 +154,11 @@ watch([lastAsks, listing], ([a, l]) => {
 
 // Empty until you type, so the box shows its hint.
 const typed = shallowRef<number | null>(null)
-const typedCurrency = shallowRef<'chaos' | 'divine'>('divine')
-watch(listing, (l) => { if (l) typedCurrency.value = l.price.currency === 'chaos' ? 'chaos' : 'divine' }, { immediate: true })
+const typedCurrency = shallowRef<TradeCurrency>('divine')
+const small = computed<TradeCurrency>(() => exalt.value ? 'exalted' : 'chaos')
+watch(listing, (l) => { if (l) typedCurrency.value = l.price.currency === small.value ? small.value : 'divine' }, { immediate: true })
 
-function save (p: { amount: number, currency: 'chaos' | 'divine' }) {
+function save (p: { amount: number, currency: TradeCurrency }) {
   const l = listing.value
   if (!l || !(p.amount > 0)) return
   const t: TargetPrice = { amount: p.amount, currency: p.currency, at: Date.now() }
@@ -146,7 +166,8 @@ function save (p: { amount: number, currency: 'chaos' | 'divine' }) {
 }
 function tabTitle (l: Listing) {
   const t = l.tab!
-  return `Your merchant tab "${t.name}"${t.x != null && t.y != null ? `, column ${t.x + 1} and row ${t.y + 1} from the top left` : ''}, at Faustus`
+  const at = t.x != null && t.y != null ? `, column ${t.x + 1} and row ${t.y + 1} from the top left` : ''
+  return poe2 ? `Your public stash tab "${t.name}"${at}. Stash sync reads it at most every hour` : `Your merchant tab "${t.name}"${at}, at Faustus`
 }
 function saveTyped () { save({ amount: typed.value ?? 0, currency: typedCurrency.value }) }
 function clear () {

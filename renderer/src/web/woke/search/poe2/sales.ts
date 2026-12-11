@@ -3,7 +3,7 @@
 // how much you sold it. The same answers as PoE 1's (lookups/sales.ts), from
 // the sales Net worth keeps in PoE 2 (the PoE 2 trade site's history).
 import { salesLookup } from '../lookups/sales'
-import { salesReply } from '../../net-worth/sales-store'
+import { saleUnit, salesReply } from '../../net-worth/sales-store'
 import { lineOutDoc, outIdsOf } from '../../net-worth/line-out-store'
 import { NET_WORTH_TYPE } from '../../net-worth/widget'
 import type { Lookup } from '../lookups/types'
@@ -14,7 +14,7 @@ import type { Poe2SearchProvider } from './registry'
 export function poe2SalesLookup (): Lookup {
   const reply = salesReply.value
   const out = outIdsOf(lineOutDoc.value, reply?.league, 'sale')
-  const inner = salesLookup(reply?.sales ?? null, out)
+  const inner = salesLookup(reply?.sales ?? null, out, saleUnit)
   return (query, ctx) => {
     if (!ctx.tools.has(NET_WORTH_TYPE)) return []
     // Another league's file (the league just changed) isn't this one's.

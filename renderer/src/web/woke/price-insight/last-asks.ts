@@ -30,7 +30,8 @@ export interface AskListing { id?: string, priceAmount: number, priceCurrency: s
 // them (Guy, 2026-12-02: a 15c bait under 15 div asks gave "Set 14c").
 const NOT_REAL = new Set(['fixer', 'underbuy', 'wall', 'dump', 'stale'])
 
-export function asksOf (list: readonly AskListing[], divine: number | null, item: unknown, total: number | null = null, all = false, loaded = list.length, dropped?: ReadonlyMap<string, string>): LastAsks {
+// `exalt`: PoE 2's Exalted Orb in chaos, so asks in exalts count (PoE 1: none).
+export function asksOf (list: readonly AskListing[], divine: number | null, item: unknown, total: number | null = null, all = false, loaded = list.length, dropped?: ReadonlyMap<string, string>, exalt?: number | null): LastAsks {
   const chaos: number[] = []
   let mine = 0
   let cheapest: LastAsks['cheapest'] = null
@@ -40,7 +41,7 @@ export function asksOf (list: readonly AskListing[], divine: number | null, item
     if (r.isMine || !(r.priceAmount > 0)) continue
     const why = r.id != null ? dropped?.get(r.id) : undefined
     if (why && NOT_REAL.has(why)) continue
-    const c = r.priceCurrency === 'chaos' ? r.priceAmount : r.priceCurrency === 'divine' && divine ? r.priceAmount * divine : null
+    const c = r.priceCurrency === 'chaos' ? r.priceAmount : r.priceCurrency === 'divine' && divine ? r.priceAmount * divine : r.priceCurrency === 'exalted' && exalt ? r.priceAmount * exalt : null
     if (c == null) continue
     const stack = Math.max(1, r.stackSize ?? 1)
     chaos.push(c / stack)
