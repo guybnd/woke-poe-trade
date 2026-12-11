@@ -19,22 +19,14 @@ import { START_CAP, START_DAYS, START_SETTLED_MIN, START_SETTLED_MOVE } from '..
 import type { LeagueStart } from '../league-start'
 import type { FilterDoc } from '../parse'
 import type { Vis2 } from './edits'
-import { POE2_FIRST_LEAGUE, POE2_FIRST_LEAGUE_AT } from '@/web/price-check/trade/poe2-trade'
+import { POE2_LEAGUE_STARTS, poe2LeagueStart } from '@/web/background/poe2/league-dates'
 import type { PriceDays } from '@/web/background/poe2/price-days'
 
 export { START_CAP, START_DAYS }
 export type { LeagueStart }
 
-// When each PoE 2 league opened (ms, UTC). Conquerors of Wraeclast is 1.0's
-// league: 11 December 2026, 11 am Pacific (GGG's launch FAQ, pathofexile2.com/news/93).
-export const POE2_LEAGUE_STARTS: Record<string, number> = {
-  [POE2_FIRST_LEAGUE]: POE2_FIRST_LEAGUE_AT
-}
-
-export function poe2LeagueStart (league: string | null | undefined, table = POE2_LEAGUE_STARTS): number | null {
-  if (!league) return null
-  return table[league.replace(/^HC /, '')] ?? null
-}
+// The start dates live with the price download (background/poe2/league-dates.ts).
+export { POE2_LEAGUE_STARTS, poe2LeagueStart }
 
 // poe.ninja's PoE 2 rows of these categories, in our own daily record (rowKey
 // is `type|name|variant`).

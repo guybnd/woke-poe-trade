@@ -7,6 +7,8 @@
 // poe.ninja's PoE 2 rows have no 7-day line we can use, so the line comes from
 // our own daily record (price-days.ts).
 import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-days'
+import { day1Rows, loadDay1Table2 } from './day1'
+import type { Day1Table2, Est } from './day1'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
@@ -47,7 +49,8 @@ interface ItemReply {
 // vol: what poe.ninja saw traded, in divines (volumePrimaryValue), exchange rows
 // only: under a little the price is thin straight away (Guy's pick P3 A).
 // list: how many are listed, unique rows only (the Market map's uniques map).
-export interface Row { name: string, variant?: string, chaos: number, vol?: number, list?: number }
+// est: a stand-in for a price poe.ninja doesn't have yet (day1.ts).
+export interface Row { name: string, variant?: string, chaos: number, vol?: number, list?: number, est?: Est }
 interface Category { type: string, rows: Row[] }
 
 const toChaos = (divines: number, chaosPerDivine: number) => Number((divines * chaosPerDivine).toPrecision(6))
@@ -114,16 +117,19 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
 
 // A category as PoE 1's dense block: {"type":"Runes","lines":[{"name":..,"chaos":..,"graph":[..]}]}.
 // Key order matters: lookups search for `{"name":..,"variant":..,"chaos":`.
-export function denseBlock (type: string, rows: Row[], graph: (row: Row) => Array<number | null> = () => []): string {
-  // vol and list go last: lookups read a row from its name to its first "}".
+// A block of stand-ins is marked `"est":1` after its type: Prices.ts keeps it
+// for lookups only (searched after poe.ninja's, kept out of the Market).
+export function denseBlock (type: string, rows: Row[], graph: (row: Row) => Array<number | null> = () => [], est = false): string {
+  // vol, list and est go last: lookups read a row from its name to its first "}".
   const lines = rows.map(r => JSON.stringify({
     ...(r.variant ? { name: r.name, variant: r.variant } : { name: r.name }),
     chaos: r.chaos,
     graph: graph(r),
     ...(r.vol != null ? { vol: r.vol } : {}),
-    ...(r.list != null ? { list: r.list } : {})
+    ...(r.list != null ? { list: r.list } : {}),
+    ...(r.est ? { est: r.est } : {})
   }))
-  return `{"type":"${type}","lines":[${lines.join(',')}]}`
+  return `{"type":"${type}",${est ? '"est":1,' : ''}"lines":[${lines.join(',')}]}`
 }
 
 // One exchange category's reply as a dense block (no line).
@@ -200,7 +206,8 @@ export async function loadPoe2Overviews (
   league: string,
   get: (url: string) => Promise<Response>,
   store: DaysStore = localDaysStore,
-  now = Date.now()
+  now = Date.now(),
+  day1: (league: string, now: number) => Promise<Day1Table2 | null> = loadDay1Table2
 ): Promise<string> {
   const loaded = await Promise.all(sources(league).map(async ({ type, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
     const key = `${league}|${type}`
@@ -216,7 +223,10 @@ export async function loadPoe2Overviews (
     return old ? { type, rows: old, fresh: false } : null
   }))
   const kept = loaded.filter((c): c is Category & { fresh: boolean } => c != null)
-  if (!kept.length) throw new Error('No PoE 2 prices in the reply')
+  // A new league's first week: the last league's day-one prices stand in
+  // for what poe.ninja doesn't price yet, even when it prices nothing.
+  const table = await day1(league, now).catch(() => null)
+  if (!kept.length && !table) throw new Error('No PoE 2 prices in the reply')
 
   const today = new Map<string, number>()
   for (const c of kept) {
@@ -225,5 +235,24 @@ export async function loadPoe2Overviews (
   }
   const days = recordDay(store.load(league) ?? emptyDays(), now, today)
   store.save(league, days)
-  return `{"overviews":[${kept.map(c => denseBlock(c.type, c.rows, r => graphOf(days, rowKey(c.type, r), r.chaos, now))).join(',')}]}`
+  const blocks = kept.map(c => denseBlock(c.type, c.rows, r => graphOf(days, rowKey(c.type, r), r.chaos, now)))
+  if (table) blocks.push(...estBlocks(table, kept, days, now))
+  return `{"overviews":[${blocks.join(',')}]}`
+}
+
+// The day-one stand-ins as blocks of their own, priced at poe.ninja's divine
+// when it has one, else at the last league's first days' divine.
+function estBlocks (table: Day1Table2, live: Category[], days: PriceDays, now: number): string[] {
+  const priced = new Set<string>()
+  let divine: number | undefined
+  for (const c of live) {
+    for (const r of c.rows) {
+      priced.add(`${r.name}
+${r.variant ?? ''}`)
+      if (c.type === 'Currency' && r.name === 'Divine Orb') divine = r.chaos
+    }
+  }
+  const rows = day1Rows(table, divine ?? table.divineChaos, (name, variant) => priced.has(`${name}
+${variant}`))
+  return [...rows].map(([type, list]) => denseBlock(type, list, r => graphOf(days, rowKey(type, r), r.chaos, now), true))
 }

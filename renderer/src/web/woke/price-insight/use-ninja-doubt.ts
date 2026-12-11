@@ -18,7 +18,7 @@ const WAIT_MS = 400
 const NOT_SAVED = new Set(['ClusterJewel', 'BaseType'])
 
 // vol: PoE 2's traded volume in divines (poe2/ninja.ts).
-export interface DoubtRow { name: string, variant?: string, chaos: number, graph?: Array<number | null>, slug: string, vol?: number }
+export interface DoubtRow { name: string, variant?: string, chaos: number, graph?: Array<number | null>, slug: string, vol?: number, est?: 'day1' | 'tier' }
 
 export function useNinjaDoubt (row: Ref<DoubtRow | null | undefined>) {
   const leagues = useLeagues()
@@ -67,7 +67,8 @@ export function useNinjaDoubt (row: Ref<DoubtRow | null | undefined>) {
       days: loaded ? feedDays(loaded.chunks) : undefined,
       history: history.value,
       category,
-      vol: r.vol
+      vol: r.vol,
+      est: r.est
     })
   })
 }

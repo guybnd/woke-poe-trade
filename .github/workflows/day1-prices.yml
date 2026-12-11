@@ -5,11 +5,19 @@ name: Day-1 prices
 # (scripts/gen-day1-prices.mjs). Run it by hand once a league is a few days
 # old (Actions > Day-1 prices > Run workflow, on master or a branch); it
 # commits the table to the branch it ran on and starts that branch's tests.
+# PoE 2 (game: poe2, scripts/gen-poe2-day1-prices.mjs): the last PoE 2 league's
+# first days, for a new PoE 2 league; rerun once NeverSink 2 has its file for
+# the new patch, so its new items get a tier estimate.
 on:
   workflow_dispatch:
     inputs:
+      game:
+        description: Game
+        type: choice
+        options: [poe1, poe2]
+        default: poe1
       league:
-        description: League (empty for poe.ninja's current challenge league)
+        description: League (empty for poe.ninja's current challenge league; PoE 2 its last league)
         required: false
       probe:
         description: Only print what poe.ninja answers for the pages it can't read yet
@@ -21,7 +29,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: day1-prices-${{ github.head_ref || github.ref_name }}
+  group: day1-prices-${{ inputs.game }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -39,8 +47,11 @@ jobs:
       if: inputs.probe
       run: node scripts/probe-ninja.mjs "${{ inputs.league }}"
     - name: Read poe.ninja's history
-      if: ${{ !inputs.probe }}
+      if: ${{ !inputs.probe && inputs.game != 'poe2' }}
       run: node scripts/gen-day1-prices.mjs "${{ inputs.league }}"
+    - name: Read poe.ninja's PoE 2 history
+      if: ${{ !inputs.probe && inputs.game == 'poe2' }}
+      run: node scripts/gen-poe2-day1-prices.mjs ${{ inputs.league && format('"{0}"', inputs.league) || '' }}
     - name: Commit the table
       if: ${{ !inputs.probe }}
       env:
@@ -49,9 +60,13 @@ jobs:
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git add renderer/src/web/woke/loot-filter/day1-prices.json renderer/src/web/woke/loot-filter/day1-prices.meta.json renderer/src/web/woke/loot-filter/item-guesses.json
+        if [ "${{ inputs.game }}" = poe2 ]; then
+          git add renderer/src/web/background/poe2/day1-prices.json
+        else
+          git add renderer/src/web/woke/loot-filter/day1-prices.json renderer/src/web/woke/loot-filter/day1-prices.meta.json renderer/src/web/woke/loot-filter/item-guesses.json
+        fi
         if git diff --cached --quiet; then echo "No change."; exit 0; fi
-        git commit -m "Day-1 prices from poe.ninja"
+        git commit -m "${{ inputs.game == 'poe2' && 'PoE 2 day-one prices' || 'Day-1 prices' }} from poe.ninja"
         git push origin "HEAD:$BRANCH"
         # A push by this workflow doesn't start the tests on its own.
         gh workflow run test.yml --ref "$BRANCH"

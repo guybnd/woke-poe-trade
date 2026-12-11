@@ -16,6 +16,9 @@ interface NinjaDenseInfo {
   variant?: string
   // woke: PoE 2 exchange rows only, divines traded (poe2/ninja.ts).
   vol?: number
+  // woke: PoE 2, a new league's first week: a stand-in poe.ninja has no row
+  // for yet, the last league's day-one price or a NeverSink tier's (poe2/day1.ts).
+  est?: 'day1' | 'tier'
 }
 
 // `lookupOnly`: loaded so price checks can find its rows, kept out of the Market.
@@ -291,7 +294,7 @@ function entryCount (lines: string): number {
   return count
 }
 
-function splitJsonBlob (jsonBlob: string): PriceDatabase {
+export function splitJsonBlob (jsonBlob: string): PriceDatabase {
   const NINJA_OVERVIEW = '{"type":"'
 
   const database: PriceDatabase = []
@@ -320,7 +323,9 @@ function splitJsonBlob (jsonBlob: string): PriceDatabase {
       seenBlocks.add(block)
       // A category we don't list yet is searched after the ones we do, so it
       // can't take over a name they share.
-      const kind = overviewKind(type, () => entryCount(lines))
+      // PoE 2's day-one stand-ins (poe2/ninja.ts estBlocks): lookups only, after
+      // poe.ninja's own rows, and never in the Market's history.
+      const kind = lines.startsWith(`${NINJA_OVERVIEW}${type}","est":1,`) ? 'lookup' : overviewKind(type, () => entryCount(lines))
       if (kind === 'listed') {
         database.push({ ns: isSupported.ns, url: isSupported.url, lines })
       } else if (kind === 'lookup') {

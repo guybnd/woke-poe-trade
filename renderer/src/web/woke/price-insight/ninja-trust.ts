@@ -38,6 +38,11 @@ export { volText } from '../shared/thin-market'
 
 /** The line under the price, in the app's words. `price` formats chaos. */
 export function doubtText (d: NinjaDoubt, price: (chaos: number) => string): string {
+  if (d.kind === 'estimate') {
+    return d.from === 'day1'
+      ? "Estimate: what it sold for in the last league's first days. poe.ninja has no price for this league yet."
+      : "Rough estimate from NeverSink's tier for it. poe.ninja has no price for this league yet."
+  }
   if (d.kind === 'drop-rate') return 'Far more than a card this common can be worth for how often it drops. Likely a few fake listings.'
   if (d.kind === 'spike') return `Usually ${price(d.usual)}. A sudden step like this is often a few fake listings.`
   if (d.kind === 'one-day') {
