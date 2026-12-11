@@ -50,8 +50,9 @@ export interface NetWorthWidget extends Widget {
   salesSort?: SaleSort
   // PoE 2's Sales-only window: totals in divines or chaos (pick B; default divines).
   salesUnit?: 'd' | 'c'
-  // PoE 2 with stash sync on: the Stash (public tabs) or Sales view.
-  poe2View?: 'stash' | 'sales'
+  // PoE 2 with stash sync on: the Stash (public tabs), Listed (their priced
+  // items) or Sales view.
+  poe2View?: 'stash' | 'listed' | 'sales'
   // A listing unsold this many days counts as stale (default 3).
   staleDays?: number
   // The stale listings when you last hid the icon's count: it comes back once

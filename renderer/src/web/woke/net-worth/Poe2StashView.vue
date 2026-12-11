@@ -26,7 +26,7 @@
         <template v-if="open.has(t.name)">
           <div v-for="l in t.lines.slice(0, limitOf(t.name))" :key="l.item.id" class="w-line" :class="$style.line" data-poe2-stash-row>
             <span :class="$style.name"><img v-if="l.item.icon" :src="l.item.icon" alt="" :class="$style.icon"><span v-item-tip="tipOf(l.item)" class="w-trunc w-line-name" :style="{ color: colourOf(l.item.frameType) }">{{ nameOf(l.item) }}</span></span>
-            <span class="w-num w-dim text-xs" :title="l.item.ask ? 'The price note in your tab' : 'No price note'">{{ l.item.ask ? `${fmt(l.item.ask.amount)} ${l.item.ask.currency}` : 'no note' }}</span>
+            <span class="w-num w-dim text-xs" :title="l.item.ask ? 'The price note in your tab' : 'No price note'">{{ l.item.ask ? `${fmt(l.item.ask.amount)} ${saleUnit(l.item.ask.currency)}` : 'no note' }}</span>
             <span class="w-num" :class="$style.value">{{ l.value == null ? '—' : amount(l.value) }}</span>
           </div>
           <button v-if="t.lines.length > limitOf(t.name)" type="button" class="w-dim text-xs" :class="$style.more" @click="more(t.name)">{{ t.lines.length - limitOf(t.name) }} more</button>
@@ -53,7 +53,7 @@ import { exaltChaos, toSmall } from '../ui/small-unit'
 import Coin from './Coin.vue'
 import { saleName } from './sales'
 import { saleTip } from './sale-tip'
-import { ninjaEach } from './sales-store'
+import { ninjaEach, saleUnit } from './sales-store'
 import { asSale, excludedLine, groupTabs, restLine, syncLine } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
 import { loadPoe2Exclusions, poe2ExclusionLabels, poe2Stash } from './poe2-stash-store'

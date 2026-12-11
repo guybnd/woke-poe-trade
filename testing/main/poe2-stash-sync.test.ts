@@ -140,7 +140,7 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
       const ids = decodeURIComponent(url.split('/fetch/')[1].split('?')[0]).split(',')
       const result = ids.map(id => {
         const it = site.items.find(i => i.id === id)!
-        return { ...TEMPLATE, id, listing: { ...TEMPLATE.listing, stash: { name: it.tab, x: 1, y: 2 } } }
+        return { ...TEMPLATE, id, listing: { ...TEMPLATE.listing, stash: { name: it.tab, x: 1, y: 2 }, ...(it.price != null ? { price: { type: '~b/o', amount: it.price, currency: 'exalted' } } : {}) } }
       })
       return reply(200, JSON.stringify({ result }))
     },
@@ -197,6 +197,26 @@ describe('a sync', () => {
     // Only the 15 new ones fetched.
     const fetched = s2.gets.flatMap(u => decodeURIComponent(u.split('/fetch/')[1].split('?')[0]).split(','))
     expect(fetched.sort()).toEqual(Array.from({ length: 15 }, (_, i) => `new${i}`).sort())
+  })
+
+  it('reads your priced items again every sync, so a reprice shows on the next one (the rest a day on)', async () => {
+    const site = makeSite(40)
+    for (const i of site.items.slice(0, 12)) i.price = 5
+    const one = setup(site)
+    await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // An hour on: one repriced, one note taken off.
+    site.items[0].price = 3
+    delete site.items[1].price
+    const two = setup(site)
+    fs.cpSync(one.dir, two.dir, { recursive: true })
+    two.advance(one.now() - two.now() + 60 * 60 * 1000)
+    const r = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const fetched = two.gets.flatMap(u => decodeURIComponent(u.split('/fetch/')[1].split('?')[0]).split(','))
+    // Only the 12 priced ones, in two fetches; the 28 unpriced wait for a day.
+    expect(fetched.sort()).toEqual(site.items.slice(0, 12).map(i => i.id).sort())
+    expect(two.gets).toHaveLength(2)
+    expect(r.items.find(i => i.id === site.items[0].id)!.ask).toEqual({ amount: 3, currency: 'exalted' })
+    expect(r.items.find(i => i.id === site.items[1].id)!.ask).toBeNull()
   })
 
   it('reads at most MAX_FETCHES per sync; the rest waits for the next one', async () => {

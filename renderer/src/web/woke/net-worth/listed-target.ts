@@ -4,7 +4,7 @@
 // Pure: no Vue, no IO.
 import type { Listing } from './faustus'
 
-export interface TargetPrice { amount: number, currency: 'chaos' | 'divine', at: number }
+export interface TargetPrice { amount: number, currency: TradeCurrency, at: number }
 
 // What the price check knows of its item, from the copied text.
 export interface CheckedNames {
@@ -43,35 +43,43 @@ export function listingsFor (c: CheckedNames, listings: readonly Listing[]): Lis
   })
 }
 
-// A price as the trade site takes it: divines from 1 div up, else chaos.
-export function asTradePrice (chaos: number, divine: number | null): { amount: number, currency: 'chaos' | 'divine' } {
+// The currencies a price is set in: PoE 2 prices under a divine in exalts.
+export type TradeCurrency = 'chaos' | 'divine' | 'exalted'
+type TradePrice = { amount: number, currency: TradeCurrency }
+
+// A price as the trade site takes it: divines from 1 div up, else chaos (or,
+// given `exalt`, PoE 2's exalt rate in chaos, exalts).
+export function asTradePrice (chaos: number, divine: number | null, exalt?: number | null): TradePrice {
   if (divine && chaos >= divine) {
     const d = chaos / divine
     return { amount: d >= 10 ? Math.round(d) : Math.round(d * 10) / 10, currency: 'divine' }
   }
+  if (exalt) return { amount: Math.max(1, Math.round(chaos / exalt)), currency: 'exalted' }
   return { amount: Math.max(1, Math.round(chaos)), currency: 'chaos' }
 }
 
-// One step under a price: 1c, 0.1 div, or 1 div from 10 div up.
-export function stepUnder (p: { amount: number, currency: 'chaos' | 'divine' }, divine: number | null): { amount: number, currency: 'chaos' | 'divine' } {
-  if (p.currency === 'chaos') return { amount: Math.max(1, p.amount - 1), currency: 'chaos' }
+// One step under a price: 1c (1 ex), 0.1 div, or 1 div from 10 div up.
+export function stepUnder (p: TradePrice, divine: number | null, exalt?: number | null): TradePrice {
+  if (p.currency === 'chaos' || p.currency === 'exalted') return { amount: Math.max(1, p.amount - 1), currency: p.currency }
   const step = p.amount > 10 ? 1 : 0.1
   const amount = Math.round((p.amount - step) * 10) / 10
   if (amount >= 1 || !divine) return { amount: Math.max(0.1, amount), currency: 'divine' }
-  return asTradePrice(amount * divine, divine)
+  return asTradePrice(amount * divine, divine, exalt)
 }
 
 // The two suggestions from the cheapest other ask (chaos, for your whole
 // stack): one step under it, and matching it.
 // `asListed`: the cheapest ask as its seller priced it; when it's for the same
 // stack size as yours, the suggestion copies it (20c stays 20c).
-export function suggestions (cheapestChaos: number | null, divine: number | null, asListed?: { amount: number, currency: string, stack: number } | null, stack = 1) {
+// `exalt`: PoE 2's exalt rate (chaos): the small unit is exalts.
+export function suggestions (cheapestChaos: number | null, divine: number | null, asListed?: { amount: number, currency: string, stack: number } | null, stack = 1, exalt?: number | null) {
   if (cheapestChaos == null || !(cheapestChaos > 0)) return null
+  const small = exalt ? 'exalted' : 'chaos'
   // A fraction of a chaos isn't copied (a step under it would be above it).
   const same = asListed && asListed.stack === Math.max(1, stack) &&
-    ((asListed.currency === 'chaos' && asListed.amount >= 1) || asListed.currency === 'divine')
-  const match = same ? { amount: asListed.amount, currency: asListed.currency as 'chaos' | 'divine' } : asTradePrice(cheapestChaos, divine)
-  return { under: stepUnder(match, divine), match }
+    ((asListed.currency === small && asListed.amount >= 1) || asListed.currency === 'divine')
+  const match = same ? { amount: asListed.amount, currency: asListed.currency as TradeCurrency } : asTradePrice(cheapestChaos, divine, exalt)
+  return { under: stepUnder(match, divine, exalt), match }
 }
 
 // The to-do still stands: the listing doesn't ask that price yet.
@@ -79,8 +87,10 @@ export function targetOpen (t: TargetPrice | undefined, l: Listing): t is Target
   return t != null && !(l.price.amount === t.amount && l.price.currency === t.currency)
 }
 
-export function priceLabel (p: { amount: number, currency: string }): string {
-  return p.currency === 'divine' ? `${p.amount} div` : p.currency === 'chaos' ? `${p.amount}c` : `${p.amount} ${p.currency}`
+// `unit`: how another currency reads (PoE 2's tags, "ex" for exalted:
+// sales-store saleUnit). PoE 1 keeps the tag ("5 exalted").
+export function priceLabel (p: { amount: number, currency: string }, unit: (currency: string) => string = c => c): string {
+  return p.currency === 'divine' ? `${p.amount} div` : p.currency === 'chaos' ? `${p.amount}c` : `${p.amount} ${unit(p.currency)}`
 }
 
 // A listing's explicit mods (its tooltip data) all on the checked copy: the
@@ -114,9 +124,9 @@ export function sameCopies (rawText: string, matches: Listing[]): Listing[] {
 }
 
 // A suggestion your listing already asks (or already beats) isn't worth a button.
-export function asksAtMost (l: { price: { amount: number, currency: string } }, p: { amount: number, currency: 'chaos' | 'divine' }, divine: number | null): boolean {
+export function asksAtMost (l: { price: { amount: number, currency: string } }, p: TradePrice, divine: number | null, exalt?: number | null): boolean {
   if (l.price.currency === p.currency) return l.price.amount <= p.amount
-  const c = (x: { amount: number, currency: string }) => x.currency === 'chaos' ? x.amount : x.currency === 'divine' && divine ? x.amount * divine : null
+  const c = (x: { amount: number, currency: string }) => x.currency === 'chaos' ? x.amount : x.currency === 'divine' && divine ? x.amount * divine : x.currency === 'exalted' && exalt ? x.amount * exalt : null
   const a = c(l.price); const b = c(p)
   return a != null && b != null && a <= b
 }

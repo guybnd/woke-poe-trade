@@ -106,3 +106,16 @@ export function restLine (r: Pick<Poe2StashReply, 'items' | 'waiting' | 'unseen'
   if (r.unseen > 0) parts.push(`${r.unseen.toLocaleString('en')} items not seen (too many alike to list)`)
   return parts.join(' · ')
 }
+
+// Your public-tab listings for the Listed view (pending.ts), as a read of
+// them: every item with a price note, listed since the trade site indexed it.
+// Null while a sync runs or before the first one ends. Sync runs at most
+// hourly, so a listing's age is rough (pending.ts keeps its first time).
+export function listedRead (r: Pick<Poe2StashReply, 'items' | 'readAt' | 'running'> | null): { at: number, listings: Sale[] } | null {
+  if (!r || r.running || r.readAt == null) return null
+  const listings = r.items.filter(i => i.ask != null).map((i) => {
+    const s = asSale(i)
+    return i.indexed > 0 ? s : { ...s, at: i.readAt || r.readAt! }
+  })
+  return { at: r.readAt, listings }
+}

@@ -1,18 +1,23 @@
 <template>
   <div v-table-keys :class="$style.body" data-listed @table-search="search.onAsk">
     <!-- The quiet refresh, said where it acts (Guy: "should be clear on the page"). -->
-    <section :class="$style.autoLine">
+    <section v-if="poe2" :class="$style.autoLine" data-listed-poe2-source>
+      <span class="w-dim text-xs" title="Each hourly sync reads priced items again: a reprice shows on the next. A new note on an item already read shows within a day. Listed days are rough">From your public tabs' price notes · synced hourly, so listed days are rough</span>
+      <span class="w-dim text-xs">{{ doc ? `Synced ${agoPhrase(doc.readAt)}` : 'Not synced yet' }}</span>
+    </section>
+    <section v-else :class="$style.autoLine">
       <WToggle :model-value="auto" title="One trade search on your account when you enter your hideout, at most every 30 min, after your first Refresh. Never while AFK." @update:model-value="emit('auto', $event)">
         <span class="text-xs">Auto-refresh in hideout · every 30 min</span>
       </WToggle>
       <span class="w-dim text-xs">{{ doc ? `Read ${agoPhrase(doc.readAt)}` : 'Not read yet' }}</span>
     </section>
   <WEmpty v-if="!doc" icon="fas fa-store">
-    {{ reading ? 'Reading your Faustus listings…' : 'Press Refresh to read your Faustus listings (one trade search).' }}
+    <template v-if="poe2">{{ poe2Running ? 'Reading your public tabs…' : 'Nothing synced yet. Press Sync now: items with a price note in your public tabs show here.' }}</template>
+    <template v-else>{{ reading ? 'Reading your Faustus listings…' : 'Press Refresh to read your Faustus listings (one trade search).' }}</template>
   </WEmpty>
   <template v-else>
     <section :class="$style.head">
-      <span :class="$style.total" class="w-num" :title="headTitle" data-listed-total>{{ div(head.askChaos) }}<Coin :chaos="!divine" /></span>
+      <span :class="$style.total" class="w-num" :title="headTitle" data-listed-total>{{ div(head.askChaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></span>
       <span class="w-dim text-xs">
         asking<template v-if="filterLabel"> for <span class="w-accent" data-listed-filtered>{{ filterLabel }}</span></template> · {{ head.count }} {{ head.count === 1 ? 'listing' : 'listings' }}<template v-if="head.worthChaos !== head.askChaos"> · worth about {{ div(head.worthChaos) }} {{ unit }}</template>
         <template v-if="head.stale && filter !== 'stale'"> · <span class="w-warn" data-listed-stale>{{ head.stale }} unsold {{ staleDays }}d+</span></template>
@@ -26,7 +31,7 @@
 
     <section v-if="rows.length" :class="$style.chips">
       <WChip v-if="sum.stale" data-goto-spot="stale" clickable :active="filter === 'stale'" :title="`Unsold ${staleDays} days or more`" @click="toggle('stale')"><span class="w-warn">Stale {{ sum.stale }}</span></WChip>
-      <WChip v-if="toReprice" clickable :active="filter === 'reprice'" title="Listings you set a new price on from the price check: reprice them at Faustus" @click="toggle('reprice')"><span class="w-warn">To reprice {{ toReprice }}</span></WChip>
+      <WChip v-if="toReprice" clickable :active="filter === 'reprice'" :title="`Listings you set a new price on from the price check: reprice them ${where}`" @click="toggle('reprice')"><span class="w-warn">To reprice {{ toReprice }}</span></WChip>
       <WChip v-if="undercut" clickable :active="filter === 'undercut'" title="Your last Check found someone cheaper" @click="toggle('undercut')"><span class="w-down">Undercut {{ undercut }}</span></WChip>
       <WChip v-if="over" clickable :active="filter === 'over'" title="Asking 10% or more over poe.ninja's price" @click="toggle('over')">Overpriced {{ over }}</WChip>
       <WChip v-for="t in types" :key="t.id" clickable :active="filter === t.id" :data-listed-type="t.id" @click="toggle(t.id)"><img v-if="t.icon" :src="t.icon" alt="" class="w-game-icon" :class="$style.chipIcon">{{ t.label }} {{ t.count }}</WChip>
@@ -36,7 +41,7 @@
     <section v-if="rows.length && (search.open.value || search.query.value)" :class="$style.chips">
       <WSearchField v-model="search.query.value" things="listings" data-listed-search />
     </section>
-    <WEmpty v-if="!rows.length" icon="fas fa-check">Nothing listed that hasn't sold.</WEmpty>
+    <WEmpty v-if="!rows.length" icon="fas fa-check">{{ poe2 ? 'No item in your public tabs has a price note.' : "Nothing listed that hasn't sold." }}</WEmpty>
     <div v-else :class="$style.scroll">
       <table :class="$style.table">
         <thead>
@@ -46,7 +51,7 @@
             <th title="poe.ninja's price now, for the whole stack. Dim is rough: its rolls, corruption or a thin market (!) move the price">Suggest</th>
             <th title="Your asking price against poe.ninja's">vs ninja</th>
             <th data-goto-spot="still-cheapest" title="Still cheapest? Price check a listing with its own mods to rank your price, then set a new one at the foot. The bolt searches by name only">Cheapest?</th>
-            <th :title="`Since you first listed it (a reprice doesn't reset it). Orange: ${staleDays} days or more`">Listed</th>
+            <th :title="poe2 ? `Since a sync first saw it listed, or the trade site's time if older. A reprice doesn't reset it. Rough (hourly sync). Orange: ${staleDays}+ days` : `Since you first listed it (a reprice doesn't reset it). Orange: ${staleDays} days or more`">Listed</th>
           </tr>
         </thead>
         <tbody>
@@ -56,7 +61,7 @@
               <span :class="$style.name"><img v-if="r.item.icon" :src="r.item.icon" alt="" :class="$style.icon"><span v-item-tip="saleTip(r.item)" class="w-trunc w-line-name" :style="{ color: saleColour(r.item.frameType) }">{{ saleName(r.item) }}</span><span v-if="isOut(r)" class="w-line-tag">left out</span></span>
             </td>
             <td class="w-num" :class="[$style.ask, { [$style.struck]: isOut(r) }]">
-              {{ fmt(r.item.price.amount) }} {{ r.item.price.currency }}<span v-if="targetOf(r)" class="w-warn" :title="`You set ${priceLabel(targetOf(r)!)} from the price check: reprice it at Faustus. It clears once a Refresh sees that price`" data-listed-target> → {{ priceLabel(targetOf(r)!) }}</span>
+              {{ fmt(r.item.price.amount) }} {{ saleUnit(r.item.price.currency) }}<span v-if="targetOf(r)" class="w-warn" :title="`You set ${label(targetOf(r)!)} from the price check: reprice it ${where}. It clears once ${poe2 ? 'a sync' : 'a Refresh'} sees that price`" data-listed-target> → {{ label(targetOf(r)!) }}</span>
             </td>
             <td class="w-num" :class="r.confidence === 'rough' ? 'w-dim' : ''" :title="r.ninja == null ? undefined : suggestTitle(r)"><WPrice v-if="r.ninja == null" :chaos="null" none="No poe.ninja price yet: price check it in game" /><template v-else><WPriceText :text="priceText(r.ninja)" /><WThin v-if="r.thin" /></template></td>
             <td class="w-num" :class="vsTone(r)">{{ vsText(r) }}</td>
@@ -71,7 +76,7 @@
                   <WButton size="sm" variant="ghost" :class="checkOf(r) ? (checkOf(r)!.cheaper ? 'w-down' : 'w-up') : ''" :title="checkOf(r) ? `${checkTitle(r)}\nClick to price check it again` : 'Price check this listing with its own mods: tune the filters, then set a new price at the foot'" data-listed-reprice @click="reprice(r, $event)"><WPriceText v-if="checkOf(r)" :text="checkText(r)" /><template v-else>Price check</template></WButton>
                 </span>
               </template>
-              <span v-else-if="!canCheck(r.item)" class="w-dim" title="Rare gear read before its mods were kept: Refresh, or price check it in game">—</span>
+              <span v-else-if="!canCheck(r.item)" class="w-dim" :title="poe2 ? 'No mods to price check it by: price check it in game' : 'Rare gear read before its mods were kept: Refresh, or price check it in game'">—</span>
               <WButton v-else-if="checkOf(r)" size="sm" variant="ghost" :class="checkOf(r)!.cheaper ? 'w-down' : 'w-up'" :title="checkTitle(r)" @click="check(r)"><WPriceText :text="checkText(r)" /></WButton>
               <WButton v-else size="sm" variant="ghost" :class="errors[r.item.id] ? 'w-down' : ''" :title="errors[r.item.id] ? `Check failed: ${errors[r.item.id]}. Click to try again` : 'One trade search: where your price ranks among other instant buyout listings of it'" @click="check(r)">{{ errors[r.item.id] ? 'Retry' : 'Check' }}</WButton>
             </td>
@@ -106,7 +111,9 @@ import Coin from './Coin.vue'
 import { saleMenuRef, saleTip } from './sale-tip'
 import { saleColour, saleName, saleType, SALE_TYPES } from './sales'
 import type { SaleType } from './sales'
-import { ninjaPriced, rates, sales } from './sales-store'
+import { ninjaPriced, rates, saleUnit, sales } from './sales-store'
+import { exaltChaos, smallSuffix, toSmall } from '../ui/small-unit'
+import { poe2Stash } from './poe2-stash-store'
 import { canCheck, checkFor, rankText } from './cheapest'
 import { cheapestBusy, cheapestDoc, cheapestErrors, checkCheapest, loadCheapest, repricing } from './cheapest-store'
 import { priceLabel, targetOpen } from './listed-target'
@@ -118,13 +125,18 @@ import { ageText, pendingRows, pendingTotals, sortPending, DEFAULT_STALE_DAYS } 
 import { listedOpenStale } from './pending-glance'
 import type { PendingRow } from './pending'
 
-const props = defineProps<{ wmId: number, league: string, divine: number | null, staleDays?: number, auto: boolean }>()
+// `poe2`: PoE 2's listings, the public-tab items with a price note (stash
+// sync, poe2-stash-store.ts feeds pending-store), not a Faustus read.
+const props = defineProps<{ wmId: number, league: string, divine: number | null, staleDays?: number, auto: boolean, poe2?: boolean }>()
 const emit = defineEmits<{ 'stale-days': [d: number], 'auto': [on: boolean] }>()
 
 watch(() => props.league, (l) => { loadPending(l).catch(() => {}); loadCheapest(l); loadLineOut(l).catch(() => {}) }, { immediate: true })
 
 const doc = computed(() => pendingDoc.value?.league === props.league ? pendingDoc.value : null)
 const reading = pendingReading
+const poe2Running = computed(() => poe2Stash.value?.running === true)
+const where = computed(() => props.poe2 ? 'in your public tab' : 'at Faustus')
+const label = (p: { amount: number, currency: string }) => priceLabel(p, saleUnit)
 const staleDays = computed(() => props.staleDays ?? DEFAULT_STALE_DAYS)
 const daysInput = computed<number>({
   get: () => staleDays.value,
@@ -210,16 +222,17 @@ const headTitle = computed(() => filter.value
 watch(chipped, (list) => { if (filter.value && !list.length) filter.value = null })
 
 const fmt = (n: number) => formatAmount(n)
-const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`
-const unit = computed(() => props.divine ? 'd' : 'c')
+const inChaos = (chaos: number) => `${formatAmount(Math.round(toSmall(chaos)))} ${exaltChaos.value ? 'ex' : 'chaos'}`
+const unit = computed(() => props.divine ? 'd' : exaltChaos.value ? 'ex' : 'c')
 const div = (chaos: number) => {
-  const d = props.divine ? chaos / props.divine : chaos
+  const d = props.divine ? chaos / props.divine : toSmall(chaos)
   return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
 }
-// A price as the trade site would take it: divines from 1 div up, else chaos.
+// A price as the trade site would take it: divines from 1 div up, else chaos
+// (exalts in PoE 2).
 function priceText (chaos: number) {
   if (props.divine && chaos >= props.divine) return `${(chaos / props.divine).toFixed(chaos >= props.divine * 10 ? 0 : 1)} div`
-  return `${Math.max(1, Math.round(chaos))}c`
+  return `${Math.max(1, Math.round(toSmall(chaos)))}${smallSuffix()}`
 }
 function suggestTitle (r: PendingRow) {
   if (r.ninja == null) return 'No poe.ninja price for this one: price check it in game'
@@ -251,7 +264,7 @@ function checkTitle (r: PendingRow) {
   const lines = [
     c.total === 0
       ? (c.priceCheck ? 'Nobody else in your price check' : 'Nobody else lists it for instant buyout')
-      : c.cheaper ? `${c.cheaper}${c.more ? '+' : ''} cheaper than your ${fmt(r.item.price.amount)} ${r.item.price.currency}` : 'Nobody asks less than you',
+      : c.cheaper ? `${c.cheaper}${c.more ? '+' : ''} cheaper than your ${fmt(r.item.price.amount)} ${saleUnit(r.item.price.currency)}` : 'Nobody asks less than you',
     ...(c.asks.length ? [`Cheapest${r.item.stack > 1 ? ', each' : ''}: ${c.asks.map(priceText).join(' · ')}`] : []),
     c.priceCheck
       ? `${c.total} other ${c.total === 1 ? 'listing' : 'listings'} in your price check ${agoPhrase(c.at)}`
@@ -281,7 +294,7 @@ async function reprice (r: PendingRow, e: MouseEvent) {
   const unique = l.frameType === 3 || l.frameType === 9
   const ref = pobMenuRef(saleItem(l)) ?? { name: l.name || l.typeLine, ...(unique ? { rarity: 'unique' as const } : {}) }
   const opened = await openPriceCheck(ref, at).catch(() => false)
-  if (!opened) { repricing.value = null; toast("Can't price check this one by name: Ctrl+D it at Faustus in game") }
+  if (!opened) { repricing.value = null; toast(props.poe2 ? "Can't price check this one by name: price check it from your stash in game" : "Can't price check this one by name: Ctrl+D it at Faustus in game") }
 }
 </script>
 

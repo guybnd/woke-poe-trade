@@ -1,10 +1,12 @@
 // PoE 2 stash sync for Net worth: the switch and the file main keeps
 // (poe2-stash-sync.ts), read when the window opens and kept current by main's
 // events while a sync runs.
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
+import { listedRead } from './poe2-stash'
 import type { Poe2StashReply } from './poe2-stash'
+import { notePendingRead } from './pending-store'
 
 const reply = shallowRef<Poe2StashReply | null>(null)
 // null: not asked yet (or the stash reader is off).
@@ -70,4 +72,18 @@ MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
     return
   }
   if (ok(d)) reply.value = d
+})
+
+// Each finished sync feeds Listed (pending-store.ts): the items with a price
+// note are your listings, each keeping the first time a sync saw it. Once per
+// sync and set of listings: a category left out in Settings (main drops its
+// items from the answer at once) drops its listings too.
+let listedFor = ''
+watch(reply, (r) => {
+  const read = listedRead(r)
+  if (!r || !read) return
+  const key = `${r.league}|${read.at}|${read.listings.map(l => l.id).join(',')}`
+  if (key === listedFor) return
+  listedFor = key
+  notePendingRead(r.league, read).catch(() => { listedFor = '' })
 })

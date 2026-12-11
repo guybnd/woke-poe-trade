@@ -1,10 +1,13 @@
 // How many of an item the last stash read holds, for the tooltip's "You have
 // 34" (Guy's pick I9 in the tooltip audit, 2026-11-25). From Net worth's
 // cached read: no request to the game's site. Nothing without a read.
+// PoE 2 (pick "youhave"): stash sync's public tabs, the file main keeps (no
+// site call either), so it counts only what your public tabs hold.
 import { AppConfig } from '@/web/Config'
+import { isPoe2Data } from '@/assets/data'
 import { hostRequest } from '../../shared/host'
 
-interface CachedTabs { tabs: Array<{ items: Array<{ name: string, typeLine: string, baseType?: string, frame: number, stack: number }> }> }
+export interface CachedTabs { tabs: Array<{ items: Array<{ name: string, typeLine: string, baseType?: string, frame: number, stack: number }> }> }
 
 const FRESH_MS = 30_000
 let cache: { league: string, at: number, counts: Promise<Map<string, number>> } | null = null
@@ -28,14 +31,17 @@ export function countHeld (read: CachedTabs | null): Map<string, number> {
 
 /** The count held, or null with none or no read. */
 export async function heldCount (name: string): Promise<number | null> {
-  const league = AppConfig().leagueId
+  const poe2 = isPoe2Data()
+  const league = poe2 ? AppConfig().woke?.poe2?.leagueId : AppConfig().leagueId
   if (!league) return null
   const now = Date.now()
   if (!cache || cache.league !== league || now - cache.at > FRESH_MS) {
     cache = {
       league,
       at: now,
-      counts: (hostRequest('stash-cache', { league }) as Promise<CachedTabs | null>).then(countHeld)
+      counts: poe2
+        ? import('./held-poe2').then(async ({ poe2Reply, poe2Held }) => countHeld(poe2Held(await poe2Reply(league), league)))
+        : (hostRequest('stash-cache', { league }) as Promise<CachedTabs | null>).then(countHeld)
     }
     // A failed read is tried again on the next hover.
     const mine = cache

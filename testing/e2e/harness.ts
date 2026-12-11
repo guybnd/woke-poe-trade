@@ -458,8 +458,12 @@ function layoutBaseline () {
   return baseline
 }
 
-export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp }>({
-  fakeApp: [async ({}, use, workerInfo) => { // eslint-disable-line no-empty-pattern
+export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp: boolean }>({
+  // `test.use({ ownApp: true })`: the file's tests get a worker (so a fake
+  // app) of their own, for a spec that leaves main-side state behind (a
+  // stash sync's cooldown, its left-out categories) other specs start without.
+  ownApp: [false, { scope: 'worker', option: true }],
+  fakeApp: [async ({ ownApp: _ownApp }, use, workerInfo) => {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), `woke-e2e-${workerInfo.workerIndex}-`))
     if (haveOcr) {
       fs.cpSync(OCR_DIR, path.join(userData, 'apt-data', 'cv-ocr'), { recursive: true })

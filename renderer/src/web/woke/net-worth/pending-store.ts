@@ -9,6 +9,9 @@ import { AUTO_REFRESH_MS, listedGlance, pendingGlanceKey } from './pending-glanc
 import type { PendingDoc } from './pending'
 import type { FaustusRead } from './faustus'
 import { netWorthDocs } from '../shared/net-worth-docs'
+import { isPoe2Data } from '@/assets/data'
+
+const sameDoc = (a: PendingDoc, b: PendingDoc | null) => b != null && JSON.stringify(a) === JSON.stringify(b)
 
 export const pendingDoc = shallowRef<PendingDoc | null>(null)
 export const pendingReading = shallowRef(false)
@@ -41,12 +44,18 @@ export async function notePendingRead (league: string, read: FaustusRead): Promi
     await loadPending(league)
     if (loadedFor !== league || !readOk) return
     next = mergeRead(pendingDoc.value, league, read)
-    if (next === pendingDoc.value) return
+    // The same listings read again (PoE 2's stash file, reopened): no write.
+    if (next === pendingDoc.value || sameDoc(next, pendingDoc.value)) return
     pendingDoc.value = next
   } else {
     const was = await (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: pendingKey(league) }) as Promise<unknown>).catch(() => undefined)
     if (was === undefined) return
     next = mergeRead(isPendingDoc(was) && was.league === league ? was : null, league, read)
+  }
+  // The glance is the PoE 1 dock icon's (WidgetNetWorth): PoE 2 has none.
+  if (isPoe2Data()) {
+    await hostRequest('doc-put', { collection: netWorthDocs(), key: pendingKey(league), value: next }).catch(() => {})
+    return
   }
   const glance = glanceOfPending(next)
   if (listedGlance.value == null || listedGlance.value.league === league) listedGlance.value = glance

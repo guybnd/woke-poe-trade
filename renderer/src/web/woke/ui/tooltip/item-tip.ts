@@ -225,7 +225,8 @@ async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, marke
       const base = await loadPoe2BaseTip(ref.name, name => p.isVariable(name) ? null : p.priceOf(name, { ns: 'UNIQUE' })?.chaos ?? null)
       if (base) return { ...base, market }
     }
-    return { model: await loadPoe2Tip(ref.name, kind, ref.variant), market }
+    // Not a gear base (PoE 1's bases take no "You have" either): stash sync's count.
+    return { model: await loadPoe2Tip(ref.name, kind, ref.variant, withHeld, market), market }
   }
   if (ref.type === 'Viscera') return visceraTip(ref)
   if (ref.type === 'Beast') return beastTip(ref)

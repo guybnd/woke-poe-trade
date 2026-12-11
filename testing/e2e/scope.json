@@ -417,6 +417,13 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/net-worth/"
   ],
+  "poe2-stash-listed.spec.ts": [
+   "main/src/woke/personal/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/net-worth/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/switchboard/"
+  ],
   "poe2-stash-sync.spec.ts": [
    "main/src/woke/personal/",
    "main/src/woke/trade-allowance.ts",
