@@ -38,7 +38,7 @@ export interface Poe2GemInfo { colour: GemColour, support: boolean, text?: strin
 // supports drop from bosses; skills with no tier come from an item, an
 // ascendancy or a passive.
 export type Poe2UncutKind = 'skill' | 'spirit' | 'support'
-export type Poe2Uncut = { kind: Poe2UncutKind, level: number } | { kind: 'lineage' | 'granted' }
+export type Poe2Uncut = { kind: Poe2UncutKind, level: number } | { kind: 'lineage' } | { kind: 'granted' }
 
 export const UNCUT_NAME: Record<Poe2UncutKind, string> = { skill: 'Uncut Skill Gem', spirit: 'Uncut Spirit Gem', support: 'Uncut Support Gem' }
 

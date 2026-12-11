@@ -677,12 +677,12 @@ const detailEl = useTemplateRef<InstanceType<typeof BuildDetail>>('detailEl')
 useGoto(props.config, 'woke-pob-builds', {
   builds: () => {},
   spots: {
-    import: () => { importOpen.value = true },
+    'import': () => { importOpen.value = true },
     'uncut-gems': () => {
       const rel = props.config.activeBuild
       const pick = rel && builds.value.some(b => b.relPath === rel) ? rel : builds.value[0]?.relPath
       if (pick) selected.value = pick
-      void nextTick(() => detailEl.value?.showLeveling())
+      nextTick(() => detailEl.value?.showLeveling()).catch(() => {})
     }
   }
 })
