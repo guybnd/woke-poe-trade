@@ -11,6 +11,18 @@ export let ITEM_DROP: DropEntry[]
 let DATA_GAME: 'poe1' | 'poe2' = 'poe1'
 export function useGameData (game: 'poe1' | 'poe2') { DATA_GAME = game }
 export const isPoe2Data = () => DATA_GAME === 'poe2'
+
+// woke: art for an item the data has none for ('%NOT_FOUND%'), learned while
+// the app runs (PoE 2: web/woke/ui/listed-art.ts). Every item lookup fills it in.
+let ART_FALLBACK: ((ns: BaseType['namespace'], refName: string) => string | undefined) | null = null
+export function useArtFallback (fn: typeof ART_FALLBACK) { ART_FALLBACK = fn }
+function withArt (record: BaseType): BaseType {
+  if (ART_FALLBACK && record.icon === '%NOT_FOUND%') {
+    const icon = ART_FALLBACK(record.namespace, record.refName)
+    if (icon) record.icon = icon
+  }
+  return record
+}
 const langDir = (language: string) => DATA_GAME === 'poe2' ? 'poe2/en' : language
 export let CLIENT_STRINGS: TranslationDict
 export let CLIENT_STRINGS_REF: TranslationDict
@@ -103,7 +115,7 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
       const out: BaseType[] = []
       while (start !== ndjson.length) {
         const end = ndjson.indexOf('\n', start)
-        const record = JSON.parse(ndjson.slice(start, end)) as BaseType
+        const record = withArt(JSON.parse(ndjson.slice(start, end)) as BaseType)
         if (record.namespace === ns && record[prop] === name) {
           out.push(record)
           // woke: PoE 2's data repeats some bases (two Ornate Bucklers with
@@ -118,7 +130,8 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
 
   ITEM_BY_TRANSLATED = commonFind(indexNames, 'name')
   ITEM_BY_REF = commonFind(indexRefNames, 'refName')
-  ITEMS_ITERATOR = ndjsonFindLines<BaseType>(ndjson)
+  const lines = ndjsonFindLines<BaseType>(ndjson)
+  ITEMS_ITERATOR = function * (includes, andIncludes) { for (const r of lines(includes, andIncludes)) yield withArt(r) }
   ALTQ_GEM_NAMES = itemNamesFromLines(ITEMS_ITERATOR('altQuality":["Anomalous'))
   REPLICA_UNIQUE_NAMES = itemNamesFromLines(ITEMS_ITERATOR('refName":"Replica'))
 }

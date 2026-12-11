@@ -323,7 +323,8 @@ async function main () {
   console.log(`stats with the game's wording: ${described(before.stats)} -> ${described(after.stats)}`)
   if (!itemsOnly && described(after.stats) < described(before.stats) * 0.9) shrunk = true
   // No export has art for an item the old file didn't: it shows no icon until
-  // someone adds one (the trade site's bulk list gives currency theirs).
+  // it's listed (the trade site's bulk list gives currency theirs;
+  // build-poe2-item-art.mjs takes poe.ninja's too, and a rerun keeps them).
   list('items with no art', items.filter(i => i.icon === '%NOT_FOUND%').map(i => `${i.namespace}:${i.name}`))
   const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(path.join(OUT, 'client_strings.js'), 'utf8'))
   if (check) return

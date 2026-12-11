@@ -2,7 +2,7 @@
 // comes from APT's bundled item data (web.poecdn.com URLs, kept by Chromium's
 // HTTP cache across restarts); a few icons ship in /images. Generic Font
 // Awesome icons are only for UI actions the game has no art for.
-import { ITEM_BY_REF } from '@/assets/data'
+import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import type { BaseType } from '@/assets/data/interfaces'
 import { MODULES } from '../modules'
 import { dataUniqueName, isFoulborn } from '../shared/item-identity'
@@ -16,7 +16,8 @@ const cache = new Map<string, string | null>()
 export function gameIcon (name: string, ns: Ns = 'ITEM'): string | null {
   const key = `${ns}:${name}`
   let icon = cache.get(key)
-  if (icon === undefined) {
+  // PoE 2: an item with no art yet is looked up again (ui/listed-art.ts may have learned it).
+  if (icon === undefined || (icon === '%NOT_FOUND%' && isPoe2Data())) {
     icon = ITEM_BY_REF(ns, name)?.[0]?.icon || null
     cache.set(key, icon)
   }

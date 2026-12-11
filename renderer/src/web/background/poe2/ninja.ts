@@ -9,6 +9,7 @@
 import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-days'
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
+import { learnArt } from '@/web/woke/ui/listed-art'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
@@ -36,14 +37,28 @@ export const POE2_ITEM_TYPES: Record<string, string> = {
 }
 
 interface ExchangeReply {
-  core?: { rates?: Record<string, number>, primary?: string }
-  items?: Array<{ id?: string, name?: string }>
+  core?: { rates?: Record<string, number>, primary?: string, items?: Array<{ name?: string, image?: string }> }
+  items?: Array<{ id?: string, name?: string, image?: string }>
   lines?: Array<{ id?: string, primaryValue?: number, volumePrimaryValue?: number }>
 }
 
 interface ItemReply {
   core?: { rates?: Record<string, number>, primary?: string }
-  lines?: Array<{ name?: string, baseType?: string, variant?: string, primaryValue?: number, listingCount?: number }>
+  lines?: Array<{ name?: string, baseType?: string, variant?: string, primaryValue?: number, listingCount?: number, icon?: string }>
+}
+
+// Pictures for items the data has none for yet (ui/listed-art.ts): an exchange
+// item's image (a base, currency or gem of that name), a unique row's icon.
+export function learnNinjaArt (kind: 'exchange' | 'item', reply: unknown): void {
+  if (kind === 'exchange') {
+    const r = reply as ExchangeReply
+    for (const i of [...r?.core?.items ?? [], ...r?.items ?? []]) {
+      learnArt('ITEM', i?.name, i?.image)
+      learnArt('GEM', i?.name, i?.image)
+    }
+  } else {
+    for (const l of (reply as ItemReply)?.lines ?? []) learnArt('UNIQUE', l?.name, l?.icon)
+  }
 }
 
 // vol: what poe.ninja saw traded, in divines (volumePrimaryValue), exchange rows
@@ -189,12 +204,12 @@ export const localDaysStore: DaysStore = {
 // The last good rows of each category, by league, for a category that fails.
 const lastGood = new Map<string, Row[]>()
 
-interface Source { type: string, url: string, read: (reply: unknown) => Row[] | null }
+interface Source { type: string, kind: 'exchange' | 'item', url: string, read: (reply: unknown) => Row[] | null }
 
 function sources (league: string): Source[] {
   return [
-    ...POE2_EXCHANGE_TYPES.map(type => ({ type, url: exchangeUrl(league, type), read: (r: unknown) => exchangeRows(type, r as ExchangeReply) })),
-    ...Object.entries(POE2_ITEM_TYPES).map(([ninjaType, type]) => ({ type, url: itemUrl(league, ninjaType), read: (r: unknown) => itemRows(type, r as ItemReply) }))
+    ...POE2_EXCHANGE_TYPES.map(type => ({ type, kind: 'exchange' as const, url: exchangeUrl(league, type), read: (r: unknown) => exchangeRows(type, r as ExchangeReply) })),
+    ...Object.entries(POE2_ITEM_TYPES).map(([ninjaType, type]) => ({ type, kind: 'item' as const, url: itemUrl(league, ninjaType), read: (r: unknown) => itemRows(type, r as ItemReply) }))
   ]
 }
 
@@ -212,11 +227,13 @@ export async function loadPoe2Overviews (
   now = Date.now(),
   day1: (league: string, now: number) => Promise<Day1Table2 | null> = loadDay1Table2
 ): Promise<string> {
-  const loaded = await Promise.all(sources(league).map(async ({ type, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
+  const loaded = await Promise.all(sources(league).map(async ({ type, kind, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
     const key = `${league}|${type}`
     try {
       const res = await get(url)
-      const rows = res.ok ? read(await res.json()) : null
+      const reply: unknown = res.ok ? await res.json() : null
+      const rows = reply ? read(reply) : null
+      if (reply) { try { learnNinjaArt(kind, reply) } catch {} }
       if (rows) {
         lastGood.set(key, rows)
         return { type, rows, fresh: true }

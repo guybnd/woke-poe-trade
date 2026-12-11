@@ -71,6 +71,13 @@ export async function loadGame (): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 price check rows', e)
     }
+    // Pictures for items its data has none for yet, learned from poe.ninja and listings.
+    try {
+      const { startListedArt } = await import('./ui/listed-art')
+      startListedArt()
+    } catch (e) {
+      console.warn('[game] could not load the PoE 2 listed art', e)
+    }
     // Its Client.txt reader too: zone names come from scene lines there.
     try {
       const [{ poe2LogEvent }, { useLogReader }] = await Promise.all([import('./poe2/client-log'), import('./campaign/log-parse')])

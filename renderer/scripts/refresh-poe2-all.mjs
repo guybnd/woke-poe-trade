@@ -32,6 +32,7 @@
 // Steps, in order (ids for --only/--skip):
 //   data        items.ndjson, stats.ndjson, client_strings.js, built from the game's files and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
+//   art         items.ndjson art for items with none, from poe.ninja's rows and the trade exchange list
 //   areas       areas.json from the game's WorldAreas (RePoE's with --repoe)
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
@@ -130,6 +131,11 @@ const STEPS = [
       node('../scripts/poe2-trade-sync.mjs', ['apply'], ROOT)
       node('../scripts/poe2-trade-sync.mjs', ['snapshot'], ROOT)
     }
+  },
+  {
+    id: 'art',
+    files: [`${P2}/en/items.ndjson`],
+    run: () => node('scripts/build-poe2-item-art.mjs', arg('--league') ? ['--league', arg('--league')] : [])
   },
   {
     id: 'areas',
