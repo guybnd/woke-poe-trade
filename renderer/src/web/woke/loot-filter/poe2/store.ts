@@ -218,9 +218,14 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     }
     ns.version = got.version
     await load()
-    if (error.value || loadedKey !== wantKey()) {
+    // Judged by what was read, not by `error` (shared: a save failing meanwhile
+    // sets it too).
+    if (loadedKey !== wantKey()) {
+      const why = error.value ?? `Couldn't read NeverSink ${got.version}.`
       ns.version = prev
-      error.value ??= `Couldn't read NeverSink ${got.version}.`
+      // `source` back in step with the version it names.
+      await load()
+      error.value = why
       return false
     }
     nsUnsaved.value = true
@@ -259,6 +264,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   }
 
   function save (): Promise<{ created: boolean } | null> {
+    // Mid-load (a strictness or NeverSink version on its way): `doc` is still
+    // the old file, and would go out under the new header. Saved once it's in.
+    if (running) return running.then(() => save())
     if (!doc.value || saving.value) return Promise.resolve(null)
     const run = saveNow()
     saveRunning = run

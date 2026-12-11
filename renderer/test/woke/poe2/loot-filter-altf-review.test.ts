@@ -16,7 +16,7 @@ import { effectScope, reactive, ref, shallowRef } from 'vue'
 import { useLoot2 } from '@/web/woke/loot-filter/poe2/store'
 import { defaultPoe2Loot, editsSig } from '@/web/woke/loot-filter/poe2/edits'
 import type { Poe2LootState } from '@/web/woke/loot-filter/poe2/edits'
-import { runNsUpdate } from '@/web/woke/loot-filter/poe2/ns-auto'
+import { nsNoticeFor, runNsUpdate } from '@/web/woke/loot-filter/poe2/ns-auto'
 import { useLevelGrid2 } from '@/web/woke/loot-filter/poe2/level-grid2'
 import { itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
 import { undoItemRule2, withItemRule2 } from '@/web/woke/loot-filter/poe2/card2'
@@ -33,7 +33,12 @@ const host = vi.hoisted(() => ({
   downloadFails: false,
   unreadable: new Set<string>(),
   writes: [] as string[],
-  writeGate: null as Promise<void> | null
+  writeGate: null as Promise<void> | null,
+  writeFails: false,
+  // Holds the nth read of a version until opened.
+  readGate: null as { version: string, nth: number, wait: Promise<void> } | null,
+  reads: {} as Record<string, number>,
+  failAfter: null as { version: string, n: number } | null
 }))
 
 vi.mock('@/web/woke/shared/host', () => ({
@@ -46,9 +51,13 @@ vi.mock('@/web/woke/shared/host', () => ({
       case 'ns2-latest': return { version: host.latest }
       case 'ns2-read':
         if (host.unreadable.has(String(args.version))) throw new Error('no such file')
+        host.reads[String(args.version)] = (host.reads[String(args.version)] ?? 0) + 1
+        if (host.failAfter && host.failAfter.version === args.version && host.reads[String(args.version)] > host.failAfter.n) throw new Error('gone')
+        if (host.readGate && host.readGate.version === args.version && host.reads[String(args.version)] === host.readGate.nth) await host.readGate.wait
         return { text: levelText(Number(args.level)) }
       case 'filter-write':
         if (host.writeGate) await host.writeGate
+        if (host.writeFails) throw new Error('disk full')
         host.writes.push(String(args.text))
         return { path: 'x', created: false }
       default: return null
@@ -89,6 +98,10 @@ beforeEach(() => {
   host.unreadable = new Set()
   host.writes = []
   host.writeGate = null
+  host.writeFails = false
+  host.readGate = null
+  host.reads = {}
+  host.failAfter = null
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => { vi.useRealTimers() })
@@ -122,6 +135,67 @@ describe('NeverSink PoE 2 update by itself', () => {
     const got = await runNsUpdate(store, () => state, true)
     expect(got).toMatchObject({ kind: 'failed' })
     expect(host.writes).toEqual([])
+  })
+
+  it('a save failing mid-update does not undo the update; a real failure puts the old file back', async () => {
+    const { state, store } = await savedStore()
+    let open!: () => void
+    // The update's load (its 2nd read of v2) held while something else fails.
+    host.readGate = { version: 'v2', nth: 2, wait: new Promise(resolve => { open = resolve }) }
+    const update = store.updateNeverSink()
+    for (let i = 0; i < 5 && store.loading.value !== true; i++) await tick()
+    expect(store.loading.value).toBe(true)
+    store.error.value = 'Could not save the filter: disk full'
+    open()
+    expect(await update).toBe(true)
+    expect(state.ns.version).toBe('v2')
+
+    // v3 downloads and reads once, then won't load: back to v2, its file
+    // still the one loaded.
+    host.latest = 'v3'
+    host.readGate = null
+    host.failAfter = { version: 'v3', n: 1 }
+    expect(await store.updateNeverSink()).toBe(false)
+    expect(state.ns.version).toBe('v2')
+    expect(store.error.value).toMatch(/gone/)
+    expect(store.loading.value).toBe(false)
+    expect(store.doc.value).not.toBeNull()
+    expect(store.match(REGAL)?.visibility).toBe('Show')
+  })
+
+  it('a save pressed mid-load waits for the new file, never the old one under the new header', async () => {
+    const { state, store } = await savedStore()
+    let open!: () => void
+    host.readGate = { version: 'v2', nth: 2, wait: new Promise(resolve => { open = resolve }) }
+    const update = store.updateNeverSink()
+    for (let i = 0; i < 5 && store.loading.value !== true; i++) await tick()
+    const saved = store.save()
+    await tick()
+    expect(host.writes).toEqual([])
+    open()
+    await update
+    expect(await saved).not.toBeNull()
+    expect(host.writes).toHaveLength(1)
+    expect(host.writes[0]).toContain('PoE 2 filter v2.')
+    expect(state.ns.version).toBe('v2')
+  })
+
+  it('a failed save after the download still shows the dock notice, with why', async () => {
+    const { state, store } = await savedStore()
+    host.writeFails = true
+    const got = await runNsUpdate(store, () => state, true)
+    expect(got).toMatchObject({ kind: 'failed' })
+    const reason = got.kind === 'failed' ? got.reason : ''
+    expect(reason).toMatch(/disk full/)
+    // The version has moved: nothing is "waiting" any more.
+    expect(state.ns.version).toBe('v2')
+    expect(store.updateWaiting.value).toBe(false)
+    const notice = nsNoticeFor({ updateWaiting: store.updateWaiting.value, saved: true, latest: state.ns.latest, version: state.ns.version, buildPending: false, unsaved: true, failed: { version: 'v2', reason }, seen: undefined })
+    expect(notice).toMatchObject({ version: 'v2', failed: true })
+    expect(notice?.text).toMatch(/v2 is in, but your filter wasn't saved with it: .*disk full/)
+    // Not now hides it; another version's failure doesn't count.
+    expect(nsNoticeFor({ updateWaiting: false, saved: true, latest: 'v2', version: 'v2', buildPending: false, unsaved: true, failed: { version: 'v2', reason }, seen: 'v2' })).toBeNull()
+    expect(nsNoticeFor({ updateWaiting: false, saved: true, latest: 'v2', version: 'v2', buildPending: false, unsaved: true, failed: { version: 'v1', reason }, seen: undefined })).toBeNull()
   })
 
   it('waits for a save already running, then saves the update', async () => {

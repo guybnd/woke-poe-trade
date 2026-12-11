@@ -18,13 +18,19 @@ export function useLevelGrid2 (store: Store, state: () => Poe2LootState, facts: 
   const matches = shallowRef<Array<MatchResult | null | undefined>>([])
   let run = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  let reading = false
   async function read () {
     clearTimeout(timer)
     if (!open() || !store.doc.value || !state().ns.version) return
     const mine = ++run
     const f = facts()
-    const got = await Promise.all(LEVEL_NAMES.map((_, l) => store.levelMatch(l, f)))
-    if (mine === run) matches.value = got
+    reading = true
+    try {
+      const got = await Promise.all(LEVEL_NAMES.map((_, l) => store.levelMatch(l, f)))
+      if (mine === run) matches.value = got
+    } finally {
+      if (mine === run) reading = false
+    }
   }
   watch(() => [open(), facts(), state().ns.version, state().ns.style, state().ns.level], () => {
     matches.value = []
@@ -32,8 +38,10 @@ export function useLevelGrid2 (store: Store, state: () => Poe2LootState, facts: 
   }, { immediate: true })
   watch(() => [store.doc.value, store.editsKey.value, store.leagueStart.value], () => {
     clearTimeout(timer)
-    // Nothing read yet (the filter just loaded): no edit to wait for.
-    if (!matches.value.length) { read().catch(() => {}); return }
+    // Nothing read yet (the filter just loaded): no edit to wait for. A read
+    // already on its way (a new version or style moves the doc too) is
+    // followed by one more once things settle, never a second at once.
+    if (!matches.value.length && !reading) { read().catch(() => {}); return }
     timer = setTimeout(() => { read().catch(() => {}) }, settleMs)
   })
   onScopeDispose(() => clearTimeout(timer))

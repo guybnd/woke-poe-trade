@@ -38,10 +38,10 @@
             </div>
           </div>
           <!-- A newer one it couldn't take on its own (something of yours unsaved, or the update failed): the editor's Update, from the dock. -->
-          <div v-if="nsNotice" :class="$style.reload" data-loot2-dock-update :data-failed="nsFailedNow ? '' : undefined">
-            <div class="text-xs">NeverSink {{ nsNotice }} is out (you have {{ state.ns.version }}). {{ nsFailedNow ? `It couldn't update on its own: ${nsFailedNow}` : 'You have unsaved changes, so it waits for you. Your own changes carry over.' }}</div>
+          <div v-if="nsNotice" :class="$style.reload" data-loot2-dock-update :data-failed="nsNotice.failed ? '' : undefined">
+            <div class="text-xs">{{ nsNotice.text }}</div>
             <div class="flex items-center gap-2">
-              <WButton size="sm" variant="primary" icon="fas fa-download" :disabled="nsUpdating" :title="`Download NeverSink ${nsNotice}, keep your changes, save and reload`" data-loot2-dock-update-go @click="updateFromDock">Update</WButton>
+              <WButton size="sm" variant="primary" icon="fas fa-download" :disabled="nsUpdating" :title="`Download NeverSink ${nsNotice.version}, keep your changes, save and reload`" data-loot2-dock-update-go @click="updateFromDock">Update</WButton>
               <WButton size="sm" variant="ghost" title="Hide this until the next NeverSink version. The editor keeps its Update button." @click="nsNotNow">Not now</WButton>
             </div>
           </div>
@@ -93,7 +93,7 @@ import { activeShadow2 } from './shadow/active'
 import { normalizeShadow } from './shadow/log'
 import { useLeagueStart2 } from './league-start2'
 import Loot2StartChip from './Loot2StartChip.vue'
-import { runNsUpdate } from './ns-auto'
+import { nsNoticeFor, runNsUpdate } from './ns-auto'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { localDaysStore } from '@/web/background/poe2/ninja'
@@ -318,14 +318,16 @@ const NS_NOTICE = 'ns2-update'
 const unsavedNow = () => store.dirty.value || store.nsUnsaved.value
 // Its own try that failed, and why: for that version only.
 const nsFailed = ref<{ version: string, reason: string } | null>(null)
-const nsFailedNow = computed(() => nsFailed.value && nsFailed.value.version === state.value.ns.latest ? nsFailed.value.reason : null)
-const nsNotice = computed(() => {
-  const ns = state.value.ns
-  if (!store.updateWaiting.value || state.value.savedSig == null || !ns.latest || buildPending.value) return null
-  // Waiting on its own update.
-  if (!unsavedNow() && !nsFailedNow.value) return null
-  return props.config.noticesSeen[NS_NOTICE] === ns.latest ? null : ns.latest
-})
+const nsNotice = computed(() => nsNoticeFor({
+  updateWaiting: store.updateWaiting.value,
+  saved: state.value.savedSig != null,
+  latest: state.value.ns.latest,
+  version: state.value.ns.version,
+  buildPending: buildPending.value,
+  unsaved: unsavedNow(),
+  failed: nsFailed.value,
+  seen: props.config.noticesSeen[NS_NOTICE]
+}))
 // What updated on its own this session, until Got it.
 const nsDone = ref<{ from: string, to: string, carried: boolean } | null>(null)
 // checkLatest asks GitHub at most once a day, loaded or not: someone who
