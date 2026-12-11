@@ -1,7 +1,7 @@
 // Same day, last league (WOKEPOET-912): the price check's League chart draws
 // last league's poe.ninja price as a faint dashed line, lined up by league
-// day, with "day N" at the end of this league's line. PoE 1 only: PoE 2 asks
-// for nothing and draws no line.
+// day, with "day N" at the end of this league's line. PoE 2: exchange items
+// only; a unique asks for nothing and draws no line.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
@@ -154,7 +154,78 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 2: no last-league line and nothing asked of poe.ninja for it', async ({ overlay }) => {
+// PoE 2 (pick "lastleague"): an exchange item that is searched as listings
+// (no trade2 bulk tag), here The Triskelion Reforged, gets Forbidden Rites'
+// line on the Conquerors of Wraeclast chart. Conquerors opens on its own date
+// (Leagues.ts: 11 Dec 2026, 19:00 UTC); the page's clock is set to its day 6.
+const CONQUERORS = 'Conquerors of Wraeclast'
+const CONQ_NOW = Date.parse('2026-12-17T07:00:00Z')
+const TRISKELION = `Item Class: Map Fragments
+Rarity: Normal
+The Triskelion Reforged
+--------
+Travel to the Ruins of Kingsmarch and speak to Makoru to reach the Fallen Star where this item can be used.
+`
+const TRISK_RITES = new URL('../fixtures/ninja-history/poe2-forbidden-rites-the-triskelion-reforged.json', import.meta.url)
+
+async function routeConquerors (overlay: Parameters<typeof routePoe2>[0]): Promise<string[]> {
+  const page = overlay.page
+  const core = { items: [], rates: { exalted: 400, chaos: 14 }, primary: 'divine', secondary: 'chaos' }
+  await page.route('**/api/trade2/data/leagues', route => route.fulfill({
+    json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }, { id: CONQUERORS, realm: 'poe2', text: CONQUERORS }] }
+  }))
+  await page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', (route) => {
+    if (new URL(route.request().url()).searchParams.get('type') !== 'Fragments') return route.fallback()
+    return route.fulfill({ json: { core, items: [{ id: 'the-triskelion-reforged', name: 'The Triskelion Reforged', category: 'Fragments', detailsId: 'the-triskelion-reforged' }], lines: [{ id: 'the-triskelion-reforged', primaryValue: 3.6, volumePrimaryValue: 20 }] } })
+  })
+  // Details: Forbidden Rites' real answer; Conquerors' own first days (a stand-in, priced in divines).
+  const asked: string[] = []
+  const rites = JSON.parse(fs.readFileSync(TRISK_RITES, 'utf8'))
+  const opened = Date.parse('2026-12-12T00:00:00Z')
+  const days = Math.floor((CONQ_NOW - opened) / DAY) + 1
+  const conq = {
+    core,
+    pairs: [{ id: 'divine', history: Array.from({ length: days }, (_, i) => ({ timestamp: new Date(opened + i * DAY).toISOString().slice(0, 19) + 'Z', rate: Number((6 - 2.4 * Math.min(1, i / 6)).toFixed(2)), volumePrimaryValue: 30 })) }]
+  }
+  await page.route('**/poe.ninja/poe2/api/economy/exchange/current/details*', (route) => {
+    const q = new URL(route.request().url()).searchParams
+    if (q.get('id') !== 'the-triskelion-reforged' || q.get('type') !== 'Fragments') return route.fulfill({ status: 404, json: {} })
+    asked.push(`${q.get('league')}|${q.get('type')}|${q.get('id')}`)
+    return route.fulfill({ json: q.get('league') === 'Forbidden Rites' ? rites : conq })
+  })
+  return asked
+}
+const inConquerors = (c: any) => { c.woke = { ...(c.woke ?? {}), poe2: { ...(c.woke?.poe2 ?? {}), leagueId: CONQUERORS } } } // eslint-disable-line @typescript-eslint/no-explicit-any
+
+test('PoE 2: an exchange item searched as listings gets Forbidden Rites as last league', async ({ overlay }) => {
+  await routePoe2(overlay)
+  const asked = await routeConquerors(overlay)
+  await overlay.page.clock.install({ time: CONQ_NOW })
+  await overlay.boot({ game: 'poe2', patch: inConquerors })
+  await overlay.copyItem(TRISKELION)
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('.w-pc-foot')).toContainText('listings', { timeout: 20_000 })
+  await openLeagueChart(panel)
+  const line = panel.locator('[data-last-league]')
+  await expect(line).toHaveCount(1, { timeout: 15_000 })
+  await expect(panel.locator('[data-league-day]')).toHaveText(/^day 6$/)
+  expect(asked).toContain('Forbidden Rites|Fragments|the-triskelion-reforged')
+  await overlay.snap('poe2 price history last league')
+
+  // The hover names both leagues, Forbidden Rites as last league.
+  const svg = panel.locator('svg[aria-label="Price history, League"]')
+  const box = (await svg.boundingBox())!
+  const card = overlay.page.locator('[role="tooltip"][data-w-popup]')
+  await overlay.page.mouse.move(box.x + 3, box.y + box.height / 2)
+  await expect(card).toContainText(/^League day 1(?![0-9])/)
+  await expect(card).toContainText(CONQUERORS)
+  await expect(card).toContainText('Forbidden Rites (last league)')
+  await overlay.snap('poe2 price history last league hover')
+  await overlay.page.mouse.move(0, 0)
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 2 unique: no last-league line and nothing asked of poe.ninja for it', async ({ overlay }) => {
   await routePoe2(overlay)
   const asked = await routeDetails(overlay.page)
   await overlay.boot({ game: 'poe2', patch: poe2League })
