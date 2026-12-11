@@ -54,6 +54,14 @@ history:
       launch: items/stats/base-drops from the 1.0 trade site, then gem levels
       for new gems, route, ninja check, poe2db weights.
     id: a-2026-12-11t09-51-09-662z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T10:49:27.486Z'
+    comment: >-
+      PR 1462 merged: 434 new 1.0 bases/gems/currency from game files (tooltips,
+      gem levels), 10 new bases with estimated ranks in our filter.
+      https://github.com/guybnd/woke-poe-trade/pull/1462
+    id: a-2026-12-11t10-49-27-486z
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 
