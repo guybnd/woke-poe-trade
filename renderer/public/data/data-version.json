@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 50,
+  "version": 51,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -56,7 +56,8 @@
     "poe2/passive-tree.json": "f6b5dca6f4f95509db36ae8239c84b8107c012514fe04e9ab0df37a947e161ed",
     "poe2/trials.json": "cf55f0248aa77f57ecb7b040c21178cd235f7a5cc9c225d5c6e106d0977c5ec9",
     "poe2/uniques.json": "8bbd5a162c6b2ce7dad20fb404a29bf729dc138d9a3df57ab5e35dd47c82c5a4",
-    "poe2/waystone-mods.json": "ed61390fc57f45ad221bda31aa8eab249a41eed9b3f8f3bb8ae2d3622e4a13e2"
+    "poe2/waystone-mods.json": "ed61390fc57f45ad221bda31aa8eab249a41eed9b3f8f3bb8ae2d3622e4a13e2",
+    "poe2/day1-prices.json": "70fb23c717e1a5d80f8cb27929f15eae3508094c43731cfd239a31ff33a386fc"
   },
   "formats": {
     "poe2": 1

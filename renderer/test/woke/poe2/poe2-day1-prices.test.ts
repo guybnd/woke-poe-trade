@@ -7,7 +7,7 @@ import zlib from 'node:zlib'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fixture, FIXTURES } from '../../helpers/game-data'
-import { loadPoe2Overviews, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES, type DaysStore } from '@/web/background/poe2/ninja'
+import { loadPoe2Overviews, POE2_NOT_LIVE, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES, type DaysStore } from '@/web/background/poe2/ninja'
 import { day1Applies2, day1Rows, DAY1_DAYS2, type Day1Table2 } from '@/web/background/poe2/day1'
 import { POE2_LEAGUE_STARTS, poe2LeagueStart } from '@/web/background/poe2/league-dates'
 import { poe2LeagueStart as fromFilter } from '@/web/woke/loot-filter/poe2/league-start2'
@@ -54,7 +54,7 @@ function find (blob: string, name: string, variant?: string) {
   const key = JSON.stringify({ name, variant, chaos: 0 }).replace(':0}', ':')
   for (const chunk of db) {
     const at = chunk.lines.indexOf(key)
-    if (at !== -1) return { ...JSON.parse(chunk.lines.slice(at, chunk.lines.indexOf('}', at) + 1)) as { chaos: number, est?: string }, lookupOnly: !!chunk.lookupOnly }
+    if (at !== -1) return { ...JSON.parse(chunk.lines.slice(at, chunk.lines.indexOf('}', at) + 1)) as { chaos: number, est?: string, graph: unknown[] }, lookupOnly: !!chunk.lookupOnly }
   }
   return null
 }
@@ -88,11 +88,16 @@ describe('day-one rows in the PoE 2 price download', () => {
     expect(find(blob, 'Mageblood', 'Utility Belt')!.chaos).toBe(20000)
     expect(find(blob, 'Brand New Orb')!.est).toBe('tier')
     expect(splitJsonBlob(blob).every(c => c.lookupOnly)).toBe(true)
+    // Not a price download: Prices.ts asks poe.ninja again soon and keeps it out of the Market.
+    expect(blob.startsWith(`{${POE2_NOT_LIVE}`)).toBe(true)
+    // No made-up week of prices: an empty line.
+    expect(divine.graph).toEqual([])
   })
 
   it('poe.ninja\'s own rows win, and stand-ins price at its divine', async () => {
     const store = memoryStore()
     const blob = await loadPoe2Overviews(LEAGUE, server({ Currency: 'Currency', UniqueAccessories: 'UniqueAccessories' }), store, START + DAY, day1)
+    expect(blob.startsWith(`{${POE2_NOT_LIVE}`)).toBe(false)
     const divine = find(blob, 'Divine Orb')!
     expect(divine.est).toBeUndefined()
     expect(divine.lookupOnly).toBe(false)
@@ -149,11 +154,26 @@ describe('the generator script', () => {
   })
 
   it('takes the middle of the first three days', async () => {
-    const { firstDays, historyPoints, pairPoints } = await import(/* @vite-ignore */ SCRIPT)
+    const { firstDays, historyPoints, pairPoints, exchangePoints, divineRates, early } = await import(/* @vite-ignore */ SCRIPT)
     expect(firstDays([{ at: 5, value: 9 }, { at: 1, value: 4 }, { at: 2, value: 2 }, { at: 3, value: 3 }])).toBe(3)
     // poe.ninja's exchange history is newest first.
     expect(firstDays(pairPoints({ pairs: [{ id: 'divine', history: [{ timestamp: '2026-12-07T00:00:00Z', rate: 0.003 }, { timestamp: '2026-09-05T00:00:00Z', rate: 0.0149 }, { timestamp: '2026-09-04T00:00:00Z', rate: 0.02125 }] }] }, 'divine'))).toBe(0.0149)
     expect(firstDays(historyPoints([{ daysAgo: 91, value: 1369 }, { daysAgo: 90, value: 1793 }, { daysAgo: 0, value: 7000 }], 0))).toBe(1793)
+    // Days priced from under 3 listings don't count (Temporalis's first day, from 2).
+    expect(firstDays(historyPoints([{ daysAgo: 91, value: 1369, count: 2 }, { daysAgo: 90, value: 1793, count: 8 }, { daysAgo: 89, value: 1973, count: 7 }], 0))).toBe(1973)
+    // Only the league's first weeks.
+    expect(early([{ at: 0, value: 1 }, { at: 30 * DAY, value: 2 }], 0)).toEqual([{ at: 0, value: 1 }])
+  })
+
+  it('reads each day on its busiest pair (Orb of Alchemy, 0.5 first days: chaos, not the thin divine pair)', async () => {
+    const { exchangePoints, divineRates, firstDays } = await import(/* @vite-ignore */ SCRIPT)
+    const day = (d: number) => `2026-09-0${d}T00:00:00Z`
+    const per = divineRates({ pairs: [{ id: 'chaos', history: [4, 5, 6].map(d => ({ timestamp: day(d), rate: 20 })) }, { id: 'exalted', history: [4, 5, 6].map(d => ({ timestamp: day(d), rate: 50 })) }] })
+    const alch = { pairs: [
+      { id: 'divine', history: [4, 5, 6].map(d => ({ timestamp: day(d), rate: 0.0235, volumePrimaryValue: 0.3 })) },
+      { id: 'chaos', history: [4, 5, 6].map(d => ({ timestamp: day(d), rate: 0.28, volumePrimaryValue: 4.7 })) }
+    ] }
+    expect(firstDays(exchangePoints(alch, per))).toBeCloseTo(0.014, 6)
   })
 
   it('NeverSink 2 tier estimates: the tier\'s middle day-one price, only for stackables with 3+ priced', async () => {
@@ -161,7 +181,8 @@ describe('the generator script', () => {
     const text = zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink2/2-SEMI-STRICT.filter.gz'))).toString('utf8')
     const groups = neverSinkTiers(text) as Map<string, Set<string>>
     expect([...groups.keys()].some(k => k.startsWith('currency'))).toBe(true)
-    expect([...groups.keys()].some(k => /leveling|supply/.test(k) || k.startsWith('uniques'))).toBe(false)
+    // Leveling, supplies (supplieslow too) and the hide tiers that lump many tiers together: none.
+    expect([...groups.keys()].some(k => /leveling|suppl|hide/.test(k) || k.startsWith('uniques'))).toBe(false)
     const g = new Map([['currency|t1', new Set(['A', 'B', 'C', 'New'])], ['currency|t9', new Set(['D', 'Lonely'])]])
     const priced = new Map([['A', { type: 'Currency', divines: 1 }], ['B', { type: 'Currency', divines: 3 }], ['C', { type: 'Fragments', divines: 2 }], ['D', { type: 'Currency', divines: 1 }]])
     const est = tierEstimates(g, priced) as Map<string, { type: string, divines: number }>

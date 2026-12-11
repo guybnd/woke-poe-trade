@@ -46,6 +46,8 @@ export async function loadDay1Table2 (league: string, now = Date.now()): Promise
     .then(async res => res.ok ? await res.json() as Day1Table2 : null)
     .catch(() => null)
   const t = await loading
+  // A failed read is tried again next time.
+  if (!t) loading = null
   return t && day1Applies2(league, t.league, now) ? t : null
 }
 

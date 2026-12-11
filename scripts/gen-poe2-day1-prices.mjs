@@ -99,10 +99,55 @@ export function pairPoints (details, pair) {
   return (p?.history ?? []).map(h => ({ at: Date.parse(h.timestamp), value: h.rate }))
 }
 
-// An item history reply: points by days ago (divines).
-export function historyPoints (h, now = Date.now()) {
-  return (Array.isArray(h) ? h : []).map(p => ({ at: now - p.daysAgo * 86400e3, value: p.value }))
+// Each day's divine price from an exchange details reply, read on that day's
+// busiest pair (a cheap orb trades mostly for chaos or exalts in a league's
+// first days, and its divine pair is thin: price-insight/ninja-daily.ts
+// busiestPair). `perDivine`: that day's chaos and exalts per divine, from the
+// Divine Orb's own reply.
+const dayOf = ts => new Date(ts).toISOString().slice(0, 10)
+export function exchangePoints (details, perDivine) {
+  const byDay = new Map()
+  for (const p of details?.pairs ?? []) {
+    if (p?.id !== 'chaos' && p?.id !== 'divine' && p?.id !== 'exalted') continue
+    for (const h of p.history ?? []) {
+      const at = Date.parse(h?.timestamp)
+      if (!Number.isFinite(at) || !(h.rate > 0)) continue
+      const day = dayOf(at)
+      const per = p.id === 'divine' ? 1 : perDivine[p.id]?.get(day)
+      if (!(per > 0)) continue
+      const vol = h.volumePrimaryValue ?? 0
+      const best = byDay.get(day)
+      if (!best || vol > best.vol) byDay.set(day, { at, value: h.rate / per, vol })
+    }
+  }
+  return [...byDay.values()].map(({ at, value }) => ({ at, value }))
 }
+
+// The Divine Orb's own reply: chaos and exalts per divine by day.
+export function divineRates (details) {
+  const out = { chaos: new Map(), exalted: new Map() }
+  for (const p of details?.pairs ?? []) {
+    if (!out[p?.id]) continue
+    for (const h of p.history ?? []) {
+      const at = Date.parse(h?.timestamp)
+      if (Number.isFinite(at) && h.rate > 0) out[p.id].set(dayOf(at), h.rate)
+    }
+  }
+  return out
+}
+
+// An item history reply: points by days ago (divines). Days priced from
+// under 3 listings are left out, as the app leaves out such rows (ninja.ts).
+export function historyPoints (h, now = Date.now()) {
+  return (Array.isArray(h) ? h : [])
+    .filter(p => !(typeof p.count === 'number' && p.count < 3))
+    .map(p => ({ at: now - p.daysAgo * 86400e3, value: p.value }))
+}
+
+// Only the league's first weeks: an item first seen months in isn't a
+// day-one price.
+export const FIRST_WEEKS_MS = 21 * 86400e3
+export const early = (points, start) => start == null ? points : points.filter(p => p.at < start + FIRST_WEEKS_MS)
 
 // A unique's variant as ninja.ts itemRows files it.
 export function uniqueVariant (type, line) {
@@ -114,12 +159,14 @@ const round = v => v >= 100 ? Math.round(v) : Number(v.toPrecision(3))
 // NeverSink 2's stackable tiers: `type|tier` -> base names. Leveling, supply
 // and gear groups are left out (their names aren't poe.ninja's).
 const TIER_TYPES = /^(currency|fragments|sockets|gems->lineage|verisium|miscmapitemsextra)/
+// NeverSink's hide tiers lump many real tiers together: no estimate from them.
+const SKIP_TIERS = /leveling|suppl|hide/
 export function neverSinkTiers (text) {
   const groups = new Map()
   let key = null
   for (const line of text.split(/\r?\n/)) {
     const head = /^(?:Show|Hide|Minimal)\b.*\$type->(\S+)\s+\$tier->(\S+)/.exec(line)
-    if (head) { key = TIER_TYPES.test(head[1]) && !/leveling|supply/.test(`${head[1]}|${head[2]}`) ? `${head[1]}|${head[2]}` : null; continue }
+    if (head) { key = TIER_TYPES.test(head[1]) && !SKIP_TIERS.test(`${head[1]}|${head[2]}`) ? `${head[1]}|${head[2]}` : null; continue }
     if (/^(Show|Hide|Minimal)\b/.test(line)) { key = null; continue }
     if (!key) continue
     const bt = /^\s*BaseType\s*==\s*(.*)$/.exec(line)
@@ -179,19 +226,22 @@ async function main () {
   const items = []
 
   // Exchange kinds: one details call per item; its divine pair's dated rates.
-  let divineChaos = null
+  // The Divine Orb first: its rates by day convert the other pairs, and its
+  // first day is the league's.
+  const divine = await get(`${NINJA}/economy/exchange/current/details?league=${q}&type=Currency&id=divine-orb`)
+  const perDivine = divineRates(divine)
+  const divineChaos = firstDays(pairPoints(divine, 'chaos'))
+  const start = Math.min(...[...perDivine.chaos.keys()].map(d => Date.parse(d)))
+  const leagueStart = Number.isFinite(start) ? start : null
+  console.log(`league start ${leagueStart ? dayOf(leagueStart) : '?'}, ${divineChaos} chaos per divine`)
   for (const type of EXCHANGE_TYPES) {
     const page = await get(`${NINJA}/economy/exchange/current/overview?league=${q}&type=${type}`)
     const list = (page?.items ?? []).filter(i => i?.detailsId && i.name)
     if (!list.length) { console.warn(`${type}: no page`); continue }
     const rows = await pool(list.map(it => async () => {
-      if (it.id === 'divine') {
-        const d = await get(`${NINJA}/economy/exchange/current/details?league=${q}&type=${type}&id=${encodeURIComponent(it.detailsId)}`)
-        divineChaos = firstDays(pairPoints(d, 'chaos'))
-        return [type, it.name, '', 1, 0]
-      }
+      if (it.id === 'divine') return [type, it.name, '', 1, 0]
       const d = await get(`${NINJA}/economy/exchange/current/details?league=${q}&type=${type}&id=${encodeURIComponent(it.detailsId)}`)
-      const v = firstDays(pairPoints(d, 'divine'))
+      const v = firstDays(early(exchangePoints(d, perDivine), leagueStart))
       return v ? [type, it.name, '', v, 0] : null
     }))
     const got = rows.filter(Boolean)
@@ -202,7 +252,7 @@ async function main () {
   // Uniques: one history call per row (divines by days ago).
   for (const [ninjaType, type] of Object.entries(ITEM_TYPES)) {
     const page = await get(`${NINJA}/economy/stash/current/item/overview?league=${q}&type=${ninjaType}`)
-    const lines = (page?.lines ?? []).filter(l => l?.name && !l.variant && l.id != null)
+    const lines = (page?.lines ?? []).filter(l => l?.name && !l.variant && l.id != null && !(typeof l.listingCount === 'number' && l.listingCount < 3))
     if (!lines.length) { console.warn(`${ninjaType}: no page`); continue }
     const seen = new Set()
     const rows = await pool(lines.map(l => async () => {
@@ -210,7 +260,7 @@ async function main () {
       const key = `${l.name}\n${variant}`
       if (seen.has(key)) return null
       seen.add(key)
-      const v = firstDays(historyPoints(await get(`${NINJA}/economy/stash/current/item/history?league=${q}&type=${ninjaType}&id=${l.id}`)))
+      const v = firstDays(early(historyPoints(await get(`${NINJA}/economy/stash/current/item/history?league=${q}&type=${ninjaType}&id=${l.id}`)), leagueStart))
       return v ? [type, l.name, variant, v, 0] : null
     }))
     const got = rows.filter(Boolean)

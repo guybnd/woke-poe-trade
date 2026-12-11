@@ -198,6 +198,9 @@ function sources (league: string): Source[] {
   ]
 }
 
+// Starts a blob with stand-ins only (nothing from poe.ninja this time).
+export const POE2_NOT_LIVE = '"live":false,'
+
 // Every category, side by side, as one blob, each row with its line from our
 // own daily record. A category that fails keeps its last good prices for that
 // league (not recorded as today's); none at all throws, so the last good
@@ -236,13 +239,17 @@ export async function loadPoe2Overviews (
   const days = recordDay(store.load(league) ?? emptyDays(), now, today)
   store.save(league, days)
   const blocks = kept.map(c => denseBlock(c.type, c.rows, r => graphOf(days, rowKey(c.type, r), r.chaos, now)))
-  if (table) blocks.push(...estBlocks(table, kept, days, now))
-  return `{"overviews":[${blocks.join(',')}]}`
+  if (table) blocks.push(...estBlocks(table, kept))
+  // Stand-ins alone aren't a price download: Prices.ts keeps retrying poe.ninja
+  // soon, and doesn't call them fresh.
+  const live = kept.some(c => c.fresh)
+  return `{${live ? '' : POE2_NOT_LIVE}"overviews":[${blocks.join(',')}]}`
 }
 
 // The day-one stand-ins as blocks of their own, priced at poe.ninja's divine
 // when it has one, else at the last league's first days' divine.
-function estBlocks (table: Day1Table2, live: Category[], days: PriceDays, now: number): string[] {
+// No line: a stand-in has no week of prices, and an empty one reads as thin.
+function estBlocks (table: Day1Table2, live: Category[]): string[] {
   const priced = new Set<string>()
   let divine: number | undefined
   for (const c of live) {
@@ -254,5 +261,5 @@ ${r.variant ?? ''}`)
   }
   const rows = day1Rows(table, divine ?? table.divineChaos, (name, variant) => priced.has(`${name}
 ${variant}`))
-  return [...rows].map(([type, list]) => denseBlock(type, list, r => graphOf(days, rowKey(type, r), r.chaos, now), true))
+  return [...rows].map(([type, list]) => denseBlock(type, list, () => [], true))
 }

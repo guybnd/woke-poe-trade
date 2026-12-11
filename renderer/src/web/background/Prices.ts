@@ -97,9 +97,12 @@ export const usePoeninja = createGlobalState(() => {
       // Replaced by a newer download, or the league changed to one without prices.
       if (downloadController !== controller || leagues.selected.value?.id !== league.id) return
 
+      // woke: PoE 2's day-one stand-ins with nothing new from poe.ninja
+      // (poe2/ninja.ts POE2_NOT_LIVE): used, but poe.ninja is asked again soon.
+      const standIns = jsonBlob.startsWith('{"live":false,')
       PRICES_DB = readOverviews(jsonBlob)
       // woke: the Market's history, each game's in its own folder (main gameDataDir).
-      emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
+      if (!standIns) emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
       const divine = findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined })
       lastUpdateTime = Date.now()
       // woke: any real divine price counts (Market reads it the same way). A
@@ -113,6 +116,10 @@ export const usePoeninja = createGlobalState(() => {
       }
       updatedAt.value = lastUpdateTime
       lastFailureTime = 0
+      if (standIns) {
+        lastUpdateTime = 0
+        lastFailureTime = Date.now()
+      }
     } catch (err) {
       if (downloadController !== controller) return
       // woke: the last good prices stay; the retry timer tries again.
