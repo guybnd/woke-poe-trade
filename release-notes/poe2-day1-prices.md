@@ -1,1 +1,0 @@
-- PoE 2 prices: in 1.0's first week, items poe.ninja hasn't priced yet use what they sold for in 0.5's first days (or a rough estimate from NeverSink 2's tier for new items), marked as an estimate in the price check. Net worth and the own PoE 2 filter use them too; poe.ninja's real price replaces each one as soon as it lists it.
