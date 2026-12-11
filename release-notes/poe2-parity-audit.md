@@ -1,6 +1,0 @@
-- Path of Exile 2 price check: weapons with fire, cold or lightning damage search by elemental and total DPS; physical maces, flails and talismans tick physical DPS; corrupted items with a corruption enchant search corrupted copies; the open prefix/suffix row works; magic tablets and a unique belt's charm slots are searched.
-- Path of Exile 2 Ctrl+Space: every answer shows its poe.ninja price again (omens, essences, runes, uncut gems, "1 div in ex"), with the 24h and 7d change; Acts 5 and 6 zones are found and the removed interludes aren't; traps count as gear; saved and recent searches are kept apart from PoE 1's; "league" shows the league day.
-- Path of Exile 2 loot filter: the Gear and Weights pages use the 1.0 shield classes and include swords, daggers and axes; own rules get Gem level, Unidentified tier, Twice corrupted, Any enchantment and Has explicit mod, with a test-item count; the filter is checked before it is written.
-- Path of Exile 2 session tools: Conquerors castles and endgame points of interest count as maps; campaign notes cover Acts 5 and 6.
-- Path of Exile 2 trade: the Hardcore Conquerors league can be picked; sales paid in Greater or Perfect orbs count in Net worth.
-- Path of Exile 2 data: Kaom's Roots, Windripper and 14 more 1.0 uniques price-check before the trade site lists them; Vaal Orb outcomes for shields and traps are back.
