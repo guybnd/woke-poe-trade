@@ -14,6 +14,20 @@ export function onBasePatch (fn: BasePatch | null): void {
   patchBase = fn
 }
 
+// Keys Settings took from the live config this way, as wmId + newline + key.
+// An Undo back to a snapshot from before that keeps them: the restored
+// snapshot takes each one from `since` (the snapshot it replaces), so the
+// merge reads it as unchanged and leaves live's list alone.
+export function keepAdopted (restored: { widgets: unknown[] }, since: { widgets: unknown[] }, adopted: ReadonlySet<string>): void {
+  for (const pair of adopted) {
+    const [id, key] = pair.split('\n')
+    const find = (c: { widgets: unknown[] }) => (c.widgets as Array<Record<string, unknown>>).find(w => String(w.wmId) === id)
+    const to = find(restored)
+    const from = find(since)
+    if (to && from && !(key in to) && key in from) to[key] = JSON.parse(JSON.stringify(from[key]))
+  }
+}
+
 type WithPoe2 = { wmId: number, poe2?: { entries?: unknown } }
 
 // Makes the list on the live widget (in `liveWidgets`, AppConfig().widgets)

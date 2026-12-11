@@ -80,8 +80,9 @@ export default defineComponent({
     const ioMode = shallowRef<'import' | 'export' | null>(null)
     const ioText = shallowRef('')
     const ioError = shallowRef('')
-    // This game's list (game-list.ts): PoE 2 edits its own. Reading never
-    // makes PoE 2's; the first change does.
+    // This game's list (game-list.ts): PoE 2 edits its own. Reading doesn't
+    // make PoE 2's; the first change does (on the live window, below), and
+    // in PoE 2 so does opening this page with no list yet (its starters).
     const list = () => gameListRead(props.configWidget)
     // PoE 2's list, the first time: made on the live window (migration,
     // PoE 1-only folders, other windows' marks: all config widgets) and

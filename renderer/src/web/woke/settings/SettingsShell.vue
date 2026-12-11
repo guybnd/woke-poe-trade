@@ -78,7 +78,7 @@ import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
 import { mergeConfigs, placedHere } from './merge-live'
-import { onBasePatch } from './live-list'
+import { keepAdopted, onBasePatch } from './live-list'
 import { PAGES, PAGE_BY_ID, pageByName, pageForWidgetType } from './pages'
 import type { SettingsPage } from './pages'
 import ModulePage from './ModulePage.vue'
@@ -94,6 +94,8 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let restoring = false
 // Pages fill in missing defaults when they open; that isn't the user's change.
 let quietUntil = 0
+// PoE 2 lists taken from live (live-list.ts), as wmId + key.
+const adopted = new Set<string>()
 const winEl = shallowRef<HTMLElement | null>(null)
 
 function snapshot (): string { return JSON.stringify(clone.value) }
@@ -135,6 +137,9 @@ function restore (snap: string) {
   restoring = true
   const since = lastApplied
   const restored = JSON.parse(snap) as Config
+  // A list taken from live after that snapshot stays (live-list.ts).
+  keepAdopted(restored, JSON.parse(since) as Config, adopted)
+  snap = JSON.stringify(restored)
   clone.value = reactive(restored) as Config
   lastApplied = snap
   // A widget this window placed after that snapshot goes again (Undo of
@@ -154,6 +159,7 @@ watch(clone, () => {
 watch(() => props.widget.wmWants, (wants) => {
   if (wants === 'show') {
     placedHere.clear()
+    adopted.clear()
     clone.value = reactive(JSON.parse(JSON.stringify(AppConfig()))) as Config
     ensureWokeConfig(clone.value)
     lastApplied = snapshot()
@@ -177,6 +183,7 @@ onUnmounted(() => { beforeQuitSave.delete(applyBeforeQuit) })
 // A PoE 2 list Settings made on the live widget (live-list.ts) joins the
 // snapshot last committed too, so committing doesn't read it as our change.
 onBasePatch((wmId, key, value) => {
+  adopted.add(`${wmId}\n${key}`)
   if (!lastApplied) return
   const base = JSON.parse(lastApplied) as Config
   const w = base.widgets.find(w => w.wmId === wmId) as unknown as Record<string, unknown> | undefined

@@ -78,7 +78,8 @@ export default defineComponent({
   props: configProp<TradeSearchesWidget>(),
   setup (props) {
     // PoE 1's list, or PoE 2's own in PoE 2.
-    // Reads never add PoE 2's list; only a change does.
+    // Reads don't add PoE 2's list; the first change makes it on the live
+    // window and copies it here (below).
     const list = () => gameListRead(props.configWidget)
     // PoE 2's list, the first time: made on the live window and copied here
     // (settings/live-list.ts), so the two never each make one.
