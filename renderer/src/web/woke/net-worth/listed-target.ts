@@ -87,9 +87,10 @@ export function targetOpen (t: TargetPrice | undefined, l: Listing): t is Target
   return t != null && !(l.price.amount === t.amount && l.price.currency === t.currency)
 }
 
-// `unit`: how another currency reads (PoE 2's tags: sales-store saleUnit).
+// `unit`: how another currency reads (PoE 2's tags, "ex" for exalted:
+// sales-store saleUnit). PoE 1 keeps the tag ("5 exalted").
 export function priceLabel (p: { amount: number, currency: string }, unit: (currency: string) => string = c => c): string {
-  return p.currency === 'divine' ? `${p.amount} div` : p.currency === 'chaos' ? `${p.amount}c` : p.currency === 'exalted' ? `${p.amount} ex` : `${p.amount} ${unit(p.currency)}`
+  return p.currency === 'divine' ? `${p.amount} div` : p.currency === 'chaos' ? `${p.amount}c` : `${p.amount} ${unit(p.currency)}`
 }
 
 // A listing's explicit mods (its tooltip data) all on the checked copy: the

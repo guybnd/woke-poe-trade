@@ -77,7 +77,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import DockItem from '../dock/DockItem.vue'
-import { hideWhilePlaying } from '../dock/dock'
+import { hideWhilePlaying, openSettingsPage } from '../dock/dock'
 import { popupAnchor } from '../ui/window-anchor'
 import { WBanner, WButton, WEmpty, WPanel } from '../ui'
 import WSegmented from '../ui/WSegmented.vue'
@@ -91,7 +91,7 @@ import { loadSales, rates, sales, salesFailed, salesReading, salesReply } from '
 import { parseHotkeyTarget } from './widget'
 import { useSaleLines } from './sale-lines'
 import { useGoto } from '../tab-bar/goto'
-import { loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
+import { askPoe2StashOn, loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 import Poe2StashView from './Poe2StashView.vue'
 import ListedView from './ListedView.vue'
 import AllowanceMeter from '../trade-allowance/AllowanceMeter.vue'
@@ -173,11 +173,18 @@ const stashReadLine = computed(() => {
   if (r?.running) return 'Reading from the trade site…'
   return r?.readAt ? `Read ${agoPhrase(r.readAt)} from the trade site` : 'Not read yet'
 })
+// Listed needs stash sync: without it, Show me opens the Settings page that
+// turns it on.
+async function showListed () {
+  const on = poe2StashOn.value ?? await askPoe2StashOn()
+  if (on) props.config.poe2View = 'listed'
+  else openSettingsPage(wm, 'Modules')
+}
 // What's new's Show me (tab-bar/goto.ts).
 useGoto(props.config, 'woke-net-worth', {
   holdings: () => { props.config.poe2View = 'stash' },
   sales: () => { props.config.poe2View = 'sales' },
-  listed: () => { if (stashOn.value) props.config.poe2View = 'listed' },
+  listed: () => { showListed().catch(() => {}) },
   runs: () => {},
   spots: { 'per-hour': () => {}, 'inflation': () => {}, 'faustus-box': () => {}, 'worth-selling': () => {}, 'still-cheapest': () => {}, 'stale': () => {}, 'past-runs': () => {}, 'table-keys': () => {}, 'trade-allowance': () => {} }
 })

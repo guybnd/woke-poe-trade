@@ -76,12 +76,13 @@ MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
 
 // Each finished sync feeds Listed (pending-store.ts): the items with a price
 // note are your listings, each keeping the first time a sync saw it. Once per
-// sync (its readAt), so reopening the window doesn't write again.
+// sync and set of listings: a category left out in Settings (main drops its
+// items from the answer at once) drops its listings too.
 let listedFor = ''
 watch(reply, (r) => {
   const read = listedRead(r)
   if (!r || !read) return
-  const key = `${r.league}|${read.at}`
+  const key = `${r.league}|${read.at}|${read.listings.map(l => l.id).join(',')}`
   if (key === listedFor) return
   listedFor = key
   notePendingRead(r.league, read).catch(() => { listedFor = '' })

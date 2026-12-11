@@ -38,6 +38,15 @@ export function poe2Held (reply: unknown, league: string): CachedTabs | null {
   return { tabs: [{ items: r.items.map(i => ({ name: i.name, typeLine: i.typeLine, baseType: i.baseType, frame: i.frameType, stack: i.stack })) }] }
 }
 
+// The stash sync reply Net worth already holds for that league, else main's
+// file (no site call either way).
+async function poe2Reply (league: string): Promise<unknown> {
+  const { poe2Stash } = await import('../../net-worth/poe2-stash-store')
+  const held = poe2Stash.value
+  if (held?.league === league && held.readAt != null) return held
+  return await hostRequest('poe2-stash', { league })
+}
+
 /** The count held, or null with none or no read. */
 export async function heldCount (name: string): Promise<number | null> {
   const poe2 = isPoe2Data()
@@ -49,7 +58,7 @@ export async function heldCount (name: string): Promise<number | null> {
       league,
       at: now,
       counts: poe2
-        ? (hostRequest('poe2-stash', { league }) as Promise<unknown>).then(r => countHeld(poe2Held(r, league)))
+        ? poe2Reply(league).then(r => countHeld(poe2Held(r, league)))
         : (hostRequest('stash-cache', { league }) as Promise<CachedTabs | null>).then(countHeld)
     }
     // A failed read is tried again on the next hover.

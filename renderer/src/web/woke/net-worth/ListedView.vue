@@ -2,7 +2,7 @@
   <div v-table-keys :class="$style.body" data-listed @table-search="search.onAsk">
     <!-- The quiet refresh, said where it acts (Guy: "should be clear on the page"). -->
     <section v-if="poe2" :class="$style.autoLine" data-listed-poe2-source>
-      <span class="w-dim text-xs" title="Stash sync reads your public tabs at most every hour: an item with a price note there is listed. Listed days count from the first sync that saw it (or the trade site's listed time), so they are rough">From your public tabs' price notes · synced hourly, so listed days are rough</span>
+      <span class="w-dim text-xs" title="Stash sync reads your public tabs at most every hour: an item with a price note there is listed. Each sync reads your priced items again, so a reprice or a note taken off shows on the next one; a note put on an item already read shows within a day. Listed days count from the first sync that saw it (or the trade site's listed time), so they are rough">From your public tabs' price notes · synced hourly, so listed days are rough</span>
       <span class="w-dim text-xs">{{ doc ? `Synced ${agoPhrase(doc.readAt)}` : 'Not synced yet' }}</span>
     </section>
     <section v-else :class="$style.autoLine">

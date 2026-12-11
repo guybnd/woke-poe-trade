@@ -52,9 +52,9 @@ import { saleChaos } from './sales'
 import { asksAtMost, listingsFor, namesOfText, priceLabel, sameCopies, suggestions, targetOpen } from './listed-target'
 import type { TargetPrice, TradeCurrency } from './listed-target'
 import { isPoe2Data } from '@/assets/data'
-import { exaltChaos } from '../ui/small-unit'
-import { rates, saleUnit, sales } from './sales-store'
-import { loadPoe2Stash, poe2Stash } from './poe2-stash-store'
+import { exaltChaos, exaltRateRaw } from '../ui/small-unit'
+import { loadPoe2SaleTags, rates, saleUnit, sales } from './sales-store'
+import { loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 
 const props = defineProps<{ item: ParsedItem }>()
 
@@ -63,6 +63,8 @@ const league = computed(() => (isPoe2Data() ? AppConfig().woke?.poe2?.leagueId :
 const poe2 = isPoe2Data()
 // PoE 2's small unit (exalts), unless the player shows chaos; PoE 1: none.
 const exalt = computed(() => poe2 ? exaltChaos.value ?? null : null)
+// An exalt in chaos whatever unit is shown, for comparing prices (PoE 1: none).
+const exaltRate = computed(() => poe2 ? exaltRateRaw.value ?? null : null)
 const label = (p: { amount: number, currency: string }) => priceLabel(p, saleUnit)
 const changeIt = poe2 ? 'Change its note in your public tab in game' : 'Change it at Faustus in game'
 watch(league, (l) => {
@@ -70,7 +72,10 @@ watch(league, (l) => {
   loadPending(l).catch(() => {})
   loadCheapest(l)
   // The stash file (no site call): its finished sync feeds the listings.
-  if (poe2 && poe2Stash.value?.league !== l) loadPoe2Stash(l).catch(() => {})
+  // Known off: nothing asked (unknown: main answers "off" from its prefs alone).
+  if (poe2 && poe2StashOn.value !== false && poe2Stash.value?.league !== l) loadPoe2Stash(l).catch(() => {})
+  // PoE 2's own orb tags (greater-exalted-orb...): their units and rates.
+  if (poe2) loadPoe2SaleTags().catch(() => {})
 }, { immediate: true })
 
 const listings = computed(() => {
@@ -129,8 +134,8 @@ const suggest = computed(() => {
   return suggestions(a.chaos[0] * Math.max(1, l.stack), a.divine, a.cheapest, l.stack, exalt.value)
 })
 // Your listing already asks it (or less): no button for it.
-const showUnder = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.under, lastAsks.value?.divine ?? null, exalt.value))
-const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null, exalt.value))
+const showUnder = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.under, lastAsks.value?.divine ?? null, exaltRate.value))
+const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null, exaltRate.value))
 
 // The listings this check loaded rank your price: Listed's Cheapest? column
 // shows it (Guy, 2026-11-24: a search by name can't price rolls). Only for a

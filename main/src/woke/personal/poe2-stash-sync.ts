@@ -128,6 +128,11 @@ const FETCH_IDS = 10
 // Items read longer ago than this are read again when the sync has calls left
 // (a price note or tab changed without a new id).
 export const REFRESH_MS = 24 * 60 * 60 * 1000
+// Items with a price note (Net worth's Listed) are read again every sync, so a
+// reprice or a note taken off shows on the next one: one fetch per 10 of them,
+// under the same fetch limiter and MAX_FETCHES. A note put on an item read
+// before waits for REFRESH_MS (nothing tells it apart without a fetch).
+export const isListedItem = (i: Pick<Poe2StashItem, 'ask'>): boolean => i.ask != null
 
 // A third of each window the site sent when this was written; the replies'
 // own headers replace these after the first call.
@@ -618,10 +623,11 @@ export class Poe2StashSync {
         for (const category of CATEGORIES) if (!excluded.includes(category)) total += await visit({ category })
         rootTotal = complete ? total : null
       }
-      // Calls left: read again what was read longest ago, a day or more back.
+      // Calls left: read again your priced items (every sync), then what was
+      // read longest ago, a day or more back.
       const now = this.deps.now()
-      const stale = [...seen.keys()].map(id => known.get(id)).filter((i): i is Poe2StashItem => !!i && now - i.readAt > REFRESH_MS && !fresh.has(i.id))
-        .sort((a, b) => a.readAt - b.readAt)
+      const stale = [...seen.keys()].map(id => known.get(id)).filter((i): i is Poe2StashItem => !!i && !fresh.has(i.id) && (isListedItem(i) || now - i.readAt > REFRESH_MS))
+        .sort((a, b) => Number(isListedItem(b)) - Number(isListedItem(a)) || a.readAt - b.readAt)
       const byQuery = new Map<string, string[]>()
       for (const i of stale) {
         const q = seen.get(i.id)!

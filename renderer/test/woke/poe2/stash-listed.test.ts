@@ -17,6 +17,7 @@ import { asksOf } from '@/web/woke/price-insight/last-asks'
 
 const host = vi.hoisted(() => ({ asked: [] as Array<[string, unknown]>, reply: null as unknown }))
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async (name: string, args: unknown) => { host.asked.push([name, args]); return host.reply } }))
+vi.mock('@/web/background/IPC', () => ({ MainProcess: { onEvent: () => {} }, Host: { isElectron: false } }))
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ leagueId: 'Mercenaries', woke: { poe2: { leagueId: 'Conquerors of Wraeclast' } } }) }))
 
 const LEAGUE = 'Conquerors of Wraeclast'
@@ -104,13 +105,23 @@ describe('listed: public-tab listings', () => {
     expect(doc2.listings).toHaveLength(9)
   })
 
+  it('a category left out in Settings drops its listings from the same sync (re-merged, nothing else lost)', () => {
+    const doc1 = mergeRead(null, LEAGUE, listedRead(reply(items1, SYNC_1))!)
+    // Accessories left out: main's answer has no rings, same readAt.
+    const doc2 = mergeRead(doc1, LEAGUE, listedRead(reply(items1.filter(i => i.typeLine !== 'Gold Ring'), SYNC_1))!)
+    expect(doc2.listings).toHaveLength(0)
+    // Counted again: back with their first times.
+    const doc3 = mergeRead(doc2, LEAGUE, listedRead(reply(items1, SYNC_1))!)
+    expect(doc3).toEqual(doc1)
+  })
+
   it("the price check's bar finds your listing of the checked ring by name and base", () => {
     const listings = listedRead(reply(items1, SYNC_1))!.listings
     const found = listingsFor({ name: 'Eagle Coil', base: 'Gold Ring', rarity: 'Rare' }, listings)
     expect(found.map(l => l.name)).toEqual(['Eagle Coil'])
     // Its ask in PoE 2's unit.
     expect(priceLabel(found[0].price, c => c === 'regal' ? 'regal' : c)).toBe('1 regal')
-    expect(priceLabel({ amount: 3, currency: 'exalted' })).toBe('3 ex')
+    expect(priceLabel({ amount: 3, currency: 'exalted' }, c => c === 'exalted' ? 'ex' : c)).toBe('3 ex')
   })
 
   it('suggests a price in exalts under a divine, divines above', () => {
@@ -144,11 +155,28 @@ describe('listed: public-tab listings', () => {
   it('PoE 1 suggestions stay in chaos', () => {
     expect(suggestions(30, 200, null, 1)).toEqual({ match: { amount: 30, currency: 'chaos' }, under: { amount: 29, currency: 'chaos' } })
     expect(priceLabel({ amount: 30, currency: 'chaos' })).toBe('30c')
+    // PoE 1's own text for an exalted ask, as before.
+    expect(priceLabel({ amount: 5, currency: 'exalted' })).toBe('5 exalted')
   })
 
   it('an ask in a PoE 2 orb is valued at its price', () => {
     const s = asSale(items1.find(i => i.ask?.currency === 'aug')!)
     expect(saleChaos(s, RATES)).toBeCloseTo(RATES.aug, 5)
+  })
+})
+
+describe('the saved Listed doc in PoE 2', () => {
+  it('writes the listings once per change and no dock glance (PoE 2 has none)', async () => {
+    vi.resetModules()
+    ;(await import('@/assets/data')).useGameData('poe2')
+    host.asked.length = 0
+    host.reply = null
+    const { notePendingRead } = await import('@/web/woke/net-worth/pending-store')
+    const read = listedRead(reply(items1, SYNC_1))!
+    await notePendingRead(LEAGUE, read)
+    await notePendingRead(LEAGUE, read)
+    const puts = host.asked.filter(([n]) => n === 'doc-put').map(([, a]) => (a as { key: string }).key)
+    expect(puts).toEqual([`${LEAGUE}-pending`])
   })
 })
 
@@ -164,6 +192,19 @@ describe('youhave: "You have N" from the synced public tabs', () => {
     expect(await heldCount('Gold Ring')).toBe(10)
     expect(await heldCount('Divine Orb')).toBeNull()
     expect(host.asked).toEqual([['poe2-stash', { league: LEAGUE }]])
+  })
+
+  it('uses the reply Net worth already holds, with no ask to main', async () => {
+    vi.resetModules()
+    ;(await import('@/assets/data')).useGameData('poe2')
+    host.asked.length = 0
+    host.reply = { league: LEAGUE, items: items1, readAt: SYNC_1 }
+    const store = await import('@/web/woke/net-worth/poe2-stash-store')
+    await store.loadPoe2Stash(LEAGUE)
+    host.asked.length = 0
+    const { heldCount } = await import('@/web/woke/ui/tooltip/held')
+    expect(await heldCount('Gold Ring')).toBe(10)
+    expect(host.asked.filter(([n]) => n === 'poe2-stash')).toEqual([])
   })
 
   it('nothing with stash sync off', async () => {
