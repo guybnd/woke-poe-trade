@@ -195,6 +195,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-essences-poe2': { search: 'life boots' },
   'search-vaal-outcomes-poe2': { search: 'vaal boots' },
   'search-waystone-dangers-poe2': { search: 'dangerous waystone mods' },
+  'search-poe2-league-day': { search: 'league' },
   'search-things-to-try-poe2': { search: '?' },
   // A base with no saved price: its Price check button leads.
   // A rare: the roll strip's Base step prices it as its base.

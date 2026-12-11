@@ -94,6 +94,10 @@ export function classOfBase (b: Pick<BaseType, 'name' | 'craftable' | 'icon'>): 
 
 const SHOWN = ['ITEM', 'UNIQUE', 'GEM', 'DIVINATION_CARD'] as const
 
+// Rows the trade site lists but the game never drops: PoE 2's "INCOMPLETE"
+// uniques (unreleased spears) and "[DNT]" items.
+export const isPlaceholderName = (name: string) => name === 'INCOMPLETE' || name.startsWith('[DNT]')
+
 // PoE 2's gem data files each gem by kind ("Abiding Hex" is a support gem
 // with no "Support" in its name); PoE 1's has no kind, so goes by the name.
 function isSupportGem (b: BaseType): boolean {
@@ -109,7 +113,7 @@ export function buildCatalog (lines?: Iterable<BaseType>): SearchItem[] {
   const out: SearchItem[] = []
   const seen = new Set<string>()
   for (const b of all) {
-    if (!(SHOWN as readonly string[]).includes(b.namespace)) continue
+    if (!(SHOWN as readonly string[]).includes(b.namespace) || isPlaceholderName(b.refName)) continue
     const key = `${b.namespace}|${b.refName}`
     if (seen.has(key)) continue
     seen.add(key)

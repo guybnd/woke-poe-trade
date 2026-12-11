@@ -2500,5 +2500,7 @@
  "Zealot Crown|Helmet": "Helmets_str_int",
  "Zealot Gauntlets|Gloves": "Gloves_str_dex",
  "Zealot Greathammer|Two Hand Mace": "Two_Hand_Maces",
- "Zenith Vestments|Body Armour": "Body_Armours_str_int"
+ "Zenith Vestments|Body Armour": "Body_Armours_str_int",
+ "[DNT] Incursion Gemcutter's Prism (not visible to players)|Currency": null,
+ "[DNT] Not Shown To Players|Currency": null
 }

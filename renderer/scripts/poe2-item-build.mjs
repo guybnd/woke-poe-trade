@@ -153,8 +153,9 @@ const byNamespaceName = (a, b) => a.namespace < b.namespace ? -1 : a.namespace >
 
 /**
  * The last pass over the built lines, in the build's order:
- * - Placeholders the game never shows go: the "INCOMPLETE" uniques (unreleased
- *   spears) and "[DNT]" items, and a line that repeats another exactly.
+ * - A line that repeats another exactly goes. Placeholders ("INCOMPLETE"
+ *   uniques, "[DNT]" items) stay: the trade site lists them and the trade sync
+ *   checks the file against it; player-facing lists leave them out.
  * - A base or gem a patch renamed takes its old name's art while it has none:
  *   no export carries art, and the old name's is the same picture. A new name
  *   that several old ones with different art became gets none.
@@ -168,7 +169,6 @@ export function finishItems (items, { renamed = {}, wikiUniques = {} } = {}) {
   const seenLines = new Set()
   const out = []
   for (const i of items) {
-    if ((i.namespace === 'UNIQUE' && i.name === 'INCOMPLETE') || i.name.startsWith('[DNT]')) continue
     const line = JSON.stringify(i)
     if (seenLines.has(line)) continue
     seenLines.add(line)
