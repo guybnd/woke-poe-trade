@@ -54,7 +54,7 @@ test('PoE 2 editor: Gear ranks and Weights with test drops', async ({ overlay, f
   await gear.locator('[data-loot2-gear-search] input, input[type="search"]').first().fill('Crown')
   const est = gear.locator('[data-loot2-gear-est="Archon Crown"]')
   await expect(est).toHaveText('T3 est.')
-  await expect(est).toHaveAttribute('title', /Inquisitor Crown/)
+  await expect(est).toHaveAttribute('title', /NeverSink 2 1.0.0/)
   await expect(gear.locator('[data-loot2-gear-est="Inquisitor Crown"]')).toHaveCount(0)
   await overlay.snap('poe2 loot filter, gear ranks, 1.0 estimates')
   await gear.locator('[data-loot2-gear-search] input, input[type="search"]').first().fill('')

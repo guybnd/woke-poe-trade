@@ -25,6 +25,8 @@ export interface Lists2 {
   augments: string[]
   fragments: string[]
   vaultKeys: string[]
+  // Breach's wombgifts: their own class, "Wombgifts" (NeverSink 2 1.0 tiers them).
+  wombgifts: string[]
   lineage: string[]
   uncut: string[]
   relics: string[]
@@ -109,6 +111,7 @@ export function readLists2 (items: Iterable<Poe2DataItem>): Lists2 {
     augments: [],
     fragments: [],
     vaultKeys: [],
+    wombgifts: [],
     lineage: [],
     uncut: [],
     relics: [],
@@ -147,6 +150,7 @@ export function readLists2 (items: Iterable<Poe2DataItem>): Lists2 {
       case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem': case 'TowerAugment':
         add(out.fragments, it.name); continue
       case 'VaultKey': case 'ExpeditionLogbook': add(out.vaultKeys, it.name); continue
+      case 'BrequelFruit': add(out.wombgifts, it.name); continue
       case 'UncutSkillGem': {
         // "Uncut Skill Gem (Level 1)" rows are trade's: the game calls them all "Uncut Skill Gem".
         const base = it.name.replace(/ \(Level \d+\)$/, '')
@@ -166,6 +170,6 @@ export function readLists2 (items: Iterable<Poe2DataItem>): Lists2 {
     out.gear.set(cls, list)
   }
   out.waystoneTiers.sort((a, b) => a - b)
-  for (const k of ['currency', 'essences', 'catalysts', 'emotions', 'splinters', 'omens', 'augments', 'fragments', 'vaultKeys', 'lineage', 'uncut', 'relics', 'jewels'] as const) out[k].sort()
+  for (const k of ['currency', 'essences', 'catalysts', 'emotions', 'splinters', 'omens', 'augments', 'fragments', 'vaultKeys', 'wombgifts', 'lineage', 'uncut', 'relics', 'jewels'] as const) out[k].sort()
   return out
 }

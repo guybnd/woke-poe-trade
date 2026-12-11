@@ -28,7 +28,7 @@
         <WIcon :item="r.base" size="sm" />
         <span v-item-tip="{ name: r.base }" :class="$style.name">{{ r.base }}</span>
         <span v-if="r.est" :class="[$style.rank, $style.est]" :data-rank="r.ns" :data-loot2-gear-est="r.base"
-          :title="`New 1.0 base: estimated from ${r.est.from ?? 'its nearest 0.5 base'} until NeverSink ranks it`">{{ rankName(r.ns) }} est.</span>
+          :title="`New 1.0 base: estimated from ${r.est.from ?? 'its nearest 0.5 base'} until your NeverSink file ranks it`">{{ rankName(r.ns) }} est.</span>
         <span v-else :class="$style.rank" :data-rank="r.ns">{{ rankName(r.ns) }}</span>
         <WSelect :model-value="r.mine == null ? 'ns' : String(r.mine)" :options="RANK_OPTIONS" :data-loot2-gear-pick="r.base"
           @update:model-value="v => store.setGearRank(r.base, v === 'ns' ? null : Number(v))" />

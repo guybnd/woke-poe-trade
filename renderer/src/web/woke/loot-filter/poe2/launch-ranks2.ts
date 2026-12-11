@@ -2,10 +2,11 @@
 // so 1.0's gear follows Strictness (Guy's picks `newbases` and `newweapons`).
 //
 // - New gear bases: NeverSink 0.10.4a ranks none of 1.0's new rare bases, so
-//   they all fall to its bottom rank and hide at Strict in maps. Each takes the
-//   rank of its nearest 0.5 base of the same class and attributes
-//   (scripts/poe2-launch-base-ranks.mjs, kept in shadow/base-ranks2.json under
-//   "estimated"), applied like a Gear page rank under yours.
+//   they all fall to its bottom rank and hide at Strict in maps. Each takes its
+//   rank from NeverSink 2 1.0.0 (scripts/poe2-seed-base-ranks.mjs; before that
+//   file, its nearest 0.5 base's, scripts/poe2-launch-base-ranks.mjs), kept in
+//   shadow/base-ranks2.json under "estimated", applied like a Gear page rank
+//   under yours.
 // - New weapon classes: 0.10.4a names no swords, daggers, axes or flails, so
 //   their drops fall to its "unknown item" rule at every Strictness. They join
 //   every class list that names maces, one-handed beside One Hand Maces and

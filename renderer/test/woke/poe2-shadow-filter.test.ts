@@ -131,8 +131,11 @@ describe('PoE 2 shadow filter: our own filter', () => {
     }
   })
 
-  it('ranks only bases the PoE 2 data knows', () => {
-    const known = new Set(items.map(i => i.name))
+  it("ranks only bases the PoE 2 data or the game's own base list knows", () => {
+    // The game refuses a filter naming a base it doesn't have; its own list
+    // (filter-names.json) has a few the item data lacks (Ancient Gauntlets).
+    const game = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/data/poe2/filter-names.json'), 'utf8')) as { bases: string[] }
+    const known = new Set([...items.map(i => i.name), ...game.bases])
     for (const [k, list] of Object.entries(BASE_RANKS2)) {
       if (!Array.isArray(list)) continue
       for (const n of list) expect(known.has(n), `${k}: ${n}`).toBe(true)

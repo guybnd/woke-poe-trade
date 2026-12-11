@@ -43,7 +43,8 @@ const shown = (doc: FilterDoc, f: ReturnType<typeof rare>) => matchItem2(doc, f)
 describe('newbases: 1.0 rare bases at their nearest 0.5 base\'s rank', () => {
   it('estimates every new gear base with a ranked 0.5 peer (not just 10)', () => {
     expect(ESTIMATES2.size).toBeGreaterThan(60)
-    expect(ESTIMATES2.get('Archon Crown')).toMatchObject({ rank: 3, from: 'Inquisitor Crown' })
+    // Since NeverSink 2 1.0.0: his own 1.0 rank (scripts/poe2-seed-base-ranks.mjs).
+    expect(ESTIMATES2.get('Archon Crown')).toMatchObject({ rank: 3, from: 'NeverSink 2 1.0.0' })
     expect(ESTIMATES2.get('Abyssal Cuirass')?.rank).toBe(2)
     expect(ESTIMATES2.get('Aureate Targe')?.rank).toBe(4)
   })
@@ -93,7 +94,8 @@ describe('newweapons: swords, daggers, axes and flails follow Strictness like ma
     ['Arcane Dirk', 'Daggers', 'One Hand Maces'],
     ['Battle Axe', 'One Hand Axes', 'One Hand Maces'],
     ['Abyssal Flail', 'Flails', 'One Hand Maces'],
-    ['Ancestral Sword', 'Two Hand Swords', 'Two Hand Maces'],
+    // A base NeverSink 1.0 doesn't rank (Ancestral Sword is his r1 now).
+    ['Claymore', 'Two Hand Swords', 'Two Hand Maces'],
     ['Arched Greataxe', 'Two Hand Axes', 'Two Hand Maces']
   ]
 

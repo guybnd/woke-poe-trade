@@ -1,6 +1,6 @@
 // PoE 2 strictness corpus (Guy 2026-12-02: "prepare the same checks for PoE 2
 // and tune the default accordingly"): our own PoE 2 filter (own2.ts) beside
-// NeverSink's PoE 2 filter (testing/fixtures/filters/neversink2, its newest
+// NeverSink's PoE 2 filter (testing/fixtures/filters/neversink2-1.0, its newest
 // release, all seven levels) on PoE 2 items at campaign and map area levels.
 //
 // testing/fixtures/drops/poe2-levels.json, one item a line: `k` the sweep's
@@ -35,7 +35,9 @@ const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRI
 // Campaign (Acts 2 and 4), then waystones T3, T11 and T16.
 export const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from NeverSink's (only ever goes down).
-const GAP_BUDGET = 9419
+// Reset 2026-12-12 for his 1.0.0 file and 1.0's items (17,689): ours on master
+// was 10,322 from it; base ranks reseeded from his 1.0 ranks, 9,995.
+const GAP_BUDGET = 9995
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
@@ -96,7 +98,7 @@ export function corpus2 (): Array<{ k: string, a: number, facts: ItemFacts2 }> {
 }
 
 export const ownDocs2 = (): FilterDoc[] => LEVELS.map((_, level) => parseFilter(ownFilter2Text({ level, lists: lists2, price: price2, divine: 1 })))
-export const nsDocs2 = (): FilterDoc[] => LEVELS.map(l => parseFilter(zlib.gunzipSync(fs.readFileSync(path.join(FIX, `filters/neversink2/${l}.filter.gz`))).toString('utf8')))
+export const nsDocs2 = (): FilterDoc[] => LEVELS.map(l => parseFilter(zlib.gunzipSync(fs.readFileSync(path.join(FIX, `filters/neversink2-1.0/${l}.filter.gz`))).toString('utf8')))
 // Shown or not at each level.
 export const rows2 = (docs: FilterDoc[], facts: ItemFacts2[]) => facts.map(f => docs.map(d => matchItem2(d, f).visibility !== 'Hide'))
 export const shownAt = (row: boolean[]) => row.lastIndexOf(true)

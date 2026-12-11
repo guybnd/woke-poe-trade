@@ -51,7 +51,8 @@ export const GOLD_FLOOR = [0, 0, 0, 0, 600, 600, 1200]
 export const UNCUT_FLOOR = [0, 0, 0, 0, 0, 20, 20]
 // Waystones this many tiers below the map you're in hide (0: none hide), from Uber strict.
 export const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
-// Our own rare base ranks (base-ranks2.json), seeded from NeverSink 2 0.10.4a:
+// Our own rare base ranks (base-ranks2.json), seeded from NeverSink 2 (0.10.4a,
+// reseeded from 1.0.0 by scripts/poe2-seed-base-ranks.mjs):
 // exotic bases (x1 louder than x2, breach the Breach Ring), rare gear bases
 // r1..r4 best first (every other base is rank 5), jewellery j1..j4.
 export interface BaseRanks2 { x1: string[], x2: string[], breach: string[], r1: string[], r2: string[], r3: string[], r4: string[], j1: string[], j2: string[], j3: string[], j4: string[] }
@@ -224,6 +225,7 @@ export function pricedGroups2 (lists: Lists2): Array<{ type: string, names: stri
     { type: 'currency', names: lists.currency },
     { type: 'sockets->general', names: lists.augments },
     { type: 'fragments->generic', names: lists.fragments },
+    { type: 'specialcurrency->wombgifts', names: lists.wombgifts },
     { type: 'gems->lineage', names: lists.lineage }
   ]
 }
@@ -291,6 +293,7 @@ export function ownRules2 (input: Own2Input): Rule[] {
   out.push(...pricedGroup('currency', 'Stackable Currency', lists.currency, input))
   out.push(...pricedGroup('sockets->general', 'Augment', lists.augments, input))
   out.push(...pricedGroup('fragments->generic', null, lists.fragments, input))
+  out.push(...pricedGroup('specialcurrency->wombgifts', 'Wombgifts', lists.wombgifts, input))
   if (lists.vaultKeys.length) out.push({ vis: 'Show', type: 'maplike->special', tier: 'vaultkeys', conds: [`BaseType == ${q(lists.vaultKeys)}`], look: LOOKS.b })
   out.push(...pricedGroup('gems->lineage', 'Support Gems', lists.lineage, input))
 
