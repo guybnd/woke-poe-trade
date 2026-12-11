@@ -154,7 +154,10 @@
         <footer v-if="lookup.uniques" :class="$style.uniques">
           <div v-for="u in shownUniques" :key="u.name" :class="[$style.uniqueRow, { [$style.restrictedRow]: u.drop }]">
             <span :class="$style.uniqueCell">
-              <span :class="[$style.uniqueName, 'w-trunc']">{{ u.name }}</span>
+              <!-- An item name, so v-item-tip as everywhere else. The tooltip
+                   takes no pointer (pointer-events: none), so it never opens
+                   a tooltip over itself. -->
+              <span v-item-tip="{ name: u.name }" :class="[$style.uniqueName, 'w-trunc']">{{ u.name }}</span>
               <span v-if="u.drop" :class="$style.noDrop" :title="u.drop.title">{{ u.drop.label }}</span>
             </span>
             <WPrice bulk :chaos="u.chaos" :divine="xchgRate ?? null" :thin="u.thin" />
@@ -229,7 +232,7 @@ import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
 import { hideTip, hideTipOnScroll, tip } from './tooltip'
 import { useHint } from '../../shared/hints'
-import { ITEM_MENU_HINT, loadTipBases } from './item-tip'
+import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'

@@ -6,7 +6,7 @@ import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
 import { canPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
 import { refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
-import { loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
+import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
@@ -72,9 +72,9 @@ onSharedDataChange(() => { dropLevel.value = null; dropsAskedAt = 0 })
 function askForDrops () {
   if (dropLevel.value || Date.now() - dropsAskedAt < 60_000) return
   const mine = dropsAskedAt = Date.now()
-  fetch(dataFileUrl('poe2/base-drops.json'))
-    .then(r => { if (!r.ok) throw new Error(`base-drops.json: HTTP ${r.status}`); return r.json() as Promise<{ drops: Record<string, number> }> })
-    .then(f => { if (dropsAskedAt === mine) dropLevel.value = (name) => Object.prototype.hasOwnProperty.call(f.drops, name) ? f.drops[name] : undefined })
+  // The same load as the base tooltip's (wiki.ts), so the file is fetched once.
+  loadPoe2BaseDrops()
+    .then(drops => { if (dropsAskedAt === mine) dropLevel.value = drops })
     .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
 }
 

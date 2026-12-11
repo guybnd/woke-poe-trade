@@ -800,6 +800,7 @@
    "renderer/public/data/poe2/item-text.json",
    "renderer/src/assets/data/poe2/wiki.ts",
    "renderer/src/web/woke/search/poe2/cards.ts",
+   "renderer/src/web/woke/search/poe2/defences.ts",
    "renderer/src/web/woke/ui/tooltip/"
   ],
   "poe2-search-socketables.spec.ts": [

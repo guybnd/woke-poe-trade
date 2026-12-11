@@ -4,6 +4,7 @@
 // A rune's or soul core's mods are searched too: "dexterity" lists the ones
 // that give it. Plain functions, so they test without the palette; index.ts
 // feeds them the live data. Loaded only in PoE 2, as its own chunk.
+import { defenceLines } from './defences'
 import { matchRank } from '../search'
 import { formatChaos } from '../../ui/format'
 import { POE2_GROUPS, POE2_MOD_GROUP } from './groups'
@@ -86,6 +87,8 @@ export interface Poe2Entry {
   bases: string[]
   // A rune's mods, one line per slot group, merged from every copy of its row.
   mods: Array<{ slots: string, line: string }>
+  // Each copy's defences, for a base listed more than once (defences.ts).
+  armours?: Armour[]
 }
 export interface Poe2Index {
   entries: Poe2Entry[]
@@ -107,11 +110,14 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
     const key = `${item.namespace}|${item.name}`
     let entry = byKey.get(key)
     if (!entry) {
-      entry = { name: item.name, kind: kindOf(item), item, bases: [], mods: [] }
+      entry = { name: item.name, kind: kindOf(item), item, bases: [], mods: [], armours: item.armour ? [item.armour] : [] }
       byKey.set(key, entry)
     } else {
       // Copies of a base with other defences (Ascetic Garb): their span.
-      if (item.armour) entry.item = { ...entry.item, armour: mergeArmour(entry.item.armour, item.armour) }
+      if (item.armour) {
+        entry.item = { ...entry.item, armour: mergeArmour(entry.item.armour, item.armour) }
+        entry.armours = [...entry.armours ?? [], item.armour]
+      }
       // A gem whose copies disagree (Unleash): the support row, when its art is a support's.
       if (item.craftable?.category === 'Support Skill Gem' && entry.item.craftable?.category !== item.craftable.category && /Support/.test(entry.item.icon ?? '')) {
         entry.item = { ...entry.item, craftable: item.craftable }
@@ -334,18 +340,11 @@ function runeKind (name: string): string {
   return 'Socketable'
 }
 
-function defenceRows (item: Poe2Item | undefined): LookupRow[] {
-  const a = item?.armour
-  if (!a) return []
-  const rows: LookupRow[] = []
-  const show = (label: string, v?: number[]) => {
-    if (!v?.length) return
-    rows.push({ label, value: v[0] === v[v.length - 1] ? String(v[0]) : `${v[0]}-${v[v.length - 1]}` })
-  }
-  show('Armour', a.ar)
-  show('Evasion', a.ev)
-  show('Energy Shield', a.es)
-  return rows
+// One row per set of defences the base's copies have, never one copy's
+// Armour beside another's Energy Shield (defences.ts).
+function defenceRows (entry: Poe2Entry | undefined): LookupRow[] {
+  const copies = entry?.armours ?? [entry?.item.armour]
+  return defenceLines(copies, { ar: 'Armour', ev: 'Evasion', es: 'Energy Shield' })
 }
 
 function itemRow (name: string, namespace: string, deps: Poe2Deps): LookupRow {
@@ -370,9 +369,9 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
     if (gem.tier) facts.push({ label: 'Gem tier', value: String(gem.tier) })
   }
   if (entry.kind === 'unique') {
-    facts.push(...defenceRows(index.byName.get(entry.bases[0])?.item).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
+    facts.push(...defenceRows(index.byName.get(entry.bases[0])).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
-    facts.push(...defenceRows(entry.item))
+    facts.push(...defenceRows(entry))
     const drop = deps.dropLevel?.(entry.name)
     if (drop != null) facts.push({ label: 'Drops from item level', value: String(drop) })
   } else if (entry.kind === 'waystone' && entry.item.map?.tier != null) {
@@ -385,16 +384,21 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   if (gem?.text) sections.push({ text: [gem.text] })
   const levels = entry.kind === 'gem' ? deps.gemLevels?.(entry.name) : undefined
   if (levels) sections.push(...gemLevelSections(levels, n => deps.price(n, 'GEM') ?? deps.price(n, 'ITEM')))
+  // In the tooltip's order (poe2StackableTip): its lines (a trap's skill), a
+  // rune's slot lines, then the description.
+  if (stack?.stats?.length) sections.push({ text: stack.stats })
+  // A rune's slot lines: the game's, from item-text.json, as its tooltip shows
+  // them. The item list's (entry.mods) are the trade site's older numbers, so
+  // only when the game's tables have none.
+  const gameSlots = !!stack?.augment?.stats.length
+  if (gameSlots) sections.push({ text: stack.augment!.stats })
+  if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
+  if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
   if (stack?.text) sections.push({ text: [stack.text] })
   // No description, only how it's used (a signet, a key): that, unless it's
   // a rune's "Place into an empty Augment Socket" (its slots say more).
   else if (stack?.help && stack.class !== 'SoulCore') sections.push({ text: [stack.help] })
-  if (stack?.stats?.length) sections.push({ text: stack.stats })
-  // Slot lines the item list doesn't have yet (a 1.0 rune): the game's, from item-text.json.
-  if (!entry.mods.length && stack?.augment?.stats.length) sections.push({ text: stack.augment.stats })
-  if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
-  if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
-  if (entry.mods.length) {
+  if (entry.mods.length && !gameSlots) {
     // One section per slot group, its mod lines under it.
     const bySlot = new Map<string, string[]>()
     for (const m of entry.mods) bySlot.set(m.slots, [...bySlot.get(m.slots) ?? [], m.line])

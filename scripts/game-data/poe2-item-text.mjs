@@ -55,6 +55,17 @@ const hidden = (name) => !name || /^\[/.test(name)
  * @param {{ words?: { lines: (values: Record<string, number>) => string[] } }} [opts]
  *   words: the stat wording (stat-text.mjs's statText of stat_descriptions); read from the game if not given.
  */
+// SoulCoreStatCategories ids whose label the game words less clearly than the
+// rest: its "Shields" also means Bucklers and Targes, "Parrying Shields" and
+// "Other Shields" are no item class, and "Sword" is the one singular class name.
+export const SLOT_NAMES = {
+  Shield: 'Shields and Bucklers',
+  'Shield or Buckler': 'Shields and Bucklers',
+  'Buckler or Targe': 'Bucklers and Targes',
+  'Non-parrying Shields': 'Tower and Crest Shields',
+  Sword: 'Swords'
+}
+
 export async function poe2ItemText (game, opts = {}) {
   if (game.game !== 'poe2') throw new Error('poe2ItemText: PoE 2 only')
   const [skillGems, gemEffects, gemTags, effects, active, bases, classes, currency, inherent, cores, coreStats, coreCats, coreTypes, coreLimits, stats] = await Promise.all([
@@ -116,8 +127,10 @@ export async function poe2ItemText (game, opts = {}) {
   // fine; a real line lost is not): listed for the build to print.
   const unworded = []
   // A slot's name as the tooltip has it: its own ("Martial Weapon", "Wand or
-  // Staff"), else its item classes' ("One Hand Swords", "Body Armours").
-  const slotOf = (cat) => plain(cat?.Display) || (cat?.TargetItemClasses ?? []).map(i => plain(classes[i]?.Name)).filter(Boolean).join(', ')
+  // Staff"), else its item classes' ("One Hand Swords", "Body Armours"). A
+  // few of the game's own names hide which items they mean, so those name the
+  // classes (SLOT_NAMES).
+  const slotOf = (cat) => SLOT_NAMES[cat?.Id] || plain(cat?.Display) || (cat?.TargetItemClasses ?? []).map(i => plain(classes[i]?.Name)).filter(Boolean).join(', ')
   const linesOf = (name, label, keys, values) => {
     const v = Object.fromEntries((keys ?? []).map((k, i) => [stats[k]?.Id, values?.[i] ?? 0]))
     const lines = words.lines(v).flatMap(l => l.split('\n')).map(plain).filter(Boolean)

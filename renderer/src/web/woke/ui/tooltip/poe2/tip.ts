@@ -6,6 +6,7 @@
 // A gear base gets its own tooltip (poe2BaseTip): defences, the item level it
 // drops from, the item level its best tiers need, and the uniques on it.
 // Loaded only in PoE 2 (item-tip.ts imports it on the first hover there).
+import { defenceLines } from '../../../search/poe2/defences'
 import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Poe2Gem, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
@@ -211,15 +212,6 @@ export function isPoe2Gear (rows: readonly Poe2BaseRow[] | undefined): boolean {
   return !!rows?.some(r => r.craftable && POE2_GEAR.has(r.craftable.category))
 }
 
-// A defence over every copy of the base: "158", or "120-158" when they differ.
-function span (rows: readonly Poe2BaseRow[], key: 'ar' | 'ev' | 'es'): string | null {
-  const all = rows.flatMap(r => r.armour?.[key] ?? [])
-  if (!all.length) return null
-  const lo = Math.min(...all)
-  const hi = Math.max(...all)
-  return lo === hi ? String(lo) : `${lo}-${hi}`
-}
-
 export interface Poe2BaseFacts {
   // The item level it starts dropping at (base-drops.json).
   drop?: number
@@ -233,9 +225,9 @@ export interface Poe2BaseFacts {
  *  item level its best tiers need, and a trap's skill. Its uniques go in
  *  the tooltip's list (poe2BaseUniques). */
 export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: Poe2BaseFacts): TipModel {
-  const defences = ([['ar', 'Armour'], ['ev', 'Evasion Rating'], ['es', 'Energy Shield']] as const)
-    .map(([key, label]) => { const v = span(rows, key); return v ? pair(label, v) : null })
-    .filter((l): l is TipLine => !!l)
+  // As its Ctrl+Space card: a line per set of defences the copies have.
+  const defences = defenceLines(rows.map(r => r.armour), { ar: 'Armour', ev: 'Evasion Rating', es: 'Energy Shield' })
+    .map(d => pair(d.label, d.value))
   return {
     name,
     frame: 'normal',

@@ -123,9 +123,12 @@ export class Poe2Bosses {
 
 function loader<F, T> (file: string, wrap: (f: F) => T): () => Promise<T> {
   let loading: Promise<T> | null = null
-  onSharedDataChange(() => { loading = null })
+  let failed: { at: number, error: unknown } | null = null
+  onSharedDataChange(() => { loading = null; failed = null })
   return () => {
     if (!isPoe2Data()) return Promise.reject(new Error(`${file} is only loaded in PoE 2`))
+    // A failed fetch isn't tried again for a minute: a tooltip asks on every hover.
+    if (failed && Date.now() - failed.at < RETRY_MS) return Promise.reject(failed.error)
     if (!loading) {
       loading = fetch(dataFileUrl(`poe2/${file}`))
         .then(r => {
@@ -133,14 +136,15 @@ function loader<F, T> (file: string, wrap: (f: F) => T): () => Promise<T> {
           return r.json() as Promise<F>
         })
         .then(wrap)
-        .catch(e => { loading = null; throw e })
+        .catch(e => { loading = null; failed = { at: Date.now(), error: e }; throw e })
     }
     return loading
   }
 }
+const RETRY_MS = 60_000
 
-// Each fetched once. Rejects in PoE 1, and on a failed fetch (the next call
-// tries again).
+// Each fetched once. Rejects in PoE 1, and on a failed fetch (tried again a
+// minute later).
 export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new Poe2Uniques(f))
 export const loadPoe2ItemText = loader('item-text.json', (f: Poe2ItemTextFile) => new Poe2ItemText(f))
 export const loadPoe2Bosses = loader('bosses.json', (f: Poe2BossFile) => new Poe2Bosses(f))

@@ -22,6 +22,19 @@ const drops: Record<string, number> = json('base-drops.json').drops
 const uniques = new Poe2Uniques(json('uniques.json'))
 const text = new Poe2ItemText(json('item-text.json'))
 
+const index = buildPoe2Index(items)
+const deps = {
+  tradeUrl: () => null,
+  price: () => null,
+  prices: 'loaded',
+  canPrice: () => false,
+  divine: 100,
+  wiki: { unique: (n: string) => uniques.get(n), gem: (n: string) => text.gem(n), stackable: (n: string) => text.stackable(n) }
+} as unknown as Poe2Deps
+const card = (name: string) => poe2Card(index.byName.get(name)!, index, deps)
+const cardTexts = (name: string) => card(name).sections.flatMap(s => s.text ?? [])
+const cardFacts = (name: string) => card(name).sections[0].rows!.slice(1).map(r => `${r.label}: ${r.value}`)
+
 const lineText = (l: TipLine) => l.map(p => p.text).join('')
 const lines = (m: TipModel) => m.sections.flat().map(lineText)
 const baseTip = (name: string) => {
@@ -63,6 +76,27 @@ describe('PoE 2 base tooltip', () => {
       'Drops from item level 72'
     ])
     expect(got[3]).toMatch(/^Best tiers need item level /)
+  })
+
+  it("a base listed more than once: a line per set of defences, never one copy's Armour beside another's Energy Shield", () => {
+    // Four copies: Armour, Evasion, Energy Shield, and all three.
+    expect(lines(baseTip('Runemastered Grasping Mail')).slice(0, 4)).toEqual([
+      'Armour: 421',
+      'Evasion Rating: 384',
+      'Energy Shield: 117',
+      'Armour / Evasion Rating / Energy Shield: 136 / 124 / 38'
+    ])
+    // Two copies with the same defence: both numbers.
+    expect(lines(baseTip('Ornate Buckler'))[0]).toBe('Evasion Rating: 120 or 148')
+    // The Ctrl+Space card says the same.
+    expect(cardFacts('Runemastered Grasping Mail').slice(0, 4)).toEqual([
+      'Armour: 421',
+      'Evasion: 384',
+      'Energy Shield: 117',
+      'Armour / Evasion / Energy Shield: 136 / 124 / 38'
+    ])
+    expect(cardFacts('Ornate Buckler')[0]).toBe('Evasion: 120 or 148')
+    expect(cardFacts('Hunter Hood')[0]).toBe('Evasion: 158')
   })
 
   it('gear only: currency, runes and gems keep their own text', () => {
@@ -115,20 +149,41 @@ describe('PoE 2 1.0 augments: text from the game files', () => {
   })
 
   it('the Ctrl+Space card shows a rune\'s slot lines when the item list has none, and a signet\'s use', () => {
-    const index = buildPoe2Index(items)
-    const deps = {
-      tradeUrl: () => null,
-      price: () => null,
-      prices: 'loaded',
-      canPrice: () => false,
-      divine: 100,
-      wiki: { unique: (n: string) => uniques.get(n), gem: (n: string) => text.gem(n), stackable: (n: string) => text.stackable(n) }
-    } as unknown as Poe2Deps
-    const card = (name: string) => poe2Card(index.byName.get(name)!, index, deps)
-    const texts = (name: string) => card(name).sections.flatMap(s => s.text ?? [])
+    const texts = cardTexts
     expect(texts('Legacy of Bluetongue')).toContain('One Hand Swords: 75% increased Damage while on Low Mana')
     expect(texts("Sevira's First Signet")).toContain('Can be placed in the mouth of the Bloodbound Guardians in the Sanguar Sanctuary.')
     // A rune's "Place into ..." stays off the card.
     expect(texts('Legacy of Bluetongue').some(t => t.startsWith('Place into'))).toBe(false)
+  })
+
+  it("a rune's card has the same 1.0 numbers as its tooltip, not the item list's older ones", () => {
+    const tip = lines(poe2StackableTip('Perfect Body Rune', text.stackable('Perfect Body Rune')!)).filter(l => /^[A-Z][^:]*: /.test(l))
+    expect(tip).toContain('Armour: +90 to maximum Life')
+    expect(tip).toContain('Martial Weapon: Leeches 8% of Physical Damage as Life')
+    const got = cardTexts('Perfect Body Rune')
+    // Every tooltip slot line on the card, in the same order.
+    expect(got.filter(t => tip.includes(t))).toEqual(tip)
+    // The item list's 0.5 numbers (+75 life, 6% leech) are gone.
+    expect(got.some(t => /\+75 to maximum Life|Leeches 6%/.test(t))).toBe(false)
+    // So for every rune whose lines the game's tables word.
+    for (const e of index.entries.filter(e => e.mods.length && text.stackable(e.name)?.augment?.stats.length)) {
+      const want = text.stackable(e.name)!.augment!.stats
+      expect(card(e.name).sections.find(s => !s.label && s.text?.[0] === want[0])?.text, e.name).toEqual(want)
+      expect(card(e.name).sections.filter(s => s.label && s.label !== 'Bonded' && s.text), e.name).toEqual([])
+    }
+  })
+
+  it("a trap's card and tooltip give its skill before what the skill does", () => {
+    const tip = lines(baseTip('Amphora Trap')).slice(0, 2)
+    expect(cardTexts('Amphora Trap').filter(t => tip.includes(t))).toEqual(tip)
+  })
+
+  it('slot labels say which items they mean', () => {
+    const all = Object.values(json('item-text.json').stackables as Record<string, { augment?: { stats: string[], bonded?: string[] } }>)
+      .filter(s => s.augment).flatMap(s => [...s.augment!.stats, ...s.augment!.bonded ?? []])
+    for (const bad of ['Parrying Shields:', 'Other Shields:', 'Sword:']) expect(all.filter(l => l.startsWith(bad)), bad).toEqual([])
+    expect(all.some(l => l.startsWith('Shields and Bucklers: '))).toBe(true)
+    expect(all.some(l => l.startsWith('Bucklers and Targes: '))).toBe(true)
+    expect(all.some(l => l.startsWith('Swords: '))).toBe(true)
   })
 })
