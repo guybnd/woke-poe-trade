@@ -36,6 +36,8 @@ const POE1 = [
 ]
 const POE2 = [
   ...levels('filters/neversink2').map(f => ({ name: `neversink2/${f}`, text: gz(`filters/neversink2/${f}`) })),
+  // NeverSink 2 1.0.0, the file the app downloads from PoE 2's 1.0 launch.
+  ...levels('filters/neversink2-1.0').map(f => ({ name: `neversink2-1.0/${f}`, text: gz(`filters/neversink2-1.0/${f}`) })),
   { name: 'neversink2-regular-trimmed', text: fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8') }
 ]
 
@@ -119,8 +121,8 @@ describe('loot filter round trip, PoE 2', () => {
     const { itemFacts2, matchItem2 } = await import('@/web/woke/loot-filter/poe2/match')
     const files = fixtureFiles('poe2', '.txt')
     expect(files.length).toBeGreaterThan(30)
-    for (const level of ['1-REGULAR', '3-STRICT']) {
-      const text = gz(`filters/neversink2/${level}.filter.gz`)
+    for (const level of ['neversink2/1-REGULAR', 'neversink2/3-STRICT', 'neversink2-1.0/1-REGULAR', 'neversink2-1.0/3-STRICT']) {
+      const text = gz(`filters/${level}.filter.gz`)
       const before = parseFilter(text)
       const after = parseFilter(serializeFilter(rewrite(parseFilter(text))))
       let ruled = 0
