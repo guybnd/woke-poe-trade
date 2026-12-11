@@ -19,7 +19,7 @@ export interface PobFlavour {
 
 export const POB_FLAVOURS: Record<Game, PobFlavour> = {
   poe1: { docsFolder: 'Path of Building', appFolder: 'Path of Building Community', exe: 'Path of Building.exe', protocol: 'pob', root: 'PathOfBuilding', fallbackTree: '3_29' },
-  poe2: { docsFolder: 'Path of Building (PoE2)', appFolder: 'Path of Building Community (PoE2)', exe: 'Path of Building-PoE2.exe', protocol: 'pob2', root: 'PathOfBuilding2', fallbackTree: '0_5' }
+  poe2: { docsFolder: 'Path of Building (PoE2)', appFolder: 'Path of Building Community (PoE2)', exe: 'Path of Building-PoE2.exe', protocol: 'pob2', root: 'PathOfBuilding2', fallbackTree: '1_0' }
 }
 
 export const pobFlavour = (game: Game = activeGame()): PobFlavour => POB_FLAVOURS[game]

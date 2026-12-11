@@ -10,7 +10,7 @@
 // A gem's name in its attribute's colour, with its art and tooltip.
 import { computed, inject } from 'vue'
 import WIcon from '../ui/WIcon.vue'
-import { GEM_CLASS, gemData, gemWhere, poe2Gems, usePoe2Gems } from './gems'
+import { GEM_CLASS, gemData, gemWhere, poe2Gems, uncutLine, usePoe2Gems } from './gems'
 import { activeGame } from '../game'
 import { gemArt } from './item-art'
 import { CHARACTER_GEMS_ON, character, gemHave } from './character'
@@ -34,9 +34,12 @@ const poe2 = activeGame.value === 'poe2'
 if (poe2) usePoe2Gems()
 const colour = computed(() => poe2 ? poe2Gems.value?.get(props.name)?.colour ?? 'w' : gemData(props.name)?.colour ?? 'w')
 const art = computed(() => poe2 ? null : gemArt(props.name))
-// Inside a build panel: where that build's class gets the gem.
+// Inside a build panel: where that build's class gets the gem. PoE 2 has no
+// vendors or classes for gems: the uncut gem that cuts it, everywhere.
 const cls = inject(GEM_CLASS, null)
-const where = computed(() => cls ? gemWhere(props.name, cls.value) || undefined : undefined)
+const where = computed(() => poe2
+  ? uncutLine(poe2Gems.value?.get(props.name)?.uncut)
+  : cls ? gemWhere(props.name, cls.value) || undefined : undefined)
 
 // In a build window, with your character read: socketed, behind, or missing.
 const compareOn = inject(CHARACTER_GEMS_ON, null)
@@ -55,7 +58,9 @@ const yoursNote = computed(() => {
 // lacks the gem.
 const tipRef = computed<ItemTipRef>(() => {
   // Its own line in the tooltip, under where to get it.
-  const note = [props.note ?? where.value, yoursNote.value].filter(Boolean).join('\n') || undefined
+  // PoE 2's uncut line stays beside a row's own note; PoE 1's rows pass
+  // their source as the note.
+  const note = [...(poe2 ? [where.value, props.note] : [props.note ?? where.value]), yoursNote.value].filter(Boolean).join('\n') || undefined
   const level = props.level ?? 1
   return {
     name: (poe2 ? null : gemData(props.name)?.name) ?? props.name,

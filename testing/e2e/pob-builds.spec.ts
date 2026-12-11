@@ -76,6 +76,8 @@ test('the tooltip goes away when the overlay closes', async ({ overlay }) => {
 test('gems by level have tooltips with no campaign widget, where their rows are disabled', async ({ overlay }) => {
   const detail = await openBuild(overlay, 1920, 1080)
   const row = detail.locator('[class*="gemRow"]').first()
+  // PoE 1 keeps its campaign list; PoE 2's uncut gem list never shows here.
+  await expect(detail).not.toContainText('Gems by uncut gem')
   // Rows settle once the icons have loaded; a row moving away ends a hover.
   await overlay.page.waitForLoadState('networkidle')
   await row.locator('[class*="w-gem-"]').hover()

@@ -164,6 +164,11 @@ export interface PobTreeSpec {
   // Attribute" passive went (node id -> attribute).
   ascendancy?: string
   attributes?: Record<number, 'str' | 'dex' | 'int'>
+  // PoE 2: passives bought with weapon set points (node id -> set 1, 2 or
+  // 3), also in `nodes`.
+  weaponSets?: Record<number, number>
+  // PoB's tree version ("0_5", "1_0").
+  treeVersion?: string
 }
 
 export interface PobSkillSet {

@@ -188,13 +188,15 @@ export const POE2_LINK_RULES: Array<{ re: RegExp, raw: (id: string) => string }>
   { re: /^https?:\/\/(?:www\.)?pastebinp\.com\/(?:raw\/)?(\w+)\/?$/i, raw: id => `https://pastebinp.com/raw/${id}` },
   { re: /^https?:\/\/(?:www\.)?maxroll\.gg\/poe2\/pob\/([\w-]+)\/?$/i, raw: id => `https://maxroll.gg/poe2/api/pob/${id}` },
   { re: /^https?:\/\/(?:www\.)?poe2?\.ninja\/(?:poe2\/)?pob\/(\w+)\/?$/i, raw: id => `https://poe.ninja/poe2/pob/raw/${id}` },
-  { re: /^https?:\/\/(?:www\.)?poe2db\.tw\/pob\/([\w-]+)\/?$/i, raw: id => `https://poe2db.tw/pob/${id}/raw` }
+  { re: /^https?:\/\/(?:www\.)?poe2db\.tw\/pob\/([\w-]+)\/?$/i, raw: id => `https://poe2db.tw/pob/${id}/raw` },
+  { re: /^https?:\/\/(?:www\.)?pob\.codes\/b\/([\w-]+)\/?(?:\?.*)?$/i, raw: id => `https://api.pob.codes/${id}/raw` },
+  { re: /^https?:\/\/(?:www\.)?rentry\.co\/(\w+)\/?$/i, raw: id => `https://rentry.co/paste/${id}/raw` }
 ]
 
 const linkRules = () => activeGame() === 'poe2' ? POE2_LINK_RULES : LINK_RULES
 const LINK_SITES = {
   poe1: 'pobb.in, poe.ninja, maxroll, pob.codes, pastebin, rentry, poedb',
-  poe2: 'pobb.in, poe.ninja, maxroll, poe2db, pastebin'
+  poe2: 'pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin, rentry'
 }
 
 // In PoE 2 only PoE 2's PoB builds (<PathOfBuilding2>): PoE 2's PoB can't

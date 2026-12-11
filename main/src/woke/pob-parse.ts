@@ -61,6 +61,11 @@ export interface PobTreeSpec {
   // Attribute" passive went (node id -> attribute).
   ascendancy?: string
   attributes?: Record<number, 'str' | 'dex' | 'int'>
+  // PoE 2: passives bought with weapon set points (node id -> set 1, 2 or 3).
+  // They are in `nodes` too.
+  weaponSets?: Record<number, number>
+  // PoB's tree version for this spec ("0_5", "1_0"); empty when unsaid.
+  treeVersion?: string
 }
 
 export interface PobSkillSet {
@@ -210,6 +215,11 @@ function parseTrees (xml: string, items: Map<string, PobItem>): PobTreeSpec[] {
         for (const id of (oa[`${k}Nodes`] ?? '').split(',')) if (/^\d+$/.test(id)) attributes[Number(id)] = k
       }
     }
+    // PoE 2's PoB: <WeaponSet1 nodes="1,2"/> (and 2, and 3 from 1.0).
+    const weaponSets: Record<number, number> = {}
+    for (const w of (m[2] ?? '').matchAll(/<WeaponSet(\d)\b([^>]*?)\/?>/g)) {
+      for (const id of (attrs(w[2]).nodes ?? '').split(',')) if (/^\d+$/.test(id)) weaponSets[Number(id)] = Number(w[1])
+    }
     const asc = a.ascendancyInternalId && a.ascendancyInternalId !== 'nil' ? { ascendancy: a.ascendancyInternalId } : {}
     out.push({
       title: plainTitle(a.title) || `Tree ${i}`,
@@ -221,6 +231,8 @@ function parseTrees (xml: string, items: Map<string, PobItem>): PobTreeSpec[] {
       masteries,
       ...asc,
       ...(Object.keys(attributes).length ? { attributes } : {}),
+      ...(Object.keys(weaponSets).length ? { weaponSets } : {}),
+      ...(a.treeVersion ? { treeVersion: a.treeVersion } : {}),
       ...(empty ? { divider: true } : {})
     })
   }

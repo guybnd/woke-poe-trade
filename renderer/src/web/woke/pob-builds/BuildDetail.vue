@@ -20,6 +20,7 @@
 
     <div :class="$style.body">
       <WEmpty v-if="!details" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
+      <div v-if="oldTree" class="text-xs" style="color: var(--w-warn);">{{ oldTree }}</div>
 
       <div v-if="statCells.length" :class="$style.stats" :title="details?.statsSet ? `Saved in PoB for ${details.statsSet}` : 'Saved in PoB'">
         <div v-for="c in statCells" :key="c.label" :class="$style.stat">
@@ -84,6 +85,24 @@
           <span v-if="g.when === 'soon' && !got.includes(g.name)" class="w-accent text-xs whitespace-nowrap">soon</span>
           <span class="ml-auto w-dim text-xs w-trunc" :class="$style.src" :title="g.source ?? 'Not sold in the campaign: buy or drop'">{{ g.npc ? `${g.reward ? 'Reward' : 'Buy'} · ${g.npc}` : '' }}</span>
         </button>
+        </template>
+
+        <!-- PoE 2: no gem vendors. Gems are cut from uncut gems, by level. -->
+        <template v-if="poe2 && uncutList.length">
+          <div :class="$style.heading" class="flex" data-goto-spot="uncut-gems">
+            <span>Gems by uncut gem</span>
+            <span class="ml-auto normal-case tracking-normal">{{ canTick ? 'click a gem once you have it' : '' }}</span>
+          </div>
+          <template v-for="grp in uncutList" :key="grp.key">
+            <div :class="$style.actRule"><span v-if="grp.key !== 'none'" v-item-tip="{ name: grp.title }">{{ grp.title }}</span><template v-else>{{ grp.title }}</template></div>
+            <button v-for="g in grp.rows" :key="g.name" :class="[$style.gemRow, { [$style.later]: got.includes(g.name) }]"
+              :disabled="!canTick" @click="toggleGot(g.name)">
+              <span class="w-num w-faint text-xs" :class="$style.lvl" :title="g.level != null ? `An ${grp.title} of level ${g.level} or higher cuts it` : undefined">{{ g.level ?? '' }}</span>
+              <i v-if="got.includes(g.name)" class="fas fa-check text-xs w-up" />
+              <GemName :class="$style.gemName" :name="g.name" :struck="got.includes(g.name)" :note="canTick ? `Click to mark as ${got.includes(g.name) ? 'not got yet' : 'got'}` : undefined" />
+              <span v-if="g.note" class="ml-auto w-dim text-xs w-trunc" :class="$style.src">{{ g.note }}</span>
+            </button>
+          </template>
         </template>
       </template>
 
@@ -235,13 +254,14 @@ import NextSection from './NextSection.vue'
 import SocketDots from './SocketDots.vue'
 import PinButton from '../pins/PinButton.vue'
 import { gemsPin, groupKey, nextPin, slotPin } from './build-pins'
-import { GEM_CLASS, gemWhere, nextGems } from './gems'
+import { GEM_CLASS, gemWhere, nextGems, poe2Gems, uncutGroups, usePoe2Gems } from './gems'
 import type { NextGem } from './gems'
 import {
   allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, orderedGems,
   buildDps, gearChange, gemChange, nextSet, realSets, relevantGems, shortNumber, skillSetsOf, slotLabel, treeStep
 } from './build-model'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
+import { vItemTip } from '../ui/tooltip/item-tip'
 import { loadPassiveTree, treeDiff } from './passive-tree'
 import type { TreeNode } from './passive-tree'
 import { pobApi } from './widget'
@@ -268,6 +288,8 @@ const tab = shallowRef<'leveling' | 'gear' | 'filter' | 'notes' | 'trades' | 'ch
 watch(personalOn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
+// What's new Show me for the uncut gem list: it sits on Leveling.
+defineExpose({ showLeveling: () => { tab.value = 'leveling' } })
 onBeforeUnmount(hideTip)
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },
@@ -458,10 +480,18 @@ const gemGroups = computed(() => {
   return out
 })
 
+// PoE 2: the build's gems by the uncut gem that cuts each.
+if (poe2) usePoe2Gems()
+const uncutList = computed(() => props.details && poe2 && poe2Gems.value
+  ? uncutGroups(relevantGems(props.details, level.value, act.value, pick.value), poe2Gems.value)
+  : [])
+
 const campaign = computed(() => AppConfig<CampaignWidget>(CAMPAIGN_TYPE))
-// The campaign widget may not have made its state yet (it fills it in when it mounts).
-const got = computed(() => campaign.value?.state?.gemsGot ?? [])
-const canTick = computed(() => Boolean(campaign.value))
+// This game's campaign state: PoE 2 keeps its own (campaign-game.ts). The
+// campaign widget may not have made it yet (it fills it in when it mounts).
+const campaignState = computed(() => poe2 ? campaign.value?.poe2?.state : campaign.value?.state)
+const got = computed(() => campaignState.value?.gemsGot ?? [])
+const canTick = computed(() => Boolean(campaignState.value))
 
 function gemNote (g: NextGem): string {
   const source = gemWhere(g.name, className.value) || 'Not sold in the campaign: buy or drop'
@@ -470,7 +500,7 @@ function gemNote (g: NextGem): string {
 }
 
 function toggleGot (name: string) {
-  const state = campaign.value?.state
+  const state = campaignState.value
   if (!state) return
   const list = state.gemsGot ?? []
   state.gemsGot = list.includes(name) ? list.filter(n => n !== name) : [...list, name]
@@ -557,6 +587,21 @@ const setChips = computed(() => {
 })
 
 const trees = computed(() => realSets(props.details?.trees ?? []))
+
+// PoE 2: a build saved on an older tree than Woke's (0.5 before 1.0).
+const oldTree = shallowRef<string | null>(null)
+if (poe2) {
+  watch(() => loadout.value?.tree ?? trees.value[0], async (spec, _, onCleanup) => {
+    let stale = false
+    onCleanup(() => { stale = true })
+    if (!spec?.treeVersion) { oldTree.value = null; return }
+    try {
+      const [{ oldTreeNote }, { loadPoe2PassiveTreeFile }] = await Promise.all([import('./poe2/old-tree'), import('@/assets/data/poe2/passive-tree')])
+      const note = oldTreeNote(spec, await loadPoe2PassiveTreeFile())
+      if (!stale) oldTree.value = note
+    } catch { if (!stale) oldTree.value = null }
+  }, { immediate: true })
+}
 
 // ---- next step ----
 

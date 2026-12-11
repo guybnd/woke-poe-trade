@@ -49,6 +49,13 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(detail.getByRole('tab', { name: 'Trades' })).toBeVisible()
   await expect(detail).toContainText('Skills')
   await expect(detail).not.toContainText('Gems by campaign order')
+  // PoE 2 has no gem vendors: the build's gems by the uncut gem that cuts them.
+  await expect(detail).toContainText('Gems by uncut gem')
+  await expect(detail).toContainText('Uncut Skill Gem')
+  await expect(detail).toContainText('Uncut Support Gem')
+  await expect(detail).toContainText('No uncut gem makes these')
+  // Saved on PoB's 0.5 tree, drawn on 1.0's.
+  await expect(detail.getByText(/Made on PoB's 0\.5 tree: \d+ passives? (isn't|aren't) on the 1\.0 tree/)).toBeVisible()
   await overlay.page.waitForTimeout(800)
   await overlay.snap('poe2 build detail')
   await detail.getByRole('tab', { name: 'Gear' }).click()
@@ -83,6 +90,9 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   const tree = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Passive tree' }).filter({ has: overlay.page.locator('canvas') })
   await expect(tree).toBeVisible()
   await expect(tree).toContainText('points')
+  // Weapon set passives are counted apart, by set.
+  await expect(tree.getByText(/\d+ \+ \d+ weapon set/)).toBeVisible()
+  await expect(tree).toContainText("Made on PoB's 0.5 tree")
   await overlay.page.waitForTimeout(800)
   await overlay.snap('poe2 tree')
   await tree.getByRole('button', { name: 'Totals' }).click()
