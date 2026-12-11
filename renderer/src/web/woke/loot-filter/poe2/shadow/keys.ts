@@ -9,6 +9,7 @@ const GROUP: Record<string, string> = {
   'Augment': 'Runes and soul cores',
   'Waystones': 'Waystones',
   'Vault Keys': 'Vault keys',
+  'Wombgifts': 'Wombgifts',
   'Support Gems': 'Lineage gems',
   'Skill Gems': 'Gems',
   'Relics': 'Relics',

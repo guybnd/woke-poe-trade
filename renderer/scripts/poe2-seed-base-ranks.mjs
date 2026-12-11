@@ -3,7 +3,8 @@
 // patch (seeded from 0.10.4a on 2026-12-02, reseeded from 1.0.0 on 2026-12-12):
 //   node scripts/poe2-seed-base-ranks.mjs "<NeverSink's filter 2 - 3-STRICT.filter>" [version]
 // x1/x2 exotic bases, breach the Breach Ring, r1-r4 rare gear bases best first,
-// j1-j4 rare jewellery. Names PoE 2's item data doesn't have are left out.
+// j1-j4 rare jewellery. Names neither PoE 2's item data nor the game's own base
+// list (filter-names.json) has are left out.
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../src/web/woke/loot-filter/poe2/shadow/base-ranks2.json')
 const ITEMS = path.join(HERE, '../public/data/poe2/en/items.ndjson')
+const GAME_NAMES = path.join(HERE, '../public/data/poe2/filter-names.json')
 
 /** NeverSink's `type|tier` -> BaseType names, live and commented-out blocks alike. */
 export function nsLists (text) {
@@ -49,9 +51,10 @@ if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
   const [file, version = '?'] = process.argv.slice(2)
   if (!file) throw new Error('usage: node scripts/poe2-seed-base-ranks.mjs <NeverSink 2 Strict filter> [version]')
   const known = new Set(fs.readFileSync(ITEMS, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l).name))
+  for (const n of JSON.parse(fs.readFileSync(GAME_NAMES, 'utf8')).bases ?? []) known.add(n)
   const { out, left } = seedRanks(fs.readFileSync(file, 'utf8'), known, version, new Date().toISOString().slice(0, 10))
   // The file's own layout: one line per list.
   fs.writeFileSync(OUT, '{\n' + Object.entries(out).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v).replace(/","/g, '", "')}`).join(',\n') + '\n}\n')
-  if (left.length) console.log(`not in PoE 2's item data, left out: ${left.join(', ')}`)
+  if (left.length) console.log(`not in PoE 2's item data or base list, left out: ${left.join(', ')}`)
   console.log(Object.entries(out).filter(([, v]) => Array.isArray(v)).map(([k, v]) => `${k} ${v.length}`).join(', '))
 }
