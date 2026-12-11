@@ -42,7 +42,7 @@ export async function poe2Expedition (game) {
   }
 
   // Expedition relic (remnant) mods' domain: 29 up to 0.5, 31 from 1.0.
-  const REMNANT = domainOf(mods, 'ExpeditionRelicDownsideAvoidDamage', 29)
+  const REMNANT = domainOf(mods, 'ExpeditionRelicDownsideAvoidDamage')
   const remnant = []
   const seen = new Set()
   for (const m of mods) {

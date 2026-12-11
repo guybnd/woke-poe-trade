@@ -105,16 +105,19 @@ function integer (type) {
  * patch or a schema update falls back to the strict check. Drop entries once the schema has them.
  */
 export const GROWN = {
+  poe1: {},
+  poe2: {
   // PoE 2 1.0.0.1 (11 Dec 2026)
   BaseItemTypes: [360, 365, null],
   ActiveSkills: [338, 348, null],
-  EssenceMods: [104, 105, 'OutcomeMods'],
+  EssenceMods: [104, 105, null],
   CurrencyItems: [209, 225, null],
   GemEffects: [142, 146, null],
   GrantedEffects: [297, 298, 'AddedActiveSkillTypes']
+  }
 }
 
-function headersOf (spec, datFile) {
+function headersOf (spec, datFile, game) {
   const build = (gap, before) => {
     const headers = []
     let offset = 0
@@ -142,7 +145,7 @@ function headersOf (spec, datFile) {
   // The schema's columns must fill the row exactly: when a patch adds or
   // widens a column before the schema knows, every later column would read garbage.
   if (offset === datFile.rowLength) return headers
-  const grown = GROWN[spec.name]
+  const grown = GROWN[game]?.[spec.name]
   if (grown && grown[0] === offset && grown[1] === datFile.rowLength) {
     console.warn(`${spec.name}: the game's rows grew from ${offset} to ${datFile.rowLength} bytes ${grown[2] ? 'before ' + grown[2] : 'at the end'}; reading around them`)
     if (grown[2] && !spec.columns.some(c => c.name === grown[2])) throw new Error(`${spec.name}: no column ${grown[2]} to put the new bytes before`)
@@ -215,7 +218,7 @@ export async function openGame (game, opts = {}) {
       if (!spec) throw new Error(`${game}: no table ${name} in the dat-schema`)
       // Another language's copy of a table sits in its own folder (Data/Russian/...).
       const datFile = readDatFile('.datc64', await loader.getFileContents(`${DATA_DIR[game]}/${lang ? lang + '/' : ''}${name}.datc64`))
-      const headers = headersOf(spec, datFile).filter(h => h.name && (!columns || columns.includes(h.name)))
+      const headers = headersOf(spec, datFile, game).filter(h => h.name && (!columns || columns.includes(h.name)))
       for (const c of columns ?? []) if (!headers.some(h => h.name === c)) throw new Error(`${game}: ${name} has no column ${c}`)
       const data = headers.map(h => [h.name, readColumn(h, datFile)])
       return Array.from({ length: datFile.rowCount }, (_, i) => Object.fromEntries([['_index', i], ...data.map(([n, col]) => [n, col[i]])]))

@@ -134,7 +134,9 @@ async function main () {
     try { html = await page(a.name.replace(/ /g, '_')) } catch (e) {
       // A map new in a patch has no poe2db page for a day or so: keep it, without bosses.
       if (!/: 404$/.test(e.message)) throw e
-      console.warn(`${a.name}: no poe2db page yet; listed without bosses`)
+      const had = prev.find(p => p.id === id)?.bosses
+      console.warn(`${a.name}: no poe2db page yet; listed ${had ? 'with its last bosses' : 'without bosses'}`)
+      if (had) map.bosses = had
       seen.add(id)
       list.push(map)
       continue

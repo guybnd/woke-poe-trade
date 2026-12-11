@@ -24,8 +24,12 @@ export const unmark = s => s.replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/
  * domains (1.0 put two before Expedition relics, moving it from 29 to 31 and tablets from 34 to 36).
  * @param mods rows with Id and Domain
  */
-export function domainOf (mods, id, fallback) {
-  return mods.find(m => (m.Id ?? m.id) === id)?.Domain ?? mods.find(m => (m.Id ?? m.id) === id)?.domain ?? fallback
+export function domainOf (mods, id) {
+  const mod = mods.find(m => (m.Id ?? m.id) === id)
+  const domain = mod?.Domain ?? mod?.domain
+  // A guessed number would quietly read another domain's mods once a patch moves them.
+  if (domain == null) throw new Error(`no mod ${id} to find its domain by: pick another mod of that domain`)
+  return domain
 }
 
 export const PREFIX = 1

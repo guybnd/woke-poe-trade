@@ -314,7 +314,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     // One row per essence and wording. The alloys share the table: only essences.
     const seen = new Set()
     const essence = raw.essences
-      .filter(e => e.classes.includes(def.cls) && raw.mods[e.mod] && /\bEssence\b/.test(e.essence))
+      .filter(e => (def.classIds ?? [def.cls]).some(c => e.classes.includes(c)) && raw.mods[e.mod] && /\bEssence\b/.test(e.essence))
       .map(e => row(raw.mods[e.mod], e.essence, e.text ?? lines(raw.mods[e.mod], raw.mods[e.display] ?? raw.mods[e.mod])))
       .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)

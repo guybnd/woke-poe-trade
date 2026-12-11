@@ -85,6 +85,15 @@ describe('PoE 2 mod tiers', () => {
     expect(all.every(e => /\bEssence\b/.test(file.words[e[4]]))).toBe(true)
   })
 
+  it('keeps every kind\'s essences, the random-outcome ones too', () => {
+    const names = (kind: string) => new Set(file.classes[kind].essence.map(e => file.words[e[4]]))
+    // 1.0 split shields into three item classes: each kind still finds its essences.
+    for (const kind of ['Shields_str', 'Shields_str_dex', 'Shields_str_int', 'Bucklers']) expect(names(kind).size, kind).toBeGreaterThan(10)
+    // Essences that roll one of several mods (OutcomeMods): the Infinite on amulets, the Abyss on belts.
+    expect(names('Amulets')).toContain('Essence of the Infinite')
+    expect(names('Belts')).toContain('Essence of the Abyss')
+  })
+
   it('leaves out stat lines the game never prints', () => {
     expect(file.texts.filter(t => /\[[-\d, .]+\]/.test(t))).toEqual([])
   })

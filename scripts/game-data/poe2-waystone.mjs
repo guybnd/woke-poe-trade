@@ -142,7 +142,7 @@ export async function poe2WaystoneMods (game, old = null) {
   }
 
   // Tablet mods' domain: 34 up to 0.5, 36 from 1.0.
-  const TABLET = domainOf(mods, 'TowerAddIrradiatedToMapsImplicit', 34)
+  const TABLET = domainOf(mods, 'TowerAddIrradiatedToMapsImplicit')
   const tabletMods = new Map()
   for (const m of mods) {
     if (m.domain !== TABLET || (m.gen !== PREFIX && m.gen !== SUFFIX)) continue
