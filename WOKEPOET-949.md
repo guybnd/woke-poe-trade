@@ -23,5 +23,21 @@ history:
       being built on poe2-parity-audit. Pick page (17 questions):
       https://claude.ai/artifact/UEZU74MRLf25vEaAT2U5jd
     id: a-2026-12-11t14-52-12-890z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T16:10:45.980Z'
+    comment: Updated implementation link.
+    id: a-2026-12-11t16-10-45-980z
+  - type: activity
+    user: Agent
+    date: '2026-12-11T16:10:53.808Z'
+    comment: >-
+      Batch fixes merged in PR 1465 (b5c4c42f58). Pick builds done on branches
+      p2-base-tips, p2-last-league, p2-session-league, p2-stash-listed,
+      p2-regex-poe2re, p2-altf-card (stage 3 in progress); p2-lf-ranks and
+      p2-item-art still building. Next: rebase each, review, PRs, Delivered
+      page.
+    id: a-2026-12-11t16-10-53-808z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1465'
 ---
 Guy (12 Dec, after PoE 2 1.0): "what else is half assed?" Audit every PoE 2 feature for shallow/missing parity vs PoE 1 and in-game info. Excludes PoB import, gem tooltips, weapon sets (Audit PoB import thread). Sure fixes in one batch PR, design questions on a pick page, recommended options built overnight. Worktree wt\poe2-parity, branch poe2-parity-audit.
