@@ -102,6 +102,8 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
   for (const item of items) {
     if (!item.name || (item.namespace !== 'UNIQUE' && item.namespace !== 'GEM' && item.namespace !== 'ITEM')) continue
     if (item.craftable?.category === 'QuestItem') continue
+    // The trade site's placeholders, never dropped: "INCOMPLETE" uniques, "[DNT]" items.
+    if (item.name === 'INCOMPLETE' || item.name.startsWith('[DNT]')) continue
     const key = `${item.namespace}|${item.name}`
     let entry = byKey.get(key)
     if (!entry) {

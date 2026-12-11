@@ -1,8 +1,10 @@
 // PoE 2 1.0 data fixes (parity hunt, Dec 2026): the item list's last pass
-// (finishItems in scripts/poe2-item-build.mjs: placeholders out, a renamed
+// (finishItems in scripts/poe2-item-build.mjs: exact repeats out, a renamed
 // item's old art, the wiki's uniques the trade site doesn't list yet) and
 // corruption.json's shields and traps (1.0's TowerShield / CrestShield /
-// Targe / TrapTool item classes).
+// Targe / TrapTool item classes). The trade site's placeholder rows stay in
+// the data (the trade sync checks it against the site) but out of the lists
+// players see: the loot filter's item search and Ctrl+Space.
 import { beforeAll, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -13,6 +15,9 @@ import { ItemRarity } from '@/parser'
 import { corruptionLookup, readAsk } from '@/web/woke/search/poe2/corruption'
 import type { CorruptionFile } from '@/web/woke/search/poe2/corruption'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
+import { buildCatalog } from '@/web/woke/loot-filter/item-search'
+import { buildPoe2Index } from '@/web/woke/search/poe2/cards'
+import type { BaseType } from '@/assets/data'
 import { finishItems } from '../../../scripts/poe2-item-build.mjs'
 import { gearClass } from '../../../scripts/build-poe2-corruption.mjs'
 import { parseItem } from '../../helpers/game-data'
@@ -25,7 +30,7 @@ const json = (f: string) => JSON.parse(fs.readFileSync(path.join(P2, f), 'utf8')
 const row = (name: string, extra: Record<string, unknown> = {}) => ({ name, refName: name, namespace: 'ITEM', icon: '%NOT_FOUND%', tags: [], w: 1, h: 1, ...extra })
 
 describe('PoE 2 item list: last pass', () => {
-  it('drops placeholders and exact repeats, keeps look-alike lines', () => {
+  it('drops exact repeats, keeps look-alike lines and the trade site\'s placeholders', () => {
     const dup = row('Spark', { namespace: 'GEM', icon: 'a.png' })
     const out = finishItems([
       row('INCOMPLETE', { namespace: 'UNIQUE', unique: { base: 'Hook Axe' } }),
@@ -34,7 +39,7 @@ describe('PoE 2 item list: last pass', () => {
       row('Ornate Buckler', { armour: { ev: [120, 120] } }),
       row('Ornate Buckler', { armour: { ev: [148, 148] } })
     ])
-    expect(out.map(i => i.name)).toEqual(['Spark', 'Ornate Buckler', 'Ornate Buckler'])
+    expect(out.map(i => i.name)).toEqual(['INCOMPLETE', '[DNT] Not Shown To Players', 'Spark', 'Ornate Buckler', 'Ornate Buckler'])
   })
 
   it('gives a renamed item its old name\'s art, unless old names disagree', () => {
@@ -68,8 +73,7 @@ describe('PoE 2 item list: last pass', () => {
     })
   })
 
-  it('the shipped list has no placeholders or repeats, art across renames, and the wiki\'s 1.0 uniques', () => {
-    expect(items.filter(i => i.name === 'INCOMPLETE' || i.name.startsWith('[DNT]'))).toEqual([])
+  it('the shipped list has no repeats, art across renames, and the wiki\'s 1.0 uniques', () => {
     expect(new Set(lines).size).toBe(lines.length)
     expect(items.find(i => i.name === 'Charged Dirk').icon).toMatch(/^https:\/\/web\.poecdn\.com\//)
     const uniques = json('uniques.json').uniques as Record<string, { base: string, removed?: true }>
@@ -78,6 +82,14 @@ describe('PoE 2 item list: last pass', () => {
     const missing = Object.entries(uniques).filter(([n, u]) => !u.removed && bases.has(u.base) && !listed.has(n)).map(([n]) => n)
     expect(missing).toEqual([])
     expect(listed.has("Kaom's Roots")).toBe(true)
+  })
+
+  it('players never see the placeholders: loot filter item search and Ctrl+Space leave them out', () => {
+    const placeholder = (n: string) => n === 'INCOMPLETE' || n.startsWith('[DNT]')
+    // They are in the data (the trade site lists them).
+    expect(items.filter(i => placeholder(i.name)).length).toBeGreaterThan(20)
+    expect(buildCatalog(items as BaseType[]).filter(i => placeholder(i.name))).toEqual([])
+    expect(buildPoe2Index(items).entries.filter(e => placeholder(e.name))).toEqual([])
   })
 })
 
