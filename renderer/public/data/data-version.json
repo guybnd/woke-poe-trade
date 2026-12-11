@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 59,
+  "version": 61,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -19,8 +19,8 @@
       "stats": "3c2a4833b0e33c2845e10a1d79d36a54577f71ccc9c166f1f5421c6c292d9dd7"
     },
     "poe2/en": {
-      "items": "a8286b194e4d05fe2a5188b87235c688ed7f10e248bf0da6954ca5b31bb05215",
-      "stats": "54b830ed56aa0f9f2c3dd3d6f83efe5a91614b8ba1ad17260373893ad03c39de"
+      "items": "d5ddf63defe815e0eb5d63060eeb700953011d1017f09b8ce475798a1cd65f65",
+      "stats": "701c40c54af30127eaebd012eea5cb514510b2102aaebe25cc7742abe105db24"
     }
   },
   "shared": {
@@ -43,7 +43,7 @@
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
     "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab",
     "poe2/areas.json": "e0f4d75324a54481e725b9abc526bae7977e95976d2f6d8d96c6a23b39ce278f",
-    "poe2/base-drops.json": "1996badd01d9486f9b5e8f452aabd60e9a1a03a06e6ff160a1add5f4333efb09",
+    "poe2/base-drops.json": "ceaeea07b8dce1d9cae9f6767eb53e07ff54b59f0fb3eedb46b51979428341ee",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
     "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
     "poe2/corruption.json": "ed94f309809aaedcc95387f15f4eb035f78acad7884e7f5183d3e3df1b88a967",

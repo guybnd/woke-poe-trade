@@ -606,21 +606,11 @@
     "values": [
      106
     ]
-   },
-   {
-    "ref": "#% increased Charges",
-    "type": "explicit",
-    "trade": {
-     "explicit": [
-      "explicit.stat_1366840608"
-     ]
-    },
-    "values": [
-     51
-    ]
    }
   ],
-  "unknown": [],
+  "unknown": [
+   "51(47-54)% increased Charges"
+  ],
   "searches": [
    {
     "query": {
@@ -640,13 +630,6 @@
          "id": "explicit.stat_2365392475",
          "value": {
           "min": 103
-         },
-         "disabled": false
-        },
-        {
-         "id": "explicit.stat_1366840608",
-         "value": {
-          "min": 49
          },
          "disabled": false
         }
@@ -2760,7 +2743,7 @@
    "namespace": "GEM",
    "name": "Ahn's Citadel",
    "refName": "Ahn's Citadel",
-   "tradeTag": "ahns-citadel"
+   "tradeTag": null
   },
   "category": "Gem",
   "rarity": null,
@@ -7977,7 +7960,8 @@
     "type": "implicit",
     "trade": {
      "explicit": [
-      "explicit.stat_1416292992"
+      "explicit.stat_1416292992",
+      "explicit.stat_2582079000"
      ],
      "implicit": [
       "implicit.stat_1416292992"
@@ -9088,7 +9072,8 @@
     "type": "implicit",
     "trade": {
      "explicit": [
-      "explicit.stat_1416292992"
+      "explicit.stat_1416292992",
+      "explicit.stat_2582079000"
      ],
      "implicit": [
       "implicit.stat_1416292992"

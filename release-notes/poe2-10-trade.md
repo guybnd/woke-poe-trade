@@ -1,0 +1,1 @@
+- PoE 2: items, stats and trade ids from the 1.0 trade site (Conquerors of Wraeclast). Renamed 1.0 stats ("increased maximum Charges", "Surpassing chance to Pierce", rune lines) now match the trade site, and new uniques like Horns of Brynden, Molten Tenet and Vow of Naoma price check.
