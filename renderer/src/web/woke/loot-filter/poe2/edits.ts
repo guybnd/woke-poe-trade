@@ -24,7 +24,7 @@ import { defaultLadder2, normalizeAuto2 } from './ladder2'
 import { poe2NameCheck } from './names2'
 import { baseNow, gameHasName, keepGameNames } from './filter-names'
 import { normalizeBuild2 } from './build-rules2'
-import { addNewWeaponClasses, knows1_0, launchRanks2 } from './launch-ranks2'
+import { addNewWeaponClasses, knowsV1, launchRanks2 } from './launch-ranks2'
 import { DEFAULT_SAFETY2, normalizeSafety2, safetyBlocks2 } from './safety2'
 import type { Safety2, Safety2Input } from './safety2'
 import type { Build2Switches } from './build-rules2'
@@ -219,15 +219,15 @@ export function knownBasesOnly (blocks: FilterBlock[], known: NameCheck): Filter
 export function applyEdits2 (source: FilterDoc, s: Edits, under: FilterBlock[] = [], net: Safety2Input | null = null): FilterDoc {
   const doc = cloneDoc(source)
   // Before 0.5's Shields become 1.0's three classes below.
-  const nsKnows1_0 = knows1_0(doc)
+  const nsKnowsV1 = knowsV1(doc)
   // First, so nothing below counts on a name the game has dropped.
   keepGameNames(doc)
   const known = poe2NameCheck(doc)
   // 1.0's weapon classes NeverSink doesn't name yet go beside maces.
-  addNewWeaponClasses(doc, c => gameHasName('Class', c) === true, nsKnows1_0)
+  addNewWeaponClasses(doc, c => gameHasName('Class', c) === true, nsKnowsV1)
   // The Gear page's ranks, before the moves and looks that act on steps:
   // 1.0's new bases at their estimated ranks, yours over them.
-  const estimates = Object.fromEntries([...launchRanks2(doc, nsKnows1_0)].map(([b, e]) => [b, e.rank]))
+  const estimates = Object.fromEntries([...launchRanks2(doc, nsKnowsV1)].map(([b, e]) => [b, e.rank]))
   const mine = s.gearRanks ? Object.fromEntries(Object.entries(s.gearRanks).map(([b, r]) => [baseNow(b), r])) : {}
   applyGearRanks(doc, { ...estimates, ...mine }, isJewellery)
   for (const move of s.moves) {

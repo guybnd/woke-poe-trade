@@ -37,15 +37,15 @@ const classLists = (doc: FilterDoc) => doc.blocks.flatMap(b => b.conditions.filt
 
 // Read on NeverSink's file as it came (before 0.5's "Shields" is swapped for
 // 1.0's three shield classes).
-export function knows1_0 (doc: FilterDoc): boolean {
+export function knowsV1 (doc: FilterDoc): boolean {
   return classLists(doc).some(c => c.values.some(v => CLASSES_1_0.includes(v)))
 }
 
 // The estimates this file takes: none once NeverSink knows 1.0, and never for
 // a base NeverSink ranks (in any rank list, off at this strictness or not).
-export function launchRanks2 (doc: FilterDoc, nsKnows1_0 = knows1_0(doc)): Map<string, Estimate2> {
+export function launchRanks2 (doc: FilterDoc, nsKnowsV1 = knowsV1(doc)): Map<string, Estimate2> {
   const out = new Map<string, Estimate2>()
-  if (nsKnows1_0) return out
+  if (nsKnowsV1) return out
   const ns = nsRanks(doc)
   for (const [base, e] of ESTIMATES2) if (!ns.has(base)) out.set(base, e)
   return out
@@ -62,8 +62,8 @@ export const NEW_WEAPON_CLASSES: Readonly<Record<string, readonly string[]>> = {
 // strictness too, so another level reads the same). Only classes the game
 // knows (`known`; none without the game's list) and NeverSink names nowhere.
 // Mutates `doc` (a copy); returns how many lists changed.
-export function addNewWeaponClasses (doc: FilterDoc, known: (cls: string) => boolean, nsKnows1_0 = knows1_0(doc)): number {
-  if (nsKnows1_0) return 0
+export function addNewWeaponClasses (doc: FilterDoc, known: (cls: string) => boolean, nsKnowsV1 = knowsV1(doc)): number {
+  if (nsKnowsV1) return 0
   const named = new Set(classLists(doc).flatMap(c => c.values))
   const add = Object.fromEntries(Object.entries(NEW_WEAPON_CLASSES).map(([mace, list]) => [mace, list.filter(c => !named.has(c) && known(c))]))
   let changed = 0

@@ -16,7 +16,7 @@ import { applyEdits2, defaultPoe2Loot, normalizePoe2Loot } from '@/web/woke/loot
 import { filterNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import { matchItem2 } from '@/web/woke/loot-filter/poe2/match'
 import { nsRanks } from '@/web/woke/loot-filter/poe2/gear2'
-import { ESTIMATES2, addNewWeaponClasses, knows1_0, launchRanks2 } from '@/web/woke/loot-filter/poe2/launch-ranks2'
+import { ESTIMATES2, addNewWeaponClasses, knowsV1, launchRanks2 } from '@/web/woke/loot-filter/poe2/launch-ranks2'
 import { safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
 import type { Prices2 } from '@/web/woke/loot-filter/poe2/safety2'
 import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
@@ -77,8 +77,8 @@ describe('newbases: 1.0 rare bases at their nearest 0.5 base\'s rank', () => {
 
   it('a NeverSink file that knows 1.0 gets no estimates and no extra classes', () => {
     const src = parseFilter('Show # $type->rr $tier->t5_other\n\tRarity Rare\n\tClass == "Tower Shields" "One Hand Maces"\n\tSetFontSize 35\n')
-    expect(knows1_0(src)).toBe(true)
-    expect(knows1_0(ns[STRICT])).toBe(false)
+    expect(knowsV1(src)).toBe(true)
+    expect(knowsV1(ns[STRICT])).toBe(false)
     expect(launchRanks2(src).size).toBe(0)
     expect(addNewWeaponClasses(src, () => true)).toBe(0)
   })
@@ -190,7 +190,7 @@ describe('safety: never hide what poe.ninja prices over the line', () => {
   })
 
   it('what your own rule hides stays hidden', () => {
-    const rule = { ...newRule(1), name: 'no omen', visibility: 'Hide' as const, conditions: [{ key: 'BaseType', op: '==', count: null, values: [hiddenOmen] }] }
+    const rule = { ...newRule(1, 1), name: 'no omen', visibility: 'Hide' as const, conditions: [{ key: 'BaseType', op: '==', count: null, values: [hiddenOmen] }] }
     const doc = applyEdits2(uberPlus, { ...defaultPoe2Loot(), rules: [rule] }, [], net(pricesWith({ [hiddenOmen]: 2 * DIV })))
     expect(matchItem2(doc, stack1(hiddenOmen, 'Omen')).visibility).toBe('Hide')
   })
