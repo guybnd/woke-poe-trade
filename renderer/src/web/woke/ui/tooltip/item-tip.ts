@@ -216,8 +216,16 @@ async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, marke
   // woke: PoE 2's text comes from its wiki pack (poe2/tip.ts), never PoE 1's.
   if (isPoe2Data()) {
     const kind: TipKind = ref.type?.startsWith('Unique') ? 'unique' : kindOfName(ref.name)
-    const { loadPoe2Tip } = await import('./poe2/tip')
+    const { loadPoe2Tip, loadPoe2BaseTip } = await import('./poe2/tip')
     const market = marketFor(ref, kind)
+    // A gear base: defences, drop level, best tiers and its uniques with their prices.
+    if (kind === 'item') {
+      price ??= usePrice()
+      const p = price
+      const base = await loadPoe2BaseTip(ref.name, name => p.isVariable(name) ? null : p.priceOf(name, { ns: 'UNIQUE' })?.chaos ?? null)
+      if (base) return { ...base, market }
+    }
+    // Not a gear base (PoE 1's bases take no "You have" either): stash sync's count.
     return { model: await loadPoe2Tip(ref.name, kind, ref.variant, withHeld, market), market }
   }
   if (ref.type === 'Viscera') return visceraTip(ref)

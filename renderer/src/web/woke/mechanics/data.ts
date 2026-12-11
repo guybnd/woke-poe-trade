@@ -51,6 +51,9 @@ export interface Mechanic {
   tips: string[]
   // Client.txt area id or zone name that switches the widget to this mechanic.
   zone?: RegExp
+  // Never the tab a fresh window opens on (PoE 2's league card, first in the
+  // list only so its zones win).
+  notDefault?: true
 }
 
 const EXPEDITION_VENDORS: Record<string, string> = {

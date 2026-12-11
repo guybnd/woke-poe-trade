@@ -26,6 +26,9 @@ export interface CampaignState {
   // When each route step became the current one (ms, keyed by step index),
   // so the card can show how long the steps behind you took.
   stepStarts?: Record<string, number>
+  // Steps of PoE 2's plain zone lists ticked ahead of the current one: zones
+  // entered out of order (route-parse.ts enterListedZone).
+  listDone?: number[]
 }
 
 export interface ZoneNote {

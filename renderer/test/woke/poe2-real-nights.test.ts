@@ -193,7 +193,8 @@ describe('two real PoE 2 nights', () => {
   it('Boss runs: every pinnacle arena in the log names its boss, the others none', () => {
     const arenas = poe2ArenaIndex()
     const seen = new Set([...areaIds(night(1)), ...areaIds(night(2))])
-    expect([...seen].filter(id => arenas.has(id)).sort()).toEqual(['MapUberBoss_Delirium', 'MapUberBoss_Divinity', 'MapUberBoss_FallenStar'])
+    expect([...seen].filter(id => arenas.has(id)).sort()).toEqual(['ExpeditionSubArea_OlrothBoss', 'MapUberBoss_Delirium', 'MapUberBoss_Divinity', 'MapUberBoss_FallenStar'])
+    expect(arenas.get('ExpeditionSubArea_OlrothBoss')).toEqual(['poe2-olroth'])
     expect(arenas.get('MapUberBoss_FallenStar')).toEqual(['poe2-aberration'])
     // Four Kingsmarch runs, each its own instance.
     const seeds = night(2).map(parseLogLine).flatMap(e => e?.kind === 'area' && e.areaId === 'MapUberBoss_FallenStar' ? [e.seed] : [])

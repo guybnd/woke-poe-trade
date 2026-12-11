@@ -15,13 +15,18 @@ import type { OwnRule } from '@/web/woke/loot-filter/rules'
 import { fixture, fixtureFiles } from '../../helpers/game-data'
 
 const FILTERS = path.join(__dirname, '../../../../testing/fixtures/filters')
-const NS2_DIR = path.join(FILTERS, 'neversink2')
-const ns2Texts = fs.readdirSync(NS2_DIR).filter(f => f.endsWith('.filter.gz'))
-  .map(f => zlib.gunzipSync(fs.readFileSync(path.join(NS2_DIR, f))).toString('utf8'))
+// 0.10.4a and 1.0.0 (the file the app downloads from 1.0's launch).
+const ns2Texts = ['neversink2', 'neversink2-1.0'].flatMap(dir => fs.readdirSync(path.join(FILTERS, dir))
+  .filter(f => f.endsWith('.filter.gz'))
+  .map(f => zlib.gunzipSync(fs.readFileSync(path.join(FILTERS, dir, f))).toString('utf8')))
 const NS2 = parseFilter(fs.readFileSync(path.join(FILTERS, 'neversink2-regular-trimmed.filter'), 'utf8'))
 
 const rule = (cls: string): OwnRule => ({
-  id: 1, name: 'r', on: true, visibility: 'Show', patch: {},
+  id: 1,
+  name: 'r',
+  on: true,
+  visibility: 'Show',
+  patch: {},
   conditions: [{ key: 'Class', op: '==', count: null, values: [cls] }]
 })
 
@@ -34,7 +39,10 @@ describe('PoE 2 item classes', () => {
   afterEach(() => { vi.useRealTimers() })
 
   it("passes every class NeverSink's PoE 2 filters name, at every strictness", () => {
-    expect(ns2Texts.length).toBeGreaterThanOrEqual(7)
+    expect(ns2Texts.length).toBeGreaterThanOrEqual(14)
+    // 1.0's shield classes pass from its launch.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.UTC(2026, 11, 11, 19))
     const classes = new Set<string>()
     for (const text of ns2Texts) {
       for (const line of text.split(/\r?\n/)) {

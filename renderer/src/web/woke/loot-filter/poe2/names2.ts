@@ -24,6 +24,8 @@ export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   'Quarterstaves', 'Quest Items', 'Quivers', 'Rings', 'Sceptres', 'Shields', 'Skill Gems', 'Spears',
   'Stackable Currency', 'Staves', 'Support Gems', 'Tablet', 'Talismans', 'Two Hand Maces', 'Vault Keys',
   'Wands', 'Waystones',
+  // NeverSink 2 1.0.0: assassin coins (Prospero's Coin) and Breach's wombgifts
+  'Coin', 'Wombgifts',
   // Real item copies
   'Expedition Logbooks', 'Flails', 'Inscribed Ultimatums', 'Relics', 'Trial Coins',
   'Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems',

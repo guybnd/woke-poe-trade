@@ -51,6 +51,8 @@ export interface Boss {
   // The entry isn't known yet (some PoE 2 bosses): profit stays hidden until
   // the entry counts as free.
   entryUnknown?: true
+  // Where it's fought isn't known (some PoE 2 bosses): no arena card.
+  arenaUnknown?: true
   // Default fight + travel time in seconds; the player can change it.
   runSeconds: number
   drops: BossDrop[]

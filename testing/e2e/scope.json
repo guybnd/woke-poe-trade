@@ -681,6 +681,10 @@
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-regex-library.spec.ts": [
+   "renderer/src/web/woke/regex-library/",
+   "testing/e2e/poe2-world.ts"
+  ],
   "poe2-price-exchange.spec.ts": [
    "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
    "renderer/src/web/woke/search/poe2/exchange-read.ts",
@@ -802,6 +806,13 @@
   "scrying.spec.ts": [
    "renderer/src/web/woke/scrying/",
    "renderer/src/web/woke/card-drops/"
+  ],
+  "poe2-base-tips.spec.ts": [
+   "renderer/public/data/poe2/item-text.json",
+   "renderer/src/assets/data/poe2/wiki.ts",
+   "renderer/src/web/woke/search/poe2/cards.ts",
+   "renderer/src/web/woke/search/poe2/defences.ts",
+   "renderer/src/web/woke/ui/tooltip/"
   ],
   "poe2-search-socketables.spec.ts": [
    "renderer/src/web/woke/search/poe2/socketables.ts",

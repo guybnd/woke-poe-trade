@@ -51,6 +51,7 @@ export function sweepSamples (lists: Lists2): Sample2[] {
   for (const n of lists.augments) out.push(stack(n, 'Augment', 'Runes and soul cores'))
   for (const n of lists.fragments) out.push(stack(n, undefined, 'Fragments'))
   for (const n of lists.vaultKeys) out.push(stack(n, 'Vault Keys', 'Vault keys'))
+  for (const n of lists.wombgifts) out.push(stack(n, 'Wombgifts', 'Wombgifts'))
   for (const n of lists.lineage) {
     out.push({ key: `item|${n}`, label: n, item: { name: n }, group: 'Lineage gems', priceName: n, facts: facts2({ name: n, baseType: n, itemClass: 'Support Gems', rarity: 'Normal', gemLevel: 1, identified: true, corrupted: false }) })
   }

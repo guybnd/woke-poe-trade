@@ -40,7 +40,7 @@
           <span v-if="effectiveText(entry).length > MAX_SEARCH_LENGTH" class="w-down text-xs shrink-0" title="Too long: the game cuts the search off at 250 characters">{{ effectiveText(entry).length }}/{{ MAX_SEARCH_LENGTH }}</span>
           <WKbd v-if="entry.hotkey && config.enableHotkeys" :keys="entry.hotkey" class="ml-auto" />
         </template>
-        <template #sub="{ item: entry }"><span class="w-mono">{{ effectiveText(entry) }}</span></template>
+        <template #sub="{ item: entry }"><span class="w-mono" :class="$style.sub">{{ effectiveText(entry) }}</span></template>
         <template #actions="{ item: entry }">
           <!-- Copy always on; Edit and Remove on hover (WRowActs, the same in every saved list). -->
           <WRowActs>
@@ -59,21 +59,20 @@
         </template>
       </SavedTree>
       <!-- Until any string has a hotkey (shared/hints.ts). -->
-      <WTipLine v-if="config.entries.length && !hasHotkeys && config.enableHotkeys" :id="REGEX_KEY_HINT">
+      <WTipLine v-if="lib.entries.length && !hasHotkeys && config.enableHotkeys" :id="REGEX_KEY_HINT">
         Give a string a hotkey (<i class="fas fa-pen" aria-label="Edit" />, then Hotkey): press it in game and it goes into the stash search
       </WTipLine>
-      <WNoMatch v-if="!tree.rows.value.length && config.entries.length && searching" :query="filter" @clear="filter = ''" />
-      <WEmpty v-else-if="!config.entries.length && !(config.folders ?? []).length && editing !== 'new'" :art="{ mechanic: 'stash' }">
-        No saved searches yet. Add one, or build one on poe.re and save it from there.
+      <WNoMatch v-if="!tree.rows.value.length && lib.entries.length && searching" :query="filter" @clear="filter = ''" />
+      <WEmpty v-else-if="!lib.entries.length && !(lib.folders ?? []).length && editing !== 'new'" :art="{ mechanic: 'stash' }">
+        No saved searches yet. Add one, or build one on {{ site }} and save it from there.
         <template #actions>
           <WButton size="sm" icon="fas fa-plus" data-act="new">New</WButton>
-          <WButton size="sm" data-act="poe-re">Open poe.re</WButton>
+          <WButton size="sm" data-act="poe-re" :title="`Opens ${site} inside the app`">Open {{ site }}</WButton>
         </template>
       </WEmpty>
 
       <template #footer>
-        <button type="button" class="ml-auto w-accent hover:underline" data-qa="regex-poe-re" title="Opens poe.re inside the app; save what you build straight to this list"
-          data-act="poe-re">Generate on poe.re</button>
+        <button type="button" class="ml-auto w-accent hover:underline" data-qa="regex-poe-re" data-goto-spot="generate" data-act="poe-re" :title="`Opens ${site} inside the app; save what you build straight to this list`">Generate on {{ site }}</button>
       </template>
     </WPanel>
   </Widget>
@@ -117,7 +116,9 @@ import { saveDock } from '../dock/dock'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
 import { folderMenuEntries } from '../shared/folder-menu'
-import { activeGame } from '../game'
+import { isPoe2Data } from '@/assets/data'
+import { useGoto } from '../tab-bar/goto'
+import { gameList, poeReSite } from './game-list'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = savedListKeys({ copy: true })
@@ -137,14 +138,29 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   wm.show(props.config.wmId)
 }
 
-// PoE 2's starters (waystones, rares, runes) join the library once, in a
-// "PoE 2" folder, beside PoE 1's (config is shared by both games). Their own
-// chunk: PoE 1 never loads it.
-if (activeGame.value === 'poe2' && !props.config.poe2Starters) {
+// The list this game uses (game-list.ts): PoE 1's is the widget itself, PoE 2
+// has its own, so neither game sees the other's strings.
+const libraries = () => AppConfig().widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[]
+// PoE 2's list is made here, before anything reads it.
+if (isPoe2Data()) gameList(props.config, true, AppConfig().widgets)
+const lib = computed(() => gameList(props.config, undefined, AppConfig().widgets))
+// The site that builds strings for this game: poe2.re in PoE 2.
+const site = poeReSite()
+
+// PoE 2's starters (waystones, rares, runes) go into its list once, in a
+// "PoE 2" folder; a player whose PoE 2 starters went into PoE 1's list before
+// has the untouched ones taken out of it, once. Their own chunk: PoE 1 never
+// loads it.
+if (isPoe2Data() && (!lib.value.starters || (props.config.poe2Starters && !props.config.poe2StartersMoved))) {
   import('./poe2/starters')
     .then(m => {
-      const libs = AppConfig().widgets.filter(w => w.wmType === REGEX_LIBRARY_TYPE) as RegexLibraryWidget[]
-      if (m.addPoe2Starters(props.config, libs)) saveConfig()
+      const others = libraries().filter(l => l.poe2).map(l => l.poe2!)
+      const added = m.addPoe2Starters(gameList(props.config, true, AppConfig().widgets), others)
+      const dropped = m.dropOldPoe2Starters(props.config)
+      if (added || dropped) {
+        saveConfig()
+        pushHostConfig()
+      }
     })
     .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
 }
@@ -163,13 +179,13 @@ const searching = computed(() => filter.value.trim().length > 0)
 const selectedId = shallowRef<number | null>(null)
 
 const zone = useZone()
-const dockShow = computed(() => props.config.entries.length > 0 && (zone.kind === 'town' || zone.kind === 'hideout'))
+const dockShow = computed(() => lib.value.entries.length > 0 && (zone.kind === 'town' || zone.kind === 'hideout'))
 // Strings with a hotkey first, then the rest, six at most.
-const glance = computed(() => [...props.config.entries]
+const glance = computed(() => [...lib.value.entries]
   .sort((a, b) => Number(b.hotkey != null) - Number(a.hotkey != null))
   .slice(0, 6))
 
-const hasHotkeys = computed(() => props.config.entries.some(e => e.hotkey != null))
+const hasHotkeys = computed(() => lib.value.entries.some(e => e.hotkey != null))
 // The hotkey tip is done once any string has one.
 const REGEX_KEY_HINT = 'regex-entry-hotkey'
 watch(hasHotkeys, (on) => { if (on) retireHint(REGEX_KEY_HINT) }, { immediate: true })
@@ -202,9 +218,9 @@ const SORTS: Array<{ value: RegexSort, label: string }> = [
   { value: 'name', label: 'Name' },
   { value: 'hotkey', label: 'Hotkeyed first' }
 ]
-const sortBy = computed<RegexSort>(() => SORTS.some(s => s.value === props.config.sortBy) ? props.config.sortBy! : 'manual')
+const sortBy = computed<RegexSort>(() => SORTS.some(s => s.value === lib.value.sortBy) ? lib.value.sortBy! : 'manual')
 function setSort (v: string) {
-  props.config.sortBy = v as RegexSort
+  lib.value.sortBy = v as RegexSort
   saveConfig()
 }
 const byName = (a: RegexEntry, b: RegexEntry) => (a.name || effectiveText(a)).localeCompare(b.name || effectiveText(b), undefined, { numeric: true })
@@ -217,18 +233,18 @@ const tree = useSavedTree<RegexEntry>({
   manual: () => sortBy.value === 'manual',
   toManual: () => { setSort('manual'); toast('Sorted by My order', { anchor: panel.value?.el }) },
   foldersByName: () => sortBy.value === 'name',
-  items: () => props.config.entries,
-  setItems: (list) => { props.config.entries = list; pushHostConfig() },
+  items: () => lib.value.entries,
+  setItems: (list) => { lib.value.entries = list; pushHostConfig() },
   folderOf: e => e.category,
   setFolder: (e, folder) => { e.category = folder },
   nameOf: e => e.name || effectiveText(e),
   setName: (e, name) => { e.name = name },
-  extraFolders: () => props.config.folders ?? [],
-  setExtraFolders: (list) => { props.config.folders = list },
-  folderOrder: () => props.config.folderOrder,
-  setFolderOrder: (order) => { props.config.folderOrder = order },
-  closed: () => props.config.closedFolders ?? [],
-  setClosed: (list) => { props.config.closedFolders = list },
+  extraFolders: () => lib.value.folders ?? [],
+  setExtraFolders: (list) => { lib.value.folders = list },
+  folderOrder: () => lib.value.folderOrder,
+  setFolderOrder: (order) => { lib.value.folderOrder = order },
+  closed: () => lib.value.closedFolders ?? [],
+  setClosed: (list) => { lib.value.closedFolders = list },
   query: () => filter.value,
   // The entry open in the form stays listed while you filter, so its edits aren't lost.
   matches: (e, q) => e.id === editing.value || matchesFilter(e, q),
@@ -242,9 +258,12 @@ const tree = useSavedTree<RegexEntry>({
     : null
 })
 
+// What's new's Show me: the list is the one place; the spot is Generate (poe2.re in PoE 2).
+useGoto(props.config, 'woke-regex-library', { list: () => {}, spots: { generate: () => {} } })
+
 // Picked in the search palette: show it, unfolded and selected.
 onSavedOpen(REGEX_LIBRARY_TYPE, (id) => {
-  const e = props.config.entries.find(e => String(e.id) === id)
+  const e = lib.value.entries.find(e => String(e.id) === id)
   if (!e) return
   filter.value = ''
   tree.openFolder(e.category)
@@ -259,12 +278,12 @@ function copyMany (list: RegexEntry[]) {
 }
 function startNew (inFolder?: string) {
   // A new entry lands in the category you're filtering by, if that's one.
-  const cats = new Set(props.config.entries.map(e => e.category).filter(Boolean))
-  const draft = emptyEntry(props.config.entries)
+  const cats = new Set(lib.value.entries.map(e => e.category).filter(Boolean))
+  const draft = emptyEntry(lib.value.entries)
   if (cats.has(filter.value.trim())) draft.category = filter.value.trim()
   else if (inFolder != null) draft.category = inFolder
   else {
-    const open = props.config.entries.find(e => e.id === selectedId.value)
+    const open = lib.value.entries.find(e => e.id === selectedId.value)
     if (open && !searching.value) draft.category = open.category
   }
   newDraft.value = draft
@@ -283,15 +302,15 @@ function onAction (e: MouseEvent) {
 }
 
 function saveEntry (entry: RegexEntry) {
-  const list = props.config.entries
+  const list = lib.value.entries
   if (editing.value === 'new') {
     // Ids can move on while the form is open (a save from poe.re): take a fresh one.
-    props.config.entries = [...list, { ...entry, id: emptyEntry(list).id }]
+    lib.value.entries = [...list, { ...entry, id: emptyEntry(list).id }]
   } else if (list.some(e => e.id === entry.id)) {
-    props.config.entries = list.map(e => e.id === entry.id ? entry : e)
+    lib.value.entries = list.map(e => e.id === entry.id ? entry : e)
   } else {
     // Removed (in Settings, say) while the form was open: keep the edit as a new entry.
-    props.config.entries = [...list, { ...entry, id: emptyEntry(list).id }]
+    lib.value.entries = [...list, { ...entry, id: emptyEntry(list).id }]
   }
   editing.value = null
   // A new entry must show even if the filter would hide it.
@@ -310,16 +329,16 @@ function remove (entry: RegexEntry) { removeMany([entry]) }
 
 function removeMany (list: RegexEntry[]) {
   if (typeof editing.value === 'number' && list.some(e => e.id === editing.value)) editing.value = null
-  const out = removeEntries(props.config.entries, list.map(e => e.id))
+  const out = removeEntries(lib.value.entries, list.map(e => e.id))
   if (!out) return
-  props.config.entries = out.list
+  lib.value.entries = out.list
   tree.forgetPicks(list.map(e => e.id))
   pushHostConfig()
   const text = list.length === 1 ? `Removed "${list[0].name || effectiveText(list[0])}"` : `Removed ${list.length} strings`
   toast(text, {
     anchor: panel.value?.el,
     undo: () => {
-      props.config.entries = out.restore(props.config.entries, l => emptyEntry([...l]).id)
+      lib.value.entries = out.restore(lib.value.entries, l => emptyEntry([...l]).id)
       pushHostConfig()
     }
   })
@@ -359,16 +378,16 @@ function folderMenu (e: MouseEvent, path: string) {
 // Takes the folder and every string in it; Undo puts all of it back.
 function removeFolder (path: string) {
   const inIt = tree.inFolder(path)
-  const goneFolders = (props.config.folders ?? []).filter(f => isUnder(f, path))
-  const out = removeEntries(props.config.entries, inIt.map(e => e.id))
-  if (out) props.config.entries = out.list
-  props.config.folders = (props.config.folders ?? []).filter(f => !goneFolders.includes(f))
+  const goneFolders = (lib.value.folders ?? []).filter(f => isUnder(f, path))
+  const out = removeEntries(lib.value.entries, inIt.map(e => e.id))
+  if (out) lib.value.entries = out.list
+  lib.value.folders = (lib.value.folders ?? []).filter(f => !goneFolders.includes(f))
   pushHostConfig()
   toast(inIt.length ? `Removed "${path}" and ${inIt.length} ${inIt.length === 1 ? 'string' : 'strings'}` : `Removed "${path}"`, {
     anchor: panel.value?.el,
     undo: () => {
-      if (out) props.config.entries = out.restore(props.config.entries, l => emptyEntry([...l]).id)
-      props.config.folders = [...new Set([...(props.config.folders ?? []), ...goneFolders])]
+      if (out) lib.value.entries = out.restore(lib.value.entries, l => emptyEntry([...l]).id)
+      lib.value.folders = [...new Set([...(lib.value.folders ?? []), ...goneFolders])]
       pushHostConfig()
     }
   })
@@ -401,4 +420,14 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 <style module>
 /* Mock A: pencil and bin show on the row under the mouse (or with focus). */
 /* Edit and Remove: shaded, over the row just left of Copy; shown on hover or focus. */
+/* A long string wraps inside its row, two lines at most; the row's hover
+   shows it whole. */
+.sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 </style>

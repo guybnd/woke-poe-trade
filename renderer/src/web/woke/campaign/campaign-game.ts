@@ -37,6 +37,8 @@ export interface CampaignGame {
   // PoE 2: what its acts past 4 are made of ('', a zone list or the guide).
   // A change moves the steps there, so saved places are found again.
   lateActs?: () => string
+  // PoE 2: the acts that are a plain zone list, played in any order.
+  listedActs?: () => number[]
   // Credit line in Settings.
   source: { name: string, url: string }
   // Route options Settings offers (PoE 1's bandits, library and league start).

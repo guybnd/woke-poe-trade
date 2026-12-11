@@ -135,6 +135,7 @@ import { hideWhilePlaying, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
 import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
 import { gameLeagueOf, gameList, gameWithLeague } from './game-list'
+import { isPoe2Data } from '@/assets/data'
 import { moveBuildFolderLinks } from './build-links'
 import type { OpenTarget, SearchSort, TradeSearchEntry } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
@@ -158,6 +159,8 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 }
 
 // PoE 1's list, or PoE 2's own in PoE 2.
+// PoE 2's list is made here, before the computed reads it.
+if (isPoe2Data()) gameList(props.config, true)
 const searchList = computed(() => gameList(props.config))
 const filter = shallowRef('')
 const openId = shallowRef<number | null>(null)

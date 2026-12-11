@@ -7,6 +7,7 @@ import type { RegexLibraryWidget } from './regex-library/widget'
 import { TRADE_SEARCHES_TYPE, hotkeyTarget } from './trade-searches/widget'
 import type { TradeSearchesWidget } from './trade-searches/widget'
 import { gameListRead } from './trade-searches/game-list'
+import { gameListRead as regexListRead } from './regex-library/game-list'
 import { LAB_TYPE, hotkeyTarget as labHotkeyTarget } from './lab/lab'
 import type { LabWidget } from './lab/lab'
 import { CHALLENGES_TYPE, challengesShortcuts } from './challenges/widget'
@@ -79,7 +80,8 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
   if (widget.wmType === REGEX_LIBRARY_TYPE) {
     const lib = widget as RegexLibraryWidget
     if (!lib.enableHotkeys) return []
-    return lib.entries
+    // This game's strings only: PoE 2 has a list of its own.
+    return regexListRead(lib).entries
       .filter(entry => entry.hotkey && entry.text)
       .map(entry => ({
         shortcut: entry.hotkey!,
