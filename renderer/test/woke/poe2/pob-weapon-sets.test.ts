@@ -90,6 +90,18 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).toContain('Deals 164 to 246 Cold Damage')
   })
 
+  it("shows the character level the gem's level needs, from the game's table", () => {
+    const file = JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { requires: number[] }
+    const levels = { ...gems.Spark, requires: file.requires }
+    // A real level 20 Spark: "Requires: Level 90, 155 Int" (testing/fixtures/poe2/SkillGemSockets.txt).
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '20' }))).toContain('Requires Level 90')
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '10' }))).toContain('Requires Level 36')
+    // A corrupted 21 needs what 20 does (the table ends at 20).
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '21c' }))).toContain('Requires Level 90')
+    // Level 1 needs no level.
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '1' })).some(l => l.startsWith('Requires'))).toBe(false)
+  })
+
   it('a support shows what it does; a gem with no level data keeps the short tooltip', () => {
     const support = Object.keys(gems).find(n => text.gem(n)?.class === 'support' && gems[n].static?.length)!
     expect(lines(poe2Tip(support, 'gem', null, text, { levels: n => gems[n] })!)).toEqual(expect.arrayContaining(gems[support].static!))

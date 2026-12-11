@@ -1,6 +1,6 @@
 {
   "source": "the game's WorldAreas table (scripts/game-data)",
-  "version": "1.0.0.1",
+  "version": "1.0.0.2",
   "areas": {
     "Abyss_Boss1": {"name":"Lightless Void","kind":"boss","level":79},
     "Abyss_Boss2": {"name":"Dark Domain","kind":"boss","level":79},

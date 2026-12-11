@@ -180,9 +180,33 @@ export function readGems (gems, skills, known) {
       const rows = Object.values(levels).map(r => JSON.stringify(r))
       if (rows.length > 1 && new Set(rows).size > 1) entry.levels = levels
     }
+    // The character level each gem level needs (index = gem level). Every gem
+    // gets one ([] or zeros: none), so after hoistRequires a gem with none is
+    // known to use the shared table.
+    if (g.required_levels) entry.requires = g.required_levels
     if (Object.keys(entry).length) out[name] = entry
   }
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
+}
+
+/**
+ * Most gems share one level requirement table: it goes to the file's top
+ * (requires), and a gem keeps its own only when it differs (so a gem entry
+ * without requires uses the top one; one with none at all keeps its zeros).
+ */
+export function hoistRequires (gems) {
+  const count = new Map()
+  for (const g of Object.values(gems)) if (g.requires?.some(v => v > 1)) { const k = JSON.stringify(g.requires); count.set(k, (count.get(k) ?? 0) + 1) }
+  const top = [...count].sort((a, b) => b[1] - a[1])[0]?.[0]
+  const out = {}
+  for (const [name, g] of Object.entries(gems)) {
+    const { requires, ...rest } = g
+    const own = requires && JSON.stringify(requires) !== top ? { ...rest, requires } : rest
+    // A gem on the shared table stays listed (even with nothing else), so it
+    // is told apart from a gem the file doesn't have.
+    out[name] = own
+  }
+  return { requires: top ? JSON.parse(top) : undefined, gems: out }
 }
 
 async function main () {
@@ -196,12 +220,12 @@ async function main () {
     const game = await openGame('poe2')
     src = { ...await poe2Gems(game, LEVELS), version: game.version }
   }
-  const gems = readGems(src.gems, src.skills, known)
+  const { requires, gems } = hoistRequires(readGems(src.gems, src.skills, known))
   const n = Object.keys(gems).length
   if (n < 300) throw new Error(`only ${n} gems read: has the ${repoe ? 'export' : 'game data'} changed?`)
   const source = repoe ? `${BASE}skill_gems.min.json + skills.min.json` : `the game's skill gem tables (${src.version})`
   const body = Object.entries(gems).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n    ')
-  writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "levels": ${JSON.stringify(LEVELS)},\n  "gems": {\n    ${body}\n  }\n}\n`)
+  writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "levels": ${JSON.stringify(LEVELS)},\n${requires ? `  "requires": ${JSON.stringify(requires)},\n` : ''}  "gems": {\n    ${body}\n  }\n}\n`)
   console.log(`${n} gems, ${Object.values(gems).filter(g => g.levels).length} with levels, ${Object.values(gems).filter(g => g.supports).length} with supports -> ${OUT}`)
 }
 

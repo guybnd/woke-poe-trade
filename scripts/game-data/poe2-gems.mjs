@@ -5,7 +5,8 @@
 //
 //   const { gems, skills } = await poe2Gems(await openGame('poe2'), [1, 5, 10, 15, 20])
 //   gems['Metadata/Items/Gem/SkillGemFireball'] -> { base_item: { id, display_name: 'Fireball',
-//     release_state: 'released' }, grants_skills: ['FireballPlayer'], recommended_supports: [...] }
+//     release_state: 'released' }, grants_skills: ['FireballPlayer'], recommended_supports: [...],
+//     required_levels: [0, 0, 3, 6, ..., 90] (character level by gem level) }
 //   skills.FireballPlayer -> { is_support, cast_time: 1200, per_level: { 1: { costs: { Mana: 10 } } },
 //     stat_sets: [{ id, label: ['Projectile'], static: { crit_chance, quality_stats, stat_text },
 //       per_level: { 1: { stat_text: { '<ids>': 'Deals 8 to 12 [Fire] Damage' } } } }] }
@@ -18,8 +19,8 @@ import { wordings } from './stat-text.mjs'
  */
 export async function poe2Gems (game, levels) {
   if (game.game !== 'poe2') throw new Error('poe2Gems: PoE 2 only')
-  const [skillGems, gemEffects, effects, perLevel, sets, setLevels, quality, labels, active, costTypes, supports, bases, stats] = await Promise.all([
-    game.table('SkillGems', ['BaseItemType', 'GemEffects']),
+  const [skillGems, gemEffects, effects, perLevel, sets, setLevels, quality, labels, active, costTypes, supports, bases, stats, experience] = await Promise.all([
+    game.table('SkillGems', ['BaseItemType', 'GemEffects', 'ItemExperienceType']),
     game.table('GemEffects', ['Id', 'GrantedEffect', 'AdditionalGrantedEffects']),
     game.table('GrantedEffects', ['Id', 'IsSupport', 'CastTime', 'ActiveSkill', 'StatSet', 'AdditionalStatSets', 'CostTypes']),
     game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'Cooldown', 'Reservation', 'CostAmounts']),
@@ -31,7 +32,8 @@ export async function poe2Gems (game, levels) {
     game.table('CostTypes', ['Id']),
     game.table('SkillGemSupports', ['SkillGem', 'Supports']),
     game.table('BaseItemTypes', ['Id', 'Name']),
-    game.table('Stats', ['Id'])
+    game.table('Stats', ['Id']),
+    game.table('ItemExperiencePerLevel', ['ItemExperienceType', 'ItemCurrentLevel', 'Level'])
   ])
   const want = lvl => !levels || levels.includes(lvl)
   const statId = k => stats[k].Id
@@ -194,6 +196,13 @@ export async function poe2Gems (game, levels) {
   const supportsOf = new Map()
   // A gem with several rows: the last one, as RePoE reads it.
   for (const s of supports) supportsOf.set(s.SkillGem, (s.Supports ?? []).map(k => gemBase.get(k)?.Id).filter(Boolean))
+  // The character level each gem level needs, by the gem's experience type
+  // (index = gem level; 0 or none: no requirement).
+  const requires = new Map()
+  for (const e of experience) {
+    if (!requires.has(e.ItemExperienceType)) requires.set(e.ItemExperienceType, [])
+    requires.get(e.ItemExperienceType)[e.ItemCurrentLevel] = e.Level
+  }
   const gems = {}
   for (const g of skillGems) {
     const base = bases[g.BaseItemType]
@@ -206,7 +215,8 @@ export async function poe2Gems (game, levels) {
     gems[base.Id] = {
       base_item: { id: base.Id, display_name: base.Name, release_state: /^\[/.test(base.Name) ? 'unreleased' : 'released' },
       grants_skills: grants,
-      recommended_supports: supportsOf.get(g._index) ?? []
+      recommended_supports: supportsOf.get(g._index) ?? [],
+      required_levels: Array.from(requires.get(g.ItemExperienceType) ?? [], v => v ?? 0)
     }
   }
   return { gems, skills }

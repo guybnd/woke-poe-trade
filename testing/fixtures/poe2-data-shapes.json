@@ -571,6 +571,8 @@
     "gems.*.levels.*: object",
     "gems.*.levels: object",
     "gems.*.quality: string",
+    "gems.*.requires: array",
+    "gems.*.requires[]: number",
     "gems.*.static: array",
     "gems.*.static[]: string",
     "gems.*.supports: array",
@@ -579,6 +581,8 @@
     "gems: object",
     "levels: array",
     "levels[]: number",
+    "requires: array",
+    "requires[]: number",
     "source: string"
   ],
   "renderer/public/data/poe2/filter-names.json": [

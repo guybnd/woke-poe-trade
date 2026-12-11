@@ -245,6 +245,9 @@ export interface Poe2GemLevels {
   crit?: number
   quality?: string
   static?: string[]
+  // The character level each gem level needs (index = gem level, 0: none); a
+  // gem without its own takes the file's shared table (see the tooltip loader).
+  requires?: number[]
   levels?: Record<string, Poe2GemLevel>
 }
 
