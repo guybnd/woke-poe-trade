@@ -95,6 +95,14 @@ describe("poe.ninja's Forbidden Rites answers in divines", () => {
     expect(flat.find(p => p.ts === Date.parse('2026-09-06T00:00:00Z'))!.chaos).toBeCloseTo(11 / 351.2, 5)
   })
 
+  it("a day the orb's series lacks is dropped, not priced at the end rate", () => {
+    const days = new Map(ninjaDetailsPoints(EXALT, { game: 'poe2', inDivines: true }).map(p => [new Date(p.ts).toISOString().slice(0, 10), p.chaos]))
+    days.delete('2026-09-06')
+    const pts = ninjaDetailsPoints(UNCUT, { game: 'poe2', inDivines: true, pairByDate: days })
+    expect(pts.find(p => p.ts === Date.parse('2026-09-06T00:00:00Z'))).toBeUndefined()
+    expect(pts.find(p => p.ts === Date.parse('2026-09-07T00:00:00Z'))).toBeDefined()
+  })
+
   it('the running-league reading is unchanged (divines times the answer\'s chaos rate)', () => {
     const pts = ninjaDetailsPoints(GEO, { game: 'poe2' })
     expect(pts.find(p => p.ts === Date.parse('2026-09-06T00:00:00Z'))!.chaos).toBeCloseTo(0.1093 * 10.28, 4)
@@ -151,6 +159,23 @@ describe('real PoE 2 items on the Conquerors chart', () => {
     // The same day again: from the day's copy.
     await ask()
     expect(proxy).toHaveBeenCalledTimes(2)
+  })
+
+  it('Exalted Orb days fail (503): no line, nothing kept, asked again once poe.ninja answers', async () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } })
+    proxy.mockImplementation(async (url: string) => url.includes('id=exalted-orb') ? answer({}, 503) : answer(UNCUT))
+    const ask = () => sameDayLastLeague({ game: 'poe2', league: 'Conquerors of Wraeclast', startedAt: null, type: 'UncutGems', url: 'https://poe.ninja/poe2/economy/conquerorsofwraeclast/uncut-gems/uncut-skill-gem-level-19', now: NOW, chaosPerDivine: RATE })
+    await expect(ask()).rejects.toThrow()
+    // Neither the gem nor a line priced at the end rate is kept for the day.
+    expect(Object.keys(JSON.parse(store.get('woke.lastLeaguePrices') ?? '{}'))).not.toContain('poe2|div|Forbidden Rites|UncutGems|uncut-skill-gem-level-19')
+    // poe.ninja answers again (tomorrow's skip list, here reset): the gem is asked again and drawn at the day's rate.
+    resetNinjaDaily()
+    ninja()
+    const line = await ask()
+    const sep6 = line!.points.find(p => p.ts - line!.shift! === Date.parse('2026-09-06T00:00:00Z'))!
+    expect(sep6.chaos).toBeCloseTo(rateOn(UNCUT, 'exalted', '2026-09-06') * rateOn(EXALT, 'divine', '2026-09-06') * RATE, 3)
+    expect(asked().filter(q => q.includes('uncut-skill-gem-level-19'))).toHaveLength(2)
   })
 
   it("The Triskelion Reforged: the app's Fragment row asks poe.ninja's Fragments", async () => {

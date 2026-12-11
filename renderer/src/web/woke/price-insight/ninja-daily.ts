@@ -72,11 +72,13 @@ export function ninjaDetailsPoints (body: unknown, opts: { now?: number, game?: 
     let per: (ts: number) => number | undefined
     if (game === 'poe2' && opts.inDivines) {
       // Divines, for a finished league (last-league.ts): an exalted or chaos
-      // pair at that day's divines per orb (`pairByDate`), else at the rate
-      // the league ended on.
+      // pair at that day's divines per orb (`pairByDate`; a day it lacks is
+      // dropped, as the end rate can be 4x off early on). Without day rates
+      // at all, at the rate the league ended on.
       const perDivine = exchange.core?.primary === 'divine' ? rates[id ?? ''] : undefined
       const end = perDivine && perDivine > 0 ? 1 / perDivine : undefined
-      per = id === 'divine' ? () => 1 : ts => opts.pairByDate?.get(dateOf(ts)) ?? end
+      const days = opts.pairByDate
+      per = id === 'divine' ? () => 1 : days ? ts => days.get(dateOf(ts)) : () => end
     } else if (game === 'poe2') {
       // PoE 2's unit is divines times today's chaos per divine (poe2/ninja.ts).
       const perDivine = exchange.core?.primary === 'divine' ? rates.chaos : undefined
@@ -238,6 +240,8 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
       const pair = busiestPair(body, game)
       if (game === 'poe2' && x.inDivines && !x.noDays && (pair === 'exalted' || pair === 'chaos')) {
         pairByDate = await orbDays({ ...x, game }, `${pair}-orb`)
+        // No day rates (that orb's request failed): nothing kept, asked again next time.
+        if (!pairByDate.size) throw new NinjaBusy(`no ${pair} orb days from poe.ninja`)
       }
       // A finished league's stash history is dated from its end, a running one's from today.
       const points = ninjaDetailsPoints(body, { now: x.running ? now : undefined, game, divineByDate, inDivines: x.inDivines, pairByDate })
