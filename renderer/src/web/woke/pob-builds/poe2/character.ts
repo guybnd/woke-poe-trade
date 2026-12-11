@@ -17,7 +17,7 @@ import { loadoutOf, orderedGems } from '../build-model'
 import { CHARACTER_TREE, gearDiff, gemDiff, jewelDiff, poe2CharacterTree } from '../character'
 import type { CharacterDiff, CharacterGemGroup } from '../character'
 import { loadPassiveTree, treeDiff } from '../passive-tree'
-import { passiveIds } from './weapon-sets'
+import { passiveIds } from '../passive-ids'
 import type { TreeNode } from '../passive-tree'
 
 export interface Poe2Character {

@@ -11,7 +11,7 @@
 // (the busiest currencies only) and kept 15 minutes by exchange.ts, the
 // provider of registry.ts. Plain functions here, so they test without the app.
 import { formatAmount } from '../../ui/format'
-import { divinesPerOrb } from '@/web/background/poe2/ninja-units'
+import { divinesPerOrb } from '@/web/background/ninja-units'
 import { matchRank } from '../search'
 import type { Lookup, LookupCard, LookupContext, LookupRow } from '../lookups/types'
 

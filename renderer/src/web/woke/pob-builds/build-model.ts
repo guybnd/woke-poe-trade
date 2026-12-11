@@ -5,7 +5,7 @@
 import { baseClass, CLASS_NAMES, gemData } from './gems'
 import type { GemColour, GemSource } from './gems'
 import type { LoadoutPick, PobDetails, PobGem, PobItem, PobItemSet, PobSkillGroup, PobSkillSet, PobStats, PobTreeSpec } from './widget'
-import { passiveIds } from './poe2/weapon-sets'
+import { passiveIds } from './passive-ids'
 
 // ---- stages: "Act 2", "Level 12-28", "lvl 40", "Endgame" ----
 

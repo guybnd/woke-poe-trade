@@ -10,7 +10,7 @@ import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-d
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
-import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from './ninja-units'
+import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from '../ninja-units'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level

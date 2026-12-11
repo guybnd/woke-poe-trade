@@ -263,7 +263,7 @@ import {
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { vItemTip } from '../ui/tooltip/item-tip'
 import { loadPassiveTree, treeDiff } from './passive-tree'
-import { passiveIds } from './poe2/weapon-sets'
+import { passiveIds } from './passive-ids'
 import type { TreeNode } from './passive-tree'
 import { pobApi } from './widget'
 import type { LoadoutPick, PobBuildEntry, PobBuildsWidget, PobDetails, PobItem, PobSkillGroup } from './widget'

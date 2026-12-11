@@ -20,7 +20,7 @@
 // pauses every request here, doubling each time (1 min to 1 h); a 5xx skips
 // just that item for the day.
 import { Host } from '@/web/background/IPC'
-import { chaosPerOrb, divinesPerOrb } from '@/web/background/poe2/ninja-units'
+import { chaosPerOrb, divinesPerOrb } from '@/web/background/ninja-units'
 import { DAY_MS } from '../shared/poe1-leagues'
 import type { HistoryPoint } from './history'
 

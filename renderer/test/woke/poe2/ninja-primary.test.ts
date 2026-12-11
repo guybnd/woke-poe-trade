@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fixture } from '../../helpers/game-data'
 import { exchangeRows, itemRows } from '@/web/background/poe2/ninja'
-import { chaosPerOrb, divinesPerOrb } from '@/web/background/poe2/ninja-units'
+import { chaosPerOrb, divinesPerOrb } from '@/web/background/ninja-units'
 import { pairValues } from '@/web/woke/search/poe2/exchange-flips'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: vi.fn() } }))
