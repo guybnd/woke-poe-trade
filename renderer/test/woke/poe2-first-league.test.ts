@@ -57,6 +57,27 @@ describe('PoE 2 league at first start', () => {
     expect(newLeagueOffer(list, ['Standard', 'Conquerors of Wraeclast'], 'Standard')).toBeNull()
   })
 
+  // trade2's list as it read on 2026-12-12, after 1.0 opened.
+  const LIVE = { result: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'].map(id => ({ id, realm: 'poe2', text: id })) }
+
+  it('lists the hardcore challenge league after the softcore one', () => {
+    expect(poe2Leagues(LIVE)).toEqual(['Standard', 'Conquerors of Wraeclast', 'HC Conquerors of Wraeclast'])
+  })
+
+  it('keeps a Hardcore player on HC Conquerors of Wraeclast', async () => {
+    config.woke.poe2 = { leagueId: 'HC Conquerors of Wraeclast' }
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.woke.poe2?.leagueId).toBe('HC Conquerors of Wraeclast')
+  })
+
+  it('never offers the hardcore league to a softcore player, or the softcore one to a hardcore player', () => {
+    const list = poe2Leagues(LIVE)
+    expect(newLeagueOffer(list, ['Standard', 'Conquerors of Wraeclast'], 'Conquerors of Wraeclast')).toBeNull()
+    expect(newLeagueOffer(list, ['Standard', 'HC Conquerors of Wraeclast'], 'HC Conquerors of Wraeclast')).toBeNull()
+    expect(newLeagueOffer(list, ['Hardcore'], 'Hardcore')).toBe('HC Conquerors of Wraeclast')
+  })
+
   it('keeps a league picked before', async () => {
     config.woke.poe2 = { leagueId: 'Early Access Standard' }
     const leagues = await freshLeagues()

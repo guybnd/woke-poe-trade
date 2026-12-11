@@ -135,7 +135,7 @@ function markOrigins (stats: FilterOrGroup[]) {
   }
 }
 
-function tweakFilters (item: ParsedItem, filters: ItemFilters) {
+function tweakFilters (item: ParsedItem, filters: ItemFilters, base: boolean) {
   // A waystone's quality isn't something to ask for.
   if (item.category === ItemCategory.Map && filters.quality?.suggested) delete filters.quality
   // Trial items: the area level is the item, not its item level.
@@ -143,7 +143,8 @@ function tweakFilters (item: ParsedItem, filters: ItemFilters) {
     if (filters.itemLevel) filters.itemLevel.disabled = true
     filters.areaLevel = { value: item.areaLevel, disabled: false }
   }
-  if (item.isSanctified) filters.sanctified = { disabled: false }
+  // On, except on the base item preset, which prices the base.
+  if (item.isSanctified) filters.sanctified = { disabled: base }
 }
 
 function presets (item: ParsedItem, out: { presets: FilterPreset[], active: string }, opts: PresetOptions) {
@@ -160,7 +161,7 @@ function presets (item: ParsedItem, out: { presets: FilterPreset[], active: stri
     active = own.id
   }
   for (const preset of presets) {
-    tweakFilters(item, preset.filters)
+    tweakFilters(item, preset.filters, preset.id === 'filters.preset_base_item')
     markOrigins(preset.stats)
     const rows = topRows(item, opts, preset.id === 'filters.preset_base_item')
     if (!rows.length) continue

@@ -41,7 +41,7 @@
         <select class="w-select" :value="look.sound?.id ?? ''" :class="$style.select" style="width: 100%; min-width: 0;" aria-label="Alert sound"
           @change="setSound(($event.target as HTMLSelectElement).value, look.sound?.volume ?? 300)">
           <option value="">None</option>
-          <optgroup v-if="!gameSounds" label="NeverSink's sound pack (plays here)">
+          <optgroup label="NeverSink's sound pack (plays here)">
             <option v-for="s in NEVERSINK_SOUNDS" :key="s.file" :value="s.file">{{ s.label }}</option>
           </optgroup>
           <optgroup v-if="ownSounds.length" label="Your sounds in the filter folder">
@@ -49,7 +49,7 @@
           </optgroup>
           <optgroup label="Game sounds (from your game install)">
             <option v-for="id in SOUND_IDS" :key="id" :value="id">{{ id }}{{ GAME_SOUND_NAMES[id] ? ` ${GAME_SOUND_NAMES[id]}` : '' }}{{ uses.get(id)?.length ? ` · ${uses.get(id)!.slice(0, 3).join(', ')}` : '' }}</option>
-            <option v-for="id in (gameSounds ? [] : SH_SOUNDS)" :key="id" :value="id">{{ id }}{{ uses.get(id)?.length ? ` · ${uses.get(id)!.slice(0, 3).join(', ')}` : '' }}</option>
+            <option v-for="id in (ownFolder ? [] : SH_SOUNDS)" :key="id" :value="id">{{ id }}{{ uses.get(id)?.length ? ` · ${uses.get(id)!.slice(0, 3).join(', ')}` : '' }}</option>
           </optgroup>
           <option v-if="look.sound && !known(look.sound.id)" :value="look.sound.id">{{ soundLabel(look.sound.id) }}</option>
         </select>
@@ -156,10 +156,11 @@ const props = withDefaults(defineProps<{
   markOnly?: boolean
   // No colour pickers: the colours come from elsewhere (currency categories).
   noColours?: boolean
-  // Only the game's own numbered sounds: no sound pack or files from PoE 1's
-  // filter folder (PoE 2's editor, whose filter lives in another folder).
-  gameSounds?: boolean
-}>(), { copyFrom: () => [], source: null, lookOnly: false, markOnly: false, noColours: false, gameSounds: false })
+  // PoE 2's editor: its filter lives in the game's own folder, so the sounds
+  // there and NeverSink's pack (copied there on pick), never PoE 1's filter
+  // folder or its sound uses; no Sh sounds (NeverSink 2 never uses them).
+  ownFolder?: boolean
+}>(), { copyFrom: () => [], source: null, lookOnly: false, markOnly: false, noColours: false, ownFolder: false })
 
 const emit = defineEmits<{
   (e: 'patch', patch: StylePatch): void
@@ -270,11 +271,10 @@ function listenForLeave (on: boolean) {
 }
 onBeforeUnmount(commitDraft)
 
-const dir = computed(() => props.gameSounds ? '' : active.value?.config.folder ?? '')
-const uses = computed(() => soundUses(props.gameSounds ? null : active.value?.doc.value ?? null))
+const dir = computed(() => props.ownFolder ? '' : active.value?.config.folder ?? '')
+const uses = computed(() => soundUses(props.ownFolder ? null : active.value?.doc.value ?? null))
 const ownSounds = ref<string[]>([])
 onMounted(async () => {
-  if (props.gameSounds) return
   ownSounds.value = (await listFolderSounds(dir.value)).filter(f => !isPackSound(f))
 })
 

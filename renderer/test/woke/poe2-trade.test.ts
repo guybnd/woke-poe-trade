@@ -43,10 +43,11 @@ describe('paths', () => {
 })
 
 describe('PoE 2 leagues', () => {
-  it('lists softcore trade leagues', () => {
-    const json = { result: [{ id: 'Forbidden Rites', realm: 'poe2' }, { id: 'HC Forbidden Rites', realm: 'poe2' }, { id: 'Standard', realm: 'poe2' }, { id: 'Hardcore', realm: 'poe2' }, { id: 'Mirage', realm: 'pc' }, { id: 'No realm' }] }
+  it('lists the trade leagues, the challenge hardcore one last', () => {
+    const json = { result: [{ id: 'Forbidden Rites', realm: 'poe2' }, { id: 'HC Forbidden Rites', realm: 'poe2' }, { id: 'Standard', realm: 'poe2' }, { id: 'Hardcore', realm: 'poe2' }, { id: 'SSF Forbidden Rites', realm: 'poe2' }, { id: 'HC SSF Forbidden Rites', realm: 'poe2' }, { id: 'Mirage', realm: 'pc' }, { id: 'No realm' }] }
     // Standard first, as PoE 1's list reads: the price check picks the second.
-    expect(poe2Leagues(json)).toEqual(['Standard', 'Forbidden Rites'])
+    // Permanent Hardcore and SSF stay out, as in PoE 1.
+    expect(poe2Leagues(json)).toEqual(['Standard', 'Forbidden Rites', 'HC Forbidden Rites'])
     expect(poe2Leagues(null)).toEqual([])
   })
 })

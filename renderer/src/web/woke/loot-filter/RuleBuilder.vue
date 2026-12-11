@@ -15,7 +15,7 @@
           <span class="flex flex-wrap gap-1">
             <WChip v-for="v in c.values" :key="v" clickable :title="`Remove ${v}`" @click="c.values = c.values.filter(x => x !== v)">{{ v }} <i class="fas fa-times w-faint" /></WChip>
           </span>
-          <input class="w-input" :class="$style.input" :list="`${uid}-${c.key}`" :placeholder="c.key === 'Class' ? 'Add a class…' : 'Add a base type…'" :aria-label="`Add ${kindAt(c.key)?.label}`"
+          <input class="w-input" :class="$style.input" :list="`${uid}-${c.key}`" :placeholder="c.key === 'Class' ? 'Add a class…' : c.key === 'HasExplicitMod' ? 'Add a mod name…' : 'Add a base type…'" :aria-label="`Add ${kindAt(c.key)?.label}`"
             @change="addValue(c, $event)" @keydown.enter="addValue(c, $event)">
           <datalist :id="`${uid}-${c.key}`">
             <option v-for="v in suggestions(c.key)" :key="v" :value="v" />
@@ -70,12 +70,12 @@
     </select>
 
     <div v-if="problem" class="text-xs" style="color: var(--w-warn);"><i class="fas fa-exclamation-triangle" /> {{ problem }}. The rule is left out until then.</div>
-    <div v-else-if="!poe2" class="text-xs w-dim">
-      Catches {{ catches.count }} of {{ TEST_SET.length }} test items at T16<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
+    <div v-else-if="!poe2 || testCatches" class="text-xs w-dim" data-rule-catches>
+      Catches {{ catches.count }} of {{ catches.total }} test items {{ testCatches ? testAt : 'at T16' }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
     </div>
 
     <div class="w-group-label" :class="$style.label">Show it like</div>
-    <StyleEditor :look="rule.patch" :visibility="rule.visibility" :preview-text="previewText" :copy-from="copyFrom"
+    <StyleEditor :look="rule.patch" :visibility="rule.visibility" :preview-text="previewText" :copy-from="copyFrom" :own-folder="poe2"
       @patch="p => rule.patch = { ...rule.patch, ...p }" @visibility="v => rule.visibility = v" />
   </div>
 </template>
@@ -103,6 +103,10 @@ const props = defineProps<{
   // PoE 2's editor: PoE 2's conditions and names, no PoE 1 test drops.
   poe2?: boolean
   checkNames?: (doc: FilterDoc | null) => NameCheck
+  // PoE 2's test items (its item data's samples): the rule's catch count.
+  testCatches?: (doc: FilterDoc, tier: string) => { count: number, total: number, examples: string[] }
+  // Where they drop, for the line ("at area level 80").
+  testAt?: string
 }>()
 
 const emit = defineEmits<{ (e: 'delete'): void }>()
@@ -155,14 +159,17 @@ const problem = computed(() => ruleProblem(props.rule, names.value, kinds))
 // How much of a pretend map's loot the rule catches, in the filter as it is.
 const catches = computed(() => {
   const doc = props.store.doc.value
-  if (!doc || problem.value || !props.rule.on || props.poe2) return { count: 0, examples: [] as string[] }
+  const none = { count: 0, total: TEST_SET.length, examples: [] as string[] }
+  if (!doc || problem.value || !props.rule.on) return none
   const tier = ruleTier(props.rule)
+  if (props.testCatches) return props.testCatches(doc, tier)
+  if (props.poe2) return none
   const hit = TEST_SET.filter(d => {
     const b = matchItem(doc, d.facts).final?.block
     return b?.type === RULE_TYPE && b.tier === tier
   })
   const names = hit.map(d => `${d.facts.rarity === 'Normal' || !d.facts.rarity || d.facts.itemClass === 'Stackable Currency' ? '' : `${d.facts.rarity.toLowerCase()} `}${d.facts.baseType ?? d.label}`)
-  return { count: hit.length, examples: [...new Set(names)].slice(0, 4) }
+  return { count: hit.length, total: TEST_SET.length, examples: [...new Set(names)].slice(0, 4) }
 })
 
 const previewText = computed(() => props.rule.conditions.find(c => c.key === 'BaseType')?.values[0] ?? props.rule.name)

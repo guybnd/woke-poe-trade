@@ -24,6 +24,8 @@ const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/d
 
 // Areas the game files keep but no player reaches ("[DNT] Ship", test worlds).
 const UNUSED = /^\[DNT/
+// GGG's own test worlds, by id ("Programming World", level 80).
+const TEST_WORLD = /^(Design|Programming)(_Lite)?$|^BlackTest$|^NULL$/
 
 // The act number WorldAreas gives interludes (P1_*, P2_*, P3_*) and endgame areas.
 // Acts 5 and 6 (1.0) may use 5 and 6 too, so an interlude is told by its P id.
@@ -44,6 +46,18 @@ export function kindOf (a) {
   // Opened with a key, not a waystone, like PoE 1's vaults.
   if (id === 'MapVoidReliquary') return 'vault'
   if (/^MapUnique|^Map_/.test(id)) return 'unique-map'
+  // 1.0's league, Conquerors of Wraeclast. Level 1 rows (the faction town
+  // maps, the Recruitment Outpost) are screens like the world maps: left out.
+  if (/^Conquerors_/.test(id) && a.area_level > 1) {
+    // Its castles (level 80): run like a map, so they count as map runs in
+    // Session story, Drop counter and Death recap.
+    if (/^Conquerors_Castle_/.test(id)) return 'map'
+    // The endgame copies of its points of interest: the ones the game tags
+    // "map" are maps; the rest (defences) are league areas.
+    if (/_Endgame/.test(id)) return tags.includes('map') ? 'map' : 'league'
+    // Its points of interest in the campaign keep their act.
+    return 'league'
+  }
   // Trials: entered in the campaign and again at endgame (Sekhemas floors,
   // Trial of Chaos, Trial of the Ancestors), so they're never 'act'.
   if (/^Sanctum_|^G2_13$|^G3_10(_|$)|^G4_4_3$/.test(id)) return 'trial'
@@ -94,13 +108,19 @@ export function buildAreas (worldAreas, version, source = SOURCE_REPOE) {
   }
   // Named areas a player could be in that no rule took: a new game version may
   // have added a kind (an Act 5, new interludes). The script prints them.
-  const skipped = rows.filter(a => a.id && String(a.name ?? '').trim() && !UNUSED.test(a.name) && a.area_level > 0 && !areas[a.id]).map(a => a.id)
+  const left = rows.filter(a => a.id && String(a.name ?? '').trim() && !UNUSED.test(a.name) && !TEST_WORLD.test(a.id) && a.area_level > 0 && !areas[a.id])
+  const skipped = left.map(a => a.id)
+  // Of those, the ones above level 1 are places a player walks into (level 1
+  // rows are screens: world maps, the Atlas, the login scene). 1.0's league
+  // areas went missing this way: the build fails on them until a rule takes them.
+  const unplaced = left.filter(a => a.area_level > 1).map(a => a.id)
   const sorted = Object.fromEntries(Object.entries(areas).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
   return {
     source,
     version,
     areas: sorted,
-    skipped
+    skipped,
+    unplaced
   }
 }
 
@@ -111,7 +131,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     process.exit(1)
   }
   const game = file === '--game' ? await gameWorldAreas() : null
-  const { skipped, ...out } = game ? buildAreas(game.rows, game.version, SOURCE_GAME) : buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
+  const { skipped, unplaced, ...out } = game ? buildAreas(game.rows, game.version, SOURCE_GAME) : buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
   // One area a line: small diffs when the game changes.
   const lines = Object.entries(out.areas).map(([id, row]) => `    ${JSON.stringify(id)}: ${JSON.stringify(row)}`)
   const text = `{\n  "source": ${JSON.stringify(out.source)},\n  "version": ${JSON.stringify(out.version)},\n  "areas": {\n${lines.join(',\n')}\n  }\n}\n`
@@ -121,4 +141,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   console.log(`${Object.keys(out.areas).length} areas`, kinds)
   // Check these after a game update: anything a tool needs gets a rule above.
   console.log(`left out (${skipped.length}): ${skipped.join(' ')}`)
+  if (unplaced.length) {
+    // Written anyway, so the other areas update; the refresh reports the step failed.
+    console.error(`\nFAILED: ${unplaced.length} areas above level 1 that no rule takes (give them a kind in kindOf): ${unplaced.join(' ')}`)
+    process.exitCode = 1
+  }
 }

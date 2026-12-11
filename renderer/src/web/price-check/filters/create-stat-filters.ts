@@ -690,13 +690,15 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     applyFlaskHybridMod(ctx)
   }
 
-  // woke: PoE 1's open-affix search; PoE 2's data has no stats for it.
-  const hasEmptyModifier = isPoe2Data() ? false : showHasEmptyModifier(ctx)
+  // woke: the open-affix search. PoE 2 has no bench crafts, so there it's an
+  // open prefix or suffix alone (trade2's "# Empty Prefix Modifiers").
+  const hasEmptyModifier = showHasEmptyModifier(ctx)
   if (hasEmptyModifier !== false) {
+    const text = isPoe2Data() ? '1 Empty Modifier' : '1 Empty or Crafted Modifier'
     ctx.filters.push({
       tradeId: ['item.has_empty_modifier'],
-      text: '1 Empty or Crafted Modifier',
-      statRef: '1 Empty or Crafted Modifier',
+      text,
+      statRef: text,
       disabled: true,
       hidden: 'filters.hide_empty_mod',
       tag: FilterTag.Pseudo,
@@ -718,6 +720,11 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
       if (QUALITY_CHANGING_ENCHANT.includes(filter.statRef)) {
         filter.hidden = 'hide_enchant_meta_stat'
       }
+      // woke: a PoE 2 Vaal Orb enchantment (parser/poe2/steps.ts) is what this
+      // corrupted copy has over others: on, as a corruption implicit is.
+      if (filter.sources.some(s => s.modifier.info.mechanic === ModifierMechanic.Corruption)) {
+        filter.disabled = false
+      }
     } else if (filter.tag === FilterTag.Fractured) {
       const mod = ctx.item.statsByType.find(mod => mod.stat.ref === filter.statRef)!
       if (mod.stat.trade.ids[ModifierType.Explicit]) {
@@ -727,7 +734,7 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     } else if (filter.sources[0]?.stat.stat.jewelleryQuality) {
       filter.hidden = 'hide_jewellery_quality'
     } else if (filter.tag === FilterTag.Implicit) {
-      if (item.rarity === ItemRarity.Unique && !item.isCorrupted && item.category !== ItemCategory.Jewel) {
+      if (item.rarity === ItemRarity.Unique && !item.isCorrupted && item.category !== ItemCategory.Jewel && !isCharmSlots(filter)) {
         // hide not Corrupted, Vestigial implicits etc., that were not consumed by pseudo stats
         filter.hidden = 'hide_unique_base_implicit'
         filter.disabled = true
@@ -749,6 +756,9 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
   // that item is picked like any other.
   const fracLead = ctx.filters.some(f => f.fracLead)
   tickTopTierMods(ctx.filters, item, fracLead)
+  if (isPoe2Data() && item.rarity === ItemRarity.Magic && (item.category as string) === POE2_TABLET) {
+    tickMagicTabletMods(ctx.filters)
+  }
 
   const basePercentile = ctx.filters.find(fitler => fitler.tradeId[0] === 'item.base_percentile')
   if (basePercentile && item.rarity === ItemRarity.Unique) {
@@ -812,6 +822,10 @@ const UNIQUE_STANDOUT_MECHANICS = new Set<ModifierMechanic | undefined>([
 function tickUniqueStandouts (filters: StatFilter[], item: ParsedItem) {
   for (const filter of filters) {
     if (filter.hidden) continue
+    if (isCharmSlots(filter)) {
+      filter.disabled = !(filter.roll && filter.roll.value > (statSourcesTotal(filter.sources)?.min ?? filter.roll.value))
+      continue
+    }
     // A total (all resistances) can swallow a corruption or foulborn mod; it carries it.
     if (filter.tag === FilterTag.Corruption ||
       filter.sources.some(s => UNIQUE_STANDOUT_MECHANICS.has(s.modifier.info.mechanic))) {
@@ -935,7 +949,8 @@ function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifie
     mod.info.type === ModifierType.Veiled ||
     mod.info.type === ModifierType.Crafted)
 
-  const craftedMod = randomMods.find(mod => mod.info.type === ModifierType.Crafted)
+  // A PoE 2 crafted mod (an essence's) can't be taken off: it fills its slot.
+  const craftedMod = isPoe2Data() ? undefined : randomMods.find(mod => mod.info.type === ModifierType.Crafted)
 
   if (
     (randomMods.length === 5 && !craftedMod) ||
@@ -961,6 +976,24 @@ function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifie
   }
 
   return false
+}
+
+// woke: a PoE 2 belt's "Has 3(1-3) Charm Slots" rolls on uniques too
+// (Mageblood): more slots is what a buyer pays for, so it's shown on a unique
+// and on when above its lowest roll.
+const CHARM_SLOTS = 'Has # Charm Slot'
+function isCharmSlots (filter: StatFilter) {
+  return filter.statRef === CHARM_SLOTS && isPoe2Data()
+}
+
+// PoE 2's data files tablets under its own class name, not one of ours.
+const POE2_TABLET = 'TowerAugment'
+// woke: a magic PoE 2 tablet has two mods at most, each one what it's bought
+// for; its implicit and uses stay as set.
+function tickMagicTabletMods (filters: StatFilter[]) {
+  for (const filter of filters) {
+    if (!filter.hidden && filter.tag === FilterTag.Explicit) filter.disabled = false
+  }
 }
 
 function enableAllFilters (filters: StatFilter[]) {

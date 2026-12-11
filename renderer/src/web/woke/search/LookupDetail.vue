@@ -5,6 +5,8 @@
       <i v-else :class="card.icon" />
       <span>{{ card.title ?? card.name }}</span>
     </div>
+    <!-- The palette's own block under the title (a PoE 2 item card's price rows). -->
+    <slot />
     <div v-for="(section, i) in card.sections" :key="i" :class="$style.section">
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>

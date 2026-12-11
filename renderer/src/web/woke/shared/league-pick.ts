@@ -3,8 +3,9 @@
 
 const PERMANENT = ['Standard', 'Hardcore', 'Early Access Standard', '標準模式', '專家模式']
 
+// PoE 1 names a challenge hardcore league "Hardcore <league>", PoE 2 "HC <league>".
 function isHardcore (id: string) {
-  return id === 'Hardcore' || id === '專家模式' || id.startsWith('Hardcore ')
+  return id === 'Hardcore' || id === '專家模式' || id.startsWith('Hardcore ') || id.startsWith('HC ')
 }
 
 // A new league in the list, of the same kind (softcore or hardcore) as the one

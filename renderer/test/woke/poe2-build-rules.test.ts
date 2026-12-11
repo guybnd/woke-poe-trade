@@ -66,11 +66,17 @@ describe('PoE 2 build rules', () => {
     expect(flail.visibility).toBe('Hide')
   })
 
-  it('a dagger build gets the rule, and never writes a class the game may not have', () => {
+  it('a dagger build hides the other weapons but not daggers (1.0: daggers, swords and axes drop)', () => {
     const [hide] = buildRuleBlocks2(input({ weaponClasses: weaponClassesOf2(['Arcane Dirk']) }), { uniques: false, bases: false, hideWeapons: true })
     const classes = hide.conditions.find(c => c.key === 'Class')!.values
-    expect(classes).toEqual(WEAPON_CLASSES2)
-    expect(classes).not.toContain('Daggers')
+    expect(classes).toEqual(WEAPON_CLASSES2.filter(c => c !== 'Daggers'))
+    expect(classes).toEqual(expect.arrayContaining(['One Hand Swords', 'Two Hand Swords', 'One Hand Axes', 'Two Hand Axes']))
+  })
+
+  it('every weapon class the rule may name is one the 1.0 game has', () => {
+    const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/data/poe2/filter-names.json'), 'utf8')) as { classes: string[] }
+    expect(WEAPON_CLASSES2.filter(c => !file.classes.includes(c))).toEqual([])
+    expect(WEAPON_CLASSES2).toEqual(expect.arrayContaining(['Daggers', 'One Hand Swords', 'Two Hand Swords', 'One Hand Axes', 'Two Hand Axes']))
   })
 
   it('makes no gem or link rules, and levelling ends at area level 65', () => {

@@ -13,9 +13,9 @@ import { POE2_LEAGUE_STARTS } from './league-start2'
 // PoE 2's item classes, as a rule's `Class ==` names them: every class
 // NeverSink's PoE 2 filters name (all strictness levels), and the "Item
 // Class:" line of real PoE 2 item copies (testing/fixtures/poe2). The item
-// data has no filter class names, so nothing else proves one. Daggers, axes,
-// swords, claws and traps are in the data though they don't drop yet: listed,
-// so a rule for them isn't held back the day they do.
+// data has no filter class names, so nothing else proves one. Daggers, axes
+// and swords drop from 1.0; claws and traps are in the data and the game's
+// class list: listed, so a rule for them isn't held back.
 export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   // NeverSink 2
   'Amulets', 'Augment', 'Belts', 'Body Armours', 'Boots', 'Bows', 'Bucklers', 'Charms', 'Crossbows',
@@ -27,7 +27,7 @@ export const KNOWN_CLASSES2: ReadonlySet<string> = new Set([
   // Real item copies
   'Expedition Logbooks', 'Flails', 'Inscribed Ultimatums', 'Relics', 'Trial Coins',
   'Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems',
-  // In the item data, not dropping yet (swords and daggers drop from 1.0)
+  // In the item data: swords, daggers and axes drop from 1.0
   'Claws', 'Daggers', 'One Hand Axes', 'One Hand Swords', 'Two Hand Axes', 'Two Hand Swords', 'Traps'
 ])
 

@@ -5,6 +5,7 @@
 // Loaded only when the overlay runs for PoE 2 (web/woke/game.ts).
 import { CLIENT_STRINGS as _$, ITEM_BY_REF, type BaseType } from '@/assets/data'
 import { ItemCategory, JEWELLERY } from '../meta'
+import { ModifierMechanic, ModifierType } from '../modifiers'
 import { propBase, QUALITY_STATS } from '../calc-q20'
 import { POE1_STEPS, STEP, type GameReader, type ParserFn, type ParserState, type ParserStep, type VirtualParserFn } from '../Parser'
 
@@ -56,6 +57,19 @@ export function markModOrigins (item: ParserState) {
     const generation = m[2] === 'Prefix' ? 'prefix' : 'suffix'
     const mod = item.newMods.find(x => !x.info.origin && x.info.generation === generation && (x.info.name ?? '') === (m[3] ?? ''))
     if (mod) mod.info.origin = origin
+  }
+}
+
+// A corrupted PoE 2 item's enchantment comes from the Vaal Orb (PoE 2 has no
+// corruption implicits): it's marked as PoE 1's corruption implicit is, so the
+// item searches corrupted copies with it. An anointment ("Allocates Cooked",
+// an enchantment too) is the one other source, and is left alone.
+export function markCorruptionEnchants (item: ParserState) {
+  if (!item.isCorrupted) return
+  for (const mod of item.newMods) {
+    if (mod.info.type !== ModifierType.Enchant || mod.info.mechanic) continue
+    if (mod.stats.some(s => s.stat.ref.startsWith('Allocates '))) continue
+    mod.info.mechanic = ModifierMechanic.Corruption
   }
 }
 
@@ -268,7 +282,7 @@ export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserSte
     const swap = SWAP.get(fn)
     out.push(...(swap ?? [step]))
   }
-  out.push({ virtual: parseSpirit }, { virtual: markFracturedAndDesecrated }, { virtual: markModOrigins })
+  out.push({ virtual: parseSpirit }, { virtual: markFracturedAndDesecrated }, { virtual: markModOrigins }, { virtual: markCorruptionEnchants })
   return out
 }
 

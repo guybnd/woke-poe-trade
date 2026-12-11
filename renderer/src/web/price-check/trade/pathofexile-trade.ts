@@ -471,8 +471,19 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   for (const stat of stats) {
     if (stat.group || !stat.tradeId[0].startsWith('item.')) continue
 
-    // woke: PoE 1's open-affix search (crafted and total mod counts); PoE 2's
-    // data has no such pseudo stats.
+    // woke: PoE 2's open-affix search: at least one empty prefix, suffix or
+    // affix (no bench crafts to count).
+    if (stat.tradeId[0] === 'item.has_empty_modifier' && isPoe2Data()) {
+      const id = pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])?.trade.ids[ModifierType.Pseudo]?.[0]
+      if (id) {
+        query.stats.push({
+          type: 'and',
+          disabled: stat.disabled,
+          filters: [{ id, value: { min: 1 }, disabled: stat.disabled }]
+        })
+      }
+    }
+    // woke: PoE 1's open-affix search (crafted and total mod counts).
     if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data()) {
       const TARGET_ID = {
         CRAFTED_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.CRAFTED_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],

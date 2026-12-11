@@ -13,6 +13,16 @@ const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 // The wiki keeps a random mod's placeholder in angle brackets: "<Random ... modifier>".
 const modText = (m: string) => m.replace(/^<(.+)>$/, '$1')
 
+// Where it comes from when that isn't a random drop, as Ctrl+Space's card says
+// (search/poe2/cards.ts): gone from the game, never dropped (a vendor or quest
+// item), or only from somewhere.
+function dropLines (u: Poe2UniqueInfo): TipLine[] {
+  if (u.removed) return [line('Not in the game now', 'corrupted')]
+  if (u.noDrop) return [line("Doesn't drop", 'corrupted'), ...(u.drop ? [line(u.drop, 'dim')] : [])]
+  if (u.restricted && u.drop) return [line('Not a random drop', 'corrupted'), line(u.drop, 'dim')]
+  return []
+}
+
 export function poe2UniqueTip (name: string, u: Poe2UniqueInfo): TipModel {
   return {
     name,
@@ -23,7 +33,7 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo): TipModel {
       (u.implicit ?? []).map(m => line(modText(m), 'mod')),
       (u.explicit ?? []).map(m => line(modText(m), 'mod')),
       (u.flavour ?? []).map(f => line(f, 'flavour')),
-      u.restricted && u.drop ? [line('Not a random drop', 'corrupted'), line(u.drop, 'dim')] : []
+      dropLines(u)
     ])
   }
 }

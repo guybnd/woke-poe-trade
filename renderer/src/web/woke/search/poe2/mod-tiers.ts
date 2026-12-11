@@ -27,11 +27,18 @@ const SLOTS: Record<string, string[]> = {
   body: ['Body Armour'],
   chest: ['Body Armour'],
   shield: ['Shield'],
+  // 1.0's three shields are one class, told apart by tags.
+  targe: ['Shield'],
+  crest: ['Shield'],
+  tower: ['Shield'],
   buckler: ['Buckler'],
   focus: ['Focus'],
   quiver: ['Quiver'],
   bow: ['Bow'],
   crossbow: ['Crossbow'],
+  // Hand cannons are crossbows with their own mod page (Cannons).
+  cannon: ['Crossbow'],
+  trap: ['TrapTool'],
   wand: ['Wand'],
   staff: ['Staff'],
   quarterstaff: ['Warstaff'],
@@ -106,11 +113,14 @@ const pct = (p: number) => p >= 0.1 ? `${Math.round(p * 100)}%` : p >= 0.001 ? `
 
 function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
   const weighted = g.mods.some(m => m.weight > 0)
+  // 1.0's new mods have no weight yet (poe2db lags a patch): the pool misses
+  // them, so every chance here reads high.
+  const unknown = data.mods(g.kind).filter(m => m.gen === g.gen && !(m.weight > 0)).length
   const rows: LookupTableRow[] = g.mods.map(m => {
     const p = weighted ? data.chance(g.kind, m, CHANCE_LEVEL) : null
     const cells: LookupTableRow['cells'] = [`T${m.tier}`, rollOf(m.text), String(m.level), m.name]
     // A borrowed weight (poe2db gives the top tiers none) reads as a guess.
-    if (weighted) cells.push(p == null ? '' : `${m.guessed ? '~' : ''}${pct(p)}`)
+    if (weighted) cells.push(p == null ? 'not known' : `${m.guessed ? '~' : ''}${pct(p)}`)
     return { cells }
   })
   const head = ['Tier', 'Roll', 'Item level', 'Name']
@@ -128,7 +138,8 @@ function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
     title: text,
     sections: [
       { label: `${gen} tiers on ${where}`, table: { head, rows } },
-      ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it borrows the next one's).`] }] : [])
+      ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it borrows the next one's).`] }] : []),
+      ...(unknown ? [{ text: [weighted ? `Weights not known for 1.0 yet for ${unknown} ${g.gen}es here: these chances read high.` : 'Chance: weights not known for 1.0 yet.'] }] : [])
     ],
     actions: [{ label: 'Open on poe2db', url: `https://poe2db.tw/us/${encodeURIComponent(POE2DB_PAGE[g.kind] ?? g.kind)}#ModifiersCalc` }]
   }
