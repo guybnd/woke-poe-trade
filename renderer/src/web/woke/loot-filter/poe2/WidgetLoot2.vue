@@ -248,7 +248,8 @@ useGoto(props.config, 'woke-loot-filter', {
     'poe2-tiers': showPage('currency'),
     'poe2-preview': showPage('preview'),
     'poe2-charms': showPage('charms'),
-    'poe2-gear': showPage('gearranks')
+    'poe2-gear': showPage('gearranks'),
+    'poe2-safety': showPage('always')
   }
 })
 

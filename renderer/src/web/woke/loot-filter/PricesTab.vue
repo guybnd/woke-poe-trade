@@ -111,12 +111,8 @@
     </template>
 
     <div :class="$style.net">
-      <div class="flex items-center gap-2">
-        <WToggle v-model="config.safetyNet.on">Always show anything worth</WToggle>
-        <WField v-model.number="minChaos" type="number" suffix="c" style="width: 5.5rem;" aria-label="Safety net value in chaos" />
-        <span class="w-dim text-xs">{{ config.safetyNet.on ? netCaughtText : 'off' }}</span>
-        <WInfo :text="'One rule at the top of your filter for valuable items the rest of the filter would hide: white on red, a short red beam and an alert sound.\n- Thin markets count, since a junk price only costs you a click.\n- It can\'t judge rares, gems, cluster jewels or maps, which have no one price for a base.'" />
-      </div>
+      <SafetyNetControl v-model:on="config.safetyNet.on" v-model:line="minChaos" suffix="c" label="Safety net value in chaos" :caught="netCaughtText"
+        :info="'One rule at the top of your filter for valuable items the rest of the filter would hide: white on red, a short red beam and an alert sound.\n- Thin markets count, since a junk price only costs you a click.\n- It can\'t judge rares, gems, cluster jewels or maps, which have no one price for a base.'" />
       <WToggle :model-value="dockNotice" @update:model-value="setDockNotice">Tell me on the dock icon</WToggle>
     </div>
 
@@ -179,11 +175,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useFold } from '../ui/fold'
-import { WButton, WChip, WEmpty, WField, WInfo, WKbd, WPrice, WSegmented, WToggle, agoPhrase, gameIcon, ninjaIcon, openMenu, toast, vItemTip } from '../ui'
+import { WButton, WChip, WEmpty, WInfo, WKbd, WPrice, WSegmented, WToggle, agoPhrase, gameIcon, ninjaIcon, openMenu, toast, vItemTip } from '../ui'
 import { TURN_OFF_IDS } from './notices'
 import { gradeItems, GRADE_LABEL, healthKey, isDismissed, priceBar, showEffect, trashCount } from './health'
 import { usePoeninja } from '@/web/background/Prices'
 import LabelPreview from './LabelPreview.vue'
+import SafetyNetControl from './SafetyNetControl.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { ECONOMY_GROUPS, NET_GROUPS, livePriceMoves, lockKey, swingText, tierRank } from './economy'

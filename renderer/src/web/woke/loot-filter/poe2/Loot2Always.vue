@@ -19,6 +19,8 @@
       <WChip clickable :active="only" :aria-pressed="only" title="Only what you set yourself" data-loot2-always-mine @click="only = !only"><i class="fas fa-user" aria-hidden="true" /> Yours</WChip>
       <WField v-model="query" type="search" icon="fas fa-search" placeholder="Find" label="Find in Always on" :class="$style.find" data-loot2-always-search />
     </div>
+    <SafetyNetControl :on="state.safety.on" :line="state.safety.minDiv" suffix="div" step="0.05" label="Safety net value in divines" :caught="netCaught" data-goto-spot="poe2-safety" :info="NET_INFO"
+      @update:on="v => store.setSafety({ on: v })" @update:line="v => store.setSafety({ minDiv: v })" />
     <WSkeleton v-if="loading" :rows="4" />
     <WBanner v-else-if="failed">Couldn't read NeverSink's other strictness levels: {{ failed }}</WBanner>
     <template v-else>
@@ -50,6 +52,7 @@ import { LEVELS_COUNT } from './levels'
 import { alwaysRows2 } from './always2'
 import type { AlwaysRow2, AlwaysTab } from './always2'
 import type { Loot2Store } from './store'
+import SafetyNetControl from '../SafetyNetControl.vue'
 import type { Poe2LootState } from './edits'
 
 const props = defineProps<{ store: Loot2Store, state: Poe2LootState }>()
@@ -62,6 +65,12 @@ const TABS: Array<{ id: AlwaysTab, icon: string, title: string }> = [
   { id: 'shown', icon: 'fas fa-eye', title: 'Shown at every strictness' },
   { id: 'hidden', icon: 'fas fa-eye-slash', title: 'Hidden at every strictness' }
 ]
+const NET_INFO = 'One rule at the top of your filter for anything poe.ninja prices at this many divines or more that the rest of the filter would hide: white on red, a short red beam and an alert sound.\n- Uniques go by their base; cheap currency counts as a stack.\n- Nothing is written until poe.ninja has real prices for the league.'
+// The safety net (safety2.ts): what it shows in the file right now.
+const netCaught = computed(() => {
+  const n = props.store.netCount.value
+  return n ? `${n} hidden item${n === 1 ? '' : 's'} caught right now` : 'nothing caught right now (needs poe.ninja prices)'
+})
 const tab = ref<AlwaysTab>('shown')
 const only = ref(false)
 const query = ref('')

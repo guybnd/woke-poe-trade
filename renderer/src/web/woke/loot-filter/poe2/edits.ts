@@ -77,6 +77,8 @@ export interface Poe2LootState {
   noApp?: { name: string, at: number, level: number }
   // Never hide value (safety2.ts): on, and the line in divines.
   safety: Safety2
+  // What the safety net listed when last saved ('' or missing: nothing).
+  savedNetSig?: string
 }
 
 export const OUTPUT2 = 'NeverSink 2 (woke).filter'
@@ -118,6 +120,7 @@ export function normalizePoe2Loot (raw: unknown): Poe2LootState {
     buildRules: normalizeBuild2(r.buildRules),
     savedBuildSig: typeof r.savedBuildSig === 'string' ? r.savedBuildSig : '',
     safety: normalizeSafety2(r.safety),
+    ...(typeof r.savedNetSig === 'string' ? { savedNetSig: r.savedNetSig } : {}),
     ...(typeof r.savedNames === 'string' ? { savedNames: r.savedNames } : {}),
     ...(r.noApp && typeof r.noApp.name === 'string' && typeof r.noApp.at === 'number' && typeof r.noApp.level === 'number'
       ? { noApp: { name: r.noApp.name, at: r.noApp.at, level: r.noApp.level } }

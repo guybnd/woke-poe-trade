@@ -7,6 +7,7 @@ import { hostRequest } from '../../shared/host'
 import { onGameLog } from '../../shared/game-log'
 import { parseFilter, serializeFilter } from '../parse'
 import { describeProblem, validateFilter } from '../validate'
+import { SAFETY_RULE_TYPE } from '../safety'
 import { buildRuleBlocks2 } from './build-rules2'
 import type { BuildRuleInput } from '../build-rules'
 import type { FilterDoc } from '../parse'
@@ -39,7 +40,8 @@ import { TIER_1_LEVEL, tierOfLevel } from './ladder2'
 import { customSoundsIn, installPackSounds } from '../sounds'
 import { startVis } from './league-start2'
 import type { LeagueStart } from './league-start2'
-import type { Prices2, Safety2Input } from './safety2'
+import { normalizeSafety2 } from './safety2'
+import type { Prices2, Safety2, Safety2Input } from './safety2'
 import type { Lists2 } from './shadow/lists2'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -83,7 +85,15 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   const namesSig = computed(() => source.value ? droppedNames(source.value) : '')
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])
   const editsKey = computed(() => editsSig(state()))
-  const dirty = computed(() => editsKey.value !== state().savedSig || buildSig.value !== state().savedBuildSig)
+  // What the safety net lists in the file, as PoE 1 counts it: new prices
+  // that change the list leave the file unsaved ('' while off or empty).
+  const netBases = computed(() => {
+    const blocks = doc.value?.blocks.filter(b => b.type === SAFETY_RULE_TYPE) ?? []
+    return blocks.map(b => [b.tier, b.conditions.find(c => c.key === 'BaseType')?.values ?? []] as const)
+  })
+  const netCount = computed(() => netBases.value.reduce((n, [, l]) => n + l.length, 0))
+  const netSig = computed(() => netBases.value.length ? JSON.stringify(netBases.value) : '')
+  const dirty = computed(() => editsKey.value !== state().savedSig || buildSig.value !== state().savedBuildSig || netSig.value !== (state().savedNetSig ?? ''))
   const changes = computed(() => editCount(state()))
   // Saved, but the game still has the old file loaded.
   const pendingReload = ref(false)
@@ -236,6 +246,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       // runs stays unsaved.
       const sig = editsSig(s)
       const bsig = buildSig.value
+      const netsig = netSig.value
       const nsig = namesSig.value
       const out = doc.value
       // As PoE 1: the game refuses a whole filter over one bad line and keeps
@@ -251,6 +262,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
       const res = await hostRequest('filter-write', { name: s.output, text: serializeFilter(out, header2(s.ns)) })
       s.savedSig = sig
       s.savedBuildSig = bsig
+      if (netsig || s.savedNetSig) s.savedNetSig = netsig
       if (nsig || s.savedNames) s.savedNames = nsig
       nsUnsaved.value = false
       if (res.created) newFile.value = true
@@ -397,6 +409,11 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   // ---- gear ranks and weights ----
 
   // A base's rare rank (0: not ranked), or null for NeverSink's own.
+  // The safety net's switch and line (safety2.ts).
+  function setSafety (patch: Partial<Safety2>): void {
+    state().safety = normalizeSafety2({ ...state().safety, ...patch })
+  }
+
   function setGearRank (base: string, rank: number | null): void {
     const next = withoutKey(state().gearRanks, base)
     if (rank != null) next[base] = rank
@@ -656,6 +673,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     sections,
     dirty,
     changes,
+    netCount,
     buildBlocks,
     pendingReload,
     newFile,
@@ -684,6 +702,7 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     setLook,
     setCharm,
     setGearRank,
+    setSafety,
     setWeights,
     levelSource,
     withMine,
