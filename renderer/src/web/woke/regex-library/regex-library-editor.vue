@@ -59,7 +59,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, shallowRef } from 'vue'
+import { computed, defineComponent, shallowRef } from 'vue'
 import DndContainer from 'vuedraggable'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
@@ -67,6 +67,10 @@ import { configProp, configModelValue } from '@/web/settings/utils'
 import { GAME_PATCH, MAX_SEARCH_LENGTH, canNegate, effectiveText, emptyEntry, exportEntries, parseImport } from './widget'
 import type { RegexEntry, RegexLibraryWidget } from './widget'
 import { parseTags } from '../shared/library'
+import { gameList, gameListRead } from './game-list'
+import { AppConfig } from '@/web/Config'
+import { isPoe2Data } from '@/assets/data'
+import { adoptLiveList } from '../settings/live-list'
 
 export default defineComponent({
   name: 'Regex library',
@@ -76,6 +80,32 @@ export default defineComponent({
     const ioMode = shallowRef<'import' | 'export' | null>(null)
     const ioText = shallowRef('')
     const ioError = shallowRef('')
+    // This game's list (game-list.ts): PoE 2 edits its own. Reading doesn't
+    // make PoE 2's; the first change does (on the live window, below), and
+    // in PoE 2 so does opening this page with no list yet (its starters).
+    const list = () => gameListRead(props.configWidget)
+    // PoE 2's list, the first time: made on the live window (migration,
+    // PoE 1-only folders, other windows' marks: all config widgets) and
+    // copied here (settings/live-list.ts), so the two never each make one.
+    const adopt = () => adoptLiveList(props.configWidget, live => gameList(live, true, AppConfig().widgets), AppConfig().widgets)
+    const listToWrite = () => {
+      if (isPoe2Data()) adopt()
+      return gameList(props.configWidget, undefined, AppConfig().widgets)
+    }
+    // With the library window off, its starters come with the list.
+    if (isPoe2Data() && !Array.isArray(props.configWidget.poe2?.entries)) {
+      import('./poe2/starters')
+        .then(m => {
+          if (Array.isArray(props.configWidget.poe2?.entries)) return
+          const all = AppConfig().widgets
+          const live = all.find(w => w.wmId === props.configWidget.wmId) as RegexLibraryWidget | undefined
+          if (!live) return
+          const libs = all.filter(w => w.wmType === live.wmType && w !== live) as RegexLibraryWidget[]
+          m.addPoe2Starters(gameList(live, true, all), libs.filter(l => l.poe2).map(l => l.poe2!))
+          adopt()
+        })
+        .catch(e => console.warn('[regex-library] PoE 2 starters did not load', e))
+    }
 
     return {
       MAX_SEARCH_LENGTH,
@@ -84,15 +114,16 @@ export default defineComponent({
       canNegate,
       effectiveText,
       title: configModelValue(() => props.configWidget, 'wmTitle'),
-      entries: configModelValue(() => props.configWidget, 'entries'),
+      entries: computed<RegexEntry[]>({ get: () => list().entries, set: (v) => { listToWrite().entries = v } }),
       ioMode,
       ioText,
       ioError,
       removeEntry (id: number) {
-        props.configWidget.entries = props.configWidget.entries.filter(e => e.id !== id)
+        listToWrite().entries = list().entries.filter(e => e.id !== id)
       },
       addEntry () {
-        props.configWidget.entries.push(emptyEntry(props.configWidget.entries))
+        const to = listToWrite()
+        to.entries.push(emptyEntry(to.entries))
       },
       setTags (entry: RegexEntry, e: Event) {
         entry.tags = parseTags((e.target as HTMLInputElement).value)
@@ -100,7 +131,7 @@ export default defineComponent({
       openExport () {
         ioMode.value = 'export'
         ioError.value = ''
-        ioText.value = exportEntries(props.configWidget.entries)
+        ioText.value = exportEntries(list().entries)
       },
       openImport () {
         ioMode.value = 'import'
@@ -109,8 +140,9 @@ export default defineComponent({
       },
       doImport () {
         try {
-          const added = parseImport(ioText.value, props.configWidget.entries)
-          props.configWidget.entries.push(...added)
+          const to = listToWrite()
+          const added = parseImport(ioText.value, to.entries)
+          to.entries.push(...added)
           ioError.value = `Added ${added.length} entries`
           ioText.value = ''
         } catch (err) {

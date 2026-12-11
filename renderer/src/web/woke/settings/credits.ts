@@ -62,6 +62,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       { name: "CraniumCarnage's challenge guide", url: 'https://craniumviolence.github.io/', use: 'The guide for the achievements window we are building.' },
       { name: 'poe.how', url: 'https://poe.how/economy/bosses/', use: 'Boss drop lists and community drop rates.' },
       { name: 'poe.re', url: 'https://poe.re/', use: 'Stash search strings to save in the Regex library, and the idea for our map search strings.' },
+      { name: 'poe2.re', url: 'https://poe2.re/', use: 'Path of Exile 2 stash search strings (waystones, tablets, relics, vendor) to save in the Regex library.' },
       { name: 'pobb.in', url: 'https://pobb.in/', use: 'Shared build links you can import.' },
       { name: 'Pastebin', url: 'https://pastebin.com/', use: 'Shared build links you can import.' },
       { name: 'poedb', url: 'https://poedb.tw/', use: 'Item lookups from the item info hotkeys.' },

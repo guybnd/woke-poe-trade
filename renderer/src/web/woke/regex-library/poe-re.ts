@@ -1,10 +1,11 @@
-// poe.re in its own in-app window (pick P2): build a string there, save it
-// straight into the Regex library.
+// poe.re (poe2.re in PoE 2) in its own in-app window (pick P2): build a
+// string there, save it straight into the Regex library.
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { AppConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { showWithOverlay } from '../dock/dock'
-import { POE_RE_TYPE, POE_RE_URL, anchorBeside, initPoeReWidget, isDefaultAnchor } from './poe-re-widget'
+import { isPoe2Data } from '@/assets/data'
+import { POE_RE_TYPE, anchorBeside, initPoeReWidget, isDefaultAnchor, poeReUrl } from './poe-re-widget'
 import type { PoeReWidget } from './poe-re-widget'
 
 export { POE_RE_TYPE, POE_RE_URL, initPoeReWidget } from './poe-re-widget'
@@ -14,7 +15,7 @@ export type { PoeReWidget } from './poe-re-widget'
 // new window starts). Once it's been placed or moved it stays put.
 export function openPoeReWindow (wm: WidgetManager, libraryId: number, beside?: Element | null) {
   if (!Host.isElectron) {
-    window.open(POE_RE_URL)
+    window.open(poeReUrl(isPoe2Data()))
     return
   }
   const config = AppConfig()

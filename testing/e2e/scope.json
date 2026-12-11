@@ -674,6 +674,10 @@
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"
   ],
+  "poe2-regex-library.spec.ts": [
+   "renderer/src/web/woke/regex-library/",
+   "testing/e2e/poe2-world.ts"
+  ],
   "poe2-price-exchange.spec.ts": [
    "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
    "renderer/src/web/woke/search/poe2/exchange-read.ts",

@@ -9,13 +9,13 @@ import { leagueOf, withLeague } from './widget'
 import type { TradeSearchList, TradeSearchesWidget } from './widget'
 
 // The list the current game uses: the widget itself in PoE 1, its `poe2`
-// list in PoE 2 (made empty the first time). The write goes to the raw
-// object so a computed reading this never mutates what it tracks; the next
-// save carries it.
+// list in PoE 2 (made empty the first time). It is made through the
+// reactive widget, so a computed that read the list before (gameListRead in
+// Settings) sees it; the next save carries it.
 export function gameList (widget: TradeSearchesWidget, poe2 = isPoe2Data()): TradeSearchList {
   if (!poe2) return widget
   const raw = toRaw(widget)
-  if (!raw.poe2 || !Array.isArray(raw.poe2.entries)) raw.poe2 = { entries: [] }
+  if (!raw.poe2 || !Array.isArray(raw.poe2.entries)) widget.poe2 = { entries: [] }
   return widget.poe2!
 }
 
