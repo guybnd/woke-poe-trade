@@ -15,7 +15,7 @@ import { splitJsonBlob } from '@/web/background/price-blob'
 import { ninjaDoubt } from '@/web/woke/shared/price-trust'
 import { doubtText } from '@/web/woke/price-insight/ninja-trust'
 import type { PriceDays } from '@/web/background/poe2/price-days'
-import realTable from '@/web/background/poe2/day1-prices.json'
+import realTable from '../../../public/data/poe2/day1-prices.json'
 
 const SCRIPT = '../../../../scripts/gen-poe2-day1-prices.mjs'
 const LEAGUE = 'Conquerors of Wraeclast'

@@ -30,12 +30,20 @@ export function day1Applies2 (league: string, tableLeague: string | undefined, n
   return now >= startedAt - 86400e3 && now < startedAt + DAY1_DAYS2 * 86400e3
 }
 
+// The table is public/data/poe2/day1-prices.json, so a newer one (NeverSink 2's
+// file for the new patch) reaches players with the live data download, no release.
 let loading: Promise<Day1Table2 | null> | null = null
+let watching = false
 export async function loadDay1Table2 (league: string, now = Date.now()): Promise<Day1Table2 | null> {
   // Cheap check first: the table is only read in a new league's first week.
   if (poe2LeagueStart(league) == null) return null
-  loading ??= import('./day1-prices.json')
-    .then(m => m.default as unknown as Day1Table2)
+  const { dataFileUrl, onSharedDataChange } = await import('@/web/woke/app/live-data')
+  if (!watching) {
+    watching = true
+    onSharedDataChange(() => { loading = null })
+  }
+  loading ??= fetch(dataFileUrl('poe2/day1-prices.json'))
+    .then(async res => res.ok ? await res.json() as Day1Table2 : null)
     .catch(() => null)
   const t = await loading
   return t && day1Applies2(league, t.league, now) ? t : null

@@ -17,7 +17,7 @@ export const SHARED = ['tips/bases.json', 'tips/base-extras.json', 'tips/drops.j
 
 // PoE 2's own tables and the patch list. Keep the list the same as POE2_FILES there.
 export const POE2 = ['poe2/areas.json', 'poe2/base-drops.json', 'poe2/bosses.json', 'poe2/campaign-route.json', 'poe2/corruption.json', 'poe2/expedition-mods.json', 'poe2/filter-names.json', 'poe2/gem-levels.json', 'poe2/item-text.json',
-  'poe2/maps.json', 'poe2/mod-tiers.json', 'poe2/passive-tree.json', 'poe2/trials.json', 'poe2/uniques.json', 'poe2/waystone-mods.json', 'league/patches.json']
+  'poe2/maps.json', 'poe2/mod-tiers.json', 'poe2/passive-tree.json', 'poe2/trials.json', 'poe2/uniques.json', 'poe2/waystone-mods.json', 'league/patches.json', 'poe2/day1-prices.json']
 // Raise when PoE 2's data needs a newer app (POE2_FORMAT there, in the same release).
 export const FORMATS = { poe2: 1 }
 

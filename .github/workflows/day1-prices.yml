@@ -61,7 +61,8 @@ jobs:
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         if [ "${{ inputs.game }}" = poe2 ]; then
-          git add renderer/src/web/background/poe2/day1-prices.json
+          (cd renderer && node src/assets/bump-data-version.mjs)
+          git add renderer/public/data/poe2/day1-prices.json renderer/public/data/data-version.json
         else
           git add renderer/src/web/woke/loot-filter/day1-prices.json renderer/src/web/woke/loot-filter/day1-prices.meta.json renderer/src/web/woke/loot-filter/item-guesses.json
         fi

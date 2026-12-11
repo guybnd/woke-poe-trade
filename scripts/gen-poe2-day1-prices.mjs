@@ -12,14 +12,16 @@
 //
 //   node scripts/gen-poe2-day1-prices.mjs [league] [--neversink <file or url>]
 //
-// Writes renderer/src/web/background/poe2/day1-prices.json:
+// Writes renderer/public/data/poe2/day1-prices.json (in the live data download:
+// run `node src/assets/bump-data-version.mjs` in renderer/ after it, so
+// installed apps get it without a release):
 //   { league, made, divineChaos, items: [[type, name, variant, divines, est], ...] }
 // est: 0 = the last league's first days, 1 = NeverSink tier estimate.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
-const OUT = path.resolve(import.meta.dirname, '../renderer/src/web/background/poe2/day1-prices.json')
+const OUT = path.resolve(import.meta.dirname, '../renderer/public/data/poe2/day1-prices.json')
 const UA = { 'User-Agent': 'woke-poe-trade poe2-day1-prices' }
 const NINJA = 'https://poe.ninja/poe2/api'
 const NEVERSINK = "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/NeverSink's%20filter%202%20-%202-SEMI-STRICT.filter"
