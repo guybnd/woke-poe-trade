@@ -20,6 +20,11 @@
       <div class="flex flex-wrap gap-1">
         <WChip v-for="(t, i) in trees" :key="i" clickable :active="i === at" @click="pick(i)">{{ t.title }}</WChip>
       </div>
+      <div v-if="sets.length" class="flex flex-wrap gap-1 items-center" data-weapon-sets data-goto-spot="weapon-sets" title="Weapon set passives only work while you hold that set: the other set's fade, and Totals counts this one">
+        <WChip v-for="n in sets" :key="n" clickable :active="n === held" :aria-pressed="n === held" @click="held = n">
+          <span :class="$style.setDot" :style="{ background: WEAPON_SET_COLOUR[n] }" />Weapon set {{ WEAPON_SET_NAME[n] }}
+        </WChip>
+      </div>
       <div :class="$style.tools">
         <span class="w-num text-xs w-dim whitespace-nowrap">
           <template v-if="previous">
@@ -55,7 +60,7 @@
             </div>
           </template>
           <div v-if="!groups.length" class="w-dim pt-2">Nothing in this tree says that.</div>
-          <div class="w-faint text-xs pt-2">From this tree and its attribute picks: no gear, jewels or ascendancy.</div>
+          <div class="w-faint text-xs pt-2">From this tree and its attribute picks: no gear, jewels or ascendancy.<template v-if="held != null"> Weapon set passives: set {{ WEAPON_SET_NAME[held] }} only.</template></div>
         </div>
       </div>
     </div>
@@ -82,6 +87,7 @@ import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { ascendancyIn, nodeRadius, placedNodes, withAttributes } from './tree-view'
 import { oldTreeNote } from './old-tree'
+import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetsIn } from './weapon-sets'
 
 const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -120,19 +126,16 @@ const fromSet = computed(() => new Set(previous.value ? fromIds.value : toIds.va
 const diff = computed(() => treeDiff(tree.value, previous.value ? fromIds.value : [], toIds.value))
 // Weapon set passives (PoB 2's <WeaponSet1/2/3>) are paid with weapon set
 // points, not passive points: counted apart, by set.
-const weaponSetAdded = computed(() => {
-  const ws = shown.value?.weaponSets ?? {}
-  const before = new Set(previous.value ? fromIds.value : [])
-  const bySet: number[] = []
-  for (const id of toIds.value) {
-    const set = ws[id]
-    if (set && !before.has(id)) bySet[set - 1] = (bySet[set - 1] ?? 0) + 1
-  }
-  return bySet
-})
+const weaponSetAdded = computed(() => addedBySet(toIds.value, previous.value ? fromIds.value : [], shown.value?.weaponSets))
+// The weapon set you hold: its passives count, the other set's fade.
+const sets = computed(() => weaponSetsIn(toIds.value, shown.value?.weaponSets))
+const held = shallowRef<number | null>(null)
+watch(sets, (list) => { if (held.value == null || !list.includes(held.value)) held.value = list[0] ?? null }, { immediate: true })
+const setOf = (id: number) => toSet.value.has(id) ? shown.value?.weaponSets?.[id] : undefined
+const idle = (id: number) => { const set = setOf(id); return set != null && held.value != null && set !== held.value }
 const passivePoints = computed(() => Math.max(0, diff.value.added - weaponSetAdded.value.reduce((a, b) => a + (b ?? 0), 0)))
 const weaponSetText = computed(() => {
-  const parts = Array.from(weaponSetAdded.value, n => n ?? 0)
+  const parts = weaponSetAdded.value
   return parts.some(n => n) ? `${parts.join(' + ')} weapon set` : ''
 })
 
@@ -143,7 +146,7 @@ const oldTree = computed(() => data.value ? oldTreeNote(shown.value, data.value.
 const sideOpen = shallowRef(false)
 const query = shallowRef('')
 const rowIds = shallowRef<number[] | null>(null)
-const totals = computed(() => tree.value ? treeTotals(tree.value, toIds.value, nodeOf.value) : [])
+const totals = computed(() => tree.value ? treeTotals(tree.value, heldIds(toIds.value, shown.value?.weaponSets, held.value), nodeOf.value) : [])
 const groups = computed(() => groupTotals(filterTotals(totals.value, query.value)))
 const searching = computed(() => query.value.trim().length >= 2)
 const lit = computed(() => new Set(rowIds.value ?? (searching.value && tree.value ? matchingNodes(tree.value.values(), query.value) : [])))
@@ -174,6 +177,8 @@ const COLOUR = {
   nodeOn: '#d9b25f',
   lit: '#7fd4ff'
 }
+// The weapon set you don't hold, on the tree.
+const FADED = 0.3
 
 function stateColour (id: number): string | null {
   const s = nodeState(id, fromSet.value, toSet.value)
@@ -208,6 +213,7 @@ function draw () {
     const cb = stateColour(b.id)
     const on = ca && cb ? (ca === COLOUR.remove || cb === COLOUR.remove ? COLOUR.remove : ca === COLOUR.add || cb === COLOUR.add ? COLOUR.add : COLOUR.linkOn) : null
     g.strokeStyle = on ?? COLOUR.link
+    g.globalAlpha = on && (idle(a.id) || idle(b.id)) ? FADED : 1
     // In screen pixels, so the build reads at any zoom.
     g.lineWidth = Math.max(on ? 14 : 6, (on ? 3 : 1.2) * px / v.zoom)
     g.beginPath()
@@ -228,6 +234,7 @@ function draw () {
     }
     g.stroke()
   }
+  g.globalAlpha = 1
   // Nodes.
   for (const n of t.values()) {
     const col = stateColour(n.id)
@@ -241,7 +248,16 @@ function draw () {
     } else {
       g.arc(n.x, n.y, r, 0, 2 * Math.PI)
     }
+    const set = setOf(n.id)
+    g.globalAlpha = set && idle(n.id) ? FADED : 1
     g.fill()
+    // A weapon set passive: a ring in its set's colour (PoB 2's colours).
+    if (set) {
+      g.strokeStyle = WEAPON_SET_COLOUR[set] ?? COLOUR.lit
+      g.lineWidth = Math.max(r * 0.35, 2 * px / v.zoom)
+      g.stroke()
+    }
+    g.globalAlpha = 1
     if (lit.value.has(n.id) || n === hovered.value) {
       g.strokeStyle = n === hovered.value ? '#fff' : COLOUR.lit
       g.lineWidth = Math.max(r * 0.3, 2 / v.zoom)
@@ -251,7 +267,7 @@ function draw () {
 }
 
 watch([() => shown.value?.title, tree], () => { nextTick(fit) })
-watch([fromSet, toSet, lit, hovered], schedule)
+watch([fromSet, toSet, lit, hovered, held], schedule)
 
 watch(tip, (t) => { if (!t && hovered.value) hovered.value = null })
 
@@ -271,8 +287,8 @@ function showNodeTip (n: TreeNode | null) {
 }
 
 function weaponSetNote (id: number): string | undefined {
-  const set = toSet.value.has(id) ? shown.value?.weaponSets?.[id] : undefined
-  return set ? `Weapon set ${set} only: bought with weapon set points` : undefined
+  const set = setOf(id)
+  return set ? `Weapon set ${WEAPON_SET_NAME[set]} only: bought with weapon set points, and works only while you hold that set` : undefined
 }
 
 const webUrl = computed(() => {
@@ -285,6 +301,7 @@ function openWeb () {
 </script>
 
 <style module>
+.setDot { display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%; margin-right: 0.35em; vertical-align: 0.05em; }
 .wrap {
   display: flex;
   min-height: 0;

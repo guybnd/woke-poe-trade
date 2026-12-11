@@ -58,9 +58,11 @@ const yoursNote = computed(() => {
 // lacks the gem.
 const tipRef = computed<ItemTipRef>(() => {
   // Its own line in the tooltip, under where to get it.
-  // PoE 2's uncut line stays beside a row's own note; PoE 1's rows pass
-  // their source as the note.
-  const note = [...(poe2 ? [where.value, props.note] : [props.note ?? where.value]), yoursNote.value].filter(Boolean).join('\n') || undefined
+  // PoE 1's rows pass their source as the note. PoE 2's full tooltip says
+  // which uncut gem makes it itself (ui/tooltip/poe2/tip.ts); the short
+  // fallback keeps that line in its note.
+  const note = [...(poe2 ? [props.note] : [props.note ?? where.value]), yoursNote.value].filter(Boolean).join('\n') || undefined
+  const fallbackNote = poe2 ? [where.value, note].filter(Boolean).join('\n') || undefined : note
   const level = props.level ?? 1
   return {
     name: (poe2 ? null : gemData(props.name)?.name) ?? props.name,
@@ -71,7 +73,7 @@ const tipRef = computed<ItemTipRef>(() => {
     // The menu as before: priced by name, PoB's levels aren't poe.ninja's.
     menu: { name: props.name },
     note,
-    fallback: { kind: 'gem', name: props.name, level: props.level, quality: props.quality, note }
+    fallback: { kind: 'gem', name: props.name, level: props.level, quality: props.quality, note: fallbackNote }
   }
 })
 </script>
