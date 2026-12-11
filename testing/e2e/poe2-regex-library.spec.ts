@@ -48,6 +48,16 @@ test('PoE 2: the library lists PoE 2\'s strings only, and Generate opens poe2.re
   await expect(gen).toHaveText('Generate on poe2.re')
   await expect(gen).toHaveAttribute('title', /poe2\.re/)
   await overlay.snap('PoE 2 regex library')
+  // PoE 2's deeper folders and long strings fit the panel's width (the
+  // layout gate checks this on Linux only; this measures it everywhere).
+  const wide = await lib.locator('.w-surface').first().evaluate((panel) => {
+    const right = panel.getBoundingClientRect().right
+    const out = [...panel.querySelectorAll<HTMLElement>('*')]
+      .filter(el => el.getBoundingClientRect().right > right + 0.5 && (el.textContent ?? '').trim())
+      .map(el => `${el.tagName}.${String(el.className)} ${Math.round(el.getBoundingClientRect().right - right)}px: ${(el.textContent ?? '').slice(0, 40)}`)
+    return out.slice(0, 12)
+  })
+  expect(wide, 'text past the panel edge').toEqual([])
   // Its own list is saved; PoE 1's keeps its starters. An edit saves the
   // config: PoE 2's list holds it, PoE 1's doesn't.
   fakeApp.clearReceived()

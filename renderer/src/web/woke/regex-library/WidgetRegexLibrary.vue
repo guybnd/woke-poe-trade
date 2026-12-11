@@ -40,7 +40,7 @@
           <span v-if="effectiveText(entry).length > MAX_SEARCH_LENGTH" class="w-down text-xs shrink-0" title="Too long: the game cuts the search off at 250 characters">{{ effectiveText(entry).length }}/{{ MAX_SEARCH_LENGTH }}</span>
           <WKbd v-if="entry.hotkey && config.enableHotkeys" :keys="entry.hotkey" class="ml-auto" />
         </template>
-        <template #sub="{ item: entry }"><span class="w-mono">{{ effectiveText(entry) }}</span></template>
+        <template #sub="{ item: entry }"><span class="w-mono" :class="$style.sub">{{ effectiveText(entry) }}</span></template>
         <template #actions="{ item: entry }">
           <!-- Copy always on; Edit and Remove on hover (WRowActs, the same in every saved list). -->
           <WRowActs>
@@ -420,4 +420,14 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 <style module>
 /* Mock A: pencil and bin show on the row under the mouse (or with focus). */
 /* Edit and Remove: shaded, over the row just left of Copy; shown on hover or focus. */
+/* A long string wraps inside its row, two lines at most; the row's hover
+   shows it whole. */
+.sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 </style>
