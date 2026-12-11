@@ -5,7 +5,7 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { withZoneActs } from '@/web/woke/poe2/campaign/zone-list'
 import { POE2_CAMPAIGN, usePoe2Route } from '@/web/woke/poe2/campaign'
-import { DEFAULT_ROUTE_OPTIONS, advanceOnEnter, enterListedZone, stepInLateActs, upcoming } from '@/web/woke/campaign/route-parse'
+import { DEFAULT_ROUTE_OPTIONS, advanceOnEnter, enterListedZone, skipTicked, stepInLateActs, upcoming } from '@/web/woke/campaign/route-parse'
 import { parseLogLine } from '@/web/woke/campaign/log-parse'
 import type { Poe2Area } from '@/assets/data/poe2/areas'
 
@@ -121,5 +121,35 @@ describe('PoE 2 acts with no guide yet', () => {
     expect(enterListedZone(route, act5 - 1, second, data, [5, 6], [])).toEqual({ step: act5, done: [act5 + 1] })
     // PoE 1 and a guided PoE 2 have no listed acts.
     expect(enterListedZone(route, act5, second, data, [], [])).toBeNull()
+  })
+
+  // Review repro: Den of Pleasure (G5_4) left undone used to hold the route in
+  // Act 5 while all of Act 6 was played.
+  it('a zone left undone in Act 5 doesn’t hold up Act 6', () => {
+    usePoe2Route(withZoneActs(old, read('areas.json').areas as Record<string, Poe2Area>))
+    const route = POE2_CAMPAIGN.route(DEFAULT_ROUTE_OPTIONS)
+    const data = POE2_CAMPAIGN.data
+    const acts = POE2_CAMPAIGN.listedActs!()
+    const a5 = route.actStarts.get(5)!
+    const a6 = route.actStarts.get(6)!
+    let step = a5
+    let done: number[] = []
+    const go = (id: string) => {
+      const r = enterListedZone(route, step, id, data, acts, done)!
+      step = r.step
+      done = r.done
+    }
+    for (const s of route.steps.slice(a5, a6)) if (s.areaAfter !== 'G5_4') go(s.areaAfter)
+    expect(route.steps[step].areaAfter).toBe('G5_4')
+    go('G6_1')
+    expect(step).toBe(a6 + 1)
+    for (const id of ['G6_2', 'G6_3', 'G6_4', 'G6_5', 'G6_6_1']) go(id)
+    expect(route.steps[step].areaAfter).toBe('G6_6_2')
+    expect(done).toEqual([])
+  })
+
+  it('a step moved on by hand skips zones ticked ahead', () => {
+    expect(skipTicked(5, [5, 6, 9])).toEqual({ step: 7, done: [9] })
+    expect(skipTicked(5, [])).toEqual({ step: 5, done: [] })
   })
 })

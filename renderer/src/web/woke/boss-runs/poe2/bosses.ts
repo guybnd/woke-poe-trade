@@ -77,10 +77,11 @@ export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
   // area id ("The Withered Hollow"), so the arena is matched by hand: the
   // Delirium uniques it drops (Split Personality and the rest).
   { id: 'poe2-raven-trickster', name: 'The Raven Trickster', areas: ['MapUberBoss_Delirium'], entry: [{ name: "Raven's Reflection", qty: 1 }], runSeconds: 240, wikiArena: false },
-  // Atziri's Temple is also a campaign zone (Act 3, level 44-46 in Client.txt)
-  // and a temple run's area: the card comes up from map level only. How the
-  // fight is entered isn't published.
-  { id: 'poe2-atziri', name: 'Atziri, the Red Queen', areas: ['IncursionTemple'], minLevel: 65, entry: null, runSeconds: 240 },
+  // Atziri is fought in Atziri's Temple (IncursionTemple), but so is every
+  // temple run: Guy's Client.txt has it at levels 44-81 many times. Until
+  // something in the log tells her fight apart, no arena: no card by itself.
+  // How the fight is entered isn't published.
+  { id: 'poe2-atziri', name: 'Atziri, the Red Queen', areas: [], entry: null, runSeconds: 240 },
   // Fought at the end of the Trial of Chaos: a Fate in the door ("Can be placed
   // in the door at the end of the Trial of Chaos to challenge the
   // Trialmaster"). Any of three Fates does it, so no one entry. The Trial of
@@ -101,9 +102,10 @@ export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
   // Citadels: found on the Atlas and run with a waystone (tier 15, the Jade
   // Isles tier 6), which poe.ninja doesn't price. The wiki lists no uniques
   // from them: kills you log fill the list.
-  { id: 'poe2-geonor', name: 'Count Geonor', areas: ['MapUberBoss_IronCitadel'], entry: null, runSeconds: 300 },
-  { id: 'poe2-jamanra', name: 'Jamanra, the Abomination', areas: ['MapUberBoss_CopperCitadel'], entry: null, runSeconds: 300, wikiBoss: false, wikiArena: false },
-  { id: 'poe2-doryani', name: 'Doryani, Royal Thaumaturge', areas: ['MapUberBoss_StoneCitadel'], entry: null, runSeconds: 300 },
+  // The *_Quest ids are the same fights on the Atlas quest (Client.txt: level 74).
+  { id: 'poe2-geonor', name: 'Count Geonor', areas: ['MapUberBoss_IronCitadel', 'MapUberBoss_IronCitadel_Quest'], entry: null, runSeconds: 300 },
+  { id: 'poe2-jamanra', name: 'Jamanra, the Abomination', areas: ['MapUberBoss_CopperCitadel', 'MapUberBoss_CopperCitadel_Quest'], entry: null, runSeconds: 300, wikiBoss: false, wikiArena: false },
+  { id: 'poe2-doryani', name: 'Doryani, Royal Thaumaturge', areas: ['MapUberBoss_StoneCitadel', 'MapUberBoss_StoneCitadel_Quest'], entry: null, runSeconds: 300 },
   { id: 'poe2-manoki', name: 'Manoki, the Chosen', areas: ['MapUberBoss_JadeCitadel'], entry: null, runSeconds: 300 },
   // The Abyss bosses, in their own arenas. No entry or uniques published.
   { id: 'poe2-tasgul', name: 'Tasgul, Swallower of Light', areas: ['Abyss_Boss1'], entry: null, runSeconds: 240 },
@@ -138,6 +140,7 @@ export function buildPoe2Bosses (uniques: Poe2Uniques): Boss[] {
       tier: 'pinnacle' as const,
       entry: spec.entry ?? [],
       ...(spec.entry ? {} : { entryUnknown: true as const }),
+      ...(spec.areas.length ? {} : { arenaUnknown: true as const }),
       runSeconds: spec.runSeconds,
       drops,
       source: {

@@ -34,6 +34,15 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await overlay.snap('poe2 mechanics delirium')
 })
 
+test("A fresh PoE 2 window opens on Breach, not the league's Conquerors card", async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  // A new widget's tab is PoE 1's first ('delve'), unknown in PoE 2.
+  await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [{ ...MECHANICS, tab: 'delve' }] })
+  const panel = overlay.widget('woke-mechanics')
+  await expect(panel.getByText(/Refined catalysts are worth many times/)).toBeVisible({ timeout: 20_000 })
+  await expect(panel.getByText(/Mark of Silas puts a Bloodmoon/)).toHaveCount(0)
+})
+
 test("PoE 2's Conquerors league: a castle switches to its card, priced once poe.ninja lists its items", async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [MECHANICS] })

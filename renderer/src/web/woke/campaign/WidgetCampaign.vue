@@ -87,7 +87,7 @@ import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
-import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
+import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
@@ -169,19 +169,22 @@ watch(() => game.value?.lateActs?.(), (now) => {
   const p = P()
   if (now == null || now === (p.lateActs ?? '')) return
   p.lateActs = now
+  // Ticks are step numbers of the list that was: gone with it, every character's.
+  for (const c of [p, ...Object.values(p.chars ?? {})]) c.state.listDone = []
   if (!now) return
   for (const c of [p, ...Object.values(p.chars ?? {})]) {
     const step = stepInLateActs(route.value, c.step, c.state.areaId)
     if (step === c.step) continue
     c.step = step
     c.state.stepStarts = {}
-    c.state.listDone = []
   }
   lastOwn.charName = ''
 }, { immediate: true })
 
 const current = computed<RouteStep | undefined>(() => route.value.steps[P().step])
-const shown = computed(() => upcoming(route.value, P().step, Math.max(1, props.config.cardSteps), s.value.listDone))
+// Ticked zones count only while the route has listed acts.
+const ticked = computed(() => (game.value?.listedActs?.().length ? s.value.listDone ?? [] : []))
+const shown = computed(() => upcoming(route.value, P().step, Math.max(1, props.config.cardSteps), ticked.value))
 // The current step's chip: recipes of the zone you're in, and its own.
 const nowCrafts = computed(() => {
   const own = current.value?.crafts ?? []
@@ -214,7 +217,13 @@ function setStep (step: number, at: number) {
 function move (by: number) {
   // PoE 2's route not loaded (yet): an empty route would reset the step to 0.
   if (!game.value) return
-  const step = Math.min(route.value.steps.length, Math.max(0, P().step + by))
+  let step = Math.min(route.value.steps.length, Math.max(0, P().step + by))
+  // Forward past zones already ticked out of order (PoE 2's plain lists).
+  if (by > 0 && ticked.value.length) {
+    const past = skipTicked(step, ticked.value)
+    step = Math.min(route.value.steps.length, past.step)
+    P().state.listDone = past.done
+  }
   if (step !== P().step) {
     setStep(step, Date.now())
     setTimeout(peekStep, 0)
@@ -481,6 +490,7 @@ function apply (ev: LogEvent, at: number): boolean {
         if (lastOwn.charName === state.charName) {
           P().step = lastOwn.step
           state.stepStarts = lastOwn.stepStarts
+          state.listDone = lastOwn.listDone
         }
         takeOver(ev, at)
         return true
@@ -536,10 +546,10 @@ let streakName = ''
 let followedLevelAt = P().state.updatedAt || 0
 
 // The followed character's place at its last level-up: surely its own.
-let lastOwn = { charName: '', step: 0, stepStarts: {} as Record<string, number> }
+let lastOwn = { charName: '', step: 0, stepStarts: {} as Record<string, number>, listDone: [] as number[] }
 function remember () {
   const st = P().state
-  lastOwn = { charName: st.charName, step: P().step, stepStarts: { ...(st.stepStarts ?? {}) } }
+  lastOwn = { charName: st.charName, step: P().step, stepStarts: { ...(st.stepStarts ?? {}) }, listDone: [...(st.listDone ?? [])] }
 }
 remember()
 

@@ -30,7 +30,8 @@ export const POE2_MECHANICS: Mechanic[] = [
       'Forgemarks swap a modifier you pick; Crimson Copper, Leather and Silver mark one whose tier the Reforging Bench can then raise.',
       'A Mark of Silas puts a Bloodmoon on a castle, draining its garrison power over time.'
     ],
-    zone: /^Conquerors_/
+    zone: /^Conquerors_/,
+    notDefault: true
   },
   {
     id: 'breach',

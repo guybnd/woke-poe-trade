@@ -79,7 +79,12 @@ describe('PoE 2 pinnacle table', () => {
     expect(here('2024/12/08 12:44:28 253754578 2caa1679 [DEBUG Client 41492] Generating level 38 area "G3_10" with seed 3493468134')).toEqual([])
     expect(here('2024/12/27 16:43:21 1249924015 2caa1679 [DEBUG Client 40736] Generating level 78 area "G3_10" with seed 313563772')).toEqual(['poe2-trialmaster'])
     expect(here('2025/12/13 15:44:28 467001562 2caa22da [DEBUG Client 35424] Generating level 44 area "IncursionTemple" with seed 2845182958')).toEqual([])
-    expect(here('2025/12/20 17:18:55 296186640 2caa22d9 [DEBUG Client 18596] Generating level 80 area "IncursionTemple" with seed 3120712601')).toEqual(['poe2-atziri'])
+    // Temple runs log the same id at map level: no Atziri card until her fight can be told apart.
+    expect(here('2025/12/20 17:18:55 296186640 2caa22d9 [DEBUG Client 18596] Generating level 80 area "IncursionTemple" with seed 3120712601')).toEqual([])
+    // The citadels' Atlas quest versions.
+    expect(here('2026/09/06 23:02:37 302790078 2caa229f [DEBUG Client 22752] Generating level 74 area "MapUberBoss_IronCitadel_Quest" with seed 2212284565')).toEqual(['poe2-geonor'])
+    expect(here('2026/09/07 01:18:55 310967796 2caa229f [DEBUG Client 22752] Generating level 74 area "MapUberBoss_StoneCitadel_Quest" with seed 3954519449')).toEqual(['poe2-doryani'])
+    expect(poe2BossesHere('MapUberBoss_CopperCitadel_Quest', 74)).toEqual(['poe2-jamanra'])
     expect(here('2026/09/11 14:01:40 172837703 2caa229f [DEBUG Client 41208] Generating level 79 area "ExpeditionSubArea_OlrothBoss" with seed 2543668342')).toEqual(['poe2-olroth'])
     expect(here('2025/09/20 18:36:40 430486656 2caa1afc [DEBUG Client 66208] Generating level 81 area "Abyss_Boss1" with seed 288577910')).toEqual(['poe2-tasgul'])
     expect(here('2025/09/20 13:15:06 411193125 2caa1afc [DEBUG Client 66208] Generating level 81 area "Abyss_Boss2" with seed 3749603660')).toEqual(['poe2-vandroth'])
@@ -88,6 +93,14 @@ describe('PoE 2 pinnacle table', () => {
     expect(here('2024/12/22 23:10:17 841161750 2caa1679 [DEBUG Client 7964] Generating level 79 area "MapUberBoss_StoneCitadel" with seed 1390261008')).toEqual(['poe2-doryani'])
     // Kalguuran Tomb names no boss of its own.
     expect(here('2025/09/18 20:00:21 262715906 2caa1afc [DEBUG Client 39824] Generating level 78 area "ExpeditionLeagueBoss" with seed 1306292732')).toEqual([])
+  })
+  it('says where the arena is unknown, in Ctrl+Space too', () => {
+    expect(byId('poe2-atziri').arenaUnknown).toBe(true)
+    expect(byId('poe2-zarokh').arenaUnknown).toBe(true)
+    expect(byId('poe2-xesht').arenaUnknown).toBeUndefined()
+    const card = poe2BossLookup(BOSSES, () => null)('atziri', { tools: new Set<string>() } as never)[0]
+    expect(card.name).toBe('Atziri, the Red Queen')
+    expect(card.sections.flatMap(s => s.text ?? []).join(' ')).toMatch(/Arena unknown/)
   })
   it('enters the four once-unknown pinnacles with the item the game names', () => {
     expect(byId('poe2-arbiter-of-divinity').entry).toEqual([{ name: 'Origin Core', qty: 1 }])

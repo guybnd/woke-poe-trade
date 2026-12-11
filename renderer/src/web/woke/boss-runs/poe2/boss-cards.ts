@@ -77,7 +77,12 @@ function bossCard (boss: Boss, price: PriceOf, tools: ReadonlySet<string>): Look
       { label: 'Entry', rows: entry },
       ...(summary.length ? [{ rows: summary }] : []),
       ...(drops.length ? [{ label: boss.drops.length > DROP_ROWS ? `Top ${DROP_ROWS} drops by price` : 'Drops', rows: drops }] : []),
-      { text: [`No public drop rates for this boss. ~ is ${boss.estimateSource?.label ?? 'an estimate'}.`] }
+      {
+        text: [
+        `No public drop rates for this boss. ~ is ${boss.estimateSource?.label ?? 'an estimate'}.`,
+        ...(boss.arenaUnknown ? ['Arena unknown: Boss runs can\'t tell when you fight it, so log kills by hand.'] : [])
+        ]
+      }
     ],
     actions: [
       ...(tools.has(BOSS_RUNS_TYPE) ? [{ label: 'Open Boss runs', tool: BOSS_RUNS_TYPE }] : []),

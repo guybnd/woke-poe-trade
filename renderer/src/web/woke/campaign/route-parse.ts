@@ -356,17 +356,27 @@ export function enterListedZone (route: Route, current: number, areaId: string, 
     (s.areaAfter === areaId || (s.act === row[1] && data.areas[s.areaAfter]?.[0] === row[0])))
   if (i < 0) return null
   if (i < current) return { step: current, done: [...done] }
-  // From a guided act before it (the end of Act 4), the route comes to the
-  // list's act first, as entering it in order would.
+  // From an earlier act (the end of Act 4, or an Act 5 zone left undone),
+  // the route comes to the entered zone's act first: a zone skipped in an
+  // act behind never holds up the next act. Its own act's zones stay to do.
   let step = current
   const actStart = route.actStarts.get(steps[i].act) ?? i
   const curAct = steps[current]?.act
-  if (current < actStart && (curAct == null || !listedActs.includes(curAct))) {
-    if (curAct != null && curAct < steps[i].act - 1) return null
+  if (current < actStart) {
+    // Far behind in the guide's acts (an alt): advanceOnEnter's rules.
+    if (curAct != null && !listedActs.includes(curAct) && curAct < steps[i].act - 1) return null
     step = actStart
   }
   const marks = new Set(done.filter(d => d >= step))
   marks.add(i)
+  while (marks.has(step)) marks.delete(step++)
+  return { step, done: [...marks].sort((a, b) => a - b) }
+}
+
+// A step moved forward by hand lands past zones already ticked out of order;
+// the ticks it passes are dropped.
+export function skipTicked (step: number, ticked: readonly number[]): { step: number, done: number[] } {
+  const marks = new Set(ticked.filter(d => d >= step))
   while (marks.has(step)) marks.delete(step++)
   return { step, done: [...marks].sort((a, b) => a - b) }
 }

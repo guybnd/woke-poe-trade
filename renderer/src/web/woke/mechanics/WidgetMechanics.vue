@@ -242,7 +242,9 @@ const PLACEHOLDER: Mechanic = { id: 'loading', label: 'League mechanics', short:
 const visible = computed(() => gameMechanics.value.filter(m => !hiddenOf(props.config).includes(m.id)))
 const mech = computed(() => {
   const m = mechanicById(props.config.tab)
-  return (m && !hiddenOf(props.config).includes(m.id)) ? m : (visible.value[0] ?? gameMechanics.value[0] ?? PLACEHOLDER)
+  // A fresh window (or a hidden pick) opens on the first mechanic that isn't
+  // the league's own: Breach in PoE 2, not Conquerors.
+  return (m && !hiddenOf(props.config).includes(m.id)) ? m : (visible.value.find(x => !x.notDefault) ?? visible.value[0] ?? gameMechanics.value[0] ?? PLACEHOLDER)
 })
 
 const zoneMech = shallowRef<string | null>(null)
