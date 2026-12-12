@@ -47,4 +47,16 @@ describe('PoE 2 1.0 stats', () => {
     const lose = row('explicit.stat_3041288981')!.roll!
     expect([lose.value, lose.isNegated, lose.tradeInvert]).toEqual([10, true, true])
   })
+
+  // Guy's Hinekora's Sight: a line with no number the trade site added after
+  // launch. The trade-sync drift test (poe2-trade-sync.test.ts) checks every
+  // other trade stat against the saved lists.
+  it('reads and searches a 1.0 Hinekora’s Sight, "Inevitable Attack Critical Hits" too', () => {
+    const item = parseItem(fixture('poe2/HinekorasSight.txt'))
+    expect(item.info.name).toBe("Hinekora's Sight")
+    expect(item.unknownModifiers.map(u => u.text)).toEqual([])
+    const { presets, active } = createPresets(item, OPTS)
+    const stats = presets.find(p => p.id === active)!.stats as StatFilter[]
+    expect(stats.map(s => s.tradeId?.[0])).toContain('explicit.stat_3434405819')
+  })
 })
