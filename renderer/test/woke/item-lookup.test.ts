@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canCraft, lookupKeyAction, lookupTabs, lookupUrl, matchBookmarks, panelKey, popOutUrl, toggleBookmark } from '@/web/woke/item-lookup/lookup'
+import { canCraft, lookupKeyAction, lookupTabs, lookupUrl, matchBookmarks, namePlateItem, panelKey, popOutUrl, toggleBookmark } from '@/web/woke/item-lookup/lookup'
 import type { LookupKeys } from '@/web/woke/item-lookup/lookup'
 
 const item = { rawText: 'Rarity: Rare\n+1% & more', info: { refName: "Maligaro's Virtuosity" } }
@@ -118,5 +118,26 @@ describe('bookmarks', () => {
   it('has no pop-out key on a saved page or the list', () => {
     expect(lookupKeyAction('Alt + W', 'page', ['wiki'], keys)).toEqual({ type: 'switch', tab: 'wiki' })
     expect(lookupKeyAction('Alt + W', 'bookmarks', [], keys)).toBeNull()
+  })
+})
+
+describe('namePlateItem', () => {
+  it('names the page from the copy when the full read fails', () => {
+    const unique = 'Item Class: Belts\r\nRarity: Unique\r\nMade Up Cord\r\nLeather Belt\r\n--------\r\nItem Level: 84\r\n'
+    expect(lookupUrl('wiki', namePlateItem(unique)!, 'en')).toBe('https://www.poewiki.net/wiki/Made_Up_Cord')
+    expect(lookupUrl('wiki', namePlateItem('Rarity: Rare\nDoom Loop\nLeather Belt\n--------\nItem Level: 84')!, 'en')).toBe('https://www.poewiki.net/wiki/Leather_Belt')
+    expect(namePlateItem('Rarity: Unique\nMade Up Cord')!.isCorrupted).toBe(false)
+    expect(namePlateItem('Rarity: Normal\nSuperior Made Up Belt\n--------\nQuality: +20%')!.info.refName).toBe('Made Up Belt')
+    expect(namePlateItem('Rarity: Unique\n<<set:MS>><<set:M>><<set:S>>Made Up Cord')!.info.refName).toBe('Made Up Cord')
+  })
+
+  it('no page for an identified magic item, whose name has its affixes in it', () => {
+    expect(namePlateItem('Rarity: Magic\nSmouldering Made Up Belt of the Whale\n--------\nItem Level: 84')).toBeNull()
+    expect(namePlateItem('Rarity: Magic\nMade Up Belt\n--------\nUnidentified')!.info.refName).toBe('Made Up Belt')
+  })
+
+  it('is nothing for text that is not an item copy', () => {
+    expect(namePlateItem('hello')).toBeNull()
+    expect(namePlateItem('Rarity: Rare\n--------')).toBeNull()
   })
 })
