@@ -131,6 +131,7 @@ export function buildItems (src) {
     const s = statics.get(item.refName)
     if (s && item.namespace !== 'UNIQUE' && !NO_TRADE_TAG.test(s.id)) item.tradeTag = s.id
     item.icon = prev.get(prevKey(item))?.icon ?? (s?.image ? `https://web.poecdn.com${s.image}` : '%NOT_FOUND%')
+    item.localArt = prev.get(prevKey(item))?.localArt
   }
 
   return out
@@ -145,6 +146,8 @@ export function buildItems (src) {
       o.w = i.w ?? 1
       o.h = i.h ?? 1
       for (const k of ['armour', 'gem', 'augment', 'map']) if (i[k]) o[k] = i[k]
+      // The game's own picture for an item with no CDN art (build-poe2-game-art.mjs).
+      if (o.icon === '%NOT_FOUND%' && i.localArt) o.localArt = i.localArt
       return o
     })
 }

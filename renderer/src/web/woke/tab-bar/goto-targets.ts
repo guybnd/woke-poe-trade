@@ -43,6 +43,7 @@ export const GOTO_SPOTS = {
 // not on the line: NEWS loads at startup, this only with the dock's card.
 export const NEWS_SPOTS: Record<string, string> = {
   'regex-library-poe2-list': 'generate',
+  'loot-poe2-port': 'poe2-pages',
   'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',
   'loot-poe2-port': 'poe2-pages',

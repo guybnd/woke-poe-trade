@@ -127,6 +127,13 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
       { id: 'fragments', name: 'Fragments', art: 'Simulacrum', ns: 'ITEM', fa: 'fas fa-puzzle-piece' },
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' }
     ]
+  },
+  {
+    id: 'other',
+    name: 'Other',
+    rows: [
+      { id: 'levelling', name: 'Levelling & build', art: 'Scroll of Wisdom', ns: 'ITEM', fa: 'fas fa-seedling' }
+    ]
   }
 ]
 const GROUPS = isPoe2Loot() ? GROUPS_2 : GROUPS_1

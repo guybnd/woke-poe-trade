@@ -310,6 +310,7 @@
     "[].gone: boolean",
     "[].h: number",
     "[].icon: string",
+    "[].localArt: string",
     "[].map.tier: number",
     "[].map: object",
     "[].name: string",

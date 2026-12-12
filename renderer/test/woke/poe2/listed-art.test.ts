@@ -96,6 +96,15 @@ describe('PoE 2 art learned while the app runs', () => {
     // From an earlier start: an item the data now has art for, and one it still lacks.
     saved.set('woke.poe2.listedArt', JSON.stringify({ 'ITEM|Orb of Alchemy': GOLD_RING, [`ITEM|${KEPT.refName}`]: ALCH }))
     vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) })
+    // The data as a patch's new items have it before the game's art is built
+    // in (scripts/build-poe2-game-art.mjs): no localArt. (Renamed, not cut, so
+    // the line offsets the name indexes hold stay right.)
+    const fetch0 = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const res = await fetch0(input, init)
+      if (!String(input).includes('poe2/en/items.ndjson')) return res
+      return new Response((await res.text()).replace(/"localArt":/g, '"noLocArt":'), { status: 200 })
+    })
     Data.useGameData('poe2')
     await Data.init('en')
     startListedArt()

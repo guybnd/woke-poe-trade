@@ -4,12 +4,12 @@ import path from 'path'
 
 const ROOT = path.resolve(__dirname, '../..')
 
-// fetch('/data/...') reads the file from disk; everything else is a
+// fetch('/data/...') and fetch('/images/...') read the file from disk; everything else is a
 // test bug (tests must not hit the network).
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  if (url.startsWith('/data/')) {
+  if (url.startsWith('/data/') || url.startsWith('/images/')) {
     const file = path.join(ROOT, 'public', decodeURIComponent(url.split('?')[0]))
     const body = fs.readFileSync(file)
     return new Response(body, { status: 200 })

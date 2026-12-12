@@ -1,7 +1,7 @@
 // Bug hunt 2026-12-12 (price check): item art with none in the data, a
 // partial PoE 2 stash sync, PoE 2's other orb tags on the Listed bar, the
 // Briarpatch gem/unique, and "You have N" in PoE 2. Real data: PoE 2's
-// Agnar (1.0, no art of its own) and Briarpatch, PoE 1's plain Ring (no
+// The Wayfarer (no art of its own, even in the game's files), Agnar and Briarpatch, PoE 1's plain Ring (no
 // art), real trade2 stash fetch replies and day-one PoE 2 prices.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'fs'
@@ -36,24 +36,27 @@ describe('PoE 2', () => {
     vi.unstubAllGlobals()
   })
 
-  it('PRICECHECK-2: Agnar (no art of its own) shows its Vampiric Longsword art, never the placeholder', () => {
-    const base = gameIcon('Vampiric Longsword', 'ITEM')
+  it('PRICECHECK-2: The Wayfarer (no art of its own) shows its Leather Vest art, never the placeholder', () => {
+    const base = gameIcon('Leather Vest', 'ITEM')
     expect(base).toMatch(POECDN)
-    expect(gameIcon('Agnar', 'UNIQUE')).toBe(base)
-    expect(itemArt({ rarity: 'UNIQUE', name: 'Agnar', base: 'Vampiric Longsword' } as PobItem)).toBe(base)
-    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0]).toMatchObject({ icon: base, artFromBase: true })
+    expect(gameIcon('The Wayfarer', 'UNIQUE')).toBe(base)
+    expect(itemArt({ rarity: 'UNIQUE', name: 'The Wayfarer', base: 'Leather Vest' } as PobItem)).toBe(base)
+    expect(ITEM_BY_REF('UNIQUE', 'The Wayfarer')![0]).toMatchObject({ icon: base, artFromBase: true })
+    // Agnar had none in the CDN data either: the game's files give it its own now.
+    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].icon).toBe('/images/poe2-art/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Agnar.png')
+    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].artFromBase).toBeUndefined()
     // A unique with art of its own keeps it.
     const own = ITEM_BY_REF('UNIQUE', 'Briarpatch')![0]
     expect(own.icon).toMatch(POECDN)
     expect(own.artFromBase).toBeUndefined()
   })
 
-  it('PRICECHECK-2: a listing still teaches Agnar its own art, over the base art', () => {
+  it('PRICECHECK-2: a listing still teaches The Wayfarer its own art, over the base art', () => {
     startListedArt()
-    learnArt('UNIQUE', 'Agnar', GOLD_RING_ICON)
-    expect(listedArt('UNIQUE', 'Agnar')).toBe(GOLD_RING_ICON)
-    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].icon).toBe(GOLD_RING_ICON)
-    expect(gameIcon('Agnar', 'UNIQUE')).toBe(GOLD_RING_ICON)
+    learnArt('UNIQUE', 'The Wayfarer', GOLD_RING_ICON)
+    expect(listedArt('UNIQUE', 'The Wayfarer')).toBe(GOLD_RING_ICON)
+    expect(ITEM_BY_REF('UNIQUE', 'The Wayfarer')![0].icon).toBe(GOLD_RING_ICON)
+    expect(gameIcon('The Wayfarer', 'UNIQUE')).toBe(GOLD_RING_ICON)
   })
 
   it('PRICECHECK-9: Briarpatch is the unique unless a gem row says gem', () => {
