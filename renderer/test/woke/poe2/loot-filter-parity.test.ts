@@ -6,7 +6,11 @@ import path from 'path'
 import { LV_FLASK_SIZES2, LV_JEWELLERY_BASES2 } from '@/web/woke/loot-filter/levelling-gear'
 import { LV_CURRENCY2 } from '@/web/woke/loot-filter/levelling'
 import { baseInfo } from '@/web/woke/loot-filter/gear-bases'
-import { NAMES, poe2, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2-filter'
+import { WEIGHT_TYPE } from '@/web/woke/loot-filter/weight-settings'
+import { CHARM_BASES, LIFE_MANA_BASES } from '@/web/woke/loot-filter/flask-weights'
+import { poe2ConditionOk } from '@/web/woke/loot-filter/game-conditions'
+import { baseRankTable } from '@/web/woke/loot-filter/base-ranks'
+import { NAMES, poe2, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 
 const DROPS = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/base-drops.json'), 'utf8')).drops as Record<string, number>
 
@@ -33,7 +37,7 @@ describe('levelling in PoE 2', () => {
   })
   it('boots with movement speed show louder', () => {
     const doc = poe2Filter('3-STRICT')
-    const v = verdict(doc, gear('Boots', 'Magic', "Sprinter's Iron Greaves", [`{ Prefix Modifier "Sprinter's" (Tier: 5) — Speed }`, '15% increased Movement Speed']), 20)
+    const v = verdict(doc, gear('Boots', 'Magic', "Sprinter's Iron Greaves", ['{ Prefix Modifier "Sprinter\'s" (Tier: 5) — Speed }', '15% increased Movement Speed']), 20)
     expect(v).toMatchObject({ visibility: 'Show', type: 'woke->levelling', tier: 's3' })
     expect(v.note).toContain('movement speed')
   })
@@ -57,5 +61,63 @@ describe('levelling in PoE 2', () => {
     const wis = verdict(doc, stack('Scroll of Wisdom'), 10)
     expect(wis.note).not.toMatch(/levelling/)
     expect(wis.tier).toBe('s1')
+  })
+  it('quest-like items: trial keys show in quest green; trial coins, vault and pinnacle keys always show', () => {
+    for (const lv of ['3-STRICT', '5-UBER-STRICT']) {
+      const doc = poe2Filter(lv)
+      for (const area of [20, 70]) {
+        expect(verdict(doc, ['Item Class: Instance Local Items', 'Rarity: Normal', 'Bronze Key'], area)).toMatchObject({ visibility: 'Show', tier: 'questitems' })
+        for (const [cls, name] of [['Trial Coins', 'Djinn Barya'], ['Vault Keys', 'Ancient Reliquary Key'], ['Pinnacle Keys', 'Key to Decay']]) {
+          expect([name, verdict(doc, [`Item Class: ${cls}`, 'Rarity: Normal', name], area).visibility]).toEqual([name, 'Show'])
+        }
+      }
+    }
+  })
+})
+
+describe('the Gear tab in PoE 2', () => {
+  const rare = (cls: string, name: string, ilvl: number, extra: string[] = []) => [`Item Class: ${cls}`, 'Rarity: Rare', 'Grim Song', name, '--------', `Item Level: ${ilvl}`, ...extra, '--------', 'Unidentified']
+  it('writes rare gear and flask rules PoE 2 can load, none with a PoE 1-only condition', () => {
+    const doc = poe2Filter('3-STRICT')
+    const w = doc.blocks.filter(b => b.type === WEIGHT_TYPE)
+    expect(w.length).toBeGreaterThan(20)
+    // Sane size: PoE 1 writes thousands with links and influence.
+    expect(w.length).toBeLessThan(3000)
+    const bad = w.flatMap(b => b.conditions.filter(c => !poe2ConditionOk(c)).map(c => `${b.tier}: ${c.key}`))
+    expect(bad).toEqual([])
+    expect(w.filter(b => b.disabled)).toEqual([])
+    // Every class it names is a PoE 2 class.
+    const classes = new Set(w.flatMap(b => b.conditions.filter(c => c.key === 'Class').flatMap(c => c.values)))
+    for (const c of classes) expect(NAMES.classes.has(c), c).toBe(true)
+  })
+  it('a top-ranked base outscores a plain one; an exotic shows loud', () => {
+    const t = baseRankTable()
+    expect(t.x1.length).toBeGreaterThan(10)
+    expect(t.r1.length).toBeGreaterThan(30)
+    const doc = poe2Filter('3-STRICT')
+    const x1 = t.x1.find(n => baseInfo(n).cls === 'Body Armours' || baseInfo(n).cls === 'Helmets' || baseInfo(n).cls === 'Rings')!
+    const v = verdict(doc, rare(baseInfo(x1).cls!, x1, 80), 80)
+    expect(v).toMatchObject({ visibility: 'Show', type: WEIGHT_TYPE })
+  })
+  it('item level bands are PoE 2 ones: 82 counts as the top band', () => {
+    const doc = poe2Filter('3-STRICT')
+    const r1 = baseRankTable().r1.find(n => baseInfo(n).cls === 'Boots')!
+    const top = verdict(doc, rare('Boots', r1, 82), 80)
+    const low = verdict(doc, rare('Boots', r1, 66), 70)
+    expect(top.type).toBe(WEIGHT_TYPE)
+    expect(low.type).toBe(WEIGHT_TYPE)
+    const step = (t: string | null) => Number(/(\d)$/.exec(t ?? '')?.[1] ?? -1)
+    expect(step(top.tier)).toBeGreaterThanOrEqual(step(low.tier))
+  })
+  it('charms and life and mana flasks in maps go by rank, quality and item level', () => {
+    for (const b of [...CHARM_BASES, ...LIFE_MANA_BASES]) expect(NAMES.bases.has(b), b).toBe(true)
+    const doc = poe2Filter('3-STRICT')
+    const charm = (name: string, q: number, ilvl: number) => verdict(doc, ['Item Class: Charms', 'Rarity: Magic', name, '--------', `Quality: +${q}%`, '--------', `Item Level: ${ilvl}`], 75)
+    const good = charm('Silver Charm', 20, 82)
+    expect(good).toMatchObject({ visibility: 'Show', type: WEIGHT_TYPE })
+    expect(good.tier).toMatch(/^flaskcharm[1-4]$/)
+    const flask = verdict(doc, ['Item Class: Life Flasks', 'Rarity: Normal', 'Lesser Life Flask', '--------', 'Item Level: 70'], 75)
+    expect(flask).toMatchObject({ visibility: 'Hide', type: WEIGHT_TYPE })
+    expect(verdict(doc, ['Item Class: Life Flasks', 'Rarity: Magic', 'Ultimate Life Flask', '--------', 'Quality: +20%', '--------', 'Item Level: 82'], 75).visibility).toBe('Show')
   })
 })

@@ -124,7 +124,8 @@ import { fitPoints, fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
 import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
-import { FLASK_RANKS, FLASK_RANK_LABEL, flaskIlvlMult, flaskLine, flaskLoud, flaskQualMult, flaskRank, flaskRankMult, flaskSetOf, flaskSettings, flaskWeight } from './flask-weights'
+import { isPoe2Loot } from './loot-game'
+import { FLASK_RANKS, FLASK_RANK_LABEL, flaskTopIlvl, flaskIlvlMult, flaskLine, flaskLoud, flaskQualMult, flaskRank, flaskRankMult, flaskSetOf, flaskSettings, flaskWeight } from './flask-weights'
 import { needAt } from './weight-settings'
 import type { FlaskRank } from './weight-settings'
 import type { BaseMode, RankKey } from './weight-settings'
@@ -193,7 +194,8 @@ interface View { id?: boolean, pts: number, line: number, loud: number[], step: 
 // Identified gear (Guy's pick A, 2026-11-28): its mods' points, not its base.
 const idItem = computed(() => {
   const f = props.facts
-  if (!w.value.on || !f.identified || (f.itemLevel ?? 0) < 68 || !f.itemClass || !GEAR_CLASSES.includes(f.itemClass)) return null
+  // PoE 2 doesn't score identified mods (no affix table of its own yet).
+  if (isPoe2Loot() || !w.value.on || !f.identified || (f.itemLevel ?? 0) < 68 || !f.itemClass || !GEAR_CLASSES.includes(f.itemClass)) return null
   if (f.rarity === 'Rare') return 'Rare' as const
   // Magic decided by its mods (it may go on to its base's rule instead).
   return f.rarity === 'Magic' && /: identified magic/.test(props.match.final?.block.comment ?? '') ? 'Magic' as const : null
@@ -277,7 +279,7 @@ const view = computed<View | null>(() => {
     ranks: FLASK_RANKS.map(key => ({ key, label: FLASK_LABEL[key] ?? key, pts: points(at(key)), step: stepOf(at(key), line, loud) })),
     rows: [
       { key: 'quality', icon: 'fas fa-arrow-up', label: `${quality}%`, group: 'Quality', pts: points(qx), counts: true, tunable: false, title: 'Quality: each % from 20 to 30 adds to the score', hint: qNext ? `${qNext}% adds ${pointsText(points(flaskQualMult(f, qNext)) - points(qx))}` : undefined },
-      { key: 'ilvl', icon: 'fas fa-signal', label: props.facts.itemLevel == null ? 'Unknown' : `${ilvl}`, group: 'Item level', pts: points(ix), counts: true, tunable: false, title: 'Item level 85+ rolls the top mods', hint: ilvl < 85 ? `85+ adds ${pointsText(points(flaskIlvlMult(f, 85)))}` : undefined }
+      { key: 'ilvl', icon: 'fas fa-signal', label: props.facts.itemLevel == null ? 'Unknown' : `${ilvl}`, group: 'Item level', pts: points(ix), counts: true, tunable: false, title: `Item level ${flaskTopIlvl()}+ rolls the top mods`, hint: ilvl < flaskTopIlvl() ? `${flaskTopIlvl()}+ adds ${pointsText(points(flaskIlvlMult(f, flaskTopIlvl())))}` : undefined }
     ]
   }
 })

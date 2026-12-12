@@ -21,8 +21,8 @@ import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 
-const DATA = path.join(__dirname, '../../public/data/poe2')
-const SRC = path.join(__dirname, '../../src/web/woke/loot-filter/poe2')
+const DATA = path.join(__dirname, '../../../public/data/poe2')
+const SRC = path.join(__dirname, '../../../src/web/woke/loot-filter/poe2')
 export const NAMES = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
 const DAY1 = JSON.parse(fs.readFileSync(path.join(DATA, 'day1-prices.json'), 'utf8')) as { divineChaos: number, items: Array<[string, string, string, number]> }
 const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, { base: string, restricted?: true }> }

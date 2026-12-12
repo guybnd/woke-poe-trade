@@ -168,11 +168,15 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // League start mode: Strictness no stricter than its cap, everywhere it's read.
   const migrated = cfg.startCap == null ? presets0 : { ...presets0, currency: startCapped(withStart(presets0.currency, cfg.startCap), next.strictness) }
   // Rare weights (beta) first, so everything below goes on top of them.
-  const weightBases = cfg.presets.weights.on && !poe2 ? filterBases(next, cfg.presets.weights.ranks) : []
+  // PoE 2 scores its gear the same way, on its own bases, ranks and item
+  // levels (weights.ts); the identified-mod rows read PoE 1's affix table, so
+  // they stay off there.
+  const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
   // The line where Strictness puts it (Guy's A, 2026-11-29).
-  const weights = poe2 ? null : applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, cfg.ids ?? [])
+  const weights = applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, poe2 ? [] : cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
-  if (!poe2) applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
+  // PoE 2: charms and life and mana flasks (flask-weights.ts FLASK_SETS2).
+  applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
   // Currency weights (beta) the same way: above everything NeverSink has.
   // Special cases (Guy's S5): each special row's points on the Gear line set
   // its step; off or under the line, it has no rule and the rest decides.
