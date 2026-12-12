@@ -98,10 +98,11 @@ export const LEVELLING_BELOW2 = 65
 // game's own item copy says "Item Class: Flails"), and the swords, daggers
 // and axes that drop from 1.0 (all in the game's class list,
 // filter-names.json). The game rejects a class it doesn't have, so PoE 1's
-// list never goes in.
+// list never goes in. 1.0's trap tools are "Traps". A test checks this list
+// against every weapon category in the PoE 2 item data (loot-filter-port.test.ts).
 export const WEAPON_CLASSES2 = [
   'Bows', 'Crossbows', 'Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves',
-  'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands'
+  'Sceptres', 'Spears', 'Staves', 'Talismans', 'Traps', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands'
 ]
 
 // PoE 2 item data category -> filter classes.
@@ -121,7 +122,8 @@ export const CATEGORY_CLASSES2: Record<string, string[]> = {
   'One Hand Axe': ['One Hand Axes'],
   'Two Hand Axe': ['Two Hand Axes'],
   'One Hand Sword': ['One Hand Swords'],
-  'Two Hand Sword': ['Two Hand Swords']
+  'Two Hand Sword': ['Two Hand Swords'],
+  'TrapTool': ['Traps']
 }
 
 // What differs by game: where levelling ends and which weapon classes there are.

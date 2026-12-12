@@ -12,6 +12,7 @@ import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-weights'
 import { OWN_REST_TYPE } from '@/web/woke/loot-filter/own-base'
 import { LV_GEAR_TYPE } from '@/web/woke/loot-filter/levelling-gear'
+import { CATEGORY_CLASSES2, WEAPON_CLASSES2 } from '@/web/woke/loot-filter/build-rules'
 import { ALL_CLASSES_2, ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
 import { ownTables2, category2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
@@ -225,6 +226,20 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
 })
 
 describe('PoE 2 levelling: the PoE 1 build template on PoE 2 weapon classes', () => {
+  it('knows every weapon class in the PoE 2 item data, and only ones the game knows', () => {
+    // Weapons by their tags (a wand is "onehand" only; trap tools are "weapon").
+    const OFF_HANDS = new Set(['Buckler', 'Shield', 'Focus', 'Quiver'])
+    const cats = new Set(items
+      .filter(it => it.namespace === 'ITEM' && (it as { tags?: string[] }).tags?.some(t => t === 'weapon' || t === 'onehand' || t === 'twohand'))
+      .map(it => (it as { craftable?: { category?: string } }).craftable?.category)
+      .filter((c): c is string => !!c && !OFF_HANDS.has(c)))
+    expect(cats.size).toBeGreaterThan(10)
+    const missing = [...cats].filter(c => !(CATEGORY_CLASSES2[c] ?? []).every(x => WEAPON_CLASSES2.includes(x)) || !CATEGORY_CLASSES2[c])
+    expect(missing).toEqual([])
+    expect(WEAPON_CLASSES2).toContain('Traps')
+    for (const c of WEAPON_CLASSES2) expect(NAMES.classes.has(c), c).toBe(true)
+  })
+
   const caster = (p: ReturnType<typeof defaultPresets>) => { p.weapons = { on: true, archetype: 'caster', classes: [] } }
 
   it('hides white and blue weapons of other builds in the campaign, and keeps yours', () => {

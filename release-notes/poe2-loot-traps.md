@@ -1,0 +1,1 @@
+- Loot filter, PoE 2: Traps (1.0's trap tools) are now a weapon type on Loot › Levelling & build, kept by the Bow build type. The weapon list is checked against the game's own item data so new weapon types aren't missed.

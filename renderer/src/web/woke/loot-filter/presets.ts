@@ -123,7 +123,7 @@ export const ARCHETYPES: Array<{ key: Archetype, label: string, classes: string[
   { key: 'auto', label: 'Auto (PoB build)', classes: [], classes2: [] },
   { key: 'caster', label: 'Caster', classes: ['Wands', 'Sceptres', 'Rune Daggers', 'Daggers', 'Staves'], classes2: ['Wands', 'Sceptres', 'Staves'] },
   { key: 'melee', label: 'Melee attack', classes: ['Claws', 'Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Staves', 'Warstaves', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords'], classes2: ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves', 'Spears', 'Talismans', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords'] },
-  { key: 'bow', label: 'Bow', classes: ['Bows'], classes2: ['Bows', 'Crossbows'] },
+  { key: 'bow', label: 'Bow', classes: ['Bows'], classes2: ['Bows', 'Crossbows', 'Traps'] },
   { key: 'minion', label: 'Minion', classes: ['Wands', 'Sceptres', 'Rune Daggers', 'Staves'], classes2: ['Wands', 'Sceptres', 'Staves'] },
   { key: 'custom', label: 'Custom', classes: [], classes2: [] }
 ]
