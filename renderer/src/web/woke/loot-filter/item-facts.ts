@@ -70,6 +70,10 @@ export interface ItemFacts {
   waystoneTier?: number
   socketCount?: number
   twiceCorrupted?: boolean
+  // PoE 2: a Vaal unique (IsVaalUnique), or one with a Vaal unique mod
+  // (HasVaalUniqueMod). The copy doesn't say; an uncorrupted item is neither.
+  vaalUnique?: boolean
+  vaalUniqueMod?: boolean
   baseArmour?: number
   baseEvasion?: number
   baseEnergyShield?: number
@@ -248,4 +252,5 @@ export function poe2Facts (facts: ItemFacts, lines: readonly string[]): void {
   facts.socketGroups = undefined
   facts.twiceCorrupted = lines.includes('Twice Corrupted') || undefined
   if (facts.twiceCorrupted == null && facts.corrupted === false) facts.twiceCorrupted = false
+  if (facts.corrupted === false) { facts.vaalUnique = false; facts.vaalUniqueMod = false }
 }

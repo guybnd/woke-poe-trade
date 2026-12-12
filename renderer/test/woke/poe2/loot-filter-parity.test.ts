@@ -12,7 +12,8 @@ import { poe2ConditionOk } from '@/web/woke/loot-filter/game-conditions'
 import { baseRankTable } from '@/web/woke/loot-filter/base-ranks'
 import { gearDrops2, realPile2, stepCounts, stepPile } from '@/web/woke/loot-filter/step-pile'
 import { runDrops } from '@/web/woke/loot-filter/shower'
-import { NAMES, poe2, poe2Composed, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
+import { NAMES, drop, poe2, poe2Composed, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
+import { matchItem } from '@/web/woke/loot-filter/match'
 
 const DROPS = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/base-drops.json'), 'utf8')).drops as Record<string, number>
 
@@ -152,5 +153,32 @@ describe('the Preview page in PoE 2', () => {
     expect(pile.length).toBe(60)
     expect(pile.filter(d => !NAMES.bases.has(d.facts.baseType ?? '')).map(d => d.label)).toEqual([])
     expect(pile.filter(d => d.facts.rarity === 'Normal' || d.facts.rarity === 'Magic').length).toBeGreaterThan(25)
+  })
+})
+
+describe('endgame rules in PoE 2', () => {
+  const flask = (rarity: string, id: boolean, q = 0) => ['Item Class: Life Flasks', `Rarity: ${rarity}`, 'Ultimate Life Flask', '--------', ...(q ? [`Quality: +${q}%`, '--------'] : []), 'Item Level: 75', ...(id ? [] : ['--------', 'Unidentified'])]
+  it('with the Gear score off, identified magic flasks show small and unidentified ones hide in maps', () => {
+    const doc = poe2Filter('3-STRICT', p => { p.weights.on = false })
+    expect(verdict(doc, flask('Magic', true), 75)).toMatchObject({ visibility: 'Show', tier: 'idflasks' })
+    expect(verdict(doc, flask('Magic', false), 75)).toMatchObject({ visibility: 'Hide', tier: 'magicflasks' })
+    // 20% quality still shows.
+    expect(verdict(doc, flask('Magic', false, 20), 75).visibility).toBe('Show')
+  })
+  it('exotic bases show while levelling, above the plain gear rules', () => {
+    const doc = poe2Filter('3-STRICT')
+    const x = baseRankTable().x1.find(n => baseInfo(n).slot != null && (baseInfo(n).dropLevel ?? 99) <= 40)
+    expect(x).toBeTruthy()
+    expect(verdict(doc, ['Item Class: ' + baseInfo(x!).cls, 'Rarity: Normal', x!, '--------', 'Item Level: 40'], 40)).toMatchObject({ visibility: 'Show', tier: 'exoticgear' })
+  })
+  it('Vaal uniques and uniques with a Vaal mod show above the unique price rows', () => {
+    const doc = poe2Filter('5-UBER-STRICT')
+    const lines = ['Item Class: Body Armours', 'Rarity: Unique', 'Some Unique', 'Pathfinder Coat', '--------', 'Item Level: 80', '--------', 'Corrupted']
+    const base = drop(lines, 80)
+    expect(matchItem(doc, { ...base, vaalUnique: true, vaalUniqueMod: false }).final?.block.tier).toBe('vaaluniques')
+    expect(matchItem(doc, { ...base, vaalUnique: false, vaalUniqueMod: true }).final?.block.tier).toBe('vaalmodunique')
+    // An uncorrupted unique is neither (the copy can't say), and a plain one doesn't match.
+    expect(drop(['Item Class: Body Armours', 'Rarity: Unique', 'Some Unique', 'Pathfinder Coat', '--------', 'Item Level: 80'], 80)).toMatchObject({ vaalUnique: false, vaalUniqueMod: false })
+    expect(doc.blocks.filter(b => /vaal/.test(b.tier ?? '')).every(b => !b.disabled)).toBe(true)
   })
 })

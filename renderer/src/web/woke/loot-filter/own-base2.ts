@@ -7,6 +7,8 @@
 // of data/poe2/filter-names.json's (own-base2.test.ts checks).
 import { tuning } from './tuning'
 import { OWN_REST_TYPE } from './own-base'
+import { parseFilter } from './parse'
+import type { FilterBlock } from './parse'
 
 // The game's gear classes (lists2.ts GEAR_CLASS and its 1.0 shield split).
 export const GEAR_CLASSES_2 = [
@@ -53,6 +55,40 @@ function waystoneBlocks (): string[] {
   ])
 }
 
+// Vaal uniques (the parity table's unique specials, 2026-12-12): PoE 1's
+// special uniques (6-links, replicas, synthesised...) don't drop in PoE 2,
+// but a unique with a Vaal unique mod is worth a look whatever its base, and
+// a Vaal unique shows at least as a normal unique. Above the Loot tab's
+// unique rows (compose.ts), so a cheap base can't hide one.
+export function vaalUniqueBlocks (): FilterBlock[] {
+  const blocks = parseFilter([
+    `Show # $type->${OWN_REST_TYPE} $tier->vaalmodunique`,
+    '\tHasVaalUniqueMod True',
+    '\tRarity Unique',
+    '\tSetFontSize 45',
+    '\tSetTextColor 0 0 0 255',
+    '\tSetBorderColor 0 240 190 255',
+    '\tSetBackgroundColor 188 96 37 255',
+    '\tPlayAlertSound 3 300',
+    '\tPlayEffect Purple',
+    '\tMinimapIcon 0 Purple Star',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->vaaluniques`,
+    '\tIsVaalUnique True',
+    '\tRarity Unique',
+    '\tSetFontSize 42',
+    '\tSetTextColor 188 96 37 255',
+    '\tSetBorderColor 188 96 37 255',
+    '\tSetBackgroundColor 53 13 13 255',
+    '\tPlayAlertSound 3 300',
+    '\tPlayEffect Brown',
+    '\tMinimapIcon 1 Brown Star',
+    ''
+  ].join('\n')).blocks
+  for (const b of blocks) { b.dirty = true; b.added = true }
+  return blocks
+}
+
 export function ownBaseText2 (strictness: string | null, cap: number | null = null): string {
   const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
   const t = tuning()
@@ -81,6 +117,27 @@ export function ownBaseText2 (strictness: string | null, cap: number | null = nu
     hideOr('plainflasks'),
     '\tAreaLevel >= 65',
     flasksOff ? '\tRarity <= Magic' : '\tRarity Normal',
+    '\tQuality < 20',
+    `\tClass == ${quoted([...FLASK_CLASSES, 'Charms'])}`,
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
+    '',
+    // As PoE 1's: identified magic flasks and charms can carry the mods worth
+    // keeping, so they show small; unidentified magic ones hide in maps.
+    `Show # $type->${OWN_REST_TYPE} $tier->idflasks`,
+    '\tAreaLevel >= 65',
+    '\tRarity Magic',
+    '\tIdentified True',
+    `\tClass == ${quoted([...FLASK_CLASSES, 'Charms'])}`,
+    '\tSetFontSize 30',
+    '\tSetTextColor 136 136 255 255',
+    '\tSetBorderColor 0 0 0 0',
+    '\tSetBackgroundColor 0 0 0 180',
+    '',
+    hideOr('magicflasks'),
+    '\tAreaLevel >= 65',
+    '\tRarity Magic',
+    '\tIdentified False',
+    '\tQuality < 20',
     `\tClass == ${quoted([...FLASK_CLASSES, 'Charms'])}`,
     soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',

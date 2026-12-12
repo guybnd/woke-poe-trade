@@ -10,7 +10,7 @@ import type { ItemEdit } from './currency-settings'
 import { parseFilterCopy } from './parse'
 import type { FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
-import { ownBaseText2 } from './own-base2'
+import { ownBaseText2, vaalUniqueBlocks } from './own-base2'
 import { gameNameCheck, nameCheck, ruleBlocks } from './rules'
 import type { OwnRule } from './rules'
 import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume } from './presets'
@@ -201,7 +201,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // same template rules on its own classes (levelling-gear.ts).
   if (currency) {
     if (!poe2) retireNeverSinkLevelling(next, migrated.currency)
-    insertBuildBlocks(next, [...(poe2 ? [] : questlikeBlocks()), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
+    insertBuildBlocks(next, [...(poe2 ? vaalUniqueBlocks() : questlikeBlocks()), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
   }
   if (cfg.ownBase || poe2) ownGearHideFrom(next, currency && !poe2 ? lvConds(migrated.currency) : null, poe2)
   // Build rules go in first, so edits to them (restyles) apply on top.

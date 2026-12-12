@@ -163,6 +163,8 @@ export function evalCondition (c: FilterCondition, item: ItemFacts): Tri {
     case 'Sockets': return item.socketCount != null ? numeric(c, item.socketCount) : sockets(c, item.socketGroups, false)
     case 'WaystoneTier': return item.itemClass != null && item.itemClass !== 'Waystones' ? false : numeric(c, item.waystoneTier)
     case 'TwiceCorrupted': return bool(c, item.twiceCorrupted)
+    case 'IsVaalUnique': return item.rarity != null && item.rarity !== 'Unique' ? bool(c, false) : bool(c, item.vaalUnique)
+    case 'HasVaalUniqueMod': return item.rarity != null && item.rarity !== 'Unique' ? bool(c, false) : bool(c, item.vaalUniqueMod)
     case 'BaseArmour': return numeric(c, item.baseArmour)
     case 'BaseEvasion': return numeric(c, item.baseEvasion)
     case 'BaseEnergyShield': return numeric(c, item.baseEnergyShield)
