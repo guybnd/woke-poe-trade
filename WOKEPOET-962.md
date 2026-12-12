@@ -47,6 +47,14 @@ history:
     date: '2026-12-12T06:59:46.911Z'
     selfAttested: true
     id: c-2026-12-12t06-59-46-911z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy's Delivered picks (all Fix) shipped in PR 1508:
+      https://github.com/guybnd/woke-poe-trade/pull/1508
+    date: '2026-12-12T08:59:34.028Z'
+    selfAttested: true
+    id: c-2026-12-12t08-59-34-028z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1502'
 needsAction: null
 reviewState: null
