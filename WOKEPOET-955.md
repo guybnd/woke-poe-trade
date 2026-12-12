@@ -1,0 +1,22 @@
+---
+id: WOKEPOET-955
+title: Campaign guide moves on when going back to a zone
+status: In Progress
+priority: High
+effort: None
+assignee: unassigned
+tags:
+  - bug
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-12T02:31:25.884Z'
+    comment: Created ticket.
+---
+> **TL;DR** Going back to a zone (waypoint back, death, portal home mid-zone and back in) moved the campaign guide forward. Fix in both games; branch campaign-revisit.
+
+Guy's PoE 2 1.0 log (12 Dec): a portal home from Ogham Manor floor 1 jumped to "Hooded One: Vastiri Outskirts" (Act 2) and going back in left it there; a death in the Grelwood jumped to its later "Break the 3 runic seals"; a trip back to Freythorn skipped Ogham Village.
+
+Fix: advanceOnEnter's town no-skip guard now covers any zone the route already passed; a town trip from a zone is undone by going back into that zone.
