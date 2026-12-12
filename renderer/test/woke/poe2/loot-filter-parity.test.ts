@@ -68,6 +68,39 @@ describe('new 1.0 bases in PoE 2', () => {
   })
 })
 
+// Guy 2026-12-12: check the other PoE 2 pages against PoE 1. Waystones had
+// only a floor and three tier bands, the same at every Strictness.
+describe('waystones in PoE 2', () => {
+  const way = (t: number, rarity = 'Normal', extra: string[] = []) => ['Item Class: Waystones', `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Dark Path'] : []), `Waystone (Tier ${t})`, '--------', `Waystone Tier: ${t}`, '--------', 'Item Level: 75', ...extra]
+  it('an upgrade (tier above the map you are in) shows louder than the same tier at its own level', () => {
+    const doc = poe2Filter('3-STRICT')
+    expect(verdict(doc, way(12), 72).tier).toBe('mapsup12')
+    expect(verdict(doc, way(12), 76).tier).toBe('maps11')
+    // One tier under: a T12 is an upgrade in a T11 map (area 75), and louder than its band.
+    expect(verdict(doc, way(12), 75).tier).toBe('mapsup12')
+    const up = doc.blocks.find(b => b.tier === 'mapsup12')!
+    expect(up.actions.some(a => a.key === 'PlayEffect')).toBe(true)
+  })
+  it('from Uber strict, plain waystones well under your map hide; rares and lower Strictness keep them', () => {
+    expect(verdict(poe2Filter('5-UBER-STRICT'), way(10), 80).visibility).toBe('Hide')
+    expect(verdict(poe2Filter('5-UBER-STRICT'), way(12), 80).visibility).toBe('Show')
+    // 5 tiers under, not 4: in a T9 map (area 73) a T4 hides and a T5 shows.
+    expect(verdict(poe2Filter('5-UBER-STRICT'), way(4), 73).visibility).toBe('Hide')
+    expect(verdict(poe2Filter('5-UBER-STRICT'), way(5), 73).visibility).toBe('Show')
+    expect(verdict(poe2Filter('5-UBER-STRICT'), way(10, 'Rare'), 80).visibility).toBe('Show')
+    expect(verdict(poe2Filter('4-VERY-STRICT'), way(5), 80).visibility).toBe('Show')
+  })
+  it('a corrupted waystone with 7 mods, and an enchanted one, show even under the Waystones page floor', () => {
+    const doc = poe2Filter('3-STRICT', p => { p.currency.on = true; p.currency.mapFrom = 17 })
+    expect(verdict(doc, way(15, 'Rare'), 79).visibility).toBe('Hide')
+    expect(verdict(doc, way(15, 'Rare', ['--------', 'Area contains an additional Strongbox (enchant)', '--------', 'Corrupted']), 79).tier).toBe('mapsenchanted')
+  })
+  it('the real corrupted 8-mod T15 waystone from PoE 2 gets the corrupted 7-mod rule', () => {
+    const lines = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/RareWaystoneT15Corrupted.txt'), 'utf8').split('\n').map(l => l.trimEnd())
+    expect(verdict(poe2Filter('3-STRICT'), lines, 79).tier).toBe('mapscorrupt7')
+  })
+})
+
 describe('levelling in PoE 2', () => {
   it('flask sizes and their drop levels are the game\'s', () => {
     for (const { sizes } of LV_FLASK_SIZES2) for (const [base, level] of sizes) expect([base, DROPS[base]]).toEqual([base, level])

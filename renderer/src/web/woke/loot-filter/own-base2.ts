@@ -38,24 +38,81 @@ function levelIn (strictness: string | null): number {
   return Number.isFinite(n) && n >= 0 && n <= 6 ? n : 2
 }
 
-// Waystones by tier band; the Loot tab's rows for them go above.
-function waystoneBlocks (from = 1): string[] {
+// The area level a waystone of each tier opens: 64 + tier (T1 65 .. T16 80),
+// as the rest of the app (death recap, our own PoE 2 filter's hide).
+export const WAYSTONE_AREA = [0, ...Array.from({ length: 16 }, (_, i) => 65 + i)]
+// From Uber strict, normal and magic waystones this many tiers under the map
+// you're in hide (0: none hide), as our own PoE 2 filter's WAYSTONE_GAP.
+const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
+const SPECIAL_WAY = { text: [255, 120, 165], bg: [60, 18, 34], icon: 'Pink Square' }
+
+// Waystones (Guy 2026-12-12, after the jewels: check the other PoE 2 pages
+// against PoE 1). PoE 1's maps have special kinds that always show and a
+// floor for plain ones; PoE 2's had only the floor and three tier bands, the
+// same at every Strictness. Now, top down:
+// - special waystones, shown whatever the floor (PoE 1's special maps): a
+//   corrupted one with 7 or more mods, and an enchanted (corruption) one;
+// - the Waystones page's floor ("Show waystones from tier");
+// - from Uber strict, plain waystones well under the map you're in hide;
+// - an upgrade (a tier above the map you're in) shows a band louder;
+// - then the tier bands.
+function waystoneBlocks (from = 1, level = 2): string[] {
+  const look = (size: number, text: readonly number[], border: readonly number[], bg: readonly number[], sound: string | null, icon: string | null) => [
+    `\tSetFontSize ${size}`,
+    `\tSetTextColor ${rgb(text)} 255`,
+    `\tSetBorderColor ${rgb(border)} 255`,
+    `\tSetBackgroundColor ${rgb(bg)} 255`,
+    ...(sound ? [`\tPlayAlertSound ${sound} 300`] : []),
+    ...(icon ? [`\tMinimapIcon ${icon}`] : []),
+    ''
+  ]
+  const special = [
+    `Show # $type->${OWN_REST_TYPE} $tier->mapscorrupt7`,
+    '\tClass == "Waystones"',
+    '\tCorrupted True',
+    '\tHasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"',
+    ...look(45, [255, 255, 255], SPECIAL_WAY.text, SPECIAL_WAY.text.map(v => Math.round(v * 0.55)), '5', `0 ${SPECIAL_WAY.icon}`),
+    `Show # $type->${OWN_REST_TYPE} $tier->mapsenchanted`,
+    '\tClass == "Waystones"',
+    '\tAnyEnchantment True',
+    ...look(42, SPECIAL_WAY.text, SPECIAL_WAY.text, SPECIAL_WAY.bg, '4', `1 ${SPECIAL_WAY.icon}`)
+  ]
   // The Loot tab's Waystones page: "Show waystones from tier", past 16 none.
   const floor = from > 1
     ? [`Hide # $type->${OWN_REST_TYPE} $tier->mapsbelow`, '\tClass == "Waystones"', `\tWaystoneTier < ${Math.min(17, from)}`, '\tSetFontSize 18', '']
     : []
-  return [...floor, ...WAYSTONE_BANDS.flatMap((band, i) => [
+  const gap = WAYSTONE_GAP[level] ?? 0
+  const under = gap > 0
+    ? [...Array(16).keys()].map(i => 16 - i).filter(t => t - gap >= 1).flatMap(t => [
+        `Hide # $type->${OWN_REST_TYPE} $tier->mapsunder`,
+        '\tClass == "Waystones"',
+        '\tRarity Normal Magic',
+        `\tWaystoneTier <= ${t - gap}`,
+        `\tAreaLevel >= ${WAYSTONE_AREA[t]}`,
+        '\tSetFontSize 18',
+        ''
+      ])
+    : []
+  const bandOf = (t: number) => WAYSTONE_BANDS.findIndex(b => t >= b.from)
+  const upgrade = [...Array(16).keys()].map(i => 16 - i).filter(t => t >= from).flatMap(t => {
+    const b = WAYSTONE_BANDS[Math.max(0, bandOf(t) - 1)]
+    return [
+      `Show # $type->${OWN_REST_TYPE} $tier->mapsup${t}`,
+      '\tClass == "Waystones"',
+      `\tWaystoneTier == ${t}`,
+      `\tAreaLevel < ${WAYSTONE_AREA[t]}`,
+      // Louder than its own band even at the top: a beam and a bigger icon.
+      ...look(Math.min(45, b.size + 2), b.text, [255, 255, 255], b.bg, b.sound ?? '4', '0 White Square').slice(0, -1),
+      '\tPlayEffect White Temp',
+      ''
+    ]
+  })
+  return [...special, ...floor, ...under, ...upgrade, ...WAYSTONE_BANDS.flatMap((band, i) => [
     `Show # $type->${OWN_REST_TYPE} $tier->maps${band.from}`,
     '\tClass == "Waystones"',
     `\tWaystoneTier >= ${band.from}`,
     ...(i > 0 ? [`\tWaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : []),
-    `\tSetFontSize ${band.size}`,
-    `\tSetTextColor ${rgb(band.text)} 255`,
-    `\tSetBorderColor ${rgb(band.border)} 255`,
-    `\tSetBackgroundColor ${rgb(band.bg)} 255`,
-    ...(band.sound ? [`\tPlayAlertSound ${band.sound} 300`] : []),
-    ...(band.icon ? [`\tMinimapIcon ${band.icon}`] : []),
-    ''
+    ...look(band.size, band.text, band.border, band.bg, band.sound, band.icon)
   ])]
 }
 
@@ -198,7 +255,7 @@ export function ownBaseText2 (strictness: string | null, cap: number | null = nu
     '\tSetBackgroundColor 53 13 13 255',
     '\tMinimapIcon 2 Brown Star',
     '',
-    ...waystoneBlocks(waystonesFrom),
+    ...waystoneBlocks(waystonesFrom, level),
     `Show # $type->${OWN_REST_TYPE} $tier->rares`,
     '\tRarity Rare',
     `\tClass == ${quoted(GEAR_CLASSES_2)}`,
