@@ -146,6 +146,7 @@
       </template>
 
       <template v-else-if="lookup">
+        <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
         <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block">
           <div v-for="(line, l) in lines" :key="l">
             <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
@@ -234,6 +235,7 @@ import { hideTip, hideTipOnScroll, tip } from './tooltip'
 import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
+import TipLevelBar from './TipLevelBar.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'
 import { loadModTiers, tierClassKey, tiersOfMods } from './mod-tiers'

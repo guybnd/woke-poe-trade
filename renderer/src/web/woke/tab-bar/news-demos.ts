@@ -193,6 +193,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // PoE 2: every omen by the craft it changes (no item answers for this one).
   'search-omen-guide-poe2': { search: 'omen guide' },
   'search-gem-levels-poe2': { search: 'fireball' },
+  'search-gem-tip-poe2': { search: 'viper strike' },
   'search-map-cards-poe2': { search: 'burial bog' },
   'search-essences-poe2': { search: 'life boots' },
   'search-vaal-outcomes-poe2': { search: 'vaal boots' },

@@ -5,7 +5,9 @@
 import { dataUniqueName } from '../../shared/item-identity'
 
 export type TipTone = 'label' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
-export interface TipPart { text: string, tone: TipTone }
+// `item`: the part names an item, whose tooltip it shows where it's hoverable
+// (TipInline.vue).
+export interface TipPart { text: string, tone: TipTone, item?: string }
 export type TipLine = TipPart[]
 export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
 
@@ -14,6 +16,9 @@ export interface TipModel {
   base?: string
   frame: TipFrame
   sections: TipLine[][]
+  // A gem whose numbers change by level: the level shown, and the range the
+  // mouse wheel moves it through (TipLevelBar.vue).
+  level?: { at: number, min: number, max: number }
 }
 
 type Range = [number, number]

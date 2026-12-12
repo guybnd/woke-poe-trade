@@ -9,8 +9,9 @@
     <slot />
     <div v-for="(section, i) in card.sections" :key="i" :class="$style.section">
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
+      <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
-      <div v-for="(row, j) in section.rows ?? []" :key="'r' + j" v-item-tip="row.item ?? null" :class="$style.row">
+      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :class="$style.row">
         <span :class="$style.name">
           <WIcon v-if="row.item || hasItems(section)" :src="row.item ? rowIcon(row.item.name) : undefined" />
           <span class="w-trunc" :class="row.dim ? 'w-dim' : undefined">{{ row.label }}</span>
@@ -20,18 +21,18 @@
         <span v-else-if="row.value" :class="[$style.value, row.dim ? 'w-dim' : undefined]">{{ row.value }}</span>
         <button v-if="row.action" class="w-icon-btn" :class="$style.rowAct" :title="row.action.label" :aria-label="row.action.label" @click="$emit('act', row.action)"><i :class="'trade' in row.action ? 'fas fa-search' : 'fas fa-arrow-right'" /></button>
       </div>
-      <table v-if="section.table" :class="$style.table">
+      <div v-if="section.table" :class="section.table.numeric ? $style.scroll : undefined"><table :class="[$style.table, { [$style.numeric]: section.table.numeric }]">
         <thead><tr><th v-for="h in section.table.head" :key="h" :class="h === section.table.head[section.table.priceAt ?? -1] ? $style.num : undefined">{{ h }}</th></tr></thead>
         <tbody>
           <tr v-for="(row, j) in section.table.rows" :key="j">
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
               <template v-else-if="typeof cell === 'string'">{{ cell }}</template>
-              <template v-else>{{ cell.text }}<span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><span v-for="(it, n) in cell.items" :key="n" v-item-tip="{ name: it.name }" :class="$style.part" :aria-label="it.name" data-cell-item><WIcon :src="rowIcon(it.name)" :title="''" />{{ it.label }}</span></span></template>
+              <template v-else><span :class="{ [$style.hi]: cell.hi }">{{ cell.text }}</span><span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><span v-for="(it, n) in cell.items" :key="n" v-item-tip="{ name: it.name }" :class="$style.part" :aria-label="it.name" data-cell-item><WIcon :src="rowIcon(it.name)" :title="''" />{{ it.label }}</span></span></template>
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <!-- The list's order under it ("Sort: Cost · Name"), each choice the
            shared sort heading; a choice re-runs the search that sorts that way. -->
       <div v-if="section.sort" :class="$style.sort">Sort:
@@ -54,6 +55,7 @@ import { WButton, WIcon, WPrice, itemRefFromName, vItemTip } from '../ui'
 import WSortHead from '../ui/WSortHead.vue'
 import { itemArt } from '../ui/game-icons'
 import ItemActions from './ItemActions.vue'
+import TipInline from '../ui/tooltip/TipInline.vue'
 import { isImageIcon } from './lookups/types'
 import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
 
@@ -63,6 +65,9 @@ defineProps<{ card: LookupCard, divine: number | null }>()
 function rowIcon (name: string): string | undefined {
   return itemArt({ name }) ?? undefined
 }
+// A row with nothing to say (a label whose value is empty, no price, item
+// or button) isn't shown: a bare label reads as missing data.
+const shownRows = (section: LookupSection) => (section.rows ?? []).filter(r => r.item || r.action || r.chaos !== undefined || r.note || r.value == null || r.value.trim() !== '')
 // Rows without an item keep a blank icon box so the names line up.
 const hasItems = (section: LookupSection) => !!section.rows?.some(r => r.item)
 
@@ -95,6 +100,11 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .table td { border-bottom: 1px solid var(--w-line-soft); padding: 3px var(--w-s2) 3px 0; vertical-align: top; }
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table .first { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.numeric th:not(:first-child), .numeric td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: var(--w-s2); }
+.numeric th:last-child, .numeric td:last-child { padding-right: 0; }
+/* A gem's level table: twenty rows, scrolled in place past a screen's worth. */
+.scroll { max-height: 360px; overflow: auto; }
+.hi { color: var(--w-gold); }
 .sub { display: block; font-size: var(--w-fs-sm); }
 .parts { display: flex; flex-wrap: wrap; gap: 2px var(--w-s2); font-size: var(--w-fs-sm); }
 /* An oil or emotion of a recipe: its game art, then its short name; the hover is the item with its price. */

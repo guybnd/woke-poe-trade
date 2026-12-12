@@ -120,10 +120,11 @@ describe("PoE 2's full gem tooltip", () => {
   const gems = (JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { gems: Record<string, Poe2GemLevels> }).gems
   const lines = (m: { sections: Array<Array<Array<{ text: string }>>> }) => m.sections.flat().map(l => l.map(p => p.text).join(''))
 
-  it("shows Flameblast's level, cost, cast time, crit, damage, quality and supports", () => {
+  it("shows Flameblast's level, cost, cast time, crit, damage and quality, and no recommended supports", () => {
     const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '15/20' })
     const all = lines(tip)
-    expect(all).toContain('Level: 15')
+    // The level is the wheel's level bar, from its uncut tier to the data's 40.
+    expect(tip.level).toEqual({ at: 15, min: 13, max: 40 })
     expect(all).toContain('Cost: 34.5 Mana per second')
     expect(all).toContain('Cast Time: 0.25 sec')
     expect(all).toContain('Critical Hit Chance: 8%')
@@ -133,21 +134,26 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).toContain('20% more Cast Speed')
     // Every PoE 2 gem tooltip names the uncut gem that makes it.
     expect(all).toContain('Cut from an Uncut Skill Gem of level 13 or higher')
-    expect(all.join('\n')).toMatch(/Recommended supports:\n.*Overchannel/)
+    // GGG's recommended supports are left out (Guy: redundant).
+    expect(all.join('\n')).not.toMatch(/Recommended supports/)
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
   })
 
-  it('labels a wrapped stat once, and joins a wrapped quality sentence with a space (bug hunt POB-4, POB-5)', () => {
-    // Herald of Ash: the game wraps its Explosion stat over two lines.
-    expect(gems['Herald of Ash'].levels!['20'].lines).toEqual(['Explosion: Ignites as though dealing 49% of', 'Overkill damage as unscalable Fire damage'])
+  it('joins a wrapped stat into one labelled line, and a wrapped quality sentence with a space (bug hunt POB-4, POB-5)', () => {
+    // Herald of Ash: the game wraps its Explosion stat over two lines; one line here.
+    expect(gems['Herald of Ash'].levels!['20'].lines).toEqual(['Explosion: Ignites as though dealing 49% of Overkill damage as unscalable Fire damage'])
     expect(gems['Herald of Ash'].quality).toBe('Ignites as though dealing +5% of Overkill damage as unscalable Fire damage')
     const all = lines(poe2GemTip('Herald of Ash', text.gem('Herald of Ash')!, { levels: gems['Herald of Ash'], variant: '20' }))
-    expect(all).toContain('Overkill damage as unscalable Fire damage')
-    expect(all).not.toContain('Explosion: Overkill damage as unscalable Fire damage')
+    expect(all).toContain('Explosion: Ignites as though dealing 49% of Overkill damage as unscalable Fire damage')
+    expect(all).not.toContain('Overkill damage as unscalable Fire damage')
     expect(all.join('\n')).not.toMatch(/\+5% of;/)
-    // Blade Vortex: "Blades: ... against" then "Normal and Magic monsters", unlabelled.
-    const bv = gems['Blade Vortex'].static!
-    expect(bv[bv.indexOf('Blades: Blades disintegrate 65% slower against') + 1]).toBe('Normal and Magic monsters')
+    // Blade Vortex: "Blades: ... against" / "Normal and Magic monsters" is one line.
+    expect(gems['Blade Vortex'].static).toContain('Blades: Blades disintegrate 65% slower against Normal and Magic monsters')
+    // Viper Strike (Guy's screenshot): "30%" / "less damage" is one line, and its
+    // Hidden set shows only what differs from the stab, not a "Hidden:" copy of each line.
+    const viper = gems['Viper Strike'].static!
+    expect(viper).toContain('While Dual Wielding, both weapons Hit separately with 30% less damage')
+    expect(viper.filter(l => l.startsWith('Hidden: '))).toEqual(['Hidden: +0.8 metres to Melee Strike Range'])
     // Siphon Elements: three stats, each one sentence, "; " only between them.
     expect(gems['Siphon Elements'].quality).toBe('+2% chance per Power to spawn a Cold Remnant on Freezing a target; +2% chance to spawn a Fire Remnant on Igniting a non-Ignited target; +2% chance to spawn a Lightning Remnant on Shocking a non-Shocked target')
     // A stat's second sentence is not a wrap: it keeps its label.
@@ -160,18 +166,73 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems['Charged Slash'].quality).toBe('25% increased Magnitude of Shock inflicted; Chains +2 times')
   })
 
-  it('says so when the level sits between the data levels', () => {
+  it("shows every level's own numbers to 40 (Guy: the table should go up to level 40)", () => {
     const all = lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '13' }))
-    expect(all).toContain('Level: 13')
-    expect(all).toContain('Deals 56 to 84 Fire Damage')
-    expect(all).toContain('Numbers at level 10: the game data has levels 1, 5, 10, 15, 20')
+    expect(all).toContain('Deals 90 to 134 Fire Damage')
+    expect(all.join('\n')).not.toMatch(/Numbers at level/)
+    // Past 20, the game's own numbers (a corrupted 21, a +levels item).
+    const fb = (v: string) => lines(poe2GemTip('Fireball', text.gem('Fireball')!, { levels: gems.Fireball, variant: v }))
+    expect(fb('21c')).toContain('Deals 302 to 453 Fire Damage')
+    expect(fb('40')).toContain('Deals 3561 to 5342 Fire Damage')
+    expect(fb('40').join('\n')).not.toMatch(/Numbers at level/)
   })
 
-  it("with no level asked, says the numbers are level 1's", () => {
-    const all = lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast }))
-    expect(all.some(l => l.startsWith('Level:'))).toBe(false)
-    expect(all).toContain('Deals 7 to 11 Fire Damage')
-    expect(all).toContain('Numbers at level 1')
+  // Review (12 Dec): a Hidden set's copy of a per-level line showed twice.
+  it('shows no Hidden copy of a line at any level', () => {
+    for (const n of ['Viper Strike', 'Ice Nova', 'Permafrost Bolts', 'Shadow Assault']) {
+      for (const [l, row] of Object.entries(gems[n].levels ?? {})) {
+        const shown = new Set(row.lines ?? [])
+        expect((row.lines ?? []).filter(t => t.startsWith('Hidden: ') && shown.has(t.slice(8))), `${n} ${l}`).toEqual([])
+      }
+    }
+  })
+
+  it("shows an attack's speed and damage as the game does", () => {
+    // Viper Strike at level 1 and 20, from the 1.0 game files.
+    const at = (v: string) => lines(poe2GemTip('Viper Strike', text.gem('Viper Strike')!, { levels: gems['Viper Strike'], variant: v }))
+    expect(at('1')).toEqual(expect.arrayContaining(['Cost: 5 Mana', 'Attack Speed: 85% of base', 'Attack Damage: 60% of base']))
+    expect(at('20')).toEqual(expect.arrayContaining(['Cost: 40 Mana', 'Attack Damage: 217% of base']))
+    // A spell has neither.
+    expect(lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '1' })).some(l => l.startsWith('Attack'))).toBe(false)
+  })
+
+  // Guy's Rapid Attacks III (12 Dec): a gem Ctrl+Space offers with only its
+  // name and description. Every PoE 2 gem the app lists must have the game's
+  // numbers and the wiki's text; a 0.5 gem 1.0 removed is marked gone instead.
+  it('has full tooltip data for every PoE 2 gem the app lists', () => {
+    const items = fs.readFileSync(path.join(POE2_DATA, 'en/items.ndjson'), 'utf8').split('\n').filter(Boolean)
+      .map(l => JSON.parse(l) as { name: string, namespace: string, gone?: boolean })
+      .filter(i => i.namespace === 'GEM' && !i.gone)
+    const names = [...new Set(items.map(i => i.name))]
+    expect(names.length).toBeGreaterThan(800)
+    expect(names.filter(n => !gems[n])).toEqual([])
+    expect(names.filter(n => !text.gem(n))).toEqual([])
+    // A skill gem has lines or a level table. A support has lines, or the game
+    // gives it no stats at all (Daze, Hobble) and its description says it all.
+    const thin = names.filter(n => {
+      const g = text.gem(n)!
+      const L = gems[n]
+      if (g.class === 'support') return !(L.static?.length || L.levels?.['1']?.lines?.length || g.text)
+      return !(L.static?.length || L.levels?.['1'])
+    })
+    expect(thin).toEqual([])
+    // The removed ones really are gone from 1.0's gem table.
+    expect(gems['Rapid Attacks III']).toBeUndefined()
+    expect(gems['Rapid Attacks II']).toBeTruthy()
+  })
+
+  // Review (12 Dec): "Level 1" for a gem cut only from a level 13 uncut gem.
+  it('with no level asked, starts at the lowest level the gem can be', () => {
+    const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast })
+    expect(tip.level).toEqual({ at: 13, min: 13, max: 40 })
+    expect(lines(tip)).toContain('Deals 90 to 134 Fire Damage')
+    expect(lines(tip).join('\n')).not.toMatch(/Numbers at level|Level:/)
+    // A support whose numbers never change: no level bar, no level line.
+    const daze = poe2GemTip('Daze', text.gem('Daze')!, { levels: gems.Daze, variant: '1' })
+    expect(daze.level).toBeUndefined()
+    expect(lines(daze).some(l => l.startsWith('Level:'))).toBe(false)
+    // The uncut gem line shows that gem's tooltip where it can be hovered.
+    expect(tip.sections.flat().flat().find(p => p.text.startsWith('Cut from'))?.item).toBe('Uncut Skill Gem')
   })
 
   it("shows a Spirit gem's reservation and cooldown", () => {

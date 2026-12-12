@@ -78,7 +78,7 @@ function askForDrops () {
     .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
 }
 
-// Gems' numbers by level and recommended supports
+// Gems' numbers by level
 // (scripts/build-poe2-gem-levels.mjs). Tried again a minute after a failed load.
 const gemLevels = shallowRef<Poe2Deps['gemLevels'] | null>(null)
 let gemsAskedAt = 0
@@ -87,8 +87,15 @@ function askForGemLevels () {
   if (gemLevels.value || Date.now() - gemsAskedAt < 60_000) return
   const mine = gemsAskedAt = Date.now()
   fetch(dataFileUrl('poe2/gem-levels.json'))
-    .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels> }> })
-    .then(f => { if (gemsAskedAt === mine) gemLevels.value = (name) => Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined })
+    .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels>, requires?: number[] }> })
+    .then(f => {
+      if (gemsAskedAt !== mine) return
+      // A gem the file lists without its own level requirements uses the shared table.
+      gemLevels.value = (name) => {
+        const g = Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined
+        return g && !g.requires && f.requires ? { ...g, requires: f.requires } : g
+      }
+    })
     .catch(e => { console.warn('[search] PoE 2 gem levels', e) })
 }
 

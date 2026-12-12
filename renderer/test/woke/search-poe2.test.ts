@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery, modTierSections, gemSource } from '@/web/woke/search/poe2/cards'
+import { augmentLine, buildPoe2Index, splitAugments, kindOf, poe2Lookup, slotLabel, tradeQuery, modTierSections, gemSource, gemLevelSections } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
 import { MOD_GROUP, chipOf } from '@/web/woke/search/groups'
@@ -141,9 +141,10 @@ describe('PoE 2 item search', () => {
     expect(search('waystone (tier 15').find(c => c.name === 'Waystone (Tier 15)')!.sub).toBe('Waystone, tier 15')
     expect(search('accelerated growth').find(c => c.name === 'Accelerated Growth')!.sub).toBe('Support gem')
   })
-  it('shows a gem\'s numbers by level and its recommended supports, once they\'re in', () => {
-    const file = read<{ levels: number[], gems: Record<string, import('@/web/woke/search/poe2/cards').Poe2GemLevels> }>('gem-levels.json')
-    expect(file.levels).toEqual([1, 5, 10, 15, 20])
+  it('shows a gem\'s numbers by level, once they\'re in', () => {
+    const file = read<{ levels: number[], requires: number[], gems: Record<string, import('@/web/woke/search/poe2/cards').Poe2GemLevels> }>('gem-levels.json')
+    // Every level a gem goes to, for the level table.
+    expect(file.levels).toEqual(Array.from({ length: 40 }, (_, i) => i + 1))
     // Every gem and support it names is one the item data has.
     const gems = new Set(index.entries.filter(e => e.kind === 'gem').map(e => e.name))
     expect(Object.keys(file.gems).filter(n => !gems.has(n))).toEqual([])
@@ -154,15 +155,43 @@ describe('PoE 2 item search', () => {
     // 1.0's numbers (0.5: 224 to 336 for all three; the 1.0 table layout reads the same for all three).
     expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 266 to 399 Fire Damage', 'Explosion: Deals 266 to 399 Fire Damage', 'Firebolts: Deals 266 to 399 Fire Damage'] })
     expect(fireball.quality).toBe('+10% chance to fire 2 additional Projectiles')
-    const card = search('fireball', { gemLevels: n => file.gems[n] }).find(c => c.name === 'Fireball')!
-    const table = card.sections.find(s => s.label === 'By level')!.table!
-    expect(table.rows.map(r => r.cells[0])).toEqual(['1', '5', '10', '15', '20'])
-    expect(table.rows[0].cells.slice(0, 2)).toEqual(['1', '10 Mana'])
-    expect(table.rows[0].cells[2]).toMatch(/^Deals 9 to 13 Fire Damage; Explosion: /)
-    const supports = card.sections.find(s => s.label === 'Recommended supports')!.rows!
-    expect(supports.map(r => r.label)).toContain('Controlled Destruction')
-    expect(supports.every(r => r.item?.name === r.label)).toBe(true)
-    expect(card.sections.find(s => s.label === 'At 20% quality')?.text).toEqual(['+10% chance to fire 2 additional Projectiles'])
+    const card = search('fireball', { wiki: WIKI, gemLevels: n => ({ ...file.gems[n], requires: file.gems[n].requires ?? file.requires }) }).find(c => c.name === 'Fireball')!
+    // As poedb: a row per level, a column per number that changes; the
+    // bolt's, explosion's and firebolts' damage share one column.
+    const i = card.sections.findIndex(s => s.label === 'By level')
+    const table = card.sections[i].table!
+    expect(table.numeric).toBe(true)
+    expect(table.head).toEqual(['Level', 'Requires', 'Mana', '#'])
+    // From its uncut tier (Fireball: 3) to level 40 (Guy, 12 Dec).
+    expect(table.rows.map(r => r.cells[0])).toEqual(Array.from({ length: 38 }, (_, n) => String(n + 3)))
+    const texts = (lvl: number) => table.rows[lvl - 3].cells.map(c => typeof c === 'string' ? c : c.text)
+    expect(texts(20)).toEqual(['20', '90', '104', '266–399'])
+    expect(texts(40)).toEqual(['40', '90', '629', '3561–5342'])
+    // A number that changed from the row above is lit.
+    expect(table.rows[1].cells[2]).toMatchObject({ hi: true })
+    expect(card.sections[i + 1].text).toEqual(['#: Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage'])
+    // GGG's recommended supports are gone (Guy: redundant).
+    expect(card.sections.some(s => s.label === 'Recommended supports')).toBe(false)
+    // The tooltip above the table moves level with the mouse wheel.
+    const tipSection = card.sections.find(s => s.tip)!
+    expect(tipSection.tip!.level).toEqual({ at: 3, min: 3, max: 40 })
+    expect(tipSection.tipAt!(30).level?.at).toBe(30)
+    expect(tipSection.tipAt!(30).sections.flat().map(l => l.map(p => p.text).join(''))).toContain('Deals 952 to 1428 Fire Damage')
+    // A gem cut only from a level 13 uncut gem starts its table there.
+    const fb = search('flameblast', { wiki: WIKI, gemLevels: n => ({ ...file.gems[n], requires: file.gems[n].requires ?? file.requires }) }).find(c => c.name === 'Flameblast')!
+    expect(fb.sections.find(s => s.label === 'By level')!.table!.rows[0].cells[0]).toBe('13')
+    // A line whose wording moves with its number is one column (review, 12 Dec):
+    // Disengage's "a Frenzy Charge" is 1 of "# Frenzy Charges".
+    const dis = gemLevelSections({ levels: { 1: { lines: ['Grants a Frenzy Charge on Parried Consumption'] }, 2: { lines: ['Grants 2 Frenzy Charges on Parried Consumption'] } } })
+    expect(dis[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1'], ['2', '2']])
+    expect(dis[1].text).toEqual(['#: Grants # Frenzy Charges on Parried Consumption'])
+    // A steady "a" stays a word (review): Arctic Armour's "a Stage" isn't a 1 column.
+    const steady = gemLevelSections({ levels: { 1: { lines: ['Gains a Stage every 1.25 seconds'] }, 2: { lines: ['Gains a Stage every 1 seconds'] } } })
+    expect(steady[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1.25'], ['2', '1']])
+    expect(steady[1].text).toEqual(['#: Gains a Stage every # seconds'])
+    // "36% reduced" then "4% increased" reads -36 then 4.
+    const flip = gemLevelSections({ levels: { 1: { lines: ['36% reduced Skill Effect Duration'] }, 2: { lines: ['4% increased Skill Effect Duration'] } } })
+    expect(flip[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '-36'], ['2', '4']])
     // Quality numbers through the game's display handlers, worded for 20% quality
     // ("+1 metre", the game file's "{0:+d}% more").
     expect(file.gems['Frostflame Nova'].quality).toBe('+1 metre to wave radius')
@@ -222,12 +251,18 @@ describe('PoE 2 cards with the wiki text', () => {
     expect(card.sections.find(s => s.label === 'Where it drops')!.text).toEqual(['Drops from The Arbiter of Ash.'])
     expect(card.sections[0].rows!.find(r => r.label === 'Requires level')!.value).toBe('65')
   })
-  it("shows a gem's tags and what it does", () => {
+  it("shows a gem's own tooltip, with no bare labels", () => {
     const card = wikiSearch('spark').find(c => c.name === 'Spark')!
-    const rows = card.sections[0].rows!
-    expect(rows.find(r => r.label === 'Tags')!.value).toBe('Spell, Projectile, Lightning, Duration, Repeatable')
-    expect(rows.find(r => r.label === 'Attribute')!.value).toBe('Intelligence')
-    expect(card.sections.some(s => s.text?.[0]?.startsWith('Launch a spray'))).toBe(true)
+    // Its tooltip in place of rows of labels (Guy: "why not show the actual gem tooltip").
+    const tip = card.sections.find(s => s.tip)!.tip!
+    expect(tip).toMatchObject({ name: 'Spark', base: 'Spell, Projectile, Lightning, Duration, Repeatable', frame: 'gem-b' })
+    const lines = tip.sections.flatMap(s => s.map(l => l.map(p => p.text).join('')))
+    // No level line: the level is the wheel's level bar, once its numbers are in.
+    expect(lines.some(l => l.startsWith('Level:'))).toBe(false)
+    expect(lines.some(l => l.startsWith('Launch a spray'))).toBe(true)
+    expect(lines.some(l => /^Cut from an Uncut Skill Gem/.test(l))).toBe(true)
+    // No Tags, Attribute, Gem tier or Requires level rows: they're in the tooltip.
+    expect(card.sections[0].rows!.map(r => r.label)).toEqual(['poe.ninja'])
   })
   it('says what an omen and a currency do', () => {
     expect(wikiSearch('omen of light').find(c => c.name === 'Omen of Light')!.sections.some(s => s.text?.[0]?.includes('Orb of Annulment'))).toBe(true)
