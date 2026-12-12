@@ -104,7 +104,8 @@ test('folded mods keep the caps by Search', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: /Collapse/ }).click()
+  // The one fold is the Mods bar's own arrow (Guy's compact pick A, Dec 12).
+  await panel.getByRole('button', { name: /^(Mods )?\d+ of \d+/ }).click()
   await expect(panel.locator('[data-affix-caps]:visible')).toHaveCount(1)
   await overlay.snap('mods folded')
 })

@@ -2,7 +2,7 @@
 // DPS once, not again as a "phys" line under it; the header still owns the type's filter.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
-import { fixture, parseItem } from '../helpers/game-data'
+import { fixture, parseItem } from '../../helpers/game-data'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
 
@@ -30,6 +30,9 @@ describe('PoE 2 stat header, one damage type', () => {
     expect(m.legend).toEqual([])
     const phys = stats.find((f): f is StatFilter => !f.group && f.tradeId[0] === 'item.physical_dps')
     if (phys) expect(headerFilters(m).has(phys)).toBe(true)
-    expect(m.chips.map(c => c.key)).toContain('aps')
+    // Its attack speed mod rolls APS, so the chip's bar gets a low and a high (pick B).
+    const aps = m.chips.find(c => c.key === 'aps')!
+    expect(aps.min).toBeDefined()
+    expect(aps.max).toBeDefined()
   })
 })

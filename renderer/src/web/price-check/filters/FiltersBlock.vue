@@ -17,7 +17,7 @@
       <!-- woke: a map whose numbers and mods all sit on the strip has no rows here: just the presets. -->
       <button v-if="!(onStrip && !stats.length)" type="button" :class="$style.statBtn" :aria-expanded="!statsVisibility.disabled"
         @click="statsVisibility.disabled = !statsVisibility.disabled">
-        <span>{{ stats.length
+        <span>{{ countedRows
           ? t((presets.length > 1) ? 'filters.selected_some_short' : 'filters.selected_some', [totalSelectedMods, countedRows])
           : t('filters.selected_none') }}</span>
         <i class="pl-1 text-xs" :class="statsVisibility.disabled ? 'fas fa-chevron-down' : 'fas fa-chevron-up'" />
@@ -227,10 +227,10 @@ export default defineComponent({
       return isHiddenFilter(s)
     }
     const hiddenCount = computed(() => props.stats.filter(isHiddenRow).length)
-    // What "Mods 0 of 2" counts: the rows on show (hidden ones only while they're faded in), and
-    // not a header number left unpicked, which the header draws instead of a row.
+    // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
+    // as they search too), and not a header number left unpicked, which the header draws instead.
     const countedStats = computed(() => props.stats.filter(s =>
-      (showHidden.value || !isHiddenRow(s)) && (s.group || !s.disabled || !headerOwned.value.has(s))))
+      (showHidden.value || isTicked(s) || !isHiddenRow(s)) && (s.group || !s.disabled || !headerOwned.value.has(s))))
     // "Hidden filters" shows the hidden rows faded in their place among the rest.
     const filteredStats = computed(() => showHidden.value
       ? props.stats

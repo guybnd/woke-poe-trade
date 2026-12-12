@@ -121,7 +121,6 @@ describe('buildStatHeader', () => {
     expect(m.bigs[0].name).toBe('Physical DPS')
     // One damage type: no legend line repeating the big number (Guy's compact pick A, Dec 12).
     expect(m.legend).toEqual([])
-    expect(m.quiet).toEqual([])
     expect(m.bigs[0].fill).not.toBeNull()
   })
 

@@ -2,7 +2,7 @@
 // - the facts (loot filter mark, dust, premiums) ride the switches' row: two lines under the name, not three;
 // - "Mods N of M" counts the lines on show, the box says "All", hidden filters are "+N hidden" up top,
 //   and there is no second Collapse under the list;
-// - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit chips have no bar;
+// - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit bars show their low/high;
 // - the bar over the listings uses the window's label font.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -36,12 +36,13 @@ for (const c of CASES) {
     await expect(name.locator('> .filter-name-facts')).toHaveCount(0)
     await expect(name.locator('.filter-name-line2 > .filter-name-facts')).toHaveCount(1)
 
-    // One damage type: DPS once, no phys legend line; APS is just its number.
+    // One damage type: DPS once, no phys legend line. APS keeps its bar, with its low and high
+    // under it when a mod rolls it (the PoE 2 flail's 26% attack speed; the PoE 1 sword has none).
     await expect(head.locator('[data-cell="dps"]')).toBeVisible()
     await expect(head.locator('[data-cell="phys"]')).toHaveCount(0)
     const aps = head.locator('[data-cell="aps"]')
     await expect(aps).toBeVisible()
-    await expect(aps.locator('[class*="track"]')).toHaveCount(0)
+    await expect(aps.locator('[data-range]')).toHaveCount(c.game === 'poe2' ? 1 : 0)
 
     // The count matches the mod lines on show; one collapse, no bar under the list.
     const rows = win.locator('form [data-stat-row]')

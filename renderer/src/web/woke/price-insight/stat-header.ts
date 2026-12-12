@@ -46,9 +46,6 @@ export interface HeaderModel {
   /** Weapon only: the damage split bar and its legend. */
   split?: Array<{ key: string, share: number, color: string }>
   legend?: HeaderCell[]
-  /** A one-type weapon's part filter: the big number already says it, so no line of its own,
-   *  but the header still owns its row (Guy's compact pick, Dec 12). */
-  quiet?: StatFilter[]
 }
 
 export const COLORS = {
@@ -180,12 +177,9 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
     const split = (['phys', 'fire', 'cold', 'lightning', 'ele', 'chaos'] as const)
       .map(key => ({ key, share: s[key], color: COLORS[key] }))
       .filter(x => x.share > 0)
-    // One damage type: its line would repeat the big number, so only mixed weapons get the legend.
-    if (legend.length === 1) {
-      const quiet = legend[0].filter && legend[0].filter !== bigFilter ? [legend[0].filter] : []
-      return finish({ kind: 'weapon', bigs, chips, split, legend: [], quiet }, item)
-    }
-    return finish({ kind: 'weapon', bigs, chips, split, legend }, item)
+    // One damage type: its line would repeat the big number (which then picks that type's filter,
+    // as Total DPS only exists for two or more types), so only mixed weapons get the legend.
+    return finish({ kind: 'weapon', bigs, chips, split, legend: legend.length > 1 ? legend : [] }, item)
   }
 
   if (ARMOUR.has(cat)) {
@@ -269,7 +263,6 @@ export function headerCellFilters (model: HeaderModel | null): Set<StatFilter> {
   for (const c of [...model.bigs, ...model.chips, ...(model.legend ?? [])]) {
     if (c.filter) out.add(c.filter)
   }
-  for (const f of model.quiet ?? []) out.add(f)
   return out
 }
 
