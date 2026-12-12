@@ -9,7 +9,7 @@ tags:
   - poe2
   - loot-filter
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -68,6 +68,15 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-12T02:04:07.565Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-12T03:35:37.235Z'
+    comment: >-
+      PR 1492 merged (https://github.com/guybnd/woke-poe-trade/pull/1492): PoE 2
+      now has Levelling & build. Other builds' weapons hide in the campaign, and
+      the shared levelling and build modules take the game. Next: the Gear tab
+      in PoE 2.
+    id: a-2026-12-12t03-35-37-235z
 needsAction: null
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
