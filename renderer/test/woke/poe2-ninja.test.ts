@@ -155,8 +155,13 @@ describe('loading every PoE 2 category', () => {
     expect(row(blob, 'Crimson Leather')).not.toBeNull()
     // Everyone reading the list sees it, once.
     expect(POE2_EXCHANGE_TYPES.slice(before)).toEqual(['Bloodmarks'])
-    await loadPoe2Overviews('Later', get, memoryStore(), T0)
-    expect(POE2_EXCHANGE_TYPES.filter(t => t === 'Bloodmarks')).toHaveLength(1)
+    try {
+      await loadPoe2Overviews('Later', get, memoryStore(), T0)
+      expect(POE2_EXCHANGE_TYPES.filter(t => t === 'Bloodmarks')).toHaveLength(1)
+    } finally {
+      // The list is shared: later tests see it as it was.
+      POE2_EXCHANGE_TYPES.splice(before)
+    }
   })
 
   it('a search list that fails changes nothing', async () => {

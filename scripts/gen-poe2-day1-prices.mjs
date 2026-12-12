@@ -29,7 +29,8 @@ const NEVERSINK = "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filt
 // Kept in step with background/poe2/ninja.ts (poe2-day1-prices.test.ts checks).
 export const EXCHANGE_TYPES = [
   'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
-  'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
+  'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium',
+  'Forgemarks'
 ]
 export const ITEM_TYPES = {
   UniqueWeapons: 'UniqueWeapon',
