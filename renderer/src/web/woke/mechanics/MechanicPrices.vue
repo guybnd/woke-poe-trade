@@ -62,7 +62,7 @@ const groups = computed(() => props.mech.groups.map(g => {
   const pickedKind = g.kindOf ? g.kinds?.find(k => k.id === picked.value) : undefined
   // A day-one stand-in is listed (marked est.) but is never Best.
   const live = rows.filter(r => !r.item.day1)
-  return { label: g.unit ? `${g.label} (per ${g.unit})` : g.label, unit: g.unit, rows, best: live[0], next: live[1], max: Math.max(0, ...rows.map(r => r.chaos)), unranked: g.unranked, thinOnly, kinds: g.kinds, picked: pickedKind }
+  return { label: g.unit ? `${g.label} (per ${g.unit})` : g.label, unit: g.unit, rows, best: live[0], next: live[1], max: Math.max(0, ...(live.length ? live : rows).map(r => r.chaos)), unranked: g.unranked, thinOnly, kinds: g.kinds, picked: pickedKind }
 }))
 const shownGroups = computed(() => props.top == null
   ? groups.value
@@ -89,7 +89,7 @@ function rowIcon (item: PriceItem) {
 const EST_TITLE = "Estimate: poe.ninja has no price yet, so this is the last league's first-days price (or a guess from its filter tier)."
 
 function barWidth (chaos: number, max: number) {
-  return max > 0 ? `${Math.max(3, chaos / max * 100)}%` : '0%'
+  return max > 0 ? `${Math.min(100, Math.max(3, chaos / max * 100))}%` : '0%'
 }
 </script>
 
