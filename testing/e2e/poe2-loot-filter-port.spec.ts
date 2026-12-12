@@ -1,0 +1,64 @@
+// PoE 1's loot filter running in PoE 2 (WOKEPOET-952): the same editor on our
+// own PoE 2 filter, with PoE 2's pages and prices in exalts, and the same
+// Alt+F card, which drags by its title bar and opens where you left it. PoE 1
+// keeps its own settings (renderer/test/woke/poe2/loot-filter-port.test.ts).
+import { test, expect } from './harness'
+import { openEditor } from './loot-filter-kit'
+import { DIVINE, poe2League, routePoe2 } from './poe2-world'
+
+const widget = () => ({ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' })
+
+test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt prices', async ({ overlay, fakeApp }) => {
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await expect(page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  // PoE 2's pages only; no Gear tab (PoE 2's gear scores come next).
+  await expect(page.locator('[data-loot-class="cards"]')).toHaveCount(0)
+  await expect(page.locator('[data-loot-class="flasks"]')).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /^Gear/ })).toHaveCount(0)
+  // PoE 2's sections, its own currency in them, prices in exalts.
+  const orbs = page.locator('[data-currency-cat="orbs2"]')
+  await expect(orbs).toBeVisible()
+  await expect(page.locator('[data-currency-cat="orbs"]')).toHaveCount(0)
+  await orbs.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  const divine = orbs.locator('[data-currency-item="Divine Orb"]')
+  await expect(divine).toBeVisible()
+  await expect(divine).toContainText(/ ex\b/)
+  await overlay.snap('poe2 loot tab, currency')
+  await page.locator('[data-loot-class="fragments"]').click()
+  await expect(page.locator('[data-currency-cat="frag2"]')).toBeVisible()
+  await overlay.snap('poe2 loot tab, fragments')
+})
+
+test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', async ({ overlay, fakeApp }) => {
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  const page = overlay.page
+  await overlay.copyItem(DIVINE, 'Alt + F')
+  const card = page.locator('[data-currency-card="Divine Orb"]')
+  await expect(card).toBeVisible({ timeout: 30_000 })
+  const panel = page.locator('[data-w-panel]').filter({ has: card }).first()
+  const head = panel.locator('[data-widget-drag]').first()
+  const before = (await panel.boundingBox())!
+  const grab = (await head.boundingBox())!
+  const x = grab.x + 60
+  const y = grab.y + grab.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 200, y + 120, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBeGreaterThan(150)
+  const moved = (await panel.boundingBox())!
+  await overlay.snap('poe2 alt f card moved')
+  // Closed and opened again: where you dropped it.
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await overlay.copyItem(DIVINE, 'Alt + F')
+  await expect(card).toBeVisible({ timeout: 30_000 })
+  await expect.poll(async () => Math.abs((await panel.boundingBox())!.x - moved.x)).toBeLessThan(4)
+})

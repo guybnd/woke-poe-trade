@@ -5,7 +5,7 @@ import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
 import { shownLevel, slotFollows, startCapped, withStart } from './currency-weights'
 import { leagueStartMode, pricesSettled } from './league-start'
-import { activeGame } from '../game'
+import { activeGame, gameCollection } from '../game'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
@@ -36,6 +36,7 @@ import { describeStep, measureSteps, observe, settingsAt } from './timeline'
 import type { Settings } from './timeline'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
+import { ownBaseText2 } from './own-base2'
 import { historyDocFor, useFilterHistory } from './history-file'
 import { deleteProfile as dropProfile, switchProfileData } from './profiles'
 import type { LootFilterWidget } from './widget'
@@ -55,6 +56,12 @@ import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForA
 import { toast } from '../ui'
 import { isNoAppName, noAppHeader, noAppName } from './noapp'
 import { movesForNoApp } from './noapp-moves'
+
+// Our own skeleton for this game, at a strictness header.
+const skeletonText = (strictness: string) => activeGame.value === 'poe2' ? ownBaseText2(strictness) : ownBaseText(strictness)
+
+// Sticky steps' file, PoE 2's its own.
+const stepHoldDoc = () => ({ ...STEP_HOLD_DOC, collection: gameCollection(STEP_HOLD_DOC.collection) })
 
 // "1 change", "3 changes".
 export const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -379,7 +386,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const stepHold = shallowRef<StepHold | null>(null)
   let stepHoldRead = false
   let stepHoldTimer: ReturnType<typeof setTimeout> | undefined
-  ;(hostRequest('doc-get', STEP_HOLD_DOC) as Promise<unknown>).then(v => { stepHold.value = normalizeHold(v) }, () => {}).finally(() => {
+  ;(hostRequest('doc-get', stepHoldDoc()) as Promise<unknown>).then(v => { stepHold.value = normalizeHold(v) }, () => {}).finally(() => {
     stepHoldRead = true
     if (baseText.value != null && cfg().presets.currency.on) rebuild()
   })
@@ -387,7 +394,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!next || sameHold(stepHold.value, next)) return
     stepHold.value = next
     clearTimeout(stepHoldTimer)
-    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...STEP_HOLD_DOC, value: toRaw(stepHold.value) }).catch(() => {}) }, 2000)
+    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...stepHoldDoc(), value: toRaw(stepHold.value) }).catch(() => {}) }, 2000)
   }
 
   // `save`: this is the filter that gets written, so what sticky steps held
@@ -424,6 +431,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       own: cfg().presets.currency.on ? ownNow() : null,
       ids: cfg().presets.weights.on ? idsNow() : null,
       ownBase: cfg().ownBase === true,
+      game: activeGame.value,
       // Another level to compare with: as it is, without league start's cap.
       startCap: opts.noStart ? null : startCap.value,
       stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now() } : null
@@ -476,7 +484,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // strictness level with all your changes on it.
   async function compareDoc (against: 'untouched' | number): Promise<FilterDoc | null> {
     if (against === 'untouched') return baseText.value != null ? settleDoc(parseFilterCopy(baseText.value)) : null
-    if (cfg().ownBase) return settleDoc(compose(ownBaseText(LEVEL_IDS[clampLevel(against)]), { noStart: true }).doc)
+    if (cfg().ownBase) return settleDoc(compose(skeletonText(LEVEL_IDS[clampLevel(against)]), { noStart: true }).doc)
     return null
   }
 
@@ -563,7 +571,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       delete c.timeline
       delete c.history
     }
-  }, undefined, historyDocFor(cfg().activeProfile ?? 1))
+  }, undefined, historyDocFor(cfg().activeProfile ?? 1, gameCollection('loot-filter')))
   const timeline = history.timeline
   history.ready.then(() => idle(() => measureSteps(toRaw(timeline.value)))).catch(() => {})
   // Writes a change still waiting (quitting, or the widget going away),
@@ -1003,6 +1011,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().ownBase = true
       cfg().ownBaseSavePending = true
     }
+    // PoE 2's filter is always our own (compose writes PoE 2's skeleton).
+    if (activeGame.value === 'poe2' && !cfg().ownBase) cfg().ownBase = true
     if (cfg().ownBase) {
       // Our own filter: nothing to read or download, the skeleton at the
       // level you picked, with every woke rule on top.
@@ -1013,7 +1023,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       sourceChanged.value = false
       loading.value = false
       baseLevel = cfg().neversink.level
-      baseText.value = ownBaseText(LEVEL_IDS[clampLevel(baseLevel)])
+      baseText.value = skeletonText(LEVEL_IDS[clampLevel(baseLevel)])
       rebuild()
       baseVersion.value = null
       readGameFilter().catch(() => {})
@@ -1351,7 +1361,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const own = cfg().ownBase === true
       const from = clampLevel(cfg().neversink.level)
       const level = own ? clampLevel(Math.min(pick ?? from, from)) : null
-      const text = own ? ownBaseText(LEVEL_IDS[level!]) : baseText.value
+      const text = own ? skeletonText(LEVEL_IDS[level!]) : baseText.value
       const out = settleDoc(compose(text, { moves: movesForNoApp(activeMoves()) }).doc)
       const problems = validateFilter(out)
       if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}`)
@@ -1475,7 +1485,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       doc.value = null
       // The skeleton, not "pick a filter", while the other one loads.
       loading.value = true
-      await history.switchTo(historyDocFor(id))
+      await history.switchTo(historyDocFor(id, gameCollection('loot-filter')))
       settled = copySettings()
       // load() takes the next number; a newer load (a key press) owns the flag.
       mySeq = loadSeq + 1
@@ -1493,7 +1503,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!dropProfile(cfg(), id)) return false
     // Ids are never used again (lastProfileId), so a leftover file can't
     // hand its steps to a new profile.
-    hostRequest('doc-delete', historyDocFor(id)).catch(() => {})
+    hostRequest('doc-delete', historyDocFor(id, gameCollection('loot-filter'))).catch(() => {})
     return true
   }
 

@@ -12,6 +12,7 @@ import { loadPersonal, tidyPersonal } from './web/woke/personal'
 import { activeGame, loadGame } from './web/woke/game'
 import './web/woke/tab-bar/news-files'
 import { swapPobGameFields, type GameFieldsWidget } from './web/woke/pob-builds/game-fields'
+import { swapLootFilterGameFields, type LootGameFieldsWidget } from './web/woke/loot-filter/game-fields'
 
 // woke: the first-run setup window loads this page with #setup. It needs no
 // item data, so it opens quicker.
@@ -30,7 +31,11 @@ const isSetupWindow = window.location.hash === '#setup'
   tidyPersonal(AppConfig())
   // woke: PoB builds keeps its folder and per-build settings per game, on
   // this load and every config taken in later (another window, Settings).
-  onConfigTaken(config => { swapPobGameFields(config.widgets as unknown as GameFieldsWidget[], activeGame.value) })
+  // woke: the loot filter keeps its file, edits and Loot tab settings per game too.
+  onConfigTaken(config => {
+    swapPobGameFields(config.widgets as unknown as GameFieldsWidget[], activeGame.value)
+    swapLootFilterGameFields(config.widgets as unknown as LootGameFieldsWidget[], activeGame.value)
+  })
   // woke: these two don't depend on each other, so load them side by side.
   const [i18nPlugin] = await Promise.all([
     perfTimeAsync('Startup: load translations', I18n.init(AppConfig().language)),

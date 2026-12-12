@@ -45,6 +45,7 @@ import { LV_GEMS_UNTIL, LV_UNIQUE_STEP, gateConds, lvConds, lvCurrencyOf } from 
 import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import { itemSource } from './own-lists'
 import type { OwnTables } from './own-lists'
+import { isPoe2Loot } from './loot-game'
 import { OWN_REST_TYPE, ownBottom, ownUniqueSpecials } from './own-base'
 import type { HeldInfo } from './step-hold'
 
@@ -52,7 +53,7 @@ export { CURRENCY_TYPE, CSTEP_NAMES, FAINT_UNTIL, LINE_MIN, LINE_MAX, BIAS_MIN, 
 export type { CStep, CurrencySettings, FaintSettings, ItemEdit, SectionMode } from './currency-settings'
 
 // NeverSink's currency types this step covers.
-const SCOPE = /^(currency(->(essence|fossil|oil|deliriumorbs|trial->omen|trial->tattoo|ducats|others|deadmansulphur|harvest|heist|splinter|splinter->simulacrum))?|mapenchantments|runesgrafts)$/
+const SCOPE = /^(p2->\w+|currency(->(essence|fossil|oil|deliriumorbs|trial->omen|trial->tattoo|ducats|others|deadmansulphur|harvest|heist|splinter|splinter->simulacrum))?|mapenchantments|runesgrafts)$/
 // A guess in chaos for an item without a usable price, by NeverSink's tier
 // number (t1exalted, t4chaos, t3...): rough, and marked est. in the tab.
 const TIER_GUESS = [150, 150, 60, 20, 5, 1.5, 0.5, 0.2, 0.1, 0.05]
@@ -84,7 +85,19 @@ export const CURRENCY_CATEGORIES: CurrencyCategory[] = [
   { id: 'embers', name: 'Allflame Embers', art: 'Allflame Ember of Kulemak' },
   { id: 'runegrafts', name: 'Runegrafts', art: 'Runegraft of Bellows' },
   { id: 'gold', name: 'Gold', art: 'Gold' },
-  { id: 'other', name: 'Other', art: 'Scrying Orb' }
+  { id: 'other', name: 'Other', art: 'Scrying Orb' },
+  // PoE 2's (own-lists2.ts category2): only PoE 2's items are in them, so
+  // PoE 1 never shows them, and PoE 2 none of PoE 1's.
+  { id: 'orbs2', name: 'Orbs', art: 'Divine Orb' },
+  { id: 'essences2', name: 'Essences', art: 'Greater Essence of Haste' },
+  { id: 'omens2', name: 'Omens', art: 'Omen of Light' },
+  { id: 'augments2', name: 'Runes and soul cores', art: 'Soul Core of Tacati' },
+  { id: 'catalysts2', name: 'Catalysts', art: 'Flesh Catalyst' },
+  { id: 'emotions2', name: 'Liquid emotions', art: 'Diluted Liquid Ire' },
+  { id: 'splinters2', name: 'Splinters', art: 'Breach Splinter' },
+  { id: 'abyss2', name: 'Abyssal bones', art: 'Ancient Collarbone' },
+  { id: 'wombgifts2', name: 'Wombgifts', art: 'Lavish Wombgift' },
+  { id: 'currother2', name: 'Other', art: 'Albino Rhoa Feather' }
 ]
 
 // Gold has no price: its piles get their step by size, from the Gold
@@ -117,6 +130,8 @@ const BY_TYPE: Record<string, string> = {
 
 // NeverSink lists all of these as plain currency: sort them by name.
 export function categoryOf (name: string, type: string): string {
+  // PoE 2's own rows carry their category (own-lists2.ts).
+  if (type.startsWith('p2->')) return type.slice(4)
   if (type === 'fragments' && !THREAD.test(name)) return fragmentCategoryOf(name)
   // NeverSink lists it with the Allflame Embers too; it's a fragment (Guy 2026-11-27).
   if (name === 'Divine Vessel') return 'fragother'
@@ -292,6 +307,10 @@ export const STACK_CARDS_TO = 4
 
 export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits: Record<string, ItemEdit> = {}, cards: CardFacts | null = null, gems: readonly GemLine[] | null = null, lists: OwnTables | null = null, clusters: readonly ClusterPrice[] | null = null): CurrencyItem[] {
   const seen = new Map<string, CurrencyItem>()
+  // PoE 2 (own-lists2.ts): its own item lists and gold only; PoE 1's gems,
+  // special rolls, maps, jewels, flasks, special gear and league rows aren't
+  // PoE 2's (WOKEPOET-952 M2 brings PoE 2's own).
+  const p1 = !isPoe2Loot()
   const find = (type: string, name: string) => lookup?.(groupOf(type), name) ?? lookup?.(ANY_PAGE, name) ?? null
   for (const b of itemSource(doc.blocks, lists, lookup, groupOf, ANY_PAGE, UNIQUE_PAGE)) {
     // NeverSink's fragment rules: league threads (Guy counts them as
@@ -378,7 +397,8 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     if (!b.type || !(SCOPE.test(b.type) || frags || card)) continue
     const cls = b.conditions.find(x => x.key === 'Class')?.values ?? []
     const bt = b.conditions.find(x => x.key === 'BaseType' && (x.op === '==' || x.op === '='))
-    if (!bt || !cls.length || (!frags && !card && !cls.every(x => /Stackable/.test(x)))) continue
+    const p2 = b.type.startsWith('p2->')
+    if (!bt || !cls.length || (!frags && !card && !p2 && !cls.every(x => /Stackable/.test(x)))) continue
     for (const name of bt.values) {
       if (seen.has(name)) continue
       const thread = frags && THREAD.test(name)
@@ -421,7 +441,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       })
     }
   }
-  if (gems?.length) {
+  if (p1 && gems?.length) {
     const names = new Set(gems.map(g => g.name))
     // A thin band (poe.ninja had no price most days) is often a few hand-set
     // listings: "More Duration Support 21/23c" at 150 div (Guy 2026-11-28).
@@ -487,7 +507,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   }
   // Special unique rolls: each base of each of NeverSink's special rules,
   // with that rule's conditions (6 links, both influences, no sockets...).
-  if (lookup) {
+  if (p1 && lookup) {
     const fusing = find('currency', 'Orb of Fusing')
     // No Fusing price yet: about what 20 have cost in past leagues.
     const linkFloor = fusing && fusing.chaos > 0 ? fusing.chaos * 20 : 10
@@ -566,7 +586,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   }
   // Blighted and blight-ravaged maps: a tier poe.ninja prices is an item;
   // one it doesn't stays NeverSink's.
-  if (lookup && doc.blocks.some(b => b.type === BLIGHT_TYPE)) {
+  if (p1 && lookup && doc.blocks.some(b => b.type === BLIGHT_TYPE)) {
     for (const k of MAP_KINDS) {
       const group: EconomyGroup = { type: k.cat, label: k.prefix, ninja: [k.ninja] }
       // Blighted maps stop at tier 16 (no "Map (Tier 17)" base to name).
@@ -600,7 +620,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   }
   // Special maps (Guy 2026-11-28): endgame and guardian maps priced by
   // poe.ninja, the rest from a guess.
-  if (lookup && (ownSkeleton || doc.blocks.some(b => b.type?.startsWith('maps')))) {
+  if (p1 && lookup && (ownSkeleton || doc.blocks.some(b => b.type?.startsWith('maps')))) {
     const group: EconomyGroup = { type: 'maps', label: 'Maps', ninja: ['Map'] }
     // Normal maps (Guy's P1): a row per tier, priced by poe.ninja when it
     // lists the tier, else a guess. They show by the Maps slider, not price.
@@ -652,7 +672,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   }
   // Replica uniques (M4a): a row per base a Replica drops on, priced by its
   // most valuable Replica. Every rule matches `Replica True`.
-  if (lookup) {
+  if (p1 && lookup) {
     for (const base of replicaBases()) {
       const name = REPLICA_PREFIX + base
       if (seen.has(name)) continue
@@ -700,13 +720,13 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   // Abyss and plain jewels (Guy's Jewels A, 2026-11-28): a row per rarity and
   // item level band; most have a fixed step (no price can judge them), the
   // low abyss bands a guess you set the step or price of.
-  if (ownSkeleton || doc.blocks.some(b => b.type != null && JEWEL_TYPE.test(b.type))) {
+  if (p1 && (ownSkeleton || doc.blocks.some(b => b.type != null && JEWEL_TYPE.test(b.type)))) {
     for (const j of JEWEL_ROWS) setRow(j, 'jewels', j.bts[0])
   }
   // Cluster jewels (WOKEPOET-726): band rows at the cheapest cluster jewel
   // of the band on poe.ninja, else a guess, and a row for each money enchant.
   const enchants = clusters?.length ? clusterEnchantRows(clusters) : []
-  for (const r of [...enchants, ...CLUSTER_ROWS]) {
+  for (const r of p1 ? [...enchants, ...CLUSTER_ROWS] : []) {
     const floor: number | null = 'chaos' in r ? (r as { chaos: number }).chaos : clusters?.length ? clusterFloor(r, clusters) : null
     const own = edits[r.name]?.price
     seen.set(r.name, {
@@ -729,7 +749,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   // bases, flask-classes.ts); quality rows at their cheapest base's
   // poe.ninja price as a floor (it doesn't split by quality), est.
   const flaskGroup: EconomyGroup = { type: 'flasks', label: 'Flasks', ninja: [FLASK_PAGE] }
-  for (const r of FLASK_ROWS) {
+  for (const r of p1 ? FLASK_ROWS : []) {
     const own = edits[r.name]?.price
     const lines = (r.ninja?.bases ?? []).map(b => lookup?.(flaskGroup, b) ?? null).filter((p): p is NonNullable<typeof p> => p != null && !p.thin && p.chaos > 0)
     const base = lines.length ? Math.min(...lines.map(p => p.chaos)) : null
@@ -782,14 +802,14 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       })
     }
   }
-  byName('Corpses', 'lgcorpse', 'corpses', corpseGuess, [])
-  byName('Wombgifts', 'lgwomb', 'wombgifts', wombgiftGuess, WOMBGIFTS)
+  if (p1) byName('Corpses', 'lgcorpse', 'corpses', corpseGuess, [])
+  if (p1) byName('Wombgifts', 'lgwomb', 'wombgifts', wombgiftGuess, WOMBGIFTS)
   // Special gear (special-gear.ts): a row per thing a filter can see (a
   // mod's name, fractured, influence...), each at a fixed step you can change.
-  for (const r of SPECIAL_ROWS) if (!edits[r.name]?.gone) setRow(r, 'special', r.tip)
+  for (const r of p1 ? SPECIAL_ROWS : []) if (!edits[r.name]?.gone) setRow(r, 'special', r.tip)
   // League items (Guy's League A, 2026-11-28): priced sections by name, the
   // rest a row per thing a filter can see, each a guess you can change.
-  if (ownSkeleton || doc.blocks.some(b => b.type === 'expedition->logbook' || b.type?.startsWith('heist->') || b.type === 'viscera' || b.type === 'miscmapitemsextra')) {
+  if (p1 && (ownSkeleton || doc.blocks.some(b => b.type === 'expedition->logbook' || b.type?.startsWith('heist->') || b.type === 'viscera' || b.type === 'miscmapitemsextra'))) {
     const guessed = (name: string, cat: string, cls: string, bts: string[], guess: number, conds: FilterCondition[], tip?: string) => {
       const own = edits[name]?.price
       seen.set(name, {
@@ -853,7 +873,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   // Viscera and Reliquary keys the base filter's tiers didn't list (our own
   // skeleton has none): a row each from the game data, priced by name
   // (Guy 2026-11-28: every item gets a Loot row, so Alt+F's Loot card).
-  if (lists?.lists.length) {
+  if (p1 && lists?.lists.length) {
     for (const sec of LEAGUE_PRICED) {
       const cls = sec.cat === 'lgkeys' ? 'Vault Keys' : sec.cls
       byName(cls, sec.cat, { type: sec.cat, label: sec.cat, ninja: sec.ninja }, () => sec.guess(null), sec.cat === 'lgviscera' ? gameNames('"category":"Viscera"') : [])
@@ -1919,7 +1939,7 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
   // (rares, flasks) and NeverSink's valuable rules (influenced, top bases),
   // so a recipe never caps something worth more.
   // The 6-link one under NeverSink's top-base 6-links, above its other 6-links.
-  const recipes = recipeBlocks(eff, lookup)
+  const recipes = isPoe2Loot() ? [] : recipeBlocks(eff, lookup)
   const ns = doc.chunks.findIndex(ch => ch.kind === 'block' && !(ch as FilterBlock).type?.startsWith('woke->'))
   // On our own skeleton: above its rest rules, not under its catch-all.
   const bottom = ownBottom(doc)

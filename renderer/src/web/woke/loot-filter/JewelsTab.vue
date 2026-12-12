@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { lootPriceText } from './loot-game'
 import { LOOT_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WIcon, WItemRow } from '../ui'
@@ -61,12 +62,7 @@ const uniques = computed(() => {
 })
 const tipOf = (it: CurrencyItem) => lootTipRef(it, props.store.prices.breakdown.value, props.config.safetyNet.minChaos)
 
-function chaosText (v: number): string {
-  if (v >= 100) return `${Math.round(v).toLocaleString()}c`
-  if (v >= 10) return `${Math.round(v)}c`
-  if (v >= 1) return `${Number(v.toFixed(1))}c`
-  return `${Number(v.toPrecision(2))}c`
-}
+const chaosText = lootPriceText
 </script>
 
 <style module>

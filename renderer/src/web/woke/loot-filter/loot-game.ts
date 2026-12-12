@@ -1,0 +1,24 @@
+// Which game the loot filter is running for, as a plain flag the pure modules
+// (categories, own lists, prices) can read without the app's game module
+// (game.ts talks to the host). WidgetLootFilter sets it from activeGame;
+// tests set it themselves.
+import { shallowRef } from 'vue'
+
+export type LootGame = 'poe1' | 'poe2'
+export const lootGame = shallowRef<LootGame>('poe1')
+export const isPoe2Loot = (): boolean => lootGame.value === 'poe2'
+
+// The Loot tab's price unit: chaos in PoE 1, Exalted Orbs in PoE 2
+// (own-lists2.ts). Its short label, and its name in words.
+export const lootUnit = (): 'c' | 'ex' => isPoe2Loot() ? 'ex' : 'c'
+export const lootUnitName = (): string => isPoe2Loot() ? 'exalts' : 'chaos'
+
+// A Loot tab price as text: "1,200c", "12c", "1.5c", "0.25c" (exalts in PoE 2).
+export function lootPriceText (v: number): string {
+  const u = lootUnit()
+  const sep = u === 'ex' ? ' ' : ''
+  if (v >= 100) return `${Math.round(v).toLocaleString()}${sep}${u}`
+  if (v >= 10) return `${Math.round(v)}${sep}${u}`
+  if (v >= 1) return `${Number(v.toFixed(1))}${sep}${u}`
+  return `${Number(v.toPrecision(2))}${sep}${u}`
+}

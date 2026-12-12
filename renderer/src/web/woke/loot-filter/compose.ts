@@ -10,6 +10,8 @@ import type { ItemEdit } from './currency-settings'
 import { parseFilterCopy } from './parse'
 import type { FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
+import { ownBaseText2 } from './own-base2'
+import { keepGameNames } from './poe2/filter-names'
 import { gameNameCheck, nameCheck, ruleBlocks } from './rules'
 import type { OwnRule } from './rules'
 import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume } from './presets'
@@ -91,6 +93,10 @@ export interface ComposeInput {
   stepHold?: { hold: StepHold | null, league: string, now: number } | null
   // League start mode's cap (league-start.ts), or null when it's off.
   startCap?: number | null
+  // Which game the filter is for: PoE 2 writes onto its own skeleton
+  // (own-base2.ts) and leaves out what only PoE 1's items have (rare
+  // weights, flasks, cluster jewels, map tiers, levelling gear, build rules).
+  game?: 'poe1' | 'poe2'
 }
 
 export interface Composed {
@@ -151,17 +157,19 @@ export function dropUnknownBases (doc: FilterDoc, own?: OwnTables | null): numbe
 export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // The tuning's numbers for every level (tuning.ts).
   setTuning(cfg.presets.currency.tuning)
-  const next = parseFilterCopy(cfg.ownBase ? ownBaseText(/^#\s*TYPE:\s*(\S+)/m.exec(text.slice(0, 4000))?.[1] ?? null, cfg.startCap ?? null) : text)
+  const poe2 = cfg.game === 'poe2'
+  const header = /^#\s*TYPE:\s*(\S+)/m.exec(text.slice(0, 4000))?.[1] ?? null
+  const next = parseFilterCopy(poe2 ? ownBaseText2(header, cfg.startCap ?? null) : cfg.ownBase ? ownBaseText(header, cfg.startCap ?? null) : text)
   // The Loot tab's first-time carry-over, even before the tab is opened.
   const presets0 = migratedPresets(cfg.presets)
   // League start mode: Strictness no stricter than its cap, everywhere it's read.
   const migrated = cfg.startCap == null ? presets0 : { ...presets0, currency: startCapped(withStart(presets0.currency, cfg.startCap), next.strictness) }
   // Rare weights (beta) first, so everything below goes on top of them.
-  const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
+  const weightBases = cfg.presets.weights.on && !poe2 ? filterBases(next, cfg.presets.weights.ranks) : []
   // The line where Strictness puts it (Guy's A, 2026-11-29).
-  const weights = applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, cfg.ids ?? [])
+  const weights = poe2 ? null : applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
-  applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
+  if (!poe2) applyFlasks(next, cfg.presets.weights, migrated.currency.palette !== 'vivid', shownLevel(migrated.currency, next.strictness))
   // Currency weights (beta) the same way: above everything NeverSink has.
   // Special cases (Guy's S5): each special row's points on the Gear line set
   // its step; off or under the line, it has no rule and the rest decides.
@@ -176,16 +184,18 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   } : undefined
   const currency = applyCurrency(next, cur, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices, adjust)
   // Maps under the Loot tab's tier slider hide.
-  applyMapFloor(next, migrated.currency)
-  applyMapLooks(next, migrated.currency)
-  const input = cfg.build
+  if (!poe2) {
+    applyMapFloor(next, migrated.currency)
+    applyMapLooks(next, migrated.currency)
+  }
+  const input = poe2 ? null : cfg.build
   // Gear while levelling (Loot › Levelling): over NeverSink's levelling
   // gear, under the build rules, presets and your own rules.
-  if (currency) {
+  if (currency && !poe2) {
     retireNeverSinkLevelling(next, migrated.currency)
     insertBuildBlocks(next, [...questlikeBlocks(), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
   }
-  if (cfg.ownBase) ownGearHideFrom(next, currency ? lvConds(migrated.currency) : null)
+  if (cfg.ownBase || poe2) ownGearHideFrom(next, currency && !poe2 ? lvConds(migrated.currency) : null, poe2)
   // Build rules go in first, so edits to them (restyles) apply on top.
   let buildCount = 0
   if (input) {
@@ -196,7 +206,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // Presets the Loot tab covers leave maps to it (lootPresets).
   const presets = lootPresets(migrated, currency != null, recipeStep(scaled(migrated.currency, next.strictness), 'rgb', cfg.prices.loot ?? cfg.prices.lookup))
   // Presets' rules, then your own rules above them: yours win.
-  const presetTop = presetBlocks(next, presets, cfg.prices.lookup, cfg.dustList, {
+  const presetTop = poe2 ? [] : presetBlocks(next, presets, cfg.prices.lookup, cfg.dustList, {
     breakdown: cfg.presets.cheapUniques.on ? cfg.prices.breakdown : null,
     build: input ? { uniqueBases: input.uniqueBases, weaponClasses: input.weaponClasses } : null
   })
@@ -211,20 +221,21 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   }
   // Cluster jewel price rules from poe.ninja, before your edits so they win.
   let clusterSig = ''
-  if (cfg.clusterPrices?.length && applyClusterPrices(next, cfg.clusterPrices, cfg.presets.clusterPrices)) {
+  if (!poe2 && cfg.clusterPrices?.length && applyClusterPrices(next, cfg.clusterPrices, cfg.presets.clusterPrices)) {
     clusterSig = JSON.stringify(next.blocks.filter(b => b.type === CLUSTER_PRICE_TYPE).map(b => [b.tier, b.disabled, b.conditions.find(c => c.key === 'EnchantmentPassiveNode')?.values ?? []]))
   }
   const isNetEdit = (e: FilterEdit) => e.type === SAFETY_RULE_TYPE
   const results = new Map(applyEdits(next, cfg.edits.filter(e => !isNetEdit(e))).map(r => [r.edit.id, r]))
   // The Gear page's table takes over NeverSink's tiered gear rules, with
   // their looks as you left them; the presets below then treat it as theirs.
-  const gear = applyGear(next, cfg.presets.gear, input?.rareBases ?? [])
+  const gear = poe2 ? { blocks: 0, replaced: 0 } : applyGear(next, cfg.presets.gear, input?.rareBases ?? [])
   // Quiet mode, bigger labels, colour-blind colours: over NeverSink's rules
   // as you left them.
   const presetChanges = applyPresetChanges(next, presets)
-  if (currency) levellingOnly(next)
+  if (currency && !poe2) levellingOnly(next)
   // Before the net reads what the rules hide: as the game will read them.
-  const renameBase = cfg.renameBase ?? gemBaseName
+  // PoE 2 has no transfigured gems: names stay as they are.
+  const renameBase = cfg.renameBase ?? (poe2 ? () => undefined : gemBaseName)
   renameBases(next, renameBase)
   // The safety net goes on top, listing only what the rest still hides.
   // Restyles of the net apply after it exists.
@@ -232,7 +243,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   let netStackCount = 0
   let netList = ''
   let netFresh: NetList | null = null
-  if (cfg.safetyNet.on) {
+  // PoE 2's safety net (never hide value) comes with its own prices (M2).
+  if (cfg.safetyNet.on && !poe2) {
     // woke: no prices (a new league, a fresh install) must not take the net
     // out of the file: the last list stays until there are prices again.
     const lookup = cfg.prices.safety
@@ -281,6 +293,9 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // BaseType list and the game refuses to load the whole filter.
   renameBases(next, renameBase)
   dropUnknownBases(next, cfg.own)
+  // PoE 2 refuses a whole filter that names a base or class it doesn't know:
+  // only the names in the game's own list (poe2/filter-names.ts).
+  if (poe2) keepGameNames(next)
   return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold }
 }
 

@@ -21,6 +21,8 @@ import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { openMenu, toast } from '../ui'
 import type { MenuEntry } from '../ui'
 import { useActiveFilter } from './active-filter'
+import { isPoe2Loot } from './loot-game'
+import { exaltRateRaw } from '../ui/small-unit'
 import { checkedItemFacts } from './checked-facts'
 import { matchItem } from './match'
 import { conditionSignature, readStyle } from './edits'
@@ -40,7 +42,10 @@ const ninja = usePoeninja()
 const chaos = computed(() => {
   try {
     const id = getDetailsId(props.item)
-    return id ? (ninja.findPriceByQuery(id)?.chaos ?? null) : null
+    const c = id ? (ninja.findPriceByQuery(id)?.chaos ?? null) : null
+    // PoE 2's Loot tab counts in exalts (own-lists2.ts).
+    if (c == null || !isPoe2Loot()) return c
+    return exaltRateRaw.value ? c / exaltRateRaw.value : null
   } catch { return null }
 })
 

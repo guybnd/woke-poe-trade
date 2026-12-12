@@ -1,0 +1,151 @@
+// PoE 1's loot filter running in PoE 2 (WOKEPOET-952 M1): its own settings
+// per game, PoE 2's skeleton and item lists, prices in exalts, and the Alt+F
+// matcher on real PoE 2 items. PoE 1's filter is checked unchanged by its own
+// tests (filter-own-base.test.ts and the rest).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import * as Data from '@/assets/data'
+import { composeFilter } from '@/web/woke/loot-filter/compose'
+import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
+import { defaultPresets } from '@/web/woke/loot-filter/presets'
+import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-weights'
+import { OWN_REST_TYPE } from '@/web/woke/loot-filter/own-base'
+import { ALL_CLASSES_2, ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
+import { ownTables2, category2 } from '@/web/woke/loot-filter/own-lists2'
+import * as ownRules from '@/web/woke/loot-filter/own-rules'
+import { lookups2 } from '@/web/woke/loot-filter/prices2'
+import { parseFilter } from '@/web/woke/loot-filter/parse'
+import { matchItem } from '@/web/woke/loot-filter/match'
+import { itemFacts } from '@/web/woke/loot-filter/item-facts'
+import { validateFilter } from '@/web/woke/loot-filter/validate'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
+import { freshLootFields, swapLootGameFields } from '@/web/woke/loot-filter/game-fields'
+import type { LootGameFieldsWidget } from '@/web/woke/loot-filter/game-fields'
+import { filterNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
+import { fixture } from '../../helpers/game-data'
+
+const DATA = path.join(__dirname, '../../../public/data/poe2')
+const NAMES = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
+const DAY1 = JSON.parse(fs.readFileSync(path.join(DATA, 'day1-prices.json'), 'utf8')) as { divineChaos: number, items: Array<[string, string, string, number]> }
+
+let own: OwnTables
+let items: Poe2DataItem[]
+beforeAll(async () => {
+  Data.useGameData('poe2')
+  await Data.init('en')
+  lootGame.value = 'poe2'
+  filterNames.value = NAMES
+  items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
+  own = ownTables2(items, DAY1.items, ownRules)!
+}, 60000)
+afterAll(() => { lootGame.value = 'poe1'; filterNames.value = null })
+
+// poe.ninja as the day-one table has it, in chaos (lookups2 turns it into exalts).
+function prices () {
+  const div = new Map(DAY1.items.filter(r => !r[2]).map(r => [r[1], r[3]]))
+  const chaos = (name: string) => div.has(name) ? div.get(name)! * DAY1.divineChaos : null
+  const exaltDiv = div.get('Exalted Orb')!
+  return lookups2({ exalt: exaltDiv * DAY1.divineChaos, item: chaos, unique: name => chaos(name), uniquesOn: b => own.bases?.().get(b) ?? [] })
+}
+
+function compose (level = '3-STRICT') {
+  const p = defaultPresets()
+  p.currency.on = true
+  p.weights.on = true
+  const l = prices()
+  return composeFilter(`#TYPE: ${level}`, {
+    presets: p,
+    rules: [],
+    edits: [],
+    buildRules: { ...DEFAULT_BUILD_RULES },
+    build: null,
+    moves: [],
+    safetyNet: { on: true, minChaos: 20 },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null },
+    dustList: null,
+    heldBack: () => false,
+    stackHeld: () => false,
+    own,
+    ownBase: true,
+    game: 'poe2'
+  })
+}
+
+const copy = (lines: string[]) => lines.join('\n')
+const facts = (text: string, areaLevel = 80) => ({ ...itemFacts(text, null), areaLevel })
+
+describe('settings per game', () => {
+  it('keeps PoE 1\'s filter aside in PoE 2 and starts PoE 2 on our own filter', () => {
+    const w = { wmType: 'woke-loot-filter', edits: [{ id: 1 }], ownBase: true, presets: { currency: { on: true } }, sourceName: '' } as unknown as LootGameFieldsWidget
+    expect(swapLootGameFields(w, 'poe2')).toBe(true)
+    expect(w.fieldsGame).toBe('poe2')
+    expect(w.edits).toBeUndefined()
+    expect(w.presets).toBeUndefined()
+    expect({ ownBase: w.ownBase, lootFresh: w.lootFresh }).toEqual(freshLootFields())
+    expect(w.byGame?.poe1?.edits).toEqual([{ id: 1 }])
+    // PoE 2's own changes stay PoE 2's; PoE 1's come back as they were.
+    w.edits = [{ id: 9 }]
+    expect(swapLootGameFields(w, 'poe1')).toBe(true)
+    expect(w.fieldsGame).toBeUndefined()
+    expect(w.edits).toEqual([{ id: 1 }])
+    expect(w.byGame?.poe2?.edits).toEqual([{ id: 9 }])
+    expect(swapLootGameFields(w, 'poe1')).toBe(false)
+  })
+})
+
+describe('PoE 2 skeleton', () => {
+  it('names only classes PoE 2 knows, and keeps the strictness header', () => {
+    for (const c of ALL_CLASSES_2) expect(NAMES.classes.has(c), c).toBe(true)
+    const doc = parseFilter(ownBaseText2('4-VERY-STRICT'))
+    expect(doc.strictness).toBe('4-VERY-STRICT')
+    expect(doc.blocks.every(b => b.type === OWN_REST_TYPE)).toBe(true)
+    const named = doc.blocks.flatMap(b => b.conditions.filter(c => c.key === 'Class').flatMap(c => c.values))
+    expect(named.filter(c => !NAMES.classes.has(c))).toEqual([])
+  })
+})
+
+describe('PoE 2 item lists', () => {
+  it('sorts PoE 2 currency into its own sections', () => {
+    expect(category2('Currency', 'Divine Orb')).toBe('orbs2')
+    expect(category2('Currency', 'Essence of Battle')).toBe('essences2')
+    expect(category2('Currency', 'Diluted Liquid Ire')).toBe('emotions2')
+    expect(category2('Omen', "Olroth's Saga")).toBe('keys2')
+    expect(category2('SoulCore', 'Soul Core of Tacati')).toBe('augments2')
+    expect(own.lists.find(r => r[0] === 'Divine Orb')?.[1]).toBe('Stackable Currency')
+    expect(own.lists.find(r => r[0] === 'Omen of Light')?.[1]).toBe('Omen')
+    // Prices in exalts: an Exalted Orb is 1, a Divine Orb many.
+    expect(own.guesses.get('Exalted Orb')).toBeCloseTo(1)
+    expect(own.guesses.get('Divine Orb')!).toBeGreaterThan(20)
+  })
+})
+
+describe('PoE 2 filter from the Loot tab', () => {
+  it('writes Loot rows for PoE 2 items and only names the game knows', () => {
+    const c = compose()
+    const names = c.currencyItems.map(i => i.name)
+    expect(names).toEqual(expect.arrayContaining(['Divine Orb', 'Exalted Orb', 'Omen of Light']))
+    expect(c.currencyItems.find(i => i.name === 'Divine Orb')?.cat).toBe('orbs2')
+    // PoE 1's own rules aren't written in PoE 2.
+    expect(c.weightRules).toBe(0)
+    expect(c.netCount).toBe(0)
+    const bad = c.doc.blocks.filter(b => !b.disabled).flatMap(b => b.conditions.filter(x => x.key === 'BaseType' || x.key === 'Class').flatMap(x => x.values.map(v => [x.key, v] as const)))
+      .filter(([k, v]) => k === 'Class' ? !NAMES.classes.has(v) : !NAMES.bases.has(v) && !/\((Tier|Level) \d+\)$/.test(v) && v !== 'Gold')
+    expect(bad).toEqual([])
+    expect(validateFilter(c.doc).map(p => p.message)).toEqual([])
+  })
+
+  it('Alt+F finds the rule for real PoE 2 items', () => {
+    const doc = compose().doc
+    const divine = matchItem(doc, facts(copy(['Item Class: Stackable Currency', 'Rarity: Currency', 'Divine Orb', '--------', 'Stack Size: 1/20'])))
+    expect([divine.final?.block.type, divine.visibility]).toEqual([CURRENCY_TYPE, 'Show'])
+    const waystone = matchItem(doc, facts(fixture('poe2/RareMap.txt')))
+    expect(waystone.final?.block.tier).toMatch(/^maps\d+$/)
+    const plain = matchItem(doc, facts(fixture('poe2/NormalItem.txt'), 80))
+    expect(plain.visibility).toBe('Hide')
+    const rare = matchItem(doc, facts(fixture('poe2/RareItem.txt')))
+    expect([rare.final?.block.tier, rare.visibility]).toEqual(['rares', 'Show'])
+  })
+})

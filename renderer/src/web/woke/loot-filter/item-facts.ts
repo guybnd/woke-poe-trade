@@ -9,6 +9,7 @@ import { ItemRarity } from '@/parser'
 import { BASE_FACTS } from './base-facts'
 import { clusterNodeOf, clusterSizeOfBase } from './cluster-node-text'
 import { isFated, isFoulborn, isReplica, unfatedBase } from '../shared/item-identity'
+import { isPoe2Loot } from './loot-game'
 
 export type FilterRarity = 'Normal' | 'Magic' | 'Rare' | 'Unique'
 
@@ -64,6 +65,14 @@ export interface ItemFacts {
   explicitModNames: string[]
   // Filled in by the caller from Client.txt; the item's own zone.
   areaLevel?: number
+  // PoE 2 only (poe2Facts): a waystone's tier, rune sockets by count (no
+  // colours or links), Twice Corrupted; base defences aren't on the copy.
+  waystoneTier?: number
+  socketCount?: number
+  twiceCorrupted?: boolean
+  baseArmour?: number
+  baseEvasion?: number
+  baseEnergyShield?: number
 }
 
 const RARITY: Partial<Record<string, FilterRarity>> = {
@@ -213,5 +222,30 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
       all.flatMap(l => /^(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord) Item$/.exec(l)?.[1] ?? []),
     explicitModNames
   }
+  if (isPoe2Loot()) poe2Facts(facts, all)
   return facts
+}
+
+// What PoE 2's copy says that PoE 1's doesn't (and PoE 1's facts that mean
+// nothing there).
+export function poe2Facts (facts: ItemFacts, lines: readonly string[]): void {
+  const line = (prefix: string) => lines.find(l => l.startsWith(prefix))?.slice(prefix.length).trim()
+  // The copy names the tier in its base line, "Waystone (Tier 14)"; some
+  // copies add a "Waystone Tier:" line too.
+  const tier = num(line('Waystone Tier:')) ?? num(/^Waystone \(Tier (\d+)\)$/.exec(lines.find(l => /^Waystone \(Tier \d+\)$/.test(l)) ?? '')?.[1])
+  if (tier != null) facts.waystoneTier = tier
+  if (facts.itemClass === 'Waystones' && tier != null) facts.baseType = `Waystone (Tier ${tier})`
+  // "Uncut Skill Gem (Level 19)": filters name the base "Uncut Skill Gem" and
+  // read the level as GemLevel.
+  const uncut = facts.itemClass?.startsWith('Uncut') ? /^(Uncut .+ Gem) \(Level (\d+)\)$/.exec(facts.baseType ?? '') : null
+  if (uncut) {
+    if (facts.name === facts.baseType) facts.name = uncut[1]
+    facts.baseType = uncut[1]
+    facts.gemLevel = Number(uncut[2])
+  }
+  const sockets = line('Sockets:')
+  facts.socketCount = sockets ? sockets.replace(/[^A-Za-z]/g, '').length : 0
+  facts.socketGroups = undefined
+  facts.twiceCorrupted = lines.includes('Twice Corrupted') || undefined
+  if (facts.twiceCorrupted == null && facts.corrupted === false) facts.twiceCorrupted = false
 }

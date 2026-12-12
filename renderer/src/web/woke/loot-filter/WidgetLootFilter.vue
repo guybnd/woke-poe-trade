@@ -1,6 +1,6 @@
 <template>
-  <Widget :config="mode === 'card' ? { ...config, anchor: cardAnchor } : config"
-    :move-handles="mode === 'card' ? 'none' : 'corners'" :inline-edit="false" :readonly="true">
+  <Widget :config="mode === 'card' ? { ...config, anchor: cardPlace } : config"
+    move-handles="corners" :inline-edit="false" :readonly="true" @moved="cardMoved = mode === 'card'">
     <!-- Strictness and anything that needs you, behind one dock icon. -->
     <DockItem :menu="dockMenu" ref="dockRef" id="loot-filter" :art="dockArt" title="Loot filter" :show="dockShow"
       :badge="dockBadge" :tone="dockTone" :readouts="dockReadouts" :wm-id="config.wmId" card-width="24rem" @activate="openFromDock">
@@ -80,7 +80,7 @@ export default { widget: widgetLootFilterSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { beforeQuitSave } from '@/web/Config'
 import { MainProcess } from '@/web/background/IPC'
 import { parseClipboard } from '@/parser'
@@ -111,21 +111,33 @@ import type { ItemFacts } from './item-facts'
 import { matchItem, sameOutcome } from './match'
 import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
 import type { LootFilterWidget } from './widget'
+import type { Anchor } from '@/web/overlay/widgets'
+import { activeGame } from '../game'
+import { lootGame } from './loot-game'
 
 const props = defineProps<{
   config: LootFilterWidget
 }>()
 
 const wm = inject<WidgetManager>('wm')!
+// The loot filter's own copy of the game, for its pure modules (loot-game.ts).
+lootGame.value = activeGame.value
 
 if (props.config.wmFlags[0] === 'uninitialized') {
   initLootFilterWidget(props.config)
   // A new filter starts with the Loot and Equipment tabs on.
   props.config.presets.currency.on = true
-  props.config.presets.weights.on = true
+  // PoE 2 has no rare weights of its gear yet.
+  props.config.presets.weights.on = activeGame.value === 'poe1'
   wm.show(props.config.wmId)
 }
 normalizeLootFilterWidget(props.config)
+// This game's first start (game-fields.ts): the Loot tab on, as a new filter.
+if (props.config.lootFresh) {
+  props.config.presets.currency.on = true
+  props.config.presets.weights.on = activeGame.value === 'poe1'
+  delete props.config.lootFresh
+}
 // Left over if the app closed while the sample card was open.
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
@@ -527,6 +539,16 @@ const cardAnchor = computed(() => {
       ? (poePanelWidth / width) * 100
       : ((width - poePanelWidth) / width) * 100
   }
+})
+// The card drags by its title bar (Guy 2026-12-12: "why cant i move it
+// around"): once moved, it opens where you left it.
+const cardPlace = reactive<Anchor>({ pos: 'cl', x: 0, y: 50 })
+const cardMoved = ref(false)
+watchEffect(() => {
+  if (mode.value === 'card') Object.assign(cardPlace, props.config.cardAnchor ?? cardAnchor.value)
+})
+watch(() => [cardPlace.pos, cardPlace.x, cardPlace.y], () => {
+  if (cardMoved.value && mode.value === 'card') props.config.cardAnchor = { ...cardPlace }
 })
 
 // The icon's right-click menu.

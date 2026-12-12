@@ -1,0 +1,153 @@
+// Our own filter skeleton for PoE 2 (own-base.ts has PoE 1's and the why):
+// what is left once the Loot tab's rows and your rules have had their say.
+// Same tiers as PoE 1's where PoE 2 has the same thing, so the editor, the
+// Alt+F card and the Loot tab read it the same way; only PoE 2's item classes
+// and conditions (WaystoneTier, no links, no blight) differ. PoE 2 refuses a
+// whole filter that names a class it doesn't know: every class here is one
+// of data/poe2/filter-names.json's (own-base2.test.ts checks).
+import { tuning } from './tuning'
+import { OWN_REST_TYPE } from './own-base'
+
+// The game's gear classes (lists2.ts GEAR_CLASS and its 1.0 shield split).
+export const GEAR_CLASSES_2 = [
+  'Body Armours', 'Boots', 'Gloves', 'Helmets', 'Bucklers', 'Foci', 'Quivers', 'Rings', 'Amulets', 'Belts',
+  'Bows', 'Crossbows', 'Wands', 'Staves', 'Quarterstaves', 'Sceptres', 'Spears', 'Talismans', 'One Hand Maces',
+  'Two Hand Maces', 'Flails', 'Daggers', 'Claws', 'One Hand Swords', 'Two Hand Swords', 'One Hand Axes', 'Two Hand Axes',
+  'Traps', 'Tower Shields', 'Targes', 'Crest Shields'
+]
+const FLASK_CLASSES = ['Life Flasks', 'Mana Flasks']
+const CURRENCY_LIKE = ['Stackable Currency', 'Omen', 'Map Fragments', 'Misc Map Items', 'Breachstones', 'Pinnacle Keys', 'Vault Keys', 'Expedition Logbooks', 'Tablet', 'Augment', 'Wombgifts', 'Delve Stackable Socketable Currency', 'Shards', 'Trial Coins', 'Inscribed Ultimatum']
+const OTHER_CLASSES = ['Charms', 'Jewels', 'Relics', 'Small Relics', 'Medium Relics', 'Large Relics', 'Sanctified Relics', 'Quest Items', 'Pieces', 'Atlas Upgrade Items', 'Incursion Items', 'Instance Local Items']
+const GEM_CLASSES = ['Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems', 'Skill Gems', 'Support Gems']
+// Waystone tiers in bands, as the map floor's PoE 1 bands (map-floor.ts).
+const WAYSTONE_BANDS = [
+  { from: 11, size: 45, text: [255, 255, 255], border: [255, 255, 255], bg: [40, 40, 40], sound: '5', icon: '1 White Square' },
+  { from: 6, size: 40, text: [235, 235, 235], border: [200, 200, 200], bg: [25, 25, 25], sound: '4', icon: '2 White Square' },
+  { from: 1, size: 35, text: [200, 200, 200], border: [150, 150, 150], bg: [0, 0, 0], sound: null, icon: null }
+]
+
+export const ALL_CLASSES_2 = [...GEAR_CLASSES_2, ...FLASK_CLASSES, ...CURRENCY_LIKE, ...OTHER_CLASSES, ...GEM_CLASSES, 'Waystones', 'Abyss Jewels']
+
+const quoted = (names: string[]) => names.map(n => `"${n}"`).join(' ')
+const rgb = (c: readonly number[]) => c.join(' ')
+
+function levelIn (strictness: string | null): number {
+  const n = Number(/^(\d)/.exec(strictness ?? '')?.[1])
+  return Number.isFinite(n) && n >= 0 && n <= 6 ? n : 2
+}
+
+// Waystones by tier band; the Loot tab's rows for them go above.
+function waystoneBlocks (): string[] {
+  return WAYSTONE_BANDS.flatMap((band, i) => [
+    `Show # $type->${OWN_REST_TYPE} $tier->maps${band.from}`,
+    '\tClass == "Waystones"',
+    `\tWaystoneTier >= ${band.from}`,
+    ...(i > 0 ? [`\tWaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : []),
+    `\tSetFontSize ${band.size}`,
+    `\tSetTextColor ${rgb(band.text)} 255`,
+    `\tSetBorderColor ${rgb(band.border)} 255`,
+    `\tSetBackgroundColor ${rgb(band.bg)} 255`,
+    ...(band.sound ? [`\tPlayAlertSound ${band.sound} 300`] : []),
+    ...(band.icon ? [`\tMinimapIcon ${band.icon}`] : []),
+    ''
+  ])
+}
+
+export function ownBaseText2 (strictness: string | null, cap: number | null = null): string {
+  const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
+  const t = tuning()
+  const flasksOff = level >= t.flasksOffFrom
+  const jewelsOff = level >= t.rareJewelsOffFrom
+  const soft = level === 0 && t.softShowsAll
+  const hideOr = (tier: string) => soft ? `Show # $type->${OWN_REST_TYPE} $tier->${tier}` : `Hide # $type->${OWN_REST_TYPE} $tier->${tier}`
+  return [
+    '#===============================================================================================================',
+    '# woke-poe-trade: own loot filter for Path of Exile 2',
+    `#TYPE: ${strictness ?? '2-SEMI-STRICT'}`,
+    '#===============================================================================================================',
+    '',
+    hideOr('plaingear'),
+    '\tAreaLevel >= 65',
+    '\tRarity <= Magic',
+    `\tClass == ${quoted(GEAR_CLASSES_2)}`,
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->qualityflasks`,
+    '\tRarity <= Magic',
+    '\tQuality >= 18',
+    `\tClass == ${quoted([...FLASK_CLASSES, 'Charms'])}`,
+    '\tSetFontSize 32',
+    '',
+    hideOr('plainflasks'),
+    '\tAreaLevel >= 65',
+    flasksOff ? '\tRarity <= Magic' : '\tRarity Normal',
+    `\tClass == ${quoted([...FLASK_CLASSES, 'Charms'])}`,
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
+    '',
+    hideOr('plainjewels'),
+    '\tAreaLevel >= 65',
+    '\tRarity <= Magic',
+    '\tClass == "Jewels"',
+    soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
+    '',
+    `${jewelsOff ? 'Hide' : 'Show'} # $type->${OWN_REST_TYPE} $tier->rarejewels`,
+    '\tRarity Rare',
+    '\tClass == "Jewels"',
+    '\tSetFontSize 40',
+    '\tSetTextColor 220 220 0 255',
+    '\tSetBorderColor 220 220 0 255',
+    '\tSetBackgroundColor 120 120 0 225',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->uniques`,
+    '\tRarity Unique',
+    '\tSetFontSize 40',
+    '\tSetTextColor 175 96 37 255',
+    '\tSetBorderColor 175 96 37 255',
+    '\tSetBackgroundColor 53 13 13 255',
+    '\tMinimapIcon 2 Brown Star',
+    '',
+    ...waystoneBlocks(),
+    `Show # $type->${OWN_REST_TYPE} $tier->rares`,
+    '\tRarity Rare',
+    `\tClass == ${quoted(GEAR_CLASSES_2)}`,
+    '\tSetFontSize 35',
+    '\tSetTextColor 255 255 119 255',
+    '\tSetBorderColor 0 0 0 0',
+    '\tSetBackgroundColor 0 0 0 200',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->gold`,
+    '\tBaseType == "Gold"',
+    '\tSetFontSize 32',
+    '\tSetTextColor 255 211 90 255',
+    '\tSetBorderColor 0 0 0 0',
+    '\tSetBackgroundColor 0 0 0 180',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->currency`,
+    `\tClass == ${quoted(CURRENCY_LIKE)}`,
+    '\tSetFontSize 38',
+    '\tSetTextColor 190 178 135 255',
+    '\tSetBorderColor 190 178 135 255',
+    '\tSetBackgroundColor 0 0 0 240',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->gems`,
+    `\tClass == ${quoted(GEM_CLASSES)}`,
+    '\tSetFontSize 34',
+    '\tSetTextColor 27 162 155 255',
+    '\tSetBorderColor 27 162 155 255',
+    '\tSetBackgroundColor 0 0 0 220',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->other`,
+    `\tClass == ${quoted(OTHER_CLASSES)}`,
+    '\tSetFontSize 32',
+    '\tSetTextColor 200 200 200 255',
+    '\tSetBorderColor 120 120 120 255',
+    '\tSetBackgroundColor 0 0 0 200',
+    '',
+    `Show # $type->${OWN_REST_TYPE} $tier->unknown`,
+    '\tSetFontSize 36',
+    '\tSetTextColor 255 0 255 255',
+    '\tSetBorderColor 255 0 255 255',
+    '\tSetBackgroundColor 100 0 100 255',
+    ''
+  ].join('\n')
+}

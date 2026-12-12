@@ -91,6 +91,9 @@ export function cleanProfileName (name: string): string {
 
 export interface LootFilterWidget extends Widget {
   anchor: Anchor
+  // Where you last dragged the Alt+F card; unset, it opens beside the stash
+  // or inventory (WidgetLootFilter cardAnchor).
+  cardAnchor?: Anchor
   // Hover an item and press: card with the rule that matched it.
   sampleHotkey: string | null
   // Opens the full editor.
@@ -178,6 +181,8 @@ export interface LootFilterWidget extends Widget {
   activeProfile: number
   // The highest id ever given: a deleted profile's id (and its undo file) is never reused.
   lastProfileId?: number
+  // A game's first start (game-fields.ts): turn the Loot tab on once.
+  lootFresh?: boolean
 }
 
 export function defaultPriceTiers (): PriceTiers {

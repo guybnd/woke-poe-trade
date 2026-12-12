@@ -8,6 +8,7 @@ import { hostRequest } from './shared/host'
 import { limitModules } from './modules'
 import { useGameData } from '@/assets/data'
 import { setNewsGame } from './tab-bar/news'
+import { lootGame } from './loot-filter/loot-game'
 import { GAME_PROFILES, gameStoreName, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
 
 export type { Game, GameChoice, GameProfile } from './game-profile'
@@ -38,6 +39,7 @@ export async function loadGame (): Promise<void> {
   } catch {}
   hideForGame(activeGame.value)
   setNewsGame(activeGame.value)
+  lootGame.value = activeGame.value
   useGameData(activeGame.value)
   // PoE 2's parts, as their own chunk: PoE 1 never loads them (poe2/start.ts).
   if (activeGame.value === 'poe2') {

@@ -12,9 +12,10 @@ import type { SavePoint } from './widget'
 export const HISTORY_DOC = { collection: 'loot-filter', key: 'history' } as const
 
 // Each filter profile keeps its own steps and save points. The first profile
-// (what was there before profiles) keeps the file it always had.
-export function historyDocFor (profileId: number): { collection: string, key: string } {
-  return profileId <= 1 ? HISTORY_DOC : { collection: HISTORY_DOC.collection, key: `history-${profileId}` }
+// (what was there before profiles) keeps the file it always had. PoE 2's
+// filter keeps its own (`collection`: gameCollection's "loot-filter-poe2").
+export function historyDocFor (profileId: number, collection: string = HISTORY_DOC.collection): { collection: string, key: string } {
+  return profileId <= 1 && collection === HISTORY_DOC.collection ? HISTORY_DOC : { collection, key: profileId <= 1 ? HISTORY_DOC.key : `history-${profileId}` }
 }
 // Changes come in bursts (a slider): write once they settle.
 export const HISTORY_SAVE_DELAY_MS = 1000

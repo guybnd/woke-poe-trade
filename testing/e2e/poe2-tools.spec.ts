@@ -4,7 +4,7 @@
 // (data/poe2/areas.json), poe.ninja's PoE 2 replies and the PoE 2 trade site.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect } from './harness'
 import { DIVINE, POE2_LEAGUE, catchOpens, enter, info, poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
@@ -209,40 +209,20 @@ test('Death recap: a death in a PoE 2 map shows the checked waystone\'s mods', a
   expect(runs.at(-1)).toMatchObject({ key: expect.stringMatching(/^MapCrypt:4\d$/), match: 'likely' })
 })
 
-test('Loot filter: Alt+F on a PoE 2 item names the NeverSink PoE 2 rule that shows it', async ({ overlay, fakeApp }) => {
-  const filter = fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink2-regular-trimmed.filter'), 'utf8')
-  const asked: string[] = []
-  fakeApp.site.reply = (url) => {
-    asked.push(url)
-    if (url.startsWith('https://api.github.com/repos/NeverSinkDev/NeverSink-Filter-for-PoE2/releases/latest')) {
-      return { status: 200, body: JSON.stringify({ tag_name: '0.10.4' }) }
-    }
-    if (url.startsWith('https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/')) {
-      return url.includes('CHANGELOG') ? { status: 404, body: '' } : { status: 200, body: filter }
-    }
-    return null
-  }
-  try {
-    await routePoe2(overlay)
-    await overlay.boot({
-      game: 'poe2',
-      patch: poe2League,
-      widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }]
-    })
-    await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
-    await overlay.copyItem(DIVINE, 'Alt + F')
-    const card = overlay.page.locator('[data-loot2-card]')
-    await expect(card).toBeVisible(SLOW)
-    // Downloaded from NeverSink's PoE 2 repo (never PoE 1's), then matched.
-    const rule = card.locator('[data-loot2-rule]')
-    await expect(rule).toBeVisible({ timeout: 30_000 })
-    await expect(rule).toContainText('Shown by')
-    expect(asked.some(u => u.includes("NeverSink's%20filter%202%20-%201-REGULAR.filter"))).toBe(true)
-    expect(asked.filter(u => u.includes('NeverSink') && !u.includes('NeverSink-Filter-for-PoE2'))).toEqual([])
-    await overlay.snap('poe2 loot filter alt f')
-  } finally {
-    fakeApp.site.reply = null
-  }
+test('Loot filter: Alt+F on a PoE 2 item opens PoE 1's card on our own PoE 2 filter', async ({ overlay, fakeApp }) => {
+  await routePoe2(overlay)
+  await overlay.boot({
+    game: 'poe2',
+    patch: poe2League,
+    widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }]
+  })
+  await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
+  await overlay.copyItem(DIVINE, 'Alt + F')
+  // The same card as PoE 1's: the item's Loot row, on PoE 2's Currency page.
+  const card = overlay.page.locator('[data-currency-card="Divine Orb"]')
+  await expect(card).toBeVisible({ timeout: 30_000 })
+  await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
+  await overlay.snap('poe2 loot filter alt f')
 })
 
 test('Megalomaniac: a PoE 2 notable searches the PoE 2 trade site by its Allocates option', async ({ overlay }) => {

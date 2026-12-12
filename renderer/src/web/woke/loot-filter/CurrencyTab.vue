@@ -224,6 +224,7 @@
 </template>
 
 <script setup lang="ts">
+import { lootPriceText } from './loot-game'
 import { LEVEL_NAMES } from './strictness'
 import { defineAsyncComponent } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
@@ -877,12 +878,7 @@ function reset () {
   Object.assign(c.value, { line: d.line, from: d.from, bias: others(c.value.bias), steps: d.steps, cats: others(c.value.cats), offBy: others(c.value.offBy), rulers: others(c.value.rulers), mult: d.mult, catMode: others(c.value.catMode), faint: d.faint })
 }
 
-function chaosText (v: number): string {
-  if (v >= 100) return `${Math.round(v).toLocaleString()}c`
-  if (v >= 10) return `${Math.round(v)}c`
-  if (v >= 1) return `${Number(v.toFixed(1))}c`
-  return `${Number(v.toPrecision(2))}c`
-}
+const chaosText = lootPriceText
 </script>
 
 <style module>
