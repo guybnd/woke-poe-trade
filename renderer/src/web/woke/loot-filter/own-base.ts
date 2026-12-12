@@ -23,6 +23,7 @@ import { tuning } from './tuning'
 import { WEAPON_CLASSES } from './build-rules'
 import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { parseFilter } from './parse'
+import { isPoe2Loot } from './loot-game'
 import { MAP_BANDS } from './map-floor'
 import { baseRankTable } from './base-ranks'
 import { FIVELINK_LOOK, SIXLINK_LOOK } from './unique-classes'
@@ -78,8 +79,14 @@ function specialLook (tier: string): string[] {
     six ? '\tMinimapIcon 0 Green Star' : '\tMinimapIcon 1 Cyan Star'
   ]
 }
+// PoE 2's: no links, socket colours, synthesised, replica, heist or
+// Vestigial items there; two corruptions is TwiceCorrupted.
+const UNIQUE_SPECIALS2: Array<[tier: string, conds: string[]]> = [
+  ['2xcorrupted', ['TwiceCorrupted True']],
+  ['overqual', ['Quality >= 21']]
+]
 export function ownUniqueSpecials (): FilterBlock[] {
-  return parseFilter(UNIQUE_SPECIALS.flatMap(([tier, conds]) => [
+  return parseFilter((isPoe2Loot() ? UNIQUE_SPECIALS2 : UNIQUE_SPECIALS).flatMap(([tier, conds]) => [
     `Show # $type->uniques $tier->own${tier}`,
     '\tRarity Unique',
     ...conds.map(c => `\t${c}`),
