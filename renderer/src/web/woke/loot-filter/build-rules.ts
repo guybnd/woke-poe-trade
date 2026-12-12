@@ -7,6 +7,7 @@
 // edits apply, so a restyle of a build rule in the editor sticks.
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc, Visibility } from './parse'
 import type { GemColour } from '../pob-builds/gems'
+import { isPoe2Loot } from './loot-game'
 
 export const BUILD_RULE_TYPE = 'woke->build'
 
@@ -90,9 +91,47 @@ const RARITY_TEXT: Array<[string, number[]]> = [
   ['Rare', [255, 255, 119]]
 ]
 
+// PoE 2: waystones start at area level 65; below it you are in the campaign.
+export const LEVELLING_BELOW2 = 65
+
+// PoE 2's weapon classes: the ones the reference filter names, Flails (the
+// game's own item copy says "Item Class: Flails"), and the swords, daggers
+// and axes that drop from 1.0 (all in the game's class list,
+// filter-names.json). The game rejects a class it doesn't have, so PoE 1's
+// list never goes in.
+export const WEAPON_CLASSES2 = [
+  'Bows', 'Crossbows', 'Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves',
+  'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands'
+]
+
+// PoE 2 item data category -> filter classes.
+export const CATEGORY_CLASSES2: Record<string, string[]> = {
+  'Bow': ['Bows'],
+  'Crossbow': ['Crossbows'],
+  'Flail': ['Flails'],
+  'One Hand Mace': ['One Hand Maces'],
+  'Warstaff': ['Quarterstaves'],
+  'Sceptre': ['Sceptres'],
+  'Spear': ['Spears'],
+  'Staff': ['Staves'],
+  'Talisman': ['Talismans'],
+  'Two Hand Mace': ['Two Hand Maces'],
+  'Wand': ['Wands'],
+  'Dagger': ['Daggers'],
+  'One Hand Axe': ['One Hand Axes'],
+  'Two Hand Axe': ['Two Hand Axes'],
+  'One Hand Sword': ['One Hand Swords'],
+  'Two Hand Sword': ['Two Hand Swords']
+}
+
 // What differs by game: where levelling ends and which weapon classes there are.
 export interface BuildRuleGame { levellingBelow: number, weaponClasses: string[] }
 export const POE1_BUILD_RULES: BuildRuleGame = { levellingBelow: LEVELLING_BELOW, weaponClasses: WEAPON_CLASSES }
+export const POE2_BUILD_RULES: BuildRuleGame = { levellingBelow: LEVELLING_BELOW2, weaponClasses: WEAPON_CLASSES2 }
+// The game the loot filter is running for (loot-game.ts).
+export const gameBuildRules = (): BuildRuleGame => isPoe2Loot() ? POE2_BUILD_RULES : POE1_BUILD_RULES
+export const gameWeaponClasses = (): string[] => gameBuildRules().weaponClasses
+export const gameCategoryClasses = (): Record<string, string[]> => isPoe2Loot() ? CATEGORY_CLASSES2 : CATEGORY_CLASSES
 
 export function buildRuleBlocks (input: BuildRuleInput, on: BuildRuleSwitches, game: BuildRuleGame = POE1_BUILD_RULES): FilterBlock[] {
   const out: FilterBlock[] = []

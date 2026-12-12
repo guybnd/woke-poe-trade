@@ -12,6 +12,7 @@
 // settings that load at startup don't grow (startup JS is at its budget).
 import type { FilterCondition } from './parse'
 import type { CStep, CurrencySettings } from './currency-settings'
+import { isPoe2Loot } from './loot-game'
 
 // The last area level below maps (T1 is 68).
 export const LV_LAST = 67
@@ -21,6 +22,11 @@ export const LV_LAST = 67
 export const LV_FIRST = 2
 // Where gate 1 starts: area level 60 (the Act 8 town, the Harbour Bridge).
 export const HIDEOUT_LEVEL = 60
+// PoE 2: waystones from area level 65, so levelling ends at 64; it has no
+// act 8 gate (LevellingTab offers Everywhere and Maps only there).
+export const LV_LAST2 = 64
+export const lvLast = (): number => isPoe2Loot() ? LV_LAST2 : LV_LAST
+const mapsFrom = (): number => lvLast() + 1
 
 // Where the Loot tab's rules apply: 0 maps only (68+), 1 from the hideout
 // (60+: also the Act 8 town and the Harbour Bridge), 2 everywhere (default).
@@ -37,6 +43,7 @@ const cond = (key: string, op: string, values: Array<string | number>): FilterCo
 
 export function lvGate (c: Mode): LvGate {
   const v = mode(c).lvgate
+  if (v === 1 && isPoe2Loot()) return 2
   return v === 0 || v === 1 || v === 2 ? v : 2
 }
 export function setLvGate (c: Mode, g: LvGate) {
@@ -54,13 +61,13 @@ export function setLvOn (c: Mode, on: boolean) {
 // The area condition every Loot tab rule carries.
 export function gateConds (c: Mode): FilterCondition[] {
   const g = lvGate(c)
-  return g === 0 ? [cond('AreaLevel', '>=', [68])] : g === 1 ? [cond('AreaLevel', '>=', [HIDEOUT_LEVEL])] : []
+  return g === 0 ? [cond('AreaLevel', '>=', [mapsFrom()])] : g === 1 ? [cond('AreaLevel', '>=', [HIDEOUT_LEVEL])] : []
 }
 
 // Where a levelling floor applies: below maps, where the Loot rules apply,
 // up to area level `to`. Null when that's nowhere (maps only, the layer off,
 // or `to` under the hideout with the gate at the hideout).
-export function lvConds (c: Mode, to = LV_LAST): FilterCondition[] | null {
+export function lvConds (c: Mode, to = lvLast()): FilterCondition[] | null {
   const g = lvGate(c)
   if (g === 0 || !lvOn(c)) return null
   if (g === 1 && to < HIDEOUT_LEVEL) return null

@@ -31,6 +31,21 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await page.locator('[data-loot-class="fragments"]').click()
   await expect(page.locator('[data-currency-cat="frag2"]')).toBeVisible()
   await overlay.snap('poe2 loot tab, fragments')
+  // Levelling: PoE 1's build template on PoE 2's weapon classes.
+  await page.locator('[data-loot-class="levelling"]').click()
+  const weapons = page.locator('[data-levelling-weapons]')
+  await expect(weapons).toBeVisible()
+  await expect(weapons).toContainText('Crossbows')
+  await expect(weapons).toContainText('Quarterstaves')
+  await expect(weapons).not.toContainText('Claws')
+  // PoE 1's levelling currency and act timeline aren't PoE 2's.
+  await expect(page.locator('[data-levelling-timeline]')).toHaveCount(0)
+  // Auto with no PoB build keeps every type; a click takes one off.
+  const crossbows = weapons.locator('[aria-pressed]', { hasText: /^\s*Crossbows\s*$/ })
+  await expect(crossbows).toHaveAttribute('aria-pressed', 'true')
+  await crossbows.click()
+  await expect(crossbows).toHaveAttribute('aria-pressed', 'false')
+  await overlay.snap('poe2 loot tab, levelling')
 })
 
 test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', async ({ overlay, fakeApp }) => {

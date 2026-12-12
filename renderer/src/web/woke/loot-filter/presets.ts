@@ -9,7 +9,8 @@ import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { ECONOMY_GROUPS } from './economy'
 import type { EconomyGroup, PriceLookup } from './economy'
 import { RULE_TYPE, addedBlock } from './rules'
-import { BUILD_RULE_TYPE, WEAPON_CLASSES } from './build-rules'
+import { BUILD_RULE_TYPE, WEAPON_CLASSES, WEAPON_CLASSES2, gameWeaponClasses } from './build-rules'
+import { isPoe2Loot } from './loot-game'
 import { GEAR_TYPE, defaultGear, normalizeGear } from './gear'
 import type { GearSettings } from './gear'
 import { WEIGHT_TYPE, defaultWeights, normalizeWeights } from './weight-settings'
@@ -117,14 +118,17 @@ export function defaultPresets (): Presets {
 }
 
 // Weapon classes each archetype keeps; the rest are hidden while levelling.
-export const ARCHETYPES: Array<{ key: Archetype, label: string, classes: string[] }> = [
-  { key: 'auto', label: 'Auto (PoB build)', classes: [] },
-  { key: 'caster', label: 'Caster', classes: ['Wands', 'Sceptres', 'Rune Daggers', 'Daggers', 'Staves'] },
-  { key: 'melee', label: 'Melee attack', classes: ['Claws', 'Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Staves', 'Warstaves', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords'] },
-  { key: 'bow', label: 'Bow', classes: ['Bows'] },
-  { key: 'minion', label: 'Minion', classes: ['Wands', 'Sceptres', 'Rune Daggers', 'Staves'] },
-  { key: 'custom', label: 'Custom', classes: [] }
+// `classes2`: PoE 2's (build-rules.ts WEAPON_CLASSES2).
+export const ARCHETYPES: Array<{ key: Archetype, label: string, classes: string[], classes2: string[] }> = [
+  { key: 'auto', label: 'Auto (PoB build)', classes: [], classes2: [] },
+  { key: 'caster', label: 'Caster', classes: ['Wands', 'Sceptres', 'Rune Daggers', 'Daggers', 'Staves'], classes2: ['Wands', 'Sceptres', 'Staves'] },
+  { key: 'melee', label: 'Melee attack', classes: ['Claws', 'Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Staves', 'Warstaves', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords'], classes2: ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves', 'Spears', 'Talismans', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords'] },
+  { key: 'bow', label: 'Bow', classes: ['Bows'], classes2: ['Bows', 'Crossbows'] },
+  { key: 'minion', label: 'Minion', classes: ['Wands', 'Sceptres', 'Rune Daggers', 'Staves'], classes2: ['Wands', 'Sceptres', 'Staves'] },
+  { key: 'custom', label: 'Custom', classes: [], classes2: [] }
 ]
+// A build type's weapon classes in the game the filter is for.
+const archetypeList = (a: (typeof ARCHETYPES)[number]) => isPoe2Loot() ? a.classes2 : a.classes
 
 const DUST_LINE = 5000
 // Dust in the price rule is worked out for drops at this item level or more.
@@ -176,7 +180,7 @@ function normalizeWeapons (w: Partial<Presets['weapons']> | undefined, isOn: boo
   const archetype = ARCHETYPES.some(a => a.key === w?.archetype) ? w!.archetype! : d.archetype
   // Known classes only, once each, in the game's order.
   const picked = Array.isArray(w?.classes) ? w!.classes : []
-  const classes = archetype === 'custom' ? WEAPON_CLASSES.filter(c => picked.includes(c)) : []
+  const classes = archetype === 'custom' ? [...new Set([...WEAPON_CLASSES, ...WEAPON_CLASSES2])].filter(c => picked.includes(c)) : []
   return { on: isOn, archetype, classes }
 }
 
@@ -354,8 +358,9 @@ export function neverSinkDustBases (doc: FilterDoc): string[] {
 
 export function archetypeClasses (p: Presets, buildWeapons: string[] | null): string[] | null {
   if (p.weapons.archetype === 'auto') return buildWeapons?.length ? buildWeapons : null
-  if (p.weapons.archetype === 'custom') return p.weapons.classes
-  return ARCHETYPES.find(a => a.key === p.weapons.archetype)!.classes
+  // Only this game's classes: a share code or profile can carry the other's.
+  if (p.weapons.archetype === 'custom') return p.weapons.classes.filter(c => gameWeaponClasses().includes(c))
+  return archetypeList(ARCHETYPES.find(a => a.key === p.weapons.archetype)!)
 }
 
 // A chip clicked: the kept list with `cls` flipped. A list that matches a
@@ -363,14 +368,14 @@ export function archetypeClasses (p: Presets, buildWeapons: string[] | null): st
 // Auto with no PoB build hides nothing, so it starts from every type; the
 // build's own list goes back to Auto, so it follows later build changes.
 export function toggleWeaponClass (p: Presets, buildWeapons: string[] | null, cls: string): Presets['weapons'] {
-  const start = archetypeClasses(p, buildWeapons) ?? WEAPON_CLASSES
+  const start = archetypeClasses(p, buildWeapons) ?? gameWeaponClasses()
   const next = start.includes(cls) ? start.filter(c => c !== cls) : [...start, cls]
-  const classes = WEAPON_CLASSES.filter(c => next.includes(c))
+  const classes = gameWeaponClasses().filter(c => next.includes(c))
   const sameAs = (list: string[]) => list.length === classes.length && list.every(c => classes.includes(c))
-  if (buildWeapons?.length && sameAs(WEAPON_CLASSES.filter(c => buildWeapons.includes(c)))) {
+  if (buildWeapons?.length && sameAs(gameWeaponClasses().filter(c => buildWeapons.includes(c)))) {
     return { on: p.weapons.on, archetype: 'auto', classes: [] }
   }
-  const same = ARCHETYPES.find(a => a.key !== 'auto' && a.key !== 'custom' && sameAs(a.classes))
+  const same = ARCHETYPES.find(a => a.key !== 'auto' && a.key !== 'custom' && sameAs(archetypeList(a)))
   return same
     ? { on: p.weapons.on, archetype: same.key, classes: [] }
     : { on: p.weapons.on, archetype: 'custom', classes }
@@ -478,7 +483,7 @@ export function presetBlocks (doc: FilterDoc, p: Presets, lookup: PriceLookup | 
   }
   if (p.weapons.on) {
     const keep = archetypeClasses(p, ctx.build?.weaponClasses ?? null)
-    const others = keep ? WEAPON_CLASSES.filter(c => !keep.includes(c)) : []
+    const others = keep ? gameWeaponClasses().filter(c => !keep.includes(c)) : []
     if (others.length) {
       // 5- and 6-links and 6-socket items keep NeverSink's look (and the
       // 6-socket preset's): they're worth picking up whoever uses the weapon.
