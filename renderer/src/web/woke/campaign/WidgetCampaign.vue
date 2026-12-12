@@ -87,7 +87,7 @@ import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
-import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
+import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, nextTownTrip, stepAfterTrip, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
@@ -150,7 +150,7 @@ if (gameId === 'poe1') migrateFoldedCrafts(props.config, old => stepFromOld(rout
 watch(() => `${P().route.leagueStart}|${P().route.library}|${P().route.bandit}`, () => {
   // Saved characters' step times are numbered for the old route too. Their
   // step stays: their own area isn't known (the log names no character).
-  for (const c of Object.values(P().chars ?? {})) { c.state.stepStarts = {}; c.state.listDone = [] }
+  for (const c of Object.values(P().chars ?? {})) { c.state.stepStarts = {}; c.state.listDone = []; c.state.townTrip = undefined }
   // The last-level-up snapshot is in old step numbers: no rollback from it.
   lastOwn.charName = ''
   // Asleep, or somewhere the route never goes (a map, a hideout): keep the place.
@@ -158,6 +158,7 @@ watch(() => `${P().route.leagueStart}|${P().route.library}|${P().route.bandit}`,
   // Step numbers mean other steps now, so their times are gone.
   P().state.stepStarts = {}
   P().state.listDone = []
+  P().state.townTrip = undefined
   const step = resyncTo(route.value, P().state.areaId)
   if (step > 0) P().step = step
   remember()
@@ -170,7 +171,7 @@ watch(() => game.value?.lateActs?.(), (now) => {
   if (now == null || now === (p.lateActs ?? '')) return
   p.lateActs = now
   // Ticks are step numbers of the list that was: gone with it, every character's.
-  for (const c of [p, ...Object.values(p.chars ?? {})]) c.state.listDone = []
+  for (const c of [p, ...Object.values(p.chars ?? {})]) { c.state.listDone = []; c.state.townTrip = undefined }
   if (!now) return
   for (const c of [p, ...Object.values(p.chars ?? {})]) {
     const step = stepInLateActs(route.value, c.step, c.state.areaId)
@@ -226,6 +227,8 @@ function move (by: number) {
   }
   if (step !== P().step) {
     setStep(step, Date.now())
+    // Moved by hand: a portal back no longer undoes a town visit.
+    P().state.townTrip = undefined
     setTimeout(peekStep, 0)
   }
   saveConfig()
@@ -436,6 +439,7 @@ function apply (ev: LogEvent, at: number): boolean {
   if (ev.kind === 'area') {
     const g = game.value!
     if (g.areaId) ev = { ...ev, areaId: g.areaId(ev.areaId) }
+    const from = state.areaId
     state.areaId = ev.areaId
     state.areaLevel = ev.areaLevel
     const act = actOf(ev.areaId)
@@ -451,6 +455,7 @@ function apply (ev: LogEvent, at: number): boolean {
     if (ev.areaId === g.firstArea) {
       state.stepStarts = {}
       state.listDone = []
+      state.townTrip = undefined
       // A character's start: its quest points are counted from here.
       if (state.questPoints == null) state.questPoints = 0
     }
@@ -468,8 +473,15 @@ function apply (ev: LogEvent, at: number): boolean {
       // PoE 2's plain zone lists tick only the zone entered.
       const listed = enterListedZone(route.value, P().step, ev.areaId, g.data, g.listedActs?.() ?? [], state.listDone ?? [])
       if (listed) state.listDone = listed.done
-      const step = listed ? listed.step : advanceOnEnter(route.value, P().step, ev.areaId, g.data)
+      // The zone you were already in (a death, a logout and back): no progress.
+      const entered = from === ev.areaId ? P().step : listed ? listed.step : advanceOnEnter(route.value, P().step, ev.areaId, g.data)
+      const moved = { prev: P().step, step: entered, from, to: ev.areaId }
+      // Back into the zone a town visit came from: the visit wasn't the zone done.
+      const step = stepAfterTrip(moved, state.townTrip)
+      state.townTrip = nextTownTrip(moved, state.townTrip, g.data, id => actOf(id) != null)
       if (step !== P().step) stepChanged(step, at)
+    } else {
+      state.townTrip = undefined
     }
   } else if (ev.kind === 'zone') {
     state.zone = ev.name
@@ -491,6 +503,7 @@ function apply (ev: LogEvent, at: number): boolean {
           P().step = lastOwn.step
           state.stepStarts = lastOwn.stepStarts
           state.listDone = lastOwn.listDone
+          state.townTrip = undefined
         }
         takeOver(ev, at)
         return true
