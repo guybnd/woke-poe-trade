@@ -1643,15 +1643,6 @@ test('net worth: total, per hour, what changed and where it is', async ({ overla
 
 // ---- PoE 2 (website refresh): the same tools in the other game ----
 // No PoE 2 game frames yet, so a plain dark ground behind them.
-const POE2_NS = '0.10.4'
-function seedNeverSink2 (userData: string) {
-  const text = fs.readFileSync(path.join(FIXTURES, 'filters/neversink2-regular-trimmed.filter'), 'utf8')
-  const dir = path.join(userData, 'woke', 'neversink-poe2', POE2_NS, 'DEFAULT')
-  fs.mkdirSync(dir, { recursive: true })
-  fs.mkdirSync(path.join(userData, 'Documents', 'My Games', 'Path of Exile 2'), { recursive: true })
-  for (const l of ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']) fs.writeFileSync(path.join(dir, `${l}.filter`), text.replace('# TYPE:     1-REGULAR', `# TYPE:     ${l}`))
-}
-
 test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }) => {
   // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
   await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
@@ -1695,12 +1686,12 @@ test('poe2: Ctrl+Space, every omen by the craft it changes', async ({ overlay })
   await saveAround(overlay, 'hl-poe2-search', [panel.locator('[data-search-palette]')], 1240)
 })
 
-test('poe2: the loot filter editor on NeverSink\'s PoE 2 filter', async ({ overlay, fakeApp }) => {
-  seedNeverSink2(fakeApp.opts.userData)
-  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', poe2Loot: { ns: { version: POE2_NS, style: '', level: 1, latest: POE2_NS, checkedAt: Date.now() } } }] })
+test('poe2: the loot filter editor on our own PoE 2 filter', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }] })
   await openEditor(overlay, fakeApp)
-  const editor = overlay.page.locator('[data-loot2-editor]')
-  await expect(editor.locator('[data-loot2-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  const page = overlay.page
+  await expect(page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  const editor = page.locator('[data-w-panel]').filter({ has: page.locator('[data-loot-tab]') }).first()
   await overlay.page.waitForTimeout(1500)
   await overlay.page.mouse.move(1900, 1060)
   await saveAround(overlay, 'hl-poe2-filter', [editor], 1280)

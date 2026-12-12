@@ -51,7 +51,7 @@
   "row-wrap | woke-search | div.$root > div.$panes > div.$detail.w-scroll > div > div.$acts",
   "row-wrap | woke-session-analytics | div#widget > div.$widget.$draggable > div.w-surface.$panel > div.$meta > div.flex.flex-wrap.items-center",
   "row-wrap | woke-watchers-eye | div#widget > div.$widget.$draggable > div.w-surface.$panel > div.$footer > div.$bar",
-  "scroll-x | woke-loot-filter | div#overlay-window.overflow-hidden.relative.w-full > div#widget > div.$widget > div.w-surface.$panel > div.$body.w-scroll",
+  "scroll-x | woke-loot-filter | div#overlay-window.overflow-hidden.relative.w-full > div#widget > div.$widget.$draggable > div.w-surface.$panel > div.$body.w-scroll",
   "scroll-x | woke-loot-filter | div.$body.$bodyFill > div.$outer > div.$wrap > div.$shell.$main > div.$wrap.w-scroll",
   "scroll-x | woke-loot-filter | div.$outer > div.$wrap > div.$shell.$main > aside.$side > div.$sideIn.w-scroll",
   "scroll-x | woke-loot-filter | div.w-surface.$panel > div.$body.$bodyFill > div.$rulesPage > div.$layout > div.$side.w-scroll",

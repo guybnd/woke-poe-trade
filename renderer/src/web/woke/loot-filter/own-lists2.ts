@@ -1,0 +1,106 @@
+// The Loot tab's own item lists for PoE 2 (own-lists.ts has PoE 1's and the
+// why): which currency, fragments and unique bases get a row comes from the
+// app's PoE 2 item data, and an item with no live price is guessed from the
+// last league's first days (data/poe2/day1-prices.json, in divines).
+//
+// PoE 2 prices on the Loot tab are in Exalted Orbs, the orb PoE 2 players
+// count in (small-unit.ts): its rulers, steps and guesses all read exalts.
+import type { ListRow, OwnTables } from './own-lists'
+import type { Poe2DataItem } from './poe2/shadow/lists2'
+
+// Each PoE 2 row's type: `p2->` and its Loot tab category (categoryOf).
+export const P2_TYPE = 'p2->'
+export const isP2Type = (type: string | null | undefined): boolean => type != null && type.startsWith(P2_TYPE)
+
+// The game's item class for each craft category (the reference filter's own
+// Class lines, testing/fixtures/filters/neversink2-regular-trimmed.filter).
+const CLASS_OF: Record<string, string> = {
+  Currency: 'Stackable Currency',
+  Omen: 'Omen',
+  SoulCore: 'Augment',
+  MapFragment: 'Map Fragments',
+  PinnacleKey: 'Pinnacle Keys',
+  Breachstone: 'Breachstones',
+  MiscMapItem: 'Misc Map Items',
+  TowerAugment: 'Tablet',
+  VaultKey: 'Vault Keys',
+  ExpeditionLogbook: 'Expedition Logbooks',
+  BrequelFruit: 'Wombgifts'
+}
+
+// The Loot tab's PoE 2 category for an item, by its craft category and name.
+export function category2 (cat: string, name: string): string | null {
+  switch (cat) {
+    case 'Currency':
+      if (/Essence of /.test(name)) return 'essences2'
+      if (/Catalyst$/.test(name)) return 'catalysts2'
+      if (/ Liquid |^Distilled /.test(name)) return 'emotions2'
+      if (/Splinter$/.test(name)) return 'splinters2'
+      if (/(Collarbone|Jawbone|Rib|Cranium|Vertebrae|Finger)$/.test(name)) return 'abyss2'
+      if (/(Orb|Shard)$|^Orb of |^Scroll of Wisdom$|Scrap$|Whetstone$|Bauble$|Prism$|Etcher$/.test(name)) return 'orbs2'
+      return 'currother2'
+    case 'Omen': return /^Omen of /.test(name) ? 'omens2' : 'keys2'
+    case 'SoulCore': return 'augments2'
+    case 'BrequelFruit': return 'wombgifts2'
+    case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem': case 'TowerAugment':
+      return name === 'Expedition Logbook' ? 'keys2' : 'frag2'
+    case 'VaultKey': case 'ExpeditionLogbook': return 'keys2'
+  }
+  return null
+}
+
+// Every PoE 2 item the Loot tab lists, as [name, class, type] rows.
+export function listRows2 (items: Iterable<Poe2DataItem>): ListRow[] {
+  const out: ListRow[] = []
+  const seen = new Set<string>()
+  for (const it of items) {
+    if (it.namespace !== 'ITEM' || !it.name || seen.has(it.name)) continue
+    const cat = it.craftable?.category ?? ''
+    const id = category2(cat, it.name)
+    if (!id || !CLASS_OF[cat]) continue
+    seen.add(it.name)
+    out.push([it.name, CLASS_OF[cat], P2_TYPE + id])
+  }
+  return out
+}
+
+// The unique bases (unique name → its base) as base → uniques.
+export function uniqueBases2 (items: Iterable<Poe2DataItem>): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const it of items) {
+    if (it.namespace !== 'UNIQUE' || !it.unique?.base) continue
+    const on = out.get(it.unique.base) ?? []
+    if (!on.includes(it.name)) on.push(it.name)
+    out.set(it.unique.base, on)
+  }
+  return out
+}
+
+type Day1Row = [type: string, name: string, variant: string, div: number, ...rest: unknown[]]
+
+// The first days' prices in exalts, by name (plain lines; uniques apart).
+export function guesses2 (rows: readonly Day1Row[]): { guesses: Map<string, number>, day1: Map<string, number> } {
+  const exalt = rows.find(r => r[1] === 'Exalted Orb' && !r[2])?.[3]
+  const guesses = new Map<string, number>()
+  const day1 = new Map<string, number>()
+  if (!exalt || !(exalt > 0)) return { guesses, day1 }
+  for (const [type, name, variant, div] of rows) {
+    if (variant || !(div > 0)) continue
+    const ex = div / exalt
+    if (!guesses.has(name)) guesses.set(name, ex)
+    if (/^Unique/.test(type) && !day1.has(name)) day1.set(name, ex)
+  }
+  return { guesses, day1 }
+}
+
+// The type a PoE 2 row carries (its third field).
+export const typeOf2 = (_name: string, _cls: string, art: string): string | null => isP2Type(art) ? art : null
+
+// PoE 2's tables, from the item data and the day-one table.
+export function ownTables2 (items: readonly Poe2DataItem[], day1Rows: readonly Day1Row[], rules: OwnTables['rules']): OwnTables | null {
+  const lists = listRows2(items)
+  if (!lists.length) return null
+  const bases = uniqueBases2(items)
+  const { guesses, day1 } = guesses2(day1Rows)
+  return { lists, guesses, day1, bases: () => bases, variable: new Set(), rules, typeOf: typeOf2 }
+}

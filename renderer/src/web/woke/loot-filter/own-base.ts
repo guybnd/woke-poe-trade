@@ -333,17 +333,20 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
 // levelling rules are on (`lv`, their area conditions), then from where they
 // start. With them off a player levelling still sees white and blue gear
 // (pink) instead of losing movement speed boots and 4-links.
-export function ownGearHideFrom (doc: FilterDoc, lv: FilterCondition[] | null): void {
+// `poe2`: PoE 2's skeleton (own-base2.ts): maps start at area level 65 and
+// PoE 1's exotic bases aren't its.
+export function ownGearHideFrom (doc: FilterDoc, lv: FilterCondition[] | null, poe2 = false): void {
   const b = doc.blocks.find(b => b.type === OWN_REST_TYPE && b.tier === 'plaingear')
   if (!b) return
   const ge = lv?.find(c => c.key === 'AreaLevel' && c.op === '>=')
   // Levelling everywhere starts at area level 2 (hideouts are 1): plain gear
   // still hides everywhere then, the hideout too; only the act 8 gate (60)
   // moves it.
-  const from = !lv ? 68 : ge && Number(ge.values[0]) >= 60 ? Number(ge.values[0]) : null
+  const from = !lv ? (poe2 ? 65 : 68) : ge && Number(ge.values[0]) >= 60 ? Number(ge.values[0]) : null
   b.conditions = b.conditions.filter(c => c.key !== 'AreaLevel')
   if (from != null) b.conditions.unshift({ key: 'AreaLevel', op: '>=', count: null, values: [String(from)] })
   b.dirty = true
+  if (poe2) return
   // Exotic bases (talismans, experimented bases: our base ranks' x1 and x2)
   // show above it, as NeverSink's exotic rules did: a white or blue one is
   // worth picking up while levelling too (M8 proof). In maps the rare

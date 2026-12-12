@@ -42,7 +42,20 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   sgveil: { item: 'Veiled Chaos Orb' },
   sgvar: { item: 'Fracturing Orb' },
   sginfl: { item: "Awakener's Orb" },
-  sgshroud: { item: 'Karui Enshrouding Crystal' }
+  sgshroud: { item: 'Karui Enshrouding Crystal' },
+  // PoE 2's sections (own-lists2.ts): PoE 2 art, a glyph where PoE 1's data has none.
+  orbs2: { item: 'Divine Orb', fa: 'fas fa-coins' },
+  essences2: { item: 'Greater Essence of Haste', fa: 'fas fa-flask' },
+  omens2: { item: 'Omen of Light', fa: 'fas fa-eye' },
+  augments2: { item: 'Soul Core of Tacati', fa: 'fas fa-gem' },
+  catalysts2: { item: 'Flesh Catalyst', fa: 'fas fa-vial' },
+  emotions2: { item: 'Diluted Liquid Ire', fa: 'fas fa-tint' },
+  splinters2: { item: 'Breach Splinter', fa: 'fas fa-puzzle-piece' },
+  abyss2: { item: 'Ancient Collarbone', fa: 'fas fa-bone' },
+  wombgifts2: { item: 'Lavish Wombgift', fa: 'fas fa-egg' },
+  currother2: { item: 'Albino Rhoa Feather', fa: 'fas fa-feather' },
+  frag2: { item: 'Breachstone', fa: 'fas fa-puzzle-piece' },
+  keys2: { item: 'Expedition Logbook', fa: 'fas fa-book' }
 }
 
 // The Levelling page's headings.
@@ -55,5 +68,6 @@ export const LEVELLING_ICONS = {
 // The row's art, and the glyph when there is none.
 export function sectionIcon (cat: { id: string, art: string }): { src: string | null, fa: string } {
   const i = SECTION_ICONS[cat.id]
-  return { src: i?.src ?? (i?.fa ? null : artByName(i?.item ?? cat.art)), fa: i?.fa ?? 'fas fa-box' }
+  // A glyph alone, or art with a glyph when the art isn't there.
+  return { src: i?.src ?? (i?.fa && !i.item ? null : artByName(i?.item ?? cat.art)), fa: i?.fa ?? 'fas fa-box' }
 }

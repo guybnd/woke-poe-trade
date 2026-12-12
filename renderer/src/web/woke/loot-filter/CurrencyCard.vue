@@ -109,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import { lootPriceText } from './loot-game'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CanBeList from './CanBeList.vue'
 import { canBeRows } from './can-be'
@@ -523,7 +524,7 @@ const needles = computed<RulerNeedle[]>(() => {
   return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
 // A price without its "c" (the chaos icon says it).
-const priceText = (v: number) => chaosText(v).replace(/c$/, '')
+const priceText = (v: number) => chaosText(v).replace(/ ?(c|ex)$/, '')
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
   const i = it.value
@@ -806,12 +807,7 @@ function setSecPct (v: number) {
   cfg.value.bias = next
 }
 
-function chaosText (v: number): string {
-  if (v >= 100) return `${Math.round(v).toLocaleString()}c`
-  if (v >= 10) return `${Math.round(v)}c`
-  if (v >= 1) return `${Number(v.toFixed(1))}c`
-  return `${Number(v.toPrecision(2))}c`
-}
+const chaosText = lootPriceText
 </script>
 
 <style module>

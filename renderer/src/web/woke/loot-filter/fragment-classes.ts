@@ -12,7 +12,10 @@ export const FRAGMENT_CATEGORIES: LootCategory[] = [
   { id: 'crests', name: 'Conqueror crests', art: "Baran's Crest" },
   { id: 'emblems', name: 'Legion emblems', art: 'Timeless Karui Emblem' },
   { id: 'lab', name: 'Labyrinth offerings', art: 'Offering to the Goddess' },
-  { id: 'fragother', name: 'Other fragments', art: 'Simulacrum' }
+  { id: 'fragother', name: 'Other fragments', art: 'Simulacrum' },
+  // PoE 2's (own-lists2.ts).
+  { id: 'frag2', name: 'Fragments and tablets', art: 'Breachstone' },
+  { id: 'keys2', name: 'Keys, logbooks and sagas', art: 'Expedition Logbook' }
 ]
 export const FRAGMENT_IDS = new Set(FRAGMENT_CATEGORIES.map(x => x.id))
 
@@ -24,7 +27,9 @@ export const FRAGMENT_LOOK: Record<string, { text: [number, number, number], col
   crests: { text: [200, 170, 255], color: 'Purple', shape: 'Kite' },
   emblems: { text: [190, 110, 210], color: 'Purple', shape: 'Kite' },
   lab: { text: [215, 185, 235], color: 'Purple', shape: 'Kite' },
-  fragother: { text: [180, 120, 240], color: 'Purple', shape: 'Kite' }
+  fragother: { text: [180, 120, 240], color: 'Purple', shape: 'Kite' },
+  frag2: { text: [205, 140, 255], color: 'Purple', shape: 'Kite' },
+  keys2: { text: [190, 110, 210], color: 'Purple', shape: 'Kite' }
 }
 
 // A fragment's fold, by its name.

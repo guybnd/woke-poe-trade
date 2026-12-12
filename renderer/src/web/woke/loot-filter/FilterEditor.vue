@@ -393,6 +393,7 @@
 </template>
 
 <script setup lang="ts">
+import { isPoe2Loot } from './loot-game'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { closeOnHide } from './close-on-hide'
 import { WPanel, WButton, WSelect, WTabs, WToggle, WListItem, WChip, WEmpty, WKbd, WBanner, WSkeleton, WInfo, agoPhrase, openMenu, toast, vItemTip, itemRefFromName } from '../ui'
@@ -573,7 +574,8 @@ const activePriceMoves = computed(() => props.config.priceTiers.on ? livePriceMo
 const ours = computed(() => props.config.ownBase === true)
 const tabOptions = computed(() => [
   { value: 'currency', label: 'Loot', title: 'Everything that drops, by what it is worth, with your own rules first' },
-  { value: 'weights', label: 'Gear', title: 'Rare gear, flasks and tinctures by a score you tune, base ranks and special gear' },
+  // PoE 2's gear has no scores of its own yet (WOKEPOET-952 M2).
+  ...(isPoe2Loot() ? [] : [{ value: 'weights', label: 'Gear', title: 'Rare gear, flasks and tinctures by a score you tune, base ranks and special gear' }]),
   { value: 'style', label: 'Style', title: 'The look and sound of the whole filter' },
   ...(ours.value
     ? []

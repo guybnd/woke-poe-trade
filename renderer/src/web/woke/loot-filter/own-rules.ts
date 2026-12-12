@@ -187,13 +187,13 @@ export function ownType (name: string, cls: string, art: string): string | null 
 export function ownBlocks (t: OwnTables, find: (type: string, name: string) => number | null, listed: ReadonlySet<string> = new Set()): FilterBlock[] {
   const by = new Map<string, { type: string, cls: string, names: string[] }>()
   for (const [name, cls, art] of t.lists) {
-    const type = ownType(name, cls, art)
+    const type = (t.typeOf ?? ownType)(name, cls, art)
     if (!type) continue
     // Every item the game data has gets a row (Guy 2026-11-28: one with no
     // price this league or last fell to our fallback rule, so Alt+F showed
     // the old card), but the ones that no longer drop.
     // (A card named like one, Blessing of God, still drops.)
-    if (cls !== 'Divination Cards' && RETIRED.test(name) && !ALWAYS.has(name) && !listed.has(name) && !(find(type, name) ?? 0) && !t.guesses.has(name)) continue
+    if (!t.typeOf && cls !== 'Divination Cards' && RETIRED.test(name) && !ALWAYS.has(name) && !listed.has(name) && !(find(type, name) ?? 0) && !t.guesses.has(name)) continue
     const key = `${type}|${cls}`
     const g = by.get(key) ?? { type, cls, names: [] }
     g.names.push(name)
@@ -219,7 +219,7 @@ export function ownBlocks (t: OwnTables, find: (type: string, name: string) => n
 }
 
 // NeverSink's types the own lists stand in for.
-export const OWN_TYPES = /^(currency(->(essence|fossil|oil|deliriumorbs|trial->omen|trial->tattoo|ducats|others|deadmansulphur|harvest|heist|splinter|splinter->simulacrum))?|mapenchantments|runesgrafts|fragments|divination)$/
+export const OWN_TYPES = /^(p2->\w+|currency(->(essence|fossil|oil|deliriumorbs|trial->omen|trial->tattoo|ducats|others|deadmansulphur|harvest|heist|splinter|splinter->simulacrum))?|mapenchantments|runesgrafts|fragments|divination)$/
 
 // The blocks to read items from: the own lists, then NeverSink's other rules
 // (special uniques, gems, maps... still theirs).

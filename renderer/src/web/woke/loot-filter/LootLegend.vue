@@ -34,6 +34,7 @@ import { ALL_CATEGORIES, CLASS_ICON, CSTEP_NAMES, currencyFullLook, kindOf, rari
 import type { CStep, LootKind } from './currency-weights'
 import { filterBases } from './weights'
 import { poeColour, shapeGlyph } from './colours'
+import { sectionInGame } from './loot-game'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
@@ -50,7 +51,7 @@ const kind = ref<Kind>((NAMES.some(n => n[0] === props.start) ? props.start : 'c
 const rarityNote = computed(() => kind.value !== 'rares' && cats.value.some(c => rarityTextOn(1, c.id, props.config.presets.currency)))
 const kindName = computed(() => NAMES.find(n => n[0] === kind.value)?.[1] ?? '')
 const STEPS: CStep[] = [1, 2, 3, 4, 5]
-const cats = computed(() => ALL_CATEGORIES.filter(c => kindOf(c.id) === kind.value))
+const cats = computed(() => ALL_CATEGORIES.filter(c => kindOf(c.id) === kind.value && sectionInGame(c.id, kind.value)))
 function iconOf (s: CStep, cat: string) {
   const ic = currencyFullLook(s, cat, props.config.presets.currency).icon
   return ic ? { glyph: shapeGlyph(ic.shape), colour: poeColour(ic.color), name: `${ic.color} ${ic.shape}` } : null

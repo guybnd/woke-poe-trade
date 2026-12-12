@@ -27,6 +27,7 @@ import type { EconomyGroup, PriceLookup } from './economy'
 // Both already in the startup bundle.
 import { uniqueBases } from '../shared/uniques-on-base'
 import { VARIABLE_UNIQUE_NAMES } from '../shared/variable-uniques'
+import { isPoe2Loot } from './loot-game'
 
 export type ListRow = [name: string, cls: string, art: string]
 export interface OwnTables {
@@ -41,6 +42,9 @@ export interface OwnTables {
   variable?: ReadonlySet<string>
   // The lists' code (own-rules.ts), loaded with the tables.
   rules?: typeof import('./own-rules')
+  // PoE 2's rows carry their type (own-lists2.ts); PoE 1's get it from
+  // own-rules.ts ownType.
+  typeOf?: (name: string, cls: string, art: string) => string | null
 }
 
 // item-lists.json names each row's Class by its index in `classes`.
@@ -52,6 +56,7 @@ export function readLists (json: unknown): ListRow[] {
 export const ownTables = shallowRef<OwnTables | null>(null)
 let loading: Promise<void> | null = null
 export function loadOwnTables (): Promise<void> {
+  if (isPoe2Loot()) return loadOwnTables2()
   loading ??= Promise.all([import('./item-lists.json'), import('./item-guesses.json'), import('./day1-prices.json'), import('./own-rules')]).then(([l, g, d, o]) => {
     const lists = readLists(l.default)
     type Row = [type: string, name: string, variant: string, chaos: number]
@@ -65,6 +70,19 @@ export function loadOwnTables (): Promise<void> {
     const guesses = read((g.default as unknown as { items: Row[] }).items, () => true)
     const day1 = read((d.default as unknown as { items: Row[] }).items, type => /^Unique/.test(type))
     ownTables.value = lists.length ? { lists, guesses, day1, bases: uniqueBases, variable: new Set(VARIABLE_UNIQUE_NAMES), rules: o } : null
+  }).catch(() => { loading = null })
+  return loading
+}
+
+// PoE 2's tables (own-lists2.ts): the app's PoE 2 item data, which loads
+// with the game data, and its day-one table.
+function loadOwnTables2 (): Promise<void> {
+  loading ??= Promise.all([import('./own-lists2'), import('./own-rules'), import('@/assets/data'), import('../app/live-data')]).then(async ([l2, o, data, live]) => {
+    const items = [...data.ITEMS_ITERATOR('"namespace":"')] as unknown as Parameters<typeof l2.ownTables2>[0]
+    const day1 = await fetch(live.dataFileUrl('poe2/day1-prices.json')).then(r => r.ok ? r.json() : null).catch(() => null) as { items?: Parameters<typeof l2.ownTables2>[1] } | null
+    ownTables.value = l2.ownTables2(items, day1?.items ?? [], o)
+    // The item data wasn't in yet: try again next time.
+    if (!ownTables.value) loading = null
   }).catch(() => { loading = null })
   return loading
 }

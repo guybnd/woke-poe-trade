@@ -61,6 +61,7 @@ import type { LootKind } from './currency-weights'
 import type { Presets } from './presets'
 import { lootFocus } from './loot-focus'
 import { migrateLootPresets } from './loot-presets'
+import { isPoe2Loot } from './loot-game'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -78,7 +79,7 @@ const emit = defineEmits<{
 type Ns = 'ITEM' | 'UNIQUE' | 'GEM' | 'DIVINATION_CARD'
 type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'recipes' | 'levelling'
 interface Row { id: ClassId, name: string, art?: string, ns?: Ns, src?: string, fa: string }
-const GROUPS: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
+const GROUPS_1: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
   { id: 'own', name: '', rows: [{ id: 'own', name: 'Your rules', fa: 'fas fa-sliders-h' }, { id: 'always', name: 'Always on', fa: 'fas fa-thumbtack' }] },
   {
     id: 'drops',
@@ -111,6 +112,24 @@ const GROUPS: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> 
     ]
   }
 ]
+
+// PoE 2's pages (own-lists2.ts): what PoE 2 drops and has prices for. Its
+// waystones, gems, charms and jewels come next (WOKEPOET-952 M2); until then
+// the filter's own rules show them (own-base2.ts).
+const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
+  GROUPS_1[0],
+  {
+    id: 'drops',
+    name: 'Currency & drops',
+    rows: [
+      { id: 'currency', name: 'Currency', art: 'Divine Orb', ns: 'ITEM', fa: 'fas fa-coins' },
+      { id: 'gold', name: 'Gold', src: '/images/gold.png', fa: 'fas fa-coins' },
+      { id: 'fragments', name: 'Fragments', art: 'Simulacrum', ns: 'ITEM', fa: 'fas fa-puzzle-piece' },
+      { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' }
+    ]
+  }
+]
+const GROUPS = isPoe2Loot() ? GROUPS_2 : GROUPS_1
 
 // Classes prices decide already: one engine and one switch for both.
 const PRICED = new Set<ClassId>(['currency', 'gold', 'fragments', 'cards', 'uniques', 'gems', 'maps', 'jewels', 'league', 'flasks'])

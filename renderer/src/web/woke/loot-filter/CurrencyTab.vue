@@ -224,6 +224,7 @@
 </template>
 
 <script setup lang="ts">
+import { isPoe2Loot, lootPriceText } from './loot-game'
 import { LEVEL_NAMES } from './strictness'
 import { defineAsyncComponent } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
@@ -605,7 +606,7 @@ const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(liveLevel
 // League start mode's cap on (store.liveCurrency).
 const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 const liveLevel = computed(() => shownLevel(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
-const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? ['orbs', 'essences', 'oils', 'fossils', 'catalysts']
+const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: isPoe2Loot() ? ['frag2', 'keys2'] : ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? (isPoe2Loot() ? ['orbs2', 'essences2', 'omens2', 'catalysts2'] : ['orbs', 'essences', 'oils', 'fossils', 'catalysts'])
 // The colours the step ruler shows.
 const sampleCat = ref(SAMPLE_CATS[0])
 // Each step card's sample: an item of the picked category that one of shows
@@ -877,12 +878,7 @@ function reset () {
   Object.assign(c.value, { line: d.line, from: d.from, bias: others(c.value.bias), steps: d.steps, cats: others(c.value.cats), offBy: others(c.value.offBy), rulers: others(c.value.rulers), mult: d.mult, catMode: others(c.value.catMode), faint: d.faint })
 }
 
-function chaosText (v: number): string {
-  if (v >= 100) return `${Math.round(v).toLocaleString()}c`
-  if (v >= 10) return `${Math.round(v)}c`
-  if (v >= 1) return `${Number(v.toFixed(1))}c`
-  return `${Number(v.toPrecision(2))}c`
-}
+const chaosText = lootPriceText
 </script>
 
 <style module>
