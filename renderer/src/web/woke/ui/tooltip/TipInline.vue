@@ -22,20 +22,29 @@ import { computed, ref, watch } from 'vue'
 import type { TipModel } from './tip-content'
 import TipLevelBar from './TipLevelBar.vue'
 import { vItemTip } from './item-tip'
+import { levelWheel } from './level-wheel'
+import type { LevelWheel } from './level-wheel'
 
 // `at`: the same tooltip at another level; the mouse wheel over it moves
 // through the model's level range.
 const props = defineProps<{ model: TipModel, at?: (level: number) => TipModel }>()
 const level = ref<number | null>(null)
-watch(() => props.model, () => { level.value = null })
+// Another item: back to its own level. (A new model of the same gem, from a
+// price update, keeps the level the wheel picked.)
+watch(() => props.model.name, () => { level.value = null })
 const shown = computed(() => level.value != null && props.at ? props.at(level.value) : props.model)
 
+// level-wheel.ts: at either end the wheel isn't taken, so the pane scrolls on
+// to the level table under it.
+const state: LevelWheel = { px: 0, dir: 0 }
 function onWheel (e: WheelEvent) {
   const range = props.model.level
-  if (!range || !props.at || !e.deltaY) return
+  if (!range || !props.at) return
+  const from = level.value ?? range.at
+  const step = levelWheel(state, e, from, range)
+  if (!step.take) return
   e.preventDefault()
-  const now = level.value ?? range.at
-  level.value = Math.min(range.max, Math.max(range.min, now + (e.deltaY < 0 ? 1 : -1)))
+  level.value = step.at
 }
 </script>
 

@@ -288,14 +288,24 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   // Each line by its wording with the numbers taken out; "Deals 9 to 13" reads
   // "9–13". A line whose wording moves with its number is one line: "a Frenzy
   // Charge" is 1 of "# Frenzy Charges", and "36% reduced" is -36 of "#% increased".
-  const shapes = new Map<string, string>()
-  for (const [, r] of levels) for (const t of r.lines ?? []) shapes.set(shapeKey(t), signed(t).replace(NUM, '#'))
-  const lineCols = [...shapes].map(([key, s]) => ({
+  // An "a" counts as 1 only where another level has a number in its place
+  // (Disengage); Arctic Armour's steady "a Stage" stays a word.
+  const shapes = new Map<string, { label: string, most: number }>()
+  for (const [, r] of levels) {
+    for (const t of r.lines ?? []) {
+      const k = shapeKey(t)
+      const n = (signed(t).match(NUM) ?? []).length
+      const most = Math.max(n, shapes.get(k)?.most ?? 0)
+      shapes.set(k, { label: (n < most ? counted(signed(t)) : signed(t)).replace(NUM, '#'), most })
+    }
+  }
+  const lineCols = [...shapes].map(([key, { label: s, most }]) => ({
     shape: s,
     cell: (_: number, r: Poe2GemLevel) => {
       const raw = r.lines?.find(x => shapeKey(x) === key)
-      const t = raw && signed(raw)
-      if (!t) return ''
+      if (!raw) return ''
+      const own = signed(raw)
+      const t = (own.match(NUM) ?? []).length < most ? counted(own) : own
       const n = t.match(NUM) ?? []
       return /# to #/.test(s) && n.length === 2 ? `${n[0]}–${n[1]}` : n.join(' / ')
     }
@@ -324,14 +334,15 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   return out
 }
 
-// "Grants a Frenzy Charge" -> "Grants 1 Frenzy Charge"; "36% reduced" -> "-36% increased".
+// "36% reduced" -> "-36% increased".
 function signed (t: string): string {
-  return t.replace(/\b(a|an) (?=[A-Z])/g, '1 ')
-    .replace(/(\d+(?:\.\d+)?)% reduced/g, '-$1% increased')
+  return t.replace(/(\d+(?:\.\d+)?)% reduced/g, '-$1% increased')
     .replace(/(\d+(?:\.\d+)?)% less/g, '-$1% more')
 }
-// The wording with numbers and plural endings taken out.
-const shapeKey = (t: string) => signed(t).replace(NUM, '#').replace(/(\w)s\b/g, '$1')
+// "Grants a Frenzy Charge" -> "Grants 1 Frenzy Charge".
+const counted = (t: string) => t.replace(/\b(a|an) (?=[A-Z])/g, '1 ')
+// The wording with numbers, articles and plural endings taken out.
+const shapeKey = (t: string) => counted(signed(t)).replace(NUM, '#').replace(/(\w)s\b/g, '$1')
 
 export interface Poe2Deps {
   // poe.ninja's price in chaos, or null.

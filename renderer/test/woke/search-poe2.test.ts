@@ -185,6 +185,10 @@ describe('PoE 2 item search', () => {
     const dis = gemLevelSections({ levels: { 1: { lines: ['Grants a Frenzy Charge on Parried Consumption'] }, 2: { lines: ['Grants 2 Frenzy Charges on Parried Consumption'] } } })
     expect(dis[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1'], ['2', '2']])
     expect(dis[1].text).toEqual(['#: Grants # Frenzy Charges on Parried Consumption'])
+    // A steady "a" stays a word (review): Arctic Armour's "a Stage" isn't a 1 column.
+    const steady = gemLevelSections({ levels: { 1: { lines: ['Gains a Stage every 1.25 seconds'] }, 2: { lines: ['Gains a Stage every 1 seconds'] } } })
+    expect(steady[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1.25'], ['2', '1']])
+    expect(steady[1].text).toEqual(['#: Gains a Stage every # seconds'])
     // "36% reduced" then "4% increased" reads -36 then 4.
     const flip = gemLevelSections({ levels: { 1: { lines: ['36% reduced Skill Effect Duration'] }, 2: { lines: ['4% increased Skill Effect Duration'] } } })
     expect(flip[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '-36'], ['2', '4']])

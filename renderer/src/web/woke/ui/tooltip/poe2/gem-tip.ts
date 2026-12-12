@@ -25,7 +25,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   const have = Object.keys(L?.levels ?? {}).map(Number).sort((a, b) => a - b)
   const range = poe2GemRange(g, L)
   // No level asked (a sale, Ctrl+Space): the lowest it can be, its uncut tier.
-  const shownLevel = more.variant ? asked : range?.min ?? null
+  // A level under the gem's uncut tier can't be: the tier.
+  const shownLevel = more.variant ? (range ? Math.max(range.min, asked) : asked) : range?.min ?? null
   const at = have.length ? (have.filter(l => l <= (shownLevel ?? 1)).pop() ?? have[0]) : null
   const row = at != null ? L?.levels?.[String(at)] : undefined
   // The game's level table for the level shown (a corrupted 21 needs what 20 does,
