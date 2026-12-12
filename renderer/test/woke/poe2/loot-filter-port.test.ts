@@ -42,19 +42,44 @@ beforeAll(async () => {
 }, 60000)
 afterAll(() => { lootGame.value = 'poe1' })
 
+const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, { base: string, restricted?: true }> }
+const restricted = (name: string) => Boolean(UNIQUES.uniques[name]?.restricted)
+
+// Unique prices for the unique tests, in exalts (real uniques on real bases).
+const UNIQUE_EX: Record<string, number> = {
+  // Amethyst Ring: two cheap world uniques, a chase, and Veilpiercer (boss only).
+  Blackflame: 5,
+  "Ming's Heart": 3,
+  'Original Sin': 400,
+  Veilpiercer: 40,
+  // Solar Amulet: world uniques and Immaculate Adherence (boss only), no chase.
+  'Beacon of Azis': 4,
+  Fireflower: 6,
+  'Immaculate Adherence': 30,
+  // Grand Cuisses: only Ab Aeterno, the Arbiter of Ash's.
+  'Ab Aeterno': 25
+}
+
 // poe.ninja as the day-one table has it, in chaos (lookups2 turns it into exalts).
-function prices () {
+function prices (uniqueEx: Record<string, number> = {}) {
   const div = new Map(DAY1.items.filter(r => !r[2]).map(r => [r[1], r[3]]))
   const chaos = (name: string) => div.has(name) ? div.get(name)! * DAY1.divineChaos : null
   const exaltDiv = div.get('Exalted Orb')!
-  return lookups2({ exalt: exaltDiv * DAY1.divineChaos, item: chaos, unique: name => chaos(name), uniquesOn: b => own.bases?.().get(b) ?? [] })
+  const exalt = exaltDiv * DAY1.divineChaos
+  return lookups2({
+    exalt,
+    item: chaos,
+    unique: name => name in uniqueEx ? uniqueEx[name] * exalt : chaos(name),
+    uniquesOn: b => own.bases?.().get(b) ?? [],
+    restricted
+  })
 }
 
-function compose (level = '3-STRICT') {
+function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}) {
   const p = defaultPresets()
   p.currency.on = true
   p.weights.on = true
-  const l = prices()
+  const l = prices(uniqueEx)
   return composeFilter(`#TYPE: ${level}`, {
     presets: p,
     rules: [],
@@ -147,5 +172,51 @@ describe('PoE 2 filter from the Loot tab', () => {
     expect(plain.visibility).toBe('Hide')
     const rare = matchItem(doc, facts(fixture('poe2/RareItem.txt')))
     expect([rare.final?.block.tier, rare.visibility]).toEqual(['rares', 'Show'])
+  })
+})
+
+describe('PoE 2 uniques sort like PoE 1 uniques', () => {
+  const UNIQUE = { ninja: ['UniqueAccessory'], unique: true } as unknown as Parameters<ReturnType<typeof lookups2>['loot']>[0]
+
+  it('prices a base by its world uniques, with the chase and the boss unique left out', () => {
+    for (const n of ['Blackflame', "Ming's Heart", 'Original Sin', 'Veilpiercer']) expect(own.bases?.().get('Amethyst Ring')).toContain(n)
+    const p = prices(UNIQUE_EX).loot(UNIQUE, 'Amethyst Ring')!
+    expect(p.chaos).toBeCloseTo(4)
+    expect(p.note).toBe('average of 2')
+    expect(p.boss).toBe(true)
+    expect(p.drop?.chase.map(x => x.name)).toEqual(['Original Sin'])
+    expect(p.drop?.uniques.find(u => u.name === 'Veilpiercer')).toMatchObject({ boss: true, counted: false })
+  })
+
+  it('counts a boss unique you ticked, and leaves out one you unticked', () => {
+    const l = lookups2({
+      exalt: 1,
+      item: () => null,
+      unique: n => UNIQUE_EX[n] ?? null,
+      uniquesOn: b => own.bases?.().get(b) ?? [],
+      restricted,
+      bossIn: new Set(['Veilpiercer']),
+      notAvg: new Set(['Blackflame'])
+    })
+    const p = l.loot(UNIQUE, 'Amethyst Ring')!
+    expect(p.chaos).toBeCloseTo((3 + 40) / 2)
+    expect(p.drop?.uniques.find(u => u.name === 'Blackflame')?.out).toBe(true)
+  })
+
+  it('prices a boss-only base by its best unique', () => {
+    const p = prices(UNIQUE_EX).loot(UNIQUE, 'Grand Cuisses')!
+    expect(p).toMatchObject({ noWorld: true, note: 'Ab Aeterno' })
+    expect(p.chaos).toBeCloseTo(25)
+  })
+
+  it('puts PoE 2 unique bases in the PoE 1 sections on the Loot tab', () => {
+    const c = compose('3-STRICT', UNIQUE_EX)
+    const cat = (base: string) => c.currencyItems.find(i => i.name === base && i.type === 'uniques')?.cat
+    expect(cat('Amethyst Ring')).toBe('uniqchase')
+    expect(cat('Grand Cuisses')).toBe('uniqboss')
+    expect(cat('Solar Amulet')).toBe('uniqbossmix')
+    const ring = c.currencyItems.find(i => i.name === 'Amethyst Ring')!
+    expect(ring.chase?.map(x => x.name)).toEqual(['Original Sin'])
+    expect(validateFilter(c.doc).map(p => p.message)).toEqual([])
   })
 })

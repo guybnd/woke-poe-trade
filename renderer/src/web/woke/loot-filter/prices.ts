@@ -24,7 +24,7 @@ import { exaltRateRaw } from '../ui/small-unit'
 export { uniquesOnBase, randomDropsOnBase }
 
 export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) {
-  if (isPoe2Loot()) return useFilterPrices2()
+  if (isPoe2Loot()) return useFilterPrices2(notAvg, bossIn)
   const index = usePriceIndex()
   const ninja = usePoeninja()
   const leagues = useLeagues()
@@ -91,20 +91,33 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
 
 // PoE 2: poe.ninja's PoE 2 lines (prices2.ts), in exalts. No safety net or
 // price moves yet (those read PoE 1's poe.ninja pages).
-function useFilterPrices2 () {
+function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const ninja = usePoeninja()
   const leagues = useLeagues()
+  // The wiki's drop text: a unique that only a boss, Trial or league mechanic
+  // drops ("restricted"). The prices wait for it, so the filter isn't written
+  // once with boss bases as world drops; a failed load counts every one.
+  const restricted = shallowRef<((name: string) => boolean) | null>(null)
+  const restrictedReady = shallowRef(false)
+  import('@/assets/data/poe2/wiki')
+    .then(m => m.loadPoe2Uniques())
+    .then(u => { restricted.value = (name: string) => Boolean(u.get(name)?.restricted) })
+    .catch(() => {})
+    .finally(() => { restrictedReady.value = true })
   const both = computed(() => {
     const exalt = exaltRateRaw.value
     const t = ownTables.value
-    if (ninja.updatedAt.value == null || !exalt || !t) return null
+    if (ninja.updatedAt.value == null || !exalt || !t || !restrictedReady.value) return null
     const bases = t.bases?.() ?? new Map<string, string[]>()
     const chaos = (x: { chaos: number } | null | undefined) => x && x.chaos > 0 ? x.chaos : null
     return lookups2({
       exalt,
       item: name => chaos(ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })),
       unique: (name, base) => chaos(ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })),
-      uniquesOn: base => bases.get(base) ?? []
+      uniquesOn: base => bases.get(base) ?? [],
+      restricted: restricted.value ?? undefined,
+      notAvg: new Set(notAvg()),
+      bossIn: new Set(bossIn())
     })
   })
   const lookup = computed<PriceLookup | null>(() => both.value?.lookup ?? null)
@@ -122,8 +135,8 @@ function useFilterPrices2 () {
     pricedTypes: computed(() => null as Set<string> | null),
     currentLeague: leagues.selectedId,
     startedAt: leagues.startedAt,
-    // No per-unique split yet: PoE 2's unique rows price by their best (prices2.ts).
-    breakdown: computed(() => priceBreakdown([], uniquesOnBase)),
+    // Every unique on a base with its price (prices2.ts).
+    breakdown: computed(() => both.value?.breakdown ?? priceBreakdown([], uniquesOnBase)),
     items: computed(() => [] as PriceItem[]),
     updatedAt: computed(() => ninja.updatedAt.value ?? null),
     league,
