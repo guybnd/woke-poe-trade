@@ -583,7 +583,7 @@ function tuckUnderBases (bases: readonly BaseType[], sections: Array<ResultSecti
   const isRowOf = (e: Entry, b: BaseType) => !e.under && (
     (e.kind === 'price' && e.group.type === 'BaseType' && e.group.name === b.refName) ||
     (e.kind === 'item' && e.info.namespace === 'ITEM' && e.info.refName === b.refName) ||
-    (e.kind === 'lookup' && tipOf(e)?.name === b.refName))
+    (e.kind === 'lookup' && e.card.item?.namespace === 'ITEM' && e.card.item.name === b.refName))
   const placed = new Set<string>()
   const out = sections.map(s => {
     if (s === pool) return s

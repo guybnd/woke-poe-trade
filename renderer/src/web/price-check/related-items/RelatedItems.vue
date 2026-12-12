@@ -330,7 +330,8 @@ function getGemKinds (item: ParsedItem, variant: string | undefined) {
 function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dropTiers: Record<string, number> | null) {
   const normal = item.rarity === ItemRarity.Normal
   if (!normal && !checksBase(item)) return []
-  const chance = normal && !item.isCorrupted && !item.isMirrored
+  // PoE 2 has no drop data to tell boss-only uniques apart, so no Chance note there.
+  const chance = normal && !item.isCorrupted && !item.isMirrored && !isPoe2Data()
   const base = item.info.refName
   const rows: SideRow[] = []
   // One base's uniques, not the whole index (the price check's memory budget).
@@ -752,11 +753,11 @@ export default defineComponent({
     // Which uniques drop at random, for a normal or magic base's chance list.
     const tipDrops = shallowRef<TipPack['drops'] | null>(null)
     const dropTiers = shallowRef<Record<string, number> | null>(null)
-    // A magic or rare base reads only the tiers: the drop data, which only
-    // the Orb of Chance note needs, is large (the price check's memory budget).
+    // Only a normal base reads the drop data and tiers (the Orb of Chance
+    // list): a magic or rare one skips them (the price check's memory budget).
     watch(() => props.item, item => {
       if (!item || isPoe2Data()) return
-      if (!dropTiers.value && (item.rarity === ItemRarity.Normal || checksBase(item))) loadTipDropTiers().then(t => { dropTiers.value = t ?? null }).catch(() => {})
+      if (!dropTiers.value && item.rarity === ItemRarity.Normal) loadTipDropTiers().then(t => { dropTiers.value = t ?? null }).catch(() => {})
       if (!tipDrops.value && item.rarity === ItemRarity.Normal) loadTipDrops().then(drops => { tipDrops.value = drops }).catch(() => {})
     }, { immediate: true })
     // Templar Vault rewards, read on the first check. The vault code loads
@@ -783,11 +784,10 @@ export default defineComponent({
         ...(uniquePack.value ? uniqueSections(props.item, getUniqueInfo(props.item, uniquePack.value), getVersions(props.item, uniquePack.value), getChance(props.item, uniquePack.value)) : []),
         ...reward,
         ...getGemKinds(props.item, queryId?.variant),
-        // PoE 2 has no drop data (its tooltips aren't PoE 1's): every unique on the base counts.
         // PoE 2 has no drop data (its tooltips aren't PoE 1's). A PoE 1 normal
         // base waits for it: its list is only what drops at random.
         ...(isPoe2Data() ? getChanceTargets(props.item, null, null)
-          : props.item.rarity !== ItemRarity.Normal ? getChanceTargets(props.item, null, dropTiers.value)
+          : props.item.rarity !== ItemRarity.Normal ? getChanceTargets(props.item, null, null)
             : tipDrops.value ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
         ...getEmblems(props.item, conquest.value),
         ...recipes,
