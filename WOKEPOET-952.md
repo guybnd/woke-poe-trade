@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-952
 title: 'PoE 2: port the whole PoE 1 loot filter (editor, Alt+F window, dock) as is'
-status: Todo
+status: In Progress
 priority: High
 effort: XL
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - loot-filter
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -36,7 +36,33 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-12T00:47:37.445Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-12T01:32:39.995Z'
+    comment: >-
+      Part 1 merged: PR 1485
+      (https://github.com/guybnd/woke-poe-trade/pull/1485). It ports the PoE 1
+      editor, Alt+F card and dock to PoE 2, prices in exalts, uniques sorted
+      like PoE 1 (chase / boss-only / boss+world), and makes the Alt+F card
+      draggable. Next is part 2: waystone strictness, charms, runes/soul cores,
+      league start and PoB rules. Then part 3: delete loot-filter/poe2 and the
+      Delivered page.
+    id: a-2026-12-12t01-32-39-995z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-12T01:32:43.543Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-12t01-32-43-543z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-12T01:32:43.543Z'
 needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-12T01:32:43.543Z'
+  expiresAt: '2026-12-12T02:02:43.543Z'
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
 
