@@ -6,8 +6,10 @@
     <div :class="$style.bar" data-loot-map-from>
       <span :class="$style.lab">{{ poe2 ? 'Show waystones from' : 'Show normal maps from' }}</span>
       <WInfo v-if="poe2" text="Waystones show by tier: most are worth little.
-- Waystones under the tier you pick hide.
-- Past tier 16, every waystone hides." />
+- Waystones under the tier you pick hide. Past tier 16, plain waystones hide.
+- A waystone above the map you're in (an upgrade) shows louder.
+- A corrupted waystone with 7 mods, or an enchanted one, always shows.
+- From Uber strict, normal and magic waystones 5 tiers under your map hide (4 on Uber plus)." />
       <WInfo v-else text="Normal maps show by tier, not price: most are worth under a chaos.
 - Maps under the tier you pick hide. Past tier 16, only special maps show.
 - **Endgame**, **Guardian and Citadel** and **Blighted** maps are priced by poe.ninja.
@@ -42,8 +44,8 @@ const note = computed(() => {
   if (poe2) {
     if (!c.value.on) return 'Off: every waystone shows by its tier.'
     if (from <= 1) return 'Every waystone shows.'
-    if (from > 16) return 'Every waystone hides.'
-    return `Waystones under tier ${from} hide.`
+    if (from > 16) return 'Plain waystones hide. Corrupted 7-mod and enchanted ones still show.'
+    return `Waystones under tier ${from} hide. Corrupted 7-mod and enchanted ones still show.`
   }
   if (!c.value.on) return 'Off: NeverSink decides maps.'
   if (from <= 1) return 'Every map shows, as NeverSink shows it.'
