@@ -8,7 +8,8 @@ import type { BuildRuleSwitches } from './build-rules'
 import type { PriceMove, UniqueRule } from './economy'
 import { DEFAULT_SAFETY_NET } from './safety'
 import type { SafetyNet } from './safety'
-import { clampLevel, defaultStrictnessAuto } from './strictness'
+import { clampLevel, defaultStrictnessAuto, ladderForGame } from './strictness'
+import { isPoe2Loot } from './loot-game'
 import type { StrictnessAuto } from './strictness'
 import type { OwnRule } from './rules'
 import { defaultPresets, normalizePresets } from './presets'
@@ -319,12 +320,14 @@ export function normalizeLootFilterWidget (w: LootFilterWidget) {
     checkedAt: typeof ns?.checkedAt === 'number' ? ns.checkedAt : null
   }
   const sa = w.strictAuto as Partial<StrictnessAuto> | undefined
-  const da = defaultStrictnessAuto()
+  // Whose fields these are: the game the top level was swapped to (game-fields.ts).
+  const poe2 = (w as { fieldsGame?: string }).fieldsGame ? (w as { fieldsGame?: string }).fieldsGame === 'poe2' : isPoe2Loot()
+  const da = defaultStrictnessAuto(poe2)
   w.strictAuto = {
     on: typeof sa?.on === 'boolean' ? sa.on : da.on,
     paused: typeof sa?.paused === 'boolean' ? sa.paused : false,
     ladder: Array.isArray(sa?.ladder) && sa!.ladder.length && sa!.ladder.every(x => typeof x?.from === 'number' && typeof x?.level === 'number')
-      ? sa!.ladder.map(x => ({ from: x.from, level: clampLevel(x.level) }))
+      ? ladderForGame(sa!.ladder.map(x => ({ from: x.from, level: clampLevel(x.level) })), poe2)
       : da.ladder
   }
   if (!Array.isArray(w.rules)) w.rules = []

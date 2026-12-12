@@ -33,17 +33,17 @@
         </div>
       </div>
       <div :class="$style.card">
-        <h4 :class="$style.head" title="Item level 85 and up rolls the top mods"><i class="fas fa-signal" /> Item level</h4>
+        <h4 :class="$style.head" :title="`Item level ${TOP} and up rolls the top mods`"><i class="fas fa-signal" /> Item level</h4>
         <div :class="$style.grid" :style="{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }">
-          <span :class="$style.gh">Under 85</span><span :class="$style.gh">85+</span>
+          <span :class="$style.gh">Under {{ TOP }}</span><span :class="$style.gh">{{ TOP }}+</span>
           <span :class="[$style.gc, $style.zero]">0</span>
-          <span :class="$style.gc"><ClickNum :value="Math.round(points(f.i85))" signed :step="1" label="Points for item level 85+" @set="p => f.i85 = Math.max(1, Number(fromPoints(p).toPrecision(4)))" /></span>
+          <span :class="$style.gc"><ClickNum :value="Math.round(points(f.i85))" signed :step="1" :label="`Points for item level ${TOP}+`" @set="p => f.i85 = Math.max(1, Number(fromPoints(p).toPrecision(4)))" /></span>
         </div>
       </div>
     </div>
 
     <div :class="$style.card">
-      <h4 :class="$style.head"><i :class="set === 'tinctures' ? 'fas fa-flask-vial' : 'fas fa-flask'" /> {{ set === 'tinctures' ? 'Tinctures' : 'Flasks' }}
+      <h4 :class="$style.head"><i :class="set === 'tinctures' || set === 'charms' ? 'fas fa-flask-vial' : 'fas fa-flask'" /> {{ SET_NAME[set] }}
         <span :class="$style.what">white or magic, in maps</span></h4>
       <div :class="$style.chart">
         <div :class="$style.row">
@@ -75,7 +75,8 @@ import ClickNum from './ClickNum.vue'
 import LabelPreview from './LabelPreview.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
-import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, flaskActions, flaskLine, flaskRank, flaskStep, flaskWeight } from './flask-weights'
+import { isPoe2Loot } from './loot-game'
+import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, FLASK_SETS2, flaskTopIlvl, flaskActions, flaskLine, flaskRank, flaskStep, flaskWeight } from './flask-weights'
 import type { FlaskSetId } from './flask-weights'
 import { STEP_NAMES } from './weights'
 import type { Step } from './weights'
@@ -88,10 +89,15 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
 const props = withDefaults(defineProps<{ store: LootFilterStore, config: LootFilterWidget, set?: FlaskSetId }>(), { set: 'flasks' })
-const bases = computed(() => FLASK_SETS.find(x => x.id === props.set)!.bases)
-const INFO = computed(() => `In maps (area level 68+), white and magic ${props.set === 'tinctures' ? 'tinctures' : 'utility flasks'} get points: their base rank, quality from 20% and item level 85+.
+const bases = computed(() => [...FLASK_SETS, ...FLASK_SETS2].find(x => x.id === props.set)!.bases)
+// The item level with the top mods, and where maps start, in this game.
+const TOP = flaskTopIlvl()
+const MAPS = isPoe2Loot() ? 65 : 68
+const SET_NAME: Record<FlaskSetId, string> = { flasks: 'Flasks', tinctures: 'Tinctures', charms: 'Charms', lifemana: 'Life and mana flasks' }
+const SET_WHAT: Record<FlaskSetId, string> = { flasks: 'utility flasks', tinctures: 'tinctures', charms: 'charms', lifemana: 'life and mana flasks' }
+const INFO = computed(() => `In maps (area level ${MAPS}+), white and magic ${SET_WHAT[props.set]} get points: their base rank, quality from 20% and item level ${TOP}+.
 - Under the **line** they hide; Strictness moves the line, as on Rare gear.
-- ${props.set === 'tinctures' ? 'Tinctures' : 'Flasks'} have their own settings.
+- ${SET_NAME[props.set]} have their own settings.
 
 The same switch as Rare gear.`)
 const w = computed(() => props.config.presets.weights)
@@ -146,11 +152,11 @@ const RANK_LOOK = [
 const RANKS = computed(() => RANK_LOOK.map(r => ({ ...r, desc: `${pointsText(points(f.value.rank[r.value as FlaskRank]))} points.` })))
 // The chart: five samples of quality and item level (Guy's F3).
 const BANDS = [
-  { label: 'Under 20%', title: 'Quality under 20%, item level under 85', q: 0, i: 0 },
-  { label: '20%', title: 'Quality 20%, item level under 85', q: 20, i: 0 },
-  { label: '20% · 85+', title: 'Quality 20%, item level 85+', q: 20, i: 85 },
-  { label: '25% · 85+', title: 'Quality 25%, item level 85+', q: 25, i: 85 },
-  { label: '30% · 85+', title: 'Quality 30%, item level 85+', q: 30, i: 85 }
+  { label: 'Under 20%', title: `Quality under 20%, item level under ${TOP}`, q: 0, i: 0 },
+  { label: '20%', title: `Quality 20%, item level under ${TOP}`, q: 20, i: 0 },
+  { label: `20% · ${TOP}+`, title: `Quality 20%, item level ${TOP}+`, q: 20, i: TOP },
+  { label: `25% · ${TOP}+`, title: `Quality 25%, item level ${TOP}+`, q: 25, i: TOP },
+  { label: `30% · ${TOP}+`, title: `Quality 30%, item level ${TOP}+`, q: 30, i: TOP }
 ]
 const MAGIC: Colour = [136, 136, 255, 255]
 const rows = computed(() => bases.value.map(name => ({

@@ -24,17 +24,19 @@ export function lastWokePrices (): { leagueId: string, chunks: DenseChunk[], at:
   return last
 }
 
-// PoE 2's day-one stand-ins (poe2/ninja.ts estBlocks), kept apart: the Market
-// window shows them as estimates, its history never records them.
-let standIns: { leagueId: string, chunks: DenseChunk[] } | null = null
-
-export function setWokeStandIns (leagueId: string, chunks: DenseChunk[]): void {
-  standIns = chunks.length ? { leagueId, chunks } : null
+// PoE 2's day-one stand-ins (background/poe2/ninja.ts estBlocks) from the
+// latest load: kept out of the Market and its history, but League mechanics
+// lists them, marked as estimates. Empty in PoE 1 and after a league's first week.
+let standIns: DenseChunk[] = []
+let standInLeague: string | null = null
+// Keeps the blocks marked "est":1 (ninja.ts denseBlock) out of a whole load.
+// `leagueId`: the load's league, so a live load from another league isn't read as this one's.
+export function setWokeStandIns (db: Array<DenseChunk & { lookupOnly?: boolean }>, leagueId: string | null = null): void {
+  standInLeague = leagueId
+  standIns = db.filter(chunk => chunk.lookupOnly && chunk.lines.includes('","est":1,'))
 }
-
-export function lastWokeStandIns (leagueId: string): DenseChunk[] {
-  return standIns?.leagueId === leagueId ? standIns.chunks : []
-}
+export function wokeStandIns (): DenseChunk[] { return standIns }
+export function wokeStandInLeague (): string | null { return standInLeague }
 
 export function emitWokePricesLoaded (leagueId: string, chunks: DenseChunk[]): void {
   last = { leagueId, chunks, at: Date.now() }

@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import WeightsTab from './WeightsTab.vue'
+import { isPoe2Loot } from './loot-game'
 import { WIcon } from '../ui'
 import GearTab from './GearTab.vue'
 import FlasksTab from './FlasksTab.vue'
@@ -28,17 +29,27 @@ const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget, fo
 const emit = defineEmits<{ 'open-rule': [r: { type: string, tier: string | null, base?: string }] }>()
 // Base ranks (Guy's pick, 2026-11-28): one place to rank a base, here while
 // Equipment shows; the Base ranks top tab otherwise.
-const CLASSES = [
-  // Game art per class (Guy 2026-12-01).
-  { id: 'rares', name: 'Rare gear', rgb: '#ffff77', art: 'Vaal Regalia', fa: 'fas fa-shirt' },
-  { id: 'ranks', name: 'Base ranks', rgb: '#c8b48c', art: "Armourer's Scrap", fa: 'fas fa-ranking-star' },
-  { id: 'flasks', name: 'Flasks', rgb: '#8888ff', art: 'Quicksilver Flask', fa: 'fas fa-flask' },
-  { id: 'tinctures', name: 'Tinctures', rgb: '#96dc8c', art: 'Prismatic Tincture', fa: 'fas fa-vial' }
-] as const
-type ClassId = (typeof CLASSES)[number]['id']
+type ClassId = 'rares' | 'ranks' | 'flasks' | 'tinctures' | 'charms' | 'lifemana'
+interface EquipClass { id: ClassId, name: string, rgb: string, art: string, fa: string }
+const CLASSES: EquipClass[] = isPoe2Loot()
+  // PoE 2: charms are its utility flasks; life and mana flasks score in maps.
+  ? [
+      { id: 'rares', name: 'Rare gear', rgb: '#ffff77', art: 'Vaal Cuirass', fa: 'fas fa-shirt' },
+      { id: 'ranks', name: 'Base ranks', rgb: '#c8b48c', art: "Armourer's Scrap", fa: 'fas fa-ranking-star' },
+      { id: 'charms', name: 'Charms', rgb: '#96dc8c', art: 'Silver Charm', fa: 'fas fa-vial' },
+      { id: 'lifemana', name: 'Life and mana flasks', rgb: '#8888ff', art: 'Ultimate Life Flask', fa: 'fas fa-flask' }
+    ]
+  : [
+      // Game art per class (Guy 2026-12-01).
+      { id: 'rares', name: 'Rare gear', rgb: '#ffff77', art: 'Vaal Regalia', fa: 'fas fa-shirt' },
+      { id: 'ranks', name: 'Base ranks', rgb: '#c8b48c', art: "Armourer's Scrap", fa: 'fas fa-ranking-star' },
+      { id: 'flasks', name: 'Flasks', rgb: '#8888ff', art: 'Quicksilver Flask', fa: 'fas fa-flask' },
+      { id: 'tinctures', name: 'Tinctures', rgb: '#96dc8c', art: 'Prismatic Tincture', fa: 'fas fa-vial' }
+    ]
 // A flask rule (Alt+F on a flask) opens on Flasks; "ranks" on Base ranks; a
 // special gear row (now Rare gear's special cases, Guy's S5) on Rare gear.
-const pick = (f: string | null | undefined): ClassId => f === 'ranks' ? 'ranks' : f?.startsWith('flasktinc') ? 'tinctures' : f?.startsWith('flask') ? 'flasks' : 'rares'
+const pick = (f: string | null | undefined): ClassId => f === 'ranks' ? 'ranks' : f?.startsWith('flasktinc') ? 'tinctures'
+  : f?.startsWith('flaskcharm') ? 'charms' : f?.startsWith('flasklm') ? 'lifemana' : f?.startsWith('flask') ? 'flasks' : 'rares'
 const sel = ref<ClassId>(pick(props.focus))
 watch(() => props.focus, f => { if (f) sel.value = pick(f) })
 const movedText = computed(() => { const n = Object.keys(props.config.presets.gear.moves).length; return n ? `${n} moved` : '' })

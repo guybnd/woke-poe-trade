@@ -84,7 +84,8 @@ import { poeColour, shapeGlyph } from './colours'
 import { LEVEL_NAMES } from './strictness'
 import { ruleLabel } from './parse'
 import { canPreview, playSound, soundLabel } from './sounds'
-import { knownStep, stepCounts, stepPile } from './step-pile'
+import { knownStep, realPile2, stepCounts, stepPile } from './step-pile'
+import { isPoe2Loot } from './loot-game'
 import { CSTEP_NAMES } from './currency-settings'
 
 const props = defineProps<{
@@ -197,7 +198,7 @@ watch([seed, area, mode, active, () => props.store.doc.value != null], () => {
   if (!active.value) return
   const doc = props.store.doc.value
   pile.value = mode.value === 'real' || !doc
-    ? rollDrops(area.value, seed.value, DROPS)
+    ? (isPoe2Loot() ? realPile2(area.value, seed.value, DROPS, props.store.currencyItems.value) : rollDrops(area.value, seed.value, DROPS))
     : stepPile(doc, area.value, seed.value, props.store.currencyItems.value)
 }, { immediate: true })
 const drops = computed(() => [...pickDrops.value, ...pile.value])

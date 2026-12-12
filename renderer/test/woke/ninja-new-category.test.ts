@@ -14,7 +14,7 @@ vi.mock('@/web/background/Leagues', () => ({
     selectedId: shallowRef('Veilborn')
   })
 }))
-vi.mock('@/web/woke/market/hook', () => ({ emitWokePricesLoaded: (_l: string, chunks: typeof chunksSeen) => { chunksSeen = chunks } }))
+vi.mock('@/web/woke/market/hook', () => ({ emitWokePricesLoaded: (_l: string, chunks: typeof chunksSeen) => { chunksSeen = chunks }, setWokeStandIns: () => {} }))
 
 /* eslint-disable import/first */
 import { usePoeninja } from '@/web/background/Prices'

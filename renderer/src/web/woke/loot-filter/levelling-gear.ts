@@ -70,22 +70,57 @@ const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Ha
 const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Wands']
 // This game's one-handed weapon classes (a shield goes with them).
 export const oneHandedClasses = (): string[] => isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED
+// Off-hands while levelling (Guy 2026-12-12: "we should also be able to set
+// offhands"): one chip per kind, kept by your weapons unless picked by hand.
+// PoE 1: shields with a one-hander, quivers with a bow. PoE 2: shields and
+// bucklers with a one-handed melee weapon or sceptre, a focus with a wand or
+// sceptre, quivers with a bow (crossbows take none).
+export interface OffHandKind { key: string, label: string, classes: string[], with: string[] }
+const OFF_HANDS1: OffHandKind[] = [
+  { key: 'Shields', label: 'Shields', classes: ['Shields'], with: ONE_HANDED },
+  { key: 'Quivers', label: 'Quivers', classes: ['Quivers'], with: ['Bows'] }
+]
+const MELEE_ONE_HAND2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears']
+const OFF_HANDS2: OffHandKind[] = [
+  { key: 'Shields', label: 'Shields', classes: ['Tower Shields', 'Crest Shields', 'Targes'], with: MELEE_ONE_HAND2 },
+  { key: 'Bucklers', label: 'Bucklers', classes: ['Bucklers'], with: MELEE_ONE_HAND2 },
+  { key: 'Foci', label: 'Foci', classes: ['Foci'], with: ['Wands', 'Sceptres'] },
+  { key: 'Quivers', label: 'Quivers', classes: ['Quivers'], with: ['Bows'] }
+]
+export const offHandKinds = (): OffHandKind[] => isPoe2Loot() ? OFF_HANDS2 : OFF_HANDS1
+
 export interface LvTemplate {
   // Weapon classes kept; null keeps every one (Auto with no PoB weapons).
   weapons: string[] | null
   defences: number
-  shields: boolean
-  quivers: boolean
+  // Off-hand kinds kept (offHandKinds keys).
+  offHands: string[]
+  // Whether they were picked by hand rather than by the weapons.
+  offHandsPicked: boolean
 }
 export function lvTemplate (c: Mode, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null): LvTemplate {
   const kept = archetypeClasses({ weapons } as Presets, build?.weaponClasses ?? null)
   const list = kept ?? gameWeaponClasses()
+  const kinds = offHandKinds()
+  const picked = weapons.offHands?.filter(k => kinds.some(x => x.key === k))
   return {
     weapons: kept,
     defences: lvDefences(c, weapons, build?.rareBases ?? []),
-    shields: list.some(w => oneHandedClasses().includes(w)),
-    quivers: list.includes('Bows')
+    offHands: picked ?? kinds.filter(k => list.some(w => k.with.includes(w))).map(k => k.key),
+    offHandsPicked: picked != null
   }
+}
+// An off-hand chip clicked: the kept kinds with `key` flipped, picked by hand.
+export function toggleOffHand (c: Mode, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, key: string): Presets['weapons'] {
+  const now = lvTemplate(c, weapons, build).offHands
+  const next = now.includes(key) ? now.filter(k => k !== key) : [...now, key]
+  return { ...weapons, offHands: offHandKinds().map(k => k.key).filter(k => next.includes(k)) }
+}
+// Back to following the weapons.
+export function followOffHands (weapons: Presets['weapons']): Presets['weapons'] {
+  const rest = { ...weapons }
+  delete rest.offHands
+  return rest
 }
 
 // ---- looks ----
@@ -142,15 +177,22 @@ const BAND = 5
 export const MS_EARLY = ["Runner's", "Sprinter's"]
 export const MS_LATE = ["Stallion's", "Gazelle's", "Cheetah's", "Hellion's"]
 const ARMOUR = ['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Shields']
-// PoE 2's shields are four classes (filter-names.json); a focus is a caster's
-// off-hand and always shows like armour.
-const SHIELDS2 = ['Bucklers', 'Crest Shields', 'Targes', 'Tower Shields']
-const ARMOUR2 = ['Helmets', 'Body Armours', 'Gloves', 'Boots', ...SHIELDS2, 'Foci']
+// PoE 2's shields are four classes (filter-names.json), and a focus is a
+// caster's off-hand: all follow the off-hand chips (offHandKinds).
+const ARMOUR2 = ['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Bucklers', 'Crest Shields', 'Targes', 'Tower Shields', 'Foci']
 const JEWELLERY = ['Amulets', 'Rings', 'Belts']
 export const LV_JEWELLERY_BASES = [
   'Ruby Ring', 'Sapphire Ring', 'Topaz Ring', 'Two-Stone Ring',
   'Leather Belt', 'Heavy Belt',
   'Amber Amulet', 'Jade Amulet', 'Lapis Amulet', 'Onyx Amulet'
+]
+// PoE 2's: the resistance rings, attribute and life or mana amulets, Solar's
+// spirit, and the life or armour belts. Act 6 in PoE 2 is the interlude end
+// (ACT_END2), so this runs to the last campaign area.
+export const LV_JEWELLERY_BASES2 = [
+  'Ruby Ring', 'Sapphire Ring', 'Topaz Ring', 'Amethyst Ring', 'Prismatic Ring',
+  'Heavy Belt', 'Plate Belt',
+  'Amber Amulet', 'Jade Amulet', 'Lapis Amulet', 'Crimson Amulet', 'Azure Amulet', 'Stellar Amulet', 'Solar Amulet'
 ]
 
 // Area bands from `from` to `to`, BAND levels each: [lo, hi].
@@ -161,11 +203,11 @@ function bands (from: number, to: number): Array<[number, number]> {
 }
 
 // Armour bases that wear none of the kept defences.
-function offDefenceBases (bits: number): string[] {
+function offDefenceBases (bits: number, armour: readonly string[]): string[] {
   if ((bits & DEF_ALL) === DEF_ALL) return []
   return allGearBases().filter(n => {
     const i = baseInfo(n)
-    if (!i.cls || !ARMOUR.includes(i.cls)) return false
+    if (!i.cls || !armour.includes(i.cls)) return false
     if (i.defence == null) return false
     return (defBits(i.defence) & bits) === 0
   })
@@ -180,6 +222,13 @@ export const LV_FLASK_SIZES: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<r
   { cls: 'Mana Flasks', sizes: sized(LIFE_SIZES, 'Mana') },
   { cls: 'Hybrid Flasks', sizes: sized(HYBRID_SIZES, 'Hybrid') }
 ]
+// PoE 2's sizes and drop levels (the game's BaseItemTypes, base-drops.json;
+// a test checks them against it). No hybrid flasks.
+const LIFE_SIZES2: ReadonlyArray<readonly [string, number]> = [['Lesser', 1], ['Medium', 4], ['Greater', 10], ['Grand', 16], ['Giant', 23], ['Colossal', 30], ['Gargantuan', 40], ['Transcendent', 50], ['Ultimate', 60]]
+export const LV_FLASK_SIZES2: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<readonly [string, number]> }> = [
+  { cls: 'Life Flasks', sizes: sized(LIFE_SIZES2, 'Life') },
+  { cls: 'Mana Flasks', sizes: sized(LIFE_SIZES2, 'Mana') }
+]
 
 // Flasks (pick B): a life, mana or hybrid size shows while it is one of the
 // two newest that drop in the area, the newest louder with a sound in the
@@ -188,22 +237,26 @@ export const LV_FLASK_SIZES: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<r
 function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[]) => void, from: (lo: number, hi?: number) => FilterCondition[] | null) {
   const plain = cond('Rarity', '', ['Normal', 'Magic'])
   const rgbOf = (r: string) => RARITY_RGB[r]
-  for (const { cls, sizes } of LV_FLASK_SIZES) {
+  // The last levelling area: 67 in PoE 1, 64 in PoE 2 (waystones from 65).
+  const last = lvLast()
+  const poe2 = isPoe2Loot()
+  for (const { cls, sizes } of poe2 ? LV_FLASK_SIZES2 : LV_FLASK_SIZES) {
     sizes.forEach(([base, drop], i) => {
-      const next = sizes[i + 1]?.[1] ?? 68
-      const after = sizes[i + 2]?.[1] ?? 68
+      const next = sizes[i + 1]?.[1] ?? last + 1
+      const after = sizes[i + 2]?.[1] ?? last + 1
       for (const r of ['Normal', 'Magic']) {
         const one = [cond('Rarity', '', [r]), cond('Class', '==', [cls]), cond('BaseType', '==', [base])]
-        const isNew = from(drop, Math.min(67, next - 1))
+        const isNew = from(drop, Math.min(last, next - 1))
         push(isNew && [...isNew, ...one], 3, `${base}, the newest size`, rgbOf(r))
-        const second = next <= 67 ? from(next, Math.min(67, after - 1)) : null
+        const second = next <= last ? from(next, Math.min(last, after - 1)) : null
         push(second && [...second, ...one], 2, `${base}, one of the two newest sizes`, rgbOf(r))
       }
-      const old = after <= 67 ? from(after) : null
+      const old = after <= last ? from(after) : null
       push(old && [...old, plain, cond('Class', '==', [cls]), cond('BaseType', '==', [base]), cond('Quality', '<', [1])], 0, `${base} once two newer sizes drop`, RARITY_RGB.Normal)
     })
   }
-  const lv = lvConds(cfg)
+  // PoE 2 has no utility flasks or tinctures (charms have their own section).
+  const lv = poe2 ? null : lvConds(cfg)
   for (const r of ['Normal', 'Magic']) {
     push(lv && [...lv, cond('Rarity', '', [r]), cond('Class', '==', ['Utility Flasks']), cond('BaseType', '==', ['Quicksilver Flask'])], 3, 'Quicksilver Flasks', rgbOf(r))
     push(lv && [...lv, cond('Rarity', '', [r]), cond('Class', '==', ['Utility Flasks'])], 2, 'utility flasks', rgbOf(r))
@@ -224,12 +277,13 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const lv = lvConds(cfg)
   if (!lv) return []
   // What differs by game: where levelling ends, the acts, weapon and armour
-  // classes. PoE 2 has no links, socket colours, flask sizes, movement
-  // speed names or base ranks like PoE 1's, so those rules are PoE 1's only.
+  // classes, flask sizes, base ranks and useful jewellery. PoE 2 has no links
+  // or socket colours, so those rules are PoE 1's only. Movement speed mods
+  // have the same names in both games (mod-tiers.json).
   const poe1 = !isPoe2Loot()
   const L = lvLast()
   const A = actEnd()
-  const g = { weapons: gameWeaponClasses(), armour: poe1 ? ARMOUR : ARMOUR2, shields: poe1 ? ['Shields'] : SHIELDS2 }
+  const g = { weapons: gameWeaponClasses(), armour: poe1 ? ARMOUR : ARMOUR2 }
   const until = (to: number) => lvConds(cfg, to)
   // From area `lo` to `hi`, inside the layer's own area.
   const from = (lo: number, hi = L): FilterCondition[] | null => {
@@ -254,12 +308,10 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // reading every base would leave baseInfo remembering them as unknown.
   let spared: string[] | null = null
   const spareConds = (conds: FilterCondition[]): FilterCondition[] => {
-    // PoE 2 has no influence, fracture or synthesis conditions, nor base ranks.
-    if (!poe1) return []
     if (!spared) {
       const special = baseRankTable()
-      // Enshrouded bases (special-gear.ts's list).
-      const all = [...special.x1, ...special.x2, 'Enshrouded Body Armour', 'Enshrouded Boots', 'Enshrouded Gloves', 'Enshrouded Helmet', 'Enshrouded Quiver', 'Enshrouded Shield']
+      // Enshrouded bases (special-gear.ts's list), PoE 1's.
+      const all = [...special.x1, ...special.x2, ...(poe1 ? ['Enshrouded Body Armour', 'Enshrouded Boots', 'Enshrouded Gloves', 'Enshrouded Helmet', 'Enshrouded Quiver', 'Enshrouded Shield'] : [])]
       // `BaseType !=` is a substring test: a name inside other bases' names
       // ("Ring") would spare every ring, so it's left out.
       const plainBases = allGearBases()
@@ -274,8 +326,10 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
       return (!classes || (i.cls != null && classes.includes(i.cls))) && (i.dropLevel ?? 0) <= upTo
     })
     // Fractured, synthesised and mirrored items and influenced ones: the
-    // rules below judge them.
-    return [...(names.length ? [cond('BaseType', '!=', names)] : []), cond('HasInfluence', '', ['None']), cond('FracturedItem', '', ['False']), cond('SynthesisedItem', '', ['False']), cond('Mirrored', '', ['False'])]
+    // rules below judge them. PoE 2 has only mirrored of those.
+    const kept = names.length ? [cond('BaseType', '!=', names)] : []
+    if (!poe1) return [...kept, cond('Mirrored', '', ['False'])]
+    return [...kept, cond('HasInfluence', '', ['None']), cond('FracturedItem', '', ['False']), cond('SynthesisedItem', '', ['False']), cond('Mirrored', '', ['False'])]
   }
   const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
     const until = tuning().lvStepUntil[step] ?? 6
@@ -288,12 +342,12 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const gear = ['Normal', 'Magic', 'Rare']
   const plain = ['Normal', 'Magic']
 
-  if (poe1) flaskBlocks(cfg, put, from)
+  flaskBlocks(cfg, put, from)
 
   // Links: 5- and 6-links always, 4-links until maps, 3-links until Act 3.
   // Your build's colours are louder on the Build tab.
-  if (poe1) {
-    byRarity(lv, gear, 4, '5-links and 6-links', [cond('LinkedSockets', '>=', [5])])
+  if (poe1) byRarity(lv, gear, 4, '5-links and 6-links', [cond('LinkedSockets', '>=', [5])])
+  {
     // Movement speed boots (pick A): 10 to 15% until Act 5, 20%+ until maps.
     const boots = (to: number, mods: string[], note: string) => {
       const c = until(to)
@@ -304,6 +358,8 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
     }
     boots(A[5], MS_EARLY, 'boots with 10 to 15% movement speed')
     boots(L, MS_LATE, 'boots with 20% movement speed or more')
+  }
+  if (poe1) {
     byRarity(lv, gear, 3, '4-links', [cond('LinkedSockets', '>=', [4])])
     byRarity(until(A[3]), gear, 2, '3-links', [cond('LinkedSockets', '>=', [3])])
     // R-G-B for a Chromatic Orb at the vendor, small items only, until Act 3;
@@ -316,12 +372,14 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const weaponsOf = t.weapons
   const others = weaponsOf ? g.weapons.filter(w => !weaponsOf.includes(w)) : []
   const mine = weaponsOf ?? g.weapons
-  const offHands = [...(t.shields ? [] : g.shields), ...(t.quivers ? [] : ['Quivers'])]
-  // PoE 1's base table (gear-bases.ts) says each base's defences.
-  const offBases = poe1 ? offDefenceBases(t.defences) : []
+  // Off-hands you don't use (other builds'), and whether quivers are yours.
+  const offHands = offHandKinds().filter(k => !t.offHands.includes(k.key)).flatMap(k => k.classes)
+  const quivers = t.offHands.includes('Quivers')
+  // The game's base table (gear-bases.ts) says each base's defences.
+  const offBases = offDefenceBases(t.defences, g.armour)
 
   // Rares: jewellery and boots always, other gear of your template.
-  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(t.quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare)
+  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare)
   // Other builds' weapons and off-hands, dimmed.
   const notMine = [...others, ...offHands]
   if (notMine.length) push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', notMine)], 1, 'rares for other builds', RARITY_RGB.Rare)
@@ -345,7 +403,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   }
   // Exotic bases (base ranks x1, x2) never hide here: the rules below
   // (NeverSink's or our skeleton's) show them.
-  const ranks = poe1 ? baseRankTable() : { x1: [], x2: [] }
+  const ranks = baseRankTable()
   const exotic = [...ranks.x1, ...ranks.x2]
   const notExotic = exotic.length ? [cond('BaseType', '!=', exotic)] : []
   const offPlain = offBases.filter(b => !exotic.includes(b))
@@ -354,7 +412,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // Your armour (and quivers for bows): every white and blue piece in Act 1,
   // then on a new base. NeverSink's levelling rules are off (retireNeverSink),
   // so what nothing here shows is hidden by its last layer.
-  const myArmour = [...g.armour.filter(c => !offHands.includes(c)), ...(t.quivers ? ['Quivers'] : [])]
+  const myArmour = [...g.armour.filter(c => !offHands.includes(c)), ...(quivers ? ['Quivers'] : [])]
   byRarity(until(A[1]), plain, 1, 'your armour in Act 1', [cond('Class', '==', myArmour)])
   for (const [lo, hi] of bands(A[1] + 1, L)) {
     byRarity(from(lo, hi), plain, 1, `your armour on a new base (area ${lo} to ${hi})`, [cond('Class', '==', myArmour), cond('DropLevel', '>=', [lo - WEAPON_RECENT])])
@@ -363,7 +421,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // Jewellery (pick A): every white and blue piece until Act 2, the useful
   // bases until Act 6.
   byRarity(until(A[2]), plain, 2, 'jewellery until Act 2', [cond('Class', '==', JEWELLERY)])
-  if (poe1) byRarity(until(A[6]), plain, 2, 'useful jewellery bases until Act 6', [cond('Class', '==', JEWELLERY), cond('BaseType', '==', LV_JEWELLERY_BASES)])
+  byRarity(until(A[6]), plain, 2, 'useful jewellery bases until Act 6', [cond('Class', '==', JEWELLERY), cond('BaseType', '==', poe1 ? LV_JEWELLERY_BASES : LV_JEWELLERY_BASES2)])
   return out
 }
 

@@ -89,7 +89,7 @@ import WNoMatch from '../ui/WNoMatch.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
 import { rarityClass } from '../search/search'
-import { lastWokePrices, lastWokeStandIns, onWokePricesLoaded } from './hook'
+import { lastWokePrices, onWokePricesLoaded, wokeStandInLeague, wokeStandIns } from './hook'
 import { feedDays } from './parse'
 import type { DenseChunk } from './parse'
 import { ICON_ITEMS, categoryGroups, extraRows, filterRows, parseCategory, sortRows, weekChange } from './browser'
@@ -160,7 +160,7 @@ watch(chunks, async (list) => {
     ])
     const live = await loadExchangeGroups()
     const groups = live ?? BUNDLED_EXCHANGE_GROUPS
-    const standIns = lastWokeStandIns(leagueId.value ?? '')
+    const standIns = wokeStandInLeague() === leagueId.value ? wokeStandIns() : []
     const uniques = ITEMS_ITERATOR('"namespace":"UNIQUE"') as Iterable<UniqueItem>
     if (mine !== extrasSeq) return
     // A newer groups file's names for the categories it brings.

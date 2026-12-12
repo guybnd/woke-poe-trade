@@ -3,7 +3,7 @@
 // it can say how your filter shows something you haven't picked up yet.
 import { ITEMS_ITERATOR } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import type { FilterRarity, ItemFacts } from './item-facts'
 import type { FilterDoc } from './parse'
 import { isReplica } from '../shared/item-identity'
@@ -118,7 +118,7 @@ export function buildCatalog (lines?: Iterable<BaseType>): SearchItem[] {
     if (seen.has(key)) continue
     seen.add(key)
     const size = (base: BaseType | undefined) => {
-      const known = base ? BASE_FACTS[base.refName] : undefined
+      const known = base ? baseFacts(base.refName) : undefined
       return { w: known?.[1] ?? base?.w ?? 1, h: known?.[2] ?? base?.h ?? 1 }
     }
     if (b.namespace === 'UNIQUE') {
@@ -230,7 +230,7 @@ function namesInside (list: SearchItem[], q: string): SearchItem[] {
 // The item as it lies on the ground in an area of this level.
 export function searchFacts (item: SearchItem, opts: { areaLevel: number, rarity?: FilterRarity, classes?: Map<string, string> }): ItemFacts {
   const { areaLevel } = opts
-  const known = BASE_FACTS[item.baseType]
+  const known = baseFacts(item.baseType)
   const itemClass = item.itemClass ?? opts.classes?.get(item.baseType) ?? guessClass(item)
   const facts: ItemFacts = {
     name: item.name,

@@ -9,6 +9,7 @@ import type { FilterBlock, FilterDoc } from '../parse'
 import { SAFETY_RULE_TYPE, safetyBlocks } from '../safety'
 import type { NetList } from '../safety'
 import { matchItem2 } from './match'
+import { OWN_REST_TYPE } from '../own-base'
 import type { ItemFacts2 } from './match'
 import { sweepSamples } from './shadow/sweep'
 import type { Sample2 } from './shadow/sweep'
@@ -56,8 +57,10 @@ function verdict (doc: FilterDoc, facts: ItemFacts2): { hidden: boolean, mine: b
     (c.key === 'BaseType' && c.values.includes(facts.baseType!)) || (facts.rarity === 'Unique' && c.key === 'Rarity' && c.values.includes('Unique')))
   const unsure = m.visibility !== 'Hide' ? m.uncertain.find(u => u.block.visibility === 'Hide' && about(u.block)) : undefined
   const block = unsure?.block ?? m.final?.block ?? null
-  // Your own rules, build rules, charms and weights (woke->): you chose this.
-  const mine = Boolean(block?.type?.startsWith('woke->'))
+  // Your own rules, build rules, the Loot tab's priced rows, charms and
+  // weights (woke->): you chose this. Our own filter's skeleton (woke->rest)
+  // isn't a choice: what it hides the net still catches.
+  const mine = Boolean(block?.type?.startsWith('woke->')) && block!.type !== OWN_REST_TYPE
   return { hidden: unsure != null || m.visibility === 'Hide', mine }
 }
 

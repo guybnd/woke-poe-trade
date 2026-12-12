@@ -293,7 +293,8 @@ const WEAPON_GROUPS = [
 ]
 function setArchetype (v: string) {
   const a = ARCHETYPES.find(x => x.key === v)
-  if (a && a.key !== 'custom') p.value.weapons = { on: p.value.weapons.on, archetype: a.key, classes: [] }
+  // Off-hands picked by hand stay picked.
+  if (a && a.key !== 'custom') p.value.weapons = { on: p.value.weapons.on, archetype: a.key, classes: [], ...(p.value.weapons.offHands ? { offHands: p.value.weapons.offHands } : {}) }
 }
 
 // A number field that only takes values in range.

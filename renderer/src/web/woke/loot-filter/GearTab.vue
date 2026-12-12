@@ -198,7 +198,7 @@ import { computed, ref, useCssModule } from 'vue'
 import { WButton, WChip, WInfo, WToggle, openMenu, vItemTip } from '../ui'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { cleanMark, DROP_TIERS, GEAR_ROWS, GEAR_TYPE, NO_TIER, QUALITY_ROWS, exoticBases, QUALITY_STEPS, RANKS, SHOW_FROM, buildBases, gearDefaults, magicLikeRares, magicOff, markOf, qualityLookFrom, rankLists, rankSource, shiftAll, takeOver, SLOT_GROUPS, SLOT_ROWS } from './gear'
+import { cleanMark, DROP_TIERS, GEAR_ROWS, GEAR_TYPE, NO_TIER, QUALITY_ROWS, exoticBases, QUALITY_STEPS, RANKS, SHOW_FROM, buildBases, gearDefaults, magicLikeRares, magicOff, markOf, qualityLookFrom, rankLists, rankSource, shiftAll, takeOver, SLOT_GROUPS, SLOT_ROWS, slotGroups } from './gear'
 import type { GearRarity, GearRow, GearSettings, SlotGroup } from './gear'
 import { allGearBases, baseInfo } from './gear-bases'
 import type { BaseInfo } from './gear-bases'
@@ -379,7 +379,7 @@ const universe = computed(() => {
 })
 const slotOf = (b: string): SlotGroup | null => {
   const cls = info(b).cls
-  return cls ? SLOT_GROUPS.find(sg => sg.classes.includes(cls))?.key ?? null : null
+  return cls ? slotGroups().find(sg => sg.classes.includes(cls))?.key ?? null : null
 }
 interface Count { n: number, byRow: Partial<Record<GearRow, string[]>> }
 const counts = computed(() => {

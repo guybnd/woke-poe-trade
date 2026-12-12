@@ -1,10 +1,14 @@
-// League mechanics in PoE 2: its own mechanics, priced from poe.ninja's PoE 2
-// categories (background/poe2/ninja.ts: Breach, Delirium, Ritual, Expedition,
-// Abyss, Fragments), the zones and NPCs PoE 2's Client.txt logs for them, and
-// the settings guide. poe.ninja's "Fragments" reads back as PoE 1's Fragment
-// type (market/types.ts typeForSlug), so the groups ask for Fragment. Loads as its own chunk, only in PoE 2. Every area id,
-// speaker and item name here was checked against a real PoE 2 Client.txt and
-// poe.ninja's PoE 2 lists (2026-12-01, Forbidden Rites).
+// League mechanics in PoE 2: its own mechanics, their reward items, the zones
+// and NPCs PoE 2's Client.txt logs for them, and the settings guide. Loads as
+// its own chunk, only in PoE 2.
+//
+// Groups match items by their game names only, never by poe.ninja category:
+// poe.ninja files rewards wherever it likes (every omen, the Abyss ones and
+// Aldur's Saga too, under Ritual; Verisium and the Crests under their own
+// Verisium; the keys under Fragments), so a category filter hid them. Every
+// name was checked against the 1.0.0.2 game files (BaseItemTypes), and the
+// tips against their tables (CurrencyItems' FullStack, DropLevel); the zones
+// and speakers against a real PoE 2 Client.txt.
 import type { Mechanic } from '../data'
 import type { MechanicGuide } from '../guide'
 
@@ -42,12 +46,13 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'BRC',
     icon: 'fas fa-hand-paper',
     groups: [
-      { label: 'Catalysts', types: ['Breach'], match: /Catalyst$/, limit: 12 },
-      { label: 'Splinters and Breachstones', types: ['Breach', 'Fragment'], match: /^Breach Splinter$|^Breachstone$|^Breachlord Sac$|^Xesht's Reliquary Key$/ }
+      { label: 'Catalysts', match: /^(Refined )?(Adaptive|Carapace|Chayula's|Esh's|Flesh|Necrotic|Neural|Reaver|Sibilant|Skittering|Tul's|Uul-Netol's|Xoph's) Catalyst$/, limit: 16 },
+      { label: 'Wombgifts', match: /^(Banded|Lavish|Ornate|Revelatory|Signet) Wombgift$/ },
+      { label: 'Splinters, Breachstones and keys', match: /^Breach Splinter$|^((Xoph|Tul|Esh|Uul-Netol|Chayula)'s )?((Charged|Enriched|Pure|Flawless) )?Breachstone$|^Breachlord Sac$|^Xesht's Reliquary Key$/ }
     ],
     tips: [
-      'Refined catalysts are worth many times the plain ones: pick those up first.',
-      '300 Breach Splinters make a Breachstone for the Twisted Domain and Xesht.'
+      'Refined catalysts add quality to jewels, the plain ones to rings and amulets.',
+      '300 Breach Splinters combine into a Revelatory Wombgift.'
     ],
     zone: /Breach/i
   },
@@ -57,11 +62,11 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'DLR',
     icon: 'fas fa-cloud',
     groups: [
-      { label: 'Liquid emotions', types: ['Delirium'], limit: 12 },
-      { label: 'Simulacrum', types: ['Fragment'], match: /^Simulacrum( Splinter)?$/ }
+      { label: 'Liquid emotions', match: /^(Ancient )?((Diluted|Concentrated|Potent) )?Liquid (Ire|Guilt|Greed|Paranoia|Envy|Disgust|Despair|Fear|Suffering|Isolation|Contempt|Ferocity|Melancholy)$/, limit: 16 },
+      { label: 'Simulacrum and keys', match: /^Simulacrum( Splinter)?$|^Raven's Reflection$|^Tangmazu's Reliquary Key$/ }
     ],
     tips: [
-      'Ancient and Potent emotions are where the value is: the Diluted ones are nearly worthless.',
+      'Diluted and plain emotions drop anywhere; Potent ones from area level 65, Concentrated Fear, Suffering and Isolation from 69, 73 and 77.',
       '300 Simulacrum Splinters make a Simulacrum.'
     ],
     zone: /Delirium/i
@@ -72,11 +77,12 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'RTL',
     icon: 'fas fa-skull',
     groups: [
-      { label: 'Omens', types: ['Ritual'], match: /^Omen of /, limit: 12 },
-      { label: 'The King in the Mists', types: ['Ritual', 'Fragment'], match: /King$|^Ritualistic Reliquary Key$/ }
+      { label: 'Omens', match: /^Omen of /, limit: 16 },
+      { label: 'The King in the Mists', match: /^An Audience with the King$|^Head of the King$|^Call of the Shadows$|^Petition Splinter$|^Ritualistic Reliquary Key$/ }
     ],
     tips: [
-      'Defer cheap rewards so expensive omens show up again on later altars.'
+      'Defer cheap rewards so expensive omens show up again on later altars.',
+      'The Abyss omens (Light, the Necromancy ones and the rest) are on the Abyss card too.'
     ],
     zone: /Ritual/i
   },
@@ -86,12 +92,14 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'EXP',
     icon: 'fas fa-compass',
     groups: [
-      { label: 'Logbooks and sagas', types: ['Expedition'], match: /Logbook|Saga$/ },
-      { label: 'Flux', types: ['Expedition'], match: /Flux/, limit: 12 },
-      { label: 'Boss key', types: ['Fragment'], match: /^Olroth's Reliquary Key$/ }
+      { label: 'Logbooks and sagas', match: /^Expedition Logbook$|^(Aldur|Medved|Olroth|Uhtred|Vorana)'s Saga$/ },
+      { label: 'Verisium and crests', match: /^((Exceptional|Corrupted|Founders|Mutated|Liquid) )?Verisium$|^(Medved|Vorana|Uhtred|Olroth)'s Crest of the (Circle|Scythe|Chalice|Sun)$/, limit: 12 },
+      { label: 'Flux', match: /^(Blazing|Chilling|Crackling|Void|Perfect) Flux$|^Thaumaturgic Flux \(Level \d+\)$/, limit: 12 },
+      { label: 'Artifacts', match: /^Exotic Coinage$|^(Black Scythe|Broken Circle|Order|Sun) Artifact$/ },
+      { label: 'Boss keys', match: /^Olroth's Reliquary Key$|^The Triskelion Reforged$|^Shattered Triskelion$/ }
     ],
     tips: [
-      'Logbooks are worth running or selling: the sagas drop from their bosses.'
+      "Sagas are omens for your next logbook: Medved's, Vorana's, Uhtred's or Olroth's makes sure that one shows up in it, Aldur's adds special modifiers to its Grand Expedition areas."
     ],
     zone: /Expedition/i
   },
@@ -101,19 +109,18 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'ABY',
     icon: 'fas fa-dungeon',
     groups: [
-      // poe.ninja files the Abyss omens under Ritual with every other omen:
-      // these eight are the game's own Abyss ones (OmenOnAbyss* and
-      // OmenOnAnnulRemoveAbyssMod in BaseItemTypes, patch 1.0.0.2).
-      { label: 'Omens', types: ['Ritual'], match: ABYSS_OMENS, limit: 12 },
-      { label: 'Bones', types: ['Abyss'], match: /Jawbone|Rib|Collarbone|Cranium|Vertebrae/, limit: 12 },
-      { label: 'Gazes', types: ['Abyss'], match: /Gaze$/ },
-      { label: 'Kulemak', types: ['Fragment'], match: /^Kulemak's Invitation$/ }
+      // The game's own Abyss omens (OmenOnAbyss* and OmenOnAnnulRemoveAbyssMod
+      // in BaseItemTypes, patch 1.0.0.2); poe.ninja files them under Ritual.
+      { label: 'Omens', match: ABYSS_OMENS, limit: 12 },
+      { label: 'Bones', match: /^(Gnawed|Preserved|Ancient) (Jawbone|Rib|Collarbone)$|^Preserved (Cranium|Vertebrae)$|^Altered Collarbone$/, limit: 12 },
+      { label: 'Gazes', match: /^(Amanamu|Kurgal|Tecrod|Ulaman)'s Gaze$/ },
+      { label: 'Kulemak', match: /^Kulemak's Invitation$/ }
     ],
     // The atlas card shows every group (omens, bones, gazes, the key), not
     // only the first.
     glanceAll: true,
     tips: [
-      'Omen of Light and the Necromancy omens are the Abyss drops most worth taking.',
+      'Sinistral Necromancy makes a bone add a prefix, Dextral a suffix; Omen of Light makes an Annulment take off a Desecrated modifier.',
       'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
     ],
     // Not the Infinite Abyss Hideout (HideoutBlankAbyss), by id or name.
@@ -125,8 +132,10 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'TRL',
     icon: 'fas fa-dungeon',
     groups: [
-      { label: 'Trial of Chaos', types: ['Fragment'], match: /Fate$|^The Trialmaster's Reliquary Key$/ },
-      { label: 'Trial of the Sekhemas', types: ['Fragment'], match: /Crisis Fragment$|^Azmeri Reliquary Key$|^Twilight Reliquary Key$/ }
+      { label: 'Trial of Chaos', match: /^(Cowardly|Deadly|Victorious) Fate$|^Inscribed Ultimatum$|^The Trialmaster's Reliquary Key$/ },
+      // Azmeri and Twilight keys aren't trial rewards (the Azmeri spirits; a
+      // drop anywhere): Zarokh's are.
+      { label: 'Trial of the Sekhemas', match: /^(Ancient|Faded|Weathered) Crisis Fragment$|^(Primary|Secondary|Tertiary) Calamity Fragment$|^(Djinn|Test of (Cunning|Strength|Time|Will)) Barya$|^Zarokh's Reliquary Key/ }
     ],
     tips: [
       'Fates open the Trial of Chaos, Crisis fragments the Trial of the Sekhemas: price them before running or selling.'
@@ -155,23 +164,23 @@ export const POE2_GUIDE: Record<string, MechanicGuide> = {
   },
   breach: {
     kind: 'zone',
-    gets: 'Catalysts ranked by price, plus Breach Splinters, Breachstones and the Xesht key.',
+    gets: 'Catalysts and Wombgifts ranked by price, plus Breach Splinters, Breachstones, the Breachlord Sac and the Xesht key.',
     when: ['You enter a Breach area (the Twisted Domain)']
   },
   delirium: {
     kind: 'zone',
-    gets: 'Liquid emotions ranked by price, plus Simulacrum and its splinters.',
+    gets: 'Every liquid emotion ranked by price, plus Simulacrum, its splinters, Raven\'s Reflection and the Tangmazu key.',
     when: ['You enter a Delirium area (the Simulacrum)', 'The Strange Voice speaks in a map']
   },
   ritual: {
     kind: 'boss',
-    gets: 'Omens ranked by price, to pick at the altars, plus the King in the Mists fragments.',
+    gets: 'Every omen ranked by price, to pick at the altars, plus the King in the Mists fragments and keys.',
     when: ['You enter the Ritual boss area'],
     gap: 'Ritual altars in maps log nothing, so the icon comes up only in the boss area. Open it from the launcher for altars.'
   },
   expedition: {
     kind: 'zone',
-    gets: 'Logbooks and sagas, Flux and the Olroth key, by price.',
+    gets: 'Logbooks and sagas, Verisium and the Crests, Flux, the vendor artifacts and the boss keys, by price.',
     when: ['You enter a logbook area', 'Dannig, Tujen, Rog or Gwennen speaks in a map']
   },
   abyss: {
@@ -181,7 +190,7 @@ export const POE2_GUIDE: Record<string, MechanicGuide> = {
   },
   ultimatum: {
     kind: 'zone',
-    gets: 'Trial of Chaos fates and Trial of the Sekhemas fragments and keys, by price.',
+    gets: 'Trial of Chaos fates and Inscribed Ultimatums, Trial of the Sekhemas Baryas, fragments and keys, by price.',
     when: ['You enter the Trial of the Sekhemas', 'The Trialmaster speaks']
   }
 }

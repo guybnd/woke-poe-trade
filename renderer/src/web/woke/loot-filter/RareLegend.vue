@@ -44,7 +44,7 @@ import LabelPreview from './LabelPreview.vue'
 import type { Colour } from './edits'
 import { LOOK_LABEL, STEP_NAMES, weightLook } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, Step, WeightItem } from './weights'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { itemOf } from './weight-samples'
 import { LOOK_SWATCH } from './look-swatch'
 
@@ -70,7 +70,7 @@ type Rarity = 'Rare' | 'Magic' | 'Normal'
 interface Cell { name: string, actions: ReturnType<typeof weightLook>, rarity: Rarity, icon: string | null, note: string, borrowed?: boolean }
 
 // Bases a map can drop and the app knows (as the test drops pick them).
-const usable = computed(() => props.bases.filter(b => b.cls && !b.old && BASE_FACTS[b.name]))
+const usable = computed(() => props.bases.filter(b => b.cls && !b.old && baseFacts(b.name)))
 // The class with a base at the most ranks (body armours, usually), so a row
 // reads one kind of item; a rank it has none of borrows from another class.
 const cls = computed(() => {

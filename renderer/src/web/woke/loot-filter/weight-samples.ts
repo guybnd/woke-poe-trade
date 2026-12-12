@@ -3,7 +3,7 @@
 // strictness numbers), and the filter facts of each, so the real compiled
 // filter can be asked what it does with them.
 import type { ItemFacts } from './item-facts'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import type { BaseRow, Rank, WeightItem, WeightKey, WeightRarity } from './weights'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 
@@ -108,9 +108,9 @@ const sizeOf = (b: BaseRow): Size => b.width >= 2 && b.height >= 3 ? 'big' : b.h
 
 // The first base (by name) that fits a sample, so the set stays the same.
 export function sampleBase (spec: SampleSpec, bases: BaseRow[]): BaseRow | null {
-  const fits = (b: BaseRow) => b.rank === spec.rank && !!b.cls && !!BASE_FACTS[b.name] &&
+  const fits = (b: BaseRow) => b.rank === spec.rank && !!b.cls && !!baseFacts(b.name) &&
     (spec.size == null || sizeOf(b) === spec.size) && !!spec.old === b.old && (spec.cls == null || b.cls === spec.cls)
-  return bases.find(fits) ?? bases.find(b => b.rank === spec.rank && !!b.cls && !!BASE_FACTS[b.name] && !!spec.old === b.old) ?? null
+  return bases.find(fits) ?? bases.find(b => b.rank === spec.rank && !!b.cls && !!baseFacts(b.name) && !!spec.old === b.old) ?? null
 }
 
 export function itemOf (row: BaseRow, rest: Partial<WeightItem>): WeightItem {
@@ -129,7 +129,7 @@ export function factsOf (row: BaseRow, it: WeightItem): ItemFacts {
     itemClass: row.cls ?? '',
     rarity: it.rarity ?? 'Rare',
     itemLevel: it.itemLevel,
-    dropLevel: BASE_FACTS[row.name]?.[0],
+    dropLevel: baseFacts(row.name)?.[0],
     areaLevel: 83,
     quality: it.quality,
     width: row.width,
@@ -162,7 +162,7 @@ function rng (seed: number) {
 // for the strictness numbers only). Same seed, same pile.
 export function samplePile (bases: BaseRow[], n = 2000, seed = 7): Array<{ row: BaseRow, it: WeightItem }> {
   const r = rng(seed)
-  const pool = bases.filter(b => b.cls && BASE_FACTS[b.name])
+  const pool = bases.filter(b => b.cls && baseFacts(b.name))
   if (!pool.length) return []
   const pick = (p: number) => r() < p
   const out: Array<{ row: BaseRow, it: WeightItem }> = []

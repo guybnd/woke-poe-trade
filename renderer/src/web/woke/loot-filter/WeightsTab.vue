@@ -90,11 +90,11 @@
             </div>
           </div>
           <div :class="$style.col">
-            <div :class="$style.card" data-goto-spot="id-mods">
+            <div v-if="!POE2" :class="$style.card" data-goto-spot="id-mods">
               <h4 :class="$style.head" title="Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower." data-weights-id-note><WIcon item="Scroll of Wisdom" size="sm" /> Identified mods</h4>
               <ScoreRow v-for="r in rowsOf('idmods')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
             </div>
-            <div :class="$style.card" data-gear-cases="kinds">
+            <div v-if="CASES.kinds.length" :class="$style.card" data-gear-cases="kinds">
               <h4 :class="$style.head" title="Not rare gear: their points are their whole score"><WIcon item="Thief's Trinket" size="sm" /> Item kinds</h4>
               <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
@@ -105,7 +105,7 @@
         <div :class="$style.marks" data-gear-marks>
           <div :class="$style.marksHead" title="A drop with several of these scores only its biggest. None count on corrupted or mirrored gear."><i class="fas fa-star" /> Best one counts</div>
           <div :class="$style.col">
-            <div :class="$style.card">
+            <div v-if="SPECIAL_ROWS.length" :class="$style.card">
               <h4 :class="$style.head"><WIcon item="Fracturing Orb" size="sm" /> Special</h4>
               <ScoreRow v-for="r in SPECIAL_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
             </div>
@@ -119,7 +119,7 @@
               </div>
             </div>
           </div>
-          <div :class="$style.col">
+          <div v-if="!POE2" :class="$style.col">
             <div :class="$style.card">
               <h4 :class="$style.head"><WIcon item="Orb of Fusing" size="sm" /> Sockets</h4>
               <ScoreRow v-for="r in rowsOf('links')" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
@@ -130,7 +130,7 @@
               <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
-          <div :class="$style.col">
+          <div v-if="!POE2" :class="$style.col">
             <!-- Special gear's rows, as points on this line (Guy's S5): off has no rule, the pin always shows. -->
             <!-- League mods as three cards (Guy 2026-12-01: pack tighter). -->
             <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
@@ -146,7 +146,7 @@
               <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
-          <div :class="$style.col">
+          <div v-if="!POE2" :class="$style.col">
             <div :class="$style.card" data-gear-cases="more">
               <h4 :class="$style.head" title="Special gear's rules for fractured, corrupted, enchanted and influenced gear"><WIcon item="Vaal Orb" size="sm" /> More special gear</h4>
               <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
@@ -211,6 +211,7 @@ import { GEAR_STEP_CSS } from './step-css'
 // the multipliers, all for this profile.
 import { computed, ref, shallowRef, watch } from 'vue'
 import { WIcon, WInfo, WToggle, vItemTip } from '../ui'
+import { isPoe2Loot } from './loot-game'
 import LabelPreview from './LabelPreview.vue'
 import RankPick from './RankPick.vue'
 import RareLegend from './RareLegend.vue'
@@ -228,7 +229,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -559,8 +560,13 @@ const KEY_ICON: Partial<Record<WeightKey, [string, string]>> = {
 }
 const GROUP_BY_KEY = new Map(WEIGHT_GROUPS.map(g => [g.key, g]))
 const ROW_BY_KEY = new Map(WEIGHT_GROUPS.flatMap(g => g.rows.map(r => [r.key, r])))
-const rowsOf = (group: string) => GROUP_BY_KEY.get(group)?.rows ?? []
-const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? [])
+// PoE 2: only the rows it has conditions for (weights.ts rowInGame), and
+// its own item level bands.
+const POE2 = isPoe2Loot()
+const ILVL_LABEL2: Partial<Record<WeightKey, string>> = { i68: '65 to 74', i75: '75 to 80', i83: '81', i86: '82', w86: 'White or magic, ilvl 82' }
+const inGame = <T extends { key: WeightKey, label: string }>(r: T): T[] => !rowInGame(r.key) ? [] : POE2 && ILVL_LABEL2[r.key] ? [{ ...r, label: ILVL_LABEL2[r.key]! }] : [r]
+const rowsOf = (group: string) => (GROUP_BY_KEY.get(group)?.rows ?? []).flatMap(inGame)
+const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? []).flatMap(inGame)
 // The marks that compete (weights.ts MARKS), as Special and Sockets; past
 // leagues' marks fold under Legacy. Mirrored always counts: with Corruption.
 const SPECIAL_ROWS = pick(['fract', 'abyss', 'strand', 'ench', 'infl', 'eld'])
@@ -572,7 +578,8 @@ const LEAGUE_ART = { veiled: '/images/veiled.png', temple: '/images/incursion.pn
 const CASE_ART: Record<string, string> = { sgveil: LEAGUE_ART.veiled, sginfl: "Awakener's Orb", sgidol: 'Minor Idol', sgshroud: 'Enshrouded Quiver' }
 const caseArt = (r: SpecialRow): string | undefined => /[Tt]emple/.test(r.name) ? LEAGUE_ART.temple : /Imbued/.test(r.name) ? "Gemcutter's Prism" : /Mercenary/.test(r.name) ? LEAGUE_ART.mercenary : /^Unique/.test(r.name) ? 'Tabula Rasa' : /Trinket/.test(r.name) ? "Thief's Trinket" : /Fishing/.test(r.name) ? 'Fishing Rod' : /Relic/.test(r.name) ? 'Urn Relic' : /Delve/.test(r.name) ? LEAGUE_ART.delve : /Haunted/.test(r.name) ? 'Allflame Ember of the Gilded' : /Double corrupted/.test(r.name) ? 'Tainted Chaos Orb' : /corrupt/i.test(r.name) ? 'Vaal Orb' : /Enchanted|Anointed/.test(r.name) ? 'Golden Oil' : /Fractured/.test(r.name) ? 'Fracturing Orb' : /Abyss/.test(r.name) ? 'Searching Eye Jewel' : /Synthesised/.test(r.name) ? LEAGUE_ART.synth : /Beast/.test(r.name) ? LEAGUE_ART.beast : CASE_ART[r.cat]
 const shortOf = (n: string) => n.replace(/^Imbued$/, 'Imbued gem').replace(/^Temple /, '').replace(/ with a (veiled|temple) mod$/, '').replace(/^Veiled /, '').replace(/^(Beast|Mercenary) mods(: | on )/, '$1: ')
-const caseList = (f: (r: SpecialRow) => boolean) => SPECIAL_ROWS_ALL.filter(f).map(r => ({ ...r, short: shortOf(r.name) }))
+// PoE 2 has none of PoE 1's special gear (league mods, idols, trinkets).
+const caseList = (f: (r: SpecialRow) => boolean) => POE2 ? [] : SPECIAL_ROWS_ALL.filter(f).map(r => ({ ...r, short: shortOf(r.name) }))
 const HAUNTED = (r: SpecialRow) => /Haunted/.test(r.name)
 const CASES = {
   veiled: caseList(r => r.cat === 'sgveil'),
@@ -637,11 +644,11 @@ watch(rareLegendAsk, () => { panel.value = 'legend' })
 watch(gearScoreAsk, () => { panel.value = 'score' })
 // Looks and the Legend take the page: the preview slides back.
 watch(panel, p => { if (p !== 'score') previewOpen.value = false })
-const infoText = computed(() => `Scores white, unidentified magic and unidentified rare gear of item level 68+.
+const infoText = computed(() => `Scores white, unidentified magic and unidentified rare gear of item level ${POE2 ? 65 : 68}+.
 - Its rarity and base rank give points, plus each thing it has: drop tier, item level, corruption, size, best mark.
 - Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.
 
-${w.value.on ? `${props.store.weightRules.value.toLocaleString()} rules · ${sizeText.value}` : 'Off: NeverSink decides'}. Only this profile; your own rules, build rules and presets still win.`)
+${w.value.on ? `${props.store.weightRules.value.toLocaleString()} rules · ${sizeText.value}` : (POE2 ? 'Off: our own gear rules decide' : 'Off: NeverSink decides')}. Only this profile; your own rules, build rules and presets still win.`)
 
 function togglePin (key: WeightKey) {
   const a = w.value.always

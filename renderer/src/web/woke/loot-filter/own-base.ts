@@ -341,7 +341,7 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
 // start. With them off a player levelling still sees white and blue gear
 // (pink) instead of losing movement speed boots and 4-links.
 // `poe2`: PoE 2's skeleton (own-base2.ts): maps start at area level 65 and
-// PoE 1's exotic bases aren't its.
+// its exotic bases come from its own rank table.
 export function ownGearHideFrom (doc: FilterDoc, lv: FilterCondition[] | null, poe2 = false): void {
   const b = doc.blocks.find(b => b.type === OWN_REST_TYPE && b.tier === 'plaingear')
   if (!b) return
@@ -353,7 +353,7 @@ export function ownGearHideFrom (doc: FilterDoc, lv: FilterCondition[] | null, p
   b.conditions = b.conditions.filter(c => c.key !== 'AreaLevel')
   if (from != null) b.conditions.unshift({ key: 'AreaLevel', op: '>=', count: null, values: [String(from)] })
   b.dirty = true
-  if (poe2) return
+  // PoE 2 spares its own exotic bases (base-ranks2.json x1 and x2) the same way.
   // Exotic bases (talismans, experimented bases: our base ranks' x1 and x2)
   // show above it, as NeverSink's exotic rules did: a white or blue one is
   // worth picking up while levelling too (M8 proof). In maps the rare

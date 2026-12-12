@@ -21,7 +21,7 @@ import { moveWeightRanks } from './weight-rank'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
-import { NO_TIER, SLOT_GROUPS, buildBases, exoticBases, laneOf, rankSource, takeOver } from './gear'
+import { NO_TIER, slotGroups, buildBases, exoticBases, laneOf, rankSource, takeOver } from './gear'
 import type { GearRarity, GearRow, Lane, Rank } from './gear'
 import { baseInfo } from './gear-bases'
 import { tierLabel } from './names'
@@ -64,7 +64,7 @@ const lineText = computed(() => {
   const label = props.facts.rarity === 'Magic' ? 'Magic' : props.facts.rarity === 'Normal' ? 'White' : 'Rare'
   if (!g.value.on) return `${label} ${LANE_LABEL[lane.value].toLowerCase()} bases: NeverSink's numbers`
   const cls = props.facts.itemClass ?? baseInfo(base.value).cls
-  const sg = cls ? SLOT_GROUPS.find(s => s.classes.includes(cls))?.key : undefined
+  const sg = cls ? slotGroups().find(s => s.classes.includes(cls))?.key : undefined
   const lineOf = (rw: GearRow) => (sg ? g.value.slots[rw]?.[sg]?.[r] : undefined) ?? g.value.show[rw][r]
   const inBuild = buildBases(g.value, props.store.buildInput.value?.rareBases ?? []).includes(base.value)
   const b = inBuild ? lineOf('build') : 0

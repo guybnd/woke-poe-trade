@@ -9,16 +9,33 @@ import { stepActions, stepOf } from './weights'
 import type { Step } from './weights'
 import { REF_LEVEL, WEIGHT_TYPE, defaultFlaskSet, lineAt } from './weight-settings'
 import type { FlaskRank, FlaskSetKey, FlaskSettings, RankKey, WeightSettings } from './weight-settings'
+import { isPoe2Loot } from './loot-game'
 
 export const FLASK_BASES = ['Amethyst Flask', 'Aquamarine Flask', 'Basalt Flask', 'Bismuth Flask', 'Corundum Flask', 'Diamond Flask', 'Gold Flask', 'Granite Flask', 'Iron Flask', 'Jade Flask', 'Quartz Flask', 'Quicksilver Flask', 'Ruby Flask', 'Sapphire Flask', 'Silver Flask', 'Stibnite Flask', 'Sulphur Flask', 'Topaz Flask'] as const
 // Every tincture base (base-facts.ts; flask-weights.test checks the list).
 export const TINCTURE_BASES = ['Ashbark Tincture', 'Blood Sap Tincture', 'Borealwood Tincture', 'Fulgurite Tincture', 'Ironwood Tincture', 'Oakbranch Tincture', 'Poisonberry Tincture', 'Prismatic Tincture', 'Rosethorn Tincture', 'Sporebloom Tincture'] as const
-// The two sets, each a page on Equipment: its rules' class and name.
-export const FLASK_SETS = [
-  { id: 'flasks', cls: 'Utility Flasks', bases: FLASK_BASES as readonly string[], what: 'flasks', tier: 'flask' },
-  { id: 'tinctures', cls: 'Tinctures', bases: TINCTURE_BASES as readonly string[], what: 'tinctures', tier: 'flasktinc' }
-] as const
-export type FlaskSetId = (typeof FLASK_SETS)[number]['id']
+// PoE 2's: charms (its utility flasks) and the life and mana flasks, which
+// in maps go by quality and item level the same way (the parity table's
+// g-flasks and g-charms rows, 2026-12-12). Every one the game drops
+// (base-facts2.json; a test checks the lists against it).
+export const CHARM_BASES = ['Amethyst Charm', 'Antidote Charm', 'Cleansing Charm', 'Dousing Charm', 'Golden Charm', 'Grounding Charm', 'Ruby Charm', 'Sapphire Charm', 'Silver Charm', 'Staunching Charm', 'Stone Charm', 'Thawing Charm', 'Topaz Charm'] as const
+const SIZES2 = ['Lesser', 'Medium', 'Greater', 'Grand', 'Giant', 'Colossal', 'Gargantuan', 'Transcendent', 'Ultimate']
+export const LIFE_MANA_BASES = [...SIZES2.flatMap(s => [`${s} Life Flask`, `${s} Mana Flask`]), 'Anemic Flask'] as const
+// The sets, each a page on Equipment: its rules' classes and name.
+export interface FlaskSet { id: FlaskSetKey, classes: readonly string[], bases: readonly string[], what: string, tier: string }
+export const FLASK_SETS: readonly FlaskSet[] = [
+  { id: 'flasks', classes: ['Utility Flasks'], bases: FLASK_BASES, what: 'flasks', tier: 'flask' },
+  { id: 'tinctures', classes: ['Tinctures'], bases: TINCTURE_BASES, what: 'tinctures', tier: 'flasktinc' }
+]
+export const FLASK_SETS2: readonly FlaskSet[] = [
+  { id: 'charms', classes: ['Charms'], bases: CHARM_BASES, what: 'charms', tier: 'flaskcharm' },
+  { id: 'lifemana', classes: ['Life Flasks', 'Mana Flasks'], bases: LIFE_MANA_BASES, what: 'life and mana flasks', tier: 'flasklm' }
+]
+export const flaskSets = (): readonly FlaskSet[] => isPoe2Loot() ? FLASK_SETS2 : FLASK_SETS
+export type FlaskSetId = FlaskSetKey
+// The item level whose mods are the best: 85 in PoE 1, 81 in PoE 2 (its
+// flask and charm mods' last tiers, mod-tiers.json).
+export const flaskTopIlvl = (): number => isPoe2Loot() ? 81 : 85
 // Fresh-profile ranks: Guy's own (screenshot, 2026-11-30). Yours replace them.
 const DEFAULT_RANK: Record<string, RankKey> = {
   'Ashbark Tincture': 'r3',
@@ -48,7 +65,21 @@ const DEFAULT_RANK: Record<string, RankKey> = {
   'Silver Flask': 'r1',
   'Stibnite Flask': 'r3',
   'Sulphur Flask': 'r1',
-  'Topaz Flask': 'r2'
+  'Topaz Flask': 'r2',
+  // PoE 2 (first pass): the charms that save a death and the biggest flasks.
+  'Silver Charm': 'r1',
+  'Thawing Charm': 'r1',
+  'Golden Charm': 'r1',
+  'Stone Charm': 'r2',
+  'Topaz Charm': 'r2',
+  'Ruby Charm': 'r2',
+  'Sapphire Charm': 'r2',
+  'Amethyst Charm': 'r2',
+  'Ultimate Life Flask': 'r1',
+  'Ultimate Mana Flask': 'r1',
+  'Anemic Flask': 'r1',
+  'Transcendent Life Flask': 'r2',
+  'Transcendent Mana Flask': 'r2'
 }
 export const FLASK_RANKS: RankKey[] = ['r1', 'r2', 'r3', 'rj']
 export const flaskRank = (w: Pick<WeightSettings, 'ranks'>, base: string): RankKey => {
@@ -58,7 +89,9 @@ export const flaskRank = (w: Pick<WeightSettings, 'ranks'>, base: string): RankK
 export const FLASK_RANK_LABEL: Record<FlaskRank, string> = { r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', rj: "Don't care" }
 
 // Each set its own settings (Guy's F3): flasks or tinctures.
-export const flaskSetOf = (base: string): FlaskSetKey => (TINCTURE_BASES as readonly string[]).includes(base) ? 'tinctures' : 'flasks'
+export const flaskSetOf = (base: string): FlaskSetKey => (TINCTURE_BASES as readonly string[]).includes(base) ? 'tinctures'
+  : (CHARM_BASES as readonly string[]).includes(base) ? 'charms'
+      : (LIFE_MANA_BASES as readonly string[]).includes(base) ? 'lifemana' : 'flasks'
 export const flaskSettings = (w: Pick<WeightSettings, 'flasks'>, set: FlaskSetKey): FlaskSettings => w.flasks?.[set] ?? defaultFlaskSet()
 // A row turned off counts as ×1.
 const on = (f: FlaskSettings, key: string, x: number) => f.off.includes(key) ? 1 : x
@@ -69,7 +102,7 @@ export function flaskQualMult (f: FlaskSettings, quality: number): number {
   const n = Math.min(30, Math.floor(quality))
   return on(f, `q${n}`, f.q[n - 20])
 }
-export const flaskIlvlMult = (f: FlaskSettings, ilvl: number) => ilvl >= 85 ? on(f, 'i85', f.i85) : 1
+export const flaskIlvlMult = (f: FlaskSettings, ilvl: number) => ilvl >= flaskTopIlvl() ? on(f, 'i85', f.i85) : 1
 
 export function flaskWeight (w: Pick<WeightSettings, 'ranks' | 'flasks'>, base: string, quality: number, ilvl: number): number {
   const f = flaskSettings(w, flaskSetOf(base))
@@ -94,10 +127,13 @@ const c = (key: string, op: string, values: Array<string | number>): FilterCondi
 export const FLASK_Q_BANDS = [0, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
 export function compileFlasks (w: WeightSettings, classic = true, level = REF_LEVEL): FilterBlock[] {
   const out: FilterBlock[] = []
-  for (const set of FLASK_SETS) {
-    const base = [c('AreaLevel', '>=', [68]), c('Class', '==', [set.cls]), c('Rarity', '', ['Normal', 'Magic'])]
+  const top = flaskTopIlvl()
+  // Maps: area 68 in PoE 1, 65 in PoE 2.
+  const maps = isPoe2Loot() ? 65 : 68
+  for (const set of flaskSets()) {
+    const base = [c('AreaLevel', '>=', [maps]), c('Class', '==', [...set.classes]), c('Rarity', '', ['Normal', 'Magic'])]
     for (const q of [...FLASK_Q_BANDS].reverse()) {
-      for (const i of [85, 0]) {
+      for (const i of [top, 0]) {
         const by = new Map<Step, string[]>()
         for (const name of set.bases) {
           const s = flaskStep(w, name, q, i, level)
@@ -106,8 +142,8 @@ export function compileFlasks (w: WeightSettings, classic = true, level = REF_LE
         for (const [s, names] of [...by].sort((x, y) => y[0] - x[0])) {
           const conds = [...base, c('BaseType', '==', names)]
           conds.push(q === 0 ? c('Quality', '<', [20]) : c('Quality', q === 30 ? '>=' : '', [q]))
-          conds.push(c('ItemLevel', i ? '>=' : '<', [85]))
-          out.push(block(set.tier, s, conds, `${set.what}, quality ${q ? `${q}%${q === 30 ? '+' : ''}` : 'under 20%'}, item level ${i ? '85+' : 'under 85'}`, classic))
+          conds.push(c('ItemLevel', i ? '>=' : '<', [top]))
+          out.push(block(set.tier, s, conds, `${set.what}, quality ${q ? `${q}%${q === 30 ? '+' : ''}` : 'under 20%'}, item level ${i ? `${top}+` : `under ${top}`}`, classic))
         }
       }
     }

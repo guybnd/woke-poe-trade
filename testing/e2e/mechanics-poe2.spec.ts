@@ -30,13 +30,13 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await expect(rail.getByRole('tab', { name: /Trials|TRL/ })).toBeVisible()
   // PoE 1's mechanics aren't there.
   await expect(rail.getByRole('tab', { name: /Delve|DLV/ })).toHaveCount(0)
-  await expect(panel.getByText(/Refined catalysts are worth many times/)).toBeVisible()
+  await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
   await expect(panel.getByText(/Written for 3\.29/)).toHaveCount(0)
   // A saved panel on the old default spot moves clear of the tool rail.
   await expectTabsClearOfRail(overlay)
   await overlay.snap('poe2 mechanics breach')
   await rail.getByRole('tab', { name: /Delirium|DLR/ }).click()
-  await expect(panel.getByText(/Ancient and Potent emotions/)).toBeVisible()
+  await expect(panel.getByText(/Potent ones from area level 65/)).toBeVisible()
   await overlay.snap('poe2 mechanics delirium')
 })
 
@@ -53,7 +53,7 @@ test("A fresh PoE 2 window opens on Breach, not the league's Conquerors card", a
   // A new widget's tab is PoE 1's first ('delve'), unknown in PoE 2.
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [{ ...MECHANICS, tab: 'delve' }] })
   const panel = overlay.widget('woke-mechanics')
-  await expect(panel.getByText(/Refined catalysts are worth many times/)).toBeVisible({ timeout: 20_000 })
+  await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible({ timeout: 20_000 })
   await expect(panel.getByText(/Mark of Silas puts a Bloodmoon/)).toHaveCount(0)
 })
 
@@ -61,7 +61,7 @@ test("PoE 2's Conquerors league: a castle switches to its card, priced once poe.
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [MECHANICS] })
   const panel = overlay.widget('woke-mechanics')
-  await expect(panel.getByText(/Refined catalysts are worth many times/)).toBeVisible()
+  await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
   // Rathmire Castle, an Atlas castle (Conquerors_* in the area table).
   await overlay.log(enter('Conquerors_Castle_Ezomyte', 'Rathmire Castle', 80))
   await expect(panel.getByText(/Mark of Silas puts a Bloodmoon on a castle/)).toBeVisible({ timeout: 20_000 })

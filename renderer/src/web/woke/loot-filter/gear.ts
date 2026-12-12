@@ -8,6 +8,7 @@
 // any-base rules in gear->tiered (and its over-quality rules, when that table
 // is on) are commented out and rules built from the table take their place,
 // with NeverSink's own looks (your restyles included) for each rank and tier.
+import { isPoe2Loot } from './loot-game'
 import { baseRankTable } from './base-ranks'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { applyStyle, isPatch } from './edits'
@@ -40,6 +41,15 @@ export const SLOT_GROUPS: Array<{ key: SlotGroup, label: string, classes: string
   { key: 'jewellery', label: 'Rings, amulets, belts', classes: ['Rings', 'Amulets', 'Belts'] },
   { key: 'weapon', label: 'Weapons', classes: ['Bows', 'Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Staves', 'Warstaves', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands'] }
 ]
+// PoE 2's classes in the same groups (the Base ranks page sorts by them).
+export const SLOT_GROUPS2: Array<{ key: SlotGroup, label: string, classes: string[] }> = [
+  { key: 'body', label: 'Body armours', classes: ['Body Armours'] },
+  { key: 'armour', label: 'Helmets, gloves, boots', classes: ['Helmets', 'Gloves', 'Boots'] },
+  { key: 'offhand', label: 'Shields, foci, quivers', classes: ['Bucklers', 'Targes', 'Tower Shields', 'Crest Shields', 'Foci', 'Quivers'] },
+  { key: 'jewellery', label: 'Rings, amulets, belts', classes: ['Rings', 'Amulets', 'Belts'] },
+  { key: 'weapon', label: 'Weapons', classes: ['Bows', 'Crossbows', 'Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves', 'Sceptres', 'Spears', 'Staves', 'Talismans', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands'] }
+]
+export const slotGroups = () => isPoe2Loot() ? SLOT_GROUPS2 : SLOT_GROUPS
 // Rows that can split by slot (not the exotic row: NeverSink's own rules).
 export const SLOT_ROWS: GearRow[] = ['build', 'r1', 'r2', 'r3', 'any']
 export type SlotLines = Partial<Record<GearRow, Partial<Record<SlotGroup, Record<GearRarity, number>>>>>
