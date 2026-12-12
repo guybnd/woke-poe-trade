@@ -1,5 +1,5 @@
 import type { PriceItem } from '../../market/types'
-import type { TipContent } from '../../ui/tooltip/tooltip'
+import type { LadderRow, TipContent } from '../../ui/tooltip/tooltip'
 import type { TipModel } from '../../ui/tooltip/tip-content'
 
 // Answers the search palette shows as cards: currency maths, countdowns, boss
@@ -32,6 +32,9 @@ export interface LookupTableRow {
   // `hi`: a number that changed from the row above (a gem's level table).
   cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[], hi?: boolean }>
   chaos?: number | null
+  // Every tier of the row's mod, best first: a click on the row opens them
+  // under it (a base's affixes, Guy 12 Dec).
+  ladder?: LadderRow[]
 }
 
 export interface LookupCellItem {

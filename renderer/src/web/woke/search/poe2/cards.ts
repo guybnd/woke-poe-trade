@@ -15,6 +15,7 @@ import { template } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2Mod } from '@/assets/data/poe2/mod-tiers'
 import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
+import type { LadderRow } from '../../ui/tooltip/tooltip'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
@@ -507,24 +508,54 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
 export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
   const out: LookupSection[] = []
   for (const gen of ['prefix', 'suffix'] as const) {
-    const best = new Map<string, { top: Poe2Mod, weight: number }>()
+    const best = new Map<string, { top: Poe2Mod, weight: number, all: Poe2Mod[] }>()
     for (const m of mods) {
       if (m.gen !== gen) continue
-      const key = `${m.family}|${template(m.text)}`
+      const key = `${m.family}|${affixKey(m.text)}`
       const b = best.get(key)
-      if (!b) best.set(key, { top: m, weight: m.weight })
+      if (!b) best.set(key, { top: m, weight: m.weight, all: [m] })
       else {
         b.weight += m.weight
+        b.all.push(m)
         if (m.tier < b.top.tier) b.top = m
       }
     }
     const rows = [...best.values()]
       .sort((a, b) => b.weight - a.weight || a.top.text.localeCompare(b.top.text))
-      .map(({ top }) => ({ cells: [top.text.replace(/\n/g, ' / '), String(top.tiers), String(top.level)] }))
+      .map(({ top, all }) => ({ cells: [top.text.replace(/\n/g, ' / '), String(top.tiers), String(top.level)], ladder: modLadder(all) }))
     if (rows.length) out.push({ label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows } })
   }
   return out
 }
+
+// Every tier of one affix, best first, for its row's dropdown (Guy, 12 Dec):
+// the values ("125–149", a hybrid's "39–42 / 33–39"), the item level and the
+// spawn weight. A tier rolled both plainly and from a desecrated mod shows once.
+export function modLadder (all: readonly Poe2Mod[]): LadderRow[] {
+  const byTier = new Map<number, Poe2Mod>()
+  for (const m of [...all].sort((a, b) => Number(!!a.desecrated) - Number(!!b.desecrated))) {
+    if (!byTier.has(m.tier)) byTier.set(m.tier, m)
+  }
+  return [...byTier.values()].sort((a, b) => a.tier - b.tier).map(m => ({
+    tier: m.tier,
+    min: 0,
+    max: 0,
+    level: m.level,
+    text: m.text.split('\n').map(rangesOf).join(' / '),
+    ...(m.weight && !m.guessed ? { weight: m.weight } : {})
+  }))
+}
+// "+(125-149) to maximum Mana" -> "125–149"; "(18.1-23) Life ..." -> "18.1–23";
+// "Adds (3-5) to (8-10)" -> "3–5 to 8–10"; a line with no range keeps its number.
+// "Adds (1-2) to 3" -> "1–2 to 3": each range and fixed number, in order.
+function rangesOf (line: string): string {
+  const parts = [...line.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|-?\d+(?:\.\d+)?/g)].map(r => r[1] != null ? `${r[1]}–${r[2]}` : r[0])
+  // "an additional Projectile": the 1 of the ladder's "# additional Projectiles".
+  return parts.join(' to ') || (/\ban? [A-Za-z]/.test(line) ? '1' : line)
+}
+// One mod's wording, whatever its tier: "an additional Projectile" and
+// "# additional Projectiles" are one ladder.
+const affixKey = (text: string) => template(text).replace(/\b(an?) (?=[A-Za-z])/g, '# ').replace(/(\w)s\b/g, '$1')
 
 // A unique's mods, flavour, where it drops and its other versions.
 function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {

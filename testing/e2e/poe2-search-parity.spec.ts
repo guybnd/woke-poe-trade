@@ -110,3 +110,21 @@ test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40',
   await expect(panel.getByText('Recommended supports')).toHaveCount(0)
   await overlay.snap('poe2 gem levels fireball')
 })
+
+// Guy (12 Dec): "where we show affixes we should allow dropdown to see tiers".
+test("a base's affix row opens to every tier, from PoE 2's 1.0 mod tiers", async ({ overlay }) => {
+  const { panel, box } = await palette(overlay)
+  await ask(panel, box, 'viper cap', 'Viper Cap')
+  await panel.getByText('Viper Cap', { exact: true }).first().click()
+  await expect(panel.getByText('Prefixes').first()).toBeVisible({ timeout: 10_000 })
+  const row = panel.locator('[data-ladder-row]').filter({ hasText: 'maximum Life' }).first()
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  const ladder = panel.locator('[data-mod-ladder]').first()
+  await expect(ladder).toContainText('T1')
+  await expect(ladder).toContainText('ilvl')
+  await overlay.snap('poe2 base affix tiers')
+  await row.click()
+  await expect(panel.locator('[data-mod-ladder]')).toHaveCount(0)
+})

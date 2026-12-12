@@ -194,6 +194,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-omen-guide-poe2': { search: 'omen guide' },
   'search-gem-levels-poe2': { search: 'fireball' },
   'search-gem-tip-poe2': { search: 'viper strike' },
+  'search-affix-tiers-poe2': { search: 'viper cap' },
   'search-map-cards-poe2': { search: 'burial bog' },
   'search-essences-poe2': { search: 'life boots' },
   'search-vaal-outcomes-poe2': { search: 'vaal boots' },

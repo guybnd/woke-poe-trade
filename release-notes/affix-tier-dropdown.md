@@ -1,0 +1,1 @@
+- PoE 2 Ctrl+Space: on a base's Prefixes and Suffixes, click an affix to open its full tier list (values, item level and spawn weight, from the 1.0 game files). The price check's mod tier tooltip shares the same tier list in both games.

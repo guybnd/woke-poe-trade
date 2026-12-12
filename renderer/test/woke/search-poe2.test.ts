@@ -304,7 +304,41 @@ describe('what a PoE 2 base can roll', () => {
       { name: 'b', gen: 'prefix', family: 'Life', level: 60, text: '+(80-90) to maximum Life', weight: 100, tier: 1, tiers: 3 },
       { name: 'c', gen: 'prefix', family: 'Mana', level: 5, text: '+(5-9) to maximum Mana', weight: 200, tier: 1, tiers: 1 }
     ])
-    expect(rows).toEqual([{ label: 'Prefixes', table: { head: ['Best tier', 'Tiers', 'Item level'], rows: [{ cells: ['+(80-90) to maximum Life', '3', '60'] }, { cells: ['+(5-9) to maximum Mana', '1', '5'] }] } }])
+    expect(rows[0].table!.rows.map(r => r.cells)).toEqual([['+(80-90) to maximum Life', '3', '60'], ['+(5-9) to maximum Mana', '1', '5']])
+  })
+  // Guy (12 Dec): "where we show affixes we should allow dropdown to see tiers".
+  it('opens each affix to every tier: values, item level and weight', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'Life', level: 1, text: '+(10-20) to maximum Life', weight: 1000, tier: 3, tiers: 3 },
+      { name: 'b', gen: 'prefix', family: 'Life', level: 60, text: '+(80-90) to maximum Life', weight: 100, tier: 1, tiers: 3 },
+      { name: 'c', gen: 'prefix', family: 'Life', level: 30, text: '+(40-50) to maximum Life', weight: 0, tier: 2, tiers: 3 },
+      { name: 'd', gen: 'prefix', family: 'Hybrid', level: 78, text: '(39-42)% increased Evasion Rating\n+(33-39) to maximum Mana', weight: 50, tier: 1, tiers: 1 }
+    ])[0].table!.rows
+    expect(rows[0].ladder).toEqual([
+      { tier: 1, min: 0, max: 0, level: 60, text: '80–90', weight: 100 },
+      { tier: 2, min: 0, max: 0, level: 30, text: '40–50' },
+      { tier: 3, min: 0, max: 0, level: 1, text: '10–20', weight: 1000 }
+    ])
+    expect(rows[1].ladder![0].text).toBe('39–42 / 33–39')
+  })
+  // Review (12 Dec): "an additional Projectile" and "2 additional Projectiles"
+  // are one affix, and a fixed number beside a range stays.
+  it('keeps one ladder across singular and plural wording, and fixed numbers', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'AdditionalProjectiles', level: 80, text: 'Fires 2 additional Projectiles', weight: 10, tier: 1, tiers: 2 },
+      { name: 'b', gen: 'prefix', family: 'AdditionalProjectiles', level: 40, text: 'Fires an additional Projectile', weight: 10, tier: 2, tiers: 2 },
+      { name: 'c', gen: 'prefix', family: 'Phys', level: 1, text: 'Adds (1-2) to 3 Physical Damage to Attacks', weight: 10, tier: 1, tiers: 1 }
+    ])[0].table!.rows
+    expect(rows).toHaveLength(2)
+    expect(rows.find(r => r.ladder!.length === 2)!.ladder!.map(s => s.text)).toEqual(['2', '1'])
+    expect(rows.find(r => r.ladder!.length === 1)!.ladder![0].text).toBe('1–2 to 3')
+  })
+  it("opens a real PoE 2 base's affixes to its 1.0 tiers", () => {
+    const card = search('viper cap', { baseMods }).find(c => /Viper Cap$/.test(c.name))!
+    const life = card.sections.find(s => s.label === 'Prefixes')!.table!.rows.find(r => /maximum Life$/.test(String(r.cells[0])))!
+    expect(life.ladder!.length).toBe(Number(life.cells[1]))
+    expect(life.ladder![0]).toMatchObject({ tier: 1, level: Number(life.cells[2]) })
+    expect(life.ladder!.every((s, i) => s.tier === i + 1)).toBe(true)
   })
 })
 

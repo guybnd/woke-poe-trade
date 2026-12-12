@@ -11,14 +11,8 @@
         <section :class="$style.block">
           <div :class="$style.label">{{ modTip.sub }}</div>
         </section>
-        <section :class="$style.block" class="w-num" data-mod-ladder>
-          <div :class="$style.ladder">
-            <template v-for="s in modTip.steps" :key="s.tier">
-              <span :class="ladderClass(s)">{{ s.label ?? `T${s.tier}` }}</span>
-              <span :class="ladderClass(s)">{{ s.text ?? (s.min === s.max ? s.min : `${s.min}–${s.max}`) }}</span>
-              <span :class="ladderClass(s)">{{ s.level != null ? `ilvl ${s.level}` : '' }}</span>
-            </template>
-          </div>
+        <section :class="$style.block">
+          <TierLadder :steps="modTip.steps" :mine="modTip.mine" :item-level="modTip.itemLevel" />
         </section>
         <section v-if="modReach || modTip.raised || modTip.note" :class="$style.block">
           <div v-if="modTip.raised" :class="$style.note">{{ modTip.raised }}</div>
@@ -236,6 +230,7 @@ import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
 import TipLevelBar from './TipLevelBar.vue'
+import TierLadder from './TierLadder.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'
 import { loadModTiers, tierClassKey, tiersOfMods } from './mod-tiers'
@@ -323,12 +318,6 @@ const gem = computed<GemTip | null>(() => tip.value?.content.kind === 'gem' ? ti
 const swap = computed<SwapTip | null>(() => tip.value?.content.kind === 'swap' ? tip.value.content : null)
 const passive = computed<PassiveTip | null>(() => tip.value?.content.kind === 'passive' ? tip.value.content : null)
 const modTip = computed<ModTip | null>(() => tip.value?.content.kind === 'mod' ? tip.value.content : null)
-// The row's own tier lit; tiers above the item's level faint.
-const ladderClass = (s: ModTip['steps'][number]) => {
-  const m = modTip.value!
-  if (s.tier === m.mine) return $style.value
-  return m.itemLevel != null && s.level != null && s.level > m.itemLevel ? $style.faint : $style.label
-}
 // What the item's level lets it roll, when that's not every tier.
 const modReach = computed(() => {
   const m = modTip.value
@@ -627,8 +616,6 @@ onUnmounted(() => {
 .value { color: #fff; }
 .mod { color: var(--w-r-magic); }
 .crafted { color: var(--w-mod-crafted); }
-.faint { color: var(--w-faint); opacity: .6; }
-.ladder { display: grid; grid-template-columns: auto 1fr auto; gap: 1px 12px; text-align: left; font-family: var(--w-body); font-size: var(--w-fs-sm); }
 .fractured { color: var(--w-mod-fractured); }
 .vestigial { color: var(--w-mod-vestigial); }
 .corrupted { color: var(--w-down); }
