@@ -70,6 +70,9 @@ export function forgetUnidArt (): void {
   last = null
 }
 
+// PoE 2 art shipped with the app (renderer public/images/poe2-art), from the overlay's own page server.
+export const LOCAL_ART = /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/images\/poe2-art\/(?!.*\.\.)[\w/' -]+\.png$/
+
 const templates = new Map<string, Promise<Template | null>>()
 
 async function iconTemplate (url: string, cells: { w: number, h: number }): Promise<Template | null> {
@@ -77,7 +80,7 @@ async function iconTemplate (url: string, cells: { w: number, h: number }): Prom
   let p = templates.get(key)
   if (!p) {
     p = (async () => {
-      if (!/^https:\/\/web\.poecdn\.com\//.test(url)) return null
+      if (!/^https:\/\/web\.poecdn\.com\//.test(url) && !LOCAL_ART.test(url)) return null
       const res = await net.fetch(url, { signal: AbortSignal.timeout(ICON_TIMEOUT_MS) })
       if (!res.ok) throw new Error(`icon ${res.status}`)
       const img = nativeImage.createFromBuffer(Buffer.from(await res.arrayBuffer()))

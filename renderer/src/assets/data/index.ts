@@ -17,6 +17,8 @@ export const isPoe2Data = () => DATA_GAME === 'poe2'
 let ART_FALLBACK: ((ns: BaseType['namespace'], refName: string) => string | undefined) | null = null
 export function useArtFallback (fn: typeof ART_FALLBACK) { ART_FALLBACK = fn }
 function withArt (record: BaseType): BaseType {
+  // The game's own picture, shipped with the app (PoE 2 items nobody has listed yet).
+  if (record.icon === '%NOT_FOUND%' && record.localArt) record.icon = record.localArt
   if (ART_FALLBACK && record.icon === '%NOT_FOUND%') {
     const icon = ART_FALLBACK(record.namespace, record.refName)
     if (icon) record.icon = icon
