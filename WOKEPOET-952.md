@@ -30,7 +30,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-11T23:52:18.004Z'
-  expiresAt: '2026-12-12T00:26:22.618Z'
+  expiresAt: '2026-12-12T00:47:32.732Z'
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
 
