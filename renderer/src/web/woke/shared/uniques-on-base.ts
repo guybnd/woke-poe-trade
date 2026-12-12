@@ -44,6 +44,18 @@ export function uniquesOnBase (base: string): string[] {
   return loaded().byBase.get(base) ?? []
 }
 
+// One base's uniques without building the whole index (the price check's
+// side list: the index costs memory every check would pay). The index's
+// answer when something has built it already.
+export function uniquesOnOneBase (base: string): string[] {
+  if (index) return uniquesOnBase(base)
+  const out: string[] = []
+  for (const u of ITEMS_ITERATOR(`"unique":{"base":${JSON.stringify(base)}`) as Generator<BaseType>) {
+    if (u.namespace === 'UNIQUE' && u.unique?.base === base && !out.includes(u.refName)) out.push(u.refName)
+  }
+  return out
+}
+
 export function basesOfUnique (name: string): string[] {
   return loaded().basesOf.get(name) ?? []
 }

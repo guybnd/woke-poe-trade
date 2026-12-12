@@ -1,0 +1,1 @@
+- Price check: a magic or rare gear base now lists the uniques it can become in the side panel, priced, as a normal one does; in PoE 2 the list shows for normal, magic and rare bases (it never loaded before). Ctrl+Space puts a base's uniques right under the base's row, also ones poe.ninja has no price for yet.

@@ -140,7 +140,8 @@ test('prices are grouped, and the detail shows every variant and its actions', a
   await overlay.snap('search-tools')
 
   await box.fill('astral plate')
-  await expect(panel.getByRole('button', { name: /Astral Plate/ })).toBeVisible()
+  // Its uniques sit under it (base-uniques.spec.ts): the base's own row first.
+  await expect(panel.getByRole('button', { name: /^Astral Plate/ }).first()).toBeVisible()
   await expect(panel.getByText('poe.ninja has no saved price')).toBeVisible()
   await overlay.snap('search-no-price')
 
@@ -454,17 +455,16 @@ test('a base lists its uniques with their prices', async ({ overlay }) => {
   await overlay.pressHotkey(SEARCH_KEY)
   const { panel, box } = await waitForPrices(overlay)
 
-  // "shagreen" names three bases: their uniques come with the bases.
+  // "shagreen" names three bases: their uniques sit under each base's row.
   await box.fill('shagreen')
-  await expect(panel.getByText('Uniques on these bases')).toBeVisible()
   const list = panel.locator('button').filter({ hasText: 'Temptation Step' }).first()
-  await expect(list).toContainText('Shagreen Boots')
+  await expect(list).toHaveAttribute('data-under', 'true')
   await expect(panel.getByRole('button', { name: /Three-step Assault/ }).first()).toBeVisible()
   await overlay.snap('search-base-uniques')
 
   // The base's own pane lists them too, and a click opens one.
   await box.fill('shagreen boots')
-  await expect(panel.getByText('Uniques on Shagreen Boots')).toBeVisible()
+  await expect(panel.locator('[data-under]').first()).toBeVisible()
   // Its tooltip: the item level for its best tiers, its uniques, and a
   // Replica marked as one a Chance Orb can't make (tooltip audit I7).
   await panel.getByRole('button', { name: /^Shagreen Boots/ }).first().hover()
@@ -475,16 +475,17 @@ test('a base lists its uniques with their prices', async ({ overlay }) => {
   await expect(tip.locator('[data-no-chance]')).toContainText("Chance Orb can't make them")
   await panel.getByRole('button', { name: /^Shagreen Boots/ }).first().click()
   await expect(panel.getByText('Uniques on this base')).toBeVisible()
-  await expect(panel.getByText('Replica Three-step Assault')).toBeVisible()
+  await expect(panel.getByText('Replica Three-step Assault').last()).toBeVisible()
   await overlay.snap('search-base-pane')
   await panel.getByRole('button', { name: /Temptation Step.*40/ }).last().click()
-  await expect(panel.getByText('Unique Armour')).toBeVisible()
+  // The tucked rows under the base say it too: the detail pane's is last.
+  await expect(panel.getByText('Unique Armour').last()).toBeVisible()
 
   // Uniques with no price still show, named in the game's language.
   await box.fill('spine bow')
   await panel.getByRole('button', { name: /^Spine Bow/ }).first().click()
   await expect(panel.getByText('Uniques on this base')).toBeVisible()
-  await expect(panel.getByText('Voltaxic Rift')).toBeVisible()
+  await expect(panel.getByText('Voltaxic Rift').last()).toBeVisible()
   await overlay.snap('search-priced-base')
 })
 

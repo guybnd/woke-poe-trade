@@ -48,6 +48,16 @@ describe('shapeSections', () => {
     expect(shapeSections('fire', [tree], { 'Passive tree': 'open' }, none).sections[0]).toMatchObject({ hidden: 0 })
     expect(shapeSections('fire', [tree], { 'Passive tree': 'open' }, none).sections[0].entries).toHaveLength(4)
   })
+  it('keeps the uniques tucked under a base with it: moved, shown and folded together', () => {
+    const entries = [
+      { name: 'Ornate Sword' }, { name: 'Leather Belt' },
+      { name: 'Headhunter', under: true }, { name: 'Immortal Flesh', under: true }, { name: 'Gluttony', under: true },
+      { name: 'Two-Point Arrow Quiver' }, { name: 'Rustic Sash' }
+    ]
+    const out = shapeSections('leather', [{ label: 'Other items', entries }], undefined, none).sections[0]
+    expect(out.entries.map(e => e.name)).toEqual(['Leather Belt', 'Headhunter', 'Immortal Flesh', 'Gluttony', 'Ornate Sword', 'Two-Point Arrow Quiver'])
+    expect(out).toMatchObject({ hidden: 1, firstHidden: { name: 'Rustic Sash' } })
+  })
   it('never shortens prices', () => {
     const many = rows(...Array.from({ length: 12 }, (_, i) => `Essence ${i}`))
     const { sections } = shapeSections('essence', [{ label: 'Prices', entries: many }], { Prices: 'off' }, none)

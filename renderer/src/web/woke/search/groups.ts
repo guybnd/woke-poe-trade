@@ -85,7 +85,10 @@ export interface Shaped<E> {
 // A folded group's top rows put first the ones whose name starts with the
 // query ("chaos" shows Chaos Golem's Core first under Viscera). Off groups
 // come back in `off` with their row counts.
-export function shapeSections<E extends { name: string }> (
+// A row with `under` is tucked under the row before it (a base's uniques
+// under the base, Guy's pick B, 12 Dec): it moves, counts and folds with
+// that row, never on its own.
+export function shapeSections<E extends { name: string, under?: boolean }> (
   query: string,
   sections: ReadonlyArray<Section<E>>,
   modes: Readonly<Record<string, GroupMode>> | undefined,
@@ -97,15 +100,20 @@ export function shapeSections<E extends { name: string }> (
     if (!s.entries.length) continue
     const set = groupMode(s.label, modes)
     if (set === 'open') { out.push({ ...s, hidden: 0, firstHidden: null }); continue }
+    const units: E[][] = []
+    for (const e of s.entries) {
+      if (e.under && units.length) units[units.length - 1].push(e)
+      else units.push([e])
+    }
     // Folded, or off: rows named like the query first. A folded group opened
     // with "+N more" keeps that order, so the three shown stay on top.
-    const named = s.entries.filter(e => matchRank(e.name, query) === 0)
-    const ordered = named.length ? [...named, ...s.entries.filter(e => !named.includes(e))] : s.entries
+    const named = units.filter(u => matchRank(u[0].name, query) === 0)
+    const ordered = named.length ? [...named, ...units.filter(u => !named.includes(u))] : units
     const opened = expanded.has(s.label)
     if (set === 'off' && !opened) { off.push({ label: s.label, count: s.entries.length }); continue }
-    if (opened || s.entries.length <= GROUP_CAP) { out.push({ ...s, entries: ordered, hidden: 0, firstHidden: null }); continue }
-    const rest = ordered.slice(GROUP_CAP)
-    out.push({ label: s.label, entries: ordered.slice(0, GROUP_CAP), capped: s.capped, note: s.note, hidden: rest.length, firstHidden: rest[0] ?? null })
+    if (opened || ordered.length <= GROUP_CAP) { out.push({ ...s, entries: ordered.flat(), hidden: 0, firstHidden: null }); continue }
+    const rest = ordered.slice(GROUP_CAP).flat()
+    out.push({ label: s.label, entries: ordered.slice(0, GROUP_CAP).flat(), capped: s.capped, note: s.note, hidden: rest.length, firstHidden: rest[0] ?? null })
   }
   return { sections: out, off }
 }
