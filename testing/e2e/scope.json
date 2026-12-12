@@ -13,6 +13,14 @@
    "renderer/src/web/woke/atlas/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "base-uniques.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/shared/",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
   "beast-altar.spec.ts": [
    "renderer/public/data/bestiary-data.json",
    "renderer/src/parser/",
