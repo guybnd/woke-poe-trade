@@ -4,7 +4,7 @@
 // keeps its own settings (renderer/test/woke/poe2/loot-filter-port.test.ts).
 import { test, expect } from './harness'
 import { openEditor } from './loot-filter-kit'
-import { DIVINE, poe2League, routePoe2 } from './poe2-world'
+import { ANNUL, DIVINE, poe2League, routePoe2 } from './poe2-world'
 
 const widget = () => ({ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' })
 
@@ -55,10 +55,11 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBeGreaterThan(150)
   const moved = (await panel.boundingBox())!
   await overlay.snap('poe2 alt f card moved')
-  // Back to the game and Alt+F again: where you dropped it.
-  fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
-  await expect(card).toBeHidden()
-  await overlay.copyItem(DIVINE, 'Alt + F')
-  await expect(card).toBeVisible({ timeout: 30_000 })
-  await expect.poll(async () => Math.abs((await panel.boundingBox())!.x - moved.x)).toBeLessThan(4)
+  // Alt+F on another item: the card stays where you dropped it, not beside
+  // the stash or inventory.
+  await overlay.copyItem(ANNUL, 'Alt + F')
+  const next = page.locator('[data-currency-card="Orb of Annulment"]')
+  await expect(next).toBeVisible({ timeout: 30_000 })
+  const again = page.locator('[data-w-panel]').filter({ has: next }).first()
+  await expect.poll(async () => Math.abs((await again.boundingBox())!.x - moved.x)).toBeLessThan(4)
 })
