@@ -17,7 +17,8 @@ import { ALL_CLASSES_2, ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
 import { ownTables2, category2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
-import { parseFilter } from '@/web/woke/loot-filter/parse'
+import { formatCondition, parseFilter } from '@/web/woke/loot-filter/parse'
+import { keepPoe2Conditions, poe2ConditionOk } from '@/web/woke/loot-filter/game-conditions'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
@@ -276,5 +277,34 @@ describe('PoE 2 levelling: the PoE 1 build template on PoE 2 weapon classes', ()
     const keys = doc.blocks.filter(b => b.type === LV_GEAR_TYPE).flatMap(b => b.conditions.map(c => c.key))
     for (const k of ['LinkedSockets', 'SocketGroup', 'HasInfluence', 'SynthesisedItem']) expect(keys).not.toContain(k)
     expect(doc.blocks.some(b => b.type === LV_GEAR_TYPE && /Flask/.test(b.comment))).toBe(false)
+  })
+})
+
+describe('PoE 2 loads the whole filter: no condition it cannot parse', () => {
+  // PoE 2 refused the whole file over one PoE 1 abyss-socket rule
+  // ("Invalid Socket description AA"), so check every live rule's conditions.
+  for (const level of ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']) {
+    it(`at ${level}, with uniques priced and every build option on`, () => {
+      const doc = compose(level, UNIQUE_EX, p => { p.weapons = { on: true, archetype: 'caster', classes: [] } }).doc
+      const bad = doc.blocks.filter(b => !b.disabled)
+        .flatMap(b => b.conditions.filter(c => !poe2ConditionOk(c)).map(c => `${b.type}/${b.tier}: ${formatCondition(c)}`))
+      expect(bad).toEqual([])
+    })
+  }
+})
+
+describe('keepPoe2Conditions', () => {
+  it('drops an always-true PoE 1 condition, turns off rules that need PoE 1 items, keeps PoE 2 rules', () => {
+    const doc = parseFilter([
+      'Show', '\tRarity Unique', '\tFoulborn False', '\tSetFontSize 40', '',
+      'Show', '\tRarity Unique', '\tSockets >= AA', '',
+      'Show', '\tRarity Unique', '\tReplica True', '',
+      'Show', '\tClass == "Wands"', '\tSockets >= 2', '\tTwiceCorrupted True', ''
+    ].join('\n'))
+    const shared = doc.blocks[0].conditions
+    expect(keepPoe2Conditions(doc)).toBe(3)
+    expect(doc.blocks.map(b => !!b.disabled)).toEqual([false, true, true, false])
+    expect(doc.blocks[0].conditions.map(c => c.key)).toEqual(['Rarity'])
+    expect(shared.map(c => c.key)).toEqual(['Rarity', 'Foulborn'])
   })
 })
