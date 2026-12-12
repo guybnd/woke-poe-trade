@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-12T02:31:25.884Z'
     comment: Created ticket.
+    id: a-2026-12-12t02-31-25-884z
+  - type: activity
+    user: Agent
+    date: '2026-12-12T02:38:45.933Z'
+    comment: Updated implementation link.
+    id: a-2026-12-12t02-38-45-933z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1488'
 ---
 > **TL;DR** Going back to a zone (waypoint back, death, portal home mid-zone and back in) moved the campaign guide forward. Fix in both games; branch campaign-revisit.
 
