@@ -31,7 +31,7 @@ export function loadPoe2BossRuns (): Promise<Poe2BossRuns> {
 // What poe2Prices reads (usePoeninja's lookups).
 export interface Poe2PriceSource {
   findPriceByQuery: (q: { ns: string, name: string, variant: undefined }) => { chaos: number } | null
-  findPricesByName: (ns: string, name: string) => Array<{ chaos: number }>
+  findPricesByName: (ns: string, name: string) => Array<{ chaos: number, variant?: string }>
 }
 
 // poe.ninja's PoE 2 price by name: an exchange row (ITEM, no variant), else a
