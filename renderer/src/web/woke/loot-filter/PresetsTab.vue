@@ -233,6 +233,7 @@ import type { LootFilterWidget } from './widget'
 import type { Presets } from './presets'
 import { ARCHETYPES, DUST_ILVL, ITEM_TIER_MAX, ITEM_TIER_MIN, RECIPE_SLOTS, archetypeClasses, toggleWeaponClass, cheapCards, cheapCurrencyBases, cheapSplinters, cheapUniqueBases, isNeverSinkDustTier, neverSinkDustBases } from './presets'
 import { gameWeaponClasses } from './build-rules'
+import { oneHandedClasses } from './levelling-gear'
 import { dustBases } from '../disenchant/calc'
 import { basesWithoutDust, dustUniques } from '../disenchant/data'
 import { poeColour } from './colours'
@@ -285,7 +286,7 @@ const SHORT: Record<string, string> = { auto: 'Auto', melee: 'Melee' }
 const archetypeOptions = ARCHETYPES
   .filter(a => a.key !== 'custom')
   .map(a => ({ value: a.key, label: SHORT[a.key] ?? a.label }))
-const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
+const ONE_HANDED = oneHandedClasses()
 const WEAPON_GROUPS = [
   { label: 'One-handed', classes: gameWeaponClasses().filter(c => ONE_HANDED.includes(c)) },
   { label: 'Two-handed', classes: gameWeaponClasses().filter(c => !ONE_HANDED.includes(c)) }

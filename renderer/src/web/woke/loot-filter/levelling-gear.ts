@@ -67,7 +67,9 @@ export function clearLvDefences (c: Mode) {
 }
 
 const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
-const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Talismans', 'Wands']
+const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Wands']
+// This game's one-handed weapon classes (a shield goes with them).
+export const oneHandedClasses = (): string[] => isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED
 export interface LvTemplate {
   // Weapon classes kept; null keeps every one (Auto with no PoB weapons).
   weapons: string[] | null
@@ -81,7 +83,7 @@ export function lvTemplate (c: Mode, weapons: Presets['weapons'], build: { weapo
   return {
     weapons: kept,
     defences: lvDefences(c, weapons, build?.rareBases ?? []),
-    shields: list.some(w => (isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED).includes(w)),
+    shields: list.some(w => oneHandedClasses().includes(w)),
     quivers: list.includes('Bows')
   }
 }

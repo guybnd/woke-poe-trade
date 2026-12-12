@@ -6,10 +6,12 @@
     <div :class="$style.row" data-levelling-build>
       <span :class="$style.lab">Build type</span>
       <WDropChip :model-value="w.archetype" :options="ARCH" title="Build type" data-levelling-build-type @update:model-value="setArchetype" />
+      <template v-if="!poe2">
       <span :class="$style.lab" style="min-width: 0;">Armour</span>
       <div :class="$style.chips" style="flex: 0 1 auto;" data-levelling-defences>
         <WChip v-for="d in DEFENCE_CHIPS" :key="d.bit" clickable :active="(defs & d.bit) !== 0" :aria-pressed="(defs & d.bit) !== 0" @click="toggleDef(d.bit)">{{ d.label }}</WChip>
       </div>
+      </template>
       <WInfo text="The gear that shows while levelling.
 - Other builds' white and blue gear hides; their rares show Small.
 - Auto (PoB) reads your active PoB build." />
@@ -69,6 +71,8 @@ const ARCH_ICONS: Record<string, string> = { auto: 'fas fa-file-code', caster: '
 const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key, label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label, icon: ARCH_ICONS[a.key] }))
 // This game's weapon classes and levelling end (build-rules.ts).
 const game = gameBuildRules()
+// PoE 2's armour bases aren't sorted by defence yet: no Armour chips there.
+const poe2 = isPoe2Loot()
 const weaponClasses = game.weaponClasses
 const kept = computed(() => archetypeClasses(p.value, input.value?.weaponClasses ?? null) ?? weaponClasses)
 const defs = computed(() => lvDefences(c.value, w.value, input.value?.rareBases ?? []))

@@ -248,6 +248,14 @@ describe('PoE 2 levelling: the PoE 1 build template on PoE 2 weapon classes', ()
     expect(validateFilter(doc).map(p => p.message)).toEqual([])
   })
 
+  it('never writes a PoE 1 weapon class from a shared custom pick', () => {
+    const doc = compose('3-STRICT', {}, p => { p.weapons = { on: true, archetype: 'custom', classes: ['Warstaves', 'Rune Daggers', 'Wands'] } }).doc
+    const named = doc.blocks.filter(b => b.type === LV_GEAR_TYPE).flatMap(b => b.conditions.filter(c => c.key === 'Class').flatMap(c => c.values))
+    expect(named).not.toContain('Warstaves')
+    expect(named).not.toContain('Rune Daggers')
+    expect(named.filter(c => !NAMES.classes.has(c))).toEqual([])
+  })
+
   it('writes no PoE 1-only levelling rules (links, socket colours, flasks)', () => {
     const doc = compose('3-STRICT', {}, caster).doc
     const keys = doc.blocks.filter(b => b.type === LV_GEAR_TYPE).flatMap(b => b.conditions.map(c => c.key))

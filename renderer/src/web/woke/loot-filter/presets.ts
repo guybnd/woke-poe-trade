@@ -358,7 +358,8 @@ export function neverSinkDustBases (doc: FilterDoc): string[] {
 
 export function archetypeClasses (p: Presets, buildWeapons: string[] | null): string[] | null {
   if (p.weapons.archetype === 'auto') return buildWeapons?.length ? buildWeapons : null
-  if (p.weapons.archetype === 'custom') return p.weapons.classes
+  // Only this game's classes: a share code or profile can carry the other's.
+  if (p.weapons.archetype === 'custom') return p.weapons.classes.filter(c => gameWeaponClasses().includes(c))
   return archetypeList(ARCHETYPES.find(a => a.key === p.weapons.archetype)!)
 }
 
