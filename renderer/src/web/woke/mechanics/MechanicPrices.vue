@@ -81,7 +81,7 @@ const pick = computed(() => {
   const g = groups.value.find(x => x.rows.length || x.thinOnly)
   return g?.best && !g.unranked ? { best: g.best, next: g.next } : null
 })
-const EST_TITLE = "Estimate: poe.ninja has no price for this league yet, so this is what it sold for in the last league's first days (or a rough guess from its loot filter tier)."
+const EST_TITLE = "Estimate: poe.ninja has no price yet, so this is the last league's first-days price (or a guess from its filter tier)."
 
 function barWidth (chaos: number, max: number) {
   return max > 0 ? `${Math.max(3, chaos / max * 100)}%` : '0%'
