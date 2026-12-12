@@ -68,7 +68,11 @@ function Stop-Dev {
   foreach ($name in 'vite', 'main') {
     $pidFile = Join-Path $State "$name.pid"
     if (Test-Path $pidFile) {
-      Kill-Tree ([int](Get-Content $pidFile))
+      # A stale pid may now belong to anything (the follower included): only
+      # kill a launcher this script made.
+      $id = [int](Get-Content $pidFile)
+      $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
+      if ($proc -and $proc.CommandLine -like "*$State*") { Kill-Tree $id }
       Remove-Item $pidFile -Force
     }
   }
@@ -299,9 +303,33 @@ function Show-Status {
 # Its log is $State\auto-reload.log.
 $FollowPid = Join-Path $State 'follow.pid'
 $FollowLog = Join-Path $State 'auto-reload.log'
+$LockFile = Join-Path $State 'run.lock'
+# Longest a reload may take (npm ci + a slow Vite start) before it is killed.
+$ReloadLimitMin = 20
 
 function Follow-Log ($msg) {
-  Add-Content -Path $FollowLog -Value ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') + " $msg")
+  # A log line must never take the follower down (antivirus can hold the file).
+  try {
+    Add-Content -Path $FollowLog -Value ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') + " $msg") -ErrorAction Stop
+  } catch {}
+}
+
+# One run at a time: every run that stops or starts the dev copy holds this
+# file open until it exits (Windows frees it if the process dies), so a manual
+# run, the follower's reload and `stop` never overlap.
+function Take-Lock {
+  $deadline = (Get-Date).AddMinutes($ReloadLimitMin + 1)
+  $said = $false
+  while ($true) {
+    try {
+      $script:LockHandle = [IO.File]::Open($LockFile, 'OpenOrCreate', 'ReadWrite', 'None')
+      return
+    } catch {
+      if ((Get-Date) -gt $deadline) { Fail "another woke-dev run still holds $LockFile." }
+      if (-not $said) { Write-Host 'Waiting for another woke-dev run to finish...'; $said = $true }
+      Start-Sleep -Seconds 2
+    }
+  }
 }
 
 function Follower-Process {
@@ -313,12 +341,17 @@ function Follower-Process {
   return $null
 }
 
-function Start-Follower {
-  if (Follower-Process) { return }
+function New-Follower {
   $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" follow-loop"
   Set-Content $FollowPid (Start-Detached $cmd $Root)
 }
 
+function Start-Follower {
+  if (Follower-Process) { return }
+  New-Follower
+}
+
+# Called with the lock held, so no reload of the follower's is running.
 function Stop-Follower {
   $proc = Follower-Process
   if ($proc) { Kill-Tree $proc.ProcessId }
@@ -329,35 +362,63 @@ function Dev-Running {
   return @(Find-Electrons | Where-Object { $_.ExecutablePath -like "$Repo\*" }).Count -gt 0
 }
 
+# Bounded fetch: no credential prompt, and a stalled connection gives up.
+function Fetch-Master {
+  $env:GIT_TERMINAL_PROMPT = '0'
+  return GitOk -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch -q origin '+refs/heads/master:refs/remotes/origin/master'
+}
+
+# Runs `woke-dev master` as a child with a time limit. Returns @(exit code, output).
+function Run-Reload {
+  $outFile = Join-Path $State 'follow-run.log'
+  $errFile = Join-Path $State 'follow-run.err.log'
+  $proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", 'master') `
+    -RedirectStandardOutput $outFile -RedirectStandardError $errFile -NoNewWindow -PassThru
+  $null = $proc.Handle  # Windows PowerShell 5.1 loses ExitCode unless the handle is read first.
+  if (-not $proc.WaitForExit($ReloadLimitMin * 60 * 1000)) {
+    Kill-Tree $proc.Id
+    return @(-1, "timed out after $ReloadLimitMin minutes")
+  }
+  $out = ((Get-Content $outFile, $errFile -ErrorAction SilentlyContinue) -join "`n")
+  return @($proc.ExitCode, $out)
+}
+
 function Follow-Loop {
+  $ErrorActionPreference = 'Continue'
   Follow-Log "follower start (process $PID)"
   $scriptStamp = (Get-Item $PSCommandPath).LastWriteTimeUtc
+  $pendingStamp = $null
   $failedSha = $null
   $failedAt = [datetime]::MinValue
+  # Set when a reload of ours failed after stopping the app: retry it even
+  # though the dev copy is not running, instead of leaving it down.
+  $downByUs = $false
   $note = $null
   while ($true) {
     Start-Sleep -Seconds 60
-    # One follower at a time: a newer one took over the pid file.
-    if ([int](Get-Content $FollowPid -ErrorAction SilentlyContinue) -ne $PID) { Follow-Log "follower $PID replaced, exiting"; exit 0 }
-    # A new copy of this script was installed: hand over to it.
-    if ((Get-Item $PSCommandPath).LastWriteTimeUtc -ne $scriptStamp) {
-      Follow-Log 'script changed, restarting the follower'
-      Remove-Item $FollowPid -Force -ErrorAction SilentlyContinue
-      Start-Follower
-      exit 0
-    }
     try {
+      # One follower at a time: a newer one took over the pid file.
+      if ([int](Get-Content $FollowPid -ErrorAction SilentlyContinue) -ne $PID) { Follow-Log "follower $PID replaced, exiting"; exit 0 }
+      # A new copy of this script was installed: hand over once it has stopped
+      # changing for a minute (a copy may still be writing it).
+      $stamp = (Get-Item $PSCommandPath -ErrorAction Stop).LastWriteTimeUtc
+      if ($stamp -ne $scriptStamp) {
+        if ($pendingStamp -ne $stamp) { $pendingStamp = $stamp; continue }
+        Follow-Log 'script changed, restarting the follower'
+        New-Follower  # Overwrites the pid file; if it throws, this one keeps going.
+        exit 0
+      }
+
       $why = $null
-      if (-not (Dev-Running)) { $why = 'dev copy not running' }
-      elseif ((Git rev-parse --abbrev-ref HEAD) -ne 'master') { $why = 'dev copy is not on master' }
+      if ((Git rev-parse --abbrev-ref HEAD) -ne 'master') { $why = 'dev copy is not on master'; $downByUs = $false }
+      elseif (-not $downByUs -and -not (Dev-Running)) { $why = 'dev copy not running' }
       if ($why) {
         if ($note -ne $why) { Follow-Log "idle: $why"; $note = $why }
         continue
       }
-      if (-not (GitOk fetch -q origin '+refs/heads/master:refs/remotes/origin/master')) { continue }
-      $head = Git rev-parse HEAD
+      if (-not (Fetch-Master)) { continue }
       $target = Git rev-parse origin/master
-      if ($head -eq $target) { $note = $null; continue }
+      if ((Git rev-parse HEAD) -eq $target -and -not $downByUs) { $note = $null; continue }
       if (-not (GitOk merge-base --is-ancestor HEAD origin/master)) {
         $why = 'local master has commits that are not on origin/master'
         if ($note -ne $why) { Follow-Log "idle: $why"; $note = $why }
@@ -367,24 +428,31 @@ function Follow-Loop {
       if ($target -eq $failedSha -and ((Get-Date) - $failedAt).TotalMinutes -lt 30) { continue }
       # Merges often come in runs: wait a moment so one restart takes them all.
       Start-Sleep -Seconds 90
-      if (-not (Dev-Running)) { continue }
-      GitOk fetch -q origin '+refs/heads/master:refs/remotes/origin/master' | Out-Null
+      # Look again: a thread may have switched branch or reloaded meanwhile.
+      if ((Git rev-parse --abbrev-ref HEAD) -ne 'master') { continue }
+      if (-not $downByUs -and -not (Dev-Running)) { continue }
+      Fetch-Master | Out-Null
       $target = Git rev-parse origin/master
-      $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath master 2>&1 | Out-String
-      $code = $LASTEXITCODE
-      $now = Git rev-parse HEAD
-      if ($code -eq 0 -and $now -eq $target) {
-        # Windows PowerShell 5.1: no ?? operator.
+      if ((Git rev-parse HEAD) -eq $target -and -not $downByUs) { continue }
+
+      $code, $out = Run-Reload
+      if ($code -eq 0 -and (Git rev-parse HEAD) -eq $target -and (Dev-Running)) {
         $line = $out -split "`r?`n" | Where-Object { $_ -like 'Dev copy RUNNING*' } | Select-Object -First 1
         if (-not $line) { $line = "reloaded to $target" }
         Follow-Log $line
         $note = $null
+        $failedSha = $null
+        $downByUs = $false
       } else {
-        Follow-Log "reload to $target failed (exit $code): $(($out -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 3) -join ' | ')"
         $failedSha = $target
         $failedAt = Get-Date
+        $downByUs = -not (Dev-Running)
+        $tail = ($out -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 3) -join ' | '
+        Follow-Log "reload to $target failed (exit $code), $(if ($downByUs) { 'dev copy is down, retrying in 30 min' } else { 'dev copy still up' }): $tail"
       }
     } catch {
+      $failedSha = $target
+      $failedAt = Get-Date
       Follow-Log "error: $($_.Exception.Message -replace '\s+', ' ')"
     }
   }
@@ -401,6 +469,11 @@ switch ($Target) {
     exit 0
   }
   'follow-loop' { Follow-Loop; exit 0 }
+}
+
+Take-Lock
+
+switch ($Target) {
   'stop' { Stop-Follower; Stop-Dev; Write-Host 'Dev copy stopped.'; exit 0 }
   'packaged' {
     Stop-Follower

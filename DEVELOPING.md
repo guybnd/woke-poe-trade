@@ -62,10 +62,14 @@ woke-dev packaged     # stop the dev copy and start the packaged build
   runs on `master`, it fetches `origin/master` each minute and, when master
   moves, waits 90 s (so a run of merges costs one restart) and runs
   `woke-dev master`. It idles on any other branch, while the dev copy is
-  stopped, or when local master has commits of its own; a failed reload waits
-  30 minutes unless master moves again. `stop` and `packaged` end it, and
-  `status` shows it. It writes to `<folder>\.woke-dev\auto-reload.log`. After
-  you copy in a new `woke-dev.ps1`, the running follower restarts on it.
+  stopped, or when local master has commits of its own. A failed reload waits
+  30 minutes unless master moves again, and if it left the dev copy down the
+  follower keeps retrying every 30 minutes rather than leaving it off. A reload
+  is killed after 20 minutes. `stop` and `packaged` end it, and `status` shows
+  it. It writes to `<folder>\.woke-dev\auto-reload.log`. After you copy in a new
+  `woke-dev.ps1`, the running follower restarts on it a minute later.
+- Runs never overlap: each start, switch, `stop` or `packaged` holds
+  `<folder>\.woke-dev\run.lock`, and a second one waits for the first.
 
 # Testing (woke)
 
