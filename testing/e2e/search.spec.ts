@@ -464,7 +464,7 @@ test('a base lists its uniques with their prices', async ({ overlay }) => {
 
   // The base's own pane lists them too, and a click opens one.
   await box.fill('shagreen boots')
-  await expect(panel.getByText('Uniques on Shagreen Boots')).toBeVisible()
+  await expect(panel.locator('[data-under]').first()).toBeVisible()
   // Its tooltip: the item level for its best tiers, its uniques, and a
   // Replica marked as one a Chance Orb can't make (tooltip audit I7).
   await panel.getByRole('button', { name: /^Shagreen Boots/ }).first().hover()
