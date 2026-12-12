@@ -82,9 +82,9 @@ const pick = computed(() => {
   return g?.best && !g.unranked ? { best: g.best, next: g.next } : null
 })
 // Thaumaturgic Flux levels 1 to 7 have no art in the item data: they borrow level 20's.
-function rowIcon (item: PriceItem) {
+function rowIcon (item: PriceItem): string | undefined {
   return ninjaIcon(item.type, item.name) ?? ninjaArt(item.type, item.name) ??
-    (/ \(Level \d+\)$/.test(item.name) ? ninjaIcon(item.type, item.name.replace(/\(Level \d+\)$/, '(Level 20)')) : null)
+    (/ \(Level \d+\)$/.test(item.name) ? ninjaIcon(item.type, item.name.replace(/\(Level \d+\)$/, '(Level 20)')) ?? undefined : undefined)
 }
 const EST_TITLE = "Estimate: poe.ninja has no price yet, so this is the last league's first-days price (or a guess from its filter tier)."
 
