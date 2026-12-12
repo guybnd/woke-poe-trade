@@ -79,6 +79,10 @@ describe('PoE 2 league mechanics', () => {
       }
       for (const [area, id] of Object.entries(byArea)) expect(mechanicForZone(area)?.id, area).toBe(id)
       expect(mechanicForZone('MapHideoutFelled_Claimable')).toBeUndefined()
+      // A hideout with Abyss in its id isn't an Abyss area.
+      expect(mechanicForZone('HideoutBlankAbyss')).toBeUndefined()
+      expect(mechanicForZone('Infinite Abyss Hideout')).toBeUndefined()
+      expect(mechanicForZone('Abyss_Depths1')?.id).toBe('abyss')
     } finally {
       gameMechanics.value = MECHANICS
     }

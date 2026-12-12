@@ -102,7 +102,7 @@ test("PoE 2's Abyss card shows the Abyss omens and every group, not only the bon
   })
   await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => route.fulfill({ json: { core: JSON.parse(NINJA_1_0.Abyss).core, lines: [] } }))
   await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-mechanics' }] })
-  await overlay.log(enter('MapAbyss_NoBoss', 'Abyssal Depths', 79))
+  await overlay.log(enter('Abyss_Depths1', 'Abyssal Depths', 79))
   const icon = overlay.dockIcon('mechanics')
   await expect(icon).toBeVisible({ timeout: 20_000 })
   const body = overlay.page.locator('body')

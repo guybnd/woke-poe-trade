@@ -116,7 +116,8 @@ export const POE2_MECHANICS: Mechanic[] = [
       'Omen of Light and the Necromancy omens are the Abyss drops most worth taking.',
       'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
     ],
-    zone: /Abyss/i
+    // Not the Infinite Abyss Hideout (HideoutBlankAbyss), by id or name.
+    zone: /^(?!.*Hideout).*Abyss/i
   },
   {
     id: 'ultimatum',
