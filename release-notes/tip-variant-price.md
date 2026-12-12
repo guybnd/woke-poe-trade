@@ -1,0 +1,1 @@
+- PoE 2: a unique's hover, Ctrl+Space and other name-only prices read the unique on its normal base, not a rare Runemastered or Runeforged copy's price (Constricting Command showed a Runemastered Viper Cap's 5.3 ex).
