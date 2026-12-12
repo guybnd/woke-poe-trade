@@ -42,7 +42,9 @@ test(`a cluster jewel title picks a size and type, typed or clicked, and only Se
   await overlay.page.waitForTimeout(300)
   expect(searches.length).toBe(before)
 
-  // Search runs the picked jewel.
+  // Search runs the picked jewel. The mouse leaves the window first: coming straight from the
+  // title, resting on Search would search by itself (the hover search), before the click lands.
+  await overlay.page.mouse.move(2, 2)
   await panel.getByRole('button', { name: 'Search', exact: true }).first().click()
   await expect.poll(() => searches.length).toBe(before + 1)
   const body = JSON.parse(searches[searches.length - 1])
