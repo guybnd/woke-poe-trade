@@ -49,10 +49,9 @@ describe('PoE 2 base tooltip', () => {
     expect(lines(baseTip('Dousing Charm'))).toEqual([
       'Lasts 3 Seconds',
       'Consumes 30 of 40 Charges on use',
-      'Requires Level 32',
-      'Used when you become Ignited',
       'Immune to Ignite',
-      'Drops from item level 32'
+      'Requires Level 32',
+      'Used when you become Ignited'
     ])
     expect(lines(baseTip('Ruby Charm'))).toContain('+25% to Fire Resistance')
   })

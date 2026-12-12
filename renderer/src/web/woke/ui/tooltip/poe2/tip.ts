@@ -194,7 +194,8 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
       defences,
       [...(facts.text?.stats ?? []).map(t => line(t, 'mod')), ...(facts.text?.text ? [line(facts.text.text, 'text')] : [])],
       ...(facts.flask ? flaskSections(facts.flask) : []),
-      facts.drop != null ? [[{ text: 'Drops from item level ', tone: 'label' }, { text: String(facts.drop), tone: 'value' }]] : [],
+      // A flask's Requires Level is its drop level: said once.
+      facts.drop != null && !facts.flask?.level ? [[{ text: 'Drops from item level ', tone: 'label' }, { text: String(facts.drop), tone: 'value' }]] : [],
       facts.tiers ? [facts.tiers] : []
     ])
   }
@@ -202,18 +203,19 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
 
 const secs = (n: number) => `${n} Second${n === 1 ? '' : 's'}`
 
-/** A flask or charm's lines as the game's tooltip has them: what a use
- *  recovers or how long it lasts, its charges, then its implicit and buff in
- *  mod colour, then the level it needs. */
+/** A flask or charm's lines as the game's copy has them: what a use
+ *  recovers or how long it lasts, its charges and a charm's buff, then the
+ *  level it needs, then its implicit in mod colour. */
 export function flaskSections (f: Poe2Flask): TipLine[][] {
   const props: TipLine[] = []
   if (f.recovers && f.seconds) props.push([{ text: 'Recovers ', tone: 'label' }, { text: String(f.recovers), tone: 'value' }, { text: ` ${f.kind === 'mana' ? 'Mana' : 'Life'} over `, tone: 'label' }, { text: secs(f.seconds), tone: 'value' }])
   else if (f.seconds) props.push([{ text: 'Lasts ', tone: 'label' }, { text: secs(f.seconds), tone: 'value' }])
   if (f.charges) props.push([{ text: 'Consumes ', tone: 'label' }, { text: String(f.charges[0]), tone: 'value' }, { text: ' of ', tone: 'label' }, { text: String(f.charges[1]), tone: 'value' }, { text: ' Charges on use', tone: 'label' }])
+  for (const b of f.buff ?? []) props.push(line(b, 'value'))
   return [
     props,
     f.level && f.level > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${f.level}`, tone: 'value' }]] : [],
-    [...(f.lines ?? []), ...(f.buff ?? [])].map(t => line(t, 'mod'))
+    (f.lines ?? []).map(t => line(t, 'mod'))
   ]
 }
 

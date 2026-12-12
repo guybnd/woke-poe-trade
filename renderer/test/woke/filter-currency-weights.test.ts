@@ -401,7 +401,9 @@ describe('currency weights', () => {
     expect(currencyLook(3, 'oils', mine).icon).toMatchObject({ color: 'Green', shape: 'Star' })
     // League: each section's own colour on a dark ground of it (Guy 2026-12-12,
     // relics had no colour of their own), jewels rose, special gear a white hexagon.
-    expect(currencyLook(3, 'lgheist', c).background?.slice(0, 3)).toEqual([115, 75, 55])
+    expect(currencyLook(3, 'lgheist', c).background?.slice(0, 3)).toEqual([88, 57, 42])
+    // A white section (Mercenaries) stays a dark grey under white or yellow rarity text.
+    expect(Math.max(...currencyLook(4, 'lgmerc', c).background!.slice(0, 3))).toBeLessThanOrEqual(100)
     expect(currencyLook(3, 'jewplain', c).background?.slice(0, 3)).toEqual([90, 15, 65])
     expect(icon(3, 'sgveil')).toMatchObject({ color: 'White', shape: 'Hexagon' })
     expect(icon(3, 'lgheist')).toMatchObject({ color: 'Brown', shape: 'Pentagon' })

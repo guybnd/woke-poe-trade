@@ -1426,9 +1426,10 @@ export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
   jewels: [[[255, 255, 119], DK], [[255, 255, 119], [55, 10, 40]], [[255, 255, 119], [90, 15, 65]], [[255, 255, 119], [125, 20, 90]]],
   special: [[[255, 255, 119], DK], [[255, 255, 119], [0, 55, 30]], [[255, 255, 119], [0, 85, 45]], [[255, 255, 119], [0, 115, 60]]]
 }
-// How far each Classic step's league ground is from its section colour
-// toward black (Small darkest, Big brightest).
-const LEAGUE_GROUND = [0.72, 0.62, 0.5, 0.38]
+// Each Classic step's league ground: the section colour scaled so its
+// brightest channel is this (Small darkest, Big brightest).
+const LEAGUE_GROUND = [64, 76, 88, 100]
+const tintDark = (c: number[], top: number) => { const m = Math.max(1, ...c); return c.map(v => Math.round(v * top / m)) }
 // One map icon per class on Classic (Guy's shapes: square maps, circle
 // currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
 // flasks and tinctures). Maps keep each kind's colour (special maps), gold
@@ -1488,11 +1489,12 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   if (lad) {
     const [t, b] = lad[step - 1]
     const text = step === 1 && c.cats[cat]?.text ? rgb : t
-    const edge = step === 1 ? rgb : lum(b) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     // League items: a ground tinted by their section's colour (relics teal,
     // Expedition orange...), deeper on quiet steps; the text stays the
-    // item's rarity colour.
-    const ground = kindOf(cat) === 'league' ? mixTo(rgb, 0, LEAGUE_GROUND[step - 1]) : b
+    // item's rarity colour, so the ground stays dark whatever the colour
+    // (a white section is grey, never light).
+    const ground = kindOf(cat) === 'league' ? tintDark(rgb, LEAGUE_GROUND[step - 1]) : b
+    const edge = step === 1 ? rgb : lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
