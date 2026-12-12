@@ -1,7 +1,6 @@
 // The in-overlay page for an item: which sites it has, their links, and what a
 // hotkey does while the page is open.
 import { shallowRef } from 'vue'
-import { createVirtualItem } from '@/parser/ParsedItem'
 import type { ParsedItem } from '@/parser'
 
 export type LookupTab = 'wiki' | 'poedb' | 'coe'
@@ -71,24 +70,43 @@ export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): str
 // An item the app's data doesn't know yet (new in a patch: PoE 2 1.0's new
 // bases and uniques) can't be read in full, and its wiki key did nothing. It
 // still has a page under the name on its copy: a unique's own name, a rare's
-// base, anything else's name line.
+// base, a quality item's base without "Superior", anything else's name line.
+// An identified magic item's name has its affixes in it, and which words are
+// the base isn't known without the data: no page for that one. English
+// copies only; another language's names wouldn't find the English wiki.
 export function namePlateItem (text: string): ParsedItem | null {
-  const plate = text.split(/\r?\n--------/)[0].split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  const plate = text.split(/\r?\n--------/)[0].split(/\r?\n/).map(l => plainName(l.trim())).filter(Boolean)
   if (plate.length && /^Item Class: /.test(plate[0])) plate.shift()
   const rarity = /^Rarity: (.+)$/.exec(plate[0] ?? '')?.[1]
   if (!rarity) return null
   const [name, base] = plate.slice(1)
   if (!name) return null
-  const refName = rarity === 'Rare' && base ? base : name
-  const item = createVirtualItem({
+  if (rarity === 'Magic' && !/^Unidentified( \(Tier \d+\))?$/m.test(text)) return null
+  const refName = rarity === 'Rare' && base
+    ? base
+    : rarity === 'Normal' ? name.replace(/^Superior /, '') : name
+  // Built by hand: the website loads this file and has no runtime parser code.
+  return {
     info: { name: refName, refName, namespace: 'ITEM', icon: '' },
-    isCorrupted: /^Corrupted$/m.test(text)
-  })
-  item.rawText = text
-  return item
+    isUnidentified: false,
+    isCorrupted: /^Corrupted$/m.test(text),
+    newMods: [],
+    statsByType: [],
+    unknownModifiers: [],
+    influences: [],
+    rawText: text
+  }
 }
 
-type CraftFacts ={ info: { craftable?: { category: string } }, isCorrupted: boolean, isMirrored?: boolean }
+// The copy's markup, as the parser drops it: <<set:..>> goes, and an
+// <if:..>{..} keeps its text.
+function plainName (line: string): string {
+  return line
+    .replace(/<<set:.+?>>/g, '')
+    .replace(/<(if:.+?|elif:.+?|else)>{(.+?)}/g, (_, type: string, body: string) => type.startsWith('if:') ? body : '')
+}
+
+type CraftFacts = { info: { craftable?: { category: string } }, isCorrupted: boolean, isMirrored?: boolean }
 
 // The other game's Craft of Exile classes (PoE 2: item-lookup/poe2/links.ts,
 // set by game.ts): its data marks gems and currency craftable too.

@@ -4,6 +4,7 @@ import { ParsedItem, parseClipboard } from '@/parser'
 import { ok } from 'neverthrow'
 import { BOOKMARKS_TARGET, lookupRequest, lookupUrl, namePlateItem } from '@/web/woke/item-lookup/lookup'
 import type { LookupTab } from '@/web/woke/item-lookup/lookup'
+import { toast } from '@/web/woke/ui/layer'
 
 const LOOKUP_TARGETS: Record<string, LookupTab> = {
   'open-wiki': 'wiki',
@@ -25,6 +26,8 @@ export function registerActions () {
     const fallback = !read.isOk() && tab ? namePlateItem(e.clipboard) : null
     const parsed = fallback ? ok(fallback) : read
     if (!parsed.isOk()) {
+      // Not silence: say why no page came.
+      if (tab) toast("Woke can't read this item yet, so it can't find its page.")
       // Main already gave the overlay focus for the panel that isn't coming.
       if (tab && e.focusOverlay && Host.isElectron) {
         Host.sendEvent({ name: 'OVERLAY->MAIN::focus-game', payload: undefined })

@@ -102,8 +102,15 @@ describe('Item info in PoE 2, on real items', () => {
   it('the name on every real copy gives the page the full read finds', () => {
     let checked = 0
     for (const [f, it] of items) {
-      if (it.rarity === 'Magic' || it.rarity === 'Normal' || it.isUnidentified) continue
-      const plate = namePlateItem(fixture('poe2/' + f))
+      const text = fixture('poe2/' + f)
+      // An identified magic name has its affixes in it: no page by name.
+      if (it.rarity === 'Magic' && !it.isUnidentified) {
+        expect(namePlateItem(text), f).toBeNull()
+        continue
+      }
+      // An unidentified unique copies as its base: the base's page, not the unique's.
+      if (it.rarity === 'Unique' && it.isUnidentified) continue
+      const plate = namePlateItem(text)
       expect(plate, f).not.toBeNull()
       expect(lookupUrl('wiki', plate!, 'en'), f).toBe(lookupUrl('wiki', it, 'en'))
       checked++
