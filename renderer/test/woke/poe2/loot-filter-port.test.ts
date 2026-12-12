@@ -403,6 +403,24 @@ describe('no PoE 2 drop falls to the unknown look', () => {
       .map(area => `${name} (${cls}) @${area}`))
     expect(unknown.slice(0, 10)).toEqual([])
   })
+  it('quest items show in quest green, in the campaign and at a waystone', () => {
+    const doc = compose('5-UBER-STRICT').doc
+    for (const area of [20, 70]) {
+      for (const [cls, name] of [['Quest Items', 'Kabala Clan Relic'], ['Quest Items', 'Book of Specialisation'], ['Instance Local Items', 'Book of Specialisation']]) {
+        const m = matchItem(doc, facts(copy([`Item Class: ${cls}`, 'Rarity: Normal', name, '--------']), area))
+        expect([name, m.final?.block.tier, m.visibility]).toEqual([name, 'questitems', 'Show'])
+      }
+    }
+  })
+  it('Brazier Trap and Iron Greaves in Act 2 meet a real rule', () => {
+    const doc = compose('3-STRICT').doc
+    for (const [cls, name] of [['Traps', 'Brazier Trap'], ['Boots', 'Iron Greaves'], ['Mana Flasks', 'Medium Mana Flask']]) {
+      for (const rarity of ['Normal', 'Magic']) {
+        const m = matchItem(doc, facts(copy([`Item Class: ${cls}`, `Rarity: ${rarity}`, name, '--------', 'Item Level: 20']), 20))
+        expect([name, rarity, m.final?.block.tier === 'unknown', m.visibility]).toEqual([name, rarity, false, 'Show'])
+      }
+    }
+  })
   it('a white Pathfinder Coat in Act 2 shows in plain colours', () => {
     const m = matchItem(compose('3-STRICT').doc, facts(copy(['Item Class: Body Armours', 'Rarity: Normal', 'Pathfinder Coat', '--------', 'Item Level: 22']), 22))
     expect([m.final?.block.tier, m.visibility]).toEqual(['campaigngear', 'Show'])
