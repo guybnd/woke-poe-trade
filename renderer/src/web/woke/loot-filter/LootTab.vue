@@ -133,8 +133,8 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     name: 'Uniques, gems, jewels',
     rows: [
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' },
-      { id: 'gems', name: 'Uncut gems', art: 'Uncut Skill Gem', ns: 'ITEM', fa: 'fas fa-gem' },
-      { id: 'jewels', name: 'Jewels', art: 'Sapphire', ns: 'ITEM', fa: 'fas fa-circle' }
+      { id: 'gems', name: 'Uncut gems', art: "Gemcutter's Prism", ns: 'ITEM', fa: 'fas fa-gem' },
+      { id: 'jewels', name: 'Jewels', art: 'Timeless Jewel', ns: 'ITEM', fa: 'fas fa-circle' }
     ]
   },
   {
