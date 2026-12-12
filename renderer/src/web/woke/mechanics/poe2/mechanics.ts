@@ -8,6 +8,9 @@
 import type { Mechanic } from '../data'
 import type { MechanicGuide } from '../guide'
 
+// The Abyss omens, by their game names.
+export const ABYSS_OMENS = /^Omen of (Light|Abyssal Echoes|Sinistral Necromancy|Dextral Necromancy|Putrefaction|the Sovereign|the Liege|the Blackblooded)$/
+
 export const POE2_MECHANICS: Mechanic[] = [
   // 1.0's league, Conquerors of Wraeclast: castles, strongholds and points of
   // interest, every one a Conquerors_* area id (data/poe2/areas.json; the same
@@ -98,14 +101,23 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'ABY',
     icon: 'fas fa-dungeon',
     groups: [
-      { label: 'Bones', types: ['Abyss'], match: /Jawbone|Rib|Collarbone|Cranium/, limit: 12 },
+      // poe.ninja files the Abyss omens under Ritual with every other omen:
+      // these eight are the game's own Abyss ones (OmenOnAbyss* and
+      // OmenOnAnnulRemoveAbyssMod in BaseItemTypes, patch 1.0.0.2).
+      { label: 'Omens', types: ['Ritual'], match: ABYSS_OMENS, limit: 12 },
+      { label: 'Bones', types: ['Abyss'], match: /Jawbone|Rib|Collarbone|Cranium|Vertebrae/, limit: 12 },
       { label: 'Gazes', types: ['Abyss'], match: /Gaze$/ },
       { label: 'Kulemak', types: ['Fragment'], match: /^Kulemak's Invitation$/ }
     ],
+    // The atlas card shows every group (omens, bones, gazes, the key), not
+    // only the first.
+    glanceAll: true,
     tips: [
+      'Omen of Light and the Necromancy omens are the Abyss drops most worth taking.',
       'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
     ],
-    zone: /Abyss/i
+    // Not the Infinite Abyss Hideout (HideoutBlankAbyss), by id or name.
+    zone: /^(?!.*Hideout).*Abyss/i
   },
   {
     id: 'ultimatum',
