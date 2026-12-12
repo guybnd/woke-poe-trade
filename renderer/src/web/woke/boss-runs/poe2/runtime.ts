@@ -6,6 +6,7 @@ import { loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Boss } from '../bosses'
 import type { Prices } from '../calc'
 import { buildPoe2Bosses, poe2ArenaIndex, poe2BossesHere } from './bosses'
+import { withoutRunicBases } from '@/web/woke/shared/price-row'
 
 export interface Poe2BossRuns {
   bosses: Boss[]
@@ -45,7 +46,7 @@ export function poe2Prices (src: Poe2PriceSource): Prices {
     if (chaos === undefined) {
       chaos = src.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
       if (chaos == null) {
-        for (const r of src.findPricesByName('UNIQUE', name)) {
+        for (const r of withoutRunicBases(src.findPricesByName('UNIQUE', name))) {
           if (r.chaos > 0 && (chaos == null || r.chaos < chaos)) chaos = r.chaos
         }
         chaos ??= src.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })?.chaos ?? null
