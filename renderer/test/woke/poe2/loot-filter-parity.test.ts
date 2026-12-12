@@ -102,6 +102,18 @@ describe('waystones in PoE 2', () => {
 })
 
 describe('levelling in PoE 2', () => {
+  // Guy 2026-12-12: a soul core worth just under an Exalted showed Small while
+  // levelling, under the crafting orbs the levelling list lifts to Normal.
+  it('soul cores and runes show at least Normal below maps, even at Uber strict, and follow their price in maps', () => {
+    const aug = (n: string) => ['Item Class: Augment', 'Rarity: Currency', n, '--------', 'Stack Size: 1/10']
+    const uber = poe2Filter('5-UBER-STRICT')
+    for (const n of ['Soul Core of Opiloti', 'Lesser Iron Rune', 'Lesser Mind Rune']) {
+      expect(verdict(uber, aug(n), 30)).toMatchObject({ visibility: 'Show', tier: 's2', note: 'normal: levelling: ' + (/Rune/.test(n) ? 'runes2' : 'cores2') })
+      expect(verdict(uber, aug(n), 75).note).not.toMatch(/levelling/)
+    }
+    // A pricier one keeps its own louder step.
+    expect(verdict(uber, aug("Xipocado's Soul Core of Dominion"), 30).tier).toBe('s4')
+  })
   it('flask sizes and their drop levels are the game\'s', () => {
     for (const { sizes } of LV_FLASK_SIZES2) for (const [base, level] of sizes) expect([base, DROPS[base]]).toEqual([base, level])
   })

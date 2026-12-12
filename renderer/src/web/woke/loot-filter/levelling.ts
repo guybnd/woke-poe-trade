@@ -117,6 +117,11 @@ export const lvCurrencyList = (): readonly LvCurrency[] => isPoe2Loot() ? LV_CUR
 const LV_ESSENCE1 = /^(Whispering|Muttering|Weeping|Wailing) Essence of /
 const LV_ESSENCE2 = /^Lesser Essence of /
 export const lvEssenceTest = (name: string): boolean => (isPoe2Loot() ? LV_ESSENCE2 : LV_ESSENCE1).test(name)
+// PoE 2's soul cores and runes: a leveller sockets them into gear, and one
+// worth just under an Exalted Orb showed Small while the crafting orbs above
+// showed Normal (Guy 2026-12-12). Each can still be taken off with Alt+F.
+const LV_SOCKET2 = /Soul Core|\bRune\b/
+export const lvSocketTest = (name: string): boolean => isPoe2Loot() && LV_SOCKET2.test(name)
 const BY_NAME1 = new Map(LV_CURRENCY.map(x => [x.name, x]))
 const BY_NAME2 = new Map(LV_CURRENCY2.map(x => [x.name, x]))
 const byName = () => isPoe2Loot() ? BY_NAME2 : BY_NAME1
@@ -126,7 +131,7 @@ const byName = () => isPoe2Loot() ? BY_NAME2 : BY_NAME1
 export function lvCurrencyOf (c: Mode, name: string): LvCurrency | null {
   const own = mode(c)[`lv:${name}`]
   if (own === 0) return null
-  const listed = byName().get(name) ?? (lvEssenceTest(name) && lvEssences(c) ? { name, step: 2 as CStep } : null)
+  const listed = byName().get(name) ?? ((lvEssenceTest(name) && lvEssences(c)) || lvSocketTest(name) ? { name, step: 2 as CStep } : null)
   if (listed) return listed
   return own === 1 ? { name, step: 2 } : null
 }
@@ -141,7 +146,7 @@ export function setLvEssences (c: Mode, on: boolean) {
   c.catMode = next as CurrencySettings['catMode']
 }
 export function isLvDefault (name: string): boolean {
-  return byName().has(name) || lvEssenceTest(name)
+  return byName().has(name) || lvEssenceTest(name) || lvSocketTest(name)
 }
 export function setLvCurrency (c: Mode, name: string, on: boolean) {
   const key = `lv:${name}`
