@@ -5,7 +5,7 @@
         <div class="w-group-label" :class="$style.sec">{{ g.label }}</div>
         <button v-for="c in g.categories" :key="c.type" type="button" :class="[$style.cat, { [$style.on]: c.type === category?.type }]"
           :aria-current="c.type === category?.type ? 'true' : undefined" @click="pick(c.type)">
-          <WIcon :src="categoryIcon(c)" size="md" /><span class="w-trunc">{{ c.label }}</span><span :class="$style.n">{{ c.count }}</span>
+          <WIcon :src="categoryIcon(c)" size="md" /><span :class="$style.catName">{{ c.label }}</span><span :class="$style.n">{{ c.count }}</span>
         </button>
       </template>
       <WSkeleton v-if="!groups.length && waiting" :rows="10" />
@@ -35,8 +35,8 @@
           <div v-for="r in shown" :key="r.key" v-item-tip="r" class="w-row" :class="$style.grid" @contextmenu="rowMenu($event, r)" @keydown.enter.self="rowMenuAt($event, r)">
             <span class="w-trunc inline-flex items-center gap-2" :class="rarityClass(r.type)">
               <WIcon :src="rowIcon(r)" size="md" />
-              <!-- A long variant (a Viscera's effect) gets its own line under the name. -->
-              <span v-if="r.variant.length > LONG_VARIANT" :class="$style.twoLine">
+              <!-- A long variant (a Viscera's effect), or a PoE 2 unique's base, gets its own line under the name. -->
+              <span v-if="twoLine(r)" :class="$style.twoLine">
                 <span class="w-trunc">{{ r.name }}</span><span class="w-trunc w-dim" :class="$style.sub" :title="r.variant">{{ r.variant }}</span>
               </span>
               <span v-else class="w-trunc">{{ r.name }}<span v-if="r.variant" class="w-dim ml-1">{{ r.variant }}</span></span>
@@ -51,7 +51,8 @@
             </span>
             <span :class="$style.trend">
               <span v-if="r.est" class="w-faint text-xs" :title="EST_TITLE">est.</span>
-              <span v-else-if="r.noPrice" class="w-faint text-xs" :title="NO_PRICE_TITLE">Not on poe.ninja yet</span>
+              <!-- No price: the dash under Value says it; nothing repeated here. -->
+              <span v-else-if="r.noPrice" data-no-price-row />
               <template v-else-if="r.change != null">
                 <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" :times="r.times" :marks="patchMarks" />
                 <WDelta :value="r.change / 100" :class="$style.delta" />
@@ -287,6 +288,11 @@ const corrupted = computed({
 const ROW_LIMIT = 200
 // Gem levels and links fit beside the name; longer text goes under it.
 const LONG_VARIANT = 24
+// PoE 2 uniques name their base (plain or Runemastered): always under the
+// name, so every row of a unique category looks the same and none is cut.
+function twoLine (r: MarketRow) {
+  return r.variant.length > LONG_VARIANT || (!!r.variant && r.type.startsWith('Unique') && isPoe2Data())
+}
 // Sorted once per category or sort; typing only filters.
 const sorted = computed(() => sortRows(rows.value, props.config.priceSort ?? 'value', props.config.priceDesc ?? true))
 const filtered = computed(() => {
@@ -385,6 +391,8 @@ function rowMenu (e: MouseEvent | { x: number, y: number, from: Element }, r: Ma
 .cat:hover { background: var(--w-accent-soft); color: var(--w-fg); }
 .cat:focus-visible { outline: 1px solid var(--w-accent); }
 .on { background: var(--w-accent-soft); box-shadow: inset 2px 0 0 var(--w-accent); color: var(--w-fg); }
+/* Wraps a long category (Forgemarks & Bloodmarks) instead of cutting it. */
+.catName { min-width: 0; line-height: 1.15; padding-block: 2px; overflow-wrap: anywhere; }
 .n { margin-left: auto; min-width: 4ch; text-align: right; font-family: var(--w-num); font-size: var(--w-fs-xs); color: var(--w-faint); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--w-s2); padding: var(--w-s2) var(--w-pad); }
