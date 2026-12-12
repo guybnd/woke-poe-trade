@@ -67,6 +67,45 @@ export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): str
   }
 }
 
+// An item the app's data doesn't know yet (new in a patch: PoE 2 1.0's new
+// bases and uniques) can't be read in full, and its wiki key did nothing. It
+// still has a page under the name on its copy: a unique's own name, a rare's
+// base, a quality item's base without "Superior", anything else's name line.
+// An identified magic item's name has its affixes in it, and which words are
+// the base isn't known without the data: no page for that one. English
+// copies only; another language's names wouldn't find the English wiki.
+export function namePlateItem (text: string): ParsedItem | null {
+  const plate = text.split(/\r?\n--------/)[0].split(/\r?\n/).map(l => plainName(l.trim())).filter(Boolean)
+  if (plate.length && /^Item Class: /.test(plate[0])) plate.shift()
+  const rarity = /^Rarity: (.+)$/.exec(plate[0] ?? '')?.[1]
+  if (!rarity) return null
+  const [name, base] = plate.slice(1)
+  if (!name) return null
+  if (rarity === 'Magic' && !/^Unidentified( \(Tier \d+\))?$/m.test(text)) return null
+  const refName = rarity === 'Rare' && base
+    ? base
+    : rarity === 'Normal' ? name.replace(/^Superior /, '') : name
+  // Built by hand: the website loads this file and has no runtime parser code.
+  return {
+    info: { name: refName, refName, namespace: 'ITEM', icon: '' },
+    isUnidentified: false,
+    isCorrupted: /^Corrupted$/m.test(text),
+    newMods: [],
+    statsByType: [],
+    unknownModifiers: [],
+    influences: [],
+    rawText: text
+  }
+}
+
+// The copy's markup, as the parser drops it: <<set:..>> goes, and an
+// <if:..>{..} keeps its text.
+function plainName (line: string): string {
+  return line
+    .replace(/<<set:.+?>>/g, '')
+    .replace(/<(if:.+?|elif:.+?|else)>{(.+?)}/g, (_, type: string, body: string) => type.startsWith('if:') ? body : '')
+}
+
 type CraftFacts = { info: { craftable?: { category: string } }, isCorrupted: boolean, isMirrored?: boolean }
 
 // The other game's Craft of Exile classes (PoE 2: item-lookup/poe2/links.ts,

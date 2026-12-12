@@ -264,6 +264,12 @@ test('Item lookup: the wiki and poedb keys open PoE 2\'s own sites, and Ctrl+Spa
   await expect(overlay.page.locator('webview:visible')).toHaveAttribute('src', 'https://poe2db.tw/us/Mageblood')
   await overlay.snap('poe2 item lookup')
 
+  // An item the data doesn't know yet (new in 1.0) still opens, by its name.
+  await overlay.page.keyboard.press('Escape')
+  overlay.app.focusGame(true)
+  await overlay.copyItem('Item Class: Helmets\r\nRarity: Unique\r\nThe Made Up Crown\r\nGuarded Helm\r\n--------\r\nArmour: 42\r\n--------\r\nItem Level: 80\r\n', 'Alt + W')
+  await expect(overlay.page.locator('webview:visible')).toHaveAttribute('src', 'https://www.poe2wiki.net/wiki/The_Made_Up_Crown', SLOW)
+
   await overlay.page.keyboard.press('Escape')
   overlay.app.focusGame(true)
   await overlay.pressHotkey('Ctrl + Space')
