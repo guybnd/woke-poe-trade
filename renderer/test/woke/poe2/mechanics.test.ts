@@ -10,6 +10,10 @@ import { NPC_MECHANIC, mechanicForSpeaker, setNpcMechanics, zoneTracker } from '
 import type { PriceItem } from '@/web/woke/market/types'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 import { slugForType, typeForSlug } from '@/web/woke/market/types'
+import { emitWokePricesLoaded, setWokeStandIns } from '@/web/woke/market/hook'
+import { poe2PriceItems } from '@/web/woke/mechanics/poe2-set'
+import { denseBlock } from '@/web/background/poe2/ninja'
+import { splitJsonBlob } from '@/web/background/price-blob'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => undefined }))
 vi.mock('@/web/background/IPC', () => ({ Host: { onEvent: () => {} }, MainProcess: { onEvent: () => {} } }))
@@ -21,10 +25,11 @@ vi.mock('@/assets/data', async (orig) => ({ ...await orig<object>(), isPoe2Data:
 const item = (ninjaType: string, name: string, chaos: number): PriceItem => ({ type: typeForSlug(slugForType(ninjaType)) ?? ninjaType, name, variant: '', chaos })
 // Names as poe.ninja's PoE 2 lists had them (2026-12-01).
 const ITEMS: PriceItem[] = [
-  item('Breach', 'Refined Sibilant Catalyst', 2000), item('Breach', 'Xoph\'s Catalyst', 20), item('Breach', 'Breach Splinter', 1), item('Breach', 'Breachstone', 600),
+  item('Breach', 'Refined Sibilant Catalyst', 2000), item('Breach', 'Xoph\'s Catalyst', 20), item('Breach', 'Breach Splinter', 1), item('Breach', 'Breachstone', 600), item('Breach', 'Revelatory Wombgift', 30),
   item('Delirium', 'Ancient Potent Liquid Contempt', 2100), item('Fragments', 'Simulacrum', 380), item('Fragments', 'Simulacrum Splinter', 1.4),
   item('Ritual', 'Omen of Chance', 4300), item('Ritual', 'Omen of Light', 1700), item('Ritual', 'An Audience with the King', 5), item('Ritual', 'Head of the King', 300),
   item('Expedition', 'Perfect Flux', 6100), item('Expedition', 'Expedition Logbook', 35), item('Expedition', 'Uhtred\'s Saga', 250), item('Fragments', 'Olroth\'s Reliquary Key', 13700),
+  item('Verisium', 'Exceptional Verisium', 90), item('Expedition', 'Exotic Coinage', 4),
   item('Abyss', 'Preserved Cranium', 2600), item('Abyss', 'Kurgal\'s Gaze', 3000), item('Fragments', 'Kulemak\'s Invitation', 400),
   item('Fragments', 'Victorious Fate', 1150), item('Fragments', 'Faded Crisis Fragment', 1440), item('Fragments', 'The Trialmaster\'s Reliquary Key', 40000)
 ]
@@ -152,6 +157,63 @@ describe('PoE 2 league mechanics', () => {
     const bones = Object.keys(text).filter(n => abyss.groups[1].match!.test(n))
     expect(bones).toContain('Ancient Jawbone')
     expect(bones).toContain('Preserved Vertebrae')
+  })
+
+  // Guy, 12 Dec: Delirium showed 5 emotions. Groups match by the game's own
+  // names, whatever poe.ninja category a row is in.
+  it('matches the 1.0 game names, in any poe.ninja category', () => {
+    const text = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/item-text.json'), 'utf8')).stackables as Record<string, unknown>
+    const names = Object.keys(text)
+    const group = (id: string, label: string) => POE2_MECHANICS.find(m => m.id === id)!.groups.find(g => g.label === label)!
+    const hits = (id: string, label: string) => names.filter(n => group(id, label).match!.test(n))
+    // Every group names at least one real item.
+    for (const m of POE2_MECHANICS) for (const g of m.groups) expect(names.filter(n => g.match!.test(n)).length, `${m.id}: ${g.label}`).toBeGreaterThan(0)
+    expect(hits('delirium', 'Liquid emotions')).toEqual(expect.arrayContaining(['Diluted Liquid Ire', 'Liquid Paranoia', 'Concentrated Liquid Suffering', 'Potent Liquid Contempt']))
+    expect(hits('delirium', 'Liquid emotions').length).toBeGreaterThan(20)
+    expect(hits('breach', 'Catalysts')).toEqual(expect.arrayContaining(['Refined Sibilant Catalyst', "Xoph's Catalyst"]))
+    expect(hits('breach', 'Wombgifts')).toContain('Revelatory Wombgift')
+    expect(hits('expedition', 'Verisium and crests')).toEqual(expect.arrayContaining(['Liquid Verisium', 'Exceptional Verisium']))
+    expect(hits('expedition', 'Logbooks and sagas')).toContain("Aldur's Saga")
+    // The Trials card no longer claims the Azmeri or Twilight keys.
+    expect(hits('ultimatum', 'Trial of the Sekhemas').some(n => /Azmeri|Twilight/.test(n))).toBe(false)
+    // Aldur's Saga filed under Ritual on poe.ninja still lands on Expedition, not on Ritual's omens.
+    const saga = [item('Ritual', "Aldur's Saga", 80)]
+    expect(priceGroup(group('expedition', 'Logbooks and sagas'), saga)).toHaveLength(1)
+    expect(priceGroup(group('ritual', 'Omens'), saga)).toHaveLength(0)
+    // Real 1.0 poe.ninja replies: every row each one has lands in a group.
+    for (const t of ['breach', 'delirium', 'expedition', 'verisium']) {
+      const reply = JSON.parse(fs.readFileSync(path.join(__dirname, `../../../../testing/fixtures/http/poe.ninja/poe2/1.0-${t}.json`), 'utf8')) as { items: Array<{ name: string }> }
+      for (const { name } of reply.items) expect(POE2_MECHANICS.some(m => m.groups.some(g => g.match!.test(name))), `${t}: ${name}`).toBe(true)
+    }
+  })
+
+  // A new league's first week: poe.ninja prices few items, the day-one stand-ins
+  // (lookup-only, "est":1) fill the rest, marked day1.
+  it('lists the day-one stand-ins poe.ninja lacks, marked as estimates', () => {
+    const blob = `{"overviews":[${[
+      denseBlock('Delirium', [{ name: 'Liquid Paranoia', chaos: 50 }]),
+      denseBlock('Delirium', [{ name: 'Liquid Paranoia', chaos: 900, est: 'day1' }, { name: 'Ancient Potent Liquid Contempt', chaos: 4000, est: 'tier' }], () => [], true),
+      denseBlock('Fragments', [{ name: 'Simulacrum', chaos: 400, est: 'day1' }], () => [], true)
+    ].join(',')}]}`
+    const db = splitJsonBlob(blob)
+    try {
+      setWokeStandIns(db)
+      emitWokePricesLoaded('Conquerors of Wraeclast', db.filter(c => !c.lookupOnly))
+      const items = poe2PriceItems()
+      // The live Paranoia wins over its stand-in; the rest are estimates.
+      expect(items.filter(i => i.name === 'Liquid Paranoia')).toEqual([expect.objectContaining({ chaos: 50 })])
+      expect(items.find(i => i.name === 'Liquid Paranoia')?.day1).toBeUndefined()
+      expect(items.find(i => i.name === 'Ancient Potent Liquid Contempt')).toMatchObject({ chaos: 4000, day1: true })
+      expect(items.find(i => i.name === 'Simulacrum')).toMatchObject({ day1: true })
+      const delirium = POE2_MECHANICS.find(m => m.id === 'delirium')!
+      expect(priceGroup(delirium.groups[0], items).map(r => r.item.name)).toEqual(['Ancient Potent Liquid Contempt', 'Liquid Paranoia'])
+      expect(priceGroup(delirium.groups[1], items).map(r => r.item.name)).toEqual(['Simulacrum'])
+      // A load with no stand-ins (PoE 1, or after the first week): nothing extra.
+      setWokeStandIns(db.filter(c => !c.lookupOnly))
+      expect(poe2PriceItems().some(i => i.day1)).toBe(false)
+    } finally {
+      setWokeStandIns([])
+    }
   })
 
   it("only PoE 2's Abyss card shows every group; PoE 1's cards keep the first", () => {

@@ -15,11 +15,12 @@
       <WSkeleton v-if="!items.length" :rows="Math.min(top ?? 4, 4)" />
       <div v-else-if="g.thinOnly" class="w-faint text-xs" style="padding: 2px var(--w-pad) 6px;">Only thin-market prices here, and Skip low confidence hides them.</div>
       <div v-else-if="!g.rows.length" class="w-faint text-xs" style="padding: 2px var(--w-pad) 6px;">{{ g.picked ? `Nothing priced from ${g.picked.label}.` : 'poe.ninja has no prices for these.' }}</div>
-      <div v-for="(row, i) in g.rows" :key="row.item.name" class="w-row" :class="$style.priceGrid">
+      <div v-for="row in g.rows" :key="row.item.name" class="w-row" :class="$style.priceGrid">
         <span v-item-tip="row.item" class="flex items-center gap-1" :class="$style.name">
           <WIcon v-if="row.kind" :src="row.kind.icon" :title="`The ${row.kind.label}`" />
           <WIcon v-else :src="ninjaIcon(row.item.type, row.item.name) ?? ninjaArt(row.item.type, row.item.name)" fallback="fas fa-coins" /><span :class="$style.label">{{ row.rowName ?? row.item.name }}</span><span v-if="row.tag" class="w-faint ml-1 text-xs" :class="$style.tag">{{ row.tag }}</span>
-          <span v-if="i === 0 && !g.unranked" class="w-up ml-1" :class="$style.best">best</span>
+          <span v-if="row.item.day1" class="w-faint ml-1 text-xs" :class="$style.tag" :title="EST_TITLE" data-est>est.</span>
+          <span v-if="row === g.best && !g.unranked" class="w-up ml-1" :class="$style.best">best</span>
         </span>
         <span :class="$style.bar"><i :style="{ width: barWidth(row.chaos, g.max) }" /></span>
         <WPrice :bulk="!g.unit" :chaos="row.chaos" :divine="divine" :thin="isThin(row.item) && thinTitle(row.item)" class="justify-end" />
@@ -33,7 +34,7 @@ import { computed, ref, watch } from 'vue'
 import { WChip, WPrice, WIcon, WSkeleton, vItemTip } from '../ui'
 import { ninjaIcon } from '../ui/game-icons'
 import { ninjaArt } from '../market/ninja-icons'
-import { priceGroup, verdict } from './data'
+import { priceGroup } from './data'
 import type { Mechanic, PriceGroup } from './data'
 import { isThin, thinTitle } from '../market/types'
 import type { PriceItem } from '../market/types'
@@ -59,7 +60,9 @@ const groups = computed(() => props.mech.groups.map(g => {
   const rows = priceGroup(g, props.items, item => off(item) || (props.skipThin && isThin(item)))
   const thinOnly = props.skipThin && !rows.length && priceGroup(g, props.items, off).length > 0
   const pickedKind = g.kindOf ? g.kinds?.find(k => k.id === picked.value) : undefined
-  return { label: g.unit ? `${g.label} (per ${g.unit})` : g.label, unit: g.unit, rows, max: rows[0]?.chaos ?? 0, unranked: g.unranked, thinOnly, kinds: g.kinds, picked: pickedKind }
+  // A day-one stand-in is listed (marked est.) but is never Best.
+  const live = rows.filter(r => !r.item.day1)
+  return { label: g.unit ? `${g.label} (per ${g.unit})` : g.label, unit: g.unit, rows, best: live[0], next: live[1], max: rows[0]?.chaos ?? 0, unranked: g.unranked, thinOnly, kinds: g.kinds, picked: pickedKind }
 }))
 const shownGroups = computed(() => props.top == null
   ? groups.value
@@ -71,12 +74,13 @@ function glanceGroups () {
   const shown = props.items.length ? groups.value.filter(g => g.rows.length || g.thinOnly) : []
   return shown.length ? shown : groups.value.slice(0, 1)
 }
-// Best: the top of the first group that has rows, as verdict() does.
+// Best: the top live row of the first group that has one, as verdict() does
+// (estimates left out).
 const pick = computed(() => {
-  if (!props.skipThin && picked.value == null) return verdict(props.mech, props.items)
-  const g = groups.value.find(x => x.rows.length || x.thinOnly)
-  return g && g.rows.length && !g.unranked ? { best: g.rows[0], next: g.rows[1] } : null
+  const g = groups.value.find(x => x.best || x.thinOnly)
+  return g?.best && !g.unranked ? { best: g.best, next: g.next } : null
 })
+const EST_TITLE = "Estimate: poe.ninja has no price for this league yet, so this is what it sold for in the last league's first days (or a rough guess from its loot filter tier)."
 
 function barWidth (chaos: number, max: number) {
   return max > 0 ? `${Math.max(3, chaos / max * 100)}%` : '0%'

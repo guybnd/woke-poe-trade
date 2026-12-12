@@ -4,7 +4,7 @@
 import { computed, shallowRef } from 'vue'
 import { activeGame } from '../game'
 import { usePoeninja } from '@/web/background/Prices'
-import { lastWokePrices } from '../market/hook'
+import { lastWokePrices, wokeStandIns } from '../market/hook'
 import { parseDenseChunks } from '../market/parse'
 import type { DenseChunk } from '../market/parse'
 import type { PriceItem } from '../market/types'
@@ -40,11 +40,23 @@ export function setHidden (cfg: MechanicsWidget, list: string[]): void {
 
 // PoE 2's prices: the market's price index is PoE 1's, so read the loaded
 // poe.ninja prices (as PoE 2's Market and Ctrl+Space do). Follows each load.
-let parsed: { chunks: DenseChunk[], items: PriceItem[] } | null = null
+// A new league's first week adds the day-one stand-ins for what poe.ninja
+// doesn't price yet (background/poe2/day1.ts), marked day1 and never thin:
+// the rows say they're estimates instead.
+let parsed: { chunks: DenseChunk[] | null, est: DenseChunk[], items: PriceItem[] } | null = null
 export function poe2PriceItems (): PriceItem[] {
-  const last = lastWokePrices()
-  if (!last) return []
-  if (parsed?.chunks !== last.chunks) parsed = { chunks: last.chunks, items: parseDenseChunks(last.chunks) }
+  const chunks = lastWokePrices()?.chunks ?? null
+  const est = wokeStandIns()
+  if (!chunks && !est.length) return []
+  if (parsed?.chunks !== chunks || parsed.est !== est) {
+    const live = chunks ? parseDenseChunks(chunks) : []
+    const priced = new Set(live.map(i => `${i.name}|${i.variant}`))
+    const stood = parseDenseChunks(est)
+      // By name: a stand-in can sit in another category than poe.ninja's row.
+      .filter(i => !priced.has(`${i.name}|${i.variant}`))
+      .map(i => ({ ...i, gaps: 0, held: undefined, day1: true }))
+    parsed = { chunks, est, items: [...live, ...stood] }
+  }
   return parsed.items
 }
 export function usePoe2PriceItems () {
