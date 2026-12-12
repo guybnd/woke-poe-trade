@@ -56,11 +56,11 @@
             <img v-for="img of rollTags"
               :class="$style.rollTag" :src="img">
             <div class="flex gap-x-px" :class="$style.nums">
-              <input :class="[$style['rollInput'], 'w-roll-input', { 'w-poe-drag': poe, [$style.catOnly]: catOnly === 'above', 'w-roll-cat': catOnly === 'above' }]" :placeholder="t('min')" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
+              <input :class="[$style['rollInput'], 'w-roll-input', { 'w-poe-drag': poe, [$style.catOnly]: catOnly === 'above', 'w-roll-cat': catOnly === 'above' }]" :placeholder="t('min')" :title="minTitle" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
                 ref="inputMinEl"
                 v-model.number="inputMin" :data-wheel-from="roll?.default.min" @focus="inputFocus($event, 'min')" @input="wheeled"
                 v-on="minDrag ?? {}">
-              <input :class="[$style['rollInput'], 'w-roll-input', { [$style.catOnly]: catOnly === 'below', 'w-roll-cat': catOnly === 'below' }]" :placeholder="t('max')" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
+              <input :class="[$style['rollInput'], 'w-roll-input', { [$style.catOnly]: catOnly === 'below', 'w-roll-cat': catOnly === 'below' }]" :placeholder="t('max')" :title="maxTitle" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
                 ref="inputMaxEl"
                 v-model.number="inputMax" :data-wheel-from="roll?.default.max" @focus="inputFocus($event, 'max')" @input="wheeled">
               <!-- woke: keep the line, drop its numbers: one click on hover (Guy, timeless jewel thread).
@@ -255,6 +255,19 @@ export default defineComponent({
 
     const calcQuality = computed(() => getTradeMaxQuality(props.item))
 
+    // woke: the boxes had no label once filled ("44" next to a grey "max").
+    const minTitle = computed(() => {
+      const v = props.filter.roll?.min
+      if (typeof v !== 'number') return 'Search minimum: empty, so any value matches.'
+      const own = props.filter.roll?.value
+      const under = typeof own === 'number' && v < own ? ` It starts a little under this item's ${own} so close rolls show too.` : ''
+      return `Search minimum: listings need at least ${v}.${under}`
+    })
+    const maxTitle = computed(() => {
+      const v = props.filter.roll?.max
+      return typeof v === 'number' ? `Search maximum: listings need at most ${v}.` : 'Search maximum: empty, so no upper limit.'
+    })
+
     const inputMinEl = ref<HTMLInputElement | null>(null)
     const inputMaxEl = ref<HTMLInputElement | null>(null)
 
@@ -416,6 +429,8 @@ export default defineComponent({
       showTag,
       showQ20Notice,
       calcQuality,
+      minTitle,
+      maxTitle,
       inputMinEl,
       inputMaxEl,
       sliderValue,

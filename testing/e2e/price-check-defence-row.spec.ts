@@ -1,0 +1,55 @@
+// The price check's defence area reads cleanly in both games (Guy's PoE 2 screenshot, 12 Dec):
+// a "+#" mod keeps its plus, the quality note is words spaced off the number, the min/max
+// boxes say what they are on hover, the roll picks read Any / Near / Top, and a picked
+// header number doesn't draw the same range bar its row draws right under it.
+import { test, expect } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
+
+test.describe.configure({ mode: 'parallel' })
+
+const poe = (config: any) => {
+  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
+  pc.wokeWindowStyle = 'poe'
+}
+
+const CASES = [
+  { game: 'poe1' as const, item: 'items/rare-body-armour-es.txt', plus: /\+120 (to|total) maximum Life/ },
+  { game: 'poe2' as const, item: 'poe2/RareFocus.txt', plus: /\+75 (to|total) maximum Energy Shield/ }
+]
+
+for (const c of CASES) {
+  test(`${c.game}: defence row, box hovers, roll picks, one range bar`, async ({ overlay }) => {
+    await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+    if (c.game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(c.game === 'poe2'
+      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
+      : { patch: poe })
+    await overlay.copyItem(c.item)
+    const win = overlay.page.locator('#price-window')
+    await expect(win).toContainText(c.plus, { timeout: 15_000 })
+
+    const head = win.locator('[data-stat-header]')
+    const es = head.locator('[data-cell="es"]')
+    await expect(es).toBeVisible()
+    if (!/sel/.test(await es.getAttribute('class') ?? '')) await es.click()
+    await expect(es).toHaveClass(/sel/)
+
+    const row = win.locator('[data-pc-mod]', { hasText: 'Energy Shield:' }).first()
+    await expect(row).toBeVisible()
+    // The row has the range bar; the picked header number keeps only its number.
+    await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'hidden')
+
+    const [min, max] = [row.locator('input').nth(0), row.locator('input').nth(1)]
+    await expect(min).toHaveAttribute('title', /^Search minimum: listings need at least \d+\./)
+    await expect(max).toHaveAttribute('title', /^Search maximum/)
+
+    const pick = row.locator('.w-rollpick')
+    await expect(pick).toHaveText('AnyNearTop')
+    await overlay.snap(`${c.game} defence row`)
+
+    // Unpicking the number brings its bar back.
+    await es.click()
+    await expect(es).not.toHaveClass(/sel/)
+    await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'visible')
+  })
+}

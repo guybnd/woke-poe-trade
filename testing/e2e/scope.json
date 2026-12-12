@@ -506,6 +506,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-defence-row.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/",
+   "renderer/src/web/woke/price-insight/",
+   "testing/e2e/poe2-world.ts"
+  ],
   "price-check-local-filter.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
