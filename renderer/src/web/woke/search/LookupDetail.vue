@@ -9,7 +9,7 @@
     <slot />
     <div v-for="(section, i) in card.sections" :key="i" :class="$style.section">
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
-      <TipInline v-if="section.tip" :model="section.tip" />
+      <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
       <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :class="$style.row">
         <span :class="$style.name">
@@ -32,7 +32,7 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <!-- The list's order under it ("Sort: Cost · Name"), each choice the
            shared sort heading; a choice re-runs the search that sorts that way. -->
       <div v-if="section.sort" :class="$style.sort">Sort:

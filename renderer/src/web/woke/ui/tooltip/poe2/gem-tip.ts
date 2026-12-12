@@ -7,7 +7,7 @@ import { parseGemVariant } from '../tip-content'
 import type { TipLine, TipModel, TipTone, TipFrame } from '../tip-content'
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
-import { uncutLine, uncutOf } from '../../../pob-builds/uncut'
+import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -22,8 +22,10 @@ const GEM_FRAME: Record<NonNullable<Poe2Gem['attr']>, TipFrame> = { strength: 'g
 export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLevels, variant?: string } = {}): TipModel {
   const L = more.levels
   const { level: asked, quality } = parseGemVariant(more.variant)
-  const shownLevel = more.variant ? asked : null
   const have = Object.keys(L?.levels ?? {}).map(Number).sort((a, b) => a - b)
+  const range = poe2GemRange(g, L)
+  // No level asked (a sale, Ctrl+Space): the lowest it can be, its uncut tier.
+  const shownLevel = more.variant ? asked : range?.min ?? null
   const at = have.length ? (have.filter(l => l <= (shownLevel ?? 1)).pop() ?? have[0]) : null
   const row = at != null ? L?.levels?.[String(at)] : undefined
   // The game's level table for the level shown (a corrupted 21 needs what 20 does,
@@ -31,7 +33,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   // own (lowest) requirement.
   const req = shownLevel != null && g.class !== 'support' && L?.requires ? (L.requires[Math.min(shownLevel, L.requires.length - 1)] ?? 0) : g.level
   const figures: TipLine[] = []
-  if (shownLevel != null) figures.push(pair('Level', String(shownLevel)))
+  // The level bar shows the level; a support in 1.0 has none.
+  if (shownLevel != null && !range && more.variant && g.class !== 'support') figures.push(pair('Level', String(shownLevel)))
   if (row?.reserve) figures.push(pair('Reservation', row.reserve))
   if (row?.cost) figures.push(pair('Cost', row.cost))
   // An attack's speed and damage as the game words them ("Attack Damage: 60%
@@ -45,23 +48,41 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   if (L?.crit) figures.push(pair('Critical Hit Chance', `${L.crit}%`))
   if (quality) figures.push(pair('Quality', `+${quality}%`))
   const lines = [...(L?.static ?? []), ...(row?.lines ?? [])]
-  // No level asked (a sale, Ctrl+Space): the numbers are level 1's, and say so.
-  const between = at != null && (row?.lines?.length || row?.cost) && at !== shownLevel
+  // Past the game data's last level: the last level's numbers, and say so.
+  const between = at != null && shownLevel != null && (row?.lines?.length || row?.cost) && at !== shownLevel
   return {
     name,
     base: g.tags?.length ? g.tags.join(', ') : undefined,
     frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
+    ...(range && shownLevel != null ? { level: { at: shownLevel, ...range } } : {}),
     sections: present([
       figures,
       req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }]] : [],
       g.text ? [line(g.text, 'gem')] : [],
       lines.map(t => line(t, 'mod')),
-      between ? [line(shownLevel == null ? `Numbers at level ${at}` : `Numbers at level ${at}: the game data stops there`, 'dim')] : [],
+      between ? [line(`Numbers at level ${at}: the game data stops there`, 'dim')] : [],
       L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
       // PoE 2 has no gem vendors: the uncut gem that makes it.
-      [line(uncutLine(uncutOf(g))!, 'dim')]
+      [uncutTipLine(g)]
     ])
   }
+}
+
+// The levels a gem's numbers can be shown at: from its uncut tier (a gem
+// cut from a level 13 uncut gem is never below 13) to the game data's last.
+// None for a gem whose numbers don't change (most supports).
+export function poe2GemRange (g: Poe2Gem, L: Poe2GemLevels | undefined): { min: number, max: number } | null {
+  const have = Object.keys(L?.levels ?? {}).map(Number).sort((a, b) => a - b)
+  if (have.length < 2) return null
+  const max = have[have.length - 1]
+  const min = Math.min(max, Math.max(have[0], g.tier ?? 1))
+  return { min, max }
+}
+
+// The uncut gem line, naming the uncut gem so it can show that gem's tooltip.
+function uncutTipLine (g: Poe2Gem): TipLine {
+  const u = uncutOf(g)
+  return [{ text: uncutLine(u)!, tone: 'dim', ...('level' in u ? { item: UNCUT_NAME[u.kind] } : {}) }]
 }
 
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]

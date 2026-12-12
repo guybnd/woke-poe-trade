@@ -22,7 +22,7 @@ const BASE = 'https://repoe-fork.github.io/poe2/'
 // The app's own PoE 2 item data: only gems it knows.
 const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
 // Every level a gem goes to without corruption, for the level table.
-export const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1)
+export const LEVELS = Array.from({ length: 40 }, (_, i) => i + 1)
 
 async function cached (file) {
   const path = join(CACHE, file)
@@ -138,7 +138,9 @@ export function setLines (skill, pick, { same = true } = {}) {
       }
       for (const line of joined) {
         if (i === 0) first.add(line)
-        else if (!same && first.has(line)) continue
+        // A Hidden set's copy of a line the gem shows anyway (Viper Strike,
+        // Ice Nova) is left out at every level.
+        else if ((!same || label === 'Hidden') && first.has(line)) continue
         if (seen.has(line)) continue
         seen.add(line)
         out.push(label ? `${label}: ${line}` : line)
@@ -188,7 +190,9 @@ export function readGems (gems, skills, known) {
       const still = [...(support ? setLines(support, set => set.static?.stat_text, { same: false }) : []), ...setLines(skill, set => set.static?.stat_text, { same: false })]
       if (still.length) entry.static = still
       // A level at exactly 100% has no multiplier: it shows 100.
-      const anyDamage = LEVELS.some(l => skill.stat_sets?.[0]?.per_level?.[l]?.base_multiplier)
+      // Set 0's, else the first set that has one (Rolling Slam's impacts).
+      const dmgSet = [0, ...(skill.stat_sets ?? []).keys()].find(k => LEVELS.some(l => skill.stat_sets?.[k]?.per_level?.[l]?.base_multiplier))
+      const anyDamage = dmgSet != null
       const levels = {}
       for (const lvl of LEVELS) {
         // Costs and reservations from whichever granted skill has them.
@@ -204,7 +208,7 @@ export function readGems (gems, skills, known) {
         const lines = setLines(skill, set => set.per_level?.[lvl]?.stat_text)
         // Attack damage and speed as % of base (the game's "Attack Damage: 60%
         // of base"), when not 100%.
-        const bm = skill.stat_sets?.[0]?.per_level?.[lvl]?.base_multiplier
+        const bm = skill.stat_sets?.[dmgSet]?.per_level?.[lvl]?.base_multiplier
         if (anyDamage) row.damage = Math.round((100 + (bm ?? 0) / 100) * 10) / 10
         const sp = skill.per_level?.[lvl]?.attack_speed_multiplier
         if (sp) row.speed = 100 + sp

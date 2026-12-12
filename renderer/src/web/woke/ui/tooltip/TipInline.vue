@@ -3,23 +3,40 @@
        (GameTooltip.vue): a PoE 2 gem's side in Ctrl+Space shows its own
        tooltip instead of rows of labels. The name is already the card's title,
        so it's no item-tip target of its own. -->
-  <div :class="[$style.tip, $style[model.frame]]" data-no-item-tip="the item's own tooltip, drawn in place">
+  <div :class="[$style.tip, $style[shown.frame]]" data-no-item-tip="the item's own tooltip, drawn in place" @wheel="onWheel">
     <header :class="$style.head">
-      <div>{{ model.name }}</div>
-      <div v-if="model.base">{{ model.base }}</div>
+      <div>{{ shown.name }}</div>
+      <div v-if="shown.base">{{ shown.base }}</div>
     </header>
-    <section v-for="(lines, s) in model.sections" :key="s" :class="$style.block">
+    <TipLevelBar v-if="shown.level" :level="shown.level" />
+    <section v-for="(lines, s) in shown.sections" :key="s" :class="$style.block">
       <div v-for="(line, l) in lines" :key="l">
-        <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
+        <span v-for="(p, i) in line" :key="i" v-item-tip="p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
       </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import type { TipModel } from './tip-content'
+import TipLevelBar from './TipLevelBar.vue'
+import { vItemTip } from './item-tip'
 
-defineProps<{ model: TipModel }>()
+// `at`: the same tooltip at another level; the mouse wheel over it moves
+// through the model's level range.
+const props = defineProps<{ model: TipModel, at?: (level: number) => TipModel }>()
+const level = ref<number | null>(null)
+watch(() => props.model, () => { level.value = null })
+const shown = computed(() => level.value != null && props.at ? props.at(level.value) : props.model)
+
+function onWheel (e: WheelEvent) {
+  const range = props.model.level
+  if (!range || !props.at || !e.deltaY) return
+  e.preventDefault()
+  const now = level.value ?? range.at
+  level.value = Math.min(range.max, Math.max(range.min, now + (e.deltaY < 0 ? 1 : -1)))
+}
 </script>
 
 <style module>

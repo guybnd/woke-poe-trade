@@ -17,7 +17,7 @@ import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
-import { poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
+import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -269,13 +269,15 @@ export interface Poe2GemLevels {
 // gem's tooltip above it.
 const NUM = /-?\d+(?:\.\d+)?/g
 type LevelCell = (lvl: number, r: Poe2GemLevel) => string
-export function gemLevelSections (g: Poe2GemLevels): LookupSection[] {
-  const levels = Object.entries(g.levels ?? {}).map(([l, r]) => [Number(l), r] as const).sort((a, b) => a[0] - b[0])
+export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
+  // From the lowest level the gem can be (its uncut tier).
+  const levels = Object.entries(g.levels ?? {}).map(([l, r]) => [Number(l), r] as const).filter(([l]) => l >= from).sort((a, b) => a[0] - b[0])
   if (levels.length < 2) return []
   const cols: Array<{ head: string, cell: LevelCell }> = []
   const varies = (f: LevelCell) => new Set(levels.map(([l, r]) => f(l, r))).size > 1
   const add = (head: string, cell: LevelCell) => { if (varies(cell)) cols.push({ head, cell }) }
-  add('Requires', l => g.requires?.[l] ? String(g.requires[l]) : '')
+  // The game's table stops at 20: past it, 20's.
+  add('Requires', l => { const v = g.requires?.[Math.min(l, g.requires.length - 1)]; return v ? String(v) : '' })
   // "5 Mana": the number under a "Mana" heading when every cost is mana.
   const mana = levels.every(([, r]) => !r.cost || / Mana$/.test(r.cost))
   add(mana ? 'Mana' : 'Cost', (_, r) => mana ? (r.cost ?? '').replace(/ Mana$/, '') : r.cost ?? '')
@@ -283,14 +285,16 @@ export function gemLevelSections (g: Poe2GemLevels): LookupSection[] {
   add('Cooldown', (_, r) => r.cooldown ? `${r.cooldown} s` : '')
   add('Damage', (_, r) => r.damage != null ? `${r.damage}%` : '')
   add('Speed', (_, r) => r.speed != null ? `${r.speed}%` : '')
-  // Each line by its wording with the numbers taken out; "Deals 9 to 13" reads "9–13".
-  const shape = (t: string) => t.replace(NUM, '#')
-  const shapes: string[] = []
-  for (const [, r] of levels) for (const t of r.lines ?? []) if (!shapes.includes(shape(t))) shapes.push(shape(t))
-  const lineCols = shapes.map(s => ({
+  // Each line by its wording with the numbers taken out; "Deals 9 to 13" reads
+  // "9–13". A line whose wording moves with its number is one line: "a Frenzy
+  // Charge" is 1 of "# Frenzy Charges", and "36% reduced" is -36 of "#% increased".
+  const shapes = new Map<string, string>()
+  for (const [, r] of levels) for (const t of r.lines ?? []) shapes.set(shapeKey(t), signed(t).replace(NUM, '#'))
+  const lineCols = [...shapes].map(([key, s]) => ({
     shape: s,
     cell: (_: number, r: Poe2GemLevel) => {
-      const t = r.lines?.find(x => shape(x) === s)
+      const raw = r.lines?.find(x => shapeKey(x) === key)
+      const t = raw && signed(raw)
       if (!t) return ''
       const n = t.match(NUM) ?? []
       return /# to #/.test(s) && n.length === 2 ? `${n[0]}–${n[1]}` : n.join(' / ')
@@ -319,6 +323,15 @@ export function gemLevelSections (g: Poe2GemLevels): LookupSection[] {
   if (lineCols.length) out.push({ text: lineCols.map((c, i) => `${mark(i)}: ${c.shape}`) })
   return out
 }
+
+// "Grants a Frenzy Charge" -> "Grants 1 Frenzy Charge"; "36% reduced" -> "-36% increased".
+function signed (t: string): string {
+  return t.replace(/\b(a|an) (?=[A-Z])/g, '1 ')
+    .replace(/(\d+(?:\.\d+)?)% reduced/g, '-$1% increased')
+    .replace(/(\d+(?:\.\d+)?)% less/g, '-$1% more')
+}
+// The wording with numbers and plural endings taken out.
+const shapeKey = (t: string) => signed(t).replace(NUM, '#').replace(/(\w)s\b/g, '$1')
 
 export interface Poe2Deps {
   // poe.ninja's price in chaos, or null.
@@ -415,12 +428,13 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   // Its base, as an item row with the base's tooltip.
   if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
   if (unique) sections.push(...uniqueSections(unique))
-  // A gem: its own tooltip at level 1, as the game draws it (tags, cost,
+  // A gem: its own tooltip from its lowest level (the wheel moves it), as the game draws it (tags, cost,
   // description, lines, quality, the uncut gem), then its numbers by level.
   const levels = entry.kind === 'gem' ? deps.gemLevels?.(entry.name) : undefined
-  if (gem) sections.push({ tip: poe2GemTip(entry.name, gem, { levels, variant: '1' }) })
+  const range = gem ? poe2GemRange(gem, levels) : null
+  if (gem) sections.push({ tip: poe2GemTip(entry.name, gem, { levels }), ...(range ? { tipAt: (l: number) => poe2GemTip(entry.name, gem, { levels, variant: String(l) }) } : {}) })
   else if (levels?.static?.length) sections.push({ text: levels.static })
-  if (levels) sections.push(...gemLevelSections(levels))
+  if (levels) sections.push(...gemLevelSections(levels, range?.min))
   // In the tooltip's order (poe2StackableTip): its lines (a trap's skill), a
   // rune's slot lines, then the description.
   if (stack?.stats?.length) sections.push({ text: stack.stats })

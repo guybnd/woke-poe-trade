@@ -8,11 +8,11 @@ import type { ObjectDirective } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
-import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, randomDropsFirst, tieredMapBase } from './tip-content'
+import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, parseGemVariant, randomDropsFirst, tieredMapBase } from './tip-content'
 import { isNinjaRowType } from './ninja-row-types'
 import type { TipCorpse, TipKind, TipModel, TipPack } from './tip-content'
 import { isCorpse } from '../../shared/corpses'
-import { hideTip, marketFromRow, onTipHide, showTipAt } from './tooltip'
+import { hideTip, marketFromRow, onTipHide, showTipAt, tip } from './tooltip'
 import { retireHint } from '../../shared/hints'
 import { offerItem, openItemMenu } from './item-menu'
 import { kindOfName, uniqueModLines } from './item-menu-logic'
@@ -578,6 +578,31 @@ function watchHover () {
     if (!e.relatedTarget && hovered) { leave(); closed = null }
   })
   document.addEventListener('mousemove', () => { if (stale) reshow() }, { passive: true })
+  document.addEventListener('wheel', wheelLevel, { passive: false })
+}
+
+// A PoE 2 gem's tooltip has a level bar (TipLevelBar.vue): while it's up, the
+// mouse wheel over the row moves the level, and the list doesn't scroll. Before
+// the tooltip shows (a wheel passing over the rows), the list scrolls as ever.
+let wheelSeq = 0
+function wheelLevel (e: WheelEvent) {
+  const el = hovered
+  const shown = tip.value?.content
+  if (!el || live !== el || shown?.kind !== 'lookup' || !shown.model.level || !e.deltaY) return
+  const ref = refs.get(el)
+  if (!ref?.name) return
+  e.preventDefault()
+  const range = shown.model.level
+  const next = Math.min(range.max, Math.max(range.min, range.at + (e.deltaY < 0 ? 1 : -1)))
+  if (next === range.at) return
+  const { quality, corrupted } = parseGemVariant(ref.variant)
+  const variant = `${next}${quality ? `/${quality}` : ''}${corrupted ? 'c' : ''}`
+  const mine = ++wheelSeq
+  void tipFor({ ...ref, variant }).then(({ model }) => {
+    if (mine !== wheelSeq || hovered !== el || live !== el || !model || tip.value?.content.kind !== 'lookup') return
+    const note = ref.note ? [ref.note.split('\n').map(text => [{ text, tone: 'dim' as const }])] : []
+    showTipAt(el, { ...tip.value.content, model: note.length ? { ...model, sections: [...model.sections, ...note] } : model }, { menu: menuOwner(el) != null })
+  }).catch(() => {})
 }
 
 // Dock cards take clicks while the game has focus. Leaving one makes the window

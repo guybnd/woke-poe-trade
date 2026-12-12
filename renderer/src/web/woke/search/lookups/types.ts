@@ -29,7 +29,7 @@ export interface LookupRow {
 // items, each named short with its item tooltip ("Clear" for Clear Oil): the
 // tooltip gives that item's own price.
 export interface LookupTableRow {
-  // `hi`: a number that went up from the row above (a gem's level table).
+  // `hi`: a number that changed from the row above (a gem's level table).
   cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[], hi?: boolean }>
   chaos?: number | null
 }
@@ -55,6 +55,8 @@ export interface LookupSection {
   table?: { head: string[], priceAt?: number, rows: LookupTableRow[], numeric?: boolean }
   // An item's own tooltip, drawn in place (a PoE 2 gem's side in Ctrl+Space).
   tip?: TipModel
+  // The same tooltip at another level: the mouse wheel over it moves the level.
+  tipAt?: (level: number) => TipModel
   sort?: LookupSort
 }
 

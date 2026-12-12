@@ -123,7 +123,8 @@ describe("PoE 2's full gem tooltip", () => {
   it("shows Flameblast's level, cost, cast time, crit, damage and quality, and no recommended supports", () => {
     const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '15/20' })
     const all = lines(tip)
-    expect(all).toContain('Level: 15')
+    // The level is the wheel's level bar, from its uncut tier to the data's 40.
+    expect(tip.level).toEqual({ at: 15, min: 13, max: 40 })
     expect(all).toContain('Cost: 34.5 Mana per second')
     expect(all).toContain('Cast Time: 0.25 sec')
     expect(all).toContain('Critical Hit Chance: 8%')
@@ -165,13 +166,25 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems['Charged Slash'].quality).toBe('25% increased Magnitude of Shock inflicted; Chains +2 times')
   })
 
-  it("shows every level's own numbers, and says so past 20", () => {
+  it("shows every level's own numbers to 40 (Guy: the table should go up to level 40)", () => {
     const all = lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '13' }))
-    expect(all).toContain('Level: 13')
     expect(all).toContain('Deals 90 to 134 Fire Damage')
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
-    const past = lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '21c' }))
-    expect(past).toContain('Numbers at level 20: the game data stops there')
+    // Past 20, the game's own numbers (a corrupted 21, a +levels item).
+    const fb = (v: string) => lines(poe2GemTip('Fireball', text.gem('Fireball')!, { levels: gems.Fireball, variant: v }))
+    expect(fb('21c')).toContain('Deals 302 to 453 Fire Damage')
+    expect(fb('40')).toContain('Deals 3561 to 5342 Fire Damage')
+    expect(fb('40').join('\n')).not.toMatch(/Numbers at level/)
+  })
+
+  // Review (12 Dec): a Hidden set's copy of a per-level line showed twice.
+  it('shows no Hidden copy of a line at any level', () => {
+    for (const n of ['Viper Strike', 'Ice Nova', 'Permafrost Bolts', 'Shadow Assault']) {
+      for (const [l, row] of Object.entries(gems[n].levels ?? {})) {
+        const shown = new Set(row.lines ?? [])
+        expect((row.lines ?? []).filter(t => t.startsWith('Hidden: ') && shown.has(t.slice(8))), `${n} ${l}`).toEqual([])
+      }
+    }
   })
 
   it("shows an attack's speed and damage as the game does", () => {
@@ -208,11 +221,18 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems['Rapid Attacks II']).toBeTruthy()
   })
 
-  it("with no level asked, says the numbers are level 1's", () => {
-    const all = lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast }))
-    expect(all.some(l => l.startsWith('Level:'))).toBe(false)
-    expect(all).toContain('Deals 7 to 11 Fire Damage')
-    expect(all).toContain('Numbers at level 1')
+  // Review (12 Dec): "Level 1" for a gem cut only from a level 13 uncut gem.
+  it('with no level asked, starts at the lowest level the gem can be', () => {
+    const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast })
+    expect(tip.level).toEqual({ at: 13, min: 13, max: 40 })
+    expect(lines(tip)).toContain('Deals 90 to 134 Fire Damage')
+    expect(lines(tip).join('\n')).not.toMatch(/Numbers at level|Level:/)
+    // A support whose numbers never change: no level bar, no level line.
+    const daze = poe2GemTip('Daze', text.gem('Daze')!, { levels: gems.Daze, variant: '1' })
+    expect(daze.level).toBeUndefined()
+    expect(lines(daze).some(l => l.startsWith('Level:'))).toBe(false)
+    // The uncut gem line shows that gem's tooltip where it can be hovered.
+    expect(tip.sections.flat().flat().find(p => p.text.startsWith('Cut from'))?.item).toBe('Uncut Skill Gem')
   })
 
   it("shows a Spirit gem's reservation and cooldown", () => {
