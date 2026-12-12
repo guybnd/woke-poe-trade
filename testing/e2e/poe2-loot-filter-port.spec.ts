@@ -64,6 +64,27 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await overlay.snap('poe2 loot tab, uncut gems')
   await page.locator('[data-loot-class="currency"]').click()
   for (const id of ['runes2', 'cores2', 'idols2', 'forge2', 'verisium2', 'exped2']) await expect(page.locator(`[data-currency-cat="${id}"]`)).toHaveCount(1)
+}  // Charms: the game's own tooltip on hover (Guy 2026-12-12, "no tooltip
+  // why"), Cleansing Charm (game-only, new in 1.0) with its row and art.
+  await page.locator('[data-loot-class="charms"]').click()
+  const dousing = page.locator('[data-equip-flask="Dousing Charm"] [data-item-tip]').first()
+  await expect(page.locator('[data-equip-flask="Cleansing Charm"]')).toBeVisible()
+  await dousing.hover()
+  const tip = page.getByRole('tooltip').filter({ hasText: 'Charges on use' }).first()
+  await expect(tip).toContainText('Consumes 30 of 40 Charges on use')
+  await expect(tip).toContainText('Immune to Ignite')
+  await expect(tip).toContainText('Used when you become Ignited')
+  await overlay.snap('poe2 loot tab, charm tooltip')
+  await page.locator('[data-equip-flask="Cleansing Charm"] [data-item-tip]').first().hover()
+  await expect(tip).toContainText('Immune to Curses')
+  await overlay.snap('poe2 loot tab, cleansing charm tooltip')
+  await page.mouse.move(5, 5)
+  // Sanctum relics: their own colour on the default palette, not league grey.
+  await page.locator('[data-loot-class="league"]').click()
+  const relics = page.locator('[data-currency-cat="relics2"]')
+  await expect(relics).toBeVisible()
+  await relics.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  await overlay.snap('poe2 loot tab, relics')
 })
 
 test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', async ({ overlay, fakeApp }) => {
