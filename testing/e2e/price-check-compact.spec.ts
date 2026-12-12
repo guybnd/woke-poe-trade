@@ -3,7 +3,7 @@
 // - "Mods N of M" counts the lines on show, the box says "All", hidden filters are "+N hidden" up top,
 //   and there is no second Collapse under the list;
 // - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit bars show their low/high;
-// - the bar over the listings uses the window's label font.
+// - the bar over the listings uses the window's label font, and each price says its coin (ex, c, div).
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -68,6 +68,10 @@ for (const c of CASES) {
       win.evaluate(el => getComputedStyle(el).getPropertyValue('--w-label').trim())
     ])
     if (labelFont) expect(barFont.replace(/["']/g, '')).toContain(labelFont.replace(/["']/g, '').split(',')[0].trim())
+    // Each priced row names its coin in a short word (pick B).
+    const word = win.locator('[data-coin-word]').first()
+    await expect(word).toBeVisible({ timeout: 15_000 })
+    await expect(word).toHaveText(/^(ex|c|div)$/)
     await overlay.snap(`${c.game} compact price check`)
     expect(overlay.errors).toEqual([])
   })
