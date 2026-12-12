@@ -52,7 +52,8 @@ test('Search: a base\'s uniques show their tooltip and menu, a click opens the u
   await hoverShowsTip(page, row, 'Temptation Step')
   await rightClickGivesStrip(page, row, 'Temptation Step')
   await row.click()
-  await expect(panel.getByText('Unique Armour')).toBeVisible()
+  // The tucked rows under the base say it too: the detail pane's is last.
+  await expect(panel.getByText('Unique Armour').last()).toBeVisible()
 })
 
 test('Alt + F: the uniques a base can drop as', async ({ overlay, fakeApp }) => {

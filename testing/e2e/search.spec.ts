@@ -478,7 +478,8 @@ test('a base lists its uniques with their prices', async ({ overlay }) => {
   await expect(panel.getByText('Replica Three-step Assault').last()).toBeVisible()
   await overlay.snap('search-base-pane')
   await panel.getByRole('button', { name: /Temptation Step.*40/ }).last().click()
-  await expect(panel.getByText('Unique Armour')).toBeVisible()
+  // The tucked rows under the base say it too: the detail pane's is last.
+  await expect(panel.getByText('Unique Armour').last()).toBeVisible()
 
   // Uniques with no price still show, named in the game's language.
   await box.fill('spine bow')
