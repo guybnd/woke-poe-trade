@@ -38,13 +38,15 @@ export const LEAGUE_CATEGORIES: LootCategory[] = [
   { id: 'lgmerc', name: 'Mercenary warrants', art: 'Mercenary Warrant' },
   { id: 'lgheistgear', name: 'Heist gear', art: 'Whisper-woven Cloak' },
   { id: 'lgcorpse', name: 'Corpses', art: 'Perfect Forest Tiger' },
-  { id: 'lgwomb', name: 'Wombgifts', art: 'Ancient Wombgift' }
+  { id: 'lgwomb', name: 'Wombgifts', art: 'Ancient Wombgift' },
+  // PoE 2's (own-lists2.ts).
+  { id: 'relics2', name: 'Sanctum relics', art: 'Urn Relic' }
 ]
 export const LEAGUE_IDS = new Set(LEAGUE_CATEGORIES.map(x => x.id))
 
 // Always by default (Guy, 2026-11-28): one drop a run, from an encounter you
 // chose to do, not ground litter, so price only lifts them above Small.
-export const LEAGUE_MODES: Record<string, SectionMode> = { lgchron: 'always', lgviscera: 'always', lgkeys: 'always', lgult: 'always', lgmerc: 'always', lgexped: 'always', lgcorpse: 'always' }
+export const LEAGUE_MODES: Record<string, SectionMode> = { lgchron: 'always', lgviscera: 'always', lgkeys: 'always', lgult: 'always', lgmerc: 'always', lgexped: 'always', lgcorpse: 'always', relics2: 'always' }
 
 export const LEAGUE_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
   lgexped: { text: [220, 170, 120], color: 'Orange', shape: 'Pentagon' },
@@ -58,7 +60,8 @@ export const LEAGUE_LOOK: Record<string, { text: [number, number, number], color
   lgmerc: { text: [235, 235, 235], color: 'White', shape: 'Pentagon' },
   lgheistgear: { text: [200, 160, 130], color: 'Brown', shape: 'Pentagon' },
   lgcorpse: { text: [190, 210, 180], color: 'Grey', shape: 'Pentagon' },
-  lgwomb: { text: [249, 150, 25], color: 'Orange', shape: 'Pentagon' }
+  lgwomb: { text: [249, 150, 25], color: 'Orange', shape: 'Pentagon' },
+  relics2: { text: [140, 200, 230], color: 'Cyan', shape: 'Pentagon' }
 }
 
 const JOBS = ['Bunker', 'Laboratory', 'Mansion', 'Prohibited Library', 'Records Office', 'Repository', "Smuggler's Den", 'Tunnels', 'Underbelly']

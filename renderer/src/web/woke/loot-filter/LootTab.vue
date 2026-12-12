@@ -29,7 +29,7 @@
     <AlwaysOnPage v-else-if="sel === 'always'" :store="store" :config="config" :class="$style.main" @open="openAt" />
     <CurrencyTab v-else-if="PRICED.has(sel)" :key="sel" :kind="lootKind" :store="store" :config="config" :focus-item="focusItem" top-to="[data-loot-all-top]" :class="$style.main">
       <template v-if="sel === 'maps'" #extra><MapsTab :config="config" /></template>
-      <template v-if="sel === 'jewels'" #after><JewelsTab :store="store" :config="config" @open-rule="r => emit('open-rule', r)" @open-unique="openUnique" /></template>
+      <template v-if="sel === 'jewels' && !poe2" #after><JewelsTab :store="store" :config="config" @open-rule="r => emit('open-rule', r)" @open-unique="openUnique" /></template>
     </CurrencyTab>
     <RecipesTab v-else-if="sel === 'recipes'" :store="store" :config="config" :class="$style.main">
       <PresetsTab :store="store" :config="config" :only="RECIPE_PRESETS" />
@@ -113,9 +113,9 @@ const GROUPS_1: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
   }
 ]
 
-// PoE 2's pages (own-lists2.ts): what PoE 2 drops and has prices for. Its
-// waystones, gems, charms and jewels come next (WOKEPOET-952 M2); until then
-// the filter's own rules show them (own-base2.ts).
+// PoE 2's pages (own-lists2.ts): PoE 1's layout, PoE 2's own sections, from
+// poe.ninja's PoE 2 categories and the game's item classes. Waystones stay
+// with the filter's own tier rules (own-base2.ts).
 const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
   GROUPS_1[0],
   {
@@ -125,7 +125,16 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
       { id: 'currency', name: 'Currency', art: 'Divine Orb', ns: 'ITEM', fa: 'fas fa-coins' },
       { id: 'gold', name: 'Gold', src: '/images/gold.png', fa: 'fas fa-coins' },
       { id: 'fragments', name: 'Fragments', art: 'Simulacrum', ns: 'ITEM', fa: 'fas fa-puzzle-piece' },
-      { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' }
+      { id: 'league', name: 'Sanctum relics', art: 'Urn Relic', ns: 'ITEM', fa: 'fas fa-book' }
+    ]
+  },
+  {
+    id: 'named',
+    name: 'Uniques, gems, jewels',
+    rows: [
+      { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' },
+      { id: 'gems', name: 'Uncut gems', art: "Gemcutter's Prism", ns: 'ITEM', fa: 'fas fa-gem' },
+      { id: 'jewels', name: 'Jewels', art: 'Timeless Jewel', ns: 'ITEM', fa: 'fas fa-circle' }
     ]
   },
   {
@@ -136,7 +145,8 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     ]
   }
 ]
-const GROUPS = isPoe2Loot() ? GROUPS_2 : GROUPS_1
+const poe2 = isPoe2Loot()
+const GROUPS = poe2 ? GROUPS_2 : GROUPS_1
 
 // Classes prices decide already: one engine and one switch for both.
 const PRICED = new Set<ClassId>(['currency', 'gold', 'fragments', 'cards', 'uniques', 'gems', 'maps', 'jewels', 'league', 'flasks'])

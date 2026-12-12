@@ -17,7 +17,11 @@ export const GEM_CATEGORIES: LootCategory[] = [
   { id: 'gemtrans', name: 'Transfigured', art: 'Ice Nova of Frostbolts' },
   { id: 'gemvaal', name: 'Vaal gems', art: 'Vaal Grace' },
   { id: 'gemsup', name: 'Supports', art: 'Multistrike Support' },
-  { id: 'gemskill', name: 'Skill gems', art: 'Arc' }
+  { id: 'gemskill', name: 'Skill gems', art: 'Arc' },
+  // PoE 2's (own-lists2.ts): uncut gems, by kind.
+  { id: 'gemskill2', name: 'Uncut skill gems', art: 'Uncut Skill Gem' },
+  { id: 'gemspirit2', name: 'Uncut spirit gems', art: 'Uncut Spirit Gem' },
+  { id: 'gemsup2', name: 'Uncut support gems', art: 'Uncut Support Gem' }
 ]
 export const GEM_IDS = new Set(GEM_CATEGORIES.map(x => x.id))
 
@@ -29,10 +33,14 @@ export const GEM_LOOK: Record<string, { text: [number, number, number], color: s
   // Not red: red beams and map icons are kept for Tink (Guy 2026-11-27).
   gemvaal: { text: [220, 90, 90], color: 'Pink', shape: 'Triangle' },
   gemsup: { text: [27, 200, 190], color: 'Cyan', shape: 'Triangle' },
-  gemskill: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' }
+  gemskill: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' },
+  gemskill2: { text: [27, 200, 190], color: 'Cyan', shape: 'Triangle' },
+  gemspirit2: { text: [110, 210, 255], color: 'Cyan', shape: 'Triangle' },
+  gemsup2: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' }
 }
 
-export const GEM_MODES: Record<string, SectionMode> = { gemexc: 'always', gemawk: 'always', gemtrans: 'always' }
+// PoE 2's uncut gems are everyone's levelling and crafting: Always by default.
+export const GEM_MODES: Record<string, SectionMode> = { gemexc: 'always', gemawk: 'always', gemtrans: 'always', gemskill2: 'always', gemspirit2: 'always', gemsup2: 'always' }
 
 export interface GemLine { name: string, variant: string, chaos: number, thin: boolean }
 export interface GemBand { level: number, quality: number, corrupted: boolean }

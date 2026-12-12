@@ -366,8 +366,11 @@ const items = computed<CurrencyItem[]>(() => baseItems.value.map(it => withEdit(
 // Pages whose ground drops real items of every kind (a row name isn't a label).
 const PILES: Partial<Record<LootKind, { pile?: (seed: number) => MapDrop[], hint?: string }>> = {
   maps: {},
-  jewels: { pile: jewelPile, hint: 'click a jewel to open its row' },
-  league: { pile: leaguePile, hint: 'click an item to open its row' }
+  // PoE 1's ground piles (abyss and cluster jewels, Heist): not PoE 2's.
+  ...(isPoe2Loot() ? {} : {
+    jewels: { pile: jewelPile, hint: 'click a jewel to open its row' },
+    league: { pile: leaguePile, hint: 'click an item to open its row' }
+  })
 }
 // Each row's and ground label's tooltip: a unique base lists its uniques.
 const tipOf = (it: CurrencyItem) => lootTipRef(it, props.store.prices.breakdown.value, props.config.safetyNet.minChaos)
@@ -606,7 +609,9 @@ const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(liveLevel
 // League start mode's cap on (store.liveCurrency).
 const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 const liveLevel = computed(() => shownLevel(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
-const SAMPLE_CATS = ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: isPoe2Loot() ? ['frag2', 'keys2'] : ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? (isPoe2Loot() ? ['orbs2', 'essences2', 'omens2', 'catalysts2'] : ['orbs', 'essences', 'oils', 'fossils', 'catalysts'])
+// PoE 2's pages sample their own sections.
+const SAMPLE_CATS2: Partial<Record<LootKind, string[]>> = { jewels: ['jewels2'], league: ['relics2'], gems: ['gemskill2', 'gemspirit2', 'gemsup2'] }
+const SAMPLE_CATS = (isPoe2Loot() ? SAMPLE_CATS2[props.kind] : undefined) ?? ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: isPoe2Loot() ? ['frag2', 'keys2'] : ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? (isPoe2Loot() ? ['orbs2', 'essences2', 'omens2', 'catalysts2'] : ['orbs', 'essences', 'oils', 'fossils', 'catalysts'])
 // The colours the step ruler shows.
 const sampleCat = ref(SAMPLE_CATS[0])
 // Each step card's sample: an item of the picked category that one of shows
