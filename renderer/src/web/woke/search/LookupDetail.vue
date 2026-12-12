@@ -28,7 +28,7 @@
           <tr :class="row.ladder ? $style.opens : undefined" :tabindex="row.ladder ? 0 : undefined" :aria-expanded="row.ladder ? isOpen(i, j) : undefined"
             :data-ladder-row="row.ladder ? '' : undefined" @mousedown="e => row.ladder && e.preventDefault()" @click="row.ladder && toggle(i, j)" @keydown.enter.space="e => row.ladder && (e.preventDefault(), toggle(i, j))">
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
-              <i v-if="row.ladder && k === 0" class="fas" :class="[isOpen(i, j) ? 'fa-caret-down' : 'fa-caret-right', $style.caret]" />
+              <WFoldCaret v-if="row.ladder && k === 0" :open="isOpen(i, j)" :class="$style.caret" />
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
               <template v-else-if="typeof cell === 'string'">{{ cell }}</template>
               <template v-else><span :class="{ [$style.hi]: cell.hi }">{{ cell.text }}</span><span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><span v-for="(it, n) in cell.items" :key="n" v-item-tip="{ name: it.name }" :class="$style.part" :aria-label="it.name" data-cell-item><WIcon :src="rowIcon(it.name)" :title="''" />{{ it.label }}</span></span></template>
@@ -59,6 +59,7 @@
 
 <script setup lang="ts">
 import { WButton, WIcon, WPrice, itemRefFromName, vItemTip } from '../ui'
+import WFoldCaret from '../ui/WFoldCaret.vue'
 import WSortHead from '../ui/WSortHead.vue'
 import { itemArt } from '../ui/game-icons'
 import ItemActions from './ItemActions.vue'
@@ -121,7 +122,7 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table .opens { cursor: pointer; }
 .table .opens:hover td { background: var(--w-accent-soft); }
-.caret { width: 10px; margin-right: 4px; color: var(--w-dim); font-size: var(--w-fs-sm); }
+.caret { margin-right: 4px; }
 .ladderRow td { padding: 2px 0 6px 18px; border-bottom: 1px solid var(--w-line-soft); }
 .table .first { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .numeric th:not(:first-child), .numeric td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: var(--w-s2); }
