@@ -5,6 +5,7 @@
 // - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit bars show their low/high;
 // - the bar over the listings uses the window's label font, and each price says its coin (ex, c, div).
 import { test, expect } from './harness'
+import type { Page } from '@playwright/test'
 import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
@@ -12,6 +13,30 @@ test.describe.configure({ mode: 'parallel' })
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
   pc.wokeWindowStyle = 'poe'
+}
+
+const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
+
+// PoE 1 trade: three swords at 1 chaos, 2 chaos and 1 divine.
+async function fakePoe1Trade (page: Page) {
+  const prices = [[1, 'chaos'], [2, 'chaos'], [1, 'divine']] as const
+  await page.route('**/api/trade/search/**', route => route.fulfill({
+    contentType: 'application/json', headers: LIMITS,
+    body: JSON.stringify({ id: 'q', total: prices.length, result: prices.map((_, i) => `r${i}`) })
+  }))
+  await page.route('**/api/trade/fetch/**', route => route.fulfill({
+    contentType: 'application/json', headers: LIMITS,
+    body: JSON.stringify({
+      result: route.request().url().split('/fetch/')[1].split('?')[0].split(',').map(id => {
+        const [amount, currency] = prices[Number(id.slice(1))]
+        return {
+          id,
+          item: { ilvl: 84, frameType: 2, name: 'Listed', typeLine: 'Reaver Sword', explicitMods: [] },
+          listing: { indexed: new Date().toISOString(), fee: 1, price: { amount, currency }, account: { name: `seller${id}`, lastCharacterName: `char${id}` } }
+        }
+      })
+    })
+  }))
 }
 
 const CASES = [
@@ -23,6 +48,7 @@ for (const c of CASES) {
   test(`${c.game}: compact layout on a phys-only weapon`, async ({ overlay }) => {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
     if (c.game === 'poe2') await routePoe2(overlay)
+    else await fakePoe1Trade(overlay.page)
     await overlay.boot(c.game === 'poe2'
       ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
       : { patch: poe })
@@ -58,6 +84,14 @@ for (const c of CASES) {
       await expect(rows).toHaveCount(shown + n)
       await hidden.click()
       await expect(rows).toHaveCount(shown)
+    }
+
+    // A rare waits for Search. The mouse leaves the window first, so resting on Search
+    // doesn't run the hover search before the click lands.
+    const search = win.getByRole('button', { name: 'Search', exact: true })
+    if (await search.count()) {
+      await overlay.page.mouse.move(2, 2)
+      await search.first().click()
     }
 
     // The listings bar is in the label font, like the rest of the window.
