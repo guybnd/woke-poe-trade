@@ -11,7 +11,6 @@ import { parseFilterCopy } from './parse'
 import type { FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
 import { ownBaseText2 } from './own-base2'
-import { keepGameNames } from './poe2/filter-names'
 import { gameNameCheck, nameCheck, ruleBlocks } from './rules'
 import type { OwnRule } from './rules'
 import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume } from './presets'
@@ -97,6 +96,9 @@ export interface ComposeInput {
   // (own-base2.ts) and leaves out what only PoE 1's items have (rare
   // weights, flasks, cluster jewels, map tiers, levelling gear, build rules).
   game?: 'poe1' | 'poe2'
+  // PoE 2: keeps only names the game knows (poe2/filter-names.ts
+  // keepGameNames, loaded on demand by the store).
+  gameNames?: ((doc: FilterDoc) => unknown) | null
 }
 
 export interface Composed {
@@ -295,7 +297,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   dropUnknownBases(next, cfg.own)
   // PoE 2 refuses a whole filter that names a base or class it doesn't know:
   // only the names in the game's own list (poe2/filter-names.ts).
-  if (poe2) keepGameNames(next)
+  if (poe2) cfg.gameNames?.(next)
   return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold }
 }
 

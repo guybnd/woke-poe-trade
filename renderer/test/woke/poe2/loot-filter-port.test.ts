@@ -22,7 +22,7 @@ import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { freshLootFields, swapLootGameFields } from '@/web/woke/loot-filter/game-fields'
 import type { LootGameFieldsWidget } from '@/web/woke/loot-filter/game-fields'
-import { filterNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
+import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { fixture } from '../../helpers/game-data'
@@ -37,11 +37,10 @@ beforeAll(async () => {
   Data.useGameData('poe2')
   await Data.init('en')
   lootGame.value = 'poe2'
-  filterNames.value = NAMES
   items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
   own = ownTables2(items, DAY1.items, ownRules)!
 }, 60000)
-afterAll(() => { lootGame.value = 'poe1'; filterNames.value = null })
+afterAll(() => { lootGame.value = 'poe1' })
 
 // poe.ninja as the day-one table has it, in chaos (lookups2 turns it into exalts).
 function prices () {
@@ -70,7 +69,8 @@ function compose (level = '3-STRICT') {
     stackHeld: () => false,
     own,
     ownBase: true,
-    game: 'poe2'
+    game: 'poe2',
+    gameNames: d => keepGameNames(d, NAMES)
   })
 }
 

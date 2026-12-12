@@ -124,7 +124,7 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     rows: [
       { id: 'currency', name: 'Currency', art: 'Divine Orb', ns: 'ITEM', fa: 'fas fa-coins' },
       { id: 'gold', name: 'Gold', src: '/images/gold.png', fa: 'fas fa-coins' },
-      { id: 'fragments', name: 'Fragments', art: 'Breachstone', ns: 'ITEM', fa: 'fas fa-puzzle-piece' },
+      { id: 'fragments', name: 'Fragments', art: 'Simulacrum', ns: 'ITEM', fa: 'fas fa-puzzle-piece' },
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' }
     ]
   }

@@ -110,7 +110,7 @@ function useFilterPrices2 () {
   const lookup = computed<PriceLookup | null>(() => both.value?.lookup ?? null)
   const lootLookup = computed<PriceLookup | null>(() => both.value?.loot ?? null)
   const none = computed<PriceLookup | null>(() => null)
-  const divine = computed(() => ninja.xchgRate.value ?? undefined)
+  const divine = computed(() => ninja.xchgRate.value ?? null)
   const league = computed(() => ninja.updatedAt.value != null ? leagues.selectedId.value ?? null : null)
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
@@ -122,7 +122,8 @@ function useFilterPrices2 () {
     pricedTypes: computed(() => null as Set<string> | null),
     currentLeague: leagues.selectedId,
     startedAt: leagues.startedAt,
-    breakdown: computed(() => null as ReturnType<typeof priceBreakdown> | null),
+    // No per-unique split yet: PoE 2's unique rows price by their best (prices2.ts).
+    breakdown: computed(() => priceBreakdown([], uniquesOnBase)),
     items: computed(() => [] as PriceItem[]),
     updatedAt: computed(() => ninja.updatedAt.value ?? null),
     league,

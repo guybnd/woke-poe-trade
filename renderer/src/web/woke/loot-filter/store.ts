@@ -142,6 +142,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
   // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
   // league's first days every currency shows and Strictness is capped.
+  // PoE 2's keepGameNames, once loaded (see load).
+  const gameNames = shallowRef<((d: FilterDoc) => number) | null>(null)
   const startClock = ref(Date.now())
   const settledIn = ref<string | null>(null)
   const startTimer = setInterval(() => { startClock.value = Date.now() }, 10 * 60 * 1000)
@@ -432,6 +434,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       ids: cfg().presets.weights.on ? idsNow() : null,
       ownBase: cfg().ownBase === true,
       game: activeGame.value,
+      gameNames: gameNames.value,
       // Another level to compare with: as it is, without league start's cap.
       startCap: opts.noStart ? null : startCap.value,
       stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now() } : null
@@ -1013,6 +1016,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     }
     // PoE 2's filter is always our own (compose writes PoE 2's skeleton).
     if (activeGame.value === 'poe2' && !cfg().ownBase) cfg().ownBase = true
+    // and names only what the game knows (its own list, loaded on demand).
+    if (activeGame.value === 'poe2' && !gameNames.value) {
+      void import('./poe2/filter-names').then(m => {
+        void m.loadFilterNames()
+        gameNames.value = (d: FilterDoc) => m.keepGameNames(d)
+      })
+    }
     if (cfg().ownBase) {
       // Our own filter: nothing to read or download, the skeleton at the
       // level you picked, with every woke rule on top.

@@ -209,7 +209,7 @@ test('Death recap: a death in a PoE 2 map shows the checked waystone\'s mods', a
   expect(runs.at(-1)).toMatchObject({ key: expect.stringMatching(/^MapCrypt:4\d$/), match: 'likely' })
 })
 
-test('Loot filter: Alt+F on a PoE 2 item opens PoE 1's card on our own PoE 2 filter', async ({ overlay, fakeApp }) => {
+test('Loot filter: Alt+F on a PoE 2 item opens the same card as PoE 1 on our own PoE 2 filter', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
   await overlay.boot({
     game: 'poe2',

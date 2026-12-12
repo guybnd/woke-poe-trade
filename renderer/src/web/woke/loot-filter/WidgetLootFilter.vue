@@ -136,6 +136,9 @@ normalizeLootFilterWidget(props.config)
 if (props.config.lootFresh) {
   props.config.presets.currency.on = true
   props.config.presets.weights.on = activeGame.value === 'poe1'
+  // Your own rules from the old PoE 2 filter come along (the same rule builder).
+  const old = (props.config as { poe2Loot?: { rules?: LootFilterWidget['rules'] } }).poe2Loot?.rules
+  if (activeGame.value === 'poe2' && old?.length && !props.config.rules.length) props.config.rules = JSON.parse(JSON.stringify(old))
   delete props.config.lootFresh
 }
 // Left over if the app closed while the sample card was open.
