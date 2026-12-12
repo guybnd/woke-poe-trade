@@ -19,6 +19,9 @@ import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import type { TipBaseUnique } from '../tooltip'
 import { topTierLineOf } from '../base-tip-extras'
 import { uniquesOnBase } from '../../../shared/uniques-on-base'
+import { poe2GemTip } from './gem-tip'
+// The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
+export { poe2GemTip }
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -50,9 +53,6 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo): TipModel {
   }
 }
 
-// The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
-import { poe2GemTip } from './gem-tip'
-export { poe2GemTip }
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
 
 export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {

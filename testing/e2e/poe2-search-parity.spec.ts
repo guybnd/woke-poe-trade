@@ -92,12 +92,21 @@ test('every PoE 2 example gives an answer', async ({ overlay }) => {
   expect(answered).toEqual(EXAMPLE_QUERIES)
 })
 
-test('a gem\'s card: numbers by level and recommended supports', async ({ overlay }) => {
+test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40', async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'fireball', 'Fireball')
   await panel.getByText('Fireball', { exact: true }).first().click()
   await expect(panel.getByText('By level').first()).toBeVisible({ timeout: 10_000 })
-  await expect(panel.getByText('Deals 266 to 399 Fire Damage').first()).toBeVisible() // 1.0's level 20
-  await expect(panel.getByText('Recommended supports').first()).toBeVisible()
+  // Level 20's and 40's numbers in the table (1.0's game files).
+  await expect(panel.getByText('266–399', { exact: true }).first()).toBeVisible()
+  await expect(panel.getByText('3561–5342', { exact: true }).first()).toBeAttached()
+  // The tooltip starts at the gem's lowest level; the wheel over it moves the level.
+  const bar = panel.locator('[data-tip="gem-level"]').first()
+  await expect(bar).toContainText('Level 3')
+  await bar.hover()
+  await overlay.page.mouse.wheel(0, -100)
+  await expect(bar).toContainText('Level 4')
+  // GGG's recommended supports are left out (Guy: redundant).
+  await expect(panel.getByText('Recommended supports')).toHaveCount(0)
   await overlay.snap('poe2 gem levels fireball')
 })

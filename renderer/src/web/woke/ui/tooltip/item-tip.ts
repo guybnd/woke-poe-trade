@@ -609,7 +609,7 @@ function wheelLevel (e: WheelEvent) {
   const { quality, corrupted } = parseGemVariant(ref.variant)
   const variant = `${step.at}${quality ? `/${quality}` : ''}${corrupted ? 'c' : ''}`
   const mine = ++wheelSeq
-  void tipFor({ ...ref, variant }).then(({ model, market, uniques, effects }) => {
+  tipFor({ ...ref, variant }).then(({ model, market, uniques, effects }) => {
     if (mine !== wheelSeq || hovered !== el || live !== el || !model || tip.value?.content.kind !== 'lookup') return
     const note = ref.note ? [ref.note.split('\n').map(text => [{ text, tone: 'dim' as const }])] : []
     // This level's own price, not the hovered copy's.

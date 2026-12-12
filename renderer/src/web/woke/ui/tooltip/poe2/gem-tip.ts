@@ -87,4 +87,3 @@ function uncutTipLine (g: Poe2Gem): TipLine {
 }
 
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
-

@@ -526,7 +526,6 @@ export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
   return out
 }
 
-
 // A unique's mods, flavour, where it drops and its other versions.
 function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
   const out: LookupSection[] = []
