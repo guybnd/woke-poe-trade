@@ -1,6 +1,7 @@
 // The in-overlay page for an item: which sites it has, their links, and what a
 // hotkey does while the page is open.
 import { shallowRef } from 'vue'
+import { createVirtualItem } from '@/parser/ParsedItem'
 import type { ParsedItem } from '@/parser'
 
 export type LookupTab = 'wiki' | 'poedb' | 'coe'
@@ -67,7 +68,27 @@ export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): str
   }
 }
 
-type CraftFacts = { info: { craftable?: { category: string } }, isCorrupted: boolean, isMirrored?: boolean }
+// An item the app's data doesn't know yet (new in a patch: PoE 2 1.0's new
+// bases and uniques) can't be read in full, and its wiki key did nothing. It
+// still has a page under the name on its copy: a unique's own name, a rare's
+// base, anything else's name line.
+export function namePlateItem (text: string): ParsedItem | null {
+  const plate = text.split(/\r?\n--------/)[0].split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  if (plate.length && /^Item Class: /.test(plate[0])) plate.shift()
+  const rarity = /^Rarity: (.+)$/.exec(plate[0] ?? '')?.[1]
+  if (!rarity) return null
+  const [name, base] = plate.slice(1)
+  if (!name) return null
+  const refName = rarity === 'Rare' && base ? base : name
+  const item = createVirtualItem({
+    info: { name: refName, refName, namespace: 'ITEM', icon: '' },
+    isCorrupted: /^Corrupted$/m.test(text)
+  })
+  item.rawText = text
+  return item
+}
+
+type CraftFacts ={ info: { craftable?: { category: string } }, isCorrupted: boolean, isMirrored?: boolean }
 
 // The other game's Craft of Exile classes (PoE 2: item-lookup/poe2/links.ts,
 // set by game.ts): its data marks gems and currency craftable too.

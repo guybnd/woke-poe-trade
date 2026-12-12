@@ -9,7 +9,8 @@ import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import type { ParsedItem } from '@/parser'
 import { pageName, poe2Craftable, poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
-import { canCraft, lookupTabs, lookupUrl, useGameCraftable, useGameLookupUrl } from '@/web/woke/item-lookup/lookup'
+import { canCraft, lookupTabs, lookupUrl, namePlateItem, useGameCraftable, useGameLookupUrl } from '@/web/woke/item-lookup/lookup'
+import { parseClipboard } from '@/parser'
 
 // The reader can't read this old Delirium tablet yet (poe2-reader.test.ts).
 const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
@@ -80,6 +81,34 @@ describe('Item info in PoE 2, on real items', () => {
     expect(lookupTabs(item('RareWaystoneT15Corrupted.txt'), 'wiki')).toEqual(['wiki', 'poedb'])
     expect(lookupTabs(item('UniqueItem.txt'), 'poedb')).toEqual(['wiki', 'poedb'])
     expect(lookupTabs(item('RareWaystoneT15Corrupted.txt'), 'coe')).toEqual(['wiki', 'poedb', 'coe'])
+  })
+
+  // Alt+W did nothing on an item the data doesn't know (PoE 2 1.0's new bases
+  // and uniques): the copy failed to read, and the key went straight back to
+  // the game. The name on the copy still finds the page.
+  it('an item the data does not know still opens its page by name', () => {
+    const unique = 'Item Class: Helmets\r\nRarity: Unique\r\nThe Made Up Crown\r\nGuarded Helm\r\n--------\r\nArmour: 42\r\n--------\r\nItem Level: 80\r\n--------\r\nCorrupted\r\n'
+    const rare = 'Item Class: Helmets\r\nRarity: Rare\r\nGrim Crown\r\nShimmering Visage\r\n--------\r\nArmour: 42\r\n'
+    const currency = 'Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Imaginings\r\n--------\r\nStack Size: 1/20\r\n'
+    for (const text of [unique, rare, currency]) expect(parseClipboard(text).isOk()).toBe(false)
+    expect(lookupUrl('wiki', namePlateItem(unique)!, 'en')).toBe('https://www.poe2wiki.net/wiki/The_Made_Up_Crown')
+    expect(namePlateItem(unique)!.isCorrupted).toBe(true)
+    expect(lookupUrl('wiki', namePlateItem(rare)!, 'en')).toBe('https://www.poe2wiki.net/wiki/Shimmering_Visage')
+    expect(lookupUrl('poedb', namePlateItem(currency)!, 'en')).toBe('https://poe2db.tw/us/Orb_of_Imaginings')
+    expect(lookupTabs(namePlateItem(rare), 'wiki')).toEqual(['wiki', 'poedb'])
+    expect(lookupUrl('coe', namePlateItem(rare)!, 'en')).toBe(`https://craftofexile.com/?game=poe2&eimport=${encodeURIComponent(rare)}`)
+  })
+
+  it('the name on every real copy gives the page the full read finds', () => {
+    let checked = 0
+    for (const [f, it] of items) {
+      if (it.rarity === 'Magic' || it.rarity === 'Normal' || it.isUnidentified) continue
+      const plate = namePlateItem(fixture('poe2/' + f))
+      expect(plate, f).not.toBeNull()
+      expect(lookupUrl('wiki', plate!, 'en'), f).toBe(lookupUrl('wiki', it, 'en'))
+      checked++
+    }
+    expect(checked).toBeGreaterThan(20)
   })
 
   it('PoE 1 links come back with the hooks off', () => {

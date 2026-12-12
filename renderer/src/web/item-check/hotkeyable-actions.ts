@@ -1,7 +1,8 @@
 import { Host } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'
 import { ParsedItem, parseClipboard } from '@/parser'
-import { BOOKMARKS_TARGET, lookupRequest, lookupUrl } from '@/web/woke/item-lookup/lookup'
+import { ok } from 'neverthrow'
+import { BOOKMARKS_TARGET, lookupRequest, lookupUrl, namePlateItem } from '@/web/woke/item-lookup/lookup'
 import type { LookupTab } from '@/web/woke/item-lookup/lookup'
 
 const LOOKUP_TARGETS: Record<string, LookupTab> = {
@@ -19,7 +20,10 @@ export function registerActions () {
   Host.onEvent('MAIN->CLIENT::item-text', (e) => {
     const tab = LOOKUP_TARGETS[e.target]
     if (!tab && e.target !== 'search-similar') return
-    const parsed = parseClipboard(e.clipboard)
+    const read = parseClipboard(e.clipboard)
+    // An item the data doesn't know yet still opens its page, by its name.
+    const fallback = !read.isOk() && tab ? namePlateItem(e.clipboard) : null
+    const parsed = fallback ? ok(fallback) : read
     if (!parsed.isOk()) {
       // Main already gave the overlay focus for the panel that isn't coming.
       if (tab && e.focusOverlay && Host.isElectron) {
