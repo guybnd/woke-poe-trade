@@ -75,6 +75,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
   }
   function lootUnique (base: string): PricePoint | null {
     const names = src.uniquesOn(base)
+    if (!names.length) return null
     const world = names.filter(n => !restricted(n))
     const all = uniques(base)
     // No world drop: what lies on the ground is the boss's, worth its best.

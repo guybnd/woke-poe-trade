@@ -22,3 +22,12 @@ export function lootPriceText (v: number): string {
   if (v >= 1) return `${Number(v.toFixed(1))}${sep}${u}`
   return `${Number(v.toPrecision(2))}${sep}${u}`
 }
+
+// A Loot tab section shown in this game: PoE 2's own currency and fragment
+// sections end in "2" (own-lists2.ts) and stand in for PoE 1's there; the
+// rest (uniques, gold, maps, rares) are shared.
+export function sectionInGame (id: string, kind: string): boolean {
+  const own2 = /2$/.test(id)
+  if (!isPoe2Loot()) return !own2
+  return own2 || (kind !== 'currency' && kind !== 'fragments')
+}

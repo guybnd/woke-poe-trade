@@ -206,7 +206,8 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
   it('prices a boss-only base by its best unique', () => {
     const p = prices(UNIQUE_EX).loot(UNIQUE, 'Grand Cuisses')!
     expect(p).toMatchObject({ noWorld: true, note: 'Ab Aeterno' })
-    expect(p.chaos).toBeCloseTo(25)
+    expect(p.chaos).toBeCloseTo(25)  // A base with no uniques at all isn't a boss base.
+    expect(prices(UNIQUE_EX).loot(UNIQUE, 'Not A Base')).toBeNull()
   })
 
   it('puts PoE 2 unique bases in the PoE 1 sections on the Loot tab', () => {
