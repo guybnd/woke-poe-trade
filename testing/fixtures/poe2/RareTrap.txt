@@ -5,7 +5,8 @@ Brazier Trap
 --------
 Trap
 Physical Damage: 27-48 (augmented)
-Elemental Damage: 17-37 (fire), 1-10 (lightning)
+Fire Damage: 17-37 (fire)
+Lightning Damage: 1-10 (lightning)
 Critical Hit Chance: 10.00%
 Attacks per Second: 1.65
 --------
