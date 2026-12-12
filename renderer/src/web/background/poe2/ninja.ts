@@ -124,11 +124,17 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
 // yet; it would read as the plain unique), and one priced from one or two
 // listings (5,601 divines for a Redbeak, 2026-12-01).
 const MIN_LISTINGS = 3
+const RUNIC_BASE = /^(Runemastered|Runeforged) /
 
 export function itemRows (type: string, reply: ItemReply): Row[] | null {
   const perUnit = chaosPerPrimary(reply.core)
   if (!perUnit) return null
   const rows: Row[] = []
+  // A unique on a Runemastered or Runeforged base (1.0) goes after the rest:
+  // a lookup by name alone takes the first row, and that is the unique's
+  // own price, never the rare runic copy's (Guy, 13 Dec: Constricting
+  // Command's hover showed a Runemastered Viper Cap's 5.3 ex).
+  const runic: Row[] = []
   const seen = new Set<string>()
   for (const line of reply.lines ?? []) {
     const name = line.name
@@ -142,8 +148,11 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
     if (seen.has(key)) continue
     seen.add(key)
     const list = typeof line.listingCount === 'number' && line.listingCount >= 0 ? { list: line.listingCount } : {}
-    rows.push(variant ? { name, variant, chaos: toChaos(line.primaryValue, perUnit), ...list } : { name, chaos: toChaos(line.primaryValue, perUnit), ...list })
+    const row: Row = variant ? { name, variant, chaos: toChaos(line.primaryValue, perUnit), ...list } : { name, chaos: toChaos(line.primaryValue, perUnit), ...list }
+    if (variant && RUNIC_BASE.test(variant)) runic.push(row)
+    else rows.push(row)
   }
+  rows.push(...runic)
   return rows.length ? rows : null
 }
 

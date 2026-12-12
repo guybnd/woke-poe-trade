@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { fixture } from '../helpers/game-data'
 import {
-  exchangeBlock, exchangeUrl, itemRows, itemUrl, loadPoe2Overviews, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES,
+  denseBlock, exchangeBlock, exchangeUrl, itemRows, itemUrl, loadPoe2Overviews, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES,
   type DaysStore
 } from '@/web/background/poe2/ninja'
 import { graphOf, recordDay, emptyDays, DAYS_KEPT, type PriceDays } from '@/web/background/poe2/price-days'
@@ -75,6 +75,22 @@ describe('PoE 2 unique and item prices', () => {
   it('keeps each base of a unique apart (PoE 2\'s Runeforged bases)', () => {
     const rows = itemRows('UniqueWeapon', reply('UniqueWeapons'))!.filter(r => r.name === "Hysseg's Claw")
     expect(rows.map(r => r.variant).sort()).toEqual(['Familial Talisman', 'Runeforged Familial Talisman', 'Runemastered Familial Talisman'])
+  })
+
+  it('puts a unique\'s plain base first, so its name alone never reads a runic copy\'s price', () => {
+    // A lookup by name takes the block's first row (Constricting Command's
+    // hover showed a Runemastered Viper Cap's price, 13 Dec).
+    const block = denseBlock('UniqueWeapon', itemRows('UniqueWeapon', reply('UniqueWeapons'))!)
+    const at = block.indexOf('{"name":"Hysseg\'s Claw"')
+    expect(JSON.parse(block.slice(at, block.indexOf('}', at) + 1)).variant).toBe('Familial Talisman')
+    const rows = itemRows('UniqueArmour', {
+      core: { rates: { chaos: 8 }, primary: 'exalted' },
+      lines: [
+        { name: 'Constricting Command', baseType: 'Runemastered Viper Cap', primaryValue: 5.3, listingCount: 4 },
+        { name: 'Constricting Command', baseType: 'Viper Cap', primaryValue: 23.7, listingCount: 30 }
+      ]
+    } as never)!
+    expect(rows.map(r => r.variant)).toEqual(['Viper Cap', 'Runemastered Viper Cap'])
   })
 
   it('a flask by name alone, a Sanctum relic as "Relic"', () => {
