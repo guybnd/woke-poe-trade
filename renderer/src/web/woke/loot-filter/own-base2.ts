@@ -38,9 +38,9 @@ function levelIn (strictness: string | null): number {
   return Number.isFinite(n) && n >= 0 && n <= 6 ? n : 2
 }
 
-// The area level of a waystone of each tier (the reference filter's own
-// upgrade table: a waystone of tier T is an upgrade below this area level).
-export const WAYSTONE_AREA = [0, 65, 66, 67, 68, 69, 70, 71, 72, 72, 73, 74, 75, 76, 78, 79, 80]
+// The area level a waystone of each tier opens: 64 + tier (T1 65 .. T16 80),
+// as the rest of the app (death recap, our own PoE 2 filter's hide).
+export const WAYSTONE_AREA = [0, ...Array.from({ length: 16 }, (_, i) => 65 + i)]
 // From Uber strict, normal and magic waystones this many tiers under the map
 // you're in hide (0: none hide), as our own PoE 2 filter's WAYSTONE_GAP.
 const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
@@ -101,7 +101,10 @@ function waystoneBlocks (from = 1, level = 2): string[] {
       '	Class == "Waystones"',
       `	WaystoneTier == ${t}`,
       `	AreaLevel < ${WAYSTONE_AREA[t]}`,
-      ...look(Math.min(45, b.size + 2), b.text, [255, 255, 255], b.bg, b.sound ?? '4', b.icon ?? '2 White Square')
+      // Louder than its own band even at the top: a beam and a bigger icon.
+      ...look(Math.min(45, b.size + 2), b.text, [255, 255, 255], b.bg, b.sound ?? '4', '0 White Square').slice(0, -1),
+      '	PlayEffect White Temp',
+      ''
     ]
   })
   return [...special, ...floor, ...under, ...upgrade, ...WAYSTONE_BANDS.flatMap((band, i) => [
