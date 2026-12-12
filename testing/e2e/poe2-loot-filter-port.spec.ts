@@ -26,7 +26,7 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await orbs.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   const divine = orbs.locator('[data-currency-item="Divine Orb"]')
   await expect(divine).toBeVisible()
-  await expect(divine).toContainText(/ ex\b/)
+  await expect(divine).toContainText(/\d ex/)
   await overlay.snap('poe2 loot tab, currency')
   await page.locator('[data-loot-class="fragments"]').click()
   await expect(page.locator('[data-currency-cat="frag2"]')).toBeVisible()
